@@ -148,6 +148,7 @@ fn compile_internal(
             &checked,
         ));
         resolutions = checked.resolutions;
+        diagnostics.extend(super::check::constant_division::validate(&statements));
         diagnostics.extend(super::check::name_check::validate(
             &statements,
             &import_aliases,

@@ -129,7 +129,7 @@ fn floats_equal(x: f64, y: f64) -> bool {
 /// for them. `!=` is false for a number that is not finite, an infinity included (`inf != 1`), as
 /// TradingView gives; the ordering operators keep the infinities ordered (`-inf < inf`). `<=` and
 /// `>=` are "strictly ordered or equal", so they are false for two equal infinities, which `==` does
-/// not call equal (`inf <= inf` is false; probe P16, 2026-11-30).
+/// not call equal (`inf <= inf` is false; probes V7 U4 and P16).
 fn float_relation(op: BinaryOperator, x: f64, y: f64) -> bool {
     match op {
         BinaryOperator::Equal => floats_equal(x, y),
@@ -439,6 +439,21 @@ mod tests {
         assert!(compare_floats(Greater, infinity, f64::MAX));
         assert!(!compare_floats(Greater, f64::NAN, 1.0));
         assert!(!compare_floats(Less, f64::NAN, 1.0));
+    }
+
+    #[test]
+    fn two_equal_infinities_are_neither_ordered_nor_equal() {
+        use BinaryOperator::{Equal, Greater, GreaterEqual, Less, LessEqual, NotEqual};
+        // TradingView, probe V7 U4 / U4b: every cell false except `-inf < inf` and `-inf <= inf`.
+        let (high, low) = (f64::INFINITY, f64::NEG_INFINITY);
+        for op in [Greater, GreaterEqual, Less, LessEqual, Equal, NotEqual] {
+            assert!(!compare_floats(op, high, high), "{op:?} +inf, +inf");
+            assert!(!compare_floats(op, low, low), "{op:?} -inf, -inf");
+        }
+        assert!(compare_floats(Less, low, high));
+        assert!(compare_floats(LessEqual, low, high));
+        assert!(!compare_floats(Equal, high, low));
+        assert!(!compare_floats(GreaterEqual, low, high));
     }
 
     #[test]
