@@ -126,14 +126,15 @@ fn the_histories_of_expressions_and_function_locals_are_traced() {
 fn collections_reached_through_other_collections_survive() {
     same_when_freed(
         "type Node\n    float price\n    Node next\n\
+         type Held\n    array<float> values\n\
          var array<Node> chain = array.new<Node>()\n\
          head = Node.new(close, na)\n\
          if array.size(chain) > 0\n    head.next := array.get(chain, array.size(chain) - 1)\n\
          if bar_index % 7 == 0\n    array.push(chain, head)\n\
-         var map<string, array<float>> byName = map.new<string, array<float>>()\n\
-         map.put(byName, str.tostring(bar_index % 3), array.from(close))\n\
+         var map<string, Held> byName = map.new<string, Held>()\n\
+         map.put(byName, str.tostring(bar_index % 3), Held.new(array.from(close)))\n\
          tail = na(head.next) ? head : head.next\n\
-         plot(tail.price + array.get(map.get(byName, \"0\"), 0))",
+         plot(tail.price + array.get(map.get(byName, \"0\").values, 0))",
     );
 }
 
@@ -217,16 +218,17 @@ fn same_when_freed_live(body: &str) -> Session {
 fn varip_collections_survive_live_ticks() {
     // Grown on every tick, replaced on every tick, and reached only through other collections.
     same_when_freed_live(
-        "varip array<float> grown = array.new_float()\n\
+        "type Held\n    array<float> values\n\
+         varip array<float> grown = array.new_float()\n\
          array.push(grown, close)\n\
          varip array<float> replaced = array.from(0.0)\n\
          replaced := array.from(close, array.get(replaced, 0))\n\
-         varip map<string, array<float>> byName = map.new<string, array<float>>()\n\
-         map.put(byName, \"last\", array.from(close, high))\n\
+         varip map<string, Held> byName = map.new<string, Held>()\n\
+         map.put(byName, \"last\", Held.new(array.from(close, high)))\n\
          dropped = array.from(open)\n\
          plot(array.sum(grown))\n\
          plot(array.sum(replaced))\n\
-         plot(array.sum(map.get(byName, \"last\")) + array.get(dropped, 0))",
+         plot(array.sum(map.get(byName, \"last\").values) + array.get(dropped, 0))",
     );
     // A `varip` field of an object kept in a `var`, and of one made anew on every execution.
     same_when_freed_live(
@@ -354,15 +356,16 @@ fn what_a_live_script_lets_go_of_is_freed_after_quiet_bars() {
     let data = bars(500, MINUTE_MS);
     // The last bar of the loaded history still holds everything; the next one lets it go.
     let mut session = run(
-        "var array<array<float>> held = array.new<array<float>>()\n\
+        "type Held\n    array<float> values\n\
+         var array<Held> held = array.new<Held>()\n\
          if bar_index == 0\n    for i = 0 to 7\n        \
-         array.push(held, array.new_float(5000, 1.0))\n\
+         array.push(held, Held.new(array.new_float(5000, 1.0)))\n\
          if bar_index == 40\n    array.clear(held)\n\
          plot(array.size(held))",
         &data[..40],
         Collect::WhenDue,
     );
-    assert_eq!(collections(&session), 9);
+    assert_eq!(collections(&session), 17);
     for bar in &data[40..] {
         let event = BarEvent {
             candle: bar.clone(),

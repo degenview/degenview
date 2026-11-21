@@ -401,6 +401,14 @@
   `for` body whose condition variable turns series further down. Not measured: library functions
   (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
   diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
+- Compile errors TradingView raises that the parser and checker mirror: `CE10025` (`template_argument`
+  in `syntax/parser.rs`: a collection inside the type template of `array`, `matrix` or `map`, in an
+  annotation or `*.new<…>`), `CE10150` (`identifier_rules::RESERVED_WORDS`: `catch class do ellipse in
+  is polygon range return struct text throw try` as a *declared* variable, function, parameter, loop
+  counter or tuple element name; named arguments, the `text.*` namespace, `ta.range`, UDT fields and
+  method names stay free, and a method named like a reserved word is unmeasured) and `PINE3076` (a
+  history offset the checker knows is a float; one it only guesses stays accepted, because a false
+  error on a working script is worse than a missed one).
 - Keep execution linear in bars and a tick independent of them: move `request.security` site state
   in and out, share function bodies with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000
   PINE_CORPUS_REPORT=1`; ticks: the `ticks_after_*` workloads, whose two lengths should take the same
