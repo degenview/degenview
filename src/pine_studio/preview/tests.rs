@@ -221,3 +221,25 @@ fn percent_uses_a_real_minus() {
     assert_eq!(signed_percent(1.5), "+1.50%");
     assert_eq!(signed_percent(-0.25), "−0.25%");
 }
+
+#[test]
+fn a_fetch_on_its_way_is_dropped_with_the_market_or_timeframe_it_was_for() {
+    let mut preview = state();
+    let in_flight = || Some(crate::service::work_queue::start(None, || Ok(Vec::new())));
+    preview.inbox = in_flight();
+    preview.loading = true;
+    preview.select_timeframe(Timeframe::WEEK_1);
+    assert!(preview.inbox.is_none() && !preview.loading);
+    assert!(
+        preview.want_fetch(),
+        "the new timeframe is asked for at once"
+    );
+
+    preview.inbox = in_flight();
+    preview.select_market(PreviewMarket {
+        ticker: "AAPL".into(),
+        source: DataSource::Alpaca,
+    });
+    assert!(preview.inbox.is_none());
+    assert!(preview.want_fetch());
+}

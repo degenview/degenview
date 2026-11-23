@@ -62,6 +62,16 @@
   `array.percentile_linear_interpolation` interpolate at the 0-based position `p * n - 0.5` held
   in `[0, n - 1]` (nearest rank is `ceil(p * n)` and already matched). `ta.wvad` on a bar without a range
   is `na`: **not measured** on TradingView.
+- A chart run's output is of one series (`host::pine::chart::Series`: `SymbolInfo` with the market
+  and chart type, the timeframe, a price-based type's `Construction` and bar length). A restart for a
+  new source, inputs or colours keeps the last valid output up; over another series only the run's
+  placement is kept (`VisualOutput::placement`), never what it drew, which is drawn on other bars
+  (bar-index right-aligned, so old plots, candles and drawings would land on the new ones). Every
+  path that draws stored output names the series it draws on (`ChartRuns::update`, and
+  `last_outputs` for snapshots). Anything new the chart passes a run that changes what its bars are
+  goes into `Series`, not into a second check. Whoever hands a card its candles keeps its timeframe
+  theirs, drawn or not (`Chart::note_arrival`, the Studio preview, which drops a fetch in flight
+  when its market or timeframe changes).
 - Execution-model gaps: [the audit](../reviews/pine-execution-model-audit.md); read it before relying
   on rollback exceptions. Still open: broker orders do not survive a rolled-back tick; runtime errors
   do not halt the script.

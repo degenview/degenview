@@ -400,8 +400,10 @@ impl Chart {
 
     /// Records that candles for `timeframe` have just arrived, from a refresh or the live feed.
     /// The newest candle is what a countdown reads, so a live bar accepted for the timeframe is
-    /// a bar of it even while the history behind it is still on its way.
+    /// a bar of it even while the history behind it is still on its way. The card learns the
+    /// timeframe here too: a snapshot of a chart no frame has drawn since reads it.
     pub(super) fn note_arrival(&mut self, timeframe: Timeframe, now_ms: i64) {
+        self.chart.set_timeframe(timeframe);
         self.last_data_ms = Some(now_ms);
         self.data_timeframe = Some(timeframe);
     }

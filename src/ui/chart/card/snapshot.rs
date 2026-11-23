@@ -198,15 +198,17 @@ impl ChartCard {
         self.body_rect = Rect::from_min_size(egui::Pos2::ZERO, size);
     }
 
-    /// The scripts' last runs, in the order the chart draws them. Unlike [`Self::pine_outputs`]
-    /// it starts and requests nothing.
-    pub(super) fn last_pine_outputs(&self) -> Vec<Placed> {
-        self.pine.last_outputs(&self.instances)
+    /// The scripts' last runs over the chart `input` pictures, in the order it draws them. Unlike
+    /// [`Self::pine_outputs`] it starts and requests nothing.
+    pub(super) fn last_pine_outputs(&self, input: &SnapshotInput) -> Vec<Placed> {
+        let chart_type = self.plotted_type(input.source);
+        let series = self.pine_series(input.symbol, input.source, chart_type, input.candles);
+        self.pine.last_outputs(&self.instances, &series)
     }
 
     /// The scripts' last runs, frozen for a snapshot to draw whatever happens to them next.
-    pub fn snapshot_outputs(&self) -> FrozenOutputs {
-        FrozenOutputs(self.last_pine_outputs())
+    pub fn snapshot_outputs(&self, input: &SnapshotInput) -> FrozenOutputs {
+        FrozenOutputs(self.last_pine_outputs(input))
     }
 
     /// Lays the snapshot out in `rect` of `painter` and hands what it finds to `then`, the one
@@ -230,11 +232,7 @@ impl ChartCard {
         let frame = &input.frame;
         let style = CanvasStyle::resolve(&self.appearance.canvas).restyled(frame.restyle);
         let line = source.is_line_chart();
-        let chart_type = if line {
-            ChartType::Candles
-        } else {
-            self.appearance.style.effective_type(source)
-        };
+        let chart_type = self.plotted_type(source);
         let constructed = self.constructed_for(candles, chart_type);
         let bars: &[Kline] = constructed
             .as_ref()
@@ -242,7 +240,7 @@ impl ChartCard {
         let outputs = match (frame.include_indicators, frame.outputs) {
             (false, _) => Vec::new(),
             (true, Some(frozen)) => split_forced_overlays(frozen.0.clone(), line),
-            (true, None) => split_forced_overlays(self.last_pine_outputs(), line),
+            (true, None) => split_forced_overlays(self.last_pine_outputs(input), line),
         };
         let indicators = if frame.include_indicators {
             *input.indicators

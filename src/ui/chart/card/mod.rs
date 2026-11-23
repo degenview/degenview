@@ -5,7 +5,9 @@
 //! Pine scripts on the chart (`scripts`).
 
 use crate::format;
-use crate::host::pine::chart::{ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision};
+use crate::host::pine::chart::{
+    ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
+};
 use crate::i18n::tr;
 use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
@@ -585,6 +587,15 @@ impl ChartCard {
         self.appearance.style.effective_type(source)
     }
 
+    /// The type the plot is drawn as for `source`: a line chart offers no choice of one.
+    fn plotted_type(&self, source: DataSource) -> ChartType {
+        if source.is_line_chart() {
+            ChartType::Candles
+        } else {
+            self.effective_chart_type(source)
+        }
+    }
+
     /// Says what the next click on a candle is for, while the chart is picking one.
     pub fn set_pick_kind(&mut self, kind: overlay::PickKind) {
         self.pick_kind = kind;
@@ -601,8 +612,13 @@ impl ChartCard {
     /// How the chart builds its bars for `source`: the construction of a price-based type, `None`
     /// for one that draws the market's candles. What a script alert on this chart runs over.
     pub fn construction(&self, source: DataSource) -> Option<Construction> {
+        self.construction_of(self.effective_chart_type(source))
+    }
+
+    /// How `chart_type` builds its bars with this card's settings.
+    fn construction_of(&self, chart_type: ChartType) -> Option<Construction> {
         let mut style = self.appearance.style;
-        style.chart_type = self.effective_chart_type(source);
+        style.chart_type = chart_type;
         Construction::of(&style)
     }
 
@@ -636,9 +652,7 @@ impl ChartCard {
         candles: &[Kline],
         chart_type: ChartType,
     ) -> Option<Arc<ConstructedSeries>> {
-        let mut style = self.appearance.style;
-        style.chart_type = chart_type;
-        let construction = Construction::of(&style)?;
+        let construction = self.construction_of(chart_type)?;
         let now_ms = current_time_ms();
         let revision = RunRevision::of(candles, None, now_ms);
         if let Some(built) = &self.constructed

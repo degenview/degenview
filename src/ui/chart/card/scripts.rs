@@ -2,7 +2,6 @@
 //! hand back, the pane buttons, and the own pane an `overlay=false` script draws in.
 
 use super::*;
-use crate::pine::time::bucket::seconds_of;
 
 impl ChartCard {
     pub fn pine_instances(&self) -> &[PineInstance] {
@@ -161,20 +160,34 @@ impl ChartCard {
         self.pine.output(PREVIEW_INSTANCE)
     }
 
+    /// What the scripts run over when the chart draws `chart_type` of `symbol` from `candles`.
+    pub(super) fn pine_series(
+        &self,
+        symbol: &str,
+        source: DataSource,
+        chart_type: ChartType,
+        candles: &[Kline],
+    ) -> Series {
+        let construction = self.construction_of(chart_type);
+        Series {
+            symbol: body::symbol_info(symbol, source, chart_type),
+            timeframe: self.timeframe,
+            construction,
+            bar_seconds: body::source_bar_seconds(candles, self.timeframe, construction.is_some()),
+        }
+    }
+
     /// The visible instances' outputs in order, from the runs the host keeps for them: this frame
     /// hands them the bars it draws, so a run starts again when what the script reads changed.
     pub(super) fn pine_outputs(
         &mut self,
         ctx: &egui::Context,
-        symbol_info: &SymbolInfo,
+        series: Series,
         bars: &[Kline],
-        bar_seconds: Option<f64>,
     ) -> Vec<frame::Placed> {
         let chart = ChartFrame {
             bars,
-            symbol: symbol_info,
-            bar_seconds,
-            timeframe_seconds: self.timeframe.map(seconds_of),
+            series,
             // What `chart.bg_color` and `chart.fg_color` read: the colours the chart is drawn on.
             theme: if theme::is_light() {
                 ChartTheme::LIGHT

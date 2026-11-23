@@ -8,12 +8,14 @@
 mod tests;
 mod worker;
 
-use crate::model::Kline;
+use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
+use crate::model::{Kline, Timeframe};
 use crate::pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
 use crate::pine::logs::LogHistory;
 use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
 use crate::pine::syntax::token::Diagnostic;
+use crate::pine::time::bucket::seconds_of;
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -93,17 +95,30 @@ fn is_slow(since: Option<Instant>, now: Instant) -> bool {
     since.is_some_and(|since| now.saturating_duration_since(since) >= PINE_BUSY_AFTER)
 }
 
+/// What the bars a run goes over are: the market, and how the chart draws it. Two runs of one
+/// script over equal series differ only by what the script, its inputs or the colours changed, so
+/// what the earlier drew still describes the bars and can stay up while the next runs. Another
+/// series (a new market, timeframe, chart type or construction) is drawn on other bars: what was
+/// computed for the old ones means nothing on them and is never shown.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Series {
+    /// The market and the kind of chart: what `syminfo.*` and `chart.is_*` read.
+    pub symbol: SymbolInfo,
+    /// The timeframe of the market's candles, when the chart knows it.
+    pub timeframe: Option<Timeframe>,
+    /// How a price-based type builds its bars out of those candles; `None` for a chart drawing
+    /// them as they are.
+    pub construction: Option<Construction>,
+    /// The length of the chart's bars, when their times cannot say (price-based charts).
+    pub bar_seconds: Option<f64>,
+}
+
 /// What the chart drawing this frame hands its scripts.
 pub struct ChartFrame<'a> {
     /// The bars the chart is: the market's candles, or the bars a price-based type built.
     pub bars: &'a [Kline],
-    pub symbol: &'a SymbolInfo,
-    /// The length of the chart's bars, when their times cannot say (price-based charts).
-    pub bar_seconds: Option<f64>,
-    /// The length of the timeframe the chart is set to, in Pine's seconds (a month is 30 days):
-    /// what `timeframe.in_seconds()` reads, which the gap between two bars would misstate where a
-    /// bucket is cut short.
-    pub timeframe_seconds: Option<f64>,
+    /// What those bars are.
+    pub series: Series,
     /// The colours the chart is drawn on: what `chart.bg_color` and `chart.fg_color` read.
     pub theme: ChartTheme,
     /// The open times of the first and last bar on screen, for a script that reads them.
@@ -127,9 +142,8 @@ pub struct InstanceStatus<'a> {
 struct Run {
     source: String,
     inputs: HashMap<String, StoredInput>,
-    symbol: SymbolInfo,
-    bar_seconds: Option<u64>,
-    timeframe_seconds: Option<u64>,
+    /// The series the run was started for: its output is of these bars.
+    series: Series,
     /// The chart colours the script ran against; a change of app theme runs it again.
     theme: ChartTheme,
     worker: PineWorker,
@@ -276,11 +290,13 @@ impl ChartRuns {
             .map(|run| &*run.output)
     }
 
-    /// The visible instances' last styled outputs, in order. Unlike [`Self::update`] it starts and
-    /// requests nothing.
+    /// The visible instances' last styled outputs for a chart of `series`, in order: of a run over
+    /// another one, only where its script draws. Unlike [`Self::update`] it starts and requests
+    /// nothing.
     pub fn last_outputs(
         &self,
         instances: &[PineInstance],
+        series: &Series,
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
         instances
             .iter()
@@ -290,7 +306,12 @@ impl ChartRuns {
                     .runs
                     .get(&instance.id)
                     .filter(|run| run.placement_known)?;
-                Some((Arc::clone(&run.styled), instance.visual_order, instance.id))
+                let output = if run.series == *series {
+                    Arc::clone(&run.styled)
+                } else {
+                    Arc::new(run.styled.placement())
+                };
+                Some((output, instance.visual_order, instance.id))
             })
             .collect()
     }
@@ -316,8 +337,6 @@ impl ChartRuns {
             last_is_closed: last_candle_is_closed(chart.bars, now_ms),
         };
         let bars = Arc::clone(&bars.bars);
-        let bar_seconds = chart.bar_seconds.map(f64::to_bits);
-        let timeframe_seconds = chart.timeframe_seconds.map(f64::to_bits);
         let visible_ids: HashSet<u64> = instances
             .iter()
             .filter(|instance| instance.visible)
@@ -329,9 +348,7 @@ impl ChartRuns {
             let configured = self.runs.get(&instance.id).is_some_and(|run| {
                 run.source == instance.source
                     && run.inputs == instance.inputs
-                    && run.symbol == *chart.symbol
-                    && run.bar_seconds == bar_seconds
-                    && run.timeframe_seconds == timeframe_seconds
+                    && run.series == chart.series
                     && run.theme == chart.theme
             });
             if !configured {
@@ -407,26 +424,31 @@ impl ChartRuns {
         outputs
     }
 
-    /// Starts a new run of `instance`, in a new epoch, keeping the last valid output of the run it
-    /// replaces on screen until the new one has its own.
+    /// Starts a new run of `instance` over the chart's series, in a new epoch. Until it has its
+    /// own output, what the run it replaces last drew cleanly stays up if it was of the same
+    /// series. Where the script draws (its own pane or the main chart) stays known whatever the
+    /// bars are, and however many runs are replaced before one answers, so the chart does not
+    /// lose and regain panes.
     fn start(&mut self, repaint: &egui::Context, chart: &ChartFrame<'_>, instance: &PineInstance) {
         self.epochs += 1;
-        let previous_valid = self
-            .runs
-            .remove(&instance.id)
+        let previous = self.runs.remove(&instance.id);
+        let last_valid = previous
+            .as_ref()
+            .filter(|run| run.series == chart.series)
             .and_then(|run| run.last_valid.clone());
-        let placement_known = previous_valid.is_some();
-        let shown = previous_valid
-            .clone()
-            .unwrap_or_else(|| Arc::new(VisualOutput::default()));
+        let placed = previous.filter(|run| run.placement_known);
+        let placement_known = placed.is_some();
+        let shown = last_valid.clone().unwrap_or_else(|| {
+            Arc::new(placed.map_or_else(VisualOutput::default, |run| run.output.placement()))
+        });
         let worker = PineWorker::new(
             WorkerConfig {
                 theme: chart.theme,
                 source: instance.source.clone(),
                 inputs: instance.input_values(),
-                symbol: chart.symbol.clone(),
-                bar_seconds: chart.bar_seconds,
-                timeframe_seconds: chart.timeframe_seconds,
+                symbol: chart.series.symbol.clone(),
+                bar_seconds: chart.series.bar_seconds,
+                timeframe_seconds: chart.series.timeframe.map(seconds_of),
             },
             repaint.clone(),
         );
@@ -435,9 +457,7 @@ impl ChartRuns {
             Run {
                 source: instance.source.clone(),
                 inputs: instance.inputs.clone(),
-                symbol: chart.symbol.clone(),
-                bar_seconds: chart.bar_seconds.map(f64::to_bits),
-                timeframe_seconds: chart.timeframe_seconds.map(f64::to_bits),
+                series: chart.series.clone(),
                 theme: chart.theme,
                 worker,
                 requested: None,
@@ -449,7 +469,7 @@ impl ChartRuns {
                 styled_with: None,
                 output: shown,
                 error: None,
-                last_valid: previous_valid,
+                last_valid,
                 busy_since: None,
             },
         );
