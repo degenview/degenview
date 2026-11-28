@@ -2,7 +2,6 @@
 
 use super::wire::result_of;
 use super::{BASE_URL, Kraken};
-use crate::model::market::search_text::normalize;
 use crate::model::{DataSource, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
@@ -10,26 +9,12 @@ use crate::service::market::error::Asked;
 use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::sync::Arc;
 
 impl SymbolSearch for Kraken {
+    /// `BTC/USD`, `btc-usd`, `BTCUSD` and the legacy `XBTUSD` are one query.
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
-        search_pairs(query, || self.catalog.get(|| self.download_pairs()))
+        search::find(query, || self.catalog.get(|| self.download_pairs()))
     }
-}
-
-/// The hits for `query` among the pairs `list` brings. `BTC/USD`, `btc-usd`, `BTCUSD` and the
-/// legacy `XBTUSD` are one query.
-fn search_pairs(
-    query: &str,
-    list: impl FnOnce() -> Result<Arc<Vec<Pair>>, ProviderError>,
-) -> Result<Found, ProviderError> {
-    search::find(&alias(&normalize(query)), list)
-}
-
-/// `text` with Kraken's legacy asset names in the common ones.
-fn alias(text: &str) -> String {
-    text.replace("XBT", "BTC").replace("XDG", "DOGE")
 }
 
 /// One tradable market from `AssetPairs`: all the search needs of it.
@@ -114,6 +99,32 @@ mod tests {
     }
 
     #[test]
+    fn a_search_by_the_legacy_name_ranks_as_the_common_name_does() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/AssetPairs",
+            r#"{"error":[],"result":{
+                "TBTCUSD":{"wsname":"TBTC/USD","status":"online"},
+                "WBTCUSD":{"wsname":"WBTC/USD","status":"online"},
+                "SNXXBT":{"wsname":"SNX/XBT","status":"online"},
+                "XXBTZEUR":{"wsname":"XBT/EUR","status":"online"},
+                "XXBTZUSD":{"wsname":"XBT/USD","status":"online"}}}"#,
+        );
+        let kraken = venue(&rig);
+        let ranked = |query| {
+            let hits = crate::service::search_in(&kraken, query).expect("hits");
+            hits.into_iter().map(|hit| hit.symbol).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            ranked("xbt"),
+            ["BTC/USD", "BTC/EUR", "TBTC/USD", "WBTC/USD", "SNX/BTC"]
+        );
+        assert_eq!(ranked("btc"), ranked("xbt"));
+        assert_eq!(ranked("xbt/usd"), ["BTC/USD", "TBTC/USD", "WBTC/USD"]);
+        assert_eq!(ranked("xbtusd"), ranked("btc/usd"));
+    }
+
+    #[test]
     fn the_catalog_keeps_only_online_markets_under_their_common_names() {
         let body = r#"{"error":[],"result":{
             "XXBTZUSD":{"wsname":"XBT/USD","status":"online"},
@@ -146,7 +157,7 @@ mod tests {
             },
         ];
         let pairs = Arc::new(pairs);
-        let ask = |query: &str| search_pairs(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
+        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
         for query in ["btcusd", "BTC/USD", "btc-usd", "BTC USD", "xbtusd"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");

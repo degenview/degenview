@@ -4,7 +4,7 @@ use super::{BASE_URL, DexScreener};
 use crate::model::DataSource;
 use crate::model::market::asset_name::AssetNames;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::{Found, Keep, SymbolSearch};
+use crate::service::market::venue::search::{Cut, Found, SymbolSearch};
 use crate::service::net::url::encode_component;
 use crate::service::{ProviderError, SearchResult};
 use serde_json::Value;
@@ -23,7 +23,7 @@ impl SymbolSearch for DexScreener {
         let body = self
             .http
             .fetch(DataSource::DexScreener, &Request::get(&url))?;
-        parse_search(&body)
+        parse_search(&body, &q)
     }
 }
 
@@ -32,7 +32,7 @@ fn search_url(query: &str) -> String {
     format!("{BASE_URL}/search?q={}", encode_component(query))
 }
 
-fn parse_search(body: &str) -> Result<Found, ProviderError> {
+fn parse_search(body: &str, query: &str) -> Result<Found, ProviderError> {
     let value: Value = serde_json::from_str(body)
         .map_err(|error| ProviderError::malformed(DataSource::DexScreener, error))?;
 
@@ -87,10 +87,7 @@ fn parse_search(body: &str) -> Result<Found, ProviderError> {
     let mut list: Vec<(f64, SearchResult)> = by_pair.into_values().collect();
     list.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
     let results: Vec<SearchResult> = list.into_iter().map(|(_, result)| result).collect();
-    Ok(Found {
-        hits: results,
-        keep: Keep::Best(HITS),
-    })
+    Ok(Found::ranked(results, query, Cut::First(HITS)))
 }
 
 #[cfg(test)]
@@ -114,7 +111,7 @@ mod tests {
             {"baseToken":{"symbol":"WIF"},"quoteToken":{"symbol":"SOL"},"pairAddress":"a1","priceUsd":"2.5","liquidity":{"usd":1000.0}},
             {"baseToken":{"symbol":"WIF"},"quoteToken":{"symbol":"SOL"},"pairAddress":"a2","priceUsd":"2.6","liquidity":{"usd":5000.0}}
         ]}"#;
-        let results = parse_search(body).expect("search").hits;
+        let results = parse_search(body, "wif").expect("search").hits;
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].full_symbol, "a2");
         assert_eq!(results[0].price, Some(2.6));

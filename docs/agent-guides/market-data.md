@@ -152,11 +152,13 @@ watchlists.
 - Name a market as its exchange does (`BTCUSDT`, `BTC-USD`); `DataSource::display_symbol` only
   upper-cases. Never rebuild `BTC/USDT` labels. Asset: `DataSource::base_asset` /
   `SearchResult::base_asset`; pair: `SearchResult::base`/`quote_asset()`.
-- A venue does not order its hits: `search_tickers` answers `venue::search::Found { hits, keep }`, and
-  `service::search` ranks them with `service::discovery::rank` and keeps what the venue says
-  (`Keep::Best(n)`; `Keep::BestOfEachMarket(n)` for Binance's spot markets and perpetuals;
-  `Keep::Answered` for a venue whose own service ranks, which stands). See
-  [Symbol picker](../symbol-picker.md).
+- A venue does not order its hits: `search_tickers` answers `venue::search::Found { hits, order, cut }`,
+  and `service::search` settles it once with `service::discovery::rank::settle`. `order` is
+  `Order::Ranked { looked_for }` (the app ranks the hits by what the venue matched them against,
+  which is not always what was typed: Kraken's `XBTUSD` looks for `BTCUSD`) or `Order::Answered`
+  (the venue's own service ranks, and its order stands); `cut` is `Cut::All`, `Cut::First(n)` or
+  `Cut::OfEachMarket(n)` (Binance's spot markets and perpetuals, `n` of each). Every venue states
+  its cut there, never by truncating its own hits. See [Symbol picker](../symbol-picker.md).
 - A venue with no search endpoint hands over its whole list of markets and the app searches it.
   The list is a `catalog::Catalog` (a field of the venue, built with the `CacheStore` port, with
   its own disk namespace, never renamed: that would discard users' cached lists). Its item
@@ -164,13 +166,14 @@ watchlists.
   (`HITS`; `WIDE_HITS` where the venue keeps more), its id, the two sides and the names the venue
   gives them. `search_tickers` is one call to `catalog::search::find(query, list)` (`asset_names`:
   `catalog::search::asset_names`), where a query is normalised (`BTC-USDT`, `btc/usdt` and
-  `BTCUSDT` are one, `model::market::search_text::normalize`) and matched; it returns every match,
-  and the app ranks and cuts. `Catalog::new(listing, namespace, context)` joins
+  `BTCUSDT` are one, `model::market::search_text::normalize`), read as the venue's list spells it
+  (`SymbolGrammar::listed_as`: Kraken's legacy `XBT` and `XDG` are `BTC` and `DOGE`) and matched; it
+  returns every match with that spelling as `looked_for`, and the app ranks and cuts. `Catalog::new(listing, namespace, context)` joins
   the context's `catalog::registry::Registry` itself: Settings ▸ Storage clears every list in
   memory through it (`wiring::catalogs()`), with nothing to list and nothing to forget, and a
   catalog built from another context (a test's) is untouched. A download that panics counts as a failed attempt (the held list is served, the
   provider left alone for the back-off). A search that does not fit (Binance's two lists, Alpaca's
-  company names) matches on its own and says what it keeps in the same `Found`.
+  company names) matches on its own and says what it looked for and keeps in the same `Found`.
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `model::market::venue`
   (watchlist slugs plus `US_EXCHANGES`, which are Alpaca); the watchlist import and the picker both use
   it. A new provider's slug is `DataSource::watchlist_slug`; do not add a second prefix table.

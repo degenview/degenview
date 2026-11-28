@@ -5,7 +5,7 @@ use super::wire::ACCOUNT_STATUSES;
 use crate::model::DataSource;
 use crate::service::market::catalog::search::WIDE_HITS;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::{Found, Keep, SymbolSearch};
+use crate::service::market::venue::search::{Cut, Found, SymbolSearch};
 use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -36,10 +36,7 @@ impl SymbolSearch for Alpaca {
                 )
             })
             .collect();
-        Ok(Found {
-            hits: results,
-            keep: Keep::Best(WIDE_HITS),
-        })
+        Ok(Found::ranked(results, needle, Cut::First(WIDE_HITS)))
     }
 }
 

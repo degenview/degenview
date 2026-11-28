@@ -8,7 +8,7 @@ use crate::model::market::search_text::normalize;
 use crate::model::{DataSource, InstrumentId, Listing};
 use crate::service::market::catalog::search::HITS;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::{Found, Keep};
+use crate::service::market::venue::search::{Cut, Found};
 use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,7 +25,7 @@ impl Binance {
                 .get(|| self.download_pairs(endpoints))?;
             Ok(matching_pairs(&pairs, needle, market))
         });
-        merge(spot, perpetual)
+        merge(spot, perpetual, needle)
     }
 
     /// The price step of `pair` on `market`, from its list of markets; `None` for a pair the list
@@ -56,6 +56,7 @@ impl Binance {
 fn merge(
     spot: Result<Vec<SearchResult>, ProviderError>,
     perpetual: Result<Vec<SearchResult>, ProviderError>,
+    needle: &str,
 ) -> Result<Found, ProviderError> {
     let mut hits = spot?;
     match perpetual {
@@ -63,10 +64,7 @@ fn merge(
         Err(error) if hits.is_empty() => return Err(error),
         Err(_) => {}
     }
-    Ok(Found {
-        hits,
-        keep: Keep::BestOfEachMarket(HITS),
-    })
+    Ok(Found::ranked(hits, needle, Cut::OfEachMarket(HITS)))
 }
 
 /// The listed markets whose name contains `needle` (letters and digits, upper case). A
@@ -376,10 +374,10 @@ mod tests {
         };
         let found = || Ok(vec![hit.clone()]);
         let alone = std::slice::from_ref(&hit);
-        assert_eq!(merge(found(), down()).expect("hits").hits, alone);
-        assert!(merge(down(), found()).is_err());
-        assert!(merge(down(), down()).is_err());
-        assert!(merge(Ok(Vec::new()), down()).is_err());
+        assert_eq!(merge(found(), down(), "BTC").expect("hits").hits, alone);
+        assert!(merge(down(), found(), "BTC").is_err());
+        assert!(merge(down(), down(), "BTC").is_err());
+        assert!(merge(Ok(Vec::new()), down(), "BTC").is_err());
     }
 
     #[test]

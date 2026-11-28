@@ -4,8 +4,9 @@
 //! written once here. Which hits are best is the app's to say (`service::discovery::rank`).
 
 use crate::model::DataSource;
+use crate::model::market::grammar;
 use crate::model::market::search_text::normalize;
-use crate::service::market::venue::search::{Found, Keep};
+use crate::service::market::venue::search::{Cut, Found};
 use crate::service::{ProviderError, SearchResult};
 use std::sync::Arc;
 
@@ -41,7 +42,8 @@ pub(in crate::service) trait ListedMarket {
 
 /// The hits for `query`, from the list `list` brings, of which the best `M::HITS` are kept.
 /// `BTC-USDT`, `btc/usdt` and `BTCUSDT` are one query, and an empty one finds nothing without
-/// asking for the list.
+/// asking for the list. What the hits are ranked by is the query as the venue's list spells it
+/// (Kraken's `XBTUSD` is looked for as `BTCUSD`).
 pub(in crate::service) fn find<M: ListedMarket>(
     query: &str,
     list: impl FnOnce() -> Result<Arc<Vec<M>>, ProviderError>,
@@ -50,16 +52,14 @@ pub(in crate::service) fn find<M: ListedMarket>(
     if needle.is_empty() {
         return Ok(Found::none());
     }
+    let needle = grammar::of(M::SOURCE).listed_as(&needle);
     let markets = list()?;
     let hits = markets
         .iter()
         .filter(|market| normalize(market.id()).contains(&needle))
         .map(hit)
         .collect();
-    Ok(Found {
-        hits,
-        keep: Keep::Best(M::HITS),
-    })
+    Ok(Found::ranked(hits, needle, Cut::First(M::HITS)))
 }
 
 /// The names the venue gives the assets it lists, as `(upper-case ticker, name)`, from the list
@@ -92,6 +92,7 @@ fn hit<M: ListedMarket>(market: &M) -> SearchResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::venue::search::Order;
     use std::cell::Cell;
 
     /// A market of `Okx` that keeps `CAP` hits.
@@ -204,9 +205,23 @@ mod tests {
         };
         let found = find("btc", list(markets())).unwrap();
         assert_eq!(symbols(&found.hits), ["WBTC-ETH", "BTC-EUR", "BTC-USDT"]);
-        assert_eq!(found.keep, Keep::Best(HITS));
+        assert_eq!(found.cut, Cut::First(HITS));
         let found = find("btc", list(vec![listed::<2>("BTC-EUR", "BTC", "EUR")])).unwrap();
-        assert_eq!(found.keep, Keep::Best(2));
+        assert_eq!(found.cut, Cut::First(2));
+    }
+
+    #[test]
+    fn the_hits_are_ranked_by_the_query_as_the_list_spells_it() {
+        let ranked_by = |query| match find(query, list(vec![market("BTC-USDT", "BTC", "USDT")]))
+            .unwrap()
+            .order
+        {
+            Order::Ranked { looked_for } => looked_for,
+            Order::Answered => panic!("{query}: the venue's order stands"),
+        };
+        for query in ["btc/usdt", "BTC-USDT", " btc usdt "] {
+            assert_eq!(ranked_by(query), "BTCUSDT", "{query}");
+        }
     }
 
     #[test]

@@ -38,6 +38,7 @@ use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe
 pub(crate) use market::candles::normalize;
 use market::venue::Venue;
 use market::venue::exchange::ExchangeVenue;
+use market::venue::search::SymbolSearch;
 
 /// A search hit on one provider: a display label, the provider's own id, and the
 /// source it came from.
@@ -390,8 +391,15 @@ pub fn fetch_choices(
 
 /// Search one provider: its hits best first, as many as it keeps.
 pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-    let found = for_source(source).search().search_tickers(query)?;
-    Ok(discovery::rank::settle(found, query))
+    search_in(for_source(source).search(), query)
+}
+
+/// What `venue` finds for `query`, in the order and as many as it says.
+fn search_in(
+    venue: &dyn SymbolSearch,
+    query: &str,
+) -> Result<Vec<SearchResult>, ProviderError> {
+    Ok(discovery::rank::settle(venue.search_tickers(query)?))
 }
 
 /// Whether a provider can say which markets are busiest right now (Kalshi cannot).

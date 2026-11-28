@@ -7,21 +7,35 @@ pub trait SymbolSearch: Send + Sync {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError>;
 }
 
-/// What a venue found for a query. Which hit is best is the app's to say (the quote people trade
-/// in, the exchanges they ask first): a venue that searches a list of its markets leaves the hits
-/// unordered and says how many to keep.
+/// What a venue found for a query, and how the app is to put it in order and cut it. Which hit is
+/// best is the app's to say (the quote people trade in, the exchanges they ask first): a venue that
+/// searches a list of its markets leaves the hits unordered, and says what it looked for and how
+/// many to keep.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub hits: Vec<SearchResult>,
-    pub keep: Keep,
+    pub order: Order,
+    pub cut: Cut,
 }
 
 impl Found {
-    /// Hits in the order the venue's own search answered, which stands.
+    /// Hits in the order the venue's own search answered, which stands, all of them.
     pub fn answered(hits: Vec<SearchResult>) -> Self {
         Self {
             hits,
-            keep: Keep::Answered,
+            order: Order::Answered,
+            cut: Cut::All,
+        }
+    }
+
+    /// Hits for the app to rank by `looked_for`, then cut.
+    pub fn ranked(hits: Vec<SearchResult>, looked_for: impl Into<String>, cut: Cut) -> Self {
+        Self {
+            hits,
+            order: Order::Ranked {
+                looked_for: looked_for.into(),
+            },
+            cut,
         }
     }
 
@@ -31,15 +45,25 @@ impl Found {
     }
 }
 
-/// Which of a venue's hits are shown, and how they are chosen.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Keep {
-    /// All of them, in the order the venue answered.
+/// Which hit comes first.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Order {
+    /// The order the venue answered.
     Answered,
-    /// The best `n`.
-    Best(usize),
-    /// The best `n` of the spot markets and the best `n` of the perpetuals, together.
-    BestOfEachMarket(usize),
+    /// Best first by how well they match `looked_for`: what the venue matched the hits against,
+    /// which is not always what was typed (Kraken's `XBTUSD` looks for `BTCUSD`).
+    Ranked { looked_for: String },
+}
+
+/// Which of the ordered hits are shown.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Cut {
+    /// All of them.
+    All,
+    /// The first `n`.
+    First(usize),
+    /// The first `n` of the spot markets and the first `n` of the perpetuals, together.
+    OfEachMarket(usize),
 }
 
 /// A venue that publishes names for the assets it lists.

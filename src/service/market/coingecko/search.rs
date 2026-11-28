@@ -4,10 +4,13 @@ use super::{BASE_URL, CoinGecko};
 use crate::model::DataSource;
 use crate::service::market::ports::http::Request;
 use crate::service::market::ports::http::Retry;
-use crate::service::market::venue::search::{Found, SymbolSearch};
+use crate::service::market::venue::search::{Cut, Found, Order, SymbolSearch};
 use crate::service::net::url::encode_component;
 use crate::service::{ProviderError, SearchResult};
 use serde_json::Value;
+
+/// How many coins a search keeps, in the order CoinGecko answered.
+const HITS: usize = 20;
 
 impl SymbolSearch for CoinGecko {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
@@ -40,7 +43,11 @@ impl SymbolSearch for CoinGecko {
                     .named(coin.get("name").and_then(Value::as_str), None),
             );
         }
-        Ok(Found::answered(results.into_iter().take(20).collect()))
+        Ok(Found {
+            hits: results,
+            order: Order::Answered,
+            cut: Cut::First(HITS),
+        })
     }
 }
 
