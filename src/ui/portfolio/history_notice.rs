@@ -2,12 +2,17 @@
 //! beside a chart or strip, the sentences its tooltip reads, and the empty chart's own reason.
 //!
 //! The sentences are one per reason (and per venue where the remedy is the venue's), each naming
-//! the assets it is about and what the person can do.
+//! the assets it is about and what the person can do. A badge is laid out in the room it is given:
+//! the whole badge when it fits, a dot when it does not, so it never covers a title.
 
 use crate::i18n::{join_list, tr, tr_n};
 use crate::model::portfolio::gaps::{HistoryGap, UnpricedAsset};
 use crate::ui::kit::{self, Tone};
-use eframe::egui::{Align2, Pos2, Sense, Ui};
+use eframe::egui::{Align, Rect, Sense, Ui, Vec2, pos2};
+
+/// The space between a dot and the hover area around it.
+const DOT_BOX: f32 = 16.0;
+const DOT_RADIUS: f32 = 4.0;
 
 /// Whether a reason's sentence already names the venue, which is then not repeated when two
 /// markets share a ticker.
@@ -112,15 +117,33 @@ pub(super) fn why_empty(unpriced: &[UnpricedAsset]) -> Option<String> {
     lines(unpriced).into_iter().next()
 }
 
-/// The "Incomplete" badge anchored at `at`, its tooltip naming what is left out. Nothing when
-/// every asset is priced.
-pub(super) fn badge(ui: &Ui, at: Pos2, anchor: Align2, unpriced: &[UnpricedAsset]) {
+/// The "Incomplete" badge, in `room`, its tooltip naming what is left out. The whole badge when
+/// it fits, a dot when only that does, nothing when not even that does. `side` is the end of
+/// `room` it sits at. Nothing when every asset is priced.
+pub(super) fn badge(ui: &Ui, room: Rect, side: Align, unpriced: &[UnpricedAsset]) {
     if unpriced.is_empty() {
         return;
     }
     let label = tr!("Incomplete");
-    let rect = anchor.anchor_size(at, kit::status_badge_size(ui, label));
-    kit::paint_status_badge(ui, rect.right(), rect.center().y, label, Tone::Warning);
+    let full = kit::status_badge_size(ui, label);
+    let size = if full.x <= room.width() {
+        full
+    } else if DOT_BOX <= room.width() {
+        Vec2::splat(DOT_BOX)
+    } else {
+        return;
+    };
+    let left = match side {
+        Align::Min => room.left(),
+        _ => room.right() - size.x,
+    };
+    let rect = Rect::from_min_size(pos2(left, room.center().y - size.y / 2.0), size);
+    if size == full {
+        kit::paint_status_badge(ui, rect.right(), rect.center().y, label, Tone::Warning);
+    } else {
+        ui.painter()
+            .circle_filled(rect.center(), DOT_RADIUS, Tone::Warning.dot());
+    }
     ui.interact(rect, ui.id().with("unpriced-history"), Sense::hover())
         .on_hover_text(lines(unpriced).join("\n"));
 }

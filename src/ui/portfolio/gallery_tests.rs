@@ -222,7 +222,10 @@ fn portfolio_gallery_overview() {
         });
     }
     // Every price failed: the chart says why instead of calling the portfolio new.
-    for (name, size) in [("portfolio-overview-unavailable", vec2(1100.0, 1000.0))] {
+    for (name, size) in [
+        ("portfolio-overview-unavailable", vec2(1100.0, 1000.0)),
+        ("portfolio-overview-unavailable-420", vec2(420.0, 1700.0)),
+    ] {
         both_themes(name, size, |ui| {
             overview(ui, &mut OverviewState::default(), false, true, true);
         });
@@ -1142,6 +1145,51 @@ fn the_pages_draw_in_the_pseudo_locale() {
     in_pseudo_locale("portfolio-overview", vec2(1100.0, 1000.0), &data, |ui| {
         overview(ui, &mut OverviewState::default(), false, false, false);
     });
+    // The badge, in a header the translation has made too narrow for it, and the empty chart's reason.
+    in_pseudo_locale(
+        "portfolio-overview-incomplete",
+        vec2(1100.0, 1000.0),
+        &data,
+        |ui| {
+            overview(ui, &mut OverviewState::default(), false, false, true);
+        },
+    );
+    in_pseudo_locale(
+        "portfolio-overview-incomplete-420",
+        vec2(420.0, 1700.0),
+        &data,
+        |ui| {
+            overview(ui, &mut OverviewState::default(), false, false, true);
+        },
+    );
+    in_pseudo_locale(
+        "portfolio-overview-unavailable",
+        vec2(900.0, 1000.0),
+        &data,
+        |ui| {
+            overview(ui, &mut OverviewState::default(), false, true, true);
+        },
+    );
+    in_pseudo_locale(
+        "portfolio-statistics-incomplete-420",
+        vec2(420.0, 1500.0),
+        &data,
+        |ui| {
+            statistics::show_statistics(
+                ui,
+                &StatisticsInput {
+                    holdings: &holdings(),
+                    closed: &[],
+                    history: &history(),
+                    unpriced: &unpriced(true),
+                    transactions: &[],
+                    formatter: PortfolioValueFormatter::new(PortfolioCurrency::Usd, false),
+                    now_ms: NOW,
+                    utc_offset_secs: 0,
+                },
+            );
+        },
+    );
     let subtitle = |asset: &PortfolioAsset| asset.name.clone();
     in_pseudo_locale("portfolio-holdings", vec2(1100.0, 640.0), &data, |ui| {
         holdings::show(

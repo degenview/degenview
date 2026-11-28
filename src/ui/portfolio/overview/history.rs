@@ -9,7 +9,10 @@ use crate::ui::portfolio::blocks::{panel, text_at};
 use crate::ui::portfolio::charts::{self, HistoryInput};
 use crate::ui::portfolio::history_notice;
 use crate::ui::theme;
-use eframe::egui::{self, Align2, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2, pos2};
+use eframe::egui::{self, Align, Align2, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2, pos2};
+
+/// The space between the badge and the range control.
+const BADGE_GAP: f32 = 10.0;
 
 pub(super) fn history_card(
     ui: &mut egui::Ui,
@@ -24,10 +27,14 @@ pub(super) fn history_card(
         tr!("Portfolio Value"),
         |header, ui| {
             let range = history_range_control(header, &mut state.range);
+            let room = header.max_rect();
             history_notice::badge(
                 header,
-                pos2(range.left() - 10.0, range.center().y),
-                Align2::RIGHT_CENTER,
+                Rect::from_min_max(
+                    pos2(room.left(), range.top()),
+                    pos2(range.left() - BADGE_GAP, range.bottom()),
+                ),
+                Align::Max,
                 input.unpriced,
             );
             let loading =

@@ -86,7 +86,8 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   orange "Incomplete" badge (`ui/portfolio/history_notice.rs`); hovering it gives one sentence per
   reason and venue, naming the assets, what to do (add a key in Settings, remap in Holdings) and
   that DegenView tries again later (the interval is not in the text: it grows). Two markets with one
-  ticker are told apart by their pair and venue.
+  ticker are told apart by their pair and venue. The badge is laid out in the room between the
+  title and the control beside it (the whole badge, else a dot, else nothing), never over either.
   When nothing could be priced at all the Portfolio Value chart says so with the first reason
   ("History Unavailable") instead of "No History Yet".
 - Candles quoted in another currency than the portfolio's are converted at each day's rate
