@@ -86,8 +86,9 @@
    from the venues, never written beside them: the sources that stream candles
    (`service::candle_stream_listings`) or prices (`quote_stream`), the pool network of a DEX pair (`pool_chains`), `supports_trending`, how many
    markets a quote request carries (`QuoteSource::batch_size`), how long candles are cached
-   (`cache::policy`), which lane a request runs on (`work_queue`) and which sources a chart asks
-   for less often (`service::is_paced`). `service::fetch_candles` answers
+   (`cache::policy`), which lane a request runs on (`work_queue`), which sources a chart asks
+   for less often (`service::is_paced`), which listings stream their candles
+   (`service::streams_candles`) and whether older candles can be had (`service::pages_back`). `service::fetch_candles` answers
    `ErrorKind::NoTimeRange` to any span but the newest for a venue whose `VenueInfo::spans` is
    `Spans::Latest`, so such a venue is never asked for a range and says nothing of it itself. `service::market::venue::tests`
    writes each capability's venues out: add the new venue to the lists it belongs in.

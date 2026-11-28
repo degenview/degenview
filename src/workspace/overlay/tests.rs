@@ -351,6 +351,37 @@ fn refreshing_slows_down_as_more_markets_are_active() {
 }
 
 #[test]
+fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedule() {
+    // The three that were listed by hand before it was read from the venues.
+    let slow = [
+        DataSource::Kraken,
+        DataSource::CoinGecko,
+        DataSource::DexScreener,
+    ];
+    for source in DataSource::ALL {
+        let is_slow = slow.contains(&source);
+        assert_eq!(
+            refresh_after(source, 1),
+            if is_slow {
+                SLOW_MIN_REFRESH
+            } else {
+                MIN_REFRESH
+            },
+            "{source:?}"
+        );
+        assert_eq!(
+            retry_after(source),
+            if is_slow {
+                SLOW_RETRY_AFTER
+            } else {
+                RETRY_AFTER
+            },
+            "{source:?}"
+        );
+    }
+}
+
+#[test]
 fn a_market_is_refreshed_only_after_its_interval() {
     let (mut hub, fake) = hub();
     let now = Instant::now();

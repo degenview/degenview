@@ -214,6 +214,7 @@ impl DepthSource for Binance {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::ports::http::Retry;
 
     const DIFF: &str = r#"{"stream":"btcusdt@depth@100ms","data":{"e":"depthUpdate","E":1795199748000,"s":"BTCUSDT","U":157,"u":160,"b":[["59090.00000000","0.50000000"],["59089.99000000","0.00000000"]],"a":[["59090.01000000","6.31874000"]]}}"#;
     const TRADE: &str = r#"{"stream":"btcusdt@aggTrade","data":{"e":"aggTrade","E":1795199748100,"s":"BTCUSDT","a":12345,"p":"59090.01000000","q":"0.25000000","f":100,"l":105,"T":1795199748090,"m":false}}"#;
@@ -345,5 +346,100 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    const BOOK: &str =
+        r#"{"lastUpdateId":7,"bids":[["59090.00","0.5"]],"asks":[["59090.10","1"]]}"#;
+
+    fn spot(rig: &Rig) -> Binance {
+        Binance::new(&rig.context())
+    }
+
+    #[test]
+    fn the_spot_tick_size_is_asked_for_by_name_and_may_be_asked_again() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/exchangeInfo",
+            r#"{"symbols":[{"filters":[{"filterType":"PRICE_FILTER","tickSize":"0.01000000"}]}]}"#,
+        );
+        let binance = spot(&rig);
+        assert_eq!(Spot(&binance).tick_size("BTCUSDT"), Ok(price("0.01")));
+        let sent = rig.http.sent();
+        assert_eq!(
+            sent[0].url,
+            "https://api.binance.com/api/v3/exchangeInfo?symbol=BTCUSDT"
+        );
+        assert_eq!(sent[0].retry, Retry::Transient);
+    }
+
+    #[test]
+    fn the_snapshots_are_the_deepest_book_each_api_gives() {
+        let rig = Rig::new();
+        rig.http.on("api.binance.com/api/v3/depth", BOOK);
+        rig.http.on("fapi.binance.com/fapi/v1/depth", BOOK);
+        let binance = spot(&rig);
+        assert_eq!(Spot(&binance).snapshot("BTCUSDT").unwrap().id, 7);
+        assert_eq!(Futures(&binance).snapshot("BTCUSDT").unwrap().id, 7);
+        let sent = rig.http.sent();
+        assert_eq!(
+            sent[0].url,
+            "https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=5000"
+        );
+        assert_eq!(
+            sent[1].url,
+            "https://fapi.binance.com/fapi/v1/depth?symbol=BTCUSDT&limit=1000"
+        );
+        assert!(sent.iter().all(|sent| sent.retry == Retry::Transient));
+    }
+
+    #[test]
+    fn a_400_is_a_market_the_exchange_does_not_list_and_any_other_failure_is_not() {
+        let rig = Rig::new();
+        rig.http.fail("/exchangeInfo", Error::Status(400));
+        rig.http
+            .fail("api.binance.com/api/v3/depth", Error::Status(400));
+        rig.http
+            .fail("fapi.binance.com/fapi/v1/depth", Error::Status(400));
+        let binance = spot(&rig);
+        let unknown = DepthError::UnknownSymbol("NOPEUSDT".to_owned());
+        assert_eq!(Spot(&binance).tick_size("NOPEUSDT"), Err(unknown.clone()));
+        assert_eq!(
+            Spot(&binance).snapshot("NOPEUSDT").err(),
+            Some(unknown.clone())
+        );
+        assert_eq!(Futures(&binance).snapshot("NOPEUSDT").err(), Some(unknown));
+
+        let down = Rig::new();
+        down.http
+            .fail("api.binance.com/api/v3/depth", Error::Status(503));
+        assert_eq!(
+            Spot(&spot(&down)).snapshot("BTCUSDT").err(),
+            Some(DepthError::Http(Error::Status(503)))
+        );
+    }
+
+    #[test]
+    fn a_perpetuals_tick_size_is_in_the_futures_market_list() {
+        let rig = Rig::new();
+        rig.http.on(
+            "fapi.binance.com/fapi/v1/exchangeInfo",
+            r#"{"symbols":[{"symbol":"BTCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.10"}]}]}"#,
+        );
+        let binance = spot(&rig);
+        assert_eq!(Futures(&binance).tick_size("BTCUSDT"), Ok(price("0.1")));
+        assert_eq!(
+            Futures(&binance).tick_size("NEWUSDT"),
+            Err(DepthError::UnknownSymbol("NEWUSDT".to_owned())),
+            "a market the list lacks is unknown, and the list just downloaded is not asked again"
+        );
+        assert_eq!(rig.http.urls().len(), 1);
+
+        let down = Rig::new();
+        down.http
+            .fail("fapi.binance.com/fapi/v1/exchangeInfo", Error::Status(503));
+        assert_eq!(
+            Futures(&spot(&down)).tick_size("BTCUSDT"),
+            Err(DepthError::Parse("exchange info"))
+        );
     }
 }

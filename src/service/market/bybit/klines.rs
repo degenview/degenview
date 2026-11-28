@@ -95,7 +95,7 @@ fn parse_candles(body: &str, base: Timeframe) -> Result<Vec<Kline>, ProviderErro
     Ok(candles)
 }
 
-/// One kline of a push (`start`, `open`, …) is the same row as an object: see `live/bybit.rs`.
+/// One kline of a push (`start`, `open`, …) is the same row as an object: see `candle_stream.rs`.
 fn parse_row(row: &Value, base: Timeframe) -> Result<Kline, ProviderError> {
     let text = |index: usize| -> Result<&str, ProviderError> {
         row.get(index).and_then(Value::as_str).ok_or_else(|| {
