@@ -2,7 +2,8 @@
 //! and one market, and one market it does not know refuses its request, so each market is its own
 //! request. The socket is kept alive with protocol pings, which the server answers.
 
-use super::{Gate, interval, pair_id};
+use super::Gate;
+use super::klines::{interval, pair_id};
 use crate::model::market::bucket::next_bucket_start_ms;
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};

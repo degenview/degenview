@@ -1,7 +1,8 @@
 //! Alpaca's prices for a watchlist. `/v2/stocks/snapshots` answers every symbol asked for in one
 //! request, signed with the user's keys.
 
-use super::{Alpaca, BARS_URL, MARKET_STATUSES};
+use super::wire::MARKET_STATUSES;
+use super::{Alpaca, BARS_URL};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};

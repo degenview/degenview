@@ -1,6 +1,7 @@
 //! Kraken's prices for a watchlist. `/Ticker?pair=…` answers the pairs asked for in one request.
 
-use super::{BASE_URL, Kraken, result_of};
+use super::wire::result_of;
+use super::{BASE_URL, Kraken};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};

@@ -17,7 +17,7 @@ pub struct ProviderError {
 
 /// What a request asks about, which is what a provider's "unknown market" code is about: a code
 /// that says a market is unknown means so only to a request that named one. The envelope readers
-/// (`okx::data_rows`, `kraken::result_of`, `mexc::rows_of`) take it, as the statuses tables
+/// (`okx::wire::data_rows`, `kraken::wire::result_of`, `mexc::wire::rows_of`) take it, as the statuses tables
 /// ([`Statuses`]) are chosen by it, so a whole-list request never reads as `UnknownSymbol`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Asked {
@@ -202,7 +202,7 @@ mod tests {
         let ask = |code| {
             ProviderError::http_with(
                 DataSource::Gate,
-                gateio::MARKET_STATUSES,
+                gateio::wire::MARKET_STATUSES,
                 http::Error::Status(code),
             )
         };
@@ -218,7 +218,7 @@ mod tests {
         );
         let down = ProviderError::http_with(
             DataSource::Gate,
-            gateio::MARKET_STATUSES,
+            gateio::wire::MARKET_STATUSES,
             http::Error::Network("reset".to_owned()),
         );
         assert_eq!(
@@ -232,9 +232,12 @@ mod tests {
         let status = |statuses| {
             ProviderError::http_with(DataSource::Gate, statuses, http::Error::Status(400)).kind
         };
-        assert_eq!(status(gateio::MARKET_STATUSES), ErrorKind::UnknownSymbol);
         assert_eq!(
-            status(gateio::LIST_STATUSES),
+            status(gateio::wire::MARKET_STATUSES),
+            ErrorKind::UnknownSymbol
+        );
+        assert_eq!(
+            status(gateio::wire::LIST_STATUSES),
             ErrorKind::Transport(http::Error::Status(400))
         );
         assert_eq!(

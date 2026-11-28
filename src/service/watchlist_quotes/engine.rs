@@ -1529,7 +1529,7 @@ mod tests {
         let listing = Listing::from(source);
         let failure = ProviderError::http_with(
             listing,
-            crate::service::market::mexc::LIST_STATUSES,
+            crate::service::market::mexc::wire::LIST_STATUSES,
             http::Error::Status(400),
         );
         *provider.failure.lock().unwrap() = Some(failure.clone());

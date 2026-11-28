@@ -4,7 +4,8 @@
 //! subscribe request so that a market it does not list refuses only itself. The socket is kept
 //! alive with `{"method":"PING"}`.
 
-use super::{Mexc, socket_interval, symbol_id};
+use super::Mexc;
+use super::klines::{socket_interval, symbol_id};
 use crate::model::market::bucket::next_bucket_start_ms;
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};

@@ -1,7 +1,8 @@
 //! Coinbase's prices for a watchlist. It has no multi-product price call: `/products/{id}/stats` is
 //! one small request per product.
 
-use super::{BASE_URL, Coinbase, PRODUCT_STATUSES, product_id};
+use super::klines::product_id;
+use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};

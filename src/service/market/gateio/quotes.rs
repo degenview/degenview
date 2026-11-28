@@ -1,7 +1,8 @@
 //! Gate.io's prices for a watchlist. `/spot/tickers` answers every spot market in one request,
 //! whatever it is asked, and the requested ones are kept.
 
-use super::{BASE_URL, Gate, LIST_STATUSES};
+use super::wire::LIST_STATUSES;
+use super::{BASE_URL, Gate};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};

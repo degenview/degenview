@@ -6,7 +6,7 @@
    volume support, line/candle mode.
 2. Give the venue one directory, `service/market/<venue>/`: `mod.rs` holds the value, its
    `Venue` impl and its `static INFO`, and each concern it has is a file named for it: `klines`,
-   `catalog` (its market list), `quotes`, `candle_stream`, `quote_stream`, `depth`,
+   `catalog` (its market list and the search over it; `search` where the venue searches remotely), `quotes`, `candle_stream`, `quote_stream`, `depth`,
    `liquidations`, `taker_flow`, `wire` for an envelope or a shape shared by two of them. Nothing
    is left outside the directory (not in `service::watchlist_quotes`, `depth`, `liquidation`,
    `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
@@ -56,7 +56,7 @@
    keyless 401/403 as `MissingKey` and a keyed one as `Unauthorized` or `NotInPlan`; a 403 that is
    a country or an address banned for asking too often is `Blocked`. A body's own envelope (Bybit
    `retCode`, Kraken `error`, OKX `code`, MEXC `code`) is read in one function of the venue
-   (`bybit::result_of`, `kraken::result_of`, `okx::data_rows`, `mexc::rows_of`) into `RateLimited`,
+   (`bybit::wire::result_of`, `kraken::wire::result_of`, `okx::wire::data_rows`, `mexc::wire::rows_of`) into `RateLimited`,
    `UnknownSymbol` or `Refused` (with the provider's message when it gave one); what it cannot read
    is `Malformed`. An envelope code means what the request asked, like a status: the readers that
    know an "unknown market" code (Kraken `EQuery:`, OKX `51001`, MEXC `-1121`) take

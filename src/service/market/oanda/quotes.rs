@@ -4,7 +4,8 @@
 //! background (`Outcome::background`), so one slow candle request cannot stall the quote round for
 //! every provider.
 
-use super::{Api, MARKET_STATUSES, Oanda, api_request};
+use super::Oanda;
+use super::wire::{Api, MARKET_STATUSES, api_request};
 use crate::lock::lock;
 use crate::model::DataSource;
 use crate::model::exchange::Market;

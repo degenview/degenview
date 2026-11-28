@@ -1,0 +1,83 @@
+//! CoinGecko's search: the coins that match a query.
+
+use super::{BASE_URL, CoinGecko};
+use crate::model::DataSource;
+use crate::service::market::ports::http::Request;
+use crate::service::market::ports::http::Retry;
+use crate::service::market::venue::search::SymbolSearch;
+use crate::service::net::url::encode_component;
+use crate::service::{ProviderError, SearchResult};
+use serde_json::Value;
+
+impl SymbolSearch for CoinGecko {
+    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+        let q = query.trim().to_lowercase();
+        if q.is_empty() {
+            return Ok(Vec::new());
+        }
+        let url = search_url(&q);
+        let body = self.http.fetch(
+            DataSource::CoinGecko,
+            &Request::get(&url).retry(Retry::Never),
+        )?;
+        let value: Value = serde_json::from_str(&body)
+            .map_err(|error| ProviderError::malformed(DataSource::CoinGecko, error))?;
+        let mut results = Vec::new();
+        for coin in value
+            .get("coins")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+        {
+            let (Some(id), Some(symbol)) = (
+                coin.get("id").and_then(Value::as_str),
+                coin.get("symbol").and_then(Value::as_str),
+            ) else {
+                continue;
+            };
+            results.push(
+                SearchResult::new(DataSource::CoinGecko, symbol.to_uppercase(), id)
+                    .named(coin.get("name").and_then(Value::as_str), None),
+            );
+        }
+        Ok(results.into_iter().take(20).collect())
+    }
+}
+
+/// The search address for an already trimmed, lower-cased query.
+fn search_url(query: &str) -> String {
+    format!("{BASE_URL}/search?query={}", encode_component(query))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::service::market::ports::fakes::Rig;
+
+    fn venue(rig: &Rig) -> CoinGecko {
+        CoinGecko::new(&rig.context())
+    }
+
+    #[test]
+    fn search_is_one_unpaced_request_and_names_the_coin() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/search?query=bitcoin",
+            r#"{"coins":[{"id":"bitcoin","symbol":"btc","name":"Bitcoin"}]}"#,
+        );
+        let found = venue(&rig).search_tickers(" Bitcoin ").expect("hits");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].symbol, "BTC");
+        assert_eq!(found[0].full_symbol, "bitcoin");
+        assert_eq!(found[0].names.base.as_deref(), Some("Bitcoin"));
+        assert_eq!(rig.http.sent()[0].pace, None);
+    }
+
+    #[test]
+    fn a_query_outside_ascii_is_escaped_in_the_search_address() {
+        assert_eq!(
+            search_url("比特币 & co"),
+            format!("{BASE_URL}/search?query=%E6%AF%94%E7%89%B9%E5%B8%81%20%26%20co")
+        );
+    }
+}

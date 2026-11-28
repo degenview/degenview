@@ -11,12 +11,11 @@ use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::fakes::Rig;
 use crate::service::market::ports::http::Pace;
 use crate::service::market::venues::Venues;
-use std::time::Duration;
-
 use DataSource::{
     Alpaca, Binance, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate, Kalshi, Kraken,
     Mexc, Oanda, Okx, Polymarket,
 };
+use std::time::Duration;
 
 fn venues() -> Venues {
     Venues::new(&Rig::new().context())

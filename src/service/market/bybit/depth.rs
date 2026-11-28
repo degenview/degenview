@@ -163,7 +163,6 @@ impl DepthSource for Bybit {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     use crate::service::market::ports::fakes::FakeHttp;
     use crate::service::market::ports::http::Error;
 

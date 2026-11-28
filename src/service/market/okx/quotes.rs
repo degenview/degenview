@@ -1,7 +1,8 @@
 //! OKX's prices for a watchlist. `/market/tickers?instType=SPOT` answers every spot market in one
 //! request, and the requested ones are kept.
 
-use super::{BASE_URL, Okx, data_rows};
+use super::wire::data_rows;
+use super::{BASE_URL, Okx};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};

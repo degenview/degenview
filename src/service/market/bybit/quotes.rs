@@ -1,7 +1,8 @@
 //! Bybit's prices for a watchlist. `/market/tickers?category=spot` answers every spot market in
 //! one request, and the requested ones are kept.
 
-use super::{BASE_URL, Bybit, STATUSES, result_of};
+use super::wire::{STATUSES, result_of};
+use super::{BASE_URL, Bybit};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
