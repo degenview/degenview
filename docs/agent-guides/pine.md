@@ -87,9 +87,10 @@
     parameter of its name) is an `=` declaration, the body reads that variable;
     `scopes::resolve` binds it so and lists the loop's slot as `unread`, which the rename turns
     into `_`. The single form and the counting loop always read their own variable. A `for ... in`
-    name cannot be assigned (`PINE3075`, CE10174). Not copied: TradingView also refuses
-    `name[1]` on one (CE10070), and its checker, unlike its runtime, takes a shadowing pair name
-    for the loop's own.
+    name cannot be assigned (`PINE3075`, CE10174). The type checker gives a shadowing pair name the
+    outer variable's type, which is what runs. Not copied: TradingView refuses a use that does not
+    type-check for both the loop's type and the variable's (we check the variable's), and `name[1]`
+    on a `for ... in` name (CE10070).
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**
     `call_binding::is_declared_call` says which, mirroring the chain's order: a builtin
     (`is_builtin_call`: `route_of`, plus the by-value names in `is_by_value`: `request.*`, `log.*`,

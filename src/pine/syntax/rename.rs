@@ -150,7 +150,7 @@ pub fn plan(
         }
     }
     // A pair loop's name that means an outer variable: what the loop puts there is read by nothing.
-    for slot in bindings.unread() {
+    for (slot, _) in bindings.unread() {
         renames.names.insert(*slot, "_".to_owned());
     }
     if !renames.uses.is_empty() {

@@ -1403,6 +1403,48 @@ fn a_global_wins_over_a_parameter_for_a_pair_loop_name() {
 }
 
 #[test]
+fn a_pair_loop_name_reads_the_outer_variable_whatever_type_the_loop_holds() {
+    // TradingView: "G;G;", "5;5;", "2.5;2.5;" and "true;".
+    let session = run(
+        "name = \"G\"\na = \"\"\nfor [i, name] in array.from(1.0, 2.0)\n    a += str.tostring(name) + \";\"\n\
+         v = 5.0\nb = \"\"\nfor [i, v] in array.from(\"x\", \"y\")\n    b += str.tostring(v) + \";\"\n\
+         g = 2.5\nc = \"\"\nfor [i, g] in array.from(1, 2)\n    c += str.tostring(g) + \";\"\n\
+         flag = true\nd = \"\"\nfor [i, flag] in array.from(7.0)\n    d += str.tostring(flag) + \";\"",
+        2,
+    );
+    for (name, text) in [("a", "G;G;"), ("c", "2.5;2.5;"), ("d", "true;")] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+    assert_eq!(value(&session, "b"), RuntimeValue::String("5;5;".into()));
+}
+
+#[test]
+fn a_pair_loop_name_is_type_checked_as_the_variable_it_reads() {
+    // TradingView refuses these at compile time: the name is the outer variable, whose type cannot
+    // do what the loop's element type could.
+    for body in [
+        "name = \"G\"\nx = 100.0\nfor [i, name] in array.from(1.0)\n    x += name * 2",
+        "name = \"G\"\ns = 0.0\nfor [i, name] in array.from(1.0)\n    s += name",
+        "f() =>\n    label = \"G\"\n    s = 0.0\n    for [i, label] in array.from(1.0)\n        s := s - label\n    s\nplot(f())",
+        "p = \"G\"\nf(float p) =>\n    s = 0.0\n    for [i, p] in array.from(1.0)\n        s := s - p\n    s\nplot(f(1.0))",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}\n");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(!program.is_valid(), "{body}");
+    }
+    // The outer variable's own members are there.
+    let session = run(
+        "lv = array.from(9.0, 8.0, 7.0)\nc = 0\nfor [i, lv] in array.from(1.0)\n    c += lv.size()",
+        2,
+    );
+    assert_eq!(value(&session, "c"), RuntimeValue::Int(3));
+}
+
+#[test]
 fn a_for_in_variable_cannot_be_assigned() {
     // TradingView: CE10174 "Variable cannot be mutable".
     for body in [

@@ -108,7 +108,7 @@ pub struct Bindings<'a> {
     names: HashMap<Slot, Binding<'a>>,
     locals: Vec<LocalInfo<'a>>,
     globals: HashSet<&'a str>,
-    unread: Vec<Slot>,
+    unread: Vec<(Slot, Binding<'a>)>,
 }
 
 impl<'a> Bindings<'a> {
@@ -122,9 +122,9 @@ impl<'a> Bindings<'a> {
         self.uses.iter().map(|(span, binding)| (*span, *binding))
     }
 
-    /// The slots of `for [x, y] in` whose name means an outer variable in the loop: nothing reads
-    /// what the loop puts there.
-    pub fn unread(&self) -> &[Slot] {
+    /// The slots of `for [x, y] in` whose name means an outer variable in the loop, with that
+    /// variable: nothing reads what the loop puts there.
+    pub fn unread(&self) -> &[(Slot, Binding<'a>)] {
         &self.unread
     }
 
@@ -434,7 +434,7 @@ impl<'a> Resolver<'a> {
                 {
                     match outer {
                         Some(variable) => {
-                            self.bindings.unread.push((site, slot));
+                            self.bindings.unread.push(((site, slot), variable));
                             self.show(name, variable);
                         }
                         None => {

@@ -11,6 +11,7 @@ use crate::pine::syntax::ast::{
     Argument, AssignmentOperator, BinaryOperator, DeclarationMode, Expression, FunctionKind,
     Literal, Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
 };
+use crate::pine::syntax::scopes;
 use crate::pine::syntax::traversal::assigned_names;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange, ValueType};
 
@@ -70,6 +71,11 @@ type Scope = HashMap<String, Inferred>;
 pub struct TypeChecker {
     diagnostics: Vec<Diagnostic>,
     reassigned: HashSet<String>,
+    /// The names of `for [x, y] in` that mean an outer variable in the loop (`scopes::resolve`),
+    /// by the loop's slot: whether that variable is a global.
+    outer_reads: HashMap<scopes::Slot, bool>,
+    /// What the function being checked saw before its parameters were added.
+    function_globals: Scope,
     types: Types,
     enums: HashSet<String>,
     /// The fields of each user type the script declares, in order.
@@ -126,6 +132,12 @@ impl TypeChecker {
         let mut checker = Self {
             diagnostics: Vec::new(),
             reassigned: assigned_names(statements),
+            outer_reads: scopes::resolve(statements)
+                .unread()
+                .iter()
+                .map(|(slot, variable)| (*slot, matches!(variable, scopes::Binding::Global(_))))
+                .collect(),
+            function_globals: Scope::new(),
             types: Types::default(),
             enums,
             udts,
@@ -262,10 +274,26 @@ impl TypeChecker {
                     };
                     let mut inner = scope.clone();
                     let series = Some(Qualifier::Series);
-                    if let Some(index) = index {
-                        inner.insert(index.clone(), self.inferred_of(&first, series));
+                    let names = [(index.as_ref(), first), (Some(value), element)];
+                    for (slot, (name, ty)) in names.into_iter().enumerate() {
+                        let Some(name) = name else {
+                            continue;
+                        };
+                        match self.outer_reads.get(&(range.start.offset, slot)) {
+                            // The body reads the outer variable, so the name has its type. A
+                            // global wins over a parameter of its name.
+                            Some(true) => {
+                                if let Some(global) = self.function_globals.get(name) {
+                                    inner.insert(name.clone(), *global);
+                                }
+                            }
+                            Some(false) => {}
+                            None => {
+                                let value = self.inferred_of(&ty, series);
+                                inner.insert(name.clone(), value);
+                            }
+                        }
                     }
-                    inner.insert(value.clone(), self.inferred_of(&element, series));
                     self.check_statements(body, &mut inner);
                 }
                 Statement::WhileLoop {
@@ -333,6 +361,7 @@ impl TypeChecker {
                     range,
                     ..
                 } => {
+                    self.function_globals.clone_from(scope);
                     let mut inner = scope.clone();
                     for parameter in parameters {
                         if let Some(default) = &parameter.default_value {
