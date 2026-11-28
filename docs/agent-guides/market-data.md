@@ -316,8 +316,9 @@ watchlists.
   is its UTC start plus the offset the provider stamps its bars with (New York midnight for days and
   months), so a window that began at the first of those bars keeps its first bucket; an answer that is
   only a fragment of one bucket is empty.
-- **Older history** (`service::pages_back`, from the venue's `Candles::serves_ranges` and `DataSource::history_outlasts_a_page`): Binance, Coinbase, OKX, Bybit, Gate.io (to its 8,900-candle reach), MEXC and Alpaca page back at
-  any length. GeckoTerminal's free API reaches back 180 days, so it pages (one page of base candles,
+- **Older history** (`service::pages_back`, from the venue's `Candles::serves_ranges` and `DataSource::history_outlasts_a_page`): Binance, Coinbase, OKX, Bybit, Gate.io (to its 8,900-candle reach), MEXC, Alpaca and Oanda page back at
+  any length. Kraken pages back once: its OHLC answers the newest 720 candles whatever is asked, so the first
+  older page holds what the chart's first 500 left over and a second is empty. GeckoTerminal's free API reaches back 180 days, so it pages (one page of base candles,
   folded) only while a page of the base candle (1,000 of them) is shorter than that: bases up to 4h
   (1h, 3h and 4h charts yes; 12h, 1D, 1W and 1M, whose first fetch already reaches the cap, no). A
   401 on `before_timestamp` is the end of history.
