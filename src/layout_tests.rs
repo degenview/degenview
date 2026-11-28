@@ -762,6 +762,93 @@ fn venues_reach_the_world_only_through_their_ports() {
     );
 }
 
+/// The app's engines that run on the venues: the quote engine, the depth, liquidation and
+/// taker-flow feeds, and the lease and thread runner they share. They ask the venues; a venue
+/// defines what it gives them (the capability traits and the types those mention, in
+/// `service::market::venue`) and never names one, so the engines can change and the venues move out
+/// of the app with them untouched.
+const ENGINES_ABOVE_THE_VENUES: &[&[&str]] = &[
+    &["crate", "service", "depth"],
+    &["crate", "service", "liquidation"],
+    &["crate", "service", "stream"],
+    &["crate", "service", "taker_flow"],
+    &["crate", "service", "watchlist_quotes"],
+];
+
+/// The engines `source` names, as the path of their module (`a::b::c`), however it is written (a
+/// `use`, a group, an alias, a relative path or the path in the code).
+fn engines_named(source: &str, module: &[String]) -> BTreeSet<String> {
+    named_paths(source, module)
+        .into_iter()
+        .filter_map(|path| {
+            ENGINES_ABOVE_THE_VENUES
+                .iter()
+                .find(|engine| {
+                    path.len() >= engine.len()
+                        && engine
+                            .iter()
+                            .zip(&path)
+                            .all(|(wanted, segment)| wanted == segment)
+                })
+                .map(|engine| engine.join("::"))
+        })
+        .collect()
+}
+
+#[test]
+fn venues_do_not_import_the_engines_built_on_them() {
+    let mut offenders = Vec::new();
+    for (file, text) in module_sources("service/market") {
+        for engine in engines_named(&production_code(&text), &module_of(&file)) {
+            offenders.push(format!(
+                "{file} names `{engine}`: the venue defines what the engine asks of it"
+            ));
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "an engine depends on the venues, never the other way round \
+         (docs/agent-guides/market-data.md):\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
+fn an_engine_is_found_through_braces_aliases_and_relative_names() {
+    let found = |source: &str| {
+        engines_named(source, &module_of("service/market/bybit/quotes.rs"))
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        found("use crate::service::watchlist_quotes::provider::bybit_ticker;"),
+        ["crate::service::watchlist_quotes"]
+    );
+    assert_eq!(
+        found("use crate::service::{depth::DepthVenue, stream::Worker};"),
+        ["crate::service::depth", "crate::service::stream"]
+    );
+    assert_eq!(
+        found("use crate::service::taker_flow as flow;\nfn f() { flow::trade_socket(); }"),
+        ["crate::service::taker_flow"]
+    );
+    assert_eq!(
+        found("fn f() { super::super::super::liquidation::LiquidationFeed::start(); }"),
+        ["crate::service::liquidation"],
+        "this file is in `market::bybit`, so three `super`s reach `service`"
+    );
+    // The venues' own modules that read alike are no engine.
+    assert!(
+        found(
+            "use super::depth::Book;\n\
+             use crate::service::market::venue::depth::DepthVenue;\n\
+             use crate::service::market::venue::streams::CandleStream;\n\
+             use crate::service::net::ws::Session;"
+        )
+        .is_empty()
+    );
+}
+
 #[test]
 fn the_detection_follows_a_path_through_braces_aliases_and_relative_names() {
     let found = |source: &str| ported_globals_named(source, &module_of("service/market/okx.rs"));

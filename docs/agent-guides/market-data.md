@@ -4,15 +4,29 @@
 
 1. `model::market::source::DataSource` metadata: display name, watchlist slug, prediction-market flag,
    volume support, line/candle mode.
-2. Implement the venue's capabilities (`service::market::venue`: `CandleSource` and `SymbolSearch`
-   always; `CandleRange`, `QuoteSource`, `CandleStream`, `QuoteStream`, `Trending`, `NamedAssets` and
-   the exchange sockets `DepthSource`, `LiquidationStream`, `TakerFlowStream` only where the venue
-   has them) on a value built with its ports: `new(&MarketContext)` keeps
+2. Give the venue one directory, `service/market/<venue>/`: `mod.rs` holds the value, its
+   `Venue` impl and its `static INFO`, and each concern it has is a file named for it: `klines`,
+   `catalog` (its market list), `quotes`, `candle_stream`, `quote_stream`, `depth`,
+   `liquidations`, `taker_flow`, `wire` for an envelope or a shape shared by two of them. Nothing
+   is left outside the directory (not in `service::watchlist_quotes`, `depth`, `liquidation`,
+   `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
+   Implement the venue's capabilities (`service::market::venue`: `CandleSource` and `SymbolSearch`
+   always; `CandleRange`, `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
+   `NamedAssets` and the exchange sockets `DepthSource`, `LiquidationStream`, `TakerFlowStream` only
+   where the venue has them) on a value built with its ports: `new(&MarketContext)` keeps
    the ones it uses (`Http` for every request, `Clock` for the time it plans by, `Credentials` for
    a key, `CacheStore` for a `Catalog`'s lookups; `service::market::ports`) and nothing under
    `service::market` names a global (`service::net::http`, `ureq`, `crate::clock`, `SystemTime`,
    `service::keychain`, `cache::lookup`, `service::for_source`: `layout_tests.rs` fails for it,
-   whatever the `use` or alias). The ports have their own `http::Error`, `http::Retry` and
+   whatever the `use` or alias). The sockets (`service::net::ws::Session`, a `Keepalive`) are
+   no port: a venue only says what to connect to, subscribe and read, and the app's feeds
+   (`service::stream`, `watchlist_quotes`, `live`) run the connection with backoff, so a venue
+   never opens one. The same rule keeps the engines out of the venues: nothing under
+   `service::market` names `service::watchlist_quotes`, `depth`, `liquidation`, `taker_flow` or `stream`
+   (`layout_tests.rs`). What an engine asks of a venue (a `DepthVenue`, the types of a
+   `QuoteSource`, a `StreamTick`, the flag that says a feed was shut down) is defined with the
+   capability in `service::market::venue`, and a look-up a socket needs before it can start waits on
+   `service::net::retry::until_shutdown`. The ports have their own `http::Error`, `http::Retry` and
    `cache::Cached`; import those, never the transport's. A request is
    `Request::get(url)` and, where the venue needs it, `.headers(..)`, `.retry(Retry::Never)`,
    `.max_body_bytes(..)`, `.paced(Pace::..)` (a host's own schedule) or `.statuses(..)` (what its
@@ -48,9 +62,13 @@
    know an "unknown market" code (Kraken `EQuery:`, OKX `51001`, MEXC `-1121`) take
    `error::Asked::{Markets, List}` and read it as `UnknownSymbol` only for a request that named
    markets; for the market list or a whole ticker it is the venue's `Refused`, which backs the
-   source off instead of making the watchlist bisect a list that names no market. The watchlist's
-   quote requests use the same tables and envelope readers (`watchlist_quotes::provider::quote_statuses`
-   picks the table of each quote request). A service
+   source off instead of making the watchlist bisect a list that names no market. A venue's
+   quote requests use the same tables and envelope readers (its `quotes` file picks the table of
+   each, as Binance does for a futures ticker asked for by name or as a whole list), through
+   `http.fetch` with `Retry::Never`, since the engine owns the backoff. A quote that wants a look-up
+   of its own after the round (Oanda's price a day ago) hands it back as `Outcome::background`, which
+   `watchlist_quotes::provider::LiveProvider` runs on the venue's lane; a venue never touches
+   `service::work_queue`. A service
    that answers in a venue's place (GeckoTerminal draws DEXScreener pools' candles) is named by
    `ProviderError::through`, so the message blames the one that failed.
 3. Implement `service::market::venue::Venue` for it: a `static INFO: VenueInfo` (its id, which of
@@ -59,7 +77,7 @@
    else lists it. Then add the venue to `service::market::venues::Venues` (its field and its arm of
    `venue`), which `service::for_source` answers from. What the app lists about its venues is read
    from the venues, never written beside them: the sources that stream candles
-   (`service::candle_stream_listings`) or prices (`quote_stream`), `supports_trending`, how many
+   (`service::candle_stream_listings`) or prices (`quote_stream`), the pool network of a DEX pair (`pool_chains`), `supports_trending`, how many
    markets a quote request carries (`QuoteSource::batch_size`), how long candles are cached
    (`cache::policy`), which lane a request runs on (`work_queue`) and which sources a chart asks
    for less often (`service::is_paced`). `service::fetch_klines_range` answers
@@ -348,8 +366,8 @@ watchlists.
 - `service::cache::fetch`: a failed tail refresh falls back to the whole fetch, except a rate limit,
   which is returned.
 - Visible watchlists share one ticker socket per source whose venue has a `QuoteStream` (Coinbase: last
-  trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. `watchlist_quotes::quote_stream` holds one
-  module per protocol; the engine keeps per-source products, and REST fills a product the socket has
+  trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. Each venue's `quote_stream.rs` holds its
+  protocol and `watchlist_quotes::quote_stream` the one socket the engine opens on it; the engine keeps per-source products, and REST fills a product the socket has
   not answered. A new socket is a `Session` plus a parser, never another copy of the connect/read/backoff loop.
 
 ## Watchlists

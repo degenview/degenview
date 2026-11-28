@@ -19,7 +19,8 @@ numbers undercount a busy moment (below).
 | --- | --- |
 | `Exchange`, `Market` and `Venue`: which exchange and market a feed is about, shared by all three modes | `model/exchange/mod.rs` |
 | `Liquidation`, `Side`, `MinSize`, the rolling `Tape` and its `Snapshot` (totals, rows) | `model/liquidation/mod.rs` (pure; tests in `tests.rs`) |
-| The sockets and the lease | `service/liquidation/mod.rs`; one module per exchange (`binance.rs`, `bybit.rs`: session and parser) |
+| The sockets | `service/market/<exchange>/liquidations.rs` (session and parser; `Venue::liquidations`) |
+| The lease and the feed | `service/liquidation/mod.rs` (`LiquidationFeed`), on `service/stream` |
 | Owning the feed, the per-frame snapshot cache | `host/liquidation/mod.rs` (`LiquidationHost`, one for the app, in `WindowEnv`) |
 | The panel | `ui/market_flow/mod.rs` (`show`, `usd`); one file per mode body (`flow.rs`, `book/`) |
 | The tab's side of it, docking | `workspace/market_flow.rs`; the button is in `ui/workspace/toolbar.rs` |
@@ -61,7 +62,7 @@ numbers undercount a busy moment (below).
 
 ## Taker flow
 
-`model/taker_flow` (pure), `service/taker_flow` (`binance.rs`, `bybit.rs`), `host/taker_flow`
+`model/taker_flow` (pure), `service/taker_flow` (the feed; each exchange's trade socket is `service/market/<exchange>/taker_flow.rs`), `host/taker_flow`
 (`TakerFlowHost`), the body in `ui/market_flow/flow.rs`. The asset is the focused chart's:
 `taker_flow::asset_of(source, symbol)` is its base (Kraken's `XBT` is `BTC`), for the crypto
 exchanges only (a one-letter asset such as `S` counts: Binance's and Bybit's `SUSDT` are split on
@@ -112,21 +113,25 @@ To add an exchange (OKX, say), for the order book:
 - `model/depth/sync/<x>.rs` and its export in `sync/mod.rs`, only if its update protocol is not one
   of the two there (a diff stream with ids, or snapshot and deltas); otherwise reuse that `BookSync`.
 - A variant of `model::exchange::Exchange`, with its `name`.
-- `service/depth/<x>.rs`, a `DepthVenue` (session, tick size, `book_sync`, REST snapshot if needed,
-  parser), and its `DepthSource` on the exchange's venue (`Venue::depth`).
+- `service/market/<x>/depth.rs`, a `DepthVenue` (session, tick size, `book_sync`, REST snapshot if
+  needed, parser, its look-ups through the venue's `Http` port), and its `DepthSource` on the
+  exchange's venue (`Venue::depth`). The traits are `service::market::venue::depth`; the feed in
+  `service/depth` depends on them, never the other way round.
 - The `DataSource` that charts use for it, in `market_of` (`model/depth/market.rs`).
 
 The new variant says which `DataSource` it is (`Exchange::source`, `Exchange::of`), and `Venue::ALL`
 (which sizes the taker flow table) lists every market of it. Taker flow and liquidations are found
-through the exchange's venue (`Venue::taker_flow`, `Venue::liquidations`): a module per exchange in
-`service/taker_flow/` and `service/liquidation/`, implementing `TakerFlowStream` and
-`LiquidationStream` for the venue; an exchange without them is simply left out of those feeds.
+through the exchange's venue (`Venue::taker_flow`, `Venue::liquidations`): `taker_flow.rs` and
+`liquidations.rs` in the exchange's directory under `service/market/`, implementing `TakerFlowStream`
+and `LiquidationStream` for the venue; an exchange without them is simply left out of those feeds. A
+liquidation stream that must look up its markets first (Bybit's busiest) retries on
+`service::net::retry::until_shutdown` with the flag it is given, so it stops when the feed does.
 Nothing else shared is edited.
 
 | Layer | What it holds |
 | --- | --- |
 | `model/depth/` (pure) | `Price` (an exact `i64` of 1e-8, parsed from the exchange's decimal text, so no float keys), `Book`, `Tape` (the latest 300 trades; traded volume by price, the 2,000 prices nearest the market), `PullStack`, `group` (row sizes, private), `View` (row size, centre and `rows`, how many the panel has room for), `Ladder` (the rows) and `TapeView` (the trades) inside a `DepthSnapshot { link, tick, ladder, tape }`, `Event`. `Side::of_taker` and `Side::row_of` are the one statement of where a trade and a resting order fold. `DepthRecord` is the single door and the only owner of the `Book`: `apply(event, now)`, `link(up)`, `needs_snapshot()`, `snapshot(view, now) -> DepthSnapshot`, `revision()`. A `BookSync` per exchange protocol (`sync/binance.rs`, `sync/bybit.rs`) only judges each update (`Verdict`: replace, apply, stale, gap); the record acts on it. Which exchange a market is on is `model::exchange` |
-| `service/depth/` | `DepthFeed` (one `Stream` thread per market) only routes: tick size, then the socket, then events into the record. `new_record(market)` makes the record, with the venue's `BookSync` (`for_venue(..).book_sync()`). What differs is behind the `DepthVenue` trait (`session`, `tick_size`, `book_sync`, `snapshot`, `parse`) in `binance.rs` and `bybit.rs`, picked through `Venue::depth` by `venue::for_venue`; `snapshot` is fetched only while the record `needs_snapshot()`, and a venue whose socket sends its own answers `DepthError::Unsupported` and is never asked; `DepthError` (`Http`, `Parse`, `UnknownSymbol`, `Unsupported`) is the look-ups' error; `levels.rs` is the book side shape both send |
+| `service/depth/` | `DepthFeed` (one `Stream` thread per market) only routes: tick size, then the socket, then events into the record. `new_record(market)` makes the record, with the venue's `BookSync` (`for_venue(..).book_sync()`). What differs is behind the `DepthVenue` trait (`session`, `tick_size`, `book_sync`, `snapshot`, `parse`; `service::market::venue::depth`, implemented in each exchange's `depth.rs`), picked through `Venue::depth` by `for_venue`; `snapshot` is fetched only while the record `needs_snapshot()`, and a venue whose socket sends its own answers `DepthError::Unsupported` and is never asked; `DepthError` (`Http`, `Parse`, `UnknownSymbol`, `Unsupported`) is the look-ups' error; `parse_levels` is the book side shape both send |
 | `host/depth/` | `DepthHost::watch(ctx, market, view) -> Arc<DepthSnapshot>`: lifetimes and caching only, on `host::lease_map`; it knows no sync rules (the record comes from `new_record`) |
 | `ui/market_flow/book/` | Draws a `DepthSnapshot` (`ladder.rs`, `tape.rs`, `toolbar.rs`; the viewer's choices in `state.rs`). It never sees a `Book`, a socket or an exchange beyond its name |
 
@@ -203,7 +208,7 @@ The footnote says what a size is: the base coin, price × size taken as dollars 
 
 - **OKX.** Its `liquidation-orders` channel reports contracts, so a dollar value needs each
   instrument's contract value from the instruments endpoint, and its docs page could not be read
-  to confirm the fields. Add it as `service/liquidation/okx.rs` plus an `Exchange::Okx` once
+  to confirm the fields. Add it as `service/market/okx/liquidations.rs` plus an `Exchange::Okx` once
   checked against the live socket (`live_exchanges_announce_liquidations` is the template).
 - Liquidations on the chart, a per-asset filter, Bybit inverse, and an MCP tool.
 - Taker flow for the quote currencies other than USDT, for OKX, and for the whole market (the
