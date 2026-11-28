@@ -260,25 +260,59 @@ fn identifier(text: &str) -> String {
         .collect()
 }
 
-/// The source before its inline test module (tests import fixtures from anywhere), with comment
-/// lines left out (doc links name other layers without depending on them).
+/// The source without its `#[cfg(test)]` items (a test module, inline or declared with `mod
+/// tests;`, or a helper only tests use), and with comment lines left out (doc links name other
+/// layers without depending on them). Tests import fixtures from anywhere; what follows a test
+/// item is still production code.
 fn production_code(source: &str) -> String {
-    let mut end = source.len();
-    let mut from = 0;
-    while let Some(at) = source[from..].find("#[cfg(test)]") {
-        let attribute = from + at;
-        let after = source[attribute + "#[cfg(test)]".len()..].trim_start();
-        if after.starts_with("mod ") || after.starts_with("pub(crate) mod ") {
-            end = attribute;
-            break;
+    let chars: Vec<char> = source.chars().collect();
+    let lexed = lex(source);
+    let is = |at: usize, token: Token| lexed.get(at).is_some_and(|(found, _)| *found == token);
+    let name = |text: &str| Token::Name(text.to_owned());
+    let mut kept = String::new();
+    let mut copied = 0;
+    let mut at = 0;
+    while at < lexed.len() {
+        let is_cfg_test = is(at, Token::Punct('#'))
+            && is(at + 1, Token::Punct('['))
+            && is(at + 2, name("cfg"))
+            && is(at + 3, Token::Punct('('))
+            && is(at + 4, name("test"))
+            && is(at + 5, Token::Punct(')'))
+            && is(at + 6, Token::Punct(']'));
+        if !is_cfg_test {
+            at += 1;
+            continue;
         }
-        from = attribute + 1;
+        let end = end_of_item(&lexed, at + 7);
+        let from = lexed[at].1;
+        kept.extend(&chars[copied..from]);
+        copied = lexed.get(end).map_or(chars.len(), |(_, start)| *start);
+        at = end;
     }
-    source[..end]
-        .lines()
+    kept.extend(&chars[copied..]);
+    kept.lines()
         .filter(|line| !line.trim_start().starts_with("//"))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The index of the first token after the item that starts at `from` (past its attributes): at the
+/// `;` outside every bracket (`mod tests;`, `use a::b;`), or at the `}` that closes its body (or the
+/// one that closes what holds it, for a field).
+fn end_of_item(lexed: &[(Token, usize)], from: usize) -> usize {
+    let mut depth = 0usize;
+    for (at, (token, _)) in lexed.iter().enumerate().skip(from) {
+        match token {
+            Token::Punct('{' | '(' | '[') => depth += 1,
+            Token::Punct(';') if depth == 0 => return at + 1,
+            Token::Punct('}') if depth == 0 => return at,
+            Token::Punct('}') if depth == 1 => return at + 1,
+            Token::Punct('}' | ')' | ']') => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    lexed.len()
 }
 
 #[test]
@@ -433,6 +467,11 @@ enum Token {
 /// The tokens of `source`, with comments dropped and the inside of every string and character
 /// literal left out (a path in a message or a doc is no dependency).
 fn tokens(source: &str) -> Vec<Token> {
+    lex(source).into_iter().map(|(token, _)| token).collect()
+}
+
+/// The tokens of `source` as [`tokens`] reads them, each with the index of its first character.
+fn lex(source: &str) -> Vec<(Token, usize)> {
     let chars: Vec<char> = source.chars().collect();
     let mut found = Vec::new();
     let mut at = 0;
@@ -488,20 +527,21 @@ fn tokens(source: &str) -> Vec<Token> {
                 at += literal.unwrap_or(1);
             }
             ':' if next == Some(':') => {
-                found.push(Token::PathSep);
+                found.push((Token::PathSep, at));
                 at += 2;
             }
             c if c.is_alphabetic() || c == '_' => {
+                let start = at;
                 let mut name = String::new();
                 while at < chars.len() && (chars[at].is_alphanumeric() || chars[at] == '_') {
                     name.push(chars[at]);
                     at += 1;
                 }
-                found.push(Token::Name(name));
+                found.push((Token::Name(name), start));
             }
             c if c.is_whitespace() => at += 1,
             c => {
-                found.push(Token::Punct(c));
+                found.push((Token::Punct(c), at));
                 at += 1;
             }
         }
@@ -776,23 +816,23 @@ const ENGINES_ABOVE_THE_VENUES: &[&[&str]] = &[
 ];
 
 /// The engines `source` names, as the path of their module (`a::b::c`), however it is written (a
-/// `use`, a group, an alias, a relative path or the path in the code).
+/// `use`, a group, an alias, a relative path or the path in the code). A glob import of a module
+/// that holds an engine names it, as it does for [`ported_globals_named`].
 fn engines_named(source: &str, module: &[String]) -> BTreeSet<String> {
-    named_paths(source, module)
-        .into_iter()
-        .filter_map(|path| {
-            ENGINES_ABOVE_THE_VENUES
-                .iter()
-                .find(|engine| {
-                    path.len() >= engine.len()
-                        && engine
-                            .iter()
-                            .zip(&path)
-                            .all(|(wanted, segment)| wanted == segment)
-                })
-                .map(|engine| engine.join("::"))
-        })
-        .collect()
+    let mut found = BTreeSet::new();
+    for path in named_paths(source, module) {
+        let glob = path.last().is_some_and(|last| last == "*");
+        let head: &[String] = if glob { &path[..path.len() - 1] } else { &path };
+        for engine in ENGINES_ABOVE_THE_VENUES {
+            let shared = head.len().min(engine.len());
+            let below_the_glob = glob && head.len() < engine.len();
+            let inside = head.len() >= engine.len();
+            if (below_the_glob || inside) && head[..shared] == engine[..shared] {
+                found.insert(engine.join("::"));
+            }
+        }
+    }
+    found
 }
 
 #[test]
@@ -837,16 +877,85 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
         ["crate::service::liquidation"],
         "this file is in `market::bybit`, so three `super`s reach `service`"
     );
+    // A glob brings in what is below it, however many `super`s it takes to reach.
+    assert_eq!(
+        found("use super::super::super::*;\nfn f() { stream::Worker::new(); }"),
+        [
+            "crate::service::depth",
+            "crate::service::liquidation",
+            "crate::service::stream",
+            "crate::service::taker_flow",
+            "crate::service::watchlist_quotes",
+        ]
+    );
+    assert_eq!(
+        found("use crate::service::*;"),
+        [
+            "crate::service::depth",
+            "crate::service::liquidation",
+            "crate::service::stream",
+            "crate::service::taker_flow",
+            "crate::service::watchlist_quotes",
+        ]
+    );
+    assert_eq!(
+        found("use crate::service::stream::*;"),
+        ["crate::service::stream"]
+    );
     // The venues' own modules that read alike are no engine.
     assert!(
         found(
-            "use super::depth::Book;\n\
+            "use super::*;\n\
+             use crate::service::market::*;\n\
+             use super::depth::Book;\n\
              use crate::service::market::venue::depth::DepthVenue;\n\
              use crate::service::market::venue::streams::CandleStream;\n\
              use crate::service::net::ws::Session;"
         )
         .is_empty()
     );
+}
+
+#[test]
+fn production_code_leaves_out_only_the_test_items() {
+    let source = "use a::b;\n\
+        #[cfg(test)]\n\
+        mod tests;\n\
+        use crate::service::depth::DepthFeed;\n\
+        // use crate::service::stream;\n\
+        #[cfg(test)]\n\
+        mod more {\n\
+            const BRACE: &str = \"}\";\n\
+            use crate::service::taker_flow;\n\
+        }\n\
+        #[cfg(test)]\n\
+        use crate::service::liquidation;\n\
+        struct S {\n\
+            #[cfg(test)]\n\
+            seen: u8,\n\
+        }\n\
+        #[cfg(test)]\n\
+        fn helper() -> [u8; 2] { [0; 2] }\n\
+        fn kept() {}";
+    let code = production_code(source);
+    assert!(code.contains("use a::b;"));
+    assert!(
+        code.contains("use crate::service::depth::DepthFeed;"),
+        "what follows `mod tests;` is production code"
+    );
+    assert!(code.contains("fn kept() {}") && code.contains("struct S {"));
+    for left_out in [
+        "taker_flow",
+        "liquidation",
+        "helper",
+        "BRACE",
+        "service::stream",
+    ] {
+        assert!(
+            !code.contains(left_out),
+            "{left_out} is not production code"
+        );
+    }
 }
 
 #[test]
