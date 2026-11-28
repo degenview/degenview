@@ -366,7 +366,8 @@ impl SymbolSearch {
             let source = *source;
             let search = self.backend.search;
             let query = slot.0.clone();
-            let job = work_queue::start_search(source, Some(ctx), move || search(source, &query));
+            let job =
+                work_queue::start_search(source, Some(ctx.into()), move || search(source, &query));
             self.pending.insert(slot, job);
         }
     }
@@ -418,7 +419,7 @@ impl Related {
         if !self.asking.contains_key(&asset) {
             let lookup = self.lookup;
             let of = asset.clone();
-            let job = work_queue::start(Some(ctx), move || lookup(&of));
+            let job = work_queue::start(Some(ctx.into()), move || lookup(&of));
             self.asking.insert(asset, job);
         }
         None

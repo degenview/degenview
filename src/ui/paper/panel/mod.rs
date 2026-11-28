@@ -352,7 +352,7 @@ impl PaperPanel {
             return;
         }
         let dialog_title = tr!("Export");
-        let job = crate::service::work_queue::SNAPSHOTS.start(Some(ctx), move || {
+        let job = crate::service::work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
             crate::service::system::file_dialog::choose_folder(dialog_title).and_then(|folder| {
                 let Some(folder) = folder else {
                     return Ok(None);

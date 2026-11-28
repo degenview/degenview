@@ -206,7 +206,7 @@ impl AiSettingsState {
         self.status = None;
         let tested = self.test_request();
         self.test.start(tested, || {
-            work_queue::SNAPSHOTS.start(repaint, move || {
+            work_queue::SNAPSHOTS.start(repaint.map(Into::into), move || {
                 provider()
                     .and_then(|provider| provider.list_models())
                     .map(|models| models.len())

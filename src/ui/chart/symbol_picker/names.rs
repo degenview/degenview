@@ -36,11 +36,11 @@ impl Names {
             let coins = backend.coin_names;
             self.coins = Some(work_queue::start_for(
                 DataSource::CoinGecko,
-                Some(ctx),
+                Some(ctx.into()),
                 coins,
             ));
             let listed = backend.listed_names;
-            self.listed = Some(work_queue::start(Some(ctx), listed));
+            self.listed = Some(work_queue::start(Some(ctx.into()), listed));
         }
         if let Some(coins) = self.coins.as_mut().and_then(Pending::poll)
             && !coins.is_empty()

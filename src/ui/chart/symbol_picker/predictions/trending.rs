@@ -67,8 +67,10 @@ impl Trending {
             return;
         }
         let fetch = self.fetch;
-        self.inbox = Some(work_queue::start_search(PROVIDER, Some(ctx), move || {
-            fetch(PROVIDER, LIMIT)
-        }));
+        self.inbox = Some(work_queue::start_search(
+            PROVIDER,
+            Some(ctx.into()),
+            move || fetch(PROVIDER, LIMIT),
+        ));
     }
 }

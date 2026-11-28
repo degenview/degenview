@@ -9,6 +9,7 @@
 
 use crate::clock::now_ms;
 use crate::service::net::ws::{Frame, Session};
+use crate::service::notify::Notify;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -17,9 +18,6 @@ use std::time::Duration;
 const REPAINT_EVERY_MS: i64 = 250;
 /// How often the watchdog looks at the lease.
 const WATCH_EVERY: Duration = Duration::from_millis(250);
-
-/// Asks the window to draw a frame.
-pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
 /// The time until which the viewer wants the feed, in milliseconds since the epoch.
 #[derive(Clone, Default)]
@@ -40,7 +38,7 @@ impl Lease {
 /// What the threads of one stream share.
 pub struct Worker {
     lease: Lease,
-    repaint: Repaint,
+    repaint: Notify,
     last_repaint: AtomicI64,
     shutdown: AtomicBool,
     /// How many threads were started, and how many still run.
@@ -81,7 +79,7 @@ impl Worker {
     pub fn detached(stopped: bool) -> Self {
         Self {
             lease: Lease::default(),
-            repaint: Arc::new(|| {}),
+            repaint: Notify::new(|| {}),
             last_repaint: AtomicI64::new(0),
             shutdown: AtomicBool::new(stopped),
             started: AtomicUsize::new(0),
@@ -99,7 +97,7 @@ impl Worker {
         let now = now_ms();
         if now - self.last_repaint.load(Ordering::Relaxed) >= REPAINT_EVERY_MS {
             self.last_repaint.store(now, Ordering::Relaxed);
-            (self.repaint)();
+            self.repaint.notify();
         }
     }
 }
@@ -112,7 +110,7 @@ pub struct Stream {
 impl Stream {
     /// A stream with no threads yet. The lease must be held (renewed) first, or the watchdog ends
     /// it at once.
-    pub fn new(lease: Lease, repaint: Repaint) -> Self {
+    pub fn new(lease: Lease, repaint: Notify) -> Self {
         let worker = Arc::new(Worker {
             lease,
             repaint,
@@ -200,7 +198,7 @@ impl Drop for Stream {
 mod tests {
     use super::*;
 
-    fn stream(lease: &Lease, repaint: Repaint) -> Stream {
+    fn stream(lease: &Lease, repaint: Notify) -> Stream {
         Stream::new(lease.clone(), repaint)
     }
 
@@ -246,7 +244,7 @@ mod tests {
     #[test]
     fn a_feed_is_wanted_only_while_its_lease_is_held() {
         let lease = Lease::default();
-        let stream = stream(&lease, Arc::new(|| {}));
+        let stream = stream(&lease, Notify::new(|| {}));
         assert!(!stream.worker.is_wanted(), "no lease yet");
         lease.renew(Duration::from_secs(5));
         assert!(stream.worker.is_wanted());
@@ -260,7 +258,7 @@ mod tests {
         let counter = Arc::clone(&asked);
         let stream = stream(
             &Lease::default(),
-            Arc::new(move || {
+            Notify::new(move || {
                 counter.fetch_add(1, Ordering::Relaxed);
             }),
         );
@@ -274,7 +272,7 @@ mod tests {
     fn dropping_the_stream_shuts_its_threads_down() {
         let lease = Lease::default();
         lease.renew(Duration::from_secs(60));
-        let stream = stream(&lease, Arc::new(|| {}));
+        let stream = stream(&lease, Notify::new(|| {}));
         let worker = Arc::clone(&stream.worker);
         assert!(!worker.shutdown.load(Ordering::Acquire));
         drop(stream);
@@ -285,7 +283,7 @@ mod tests {
     fn a_lapsed_lease_shuts_every_thread_down_without_a_message() {
         let lease = Lease::default();
         lease.renew(Duration::from_millis(100));
-        let stream = stream(&lease, Arc::new(|| {}));
+        let stream = stream(&lease, Notify::new(|| {}));
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while !stream.worker.shutdown.load(Ordering::Acquire) {
             assert!(
@@ -299,7 +297,7 @@ mod tests {
     #[test]
     fn a_renewed_lease_keeps_the_threads() {
         let lease = Lease::default();
-        let stream = stream(&lease, Arc::new(|| {}));
+        let stream = stream(&lease, Notify::new(|| {}));
         for _ in 0..6 {
             lease.renew(Duration::from_millis(400));
             std::thread::sleep(Duration::from_millis(150));
@@ -311,7 +309,7 @@ mod tests {
     fn a_stream_whose_one_thread_ended_is_not_running() {
         let lease = Lease::default();
         lease.renew(Duration::from_secs(60));
-        let stream = stream(&lease, Arc::new(|| {}));
+        let stream = stream(&lease, Notify::new(|| {}));
         assert!(!stream.is_running(), "nothing started");
         let (release_one, wait_one) = std::sync::mpsc::channel::<()>();
         let (release_two, wait_two) = std::sync::mpsc::channel::<()>();

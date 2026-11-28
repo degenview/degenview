@@ -349,7 +349,7 @@ impl PineStudio {
         let default = format!("{}.pine", script.name);
         let id = id.to_owned();
         let prompt = tr!("Export Script");
-        self.export = Some(work_queue::SNAPSHOTS.start(Some(ctx), move || {
+        self.export = Some(work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
             let escape = |text: &str| text.replace('\\', "\\\\").replace('"', "\\\"");
             let script = format!(
                 "POSIX path of (choose file name with prompt \"{}\" default name \"{}\")",

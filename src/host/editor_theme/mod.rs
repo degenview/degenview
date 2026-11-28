@@ -671,7 +671,7 @@ impl EditorThemeHost {
     /// The answer is `None` when they cancel; [`Self::import`] takes the text.
     pub fn choose_file(&self) -> FileRead {
         let ctx = self.lock().ctx.clone();
-        work_queue::SNAPSHOTS.start(ctx.as_ref(), || {
+        work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), || {
             files::choose_and_read(codec::MAX_FILE_BYTES)
         })
     }
@@ -683,7 +683,9 @@ impl EditorThemeHost {
         let (stem, text) = self.export(source)?;
         let ctx = self.lock().ctx.clone();
         let name = stem.clone();
-        let job = work_queue::SNAPSHOTS.start(ctx.as_ref(), move || files::save(&name, &text));
+        let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), move || {
+            files::save(&name, &text)
+        });
         Ok((stem, job))
     }
 

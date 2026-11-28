@@ -19,12 +19,13 @@ pub mod trading;
 pub mod tradingview;
 pub mod update;
 
-use crate::service::stream::Repaint;
+use crate::service::notify::Notify;
 use eframe::egui;
-use std::sync::Arc;
 
-/// What a feed calls when its record changed: asks `ctx` for another frame.
-pub fn repaint_of(ctx: &egui::Context) -> Repaint {
-    let ctx = ctx.clone();
-    Arc::new(move || ctx.request_repaint())
+/// What a feed or a job calls when it has something to show: asks `ctx` for another frame.
+impl From<&egui::Context> for Notify {
+    fn from(ctx: &egui::Context) -> Self {
+        let ctx = ctx.clone();
+        Notify::new(move || ctx.request_repaint())
+    }
 }

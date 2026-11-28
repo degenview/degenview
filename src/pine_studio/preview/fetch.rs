@@ -26,9 +26,11 @@ impl PreviewState {
         }
         let market = self.market.clone();
         let timeframe = self.timeframe;
-        self.inbox = Some(work_queue::start_for(market.source, Some(ctx), move || {
-            service::fetch_klines(market.source, &market.ticker, timeframe, CANDLE_LIMIT)
-        }));
+        self.inbox = Some(work_queue::start_for(
+            market.source,
+            Some(ctx.into()),
+            move || service::fetch_klines(market.source, &market.ticker, timeframe, CANDLE_LIMIT),
+        ));
         self.loading = true;
         self.last_fetch = Some(Instant::now());
         self.fetched_for = Some((self.market.clone(), self.timeframe));

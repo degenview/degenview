@@ -263,7 +263,9 @@ impl AssetPickerState {
         let searches = self.sources().into_iter().map(|source| {
             let search = Arc::clone(&self.search);
             let query = query.clone();
-            work_queue::start_search(source, Some(ctx), move || (source, search(source, &query)))
+            work_queue::start_search(source, Some(ctx.into()), move || {
+                (source, search(source, &query))
+            })
         });
         self.inbox = Some(PendingAll::new(searches));
     }

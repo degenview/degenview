@@ -150,7 +150,9 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
         let credentials = self.credentials.clone();
         let tested = credentials.clone();
         self.test.start(tested, || {
-            work_queue::start_for(C::SOURCE, repaint, move || test(credentials))
+            work_queue::start_for(C::SOURCE, repaint.map(Into::into), move || {
+                test(credentials)
+            })
         });
     }
 
@@ -255,8 +257,9 @@ impl CmcForm {
         test: impl FnOnce() -> Result<(), ProviderError> + Send + 'static,
     ) {
         self.status = None;
-        self.test
-            .start((), || work_queue::SNAPSHOTS.start(repaint, test));
+        self.test.start((), || {
+            work_queue::SNAPSHOTS.start(repaint.map(Into::into), test)
+        });
     }
 
     /// Takes the connection test's answer when it has arrived.

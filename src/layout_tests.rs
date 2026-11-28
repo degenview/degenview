@@ -808,6 +808,71 @@ fn module_of(file: &str) -> Vec<String> {
     module
 }
 
+/// What a layer may not name, as `(module under src/, path, what it does instead)`. Unlike
+/// [`FORBIDDEN_IMPORTS`] these are paths of any crate, and a path counts however it is written (a
+/// `use`, a group, an alias or in the code). The service layer draws nothing: a job that wants a
+/// frame calls the [`Notify`](crate::service::notify::Notify) it was given.
+const FORBIDDEN_PATHS: &[(&str, &[&str], &str)] = &[
+    ("service", &["egui"], "call a Notify to ask for a frame"),
+    ("service", &["eframe"], "call a Notify to ask for a frame"),
+];
+
+/// Uses of [`FORBIDDEN_PATHS`] that remain, as `(file under src/, path named)`. These hand egui
+/// the pictures it shows (decoded images, textures, image loaders, the Screenshot Studio's
+/// pixels), which is drawing, and are to move into `ui/`. The list only shrinks, and an entry that
+/// no longer matches fails the test too.
+const KNOWN_FORBIDDEN_PATHS: &[(&str, &str)] = &[
+    ("service/annotation/asset_host.rs", "eframe"),
+    ("service/annotation/ingest.rs", "eframe"),
+    ("service/cache/control.rs", "eframe"),
+    ("service/image/loader.rs", "eframe"),
+    ("service/snapshot/export.rs", "eframe"),
+    ("service/snapshot/job.rs", "eframe"),
+    ("service/snapshot/providers/imgbb.rs", "eframe"),
+    ("service/snapshot/providers/mod.rs", "eframe"),
+    ("service/snapshot/raster.rs", "eframe"),
+    ("service/snapshot/upload.rs", "eframe"),
+];
+
+#[test]
+fn layers_name_only_what_they_may() {
+    let mut offenders = Vec::new();
+    let mut found_debt = BTreeSet::new();
+    for (module, forbidden, instead) in FORBIDDEN_PATHS {
+        let named = forbidden.join("::");
+        for (file, text) in module_sources(module) {
+            let code = production_code(&text);
+            let breaks = named_paths(&code, &module_of(&file)).iter().any(|path| {
+                path.len() >= forbidden.len()
+                    && path.iter().zip(forbidden.iter()).all(|(a, b)| a == b)
+            });
+            if !breaks {
+                continue;
+            }
+            if KNOWN_FORBIDDEN_PATHS.contains(&(file.as_str(), named.as_str())) {
+                found_debt.insert((file, named.clone()));
+            } else {
+                offenders.push(format!("{file} names `{named}`: {instead}"));
+            }
+        }
+    }
+    let settled: Vec<String> = KNOWN_FORBIDDEN_PATHS
+        .iter()
+        .filter(|(file, path)| !found_debt.contains(&((*file).to_owned(), (*path).to_owned())))
+        .map(|(file, path)| format!("(\"{file}\", \"{path}\")"))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "a layer names what belongs to another (docs/architecture/modules.md):\n{}",
+        offenders.join("\n")
+    );
+    assert!(
+        settled.is_empty(),
+        "these no longer name it; remove them from KNOWN_FORBIDDEN_PATHS:\n{}",
+        settled.join("\n")
+    );
+}
+
 #[test]
 fn venues_reach_the_world_only_through_their_ports() {
     let mut offenders = Vec::new();

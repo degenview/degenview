@@ -17,8 +17,8 @@ use crate::model::portfolio::{
 };
 use crate::model::{DataSource, Timeframe};
 use crate::service::ProviderError;
+use crate::service::notify::Notify;
 use crate::service::portfolio::quotes::PortfolioFxRates;
-use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -255,7 +255,7 @@ impl HistoryRebuilder {
     #[allow(clippy::too_many_arguments)]
     pub fn start(
         &mut self,
-        ctx: &egui::Context,
+        notify: impl Into<Notify>,
         portfolio: &Portfolio,
         transactions: Vec<PortfolioTransaction>,
         from: i64,
@@ -265,7 +265,7 @@ impl HistoryRebuilder {
     ) {
         self.in_flight.insert(portfolio.id);
         let sender = self.sender.clone();
-        let ctx = ctx.clone();
+        let notify = notify.into();
         let portfolio_id = portfolio.id;
         let base = portfolio.base_currency;
         crate::service::work_queue::submit(move || {
@@ -280,7 +280,7 @@ impl HistoryRebuilder {
                 &daily_bars,
             );
             let _ = sender.send(result);
-            ctx.request_repaint();
+            notify.notify();
         });
     }
 }
@@ -426,7 +426,7 @@ impl IntradayFeed {
     /// while the 1D range is showing.
     pub fn points(
         &self,
-        ctx: &egui::Context,
+        notify: impl Into<Notify>,
         request: &IntradayRequest,
         fx: &Arc<dyn PortfolioFxRates>,
         now_ms: i64,
@@ -454,10 +454,10 @@ impl IntradayFeed {
             let shared = Arc::clone(&self.state);
             let request = request.clone();
             let fx = Arc::clone(fx);
-            let ctx = ctx.clone();
+            let notify = notify.into();
             crate::service::work_queue::submit(move || {
                 refresh(&shared, &request, fx.as_ref(), now_ms, bucket);
-                ctx.request_repaint();
+                notify.notify();
             });
         }
         state.points.clone()

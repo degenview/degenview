@@ -9,7 +9,8 @@ use crate::model::taker_flow::{Flow, Trade};
 use crate::service::for_exchange;
 use crate::service::market::venue::flows::TradeParser;
 use crate::service::net::ws::Session;
-pub use crate::service::stream::{Lease, Repaint};
+use crate::service::notify::Notify;
+pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use std::sync::{Arc, Mutex};
 
@@ -21,7 +22,7 @@ pub struct TakerFlowFeed {
 impl TakerFlowFeed {
     /// Starts every venue's trade stream for `asset` (its upper case letters and digits: `BTC`),
     /// adding what it trades to `flow`.
-    pub fn start(asset: &str, flow: Arc<Mutex<Flow>>, lease: Lease, repaint: Repaint) -> Self {
+    pub fn start(asset: &str, flow: Arc<Mutex<Flow>>, lease: Lease, repaint: Notify) -> Self {
         let stream = Stream::new(lease, repaint);
         for venue in ExchangeMarket::ALL {
             let trades = for_exchange(venue.exchange).taker_flow();
@@ -106,7 +107,7 @@ mod tests {
         let flow = Arc::new(Mutex::new(Flow::default()));
         let lease = Lease::default();
         lease.renew(Duration::from_secs(120));
-        let feed = TakerFlowFeed::start("BTC", Arc::clone(&flow), lease, Arc::new(|| {}));
+        let feed = TakerFlowFeed::start("BTC", Arc::clone(&flow), lease, Notify::new(|| {}));
         let deadline = std::time::Instant::now() + Duration::from_secs(60);
         let mut heard = [false; 4];
         while std::time::Instant::now() < deadline && heard.iter().any(|seen| !seen) {

@@ -101,7 +101,9 @@ impl Matching {
                 matcher::Step::Ask(source, name) => {
                     let (search, name) = (Arc::clone(&self.search), name.to_owned());
                     self.requests.start_with(symbol, || {
-                        work_queue::start_search(source, Some(ctx), move || search(source, &name))
+                        work_queue::start_search(source, Some(ctx.into()), move || {
+                            search(source, &name)
+                        })
                     });
                 }
             }
@@ -137,7 +139,7 @@ impl Placing {
             }
             let (candles, asked) = (Arc::clone(&self.candles), spot.clone());
             self.requests.start_with(spot, || {
-                work_queue::start_for(asked.source, Some(ctx), move || {
+                work_queue::start_for(asked.source, Some(ctx.into()), move || {
                     candles(&asked).and_then(|candles| asked.price(&candles))
                 })
             });
@@ -413,7 +415,7 @@ impl TradingViewImport {
         }
         match action {
             Action::ChooseFolder if self.folder_panel.is_none() => {
-                self.folder_panel = Some(work_queue::SNAPSHOTS.start(Some(ctx), || {
+                self.folder_panel = Some(work_queue::SNAPSHOTS.start(Some(ctx.into()), || {
                     file_dialog::choose_folder(tr!("Choose TradingView’s data folder"))
                         .ok()
                         .flatten()
@@ -432,7 +434,7 @@ impl TradingViewImport {
                     review.plan = None;
                     let targets = self.targets.clone();
                     review.surroundings =
-                        Surroundings::Reading(work_queue::start(Some(ctx), move || {
+                        Surroundings::Reading(work_queue::start(Some(ctx.into()), move || {
                             apply::surroundings(&targets)
                         }));
                 }
@@ -459,7 +461,7 @@ impl TradingViewImport {
                     placements: review.placements,
                 };
                 let targets = self.targets.clone();
-                Stage::Applying(work_queue::start(Some(ctx), move || {
+                Stage::Applying(work_queue::start(Some(ctx.into()), move || {
                     apply::commit(&order, &targets)
                 }))
             }
@@ -577,9 +579,9 @@ impl Review {
 }
 
 fn read(folder: Option<PathBuf>, ctx: &egui::Context) -> Stage {
-    Stage::Reading(
-        work_queue::SNAPSHOTS.start(Some(ctx), move || tradingview::scan(folder.as_deref())),
-    )
+    Stage::Reading(work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
+        tradingview::scan(folder.as_deref())
+    }))
 }
 
 #[cfg(test)]
