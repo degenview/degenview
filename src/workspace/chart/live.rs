@@ -4,7 +4,7 @@
 use crate::model::market::live::LiveMark;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use crate::service;
-use crate::service::market::live::LiveFeed;
+use crate::service::live::LiveFeed;
 use crate::workspace::ChartWorkspace;
 use eframe::egui;
 use std::time::Instant;

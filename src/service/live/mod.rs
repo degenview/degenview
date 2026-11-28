@@ -1,3 +1,7 @@
+//! The forming candle of a chart's markets, from the sockets of a venue that streams candles
+//! (`service::market::venue::streams`): an engine on the venues, which keeps one feed per workspace
+//! and source and leaves what it receives in an inbox for the workspace to apply.
+
 use crate::lock::lock;
 use crate::model::{Kline, Listing, Timeframe};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};

@@ -96,6 +96,18 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_six_venues_and_seven_listin
 }
 
 #[test]
+fn a_listing_streams_its_candles_only_where_its_venue_follows_that_market() {
+    for listing in crate::service::candle_stream_listings() {
+        assert!(crate::service::streams_candles(listing), "{listing:?}");
+    }
+    assert!(!crate::service::streams_candles(Listing::new(
+        Okx,
+        Market::Perpetual
+    )));
+    assert!(!crate::service::streams_candles(Listing::spot(Alpaca)));
+}
+
+#[test]
 fn watchlist_prices_come_from_a_ticker_socket_on_five_venues() {
     assert_eq!(
         having(|venue| venue.quote_stream().is_some()),

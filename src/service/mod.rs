@@ -6,6 +6,7 @@ pub mod editor_theme;
 pub mod image;
 pub mod keychain;
 pub mod liquidation;
+pub mod live;
 pub mod llm;
 pub mod market;
 pub mod net;
@@ -203,6 +204,14 @@ pub fn candle_stream_listings() -> impl Iterator<Item = Listing> {
         .flat_map(|stream| stream.listings().iter().copied())
 }
 
+/// Whether a chart of `listing` takes its forming candle from a socket: its venue streams candles
+/// and follows that market.
+pub fn streams_candles(listing: Listing) -> bool {
+    for_source(listing.source)
+        .candle_stream()
+        .is_some_and(|stream| stream.listings().contains(&listing))
+}
+
 /// Whether the host of `source`'s provider keeps a schedule of its own for requests (one every few
 /// seconds), so its charts are asked for less often.
 pub fn is_paced(source: DataSource) -> bool {
@@ -330,7 +339,7 @@ pub fn fetch_klines_live(
     let bars = symbol
         .listing()
         .plan(timeframe)
-        .filter(|plan| !plan.is_native() && for_source(source).candle_stream().is_some())
+        .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
         .and_then(|plan| {
             let base = fetch_candles(&CandleRequest::latest(
                 &symbol,

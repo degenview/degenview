@@ -802,14 +802,15 @@ fn venues_reach_the_world_only_through_their_ports() {
     );
 }
 
-/// The app's engines that run on the venues: the quote engine, the depth, liquidation and
-/// taker-flow feeds, and the lease and thread runner they share. They ask the venues; a venue
+/// The app's engines that run on the venues: the quote engine, the candle feed, the depth,
+/// liquidation and taker-flow feeds, and the lease and thread runner they share. They ask the venues; a venue
 /// defines what it gives them (the capability traits and the types those mention, in
 /// `service::market::venue`) and never names one, so the engines can change and the venues move out
 /// of the app with them untouched.
 const ENGINES_ABOVE_THE_VENUES: &[&[&str]] = &[
     &["crate", "service", "depth"],
     &["crate", "service", "liquidation"],
+    &["crate", "service", "live"],
     &["crate", "service", "stream"],
     &["crate", "service", "taker_flow"],
     &["crate", "service", "watchlist_quotes"],
@@ -883,6 +884,7 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
         [
             "crate::service::depth",
             "crate::service::liquidation",
+            "crate::service::live",
             "crate::service::stream",
             "crate::service::taker_flow",
             "crate::service::watchlist_quotes",
@@ -893,6 +895,7 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
         [
             "crate::service::depth",
             "crate::service::liquidation",
+            "crate::service::live",
             "crate::service::stream",
             "crate::service::taker_flow",
             "crate::service::watchlist_quotes",

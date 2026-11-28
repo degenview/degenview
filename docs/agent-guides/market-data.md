@@ -8,7 +8,7 @@
    `Venue` impl and its `static INFO`, and each concern it has is a file named for it: `klines`,
    `catalog` (its market list and the search over it; `search` where the venue searches remotely), `quotes`, `candle_stream`, `quote_stream`, `depth`,
    `liquidations`, `taker_flow`, `wire` for an envelope or a shape shared by two of them. Nothing
-   is left outside the directory (not in `service::watchlist_quotes`, `depth`, `liquidation`,
+   is left outside the directory (not in `service::watchlist_quotes`, `live`, `depth`, `liquidation`,
    `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
    Implement the venue's capabilities (`service::market::venue`: `CandleSource` and `SymbolSearch`
    always; `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
@@ -22,7 +22,7 @@
    no port: a venue only says what to connect to, subscribe and read, and the app's feeds
    (`service::stream`, `watchlist_quotes`, `live`) run the connection with backoff, so a venue
    never opens one. The same rule keeps the engines out of the venues: nothing under
-   `service::market` names `service::watchlist_quotes`, `depth`, `liquidation`, `taker_flow` or `stream`
+   `service::market` names `service::watchlist_quotes`, `live`, `depth`, `liquidation`, `taker_flow` or `stream`
    (`layout_tests.rs`). What an engine asks of a venue (a `DepthVenue`, the types of a
    `QuoteSource`, a `StreamTick`) is defined with the capability in `service::market::venue`. A
    capability is one attempt: a look-up a socket needs before it can start (Bybit's list of
@@ -354,7 +354,7 @@ watchlists.
   disabled in tests.
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
-- One `service::market::live::LiveFeed` per workspace and streamed source (the venues with a `CandleStream`;
+- One `service::live::LiveFeed` per workspace and streamed source (the venues with a `CandleStream`;
   each protocol is a module under `live/` that builds a `net::ws::Session` and parses its messages): updates the forming candle, reconnects with backoff. MEXC is the sixth: its spot socket speaks Protocol Buffers only (the JSON topics are refused), read by `service::net::protobuf` (a field iterator, no dependency; `ws::Frame::Binary` carries the frames), with `spot@public.kline.v3.api.pb@<SYMBOL>@Min1` topics, at most 30 per connection (so `LiveFeed` runs one connection per 30 markets), one topic per subscribe request and `{"method":"PING"}` as keepalive. Gate.io is the fifth (`spot.candlesticks` and `spot.tickers` on `wss://api.gateio.ws/ws/v4/`: one subscribe request per market, since a request that names a market it does not know is refused whole; protocol pings keep it alive). Bybit is the fourth (`kline.<interval>.<SYMBOL>` on `wss://stream.bybit.com/v5/public/spot`: one subscribe request per topic, because a request takes at most 10 and one unknown symbol refuses all of it; `{"op":"ping"}` keepalive, whose answer `ws::Keepalive::Text` recognises by its start). Kraken is the third (websocket v2 `ohlc` with `snapshot:false`, one subscribe naming every market, kept alive by the server's one-a-second `heartbeat` and protocol pings; its `ticker` channel carries the rolling 24h `change`, which gives the price a day ago). OKX is the second stream (`candle<bar>` channels on `wss://ws.okx.com/ws/v5/business`, one subscribe message naming every market, kept alive with the text `ping`/`pong` through `ws::Keepalive::Text`; its `public` endpoint refuses candles). Binance's streams
   the *base* candle the timeframe is served from (`DataSource::Binance.plan(timeframe).base()`:
   `@kline_1m` for a 22-minute chart, `@kline_1M` for `3M` and `1Y`; none for a timeframe Binance cannot
