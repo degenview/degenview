@@ -1,7 +1,20 @@
 //! Keyboard focus for the modal dialogs and sheets: where it starts when one opens, the ring drawn
 //! once the keyboard has moved it, and which keys what lies under them may act on.
 
-use eframe::egui::{self, Id, Painter, Rect, Stroke, StrokeKind};
+use eframe::egui::{self, Id, Key, Modifiers, Painter, Rect, Response, Stroke, StrokeKind};
+
+/// Whether the field of `response` just lost the focus to Esc, and spends the press, so that
+/// nothing under or around the field acts on it too. Ask right after drawing the field, before
+/// acting on its `lost_focus`.
+///
+/// egui takes the focus off a field on the press of Esc before anything is drawn, so a field never
+/// has the focus and the key at once: testing `has_focus` for it is never true.
+pub fn left_by_escape(response: &Response) -> bool {
+    response.lost_focus()
+        && response
+            .ctx
+            .input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+}
 
 /// Puts the focus on `first` from the frame after a modal opens, and leaves it alone afterwards.
 /// The request repeats until the button has the focus. A modal that was not drawn on the previous

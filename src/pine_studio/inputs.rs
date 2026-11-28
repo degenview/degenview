@@ -789,17 +789,11 @@ fn number_field<K: NumberKind>(
     let mut text = ui
         .data_mut(|data| data.get_temp::<String>(id))
         .unwrap_or_else(|| kind.format(value));
-    let mut cancelled = false;
-    if editing {
-        if ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            cancelled = true;
-            ui.memory_mut(|memory| memory.surrender_focus(edit_id));
-        } else if let Some((direction, stride)) = arrow_key(ui) {
-            let next = kind.nudge(kind.parse(&text).unwrap_or(value), direction, stride);
-            text = kind.format(next);
-            if next != value {
-                result = Some(next);
-            }
+    if editing && let Some((direction, stride)) = arrow_key(ui) {
+        let next = kind.nudge(kind.parse(&text).unwrap_or(value), direction, stride);
+        text = kind.format(next);
+        if next != value {
+            result = Some(next);
         }
     }
     let invalid = editing
@@ -826,6 +820,7 @@ fn number_field<K: NumberKind>(
             state.store(ui.ctx(), edit_id);
         }
     }
+    let cancelled = crate::ui::kit::focus::left_by_escape(&response);
     if response.lost_focus()
         && !cancelled
         && result.is_none()
@@ -1377,6 +1372,58 @@ mod tests {
             clicked_switch(&switch(Some(locked)), &values),
             Vec::<InputEdit>::new(),
             "the same click on a greyed-out input changes nothing"
+        );
+    }
+
+    /// Types `typed` over the number in a focused field, then presses `key`: the values the field
+    /// hands back, and whether the key was still there for what lies around the field.
+    fn type_then_press(typed: &str, key: egui::Key) -> (Vec<InputValue>, bool) {
+        let input = def("len", ValueType::Int, InputValue::Int(14), None);
+        let ctx = egui::Context::default();
+        let edit = Id::new(("input-int", "len")).with("edit");
+        let mut made = Vec::new();
+        let mut left_over = false;
+        let mut frame = |events: Vec<egui::Event>, focus: bool| {
+            let raw = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                if focus {
+                    ui.memory_mut(|memory| memory.request_focus(edit));
+                }
+                made.extend(int_field(ui, &input, "Length", 14));
+                left_over |= ui.input(|input| input.key_pressed(egui::Key::Escape));
+            });
+            output.textures_delta.clear();
+        };
+        let press = |key, modifiers| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        frame(Vec::new(), false);
+        frame(Vec::new(), true);
+        frame(Vec::new(), false);
+        frame(vec![press(egui::Key::A, egui::Modifiers::COMMAND)], false);
+        frame(vec![egui::Event::Text(typed.into())], false);
+        assert!(ctx.memory(|memory| memory.has_focus(edit)), "typing");
+        frame(vec![press(key, egui::Modifiers::NONE)], false);
+        frame(Vec::new(), false);
+        (made, left_over)
+    }
+
+    #[test]
+    fn return_keeps_a_typed_number_and_escape_drops_it() {
+        let kept = type_then_press("30", egui::Key::Enter);
+        assert_eq!(kept, (vec![InputValue::Int(30)], false));
+        let dropped = type_then_press("30", egui::Key::Escape);
+        assert_eq!(
+            dropped,
+            (Vec::new(), false),
+            "and the field spends the press"
         );
     }
 }

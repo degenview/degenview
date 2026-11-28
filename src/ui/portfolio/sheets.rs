@@ -541,10 +541,10 @@ pub fn show_manage(
         }
     });
     delete_dialog(ctx, state, input, &mut actions);
+    // A name being edited has spent its own Esc by now.
     if actions.is_empty()
         && state.pending_delete.is_none()
         && ctx.input(|input| input.key_pressed(egui::Key::Escape))
-        && ctx.memory(|memory| memory.focused().is_none())
     {
         actions.push(ManageAction::Done);
     }
@@ -749,10 +749,8 @@ fn manage_row(
     if draft.chars().count() > MAX_NAME_LENGTH {
         *draft = draft.chars().take(MAX_NAME_LENGTH).collect();
     }
-    let escaped = response.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Escape));
-    if escaped {
+    if kit::focus::left_by_escape(&response) {
         *draft = portfolio.name.clone();
-        ui.memory_mut(|memory| memory.surrender_focus(name_id));
     } else if response.lost_focus() {
         match rename_commit(draft, &portfolio.name) {
             Some(_) if rename_clashes(draft, portfolio.id, input.rows) => {
