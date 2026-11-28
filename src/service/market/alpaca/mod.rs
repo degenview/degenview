@@ -1,3 +1,5 @@
+mod quotes;
+
 use super::candles::plan;
 use super::catalog::Catalog;
 use super::catalog::search::WIDE_HITS;

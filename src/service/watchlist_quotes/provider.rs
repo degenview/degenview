@@ -8,12 +8,12 @@ use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::error::{Asked, ErrorKind, Scope, Statuses};
+use crate::service::market::oanda;
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{
     CONSECUTIVE_FAILURES, DOLLAR_QUOTES, from_change_percent, json, number, symbols_of,
 };
-use crate::service::market::{alpaca, oanda};
-use crate::service::market::{alpaca::Alpaca, kalshi::Kalshi, polymarket::Polymarket};
+use crate::service::market::{kalshi::Kalshi, polymarket::Polymarket};
 use crate::service::{ProviderError, for_source, venues};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -59,16 +59,6 @@ impl QuoteProvider for LiveProvider {
 /// One request carries this many markets where the venue sets no limit of its own.
 const DEFAULT_BATCH: usize = 100;
 // The venues' quote capability, delegating to the adapters below.
-
-impl QuoteSource for Alpaca {
-    fn batch_size(&self, _: Market) -> usize {
-        200
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        alpaca(requests).map(Outcome::from_quotes)
-    }
-}
 
 impl QuoteSource for Polymarket {
     fn batch_size(&self, _: Market) -> usize {
@@ -138,32 +128,9 @@ fn get_with(
 /// any, and backs the source off.
 pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Statuses {
     match listing.source {
-        DataSource::Alpaca => alpaca::MARKET_STATUSES,
         DataSource::Oanda => oanda::MARKET_STATUSES,
         _ => &[],
     }
-}
-
-fn alpaca(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let Some((key, secret)) = crate::service::keychain::api_keys::alpaca_credentials() else {
-        return Err(ProviderError::new(
-            DataSource::Alpaca,
-            ErrorKind::MissingKey,
-        ));
-    };
-    let symbols = requests
-        .iter()
-        .map(|request| request.symbol.to_uppercase())
-        .collect::<Vec<_>>()
-        .join(",");
-    let url = format!("https://data.alpaca.markets/v2/stocks/snapshots?symbols={symbols}&feed=iex");
-    let body = get_with(
-        DataSource::Alpaca,
-        quote_statuses(DataSource::Alpaca.into(), requests),
-        &url,
-        &[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)],
-    )?;
-    parse_alpaca_snapshots(&body, requests)
 }
 
 /// Oanda's `/accounts/{id}/pricing`: the mid of the inside bid and ask of every instrument
@@ -431,45 +398,6 @@ fn prediction(source: DataSource, requests: &[QuoteRequest]) -> Outcome {
 
 // MARK: Parsers
 
-/// `/v2/stocks/snapshots`: the latest trade, and the previous session's close as the
-/// day-change reference. The daily bar stands in while a symbol has no trade yet.
-pub fn parse_alpaca_snapshots(
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let value = json(DataSource::Alpaca, body)?;
-    let snapshots = value.as_object().ok_or_else(|| {
-        ProviderError::malformed(DataSource::Alpaca, "expected a snapshot object")
-    })?;
-    let mut quotes = HashMap::new();
-    for request in requests {
-        let Some(snapshot) = snapshots.get(&request.symbol.to_uppercase()) else {
-            continue;
-        };
-        let Some(price) = number(snapshot.pointer("/latestTrade/p"))
-            .or_else(|| number(snapshot.pointer("/dailyBar/c")))
-            .filter(|price| *price > 0.0)
-        else {
-            continue;
-        };
-        let volume = number(snapshot.pointer("/dailyBar/v"));
-        quotes.insert(
-            request.symbol.clone(),
-            SourceQuote {
-                price,
-                previous_day_price: number(snapshot.pointer("/prevDailyBar/c")),
-                volume_24h: volume,
-                volume_kind: volume.map(|_| VolumeKind::Shares),
-                timestamp_ms: snapshot
-                    .pointer("/latestTrade/t")
-                    .and_then(Value::as_str)
-                    .and_then(crate::format::parse_iso8601),
-            },
-        );
-    }
-    Ok(quotes)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -519,7 +447,7 @@ mod tests {
             quote_failure(source.into(), &["AAA", "BBB"], code).kind
         };
         // Documented "unknown symbol in this request" answers.
-        for (source, code) in [(DataSource::Alpaca, 400), (DataSource::Oanda, 400)] {
+        for (source, code) in [(DataSource::Oanda, 400)] {
             assert_eq!(
                 kind(source, code).scope(),
                 Scope::Symbol,
@@ -527,48 +455,14 @@ mod tests {
             );
         }
         // Everything that is about the request, the key, the region or the endpoint.
-        for (source, code) in [
-            (DataSource::Alpaca, 401),
-            (DataSource::Alpaca, 403),
-            (DataSource::Alpaca, 404),
-        ] {
+        for (source, code) in [] {
             assert_eq!(
                 kind(source, code).scope(),
                 Scope::Source,
                 "{source:?} {code}"
             );
         }
-        for source in [DataSource::Alpaca] {
-            assert_eq!(kind(source, 429), ErrorKind::RateLimited);
-        }
-        assert_eq!(kind(DataSource::Alpaca, 401), ErrorKind::Unauthorized);
         assert_eq!(kind(DataSource::Oanda, 403), ErrorKind::Unauthorized);
-    }
-
-    #[test]
-    fn alpaca_prefers_the_latest_trade_and_falls_back_to_the_daily_bar() {
-        let body = r#"{
-            "AAPL":{"latestTrade":{"p":190.5,"t":"2024-01-15T15:00:00Z"},"dailyBar":{"c":190,"v":1000},"prevDailyBar":{"c":188}},
-            "TSLA":{"dailyBar":{"c":200,"v":5}},
-            "ZERO":{"latestTrade":{"p":0}}
-        }"#;
-        let quotes = parse_alpaca_snapshots(
-            body,
-            &[
-                request("aapl"),
-                request("TSLA"),
-                request("ZERO"),
-                request("MISSING"),
-            ],
-        )
-        .unwrap();
-        assert_eq!(quotes.len(), 2);
-        let aapl = &quotes["aapl"];
-        assert_eq!((aapl.price, aapl.previous_day_price), (190.5, Some(188.0)));
-        assert_eq!(aapl.volume_kind, Some(VolumeKind::Shares));
-        assert_eq!(aapl.timestamp_ms, Some(1_705_330_800_000));
-        assert_eq!(quotes["TSLA"].price, 200.0);
-        assert_eq!(quotes["TSLA"].previous_day_price, None);
     }
 
     #[test]
