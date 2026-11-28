@@ -691,3 +691,22 @@ mod inline_picker {
         assert_eq!(picker.hsv, Hsv::new(0.3, 0.4, 0.5, 0.6));
     }
 }
+
+/// The hex and opacity fields hand text back only when it was changed and kept.
+#[test]
+fn a_text_field_hands_back_only_a_kept_change() {
+    let leave = |typed, key| {
+        let id = Id::new("hex");
+        crate::ui::kit::focus::testing::type_then_press(id, typed, key, |ui| {
+            text_field(ui, id, "#FF0000", 86.0, "Hex color")
+        })
+    };
+    let kept = leave(Some("#00FF00"), egui::Key::Enter);
+    assert_eq!(kept, (vec!["#00FF00".to_owned()], false));
+    assert_eq!(
+        leave(Some("#00FF00"), egui::Key::Escape),
+        (Vec::new(), false)
+    );
+    // The shown text is rounded: leaving it as it was must not round the value to it.
+    assert_eq!(leave(None, egui::Key::Enter), (Vec::new(), false));
+}
