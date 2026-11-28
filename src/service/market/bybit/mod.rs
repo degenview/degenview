@@ -3,6 +3,16 @@
 //! `/market/kline` answers up to 1,000 rows newest first, `[start ms, open, high, low, close,
 //! volume, turnover]`, and pages back with an `end` cursor. Failures arrive as HTTP 200 with a
 //! `retCode` other than 0; some regions are refused with HTTP 403.
+//!
+//! Its other capabilities are beside it: `quotes` (watchlist prices), `candle_stream` and
+//! `quote_stream` (its public spot socket), `depth`, `liquidations` and `taker_flow`.
+
+mod candle_stream;
+mod depth;
+mod liquidations;
+mod quote_stream;
+mod quotes;
+mod taker_flow;
 
 use super::catalog::Catalog;
 use super::catalog::search::{self, ListedMarket};

@@ -2,10 +2,9 @@
 //! request names the one market; an unknown symbol is refused with an ordinary reply the parser
 //! skips.
 
+use super::{Bybit, KEEPALIVE};
 use crate::model::exchange::{Market, Venue};
 use crate::model::taker_flow::{Taker, Trade};
-use crate::service::market::bybit::Bybit;
-use crate::service::market::bybit::KEEPALIVE;
 use crate::service::market::venue::flows::{TakerFlowStream, TradeParser};
 use crate::service::net::ws::Session;
 use serde_json::{Value, json};

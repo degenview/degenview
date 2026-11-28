@@ -3,12 +3,11 @@
 //! request (a request takes at most ten, and one unknown symbol refuses the whole of it); the
 //! socket is kept alive with `{"op":"ping"}`.
 
+use super::quotes::ticker;
+use super::{Bybit, KEEPALIVE};
 use crate::model::DataSource;
-use crate::service::market::bybit::Bybit;
-use crate::service::market::bybit::KEEPALIVE;
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::Session;
-use crate::service::watchlist_quotes::provider::bybit_ticker;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -37,7 +36,7 @@ fn session(products: &[String]) -> Session {
 fn parse_tick(text: &str) -> Option<StreamTick> {
     let value: Value = serde_json::from_str(text).ok()?;
     value.get("topic")?.as_str()?.strip_prefix("tickers.")?;
-    let (product_id, mut quote) = bybit_ticker(value.get("data")?)?;
+    let (product_id, mut quote) = ticker(value.get("data")?)?;
     quote.timestamp_ms = value.get("ts").and_then(Value::as_i64);
     Some(StreamTick {
         source: DataSource::Bybit,

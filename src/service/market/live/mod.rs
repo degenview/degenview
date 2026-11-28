@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 mod binance;
-mod bybit;
 mod gateio;
 mod kraken;
 mod mexc;

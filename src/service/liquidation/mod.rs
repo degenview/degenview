@@ -4,7 +4,6 @@
 //! renews each frame it draws.
 
 mod binance;
-mod bybit;
 
 use crate::clock::now_ms;
 use crate::lock::lock;

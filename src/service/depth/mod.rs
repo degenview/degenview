@@ -7,7 +7,6 @@
 //! here knows which one it is.
 
 mod binance;
-mod bybit;
 #[cfg(test)]
 mod tests;
 

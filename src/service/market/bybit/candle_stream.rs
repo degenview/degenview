@@ -3,8 +3,8 @@
 //! of it, so a market that was delisted would silence its neighbours. The socket is kept alive
 //! with `{"op":"ping"}`.
 
+use super::{Bybit, KEEPALIVE, interval, symbol_id};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
-use crate::service::market::bybit::{Bybit, KEEPALIVE, interval, symbol_id};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::Session;
 use serde_json::{Value, json};

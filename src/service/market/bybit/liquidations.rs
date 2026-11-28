@@ -2,13 +2,12 @@
 //! Bybit has no topic for every market, so the most traded ones are asked for: each topic is its
 //! own subscribe request, because one unknown symbol refuses the whole of a request.
 
+use super::{Bybit, KEEPALIVE};
 use crate::model::exchange::Exchange;
 use crate::model::liquidation::{Liquidation, Side};
-use crate::service::market::bybit::Bybit;
-use crate::service::market::bybit::KEEPALIVE;
 use crate::service::market::venue::flows::{LiquidationParser, LiquidationStream};
-use crate::service::net::ws::Session;
 use crate::service::net::retry::until_shutdown;
+use crate::service::net::ws::Session;
 use serde_json::{Value, json};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;

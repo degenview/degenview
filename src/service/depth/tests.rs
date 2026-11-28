@@ -1,9 +1,9 @@
 use super::*;
-use crate::service::market::venue::depth::Sessions;
 use crate::model::depth::{
     BookSync, Delta, DiffStream, Levels, Link, Price, Snapshot, SnapshotAndDeltas, View,
 };
 use crate::model::exchange::{Exchange, Market, Venue};
+use crate::service::market::venue::depth::Sessions;
 use crate::service::net::ws::{Keepalive, Session};
 use std::sync::atomic::{AtomicUsize, Ordering};
 

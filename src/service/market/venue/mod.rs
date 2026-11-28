@@ -16,6 +16,7 @@ pub mod info;
 pub mod quotes;
 pub mod search;
 pub mod streams;
+pub(in crate::service) mod ticker;
 
 #[cfg(test)]
 mod tests;

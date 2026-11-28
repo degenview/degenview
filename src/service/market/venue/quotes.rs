@@ -28,6 +28,17 @@ pub struct Outcome {
     pub complete: bool,
 }
 
+#[cfg(test)]
+impl QuoteRequest {
+    /// A request for `symbol` on no chain.
+    pub(in crate::service) fn plain(symbol: &str) -> Self {
+        Self {
+            symbol: symbol.to_owned(),
+            chain: None,
+        }
+    }
+}
+
 impl Outcome {
     pub fn from_quotes(quotes: HashMap<String, SourceQuote>) -> Self {
         Self {

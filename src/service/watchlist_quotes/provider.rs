@@ -10,9 +10,9 @@ use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::error::{Asked, ErrorKind, Scope, Statuses};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
-use crate::service::market::{alpaca, binance, bybit, coinbase, gateio, kraken, mexc, oanda, okx};
+use crate::service::market::{alpaca, binance, coinbase, gateio, kraken, mexc, oanda, okx};
 use crate::service::market::{
-    alpaca::Alpaca, binance::Binance, bybit::Bybit, coinbase::Coinbase, coingecko::CoinGecko,
+    alpaca::Alpaca, binance::Binance, coinbase::Coinbase, coingecko::CoinGecko,
     dexscreener::DexScreener, gateio::Gate, kalshi::Kalshi, kraken::Kraken, mexc::Mexc, okx::Okx,
     polymarket::Polymarket,
 };
@@ -42,7 +42,6 @@ pub struct LiveProvider;
 const COINBASE_URL: &str = "https://api.exchange.coinbase.com";
 const OKX_URL: &str = "https://www.okx.com/api/v5";
 const KRAKEN_URL: &str = crate::service::market::kraken::BASE_URL;
-const BYBIT_URL: &str = crate::service::market::bybit::BASE_URL;
 const GATE_URL: &str = crate::service::market::gateio::BASE_URL;
 const MEXC_URL: &str = crate::service::market::mexc::BASE_URL;
 const DEX_URL: &str = "https://api.dexscreener.com/latest/dex";
@@ -125,17 +124,6 @@ impl QuoteSource for Kraken {
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
         kraken(requests).map(Outcome::from_quotes)
-    }
-}
-
-impl QuoteSource for Bybit {
-    fn batch_size(&self, _: Market) -> usize {
-        // One call answers every spot market, so a round is one request however many rows.
-        2_000
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        bybit(requests).map(Outcome::from_quotes)
     }
 }
 
@@ -298,7 +286,6 @@ pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Sta
         DataSource::Coinbase => coinbase::PRODUCT_STATUSES,
         DataSource::Alpaca => alpaca::MARKET_STATUSES,
         DataSource::Oanda => oanda::MARKET_STATUSES,
-        DataSource::Bybit => bybit::STATUSES,
         DataSource::Gate => gateio::LIST_STATUSES,
         DataSource::Mexc => mexc::LIST_STATUSES,
         _ => &[],
@@ -387,16 +374,6 @@ fn gateio(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, Pro
         &[],
     )?;
     parse_gateio(&body, requests)
-}
-
-fn bybit(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let body = get_with(
-        DataSource::Bybit,
-        quote_statuses(DataSource::Bybit.into(), requests),
-        &format!("{BYBIT_URL}/tickers?category=spot"),
-        &[],
-    )?;
-    parse_bybit(&body, requests)
 }
 
 fn kraken(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
@@ -977,51 +954,6 @@ pub fn parse_gateio(
         .collect())
 }
 
-/// One Bybit spot ticker (`/market/tickers` and the `tickers` topic carry the same fields): the
-/// market and its price, with the change measured against the price 24 hours ago
-/// (`prevPrice24h`) and the turnover (`turnover24h`, in the quote currency) as the volume of a
-/// dollar-quoted pair, the units traded (`volume24h`) otherwise.
-pub fn bybit_ticker(ticker: &Value) -> Option<(String, SourceQuote)> {
-    let id = ticker.get("symbol")?.as_str()?.to_uppercase();
-    let price = number(ticker.get("lastPrice")).filter(|price| *price > 0.0)?;
-    let mut quote = SourceQuote {
-        price,
-        previous_day_price: number(ticker.get("prevPrice24h")).filter(|open| *open > 0.0),
-        ..SourceQuote::default()
-    };
-    let dollar_quoted = DOLLAR_QUOTES.iter().any(|quote| id.ends_with(quote));
-    if let (true, Some(turnover)) = (dollar_quoted, number(ticker.get("turnover24h"))) {
-        quote.volume_24h = Some(turnover);
-        quote.volume_kind = Some(VolumeKind::QuoteCurrency);
-    } else if let Some(units) = number(ticker.get("volume24h")) {
-        quote.volume_24h = Some(units);
-        quote.volume_kind = Some(VolumeKind::Base);
-    }
-    Some((id, quote))
-}
-
-/// `/market/tickers?category=spot`: every spot market in one answer; the requested ones are kept.
-pub fn parse_bybit(
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let result = bybit::result_of(body)?;
-    let tickers: HashMap<String, SourceQuote> = result
-        .get("list")
-        .and_then(Value::as_array)
-        .ok_or_else(|| ProviderError::malformed(DataSource::Bybit, "expected a ticker list"))?
-        .iter()
-        .filter_map(bybit_ticker)
-        .collect();
-    Ok(requests
-        .iter()
-        .filter_map(|request| {
-            let quote = tickers.get(&request.symbol.to_uppercase())?;
-            Some((request.symbol.clone(), *quote))
-        })
-        .collect())
-}
-
 /// 24h volume as a dollar turnover where the pair is dollar-quoted, otherwise in base units.
 /// Kraken reports the base volume and the 24h vwap, so turnover is their product.
 pub fn kraken_volume(pair: &str, base_volume: f64, vwap: f64) -> (f64, VolumeKind) {
@@ -1372,7 +1304,6 @@ mod tests {
             (DataSource::DexScreener, 404),
             (DataSource::Coinbase, 400),
             (DataSource::Coinbase, 403),
-            (DataSource::Bybit, 403),
             (DataSource::Kraken, 400),
         ] {
             assert_eq!(
@@ -1385,14 +1316,13 @@ mod tests {
             DataSource::Binance,
             DataSource::Alpaca,
             DataSource::Coinbase,
-            DataSource::Bybit,
             DataSource::Kraken,
         ] {
             assert_eq!(kind(source, 429), ErrorKind::RateLimited);
         }
         assert_eq!(kind(DataSource::Alpaca, 401), ErrorKind::Unauthorized);
         assert_eq!(kind(DataSource::Oanda, 403), ErrorKind::Unauthorized);
-        for source in [DataSource::Bybit, DataSource::Gate, DataSource::Mexc] {
+        for source in [DataSource::Gate, DataSource::Mexc] {
             assert_eq!(kind(source, 403), ErrorKind::Blocked, "{source:?}");
         }
     }
@@ -1579,59 +1509,6 @@ mod tests {
     fn gate_odd_answers_and_refusals() {
         assert!(parse_gateio("not json", &[]).is_err());
         assert!(parse_gateio(r#"{"label":"INVALID_CURRENCY"}"#, &[]).is_err());
-    }
-
-    #[test]
-    fn bybit_answers_every_spot_market_with_the_real_24h_reference() {
-        let body = r#"{"retCode":0,"retMsg":"OK","result":{"category":"spot","list":[
-            {"symbol":"BTCUSDT","lastPrice":"64298.1","prevPrice24h":"64675.6","volume24h":"12398.7","turnover24h":"801728667.2"},
-            {"symbol":"ETHBTC","lastPrice":"0.05","prevPrice24h":"0.049","volume24h":"2000","turnover24h":"100"},
-            {"symbol":"DEADUSDT","lastPrice":"0","prevPrice24h":"1","volume24h":"1","turnover24h":"1"}
-        ]},"time":1}"#;
-        let quotes = parse_bybit(
-            body,
-            &[
-                request("BTCUSDT"),
-                request("ETHBTC"),
-                request("DEADUSDT"),
-                request("MISSINGUSDT"),
-            ],
-        )
-        .unwrap();
-        assert_eq!(
-            quotes.len(),
-            2,
-            "unrequested, unlisted and priceless are left out"
-        );
-        let btc = &quotes["BTCUSDT"];
-        assert_eq!(btc.price, 64_298.1);
-        assert_eq!(btc.previous_day_price, Some(64_675.6));
-        assert_eq!(
-            (btc.volume_24h, btc.volume_kind),
-            (Some(801_728_667.2), Some(VolumeKind::QuoteCurrency))
-        );
-        // A pair quoted in a coin reports the units traded.
-        let eth = &quotes["ETHBTC"];
-        assert_eq!(
-            (eth.volume_24h, eth.volume_kind),
-            (Some(2_000.0), Some(VolumeKind::Base))
-        );
-    }
-
-    #[test]
-    fn bybit_reports_its_own_refusals() {
-        let refused = |code: i64| {
-            parse_bybit(&format!(r#"{{"retCode":{code},"retMsg":"No"}}"#), &[]).unwrap_err()
-        };
-        let limited = ProviderError::new(DataSource::Bybit, ErrorKind::RateLimited);
-        assert_eq!(refused(10_006), limited);
-        assert_eq!(refused(10_018), limited);
-        assert_eq!(
-            refused(10_001),
-            ProviderError::refused(DataSource::Bybit, "No")
-        );
-        assert!(parse_bybit("not json", &[]).is_err());
-        assert!(parse_bybit(r#"{"retCode":0}"#, &[]).is_err());
     }
 
     #[test]
