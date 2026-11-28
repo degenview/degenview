@@ -15,7 +15,7 @@ use crate::model::portfolio::{
     PortfolioTransaction,
 };
 use crate::model::watchlist::quote::Freshness;
-use crate::service::market::fx_rates::{Conversion, FxRateService};
+use crate::service::fx::{Conversion, FxRateService};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};

@@ -399,7 +399,7 @@ impl PortfolioImportFlow {
 mod tests {
     use super::*;
     use crate::model::DataSource;
-    use crate::service::market::fx_rates::Conversion;
+    use crate::service::fx::Conversion;
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
 

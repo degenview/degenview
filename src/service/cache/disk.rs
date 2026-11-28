@@ -8,7 +8,7 @@
 //! ```text
 //! images/<aa>/<sha256>     one file per icon URL
 //! lookups/<namespace>.json persisted keyed lookups (`cache::lookup`)
-//! fx/<name>.json           FX and BTC history (`fx_rates`)
+//! fx/<name>.json           FX and BTC history (`service::fx`)
 //! ```
 //!
 //! File names are always generated (a hash or a constant), never taken from a URL or a ticker, so
@@ -157,7 +157,7 @@ impl DiskCache {
         Self::new(None)
     }
 
-    /// The folder a kind lives in, for code that manages its own files there (`fx_rates`).
+    /// The folder a kind lives in, for code that manages its own files there (`service::fx`).
     pub fn directory(&self, kind: Kind) -> Option<PathBuf> {
         Some(self.root.as_ref()?.join(kind.directory()))
     }

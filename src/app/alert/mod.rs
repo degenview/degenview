@@ -21,7 +21,7 @@ use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, A
 use crate::pine::runtime::state::AlertEvent;
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::alert::macos_notifications::Notifier;
-use crate::service::market::fx_rates::FxRateService;
+use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{SharedStore, Store};
 use crate::ui::alert::banner::{self, AlertBannerState};

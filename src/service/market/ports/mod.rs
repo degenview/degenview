@@ -9,8 +9,8 @@
 //! system clock, the Keychain, the lookup cache) are in `service::wiring`, which converts between
 //! the two sets of types. `layout_tests.rs` fails for production code under `service::market` that
 //! names the infrastructure (by `use`, alias or full path) or calls `service::for_source` or a
-//! `service::fetch_*`, which answer from the wiring; its known-debt list (`fx_rates`,
-//! `coin_index`) only shrinks.
+//! `service::fetch_*`, which answer from the wiring; its known-debt list (`coin_index`)
+//! only shrinks.
 //!
 //! The websocket transport (`service::net::ws`: a `Session` to connect, subscribe to and read, and
 //! its `Keepalive`) is no port. A venue only describes a connection and parses its messages; the

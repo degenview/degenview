@@ -386,8 +386,7 @@ const PORTED_GLOBALS: &[(&[&str], &str)] = &[
 ];
 
 /// Uses of [`PORTED_GLOBALS`] that are not behind a port yet, as `(file under src/, path named)`.
-/// None is a venue. The coin index is an application service with a global of its own, and the FX
-/// rates keep a transport of their own (raw replies, their own retry schedule); both are planned
+/// None is a venue. The coin index is an application service with a global of its own, planned
 /// for `docs/architecture-refactor/plan.md` step 6. The list only shrinks, and an entry that no
 /// longer matches fails the test too.
 const KNOWN_UNPORTED: &[(&str, &str)] = &[
@@ -400,10 +399,6 @@ const KNOWN_UNPORTED: &[(&str, &str)] = &[
         "service/market/coin_index.rs",
         "crate::service::net::rate_limit",
     ),
-    ("service/market/fx_rates.rs", "crate::service::for_source"),
-    ("service/market/fx_rates.rs", "crate::service::net::agent"),
-    ("service/market/fx_rates.rs", "std::time::SystemTime"),
-    ("service/market/fx_rates.rs", "ureq"),
 ];
 
 /// A name a `use` brings in: the path it stands for, and the name it is known by (`None` for a

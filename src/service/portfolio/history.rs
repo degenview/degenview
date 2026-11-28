@@ -548,8 +548,8 @@ fn refresh(
 mod tests {
     use super::*;
     use crate::model::portfolio::{PortfolioSource, PortfolioTransactionType};
+    use crate::service::fx::Conversion;
     use crate::service::market::error::ErrorKind;
-    use crate::service::market::fx_rates::Conversion;
 
     #[test]
     fn a_long_span_is_a_time_range_only_where_the_venue_pages_back() {

@@ -3,6 +3,7 @@ pub mod annotation;
 pub mod cache;
 pub mod depth;
 pub mod editor_theme;
+pub mod fx;
 pub mod image;
 pub mod keychain;
 pub mod liquidation;

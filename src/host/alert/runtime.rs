@@ -9,7 +9,7 @@ use crate::model::alert::{
     AlertServiceState, AlertTriggerEvent,
 };
 use crate::service::alert::macos_notifications::{Notifier, default_notifier};
-use crate::service::market::fx_rates::FxRateService;
+use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{self, SharedStore};
 use std::collections::HashMap;
