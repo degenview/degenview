@@ -10,7 +10,6 @@ use crate::service::market::error::Asked;
 use crate::service::market::ports::http::{Request, Retry};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{DOLLAR_QUOTES, number};
-use serde_json::Value;
 use std::collections::HashMap;
 
 impl QuoteSource for Mexc {

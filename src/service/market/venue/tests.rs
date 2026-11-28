@@ -102,6 +102,39 @@ fn only_dexscreener_finds_the_network_of_a_pool() {
 }
 
 #[test]
+fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
+    let venues = venues();
+    let batch = |source: DataSource, market: Market| {
+        venues
+            .venue(source)
+            .quotes()
+            .map(|quotes| quotes.batch_size(market))
+    };
+    let expected = [
+        (Binance, Some(100)),
+        (Coinbase, Some(20)),
+        (Okx, Some(2_000)),
+        (Kraken, Some(100)),
+        (Bybit, Some(2_000)),
+        (Gate, Some(2_500)),
+        (Mexc, Some(2_500)),
+        (CoinGecko, Some(250)),
+        (DexScreener, Some(30)),
+        (Alpaca, Some(200)),
+        (Oanda, Some(100)),
+        (Polymarket, Some(100)),
+        (Kalshi, Some(100)),
+        (CoinMarketCap, None),
+    ];
+    assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
+    for (source, size) in expected {
+        assert_eq!(batch(source, Market::Spot), size, "{source:?}");
+    }
+    // The futures API ignores a list: one call answers every market.
+    assert_eq!(batch(Binance, Market::Perpetual), Some(usize::MAX));
+}
+
+#[test]
 fn every_venue_has_prices_for_a_watchlist_but_coinmarketcap() {
     assert_eq!(having(|venue| venue.quotes().is_none()), [CoinMarketCap]);
 }

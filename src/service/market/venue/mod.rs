@@ -13,6 +13,7 @@ pub mod candles;
 pub mod depth;
 pub mod flows;
 pub mod info;
+pub(in crate::service) mod prediction;
 pub mod quotes;
 pub mod search;
 pub mod streams;
