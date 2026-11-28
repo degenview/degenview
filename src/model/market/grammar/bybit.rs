@@ -7,12 +7,12 @@ use super::{SymbolGrammar, head_of};
 pub struct Grammar;
 
 impl SymbolGrammar for Grammar {
-    fn canonical(&self, symbol: &str) -> String {
-        quoted_in_usdt(&symbol.trim().to_uppercase().replace(['/', '-'], ""))
+    fn id(&self, symbol: &str) -> String {
+        quoted_in_usdt(&symbol.to_uppercase().replace(['/', '-'], ""))
     }
 
     fn base_asset(&self, symbol: &str) -> String {
-        let upper = symbol.trim().to_uppercase();
+        let upper = symbol.to_uppercase();
         let head = head_of(&upper);
         split_binance_pair(head)
             .map(|(base, _)| base)
@@ -21,7 +21,7 @@ impl SymbolGrammar for Grammar {
     }
 
     fn quote_asset(&self, symbol: &str) -> Option<String> {
-        split_binance_pair(&symbol.trim().to_uppercase()).map(|(_, quote)| quote.to_owned())
+        split_binance_pair(&symbol.to_uppercase()).map(|(_, quote)| quote.to_owned())
     }
 
     fn split_pair<'a>(&self, symbol: &'a str) -> Option<(&'a str, &'static str)> {

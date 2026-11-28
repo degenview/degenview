@@ -1,962 +1,40 @@
 //! Pins how every venue names its markets: the identity that saved charts, watchlists, drawings and
-//! synced layouts are filed by must not change when the rules move.
+//! synced layouts are filed by must not change when the rules move. The values are in `pinned`.
 
+use super::of;
+use super::pinned::{EXPECTED, FACETS, PAIRS, SPELLINGS, STORED_KEYS, UNTRIMMED};
 use crate::model::{DataSource, InstrumentId, VenueSymbol};
 
-const SPELLINGS: &[(DataSource, &[&str])] = &[
-    (
-        DataSource::Binance,
-        &[
-            "BTC",
-            "btcusdt",
-            "BTC/USDT",
-            "BTC-USDT",
-            "BTCUSDT.P",
-            "btc.p",
-            "BTC/USDT.P",
-            "PENGU",
-            "BTCUSD1",
-            "SUSDT",
-            "SUSDT.P",
-            "WBTC",
-            "S",
-            "ETHBTC",
-            "BTCFDUSD",
-            "ARBIDR",
-            "BNBBIDR",
-            "RENBTC",
-            "BTCU",
-            " eth ",
-        ],
-    ),
-    (
-        DataSource::Bybit,
-        &[
-            "BTC",
-            "btcusdt",
-            "BTC/USDT",
-            "BTC-USDT",
-            "PENGU",
-            "BTCUSD1",
-            "SUSDT",
-            "WBTC",
-            "S",
-            "ETHBTC",
-            "ARBIDR",
-            "BTCUSDT.P",
-        ],
-    ),
-    (
-        DataSource::Mexc,
-        &[
-            "BTC", "btcusdt", "BTC/USDT", "btc_usdt", "BTCUSD1", "SUSDT", "WBTC", "ETHUSDE",
-            "ADAUSDC", "PENGU",
-        ],
-    ),
-    (
-        DataSource::Coinbase,
-        &[
-            "BTC",
-            "btc-usd",
-            "ETH/USD",
-            "BTC-EUR",
-            " ada-eur ",
-            "BTC_USD",
-        ],
-    ),
-    (
-        DataSource::Okx,
-        &["BTC", "btc-usdt", "BTC/USDT", "sol-usdt", "BTC-USDT-SWAP"],
-    ),
-    (
-        DataSource::Kraken,
-        &[
-            "BTC",
-            "XBT/USD",
-            "xbt-usd",
-            "BTC USD",
-            "xdg/eur",
-            "eth/eur",
-            "ETHEUR",
-            "BTC/USD/X",
-        ],
-    ),
-    (
-        DataSource::Gate,
-        &[
-            "BTC",
-            "btc_usdt",
-            "BTC/USDT",
-            "btc-usdt",
-            "BTC USDT",
-            "BTC3L_USDT",
-            "SOLUSDT",
-        ],
-    ),
-    (
-        DataSource::Alpaca,
-        &["aapl", " AAPL ", "BRK-B", "AAPL — Apple Inc."],
-    ),
-    (
-        DataSource::Oanda,
-        &["EUR_USD", "eur_usd", " xau_usd ", "EURUSD"],
-    ),
-    (
-        DataSource::CoinGecko,
-        &["Bitcoin", "bitcoin", " Wrapped-Bitcoin "],
-    ),
-    (DataSource::DexScreener, &["0xAbC", "PEPE/WETH", " 0xdef "]),
-    (
-        DataSource::Polymarket,
-        &["71321045679252212594626385532706912750332728571942532289631379312455583992563"],
-    ),
-    (
-        DataSource::Kalshi,
-        &["KXFED-23DEC", "KXBTC/KXBTC-26NOV16-T100", "kxfed"],
-    ),
-    (
-        DataSource::CoinMarketCap,
-        &[
-            "cmc.fear_and_greed_latest",
-            "cmc.altcoin_season_historical",
-            "unknown",
-        ],
-    ),
-];
+fn spellings() -> Vec<(DataSource, &'static str)> {
+    SPELLINGS
+        .iter()
+        .flat_map(|(source, typed)| typed.iter().map(|text| (*source, *text)))
+        .collect()
+}
 
-/// `(source, typed, key, canonical, display, base, quote)`: what each spelling has always meant,
-/// since keys, drawings, watchlists and synced layouts are filed by it.
-type Row = (
-    DataSource,
-    &'static str,
-    &'static str,
-    &'static str,
-    &'static str,
-    &'static str,
-    Option<&'static str>,
-);
+fn id_of(key: &str) -> &str {
+    key.split_once(':').map_or(key, |(_, id)| id)
+}
 
-const EXPECTED: &[Row] = &[
-    (
-        DataSource::Binance,
-        "BTC",
-        "BINANCE:BTCUSDT",
-        "BTCUSDT",
-        "BTC",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Binance,
-        "btcusdt",
-        "BINANCE:BTCUSDT",
-        "BTCUSDT",
-        "BTCUSDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Binance,
-        "BTC/USDT",
-        "BINANCE:BTCUSDT",
-        "BTCUSDT",
-        "BTC/USDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Binance,
-        "BTC-USDT",
-        "BINANCE:BTCUSDT",
-        "BTCUSDT",
-        "BTC-USDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Binance,
-        "BTCUSDT.P",
-        "BINANCE:BTCUSDT.P",
-        "BTCUSDT.P",
-        "BTCUSDT.P",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Binance,
-        "btc.p",
-        "BINANCE:BTCUSDT.P",
-        "BTCUSDT.P",
-        "BTC.P",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Binance,
-        "BTC/USDT.P",
-        "BINANCE:BTCUSDT.P",
-        "BTCUSDT.P",
-        "BTC/USDT.P",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Binance,
-        "PENGU",
-        "BINANCE:PENGUUSDT",
-        "PENGUUSDT",
-        "PENGU",
-        "PENGU",
-        None,
-    ),
-    (
-        DataSource::Binance,
-        "BTCUSD1",
-        "BINANCE:BTCUSD1",
-        "BTCUSD1",
-        "BTCUSD1",
-        "BTC",
-        Some("USD1"),
-    ),
-    (
-        DataSource::Binance,
-        "SUSDT",
-        "BINANCE:SUSDT",
-        "SUSDT",
-        "SUSDT",
-        "S",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Binance,
-        "SUSDT.P",
-        "BINANCE:SUSDT.P",
-        "SUSDT.P",
-        "SUSDT.P",
-        "S",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Binance,
-        "WBTC",
-        "BINANCE:WBTCUSDT",
-        "WBTCUSDT",
-        "WBTC",
-        "WBTC",
-        None,
-    ),
-    (
-        DataSource::Binance,
-        "S",
-        "BINANCE:SUSDT",
-        "SUSDT",
-        "S",
-        "S",
-        None,
-    ),
-    (
-        DataSource::Binance,
-        "ETHBTC",
-        "BINANCE:ETHBTC",
-        "ETHBTC",
-        "ETHBTC",
-        "ETH",
-        Some("BTC"),
-    ),
-    (
-        DataSource::Binance,
-        "BTCFDUSD",
-        "BINANCE:BTCFDUSD",
-        "BTCFDUSD",
-        "BTCFDUSD",
-        "BTC",
-        Some("FDUSD"),
-    ),
-    (
-        DataSource::Binance,
-        "ARBIDR",
-        "BINANCE:ARBIDR",
-        "ARBIDR",
-        "ARBIDR",
-        "ARB",
-        Some("IDR"),
-    ),
-    (
-        DataSource::Binance,
-        "BNBBIDR",
-        "BINANCE:BNBBIDR",
-        "BNBBIDR",
-        "BNBBIDR",
-        "BNB",
-        Some("BIDR"),
-    ),
-    (
-        DataSource::Binance,
-        "RENBTC",
-        "BINANCE:RENBTC",
-        "RENBTC",
-        "RENBTC",
-        "REN",
-        Some("BTC"),
-    ),
-    (
-        DataSource::Binance,
-        "BTCU",
-        "BINANCE:BTCU",
-        "BTCU",
-        "BTCU",
-        "BTC",
-        Some("U"),
-    ),
-    (
-        DataSource::Binance,
-        " eth ",
-        "BINANCE:ETHUSDT",
-        "ETHUSDT",
-        "ETH",
-        "ETH",
-        None,
-    ),
-    (
-        DataSource::Bybit,
-        "BTC",
-        "BYBIT:BTCUSDT",
-        "BTCUSDT",
-        "BTC",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Bybit,
-        "btcusdt",
-        "BYBIT:BTCUSDT",
-        "BTCUSDT",
-        "BTCUSDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Bybit,
-        "BTC/USDT",
-        "BYBIT:BTCUSDT",
-        "BTCUSDT",
-        "BTC/USDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Bybit,
-        "BTC-USDT",
-        "BYBIT:BTCUSDT",
-        "BTCUSDT",
-        "BTC-USDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Bybit,
-        "PENGU",
-        "BYBIT:PENGUUSDT",
-        "PENGUUSDT",
-        "PENGU",
-        "PENGU",
-        None,
-    ),
-    (
-        DataSource::Bybit,
-        "BTCUSD1",
-        "BYBIT:BTCUSD1",
-        "BTCUSD1",
-        "BTCUSD1",
-        "BTC",
-        Some("USD1"),
-    ),
-    (
-        DataSource::Bybit,
-        "SUSDT",
-        "BYBIT:SUSDT",
-        "SUSDT",
-        "SUSDT",
-        "S",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Bybit,
-        "WBTC",
-        "BYBIT:WBTCUSDT",
-        "WBTCUSDT",
-        "WBTC",
-        "WBTC",
-        None,
-    ),
-    (
-        DataSource::Bybit,
-        "S",
-        "BYBIT:SUSDT",
-        "SUSDT",
-        "S",
-        "S",
-        None,
-    ),
-    (
-        DataSource::Bybit,
-        "ETHBTC",
-        "BYBIT:ETHBTC",
-        "ETHBTC",
-        "ETHBTC",
-        "ETH",
-        Some("BTC"),
-    ),
-    (
-        DataSource::Bybit,
-        "ARBIDR",
-        "BYBIT:ARBIDR",
-        "ARBIDR",
-        "ARBIDR",
-        "ARB",
-        Some("IDR"),
-    ),
-    (
-        DataSource::Bybit,
-        "BTCUSDT.P",
-        "BYBIT:BTCUSDT.PUSDT",
-        "BTCUSDT.PUSDT",
-        "BTCUSDT.P",
-        "BTCUSDT.P",
-        None,
-    ),
-    (
-        DataSource::Mexc,
-        "BTC",
-        "MEXC:BTCUSDT",
-        "BTCUSDT",
-        "BTC",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Mexc,
-        "btcusdt",
-        "MEXC:BTCUSDT",
-        "BTCUSDT",
-        "BTCUSDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Mexc,
-        "BTC/USDT",
-        "MEXC:BTCUSDT",
-        "BTCUSDT",
-        "BTC/USDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Mexc,
-        "btc_usdt",
-        "MEXC:BTCUSDT",
-        "BTCUSDT",
-        "BTC_USDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Mexc,
-        "BTCUSD1",
-        "MEXC:BTCUSD1",
-        "BTCUSD1",
-        "BTCUSD1",
-        "BTC",
-        Some("USD1"),
-    ),
-    (
-        DataSource::Mexc,
-        "SUSDT",
-        "MEXC:SUSDT",
-        "SUSDT",
-        "SUSDT",
-        "S",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Mexc,
-        "WBTC",
-        "MEXC:WBTCUSDT",
-        "WBTCUSDT",
-        "WBTC",
-        "WBTC",
-        None,
-    ),
-    (
-        DataSource::Mexc,
-        "ETHUSDE",
-        "MEXC:ETHUSDE",
-        "ETHUSDE",
-        "ETHUSDE",
-        "ETH",
-        Some("USDE"),
-    ),
-    (
-        DataSource::Mexc,
-        "ADAUSDC",
-        "MEXC:ADAUSDC",
-        "ADAUSDC",
-        "ADAUSDC",
-        "ADA",
-        Some("USDC"),
-    ),
-    (
-        DataSource::Mexc,
-        "PENGU",
-        "MEXC:PENGUUSDT",
-        "PENGUUSDT",
-        "PENGU",
-        "PENGU",
-        None,
-    ),
-    (
-        DataSource::Coinbase,
-        "BTC",
-        "COINBASE:BTC-USD",
-        "BTC-USD",
-        "BTC",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Coinbase,
-        "btc-usd",
-        "COINBASE:BTC-USD",
-        "BTC-USD",
-        "BTC-USD",
-        "BTC",
-        Some("USD"),
-    ),
-    (
-        DataSource::Coinbase,
-        "ETH/USD",
-        "COINBASE:ETH-USD",
-        "ETH-USD",
-        "ETH/USD",
-        "ETH",
-        None,
-    ),
-    (
-        DataSource::Coinbase,
-        "BTC-EUR",
-        "COINBASE:BTC-EUR",
-        "BTC-EUR",
-        "BTC-EUR",
-        "BTC",
-        Some("EUR"),
-    ),
-    (
-        DataSource::Coinbase,
-        " ada-eur ",
-        "COINBASE:ADA-EUR",
-        "ADA-EUR",
-        "ADA-EUR",
-        "ADA",
-        Some("EUR"),
-    ),
-    (
-        DataSource::Coinbase,
-        "BTC_USD",
-        "COINBASE:BTC_USD-USD",
-        "BTC_USD-USD",
-        "BTC_USD",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Okx,
-        "BTC",
-        "OKX:BTC-USDT",
-        "BTC-USDT",
-        "BTC",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Okx,
-        "btc-usdt",
-        "OKX:BTC-USDT",
-        "BTC-USDT",
-        "BTC-USDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Okx,
-        "BTC/USDT",
-        "OKX:BTC-USDT",
-        "BTC-USDT",
-        "BTC/USDT",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Okx,
-        "sol-usdt",
-        "OKX:SOL-USDT",
-        "SOL-USDT",
-        "SOL-USDT",
-        "SOL",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Okx,
-        "BTC-USDT-SWAP",
-        "OKX:BTC-USDT-SWAP",
-        "BTC-USDT-SWAP",
-        "BTC-USDT-SWAP",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Kraken,
-        "BTC",
-        "KRAKEN:BTC/USD",
-        "BTC/USD",
-        "BTC",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Kraken,
-        "XBT/USD",
-        "KRAKEN:BTC/USD",
-        "BTC/USD",
-        "XBT/USD",
-        "XBT",
-        Some("USD"),
-    ),
-    (
-        DataSource::Kraken,
-        "xbt-usd",
-        "KRAKEN:BTC/USD",
-        "BTC/USD",
-        "XBT-USD",
-        "XBT",
-        None,
-    ),
-    (
-        DataSource::Kraken,
-        "BTC USD",
-        "KRAKEN:BTC/USD",
-        "BTC/USD",
-        "BTC USD",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Kraken,
-        "xdg/eur",
-        "KRAKEN:DOGE/EUR",
-        "DOGE/EUR",
-        "XDG/EUR",
-        "XDG",
-        Some("EUR"),
-    ),
-    (
-        DataSource::Kraken,
-        "eth/eur",
-        "KRAKEN:ETH/EUR",
-        "ETH/EUR",
-        "ETH/EUR",
-        "ETH",
-        Some("EUR"),
-    ),
-    (
-        DataSource::Kraken,
-        "ETHEUR",
-        "KRAKEN:ETHEUR/USD",
-        "ETHEUR/USD",
-        "ETHEUR",
-        "ETHEUR",
-        None,
-    ),
-    (
-        DataSource::Kraken,
-        "BTC/USD/X",
-        "KRAKEN:BTC/USD/X",
-        "BTC/USD/X",
-        "BTC/USD/X",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Gate,
-        "BTC",
-        "GATEIO:BTC_USDT",
-        "BTC_USDT",
-        "BTC",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Gate,
-        "btc_usdt",
-        "GATEIO:BTC_USDT",
-        "BTC_USDT",
-        "BTC_USDT",
-        "BTC",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Gate,
-        "BTC/USDT",
-        "GATEIO:BTC_USDT",
-        "BTC_USDT",
-        "BTC/USDT",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Gate,
-        "btc-usdt",
-        "GATEIO:BTC_USDT",
-        "BTC_USDT",
-        "BTC-USDT",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Gate,
-        "BTC USDT",
-        "GATEIO:BTC_USDT",
-        "BTC_USDT",
-        "BTC USDT",
-        "BTC",
-        None,
-    ),
-    (
-        DataSource::Gate,
-        "BTC3L_USDT",
-        "GATEIO:BTC3L_USDT",
-        "BTC3L_USDT",
-        "BTC3L_USDT",
-        "BTC3L",
-        Some("USDT"),
-    ),
-    (
-        DataSource::Gate,
-        "SOLUSDT",
-        "GATEIO:SOLUSDT_USDT",
-        "SOLUSDT_USDT",
-        "SOLUSDT",
-        "SOLUSDT",
-        None,
-    ),
-    (
-        DataSource::Alpaca,
-        "aapl",
-        "ALPACA:AAPL",
-        "aapl",
-        "AAPL",
-        "AAPL",
-        None,
-    ),
-    (
-        DataSource::Alpaca,
-        " AAPL ",
-        "ALPACA:AAPL",
-        "AAPL",
-        "AAPL",
-        "AAPL",
-        None,
-    ),
-    (
-        DataSource::Alpaca,
-        "BRK-B",
-        "ALPACA:BRK-B",
-        "BRK-B",
-        "BRK-B",
-        "BRK",
-        None,
-    ),
-    (
-        DataSource::Alpaca,
-        "AAPL — Apple Inc.",
-        "ALPACA:AAPL — APPLE INC.",
-        "AAPL — Apple Inc.",
-        "AAPL — APPLE INC.",
-        "AAPL",
-        None,
-    ),
-    (
-        DataSource::Oanda,
-        "EUR_USD",
-        "OANDA:EUR_USD",
-        "EUR_USD",
-        "EUR_USD",
-        "EUR",
-        Some("USD"),
-    ),
-    (
-        DataSource::Oanda,
-        "eur_usd",
-        "OANDA:EUR_USD",
-        "eur_usd",
-        "EUR_USD",
-        "EUR",
-        Some("USD"),
-    ),
-    (
-        DataSource::Oanda,
-        " xau_usd ",
-        "OANDA:XAU_USD",
-        "xau_usd",
-        "XAU_USD",
-        "XAU",
-        Some("USD"),
-    ),
-    (
-        DataSource::Oanda,
-        "EURUSD",
-        "OANDA:EURUSD",
-        "EURUSD",
-        "EURUSD",
-        "EURUSD",
-        None,
-    ),
-    (
-        DataSource::CoinGecko,
-        "Bitcoin",
-        "COINGECKO:bitcoin",
-        "Bitcoin",
-        "BITCOIN",
-        "BITCOIN",
-        None,
-    ),
-    (
-        DataSource::CoinGecko,
-        "bitcoin",
-        "COINGECKO:bitcoin",
-        "bitcoin",
-        "BITCOIN",
-        "BITCOIN",
-        None,
-    ),
-    (
-        DataSource::CoinGecko,
-        " Wrapped-Bitcoin ",
-        "COINGECKO:wrapped-bitcoin",
-        "Wrapped-Bitcoin",
-        "WRAPPED-BITCOIN",
-        "WRAPPED",
-        None,
-    ),
-    (
-        DataSource::DexScreener,
-        "0xAbC",
-        "DEXSCREENER:0xAbC",
-        "0xAbC",
-        "0xAbC",
-        "0XABC",
-        None,
-    ),
-    (
-        DataSource::DexScreener,
-        "PEPE/WETH",
-        "DEXSCREENER:PEPE/WETH",
-        "PEPE/WETH",
-        "PEPE/WETH",
-        "PEPE",
-        None,
-    ),
-    (
-        DataSource::DexScreener,
-        " 0xdef ",
-        "DEXSCREENER:0xdef",
-        "0xdef",
-        "0xdef",
-        "0XDEF",
-        None,
-    ),
-    (
-        DataSource::Polymarket,
-        "71321045679252212594626385532706912750332728571942532289631379312455583992563",
-        "POLYMARKET:71321045679252212594626385532706912750332728571942532289631379312455583992563",
-        "71321045679252212594626385532706912750332728571942532289631379312455583992563",
-        "71321045679252212594626385532706912750332728571942532289631379312455583992563",
-        "71321045679252212594626385532706912750332728571942532289631379312455583992563",
-        None,
-    ),
-    (
-        DataSource::Kalshi,
-        "KXFED-23DEC",
-        "KALSHI:KXFED-23DEC",
-        "KXFED-23DEC",
-        "KXFED-23DEC",
-        "KXFED",
-        None,
-    ),
-    (
-        DataSource::Kalshi,
-        "KXBTC/KXBTC-26NOV16-T100",
-        "KALSHI:KXBTC/KXBTC-26NOV16-T100",
-        "KXBTC/KXBTC-26NOV16-T100",
-        "KXBTC/KXBTC-26NOV16-T100",
-        "KXBTC",
-        None,
-    ),
-    (
-        DataSource::Kalshi,
-        "kxfed",
-        "KALSHI:kxfed",
-        "kxfed",
-        "kxfed",
-        "KXFED",
-        None,
-    ),
-    (
-        DataSource::CoinMarketCap,
-        "cmc.fear_and_greed_latest",
-        "CMC:cmc.fear_and_greed_latest",
-        "cmc.fear_and_greed_latest",
-        "Fear & Greed Index",
-        "CMC.FEAR",
-        None,
-    ),
-    (
-        DataSource::CoinMarketCap,
-        "cmc.altcoin_season_historical",
-        "CMC:cmc.altcoin_season_historical",
-        "cmc.altcoin_season_historical",
-        "Altcoin Season History",
-        "CMC.ALTCOIN",
-        None,
-    ),
-    (
-        DataSource::CoinMarketCap,
-        "unknown",
-        "CMC:unknown",
-        "unknown",
-        "unknown",
-        "UNKNOWN",
-        None,
-    ),
-];
+#[test]
+fn every_spelling_has_a_row_of_each_table() {
+    let rows: Vec<_> = EXPECTED.iter().map(|row| (row.0, row.1)).collect();
+    assert_eq!(spellings(), rows, "every spelling has its row, in order");
+    let facets: Vec<_> = FACETS.iter().map(|row| (row.0, row.1)).collect();
+    assert_eq!(
+        spellings(),
+        facets,
+        "every spelling has its facets, in order"
+    );
+}
 
 #[test]
 fn every_venue_names_its_markets_as_it_always_has() {
-    let inputs: Vec<(DataSource, &str)> = SPELLINGS
-        .iter()
-        .flat_map(|(source, typed)| typed.iter().map(|text| (*source, *text)))
-        .collect();
-    let rows: Vec<(DataSource, &str)> = EXPECTED.iter().map(|row| (row.0, row.1)).collect();
-    assert_eq!(inputs, rows, "every spelling has its row, in order");
-    for (source, typed, key, canonical, display, base, quote) in EXPECTED {
+    for (source, typed, key, display, base, quote) in EXPECTED {
         let instrument = InstrumentId::new(*source, *typed);
         let context = format!("{source:?} {typed:?}");
         assert_eq!(instrument.key(), *key, "key of {context}");
-        assert_eq!(
-            instrument.canonical_symbol(),
-            *canonical,
-            "canonical of {context}"
-        );
+        assert_eq!(instrument.canonical_symbol(), id_of(key), "id of {context}");
         assert_eq!(
             source.display_symbol(typed),
             *display,
@@ -975,12 +53,82 @@ fn every_venue_names_its_markets_as_it_always_has() {
 fn what_a_venue_is_asked_for_is_what_its_market_is_filed_under() {
     for (source, typed, key, ..) in EXPECTED {
         let symbol = VenueSymbol::new(*source, typed);
-        let filed = key.split_once(':').map(|(_, id)| id);
-        assert_eq!(Some(symbol.as_str()), filed, "{source:?} {typed:?}");
+        assert_eq!(symbol.as_str(), id_of(key), "{source:?} {typed:?}");
+    }
+}
+
+#[test]
+fn a_market_is_the_one_its_id_names_however_it_was_typed() {
+    for (source, typed, market, short_name, _) in FACETS {
+        let instrument = InstrumentId::new(*source, *typed);
+        let context = format!("{source:?} {typed:?}");
+        assert_eq!(instrument.market(), *market, "market of {context}");
         assert_eq!(
-            symbol.market(),
-            InstrumentId::new(*source, *typed).market(),
-            "{source:?} {typed:?}"
+            VenueSymbol::new(*source, typed).market(),
+            *market,
+            "venue market of {context}"
+        );
+        assert_eq!(
+            instrument.short_name(&source.base_asset(typed)),
+            *short_name,
+            "short name of {context}"
+        );
+    }
+}
+
+#[test]
+fn a_ticker_splits_where_it_always_did() {
+    for (source, typed, _, _, split) in FACETS {
+        let ticker = typed.to_uppercase();
+        assert_eq!(
+            of(*source).split_pair(&ticker),
+            *split,
+            "{source:?} {ticker:?}"
+        );
+    }
+}
+
+#[test]
+fn a_pair_is_written_as_the_venue_always_wrote_it() {
+    for (source, base, quote, symbol) in PAIRS {
+        assert_eq!(
+            of(*source).pair_symbol(base, quote).as_deref(),
+            *symbol,
+            "{source:?} {base}/{quote}"
+        );
+    }
+}
+
+#[test]
+fn a_stored_key_is_respelled_and_read_as_it_always_was() {
+    for (stored, respelled, current) in STORED_KEYS {
+        assert_eq!(
+            InstrumentId::rekey(stored).as_deref(),
+            *respelled,
+            "rekey of {stored}"
+        );
+        assert_eq!(
+            InstrumentId::current_key(stored).as_deref(),
+            *current,
+            "current key of {stored}"
+        );
+    }
+    for (_, _, key, ..) in EXPECTED {
+        assert_eq!(InstrumentId::rekey(key).as_deref(), Some(*key), "{key}");
+    }
+}
+
+#[test]
+fn a_stored_instrument_is_trimmed_where_it_is_read() {
+    for (source, padded, was, key) in UNTRIMMED {
+        let stored = serde_json::json!({ "source": source, "symbol": padded });
+        let read: InstrumentId = serde_json::from_value(stored).expect("an instrument");
+        assert_eq!(read.key(), *key, "{source:?} {padded:?}");
+        assert_eq!(read, InstrumentId::new(*source, *padded));
+        assert_eq!(
+            was.replace(' ', ""),
+            *key,
+            "the old key differed by its padding alone"
         );
     }
 }

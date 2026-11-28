@@ -1,14 +1,29 @@
 use crate::model::exchange::Market;
 use crate::model::market::grammar;
-use crate::model::{DataSource, Listing};
+use crate::model::{DataSource, Listing, VenueSymbol};
 use serde::{Deserialize, Serialize};
 
 /// A market on one provider. Equality and identity are source-qualified: a
-/// display title is never identity.
+/// display title is never identity. The symbol is trimmed whether it was typed or read from a
+/// file, so that padding is never part of a market's key.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(from = "Stored")]
 pub struct InstrumentId {
     pub source: DataSource,
     pub symbol: String,
+}
+
+/// An instrument as a file holds it, before its symbol is trimmed.
+#[derive(Deserialize)]
+struct Stored {
+    source: DataSource,
+    symbol: String,
+}
+
+impl From<Stored> for InstrumentId {
+    fn from(stored: Stored) -> Self {
+        Self::new(stored.source, stored.symbol)
+    }
 }
 
 impl InstrumentId {
@@ -19,22 +34,28 @@ impl InstrumentId {
         }
     }
 
+    /// What its venue is asked for: the market's id, worked out once.
+    pub fn venue_symbol(&self) -> VenueSymbol {
+        VenueSymbol::new(self.source, &self.symbol)
+    }
+
     /// Stable identity for equality, flags, list membership, quote lookup and sync merging:
     /// the market, however it was spelled. Binance, Coinbase and OKX spellings that the provider
     /// takes as one market (`BTC`, `btcusdt`, `BTC/USDT`; `ETH`, `ETH/USD`, `eth-usd`) share a
-    /// key, because it is built from `canonical_symbol`. Otherwise case-insensitive where the
+    /// key, because it is built from the market's id. Otherwise case-insensitive where the
     /// provider is: DEX addresses and prediction-market ids are case-sensitive.
     pub fn key(&self) -> String {
         format!(
             "{}:{}",
             self.source.watchlist_slug(),
-            grammar::of(self.source).id(&self.symbol)
+            self.venue_symbol().as_str()
         )
     }
 
-    /// Which of its source's markets this is.
+    /// Which of its source's markets this is, read from its id like the key: `BTC.P/` and
+    /// `BTCUSDT.P` are one perpetual.
     pub fn market(&self) -> Market {
-        grammar::of(self.source).market(&self.symbol)
+        self.venue_symbol().market()
     }
 
     pub fn listing(&self) -> Listing {
@@ -47,14 +68,15 @@ impl InstrumentId {
         grammar::of(self.source).short_name(asset, self.market())
     }
 
-    /// The one spelling of the market the app stores and compares, which a provider's answers
-    /// are named by again. A bare Binance asset (`BTC`) is quoted in USDT, Coinbase ids are
-    /// `BASE-QUOTE` (a bare asset is quoted in USD) and so are OKX's (in USDT); Kraken's are
-    /// `BASE/QUOTE` (USD) in the common tickers, never the legacy `XBT`. It is also the id the
-    /// provider's API takes, except for a Binance perpetual (`BTCUSDT.P`), whose suffix the
-    /// Binance adapter takes off (`grammar::binance::split_market`).
+    /// The market's id: the one spelling the app stores and compares, which a provider's answers
+    /// are named by again, and the part of [`Self::key`] after the venue's slug. A bare Binance
+    /// asset (`BTC`) is quoted in USDT, Coinbase ids are `BASE-QUOTE` (a bare asset is quoted in
+    /// USD) and so are OKX's (in USDT); Kraken's are `BASE/QUOTE` (USD) in the common tickers,
+    /// never the legacy `XBT`; Alpaca's and Oanda's are in capitals and CoinGecko's in lower case.
+    /// It is what the provider's API takes, except for a Binance perpetual (`BTCUSDT.P`), whose
+    /// suffix the Binance adapter takes off (`grammar::binance::split_market`).
     pub fn canonical_symbol(&self) -> String {
-        grammar::of(self.source).canonical(&self.symbol)
+        self.venue_symbol().as_str().to_owned()
     }
 
     /// Whether both name one market on one provider, comparing by the id the

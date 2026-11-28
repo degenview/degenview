@@ -8,6 +8,6 @@ pub struct Grammar;
 
 impl SymbolGrammar for Grammar {
     fn display(&self, symbol: &str) -> String {
-        cmc::title(symbol.trim()).to_owned()
+        cmc::title(symbol).to_owned()
     }
 }

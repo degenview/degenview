@@ -9,14 +9,14 @@ use crate::model::exchange::Market;
 pub struct Grammar;
 
 impl SymbolGrammar for Grammar {
-    fn canonical(&self, symbol: &str) -> String {
-        let upper = symbol.trim().to_uppercase().replace(['/', '-'], "");
+    fn id(&self, symbol: &str) -> String {
+        let upper = symbol.to_uppercase().replace(['/', '-'], "");
         let (pair, market) = split_market(&upper);
         join_market(&quoted_in_usdt(pair), market)
     }
 
     fn base_asset(&self, symbol: &str) -> String {
-        let upper = symbol.trim().to_uppercase();
+        let upper = symbol.to_uppercase();
         let head = split_market(head_of(&upper)).0;
         split_binance_pair(head)
             .map(|(base, _)| base)
@@ -25,12 +25,12 @@ impl SymbolGrammar for Grammar {
     }
 
     fn quote_asset(&self, symbol: &str) -> Option<String> {
-        let upper = symbol.trim().to_uppercase();
+        let upper = symbol.to_uppercase();
         split_binance_pair(split_market(&upper).0).map(|(_, quote)| quote.to_owned())
     }
 
-    fn market(&self, symbol: &str) -> Market {
-        split_market(symbol.trim()).1
+    fn market(&self, id: &str) -> Market {
+        split_market(id).1
     }
 
     fn short_name(&self, asset: &str, market: Market) -> String {

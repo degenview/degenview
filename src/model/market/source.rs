@@ -150,21 +150,21 @@ impl DataSource {
     /// `AAPL` on Alpaca. Nothing is reformatted, only upper-cased where the exchange's own ids are
     /// (CoinGecko ids and Alpaca tickers). A chart, a search hit and a watchlist row all use it.
     pub fn display_symbol(self, symbol: &str) -> String {
-        grammar::of(self).display(symbol)
+        grammar::of(self).display(symbol.trim())
     }
 
     /// The asset a market trades, for artwork and tickers: `BTC` for `BTCUSDT`, `BTC-USD`,
     /// `BTC/USDT` and `BTC — Grayscale Bitcoin Mini Trust`. A symbol that names no pair is returned
     /// as it is. Never shown as a market's name: use [`Self::display_symbol`] for that.
     pub fn base_asset(self, symbol: &str) -> String {
-        grammar::of(self).base_asset(symbol)
+        grammar::of(self).base_asset(symbol.trim())
     }
 
     /// The quote asset of a pair the exchange itself spells out: `EUR` of Coinbase's `ADA-EUR`, of
     /// Binance's `ADAEUR`. None for anything that does not name one (a stock, a prediction market,
     /// an aggregator's coin id): a pair's parts are never guessed.
     pub fn quote_asset(self, symbol: &str) -> Option<String> {
-        grammar::of(self).quote_asset(symbol)
+        grammar::of(self).quote_asset(symbol.trim())
     }
 }
 

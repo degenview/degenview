@@ -120,15 +120,20 @@ watchlists.
 
 - How a venue names its markets is one file in `model::market::grammar` (`binance.rs`, `kraken.rs`,
   ...), which implements `SymbolGrammar` and is reached through `grammar::of(source)`, the one
-  match on a venue for naming. It says the venue's `canonical` spelling (`InstrumentId::canonical_symbol`),
-  its `id` (the part of `InstrumentId::key()` after the slug, and what the venue's API takes), how
-  it is `display`ed, its `base_asset` and `quote_asset`, which `market` a Binance symbol is, how a
-  ticker `split_pair`s and how `pair_symbol` writes one. `DataSource::display_symbol`, `base_asset`
+  match on a venue for naming. It says the venue's `id` for a market (the one spelling:
+  `InstrumentId::canonical_symbol`, the part of `InstrumentId::key()` after the slug, and what the
+  venue's API takes), how it is `display`ed, its `base_asset` and `quote_asset`, which `market` an
+  id is (read from the id, never from the text as typed, so `BTC.P/` and `BTCUSDT.P` are one perpetual),
+  how a ticker `split_pair`s and how `pair_symbol` writes one. Text is trimmed once, where it
+  becomes an `InstrumentId` (typed or read from a file), a `VenueSymbol` or the argument of
+  `DataSource::display_symbol`/`base_asset`/`quote_asset`; the grammar's methods take trimmed text. `DataSource::display_symbol`, `base_asset`
   and `quote_asset`, `InstrumentId` and the TradingView import ask it; nothing else matches on a
   venue to name a market, and the service layer never derives a name of its own. The grammar is
   pure and in `model` because the identity of a saved market (keys, drawings per market, watchlist
-  entries, synced layouts) is decided by it: `grammar/tests.rs` pins every spelling's key,
-  canonical, display, base and quote, and a change there is a change to saved data.
+  entries, synced layouts) is decided by it: `grammar/pinned.rs` holds, for every spelling,
+  what the code before the grammar made of it (key, display, base, quote, market, short name, split
+  and pair writing, the stored keys it respells) and `grammar/tests.rs` checks them; a change there is a
+  change to saved data. Take new values from the old code, never from the grammar under test.
 - A venue is asked about a market by a `model::VenueSymbol`, built with
   `VenueSymbol::new(source, text)` where text a person typed or a file saved becomes a request
   (`service::fetch_klines*` do it for a caller that holds text; one that asks for a span builds it for

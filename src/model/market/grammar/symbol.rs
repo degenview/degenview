@@ -8,7 +8,8 @@ use crate::model::{DataSource, Listing};
 /// `BTC/USDT` are Binance's `BTCUSDT`), built where text a person typed or a file saved becomes a
 /// request, so that the venue never has to guess how it was spelled. It is the part of
 /// [`crate::model::InstrumentId::key`] after the venue's slug, so what is filed under a market and what is
-/// asked of its venue are one spelling.
+/// asked of its venue are one spelling, and which market it is (`market`) is read from that one
+/// spelling alone.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct VenueSymbol {
     source: DataSource,
@@ -19,7 +20,7 @@ impl VenueSymbol {
     pub fn new(source: DataSource, text: &str) -> Self {
         Self {
             source,
-            id: of(source).id(text),
+            id: of(source).id(text.trim()),
         }
     }
 

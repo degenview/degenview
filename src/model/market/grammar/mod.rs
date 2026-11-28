@@ -1,6 +1,6 @@
 //! How each venue names its markets, in one place per venue. Binance and Bybit write `BTCUSDT`,
-//! Coinbase and OKX `BTC-USD`, Kraken `BTC/USD`, Gate.io `BTC_USDT`; Alpaca and CoinGecko keep
-//! the case an id was typed in; a prediction market is an opaque id. What a person types
+//! Coinbase and OKX `BTC-USD`, Kraken `BTC/USD`, Gate.io `BTC_USDT`; Alpaca's and Oanda's ids are
+//! in capitals and CoinGecko's in lower case; a prediction market is an opaque id. What a person types
 //! (`btc`, `BTC/USDT`, `xbt-usd`), what the app files a market under (keys, drawings,
 //! watchlists, synced layouts) and what the venue's API takes follow from the venue's grammar,
 //! so nothing else matches on a venue to name a market.
@@ -23,6 +23,8 @@ mod kraken;
 mod mexc;
 mod oanda;
 mod okx;
+#[cfg(test)]
+mod pinned;
 mod polymarket;
 pub(in crate::model) mod symbol;
 #[cfg(test)]
@@ -31,31 +33,28 @@ mod tests;
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 
+/// How one venue names its markets. Every method takes text already trimmed: a person's or a
+/// file's text is trimmed where it becomes an [`crate::model::InstrumentId`], a
+/// [`crate::model::VenueSymbol`] or the argument of a [`crate::model::DataSource`] method.
 pub trait SymbolGrammar: Sync {
-    /// The one spelling of the market the app compares: `BTC`, `btcusdt` and `BTC/USDT` are
-    /// Binance's `BTCUSDT`. Where a venue's own spelling carries a case or a form that needs no
-    /// rule, it is the text as typed, trimmed.
-    fn canonical(&self, symbol: &str) -> String {
-        symbol.trim().to_owned()
-    }
-
-    /// The market as the app files it (the part of a `key` after the venue's slug) and as the
-    /// venue's API takes it: [`Self::canonical`], folded to the case the venue's ids are written
-    /// in where they are case-insensitive.
+    /// The one spelling of the market that the app files it under (the part of a key after the
+    /// venue's slug), compares it by and asks its venue for: `BTC`, `btcusdt` and `BTC/USDT` are
+    /// Binance's `BTCUSDT`. Where a venue needs no rule it is the text as typed, folded to the
+    /// case the venue's ids are written in where they are case-insensitive.
     fn id(&self, symbol: &str) -> String {
-        self.canonical(symbol)
+        symbol.to_owned()
     }
 
     /// The market's name as its exchange writes it. Nothing is reformatted, only upper-cased where
     /// the exchange's own ids are.
     fn display(&self, symbol: &str) -> String {
-        symbol.trim().to_uppercase()
+        symbol.to_uppercase()
     }
 
     /// The asset a market trades, for artwork and tickers: `BTC` for `BTCUSDT`, `BTC-USD` and
     /// `BTC — Grayscale Bitcoin Mini Trust`. A symbol that names no pair is returned as it is.
     fn base_asset(&self, symbol: &str) -> String {
-        head_of(&symbol.trim().to_uppercase()).to_owned()
+        head_of(&symbol.to_uppercase()).to_owned()
     }
 
     /// The quote asset of a pair the venue itself spells out. `None` for anything that does not
@@ -64,8 +63,9 @@ pub trait SymbolGrammar: Sync {
         None
     }
 
-    /// Which of the venue's markets this is. Only Binance lists perpetuals.
-    fn market(&self, _symbol: &str) -> Market {
+    /// Which of the venue's markets the market named by `id` is, an id as [`Self::id`] writes it:
+    /// the one reading of a market, whatever it was typed as. Only Binance lists perpetuals.
+    fn market(&self, _id: &str) -> Market {
         Market::Spot
     }
 

@@ -5,8 +5,8 @@ use super::SymbolGrammar;
 pub struct Grammar;
 
 impl SymbolGrammar for Grammar {
-    fn canonical(&self, symbol: &str) -> String {
-        let id = symbol.trim().to_uppercase().replace(['/', '-', ' '], "_");
+    fn id(&self, symbol: &str) -> String {
+        let id = symbol.to_uppercase().replace(['/', '-', ' '], "_");
         if id.contains('_') {
             id
         } else {
@@ -15,7 +15,7 @@ impl SymbolGrammar for Grammar {
     }
 
     fn quote_asset(&self, symbol: &str) -> Option<String> {
-        let upper = symbol.trim().to_uppercase();
+        let upper = symbol.to_uppercase();
         let (base, quote) = upper.split_once('_')?;
         (!base.is_empty() && !quote.is_empty() && !quote.contains(['-', '/', ' ', '_']))
             .then(|| quote.to_owned())

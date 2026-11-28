@@ -16,8 +16,8 @@ fn common_ticker(asset: &str) -> String {
 }
 
 impl SymbolGrammar for Grammar {
-    fn canonical(&self, symbol: &str) -> String {
-        let id = symbol.trim().to_uppercase().replace(['-', ' '], "/");
+    fn id(&self, symbol: &str) -> String {
+        let id = symbol.to_uppercase().replace(['-', ' '], "/");
         match id.split_once('/') {
             Some((base, quote)) => format!("{}/{}", common_ticker(base), common_ticker(quote)),
             None => format!("{}/USD", common_ticker(&id)),
@@ -25,7 +25,7 @@ impl SymbolGrammar for Grammar {
     }
 
     fn quote_asset(&self, symbol: &str) -> Option<String> {
-        let upper = symbol.trim().to_uppercase();
+        let upper = symbol.to_uppercase();
         let (base, quote) = upper.split_once('/')?;
         (!base.is_empty() && !quote.is_empty() && !quote.contains(['-', '/', ' ']))
             .then(|| quote.to_owned())

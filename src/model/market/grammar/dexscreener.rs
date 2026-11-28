@@ -6,6 +6,6 @@ pub struct Grammar;
 
 impl SymbolGrammar for Grammar {
     fn display(&self, symbol: &str) -> String {
-        symbol.trim().to_owned()
+        symbol.to_owned()
     }
 }
