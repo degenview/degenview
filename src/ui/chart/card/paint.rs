@@ -463,10 +463,16 @@ impl ChartCard {
 
     /// A bar's time as the chart writes it: to the second on a candle shorter than a minute.
     pub(super) fn time_text(&self, epoch_ms: i64) -> String {
-        if self.shows_seconds() {
-            format::timestamp_seconds(epoch_ms)
-        } else {
+        let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
+        if is_calendar {
             format::timestamp(epoch_ms)
+        } else {
+            let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
+            if self.shows_seconds() {
+                format::timestamp_seconds_with_offset(epoch_ms, offset_secs)
+            } else {
+                format::timestamp_with_offset(epoch_ms, offset_secs)
+            }
         }
     }
 
