@@ -3,11 +3,12 @@
 //!
 //! Work started from a frame (a search, a test connection, a file dialog) goes through
 //! [`WorkQueue::start`], [`start`] or [`start_for`] and is polled each frame through the
-//! [`Pending`] it returns; the job asks for a repaint when it ends, so the answer is drawn at once.
+//! [`Pending`] it returns; the job calls its [`Notify`] when it ends, so the answer is drawn at once.
 
 use crate::lock::lock;
 use crate::model::DataSource;
-use eframe::egui;
+use crate::service::market::ports::http::Pace;
+use crate::service::notify::Notify;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
@@ -50,17 +51,17 @@ impl WorkQueue {
     }
 
     /// Runs `job` on these workers and returns the handle its answer arrives on. When the job ends
-    /// (answered, panicked, or dropped before it ran) `repaint` is asked for a frame, so a view
+    /// (answered, panicked, or dropped before it ran) `notify` is called to ask for a frame, so a view
     /// that polls the handle sees the end without a timer of its own.
     pub fn start<T: Send + 'static>(
         &self,
-        repaint: Option<&egui::Context>,
+        notify: Option<Notify>,
         job: impl FnOnce() -> T + Send + 'static,
     ) -> Pending<T> {
         let (sender, receiver) = mpsc::channel();
         let finish = Finish {
             sender: Some(sender),
-            repaint: repaint.cloned(),
+            notify,
         };
         self.submit(move || {
             // Caught so a panicking job never takes a shared worker down with it; the panic hook
@@ -75,11 +76,11 @@ impl WorkQueue {
 }
 
 /// The job's end of a [`Pending`]: sends the answer, then (also when it is dropped unanswered, by
-/// a queue that never ran it) closes the channel and asks for the repaint, in that order, so the
+/// a queue that never ran it) closes the channel and notifies, in that order, so the
 /// frame it wakes sees the end.
 struct Finish<T> {
     sender: Option<mpsc::Sender<T>>,
-    repaint: Option<egui::Context>,
+    notify: Option<Notify>,
 }
 
 impl<T> Finish<T> {
@@ -94,8 +95,8 @@ impl<T> Finish<T> {
 impl<T> Drop for Finish<T> {
     fn drop(&mut self) {
         self.sender.take();
-        if let Some(ctx) = &self.repaint {
-            ctx.request_repaint();
+        if let Some(notify) = &self.notify {
+            notify.notify();
         }
     }
 }
@@ -306,13 +307,14 @@ impl Lanes {
         }
     }
 
-    /// The workers that suit requests to `source`'s provider.
+    /// The workers that suit requests to `source`'s provider: a lane of their own where its host
+    /// keeps a schedule (the lane of that schedule), else the general workers.
     fn of(&self, source: DataSource) -> &WorkQueue {
-        match source {
-            DataSource::CoinGecko => &self.coingecko,
-            DataSource::DexScreener => &self.geckoterminal,
-            DataSource::Kraken => &self.kraken,
-            _ => &self.general,
+        match crate::service::for_source(source).info().pace {
+            Some(Pace::CoinGecko) => &self.coingecko,
+            Some(Pace::GeckoTerminal) => &self.geckoterminal,
+            Some(Pace::Kraken) => &self.kraken,
+            None => &self.general,
         }
     }
 
@@ -336,10 +338,10 @@ pub fn submit(job: impl FnOnce() + Send + 'static) {
 
 /// Runs `job` on the general workers; see [`WorkQueue::start`].
 pub fn start<T: Send + 'static>(
-    repaint: Option<&egui::Context>,
+    notify: Option<Notify>,
     job: impl FnOnce() -> T + Send + 'static,
 ) -> Pending<T> {
-    LANES.general.start(repaint, job)
+    LANES.general.start(notify, job)
 }
 
 /// Runs a request to `source`'s provider on the workers that suit it.
@@ -350,38 +352,28 @@ pub fn submit_for(source: DataSource, job: impl FnOnce() + Send + 'static) {
 /// Runs a request to `source`'s provider on the workers that suit it, as [`WorkQueue::start`].
 pub fn start_for<T: Send + 'static>(
     source: DataSource,
-    repaint: Option<&egui::Context>,
+    notify: Option<Notify>,
     job: impl FnOnce() -> T + Send + 'static,
 ) -> Pending<T> {
-    LANES.of(source).start(repaint, job)
+    LANES.of(source).start(notify, job)
 }
 
 /// Runs a search of `source`'s provider for a picker, as [`WorkQueue::start`]: on that provider's
 /// lane when it has one, otherwise on the search workers.
 pub fn start_search<T: Send + 'static>(
     source: DataSource,
-    repaint: Option<&egui::Context>,
+    notify: Option<Notify>,
     job: impl FnOnce() -> T + Send + 'static,
 ) -> Pending<T> {
-    LANES.of_search(source).start(repaint, job)
+    LANES.of_search(source).start(notify, job)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use crate::service::notify::counting::counter;
+    use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
-
-    /// A context that counts the repaints asked of it.
-    fn counting_context() -> (egui::Context, Arc<AtomicUsize>) {
-        let ctx = egui::Context::default();
-        let repaints = Arc::new(AtomicUsize::new(0));
-        let counter = Arc::clone(&repaints);
-        ctx.set_request_repaint_callback(move |_| {
-            counter.fetch_add(1, Ordering::SeqCst);
-        });
-        (ctx, repaints)
-    }
 
     fn poll_until<T>(pending: &mut Pending<T>) -> Option<T> {
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -400,8 +392,8 @@ mod tests {
     #[test]
     fn a_finished_job_answers_once_and_asks_for_a_repaint() {
         let queue = WorkQueue::new(1);
-        let (ctx, repaints) = counting_context();
-        let mut pending = queue.start(Some(&ctx), || 7);
+        let (notify, repaints) = counter();
+        let mut pending = queue.start(Some(notify), || 7);
         assert_eq!(poll_until(&mut pending), Some(7));
         assert!(!pending.is_pending());
         assert_eq!(pending.poll(), None, "the answer is taken once");
@@ -423,8 +415,8 @@ mod tests {
     #[test]
     fn a_panicking_job_ends_without_an_answer_and_the_worker_survives() {
         let queue = WorkQueue::new(1);
-        let (ctx, repaints) = counting_context();
-        let mut lost = queue.start(Some(&ctx), || -> u8 { panic!("the job failed") });
+        let (notify, repaints) = counter();
+        let mut lost = queue.start(Some(notify), || -> u8 { panic!("the job failed") });
         assert_eq!(poll_until(&mut lost), None);
         assert!(!lost.is_pending());
         assert_eq!(lost.poll_or(|| 9), Some(9), "the loss is answered once");
@@ -558,11 +550,24 @@ mod tests {
             );
         }
         // An unlimited provider keeps the general workers, and its searches the search ones.
-        assert!(std::ptr::eq(lanes.of(DataSource::Binance), &lanes.general));
-        assert!(std::ptr::eq(
-            lanes.of_search(DataSource::Binance),
-            &lanes.searches
-        ));
+        for source in DataSource::ALL {
+            let limited = [
+                DataSource::CoinGecko,
+                DataSource::DexScreener,
+                DataSource::Kraken,
+            ];
+            let unlimited = !limited.contains(&source);
+            assert_eq!(
+                std::ptr::eq(lanes.of(source), &lanes.general),
+                unlimited,
+                "{source:?}"
+            );
+            assert_eq!(
+                std::ptr::eq(lanes.of_search(source), &lanes.searches),
+                unlimited,
+                "searches of {source:?}"
+            );
+        }
     }
 
     #[test]

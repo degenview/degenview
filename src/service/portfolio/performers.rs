@@ -11,8 +11,8 @@ use crate::model::portfolio::PortfolioAsset;
 use crate::model::portfolio::card::AssetMove;
 use crate::model::portfolio::history::DAY_MS;
 use crate::model::{Kline, Timeframe};
+use crate::service::notify::Notify;
 use crate::service::portfolio::history::{daily_bars, fetch_all, market_symbol};
-use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
@@ -80,7 +80,7 @@ impl PerformerFeed {
 
     /// The moves known for `requests`, starting a fetch for any that are missing or stale. Call
     /// every frame the card shows; it repaints itself when a fetch lands.
-    pub fn moves(&self, ctx: &egui::Context, requests: &[MoveRequest], now_ms: i64) -> Moves {
+    pub fn moves(&self, notify: impl Into<Notify>, requests: &[MoveRequest], now_ms: i64) -> Moves {
         let mut result = Moves::default();
         let mut wanted: Vec<(Key, MoveRequest)> = Vec::new();
         {
@@ -116,10 +116,10 @@ impl PerformerFeed {
         if !wanted.is_empty() {
             let shared = Arc::clone(&self.state);
             let fetcher = Arc::clone(&self.fetcher);
-            let ctx = ctx.clone();
+            let notify = notify.into();
             crate::service::work_queue::submit(move || {
                 refresh(&shared, fetcher.as_ref(), &wanted, now_ms);
-                ctx.request_repaint();
+                notify.notify();
             });
         }
         result
@@ -238,10 +238,9 @@ mod tests {
 
     /// Calls until nothing is loading, so a test sees the worker's answer.
     fn settle(feed: &PerformerFeed, requests: &[MoveRequest], now_ms: i64) -> Moves {
-        let ctx = egui::Context::default();
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            let moves = feed.moves(&ctx, requests, now_ms);
+            let moves = feed.moves(Notify::new(|| {}), requests, now_ms);
             if !moves.loading || Instant::now() > deadline {
                 return moves;
             }

@@ -5,8 +5,9 @@
 
 use super::candles::plan;
 use super::paging::Paging;
+use super::venue::candles::{CandleRequest, Span};
 use crate::model::market::bucket::FoldPlan;
-use crate::model::{DataSource, Kline, Timeframe};
+use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 
 /// One exchange's REST kline endpoint.
@@ -15,9 +16,6 @@ pub(in crate::service) trait KlineEndpoint {
     const SOURCE: DataSource;
     /// How the endpoint's history is paged.
     const PAGING: Paging;
-
-    /// The exchange's name of the market `symbol` stands for, worked out once per answer.
-    fn id(&self, symbol: &str) -> String;
 
     /// Up to `limit` candles of length `base`, oldest first: the newest ones when `before` is
     /// `None`, otherwise those that open before it (exclusive, in milliseconds), however the
@@ -39,35 +37,58 @@ pub(in crate::service) trait KlineEndpoint {
     }
 }
 
-/// The newest `limit` candles of `timeframe`.
-pub(in crate::service) fn latest<E: KlineEndpoint>(
+/// The candles `request` names, as of `now_ms`.
+pub(in crate::service) fn candles<E: KlineEndpoint>(
     endpoint: &E,
-    symbol: &str,
+    now_ms: i64,
+    request: &CandleRequest<'_>,
+) -> Result<Vec<Kline>, ProviderError> {
+    let CandleRequest {
+        symbol,
+        timeframe,
+        span,
+    } = *request;
+    match span {
+        Span::Latest(count) => latest(endpoint, now_ms, symbol, timeframe, count),
+        Span::Between {
+            start_ms,
+            end_ms,
+            max,
+        } => range(endpoint, symbol, timeframe, start_ms, end_ms, max),
+    }
+}
+
+/// The newest `limit` candles of `timeframe`, as of `now_ms`: a request for more than one page
+/// pages back from just after it.
+fn latest<E: KlineEndpoint>(
+    endpoint: &E,
+    now_ms: i64,
+    symbol: &VenueSymbol,
     timeframe: Timeframe,
     limit: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
     let plan = plan(E::SOURCE, timeframe)?;
-    let id = endpoint.id(symbol);
+    let id = symbol.as_str();
     let requested = E::PAGING.requested(plan, limit);
     if requested > E::PAGING.page {
         // More base candles than one request holds: page back from now.
-        return page_back(endpoint, &id, plan, 0, crate::clock::now_ms() + 1, limit);
+        return page_back(endpoint, id, plan, 0, now_ms + 1, limit);
     }
-    let rows = endpoint.page(&id, plan.base(), requested, None)?;
+    let rows = endpoint.page(id, plan.base(), requested, None)?;
     Ok(plan.shape(rows, requested, limit))
 }
 
 /// The newest `max` candles of `timeframe` that open in `[start_ms, end_ms)`, oldest first.
-pub(in crate::service) fn range<E: KlineEndpoint>(
+fn range<E: KlineEndpoint>(
     endpoint: &E,
-    symbol: &str,
+    symbol: &VenueSymbol,
     timeframe: Timeframe,
     start_ms: i64,
     end_ms: i64,
     max: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
     let plan = plan(E::SOURCE, timeframe)?;
-    page_back(endpoint, &endpoint.id(symbol), plan, start_ms, end_ms, max)
+    page_back(endpoint, symbol.as_str(), plan, start_ms, end_ms, max)
 }
 
 /// The newest `max` candles of `plan`'s target that open in `[start_ms, end_ms)`, paged back from
@@ -143,10 +164,6 @@ mod tests {
             pause: Duration::ZERO,
         };
 
-        fn id(&self, symbol: &str) -> String {
-            symbol.to_uppercase()
-        }
-
         fn page(
             &self,
             id: &str,
@@ -154,7 +171,7 @@ mod tests {
             limit: usize,
             before: Option<i64>,
         ) -> Result<Vec<Kline>, ProviderError> {
-            assert_eq!(id, "BTC");
+            assert_eq!(id, "BTC-USDT");
             assert_eq!(base, Timeframe::MINUTE_1);
             self.asked.borrow_mut().push((limit, before));
             let before = before.unwrap_or(i64::MAX);
@@ -184,9 +201,13 @@ mod tests {
         }
     }
 
+    fn symbol() -> VenueSymbol {
+        VenueSymbol::new(DataSource::Okx, "btc")
+    }
+
     fn latest_of(venue: &Venue, timeframe: &str, limit: usize) -> Vec<Kline> {
         let timeframe = Timeframe::parse(timeframe).unwrap();
-        latest(venue, "btc", timeframe, limit).expect("candles")
+        latest(venue, NOON, &symbol(), timeframe, limit).expect("candles")
     }
 
     #[test]
@@ -204,18 +225,16 @@ mod tests {
     #[test]
     fn a_longer_request_pages_back_from_now_a_page_at_a_time() {
         let venue = Venue::listed(NOON - 5_000 * MINUTE);
-        let before = crate::clock::now_ms();
         let shown = latest_of(&venue, "1m", 250);
-        let after = crate::clock::now_ms();
-        let asked = venue.asked();
-        let [(first, Some(from_now)), second, third] = asked[..] else {
-            panic!("three pages expected: {asked:?}");
-        };
         // The newest page is asked for from just after now, the exclusive end of the history.
-        assert_eq!(first, 100);
-        assert!((before + 1..=after + 1).contains(&from_now), "{from_now}");
-        assert_eq!(second, (100, Some(NOON - 100 * MINUTE)));
-        assert_eq!(third, (50, Some(NOON - 200 * MINUTE)));
+        assert_eq!(
+            venue.asked(),
+            [
+                (100, Some(NOON + 1)),
+                (100, Some(NOON - 100 * MINUTE)),
+                (50, Some(NOON - 200 * MINUTE)),
+            ]
+        );
         assert_eq!(shown.len(), 250);
         assert_eq!(shown[0].open_time, NOON - 250 * MINUTE);
         assert!(
@@ -229,7 +248,8 @@ mod tests {
     fn a_range_is_paged_back_from_its_end_and_nothing_outside_it_is_kept() {
         let venue = Venue::listed(NOON - 5_000 * MINUTE);
         let (start, end) = (NOON - 600 * MINUTE, NOON - 10 * MINUTE);
-        let shown = range(&venue, "btc", Timeframe::MINUTE_1, start, end, 250).expect("candles");
+        let shown =
+            range(&venue, &symbol(), Timeframe::MINUTE_1, start, end, 250).expect("candles");
         assert_eq!(
             venue.asked(),
             [
@@ -247,7 +267,8 @@ mod tests {
         // The start is not asked past: the range has 90 minutes, and the first page holds them.
         let venue = Venue::listed(NOON - 5_000 * MINUTE);
         let start = end - 90 * MINUTE;
-        let shown = range(&venue, "btc", Timeframe::MINUTE_1, start, end, 250).expect("candles");
+        let shown =
+            range(&venue, &symbol(), Timeframe::MINUTE_1, start, end, 250).expect("candles");
         assert_eq!(venue.asked(), [(100, Some(end))]);
         assert_eq!(shown.first().map(|candle| candle.open_time), Some(start));
         assert_eq!(shown.len(), 90);
@@ -289,7 +310,7 @@ mod tests {
         // only the last 12 minutes of the 11:00 bucket, which is no candle of 22 minutes.
         let venue = Venue::listed(NOON - 5_000 * MINUTE);
         let fold = Timeframe::parse("22m").unwrap();
-        let shown = range(&venue, "btc", fold, NOON - 50 * MINUTE, NOON, 10).expect("candles");
+        let shown = range(&venue, &symbol(), fold, NOON - 50 * MINUTE, NOON, 10).expect("candles");
         assert_eq!(
             shown
                 .first()
@@ -300,7 +321,7 @@ mod tests {
         // A range inside one bucket is nothing but a fragment.
         let inside = range(
             &venue,
-            "btc",
+            &symbol(),
             fold,
             NOON - 55 * MINUTE,
             NOON - 45 * MINUTE,
@@ -313,7 +334,7 @@ mod tests {
     fn a_request_is_never_asked_further_back_than_the_endpoint_reaches() {
         let mut venue = Venue::listed(NOON - 5_000 * MINUTE);
         venue.reaches_to = Some(NOON - 150 * MINUTE);
-        let shown = range(&venue, "btc", Timeframe::MINUTE_1, 0, NOON, 400).expect("candles");
+        let shown = range(&venue, &symbol(), Timeframe::MINUTE_1, 0, NOON, 400).expect("candles");
         // The endpoint reaches 150 candles back: the second page is cut to what is left of it.
         assert_eq!(
             venue.asked(),
@@ -326,7 +347,7 @@ mod tests {
         let asked = venue.asked().len();
         let past = range(
             &venue,
-            "btc",
+            &symbol(),
             Timeframe::MINUTE_1,
             0,
             NOON - 150 * MINUTE,

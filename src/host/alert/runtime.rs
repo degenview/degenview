@@ -9,7 +9,7 @@ use crate::model::alert::{
     AlertServiceState, AlertTriggerEvent,
 };
 use crate::service::alert::macos_notifications::{Notifier, default_notifier};
-use crate::service::market::fx_rates::FxRateService;
+use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{self, SharedStore};
 use std::collections::HashMap;
@@ -266,9 +266,8 @@ mod tests {
     use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
     use crate::model::{DataSource, InstrumentId, Listing};
     use crate::service::alert::macos_notifications::Notifier;
-    use crate::service::watchlist_quotes::{
-        Config, Outcome, QuoteFailure, QuoteProvider, QuoteRequest,
-    };
+    use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
+    use crate::service::watchlist_quotes::{Config, QuoteProvider, Supply};
     use crate::store::Store;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
@@ -276,11 +275,23 @@ mod tests {
     struct NoNetwork;
 
     impl QuoteProvider for NoNetwork {
-        fn quotes(&self, _: Listing, _: &[QuoteRequest]) -> Result<Outcome, QuoteFailure> {
+        fn supply(&self, _: DataSource) -> Supply {
+            Supply::Polled
+        }
+
+        fn quotes(
+            &self,
+            _: Listing,
+            _: &[QuoteRequest],
+        ) -> Result<Outcome, crate::service::ProviderError> {
             Ok(Outcome::default())
         }
 
-        fn resolve_chain(&self, _: &str) -> Option<String> {
+        fn batch_size(&self, _: Listing) -> usize {
+            usize::MAX
+        }
+
+        fn resolve_chain(&self, _: DataSource, _: &str) -> Option<String> {
             None
         }
     }

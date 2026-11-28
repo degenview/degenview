@@ -7,6 +7,7 @@ use super::*;
 use crate::i18n::tr;
 use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
+use crate::service::provider_message;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 
 /// What one call to [`ChartCard::body`] draws and reports on.
@@ -88,7 +89,7 @@ impl ChartCard {
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                error.to_string(),
+                provider_message::message(error),
                 FontId::proportional(13.0),
                 theme::DOWN,
             );
@@ -100,7 +101,7 @@ impl ChartCard {
         if args.source == DataSource::CoinMarketCap
             && crate::model::market::cmc::is_latest(args.symbol)
         {
-            if let Some(reading) = crate::service::market::cmc::latest_reading(args.symbol) {
+            if let Some(reading) = crate::service::cmc_latest_reading(args.symbol) {
                 let description =
                     crate::ui::chart::cmc_gauge::paint(ui, painter, rect, args.symbol, &reading);
                 response.widget_info(|| {

@@ -179,7 +179,7 @@ or right after the first fetch (`OlderHistory::untouched`, so the first page is 
 the user scrolls), or while a script on the chart is visible and the chart holds fewer than
 `history::SCRIPT_DEPTH` candles (5,000, what TradingView's Basic plan runs a script over; a script
 keeps state over days, so over the first 500 candles it draws less than it does there), the chart
-asks `service::fetch_klines_range` for the 1,000 candles before it,
+asks `service::fetch_candles` (`Span::Between` from 0) for the 1,000 candles before it,
 through the work queue. One request is out at a time, a failure waits 15 s, an empty page marks the
 start of history, and a page for a market or timeframe the chart has left is dropped; the chart
 holds at most 100,000 candles; a full series drops its oldest 1,000 at once and is not paged back
@@ -196,7 +196,9 @@ seen: a live feed that kept adding candles for longer than an answer spans while
 with candles of its own missing. Line charts (prediction markets,
 CoinMarketCap) are the window they were asked for, so each answer replaces them.
 
-`DataSource::supports_older_history(timeframe)` says what can page. Coarser bars (1w, 1M, 3M, 1Y)
+`service::pages_back(source, timeframe)` says what can page: a source whose venue serves older
+pages (`Candles::serves_ranges`) and whose history goes on past one page of its base candles
+(`DataSource::history_outlasts_a_page`, which only GeckoTerminal's 180 days limit). Coarser bars (1w, 1M, 3M, 1Y)
 are folded from finer pages with `bucket::Grid::fold`, whose first bucket is dropped when the
 page was cut by the request, so a bar is never split across two pages.
 

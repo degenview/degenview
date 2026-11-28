@@ -6,7 +6,6 @@ use super::{
     TIMEFRAME_KEY,
 };
 use crate::format;
-use crate::i18n::tr;
 use crate::model::Timeframe;
 use crate::service::work_queue;
 use crate::service::{self, ProviderError};
@@ -27,9 +26,11 @@ impl PreviewState {
         }
         let market = self.market.clone();
         let timeframe = self.timeframe;
-        self.inbox = Some(work_queue::start_for(market.source, Some(ctx), move || {
-            service::fetch_klines(market.source, &market.ticker, timeframe, CANDLE_LIMIT)
-        }));
+        self.inbox = Some(work_queue::start_for(
+            market.source,
+            Some(ctx.into()),
+            move || service::fetch_klines(market.source, &market.ticker, timeframe, CANDLE_LIMIT),
+        ));
         self.loading = true;
         self.last_fetch = Some(Instant::now());
         self.fetched_for = Some((self.market.clone(), self.timeframe));
@@ -39,11 +40,8 @@ impl PreviewState {
         let Some(fetch) = &mut self.inbox else {
             return;
         };
-        let Some(result) = fetch.poll_or(|| {
-            Err(ProviderError::other(tr!(
-                "The candles could not be loaded."
-            )))
-        }) else {
+        let source = self.market.source;
+        let Some(result) = fetch.poll_or(|| Err(ProviderError::interrupted(source))) else {
             return;
         };
         self.inbox = None;

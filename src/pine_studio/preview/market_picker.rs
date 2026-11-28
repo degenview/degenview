@@ -514,10 +514,8 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
     };
     let searches = sources.into_iter().map(|source| {
         let query = query.clone();
-        work_queue::start_search(source, Some(ctx), move || {
-            service::for_source(source)
-                .search_tickers(&query)
-                .unwrap_or_default()
+        work_queue::start_search(source, Some(ctx.into()), move || {
+            service::search(source, &query).unwrap_or_default()
         })
     });
     picker.search = Some(PendingAll::new(searches));

@@ -133,7 +133,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   provider says about the event (`EventStats`); an index or a card says what it charts.
 - **The chart** (`detail/chart.rs`) is the last 24 hours in 15-minute closes (a stock's last session),
   ending at the quoted price and coloured as the change is. It is fetched through
-  `service::market::trend::TrendLoader::last_day` only once the highlight has rested 200 ms, and a
+  `service::discovery::trend::TrendLoader::last_day` only once the highlight has rested 200 ms, and a
   queued fetch for a market scrolled past is dropped, so arrowing asks the providers for nothing.
   "No chart for this market" when the provider has none; failures are asked again when the picker is
   next opened. There is deliberately no range picker.
@@ -145,8 +145,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
 
 ## Names
 
-A market is named as its exchange names it everywhere: `DataSource::display_symbol` upper-cases and
-nothing else. There is no `BTC/USDT` rewriting any more. A pair's parts are never guessed from the
+A market is named as its exchange names it everywhere: `DataSource::display_symbol` (the venue's
+`SymbolGrammar::display`, in `model::market::grammar`) upper-cases and nothing else. There is no `BTC/USDT` rewriting any more. A pair's parts are never guessed from the
 name: `SearchResult::base` and `quote` carry what the provider listed (Binance `baseAsset`,
 Coinbase `base_currency`, DEXScreener token symbols), and `DataSource::base_asset` reads the asset
 out of any spelling for artwork, alerts and paper tickets. Portfolios keep their stored
@@ -156,7 +156,7 @@ stays.
 ## Asset names
 
 The Description column and the line under the preview's ticker come from
-`service::market::names::Directory` through `describe.rs`. They are market data and never translated.
+`service::discovery::names::Directory` through `describe.rs`. They are market data and never translated.
 
 | Provider | Name from | Otherwise |
 |---|---|---|
@@ -169,19 +169,19 @@ The Description column and the line under the preview's ticker come from
 | Oanda | `displayName`, when it says more than the id | currency table only |
 | Polymarket, Kalshi | the event's title | |
 
-The coin ranking is the top 250 by market cap (`service::market::coin_index`, shared with the icon
-resolver); the biggest coin owns a ticker. A long-tail ticker that means different coins on two
+The coin ranking is the top 250 by market cap (`service::discovery::coin_index`, shared with the icon
+resolver, asked of CoinGecko's `CoinDirectory` once a day); the biggest coin owns a ticker. A long-tail ticker that means different coins on two
 exchanges can borrow the wrong name. The ranking and the Gate.io/MEXC lists load in the background
 when the picker first opens; until then, and if they fail, those descriptions are blank. Recents
 store the pair and the provider's names. Searching "bitcoin" does not find exchange pairs by name.
 
 ## Ranking
 
-`service/market/search_rank.rs` is the one rule, used inside each provider and across all of them
-(`merge_ranked`). A query is normalised to letters and digits, so `btc/usd`, `BTC-USD` and `BTC USD`
+`service/discovery/rank.rs` is the one rule, used for each provider's hits (`settle`: a venue leaves
+its matches unordered and says what it looked for and how many to keep) and across all of them (`merge_ranked`). A query is normalised to letters and digits, so `btc/usd`, `BTC-USD` and `BTC USD`
 are one query, and Binance, Coinbase, OKX, Kraken, Bybit, Gate.io and MEXC match it against their own lists the same way
 (`BTC-USDT` finds Binance's `BTCUSDT`, Coinbase's `BTC-USDT` and OKX's `BTC-USDT`; Kraken's legacy `XBT`
-is read as `BTC`, so `xbtusd` finds its `BTC/USD`). Tiers:
+is read as `BTC`, so `xbtusd` finds its `BTC/USD` and ranks it as `btcusd` does). Tiers:
 
 0. the exact market, or the asset in a dollar quote (USD, USDT, USDC, USDS, FDUSD, BUSD, TUSD, USDP,
    DAI) on every exchange;
@@ -196,8 +196,8 @@ Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken,
 exchange's main dollar quote first: USDT on Binance, OKX, Bybit, Gate.io and MEXC, USD on Coinbase and Kraken; then USD, USDT, USDC...), then
 a pair before its perpetual (Binance lists `BTCUSDT`, then `BTCUSDT.P`, labelled "Perpetual"), then
 the provider's own order. A coin or a share has no quote and counts as dollars. Each provider still
-keeps its first 20 (30 for Alpaca, 20 of each of Binance's two markets) after ranking, so the dollar
-markets are never cut off by the odd quotes.
+keeps its first 20 (`catalog::search::HITS`; `WIDE_HITS`, 30, for Alpaca and Oanda, 20 of each of
+Binance's two markets) after ranking, so the dollar markets are never cut off by the odd quotes.
 
 ## Search
 
@@ -207,7 +207,7 @@ for its rate-limit slot instead of running beside its candle requests; the rest 
 of their own, so a busy chart never delays the list. It keeps every
 answer under `(query, provider)` so switching tabs or venues re-reads instead of re-asking, and
 reports a failing provider without hiding the others. Stocks need an Alpaca key: a missing key
-(`ProviderError::MissingKey`) shows a card pinned to the bottom of the list with an Open Settings
+(`ErrorKind::MissingKey`) shows a card pinned to the bottom of the list with an Open Settings
 button (`Output::OpenAlpacaSettings`); any other Alpaca failure shows its message without the button.
 The key is checked only when a stock is picked, never per frame. `Backend` lets tests replace the
 providers.

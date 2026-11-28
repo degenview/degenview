@@ -289,27 +289,17 @@ impl DataSource {
         }
     }
 
-    /// Whether this source can serve the candles before a given time at `timeframe`, which
-    /// scrolling back past what a refresh brings needs. GeckoTerminal's free API reaches back only
-    /// 180 days: a page of its base candles that already spans that has no older one.
-    pub fn supports_older_history(self, timeframe: Timeframe) -> bool {
+    /// Whether the source's history goes on past one page of its base candles at `timeframe`.
+    /// GeckoTerminal's free API (DexScreener's candles) reaches back only 180 days: a page of its
+    /// base candles that already spans that has no older one. Whether the source serves older
+    /// pages at all is its venue's say (`service::pages_back`).
+    pub fn history_outlasts_a_page(self, timeframe: Timeframe) -> bool {
         match self {
-            // Kraken's OHLC answers the newest 720 candles whatever is asked: the chart's first
-            // 500 leave the rest for the first older page, and a second page is empty.
-            Self::Binance
-            | Self::Coinbase
-            | Self::Okx
-            | Self::Kraken
-            | Self::Bybit
-            | Self::Gate
-            | Self::Mexc
-            | Self::Alpaca
-            | Self::Oanda => true,
             Self::DexScreener => self.plan(timeframe).is_some_and(|plan| {
                 let page_days = plan.base().nominal_ms() * GECKOTERMINAL_PAGE as i64 / 86_400_000;
                 page_days < GECKOTERMINAL_HISTORY_DAYS
             }),
-            Self::CoinGecko | Self::Polymarket | Self::Kalshi | Self::CoinMarketCap => false,
+            _ => true,
         }
     }
 }

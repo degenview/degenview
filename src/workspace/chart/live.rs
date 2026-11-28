@@ -2,8 +2,9 @@
 //! source on the workspace, folding its candles into the charts.
 
 use crate::model::market::live::LiveMark;
-use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
-use crate::service::market::live::LiveFeed;
+use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
+use crate::service;
+use crate::service::live::LiveFeed;
 use crate::workspace::ChartWorkspace;
 use eframe::egui;
 use std::time::Instant;
@@ -28,20 +29,20 @@ impl ChartWorkspace {
     }
 
     fn update_live_feeds(&mut self, ctx: &egui::Context) {
-        for listing in Listing::candle_streams() {
+        for listing in service::candle_stream_listings() {
             self.update_live_feed(listing, ctx);
         }
     }
 
     fn update_live_feed(&mut self, listing: Listing, ctx: &egui::Context) {
         let source = listing.source;
-        let mut symbols: Vec<String> = self
+        let mut symbols: Vec<VenueSymbol> = self
             .charts
             .iter()
             .filter(|chart| chart.is_market() && chart.source == source)
             .map(|chart| InstrumentId::new(source, chart.symbol.as_str()))
             .filter(|instrument| instrument.listing() == listing)
-            .map(|instrument| instrument.canonical_symbol())
+            .map(|instrument| instrument.venue_symbol())
             .collect();
         // The markets compared on a chart stream too, once however many overlays name them.
         for symbol in self.overlay_hub.streamed_symbols(listing) {
@@ -63,8 +64,10 @@ impl ChartWorkspace {
             _ => true,
         };
         if changed {
-            let feed = wanted
-                .and_then(|(symbols, base)| LiveFeed::connect(listing, symbols, base, ctx.clone()));
+            let feed = wanted.and_then(|(symbols, base)| {
+                let stream = service::for_source(source).candle_stream()?;
+                LiveFeed::connect(stream, listing, symbols, base, ctx.into())
+            });
             match feed {
                 Some(feed) => {
                     self.live_feeds.insert(listing, feed);

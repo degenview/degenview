@@ -5,7 +5,7 @@ use crate::host::tradingview::Start;
 use crate::model::DataSource;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::service::SearchResult;
-use crate::service::market::trend::TrendLoader;
+use crate::service::discovery::trend::TrendLoader;
 use crate::ui::chart::picker_kit::recents;
 use crate::ui::workspace::empty_state::{self, EmptyStateAction, EmptyStateState};
 use eframe::egui;
@@ -38,7 +38,7 @@ impl Default for EmptyPageCache {
             was_focused: false,
             last_drawn: None,
             state: EmptyStateState::default(),
-            trends: TrendLoader::new(TREND_DAYS),
+            trends: TrendLoader::new(TREND_DAYS, crate::service::fetch_klines),
         }
     }
 }

@@ -240,10 +240,12 @@ impl PortfolioImportFlow {
     // MARK: Starting
 
     fn read_file_job(ctx: &egui::Context, prompt: &'static str) -> Pending<FileResult> {
-        work_queue::SNAPSHOTS.start(Some(ctx), move || match file_dialog::choose_csv(prompt) {
-            Ok(Some(path)) => file_dialog::read_text(&path).map(Some),
-            Ok(None) => Ok(None),
-            Err(message) => Err(message),
+        work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
+            match file_dialog::choose_csv(prompt) {
+                Ok(Some(path)) => file_dialog::read_text(&path).map(Some),
+                Ok(None) => Ok(None),
+                Err(message) => Err(message),
+            }
         })
     }
 
@@ -274,14 +276,13 @@ impl PortfolioImportFlow {
     /// Asks where to save `text` and writes it.
     pub fn begin_export(&mut self, ctx: &egui::Context, text: String, default_name: &str) {
         let default_name = default_name.to_owned();
-        let job =
-            work_queue::SNAPSHOTS.start(Some(ctx), move || {
-                match file_dialog::choose_save_path(tr!("Export"), &default_name) {
-                    Ok(Some(path)) => file_dialog::write_text(&path, &text).map(|()| Some(path)),
-                    Ok(None) => Ok(None),
-                    Err(message) => Err(message),
-                }
-            });
+        let job = work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
+            match file_dialog::choose_save_path(tr!("Export"), &default_name) {
+                Ok(Some(path)) => file_dialog::write_text(&path, &text).map(|()| Some(path)),
+                Ok(None) => Ok(None),
+                Err(message) => Err(message),
+            }
+        });
         self.jobs.push(Job::Export(job));
     }
 
@@ -398,7 +399,7 @@ impl PortfolioImportFlow {
 mod tests {
     use super::*;
     use crate::model::DataSource;
-    use crate::service::market::fx_rates::Conversion;
+    use crate::service::fx::Conversion;
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
 

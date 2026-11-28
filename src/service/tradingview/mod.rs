@@ -66,14 +66,13 @@ pub type Candles = dyn Fn(&Spot) -> Option<Vec<crate::model::Kline>> + Send + Sy
 /// The candles around `spot`, from its market's own provider.
 pub fn candles_around(spot: &Spot) -> Option<Vec<crate::model::Kline>> {
     let (start_ms, end_ms) = spot.range_ms();
-    crate::service::fetch_klines_range(
-        spot.source,
-        &spot.symbol,
+    crate::service::fetch_candles(&crate::service::CandleRequest::between(
+        &crate::model::VenueSymbol::new(spot.source, &spot.symbol),
         spot.timeframe,
         start_ms,
         end_ms,
         2 * WINDOW as usize + 1,
-    )
+    ))
     .ok()
 }
 

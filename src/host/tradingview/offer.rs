@@ -57,7 +57,7 @@ impl ImportOffer {
         let state = if offered(&store) {
             State::Over
         } else {
-            State::Looking(work_queue::SNAPSHOTS.start(Some(ctx), look))
+            State::Looking(work_queue::SNAPSHOTS.start(Some(ctx.into()), look))
         };
         Self {
             store,

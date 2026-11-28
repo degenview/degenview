@@ -5,7 +5,7 @@ use crate::i18n::tr;
 use crate::model::InstrumentId;
 use crate::model::market::trend::Trend;
 use crate::model::watchlist::quote::WatchlistQuote;
-use crate::service::market::trend::{Fetch, TrendLoader};
+use crate::service::discovery::trend::{Fetch, TrendLoader};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{self, REGULAR, sparkline};
 use crate::ui::theme;
@@ -141,6 +141,7 @@ fn paint(ui: &Ui, rect: Rect, trend: Option<Trend>, quote: Option<&WatchlistQuot
 mod tests {
     use super::*;
     use crate::model::{DataSource, Kline, Timeframe};
+    use crate::service::ErrorKind;
     use crate::service::ProviderError;
     use crate::ui::render_tests::Screen;
     use eframe::egui::{pos2, vec2};
@@ -148,13 +149,13 @@ mod tests {
     static ASKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
     fn fetch(
-        _: DataSource,
+        source: DataSource,
         symbol: &str,
         _: Timeframe,
         _: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
         ASKED.lock().expect("asked").push(symbol.to_owned());
-        Err(ProviderError::other("no history"))
+        Err(ProviderError::new(source, ErrorKind::NoData))
     }
 
     #[test]

@@ -16,8 +16,9 @@ use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioSnapshot, PortfolioTransaction,
 };
 use crate::model::{DataSource, Timeframe};
+use crate::service::ProviderError;
+use crate::service::notify::Notify;
 use crate::service::portfolio::quotes::PortfolioFxRates;
-use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -49,32 +50,64 @@ pub(crate) fn days(span_ms: i64) -> u32 {
     (span_ms.max(0) as f64 / DAY_MS as f64).ceil() as u32 + 2
 }
 
-/// Ascending daily candles covering `start` (and the days just before it) through now.
-/// A failed request is an empty series: that asset simply goes unpriced. A span of more than
-/// `MAX_BARS` days asks the provider for a time range where it has one; otherwise the newest
-/// `MAX_BARS` are all there is, and the caller sees where they begin.
+/// How an asset's daily candles are asked for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DailyAsk {
+    /// The span of time itself.
+    Range,
+    /// The newest `n`.
+    Newest(u32),
+}
+
+/// A span of more than `MAX_BARS` days is asked for as a time range where the source's venue
+/// pages back; otherwise the newest `MAX_BARS` are all there is, and the caller sees where they
+/// begin.
+fn daily_ask(source: DataSource, wanted: u32) -> DailyAsk {
+    if wanted <= MAX_BARS {
+        DailyAsk::Newest(wanted)
+    } else if crate::service::pages_back(source, Timeframe::DAY_1) {
+        DailyAsk::Range
+    } else {
+        DailyAsk::Newest(MAX_BARS)
+    }
+}
+
+/// The candles `ask` names, from `fetch`. A time range that fails or answers nothing falls back
+/// to the newest `MAX_BARS`, which price the recent days at least; a failed request for the newest
+/// is an empty series, and that asset goes unpriced.
+fn fetch_daily(
+    ask: &DailyAsk,
+    fetch: impl Fn(&DailyAsk) -> Result<Vec<Kline>, ProviderError>,
+) -> Vec<Kline> {
+    match ask {
+        DailyAsk::Range => fetch(ask)
+            .ok()
+            .filter(|bars| !bars.is_empty())
+            .or_else(|| fetch(&DailyAsk::Newest(MAX_BARS)).ok()),
+        DailyAsk::Newest(_) => fetch(ask).ok(),
+    }
+    .unwrap_or_default()
+}
+
+/// Ascending daily candles covering `start` (and the days just before it) through now: the time
+/// range where the source's venue pages back and the span is long, else the newest candles (see
+/// [`daily_ask`] and [`fetch_daily`]). A request that fails leaves the asset unpriced.
 pub(crate) fn daily_bars(asset: &PortfolioAsset, start_ms: i64, now_ms: i64) -> Vec<Kline> {
     let first = start_ms - LOOKBACK_MS;
     let wanted = days(now_ms - first);
-    let symbol = market_symbol(asset);
-    let recent =
-        |limit: u32| crate::service::fetch_klines(asset.source, &symbol, Timeframe::DAY_1, limit);
-    let mut bars = if wanted > MAX_BARS {
-        crate::service::fetch_klines_range(
-            asset.source,
+    let symbol = crate::model::VenueSymbol::new(asset.source, &market_symbol(asset));
+    let mut bars = fetch_daily(&daily_ask(asset.source, wanted), |ask| match *ask {
+        DailyAsk::Range => crate::service::fetch_candles(&crate::service::CandleRequest::between(
             &symbol,
             Timeframe::DAY_1,
             first - DAY_MS,
             now_ms + DAY_MS,
             wanted as usize,
-        )
-        .ok()
-        .filter(|bars| !bars.is_empty())
-        .or_else(|| recent(MAX_BARS).ok())
-        .unwrap_or_default()
-    } else {
-        recent(wanted).unwrap_or_default()
-    };
+        )),
+        DailyAsk::Newest(limit) => crate::service::fetch_candles(
+            &crate::service::CandleRequest::latest(&symbol, Timeframe::DAY_1, limit as usize),
+        ),
+    });
     bars.sort_by_key(|bar| bar.open_time);
     bars
 }
@@ -222,7 +255,7 @@ impl HistoryRebuilder {
     #[allow(clippy::too_many_arguments)]
     pub fn start(
         &mut self,
-        ctx: &egui::Context,
+        notify: impl Into<Notify>,
         portfolio: &Portfolio,
         transactions: Vec<PortfolioTransaction>,
         from: i64,
@@ -232,7 +265,7 @@ impl HistoryRebuilder {
     ) {
         self.in_flight.insert(portfolio.id);
         let sender = self.sender.clone();
-        let ctx = ctx.clone();
+        let notify = notify.into();
         let portfolio_id = portfolio.id;
         let base = portfolio.base_currency;
         crate::service::work_queue::submit(move || {
@@ -247,7 +280,7 @@ impl HistoryRebuilder {
                 &daily_bars,
             );
             let _ = sender.send(result);
-            ctx.request_repaint();
+            notify.notify();
         });
     }
 }
@@ -393,7 +426,7 @@ impl IntradayFeed {
     /// while the 1D range is showing.
     pub fn points(
         &self,
-        ctx: &egui::Context,
+        notify: impl Into<Notify>,
         request: &IntradayRequest,
         fx: &Arc<dyn PortfolioFxRates>,
         now_ms: i64,
@@ -421,10 +454,10 @@ impl IntradayFeed {
             let shared = Arc::clone(&self.state);
             let request = request.clone();
             let fx = Arc::clone(fx);
-            let ctx = ctx.clone();
+            let notify = notify.into();
             crate::service::work_queue::submit(move || {
                 refresh(&shared, &request, fx.as_ref(), now_ms, bucket);
-                ctx.request_repaint();
+                notify.notify();
             });
         }
         state.points.clone()
@@ -515,7 +548,98 @@ fn refresh(
 mod tests {
     use super::*;
     use crate::model::portfolio::{PortfolioSource, PortfolioTransactionType};
-    use crate::service::market::fx_rates::Conversion;
+    use crate::service::fx::Conversion;
+    use crate::service::market::error::ErrorKind;
+
+    #[test]
+    fn a_long_span_is_a_time_range_only_where_the_venue_pages_back() {
+        assert_eq!(
+            daily_ask(DataSource::Binance, MAX_BARS + 1),
+            DailyAsk::Range
+        );
+        for source in [
+            DataSource::CoinGecko,
+            DataSource::Polymarket,
+            DataSource::DexScreener,
+        ] {
+            assert_eq!(
+                daily_ask(source, MAX_BARS + 1),
+                DailyAsk::Newest(MAX_BARS),
+                "{source:?}: asked for what it has, not for a range it refuses"
+            );
+        }
+        for source in DataSource::ALL {
+            assert_eq!(daily_ask(source, 30), DailyAsk::Newest(30), "{source:?}");
+            assert_eq!(
+                daily_ask(source, MAX_BARS),
+                DailyAsk::Newest(MAX_BARS),
+                "{source:?}"
+            );
+        }
+    }
+
+    /// Every ask `fetch_daily` makes of `answer`, in order, and what it returned.
+    fn daily(
+        ask: DailyAsk,
+        answer: impl Fn(&DailyAsk) -> Result<Vec<Kline>, ProviderError>,
+    ) -> (Vec<DailyAsk>, Vec<Kline>) {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let bars = fetch_daily(&ask, |ask| {
+            asked.borrow_mut().push(*ask);
+            answer(ask)
+        });
+        (asked.into_inner(), bars)
+    }
+
+    fn failed() -> ProviderError {
+        ProviderError::new(DataSource::Binance, ErrorKind::NoData)
+    }
+
+    #[test]
+    fn a_range_that_fails_falls_back_to_the_newest_candles() {
+        let (asked, bars) = daily(DailyAsk::Range, |ask| match ask {
+            DailyAsk::Range => Err(failed()),
+            DailyAsk::Newest(_) => Ok(flat(1, 3)),
+        });
+        assert_eq!(asked, [DailyAsk::Range, DailyAsk::Newest(MAX_BARS)]);
+        assert_eq!(bars, flat(1, 3));
+    }
+
+    #[test]
+    fn a_range_that_answers_nothing_falls_back_to_the_newest_candles() {
+        let (asked, bars) = daily(DailyAsk::Range, |ask| match ask {
+            DailyAsk::Range => Ok(Vec::new()),
+            DailyAsk::Newest(_) => Ok(flat(1, 3)),
+        });
+        assert_eq!(asked, [DailyAsk::Range, DailyAsk::Newest(MAX_BARS)]);
+        assert_eq!(bars, flat(1, 3));
+    }
+
+    #[test]
+    fn a_range_that_answers_is_not_followed_by_a_second_request() {
+        let (asked, bars) = daily(DailyAsk::Range, |_| Ok(flat(1, 5)));
+        assert_eq!(asked, [DailyAsk::Range]);
+        assert_eq!(bars, flat(1, 5));
+    }
+
+    #[test]
+    fn a_source_that_does_not_page_back_asks_the_newest_candles_only() {
+        let (asked, bars) = daily(daily_ask(DataSource::CoinGecko, MAX_BARS + 1), |_| {
+            Ok(flat(1, 3))
+        });
+        assert_eq!(asked, [DailyAsk::Newest(MAX_BARS)]);
+        assert_eq!(bars, flat(1, 3));
+    }
+
+    #[test]
+    fn a_failed_request_for_the_newest_candles_is_an_empty_series() {
+        let (asked, bars) = daily(DailyAsk::Newest(30), |_| Err(failed()));
+        assert_eq!(asked, [DailyAsk::Newest(30)]);
+        assert!(bars.is_empty());
+        let (asked, bars) = daily(DailyAsk::Range, |_| Err(failed()));
+        assert_eq!(asked, [DailyAsk::Range, DailyAsk::Newest(MAX_BARS)]);
+        assert!(bars.is_empty());
+    }
 
     /// Dollars are worth 0.9 euros, except on `no_rate_on`.
     struct Fx {

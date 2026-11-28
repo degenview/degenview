@@ -4,21 +4,110 @@
 
 1. `model::market::source::DataSource` metadata: display name, watchlist slug, prediction-market flag,
    volume support, line/candle mode.
-2. Implement `service::MarketSource`; `search_tickers` if supported; a parser for a new kline shape.
+2. Give the venue one directory, `service/market/<venue>/`: `mod.rs` holds the value, its
+   `Venue` impl and its `static INFO`, and each concern it has is a file named for it: `klines`,
+   `catalog` (its market list and the search over it; `search` where the venue searches remotely), `quotes`, `candle_stream`, `quote_stream`, `depth`,
+   `liquidations`, `taker_flow`, `wire` for an envelope or a shape shared by two of them. Nothing
+   is left outside the directory (not in `service::watchlist_quotes`, `live`, `depth`, `liquidation`,
+   `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
+   Implement the venue's capabilities (`service::market::venue`: candles, as `CandleSource` or `NewestCandles`, and `SymbolSearch`
+   always; `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
+   `NamedAssets`, `CoinDirectory` (CoinGecko's ranking by market cap and its coins' artwork, which `service::discovery::coin_index` and the icon resolver ask through `Venue::coins`) and, for an exchange the app follows, `ExchangeVenue` (its `DepthSource`,
+   `LiquidationStream` and `TakerFlowStream` together) only where the venue has them) on a value built with its ports: `new(&MarketContext)` keeps
+   the ones it uses (`Http` for every request, `Clock` for the time it plans by, `Credentials` for
+   a key, `CacheStore` for a `Catalog`'s lookups; `service::market::ports`) and nothing under
+   `service::market` names a global (`service::net::http`, `ureq`, `crate::clock`, `SystemTime`,
+   `service::keychain`, `cache::lookup`, `service::for_source`: `layout_tests.rs` fails for it,
+   whatever the `use` or alias). The sockets (`service::net::ws::Session`, a `Keepalive`) are
+   no port: a venue only says what to connect to, subscribe and read, and the app's feeds
+   (`service::stream`, `watchlist_quotes`, `live`) run the connection with backoff, so a venue
+   never opens one. The same rule keeps the engines out of the venues: nothing under
+   `service::market` names `service::watchlist_quotes`, `live`, `depth`, `liquidation`, `taker_flow` or `stream`
+   (`layout_tests.rs`). What an engine asks of a venue (a `DepthVenue`, the types of a
+   `QuoteSource`, a `StreamTick`) is defined with the capability in `service::market::venue`. A
+   capability is one attempt: a look-up a socket needs before it can start (Bybit's list of
+   markets for its liquidations) answers `None` and the feed asks again (`Worker::retry`), so a
+   venue never waits and never knows about a shutdown. The ports have their own `http::Error`, `http::Retry` and
+   `cache::Cached`; import those, never the transport's. A request is
+   `Request::get(url)` and, where the venue needs it, `.headers(..)`, `.retry(Retry::Never)`,
+   `.max_body_bytes(..)`, `.paced(PACE)` (the schedule its host keeps, which the venue names once as a
+   constant that its `INFO.pace` and its requests both read: the lane and the limiter cannot
+   disagree, and a request that is not given the constant is not paced) or `.statuses(..)` (what its
+   HTTP statuses mean, below), sent through
+   `http.fetch(venue, &request)`, which turns a failure into the venue's `ProviderError`. State a
+   venue keeps (a catalog, a response cache) is a field, so each test has its own. A parser for a
+   new kline shape.
    Declare its candle lengths in `model::market::natives` and plan every request through
    `DataSource::plan` (see Timeframes), so `serves` and the fetch agree. A REST venue whose kline
    request answers a fixed number of rows older than a cursor (OKX, Bybit, MEXC, Gate.io, Oanda)
-   implements `service::market::kline_endpoint::KlineEndpoint` and calls `latest` and `range`
-   from its `fetch_klines` and `fetch_klines_range`: it declares its `Paging`, how it names a
-   market, how one page is asked for (`before` `None` is the newest, `Some(ms)` the candles opening
+   implements `service::market::kline_endpoint::KlineEndpoint` and answers
+   `CandleSource::fetch_candles` with `kline_endpoint::candles`, which reads the request's `Span`
+   (`Latest` or `Between` two instants; a page of older history is `Between` from 0): it declares its `Paging`, how one page is asked for (`before` `None` is the newest, `Some(ms)` the candles opening
    before it) and, if its history is limited, `reach`. The plan, the cap before the fold, the
    pages and the shape of the answer are written once there.
-3. Register in `service::for_source`. `supports_trending`/`trending` only if it can rank active
-   markets (Kalshi cannot).
+   Its failures are kinds of `service::market::error::ErrorKind`, never text. A request that fails
+   goes through `http.fetch(venue, &request)`, which reads 429 as a rate limit and any other status
+   from the request's own `.statuses(table)` (none: it stays a `Transport` failure). **A status
+   means what the endpoint makes of it**, so a venue declares one `Statuses` table per kind of request it makes, never one per venue:
+   a 400 from a request that names a market (candles, a ticker asked for by name) says that market
+   is unknown (`UnknownSymbol`), from one that names none (the market list, a whole-ticker answer, an
+   account request) it says nothing about any market, and `UnknownSymbol` is what makes the
+   watchlist bisect for a bad symbol. So Gate.io and MEXC have `MARKET_STATUSES` (400, 403) and
+   `LIST_STATUSES` (403), Alpaca separates its SIP bars (a 403 there is `NotInPlan`, the Basic
+   plan refusing recent data with a valid key) from IEX bars, snapshots and the account (a 403
+   is `Unauthorized`), Oanda has `MARKET_STATUSES` and `ACCOUNT_STATUSES`, CoinMarketCap reads a
+   keyless 401/403 as `MissingKey` and a keyed one as `Unauthorized` or `NotInPlan`; a 403 that is
+   a country or an address banned for asking too often is `Blocked`. A body's own envelope (Bybit
+   `retCode`, Kraken `error`, OKX `code`, MEXC `code`) is read in one function of the venue
+   (`bybit::wire::result_of`, `kraken::wire::result_of`, `okx::wire::data_rows`, `mexc::wire::rows_of`) into `RateLimited`,
+   `UnknownSymbol` or `Refused` (with the provider's message when it gave one); what it cannot read
+   is `Malformed`. An envelope code means what the request asked, like a status: the readers that
+   know an "unknown market" code (Kraken `EQuery:`, OKX `51001`, MEXC `-1121`) take
+   `error::Asked::{Markets, List}` and read it as `UnknownSymbol` only for a request that named
+   markets; for the market list or a whole ticker it is the venue's `Refused`, which backs the
+   source off instead of making the watchlist bisect a list that names no market. A venue's
+   quote requests use the same tables and envelope readers (its `quotes` file picks the table of
+   each, as Binance does for a futures ticker asked for by name or as a whole list), through
+   `http.fetch` with `Retry::Never`, since the engine owns the backoff. A quote that wants a look-up
+   of its own after the round (Oanda's price a day ago) hands it back beside the prices, as
+   `Fetched::background` (a `fetch_quotes` answer is a `Fetched { outcome, background }`, so the
+   engine's merging of pages never sees it), which `watchlist_quotes::provider::LiveProvider` runs on
+   the venue's lane; a venue never touches `service::work_queue`. A claim that keeps rounds from
+   stacking that job is held by the job itself (a guard released when it is dropped, run or not).
+   The engine asks its `QuoteProvider` for a page's size (`batch_size`) and for a pool's network by
+   source (`resolve_chain`), so a test gives it a provider of its own or the real venues on a `Rig`
+   (`LiveProvider::over`). A service
+   that answers in a venue's place (GeckoTerminal draws DEXScreener pools' candles) is named by
+   `ProviderError::through`, so the message blames the one that failed.
+3. Implement `service::market::venue::Venue` for it: a `static INFO: VenueInfo` (its id, which of
+   its candle series the cache holds (`Caching`) and its `pace`, the schedule its host keeps, if it keeps one) and one accessor per capability it has (`candles` answers `Candles::Ranged` for a venue that serves
+   any span and `Candles::Newest` for one that takes a count and no time range). A capability it lacks stays `None`: nothing
+   else lists it. Then add the venue to `service::market::venues::Venues` (its field and its arm of
+   `venue`), which `service::for_source` answers from. What the app lists about its venues is read
+   from the venues, never written beside them: the sources that stream candles
+   (`service::candle_stream_listings`) or prices (`quote_stream`), the pool network of a DEX pair (`pool_chains`), `supports_trending`, how many
+   markets a quote request carries (`QuoteSource::batch_size`), how long candles are cached
+   (`cache::policy`), which lane a request runs on (`work_queue`), which sources a chart asks
+   for less often (`service::is_paced`), which listings stream their candles
+   (`service::streams_candles`) and whether older candles can be had (`service::pages_back`). `Candles::fetch` (what
+   `service::fetch_candles` calls) answers `ErrorKind::NoTimeRange` to any span but the newest for a venue
+   that serves `Candles::Newest`, which implements `NewestCandles::fetch_newest(symbol, timeframe, count)` and so
+   cannot read a range. `service::market::venue::tests`
+   writes each capability's venues out: add the new venue to the lists it belongs in.
+   Test it offline with `ports::fakes::Rig`: record the bodies (`rig.http.on(url fragment, body)`,
+   `.fail(fragment, error)`), build the venue from `rig.context()` and assert the exact URLs, headers
+   and retry policy it asked (`rig.http.sent()`), the candles it made and the kind of each failure;
+   `rig.clock` stands still and `rig.credentials` holds the keys the test saves. Keep a live test
+   (`#[ignore]`, through `service::wiring::venues()`) for what only the exchange can say.
+   A venue's `search_tickers` answers its hits unordered, so a test of what comes first goes
+   through `service::search_in` (what `service::search` runs: `shown(&venue, query)` in
+   `venue::search` gives the symbols in order), and one that reads `search_tickers` itself asserts
+   which hits are there and what the venue says about their `order` and `cut`.
+   `service::fx` (currency conversion) is no venue and keeps its own transport and retry schedule.
 4. Add to the symbol picker (`ui::chart::symbol_picker`, Predictions tab) via `is_prediction_market()`, not provider matching.
    Pass the provider's asset names with `SearchResult::named` when its search lists them, return
-   them from `MarketSource::asset_names` when they describe assets other venues leave unnamed, and decide
-   in `service::market::names::Directory` what describes its markets otherwise
+   them from `NamedAssets::fetch_asset_names` when they describe assets other venues leave unnamed, and decide
+   in `service::discovery::names::Directory` what describes its markets otherwise
    ([Asset names](../symbol-picker.md#asset-names)).
 5. `SourceLogo` under `assets/source_logos/`, the `ui::kit::source_logo::source` arm, attribution in
    `docs/source-logos.md`.
@@ -33,15 +122,62 @@ watchlists.
 
 ## Names and search
 
+- How a venue names its markets is one file in `model::market::grammar` (`binance.rs`, `kraken.rs`,
+  ...), which implements `SymbolGrammar` and is reached through `grammar::of(source)`, the one
+  match on a venue for naming. It says the venue's `id` for a market (the one spelling:
+  `InstrumentId::canonical_symbol`, the part of `InstrumentId::key()` after the slug, and what the
+  venue's API takes), how it is `display`ed, its `base_asset` and `quote_asset`, which `market` an
+  id is (read from the id, never from the text as typed, so `BTC.P/` and `BTCUSDT.P` are one perpetual),
+  how a ticker `split_pair`s and how `pair_symbol` writes one. Text is trimmed once, where it
+  becomes an `InstrumentId` (typed or read from a file), a `VenueSymbol` or the argument of
+  `DataSource::display_symbol`/`base_asset`/`quote_asset`; the grammar's methods take trimmed text. `DataSource::display_symbol`, `base_asset`
+  and `quote_asset`, `InstrumentId` and the TradingView import ask it; nothing else matches on a
+  venue to name a market, and the service layer never derives a name of its own. The grammar is
+  pure and in `model` because the identity of a saved market (keys, drawings per market, watchlist
+  entries, synced layouts) is decided by it: `grammar/pinned.rs` holds, for every spelling,
+  what the code before the grammar made of it (key, display, base, quote, market, short name, split
+  and pair writing, the stored keys it respells) and `grammar/tests.rs` checks them; a change there is a
+  change to saved data. Take new values from the old code, never from the grammar under test.
+- A venue is asked about a market by a `model::VenueSymbol`, built with
+  `VenueSymbol::new(source, text)` where text a person typed or a file saved becomes a request
+  (`service::fetch_klines*` do it for a caller that holds text; one that asks for a span builds it for
+  `service::fetch_candles`). It
+  holds the grammar's `id`: what `InstrumentId::key()` files the market under after the slug and
+  what the venue's API takes (Binance's carries `.P` for a perpetual), so a venue never
+  canonicalises: it reads `symbol.as_str()`. A `QuoteRequest` carries one (`InstrumentId::venue_symbol`),
+  and so do the symbols a `CandleStream` and the products a `QuoteStream` are opened with; what an
+  answer names is matched as the venue writes it (a ticker's product id is upper-cased, an
+  address compared in lower case).
 - Binance and Bybit ids join base and quote, and a bare asset is quoted in USDT. Telling the two
-  apart is `split_binance_pair`: every quote the exchanges list or have listed belongs in
-  `BINANCE_QUOTES` (a missing one asks for a market that does not exist, and a halted market's
-  history is still served), and an asset whose name ends like a quote
-  (`PENGU`) in `ASSETS_READING_AS_PAIRS`.
+  apart is `grammar::joined::split_binance_pair`: every quote the exchanges list or have listed
+  belongs in `BINANCE_QUOTES` (a missing one asks for a market that does not exist, and a halted
+  market's history is still served), and an asset whose name ends like a quote (`PENGU`) in
+  `ASSETS_READING_AS_PAIRS`; MEXC has `MEXC_QUOTES`.
 - Name a market as its exchange does (`BTCUSDT`, `BTC-USD`); `DataSource::display_symbol` only
   upper-cases. Never rebuild `BTC/USDT` labels. Asset: `DataSource::base_asset` /
   `SearchResult::base_asset`; pair: `SearchResult::base`/`quote_asset()`.
-- Hits are ordered by `service::market::search_rank`; see [Symbol picker](../symbol-picker.md).
+- A venue does not order its hits: `search_tickers` answers `venue::search::Found { hits, order, cut }`,
+  and `service::search` settles it once with `service::discovery::rank::settle`. `order` is
+  `Order::Ranked { looked_for }` (the app ranks the hits by what the venue matched them against,
+  which is not always what was typed: Kraken's `XBTUSD` looks for `BTCUSD`) or `Order::Answered`
+  (the venue's own service ranks, and its order stands); `cut` is `Cut::All`, `Cut::First(n)` or
+  `Cut::OfEachMarket(n)` (Binance's spot markets and perpetuals, `n` of each). Every venue states
+  its cut there, never by truncating its own hits. See [Symbol picker](../symbol-picker.md).
+- A venue with no search endpoint hands over its whole list of markets and the app searches it.
+  The list is a `catalog::Catalog` (a field of the venue, built with the `CacheStore` port, with
+  its own disk namespace, never renamed: that would discard users' cached lists). Its item
+  implements `catalog::search::ListedMarket`: the `SOURCE` every hit names, how many hits it keeps
+  (`HITS`; `WIDE_HITS` where the venue keeps more), its id, the two sides and the names the venue
+  gives them. `search_tickers` is one call to `catalog::search::find(query, list)` (`asset_names`:
+  `catalog::search::asset_names`), where a query is normalised (`BTC-USDT`, `btc/usdt` and
+  `BTCUSDT` are one, `model::market::search_text::normalize`), read as the venue's list spells it
+  (`SymbolGrammar::listed_as`: Kraken's legacy `XBT` and `XDG` are `BTC` and `DOGE`) and matched; it
+  returns every match with that spelling as `looked_for`, and the app ranks and cuts. `Catalog::new(listing, namespace, context)` joins
+  the context's `catalog::registry::Registry` itself: Settings ▸ Storage clears every list in
+  memory through it (`wiring::catalogs()`), with nothing to list and nothing to forget, and a
+  catalog built from another context (a test's) is untouched. A download that panics counts as a failed attempt (the held list is served, the
+  provider left alone for the back-off). A search that does not fit (Binance's two lists, Alpaca's
+  company names) matches on its own and says what it looked for and keeps in the same `Found`.
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `model::market::venue`
   (watchlist slugs plus `US_EXCHANGES`, which are Alpaca); the watchlist import and the picker both use
   it. A new provider's slug is `DataSource::watchlist_slug`; do not add a second prefix table.
@@ -94,10 +230,11 @@ watchlists.
   where a request stopped, to drop the partial first bucket. A grid that leaves candles out asks the
   provider for more (`Grid::fetch_slack`, three times as many on the session grid): the newest `n`
   base candles can be all pre or post market.
-- **Every source serves any timeframe, or says it cannot.** `MarketSource::fetch_klines` and
-  `fetch_klines_range` take a `Timeframe` (never a token string) and answer
-  `ProviderError::UnsupportedInterval { provider, timeframe }`, "Polymarket has no 1m history"
-  (`is_unsupported_interval()`; decide on the variant, never the text). The timeframe picker offers the
+- **Every source serves any timeframe, or says it cannot.** `CandleSource::fetch_candles` (`NewestCandles::fetch_newest` takes the
+  symbol, timeframe and count) takes a
+  `CandleRequest { symbol: &VenueSymbol, timeframe, span: Span }`, with a `Timeframe` (never a token string) and answer
+  `ErrorKind::Unsupported { timeframe }` (`ProviderError::unsupported(venue, timeframe)`), "Polymarket
+  has no 1m history" (`is_unsupported_interval()`; decide on the kind, never the text). The timeframe picker offers the
   presets and any timeframe typed or pinned (`1m`, `22m`, `3h`, `2D`, `2W`, `6M`), and warns before a
   chart whose source `serves` says no.
 - **Natives live in `model::market::natives`**, one list per candle source
@@ -112,10 +249,10 @@ watchlists.
   | --- | --- | --- |
   | Binance | 1s 1m 3m 5m 15m 30m 1h 2h 4h 6h 8h 12h 1D 1W 1M | Spot and USDⓈ-M perpetuals (below; perpetuals have no `1s`). `1s` klines are dense (a second with no trade is a flat zero-volume bar) and reach back at least a year (checked); a `45s` chart of 500 candles is about 23 requests. 1000 per request, paged in parallel (`fetch_klines` pages when a fold needs more). Its `3d` is left out: Binance's 3d bars start on a day that is not a multiple of three since 1970-01-01 (checked against the API), so 3D folds from 1D. Weeks start Monday, as here. Folded series are cached (`cache::policy(source, timeframe)`) and refreshed by their tail |
   | OKX | 1s 1m 3m 5m 15m 30m 1H 2H 4H 6H 12H 1D 1W 1M 3M | Public API, no key. `1s` is asked as `1s` and is dense, with history months deep (checked 100 days) through `/market/history-candles`; live is the `candle1s` channel. Asked as `…utc` bars from 6H up (its plain ones are cut at UTC+8). Left out: `8H` (no such bar), `2D`/`3D` (counted from a day that is not a multiple of the length since 1970-01-01, like Binance's `3d`: fold from 1D) and the year (folds from `3Mutc`). 300 per request: `/market/candles` for the newest, `/market/history-candles` with an `after` cursor for older (20 requests per 2 s, so pages are spaced 100 ms). Spot only. A request pages back at most 120 pages (36,000 base candles, `MAX_CANDLES`), capped before the fold (`base_candles`) so a cut-short answer drops its partial first bucket instead of keeping it. Held and tail-refreshed (`cache::policy`) |
-  | MEXC | 1m 5m 15m 30m 1h 4h 8h 1D 1W 1M | Public v3 API, no key, spot only; Binance-style ids (`BTCUSDT`), but split by MEXC's own quotes (`model::market::source::split_mexc_pair`: `USDT`, `USDC`, `USD1`, `USDE`, `USDF`, `EUR`, `BRL`, `ETH`, `BTC`), so `BTCUSD1` and `SUSDT` are listed ids and not a bare asset to quote in USDT (a one-letter base counts only before a stablecoin or fiat quote, so `WBTC` is still an asset, as are the names in `ASSETS_READING_AS_PAIRS`). Its `/klines` takes a `limit` (newest rows) **or** a `startTime` + `endTime` window and ignores an `endTime` alone, 500 rows at most: older pages are windows (`window_before`, a month taken at its shortest), 20,000 base candles a request (`Paging::max_candles`, capped before the fold). **Its oldest days, weeks and months (before about 2018-12) are cut at UTC+8 midnight**: parsing drops every candle that is not on `bucket_start_ms`, so history starts where it is on the grid. Its tokenised stocks and commodities (`GOLD(XAUT)USDC`) are not letters and digits and are left out of search. Watchlists use the REST `/ticker/24hr` (all markets in one 670 KB answer; `openPrice` is a real 24 h reference). No ticker socket on purpose: its mini ticker's change is for a time-zone day, not rolling 24 h. Held and tail-refreshed when folded (`cache::policy`) |
+  | MEXC | 1m 5m 15m 30m 1h 4h 8h 1D 1W 1M | Public v3 API, no key, spot only; Binance-style ids (`BTCUSDT`), but split by MEXC's own quotes (`model::market::grammar::joined::split_mexc_pair`: `USDT`, `USDC`, `USD1`, `USDE`, `USDF`, `EUR`, `BRL`, `ETH`, `BTC`), so `BTCUSD1` and `SUSDT` are listed ids and not a bare asset to quote in USDT (a one-letter base counts only before a stablecoin or fiat quote, so `WBTC` is still an asset, as are the names in `ASSETS_READING_AS_PAIRS`). Its `/klines` takes a `limit` (newest rows) **or** a `startTime` + `endTime` window and ignores an `endTime` alone, 500 rows at most: older pages are windows (`window_before`, a month taken at its shortest), 20,000 base candles a request (`Paging::max_candles`, capped before the fold). **Its oldest days, weeks and months (before about 2018-12) are cut at UTC+8 midnight**: parsing drops every candle that is not on `bucket_start_ms`, so history starts where it is on the grid. Its tokenised stocks and commodities (`GOLD(XAUT)USDC`) are not letters and digits and are left out of search. Watchlists use the REST `/ticker/24hr` (all markets in one 670 KB answer; `openPrice` is a real 24 h reference). No ticker socket on purpose: its mini ticker's change is for a time-zone day, not rolling 24 h. Held and tail-refreshed when folded (`cache::policy`) |
   | Gate.io | 10s 1m 5m 15m 30m 1h 4h 8h 1D 1W 1M | Seconds: only `10s`, so 30s folds from it and 1s, 5s, 15s and 45s are not served. Public v4 API, no key, spot only; ids are `BTC_USDT`. Natives are its documented intervals `1m … 8h`, `1d`, `7d` (weeks from Monday) and `30d` (the calendar month): all cut where this app cuts, so 3M and 1Y fold from months (it also answers `3m`, `2h`, `6h` and `12h`, undocumented, so they fold). 1,000 per request, paged back with a `to` cursor through `service::market::kline_endpoint`. **A request may not reach 10,000 points back** in the interval asked for (HTTP 400 "Candlestick too long ago"): the cap is 8,900 base candles (`Paging::max_candles`, capped before the fold) and its endpoint's `reach` (`reach_left`) answers an older page past it as empty, so a chart does not retry. 200 requests per 10 s per IP: no lane. A 400 is an unknown market, a 403 a country it does not serve. Held and tail-refreshed when folded (`cache::policy`) |
   | Bybit | 1m 3m 5m 15m 30m 1h 2h 4h 6h 12h 1D 1W 1M | Public v5 API, no key, spot only; symbols are Binance-style `BTCUSDT`. Every bar is cut where this app cuts (weeks Monday, months calendar), so 3M and 1Y fold from months. 1,000 per request, paged back with an `end` cursor through `service::market::kline_endpoint` (60 pages, capped before the fold). Refusals are HTTP 200 with a `retCode` (`10006`/`10018` are rate limits) and some countries get HTTP 403. 600 requests per 5 s per IP: no lane. Held and tail-refreshed when folded (`cache::policy`) |
-  | Kraken | 1m 5m 15m 30m 1h 4h 1D | Public API, no key. `OHLC` answers only the newest 720 candles and cannot page back past them (`KRAKEN_BARS`): 12 hours of 1m, 30 days of 1h, 2 years of 1D. The chart's first 500 leave the rest for its first older page (`supports_older_history` is true, `window`), and the next page is empty; a full window drops the fragment a fold of it would start with. Its week (`10080`) starts on a Thursday and its `21600` is 15 days counted from 1970, so 1W, 1M and 1Y fold from days. Ids are `BTC/USD` on REST and websocket alike (`XBT`/`XDG` are refused: `kraken_asset`). One request every six seconds (`net::rate_limit::kraken`: measured, a burst of about nine gets through and then only about one in six seconds; faster is `EGeneral:Too many requests`), so charts and overlays refresh on the slow schedule (the socket keeps them live) on a worker lane of its own (`work_queue`: the sleep must not hold the general workers; the quote adapter does not wait, since a round joins every source); refusals are HTTP 200 with an `error` code (`is_rate_limit`) |
+  | Kraken | 1m 5m 15m 30m 1h 4h 1D | Public API, no key. `OHLC` answers only the newest 720 candles and cannot page back past them (`KRAKEN_BARS`): 12 hours of 1m, 30 days of 1h, 2 years of 1D. The chart's first 500 leave the rest for its first older page (`pages_back` is true, `window`), and the next page is empty; a full window drops the fragment a fold of it would start with. Its week (`10080`) starts on a Thursday and its `21600` is 15 days counted from 1970, so 1W, 1M and 1Y fold from days. Ids are `BTC/USD` on REST and websocket alike (`XBT`/`XDG` are refused: `model::market::grammar::kraken`). One request every six seconds (`net::rate_limit::kraken`: measured, a burst of about nine gets through and then only about one in six seconds; faster is `EGeneral:Too many requests`), so charts and overlays refresh on the slow schedule (the socket keeps them live) on a worker lane of its own (`work_queue`: the sleep must not hold the general workers; the quote adapter does not wait, since a round joins every source); refusals are HTTP 200 with an `error` code (`is_rate_limit`) |
   | Coinbase | 1m 5m 15m 1h 6h 1D | `MAX_PAGES` x 290 candles caps a request (a 5m series reaches back ~60 days). Paging is by time window, so an answer that stops at the cap with fewer candles than asked (an illiquid product) begins at the window's start, and a first bucket that opened before it is a fragment (`FoldPlan::shape_since`); an empty page is the start of the product's history, and the count rule alone applies. **Coinbase answers one candle address from its cache for 300 s** (`max-age=300`, `no-cache` ignored; measured 2026-11-27), so the newest page is asked for with `&end=<now>`: the API ignores a bound given alone, and the answer is current. An `end` after now with a `start` pads flat zero-volume rows for periods not begun |
   | Alpaca | 1m 5m 15m 30m 1h 1D 1W 1M | Alpaca also has `3Hour`, `4Min`, `2Month` and so on, but it does not say where those start; only lengths that divide the hour are used, the rest fold. Its `1Hour` is cut on the clock hour (09:00 to 10:00 New York), not where a stock's session grid cuts (09:30), so a stock's hours, `2h`, `4h` and the rest fold from its `30Min` bars (`Grid::UsEquities`) and the native hour is never the base. Intraday answers hold pre and post market bars; the session grid drops them, so a request asks for three times the base bars it shows. Days, weeks and months keep Alpaca's New York-midnight stamps; a fold re-anchors them on UTC. 10,000 bars per request |
   | DEXScreener (GeckoTerminal) | 1m 5m 15m 1h 4h 12h 1D | 1,000 per request; empty buckets are filled flat (`bucket::fill_gaps`) before a fold |
@@ -124,7 +261,7 @@ watchlists.
   | CoinMarketCap | none | ignores the timeframe |
 
 - **Binance has two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P` its
-  USDⓈ-M perpetual. The suffix is read only by `model::market::binance` and
+  USDⓈ-M perpetual. The suffix is read only by `model::market::grammar::binance` and
   `InstrumentId::market()`; a `Listing` (source and market) decides candle lengths, live feeds,
   overlay streams, quote batches and backoff. Never test a symbol for `.P` elsewhere. What differs
   between the two APIs is data in `service::market::binance::endpoints`, not branches. Futures
@@ -191,8 +328,9 @@ watchlists.
   is its UTC start plus the offset the provider stamps its bars with (New York midnight for days and
   months), so a window that began at the first of those bars keeps its first bucket; an answer that is
   only a fragment of one bucket is empty.
-- **Older history** (`DataSource::supports_older_history`): Binance, Coinbase, OKX, Bybit, Gate.io (to its 8,900-candle reach), MEXC and Alpaca page back at
-  any length. GeckoTerminal's free API reaches back 180 days, so it pages (one page of base candles,
+- **Older history** (`service::pages_back`, from the venue's `Candles::serves_ranges` and `DataSource::history_outlasts_a_page`): Binance, Coinbase, OKX, Bybit, Gate.io (to its 8,900-candle reach), MEXC, Alpaca and Oanda page back at
+  any length. Kraken pages back once: its OHLC answers the newest 720 candles whatever is asked, so the first
+  older page holds what the chart's first 500 left over and a second is empty. GeckoTerminal's free API reaches back 180 days, so it pages (one page of base candles,
   folded) only while a page of the base candle (1,000 of them) is shorter than that: bases up to 4h
   (1h, 3h and 4h charts yes; 12h, 1D, 1W and 1M, whose first fetch already reaches the cap, no). A
   401 on `before_timestamp` is the end of history.
@@ -213,7 +351,7 @@ watchlists.
   gives no intrabars (`request.security_lower_tf` returns empty arrays, `request.security` to a finer
   timeframe raises PINE4021) and the session asks again after 15 s or at the next rebuild, rather than
   answering with the newest candles of that length, which would leave older bars empty without a word.
-- `service::fetch_klines` runs every provider through `service::normalize` (ascending, one candle per
+- `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
   open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,
   shares, USD); CoinGecko has none.
@@ -231,7 +369,7 @@ watchlists.
   (`cache::policy(source, timeframe)` lists them and TTLs: Binance only for a folded timeframe, where
   a series takes a dozen requests); refreshes a held series with only its last `TAIL_LIMIT`
   candles; concurrent requests for one series share one call. Add a provider to `policy` only if a
-  whole fetch is slow; its `fetch_klines` must honour a small `limit` cheaply. `service::net::rate_limit`
+  whole fetch is slow; its `fetch_candles` must honour a small `Span::Latest` cheaply. `service::net::rate_limit`
   spaces CoinGecko and GeckoTerminal; `work_queue::submit_for` gives each its own worker; submit chart
   requests through it.
 - Regenerable slow data persists in the OS cache directory, never the data directory, via
@@ -241,7 +379,7 @@ watchlists.
   disabled in tests.
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
-- One `service::market::live::LiveFeed` per workspace and streamed source (`DataSource::CANDLE_STREAMS`;
+- One `service::live::LiveFeed` per workspace and streamed source (the venues with a `CandleStream`;
   each protocol is a module under `live/` that builds a `net::ws::Session` and parses its messages): updates the forming candle, reconnects with backoff. MEXC is the sixth: its spot socket speaks Protocol Buffers only (the JSON topics are refused), read by `service::net::protobuf` (a field iterator, no dependency; `ws::Frame::Binary` carries the frames), with `spot@public.kline.v3.api.pb@<SYMBOL>@Min1` topics, at most 30 per connection (so `LiveFeed` runs one connection per 30 markets), one topic per subscribe request and `{"method":"PING"}` as keepalive. Gate.io is the fifth (`spot.candlesticks` and `spot.tickers` on `wss://api.gateio.ws/ws/v4/`: one subscribe request per market, since a request that names a market it does not know is refused whole; protocol pings keep it alive). Bybit is the fourth (`kline.<interval>.<SYMBOL>` on `wss://stream.bybit.com/v5/public/spot`: one subscribe request per topic, because a request takes at most 10 and one unknown symbol refuses all of it; `{"op":"ping"}` keepalive, whose answer `ws::Keepalive::Text` recognises by its start). Kraken is the third (websocket v2 `ohlc` with `snapshot:false`, one subscribe naming every market, kept alive by the server's one-a-second `heartbeat` and protocol pings; its `ticker` channel carries the rolling 24h `change`, which gives the price a day ago). OKX is the second stream (`candle<bar>` channels on `wss://ws.okx.com/ws/v5/business`, one subscribe message naming every market, kept alive with the text `ping`/`pong` through `ws::Keepalive::Text`; its `public` endpoint refuses candles). Binance's streams
   the *base* candle the timeframe is served from (`DataSource::Binance.plan(timeframe).base()`:
   `@kline_1m` for a 22-minute chart, `@kline_1M` for `3M` and `1Y`; none for a timeframe Binance cannot
@@ -270,7 +408,7 @@ watchlists.
   (`live::merge_fetched`) only if the socket delivered after that request began
   (`LiveMark::guard_for`, carrying the bucket's open time): when it goes quiet, REST refreshes update
   the forming bar again.
-- A chart whose last answer was `UnsupportedInterval` shows it in the usual error slot and is not
+- A chart whose last answer was `ErrorKind::Unsupported` shows it in the usual error slot and is not
   refreshed again (`Chart::refresh_due`) until its market or the timeframe changes, which fetch at
   once. An overlay market becomes `OverlayStatus::Blocked(text)` and is not retried either.
 - `service::cache::patched` merges a tail into a held series by open time: the tail's copy of a candle
@@ -278,9 +416,9 @@ watchlists.
   fetched whole.
 - `service::cache::fetch`: a failed tail refresh falls back to the whole fetch, except a rate limit,
   which is returned.
-- Visible watchlists share one ticker socket per source in `DataSource::QUOTE_STREAMS` (Coinbase: last
-  trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. `watchlist_quotes::quote_stream` holds one
-  module per protocol; the engine keeps per-source products, and REST fills a product the socket has
+- Visible watchlists share one ticker socket per source whose venue has a `QuoteStream` (Coinbase: last
+  trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. Each venue's `quote_stream.rs` holds its
+  protocol and `watchlist_quotes::quote_stream` the one socket the engine opens on it; the engine keeps per-source products, and REST fills a product the socket has
   not answered. A new socket is a `Session` plus a parser, never another copy of the connect/read/backoff loop.
 
 ## Watchlists
@@ -306,11 +444,17 @@ watchlists.
   lapses 3 s after the last, so background tabs and hidden/covered windows stop polling. Closing the
   sidebar suspends it at once. The coordinator requests a repaint at half lease so an idle visible
   sidebar renews. Other owners (alerts, portfolio cards) use `set_demand`, which never lapses.
-- `provider::classify_status`: only a documented symbol-level answer (Binance/Alpaca 400, Coinbase
-  404) is `Rejected`, making the engine bisect for the bad symbol within `ISOLATION_BUDGET` requests
-  per round; credential, region, endpoint and ban statuses back off the whole source. A rate limit
-  stops the round's remaining requests. Providers return an `Outcome` (quotes, rejected, failed
-  requests with symbols), so a failed page or product marks only its rows stale.
+- Quote failures are `ProviderError`s, the same kinds as candles'. `ErrorKind::scope()` decides what
+  the engine does: only a documented symbol-level answer (`UnknownSymbol`: a 400 from Binance, Alpaca or
+  Oanda to a request that names markets, Coinbase 404, Kraken `EQuery:`) is `Scope::Symbol`, making the engine bisect for the bad symbol
+  within `ISOLATION_BUDGET` requests per round; credential, region, endpoint and ban answers are
+  `Scope::Source` and back off the whole source (a page it cannot isolate, or one whose every symbol
+  was refused alone, is `Unisolated`). A rate limit stops the round's remaining requests. Providers
+  return an `Outcome` (quotes, rejected, failed requests with symbols), so a failed page or product
+  marks only its rows stale. The engine words a failure for the row's note and the source's health
+  with `service::provider_message::quote_message`, which says what a missing key costs the quotes
+  ("Add your Alpaca API key in Settings to see stock quotes") where `message` says what it costs
+  the chart.
 - Unrequested for `Config::idle_grace_ms` (10 min), a market is forgotten: quote, confirmation time,
   refusal, Coinbase bookkeeping, book entry. Resolved DEX networks (`chains`) stay. A returning market
   shows no old price until fetched.
@@ -327,7 +471,7 @@ watchlists.
   chart.
 - Rows chart the market's last month (`WatchlistDisplaySettings::shows_chart`, per list, on by
   default and for lists saved before it; Columns ▸ Show 1M Chart). Closes come from the app-wide
-  `service::market::trend::month()` loader (30 calendar days of `1d` candles, fresh for 10 minutes),
+  `service::month_trends()` loader (30 calendar days of `1d` candles, fresh for 10 minutes),
   asked only for the rows the sidebar draws (`WatchlistSidebarState::trend_demand`), none when the
   chart is off. The panel's minimum width (`style::minimum_panel_width`) makes room for it.
 

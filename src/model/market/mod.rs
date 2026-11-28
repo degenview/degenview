@@ -1,10 +1,11 @@
 //! Markets and their data: instruments, sources, timeframes, candles and prediction-market series.
 
 pub mod asset_name;
-pub mod binance;
 pub mod bucket;
 pub mod cmc;
+pub mod coin;
 pub mod feed;
+pub mod grammar;
 pub mod history;
 pub(in crate::model) mod instrument;
 pub(in crate::model) mod kline;
@@ -15,6 +16,7 @@ pub mod natives;
 pub mod oanda;
 pub(in crate::model) mod pm_series;
 pub mod samples;
+pub mod search_text;
 pub mod session;
 pub(in crate::model) mod source;
 pub(in crate::model) mod timeframe;

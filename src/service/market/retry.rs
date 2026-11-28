@@ -28,12 +28,12 @@ pub fn while_transient<T>(
 mod tests {
     use super::*;
     use crate::model::{DataSource, Timeframe};
-    use crate::service::net::http;
+    use crate::service::market::ports::http;
 
     const NO_WAIT: [Duration; 2] = [Duration::ZERO; 2];
 
     fn busy() -> ProviderError {
-        ProviderError::from(http::Error::Status(503))
+        ProviderError::http(DataSource::Binance, http::Error::Status(503))
     }
 
     #[test]

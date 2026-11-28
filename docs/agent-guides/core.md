@@ -24,14 +24,43 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   Work a frame starts and waits on for one answer (a search, a test connection, a file dialog, an
   upload) runs through `service::work_queue::Pending`: `start`, `start_for(source, …)` (a provider's
   rate-limit lane), `start_search(source, …)` (a picker's search, off the candle workers) or `SNAPSHOTS.start` (anything that waits on the user: panels, Keychain prompts),
-  polled each frame; the job repaints when it ends, and a panicked job ends without an answer
+  polled each frame; the job calls the `service::notify::Notify` it was given when it ends (`Some(ctx.into())` from a view or host: `Notify::from(&egui::Context)` asks for a frame), and a panicked job ends without an answer
   (`poll_or`). Views hold the `Pending` a host or service returned; they never spawn threads or build
   channels (`layout_tests.rs` checks `ui/` and `pine_studio/`).
-- **Errors.** Each layer has its own `thiserror` enums, and the message a user sees is the variant's
-  `#[error(...)]`. Market providers return `service::ProviderError` (`is_rate_limited()`,
-  `MissingKey`, …), the sync engine `sync::engine::SyncError`, the updater's download `DownloadError`.
-  Decide on the variant, never on the text: no `message.contains("429")`. A `String` error is for
-  text only shown, at the edge where it is shown.
+- **Errors.** Each layer has its own error enums, and code decides on the variant (the kind), never
+  on the text: no `message.contains("429")`. Most are `thiserror` enums whose `#[error(...)]` is the
+  message a user sees (the sync engine's `sync::engine::SyncError`, the updater's `DownloadError`).
+  Market providers are the exception: `service::ProviderError` is `{ venue, via, kind }`, a venue
+  (and the service that answered for it, when it is not the venue's own API) and an `ErrorKind`
+  (`RateLimited`, `Blocked`, `Unauthorized`, `NotInPlan`, `MissingKey`, `UnknownSymbol`, …) with
+  `is_rate_limited()`, `is_transient()` and `ErrorKind::scope()` (what a quote round does about it).
+  `service::market` imports no `i18n` and its errors have no `Display`: every place that shows one to
+  a person (chart, symbol picker, watchlist, Settings, MCP) calls
+  `service::provider_message::message` (`quote_message` for a watchlist row), which writes the kind
+  in the language in use. A venue classifies its own answers once, where it reads them, into a
+  kind; never as free text and never as another status (no 429 for a rate-limit code). What an
+  HTTP status means depends on the request (one that names a market, a list, an account), so the
+  tables are per kind of request, not per venue ([Market data](market-data.md#adding-a-provider)). A `String` error is for text only shown, at the
+  edge where it is shown.
+- **Ports.** A market venue (`service::market`) is a value built with the ports it uses
+  (`service::market::ports`: `Http`, `Clock`, `Credentials`, `CacheStore`) and calls no global: not
+  `service::net::http`, `ureq`, `crate::clock`, `SystemTime::now`, `service::keychain`,
+  `cache::lookup`, nor `service::for_source` / `service::fetch_*`, which answer from the app's
+  wiring. The ports speak in their own types (`http::Error`, `http::Retry`, `cache::Cached`), so a
+  venue does not depend on `service::net` or `service::cache`. The app's implementations are in
+  `service::wiring` (private to `service`: the layers above go through `service::for_source`,
+  `service::cmc_test_connection` and the like), which builds the one set of venues
+  (`wiring::venues()`, what `service::for_source` answers from) and converts between the two sets
+  of types; a test builds a venue from `ports::fakes::Rig` and checks the requests it makes and the
+  errors it maps without a network. `layout_tests.rs` fails for production code in `service::market`
+  that names such a path by `use`, alias or full path; its debt list is empty and only shrinks. Secrets in a type that holds them are kept out of its `Debug`.
+- **The service layer draws nothing.** `service/` names no `egui` or `eframe`: a job, a socket or a
+  feed that wants a frame calls a `Notify` (`service::notify`), which `host` builds from the
+  `Context` (`ctx.into()`). The modules that hand egui its pictures (decoded images, textures,
+  loaders, the snapshot rasteriser) are listed as debt in `layout_tests.rs` and are to move into
+  `ui/`. `ui/` and `pine_studio/` import no `service::market`: a view asks `service::` (`search`,
+  `fetch_*`, `cmc_latest_reading`), `service::discovery` (ranking, asset names, trends) or a host,
+  and the data a view draws is in `model/`.
 - **Locks.** Take a `Mutex`/`RwLock` through `crate::lock::{lock, read, write}`, which recover from a
   poisoning panic; no `.expect("… poisoned")` and no hand-rolled `unwrap_or_else(PoisonError::into_inner)`.
   Code that treats a poisoned store as unavailable (`if let Ok(store) = store.lock()`) does so on

@@ -67,7 +67,7 @@ pub fn fetch(
     provider: Box<dyn LlmProvider>,
     repaint: Option<&egui::Context>,
 ) -> Pending<Result<Vec<String>, ErrorReport>> {
-    work_queue::start(repaint, move || {
+    work_queue::start(repaint.map(Into::into), move || {
         provider.list_models().map_err(|error| error.report())
     })
 }
