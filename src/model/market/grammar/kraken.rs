@@ -27,9 +27,11 @@ impl SymbolGrammar for Grammar {
     }
 
     fn listed_as(&self, needle: &str) -> String {
-        LEGACY.iter().fold(needle.to_owned(), |text, (legacy, common)| {
-            text.replace(legacy, common)
-        })
+        LEGACY
+            .iter()
+            .fold(needle.to_owned(), |text, (legacy, common)| {
+                text.replace(legacy, common)
+            })
     }
 
     fn quote_asset(&self, symbol: &str) -> Option<String> {

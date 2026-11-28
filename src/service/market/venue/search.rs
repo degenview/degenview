@@ -32,9 +32,7 @@ impl Found {
     pub fn ranked(hits: Vec<SearchResult>, looked_for: impl Into<String>, cut: Cut) -> Self {
         Self {
             hits,
-            order: Order::Ranked {
-                looked_for: looked_for.into(),
-            },
+            order: Order::ranked(looked_for),
             cut,
         }
     }
@@ -53,6 +51,15 @@ pub enum Order {
     /// Best first by how well they match `looked_for`: what the venue matched the hits against,
     /// which is not always what was typed (Kraken's `XBTUSD` looks for `BTCUSD`).
     Ranked { looked_for: String },
+}
+
+impl Order {
+    /// Best first by how well the hits match `looked_for`.
+    pub fn ranked(looked_for: impl Into<String>) -> Self {
+        Self::Ranked {
+            looked_for: looked_for.into(),
+        }
+    }
 }
 
 /// Which of the ordered hits are shown.
@@ -77,4 +84,14 @@ pub trait NamedAssets: Send + Sync {
 pub trait Trending: Send + Sync {
     /// The venue's busiest markets, flattened like search results.
     fn fetch_trending(&self, limit: usize) -> Result<Vec<SearchResult>, ProviderError>;
+}
+
+/// The symbols a person is shown, in order, when the app searches `venue` for `query`.
+#[cfg(test)]
+pub(in crate::service) fn shown(venue: &dyn SymbolSearch, query: &str) -> Vec<String> {
+    crate::service::search_in(venue, query)
+        .expect("hits")
+        .into_iter()
+        .map(|hit| hit.symbol)
+        .collect()
 }

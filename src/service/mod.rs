@@ -395,10 +395,7 @@ pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Prov
 }
 
 /// What `venue` finds for `query`, in the order and as many as it says.
-fn search_in(
-    venue: &dyn SymbolSearch,
-    query: &str,
-) -> Result<Vec<SearchResult>, ProviderError> {
+fn search_in(venue: &dyn SymbolSearch, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
     Ok(discovery::rank::settle(venue.search_tickers(query)?))
 }
 

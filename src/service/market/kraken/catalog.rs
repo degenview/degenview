@@ -73,6 +73,7 @@ mod tests {
     use crate::service::market::error::ErrorKind;
     use crate::service::market::kraken::INFO;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::shown;
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Kraken {
@@ -111,10 +112,7 @@ mod tests {
                 "XXBTZUSD":{"wsname":"XBT/USD","status":"online"}}}"#,
         );
         let kraken = venue(&rig);
-        let ranked = |query| {
-            let hits = crate::service::search_in(&kraken, query).expect("hits");
-            hits.into_iter().map(|hit| hit.symbol).collect::<Vec<_>>()
-        };
+        let ranked = |query| shown(&kraken, query);
         assert_eq!(
             ranked("xbt"),
             ["BTC/USD", "BTC/EUR", "TBTC/USD", "WBTC/USD", "SNX/BTC"]

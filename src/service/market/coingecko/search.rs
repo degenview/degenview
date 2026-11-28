@@ -60,6 +60,7 @@ fn search_url(query: &str) -> String {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
 
     fn venue(rig: &Rig) -> CoinGecko {
         CoinGecko::new(&rig.context())
@@ -86,5 +87,27 @@ mod tests {
             search_url("比特币 & co"),
             format!("{BASE_URL}/search?query=%E6%AF%94%E7%89%B9%E5%B8%81%20%26%20co")
         );
+    }
+
+    #[test]
+    fn its_own_order_stands_and_the_first_twenty_coins_are_kept() {
+        let coins: Vec<String> = (0..25)
+            .map(|n| format!(r#"{{"id":"coin-{n}","symbol":"c{n}","name":"Coin {n}"}}"#))
+            .collect();
+        let rig = Rig::new();
+        let body = format!(r#"{{"coins":[{}]}}"#, coins.join(","));
+        rig.http
+            .on("/search?query=coin", &body)
+            .on("/search?query=coin", &body);
+        let coingecko = venue(&rig);
+        let found = coingecko.search_tickers("coin").expect("hits");
+        assert_eq!(
+            (found.order, found.cut),
+            (Order::Answered, Cut::First(HITS))
+        );
+        let shown = shown(&coingecko, "coin");
+        assert_eq!(shown.len(), 20);
+        assert_eq!(shown[..2], ["C0", "C1"]);
+        assert_eq!(shown[19], "C19");
     }
 }

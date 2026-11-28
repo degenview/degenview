@@ -439,6 +439,7 @@ mod tests {
     use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
+    use crate::service::market::venue::search::{Cut, Order};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::CoinMarketCap, text)
@@ -452,6 +453,13 @@ mod tests {
 
     fn venue(rig: &Rig) -> CoinMarketCap {
         CoinMarketCap::new(&rig.context())
+    }
+
+    #[test]
+    fn every_index_is_listed_in_its_own_order_whatever_is_asked() {
+        let found = venue(&Rig::new()).search_tickers("zzz").expect("hits");
+        assert_eq!((found.order, found.cut), (Order::Answered, Cut::All));
+        assert_eq!(found.hits.len(), CHART_TYPES.len());
     }
 
     #[test]

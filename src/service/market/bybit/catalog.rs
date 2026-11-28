@@ -84,7 +84,9 @@ fn parse_pairs(body: &str) -> Result<(Vec<Pair>, Option<String>), ProviderError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Bybit {
@@ -168,5 +170,26 @@ mod tests {
         bybit.search_tickers("eth").expect("hits");
         venue(&rig).search_tickers("eth").expect("hits");
         assert_eq!(rig.http.urls().len(), 2);
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_usdt_as_the_main_quote_and_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "instruments-info?category=spot&limit=1000",
+            r#"{"retCode":0,"result":{"nextPageCursor":"","list":[
+                {"symbol":"ETHBTC","baseCoin":"ETH","quoteCoin":"BTC","status":"Trading"},
+                {"symbol":"WBTCUSDT","baseCoin":"WBTC","quoteCoin":"USDT","status":"Trading"},
+                {"symbol":"BTCEUR","baseCoin":"BTC","quoteCoin":"EUR","status":"Trading"},
+                {"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT","status":"Trading"}]}}"#,
+        );
+        let search = venue(&rig);
+        let found = search.search_tickers("btc").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTC"));
+        assert_eq!(found.cut, Cut::First(HITS));
+        assert_eq!(
+            shown(&search, "btc"),
+            ["BTCUSDT", "BTCEUR", "WBTCUSDT", "ETHBTC"]
+        );
     }
 }

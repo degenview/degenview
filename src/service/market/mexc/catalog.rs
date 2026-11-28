@@ -87,7 +87,9 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Mexc {
@@ -163,5 +165,26 @@ mod tests {
             assert_eq!(found[0].quote.as_deref(), Some("USDT"));
         }
         assert_eq!(ask("BTC").len(), 2);
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_usdt_as_the_main_quote_and_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/exchangeInfo",
+            r#"{"symbols":[
+                {"symbol":"ETHBTC","status":"1","baseAsset":"ETH","quoteAsset":"BTC","isSpotTradingAllowed":true},
+                {"symbol":"WBTCUSDT","status":"1","baseAsset":"WBTC","quoteAsset":"USDT","isSpotTradingAllowed":true},
+                {"symbol":"BTCEUR","status":"1","baseAsset":"BTC","quoteAsset":"EUR","isSpotTradingAllowed":true},
+                {"symbol":"BTCUSDT","status":"1","baseAsset":"BTC","quoteAsset":"USDT","isSpotTradingAllowed":true}]}"#,
+        );
+        let search = Mexc::new(&rig.context());
+        let found = search.search_tickers("btc").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTC"));
+        assert_eq!(found.cut, Cut::First(HITS));
+        assert_eq!(
+            shown(&search, "btc"),
+            ["BTCUSDT", "BTCEUR", "WBTCUSDT", "ETHBTC"]
+        );
     }
 }

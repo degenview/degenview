@@ -162,6 +162,7 @@ impl Trending for Polymarket {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order};
 
     fn venue(rig: &Rig) -> Polymarket {
         Polymarket::new(&rig.context())
@@ -178,7 +179,9 @@ mod tests {
             r#"[{"title":"Fed decision","markets":[{"groupItemTitle":"Hold","clobTokenIds":"[\"3\"]"}]}]"#,
         );
         let polymarket = venue(&rig);
-        let found = polymarket.search_tickers(" fed ").expect("hits").hits;
+        let found = polymarket.search_tickers(" fed ").expect("hits");
+        assert_eq!((found.order, found.cut), (Order::Answered, Cut::All));
+        let found = found.hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].full_symbol, "1");
         let busiest = polymarket.fetch_trending(5).expect("events");

@@ -68,7 +68,9 @@ fn parse_products(body: &str) -> Result<Vec<Product>, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Coinbase {
@@ -140,5 +142,25 @@ mod tests {
             assert_eq!(found[0].quote.as_deref(), Some("USDT"));
         }
         assert_eq!(ask("BTC").len(), 2);
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_usd_as_the_main_quote_and_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/products",
+            r#"[{"id":"ETH-BTC","base_currency":"ETH","quote_currency":"BTC","status":"online"},
+                {"id":"WBTC-USD","base_currency":"WBTC","quote_currency":"USD","status":"online"},
+                {"id":"BTC-EUR","base_currency":"BTC","quote_currency":"EUR","status":"online"},
+                {"id":"BTC-USD","base_currency":"BTC","quote_currency":"USD","status":"online"}]"#,
+        );
+        let search = venue(&rig);
+        let found = search.search_tickers("btc").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTC"));
+        assert_eq!(found.cut, Cut::First(HITS));
+        assert_eq!(
+            shown(&search, "btc"),
+            ["BTC-USD", "BTC-EUR", "WBTC-USD", "ETH-BTC"]
+        );
     }
 }

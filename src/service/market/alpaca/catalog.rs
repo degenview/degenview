@@ -84,6 +84,7 @@ mod tests {
     use super::*;
     use crate::service::market::alpaca::tests::{KEY_HEADERS, headers_of, venue};
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order};
 
     #[test]
     fn the_asset_list_is_downloaded_once_a_day_with_the_keys_and_a_limit_of_its_own() {
@@ -119,5 +120,25 @@ mod tests {
         assert_eq!(assets[0].symbol, "AAPL");
         assert_eq!(assets[0].name, "Apple Inc. Common Stock");
         assert!(parse_assets("[").is_err());
+    }
+
+    #[test]
+    fn its_hits_are_ranked_by_the_company_and_cut_to_thirty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/v2/assets?",
+            r#"[{"symbol":"PAPL","name":"Pineapple Holdings","tradable":true},
+                {"symbol":"AAPL","name":"Apple Inc. Common Stock","tradable":true}]"#,
+        );
+        let alpaca = venue(&rig);
+        let found = alpaca.search_tickers("  apple ").expect("hits");
+        assert_eq!(found.order, Order::ranked("APPLE"));
+        assert_eq!(found.cut, Cut::First(WIDE_HITS));
+        let shown: Vec<String> = crate::service::search_in(&alpaca, "apple")
+            .expect("hits")
+            .into_iter()
+            .map(|hit| hit.full_symbol)
+            .collect();
+        assert_eq!(shown, ["AAPL", "PAPL"]);
     }
 }

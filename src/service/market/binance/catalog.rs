@@ -170,6 +170,7 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::Error;
     use crate::service::market::venue::search::SymbolSearch;
+    use crate::service::market::venue::search::{Cut, Order, shown};
 
     #[test]
     fn a_pair_is_found_however_it_is_separated() {
@@ -386,6 +387,40 @@ mod tests {
         assert_eq!(
             perpetual.expect_err("fails").venue,
             Listing::BINANCE_PERPETUAL
+        );
+    }
+
+    #[test]
+    fn the_hits_of_both_markets_are_ranked_together_and_each_market_is_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "api.binance.com/api/v3/exchangeInfo",
+            r#"{"symbols":[
+                {"symbol":"ETHBTC","status":"TRADING","baseAsset":"ETH","quoteAsset":"BTC"},
+                {"symbol":"WBTCUSDT","status":"TRADING","baseAsset":"WBTC","quoteAsset":"USDT"},
+                {"symbol":"BTCEUR","status":"TRADING","baseAsset":"BTC","quoteAsset":"EUR"},
+                {"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT"}]}"#,
+        );
+        rig.http.on(
+            "fapi.binance.com/fapi/v1/exchangeInfo",
+            r#"{"symbols":[
+                {"symbol":"BTCUSDC","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDC"},
+                {"symbol":"BTCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDT"}]}"#,
+        );
+        let binance = venue(&rig);
+        let found = binance.search_tickers("btc-usdt").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTCUSDT"));
+        assert_eq!(found.cut, Cut::OfEachMarket(HITS));
+        assert_eq!(
+            shown(&binance, "btc"),
+            [
+                "BTCUSDT",
+                "BTCUSDT.P",
+                "BTCUSDC.P",
+                "BTCEUR",
+                "WBTCUSDT",
+                "ETHBTC"
+            ]
         );
     }
 }

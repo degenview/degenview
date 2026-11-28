@@ -255,6 +255,7 @@ fn event_stats(event: &Value, markets: &[&Value]) -> EventStats {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order};
 
     fn venue(rig: &Rig) -> Kalshi {
         Kalshi::new(&rig.context())
@@ -276,7 +277,9 @@ mod tests {
         rig.http.on("/events?series_ticker=KXBTC", events);
         rig.http.on("/events?series_ticker=KXBTC", events);
         let kalshi = venue(&rig);
-        let found = kalshi.search_tickers("bitcoin").expect("hits").hits;
+        let found = kalshi.search_tickers("bitcoin").expect("hits");
+        assert_eq!((found.order, found.cut), (Order::Answered, Cut::All));
+        let found = found.hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].full_symbol, MARKET);
         assert_eq!(found[0].price, Some(0.56));

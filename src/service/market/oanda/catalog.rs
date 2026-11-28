@@ -100,6 +100,7 @@ mod tests {
     use super::*;
     use crate::service::market::oanda::tests::{practice_login, venue};
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     #[test]
@@ -172,5 +173,20 @@ mod tests {
         assert_eq!(instruments[0].name, "EUR_USD");
         assert!(parse_instruments("not json").is_err());
         assert!(parse_instruments("{}").expect("no instruments").is_empty());
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_the_dollar_first_and_cut_to_thirty() {
+        let rig = Rig::new();
+        rig.credentials.save_oanda(practice_login());
+        rig.http.on(
+            "/accounts/101-001/instruments",
+            r#"{"instruments":[{"name":"GBP_EUR"},{"name":"EUR_GBP"},{"name":"EUR_USD"}]}"#,
+        );
+        let oanda = venue(&rig);
+        let found = oanda.search_tickers("eur").expect("hits");
+        assert_eq!(found.order, Order::ranked("EUR"));
+        assert_eq!(found.cut, Cut::First(WIDE_HITS));
+        assert_eq!(shown(&oanda, "eur"), ["EUR_USD", "EUR_GBP", "GBP_EUR"]);
     }
 }

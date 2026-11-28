@@ -60,7 +60,9 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Okx {
@@ -139,6 +141,27 @@ mod tests {
             parse_pairs(body).is_err_and(
                 |error| error.kind.scope() == crate::service::market::error::Scope::Source
             )
+        );
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_usdt_as_the_main_quote_and_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/public/instruments?instType=SPOT",
+            r#"{"code":"0","data":[
+                {"instId":"ETH-BTC","state":"live","baseCcy":"ETH","quoteCcy":"BTC"},
+                {"instId":"WBTC-USDT","state":"live","baseCcy":"WBTC","quoteCcy":"USDT"},
+                {"instId":"BTC-EUR","state":"live","baseCcy":"BTC","quoteCcy":"EUR"},
+                {"instId":"BTC-USDT","state":"live","baseCcy":"BTC","quoteCcy":"USDT"}]}"#,
+        );
+        let search = venue(&rig);
+        let found = search.search_tickers("btc").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTC"));
+        assert_eq!(found.cut, Cut::First(HITS));
+        assert_eq!(
+            shown(&search, "btc"),
+            ["BTC-USDT", "BTC-EUR", "WBTC-USDT", "ETH-BTC"]
         );
     }
 }

@@ -99,6 +99,10 @@
    and retry policy it asked (`rig.http.sent()`), the candles it made and the kind of each failure;
    `rig.clock` stands still and `rig.credentials` holds the keys the test saves. Keep a live test
    (`#[ignore]`, through `service::wiring::venues()`) for what only the exchange can say.
+   A venue's `search_tickers` answers its hits unordered, so a test of what comes first goes
+   through `service::search_in` (what `service::search` runs: `shown(&venue, query)` in
+   `venue::search` gives the symbols in order), and one that reads `search_tickers` itself asserts
+   which hits are there and what the venue says about their `order` and `cut`.
    `service::fx` (currency conversion) is no venue and keeps its own transport and retry schedule.
 4. Add to the symbol picker (`ui::chart::symbol_picker`, Predictions tab) via `is_prediction_market()`, not provider matching.
    Pass the provider's asset names with `SearchResult::named` when its search lists them, return
