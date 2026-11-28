@@ -4,23 +4,26 @@ use super::{BASE_URL, DexScreener};
 use crate::model::DataSource;
 use crate::model::market::asset_name::AssetNames;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::SymbolSearch;
+use crate::service::market::venue::search::{Found, Keep, SymbolSearch};
 use crate::service::net::url::encode_component;
-use crate::service::{ProviderError, SearchResult, rank_results};
+use crate::service::{ProviderError, SearchResult};
 use serde_json::Value;
 use std::collections::HashMap;
 
+/// How many pairs a search keeps once they are ranked.
+const HITS: usize = 20;
+
 impl SymbolSearch for DexScreener {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         let q = query.trim().to_lowercase();
         if q.is_empty() {
-            return Ok(Vec::new());
+            return Ok(Found::none());
         }
         let url = search_url(&q);
         let body = self
             .http
             .fetch(DataSource::DexScreener, &Request::get(&url))?;
-        parse_search(&body, query)
+        parse_search(&body)
     }
 }
 
@@ -29,7 +32,7 @@ fn search_url(query: &str) -> String {
     format!("{BASE_URL}/search?q={}", encode_component(query))
 }
 
-fn parse_search(body: &str, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+fn parse_search(body: &str) -> Result<Found, ProviderError> {
     let value: Value = serde_json::from_str(body)
         .map_err(|error| ProviderError::malformed(DataSource::DexScreener, error))?;
 
@@ -84,7 +87,10 @@ fn parse_search(body: &str, query: &str) -> Result<Vec<SearchResult>, ProviderEr
     let mut list: Vec<(f64, SearchResult)> = by_pair.into_values().collect();
     list.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
     let results: Vec<SearchResult> = list.into_iter().map(|(_, result)| result).collect();
-    Ok(rank_results(results, query).into_iter().take(20).collect())
+    Ok(Found {
+        hits: results,
+        keep: Keep::Best(HITS),
+    })
 }
 
 #[cfg(test)]
@@ -108,7 +114,7 @@ mod tests {
             {"baseToken":{"symbol":"WIF"},"quoteToken":{"symbol":"SOL"},"pairAddress":"a1","priceUsd":"2.5","liquidity":{"usd":1000.0}},
             {"baseToken":{"symbol":"WIF"},"quoteToken":{"symbol":"SOL"},"pairAddress":"a2","priceUsd":"2.6","liquidity":{"usd":5000.0}}
         ]}"#;
-        let results = parse_search(body, "wif").expect("search");
+        let results = parse_search(body).expect("search").hits;
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].full_symbol, "a2");
         assert_eq!(results[0].price, Some(2.6));
@@ -122,7 +128,7 @@ mod tests {
             r#"{"pairs":[{"baseToken":{"symbol":"WIF","name":"dogwifhat"},"quoteToken":{"symbol":"SOL"},"pairAddress":"a1","priceUsd":"2.5","liquidity":{"usd":1000.0}}]}"#,
         );
         let dexscreener = DexScreener::new(&rig.context());
-        let found = dexscreener.search_tickers("  WIF ").expect("hits");
+        let found = dexscreener.search_tickers("  WIF ").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "WIF/SOL");
         assert_eq!(

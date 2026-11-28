@@ -5,7 +5,7 @@ use super::wire::probability;
 use super::{BASE_URL, Kalshi};
 use crate::model::DataSource;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::SymbolSearch;
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use crate::service::{EventInfo, EventStats, ProviderError, SearchResult, whole_dollars};
 use serde_json::Value;
 use std::sync::Mutex;
@@ -148,10 +148,10 @@ fn rank_series(series: &[Series], query: &str, limit: usize) -> Vec<Series> {
 }
 
 impl SymbolSearch for Kalshi {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         let q = query.trim().to_owned();
         if q.is_empty() {
-            return Ok(Vec::new());
+            return Ok(Found::none());
         }
         let series = self.series_list()?;
         let matches = rank_series(&series, &q, 8);
@@ -219,7 +219,7 @@ impl SymbolSearch for Kalshi {
                 }
             }
         }
-        Ok(results)
+        Ok(Found::answered(results))
     }
 }
 
@@ -276,7 +276,7 @@ mod tests {
         rig.http.on("/events?series_ticker=KXBTC", events);
         rig.http.on("/events?series_ticker=KXBTC", events);
         let kalshi = venue(&rig);
-        let found = kalshi.search_tickers("bitcoin").expect("hits");
+        let found = kalshi.search_tickers("bitcoin").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].full_symbol, MARKET);
         assert_eq!(found[0].price, Some(0.56));

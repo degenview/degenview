@@ -2,6 +2,7 @@ pub mod alert;
 pub mod annotation;
 pub mod cache;
 pub mod depth;
+pub mod discovery;
 pub mod editor_theme;
 pub mod fx;
 pub mod image;
@@ -34,7 +35,6 @@ use crate::model::market::asset_name::AssetNames;
 use crate::model::market::oanda::OandaCredentials;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
 pub(crate) use market::candles::normalize;
-pub(crate) use market::search_rank::rank_results;
 use market::venue::Venue;
 use market::venue::exchange::ExchangeVenue;
 
@@ -248,8 +248,8 @@ pub fn cmc_latest_reading(symbol: &str) -> Option<market::cmc::LatestReading> {
 
 /// The names the venues that publish them call the assets they list, from their day-long market
 /// lists. Blocks.
-pub fn listed_asset_names() -> std::sync::Arc<market::names::Listed> {
-    market::names::listed(
+pub fn listed_asset_names() -> std::sync::Arc<discovery::names::Listed> {
+    discovery::names::listed(
         venues()
             .filter_map(Venue::asset_names)
             .flat_map(|names| names.fetch_asset_names()),
@@ -387,9 +387,10 @@ pub fn fetch_choices(
     histories
 }
 
-/// Search one provider.
+/// Search one provider: its hits best first, as many as it keeps.
 pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-    for_source(source).search().search_tickers(query)
+    let found = for_source(source).search().search_tickers(query)?;
+    Ok(discovery::rank::settle(found, query))
 }
 
 /// Whether a provider can say which markets are busiest right now (Kalshi cannot).

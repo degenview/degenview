@@ -101,7 +101,7 @@ mod tests {
     #[ignore = "needs the network"]
     fn live_gate_serves_candles_pairs_and_every_native() {
         let gate = &crate::service::wiring::venues().gate;
-        let hits = gate.search_tickers("btc-usdt").expect("search");
+        let hits = gate.search_tickers("btc-usdt").expect("search").hits;
         assert_eq!(hits[0].symbol, "BTC_USDT");
         assert_eq!(hits[0].quote.as_deref(), Some("USDT"));
         for native in DataSource::Gate.natives() {

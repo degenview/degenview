@@ -3,14 +3,14 @@
 use super::wire::LIST_STATUSES;
 use super::{BASE_URL, Gate};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
-use crate::service::market::venue::search::{NamedAssets, SymbolSearch};
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, NamedAssets, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Gate {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_pairs()))
     }
 }
@@ -94,7 +94,7 @@ mod tests {
             r#"[{"id":"BTC_USDT","base":"BTC","quote":"USDT","base_name":"Bitcoin","trade_status":"tradable"},
                 {"id":"OLD_USDT","base":"OLD","quote":"USDT","trade_status":"untradable"}]"#,
         );
-        let found = venue(&rig).search_tickers("btc usdt").expect("hits");
+        let found = venue(&rig).search_tickers("btc usdt").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC_USDT");
         assert_eq!(
@@ -145,7 +145,7 @@ mod tests {
             },
         ];
         let pairs = Arc::new(pairs);
-        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap();
+        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
         for query in ["btcusdt", "BTC_USDT", "btc/usdt", "BTC USDT", "btc-usdt"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");

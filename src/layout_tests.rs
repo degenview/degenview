@@ -386,20 +386,9 @@ const PORTED_GLOBALS: &[(&[&str], &str)] = &[
 ];
 
 /// Uses of [`PORTED_GLOBALS`] that are not behind a port yet, as `(file under src/, path named)`.
-/// None is a venue. The coin index is an application service with a global of its own, planned
-/// for `docs/architecture-refactor/plan.md` step 6. The list only shrinks, and an entry that no
-/// longer matches fails the test too.
-const KNOWN_UNPORTED: &[(&str, &str)] = &[
-    (
-        "service/market/coin_index.rs",
-        "crate::service::cache::lookup",
-    ),
-    ("service/market/coin_index.rs", "crate::service::net::http"),
-    (
-        "service/market/coin_index.rs",
-        "crate::service::net::rate_limit",
-    ),
-];
+/// Empty: every venue is behind its ports. The list only shrinks, and an entry that no longer
+/// matches fails the test too.
+const KNOWN_UNPORTED: &[(&str, &str)] = &[];
 
 /// A name a `use` brings in: the path it stands for, and the name it is known by (`None` for a
 /// glob or `as _`).
@@ -899,12 +888,14 @@ fn venues_reach_the_world_only_through_their_ports() {
 }
 
 /// The app's engines that run on the venues: the quote engine, the candle feed, the depth,
-/// liquidation and taker-flow feeds, and the lease and thread runner they share. They ask the venues; a venue
+/// liquidation and taker-flow feeds, the lease and thread runner they share, and what is offered
+/// over every venue before a market is chosen (`discovery`). They ask the venues; a venue
 /// defines what it gives them (the capability traits and the types those mention, in
 /// `service::market::venue`) and never names one, so the engines can change and the venues move out
 /// of the app with them untouched.
 const ENGINES_ABOVE_THE_VENUES: &[&[&str]] = &[
     &["crate", "service", "depth"],
+    &["crate", "service", "discovery"],
     &["crate", "service", "liquidation"],
     &["crate", "service", "live"],
     &["crate", "service", "stream"],
@@ -979,6 +970,7 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
         found("use super::super::super::*;\nfn f() { stream::Worker::new(); }"),
         [
             "crate::service::depth",
+            "crate::service::discovery",
             "crate::service::liquidation",
             "crate::service::live",
             "crate::service::stream",
@@ -990,6 +982,7 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
         found("use crate::service::*;"),
         [
             "crate::service::depth",
+            "crate::service::discovery",
             "crate::service::liquidation",
             "crate::service::live",
             "crate::service::stream",

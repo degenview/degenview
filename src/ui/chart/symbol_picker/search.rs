@@ -3,7 +3,7 @@
 //! One search asks every provider of the chosen scope at once, each on its provider's workers (so
 //! rate-limited providers keep their lanes), and keeps each answer under `(query, provider)`.
 //! Moving between scopes or venues therefore re-reads what was already fetched and asks only for
-//! what is missing. The answers of the market tabs are merged by `service::market::search_rank`,
+//! what is missing. The answers of the market tabs are merged by `service::discovery::rank`,
 //! so "btc" lists every dollar market for BTC on every exchange before BTC priced in lira. A
 //! prediction market has no pair to rank: its answers stay in provider order, each provider's own
 //! order inside it.
@@ -13,9 +13,9 @@ use crate::i18n::tr;
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::market::well_known;
-use crate::service::market::coin_index::CoinIndex;
-use crate::service::market::names::{self, Listed};
-use crate::service::market::search_rank::{self, is_dollar_quote};
+use crate::service::discovery::coin_index::CoinIndex;
+use crate::service::discovery::names::{self, Listed};
+use crate::service::discovery::rank::{self, is_dollar_quote};
 use crate::service::market::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
 use crate::service::{self, ProviderError, SearchResult};
@@ -346,7 +346,7 @@ impl SymbolSearch {
         let results = if scope == Scope::Predictions {
             groups.concat()
         } else {
-            search_rank::merge_ranked(groups, query)
+            rank::merge_ranked(groups, query)
         };
         Listing {
             results,
@@ -453,7 +453,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
             .collect()
     })
     .collect();
-    search_rank::merge_ranked(groups, asset)
+    rank::merge_ranked(groups, asset)
         .into_iter()
         .take(RELATED_LIMIT + 1)
         .collect()

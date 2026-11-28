@@ -298,7 +298,7 @@ impl AssetPickerState {
                     source,
                     result.map(|mut hits| {
                         hits.retain(offers);
-                        crate::service::rank_results(hits, &query)
+                        crate::service::discovery::rank::rank_results(hits, &query)
                     }),
                 )
             })

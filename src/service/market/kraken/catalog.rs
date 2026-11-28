@@ -2,18 +2,18 @@
 
 use super::wire::result_of;
 use super::{BASE_URL, Kraken};
+use crate::model::market::search_text::normalize;
 use crate::model::{DataSource, VenueSymbol};
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
 use crate::service::market::error::Asked;
-use crate::service::market::search_rank::normalize;
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
 
 impl SymbolSearch for Kraken {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search_pairs(query, || self.catalog.get(|| self.download_pairs()))
     }
 }
@@ -23,7 +23,7 @@ impl SymbolSearch for Kraken {
 fn search_pairs(
     query: &str,
     list: impl FnOnce() -> Result<Arc<Vec<Pair>>, ProviderError>,
-) -> Result<Vec<SearchResult>, ProviderError> {
+) -> Result<Found, ProviderError> {
     search::find(&alias(&normalize(query)), list)
 }
 
@@ -104,7 +104,7 @@ mod tests {
                 "OLDUSD":{"wsname":"OLD/USD","status":"cancel_only"}}}"#,
         );
         let kraken = venue(&rig);
-        let found = kraken.search_tickers("xbtusd").expect("hits");
+        let found = kraken.search_tickers("xbtusd").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC/USD");
         venue(&rig).search_tickers("btc").expect("hits");
@@ -146,7 +146,7 @@ mod tests {
             },
         ];
         let pairs = Arc::new(pairs);
-        let ask = |query: &str| search_pairs(query, || Ok(Arc::clone(&pairs))).unwrap();
+        let ask = |query: &str| search_pairs(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
         for query in ["btcusd", "BTC/USD", "btc-usd", "BTC USD", "xbtusd"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");

@@ -5,7 +5,7 @@ use super::ports::http::{Http, Request};
 use super::venue::Venue;
 use super::venue::candles::{Candles, NewestCandles};
 use super::venue::info::{Caching, VenueInfo};
-use super::venue::search::SymbolSearch;
+use super::venue::search::{Found, SymbolSearch};
 use crate::model::market::cmc::{
     ALTCOIN_HISTORICAL, ALTCOIN_LATEST, CHART_TYPES, FEAR_GREED_HISTORICAL, FEAR_GREED_LATEST,
 };
@@ -382,20 +382,22 @@ impl NewestCandles for CoinMarketCap {
 }
 
 impl SymbolSearch for CoinMarketCap {
-    fn search_tickers(&self, _query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-        Ok(CHART_TYPES
-            .iter()
-            .map(|(key, title)| SearchResult {
-                symbol: (*title).to_owned(),
-                full_symbol: (*key).to_owned(),
-                source: DataSource::CoinMarketCap,
-                price: None,
-                event: None,
-                base: None,
-                quote: None,
-                names: Default::default(),
-            })
-            .collect())
+    fn search_tickers(&self, _query: &str) -> Result<Found, ProviderError> {
+        Ok(Found::answered(
+            CHART_TYPES
+                .iter()
+                .map(|(key, title)| SearchResult {
+                    symbol: (*title).to_owned(),
+                    full_symbol: (*key).to_owned(),
+                    source: DataSource::CoinMarketCap,
+                    price: None,
+                    event: None,
+                    base: None,
+                    quote: None,
+                    names: Default::default(),
+                })
+                .collect(),
+        ))
     }
 }
 

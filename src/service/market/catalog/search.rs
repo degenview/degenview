@@ -1,11 +1,12 @@
 //! A venue's search over its [`Catalog`](super::Catalog): the one way a list of markets is turned
-//! into ranked hits. A venue says what a listed market is ([`ListedMarket`]: its source, how many
-//! hits it keeps, its id, sides and names) and where its list comes from; the query, the matching
-//! and the ranking are written once here.
+//! into hits. A venue says what a listed market is ([`ListedMarket`]: its source, how many hits it
+//! keeps, its id, sides and names) and where its list comes from; the query and the matching are
+//! written once here. Which hits are best is the app's to say (`service::discovery::rank`).
 
 use crate::model::DataSource;
-use crate::service::market::search_rank::normalize;
-use crate::service::{ProviderError, SearchResult, rank_results};
+use crate::model::market::search_text::normalize;
+use crate::service::market::venue::search::{Found, Keep};
+use crate::service::{ProviderError, SearchResult};
 use std::sync::Arc;
 
 /// How many hits one venue keeps once they are ranked, so the dollar markets are never cut off by
@@ -38,15 +39,16 @@ pub(in crate::service) trait ListedMarket {
     }
 }
 
-/// The best `M::HITS` hits for `query`, from the list `list` brings. `BTC-USDT`, `btc/usdt` and
-/// `BTCUSDT` are one query, and an empty one finds nothing without asking for the list.
+/// The hits for `query`, from the list `list` brings, of which the best `M::HITS` are kept.
+/// `BTC-USDT`, `btc/usdt` and `BTCUSDT` are one query, and an empty one finds nothing without
+/// asking for the list.
 pub(in crate::service) fn find<M: ListedMarket>(
     query: &str,
     list: impl FnOnce() -> Result<Arc<Vec<M>>, ProviderError>,
-) -> Result<Vec<SearchResult>, ProviderError> {
+) -> Result<Found, ProviderError> {
     let needle = normalize(query);
     if needle.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Found::none());
     }
     let markets = list()?;
     let hits = markets
@@ -54,10 +56,10 @@ pub(in crate::service) fn find<M: ListedMarket>(
         .filter(|market| normalize(market.id()).contains(&needle))
         .map(hit)
         .collect();
-    Ok(rank_results(hits, query)
-        .into_iter()
-        .take(M::HITS)
-        .collect())
+    Ok(Found {
+        hits,
+        keep: Keep::Best(M::HITS),
+    })
 }
 
 /// The names the venue gives the assets it lists, as `(upper-case ticker, name)`, from the list
@@ -151,16 +153,18 @@ mod tests {
             ]
         };
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
-            let found = find(query, list(markets())).unwrap();
+            let found = find(query, list(markets())).unwrap().hits;
             assert_eq!(symbols(&found), ["BTC-USDT"], "{query}");
         }
-        let both = find("BTC", list(markets())).unwrap();
+        let both = find("BTC", list(markets())).unwrap().hits;
         assert_eq!(both.len(), 2);
     }
 
     #[test]
     fn the_separator_the_venue_writes_does_not_matter_either() {
-        let found = find("BTCUSDT", list(vec![market("BTC_USDT", "BTC", "USDT")])).unwrap();
+        let found = find("BTCUSDT", list(vec![market("BTC_USDT", "BTC", "USDT")]))
+            .unwrap()
+            .hits;
         assert_eq!(symbols(&found), ["BTC_USDT"]);
     }
 
@@ -172,7 +176,8 @@ mod tests {
                 asked.set(true);
                 Ok(Arc::new(vec![market("BTC-USDT", "BTC", "USDT")]))
             })
-            .unwrap();
+            .unwrap()
+            .hits;
             assert!(found.is_empty(), "{query:?}");
             assert!(!asked.get(), "{query:?}");
         }
@@ -188,33 +193,20 @@ mod tests {
     }
 
     #[test]
-    fn hits_are_ranked_as_the_picker_ranks_them() {
-        // A market whose name only contains the query lists first in the venue's order.
-        let markets = vec![
-            market("WBTC-ETH", "WBTC", "ETH"),
-            market("BTC-EUR", "BTC", "EUR"),
-            market("BTC-USDT", "BTC", "USDT"),
-        ];
-        let found = find("btc", list(markets)).unwrap();
-        assert_eq!(symbols(&found), ["BTC-USDT", "BTC-EUR", "WBTC-ETH"]);
-    }
-
-    #[test]
-    fn a_search_keeps_the_best_hits_up_to_what_the_market_type_keeps() {
-        fn ranked<const CAP: usize>() -> Vec<String> {
-            let markets = vec![
-                listed::<CAP>("BTC-EUR", "BTC", "EUR"),
-                listed("BTC-USDT", "BTC", "USDT"),
-                listed("BTC-USD", "BTC", "USD"),
-            ];
-            let found = find("btc", list(markets)).unwrap();
-            found.iter().map(|hit| hit.symbol.clone()).collect()
-        }
-        // OKX's main dollar quote is USDT.
-        assert_eq!(ranked::<HITS>(), ["BTC-USDT", "BTC-USD", "BTC-EUR"]);
-        // The cut falls on the worst, not on the venue's first.
-        assert_eq!(ranked::<2>(), ["BTC-USDT", "BTC-USD"]);
-        assert_eq!(ranked::<0>(), Vec::<String>::new());
+    fn every_match_is_left_for_the_app_to_rank_with_the_number_the_market_type_keeps() {
+        // Lists in the venue's order: the app puts the best first, so the cut is not made here.
+        let markets = || {
+            vec![
+                market("WBTC-ETH", "WBTC", "ETH"),
+                market("BTC-EUR", "BTC", "EUR"),
+                market("BTC-USDT", "BTC", "USDT"),
+            ]
+        };
+        let found = find("btc", list(markets())).unwrap();
+        assert_eq!(symbols(&found.hits), ["WBTC-ETH", "BTC-EUR", "BTC-USDT"]);
+        assert_eq!(found.keep, Keep::Best(HITS));
+        let found = find("btc", list(vec![listed::<2>("BTC-EUR", "BTC", "EUR")])).unwrap();
+        assert_eq!(found.keep, Keep::Best(2));
     }
 
     #[test]
@@ -225,7 +217,7 @@ mod tests {
             quote: "USDT",
             base_name: Some("Bitcoin"),
         };
-        let found = find("btc", list(vec![named])).unwrap();
+        let found = find("btc", list(vec![named])).unwrap().hits;
         let hit = &found[0];
         assert_eq!(hit.source, DataSource::Okx);
         assert_eq!(
@@ -254,7 +246,7 @@ mod tests {
         }
         // Nor does it say how many hits it keeps: the usual number.
         assert_eq!(Bare::HITS, HITS);
-        let found = find("gold", || Ok(Arc::new(vec![Bare]))).unwrap();
+        let found = find("gold", || Ok(Arc::new(vec![Bare]))).unwrap().hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].source, DataSource::Oanda);
         assert_eq!(

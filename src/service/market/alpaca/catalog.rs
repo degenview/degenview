@@ -5,13 +5,13 @@ use super::wire::ACCOUNT_STATUSES;
 use crate::model::DataSource;
 use crate::service::market::catalog::search::WIDE_HITS;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult, rank_results};
+use crate::service::market::venue::search::{Found, Keep, SymbolSearch};
+use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Alpaca {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         // Credentials first: with none saved, a cached list must not make search seem available.
         let (key, secret) = self.keys()?;
         let assets = self.catalog.get(|| self.download_assets(&key, &secret))?;
@@ -36,10 +36,10 @@ impl SymbolSearch for Alpaca {
                 )
             })
             .collect();
-        Ok(rank_results(results, query)
-            .into_iter()
-            .take(WIDE_HITS)
-            .collect())
+        Ok(Found {
+            hits: results,
+            keep: Keep::Best(WIDE_HITS),
+        })
     }
 }
 
@@ -96,7 +96,7 @@ mod tests {
             r#"[{"symbol":"AAPL","name":"Apple Inc. Common Stock","tradable":true},
                 {"symbol":"HALT","name":"Halted Corp","tradable":false}]"#,
         );
-        let found = venue(&rig).search_tickers("apple").expect("hits");
+        let found = venue(&rig).search_tickers("apple").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].full_symbol, "AAPL");
         venue(&rig).search_tickers("aapl").expect("hits");

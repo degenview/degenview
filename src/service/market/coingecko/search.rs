@@ -4,16 +4,16 @@ use super::{BASE_URL, CoinGecko};
 use crate::model::DataSource;
 use crate::service::market::ports::http::Request;
 use crate::service::market::ports::http::Retry;
-use crate::service::market::venue::search::SymbolSearch;
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use crate::service::net::url::encode_component;
 use crate::service::{ProviderError, SearchResult};
 use serde_json::Value;
 
 impl SymbolSearch for CoinGecko {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         let q = query.trim().to_lowercase();
         if q.is_empty() {
-            return Ok(Vec::new());
+            return Ok(Found::none());
         }
         let url = search_url(&q);
         let body = self.http.fetch(
@@ -40,7 +40,7 @@ impl SymbolSearch for CoinGecko {
                     .named(coin.get("name").and_then(Value::as_str), None),
             );
         }
-        Ok(results.into_iter().take(20).collect())
+        Ok(Found::answered(results.into_iter().take(20).collect()))
     }
 }
 
@@ -65,7 +65,7 @@ mod tests {
             "/search?query=bitcoin",
             r#"{"coins":[{"id":"bitcoin","symbol":"btc","name":"Bitcoin"}]}"#,
         );
-        let found = venue(&rig).search_tickers(" Bitcoin ").expect("hits");
+        let found = venue(&rig).search_tickers(" Bitcoin ").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC");
         assert_eq!(found[0].full_symbol, "bitcoin");

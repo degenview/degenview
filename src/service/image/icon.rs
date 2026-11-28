@@ -21,7 +21,7 @@
 use crate::lock::lock;
 use crate::model::DataSource;
 use crate::service::cache::lookup::{self, Hit, LookupCache};
-use crate::service::market::coin_index;
+use crate::service::discovery::coin_index;
 use crate::service::market::coingecko::BASE_URL;
 use serde_json::Value;
 use std::collections::HashMap;

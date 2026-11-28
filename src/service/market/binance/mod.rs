@@ -17,7 +17,6 @@ use super::catalog::Catalog;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Request};
-use super::search_rank::normalize;
 use super::venue::Venue;
 use super::venue::candles::Candles;
 use super::venue::depth::DepthSource;
@@ -25,12 +24,13 @@ use super::venue::exchange::ExchangeVenue;
 use super::venue::flows::{LiquidationStream, TakerFlowStream};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
-use super::venue::search::SymbolSearch;
+use super::venue::search::{Found, SymbolSearch};
 use super::venue::streams::CandleStream;
 use crate::model::exchange::Market;
+use crate::model::market::search_text::normalize;
 use crate::model::{DataSource, Listing};
+use crate::service::ProviderError;
 use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::{ProviderError, SearchResult};
 use catalog::Pair;
 use std::sync::Arc;
 
@@ -83,13 +83,13 @@ impl Binance {
 pub(in crate::service) const MARKET_STATUSES: Statuses = &[(400, ErrorKind::UnknownSymbol)];
 
 impl SymbolSearch for Binance {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         // `BTC-USDT` and `btc/usdt` find `BTCUSDT`: Binance writes no separator.
         let needle = normalize(query);
         if needle.is_empty() {
-            return Ok(Vec::new());
+            return Ok(Found::none());
         }
-        self.search(query, &needle)
+        self.search(&needle)
     }
 }
 

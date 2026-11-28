@@ -2,15 +2,15 @@
 
 use super::{BASE_URL, Coinbase};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Coinbase {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_products()))
     }
 }
@@ -83,7 +83,7 @@ mod tests {
             r#"[{"id":"BTC-USD","base_currency":"BTC","quote_currency":"USD","status":"online"},
                 {"id":"OLD-USD","base_currency":"OLD","quote_currency":"USD","status":"delisted"}]"#,
         );
-        let found = venue(&rig).search_tickers("btc usd").expect("hits");
+        let found = venue(&rig).search_tickers("btc usd").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC-USD");
         venue(&rig).search_tickers("btc").expect("hits");
@@ -126,7 +126,11 @@ mod tests {
             },
         ];
         let products = Arc::new(products);
-        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&products))).unwrap();
+        let ask = |query: &str| {
+            search::find(query, || Ok(Arc::clone(&products)))
+                .unwrap()
+                .hits
+        };
         for query in ["btc-usdt", "BTCUSDT", "btc/usdt", "BTC USDT"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");

@@ -15,6 +15,7 @@ pub mod natives;
 pub mod oanda;
 pub(in crate::model) mod pm_series;
 pub mod samples;
+pub mod search_text;
 pub mod session;
 pub(in crate::model) mod source;
 pub(in crate::model) mod timeframe;

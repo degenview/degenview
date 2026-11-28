@@ -127,7 +127,8 @@ mod tests {
         let hits = crate::service::wiring::venues()
             .bybit
             .search_tickers("btc-usdt")
-            .expect("search");
+            .expect("search")
+            .hits;
         assert_eq!(hits[0].symbol, "BTCUSDT");
         assert_eq!(hits[0].quote.as_deref(), Some("USDT"));
         for native in DataSource::Bybit.natives() {

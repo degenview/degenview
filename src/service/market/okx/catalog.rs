@@ -3,15 +3,15 @@
 use super::wire::data_rows;
 use super::{BASE_URL, Okx};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
 use crate::service::market::error::Asked;
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Okx {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_pairs()))
     }
 }
@@ -77,7 +77,7 @@ mod tests {
                 {"instId":"OLD-USDT","state":"suspend","baseCcy":"OLD","quoteCcy":"USDT"}]}"#,
         );
         let okx = venue(&rig);
-        let found = okx.search_tickers("btcusdt").expect("hits");
+        let found = okx.search_tickers("btcusdt").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC-USDT");
         okx.search_tickers("old").expect("hits");
@@ -121,14 +121,14 @@ mod tests {
         ];
         let pairs = Arc::new(pairs);
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
-            let found = search::find(query, || Ok(Arc::clone(&pairs))).unwrap();
+            let found = search::find(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
             assert_eq!(found.len(), 1, "{query}");
             assert_eq!(found[0].source, DataSource::Okx);
             assert_eq!(found[0].symbol, "BTC-USDT");
             assert_eq!(found[0].base.as_deref(), Some("BTC"));
             assert_eq!(found[0].quote.as_deref(), Some("USDT"));
         }
-        let all = search::find("BTC", || Ok(Arc::clone(&pairs))).unwrap();
+        let all = search::find("BTC", || Ok(Arc::clone(&pairs))).unwrap().hits;
         assert_eq!(all.len(), 2);
     }
 

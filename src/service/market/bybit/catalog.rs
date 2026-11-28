@@ -3,14 +3,14 @@
 use super::wire::result_of;
 use super::{BASE_URL, Bybit};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Bybit {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_pairs()))
     }
 }
@@ -129,7 +129,7 @@ mod tests {
             },
         ];
         let pairs = Arc::new(pairs);
-        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap();
+        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");
@@ -155,7 +155,7 @@ mod tests {
                 {"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT","status":"Trading"}]}}"#,
         );
         let bybit = venue(&rig);
-        let found = bybit.search_tickers("btc").expect("hits");
+        let found = bybit.search_tickers("btc").expect("hits").hits;
         assert_eq!(
             found
                 .iter()

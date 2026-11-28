@@ -3,14 +3,14 @@
 use super::wire::LIST_STATUSES;
 use super::{BASE_URL, Mexc};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
-use crate::service::market::venue::search::{NamedAssets, SymbolSearch};
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, NamedAssets, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Mexc {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_pairs()))
     }
 }
@@ -104,7 +104,7 @@ mod tests {
                 {"symbol":"OLDUSDT","status":"2","baseAsset":"OLD","quoteAsset":"USDT","isSpotTradingAllowed":true}]}"#,
         );
         let mexc = venue(&rig);
-        let found = mexc.search_tickers("btc-usdt").expect("hits");
+        let found = mexc.search_tickers("btc-usdt").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTCUSDT");
         assert_eq!(
@@ -153,7 +153,7 @@ mod tests {
             },
         ];
         let pairs = Arc::new(pairs);
-        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap();
+        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");

@@ -93,7 +93,7 @@ mod tests {
     #[ignore = "needs the network"]
     fn live_okx_serves_candles_pairs_and_a_chart_of_every_native() {
         let okx = &crate::service::wiring::venues().okx;
-        let hits = okx.search_tickers("btc-usdt").expect("search");
+        let hits = okx.search_tickers("btc-usdt").expect("search").hits;
         assert_eq!(hits[0].symbol, "BTC-USDT");
         assert_eq!(hits[0].quote.as_deref(), Some("USDT"));
         for native in DataSource::Okx.natives() {
