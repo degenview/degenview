@@ -24,7 +24,7 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   Work a frame starts and waits on for one answer (a search, a test connection, a file dialog, an
   upload) runs through `service::work_queue::Pending`: `start`, `start_for(source, …)` (a provider's
   rate-limit lane), `start_search(source, …)` (a picker's search, off the candle workers) or `SNAPSHOTS.start` (anything that waits on the user: panels, Keychain prompts),
-  polled each frame; the job repaints when it ends, and a panicked job ends without an answer
+  polled each frame; the job calls the `service::notify::Notify` it was given when it ends (`Some(ctx.into())` from a view or host: `Notify::from(&egui::Context)` asks for a frame), and a panicked job ends without an answer
   (`poll_or`). Views hold the `Pending` a host or service returned; they never spawn threads or build
   channels (`layout_tests.rs` checks `ui/` and `pine_studio/`).
 - **Errors.** Each layer has its own error enums, and code decides on the variant (the kind), never
@@ -53,8 +53,14 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   (`wiring::venues()`, what `service::for_source` answers from) and converts between the two sets
   of types; a test builds a venue from `ports::fakes::Rig` and checks the requests it makes and the
   errors it maps without a network. `layout_tests.rs` fails for production code in `service::market`
-  that names such a path by `use`, alias or full path; `fx_rates` and `coin_index` are listed as
-  known debt, which only shrinks. Secrets in a type that holds them are kept out of its `Debug`.
+  that names such a path by `use`, alias or full path; its debt list is empty and only shrinks. Secrets in a type that holds them are kept out of its `Debug`.
+- **The service layer draws nothing.** `service/` names no `egui` or `eframe`: a job, a socket or a
+  feed that wants a frame calls a `Notify` (`service::notify`), which `host` builds from the
+  `Context` (`ctx.into()`). The modules that hand egui its pictures (decoded images, textures,
+  loaders, the snapshot rasteriser) are listed as debt in `layout_tests.rs` and are to move into
+  `ui/`. `ui/` and `pine_studio/` import no `service::market`: a view asks `service::` (`search`,
+  `fetch_*`, `cmc_latest_reading`), `service::discovery` (ranking, asset names, trends) or a host,
+  and the data a view draws is in `model/`.
 - **Locks.** Take a `Mutex`/`RwLock` through `crate::lock::{lock, read, write}`, which recover from a
   poisoning panic; no `.expect("… poisoned")` and no hand-rolled `unwrap_or_else(PoisonError::into_inner)`.
   Code that treats a poisoned store as unavailable (`if let Ok(store) = store.lock()`) does so on

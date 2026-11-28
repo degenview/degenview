@@ -9,7 +9,7 @@ files are misses.
 | --- | --- | --- |
 | `images/<prefix>/<url-hash>` | Logo bytes | `image::loader` |
 | `lookups/<namespace>.json` | Icon URLs, CoinGecko index, provider catalogs | `cache::lookup` |
-| `fx/*.json` | Fiat and BTC history | `fx_rates` |
+| `fx/*.json` | Fiat and BTC history | `service::fx` |
 
 - `CachedImageLoader` serves memory → disk → dedicated network workers. After 30 days it shows stale
   data while refreshing; downloaded bodies must identify as images; failures retry after three

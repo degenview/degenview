@@ -133,7 +133,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   provider says about the event (`EventStats`); an index or a card says what it charts.
 - **The chart** (`detail/chart.rs`) is the last 24 hours in 15-minute closes (a stock's last session),
   ending at the quoted price and coloured as the change is. It is fetched through
-  `service::market::trend::TrendLoader::last_day` only once the highlight has rested 200 ms, and a
+  `service::discovery::trend::TrendLoader::last_day` only once the highlight has rested 200 ms, and a
   queued fetch for a market scrolled past is dropped, so arrowing asks the providers for nothing.
   "No chart for this market" when the provider has none; failures are asked again when the picker is
   next opened. There is deliberately no range picker.
@@ -156,7 +156,7 @@ stays.
 ## Asset names
 
 The Description column and the line under the preview's ticker come from
-`service::market::names::Directory` through `describe.rs`. They are market data and never translated.
+`service::discovery::names::Directory` through `describe.rs`. They are market data and never translated.
 
 | Provider | Name from | Otherwise |
 |---|---|---|
@@ -169,7 +169,7 @@ The Description column and the line under the preview's ticker come from
 | Oanda | `displayName`, when it says more than the id | currency table only |
 | Polymarket, Kalshi | the event's title | |
 
-The coin ranking is the top 250 by market cap (`service::market::coin_index`, shared with the icon
+The coin ranking is the top 250 by market cap (`service::discovery::coin_index`, shared with the icon
 resolver); the biggest coin owns a ticker. A long-tail ticker that means different coins on two
 exchanges can borrow the wrong name. The ranking and the Gate.io/MEXC lists load in the background
 when the picker first opens; until then, and if they fail, those descriptions are blank. Recents
@@ -177,8 +177,8 @@ store the pair and the provider's names. Searching "bitcoin" does not find excha
 
 ## Ranking
 
-`service/market/search_rank.rs` is the one rule, used inside each provider and across all of them
-(`merge_ranked`). A query is normalised to letters and digits, so `btc/usd`, `BTC-USD` and `BTC USD`
+`service/discovery/rank.rs` is the one rule, used for each provider's hits (`settle`: a venue leaves
+its matches unordered and says how many to keep) and across all of them (`merge_ranked`). A query is normalised to letters and digits, so `btc/usd`, `BTC-USD` and `BTC USD`
 are one query, and Binance, Coinbase, OKX, Kraken, Bybit, Gate.io and MEXC match it against their own lists the same way
 (`BTC-USDT` finds Binance's `BTCUSDT`, Coinbase's `BTC-USDT` and OKX's `BTC-USDT`; Kraken's legacy `XBT`
 is read as `BTC`, so `xbtusd` finds its `BTC/USD`). Tiers:
