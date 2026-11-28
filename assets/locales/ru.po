@@ -21155,8 +21155,8 @@ msgid "{provider} has no older candles for this market"
 msgstr "У {provider} нет более старых свечей этого рынка"
 
 #: src/service/provider_message.rs
-msgid "{provider} has no price history for this market in this range"
-msgstr "У {provider} нет истории цен этого рынка за этот период"
+msgid "{provider} has no price history for this market"
+msgstr "У {provider} нет истории цен этого рынка"
 
 #: src/service/provider_message.rs
 msgid "{provider} has no {timeframe} history"

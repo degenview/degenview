@@ -19537,8 +19537,8 @@ msgid "{provider} has no older candles for this market"
 msgstr "{provider} hat keine älteren Kerzen für diesen Markt"
 
 #: src/service/provider_message.rs
-msgid "{provider} has no price history for this market in this range"
-msgstr "{provider} hat keinen Kursverlauf für diesen Markt in diesem Zeitraum"
+msgid "{provider} has no price history for this market"
+msgstr "{provider} hat keinen Kursverlauf für diesen Markt"
 
 #: src/service/provider_message.rs
 msgid "{provider} has no {timeframe} history"

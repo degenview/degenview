@@ -19549,6 +19549,7 @@ msgid "quantity {value}"
 msgstr ""
 
 #: src/service/net/http.rs
+#: src/service/provider_message.rs
 msgid "response exceeds {limit} bytes"
 msgstr ""
 
@@ -21157,7 +21158,7 @@ msgid "{provider} has no older candles for this market"
 msgstr ""
 
 #: src/service/provider_message.rs
-msgid "{provider} has no price history for this market in this range"
+msgid "{provider} has no price history for this market"
 msgstr ""
 
 #: src/service/provider_message.rs

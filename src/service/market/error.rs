@@ -53,7 +53,8 @@ pub enum ErrorKind {
     Unsupported { timeframe: Timeframe },
     /// The venue serves candles by length only, not by a time range.
     NoTimeRange,
-    /// The provider has nothing for this market or range.
+    /// The provider has nothing for this market, or nothing in the range asked. Requests for the
+    /// newest candles name no range, so its words name none.
     NoData,
     /// The provider has candles for this market, but none older than the ones held.
     NoOlderData,

@@ -76,7 +76,7 @@ pub fn message(error: &ProviderError) -> String {
             provider = provider
         ),
         ErrorKind::NoData => tr!(
-            "{provider} has no price history for this market in this range",
+            "{provider} has no price history for this market",
             provider = provider
         ),
         ErrorKind::NoOlderData => tr!(
@@ -298,7 +298,7 @@ mod tests {
     fn what_a_provider_has_nothing_for_is_said_for_its_market() {
         assert_eq!(
             said(DataSource::Kalshi, ErrorKind::NoData),
-            "Kalshi has no price history for this market in this range"
+            "Kalshi has no price history for this market"
         );
         assert_eq!(
             said(DataSource::DexScreener, ErrorKind::NoOlderData),

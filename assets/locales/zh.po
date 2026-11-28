@@ -19374,8 +19374,8 @@ msgid "{provider} has no older candles for this market"
 msgstr "{provider} 没有该市场更早的K线"
 
 #: src/service/provider_message.rs
-msgid "{provider} has no price history for this market in this range"
-msgstr "{provider} 没有该市场在此范围内的价格历史"
+msgid "{provider} has no price history for this market"
+msgstr "{provider} 没有该市场的价格历史"
 
 #: src/service/provider_message.rs
 msgid "{provider} has no {timeframe} history"
