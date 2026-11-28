@@ -2,7 +2,8 @@
 //! a grammar each (49b03eed), written out: a key, the display name, the asset and the quote of each,
 //! and the market, the short name, the split of the upper-case ticker and the stored keys they
 //! file. Keys, drawings per market, watchlists and synced layouts are filed by them, so the
-//! values are those of that code, never of the one that is tested against them.
+//! values are those of that code, never of the one that is tested against them. What changed on
+//! purpose is in a table of its own, with what it was and what it is (`RE_READ`, `UNTRIMMED`).
 
 use crate::model::DataSource::{self, *};
 use crate::model::exchange::Market::{self, *};
@@ -761,10 +762,10 @@ pub(super) const FACETS: &[Facet] = &[
     (Binance, "RENBTC", Spot, "REN", Some(("REN", "BTC"))),
     (Binance, "BTCU", Spot, "BTC", Some(("BTC", "U"))),
     (Binance, " eth ", Spot, "ETH", None),
-    (Binance, "BTC.P/", Perpetual, "BTC.P", None),
-    (Binance, "btc.p-", Perpetual, "BTC.P", None),
-    (Binance, "BTC/USDT.P/", Perpetual, "BTC.P", None),
-    (Binance, "BTC-USDT.P-", Perpetual, "BTC.P", None),
+    (Binance, "BTC.P/", Spot, "BTC", None),
+    (Binance, "btc.p-", Spot, "BTC", None),
+    (Binance, "BTC/USDT.P/", Spot, "BTC", None),
+    (Binance, "BTC-USDT.P-", Spot, "BTC", None),
     (Binance, "龙虾USDT", Spot, "龙虾", Some(("龙虾", "USDT"))),
     (Binance, "龙虾USDT.P", Perpetual, "龙虾.P", None),
     (Binance, "BNBUSDSOLD", Spot, "BNB", Some(("BNB", "USDSOLD"))),
@@ -985,6 +986,18 @@ pub(super) const STORED_KEYS: &[(&str, Option<&str>, Option<&str>)] = &[
     ("nonsense", None, None),
     ("NOPE:BTC", None, None),
     ("binance:btc", Some("BINANCE:BTCUSDT"), None),
+];
+
+/// `(source, text as typed, market it read, short name it read, market it reads, short name it
+/// reads)`: the spellings whose market changed on purpose. A trailing separator hid the `.P` from
+/// the old code, which read the text as typed and called `BTC.P/` spot though its key
+/// (`BINANCE:BTCUSDT.P`) names the perpetual; the market is read from the id now. Their rows in
+/// [`FACETS`] hold what the old code read.
+pub(super) const RE_READ: &[(DataSource, &str, Market, &str, Market, &str)] = &[
+    (Binance, "BTC.P/", Spot, "BTC", Perpetual, "BTC.P"),
+    (Binance, "btc.p-", Spot, "BTC", Perpetual, "BTC.P"),
+    (Binance, "BTC/USDT.P/", Spot, "BTC", Perpetual, "BTC.P"),
+    (Binance, "BTC-USDT.P-", Spot, "BTC", Perpetual, "BTC.P"),
 ];
 
 /// `(source, text with spaces around it, key it had as a stored instrument, key it has)`: a

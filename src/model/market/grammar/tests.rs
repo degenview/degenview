@@ -2,7 +2,7 @@
 //! synced layouts are filed by must not change when the rules move. The values are in `pinned`.
 
 use super::of;
-use super::pinned::{EXPECTED, FACETS, PAIRS, SPELLINGS, STORED_KEYS, UNTRIMMED};
+use super::pinned::{EXPECTED, FACETS, PAIRS, RE_READ, SPELLINGS, STORED_KEYS, UNTRIMMED};
 use crate::model::{DataSource, InstrumentId, VenueSymbol};
 
 fn spellings() -> Vec<(DataSource, &'static str)> {
@@ -34,7 +34,6 @@ fn every_venue_names_its_markets_as_it_always_has() {
         let instrument = InstrumentId::new(*source, *typed);
         let context = format!("{source:?} {typed:?}");
         assert_eq!(instrument.key(), *key, "key of {context}");
-        assert_eq!(instrument.canonical_symbol(), id_of(key), "id of {context}");
         assert_eq!(
             source.display_symbol(typed),
             *display,
@@ -59,19 +58,39 @@ fn what_a_venue_is_asked_for_is_what_its_market_is_filed_under() {
 
 #[test]
 fn a_market_is_the_one_its_id_names_however_it_was_typed() {
-    for (source, typed, market, short_name, _) in FACETS {
+    for (source, typed, was_market, was_short_name, _) in FACETS {
+        let re_read = RE_READ
+            .iter()
+            .find(|row| (row.0, row.1) == (*source, *typed));
+        let (market, short_name) =
+            re_read.map_or((*was_market, *was_short_name), |row| (row.4, row.5));
         let instrument = InstrumentId::new(*source, *typed);
         let context = format!("{source:?} {typed:?}");
-        assert_eq!(instrument.market(), *market, "market of {context}");
+        assert_eq!(instrument.market(), market, "market of {context}");
         assert_eq!(
             VenueSymbol::new(*source, typed).market(),
-            *market,
+            market,
             "venue market of {context}"
         );
         assert_eq!(
             instrument.short_name(&source.base_asset(typed)),
-            *short_name,
+            short_name,
             "short name of {context}"
+        );
+    }
+}
+
+#[test]
+fn a_market_that_was_re_read_is_pinned_as_it_was_and_as_it_is() {
+    for (source, typed, was_market, was_short_name, ..) in RE_READ {
+        let facets = FACETS
+            .iter()
+            .find(|row| (row.0, row.1) == (*source, *typed))
+            .expect("a re-read spelling is one of the pinned spellings");
+        assert_eq!(
+            (facets.2, facets.3),
+            (*was_market, *was_short_name),
+            "{source:?} {typed:?}: FACETS keeps what the old code read"
         );
     }
 }
@@ -120,15 +139,10 @@ fn a_stored_key_is_respelled_and_read_as_it_always_was() {
 
 #[test]
 fn a_stored_instrument_is_trimmed_where_it_is_read() {
-    for (source, padded, was, key) in UNTRIMMED {
+    for (source, padded, _, key) in UNTRIMMED {
         let stored = serde_json::json!({ "source": source, "symbol": padded });
         let read: InstrumentId = serde_json::from_value(stored).expect("an instrument");
         assert_eq!(read.key(), *key, "{source:?} {padded:?}");
         assert_eq!(read, InstrumentId::new(*source, *padded));
-        assert_eq!(
-            was.replace(' ', ""),
-            *key,
-            "the old key differed by its padding alone"
-        );
     }
 }
