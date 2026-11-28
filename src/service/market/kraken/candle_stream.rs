@@ -3,10 +3,10 @@
 //! the protocol pings.
 
 use super::Kraken;
-use super::klines::{interval, pair};
+use super::klines::interval;
 use crate::format::parse_iso8601;
 use crate::model::market::bucket::next_bucket_start_ms;
-use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
@@ -16,7 +16,14 @@ const HOST: &str = "ws.kraken.com";
 
 /// `None` when Kraken has no interval of `base`.
 fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
-    let symbols: Vec<String> = symbols.iter().map(|symbol| pair(symbol)).collect();
+    let symbols: Vec<String> = symbols
+        .iter()
+        .map(|symbol| {
+            VenueSymbol::new(DataSource::Kraken, symbol)
+                .as_str()
+                .to_owned()
+        })
+        .collect();
     let subscribe = json!({
         "method": "subscribe",
         "params": {

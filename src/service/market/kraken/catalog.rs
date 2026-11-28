@@ -2,7 +2,7 @@
 
 use super::wire::result_of;
 use super::{BASE_URL, Kraken};
-use crate::model::DataSource;
+use crate::model::{DataSource, VenueSymbol};
 use crate::service::market::catalog::search::{self, ListedMarket};
 use crate::service::market::error::Asked;
 use crate::service::market::search_rank::normalize;
@@ -68,7 +68,9 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
         .values()
         .filter(|pair| pair.get("status").and_then(Value::as_str) == Some("online"))
         .filter_map(|pair| {
-            let id = super::klines::pair(pair.get("wsname")?.as_str()?);
+            let id = VenueSymbol::new(DataSource::Kraken, pair.get("wsname")?.as_str()?)
+                .as_str()
+                .to_owned();
             let (base, quote) = id.split_once('/')?;
             let (base, quote) = (base.to_owned(), quote.to_owned());
             (!base.is_empty() && !quote.is_empty() && !quote.contains('/')).then_some(Pair {

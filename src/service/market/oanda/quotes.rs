@@ -11,7 +11,7 @@ use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::model::watchlist::quote::SourceQuote;
-use crate::model::{Kline, Timeframe};
+use crate::model::{Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::normalize;
 use crate::service::market::ports::http::Retry;
@@ -215,8 +215,15 @@ fn day_ago_price(
     now: i64,
 ) -> Result<DayAgoReference, ProviderError> {
     day_ago_reference(now, |start, end| {
-        api.klines_range(login, instrument, Timeframe::HOUR_1, start, end, 1)
-            .map(normalize)
+        api.klines_range(
+            login,
+            &VenueSymbol::new(DataSource::Oanda, instrument),
+            Timeframe::HOUR_1,
+            start,
+            end,
+            1,
+        )
+        .map(normalize)
     })
 }
 

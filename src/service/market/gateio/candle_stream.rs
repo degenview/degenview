@@ -3,9 +3,9 @@
 //! request. The socket is kept alive with protocol pings, which the server answers.
 
 use super::Gate;
-use super::klines::{interval, pair_id};
+use super::klines::interval;
 use crate::model::market::bucket::next_bucket_start_ms;
-use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
@@ -22,7 +22,7 @@ fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
             json!({
                 "channel": "spot.candlesticks",
                 "event": "subscribe",
-                "payload": [interval, pair_id(symbol)],
+                "payload": [interval, VenueSymbol::new(DataSource::Gate, symbol).as_str()],
             })
             .to_string()
         })

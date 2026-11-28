@@ -118,6 +118,13 @@ watchlists.
   pure and in `model` because the identity of a saved market (keys, drawings per market, watchlist
   entries, synced layouts) is decided by it: `grammar/tests.rs` pins every spelling's key,
   canonical, display, base and quote, and a change there is a change to saved data.
+- A venue is asked about a market by a `model::VenueSymbol`, built with
+  `VenueSymbol::new(source, text)` where text a person typed or a file saved becomes a request
+  (`service::fetch_klines*` do it, so a caller outside `service::market` keeps passing text). It
+  holds the grammar's `id`: what `InstrumentId::key()` files the market under after the slug and
+  what the venue's API takes (Binance's carries `.P` for a perpetual), so a venue never
+  canonicalises: it reads `symbol.as_str()`. A socket's symbols are text from the chart and are
+  turned into one the same way.
 - Binance and Bybit ids join base and quote, and a bare asset is quoted in USDT. Telling the two
   apart is `grammar::joined::split_binance_pair`: every quote the exchanges list or have listed
   belongs in `BINANCE_QUOTES` (a missing one asks for a market that does not exist, and a halted

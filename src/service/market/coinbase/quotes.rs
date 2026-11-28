@@ -1,11 +1,10 @@
 //! Coinbase's prices for a watchlist. It has no multi-product price call: `/products/{id}/stats` is
 //! one small request per product.
 
-use super::klines::product_id;
 use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
-use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
+use crate::model::{DataSource, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::error::Scope;
 use crate::service::market::ports::http::{Request, Retry};
@@ -34,7 +33,8 @@ impl Coinbase {
             if index > 0 {
                 std::thread::sleep(Duration::from_millis(125));
             }
-            let id = product_id(&request.symbol);
+            let id = VenueSymbol::new(DataSource::Coinbase, &request.symbol);
+            let id = id.as_str();
             let url = format!("{BASE_URL}/products/{id}/stats");
             let get = Request::get(&url)
                 .retry(Retry::Never)

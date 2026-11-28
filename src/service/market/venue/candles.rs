@@ -1,12 +1,12 @@
 //! A venue's candles: the newest of a market, and, where its API takes one, a time range.
 
-use crate::model::{Kline, Timeframe};
+use crate::model::{Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 
 pub trait CandleSource: Send + Sync {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError>;
@@ -19,7 +19,7 @@ pub trait CandleRange: Send + Sync {
     /// if there are more).
     fn fetch_klines_range(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,

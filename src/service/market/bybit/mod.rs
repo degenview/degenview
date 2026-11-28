@@ -109,8 +109,12 @@ impl Venue for Bybit {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Timeframe;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::ProviderError;
+
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Bybit, text)
+    }
 
     /// Run with `cargo test --lib bybit::tests::live -- --ignored --nocapture`.
     #[test]
@@ -131,7 +135,7 @@ mod tests {
             };
             let candles = crate::service::wiring::venues()
                 .bybit
-                .fetch_klines("BTCUSDT", *native, wanted)
+                .fetch_klines(&symbol("BTCUSDT"), *native, wanted)
                 .expect("candles");
             // Weeks and months reach back only to the market's listing.
             if *native >= Timeframe::WEEK_1 {
@@ -149,12 +153,12 @@ mod tests {
         // A 22-minute chart of 500 candles is eleven thousand one-minute ones: 12 pages.
         let folded = crate::service::wiring::venues()
             .bybit
-            .fetch_klines("BTCUSDT", Timeframe::parse("22m").unwrap(), 500)
+            .fetch_klines(&symbol("BTCUSDT"), Timeframe::parse("22m").unwrap(), 500)
             .expect("folded candles");
         assert_eq!(folded.len(), 500);
         let error = crate::service::wiring::venues()
             .bybit
-            .fetch_klines("NOPEUSDT", Timeframe::HOUR_1, 5)
+            .fetch_klines(&symbol("NOPEUSDT"), Timeframe::HOUR_1, 5)
             .unwrap_err();
         assert_eq!(
             error,

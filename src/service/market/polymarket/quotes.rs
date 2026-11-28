@@ -1,6 +1,7 @@
 //! Polymarket's prices for a watchlist, read from its hourly line.
 
 use super::Polymarket;
+use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::service::ProviderError;
 use crate::service::market::venue::prediction::{self, BATCH};
@@ -12,7 +13,7 @@ impl QuoteSource for Polymarket {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        Ok(prediction::quotes(self, requests))
+        Ok(prediction::quotes(self, DataSource::Polymarket, requests))
     }
 }
 

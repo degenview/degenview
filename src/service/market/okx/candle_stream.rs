@@ -2,8 +2,8 @@
 //! single subscribe message names every market; the socket is kept alive with the text `"ping"`.
 
 use super::Okx;
-use super::klines::{bar, instrument_id, parse_row};
-use crate::model::{DataSource, Kline, Listing, Timeframe};
+use super::klines::{bar, parse_row};
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
@@ -16,7 +16,7 @@ fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
     let channel = format!("candle{}", bar(base)?);
     let args: Vec<Value> = symbols
         .iter()
-        .map(|symbol| json!({"channel": channel, "instId": instrument_id(symbol)}))
+        .map(|symbol| json!({"channel": channel, "instId": VenueSymbol::new(DataSource::Okx, symbol).as_str()}))
         .collect();
     Some(Session {
         url: format!("wss://{HOST}/ws/v5/business"),

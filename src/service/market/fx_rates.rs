@@ -354,7 +354,11 @@ fn binance_btc_spot() -> Option<f64> {
     let source = crate::service::for_source(crate::model::DataSource::Binance);
     let bars = source
         .candles()
-        .fetch_klines("BTCUSDT", Timeframe::HOUR_1, 1)
+        .fetch_klines(
+            &crate::model::VenueSymbol::new(crate::model::DataSource::Binance, "BTCUSDT"),
+            Timeframe::HOUR_1,
+            1,
+        )
         .ok()?;
     bars.last().map(|bar| bar.close)
 }

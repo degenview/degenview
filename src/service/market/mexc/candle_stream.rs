@@ -5,9 +5,9 @@
 //! alive with `{"method":"PING"}`.
 
 use super::Mexc;
-use super::klines::{socket_interval, symbol_id};
+use super::klines::socket_interval;
 use crate::model::market::bucket::next_bucket_start_ms;
-use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::protobuf::field;
 use crate::service::net::ws::{Frame, Keepalive, Session};
@@ -38,7 +38,12 @@ fn sessions(symbols: &[String], base: Timeframe) -> Option<Vec<Session>> {
     let interval = socket_interval(base)?;
     let topics: Vec<String> = symbols
         .iter()
-        .map(|symbol| format!("{KLINE_CHANNEL}{}@{interval}", symbol_id(symbol)))
+        .map(|symbol| {
+            format!(
+                "{KLINE_CHANNEL}{}@{interval}",
+                VenueSymbol::new(DataSource::Mexc, symbol).as_str()
+            )
+        })
         .collect();
     Some(
         topics

@@ -28,7 +28,7 @@ pub use market::error::ProviderError;
 use crate::model::exchange::Market;
 use crate::model::market::asset_name::AssetNames;
 use crate::model::market::oanda::OandaCredentials;
-use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe};
+use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
 pub(crate) use market::candles::normalize;
 use market::error::ErrorKind;
 pub(crate) use market::search_rank::rank_results;
@@ -252,13 +252,14 @@ pub fn fetch_klines(
     limit: u32,
 ) -> Result<Vec<Kline>, ProviderError> {
     let candles = for_source(source).candles();
+    let symbol = VenueSymbol::new(source, symbol);
     let fetch = |limit: u32| {
         candles
-            .fetch_klines(symbol, timeframe, limit)
+            .fetch_klines(&symbol, timeframe, limit)
             .map(normalize)
     };
-    match cache::policy(InstrumentId::new(source, symbol).listing(), timeframe) {
-        Some(policy) => cache::fetch(source, symbol, timeframe, limit, policy, fetch),
+    match cache::policy(symbol.listing(), timeframe) {
+        Some(policy) => cache::fetch(source, symbol.as_str(), timeframe, limit, policy, fetch),
         None => fetch(limit),
     }
 }
@@ -294,7 +295,7 @@ pub fn fetch_klines_live(
     limit: u32,
 ) -> Result<LiveCandles, ProviderError> {
     let candles = fetch_klines(source, symbol, timeframe, limit)?;
-    let bars = InstrumentId::new(source, symbol)
+    let bars = VenueSymbol::new(source, symbol)
         .listing()
         .plan(timeframe)
         .filter(|plan| !plan.is_native() && for_source(source).candle_stream().is_some())
@@ -320,7 +321,13 @@ pub fn fetch_klines_range(
     for_source(source)
         .candle_range()
         .ok_or_else(|| ProviderError::new(source, ErrorKind::NoTimeRange))?
-        .fetch_klines_range(symbol, timeframe, start_ms, end_ms, max)
+        .fetch_klines_range(
+            &VenueSymbol::new(source, symbol),
+            timeframe,
+            start_ms,
+            end_ms,
+            max,
+        )
         .map(normalize)
 }
 

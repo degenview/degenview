@@ -8,7 +8,7 @@
 use super::Oanda;
 use super::wire::{Api, MARKET_STATUSES, api_request};
 use crate::model::market::oanda::OandaCredentials;
-use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
+use crate::model::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
 use crate::service::market::paging::Paging;
@@ -34,7 +34,7 @@ impl Api {
     pub(super) fn klines_range(
         &self,
         login: &OandaCredentials,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,
@@ -78,10 +78,6 @@ impl KlineEndpoint for Klines<'_> {
     const SOURCE: DataSource = DataSource::Oanda;
     const PAGING: Paging = PAGING;
 
-    fn id(&self, symbol: &str) -> String {
-        symbol.to_owned()
-    }
-
     fn page(
         &self,
         id: &str,
@@ -108,7 +104,7 @@ impl KlineEndpoint for Klines<'_> {
 impl CandleSource for Oanda {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
@@ -126,7 +122,7 @@ impl CandleSource for Oanda {
 impl CandleRange for Oanda {
     fn fetch_klines_range(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,
@@ -218,6 +214,10 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
 
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Oanda, text)
+    }
+
     const DAY_MS: i64 = 86_400_000;
 
     #[test]
@@ -298,7 +298,7 @@ mod tests {
         );
         let candles = venue(&rig)
             .fetch_klines_range(
-                "EUR_USD",
+                &symbol("EUR_USD"),
                 Timeframe::MINUTE_1,
                 0,
                 end_ms,
@@ -337,7 +337,7 @@ mod tests {
         rig.credentials.save_oanda(practice_login());
         rig.http.on("/candles?", &minute_candles(Rig::NOON, 3));
         let candles = venue(&rig)
-            .fetch_klines("EUR_USD", Timeframe::MINUTE_1, 3)
+            .fetch_klines(&symbol("EUR_USD"), Timeframe::MINUTE_1, 3)
             .expect("candles");
         assert_eq!(
             rig.http.urls(),
@@ -357,7 +357,7 @@ mod tests {
             rig.credentials.save_oanda(practice_login());
             rig.http.fail("/candles?", http::Error::Status(status));
             venue(&rig)
-                .fetch_klines("EUR_USD", Timeframe::MINUTE_1, 3)
+                .fetch_klines(&symbol("EUR_USD"), Timeframe::MINUTE_1, 3)
                 .unwrap_err()
                 .kind
         };

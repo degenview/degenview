@@ -83,8 +83,12 @@ impl Venue for Kraken {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Timeframe;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::error::ErrorKind;
+
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Kraken, text)
+    }
 
     /// Run with `cargo test --lib kraken::tests::live -- --ignored --nocapture`.
     #[test]
@@ -96,7 +100,7 @@ mod tests {
         assert_eq!(hits[0].quote.as_deref(), Some("USD"));
         for native in DataSource::Kraken.natives() {
             let candles = kraken
-                .fetch_klines("BTC/USD", *native, 100)
+                .fetch_klines(&symbol("BTC/USD"), *native, 100)
                 .expect("candles");
             assert_eq!(candles.len(), 100, "{native}");
             assert!(
@@ -108,30 +112,30 @@ mod tests {
         }
         // A weekly chart is folded from the 720 days Kraken holds.
         let weekly = kraken
-            .fetch_klines("BTC/USD", Timeframe::WEEK_1, 500)
+            .fetch_klines(&symbol("BTC/USD"), Timeframe::WEEK_1, 500)
             .expect("weekly");
         assert!((90..=105).contains(&weekly.len()), "{}", weekly.len());
         // The chart's first 500 leave the rest of the 720 for one older page, then nothing.
         let shown = kraken
-            .fetch_klines("BTC/USD", Timeframe::HOUR_1, 500)
+            .fetch_klines(&symbol("BTC/USD"), Timeframe::HOUR_1, 500)
             .expect("hourly");
         let end = shown[0].open_time;
         let older = kraken
-            .fetch_klines_range("BTC/USD", Timeframe::HOUR_1, 0, end, 1_000)
+            .fetch_klines_range(&symbol("BTC/USD"), Timeframe::HOUR_1, 0, end, 1_000)
             .expect("older page");
         assert!((200..=225).contains(&older.len()), "{}", older.len());
         let end = older[0].open_time;
         let none = kraken
-            .fetch_klines_range("BTC/USD", Timeframe::HOUR_1, 0, end, 1_000)
+            .fetch_klines_range(&symbol("BTC/USD"), Timeframe::HOUR_1, 0, end, 1_000)
             .expect("second older page");
         assert!(none.is_empty());
         // A tail refresh asks for little.
         let tail = kraken
-            .fetch_klines("BTC/USD", Timeframe::MINUTE_1, 4)
+            .fetch_klines(&symbol("BTC/USD"), Timeframe::MINUTE_1, 4)
             .expect("tail");
         assert_eq!(tail.len(), 4);
         let error = kraken
-            .fetch_klines("NOPE/USD", Timeframe::HOUR_1, 5)
+            .fetch_klines(&symbol("NOPE/USD"), Timeframe::HOUR_1, 5)
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
     }

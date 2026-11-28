@@ -6,7 +6,7 @@
 use super::wire::result_of;
 use super::{BASE_URL, Bybit};
 use crate::model::market::bucket::next_bucket_start_ms;
-use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
+use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
 use crate::service::market::paging::Paging;
@@ -39,20 +39,10 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<String> {
     })
 }
 
-/// Bybit's name of a market, `BTCUSDT`, which its REST API and its websocket take. `BTC/USDT`,
-/// `btc-usdt` and a bare `BTC` (USDT) are accepted.
-pub(crate) fn symbol_id(symbol: &str) -> String {
-    InstrumentId::new(DataSource::Bybit, symbol).canonical_symbol()
-}
-
 /// Bybit's `/market/kline` endpoint.
 impl KlineEndpoint for Bybit {
     const SOURCE: DataSource = DataSource::Bybit;
     const PAGING: Paging = PAGING;
-
-    fn id(&self, symbol: &str) -> String {
-        symbol_id(symbol)
-    }
 
     fn page(
         &self,
@@ -69,7 +59,7 @@ impl KlineEndpoint for Bybit {
 impl CandleSource for Bybit {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
@@ -80,7 +70,7 @@ impl CandleSource for Bybit {
 impl CandleRange for Bybit {
     fn fetch_klines_range(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,
@@ -157,6 +147,10 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
 
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Bybit, text)
+    }
+
     const MINUTE: i64 = 60_000;
     const NOON: i64 = Rig::NOON;
 
@@ -218,14 +212,6 @@ mod tests {
         assert_eq!(base_of("1Y"), ("M".to_owned(), 501 * 12));
     }
 
-    #[test]
-    fn symbols_are_bybits_however_they_are_spelled() {
-        assert_eq!(symbol_id("btc/usdt"), "BTCUSDT");
-        assert_eq!(symbol_id("ETH-USDC"), "ETHUSDC");
-        assert_eq!(symbol_id("sol"), "SOLUSDT");
-        assert_eq!(symbol_id("WBTC"), "WBTCUSDT");
-    }
-
     const ROWS: &str = r#"{"retCode":0,"retMsg":"OK","result":{"category":"spot","symbol":"BTCUSDT","list":[
         ["1700002800000","11","13","10","12","5.5","60"],
         ["1699999200000","10","12","9","11","42.5","450"]
@@ -271,7 +257,7 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/kline?", ROWS);
         let candles = venue(&rig)
-            .fetch_klines("btc/usdt", Timeframe::HOUR_1, 2)
+            .fetch_klines(&symbol("btc/usdt"), Timeframe::HOUR_1, 2)
             .expect("candles");
         assert_eq!(
             rig.http
@@ -296,7 +282,7 @@ mod tests {
         rig.http
             .on("&limit=500&end=", &minute_rows(end - 1_001 * MINUTE, 500));
         let candles = venue(&rig)
-            .fetch_klines_range("BTCUSDT", Timeframe::MINUTE_1, 0, end, 1_500)
+            .fetch_klines_range(&symbol("BTCUSDT"), Timeframe::MINUTE_1, 0, end, 1_500)
             .expect("candles");
         // `end` includes the candle that opens at it, so each cursor is a millisecond before the
         // oldest candle held.
@@ -321,7 +307,7 @@ mod tests {
         rig.http
             .on("&limit=200&end=", &minute_rows(NOON - 1_001 * MINUTE, 200));
         let candles = venue(&rig)
-            .fetch_klines("BTCUSDT", Timeframe::MINUTE_1, 1_200)
+            .fetch_klines(&symbol("BTCUSDT"), Timeframe::MINUTE_1, 1_200)
             .expect("candles");
         let urls = rig.http.urls();
         assert!(
@@ -336,7 +322,7 @@ mod tests {
     fn a_length_bybit_cannot_serve_is_refused_before_any_request() {
         let rig = Rig::new();
         let error = venue(&rig)
-            .fetch_klines("BTCUSDT", Timeframe::SECOND_1, 10)
+            .fetch_klines(&symbol("BTCUSDT"), Timeframe::SECOND_1, 10)
             .unwrap_err();
         assert!(error.is_unsupported_interval());
         assert!(rig.http.urls().is_empty());
@@ -351,7 +337,7 @@ mod tests {
                 Err(error) => rig.http.fail("/kline?", error),
             };
             venue(&rig)
-                .fetch_klines("BTCUSDT", Timeframe::HOUR_1, 5)
+                .fetch_klines(&symbol("BTCUSDT"), Timeframe::HOUR_1, 5)
                 .unwrap_err()
                 .kind
         };

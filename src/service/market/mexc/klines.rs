@@ -5,7 +5,7 @@
 use super::wire::{MARKET_STATUSES, rows_of};
 use super::{BASE_URL, Mexc};
 use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
-use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
+use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::error::Asked;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
@@ -57,20 +57,10 @@ fn table(timeframe: Timeframe) -> Option<(&'static str, &'static str)> {
     .find_map(|(native, names)| (native == timeframe).then_some(names))
 }
 
-/// MEXC's name of a market, `BTCUSDT`. `BTC/USDT`, `btc-usdt` and a bare `BTC` (USDT) are
-/// accepted.
-pub(crate) fn symbol_id(symbol: &str) -> String {
-    InstrumentId::new(DataSource::Mexc, symbol).canonical_symbol()
-}
-
 /// MEXC's `/klines` endpoint.
 impl KlineEndpoint for Mexc {
     const SOURCE: DataSource = DataSource::Mexc;
     const PAGING: Paging = PAGING;
-
-    fn id(&self, symbol: &str) -> String {
-        symbol_id(symbol)
-    }
 
     fn page(
         &self,
@@ -93,7 +83,7 @@ impl KlineEndpoint for Mexc {
 impl CandleSource for Mexc {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
@@ -104,7 +94,7 @@ impl CandleSource for Mexc {
 impl CandleRange for Mexc {
     fn fetch_klines_range(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,
@@ -190,6 +180,10 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
 
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Mexc, text)
+    }
+
     const MINUTE: i64 = 60_000;
     const NOON: i64 = Rig::NOON;
 
@@ -258,13 +252,6 @@ mod tests {
         assert_eq!(base_of("3D"), ("1d", 501 * 3));
         assert_eq!(base_of("3M"), ("1M", 501 * 3));
         assert_eq!(base_of("1Y"), ("1M", 501 * 12));
-    }
-
-    #[test]
-    fn symbols_are_mexcs_however_they_are_spelled() {
-        assert_eq!(symbol_id("btc/usdt"), "BTCUSDT");
-        assert_eq!(symbol_id("ETH-USDC"), "ETHUSDC");
-        assert_eq!(symbol_id("sol"), "SOLUSDT");
     }
 
     #[test]
@@ -363,7 +350,7 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/klines?", ROWS);
         let candles = venue(&rig)
-            .fetch_klines("btc/usdt", Timeframe::HOUR_1, 2)
+            .fetch_klines(&symbol("btc/usdt"), Timeframe::HOUR_1, 2)
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -386,7 +373,7 @@ mod tests {
         rig.http
             .on("&limit=200&startTime=", &minute_rows(second, 200));
         let candles = venue(&rig)
-            .fetch_klines_range("BTCUSDT", Timeframe::MINUTE_1, 0, end, 700)
+            .fetch_klines_range(&symbol("BTCUSDT"), Timeframe::MINUTE_1, 0, end, 700)
             .expect("candles");
         let base = "https://api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=1m";
         assert_eq!(
@@ -410,7 +397,7 @@ mod tests {
                 Err(error) => rig.http.fail("/klines?", error),
             };
             venue(&rig)
-                .fetch_klines("BTCUSDT", Timeframe::HOUR_1, 5)
+                .fetch_klines(&symbol("BTCUSDT"), Timeframe::HOUR_1, 5)
                 .unwrap_err()
                 .kind
         };

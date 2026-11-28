@@ -6,7 +6,7 @@ use super::wire::bars_statuses;
 use super::{Alpaca, BARS_URL};
 use crate::model::market::bucket;
 use crate::model::market::feed::AlpacaFeed;
-use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
+use crate::model::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::error::ErrorKind;
@@ -82,14 +82,14 @@ fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
 impl CandleSource for Alpaca {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
         let plan = plan(DataSource::Alpaca, timeframe)?;
         let requested = plan.base_count(limit as usize).min(MAX_BARS);
         let since = lookback_start_ms(plan.base(), requested as i64, self.clock.now_ms());
-        let bars = self.fetch_bars(symbol, plan.base(), since, None, requested)?;
+        let bars = self.fetch_bars(symbol.as_str(), plan.base(), since, None, requested)?;
         Ok(plan.shape_since(bars, requested, since, limit as usize))
     }
 }
@@ -97,7 +97,7 @@ impl CandleSource for Alpaca {
 impl CandleRange for Alpaca {
     fn fetch_klines_range(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,
@@ -108,7 +108,7 @@ impl CandleRange for Alpaca {
         let start = start_ms.max(EARLIEST_MS);
         let requested = plan.base_count(max).min(MAX_BARS);
         let bars: Vec<Kline> = self
-            .fetch_bars(symbol, plan.base(), start, Some(end_ms), requested)?
+            .fetch_bars(symbol.as_str(), plan.base(), start, Some(end_ms), requested)?
             .into_iter()
             .filter(|bar| bar.open_time < end_ms)
             .collect();
@@ -169,7 +169,7 @@ impl Alpaca {
         };
         let mut url = format!(
             "{BARS_URL}/{}/bars?timeframe={}&start={}&limit={}&adjustment=all&feed={}&sort=desc",
-            symbol.to_uppercase(),
+            symbol,
             token(bar),
             crate::format::iso8601(start),
             limit.clamp(1, MAX_BARS),
@@ -191,7 +191,7 @@ impl Alpaca {
             return Err(ProviderError::new(
                 DataSource::Alpaca,
                 ErrorKind::NotOnFeed {
-                    symbol: symbol.to_uppercase(),
+                    symbol: symbol.to_owned(),
                     feed: feed.query().to_uppercase(),
                 },
             ));
@@ -260,12 +260,16 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
 
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Alpaca, text)
+    }
+
     #[test]
     fn the_newest_bars_are_one_request_signed_with_the_saved_keys_and_come_back_oldest_first() {
         let rig = Rig::new();
         rig.http.on("/AAPL/bars?", DAYS);
         let bars = venue(&rig)
-            .fetch_klines("aapl", Timeframe::DAY_1, 3)
+            .fetch_klines(&symbol("aapl"), Timeframe::DAY_1, 3)
             .expect("bars");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -292,7 +296,7 @@ mod tests {
         rig.http.on("/AAPL/bars?", DAYS);
         let (start, end) = (day_ms(2026, 11, 10), day_ms(2026, 11, 13));
         let bars = venue(&rig)
-            .fetch_klines_range("AAPL", Timeframe::DAY_1, start, end, 10)
+            .fetch_klines_range(&symbol("AAPL"), Timeframe::DAY_1, start, end, 10)
             .expect("bars");
         let url = rig.http.urls().remove(0);
         assert!(
@@ -314,7 +318,7 @@ mod tests {
         let alpaca = venue(&rig);
         assert_eq!(
             alpaca
-                .fetch_klines("zzzz", Timeframe::DAY_1, 3)
+                .fetch_klines(&symbol("zzzz"), Timeframe::DAY_1, 3)
                 .unwrap_err()
                 .kind,
             ErrorKind::NotOnFeed {
@@ -325,7 +329,7 @@ mod tests {
         rig.http.on("/ZZZZ/bars?", r#"{"bars":null}"#);
         let older = alpaca
             .fetch_klines_range(
-                "ZZZZ",
+                &symbol("ZZZZ"),
                 Timeframe::DAY_1,
                 day_ms(2026, 1, 1),
                 day_ms(2026, 2, 1),
@@ -341,7 +345,7 @@ mod tests {
             let rig = Rig::new();
             rig.http.fail("/bars?", http::Error::Status(status));
             venue(&rig)
-                .fetch_klines("AAPL", Timeframe::DAY_1, 3)
+                .fetch_klines(&symbol("AAPL"), Timeframe::DAY_1, 3)
                 .unwrap_err()
                 .kind
         };

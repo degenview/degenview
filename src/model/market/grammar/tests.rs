@@ -1,7 +1,7 @@
 //! Pins how every venue names its markets: the identity that saved charts, watchlists, drawings and
 //! synced layouts are filed by must not change when the rules move.
 
-use crate::model::{DataSource, InstrumentId};
+use crate::model::{DataSource, InstrumentId, VenueSymbol};
 
 const SPELLINGS: &[(DataSource, &[&str])] = &[
     (
@@ -957,6 +957,20 @@ fn every_venue_names_its_markets_as_it_always_has() {
             source.quote_asset(typed).as_deref(),
             *quote,
             "quote of {context}"
+        );
+    }
+}
+
+#[test]
+fn what_a_venue_is_asked_for_is_what_its_market_is_filed_under() {
+    for (source, typed, key, ..) in EXPECTED {
+        let symbol = VenueSymbol::new(*source, typed);
+        let filed = key.split_once(':').map(|(_, id)| id);
+        assert_eq!(Some(symbol.as_str()), filed, "{source:?} {typed:?}");
+        assert_eq!(
+            symbol.market(),
+            InstrumentId::new(*source, *typed).market(),
+            "{source:?} {typed:?}"
         );
     }
 }

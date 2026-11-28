@@ -82,8 +82,12 @@ impl Venue for Mexc {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Timeframe;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::error::ErrorKind;
+
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Mexc, text)
+    }
 
     /// Run with `cargo test --lib mexc::tests::live -- --ignored --nocapture`.
     #[test]
@@ -101,7 +105,7 @@ mod tests {
                 350
             };
             let candles = mexc
-                .fetch_klines("BTCUSDT", *native, wanted)
+                .fetch_klines(&symbol("BTCUSDT"), *native, wanted)
                 .expect("candles");
             // Weeks and months reach back only as far as the grid does.
             if *native >= Timeframe::WEEK_1 {
@@ -118,17 +122,17 @@ mod tests {
         }
         // A 22-minute chart of 500 candles is eleven thousand one-minute ones: 22 pages.
         let folded = mexc
-            .fetch_klines("BTCUSDT", Timeframe::parse("22m").unwrap(), 500)
+            .fetch_klines(&symbol("BTCUSDT"), Timeframe::parse("22m").unwrap(), 500)
             .expect("folded candles");
         assert_eq!(folded.len(), 500);
         // Daily history is on the grid all the way: no candle cut at UTC+8 midnight remains.
         let mut days = mexc
-            .fetch_klines("BTCUSDT", Timeframe::DAY_1, 500)
+            .fetch_klines(&symbol("BTCUSDT"), Timeframe::DAY_1, 500)
             .expect("days");
         loop {
             let end = days[0].open_time;
             let page = mexc
-                .fetch_klines_range("BTCUSDT", Timeframe::DAY_1, 0, end, 1_000)
+                .fetch_klines_range(&symbol("BTCUSDT"), Timeframe::DAY_1, 0, end, 1_000)
                 .expect("an older page");
             if page.is_empty() {
                 break;
@@ -138,7 +142,7 @@ mod tests {
         assert!(days.len() > 2_500, "{}", days.len());
         assert!(days.iter().all(|day| day.open_time % 86_400_000 == 0));
         let error = mexc
-            .fetch_klines("NOPEUSDT", Timeframe::HOUR_1, 5)
+            .fetch_klines(&symbol("NOPEUSDT"), Timeframe::HOUR_1, 5)
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
     }

@@ -1,8 +1,8 @@
 //! What spans Oanda's files: the saved login, and a venue built on the test rig.
 
 use super::Oanda;
-use crate::model::Timeframe;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
+use crate::model::{DataSource, Timeframe, VenueSymbol};
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::fakes::Rig;
 use crate::service::market::venue::candles::CandleSource;
@@ -25,7 +25,7 @@ fn without_a_saved_login_nothing_is_asked_and_the_key_is_what_is_missing() {
     let rig = Rig::new();
     let oanda = venue(&rig);
     let error = oanda
-        .fetch_klines("EUR_USD", Timeframe::MINUTE_1, 3)
+        .fetch_klines(&symbol("EUR_USD"), Timeframe::MINUTE_1, 3)
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::MissingKey);
     assert_eq!(
@@ -33,4 +33,8 @@ fn without_a_saved_login_nothing_is_asked_and_the_key_is_what_is_missing() {
         ErrorKind::MissingKey
     );
     assert!(rig.http.urls().is_empty());
+}
+
+pub(super) fn symbol(text: &str) -> VenueSymbol {
+    VenueSymbol::new(DataSource::Oanda, text)
 }

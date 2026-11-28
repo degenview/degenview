@@ -92,8 +92,12 @@ impl Venue for Gate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Timeframe;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::error::ErrorKind;
+
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Gate, text)
+    }
 
     /// Run with `cargo test --lib gateio::tests::live -- --ignored --nocapture`.
     #[test]
@@ -111,7 +115,7 @@ mod tests {
                 350
             };
             let candles = gate
-                .fetch_klines("BTC_USDT", *native, wanted)
+                .fetch_klines(&symbol("BTC_USDT"), *native, wanted)
                 .expect("candles");
             // Months reach back only to the market's listing.
             if *native == Timeframe::MONTH_1 {
@@ -129,19 +133,19 @@ mod tests {
         // A 22-minute chart wants eleven thousand one-minute candles and Gate.io reaches back to
         // 8,900 of them: about 408 candles (days restart the buckets), none of them a fragment.
         let folded = gate
-            .fetch_klines("BTC_USDT", Timeframe::parse("22m").unwrap(), 500)
+            .fetch_klines(&symbol("BTC_USDT"), Timeframe::parse("22m").unwrap(), 500)
             .expect("folded candles");
         assert!((395..=420).contains(&folded.len()), "{}", folded.len());
         // Paging back from the first 500 reaches the end of what Gate.io holds without an error,
         // and the page after it is empty.
         let hour = gate
-            .fetch_klines("BTC_USDT", Timeframe::MINUTE_1, 500)
+            .fetch_klines(&symbol("BTC_USDT"), Timeframe::MINUTE_1, 500)
             .expect("minutes");
         let mut end = hour[0].open_time;
         let mut total = hour.len();
         loop {
             let page = gate
-                .fetch_klines_range("BTC_USDT", Timeframe::MINUTE_1, 0, end, 1_000)
+                .fetch_klines_range(&symbol("BTC_USDT"), Timeframe::MINUTE_1, 0, end, 1_000)
                 .expect("an older page, or an empty one at the end");
             let Some(first) = page.first() else { break };
             total += page.len();
@@ -149,7 +153,7 @@ mod tests {
         }
         assert!((8_800..=8_900).contains(&total), "{total}");
         let error = gate
-            .fetch_klines("NOPE_USDT", Timeframe::HOUR_1, 5)
+            .fetch_klines(&symbol("NOPE_USDT"), Timeframe::HOUR_1, 5)
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
     }

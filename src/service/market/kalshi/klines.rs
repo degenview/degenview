@@ -4,7 +4,7 @@
 use super::wire::probability;
 use super::{BASE_URL, Kalshi};
 use crate::model::market::{grammar, line};
-use crate::model::{DataSource, Kline, Timeframe};
+use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::http::Request;
 use crate::service::market::venue::candles::CandleSource;
@@ -31,11 +31,11 @@ fn kalshi_window(timeframe: Timeframe) -> (i64, i64) {
 impl CandleSource for Kalshi {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let (series, market) = grammar::kalshi::split(symbol)
+        let (series, market) = grammar::kalshi::split(symbol.as_str())
             .ok_or_else(|| ProviderError::new(DataSource::Kalshi, ErrorKind::UnknownSymbol))?;
         let (period, span) = kalshi_window(timeframe);
         let now = self.clock.now_ms() / 1_000;
@@ -117,6 +117,10 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
 
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Kalshi, text)
+    }
+
     fn window_of(timeframe: &str) -> (i64, i64) {
         kalshi_window(Timeframe::parse(timeframe).unwrap())
     }
@@ -149,7 +153,7 @@ mod tests {
             r#"{"market":{"yes_ask_dollars":"0.5800"}}"#,
         );
         let candles = venue(&rig)
-            .fetch_klines(MARKET, Timeframe::HOUR_1, 10)
+            .fetch_klines(&symbol(MARKET), Timeframe::HOUR_1, 10)
             .expect("a line");
         let (period, span) = kalshi_window(Timeframe::HOUR_1);
         let sent = rig.http.sent();
@@ -179,7 +183,7 @@ mod tests {
         let kalshi = venue(&rig);
         assert_eq!(
             kalshi
-                .fetch_klines(MARKET, Timeframe::HOUR_1, 10)
+                .fetch_klines(&symbol(MARKET), Timeframe::HOUR_1, 10)
                 .unwrap_err()
                 .kind,
             ErrorKind::NoData
@@ -187,7 +191,7 @@ mod tests {
         assert_eq!(rig.http.urls().len(), 1, "no ask is looked up for nothing");
         assert_eq!(
             kalshi
-                .fetch_klines("KXBTC", Timeframe::HOUR_1, 10)
+                .fetch_klines(&symbol("KXBTC"), Timeframe::HOUR_1, 10)
                 .unwrap_err()
                 .kind,
             ErrorKind::UnknownSymbol
@@ -196,7 +200,7 @@ mod tests {
         rig.http.fail("/candlesticks?", http::Error::Status(429));
         assert_eq!(
             venue(&rig)
-                .fetch_klines(MARKET, Timeframe::HOUR_1, 10)
+                .fetch_klines(&symbol(MARKET), Timeframe::HOUR_1, 10)
                 .unwrap_err()
                 .kind,
             ErrorKind::RateLimited

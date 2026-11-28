@@ -1,7 +1,7 @@
 //! What spans Alpaca's files: a venue with saved keys, and the keys it sends.
 
 use super::Alpaca;
-use crate::model::Timeframe;
+use crate::model::{DataSource, Timeframe, VenueSymbol};
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::fakes::Rig;
 use crate::service::market::venue::candles::CandleSource;
@@ -37,7 +37,7 @@ fn without_saved_keys_nothing_is_asked_and_the_key_is_what_is_missing() {
     let alpaca = Alpaca::new(&rig.context());
     assert_eq!(
         alpaca
-            .fetch_klines("AAPL", Timeframe::DAY_1, 3)
+            .fetch_klines(&symbol("AAPL"), Timeframe::DAY_1, 3)
             .unwrap_err()
             .kind,
         ErrorKind::MissingKey
@@ -47,4 +47,8 @@ fn without_saved_keys_nothing_is_asked_and_the_key_is_what_is_missing() {
         ErrorKind::MissingKey
     );
     assert!(rig.http.urls().is_empty());
+}
+
+pub(super) fn symbol(text: &str) -> VenueSymbol {
+    VenueSymbol::new(DataSource::Alpaca, text)
 }

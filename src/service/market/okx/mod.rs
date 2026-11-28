@@ -84,8 +84,12 @@ impl Venue for Okx {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Timeframe;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::error::ErrorKind;
+
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Okx, text)
+    }
 
     /// Run with `cargo test --lib okx::tests::live -- --ignored --nocapture`.
     #[test]
@@ -96,7 +100,9 @@ mod tests {
         assert_eq!(hits[0].symbol, "BTC-USDT");
         assert_eq!(hits[0].quote.as_deref(), Some("USDT"));
         for native in DataSource::Okx.natives() {
-            let candles = okx.fetch_klines("BTC-USDT", *native, 350).expect("candles");
+            let candles = okx
+                .fetch_klines(&symbol("BTC-USDT"), *native, 350)
+                .expect("candles");
             // Months and quarters reach back only to the market's listing.
             if *native >= Timeframe::MONTH_1 {
                 assert!(candles.len() > 30, "{native}");
@@ -112,11 +118,11 @@ mod tests {
         }
         // A 22-minute chart of 500 candles is eleven thousand one-minute ones: 37 pages.
         let folded = okx
-            .fetch_klines("BTC-USDT", Timeframe::parse("22m").unwrap(), 500)
+            .fetch_klines(&symbol("BTC-USDT"), Timeframe::parse("22m").unwrap(), 500)
             .expect("folded candles");
         assert_eq!(folded.len(), 500);
         let error = okx
-            .fetch_klines("NOPE-USDT", Timeframe::HOUR_1, 5)
+            .fetch_klines(&symbol("NOPE-USDT"), Timeframe::HOUR_1, 5)
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
     }

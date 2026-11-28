@@ -5,7 +5,7 @@
 use super::wire::data_rows;
 use super::{BASE_URL, Okx};
 use crate::model::market::bucket::next_bucket_start_ms;
-use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
+use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::error::Asked;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
@@ -38,19 +38,10 @@ pub(crate) fn bar(timeframe: Timeframe) -> Option<String> {
     })
 }
 
-/// OKX's id of a market: `BTC-USDT`. `BTC/USDT` and a bare `BTC` (USDT) are accepted.
-pub(crate) fn instrument_id(symbol: &str) -> String {
-    InstrumentId::new(DataSource::Okx, symbol).canonical_symbol()
-}
-
 /// OKX's candle endpoints.
 impl KlineEndpoint for Okx {
     const SOURCE: DataSource = DataSource::Okx;
     const PAGING: Paging = PAGING;
-
-    fn id(&self, symbol: &str) -> String {
-        instrument_id(symbol)
-    }
 
     fn page(
         &self,
@@ -66,7 +57,7 @@ impl KlineEndpoint for Okx {
 impl CandleSource for Okx {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
@@ -77,7 +68,7 @@ impl CandleSource for Okx {
 impl CandleRange for Okx {
     fn fetch_klines_range(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,
@@ -154,6 +145,10 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
 
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Okx, text)
+    }
+
     const MINUTE: i64 = 60_000;
     const NOON: i64 = Rig::NOON;
 
@@ -210,13 +205,6 @@ mod tests {
         assert_eq!(base_of("1Y"), ("3Mutc".to_owned(), 501 * 4));
     }
 
-    #[test]
-    fn symbols_are_okx_ids() {
-        assert_eq!(instrument_id("btc-usdt"), "BTC-USDT");
-        assert_eq!(instrument_id("ETH/USDC"), "ETH-USDC");
-        assert_eq!(instrument_id("sol"), "SOL-USDT");
-    }
-
     const ROWS: &str = r#"{"code":"0","msg":"","data":[
         ["1700002800000","11","13","10","12","5.5","60","60","0"],
         ["1699999200000","10","12","9","11","42.5","450","450","1"]
@@ -261,7 +249,7 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/market/candles?", ROWS);
         let candles = venue(&rig)
-            .fetch_klines("btc/usdt", Timeframe::HOUR_1, 2)
+            .fetch_klines(&symbol("btc/usdt"), Timeframe::HOUR_1, 2)
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -282,7 +270,7 @@ mod tests {
         rig.http
             .on("&limit=100&after=", &minute_rows(NOON - 301 * MINUTE, 100));
         let candles = venue(&rig)
-            .fetch_klines("BTC-USDT", Timeframe::MINUTE_1, 400)
+            .fetch_klines(&symbol("BTC-USDT"), Timeframe::MINUTE_1, 400)
             .expect("candles");
         // History pages, each asked for the candles that open before the oldest one held.
         let base = "https://www.okx.com/api/v5/market/history-candles?instId=BTC-USDT&bar=1m";
@@ -306,7 +294,7 @@ mod tests {
         rig.http
             .on("&limit=100&after=", &minute_rows(end - 301 * MINUTE, 100));
         let candles = venue(&rig)
-            .fetch_klines_range("BTC-USDT", Timeframe::MINUTE_1, start, end, 400)
+            .fetch_klines_range(&symbol("BTC-USDT"), Timeframe::MINUTE_1, start, end, 400)
             .expect("candles");
         // The second page is cut to what is left of the 400 candles asked for.
         let base = "https://www.okx.com/api/v5/market/history-candles?instId=BTC-USDT&bar=1m";
@@ -331,7 +319,7 @@ mod tests {
                 Err(error) => rig.http.fail("/market/candles?", error),
             };
             venue(&rig)
-                .fetch_klines("BTC-USDT", Timeframe::HOUR_1, 5)
+                .fetch_klines(&symbol("BTC-USDT"), Timeframe::HOUR_1, 5)
                 .unwrap_err()
                 .kind
         };

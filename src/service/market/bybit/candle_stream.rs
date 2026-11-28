@@ -3,9 +3,9 @@
 //! of it, so a market that was delisted would silence its neighbours. The socket is kept alive
 //! with `{"op":"ping"}`.
 
-use super::klines::{interval, symbol_id};
+use super::klines::interval;
 use super::{Bybit, KEEPALIVE};
-use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::Session;
 use serde_json::{Value, json};
@@ -19,7 +19,10 @@ fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
     let subscribe = symbols
         .iter()
         .map(|symbol| {
-            let topic = format!("kline.{interval}.{}", symbol_id(symbol));
+            let topic = format!(
+                "kline.{interval}.{}",
+                VenueSymbol::new(DataSource::Bybit, symbol).as_str()
+            );
             json!({"op": "subscribe", "args": [topic]}).to_string()
         })
         .collect();

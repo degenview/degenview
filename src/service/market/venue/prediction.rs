@@ -2,7 +2,7 @@
 //! the price a day before. A market is a line and has no ticker, so each is a request of its own.
 
 use crate::model::watchlist::quote::SourceQuote;
-use crate::model::{Kline, Timeframe};
+use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::market::candles::normalize;
 use crate::service::market::venue::candles::CandleSource;
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
@@ -28,13 +28,21 @@ fn day_before(series: &[Kline]) -> Option<f64> {
 
 /// Last price of a prediction market's hourly series, and its price a day earlier as the
 /// comparison.
-pub(in crate::service) fn quotes(candles: &dyn CandleSource, requests: &[QuoteRequest]) -> Outcome {
+pub(in crate::service) fn quotes(
+    candles: &dyn CandleSource,
+    source: DataSource,
+    requests: &[QuoteRequest],
+) -> Outcome {
     let mut outcome = Outcome::default();
     let mut streak = 0;
     for (index, request) in requests.iter().enumerate() {
         // A line is held by no cache (`Caching::Never`), only tidied like every candle series.
         let series = match candles
-            .fetch_klines(&request.symbol, Timeframe::HOUR_1, POINTS)
+            .fetch_klines(
+                &VenueSymbol::new(source, &request.symbol),
+                Timeframe::HOUR_1,
+                POINTS,
+            )
             .map(normalize)
         {
             Ok(series) => {
@@ -106,17 +114,17 @@ mod tests {
     impl CandleSource for Lines {
         fn fetch_klines(
             &self,
-            symbol: &str,
+            symbol: &VenueSymbol,
             timeframe: Timeframe,
             limit: u32,
         ) -> Result<Vec<Kline>, ProviderError> {
             self.asked
                 .lock()
                 .unwrap()
-                .push((symbol.to_owned(), timeframe, limit));
+                .push((symbol.as_str().to_owned(), timeframe, limit));
             self.lines
                 .iter()
-                .find(|(name, _)| *name == symbol)
+                .find(|(name, _)| *name == symbol.as_str())
                 .map(|(_, line)| line.clone())
                 .unwrap_or(Ok(Vec::new()))
         }
@@ -146,6 +154,7 @@ mod tests {
         ]);
         let outcome = quotes(
             &candles,
+            DataSource::Kalshi,
             &[QuoteRequest::plain("A"), QuoteRequest::plain("B")],
         );
         assert_eq!(outcome.quotes.len(), 1);
@@ -172,7 +181,7 @@ mod tests {
             .into_iter()
             .map(QuoteRequest::plain)
             .collect();
-        let outcome = quotes(&candles, &requests);
+        let outcome = quotes(&candles, DataSource::Kalshi, &requests);
         assert!(outcome.quotes.contains_key("B"));
         assert!(!outcome.quotes.contains_key("F"), "the round stopped");
         let failed: Vec<&Vec<String>> = outcome.failed.iter().map(|(symbols, _)| symbols).collect();

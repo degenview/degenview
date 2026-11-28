@@ -6,7 +6,7 @@ use super::wire::result_of;
 use super::{BASE_URL, Kraken};
 use crate::model::market::bucket::{FoldPlan, bucket_start_ms, next_bucket_start_ms};
 use crate::model::market::natives::KRAKEN_BARS;
-use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
+use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::error::Asked;
@@ -21,16 +21,10 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<u32> {
         .then(|| (timeframe.nominal_ms() / 60_000) as u32)
 }
 
-/// Kraken's name of a market, `BTC/USD`, which both its REST API and its websocket take.
-/// `BTC-USD`, a bare `BTC` (USD) and the legacy `XBT/USD` are accepted.
-pub(crate) fn pair(symbol: &str) -> String {
-    InstrumentId::new(DataSource::Kraken, symbol).canonical_symbol()
-}
-
 impl CandleSource for Kraken {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
@@ -44,7 +38,7 @@ impl CandleSource for Kraken {
 impl CandleRange for Kraken {
     fn fetch_klines_range(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,
@@ -94,13 +88,16 @@ impl Kraken {
     /// the newest (and a little more), which keeps a tail refresh small; `None` asks for all 720.
     fn fetch_ohlc(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         base: Timeframe,
         recent: Option<usize>,
     ) -> Result<Vec<Kline>, ProviderError> {
         let minutes =
             interval(base).ok_or_else(|| ProviderError::unsupported(DataSource::Kraken, base))?;
-        let mut url = format!("{BASE_URL}/OHLC?pair={}&interval={minutes}", pair(symbol));
+        let mut url = format!(
+            "{BASE_URL}/OHLC?pair={}&interval={minutes}",
+            symbol.as_str()
+        );
         if let Some(count) = recent.filter(|count| *count < KRAKEN_BARS) {
             let since = self.clock.now_ms() / 1_000 - (count as i64 + 1) * i64::from(minutes) * 60;
             url.push_str(&format!("&since={since}"));
@@ -159,6 +156,10 @@ mod tests {
     use crate::service::market::ports::http;
     use crate::service::market::ports::http::Pace;
 
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Kraken, text)
+    }
+
     #[test]
     fn every_native_has_its_interval_in_minutes_and_nothing_else_does() {
         let minutes: Vec<u32> = DataSource::Kraken
@@ -197,14 +198,6 @@ mod tests {
         assert!(plan.base_count(crate::service::cache::TAIL_LIMIT as usize) < KRAKEN_BARS);
     }
 
-    #[test]
-    fn symbols_are_krakens_common_names() {
-        assert_eq!(pair("btc/usd"), "BTC/USD");
-        assert_eq!(pair("XBT/USD"), "BTC/USD");
-        assert_eq!(pair("xdg-eur"), "DOGE/EUR");
-        assert_eq!(pair("sol"), "SOL/USD");
-    }
-
     const OHLC: &str = r#"{"error":[],"result":{"BTC/USD":[
         [1699999200,"10.0","12.0","9.0","11.0","10.5","42.5",7],
         [1700002800,"11.0","13.0","10.0","12.0","11.5","5.5",3]
@@ -219,7 +212,7 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/OHLC?", OHLC);
         let candles = venue(&rig)
-            .fetch_klines("btc-usd", Timeframe::HOUR_1, 2)
+            .fetch_klines(&symbol("btc-usd"), Timeframe::HOUR_1, 2)
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -240,7 +233,7 @@ mod tests {
         rig.http.on("/OHLC?", OHLC);
         let candles = venue(&rig)
             .fetch_klines_range(
-                "BTC/USD",
+                &symbol("BTC/USD"),
                 Timeframe::HOUR_1,
                 1_700_000_000_000,
                 i64::MAX,
@@ -264,7 +257,7 @@ mod tests {
                 Err(error) => rig.http.fail("/OHLC?", error),
             };
             venue(&rig)
-                .fetch_klines("BTC/USD", Timeframe::HOUR_1, 5)
+                .fetch_klines(&symbol("BTC/USD"), Timeframe::HOUR_1, 5)
                 .unwrap_err()
                 .kind
         };

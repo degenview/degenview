@@ -24,6 +24,7 @@ mod mexc;
 mod oanda;
 mod okx;
 mod polymarket;
+pub(in crate::model) mod symbol;
 #[cfg(test)]
 mod tests;
 

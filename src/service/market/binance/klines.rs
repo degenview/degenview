@@ -3,7 +3,7 @@
 
 use super::{Binance, Endpoints, endpoints};
 use crate::model::market::grammar::binance::split_market;
-use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::venue::candles::{CandleRange, CandleSource};
@@ -22,11 +22,8 @@ struct Target {
 }
 
 impl Target {
-    fn of(symbol: &str) -> Self {
-        // Any spelling the app takes (`btc`, `BTC/USDT.P`) names the market the same way here as
-        // in its live feed and its key.
-        let canonical = InstrumentId::new(DataSource::Binance, symbol).canonical_symbol();
-        let (pair, market) = split_market(&canonical);
+    fn of(symbol: &VenueSymbol) -> Self {
+        let (pair, market) = split_market(symbol.as_str());
         Self {
             endpoints: endpoints(market),
             pair: encode_component(pair),
@@ -38,7 +35,7 @@ impl Target {
 impl CandleSource for Binance {
     fn fetch_klines(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
@@ -68,7 +65,7 @@ impl CandleSource for Binance {
 impl CandleRange for Binance {
     fn fetch_klines_range(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         timeframe: Timeframe,
         start_ms: i64,
         end_ms: i64,
@@ -168,6 +165,10 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
 
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Binance, text)
+    }
+
     const MINUTE: i64 = 60_000;
     const NOON: i64 = Rig::NOON;
 
@@ -198,10 +199,10 @@ mod tests {
             .on("fapi.binance.com", &minute_rows(NOON - 2 * MINUTE, 2));
         let binance = venue(&rig);
         let spot = binance
-            .fetch_klines("btc/usdt", Timeframe::MINUTE_1, 3)
+            .fetch_klines(&symbol("btc/usdt"), Timeframe::MINUTE_1, 3)
             .expect("candles");
         let perpetual = binance
-            .fetch_klines("BTCUSDT.P", Timeframe::MINUTE_1, 2)
+            .fetch_klines(&symbol("BTCUSDT.P"), Timeframe::MINUTE_1, 2)
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(
@@ -229,7 +230,7 @@ mod tests {
         rig.http
             .on(&format!("startTime={second}&"), &minute_rows(second, 500));
         let candles = venue(&rig)
-            .fetch_klines_range("BTCUSDT", Timeframe::MINUTE_1, 0, end, 1_500)
+            .fetch_klines_range(&symbol("BTCUSDT"), Timeframe::MINUTE_1, 0, end, 1_500)
             .expect("candles");
         // The pages are asked side by side, so in no fixed order.
         let mut urls = rig.http.urls();
@@ -257,7 +258,7 @@ mod tests {
             &minute_rows(first + 1_000 * MINUTE, 200),
         );
         let candles = venue(&rig)
-            .fetch_klines("BTCUSDT", Timeframe::MINUTE_1, 1_200)
+            .fetch_klines(&symbol("BTCUSDT"), Timeframe::MINUTE_1, 1_200)
             .expect("candles");
         let urls = rig.http.urls();
         assert_eq!(urls.len(), 2);
@@ -283,7 +284,7 @@ mod tests {
                 Err(error) => rig.http.fail("/klines?", error),
             };
             venue(&rig)
-                .fetch_klines(symbol, Timeframe::HOUR_1, 5)
+                .fetch_klines(&self::symbol(symbol), Timeframe::HOUR_1, 5)
                 .unwrap_err()
         };
         assert_eq!(
@@ -363,10 +364,10 @@ mod tests {
 
     #[test]
     fn a_symbol_is_asked_of_its_own_markets_api() {
-        let spot = Target::of("btcusdt");
+        let spot = Target::of(&symbol("btcusdt"));
         assert_eq!(spot.pair, "BTCUSDT");
         assert!(spot.endpoints.klines_url.contains("api.binance.com/api/v3"));
-        let perp = Target::of("btcusdt.p");
+        let perp = Target::of(&symbol("btcusdt.p"));
         assert_eq!(perp.pair, "BTCUSDT");
         assert_eq!(perp.listing, Listing::BINANCE_PERPETUAL);
         assert!(
@@ -374,9 +375,9 @@ mod tests {
                 .klines_url
                 .contains("fapi.binance.com/fapi/v1")
         );
-        assert_eq!(Target::of("龙USDT.P").pair, "%E9%BE%99USDT");
-        assert_eq!(Target::of("btc.p").pair, "BTCUSDT");
-        assert_eq!(Target::of("btc/usdt").pair, "BTCUSDT");
+        assert_eq!(Target::of(&symbol("龙USDT.P")).pair, "%E9%BE%99USDT");
+        assert_eq!(Target::of(&symbol("btc.p")).pair, "BTCUSDT");
+        assert_eq!(Target::of(&symbol("btc/usdt")).pair, "BTCUSDT");
     }
 
     #[test]
