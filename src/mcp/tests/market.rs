@@ -6,8 +6,9 @@ use crate::mcp::state::QuoteAccess;
 use crate::model::mcp::Permission;
 use crate::model::watchlist::quote::SourceQuote;
 use crate::model::{DataSource, Listing};
+use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::watchlist_quotes::{
-    Config, Outcome, QuoteProvider, QuoteRequest, WatchlistQuoteBook, WatchlistQuoteCoordinator,
+    Config, QuoteProvider, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
 use crate::service::{ProviderError, SearchResult};
 use serde_json::{Value, json};

@@ -216,17 +216,19 @@ impl Series {
 
 /// How long after a request a market is asked again, with `active` markets being refreshed.
 pub(super) fn refresh_after(source: DataSource, active: usize) -> Duration {
-    let floor = match source {
-        DataSource::CoinGecko | DataSource::DexScreener | DataSource::Kraken => SLOW_MIN_REFRESH,
-        _ => MIN_REFRESH,
+    let floor = if service::is_paced(source) {
+        SLOW_MIN_REFRESH
+    } else {
+        MIN_REFRESH
     };
     floor.max(REFRESH_PER_MARKET * active as u32)
 }
 
 fn retry_after(source: DataSource) -> Duration {
-    match source {
-        DataSource::CoinGecko | DataSource::DexScreener | DataSource::Kraken => SLOW_RETRY_AFTER,
-        _ => RETRY_AFTER,
+    if service::is_paced(source) {
+        SLOW_RETRY_AFTER
+    } else {
+        RETRY_AFTER
     }
 }
 

@@ -11,7 +11,8 @@ pub mod disk;
 pub mod lookup;
 
 use crate::model::{DataSource, Kline, Listing, Timeframe};
-use crate::service::ProviderError;
+use crate::service::market::venue::info::Caching;
+use crate::service::{ProviderError, for_source};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -31,29 +32,19 @@ pub struct Policy {
     pub fresh: Duration,
 }
 
-/// The series worth holding, and for how long they are served as they are. Binance answers a
-/// length of its own in one cheap request and has a live feed; folded from a finer one, a series
-/// can take a dozen requests, so it is held and refreshed by its tail like the other folds. OKX
-/// answers 300 candles a request, so even a chart of its own length takes two. The
-/// line charts are small.
+/// The series worth holding, and for how long they are served as they are: what the venue says of
+/// its own series (`Caching`). The line charts are small and not held.
 pub fn policy(listing: impl Into<Listing>, timeframe: Timeframe) -> Option<Policy> {
     let listing = listing.into();
-    let fresh = match listing.source {
-        DataSource::CoinGecko => 120,
-        DataSource::DexScreener => 30,
-        DataSource::Coinbase | DataSource::Okx | DataSource::Alpaca => 0,
-        DataSource::Binance | DataSource::Bybit | DataSource::Gate | DataSource::Mexc
-            if listing
-                .plan(timeframe)
-                .is_some_and(|plan| !plan.is_native()) =>
-        {
-            0
-        }
-        _ => return None,
+    let fresh = match for_source(listing.source).info().caching {
+        Caching::Never => return None,
+        Caching::Always(fresh) => fresh,
+        Caching::WhenFolded => listing
+            .plan(timeframe)
+            .is_some_and(|plan| !plan.is_native())
+            .then_some(Duration::ZERO)?,
     };
-    Some(Policy {
-        fresh: Duration::from_secs(fresh),
-    })
+    Some(Policy { fresh })
 }
 
 struct Entry {
@@ -497,6 +488,33 @@ mod tests {
         assert!(policy(DataSource::Binance, Timeframe::HOUR_1).is_none());
         assert!(policy(DataSource::Polymarket, Timeframe::HOUR_1).is_none());
         assert!(policy(DataSource::DexScreener, Timeframe::HOUR_1).is_some());
+    }
+
+    #[test]
+    fn each_source_is_held_for_the_time_it_always_was() {
+        let fresh = |source: DataSource| {
+            policy(source, Timeframe::HOUR_1).map(|policy| policy.fresh.as_secs())
+        };
+        let expected = [
+            (DataSource::Binance, None),
+            (DataSource::Coinbase, Some(0)),
+            (DataSource::Okx, Some(0)),
+            (DataSource::Kraken, None),
+            (DataSource::Bybit, None),
+            (DataSource::Gate, None),
+            (DataSource::Mexc, None),
+            (DataSource::CoinGecko, Some(120)),
+            (DataSource::DexScreener, Some(30)),
+            (DataSource::Alpaca, Some(0)),
+            (DataSource::Oanda, None),
+            (DataSource::Polymarket, None),
+            (DataSource::Kalshi, None),
+            (DataSource::CoinMarketCap, None),
+        ];
+        assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
+        for (source, held) in expected {
+            assert_eq!(fresh(source), held, "{source:?}");
+        }
     }
 
     #[test]

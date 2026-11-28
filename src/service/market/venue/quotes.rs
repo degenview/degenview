@@ -1,0 +1,81 @@
+//! A venue's prices for a watchlist: one batched request per round.
+
+use crate::model::exchange::Market;
+use crate::model::watchlist::quote::SourceQuote;
+use crate::service::ProviderError;
+use crate::service::market::error::ErrorKind;
+use std::collections::{HashMap, HashSet};
+
+/// One market to price. `symbol` is the id the venue's quote call takes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QuoteRequest {
+    pub symbol: String,
+    /// The network of a DEX pair; other venues leave it `None`.
+    pub chain: Option<String>,
+}
+
+/// What a fetch brought back: prices, the symbols the venue refused by name, and the requests that
+/// failed for a reason that is not a symbol's fault (with the symbols they carried). A batch can
+/// hold all three, so one bad page never costs the good ones.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    /// Keyed by `QuoteRequest::symbol`; a symbol the venue did not answer is omitted.
+    pub quotes: HashMap<String, SourceQuote>,
+    pub rejected: HashSet<String>,
+    pub failed: Vec<(Vec<String>, ProviderError)>,
+    /// The refusals are the venue's own word about those symbols (a list of everything it has, or
+    /// a symbol asked for by name), so they hold even when no neighbour of them was asked for.
+    pub complete: bool,
+}
+
+impl Outcome {
+    pub fn from_quotes(quotes: HashMap<String, SourceQuote>) -> Self {
+        Self {
+            quotes,
+            ..Self::default()
+        }
+    }
+
+    pub fn failing(symbols: Vec<String>, failure: ProviderError) -> Self {
+        Self {
+            failed: vec![(symbols, failure)],
+            ..Self::default()
+        }
+    }
+
+    pub(in crate::service) fn absorb(&mut self, part: Outcome) {
+        for (symbol, quote) in part.quotes {
+            self.quotes.entry(symbol).or_insert(quote);
+        }
+        self.rejected.extend(part.rejected);
+        self.failed.extend(part.failed);
+        self.complete |= part.complete;
+    }
+
+    /// The failure that decides the venue's backoff: a rate limit outranks a plain failure, which
+    /// outranks a missing key.
+    pub(in crate::service) fn worst_failure(&self) -> Option<&ProviderError> {
+        self.failed
+            .iter()
+            .map(|(_, failure)| failure)
+            .max_by_key(|failure| match failure.kind {
+                ErrorKind::RateLimited => 3,
+                ErrorKind::MissingKey => 1,
+                _ => 2,
+            })
+    }
+}
+
+pub trait QuoteSource: Send + Sync {
+    /// The most markets one request carries, on `market`.
+    fn batch_size(&self, market: Market) -> usize;
+
+    /// The prices of `requests`, which are all of `market`'s markets. A venue that makes several
+    /// requests reports the ones that failed in the `Outcome` and keeps the rest; `Err` is for a
+    /// call that failed as a whole.
+    fn fetch_quotes(
+        &self,
+        market: Market,
+        requests: &[QuoteRequest],
+    ) -> Result<Outcome, ProviderError>;
+}

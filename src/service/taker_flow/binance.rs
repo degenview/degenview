@@ -4,6 +4,8 @@
 
 use crate::model::exchange::{Market, Venue};
 use crate::model::taker_flow::{Taker, Trade};
+use crate::service::market::binance::Binance;
+use crate::service::market::venue::flows::{TakerFlowStream, TradeParser};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::Value;
 use std::time::Duration;
@@ -12,7 +14,7 @@ const SPOT_HOST: &str = "stream.binance.com";
 const FUTURES_HOST: &str = "fstream.binance.com";
 
 /// The `{ASSET}USDT` market of `market`; `asset` is upper case letters and digits.
-pub(super) fn session(market: Market, asset: &str) -> Session {
+fn session(market: Market, asset: &str) -> Session {
     trade_socket(market, &format!("{}usdt", asset.to_lowercase()))
 }
 
@@ -36,7 +38,7 @@ pub(in crate::service) fn trade_socket(market: Market, pair: &str) -> Session {
 
 /// `{"e":"aggTrade","s":"BTCUSDT","p":"16578.5","q":"0.001","T":1672515782136,"m":true,…}`. `m` is
 /// whether the buyer was the market maker: then the taker sold.
-pub(super) fn parse(venue: Venue, text: &str) -> Vec<Trade> {
+fn parse(venue: Venue, text: &str) -> Vec<Trade> {
     parse_trade(venue, text).into_iter().collect()
 }
 
@@ -59,6 +61,12 @@ fn parse_trade(venue: Venue, text: &str) -> Option<Trade> {
         taker,
         time_ms,
     })
+}
+
+impl TakerFlowStream for Binance {
+    fn open(&self, market: Market, asset: &str) -> (Session, TradeParser) {
+        (session(market, asset), parse)
+    }
 }
 
 #[cfg(test)]

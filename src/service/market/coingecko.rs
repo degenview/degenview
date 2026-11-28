@@ -1,14 +1,19 @@
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace, Request};
+use super::venue::Venue;
+use super::venue::candles::CandleSource;
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
 use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use crate::model::market::samples;
 use crate::model::{DataSource, Kline, Timeframe};
-use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::http::Retry;
 use crate::service::net::url::encode_component;
-use crate::service::{MarketSource, ProviderError, SearchResult};
+use crate::service::{ProviderError, SearchResult};
 use serde_json::Value;
 use std::sync::Arc;
+use std::time::Duration;
 
 pub(in crate::service) const BASE_URL: &str = "https://api.coingecko.com/api/v3";
 
@@ -24,7 +29,7 @@ impl CoinGecko {
     }
 }
 
-impl MarketSource for CoinGecko {
+impl CandleSource for CoinGecko {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -49,21 +54,9 @@ impl MarketSource for CoinGecko {
             samples::spacing_ms(days),
         ))
     }
+}
 
-    fn fetch_klines_range(
-        &self,
-        _symbol: &str,
-        _timeframe: Timeframe,
-        _start_ms: i64,
-        _end_ms: i64,
-        _max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        Err(ProviderError::new(
-            DataSource::CoinGecko,
-            ErrorKind::NoTimeRange,
-        ))
-    }
-
+impl SymbolSearch for CoinGecko {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         let q = query.trim().to_lowercase();
         if q.is_empty() {
@@ -95,6 +88,30 @@ impl MarketSource for CoinGecko {
             );
         }
         Ok(results.into_iter().take(20).collect())
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::CoinGecko,
+    caching: Caching::Always(Duration::from_secs(120)),
+    pace: Some(Pace::CoinGecko),
+};
+
+impl Venue for CoinGecko {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
     }
 }
 
@@ -194,6 +211,7 @@ fn fold_prices(prices: &[(i64, f64)], target: Timeframe) -> Vec<Kline> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
 

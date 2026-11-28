@@ -21,11 +21,17 @@ use super::ports::context::MarketContext;
 use super::ports::credentials::Credentials;
 use super::ports::http::{Http, Request};
 use super::search_rank::normalize;
+use super::venue::Venue;
+use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::model::{DataSource, Kline, Listing, TimeUnit, Timeframe};
 use crate::service::market::error::{ErrorKind, Statuses};
 use crate::service::market::ports::http::Retry;
-use crate::service::{MarketSource, ProviderError, SearchResult};
+use crate::service::watchlist_quotes::provider::OandaQuotes;
+use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
@@ -37,6 +43,7 @@ pub struct Oanda {
     credentials: Arc<dyn Credentials>,
     /// The instrument list belongs to the account whose credentials downloaded it.
     pub(super) catalog: Catalog<Instrument>,
+    quotes: OandaQuotes,
 }
 
 impl Oanda {
@@ -50,6 +57,7 @@ impl Oanda {
                 "catalog_oanda_v2",
                 context,
             ),
+            quotes: OandaQuotes::default(),
         }
     }
 }
@@ -229,7 +237,7 @@ impl KlineEndpoint for Klines<'_> {
     }
 }
 
-impl MarketSource for Oanda {
+impl CandleSource for Oanda {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -245,7 +253,9 @@ impl MarketSource for Oanda {
             limit as usize,
         )
     }
+}
 
+impl CandleRange for Oanda {
     fn fetch_klines_range(
         &self,
         symbol: &str,
@@ -256,7 +266,9 @@ impl MarketSource for Oanda {
     ) -> Result<Vec<Kline>, ProviderError> {
         self.klines_range(&self.login()?, symbol, timeframe, start_ms, end_ms, max)
     }
+}
 
+impl SymbolSearch for Oanda {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         // Credentials first: with none saved, a cached list must not make search seem available.
         let login = self.login()?;
@@ -264,6 +276,34 @@ impl MarketSource for Oanda {
             self.catalog
                 .get_for(&login.account_id, || self.download_instruments(&login))
         })
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::Oanda,
+    caching: Caching::Never,
+    pace: None,
+};
+
+impl Venue for Oanda {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn candle_range(&self) -> Option<&dyn CandleRange> {
+        Some(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(&self.quotes)
     }
 }
 

@@ -1,0 +1,186 @@
+//! What each venue can do, written out: a venue that gains or loses a capability changes one of
+//! these lists, and that is a change to look at. Everything the app lists about its venues (the
+//! ones that stream, the lane of a request, how long candles are held) is read from the venues, so
+//! these are the lists the readers see.
+
+use super::Venue;
+use super::info::Caching;
+use crate::model::exchange::{Exchange, Market};
+use crate::model::{DataSource, Listing, Timeframe};
+use crate::service::market::error::ErrorKind;
+use crate::service::market::ports::fakes::Rig;
+use crate::service::market::ports::http::Pace;
+use crate::service::market::venues::Venues;
+use std::time::Duration;
+
+use DataSource::{
+    Alpaca, Binance, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate, Kalshi, Kraken,
+    Mexc, Oanda, Okx, Polymarket,
+};
+
+fn venues() -> Venues {
+    Venues::new(&Rig::new().context())
+}
+
+/// The sources whose venue has the capability, in the order the pickers list them.
+fn having(capability: impl Fn(&dyn Venue) -> bool) -> Vec<DataSource> {
+    venues()
+        .all()
+        .filter(|venue| capability(*venue))
+        .map(|venue| venue.info().id)
+        .collect()
+}
+
+#[test]
+fn every_source_has_the_venue_that_names_it() {
+    let venues = venues();
+    for source in DataSource::ALL {
+        assert_eq!(venues.venue(source).info().id, source);
+    }
+    assert_eq!(venues.all().count(), DataSource::ALL.len());
+}
+
+#[test]
+fn a_time_range_of_candles_is_asked_of_ten_venues() {
+    assert_eq!(
+        having(|venue| venue.candle_range().is_some()),
+        [
+            Binance,
+            Coinbase,
+            Okx,
+            Kraken,
+            Bybit,
+            Gate,
+            Mexc,
+            DexScreener,
+            Alpaca,
+            Oanda
+        ]
+    );
+}
+
+#[test]
+fn a_venue_without_a_time_range_says_so_once_where_it_is_asked() {
+    for source in [CoinGecko, Polymarket, Kalshi, CoinMarketCap] {
+        let error = crate::service::fetch_klines_range(source, "x", Timeframe::HOUR_1, 0, 1, 1)
+            .expect_err("no range");
+        assert_eq!(error.kind, ErrorKind::NoTimeRange, "{source:?}");
+    }
+}
+
+#[test]
+fn a_chart_takes_its_forming_candle_from_a_socket_on_six_venues_and_seven_listings() {
+    assert_eq!(
+        having(|venue| venue.candle_stream().is_some()),
+        [Binance, Okx, Kraken, Bybit, Gate, Mexc]
+    );
+    assert_eq!(
+        crate::service::candle_stream_listings().collect::<Vec<_>>(),
+        [
+            Listing::spot(Binance),
+            Listing::BINANCE_PERPETUAL,
+            Listing::spot(Okx),
+            Listing::spot(Kraken),
+            Listing::spot(Bybit),
+            Listing::spot(Gate),
+            Listing::spot(Mexc),
+        ]
+    );
+}
+
+#[test]
+fn watchlist_prices_come_from_a_ticker_socket_on_five_venues() {
+    assert_eq!(
+        having(|venue| venue.quote_stream().is_some()),
+        [Coinbase, Okx, Kraken, Bybit, Gate]
+    );
+}
+
+#[test]
+fn every_venue_has_prices_for_a_watchlist_but_coinmarketcap() {
+    assert_eq!(having(|venue| venue.quotes().is_none()), [CoinMarketCap]);
+}
+
+#[test]
+fn only_polymarket_ranks_its_busiest_markets() {
+    assert_eq!(having(|venue| venue.trending().is_some()), [Polymarket]);
+    assert!(crate::service::supports_trending(Polymarket));
+    assert!(!crate::service::supports_trending(Kalshi));
+    assert_eq!(crate::service::trending(Kalshi, 5).unwrap(), []);
+}
+
+#[test]
+fn gate_and_mexc_name_the_assets_they_list() {
+    assert_eq!(having(|venue| venue.asset_names().is_some()), [Gate, Mexc]);
+}
+
+#[test]
+fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
+    let paced: Vec<_> = venues()
+        .all()
+        .filter_map(|venue| Some((venue.info().id, venue.info().pace?)))
+        .collect();
+    assert_eq!(
+        paced,
+        [
+            (Kraken, Pace::Kraken),
+            (CoinGecko, Pace::CoinGecko),
+            (DexScreener, Pace::GeckoTerminal),
+        ]
+    );
+}
+
+#[test]
+fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
+    let held = |source: DataSource| venues().venue(source).info().caching;
+    let always = |seconds| Caching::Always(Duration::from_secs(seconds));
+    assert_eq!(held(CoinGecko), always(120));
+    assert_eq!(held(DexScreener), always(30));
+    for source in [Coinbase, Okx, Alpaca] {
+        assert_eq!(held(source), always(0), "{source:?}");
+    }
+    for source in [Binance, Bybit, Gate, Mexc] {
+        assert_eq!(held(source), Caching::WhenFolded, "{source:?}");
+    }
+    for source in [Kraken, Oanda, Polymarket, Kalshi, CoinMarketCap] {
+        assert_eq!(held(source), Caching::Never, "{source:?}");
+    }
+}
+
+#[test]
+fn an_exchange_with_public_sockets_is_a_venue_with_all_three() {
+    let flows = |venue: &dyn Venue| {
+        (
+            venue.depth().is_some(),
+            venue.liquidations().is_some(),
+            venue.taker_flow().is_some(),
+        )
+    };
+    let venues = venues();
+    for exchange in [Exchange::Binance, Exchange::Bybit] {
+        assert_eq!(Exchange::of(exchange.source()), Some(exchange));
+        assert_eq!(flows(venues.venue(exchange.source())), (true, true, true));
+    }
+    assert_eq!(having(|venue| venue.depth().is_some()), [Binance, Bybit]);
+    assert_eq!(
+        having(|venue| venue.liquidations().is_some()),
+        [Binance, Bybit]
+    );
+    assert_eq!(
+        having(|venue| venue.taker_flow().is_some()),
+        [Binance, Bybit]
+    );
+    assert_eq!(Exchange::of(Okx), None);
+}
+
+#[test]
+fn binance_serves_a_book_for_spot_and_for_its_perpetual() {
+    let venues = venues();
+    let depth = venues.venue(Binance).depth().expect("depth");
+    let spot = depth.book(Market::Spot);
+    let perpetual = depth.book(Market::Perpetual);
+    assert_ne!(
+        spot.sessions("BTCUSDT").book.url,
+        perpetual.sessions("BTCUSDT").book.url
+    );
+}

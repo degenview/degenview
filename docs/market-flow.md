@@ -113,18 +113,20 @@ To add an exchange (OKX, say), for the order book:
   of the two there (a diff stream with ids, or snapshot and deltas); otherwise reuse that `BookSync`.
 - A variant of `model::exchange::Exchange`, with its `name`.
 - `service/depth/<x>.rs`, a `DepthVenue` (session, tick size, `book_sync`, REST snapshot if needed,
-  parser), and its one line in `venue::for_exchange`.
+  parser), and its `DepthSource` on the exchange's venue (`Venue::depth`).
 - The `DataSource` that charts use for it, in `market_of` (`model/depth/market.rs`).
 
-The new variant is also an exhaustive `match` in `service/taker_flow/mod.rs`, and `Venue::ALL`
-(which sizes the taker flow table) lists every venue, so those two places need a decision even when
-the exchange has no taker flow; liquidations are one module per exchange in `service/liquidation/`
-and are not required. Nothing else shared is edited.
+The new variant says which `DataSource` it is (`Exchange::source`, `Exchange::of`), and `Venue::ALL`
+(which sizes the taker flow table) lists every market of it. Taker flow and liquidations are found
+through the exchange's venue (`Venue::taker_flow`, `Venue::liquidations`): a module per exchange in
+`service/taker_flow/` and `service/liquidation/`, implementing `TakerFlowStream` and
+`LiquidationStream` for the venue; an exchange without them is simply left out of those feeds.
+Nothing else shared is edited.
 
 | Layer | What it holds |
 | --- | --- |
 | `model/depth/` (pure) | `Price` (an exact `i64` of 1e-8, parsed from the exchange's decimal text, so no float keys), `Book`, `Tape` (the latest 300 trades; traded volume by price, the 2,000 prices nearest the market), `PullStack`, `group` (row sizes, private), `View` (row size, centre and `rows`, how many the panel has room for), `Ladder` (the rows) and `TapeView` (the trades) inside a `DepthSnapshot { link, tick, ladder, tape }`, `Event`. `Side::of_taker` and `Side::row_of` are the one statement of where a trade and a resting order fold. `DepthRecord` is the single door and the only owner of the `Book`: `apply(event, now)`, `link(up)`, `needs_snapshot()`, `snapshot(view, now) -> DepthSnapshot`, `revision()`. A `BookSync` per exchange protocol (`sync/binance.rs`, `sync/bybit.rs`) only judges each update (`Verdict`: replace, apply, stale, gap); the record acts on it. Which exchange a market is on is `model::exchange` |
-| `service/depth/` | `DepthFeed` (one `Stream` thread per market) only routes: tick size, then the socket, then events into the record. `new_record(market)` makes the record, with the venue's `BookSync` (`for_exchange(..).book_sync()`). What differs is behind the `DepthVenue` trait (`session`, `tick_size`, `book_sync`, `snapshot`, `parse`) in `binance.rs` and `bybit.rs`, picked by `venue::for_exchange`; `snapshot` is fetched only while the record `needs_snapshot()`, and a venue whose socket sends its own answers `DepthError::Unsupported` and is never asked; `DepthError` (`Http`, `Parse`, `UnknownSymbol`, `Unsupported`) is the look-ups' error; `levels.rs` is the book side shape both send |
+| `service/depth/` | `DepthFeed` (one `Stream` thread per market) only routes: tick size, then the socket, then events into the record. `new_record(market)` makes the record, with the venue's `BookSync` (`for_venue(..).book_sync()`). What differs is behind the `DepthVenue` trait (`session`, `tick_size`, `book_sync`, `snapshot`, `parse`) in `binance.rs` and `bybit.rs`, picked through `Venue::depth` by `venue::for_venue`; `snapshot` is fetched only while the record `needs_snapshot()`, and a venue whose socket sends its own answers `DepthError::Unsupported` and is never asked; `DepthError` (`Http`, `Parse`, `UnknownSymbol`, `Unsupported`) is the look-ups' error; `levels.rs` is the book side shape both send |
 | `host/depth/` | `DepthHost::watch(ctx, market, view) -> Arc<DepthSnapshot>`: lifetimes and caching only, on `host::lease_map`; it knows no sync rules (the record comes from `new_record`) |
 | `ui/market_flow/book/` | Draws a `DepthSnapshot` (`ladder.rs`, `tape.rs`, `toolbar.rs`; the viewer's choices in `state.rs`). It never sees a `Book`, a socket or an exchange beyond its name |
 

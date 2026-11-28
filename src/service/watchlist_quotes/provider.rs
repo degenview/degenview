@@ -2,34 +2,29 @@
 //! wraps each exchange's endpoint; tests substitute a recorder. Parsers are pure so the
 //! response shapes are covered without a network.
 
-use super::engine::Outcome;
 use crate::lock::lock;
 use crate::model::exchange::Market;
 use crate::model::market::binance::split_market;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
-use crate::service::ProviderError;
 use crate::service::market::error::{Asked, ErrorKind, Scope, Statuses};
+use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::{alpaca, binance, bybit, coinbase, gateio, kraken, mexc, oanda, okx};
+use crate::service::market::{
+    alpaca::Alpaca, binance::Binance, bybit::Bybit, coinbase::Coinbase, coingecko::CoinGecko,
+    dexscreener::DexScreener, gateio::Gate, kalshi::Kalshi, kraken::Kraken, mexc::Mexc, okx::Okx,
+    polymarket::Polymarket,
+};
 use crate::service::net::url::encode_component;
+use crate::service::{ProviderError, for_source};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// One market to price. `symbol` is the id the provider's quote call takes.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct QuoteRequest {
-    pub symbol: String,
-    /// The network of a DEX pair; other sources leave it `None`.
-    pub chain: Option<String>,
-}
-
-/// Quotes keyed by `QuoteRequest::symbol`; a symbol the provider did not answer is omitted.
-/// An adapter that makes several requests reports the ones that failed in the `Outcome`
-/// and keeps the rest; `Err` is for a call that failed as a whole.
+/// What the engine asks for prices of: a source's markets in one round, answered by `Outcome`.
 pub trait QuoteProvider: Send + Sync {
     /// `requests` are all of `listing`'s markets.
     fn quotes(&self, listing: Listing, requests: &[QuoteRequest])
@@ -39,45 +34,10 @@ pub trait QuoteProvider: Send + Sync {
     fn resolve_chain(&self, address: &str) -> Option<String>;
 }
 
-/// The most symbols one request carries, per listing.
-pub fn chunk_size(listing: Listing) -> usize {
-    match listing.source {
-        // Without a batch size one call answers every market of the listing.
-        DataSource::Binance => binance::endpoints(listing.market)
-            .ticker_batch
-            .unwrap_or(usize::MAX),
-        DataSource::Alpaca => 200,
-        DataSource::CoinGecko => 250,
-        DataSource::Coinbase => 20,
-        // One call answers every spot market, so a round is one request however many rows.
-        DataSource::Okx => 2_000,
-        DataSource::Kraken => 100,
-        // One call answers every spot market, so a round is one request however many rows.
-        DataSource::Bybit => 2_000,
-        DataSource::Gate => 2_500,
-        DataSource::Mexc => 2_500,
-        DataSource::DexScreener => 30,
-        _ => 100,
-    }
-}
-
 // MARK: Live provider
 
-pub struct LiveProvider {
-    /// Oanda's pricing answer carries no 24h figure; one hourly candle per instrument supplies it.
-    oanda_day_ago: Arc<Mutex<DayAgoReferences>>,
-    /// Set while a background refresh of those prices runs, so rounds do not stack them.
-    oanda_refreshing: Arc<AtomicBool>,
-}
-
-impl Default for LiveProvider {
-    fn default() -> Self {
-        Self {
-            oanda_day_ago: Arc::default(),
-            oanda_refreshing: Arc::new(AtomicBool::new(false)),
-        }
-    }
-}
+/// The prices the app's venues give.
+pub struct LiveProvider;
 
 const COINBASE_URL: &str = "https://api.exchange.coinbase.com";
 const OKX_URL: &str = "https://www.okx.com/api/v5";
@@ -96,22 +56,9 @@ impl QuoteProvider for LiveProvider {
         if requests.is_empty() {
             return Ok(Outcome::default());
         }
-        let source = listing.source;
-        match source {
-            DataSource::Binance => binance_quotes(listing.market, requests),
-            DataSource::Coinbase => Ok(coinbase(requests)),
-            DataSource::Okx => okx(requests).map(Outcome::from_quotes),
-            DataSource::Kraken => kraken(requests).map(Outcome::from_quotes),
-            DataSource::Bybit => bybit(requests).map(Outcome::from_quotes),
-            DataSource::Gate => gateio(requests).map(Outcome::from_quotes),
-            DataSource::Mexc => mexc(requests).map(Outcome::from_quotes),
-            DataSource::CoinGecko => coingecko(requests).map(Outcome::from_quotes),
-            DataSource::DexScreener => Ok(dexscreener(requests)),
-            DataSource::Alpaca => alpaca(requests).map(Outcome::from_quotes),
-            DataSource::Oanda => oanda(requests, &self.oanda_day_ago, &self.oanda_refreshing)
-                .map(Outcome::from_quotes),
-            DataSource::Polymarket | DataSource::Kalshi => Ok(prediction(source, requests)),
-            DataSource::CoinMarketCap => Ok(Outcome::default()),
+        match for_source(listing.source).quotes() {
+            Some(venue) => venue.fetch_quotes(listing.market, requests),
+            None => Ok(Outcome::default()),
         }
     }
 
@@ -123,6 +70,161 @@ impl QuoteProvider for LiveProvider {
         )
         .ok()?;
         parse_chain(&body, address)
+    }
+}
+
+/// One request carries this many markets where the venue sets no limit of its own.
+const DEFAULT_BATCH: usize = 100;
+/// How many DEX pools one request prices.
+const DEX_BATCH: usize = 30;
+
+// The venues' quote capability, delegating to the adapters below.
+
+impl QuoteSource for Binance {
+    fn batch_size(&self, market: Market) -> usize {
+        // Without a batch size one call answers every market of the listing.
+        binance::endpoints(market)
+            .ticker_batch
+            .unwrap_or(usize::MAX)
+    }
+
+    fn fetch_quotes(
+        &self,
+        market: Market,
+        requests: &[QuoteRequest],
+    ) -> Result<Outcome, ProviderError> {
+        binance_quotes(market, requests)
+    }
+}
+
+impl QuoteSource for Coinbase {
+    fn batch_size(&self, _: Market) -> usize {
+        20
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        Ok(coinbase(requests))
+    }
+}
+
+impl QuoteSource for Okx {
+    fn batch_size(&self, _: Market) -> usize {
+        // One call answers every spot market, so a round is one request however many rows.
+        2_000
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        okx(requests).map(Outcome::from_quotes)
+    }
+}
+
+impl QuoteSource for Kraken {
+    fn batch_size(&self, _: Market) -> usize {
+        DEFAULT_BATCH
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        kraken(requests).map(Outcome::from_quotes)
+    }
+}
+
+impl QuoteSource for Bybit {
+    fn batch_size(&self, _: Market) -> usize {
+        // One call answers every spot market, so a round is one request however many rows.
+        2_000
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        bybit(requests).map(Outcome::from_quotes)
+    }
+}
+
+impl QuoteSource for Gate {
+    fn batch_size(&self, _: Market) -> usize {
+        2_500
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        gateio(requests).map(Outcome::from_quotes)
+    }
+}
+
+impl QuoteSource for Mexc {
+    fn batch_size(&self, _: Market) -> usize {
+        2_500
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        mexc(requests).map(Outcome::from_quotes)
+    }
+}
+
+impl QuoteSource for CoinGecko {
+    fn batch_size(&self, _: Market) -> usize {
+        250
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        coingecko(requests).map(Outcome::from_quotes)
+    }
+}
+
+impl QuoteSource for DexScreener {
+    fn batch_size(&self, _: Market) -> usize {
+        DEX_BATCH
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        Ok(dexscreener(requests))
+    }
+}
+
+impl QuoteSource for Alpaca {
+    fn batch_size(&self, _: Market) -> usize {
+        200
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        alpaca(requests).map(Outcome::from_quotes)
+    }
+}
+
+impl QuoteSource for Polymarket {
+    fn batch_size(&self, _: Market) -> usize {
+        DEFAULT_BATCH
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        Ok(prediction(DataSource::Polymarket, requests))
+    }
+}
+
+impl QuoteSource for Kalshi {
+    fn batch_size(&self, _: Market) -> usize {
+        DEFAULT_BATCH
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        Ok(prediction(DataSource::Kalshi, requests))
+    }
+}
+
+/// Oanda's quotes: the prices a day ago they are measured against are kept between rounds.
+#[derive(Default)]
+pub(in crate::service) struct OandaQuotes {
+    /// Oanda's pricing answer carries no 24h figure; one hourly candle per instrument supplies it.
+    day_ago: Arc<Mutex<DayAgoReferences>>,
+    /// Set while a background refresh of those prices runs, so rounds do not stack them.
+    refreshing: Arc<AtomicBool>,
+}
+
+impl QuoteSource for OandaQuotes {
+    fn batch_size(&self, _: Market) -> usize {
+        DEFAULT_BATCH
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        oanda(requests, &self.day_ago, &self.refreshing).map(Outcome::from_quotes)
     }
 }
 
@@ -406,7 +508,7 @@ fn dexscreener(requests: &[QuoteRequest]) -> Outcome {
     let mut outcome = Outcome::default();
     let mut limited = false;
     for (chain, pairs) in by_chain {
-        for page in pairs.chunks(chunk_size(DataSource::DexScreener.into())) {
+        for page in pairs.chunks(DEX_BATCH) {
             let names: Vec<String> = page.iter().map(|request| request.symbol.clone()).collect();
             if limited {
                 outcome.failed.push((
@@ -1958,9 +2060,36 @@ mod tests {
     }
 
     #[test]
-    fn chunk_sizes_respect_each_providers_limit() {
-        assert_eq!(chunk_size(DataSource::Coinbase.into()), 20);
-        assert_eq!(chunk_size(DataSource::DexScreener.into()), 30);
-        assert_eq!(chunk_size(DataSource::CoinGecko.into()), 250);
+    fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
+        let batch = |source: DataSource, market: Market| {
+            for_source(source)
+                .quotes()
+                .map(|quotes| quotes.batch_size(market))
+        };
+        let expected = [
+            (DataSource::Binance, Some(100)),
+            (DataSource::Coinbase, Some(20)),
+            (DataSource::Okx, Some(2_000)),
+            (DataSource::Kraken, Some(100)),
+            (DataSource::Bybit, Some(2_000)),
+            (DataSource::Gate, Some(2_500)),
+            (DataSource::Mexc, Some(2_500)),
+            (DataSource::CoinGecko, Some(250)),
+            (DataSource::DexScreener, Some(30)),
+            (DataSource::Alpaca, Some(200)),
+            (DataSource::Oanda, Some(100)),
+            (DataSource::Polymarket, Some(100)),
+            (DataSource::Kalshi, Some(100)),
+            (DataSource::CoinMarketCap, None),
+        ];
+        assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
+        for (source, size) in expected {
+            assert_eq!(batch(source, Market::Spot), size, "{source:?}");
+        }
+        // The futures API ignores a list: one call answers every market.
+        assert_eq!(
+            batch(DataSource::Binance, Market::Perpetual),
+            Some(usize::MAX)
+        );
     }
 }

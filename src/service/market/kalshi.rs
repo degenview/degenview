@@ -1,12 +1,17 @@
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Request};
+use super::venue::Venue;
+use super::venue::candles::CandleSource;
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
 use crate::model::market::line;
 use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::market::error::ErrorKind;
 use crate::service::{
-    EventInfo, EventStats, MarketSource, ProviderError, SearchResult, downsample,
-    replace_last_price, whole_dollars,
+    EventInfo, EventStats, ProviderError, SearchResult, downsample, replace_last_price,
+    whole_dollars,
 };
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
@@ -176,7 +181,7 @@ fn rank_series(series: &[Series], query: &str, limit: usize) -> Vec<Series> {
         .collect()
 }
 
-impl MarketSource for Kalshi {
+impl CandleSource for Kalshi {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -241,21 +246,9 @@ impl MarketSource for Kalshi {
             None => thinned,
         })
     }
+}
 
-    fn fetch_klines_range(
-        &self,
-        _symbol: &str,
-        _timeframe: Timeframe,
-        _start_ms: i64,
-        _end_ms: i64,
-        _max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        Err(ProviderError::new(
-            DataSource::Kalshi,
-            ErrorKind::NoTimeRange,
-        ))
-    }
-
+impl SymbolSearch for Kalshi {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         let q = query.trim().to_owned();
         if q.is_empty() {
@@ -328,6 +321,30 @@ impl MarketSource for Kalshi {
             }
         }
         Ok(results)
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::Kalshi,
+    caching: Caching::Never,
+    pace: None,
+};
+
+impl Venue for Kalshi {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
     }
 }
 

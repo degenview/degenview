@@ -8,8 +8,10 @@ use super::venue::{DepthVenue, Sessions};
 use crate::model::depth::{
     BookEvent, BookSync, Delta, Event, Levels, Price, Snapshot, SnapshotAndDeltas, Trade,
 };
+use crate::model::exchange::Market;
 use crate::model::taker_flow::Taker;
 use crate::service::market::bybit::KEEPALIVE;
+use crate::service::market::venue::flows::DepthSource;
 use crate::service::net::http::{self, Retry};
 use crate::service::net::ws::Session;
 use serde_json::{Value, json};
@@ -19,7 +21,7 @@ const HOST: &str = "stream.bybit.com";
 const REST: &str = "https://api.bybit.com/v5/market";
 const BOOK_LEVELS: u32 = 200;
 
-pub(super) struct Bybit;
+struct Bybit;
 
 impl DepthVenue for Bybit {
     fn sessions(&self, symbol: &str) -> Sessions {
@@ -144,6 +146,13 @@ fn parse_trade(row: &Value) -> Option<Trade> {
         size,
         taker,
     })
+}
+
+impl DepthSource for crate::service::market::bybit::Bybit {
+    fn book(&self, _: Market) -> Box<dyn DepthVenue> {
+        // No chart is a Bybit perpetual.
+        Box::new(Bybit)
+    }
 }
 
 #[cfg(test)]

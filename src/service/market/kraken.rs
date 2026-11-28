@@ -11,11 +11,17 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace, Request};
 use super::search_rank::normalize;
+use super::venue::Venue;
+use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
+use super::venue::streams::{CandleStream, QuoteStream};
 use crate::model::market::bucket::{FoldPlan, bucket_start_ms, next_bucket_start_ms};
 use crate::model::market::natives::KRAKEN_BARS;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use crate::service::market::error::{Asked, ErrorKind};
-use crate::service::{MarketSource, ProviderError, SearchResult};
+use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
@@ -53,7 +59,7 @@ pub(crate) fn pair(symbol: &str) -> String {
     InstrumentId::new(DataSource::Kraken, symbol).canonical_symbol()
 }
 
-impl MarketSource for Kraken {
+impl CandleSource for Kraken {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -65,7 +71,9 @@ impl MarketSource for Kraken {
         let candles = self.fetch_ohlc(symbol, plan.base(), Some(requested))?;
         Ok(plan.shape(newest(candles, requested), requested, limit as usize))
     }
+}
 
+impl CandleRange for Kraken {
     fn fetch_klines_range(
         &self,
         symbol: &str,
@@ -78,9 +86,47 @@ impl MarketSource for Kraken {
         let rows = self.fetch_ohlc(symbol, plan.base(), None)?;
         Ok(window(plan, rows, start_ms, end_ms, max))
     }
+}
 
+impl SymbolSearch for Kraken {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         search_pairs(query, || self.catalog.get(|| self.download_pairs()))
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::Kraken,
+    caching: Caching::Never,
+    pace: Some(Pace::Kraken),
+};
+
+impl Venue for Kraken {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn candle_range(&self) -> Option<&dyn CandleRange> {
+        Some(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+
+    fn candle_stream(&self) -> Option<&dyn CandleStream> {
+        Some(self)
+    }
+
+    fn quote_stream(&self) -> Option<&dyn QuoteStream> {
+        Some(self)
     }
 }
 

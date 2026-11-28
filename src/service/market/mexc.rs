@@ -12,10 +12,16 @@ use super::paging::Paging;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Request};
+use super::venue::Venue;
+use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::{NamedAssets, SymbolSearch};
+use super::venue::streams::CandleStream;
 use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use crate::service::market::error::{Asked, ErrorKind, Statuses};
-use crate::service::{MarketSource, ProviderError, SearchResult};
+use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
@@ -116,7 +122,7 @@ impl KlineEndpoint for Mexc {
     }
 }
 
-impl MarketSource for Mexc {
+impl CandleSource for Mexc {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -125,7 +131,9 @@ impl MarketSource for Mexc {
     ) -> Result<Vec<Kline>, ProviderError> {
         kline_endpoint::latest(self, self.clock.now_ms(), symbol, timeframe, limit as usize)
     }
+}
 
+impl CandleRange for Mexc {
     fn fetch_klines_range(
         &self,
         symbol: &str,
@@ -136,13 +144,53 @@ impl MarketSource for Mexc {
     ) -> Result<Vec<Kline>, ProviderError> {
         kline_endpoint::range(self, symbol, timeframe, start_ms, end_ms, max)
     }
+}
 
-    fn asset_names(&self) -> Vec<(String, String)> {
-        search::asset_names(|| self.catalog.get(|| self.download_pairs()))
-    }
-
+impl SymbolSearch for Mexc {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_pairs()))
+    }
+}
+
+impl NamedAssets for Mexc {
+    fn fetch_asset_names(&self) -> Vec<(String, String)> {
+        search::asset_names(|| self.catalog.get(|| self.download_pairs()))
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::Mexc,
+    caching: Caching::WhenFolded,
+    pace: None,
+};
+
+impl Venue for Mexc {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn candle_range(&self) -> Option<&dyn CandleRange> {
+        Some(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+
+    fn candle_stream(&self) -> Option<&dyn CandleStream> {
+        Some(self)
+    }
+
+    fn asset_names(&self) -> Option<&dyn NamedAssets> {
+        Some(self)
     }
 }
 
@@ -607,7 +655,7 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTCUSDT");
         assert_eq!(
-            venue(&rig).asset_names(),
+            venue(&rig).fetch_asset_names(),
             [("BTC".to_owned(), "Bitcoin".to_owned())]
         );
         assert_eq!(rig.http.urls().len(), 1);

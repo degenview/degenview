@@ -4,7 +4,10 @@
 
 1. `model::market::source::DataSource` metadata: display name, watchlist slug, prediction-market flag,
    volume support, line/candle mode.
-2. Implement `service::MarketSource` on a value built with its ports: `new(&MarketContext)` keeps
+2. Implement the venue's capabilities (`service::market::venue`: `CandleSource` and `SymbolSearch`
+   always; `CandleRange`, `QuoteSource`, `CandleStream`, `QuoteStream`, `Trending`, `NamedAssets` and
+   the exchange sockets `DepthSource`, `LiquidationStream`, `TakerFlowStream` only where the venue
+   has them) on a value built with its ports: `new(&MarketContext)` keeps
    the ones it uses (`Http` for every request, `Clock` for the time it plans by, `Credentials` for
    a key, `CacheStore` for a `Catalog`'s lookups; `service::market::ports`) and nothing under
    `service::market` names a global (`service::net::http`, `ureq`, `crate::clock`, `SystemTime`,
@@ -15,13 +18,13 @@
    `.max_body_bytes(..)`, `.paced(Pace::..)` (a host's own schedule) or `.statuses(..)` (what its
    HTTP statuses mean, below), sent through
    `http.fetch(venue, &request)`, which turns a failure into the venue's `ProviderError`. State a
-   venue keeps (a catalog, a response cache) is a field, so each test has its own. `search_tickers`
-   if supported; a parser for a new kline shape.
+   venue keeps (a catalog, a response cache) is a field, so each test has its own. A parser for a
+   new kline shape.
    Declare its candle lengths in `model::market::natives` and plan every request through
    `DataSource::plan` (see Timeframes), so `serves` and the fetch agree. A REST venue whose kline
    request answers a fixed number of rows older than a cursor (OKX, Bybit, MEXC, Gate.io, Oanda)
    implements `service::market::kline_endpoint::KlineEndpoint` and calls `latest` and `range`
-   from its `fetch_klines` and `fetch_klines_range`: it declares its `Paging`, how it names a
+   from its `fetch_klines` and `fetch_klines_range` (`CandleRange`): it declares its `Paging`, how it names a
    market, how one page is asked for (`before` `None` is the newest, `Some(ms)` the candles opening
    before it) and, if its history is limited, `reach`. The plan, the cap before the fold, the
    pages and the shape of the answer are written once there.
@@ -50,9 +53,18 @@
    picks the table of each quote request). A service
    that answers in a venue's place (GeckoTerminal draws DEXScreener pools' candles) is named by
    `ProviderError::through`, so the message blames the one that failed.
-3. Add the venue to `service::market::venues::Venues` (its field and its arm of `source`), which
-   `service::for_source` answers from. `supports_trending`/`trending` only if it can rank active
-   markets (Kalshi cannot).
+3. Implement `service::market::venue::Venue` for it: a `static INFO: VenueInfo` (its id, which of
+   its candle series the cache holds (`Caching`), and the `Pace` of its host if the host keeps a
+   schedule) and one accessor per capability it has. A capability it lacks stays `None`: nothing
+   else lists it. Then add the venue to `service::market::venues::Venues` (its field and its arm of
+   `venue`), which `service::for_source` answers from. What the app lists about its venues is read
+   from the venues, never written beside them: the sources that stream candles
+   (`service::candle_stream_listings`) or prices (`quote_stream`), `supports_trending`, how many
+   markets a quote request carries (`QuoteSource::batch_size`), how long candles are cached
+   (`cache::policy`), which lane a request runs on (`work_queue`) and which sources a chart asks
+   for less often (`service::is_paced`). `service::fetch_klines_range` answers
+   `ErrorKind::NoTimeRange` for a venue with no `candle_range`. `service::market::venue::tests`
+   writes each capability's venues out: add the new venue to the lists it belongs in.
    Test it offline with `ports::fakes::Rig`: record the bodies (`rig.http.on(url fragment, body)`,
    `.fail(fragment, error)`), build the venue from `rig.context()` and assert the exact URLs, headers
    and retry policy it asked (`rig.http.sent()`), the candles it made and the kind of each failure;
@@ -61,7 +73,7 @@
    `fx_rates` is no venue and keeps its own transport and retry schedule.
 4. Add to the symbol picker (`ui::chart::symbol_picker`, Predictions tab) via `is_prediction_market()`, not provider matching.
    Pass the provider's asset names with `SearchResult::named` when its search lists them, return
-   them from `MarketSource::asset_names` when they describe assets other venues leave unnamed, and decide
+   them from `NamedAssets::fetch_asset_names` when they describe assets other venues leave unnamed, and decide
    in `service::market::names::Directory` what describes its markets otherwise
    ([Asset names](../symbol-picker.md#asset-names)).
 5. `SourceLogo` under `assets/source_logos/`, the `ui::kit::source_logo::source` arm, attribution in
@@ -151,8 +163,8 @@ watchlists.
   where a request stopped, to drop the partial first bucket. A grid that leaves candles out asks the
   provider for more (`Grid::fetch_slack`, three times as many on the session grid): the newest `n`
   base candles can be all pre or post market.
-- **Every source serves any timeframe, or says it cannot.** `MarketSource::fetch_klines` and
-  `fetch_klines_range` take a `Timeframe` (never a token string) and answer
+- **Every source serves any timeframe, or says it cannot.** `CandleSource::fetch_klines` and
+  `CandleRange::fetch_klines_range` take a `Timeframe` (never a token string) and answer
   `ErrorKind::Unsupported { timeframe }` (`ProviderError::unsupported(venue, timeframe)`), "Polymarket
   has no 1m history" (`is_unsupported_interval()`; decide on the kind, never the text). The timeframe picker offers the
   presets and any timeframe typed or pinned (`1m`, `22m`, `3h`, `2D`, `2W`, `6M`), and warns before a
@@ -298,7 +310,7 @@ watchlists.
   disabled in tests.
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
-- One `service::market::live::LiveFeed` per workspace and streamed source (`DataSource::CANDLE_STREAMS`;
+- One `service::market::live::LiveFeed` per workspace and streamed source (the venues with a `CandleStream`;
   each protocol is a module under `live/` that builds a `net::ws::Session` and parses its messages): updates the forming candle, reconnects with backoff. MEXC is the sixth: its spot socket speaks Protocol Buffers only (the JSON topics are refused), read by `service::net::protobuf` (a field iterator, no dependency; `ws::Frame::Binary` carries the frames), with `spot@public.kline.v3.api.pb@<SYMBOL>@Min1` topics, at most 30 per connection (so `LiveFeed` runs one connection per 30 markets), one topic per subscribe request and `{"method":"PING"}` as keepalive. Gate.io is the fifth (`spot.candlesticks` and `spot.tickers` on `wss://api.gateio.ws/ws/v4/`: one subscribe request per market, since a request that names a market it does not know is refused whole; protocol pings keep it alive). Bybit is the fourth (`kline.<interval>.<SYMBOL>` on `wss://stream.bybit.com/v5/public/spot`: one subscribe request per topic, because a request takes at most 10 and one unknown symbol refuses all of it; `{"op":"ping"}` keepalive, whose answer `ws::Keepalive::Text` recognises by its start). Kraken is the third (websocket v2 `ohlc` with `snapshot:false`, one subscribe naming every market, kept alive by the server's one-a-second `heartbeat` and protocol pings; its `ticker` channel carries the rolling 24h `change`, which gives the price a day ago). OKX is the second stream (`candle<bar>` channels on `wss://ws.okx.com/ws/v5/business`, one subscribe message naming every market, kept alive with the text `ping`/`pong` through `ws::Keepalive::Text`; its `public` endpoint refuses candles). Binance's streams
   the *base* candle the timeframe is served from (`DataSource::Binance.plan(timeframe).base()`:
   `@kline_1m` for a 22-minute chart, `@kline_1M` for `3M` and `1Y`; none for a timeframe Binance cannot
@@ -335,7 +347,7 @@ watchlists.
   fetched whole.
 - `service::cache::fetch`: a failed tail refresh falls back to the whole fetch, except a rate limit,
   which is returned.
-- Visible watchlists share one ticker socket per source in `DataSource::QUOTE_STREAMS` (Coinbase: last
+- Visible watchlists share one ticker socket per source whose venue has a `QuoteStream` (Coinbase: last
   trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. `watchlist_quotes::quote_stream` holds one
   module per protocol; the engine keeps per-source products, and REST fills a product the socket has
   not answered. A new socket is a `Session` plus a parser, never another copy of the connect/read/backoff loop.

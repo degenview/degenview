@@ -408,11 +408,10 @@ impl Chart {
 
     /// How often the source is asked for candles while it answers.
     fn refresh_cadence(&self) -> Duration {
-        match self.source {
-            DataSource::CoinGecko | DataSource::DexScreener | DataSource::Kraken => {
-                SLOW_REFRESH_INTERVAL
-            }
-            _ => REFRESH_INTERVAL,
+        if service::is_paced(self.source) {
+            SLOW_REFRESH_INTERVAL
+        } else {
+            REFRESH_INTERVAL
         }
     }
 

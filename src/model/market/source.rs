@@ -112,31 +112,6 @@ impl DataSource {
         }
     }
 
-    /// The sources whose forming candle a chart takes from a socket instead of waiting for the
-    /// next refresh.
-    pub const CANDLE_STREAMS: [DataSource; 6] = [
-        DataSource::Binance,
-        DataSource::Okx,
-        DataSource::Kraken,
-        DataSource::Bybit,
-        DataSource::Gate,
-        DataSource::Mexc,
-    ];
-
-    /// The sources whose watchlist prices come from a shared ticker socket, REST filling in.
-    pub const QUOTE_STREAMS: [DataSource; 5] = [
-        DataSource::Coinbase,
-        DataSource::Okx,
-        DataSource::Kraken,
-        DataSource::Bybit,
-        DataSource::Gate,
-    ];
-
-    /// Whether watchlist prices of this source come from a ticker socket.
-    pub fn streams_quotes(self) -> bool {
-        Self::QUOTE_STREAMS.contains(&self)
-    }
-
     /// Whether this source quotes probabilities in 0…1, charted as lines.
     pub fn is_prediction_market(self) -> bool {
         matches!(self, Self::Polymarket | Self::Kalshi)

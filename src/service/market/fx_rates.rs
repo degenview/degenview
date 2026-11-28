@@ -352,7 +352,10 @@ fn system_now_ms() -> i64 {
 
 fn binance_btc_spot() -> Option<f64> {
     let source = crate::service::for_source(crate::model::DataSource::Binance);
-    let bars = source.fetch_klines("BTCUSDT", Timeframe::HOUR_1, 1).ok()?;
+    let bars = source
+        .candles()
+        .fetch_klines("BTCUSDT", Timeframe::HOUR_1, 1)
+        .ok()?;
     bars.last().map(|bar| bar.close)
 }
 

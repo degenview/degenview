@@ -5,11 +5,13 @@
 //! alive with `{"method":"PING"}`.
 
 use crate::model::market::bucket::next_bucket_start_ms;
-use crate::model::{Kline, Timeframe};
-use crate::service::market::mexc::{socket_interval, symbol_id};
+use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::service::market::mexc::{Mexc, socket_interval, symbol_id};
+use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::protobuf::field;
 use crate::service::net::ws::{Frame, Keepalive, Session};
 use serde_json::json;
+use std::sync::Arc;
 use std::time::Duration;
 
 const HOST: &str = "wbs-api.mexc.com";
@@ -31,7 +33,7 @@ const KLINE_LOW: u32 = 6;
 const KLINE_VOLUME: u32 = 7;
 
 /// The connections for `symbols`; `None` when MEXC has no interval of `base`.
-pub(super) fn sessions(symbols: &[String], base: Timeframe) -> Option<Vec<Session>> {
+fn sessions(symbols: &[String], base: Timeframe) -> Option<Vec<Session>> {
     let interval = socket_interval(base)?;
     let topics: Vec<String> = symbols
         .iter()
@@ -62,7 +64,7 @@ pub(super) fn sessions(symbols: &[String], base: Timeframe) -> Option<Vec<Sessio
 /// A binary push: the wrapper holds the channel (field 1), the symbol (3) and, for a kline, the
 /// body (308) with the window start in seconds (2), the prices as strings (open 3, close 4, high 5,
 /// low 6) and the volume in the base asset (7). Subscription answers are text and carry no candle.
-pub(super) fn parse_kline(frame: Frame<'_>, base: Timeframe) -> Option<(String, Kline)> {
+fn parse_kline(frame: Frame<'_>, base: Timeframe) -> Option<(String, Kline)> {
     let Frame::Binary(message) = frame else {
         return None;
     };
@@ -86,6 +88,21 @@ pub(super) fn parse_kline(frame: Frame<'_>, base: Timeframe) -> Option<(String, 
             volume: price(KLINE_VOLUME)?,
         },
     ))
+}
+
+const LISTINGS: [Listing; 1] = [Listing::spot(DataSource::Mexc)];
+
+impl CandleStream for Mexc {
+    fn listings(&self) -> &'static [Listing] {
+        &LISTINGS
+    }
+
+    fn open(&self, _: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+        Some(CandleSockets {
+            sessions: sessions(symbols, base)?,
+            parse: Arc::new(move |frame| parse_kline(frame, base)),
+        })
+    }
 }
 
 #[cfg(test)]

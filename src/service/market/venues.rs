@@ -15,8 +15,8 @@ use super::oanda::Oanda;
 use super::okx::Okx;
 use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
+use super::venue::Venue;
 use crate::model::DataSource;
-use crate::service::MarketSource;
 
 pub struct Venues {
     pub alpaca: Alpaca,
@@ -57,9 +57,14 @@ impl Venues {
         }
     }
 
-    /// The venue that serves `source`.
-    pub fn source(&self, source: DataSource) -> &dyn MarketSource {
-        match source {
+    /// Every venue, in the order the pickers list them.
+    pub fn all(&self) -> impl Iterator<Item = &dyn Venue> {
+        DataSource::ALL.into_iter().map(|id| self.venue(id))
+    }
+
+    /// The venue behind `id`: the one place that maps an id to its venue.
+    pub fn venue(&self, id: DataSource) -> &dyn Venue {
+        match id {
             DataSource::Alpaca => &self.alpaca,
             DataSource::Binance => &self.binance,
             DataSource::Bybit => &self.bybit,

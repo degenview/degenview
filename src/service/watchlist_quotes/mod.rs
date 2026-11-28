@@ -8,24 +8,22 @@
 
 mod book;
 mod engine;
-mod provider;
+pub(in crate::service) mod provider;
 mod quote_stream;
 
 use crate::lock::lock;
 pub use book::WatchlistQuoteBook;
 pub use engine::Config;
-#[cfg(test)]
-pub use engine::Outcome;
 pub use provider::QuoteProvider;
-#[cfg(test)]
-pub use provider::QuoteRequest;
 
 use crate::clock::now_ms;
 use crate::model::alert::AlertProviderHealth;
 use crate::model::{DataSource, InstrumentId};
+use crate::service::market::venue::streams::{QuoteStream, StreamTick};
+use crate::service::venues;
 use engine::Engine;
 use provider::LiveProvider;
-use quote_stream::{QuoteSocket, StreamTick};
+use quote_stream::QuoteSocket;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -50,12 +48,7 @@ impl WatchlistQuoteCoordinator {
     /// Starts the background loop. `repaint` is called (from that thread) whenever a
     /// quote changed.
     pub fn new(book: WatchlistQuoteBook, repaint: Arc<dyn Fn() + Send + Sync>) -> Self {
-        Self::with_provider(
-            book,
-            repaint,
-            Arc::new(LiveProvider::default()),
-            Config::default(),
-        )
+        Self::with_provider(book, repaint, Arc::new(LiveProvider), Config::default())
     }
 
     pub fn with_provider(
@@ -119,6 +112,9 @@ fn run(
 ) {
     let (sender, receiver): (_, Receiver<StreamTick>) = mpsc::channel();
     let mut sockets: HashMap<DataSource, QuoteSocket> = HashMap::new();
+    let streamed: Vec<(DataSource, &dyn QuoteStream)> = venues()
+        .filter_map(|venue| Some((venue.info().id, venue.quote_stream()?)))
+        .collect();
     let mut last_round = i64::MIN / 2;
     let mut seen_revision = book.revision();
 
@@ -129,7 +125,10 @@ fn run(
             let mut guard = lock(engine);
             guard.expire_leases(now);
             (
-                DataSource::QUOTE_STREAMS.map(|source| (source, guard.stream_products(source))),
+                streamed
+                    .iter()
+                    .map(|&(source, stream)| (source, stream, guard.stream_products(source)))
+                    .collect::<Vec<_>>(),
                 guard.poll_interval_ms(),
                 guard.has_subscriptions(),
                 guard.lease_aging(now),
@@ -141,15 +140,16 @@ fn run(
         }
 
         // One socket per streamed source, for every product any visible sidebar shows of it.
-        for (source, products) in streams {
+        for (source, stream, products) in streams {
             if sockets.get(&source).map(QuoteSocket::products) == Some(products.as_slice()) {
                 continue;
             }
             sockets.remove(&source);
-            if !products.is_empty()
-                && let Some(socket) = QuoteSocket::connect(source, products, sender.clone())
-            {
-                sockets.insert(source, socket);
+            if !products.is_empty() {
+                sockets.insert(
+                    source,
+                    QuoteSocket::connect(stream, products, sender.clone()),
+                );
             }
         }
 

@@ -9,8 +9,7 @@
 //! by splitting the batch and then left out for ten minutes.
 
 use super::book::WatchlistQuoteBook;
-use super::provider::{QuoteProvider, QuoteRequest, chunk_size};
-use super::quote_stream::StreamTick;
+use super::provider::QuoteProvider;
 use crate::i18n::tr;
 use crate::lock::lock;
 use crate::model::alert::AlertProviderHealth;
@@ -19,9 +18,11 @@ use crate::model::watchlist::quote::{
     Freshness, SourceQuote, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
 };
 use crate::model::{DataSource, InstrumentId, Listing};
-use crate::service::ProviderError;
 use crate::service::market::error::{ErrorKind, Scope};
+use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
+use crate::service::market::venue::streams::StreamTick;
 use crate::service::provider_message::quote_message;
+use crate::service::{ProviderError, for_source};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 
@@ -107,57 +108,6 @@ pub struct Planned {
     pub listing: Listing,
     /// `(instrument key, request)`.
     pub requests: Vec<(String, QuoteRequest)>,
-}
-
-/// What a fetch brought back: prices, the symbols the provider refused by name, and the
-/// requests that failed for a reason that is not a symbol's fault (with the symbols they
-/// carried). A batch can hold all three, so one bad page never costs the good ones.
-#[derive(Debug, Default)]
-pub struct Outcome {
-    pub quotes: HashMap<String, SourceQuote>,
-    pub rejected: HashSet<String>,
-    pub failed: Vec<(Vec<String>, ProviderError)>,
-    /// The refusals are the provider's own word about those symbols (a list of everything it has,
-    /// or a symbol asked for by name), so they hold even when no neighbour of them was asked for.
-    pub complete: bool,
-}
-
-impl Outcome {
-    pub fn from_quotes(quotes: HashMap<String, SourceQuote>) -> Self {
-        Self {
-            quotes,
-            ..Self::default()
-        }
-    }
-
-    pub fn failing(symbols: Vec<String>, failure: ProviderError) -> Self {
-        Self {
-            failed: vec![(symbols, failure)],
-            ..Self::default()
-        }
-    }
-
-    fn absorb(&mut self, part: Outcome) {
-        for (symbol, quote) in part.quotes {
-            self.quotes.entry(symbol).or_insert(quote);
-        }
-        self.rejected.extend(part.rejected);
-        self.failed.extend(part.failed);
-        self.complete |= part.complete;
-    }
-
-    /// The failure that decides the source's backoff: a rate limit outranks a plain failure,
-    /// which outranks a missing key.
-    fn worst_failure(&self) -> Option<&ProviderError> {
-        self.failed
-            .iter()
-            .map(|(_, failure)| failure)
-            .max_by_key(|failure| match failure.kind {
-                ErrorKind::RateLimited => 3,
-                ErrorKind::MissingKey => 1,
-                _ => 2,
-            })
-    }
 }
 
 pub struct Engine {
@@ -375,7 +325,7 @@ impl Engine {
             return;
         }
         for (key, instrument) in &wanted {
-            if instrument.source == DataSource::CoinMarketCap && !self.known.contains_key(key) {
+            if has_no_quotes(instrument.source) && !self.known.contains_key(key) {
                 self.publish(
                     key,
                     WatchlistQuote::unsupported(Some(
@@ -456,7 +406,7 @@ impl Engine {
     fn sync_streams(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
         let mut streams: HashMap<DataSource, HashMap<String, String>> = HashMap::new();
         for (key, instrument) in wanted {
-            if instrument.source.streams_quotes() {
+            if streams_quotes(instrument.source) {
                 streams
                     .entry(instrument.source)
                     .or_default()
@@ -510,8 +460,8 @@ impl Engine {
             return false;
         }
         match instrument.source {
-            DataSource::CoinMarketCap => false,
-            source if source.streams_quotes() => {
+            source if has_no_quotes(source) => false,
+            source if streams_quotes(source) => {
                 // The socket supplies prices; REST fills a product it has not answered, and
                 // refreshes one it has gone quiet on, so a thin market's price never ages.
                 if let Some(last) = self.received.get(key) {
@@ -672,7 +622,7 @@ impl Engine {
         quote: SourceQuote,
         now: i64,
     ) -> SourceQuote {
-        if quote.previous_day_price.is_some() || !source.streams_quotes() {
+        if quote.previous_day_price.is_some() || !streams_quotes(source) {
             return quote;
         }
         let reference = self
@@ -792,6 +742,16 @@ fn source_order(source: DataSource) -> u8 {
         .unwrap_or(usize::MAX) as u8
 }
 
+/// Whether watchlist prices of `source` come from a ticker socket, REST filling in.
+fn streams_quotes(source: DataSource) -> bool {
+    for_source(source).quote_stream().is_some()
+}
+
+/// Whether `source` has no prices to give.
+fn has_no_quotes(source: DataSource) -> bool {
+    for_source(source).quotes().is_none()
+}
+
 // MARK: Fetching
 
 /// The most requests one source may spend in a round looking for the symbols a provider
@@ -803,7 +763,15 @@ const ISOLATION_BUDGET: usize = 64;
 /// halves it until the bad symbols are found, so one delisted market does not blank the
 /// list. A rate limit stops the round's remaining requests at once.
 pub fn fetch(provider: &dyn QuoteProvider, listing: Listing, requests: &[QuoteRequest]) -> Outcome {
-    fetch_chunked(provider, listing, requests, chunk_size(listing))
+    let Some(venue) = for_source(listing.source).quotes() else {
+        return Outcome::default();
+    };
+    fetch_chunked(
+        provider,
+        listing,
+        requests,
+        venue.batch_size(listing.market),
+    )
 }
 
 fn fetch_chunked(

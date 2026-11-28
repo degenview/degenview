@@ -5,15 +5,21 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::credentials::Credentials;
 use super::ports::http::{Http, Request};
+use super::venue::Venue;
+use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
 use crate::model::market::bucket;
 use crate::model::market::feed::AlpacaFeed;
 use crate::model::{DataSource, Kline, Listing, TimeUnit, Timeframe};
 use crate::service::market::error::{ErrorKind, Statuses};
 use crate::service::market::ports::http::Retry;
-use crate::service::{MarketSource, ProviderError, SearchResult, rank_results};
+use crate::service::{ProviderError, SearchResult, rank_results};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
+use std::time::Duration;
 
 const BARS_URL: &str = "https://data.alpaca.markets/v2/stocks";
 const DAY_MS: i64 = 86_400_000;
@@ -159,7 +165,7 @@ fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
     (now_ms - span.max(min_lookback_ms(timeframe))).max(EARLIEST_MS)
 }
 
-impl MarketSource for Alpaca {
+impl CandleSource for Alpaca {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -172,7 +178,9 @@ impl MarketSource for Alpaca {
         let bars = self.fetch_bars(symbol, plan.base(), since, None, requested)?;
         Ok(plan.shape_since(bars, requested, since, limit as usize))
     }
+}
 
+impl CandleRange for Alpaca {
     fn fetch_klines_range(
         &self,
         symbol: &str,
@@ -192,7 +200,9 @@ impl MarketSource for Alpaca {
             .collect();
         Ok(plan.shape_since(bars, requested, start, max))
     }
+}
 
+impl SymbolSearch for Alpaca {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         // Credentials first: with none saved, a cached list must not make search seem available.
         let (key, secret) = self.keys()?;
@@ -222,6 +232,34 @@ impl MarketSource for Alpaca {
             .into_iter()
             .take(WIDE_HITS)
             .collect())
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::Alpaca,
+    caching: Caching::Always(Duration::ZERO),
+    pace: None,
+};
+
+impl Venue for Alpaca {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn candle_range(&self) -> Option<&dyn CandleRange> {
+        Some(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
     }
 }
 

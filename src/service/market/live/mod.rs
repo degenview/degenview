@@ -1,6 +1,6 @@
 use crate::lock::lock;
-use crate::model::{DataSource, Kline, Listing, Timeframe};
-use crate::service::net::ws::{Frame, Session};
+use crate::model::{Kline, Listing, Timeframe};
+use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use eframe::egui;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -46,17 +46,6 @@ impl LiveInbox {
     }
 }
 
-/// Turns one message of an exchange's stream into `(symbol, kline)`.
-type Parser = Arc<dyn Fn(Frame<'_>) -> Option<(String, Kline)> + Send + Sync>;
-
-/// A parser of text messages.
-fn text_parser(parse: impl Fn(&str) -> Option<(String, Kline)> + Send + Sync + 'static) -> Parser {
-    Arc::new(move |frame| match frame {
-        Frame::Text(text) => parse(text),
-        Frame::Binary(_) => None,
-    })
-}
-
 /// A kline feed for one workspace's charts of one source: background threads (one per connection:
 /// an exchange that caps the topics of a connection gets several) that reconnect with backoff and
 /// put `(symbol, kline)` updates in the inbox.
@@ -67,44 +56,16 @@ pub struct LiveFeed {
 }
 
 impl LiveFeed {
-    /// Opens the stream of `base` candles for `symbols`; `None` when `listing` streams none.
+    /// Opens the stream of `base` candles for `symbols` of `listing`; `None` when the venue's
+    /// socket cannot carry that candle length.
     pub fn connect(
-        listing: impl Into<Listing>,
+        stream: &dyn CandleStream,
+        listing: Listing,
         symbols: Vec<String>,
         base: Timeframe,
         ctx: egui::Context,
     ) -> Option<Self> {
-        let listing = listing.into();
-        let (sessions, parse): (Vec<Session>, Parser) = match listing.source {
-            DataSource::Binance => {
-                let market = listing.market;
-                (
-                    vec![binance::session(market, &symbols, base)],
-                    text_parser(move |text| binance::parse_kline(market, text)),
-                )
-            }
-            DataSource::Okx => (
-                vec![okx::session(&symbols, base)?],
-                text_parser(move |text| okx::parse_kline(text, base)),
-            ),
-            DataSource::Kraken => (
-                vec![kraken::session(&symbols, base)?],
-                text_parser(move |text| kraken::parse_kline(text, base)),
-            ),
-            DataSource::Bybit => (
-                vec![bybit::session(&symbols, base)?],
-                text_parser(bybit::parse_kline),
-            ),
-            DataSource::Gate => (
-                vec![gateio::session(&symbols, base)?],
-                text_parser(move |text| gateio::parse_kline(text, base)),
-            ),
-            DataSource::Mexc => (
-                mexc::sessions(&symbols, base)?,
-                Arc::new(move |frame| mexc::parse_kline(frame, base)),
-            ),
-            _ => return None,
-        };
+        let CandleSockets { sessions, parse } = stream.open(listing, &symbols, base)?;
         let inbox = Arc::new(LiveInbox::default());
         let shutdown = Arc::new(AtomicBool::new(false));
         for session in sessions {
@@ -145,6 +106,19 @@ impl Drop for LiveFeed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::DataSource;
+
+    /// The feed the app opens for `listing`; `None` when its venue has no candle stream.
+    fn connect(
+        listing: impl Into<Listing>,
+        symbols: Vec<String>,
+        base: Timeframe,
+        ctx: egui::Context,
+    ) -> Option<LiveFeed> {
+        let listing = listing.into();
+        let stream = crate::service::for_source(listing.source).candle_stream()?;
+        LiveFeed::connect(stream, listing, symbols, base, ctx)
+    }
 
     fn kline(open_time: i64, close: f64) -> Kline {
         Kline {
@@ -210,7 +184,7 @@ mod tests {
     #[test]
     #[ignore = "needs the network"]
     fn live_binance_perpetual_streams_the_forming_candle() {
-        let feed = LiveFeed::connect(
+        let feed = connect(
             Listing::BINANCE_PERPETUAL,
             vec!["BTCUSDT.P".to_owned()],
             Timeframe::MINUTE_1,
@@ -233,7 +207,7 @@ mod tests {
     #[test]
     #[ignore = "needs the network"]
     fn live_okx_streams_the_forming_candle() {
-        let feed = LiveFeed::connect(
+        let feed = connect(
             DataSource::Okx,
             vec!["BTC-USDT".to_owned()],
             Timeframe::MINUTE_1,
@@ -256,7 +230,7 @@ mod tests {
     #[test]
     #[ignore = "needs the network"]
     fn live_kraken_streams_the_forming_candle() {
-        let feed = LiveFeed::connect(
+        let feed = connect(
             DataSource::Kraken,
             vec!["BTC/USD".to_owned()],
             Timeframe::MINUTE_1,
@@ -280,7 +254,7 @@ mod tests {
     #[ignore = "needs the network"]
     fn live_bybit_streams_the_forming_candle_of_every_market_asked_for_even_beside_an_unknown_one()
     {
-        let feed = LiveFeed::connect(
+        let feed = connect(
             DataSource::Bybit,
             vec![
                 "NOPEUSDT".to_owned(),
@@ -311,7 +285,7 @@ mod tests {
     #[test]
     #[ignore = "needs the network"]
     fn live_gate_streams_the_forming_candle_of_every_market_asked_for_even_beside_an_unknown_one() {
-        let feed = LiveFeed::connect(
+        let feed = connect(
             DataSource::Gate,
             vec![
                 "NOPE_USDT".to_owned(),
@@ -345,7 +319,7 @@ mod tests {
     #[test]
     #[ignore = "needs the network"]
     fn live_mexc_streams_the_forming_candle_of_every_market_asked_for_even_beside_an_unknown_one() {
-        let feed = LiveFeed::connect(
+        let feed = connect(
             DataSource::Mexc,
             vec![
                 "NOPEUSDT".to_owned(),
@@ -375,7 +349,7 @@ mod tests {
     #[test]
     fn a_source_without_a_candle_stream_opens_none() {
         assert!(
-            LiveFeed::connect(
+            connect(
                 DataSource::Coinbase,
                 vec!["BTC-USD".to_owned()],
                 Timeframe::MINUTE_1,
@@ -385,7 +359,7 @@ mod tests {
         );
         // OKX has no 8-hour bar to stream.
         assert!(
-            LiveFeed::connect(
+            connect(
                 DataSource::Okx,
                 vec!["BTC-USDT".to_owned()],
                 Timeframe::parse("8h").unwrap(),

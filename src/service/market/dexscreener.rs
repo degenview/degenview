@@ -1,13 +1,19 @@
 use super::geckoterminal::GeckoTerminal;
 use super::ports::context::MarketContext;
-use super::ports::http::{Http, Request};
+use super::ports::http::{Http, Pace, Request};
+use super::venue::Venue;
+use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
 use crate::model::market::asset_name::AssetNames;
 use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::net::url::encode_component;
-use crate::service::{MarketSource, ProviderError, SearchResult, rank_results};
+use crate::service::{ProviderError, SearchResult, rank_results};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 const BASE_URL: &str = "https://api.dexscreener.com/latest/dex";
 
@@ -25,7 +31,7 @@ impl DexScreener {
     }
 }
 
-impl MarketSource for DexScreener {
+impl CandleSource for DexScreener {
     /// DEXScreener publishes no candles on its free tier, so charts come from
     /// GeckoTerminal, which indexes the same pools and does.
     fn fetch_klines(
@@ -36,7 +42,9 @@ impl MarketSource for DexScreener {
     ) -> Result<Vec<Kline>, ProviderError> {
         self.geckoterminal.fetch_klines(symbol, timeframe, limit)
     }
+}
 
+impl CandleRange for DexScreener {
     fn fetch_klines_range(
         &self,
         symbol: &str,
@@ -48,7 +56,9 @@ impl MarketSource for DexScreener {
         self.geckoterminal
             .fetch_klines_range(symbol, timeframe, start_ms, end_ms, max)
     }
+}
 
+impl SymbolSearch for DexScreener {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         let q = query.trim().to_lowercase();
         if q.is_empty() {
@@ -59,6 +69,34 @@ impl MarketSource for DexScreener {
             .http
             .fetch(DataSource::DexScreener, &Request::get(&url))?;
         parse_search(&body, query)
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::DexScreener,
+    caching: Caching::Always(Duration::from_secs(30)),
+    pace: Some(Pace::GeckoTerminal),
+};
+
+impl Venue for DexScreener {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn candle_range(&self) -> Option<&dyn CandleRange> {
+        Some(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
     }
 }
 

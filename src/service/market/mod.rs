@@ -26,4 +26,5 @@ pub mod ports;
 pub mod retry;
 pub mod search_rank;
 pub mod trend;
+pub mod venue;
 pub(in crate::service) mod venues;

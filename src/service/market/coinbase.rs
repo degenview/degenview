@@ -4,10 +4,16 @@ use super::catalog::search::{self, ListedMarket};
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Request};
+use super::venue::Venue;
+use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
+use super::venue::streams::QuoteStream;
 use crate::model::market::bucket::FoldPlan;
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::{MarketSource, ProviderError, SearchResult};
+use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
@@ -61,7 +67,7 @@ impl Coinbase {
     }
 }
 
-impl MarketSource for Coinbase {
+impl CandleSource for Coinbase {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -73,7 +79,9 @@ impl MarketSource for Coinbase {
         let (source, window_start) = self.source_candles(&product_id(symbol), seconds, needed)?;
         Ok(shaped(plan, source, needed, window_start, limit as usize))
     }
+}
 
+impl CandleRange for Coinbase {
     fn fetch_klines_range(
         &self,
         symbol: &str,
@@ -88,9 +96,43 @@ impl MarketSource for Coinbase {
             self.source_candles_before(&product_id(symbol), seconds, start_ms, end_ms, needed)?;
         Ok(shaped(plan, source, needed, window_start, max))
     }
+}
 
+impl SymbolSearch for Coinbase {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_products()))
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::Coinbase,
+    caching: Caching::Always(Duration::ZERO),
+    pace: None,
+};
+
+impl Venue for Coinbase {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn candle_range(&self) -> Option<&dyn CandleRange> {
+        Some(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+
+    fn quote_stream(&self) -> Option<&dyn QuoteStream> {
+        Some(self)
     }
 }
 

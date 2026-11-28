@@ -2,12 +2,16 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::credentials::Credentials;
 use super::ports::http::{Http, Request};
+use super::venue::Venue;
+use super::venue::candles::CandleSource;
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::search::SymbolSearch;
 use crate::model::market::cmc::{
     ALTCOIN_HISTORICAL, ALTCOIN_LATEST, CHART_TYPES, FEAR_GREED_HISTORICAL, FEAR_GREED_LATEST,
 };
 use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::{MarketSource, ProviderError, SearchResult, downsample};
+use crate::service::{ProviderError, SearchResult, downsample};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -308,7 +312,7 @@ fn to_klines(points: Vec<(i64, f64)>, limit: u32) -> Result<Vec<Kline>, Provider
     Ok(downsample(&candles, limit as usize))
 }
 
-impl MarketSource for CoinMarketCap {
+impl CandleSource for CoinMarketCap {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -373,21 +377,9 @@ impl MarketSource for CoinMarketCap {
             )),
         }
     }
+}
 
-    fn fetch_klines_range(
-        &self,
-        _symbol: &str,
-        _timeframe: Timeframe,
-        _start_ms: i64,
-        _end_ms: i64,
-        _max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        Err(ProviderError::new(
-            DataSource::CoinMarketCap,
-            ErrorKind::NoTimeRange,
-        ))
-    }
-
+impl SymbolSearch for CoinMarketCap {
     fn search_tickers(&self, _query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         Ok(CHART_TYPES
             .iter()
@@ -402,6 +394,26 @@ impl MarketSource for CoinMarketCap {
                 names: Default::default(),
             })
             .collect())
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::CoinMarketCap,
+    caching: Caching::Never,
+    pace: None,
+};
+
+impl Venue for CoinMarketCap {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
     }
 }
 

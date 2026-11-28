@@ -4,8 +4,9 @@
 
 use crate::format::parse_iso8601;
 use crate::model::market::bucket::next_bucket_start_ms;
-use crate::model::{Kline, Timeframe};
-use crate::service::market::kraken::{interval, pair};
+use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::service::market::kraken::{Kraken, interval, pair};
+use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -13,7 +14,7 @@ use std::time::Duration;
 const HOST: &str = "ws.kraken.com";
 
 /// `None` when Kraken has no interval of `base`.
-pub(super) fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
+fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
     let symbols: Vec<String> = symbols.iter().map(|symbol| pair(symbol)).collect();
     let subscribe = json!({
         "method": "subscribe",
@@ -39,7 +40,7 @@ pub(super) fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
 /// "low":…,"close":…,"volume":1383.85,"interval_begin":"2026-11-17T00:00:00.000000000Z",
 /// "interval":1440,…}]}`. The volume is the running total of the forming candle. Status,
 /// heartbeat and subscription replies carry no candle.
-pub(super) fn parse_kline(text: &str, base: Timeframe) -> Option<(String, Kline)> {
+fn parse_kline(text: &str, base: Timeframe) -> Option<(String, Kline)> {
     let value: Value = serde_json::from_str(text).ok()?;
     if value.get("channel")?.as_str()? != "ohlc" || value.get("type")?.as_str()? != "update" {
         return None;
@@ -59,6 +60,21 @@ pub(super) fn parse_kline(text: &str, base: Timeframe) -> Option<(String, Kline)
             volume: number("volume")?,
         },
     ))
+}
+
+const LISTINGS: [Listing; 1] = [Listing::spot(DataSource::Kraken)];
+
+impl CandleStream for Kraken {
+    fn listings(&self) -> &'static [Listing] {
+        &LISTINGS
+    }
+
+    fn open(&self, _: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+        Some(CandleSockets::text(
+            vec![session(symbols, base)?],
+            move |text| parse_kline(text, base),
+        ))
+    }
 }
 
 #[cfg(test)]

@@ -1,8 +1,9 @@
 //! OKX's `candle<bar>` channels, on the `business` endpoint (the `public` one refuses them). A
 //! single subscribe message names every market; the socket is kept alive with the text `"ping"`.
 
-use crate::model::{Kline, Timeframe};
-use crate::service::market::okx::{bar, instrument_id, parse_row};
+use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::service::market::okx::{Okx, bar, instrument_id, parse_row};
+use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -10,7 +11,7 @@ use std::time::Duration;
 const HOST: &str = "ws.okx.com";
 
 /// `None` when OKX has no bar of `base`.
-pub(super) fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
+fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
     let channel = format!("candle{}", bar(base)?);
     let args: Vec<Value> = symbols
         .iter()
@@ -32,11 +33,26 @@ pub(super) fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
 
 /// `{"arg":{"channel":"candle1m","instId":"BTC-USDT"},"data":[["1794904500000","o","h","l","c",
 /// "vol",…,"0"]]}`; the subscription answers and errors carry an `event` and no data.
-pub(super) fn parse_kline(text: &str, base: Timeframe) -> Option<(String, Kline)> {
+fn parse_kline(text: &str, base: Timeframe) -> Option<(String, Kline)> {
     let value: Value = serde_json::from_str(text).ok()?;
     let symbol = value.pointer("/arg/instId")?.as_str()?.to_uppercase();
     let row = value.get("data")?.as_array()?.first()?;
     Some((symbol, parse_row(row, base).ok()?))
+}
+
+const LISTINGS: [Listing; 1] = [Listing::spot(DataSource::Okx)];
+
+impl CandleStream for Okx {
+    fn listings(&self) -> &'static [Listing] {
+        &LISTINGS
+    }
+
+    fn open(&self, _: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+        Some(CandleSockets::text(
+            vec![session(symbols, base)?],
+            move |text| parse_kline(text, base),
+        ))
+    }
 }
 
 #[cfg(test)]

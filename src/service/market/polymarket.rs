@@ -1,13 +1,18 @@
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Request};
+use super::venue::Venue;
+use super::venue::candles::CandleSource;
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::{SymbolSearch, Trending};
 use crate::model::market::line;
 use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::market::error::ErrorKind;
 use crate::service::net::url::encode_component;
 use crate::service::{
-    EventInfo, EventStats, MarketSource, ProviderError, SearchResult, downsample,
-    replace_last_price, whole_dollars,
+    EventInfo, EventStats, ProviderError, SearchResult, downsample, replace_last_price,
+    whole_dollars,
 };
 use serde_json::Value;
 use std::sync::Arc;
@@ -90,7 +95,7 @@ fn pm_window(timeframe: Timeframe) -> PmWindow {
     }
 }
 
-impl MarketSource for Polymarket {
+impl CandleSource for Polymarket {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -150,21 +155,9 @@ impl MarketSource for Polymarket {
             None => thinned,
         })
     }
+}
 
-    fn fetch_klines_range(
-        &self,
-        _symbol: &str,
-        _timeframe: Timeframe,
-        _start_ms: i64,
-        _end_ms: i64,
-        _max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        Err(ProviderError::new(
-            DataSource::Polymarket,
-            ErrorKind::NoTimeRange,
-        ))
-    }
-
+impl SymbolSearch for Polymarket {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         let q = query.trim().to_owned();
         if q.is_empty() {
@@ -184,6 +177,34 @@ impl MarketSource for Polymarket {
             .unwrap_or_default();
         let results = events.iter().flat_map(event_results).collect();
         Ok(results)
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::Polymarket,
+    caching: Caching::Never,
+    pace: None,
+};
+
+impl Venue for Polymarket {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+
+    fn trending(&self) -> Option<&dyn Trending> {
+        Some(self)
     }
 }
 
@@ -290,9 +311,9 @@ fn event_stats(event: &Value) -> EventStats {
     }
 }
 
-impl Polymarket {
-    /// The most-traded live events of the last 24 hours, flattened like search results.
-    pub fn trending(&self, limit: usize) -> Result<Vec<SearchResult>, ProviderError> {
+/// The most-traded live events of the last 24 hours, flattened like search results.
+impl Trending for Polymarket {
+    fn fetch_trending(&self, limit: usize) -> Result<Vec<SearchResult>, ProviderError> {
         let url = format!(
             "{GAMMA_BASE}/events?active=true&closed=false&order=volume24hr&ascending=false&limit={limit}"
         );
@@ -303,7 +324,9 @@ impl Polymarket {
             .map_err(|error| ProviderError::malformed(DataSource::Polymarket, error))?;
         Ok(events.iter().flat_map(event_results).collect())
     }
+}
 
+impl Polymarket {
     /// The executable YES ask, matching the market page's headline.
     fn fetch_current_ask(&self, token_id: &str) -> Option<f64> {
         let url = format!("{CLOB_BASE}/price?token_id={token_id}&side=SELL");
@@ -398,7 +421,7 @@ mod tests {
         let found = polymarket.search_tickers(" fed ").expect("hits");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].full_symbol, "1");
-        let busiest = polymarket.trending(5).expect("events");
+        let busiest = polymarket.fetch_trending(5).expect("events");
         assert_eq!(busiest[0].full_symbol, "3");
         assert_eq!(
             rig.http.urls(),

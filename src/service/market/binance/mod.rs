@@ -7,12 +7,19 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Request};
 use super::search_rank::normalize;
+use super::venue::Venue;
+use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::flows::{DepthSource, LiquidationStream, TakerFlowStream};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
+use super::venue::streams::CandleStream;
 use crate::model::exchange::Market;
 use crate::model::market::binance::split_market;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use crate::service::market::error::{ErrorKind, Statuses};
 use crate::service::net::url::encode_component;
-use crate::service::{MarketSource, ProviderError, SearchResult};
+use crate::service::{ProviderError, SearchResult};
 use catalog::Pair;
 use serde_json::Value;
 use std::sync::Arc;
@@ -93,7 +100,7 @@ impl Target {
     }
 }
 
-impl MarketSource for Binance {
+impl CandleSource for Binance {
     fn fetch_klines(
         &self,
         symbol: &str,
@@ -121,7 +128,9 @@ impl MarketSource for Binance {
             limit as usize,
         ))
     }
+}
 
+impl CandleRange for Binance {
     fn fetch_klines_range(
         &self,
         symbol: &str,
@@ -182,7 +191,9 @@ impl MarketSource for Binance {
         }
         Ok(plan.shape(candles, requested, max))
     }
+}
 
+impl SymbolSearch for Binance {
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         // `BTC-USDT` and `btc/usdt` find `BTCUSDT`: Binance writes no separator.
         let needle = normalize(query);
@@ -190,6 +201,50 @@ impl MarketSource for Binance {
             return Ok(Vec::new());
         }
         self.search(query, &needle)
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::Binance,
+    caching: Caching::WhenFolded,
+    pace: None,
+};
+
+impl Venue for Binance {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> &dyn CandleSource {
+        self
+    }
+
+    fn candle_range(&self) -> Option<&dyn CandleRange> {
+        Some(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+
+    fn candle_stream(&self) -> Option<&dyn CandleStream> {
+        Some(self)
+    }
+
+    fn depth(&self) -> Option<&dyn DepthSource> {
+        Some(self)
+    }
+
+    fn liquidations(&self) -> Option<&dyn LiquidationStream> {
+        Some(self)
+    }
+
+    fn taker_flow(&self) -> Option<&dyn TakerFlowStream> {
+        Some(self)
     }
 }
 

@@ -1,9 +1,11 @@
 //! What a depth feed needs of an exchange. One implementation per exchange (`binance.rs`,
-//! `bybit.rs`); the feed holds a `dyn DepthVenue` and never knows which exchange it runs on.
+//! `bybit.rs`), reached through the exchange's venue (`Venue::depth`); the feed holds a
+//! `dyn DepthVenue` and never knows which exchange it runs on.
 
-use super::{DepthError, binance, bybit};
+use super::DepthError;
 use crate::model::depth::{BookSync, Event, Price, Snapshot};
-use crate::model::exchange::{Exchange, Market, Venue};
+use crate::model::exchange::Venue;
+use crate::service::for_source;
 use crate::service::net::ws::Session;
 
 /// The sockets of one market, with whatever must be sent once connected.
@@ -36,12 +38,10 @@ pub trait DepthVenue: Send + Sync {
     fn parse(&self, text: &str) -> Vec<Event>;
 }
 
-/// The venue of one exchange's market.
+/// The venue of one exchange's market. An exchange is one because it serves a book.
 pub fn for_venue(venue: Venue) -> Box<dyn DepthVenue> {
-    match (venue.exchange, venue.market) {
-        (Exchange::Binance, Market::Spot) => Box::new(binance::Binance),
-        (Exchange::Binance, Market::Perpetual) => Box::new(binance::BinanceFutures),
-        // No chart is a Bybit perpetual.
-        (Exchange::Bybit, _) => Box::new(bybit::Bybit),
-    }
+    for_source(venue.exchange.source())
+        .depth()
+        .expect("an exchange serves its order book")
+        .book(venue.market)
 }

@@ -1,9 +1,10 @@
 //! Coinbase's `ticker` channel. It has no candle channel, but the ticker carries the last trade
 //! plus the 24h open and volume.
 
-use super::StreamTick;
 use crate::model::DataSource;
 use crate::model::watchlist::quote::SourceQuote;
+use crate::service::market::coinbase::Coinbase;
+use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
 use crate::service::watchlist_quotes::provider::coinbase_volume;
 use serde_json::{Value, json};
@@ -11,7 +12,7 @@ use std::time::Duration;
 
 const HOST: &str = "ws-feed.exchange.coinbase.com";
 
-pub(super) fn session(products: &[String]) -> Session {
+fn session(products: &[String]) -> Session {
     Session {
         url: format!("wss://{HOST}"),
         host: HOST.to_owned(),
@@ -33,7 +34,7 @@ fn subscription(products: &[String]) -> String {
 
 /// `{"type":"ticker","product_id":"BTC-USD","price":"67000.1","open_24h":"66000","volume_24h":"123.4","time":"…Z"}`
 /// as a quote with the change measured against the rolling 24h open.
-pub(super) fn parse_tick(text: &str) -> Option<StreamTick> {
+fn parse_tick(text: &str) -> Option<StreamTick> {
     let value: Value = serde_json::from_str(text).ok()?;
     if value.get("type")?.as_str()? != "ticker" {
         return None;
@@ -60,6 +61,12 @@ pub(super) fn parse_tick(text: &str) -> Option<StreamTick> {
         product_id,
         quote,
     })
+}
+
+impl QuoteStream for Coinbase {
+    fn open(&self, products: &[String]) -> (Session, TickParser) {
+        (session(products), parse_tick)
+    }
 }
 
 #[cfg(test)]

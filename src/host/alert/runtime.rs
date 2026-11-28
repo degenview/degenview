@@ -266,7 +266,8 @@ mod tests {
     use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
     use crate::model::{DataSource, InstrumentId, Listing};
     use crate::service::alert::macos_notifications::Notifier;
-    use crate::service::watchlist_quotes::{Config, Outcome, QuoteProvider, QuoteRequest};
+    use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
+    use crate::service::watchlist_quotes::{Config, QuoteProvider};
     use crate::store::Store;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};

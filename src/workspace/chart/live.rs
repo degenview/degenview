@@ -3,6 +3,7 @@
 
 use crate::model::market::live::LiveMark;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
+use crate::service;
 use crate::service::market::live::LiveFeed;
 use crate::workspace::ChartWorkspace;
 use eframe::egui;
@@ -28,7 +29,7 @@ impl ChartWorkspace {
     }
 
     fn update_live_feeds(&mut self, ctx: &egui::Context) {
-        for listing in Listing::candle_streams() {
+        for listing in service::candle_stream_listings() {
             self.update_live_feed(listing, ctx);
         }
     }
@@ -63,8 +64,10 @@ impl ChartWorkspace {
             _ => true,
         };
         if changed {
-            let feed = wanted
-                .and_then(|(symbols, base)| LiveFeed::connect(listing, symbols, base, ctx.clone()));
+            let feed = wanted.and_then(|(symbols, base)| {
+                let stream = service::for_source(source).candle_stream()?;
+                LiveFeed::connect(stream, listing, symbols, base, ctx.clone())
+            });
             match feed {
                 Some(feed) => {
                     self.live_feeds.insert(listing, feed);

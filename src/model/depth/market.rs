@@ -14,11 +14,7 @@ pub struct DepthMarket {
 
 /// The book of the market a chart shows, when its exchange is one that sends books.
 pub fn market_of(source: DataSource, symbol: &str) -> Option<DepthMarket> {
-    let exchange = match source {
-        DataSource::Binance => Exchange::Binance,
-        DataSource::Bybit => Exchange::Bybit,
-        _ => return None,
-    };
+    let exchange = Exchange::of(source)?;
     let instrument = InstrumentId::new(source, symbol);
     let canonical = instrument.canonical_symbol();
     // The exchange's own name of the pair: Binance's APIs do not take the app's suffix.

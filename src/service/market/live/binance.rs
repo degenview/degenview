@@ -3,15 +3,17 @@
 
 use crate::model::exchange::Market;
 use crate::model::market::binance::{join_market, split_market};
-use crate::model::{Kline, Timeframe};
+use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::service::market::binance::Binance;
 use crate::service::market::binance::endpoints;
+use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::url::encode_component;
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::Value;
 use std::time::Duration;
 
 /// `symbols` are all of `market`, as the app names them.
-pub(super) fn session(market: Market, symbols: &[String], base: Timeframe) -> Session {
+fn session(market: Market, symbols: &[String], base: Timeframe) -> Session {
     let endpoints = endpoints(market);
     let interval = base.interval();
     let streams = symbols
@@ -34,7 +36,7 @@ pub(super) fn session(market: Market, symbols: &[String], base: Timeframe) -> Se
 
 /// `{"stream":"btcusdt@kline_1h","data":{"k":{"t","o","h","l","c","v",…}}}`, from `market`'s
 /// socket: the symbol is given as the app names it.
-pub(super) fn parse_kline(market: Market, text: &str) -> Option<(String, Kline)> {
+fn parse_kline(market: Market, text: &str) -> Option<(String, Kline)> {
     let value: Value = serde_json::from_str(text).ok()?;
     let stream = value.get("stream")?.as_str()?;
     let symbol = join_market(&stream.split('@').next()?.to_uppercase(), market);
@@ -60,6 +62,25 @@ pub(super) fn parse_kline(market: Market, text: &str) -> Option<(String, Kline)>
             volume,
         },
     ))
+}
+
+const LISTINGS: [Listing; 2] = [
+    Listing::spot(DataSource::Binance),
+    Listing::BINANCE_PERPETUAL,
+];
+
+impl CandleStream for Binance {
+    fn listings(&self) -> &'static [Listing] {
+        &LISTINGS
+    }
+
+    fn open(&self, listing: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+        let market = listing.market;
+        Some(CandleSockets::text(
+            vec![session(market, symbols, base)],
+            move |text| parse_kline(market, text),
+        ))
+    }
 }
 
 #[cfg(test)]

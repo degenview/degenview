@@ -9,14 +9,13 @@ use crate::clock::now_ms;
 use crate::lock::lock;
 use crate::model::exchange::Venue;
 use crate::model::taker_flow::{Flow, Trade};
+use crate::service::for_source;
+use crate::service::market::venue::flows::TradeParser;
 use crate::service::net::ws::Session;
 pub use crate::service::stream::{Lease, Repaint};
 use crate::service::stream::{Stream, Worker};
 pub(in crate::service) use binance::trade_socket;
 use std::sync::{Arc, Mutex};
-
-/// Turns one message of a venue's socket into trades.
-type Parser = fn(Venue, &str) -> Vec<Trade>;
 
 /// The running sockets of one asset; dropping it closes them.
 pub struct TakerFlowFeed {
@@ -29,14 +28,13 @@ impl TakerFlowFeed {
     pub fn start(asset: &str, flow: Arc<Mutex<Flow>>, lease: Lease, repaint: Repaint) -> Self {
         let stream = Stream::new(lease, repaint);
         for venue in Venue::ALL {
+            let Some(trades) = for_source(venue.exchange.source()).taker_flow() else {
+                continue;
+            };
             let flow = Arc::clone(&flow);
             let asset = asset.to_owned();
             stream.spawn(move |worker| {
-                use crate::model::exchange::Exchange;
-                let (session, parse): (Session, Parser) = match venue.exchange {
-                    Exchange::Binance => (binance::session(venue.market, &asset), binance::parse),
-                    Exchange::Bybit => (bybit::session(venue.market, &asset), bybit::parse),
-                };
+                let (session, parse) = trades.open(venue.market, &asset);
                 follow(worker, &flow, &session, venue, parse);
             });
         }
@@ -49,7 +47,13 @@ impl TakerFlowFeed {
     }
 }
 
-fn follow(worker: &Worker, flow: &Mutex<Flow>, session: &Session, venue: Venue, parse: Parser) {
+fn follow(
+    worker: &Worker,
+    flow: &Mutex<Flow>,
+    session: &Session,
+    venue: Venue,
+    parse: TradeParser,
+) {
     worker.run_linked(
         session,
         |up| {

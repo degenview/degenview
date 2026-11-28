@@ -170,10 +170,10 @@ fn parse_pairs(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::MarketSource;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::Error;
+    use crate::service::market::venue::search::SymbolSearch;
 
     #[test]
     fn a_pair_is_found_however_it_is_separated() {

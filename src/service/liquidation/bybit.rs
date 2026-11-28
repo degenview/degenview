@@ -4,10 +4,11 @@
 
 use crate::model::exchange::Exchange;
 use crate::model::liquidation::{Liquidation, Side};
+use crate::service::market::bybit::Bybit;
 use crate::service::market::bybit::KEEPALIVE;
+use crate::service::market::venue::flows::{LiquidationParser, LiquidationStream};
 use crate::service::net::ws::Session;
 use crate::service::stream::Worker;
-use crate::service::wiring;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -19,10 +20,9 @@ const RETRY_AFTER: Duration = Duration::from_secs(10);
 
 /// The session over the busiest markets, once their list is known; `None` when the feed was shut
 /// down first.
-pub(super) fn session(worker: &Worker) -> Option<Session> {
+fn session(bybit: &Bybit, worker: &Worker) -> Option<Session> {
     let symbols = worker.retry(RETRY_AFTER, || {
-        wiring::venues()
-            .bybit
+        bybit
             .get(TICKERS)
             .ok()
             .and_then(|body| busiest_markets(&body, MARKETS))
@@ -71,7 +71,7 @@ fn busiest_markets(body: &str, count: usize) -> Option<Vec<String>> {
 /// `{"topic":"allLiquidation.ROSEUSDT","type":"snapshot","ts":…,"data":[{"T":…,"s":"ROSEUSDT",
 /// "S":"Buy","v":"20000","p":"0.04499"}]}`. `S` is the position that was liquidated: a Buy is a
 /// long.
-pub(super) fn parse(text: &str) -> Vec<Liquidation> {
+fn parse(text: &str) -> Vec<Liquidation> {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
         return Vec::new();
     };
@@ -107,6 +107,12 @@ fn parse_row(row: &Value) -> Option<Liquidation> {
         quantity,
         time_ms,
     })
+}
+
+impl LiquidationStream for Bybit {
+    fn open(&self, worker: &Worker) -> Option<(Session, LiquidationParser)> {
+        Some((session(self, worker)?, parse))
+    }
 }
 
 #[cfg(test)]

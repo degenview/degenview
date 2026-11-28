@@ -4,7 +4,9 @@
 
 use crate::model::exchange::{Market, Venue};
 use crate::model::taker_flow::{Taker, Trade};
+use crate::service::market::bybit::Bybit;
 use crate::service::market::bybit::KEEPALIVE;
+use crate::service::market::venue::flows::{TakerFlowStream, TradeParser};
 use crate::service::net::ws::Session;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -12,7 +14,7 @@ use std::time::Duration;
 const HOST: &str = "stream.bybit.com";
 
 /// The `{ASSET}USDT` market of `market`; `asset` is upper case letters and digits.
-pub(super) fn session(market: Market, asset: &str) -> Session {
+fn session(market: Market, asset: &str) -> Session {
     let path = match market {
         Market::Spot => "spot",
         Market::Perpetual => "linear",
@@ -32,7 +34,7 @@ pub(super) fn session(market: Market, asset: &str) -> Session {
 
 /// `{"topic":"publicTrade.BTCUSDT","type":"snapshot","ts":…,"data":[{"T":…,"s":"BTCUSDT",
 /// "S":"Buy","v":"0.001","p":"16578.50",…}]}`. `S` is the side of the taker.
-pub(super) fn parse(venue: Venue, text: &str) -> Vec<Trade> {
+fn parse(venue: Venue, text: &str) -> Vec<Trade> {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
         return Vec::new();
     };
@@ -67,6 +69,12 @@ fn parse_row(venue: Venue, row: &Value) -> Option<Trade> {
         taker,
         time_ms,
     })
+}
+
+impl TakerFlowStream for Bybit {
+    fn open(&self, market: Market, asset: &str) -> (Session, TradeParser) {
+        (session(market, asset), parse)
+    }
 }
 
 #[cfg(test)]

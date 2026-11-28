@@ -6,13 +6,16 @@
 
 use crate::model::exchange::Exchange;
 use crate::model::liquidation::{Liquidation, Side};
+use crate::service::market::binance::Binance;
+use crate::service::market::venue::flows::{LiquidationParser, LiquidationStream};
 use crate::service::net::ws::{Keepalive, Session};
+use crate::service::stream::Worker;
 use serde_json::Value;
 use std::time::Duration;
 
 const HOST: &str = "fstream.binance.com";
 
-pub(super) fn session() -> Session {
+fn session() -> Session {
     Session {
         url: format!("wss://{HOST}/market/ws/!forceOrder@arr"),
         host: HOST.to_owned(),
@@ -28,7 +31,7 @@ pub(super) fn session() -> Session {
 /// "z":"0.014","T":1568014460893,…},"ps":"BTCUSDT","st":1}`. The order that closes a long position
 /// is a sale. Only what has filled (`z`) was liquidated: an order with nothing filled yet is not a
 /// liquidation of anything.
-pub(super) fn parse(text: &str) -> Vec<Liquidation> {
+fn parse(text: &str) -> Vec<Liquidation> {
     parse_order(text).into_iter().collect()
 }
 
@@ -67,6 +70,12 @@ fn parse_order(text: &str) -> Option<Liquidation> {
         quantity,
         time_ms,
     })
+}
+
+impl LiquidationStream for Binance {
+    fn open(&self, _: &Worker) -> Option<(Session, LiquidationParser)> {
+        Some((session(), parse))
+    }
 }
 
 #[cfg(test)]

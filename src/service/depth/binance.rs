@@ -13,6 +13,7 @@ use crate::model::depth::{
 };
 use crate::model::exchange::Market;
 use crate::model::taker_flow::Taker;
+use crate::service::market::venue::flows::DepthSource;
 use crate::service::net::http::{self, Retry};
 use crate::service::net::url::encode_component;
 use crate::service::net::ws::{Keepalive, Session};
@@ -29,7 +30,7 @@ const FUTURES_REST: &str = "https://fapi.binance.com/fapi/v1";
 /// The most the futures API gives.
 const FUTURES_SNAPSHOT_LEVELS: u32 = 1_000;
 
-pub(super) struct Binance;
+struct Binance;
 
 impl DepthVenue for Binance {
     fn sessions(&self, symbol: &str) -> Sessions {
@@ -138,7 +139,7 @@ fn parse_message(text: &str) -> Option<Event> {
     }
 }
 
-pub(super) struct BinanceFutures;
+struct BinanceFutures;
 
 impl DepthVenue for BinanceFutures {
     fn sessions(&self, symbol: &str) -> Sessions {
@@ -189,6 +190,15 @@ fn socket(host: &str, path: String) -> Session {
         // A thin market can be quiet for a long while: the ping says the socket is alive.
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
+    }
+}
+
+impl DepthSource for crate::service::market::binance::Binance {
+    fn book(&self, market: Market) -> Box<dyn DepthVenue> {
+        match market {
+            Market::Spot => Box::new(Binance),
+            Market::Perpetual => Box::new(BinanceFutures),
+        }
     }
 }
 

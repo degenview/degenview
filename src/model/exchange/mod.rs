@@ -3,6 +3,7 @@
 //! which market a chart's instrument is (`InstrumentId::market`).
 
 use crate::i18n::tr;
+use crate::model::DataSource;
 use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
@@ -20,6 +21,23 @@ impl Exchange {
         match self {
             Self::Binance => "Binance",
             Self::Bybit => "Bybit",
+        }
+    }
+
+    /// The provider that serves this exchange's markets.
+    pub fn source(self) -> DataSource {
+        match self {
+            Self::Binance => DataSource::Binance,
+            Self::Bybit => DataSource::Bybit,
+        }
+    }
+
+    /// The exchange behind `source`, when its public sockets are followed.
+    pub fn of(source: DataSource) -> Option<Self> {
+        match source {
+            DataSource::Binance => Some(Self::Binance),
+            DataSource::Bybit => Some(Self::Bybit),
+            _ => None,
         }
     }
 }
