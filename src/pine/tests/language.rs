@@ -1319,6 +1319,158 @@ fn the_history_of_a_local_in_a_block_carries_over_the_bars_the_block_did_not_run
     );
 }
 
+// MARK: `for [x, y] in` and names of outer variables
+//
+// Values measured on TradingView (2026-11-28). A name of a `for [x, y] in` reads the outer variable
+// when the nearest `=` declaration or loop variable of that name, parameters aside, is an `=`
+// declaration; the loop's own value otherwise.
+
+fn assert_values(session: &Session, expected: &[(&str, f64)]) {
+    for (name, number) in expected {
+        let found = value(session, name).number();
+        assert_eq!(found, Some(*number), "{name}");
+    }
+}
+
+#[test]
+fn a_pair_loop_name_of_a_declared_variable_reads_that_variable() {
+    let session = run(
+        "k = 7.0\nn = 8.0\na = 0.0\nfor [k, n] in array.from(1.0, 2.0)\n    a += k * 100 + n\n\
+         key = \"G\"\nval = 9.0\nsk = \"\"\nb = 0.0\nm = map.new<string, float>()\nm.put(\"x\", 1.0)\nm.put(\"y\", 2.0)\n\
+         for [key, val] in m\n    sk += key\n    b += val\n\
+         q = 3.0\nfd() =>\n    s = 0.0\n    for [i, q] in array.from(1.0, 2.0)\n        s += i * 100 + q\n    s\nd = fd()\n\
+         fe() =>\n    w = 50.0\n    s = 0.0\n    for [i, w] in array.from(1.0, 2.0)\n        s += w\n    s * 1000 + w\ne = fe()\n\
+         g = 0.0\nif bar_index >= 0\n    y = 60.0\n    if bar_index >= 0\n        for [i, y] in array.from(1.0, 2.0)\n            g += y\n\
+         var v = 4.0\nf = 0.0\nfor [i, v] in array.from(1.0, 2.0)\n    f += v\n\
+         pr() =>\n    [3.0, 4.0]\n[t1, t2] = pr()\nh = 0.0\nfor [t1, t2] in array.from(1.0, 2.0)\n    h += t1 * 100 + t2\n\
+         l = 0.0\nfor c = 0 to 0\n    z = 50.0\n    for [i, z] in array.from(1.0, 2.0)\n        l += z\n\
+         n2 = 3.0\nvv = 0.0\nfor [n2, w2] in array.from(10.0, 20.0)\n    vv += n2 * 1000 + w2\n\
+         after = k + val",
+        2,
+    );
+    assert_values(
+        &session,
+        &[
+            ("a", 1416.0),
+            ("b", 18.0),
+            ("d", 106.0),
+            ("e", 100_050.0),
+            ("g", 120.0),
+            ("f", 8.0),
+            ("h", 608.0),
+            ("l", 100.0),
+            ("vv", 6030.0),
+            // The loop wrote nothing into the variables it read.
+            ("after", 16.0),
+        ],
+    );
+    assert_eq!(value(&session, "sk"), RuntimeValue::String("GG".into()));
+}
+
+#[test]
+fn a_pair_loop_name_reads_the_loops_value_where_no_declared_variable_is_nearest() {
+    let session = run(
+        "ff(float z) =>\n    s = 0.0\n    for [i, z] in array.from(1.0, 2.0)\n        s += z\n    s\nf = ff(40.0)\n\
+         b = 0.0\nfor [i, close] in array.from(1.0, 2.0)\n    b += close\n\
+         early() =>\n    s = 0.0\n    for [i, late] in array.from(1.0, 2.0)\n        s += late\n    s\n\
+         r = 0.0\nfor [i, later] in array.from(1.0, 2.0)\n    r += later\nlate = 500.0\nlater = 900.0\nt = early()\n\
+         j = 700.0\nc = 0.0\nfor j = 5 to 5\n    for [i, j] in array.from(1.0, 2.0)\n        c += j\n\
+         x = 900.0\nd = 0.0\nfor x in array.from(30.0)\n    for [i, x] in array.from(1.0, 2.0)\n        d += x\n\
+         n = 8.0\nh = 0.0\nfor n in array.from(1.0, 2.0)\n    h += n",
+        2,
+    );
+    assert_values(
+        &session,
+        &[
+            ("f", 3.0),
+            ("b", 3.0),
+            ("r", 3.0),
+            ("t", 3.0),
+            ("c", 3.0),
+            ("d", 3.0),
+            ("h", 3.0),
+        ],
+    );
+}
+
+#[test]
+fn a_global_wins_over_a_parameter_for_a_pair_loop_name() {
+    let session = run(
+        "p = 500.0\nfa(float p) =>\n    s = 0.0\n    for [i, p] in array.from(1.0, 2.0)\n        s += p\n    s\na = fa(40.0)",
+        2,
+    );
+    assert_values(&session, &[("a", 1000.0)]);
+}
+
+#[test]
+fn a_pair_loop_name_reads_the_outer_variable_whatever_type_the_loop_holds() {
+    // TradingView: "G;G;", "5;5;", "2.5;2.5;" and "true;".
+    let session = run(
+        "name = \"G\"\na = \"\"\nfor [i, name] in array.from(1.0, 2.0)\n    a += str.tostring(name) + \";\"\n\
+         v = 5.0\nb = \"\"\nfor [i, v] in array.from(\"x\", \"y\")\n    b += str.tostring(v) + \";\"\n\
+         g = 2.5\nc = \"\"\nfor [i, g] in array.from(1, 2)\n    c += str.tostring(g) + \";\"\n\
+         flag = true\nd = \"\"\nfor [i, flag] in array.from(7.0)\n    d += str.tostring(flag) + \";\"",
+        2,
+    );
+    for (name, text) in [("a", "G;G;"), ("c", "2.5;2.5;"), ("d", "true;")] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+    assert_eq!(value(&session, "b"), RuntimeValue::String("5;5;".into()));
+}
+
+#[test]
+fn a_pair_loop_name_is_type_checked_as_the_variable_it_reads() {
+    // TradingView refuses these at compile time: the name is the outer variable, whose type cannot
+    // do what the loop's element type could.
+    for body in [
+        "name = \"G\"\nx = 100.0\nfor [i, name] in array.from(1.0)\n    x += name * 2",
+        "name = \"G\"\ns = 0.0\nfor [i, name] in array.from(1.0)\n    s += name",
+        "f() =>\n    label = \"G\"\n    s = 0.0\n    for [i, label] in array.from(1.0)\n        s := s - label\n    s\nplot(f())",
+        "p = \"G\"\nf(float p) =>\n    s = 0.0\n    for [i, p] in array.from(1.0)\n        s := s - p\n    s\nplot(f(1.0))",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}\n");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(!program.is_valid(), "{body}");
+    }
+    // The outer variable's own members are there.
+    let session = run(
+        "lv = array.from(9.0, 8.0, 7.0)\nc = 0\nfor [i, lv] in array.from(1.0)\n    c += lv.size()",
+        2,
+    );
+    assert_eq!(value(&session, "c"), RuntimeValue::Int(3));
+}
+
+#[test]
+fn a_for_in_variable_cannot_be_assigned() {
+    // TradingView: CE10174 "Variable cannot be mutable".
+    for body in [
+        "s = 0.0\nfor v in array.from(1.0)\n    v := 2.0\n    s += v",
+        "s = 0.0\nfor [i, v] in array.from(1.0)\n    v += 2.0\n    s += v",
+        "g = 5.0\nfor [i, g] in array.from(1.0)\n    g += 1.0",
+        "s = 0.0\nfor [i, v] in array.from(1.0)\n    if true\n        i := 3",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}\n");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(
+            program
+                .diagnostics
+                .iter()
+                .any(|d| d.message.contains("cannot be mutable")),
+            "{body}: {:?}",
+            program.diagnostics
+        );
+    }
+    // A variable a block declares under the loop variable's name is its own.
+    run(
+        "s = 0.0\nfor v in array.from(1.0)\n    if true\n        v = 2.0\n        v := 3.0\n        s += v",
+        1,
+    );
+}
+
 // MARK: Locals that share a name with something else (`syntax::rename`)
 
 #[test]
@@ -2047,7 +2199,7 @@ fn a_counter_that_hides_an_enclosing_blocks_local_gives_it_back() {
 }
 
 #[test]
-fn a_for_in_whose_index_and_value_hide_globals_gives_both_back() {
+fn a_for_in_named_like_globals_reads_them_and_leaves_them() {
     let session = run(
         "k = 40\nv = 2.5\n\
          a = array.new_float()\n\
@@ -2058,7 +2210,8 @@ fn a_for_in_whose_index_and_value_hide_globals_gives_both_back() {
          lagged_k = k[1]",
         2,
     );
-    assert_eq!(value(&session, "sum"), RuntimeValue::Float(8.0));
+    // Three passes over the globals, 40 * 2.5 each, as TradingView runs it.
+    assert_eq!(value(&session, "sum"), RuntimeValue::Float(300.0));
     assert_eq!(value(&session, "after_k"), RuntimeValue::Int(40));
     assert_eq!(value(&session, "after_v"), RuntimeValue::Float(2.5));
     assert_eq!(value(&session, "lagged_k"), RuntimeValue::Int(40));

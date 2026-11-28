@@ -136,6 +136,23 @@ fn a_var_first_declared_on_a_later_call_shows_the_value_it_counts_from() {
 }
 
 #[test]
+fn a_pair_loop_name_of_an_outer_variable_shows_that_variable() {
+    // Line 6 is `total += level`: `level` there is the global, whatever the loop's array holds.
+    let (probe, captured) = capture_all();
+    at_lines(
+        "level = 100.0\ntotal = 0.0\nfor [i, level] in array.from(1.0)\n    total += level\nplot(total)\n",
+        1,
+        &[6],
+        probe,
+    );
+    let captured = captured.lock().unwrap();
+    let rows = &captured[0].frames[0].1;
+    assert_eq!(value_of(rows, "level"), Some("100".to_owned()), "{rows:?}");
+    assert_eq!(value_of(rows, "i"), Some("0".to_owned()), "{rows:?}");
+    assert!(rows.iter().all(|row| row.1 != "_"), "{rows:?}");
+}
+
+#[test]
 fn variables_are_grouped_by_scope_with_their_current_values() {
     let (probe, captured) = capture_all();
     // Line 8 is `twice + 1`, inside the function, on the third bar.

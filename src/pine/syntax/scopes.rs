@@ -20,6 +20,11 @@
 //!   not to the bounds or the collection.
 //! - `x := …` and the compound operators bind the nearest visible `x`, which may be a local, a
 //!   parameter or the global.
+//! - A name of `for [x, y] in` is not always the loop's: where the nearest `=` declaration or loop
+//!   variable of that name in sight (parameters not counted) is an `=` declaration, the body reads
+//!   that variable, and what the loop would put under the name is [read by nothing](Bindings::unread).
+//!   This is what TradingView runs (measured 2026-11-28); its compiler still takes the name for the
+//!   loop's own.
 //! - A function's parameters and body declarations belong to the function. A function sees the
 //!   globals and never its caller's locals (functions are top-level, so this is plain lexical
 //!   scope). Methods are functions.
@@ -103,6 +108,7 @@ pub struct Bindings<'a> {
     names: HashMap<Slot, Binding<'a>>,
     locals: Vec<LocalInfo<'a>>,
     globals: HashSet<&'a str>,
+    unread: Vec<(Slot, Binding<'a>)>,
 }
 
 impl<'a> Bindings<'a> {
@@ -114,6 +120,12 @@ impl<'a> Bindings<'a> {
     /// Every `Identifier` and `Call` with the binding of the name its head is, by span.
     pub fn uses(&self) -> impl Iterator<Item = (Span, Binding<'a>)> + '_ {
         self.uses.iter().map(|(span, binding)| (*span, *binding))
+    }
+
+    /// The slots of `for [x, y] in` whose name means an outer variable in the loop, with that
+    /// variable: nothing reads what the loop puts there.
+    pub fn unread(&self) -> &[(Slot, Binding<'a>)] {
+        &self.unread
     }
 
     /// Every name a statement declares or assigns, by slot.
@@ -220,6 +232,7 @@ pub fn resolve(statements: &[Statement]) -> Bindings<'_> {
             ..Bindings::default()
         },
         visible: HashMap::new(),
+        declared: HashMap::new(),
         trail: Vec::new(),
         functions: 0,
     };
@@ -227,6 +240,19 @@ pub fn resolve(statements: &[Statement]) -> Bindings<'_> {
         resolver.statement(statement, Level::Top);
     }
     resolver.bindings
+}
+
+/// An entry of the resolver's `visible` or `declared` as it was before a change.
+enum Replaced<'a> {
+    Visible(&'a str, Option<Binding<'a>>),
+    Declared(&'a str, Option<Option<Binding<'a>>>),
+}
+
+fn put_back<'a, V>(map: &mut HashMap<&'a str, V>, name: &'a str, previous: Option<V>) {
+    match previous {
+        Some(value) => map.insert(name, value),
+        None => map.remove(name),
+    };
 }
 
 /// Where a statement sits.
@@ -243,8 +269,12 @@ struct Resolver<'a> {
     /// The names the blocks around the point being resolved have declared so far (and the
     /// function's parameters): they hide the globals.
     visible: HashMap<&'a str, Binding<'a>>,
-    /// What each entry of `visible` replaced, to put it back when its block ends.
-    trail: Vec<(&'a str, Option<Binding<'a>>)>,
+    /// For each name, what the nearest `=` declaration or loop variable of it in sight is: the
+    /// declaration's binding, or `None` for a loop's. A parameter is neither. `for [x, y] in`
+    /// asks it.
+    declared: HashMap<&'a str, Option<Binding<'a>>>,
+    /// What each change of `visible` or `declared` replaced, to put it back when its block ends.
+    trail: Vec<Replaced<'a>>,
     /// How many top-level functions were seen.
     functions: usize,
 }
@@ -262,7 +292,15 @@ impl<'a> Resolver<'a> {
 
     fn show(&mut self, name: &'a str, binding: Binding<'a>) {
         let previous = self.visible.insert(name, binding);
-        self.trail.push((name, previous));
+        self.trail.push(Replaced::Visible(name, previous));
+    }
+
+    /// Notes an `=` declaration (its binding) or a loop variable (`None`) of `name`.
+    fn note(&mut self, name: &'a str, declaration: Option<Binding<'a>>) {
+        if name != "_" {
+            let previous = self.declared.insert(name, declaration);
+            self.trail.push(Replaced::Declared(name, previous));
+        }
     }
 
     fn declare(&mut self, name: &'a str, site: usize) -> Binding<'a> {
@@ -283,11 +321,14 @@ impl<'a> Resolver<'a> {
 
     fn leave(&mut self, mark: usize) {
         while self.trail.len() > mark {
-            if let Some((name, previous)) = self.trail.pop() {
-                match previous {
-                    Some(binding) => self.visible.insert(name, binding),
-                    None => self.visible.remove(name),
-                };
+            match self.trail.pop() {
+                Some(Replaced::Visible(name, previous)) => {
+                    put_back(&mut self.visible, name, previous)
+                }
+                Some(Replaced::Declared(name, previous)) => {
+                    put_back(&mut self.declared, name, previous);
+                }
+                None => break,
             }
         }
     }
@@ -303,10 +344,12 @@ impl<'a> Resolver<'a> {
 
     /// Declares a name at `site`: a top-level one is a global, any other a local.
     fn declare_at(&mut self, name: &'a str, site: usize, level: Level) -> Binding<'a> {
-        match level {
+        let binding = match level {
             Level::Top => self.lookup(name),
             Level::Nested => self.declare(name, site),
-        }
+        };
+        self.note(name, Some(binding));
+        binding
     }
 
     fn statement(&mut self, statement: &'a Statement, level: Level) {
@@ -356,6 +399,7 @@ impl<'a> Resolver<'a> {
                 let mark = self.enter();
                 let site = range.start.offset;
                 let binding = self.declare(variable, site);
+                self.note(variable, None);
                 self.name(site, 0, binding);
                 for statement in body {
                     self.statement(statement, Level::Nested);
@@ -373,12 +417,33 @@ impl<'a> Resolver<'a> {
                 self.expression(collection);
                 let mark = self.enter();
                 let site = range.start.offset;
-                if let Some(index) = index {
-                    let binding = self.declare(index, site);
-                    self.name(site, 0, binding);
+                // Asked before the loop's own names are noted.
+                let outer = |name: &str| {
+                    index
+                        .as_ref()
+                        .and(self.declared.get(name).copied().flatten())
+                };
+                let names = [
+                    index.as_deref().map(|name| (name, outer(name))),
+                    Some((value.as_str(), outer(value))),
+                ];
+                for (slot, (name, outer)) in names
+                    .into_iter()
+                    .enumerate()
+                    .filter_map(|(slot, n)| Some((slot, n?)))
+                {
+                    match outer {
+                        Some(variable) => {
+                            self.bindings.unread.push(((site, slot), variable));
+                            self.show(name, variable);
+                        }
+                        None => {
+                            let binding = self.declare(name, site);
+                            self.name(site, slot, binding);
+                        }
+                    }
+                    self.note(name, None);
                 }
-                let binding = self.declare(value, site);
-                self.name(site, 1, binding);
                 for statement in body {
                     self.statement(statement, Level::Nested);
                 }
