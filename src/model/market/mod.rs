@@ -5,6 +5,7 @@ pub mod binance;
 pub mod bucket;
 pub mod cmc;
 pub mod feed;
+pub mod grammar;
 pub mod history;
 pub(in crate::model) mod instrument;
 pub(in crate::model) mod kline;
