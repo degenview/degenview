@@ -304,7 +304,7 @@ pub fn start<T: Send + 'static>(
 /// The workers that suit requests to `source`'s provider: a lane of their own where its host keeps
 /// a schedule (the lane of that schedule), else the general workers.
 fn lane(source: crate::model::DataSource) -> &'static WorkQueue {
-    match crate::service::for_source(source).info().pace() {
+    match crate::service::for_source(source).info().pace {
         Some(Pace::CoinGecko) => &COINGECKO_LANE,
         Some(Pace::GeckoTerminal) => &GECKOTERMINAL_LANE,
         Some(Pace::Kraken) => &KRAKEN_LANE,

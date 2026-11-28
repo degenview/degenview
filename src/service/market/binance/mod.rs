@@ -96,7 +96,7 @@ impl SymbolSearch for Binance {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Binance,
     caching: Caching::WhenFolded,
-    paced_hosts: &[],
+    pace: None,
 };
 
 impl Venue for Binance {

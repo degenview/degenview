@@ -62,7 +62,7 @@ pub const KEEPALIVE: Keepalive = Keepalive::Text {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Bybit,
     caching: Caching::WhenFolded,
-    paced_hosts: &[],
+    pace: None,
 };
 
 impl Venue for Bybit {

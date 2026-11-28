@@ -52,7 +52,7 @@ impl Alpaca {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Alpaca,
     caching: Caching::Always(Duration::ZERO),
-    paced_hosts: &[],
+    pace: None,
 };
 
 impl Venue for Alpaca {

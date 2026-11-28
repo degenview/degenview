@@ -52,7 +52,7 @@ impl Gate {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Gate,
     caching: Caching::WhenFolded,
-    paced_hosts: &[],
+    pace: None,
 };
 
 impl Venue for Gate {

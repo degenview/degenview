@@ -2,9 +2,8 @@ use super::candles::plan;
 use super::ports::cache::CacheStore;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
-use super::ports::http::{Http, Request};
+use super::ports::http::{Http, Pace, Request};
 use super::venue::candles::{CandleRequest, Span};
-use super::venue::info::VenueInfo;
 use crate::model::market::bucket::{self, FoldPlan};
 use crate::model::market::natives::{GECKOTERMINAL_HISTORY_DAYS, GECKOTERMINAL_PAGE};
 use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
@@ -16,6 +15,10 @@ use std::sync::Arc;
 
 const BASE_URL: &str = "https://api.geckoterminal.com/api/v2";
 
+/// The schedule `api.geckoterminal.com` keeps for every request, whoever asks. DEXScreener's
+/// requests that draw a chart run on its lane.
+pub(super) const PACE: Pace = Pace::GeckoTerminal;
+
 /// The chart is a DEXScreener pool's, but its candles are GeckoTerminal's, and a failure names
 /// the one that answered.
 const SERVICE: &str = "GeckoTerminal";
@@ -26,17 +29,14 @@ fn failed(kind: ErrorKind) -> ProviderError {
 
 /// GeckoTerminal's candles of an on-chain DEX pool, which DEXScreener's markets are charted from.
 pub struct GeckoTerminal {
-    /// The venue the candles are charted for, which says GeckoTerminal keeps a schedule.
-    info: &'static VenueInfo,
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
     cache: Arc<dyn CacheStore>,
 }
 
 impl GeckoTerminal {
-    pub fn new(info: &'static VenueInfo, context: &MarketContext) -> Self {
+    pub fn new(context: &MarketContext) -> Self {
         Self {
-            info,
             http: context.http.clone(),
             clock: context.clock.clone(),
             cache: context.cache.clone(),
@@ -220,7 +220,7 @@ impl GeckoTerminal {
     /// A request on GeckoTerminal's schedule, asked once.
     fn get(&self, url: &str) -> Result<String, Error> {
         self.http
-            .get(&self.info.paced(Request::get(url).retry(Retry::Never)))
+            .get(&Request::get(url).retry(Retry::Never).paced(PACE))
     }
 }
 
@@ -425,7 +425,6 @@ fn pool_network(body: &str, key: &str) -> Result<String, ProviderError> {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
-    use crate::service::market::ports::http::Pace;
     use crate::service::market::venue::Venue;
     use crate::service::market::venue::candles::CandleRequest;
 
@@ -437,8 +436,7 @@ mod tests {
     const POOL: &str = "0xAbC";
 
     fn venue(rig: &Rig) -> GeckoTerminal {
-        let info = crate::service::market::dexscreener::DexScreener::new(&rig.context()).info();
-        GeckoTerminal::new(info, &rig.context())
+        GeckoTerminal::new(&rig.context())
     }
 
     /// The answers that name a pool's chain and its tokens: PEPE traded for WETH, on Ethereum.
@@ -499,10 +497,10 @@ mod tests {
             ]
         );
         // The host keeps a schedule, and a failed request is not asked again.
-        assert!(
-            sent.iter()
-                .all(|sent| sent.pace == Some(Pace::GeckoTerminal))
-        );
+        let lane = crate::service::market::dexscreener::DexScreener::new(&rig.context())
+            .info()
+            .pace;
+        assert!(sent.iter().all(|sent| sent.pace == lane));
         assert!(sent.iter().all(|sent| sent.retry == Retry::Never));
 
         // Asked again, or after a relaunch: only the candles.

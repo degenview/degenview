@@ -2,7 +2,7 @@
 //! worked, and the host's schedule every request keeps. Failures arrive as HTTP 200 with an
 //! `error` list.
 
-use super::{INFO, Kraken};
+use super::{Kraken, PACE};
 use crate::model::DataSource;
 use crate::service::ProviderError;
 use crate::service::market::error::{Asked, ErrorKind};
@@ -13,7 +13,7 @@ impl Kraken {
     /// A request on Kraken's schedule.
     pub(super) fn get(&self, url: &str) -> Result<String, ProviderError> {
         self.http
-            .fetch(DataSource::Kraken, &INFO.paced(Request::get(url)))
+            .fetch(DataSource::Kraken, &Request::get(url).paced(PACE))
     }
 }
 

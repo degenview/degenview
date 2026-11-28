@@ -86,8 +86,8 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
 mod tests {
     use super::*;
     use crate::service::market::error::ErrorKind;
+    use crate::service::market::kraken::INFO;
     use crate::service::market::ports::fakes::Rig;
-    use crate::service::market::ports::http::Pace;
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Kraken {
@@ -110,7 +110,7 @@ mod tests {
         venue(&rig).search_tickers("btc").expect("hits");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
-        assert_eq!(sent[0].pace, Some(Pace::Kraken));
+        assert_eq!(sent[0].pace, INFO.pace);
     }
 
     #[test]

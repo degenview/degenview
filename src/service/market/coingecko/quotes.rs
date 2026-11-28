@@ -1,7 +1,7 @@
 //! CoinGecko's prices for a watchlist. One `/coins/markets` call prices every coin id asked for,
 //! costing the host's schedule a single slot.
 
-use super::{BASE_URL, CoinGecko, INFO};
+use super::{BASE_URL, CoinGecko, PACE};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
@@ -31,7 +31,7 @@ impl QuoteSource for CoinGecko {
         // The caller owns backoff: a refused round is not asked again.
         let body = self.http.fetch(
             DataSource::CoinGecko,
-            &INFO.paced(Request::get(&url).retry(Retry::Never)),
+            &Request::get(&url).retry(Retry::Never).paced(PACE),
         )?;
         parse(&body, requests).map(Fetched::from_quotes)
     }
@@ -72,10 +72,10 @@ fn parse(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::coingecko::INFO;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::Error;
-    use crate::service::market::ports::http::Pace;
 
     #[test]
     fn derives_the_previous_price_from_the_percent_change() {
@@ -125,7 +125,7 @@ mod tests {
              &sparkline=false&price_change_percentage=24h&per_page=2"
         );
         assert_eq!(sent.retry, Retry::Never);
-        assert_eq!(sent.pace, Some(Pace::CoinGecko));
+        assert_eq!(sent.pace, INFO.pace);
         assert!(sent.headers.is_empty());
     }
 

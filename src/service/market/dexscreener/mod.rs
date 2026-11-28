@@ -7,13 +7,13 @@ mod klines;
 mod quotes;
 mod search;
 
-use super::geckoterminal::GeckoTerminal;
+use super::geckoterminal::{self, GeckoTerminal};
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
-use super::ports::http::{Http, Pace};
+use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, PacedHost, VenueInfo};
+use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::{PoolChains, QuoteSource};
 use super::venue::search::SymbolSearch;
 use crate::model::DataSource;
@@ -33,7 +33,7 @@ impl DexScreener {
         Self {
             http: context.http.clone(),
             clock: context.clock.clone(),
-            geckoterminal: GeckoTerminal::new(&INFO, context),
+            geckoterminal: GeckoTerminal::new(context),
         }
     }
 }
@@ -42,10 +42,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::DexScreener,
     caching: Caching::Always(Duration::from_secs(30)),
     // Its own API keeps no schedule; the candles come from GeckoTerminal, which does.
-    paced_hosts: &[PacedHost {
-        host: "api.geckoterminal.com",
-        pace: Pace::GeckoTerminal,
-    }],
+    pace: Some(geckoterminal::PACE),
 };
 
 impl Venue for DexScreener {

@@ -48,7 +48,7 @@ impl Okx {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Okx,
     caching: Caching::Always(Duration::ZERO),
-    paced_hosts: &[],
+    pace: None,
 };
 
 impl Venue for Okx {

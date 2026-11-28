@@ -41,7 +41,7 @@ impl Polymarket {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Polymarket,
     caching: Caching::Never,
-    paced_hosts: &[],
+    pace: None,
 };
 
 impl Venue for Polymarket {

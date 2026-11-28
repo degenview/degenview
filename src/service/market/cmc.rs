@@ -402,7 +402,7 @@ impl SymbolSearch for CoinMarketCap {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::CoinMarketCap,
     caching: Caching::Never,
-    paced_hosts: &[],
+    pace: None,
 };
 
 impl Venue for CoinMarketCap {

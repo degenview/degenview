@@ -18,7 +18,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, PacedHost, VenueInfo};
+use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
@@ -49,11 +49,11 @@ static INFO: VenueInfo = VenueInfo {
     caching: Caching::Never,
     // Its OHLC answers the newest 720 candles whatever is asked: the chart's first 500 leave the
     // rest for the first older page, and a second page is empty.
-    paced_hosts: &[PacedHost {
-        host: "api.kraken.com",
-        pace: Pace::Kraken,
-    }],
+    pace: Some(PACE),
 };
+
+/// The schedule of `api.kraken.com`.
+const PACE: Pace = Pace::Kraken;
 
 impl Venue for Kraken {
     fn info(&self) -> &'static VenueInfo {

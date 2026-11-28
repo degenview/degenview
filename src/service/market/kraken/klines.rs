@@ -150,9 +150,9 @@ mod tests {
     use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::candles::plan;
     use crate::service::market::error::ErrorKind;
+    use crate::service::market::kraken::INFO;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
-    use crate::service::market::ports::http::Pace;
     use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
@@ -225,7 +225,7 @@ mod tests {
             sent[0].url,
             format!("https://api.kraken.com/0/public/OHLC?pair=BTC/USD&interval=60&since={since}")
         );
-        assert_eq!(sent[0].pace, Some(Pace::Kraken));
+        assert_eq!(sent[0].pace, INFO.pace);
         let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
         assert_eq!(opens, [1_699_999_200_000, 1_700_002_800_000]);
     }

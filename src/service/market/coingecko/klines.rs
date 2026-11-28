@@ -1,6 +1,6 @@
 //! CoinGecko candles: the price samples of `/market_chart`, folded into the candles asked for.
 
-use super::{BASE_URL, CoinGecko, INFO};
+use super::{BASE_URL, CoinGecko, PACE};
 use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use crate::model::market::samples;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
@@ -24,7 +24,7 @@ impl NewestCandles for CoinGecko {
         let url = format!("{BASE_URL}/coins/{coin_id}/market_chart?vs_currency=usd&days={days}");
         let body = self.http.fetch(
             DataSource::CoinGecko,
-            &INFO.paced(Request::get(&url).retry(Retry::Never)),
+            &Request::get(&url).retry(Retry::Never).paced(PACE),
         )?;
         let prices = parse_prices(&body)?;
         Ok(newest_candles(
@@ -128,10 +128,10 @@ fn fold_prices(prices: &[(i64, f64)], target: Timeframe) -> Vec<Kline> {
 mod tests {
     use super::*;
     use crate::model::{Timeframe, VenueSymbol};
+    use crate::service::market::coingecko::INFO;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
-    use crate::service::market::ports::http::Pace;
     use crate::service::market::venue::candles::NewestCandles;
 
     fn symbol(text: &str) -> VenueSymbol {
@@ -167,7 +167,7 @@ mod tests {
             sent[0].url,
             "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=1"
         );
-        assert_eq!(sent[0].pace, Some(Pace::CoinGecko));
+        assert_eq!(sent[0].pace, INFO.pace);
         assert_eq!(sent[0].retry, Retry::Never);
         // The first hour holds only the sample that closes the one before it, which has no start.
         assert_eq!(candles.len(), 1);

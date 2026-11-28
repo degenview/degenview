@@ -44,7 +44,7 @@ impl Kalshi {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Kalshi,
     caching: Caching::Never,
-    paced_hosts: &[],
+    pace: None,
 };
 
 impl Venue for Kalshi {
