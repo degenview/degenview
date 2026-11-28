@@ -25,7 +25,7 @@ use candles::{CandleRange, CandleSource};
 use depth::DepthSource;
 use flows::{LiquidationStream, TakerFlowStream};
 use info::VenueInfo;
-use quotes::QuoteSource;
+use quotes::{PoolChains, QuoteSource};
 use search::{NamedAssets, SymbolSearch, Trending};
 use streams::{CandleStream, QuoteStream};
 
@@ -53,6 +53,11 @@ pub trait Venue: Send + Sync {
 
     /// Watchlist prices.
     fn quotes(&self) -> Option<&dyn QuoteSource> {
+        None
+    }
+
+    /// The network of a pool saved without one.
+    fn pool_chains(&self) -> Option<&dyn PoolChains> {
         None
     }
 

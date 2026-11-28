@@ -1,10 +1,13 @@
+mod quotes;
+
 use super::geckoterminal::GeckoTerminal;
+use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace, Request};
 use super::venue::Venue;
 use super::venue::candles::{CandleRange, CandleSource};
 use super::venue::info::{Caching, VenueInfo};
-use super::venue::quotes::QuoteSource;
+use super::venue::quotes::{PoolChains, QuoteSource};
 use super::venue::search::SymbolSearch;
 use crate::model::market::asset_name::AssetNames;
 use crate::model::{DataSource, Kline, Timeframe};
@@ -19,6 +22,7 @@ const BASE_URL: &str = "https://api.dexscreener.com/latest/dex";
 
 pub struct DexScreener {
     http: Arc<dyn Http>,
+    clock: Arc<dyn Clock>,
     geckoterminal: GeckoTerminal,
 }
 
@@ -26,6 +30,7 @@ impl DexScreener {
     pub fn new(context: &MarketContext) -> Self {
         Self {
             http: context.http.clone(),
+            clock: context.clock.clone(),
             geckoterminal: GeckoTerminal::new(context),
         }
     }
@@ -96,6 +101,10 @@ impl Venue for DexScreener {
     }
 
     fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+
+    fn pool_chains(&self) -> Option<&dyn PoolChains> {
         Some(self)
     }
 }

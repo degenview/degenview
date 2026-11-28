@@ -97,6 +97,11 @@ fn watchlist_prices_come_from_a_ticker_socket_on_five_venues() {
 }
 
 #[test]
+fn only_dexscreener_finds_the_network_of_a_pool() {
+    assert_eq!(having(|venue| venue.pool_chains().is_some()), [DexScreener]);
+}
+
+#[test]
 fn every_venue_has_prices_for_a_watchlist_but_coinmarketcap() {
     assert_eq!(having(|venue| venue.quotes().is_none()), [CoinMarketCap]);
 }

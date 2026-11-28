@@ -13,10 +13,8 @@ use crate::service::market::venue::ticker::{
     CONSECUTIVE_FAILURES, DOLLAR_QUOTES, from_change_percent, json, number, symbols_of,
 };
 use crate::service::market::{alpaca, oanda};
-use crate::service::market::{
-    alpaca::Alpaca, dexscreener::DexScreener, kalshi::Kalshi, polymarket::Polymarket,
-};
-use crate::service::{ProviderError, for_source};
+use crate::service::market::{alpaca::Alpaca, kalshi::Kalshi, polymarket::Polymarket};
+use crate::service::{ProviderError, for_source, venues};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,8 +36,6 @@ pub trait QuoteProvider: Send + Sync {
 /// The prices the app's venues give.
 pub struct LiveProvider;
 
-const DEX_URL: &str = "https://api.dexscreener.com/latest/dex";
-
 impl QuoteProvider for LiveProvider {
     fn quotes(
         &self,
@@ -56,32 +52,13 @@ impl QuoteProvider for LiveProvider {
     }
 
     fn resolve_chain(&self, address: &str) -> Option<String> {
-        let body = get(
-            DataSource::DexScreener,
-            &format!("{DEX_URL}/search?q={address}"),
-            &[],
-        )
-        .ok()?;
-        parse_chain(&body, address)
+        venues().find_map(|venue| venue.pool_chains()?.resolve_chain(address))
     }
 }
 
 /// One request carries this many markets where the venue sets no limit of its own.
 const DEFAULT_BATCH: usize = 100;
-/// How many DEX pools one request prices.
-const DEX_BATCH: usize = 30;
-
 // The venues' quote capability, delegating to the adapters below.
-
-impl QuoteSource for DexScreener {
-    fn batch_size(&self, _: Market) -> usize {
-        DEX_BATCH
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        Ok(dexscreener(requests))
-    }
-}
 
 impl QuoteSource for Alpaca {
     fn batch_size(&self, _: Market) -> usize {
@@ -165,46 +142,6 @@ pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Sta
         DataSource::Oanda => oanda::MARKET_STATUSES,
         _ => &[],
     }
-}
-
-fn dexscreener(requests: &[QuoteRequest]) -> Outcome {
-    // One request per chain for up to 30 pools each. Pairs without a known chain are left out.
-    let mut by_chain: Vec<(&str, Vec<&QuoteRequest>)> = Vec::new();
-    for request in requests {
-        if let Some(chain) = request.chain.as_deref().filter(|chain| *chain != "unknown") {
-            match by_chain.iter_mut().find(|(name, _)| *name == chain) {
-                Some((_, pairs)) => pairs.push(request),
-                None => by_chain.push((chain, vec![request])),
-            }
-        }
-    }
-    let mut outcome = Outcome::default();
-    let mut limited = false;
-    for (chain, pairs) in by_chain {
-        for page in pairs.chunks(DEX_BATCH) {
-            let names: Vec<String> = page.iter().map(|request| request.symbol.clone()).collect();
-            if limited {
-                outcome.failed.push((
-                    names,
-                    ProviderError::new(DataSource::DexScreener, ErrorKind::RateLimited),
-                ));
-                continue;
-            }
-            let addresses = names.join(",");
-            match get(
-                DataSource::DexScreener,
-                &format!("{DEX_URL}/pairs/{chain}/{addresses}"),
-                &[],
-            ) {
-                Ok(body) => outcome.quotes.extend(parse_dex_pairs(&body, page)),
-                Err(failure) => {
-                    limited = failure.is_rate_limited();
-                    outcome.failed.push((names, failure));
-                }
-            }
-        }
-    }
-    outcome
 }
 
 fn alpaca(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
@@ -494,56 +431,6 @@ fn prediction(source: DataSource, requests: &[QuoteRequest]) -> Outcome {
 
 // MARK: Parsers
 
-/// `{"pairs":[{"pairAddress","priceUsd","priceChange":{"h24"},"volume":{"h24"}}]}`.
-pub fn parse_dex_pairs(body: &str, requests: &[&QuoteRequest]) -> HashMap<String, SourceQuote> {
-    let Ok(value) = serde_json::from_str::<Value>(body) else {
-        return HashMap::new();
-    };
-    let pairs: HashMap<String, &Value> = value
-        .get("pairs")
-        .and_then(Value::as_array)
-        .map(|pairs| {
-            pairs
-                .iter()
-                .filter_map(|pair| Some((pair.get("pairAddress")?.as_str()?.to_lowercase(), pair)))
-                .collect()
-        })
-        .unwrap_or_default();
-    let now = crate::clock::now_ms();
-    let mut quotes = HashMap::new();
-    for request in requests {
-        let Some(pair) = pairs.get(&request.symbol.to_lowercase()) else {
-            continue;
-        };
-        let Some(price) = number(pair.get("priceUsd")).filter(|price| *price > 0.0) else {
-            continue;
-        };
-        let mut quote = from_change_percent(price, number(pair.pointer("/priceChange/h24")));
-        quote.volume_24h = number(pair.pointer("/volume/h24"));
-        quote.volume_kind = quote.volume_24h.map(|_| VolumeKind::QuoteCurrency);
-        quote.timestamp_ms = Some(now);
-        quotes.insert(request.symbol.clone(), quote);
-    }
-    quotes
-}
-
-/// The network of the pair whose address is `address`, from a DEXScreener search.
-pub fn parse_chain(body: &str, address: &str) -> Option<String> {
-    let value: Value = serde_json::from_str(body).ok()?;
-    value
-        .get("pairs")?
-        .as_array()?
-        .iter()
-        .find(|pair| {
-            pair.get("pairAddress")
-                .and_then(Value::as_str)
-                .is_some_and(|candidate| candidate.eq_ignore_ascii_case(address))
-        })?
-        .get("chainId")?
-        .as_str()
-        .map(str::to_owned)
-}
-
 /// `/v2/stocks/snapshots`: the latest trade, and the previous session's close as the
 /// day-change reference. The daily bar stands in while a symbol has no trade yet.
 pub fn parse_alpaca_snapshots(
@@ -644,7 +531,6 @@ mod tests {
             (DataSource::Alpaca, 401),
             (DataSource::Alpaca, 403),
             (DataSource::Alpaca, 404),
-            (DataSource::DexScreener, 404),
         ] {
             assert_eq!(
                 kind(source, code).scope(),
@@ -657,37 +543,6 @@ mod tests {
         }
         assert_eq!(kind(DataSource::Alpaca, 401), ErrorKind::Unauthorized);
         assert_eq!(kind(DataSource::Oanda, 403), ErrorKind::Unauthorized);
-    }
-
-    #[test]
-    fn dex_pairs_match_by_address_ignoring_case() {
-        let body = r#"{"pairs":[{"pairAddress":"0xAbC","priceUsd":"0.5","priceChange":{"h24":-50},"volume":{"h24":1234.5}}]}"#;
-        let wanted = QuoteRequest {
-            symbol: "0xabc".to_owned(),
-            chain: Some("solana".to_owned()),
-        };
-        let other = QuoteRequest {
-            symbol: "0xdef".to_owned(),
-            chain: Some("solana".to_owned()),
-        };
-        let quotes = parse_dex_pairs(body, &[&wanted, &other]);
-        assert_eq!(quotes.len(), 1);
-        let quote = &quotes["0xabc"];
-        assert_eq!(quote.price, 0.5);
-        assert!((quote.previous_day_price.unwrap() - 1.0).abs() < 1e-9);
-        assert_eq!(quote.volume_24h, Some(1234.5));
-        assert!(parse_dex_pairs("garbage", &[&wanted]).is_empty());
-        assert!(parse_dex_pairs(r#"{"pairs":null}"#, &[&wanted]).is_empty());
-    }
-
-    #[test]
-    fn chain_comes_from_the_matching_pair() {
-        let body = r#"{"pairs":[
-            {"pairAddress":"0x111","chainId":"ethereum"},
-            {"pairAddress":"0xAAA","chainId":"base"}]}"#;
-        assert_eq!(parse_chain(body, "0xaaa").as_deref(), Some("base"));
-        assert_eq!(parse_chain(body, "0x999"), None);
-        assert_eq!(parse_chain("{}", "0x1"), None);
     }
 
     #[test]

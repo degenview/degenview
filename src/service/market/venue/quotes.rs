@@ -77,6 +77,12 @@ impl Outcome {
     }
 }
 
+/// A venue whose markets are pools on many networks, which a saved pool may not name.
+pub trait PoolChains: Send + Sync {
+    /// The network of the pool whose address is `address`; `None` when the venue cannot say.
+    fn resolve_chain(&self, address: &str) -> Option<String>;
+}
+
 pub trait QuoteSource: Send + Sync {
     /// The most markets one request carries, on `market`.
     fn batch_size(&self, market: Market) -> usize;
