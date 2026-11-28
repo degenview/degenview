@@ -12,7 +12,7 @@
 //! are not fetched. Nothing here blocks: every request runs on the shared work queue and answers
 //! over a channel polled once per frame.
 //!
-//! The pieces are the chart's own: `service::fetch_klines`, `fetch_klines_range`, the same merge
+//! The pieces are the chart's own: `service::fetch_klines_live` and `service::fetch_candles`, the same merge
 //! rules for a live bar, the same `OlderHistory` paging gate.
 
 pub(in crate::workspace) mod actions;
@@ -24,7 +24,7 @@ use crate::model::market::history::OlderHistory;
 use crate::model::market::live::{LiveFold, LiveMark};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
-use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
+use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::provider_message;
 use crate::service::{self, LiveCandles, ProviderError};
 use eframe::egui;
@@ -93,7 +93,13 @@ impl OverlayBackend for ServiceBackend {
         timeframe: Timeframe,
         end_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
-        service::fetch_klines_range(source, symbol, timeframe, 0, end_ms, market::history::PAGE)
+        service::fetch_candles(&service::CandleRequest::between(
+            &crate::model::VenueSymbol::new(source, symbol),
+            timeframe,
+            0,
+            end_ms,
+            market::history::PAGE,
+        ))
     }
 }
 
@@ -216,17 +222,19 @@ impl Series {
 
 /// How long after a request a market is asked again, with `active` markets being refreshed.
 pub(super) fn refresh_after(source: DataSource, active: usize) -> Duration {
-    let floor = match source {
-        DataSource::CoinGecko | DataSource::DexScreener | DataSource::Kraken => SLOW_MIN_REFRESH,
-        _ => MIN_REFRESH,
+    let floor = if service::is_paced(source) {
+        SLOW_MIN_REFRESH
+    } else {
+        MIN_REFRESH
     };
     floor.max(REFRESH_PER_MARKET * active as u32)
 }
 
 fn retry_after(source: DataSource) -> Duration {
-    match source {
-        DataSource::CoinGecko | DataSource::DexScreener | DataSource::Kraken => SLOW_RETRY_AFTER,
-        _ => RETRY_AFTER,
+    if service::is_paced(source) {
+        SLOW_RETRY_AFTER
+    } else {
+        RETRY_AFTER
     }
 }
 
@@ -465,14 +473,14 @@ impl OverlayHub {
     }
 
     /// The symbols of `listing` the live feed should also stream: shown overlay markets.
-    pub(super) fn streamed_symbols(&self, listing: Listing) -> Vec<String> {
-        let mut symbols: Vec<String> = self
+    pub(super) fn streamed_symbols(&self, listing: Listing) -> Vec<VenueSymbol> {
+        let mut symbols: Vec<VenueSymbol> = self
             .series
             .values()
             .filter(|series| series.instrument.listing() == listing && series.shown())
-            .map(|series| series.instrument.canonical_symbol())
+            .map(|series| series.instrument.venue_symbol())
             .collect();
-        symbols.sort();
+        symbols.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         symbols.dedup();
         symbols
     }
@@ -538,7 +546,7 @@ fn wants_older(series: &Series, timeframe: Timeframe, now: Instant) -> bool {
     };
     first.open_time > wanted.saturating_add(timeframe.nominal_ms())
         && series.older.should_request(
-            series.instrument.source.supports_older_history(timeframe),
+            crate::service::pages_back(series.instrument.source, timeframe),
             true,
             series.candles.len(),
             now,

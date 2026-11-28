@@ -6,8 +6,9 @@ use crate::mcp::state::QuoteAccess;
 use crate::model::mcp::Permission;
 use crate::model::watchlist::quote::SourceQuote;
 use crate::model::{DataSource, Listing};
+use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::watchlist_quotes::{
-    Config, Outcome, QuoteProvider, QuoteRequest, WatchlistQuoteBook, WatchlistQuoteCoordinator,
+    Config, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
 use crate::service::{ProviderError, SearchResult};
 use serde_json::{Value, json};
@@ -21,6 +22,10 @@ const LISTS: &[Permission] = &[Permission::WatchlistsRead];
 struct OneMarket;
 
 impl QuoteProvider for OneMarket {
+    fn supply(&self, _source: DataSource) -> Supply {
+        Supply::Polled
+    }
+
     fn quotes(
         &self,
         _listing: Listing,
@@ -28,10 +33,10 @@ impl QuoteProvider for OneMarket {
     ) -> Result<Outcome, ProviderError> {
         let quotes: HashMap<String, SourceQuote> = requests
             .iter()
-            .filter(|request| request.symbol == "BTCUSDT")
+            .filter(|request| request.symbol.as_str() == "BTCUSDT")
             .map(|request| {
                 (
-                    request.symbol.clone(),
+                    request.symbol.as_str().to_owned(),
                     SourceQuote {
                         price: 64_250.5,
                         previous_day_price: Some(63_000.0),
@@ -47,7 +52,11 @@ impl QuoteProvider for OneMarket {
         Ok(Outcome::from_quotes(quotes))
     }
 
-    fn resolve_chain(&self, _address: &str) -> Option<String> {
+    fn batch_size(&self, _listing: Listing) -> usize {
+        usize::MAX
+    }
+
+    fn resolve_chain(&self, _source: DataSource, _address: &str) -> Option<String> {
         None
     }
 }
@@ -56,6 +65,10 @@ impl QuoteProvider for OneMarket {
 struct SlowProvider;
 
 impl QuoteProvider for SlowProvider {
+    fn supply(&self, _source: DataSource) -> Supply {
+        Supply::Polled
+    }
+
     fn quotes(
         &self,
         _listing: Listing,
@@ -65,7 +78,11 @@ impl QuoteProvider for SlowProvider {
         Ok(Outcome::from_quotes(HashMap::new()))
     }
 
-    fn resolve_chain(&self, _address: &str) -> Option<String> {
+    fn batch_size(&self, _listing: Listing) -> usize {
+        usize::MAX
+    }
+
+    fn resolve_chain(&self, _source: DataSource, _address: &str) -> Option<String> {
         None
     }
 }

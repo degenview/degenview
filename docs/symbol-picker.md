@@ -145,8 +145,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
 
 ## Names
 
-A market is named as its exchange names it everywhere: `DataSource::display_symbol` upper-cases and
-nothing else. There is no `BTC/USDT` rewriting any more. A pair's parts are never guessed from the
+A market is named as its exchange names it everywhere: `DataSource::display_symbol` (the venue's
+`SymbolGrammar::display`, in `model::market::grammar`) upper-cases and nothing else. There is no `BTC/USDT` rewriting any more. A pair's parts are never guessed from the
 name: `SearchResult::base` and `quote` carry what the provider listed (Binance `baseAsset`,
 Coinbase `base_currency`, DEXScreener token symbols), and `DataSource::base_asset` reads the asset
 out of any spelling for artwork, alerts and paper tickets. Portfolios keep their stored

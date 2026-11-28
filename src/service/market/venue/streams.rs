@@ -1,0 +1,64 @@
+//! A venue's sockets: the forming candle of a chart's market, and the prices of a watchlist's.
+
+use crate::model::watchlist::quote::SourceQuote;
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
+use crate::service::net::ws::{Frame, Session};
+use std::sync::Arc;
+
+/// Turns one message of a venue's candle stream into `(symbol, kline)`.
+pub type CandleParser = Arc<dyn Fn(Frame<'_>) -> Option<(String, Kline)> + Send + Sync>;
+
+/// What a candle feed runs: the connections to open and how to read their messages.
+pub struct CandleSockets {
+    pub sessions: Vec<Session>,
+    pub parse: CandleParser,
+}
+
+impl CandleSockets {
+    /// Sockets whose messages are all text.
+    pub fn text(
+        sessions: Vec<Session>,
+        parse: impl Fn(&str) -> Option<(String, Kline)> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            sessions,
+            parse: Arc::new(move |frame| match frame {
+                Frame::Text(text) => parse(text),
+                Frame::Binary(_) => None,
+            }),
+        }
+    }
+}
+
+/// A venue whose chart takes its forming candle from a socket instead of waiting for the next
+/// refresh.
+pub trait CandleStream: Send + Sync {
+    /// The listings whose candles the socket follows.
+    fn listings(&self) -> &'static [Listing];
+
+    /// The sockets of `base` candles for `symbols` of `listing`; `None` when the venue's socket
+    /// cannot carry that candle length.
+    fn open(
+        &self,
+        listing: Listing,
+        symbols: &[VenueSymbol],
+        base: Timeframe,
+    ) -> Option<CandleSockets>;
+}
+
+/// One update from a ticker socket: the market as the venue names it, and its price.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StreamTick {
+    pub source: DataSource,
+    pub product_id: String,
+    pub quote: SourceQuote,
+}
+
+/// Turns one text message of a venue's ticker socket into a tick.
+pub type TickParser = fn(&str) -> Option<StreamTick>;
+
+/// A venue whose watchlist prices come from one shared ticker socket, REST filling in.
+pub trait QuoteStream: Send + Sync {
+    /// The ticker of `products` and how to read it.
+    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser);
+}

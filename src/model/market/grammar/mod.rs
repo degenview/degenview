@@ -1,0 +1,134 @@
+//! How each venue names its markets, in one place per venue. Binance and Bybit write `BTCUSDT`,
+//! Coinbase and OKX `BTC-USD`, Kraken `BTC/USD`, Gate.io `BTC_USDT`; Alpaca's and Oanda's ids are
+//! in capitals and CoinGecko's in lower case; a prediction market is an opaque id. What a person types
+//! (`btc`, `BTC/USDT`, `xbt-usd`), what the app files a market under (keys, drawings,
+//! watchlists, synced layouts) and what the venue's API takes follow from the venue's grammar,
+//! so nothing else matches on a venue to name a market.
+//!
+//! Pure, because the identity of a saved market is decided by it: [`crate::model::InstrumentId`]
+//! asks it, and so does the service layer, which never re-derives a name of its own.
+
+mod alpaca;
+pub mod binance;
+mod bybit;
+mod cmc;
+mod coinbase;
+mod coingecko;
+mod dashed;
+mod dexscreener;
+mod gate;
+mod joined;
+pub mod kalshi;
+mod kraken;
+mod mexc;
+mod oanda;
+mod okx;
+#[cfg(test)]
+mod pinned;
+mod polymarket;
+pub(in crate::model) mod symbol;
+#[cfg(test)]
+mod tests;
+
+use crate::model::DataSource;
+use crate::model::exchange::Market;
+
+/// How one venue names its markets. Every method takes text already trimmed: a person's or a
+/// file's text is trimmed where it becomes an [`crate::model::InstrumentId`], a
+/// [`crate::model::VenueSymbol`] or the argument of a [`crate::model::DataSource`] method.
+pub trait SymbolGrammar: Sync {
+    /// The one spelling of the market that the app files it under (the part of a key after the
+    /// venue's slug), compares it by and asks its venue for: `BTC`, `btcusdt` and `BTC/USDT` are
+    /// Binance's `BTCUSDT`. Where a venue needs no rule it is the text as typed, folded to the
+    /// case the venue's ids are written in where they are case-insensitive.
+    fn id(&self, symbol: &str) -> String {
+        symbol.to_owned()
+    }
+
+    /// The market's name as its exchange writes it. Nothing is reformatted, only upper-cased where
+    /// the exchange's own ids are.
+    fn display(&self, symbol: &str) -> String {
+        symbol.to_uppercase()
+    }
+
+    /// The asset a market trades, for artwork and tickers: `BTC` for `BTCUSDT`, `BTC-USD` and
+    /// `BTC — Grayscale Bitcoin Mini Trust`. A symbol that names no pair is returned as it is.
+    fn base_asset(&self, symbol: &str) -> String {
+        head_of(&symbol.to_uppercase()).to_owned()
+    }
+
+    /// The quote asset of a pair the venue itself spells out. `None` for anything that does not
+    /// name one: a pair's parts are never guessed.
+    fn quote_asset(&self, _symbol: &str) -> Option<String> {
+        None
+    }
+
+    /// Which of the venue's markets the market named by `id` is, an id as [`Self::id`] writes it:
+    /// the one reading of a market, whatever it was typed as. Only Binance lists perpetuals.
+    fn market(&self, _id: &str) -> Market {
+        Market::Spot
+    }
+
+    /// The short name of the market that trades `asset`: `BTC`, or `BTC.P` for a perpetual, which
+    /// is not to be read as the asset's spot market.
+    fn short_name(&self, asset: &str, _market: Market) -> String {
+        asset.to_owned()
+    }
+
+    /// `symbol` (upper-case, as a ticker) split into its asset and its quote, when it ends in one
+    /// the venue lists. A venue that writes the two apart has no use for the list, and splits
+    /// at the first quote of [`KNOWN_QUOTES`] it ends in.
+    fn split_pair<'a>(&self, symbol: &'a str) -> Option<(&'a str, &'static str)> {
+        split_at_known_quote(symbol)
+    }
+
+    /// How the venue writes the pair `base`/`quote`; `None` for a venue that names no pairs.
+    fn pair_symbol(&self, _base: &str, _quote: &str) -> Option<String> {
+        None
+    }
+
+    /// The pair a stored `symbol` was spelled from by releases that quoted every id in USDT
+    /// again, `None` where the venue never was.
+    fn requoted_pair<'a>(&self, _symbol: &'a str) -> Option<&'a str> {
+        None
+    }
+}
+
+/// The grammar of `source`: the one place that maps a venue to how it names its markets.
+pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
+    match source {
+        DataSource::Alpaca => &alpaca::Grammar,
+        DataSource::Binance => &binance::Grammar,
+        DataSource::Bybit => &bybit::Grammar,
+        DataSource::CoinGecko => &coingecko::Grammar,
+        DataSource::CoinMarketCap => &cmc::Grammar,
+        DataSource::Coinbase => &coinbase::Grammar,
+        DataSource::DexScreener => &dexscreener::Grammar,
+        DataSource::Gate => &gate::Grammar,
+        DataSource::Kalshi => &kalshi::Grammar,
+        DataSource::Kraken => &kraken::Grammar,
+        DataSource::Mexc => &mexc::Grammar,
+        DataSource::Oanda => &oanda::Grammar,
+        DataSource::Okx => &okx::Grammar,
+        DataSource::Polymarket => &polymarket::Grammar,
+    }
+}
+
+/// What pairs are priced in away from Binance, Bybit and MEXC, longest first.
+pub const KNOWN_QUOTES: [&str; 14] = [
+    "PYUSD", "USDT", "USDC", "USDE", "USD", "EUR", "GBP", "JPY", "BRL", "AUD", "CAD", "CHF", "BTC",
+    "ETH",
+];
+
+/// Splits where a ticker ends in one of [`KNOWN_QUOTES`], for a market no grammar can tell.
+pub fn split_at_known_quote(ticker: &str) -> Option<(&str, &'static str)> {
+    KNOWN_QUOTES.iter().find_map(|quote| {
+        let base = ticker.strip_suffix(quote)?;
+        (!base.is_empty()).then_some((base, *quote))
+    })
+}
+
+/// The first part of an upper-case market name: `BTC` of `BTC-USD`, `BTC/USDT` and `BTC_USDT`.
+fn head_of(upper: &str) -> &str {
+    upper.split(['/', '-', ' ', '_']).next().unwrap_or(upper)
+}

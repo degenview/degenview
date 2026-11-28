@@ -408,11 +408,10 @@ impl Chart {
 
     /// How often the source is asked for candles while it answers.
     fn refresh_cadence(&self) -> Duration {
-        match self.source {
-            DataSource::CoinGecko | DataSource::DexScreener | DataSource::Kraken => {
-                SLOW_REFRESH_INTERVAL
-            }
-            _ => REFRESH_INTERVAL,
+        if service::is_paced(self.source) {
+            SLOW_REFRESH_INTERVAL
+        } else {
+            REFRESH_INTERVAL
         }
     }
 
@@ -478,7 +477,7 @@ impl Chart {
         // Near the oldest candle, ahead of the user once, or while the scripts on the chart have
         // fewer candles than they are meant to run over.
         let wanted = self.older.should_request(
-            self.source.supports_older_history(timeframe),
+            crate::service::pages_back(self.source, timeframe),
             self.chart.near_oldest_bar()
                 || self.older.untouched()
                 || market::history::short_for_scripts(
@@ -496,14 +495,13 @@ impl Chart {
         let repaint = ctx.clone();
         let asked = symbol.clone();
         service::work_queue::submit_for(source, move || {
-            let page = service::fetch_klines_range(
-                source,
-                &asked,
+            let page = service::fetch_candles(&service::CandleRequest::between(
+                &crate::model::VenueSymbol::new(source, &asked),
                 timeframe,
                 0,
                 end,
                 market::history::PAGE,
-            );
+            ));
             let _ = sender.send(page);
             repaint.request_repaint();
         });

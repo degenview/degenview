@@ -3054,7 +3054,7 @@ x = result.price"#;
     }
 
     /// Serves the candles that open in `[start, end)` of the chart's span, as a provider with a time
-    /// range endpoint does (`MarketSource::fetch_klines_range`).
+    /// range endpoint does (`service::fetch_candles` with `Span::Between`).
     struct RangeProvider {
         candles: Vec<Kline>,
     }

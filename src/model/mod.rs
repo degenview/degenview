@@ -56,6 +56,7 @@ pub use indicators::{
     SUPERTREND_PERIOD,
 };
 pub use indicators::{bollinger, ema, rsi, supertrend_flips};
+pub use market::grammar::symbol::VenueSymbol;
 pub use market::instrument::InstrumentId;
 pub use market::kline::Kline;
 pub use market::listing::Listing;

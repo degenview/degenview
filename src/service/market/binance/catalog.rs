@@ -3,7 +3,7 @@
 use super::Binance;
 use super::endpoints::{Endpoints, endpoints};
 use crate::model::exchange::Market;
-use crate::model::market::binance::join_market;
+use crate::model::market::grammar::binance::join_market;
 use crate::model::{DataSource, InstrumentId, Listing};
 use crate::service::market::catalog::search::HITS;
 use crate::service::market::ports::http::Request;
@@ -170,10 +170,10 @@ fn parse_pairs(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::MarketSource;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::Error;
+    use crate::service::market::venue::search::SymbolSearch;
 
     #[test]
     fn a_pair_is_found_however_it_is_separated() {

@@ -2,21 +2,16 @@
 //! looking: the `{ASSET}USDT` spot and perpetual markets of Binance and Bybit. One thread per
 //! market (`service::stream`), on the lease the viewer renews each frame it draws.
 
-mod binance;
-mod bybit;
-
 use crate::clock::now_ms;
 use crate::lock::lock;
-use crate::model::exchange::Venue;
+use crate::model::exchange::ExchangeMarket;
 use crate::model::taker_flow::{Flow, Trade};
+use crate::service::for_exchange;
+use crate::service::market::venue::flows::TradeParser;
 use crate::service::net::ws::Session;
 pub use crate::service::stream::{Lease, Repaint};
 use crate::service::stream::{Stream, Worker};
-pub(in crate::service) use binance::trade_socket;
 use std::sync::{Arc, Mutex};
-
-/// Turns one message of a venue's socket into trades.
-type Parser = fn(Venue, &str) -> Vec<Trade>;
 
 /// The running sockets of one asset; dropping it closes them.
 pub struct TakerFlowFeed {
@@ -28,15 +23,12 @@ impl TakerFlowFeed {
     /// adding what it trades to `flow`.
     pub fn start(asset: &str, flow: Arc<Mutex<Flow>>, lease: Lease, repaint: Repaint) -> Self {
         let stream = Stream::new(lease, repaint);
-        for venue in Venue::ALL {
+        for venue in ExchangeMarket::ALL {
+            let trades = for_exchange(venue.exchange).taker_flow();
             let flow = Arc::clone(&flow);
             let asset = asset.to_owned();
             stream.spawn(move |worker| {
-                use crate::model::exchange::Exchange;
-                let (session, parse): (Session, Parser) = match venue.exchange {
-                    Exchange::Binance => (binance::session(venue.market, &asset), binance::parse),
-                    Exchange::Bybit => (bybit::session(venue.market, &asset), bybit::parse),
-                };
+                let (session, parse) = trades.open(venue.market, &asset);
                 follow(worker, &flow, &session, venue, parse);
             });
         }
@@ -49,7 +41,13 @@ impl TakerFlowFeed {
     }
 }
 
-fn follow(worker: &Worker, flow: &Mutex<Flow>, session: &Session, venue: Venue, parse: Parser) {
+fn follow(
+    worker: &Worker,
+    flow: &Mutex<Flow>,
+    session: &Session,
+    venue: ExchangeMarket,
+    parse: TradeParser,
+) {
     worker.run_linked(
         session,
         |up| {
@@ -90,7 +88,7 @@ mod tests {
         assert!(!add(&flow, Vec::new()));
         assert_eq!(lock(&flow).revision(), 0);
         let trade = Trade {
-            venue: Venue::ALL[0],
+            venue: ExchangeMarket::ALL[0],
             notional: 250.0,
             taker: Taker::Buy,
             time_ms: now_ms(),

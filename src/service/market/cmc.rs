@@ -2,12 +2,16 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::credentials::Credentials;
 use super::ports::http::{Http, Request};
+use super::venue::Venue;
+use super::venue::candles::{Candles, NewestCandles};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::search::SymbolSearch;
 use crate::model::market::cmc::{
     ALTCOIN_HISTORICAL, ALTCOIN_LATEST, CHART_TYPES, FEAR_GREED_HISTORICAL, FEAR_GREED_LATEST,
 };
-use crate::model::{DataSource, Kline, Timeframe};
+use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::{MarketSource, ProviderError, SearchResult, downsample};
+use crate::service::{ProviderError, SearchResult, downsample};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -136,7 +140,7 @@ pub struct CoinMarketCap {
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
     credentials: Arc<dyn Credentials>,
-    /// Readings by chart symbol, filled by `fetch_klines` for the chart body to draw.
+    /// Readings by chart symbol, filled by `fetch_candles` for the chart body to draw.
     latest: Mutex<HashMap<String, LatestReading>>,
     responses: Mutex<ResponseCache>,
 }
@@ -308,13 +312,15 @@ fn to_klines(points: Vec<(i64, f64)>, limit: u32) -> Result<Vec<Kline>, Provider
     Ok(downsample(&candles, limit as usize))
 }
 
-impl MarketSource for CoinMarketCap {
-    fn fetch_klines(
+impl NewestCandles for CoinMarketCap {
+    fn fetch_newest(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         _timeframe: Timeframe,
-        limit: u32,
+        count: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
+        let symbol = symbol.as_str();
+        let limit = count as u32;
         let key = self.api_key();
         match symbol {
             ALTCOIN_HISTORICAL => {
@@ -373,21 +379,9 @@ impl MarketSource for CoinMarketCap {
             )),
         }
     }
+}
 
-    fn fetch_klines_range(
-        &self,
-        _symbol: &str,
-        _timeframe: Timeframe,
-        _start_ms: i64,
-        _end_ms: i64,
-        _max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        Err(ProviderError::new(
-            DataSource::CoinMarketCap,
-            ErrorKind::NoTimeRange,
-        ))
-    }
-
+impl SymbolSearch for CoinMarketCap {
     fn search_tickers(&self, _query: &str) -> Result<Vec<SearchResult>, ProviderError> {
         Ok(CHART_TYPES
             .iter()
@@ -402,6 +396,26 @@ impl MarketSource for CoinMarketCap {
                 names: Default::default(),
             })
             .collect())
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::CoinMarketCap,
+    caching: Caching::Never,
+    pace: None,
+};
+
+impl Venue for CoinMarketCap {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> Candles<'_> {
+        Candles::Newest(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
     }
 }
 
@@ -497,8 +511,13 @@ fn parse_date(text: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
+
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::CoinMarketCap, text)
+    }
 
     const LATEST_FEAR: &str = r#"{"data":{"value":56,"update_time":"2026-11-15T08:00:00.000Z","value_classification":"Neutral"},"status":{"error_code":0}}"#;
     const FEAR_HISTORY: &str = r#"{"data":[
@@ -521,7 +540,7 @@ mod tests {
         );
         let cmc = venue(&rig);
         let candles = cmc
-            .fetch_klines(FEAR_GREED_LATEST, Timeframe::DAY_1, 1)
+            .fetch_newest(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
             .expect("one point");
         assert_eq!(candles.len(), 1);
         assert_eq!(candles[0].close, 56.0);
@@ -562,9 +581,9 @@ mod tests {
         rig.http.on("/v3/fear-and-greed/latest", LATEST_FEAR);
         rig.http.on("/v3/fear-and-greed/historical", FEAR_HISTORY);
         let cmc = venue(&rig);
-        cmc.fetch_klines(FEAR_GREED_LATEST, Timeframe::DAY_1, 1)
+        cmc.fetch_newest(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
             .expect("one point");
-        cmc.fetch_klines(FEAR_GREED_LATEST, Timeframe::DAY_1, 1)
+        cmc.fetch_newest(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
             .expect("one point");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 2, "the second answer is the first, kept");
@@ -588,7 +607,7 @@ mod tests {
         );
         let cmc = venue(&rig);
         let first = cmc
-            .fetch_klines(FEAR_GREED_LATEST, Timeframe::DAY_1, 1)
+            .fetch_newest(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
             .unwrap_err();
         assert_eq!(
             first.kind,
@@ -597,7 +616,7 @@ mod tests {
             ))
         );
         let again = cmc
-            .fetch_klines(FEAR_GREED_LATEST, Timeframe::DAY_1, 1)
+            .fetch_newest(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
             .unwrap_err();
         assert_eq!(again, first);
         assert_eq!(rig.http.urls().len(), 1);
@@ -615,7 +634,7 @@ mod tests {
                 .fail("/v3/fear-and-greed/latest", http::Error::Status(401));
             assert_eq!(
                 venue(&rig)
-                    .fetch_klines(FEAR_GREED_LATEST, Timeframe::DAY_1, 1)
+                    .fetch_newest(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
                     .unwrap_err()
                     .kind,
                 kind
@@ -627,7 +646,7 @@ mod tests {
     fn a_chart_cmc_does_not_have_is_unknown_without_a_request() {
         let rig = Rig::new();
         let error = venue(&rig)
-            .fetch_klines("cmc.nope", Timeframe::DAY_1, 1)
+            .fetch_newest(&symbol("cmc.nope"), Timeframe::DAY_1, 1)
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
         assert!(rig.http.urls().is_empty());

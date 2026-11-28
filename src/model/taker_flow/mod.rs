@@ -3,7 +3,7 @@
 //! Pure: the trade sockets that fill it are in `service::taker_flow`.
 
 use crate::model::DataSource;
-use crate::model::exchange::Venue;
+use crate::model::exchange::ExchangeMarket;
 use std::collections::VecDeque;
 
 #[cfg(test)]
@@ -24,7 +24,7 @@ pub enum Taker {
 /// One trade, as far as the flow cares.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trade {
-    pub venue: Venue,
+    pub venue: ExchangeMarket,
     /// In the quote currency (USDT, taken as dollars).
     pub notional: f64,
     pub taker: Taker,
@@ -122,7 +122,7 @@ pub fn full(observed: i64, span: i64) -> bool {
 }
 
 /// How many venues the flow follows.
-pub const VENUES: i64 = Venue::ALL.len() as i64;
+pub const VENUES: i64 = ExchangeMarket::ALL.len() as i64;
 
 /// One minute, in milliseconds.
 pub const MINUTE_MS: i64 = 60_000;
@@ -148,7 +148,7 @@ impl Spans {
 /// half hour a minute at a time.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Snapshot {
-    pub venues: Vec<(Venue, Spans)>,
+    pub venues: Vec<(ExchangeMarket, Spans)>,
     pub all: Spans,
     /// Oldest first; the last is the minute just past. All venues together.
     pub minutes: [Volumes; MINUTES],
@@ -162,7 +162,7 @@ pub struct Snapshot {
 impl Default for Snapshot {
     fn default() -> Self {
         Self {
-            venues: Venue::ALL
+            venues: ExchangeMarket::ALL
                 .iter()
                 .map(|venue| (*venue, Spans::default()))
                 .collect(),
@@ -222,7 +222,9 @@ impl Flow {
     /// that old to begin with is not added.
     pub fn push(&mut self, trade: Trade, now_ms: i64) {
         let cutoff = now_ms - HOUR_MS;
-        let index = Venue::ALL.iter().position(|venue| *venue == trade.venue);
+        let index = ExchangeMarket::ALL
+            .iter()
+            .position(|venue| *venue == trade.venue);
         if let (Some(index), true) = (index, trade.time_ms >= cutoff) {
             let seconds = &mut self.venues[index];
             let second = trade.time_ms.div_euclid(1_000);
@@ -253,8 +255,11 @@ impl Flow {
     }
 
     /// Notes that `venue`'s socket connected (`up`) or was lost at `now_ms`.
-    pub fn link(&mut self, venue: Venue, up: bool, now_ms: i64) {
-        let Some(index) = Venue::ALL.iter().position(|candidate| *candidate == venue) else {
+    pub fn link(&mut self, venue: ExchangeMarket, up: bool, now_ms: i64) {
+        let Some(index) = ExchangeMarket::ALL
+            .iter()
+            .position(|candidate| *candidate == venue)
+        else {
             return;
         };
         let links = &mut self.links[index];

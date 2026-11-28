@@ -367,10 +367,7 @@ pub fn chart_candles(
     let meta = data::CandleMeta {
         workspace_id: workspace.id(),
         chart_id,
-        older_supported: data
-            .instrument
-            .source
-            .supports_older_history(workspace.timeframe()),
+        older_supported: crate::service::pages_back(data.instrument.source, workspace.timeframe()),
         instrument: data.instrument,
         timeframe: workspace.timeframe().label(),
         chart_type: data.chart_type,

@@ -1,9 +1,9 @@
-use super::venue::Sessions;
 use super::*;
 use crate::model::depth::{
     BookSync, Delta, DiffStream, Levels, Link, Price, Snapshot, SnapshotAndDeltas, View,
 };
-use crate::model::exchange::{Exchange, Market, Venue};
+use crate::model::exchange::{Exchange, ExchangeMarket, Market};
+use crate::service::market::venue::depth::Sessions;
 use crate::service::net::ws::{Keepalive, Session};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -227,7 +227,7 @@ fn a_tick_size_is_learned_and_an_unlisted_market_is_marked_so() {
 #[test]
 fn each_exchange_judges_its_book_by_its_own_rules() {
     let market = |exchange| DepthMarket {
-        venue: Venue {
+        venue: ExchangeMarket {
             exchange,
             market: Market::Spot,
         },
@@ -249,7 +249,7 @@ fn live_books_fill() {
         (Exchange::Bybit, Market::Spot),
     ] {
         let market = DepthMarket {
-            venue: Venue {
+            venue: ExchangeMarket {
                 exchange,
                 market: kind,
             },

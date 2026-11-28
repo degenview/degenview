@@ -3,16 +3,21 @@
 //! One thread per exchange (`service::stream`) reconnects with backoff, on a lease the viewer
 //! renews each frame it draws.
 
-mod binance;
-mod bybit;
-
 use crate::clock::now_ms;
 use crate::lock::lock;
 use crate::model::liquidation::{Liquidation, Tape};
+use crate::service::market::venue::Venue;
+use crate::service::market::venue::flows::LiquidationParser;
 use crate::service::net::ws::Session;
 pub use crate::service::stream::{Lease, Repaint};
 use crate::service::stream::{Stream, Worker};
+use crate::service::venues;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// How long a socket that could not be set up (a list of markets that did not come) waits before
+/// the next try.
+const RETRY_AFTER: Duration = Duration::from_secs(10);
 
 /// The running sockets; dropping it closes them.
 pub struct LiquidationFeed {
@@ -23,16 +28,17 @@ impl LiquidationFeed {
     /// Starts every exchange's stream, adding what they announce to `tape`.
     pub fn start(tape: Arc<Mutex<Tape>>, lease: Lease, repaint: Repaint) -> Self {
         let stream = Stream::new(lease, repaint);
-        let binance_tape = Arc::clone(&tape);
-        stream.spawn(move |worker| {
-            follow(worker, &binance_tape, &binance::session(), binance::parse);
-        });
-        stream.spawn(move |worker| {
-            let Some(session) = bybit::session(worker) else {
-                return;
-            };
-            follow(worker, &tape, &session, bybit::parse);
-        });
+        for exchange in venues().filter_map(Venue::exchange) {
+            let tape = Arc::clone(&tape);
+            stream.spawn(move |worker| {
+                let liquidations = exchange.liquidations();
+                let Some((session, parse)) = worker.retry(RETRY_AFTER, || liquidations.open())
+                else {
+                    return;
+                };
+                follow(worker, &tape, &session, parse);
+            });
+        }
         Self { stream }
     }
 
@@ -43,12 +49,7 @@ impl LiquidationFeed {
     }
 }
 
-fn follow(
-    worker: &Worker,
-    tape: &Mutex<Tape>,
-    session: &Session,
-    parse: fn(&str) -> Vec<Liquidation>,
-) {
+fn follow(worker: &Worker, tape: &Mutex<Tape>, session: &Session, parse: LiquidationParser) {
     worker.run(session, |text| {
         if add(tape, parse(text)) {
             worker.wake();

@@ -6,6 +6,7 @@
 //! [`Pending`] it returns; the job asks for a repaint when it ends, so the answer is drawn at once.
 
 use crate::lock::lock;
+use crate::service::market::ports::http::Pace;
 use eframe::egui;
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -300,14 +301,14 @@ pub fn start<T: Send + 'static>(
     QUEUE.start(repaint, job)
 }
 
-/// The workers that suit requests to `source`'s provider.
+/// The workers that suit requests to `source`'s provider: a lane of their own where its host keeps
+/// a schedule (the lane of that schedule), else the general workers.
 fn lane(source: crate::model::DataSource) -> &'static WorkQueue {
-    use crate::model::DataSource;
-    match source {
-        DataSource::CoinGecko => &COINGECKO_LANE,
-        DataSource::DexScreener => &GECKOTERMINAL_LANE,
-        DataSource::Kraken => &KRAKEN_LANE,
-        _ => &QUEUE,
+    match crate::service::for_source(source).info().pace {
+        Some(Pace::CoinGecko) => &COINGECKO_LANE,
+        Some(Pace::GeckoTerminal) => &GECKOTERMINAL_LANE,
+        Some(Pace::Kraken) => &KRAKEN_LANE,
+        None => &QUEUE,
     }
 }
 
@@ -528,7 +529,18 @@ mod tests {
             );
         }
         // An unlimited provider keeps the general workers, and its searches the search ones.
-        assert!(std::ptr::eq(lane(DataSource::Binance), &QUEUE));
+        for source in DataSource::ALL {
+            let limited = [
+                DataSource::CoinGecko,
+                DataSource::DexScreener,
+                DataSource::Kraken,
+            ];
+            assert_eq!(
+                std::ptr::eq(lane(source), &QUEUE),
+                !limited.contains(&source),
+                "{source:?}"
+            );
+        }
     }
 
     #[test]

@@ -1,14 +1,29 @@
 use crate::model::exchange::Market;
-use crate::model::market::binance::{join_market, split_market};
-use crate::model::{DataSource, Listing};
+use crate::model::market::grammar;
+use crate::model::{DataSource, Listing, VenueSymbol};
 use serde::{Deserialize, Serialize};
 
 /// A market on one provider. Equality and identity are source-qualified: a
-/// display title is never identity.
+/// display title is never identity. The symbol is trimmed whether it was typed or read from a
+/// file, so that padding is never part of a market's key.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(from = "Stored")]
 pub struct InstrumentId {
     pub source: DataSource,
     pub symbol: String,
+}
+
+/// An instrument as a file holds it, before its symbol is trimmed.
+#[derive(Deserialize)]
+struct Stored {
+    source: DataSource,
+    symbol: String,
+}
+
+impl From<Stored> for InstrumentId {
+    fn from(stored: Stored) -> Self {
+        Self::new(stored.source, stored.symbol)
+    }
 }
 
 impl InstrumentId {
@@ -19,25 +34,28 @@ impl InstrumentId {
         }
     }
 
+    /// What its venue is asked for: the market's id, worked out once.
+    pub fn venue_symbol(&self) -> VenueSymbol {
+        VenueSymbol::new(self.source, &self.symbol)
+    }
+
     /// Stable identity for equality, flags, list membership, quote lookup and sync merging:
     /// the market, however it was spelled. Binance, Coinbase and OKX spellings that the provider
     /// takes as one market (`BTC`, `btcusdt`, `BTC/USDT`; `ETH`, `ETH/USD`, `eth-usd`) share a
-    /// key, because it is built from `canonical_symbol`. Otherwise case-insensitive where the
+    /// key, because it is built from the market's id. Otherwise case-insensitive where the
     /// provider is: DEX addresses and prediction-market ids are case-sensitive.
     pub fn key(&self) -> String {
         format!(
             "{}:{}",
             self.source.watchlist_slug(),
-            Self::normalized(&self.symbol, self.source)
+            self.venue_symbol().as_str()
         )
     }
 
-    /// Which of its source's markets this is.
+    /// Which of its source's markets this is, read from its id like the key: `BTC.P/` and
+    /// `BTCUSDT.P` are one perpetual.
     pub fn market(&self) -> Market {
-        match self.source {
-            DataSource::Binance => split_market(&self.symbol).1,
-            _ => Market::Spot,
-        }
+        self.venue_symbol().market()
     }
 
     pub fn listing(&self) -> Listing {
@@ -47,65 +65,18 @@ impl InstrumentId {
     /// The short name of this market, given `asset`, the name of what it trades: `BTC`, or
     /// `BTC.P` for a perpetual, which is not to be read as the asset's spot market.
     pub fn short_name(&self, asset: &str) -> String {
-        join_market(asset, self.market())
+        grammar::of(self.source).short_name(asset, self.market())
     }
 
-    /// The one spelling of the market the app stores and compares, which a provider's answers
-    /// are named by again. A bare Binance asset (`BTC`) is quoted in USDT, Coinbase ids are
-    /// `BASE-QUOTE` (a bare asset is quoted in USD) and so are OKX's (in USDT); Kraken's are
-    /// `BASE/QUOTE` (USD) in the common tickers, never the legacy `XBT`. It is also the id the
-    /// provider's API takes, except for a Binance perpetual (`BTCUSDT.P`), whose suffix the
-    /// Binance adapter takes off (`split_market`).
+    /// The market's id: the one spelling the app stores and compares, which a provider's answers
+    /// are named by again, and the part of [`Self::key`] after the venue's slug. A bare Binance
+    /// asset (`BTC`) is quoted in USDT, Coinbase ids are `BASE-QUOTE` (a bare asset is quoted in
+    /// USD) and so are OKX's (in USDT); Kraken's are `BASE/QUOTE` (USD) in the common tickers,
+    /// never the legacy `XBT`; Alpaca's and Oanda's are in capitals and CoinGecko's in lower case.
+    /// It is what the provider's API takes, except for a Binance perpetual (`BTCUSDT.P`), whose
+    /// suffix the Binance adapter takes off (`grammar::binance::split_market`).
     pub fn canonical_symbol(&self) -> String {
-        match self.source {
-            DataSource::Mexc => {
-                let upper = self.symbol.to_uppercase().replace(['/', '-', '_', ' '], "");
-                // Its own quotes (`USDE`, `USDF`).
-                if crate::model::market::source::split_mexc_pair(&upper).is_some() {
-                    upper
-                } else {
-                    format!("{upper}USDT")
-                }
-            }
-            DataSource::Binance => {
-                let upper = self.symbol.to_uppercase().replace(['/', '-'], "");
-                let (pair, market) = split_market(&upper);
-                join_market(&quoted_in_usdt(pair), market)
-            }
-            DataSource::Bybit => {
-                quoted_in_usdt(&self.symbol.to_uppercase().replace(['/', '-'], ""))
-            }
-            DataSource::Coinbase | DataSource::Okx => {
-                let id = self.symbol.to_uppercase().replace('/', "-");
-                if id.contains('-') {
-                    id
-                } else if self.source == DataSource::Okx {
-                    format!("{id}-USDT")
-                } else {
-                    format!("{id}-USD")
-                }
-            }
-            DataSource::Gate => {
-                let id = self.symbol.to_uppercase().replace(['/', '-', ' '], "_");
-                if id.contains('_') {
-                    id
-                } else {
-                    format!("{id}_USDT")
-                }
-            }
-            DataSource::Kraken => {
-                let id = self.symbol.to_uppercase().replace(['-', ' '], "/");
-                match id.split_once('/') {
-                    Some((base, quote)) => format!(
-                        "{}/{}",
-                        crate::model::market::source::kraken_asset(base),
-                        crate::model::market::source::kraken_asset(quote)
-                    ),
-                    None => format!("{}/USD", crate::model::market::source::kraken_asset(&id)),
-                }
-            }
-            _ => self.symbol.clone(),
-        }
+        self.venue_symbol().as_str().to_owned()
     }
 
     /// Whether both name one market on one provider, comparing by the id the
@@ -133,51 +104,9 @@ impl InstrumentId {
     pub fn current_key(key: &str) -> Option<String> {
         let (slug, symbol) = key.split_once(':')?;
         let source = DataSource::from_watchlist_slug(slug)?;
-        if !matches!(source, DataSource::Binance | DataSource::Bybit) {
-            return None;
-        }
-        let pair = symbol.strip_suffix("USDT")?;
+        let pair = grammar::of(source).requoted_pair(symbol)?;
         let instrument = Self::new(source, pair);
-        (!released_as_pair(pair) && instrument.canonical_symbol() == pair).then(|| instrument.key())
-    }
-
-    fn normalized(symbol: &str, source: DataSource) -> String {
-        match source {
-            DataSource::Binance
-            | DataSource::Bybit
-            | DataSource::Mexc
-            | DataSource::Coinbase
-            | DataSource::Okx
-            | DataSource::Kraken
-            | DataSource::Gate => Self::new(source, symbol).canonical_symbol(),
-            DataSource::Alpaca | DataSource::Oanda => symbol.to_uppercase(),
-            DataSource::CoinGecko => symbol.to_lowercase(),
-            _ => symbol.to_owned(),
-        }
-    }
-}
-
-/// The quotes releases up to 0.6.0-rc.37 read in Binance and Bybit ids. Keys they stored were
-/// spelled by this list, so it does not change.
-const RELEASED_QUOTES: [&str; 16] = [
-    "FDUSD", "USDT", "USDC", "BUSD", "TUSD", "USDP", "DAI", "EUR", "GBP", "TRY", "BRL", "JPY",
-    "USD", "BTC", "ETH", "BNB",
-];
-
-/// Whether those releases read `symbol` as a pair, and so left it as it was.
-fn released_as_pair(symbol: &str) -> bool {
-    RELEASED_QUOTES
-        .iter()
-        .find_map(|quote| symbol.strip_suffix(quote).filter(|base| !base.is_empty()))
-        .is_some_and(|base| base.len() > 1)
-}
-
-/// `pair` as Binance and Bybit write it: a bare asset is quoted in USDT.
-fn quoted_in_usdt(pair: &str) -> String {
-    if crate::model::market::source::split_binance_pair(pair).is_some() {
-        pair.to_owned()
-    } else {
-        format!("{pair}USDT")
+        (instrument.canonical_symbol() == pair).then(|| instrument.key())
     }
 }
 

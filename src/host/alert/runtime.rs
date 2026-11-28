@@ -266,7 +266,8 @@ mod tests {
     use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
     use crate::model::{DataSource, InstrumentId, Listing};
     use crate::service::alert::macos_notifications::Notifier;
-    use crate::service::watchlist_quotes::{Config, Outcome, QuoteProvider, QuoteRequest};
+    use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
+    use crate::service::watchlist_quotes::{Config, QuoteProvider, Supply};
     use crate::store::Store;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
@@ -274,6 +275,10 @@ mod tests {
     struct NoNetwork;
 
     impl QuoteProvider for NoNetwork {
+        fn supply(&self, _: DataSource) -> Supply {
+            Supply::Polled
+        }
+
         fn quotes(
             &self,
             _: Listing,
@@ -282,7 +287,11 @@ mod tests {
             Ok(Outcome::default())
         }
 
-        fn resolve_chain(&self, _: &str) -> Option<String> {
+        fn batch_size(&self, _: Listing) -> usize {
+            usize::MAX
+        }
+
+        fn resolve_chain(&self, _: DataSource, _: &str) -> Option<String> {
             None
         }
     }

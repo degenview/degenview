@@ -65,14 +65,14 @@ fn snapshot(record: &Mutex<Flow>, cache: &mut Memo<Made, Snapshot>, now_ms: i64)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::exchange::{Exchange, Market, Venue};
+    use crate::model::exchange::{Exchange, ExchangeMarket, Market};
     use crate::model::taker_flow::{Taker, Trade};
 
     const NOW: i64 = 5_000_000_000;
 
     fn trade(notional: f64) -> Trade {
         Trade {
-            venue: Venue {
+            venue: ExchangeMarket {
                 exchange: Exchange::Bybit,
                 market: Market::Spot,
             },

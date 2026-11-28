@@ -32,14 +32,6 @@ impl Listing {
         Self::new(source, Market::Spot)
     }
 
-    /// The listings whose candles a socket follows.
-    pub fn candle_streams() -> impl Iterator<Item = Self> {
-        DataSource::CANDLE_STREAMS
-            .into_iter()
-            .map(Self::from)
-            .chain([Self::BINANCE_PERPETUAL])
-    }
-
     /// How a message names it: `Binance`, `Binance perp`.
     pub fn label(self) -> String {
         let source = self.source.display_name();
