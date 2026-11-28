@@ -12,6 +12,8 @@
 //! stamped on the last day of the previous month even then, off that grid, so months are folded
 //! from days rather than asked for.
 
+mod quotes;
+
 use super::catalog::Catalog;
 use super::catalog::search::{self, ListedMarket, WIDE_HITS};
 use super::kline_endpoint::{self, KlineEndpoint};
@@ -30,7 +32,6 @@ use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::model::{DataSource, Kline, Listing, TimeUnit, Timeframe};
 use crate::service::market::error::{ErrorKind, Statuses};
 use crate::service::market::ports::http::Retry;
-use crate::service::watchlist_quotes::provider::OandaQuotes;
 use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -38,18 +39,21 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub struct Oanda {
-    http: Arc<dyn Http>,
+    api: Api,
     clock: Arc<dyn Clock>,
     credentials: Arc<dyn Credentials>,
     /// The instrument list belongs to the account whose credentials downloaded it.
     pub(super) catalog: Catalog<Instrument>,
-    quotes: OandaQuotes,
+    /// The prices of a day ago the quotes are measured against, kept between rounds.
+    day_ago: quotes::DayAgo,
 }
 
 impl Oanda {
     pub fn new(context: &MarketContext) -> Self {
         Self {
-            http: context.http.clone(),
+            api: Api {
+                http: context.http.clone(),
+            },
             clock: context.clock.clone(),
             credentials: context.credentials.clone(),
             catalog: Catalog::new(
@@ -57,7 +61,7 @@ impl Oanda {
                 "catalog_oanda_v2",
                 context,
             ),
-            quotes: OandaQuotes::default(),
+            day_ago: quotes::DayAgo::default(),
         }
     }
 }
@@ -120,7 +124,14 @@ pub(in crate::service) fn api_request(login: &OandaCredentials, path: &str) -> A
     }
 }
 
-impl Oanda {
+/// Oanda's v3 API over the venue's `Http`. It is cheap to clone, so what outlives a call (the
+/// day-ago prices a quote round has refreshed in the background) holds its own.
+#[derive(Clone)]
+struct Api {
+    http: Arc<dyn Http>,
+}
+
+impl Api {
     fn send(
         &self,
         request: &ApiRequest,
@@ -144,6 +155,32 @@ impl Oanda {
         retry: Retry,
     ) -> Result<String, ProviderError> {
         self.send(&api_request(login, path), ACCOUNT_STATUSES, retry)
+    }
+
+    /// The candles of one login that open in `[start_ms, end_ms)`, at most `max` of them, paged
+    /// back from the end.
+    fn klines_range(
+        &self,
+        login: &OandaCredentials,
+        symbol: &str,
+        timeframe: Timeframe,
+        start_ms: i64,
+        end_ms: i64,
+        max: usize,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        kline_endpoint::range(
+            &self.klines(login),
+            symbol,
+            timeframe,
+            start_ms,
+            end_ms,
+            max,
+        )
+    }
+
+    /// Oanda's candles endpoint, asked as one login.
+    fn klines<'a>(&'a self, login: &'a OandaCredentials) -> Klines<'a> {
+        Klines { api: self, login }
     }
 }
 
@@ -170,39 +207,14 @@ impl Oanda {
     /// login (the one typed on the page, saved or not), which is what Oanda charts need it for.
     pub fn test_connection(&self, login: &OandaCredentials) -> Result<(), ProviderError> {
         let login = login.trimmed();
-        self.get_account(&login, &instruments_path(&login.account_id), Retry::Never)
+        self.api
+            .get_account(&login, &instruments_path(&login.account_id), Retry::Never)
             .map(|_| ())
-    }
-
-    /// The candles of one login that open in `[start_ms, end_ms)`, at most `max` of them, paged
-    /// back from the end.
-    pub(in crate::service) fn klines_range(
-        &self,
-        login: &OandaCredentials,
-        symbol: &str,
-        timeframe: Timeframe,
-        start_ms: i64,
-        end_ms: i64,
-        max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        kline_endpoint::range(
-            &self.klines(login),
-            symbol,
-            timeframe,
-            start_ms,
-            end_ms,
-            max,
-        )
-    }
-
-    /// Oanda's candles endpoint, asked as one login.
-    fn klines<'a>(&'a self, login: &'a OandaCredentials) -> Klines<'a> {
-        Klines { oanda: self, login }
     }
 }
 
 struct Klines<'a> {
-    oanda: &'a Oanda,
+    api: &'a Api,
     login: &'a OandaCredentials,
 }
 
@@ -223,7 +235,7 @@ impl KlineEndpoint for Klines<'_> {
     ) -> Result<Vec<Kline>, ProviderError> {
         let fetch = |count| {
             let path = candles_path(id, base, before, count);
-            let body = self.oanda.send(
+            let body = self.api.send(
                 &api_request(self.login, &path),
                 MARKET_STATUSES,
                 Retry::Transient,
@@ -246,7 +258,7 @@ impl CandleSource for Oanda {
     ) -> Result<Vec<Kline>, ProviderError> {
         let login = self.login()?;
         kline_endpoint::latest(
-            &self.klines(&login),
+            &self.api.klines(&login),
             self.clock.now_ms(),
             symbol,
             timeframe,
@@ -264,7 +276,8 @@ impl CandleRange for Oanda {
         end_ms: i64,
         max: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
-        self.klines_range(&self.login()?, symbol, timeframe, start_ms, end_ms, max)
+        self.api
+            .klines_range(&self.login()?, symbol, timeframe, start_ms, end_ms, max)
     }
 }
 
@@ -303,7 +316,7 @@ impl Venue for Oanda {
     }
 
     fn quotes(&self) -> Option<&dyn QuoteSource> {
-        Some(&self.quotes)
+        Some(self)
     }
 }
 
@@ -421,7 +434,7 @@ impl Oanda {
         &self,
         login: &OandaCredentials,
     ) -> Result<Vec<Instrument>, ProviderError> {
-        let body = self.get_account(
+        let body = self.api.get_account(
             login,
             &instruments_path(&login.account_id),
             Retry::Transient,

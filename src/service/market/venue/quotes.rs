@@ -14,6 +14,27 @@ pub struct QuoteRequest {
     pub chain: Option<String>,
 }
 
+/// Work a venue leaves for after a round: it refreshes what the next round reads from memory
+/// (a price a day ago, which takes a request of its own), so one slow request cannot hold the round
+/// back. The app runs it on the venue's own lane (`service::work_queue`); the venue only says what.
+pub struct Background(Box<dyn FnOnce() + Send>);
+
+impl Background {
+    pub fn new(job: impl FnOnce() + Send + 'static) -> Self {
+        Self(Box::new(job))
+    }
+
+    pub fn run(self) {
+        (self.0)();
+    }
+}
+
+impl std::fmt::Debug for Background {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Background")
+    }
+}
+
 /// What a fetch brought back: prices, the symbols the venue refused by name, and the requests that
 /// failed for a reason that is not a symbol's fault (with the symbols they carried). A batch can
 /// hold all three, so one bad page never costs the good ones.
@@ -26,6 +47,8 @@ pub struct Outcome {
     /// The refusals are the venue's own word about those symbols (a list of everything it has, or
     /// a symbol asked for by name), so they hold even when no neighbour of them was asked for.
     pub complete: bool,
+    /// What the venue wants run once the round is in; see [`Background`].
+    pub background: Vec<Background>,
 }
 
 #[cfg(test)]
@@ -61,6 +84,7 @@ impl Outcome {
         self.rejected.extend(part.rejected);
         self.failed.extend(part.failed);
         self.complete |= part.complete;
+        self.background.extend(part.background);
     }
 
     /// The failure that decides the venue's backoff: a rate limit outranks a plain failure, which

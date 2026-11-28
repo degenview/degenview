@@ -8,13 +8,12 @@ use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::error::{Asked, ErrorKind, Scope, Statuses};
-use crate::service::market::oanda;
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{
     CONSECUTIVE_FAILURES, DOLLAR_QUOTES, from_change_percent, json, number, symbols_of,
 };
 use crate::service::market::{kalshi::Kalshi, polymarket::Polymarket};
-use crate::service::{ProviderError, for_source, venues};
+use crate::service::{ProviderError, for_source, venues, work_queue};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -45,10 +44,16 @@ impl QuoteProvider for LiveProvider {
         if requests.is_empty() {
             return Ok(Outcome::default());
         }
-        match for_source(listing.source).quotes() {
-            Some(venue) => venue.fetch_quotes(listing.market, requests),
-            None => Ok(Outcome::default()),
+        let Some(venue) = for_source(listing.source).quotes() else {
+            return Ok(Outcome::default());
+        };
+        let mut outcome = venue.fetch_quotes(listing.market, requests)?;
+        // What the venue left for after the round runs on its lane, so a slow look-up (Oanda's
+        // prices a day ago) cannot hold this round's prices back.
+        for job in std::mem::take(&mut outcome.background) {
+            work_queue::submit_for(listing.source, move || job.run());
         }
+        Ok(outcome)
     }
 
     fn resolve_chain(&self, address: &str) -> Option<String> {
@@ -80,25 +85,6 @@ impl QuoteSource for Kalshi {
     }
 }
 
-/// Oanda's quotes: the prices a day ago they are measured against are kept between rounds.
-#[derive(Default)]
-pub(in crate::service) struct OandaQuotes {
-    /// Oanda's pricing answer carries no 24h figure; one hourly candle per instrument supplies it.
-    day_ago: Arc<Mutex<DayAgoReferences>>,
-    /// Set while a background refresh of those prices runs, so rounds do not stack them.
-    refreshing: Arc<AtomicBool>,
-}
-
-impl QuoteSource for OandaQuotes {
-    fn batch_size(&self, _: Market) -> usize {
-        DEFAULT_BATCH
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        oanda(requests, &self.day_ago, &self.refreshing).map(Outcome::from_quotes)
-    }
-}
-
 /// A GET whose failures are the venue's own kinds, its statuses meaning nothing beyond a rate
 /// limit.
 fn get(
@@ -120,222 +106,6 @@ fn get_with(
     let venue = venue.into();
     crate::service::net::http::get_text(url, headers, crate::service::net::http::Retry::Never)
         .map_err(|error| ProviderError::http_with(venue, statuses, error.into()))
-}
-
-/// What the statuses of `listing`'s quote request mean. They mean what the endpoint makes of them:
-/// a 400 or 404 from a request that names the markets it asks for says one of them is unknown (the
-/// engine then looks for it), from one that names none (a whole ticker list) it says nothing about
-/// any, and backs the source off.
-pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Statuses {
-    match listing.source {
-        DataSource::Oanda => oanda::MARKET_STATUSES,
-        _ => &[],
-    }
-}
-
-/// Oanda's `/accounts/{id}/pricing`: the mid of the inside bid and ask of every instrument
-/// asked for, plus the price about a day ago so the change column has a basis. The day-ago
-/// prices are read from the cache only; the ones it lacks are refreshed in the background, so
-/// one slow candle request cannot stall the quote round for every provider.
-fn oanda(
-    requests: &[QuoteRequest],
-    day_ago: &Arc<Mutex<DayAgoReferences>>,
-    refreshing: &Arc<AtomicBool>,
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let Some(login) = crate::service::keychain::api_keys::oanda_credentials() else {
-        return Err(ProviderError::new(DataSource::Oanda, ErrorKind::MissingKey));
-    };
-    let symbols = requests
-        .iter()
-        .map(|request| request.symbol.to_uppercase())
-        .collect::<Vec<_>>()
-        .join(",");
-    let request = crate::service::market::oanda::api_request(
-        &login,
-        &format!(
-            "/accounts/{}/pricing?instruments={symbols}",
-            login.account_id
-        ),
-    );
-    let body = get_with(
-        DataSource::Oanda,
-        quote_statuses(DataSource::Oanda.into(), requests),
-        &request.url,
-        &[("Authorization", request.authorization.as_str())],
-    )?;
-    let mut quotes = parse_oanda_pricing(&body, requests)?;
-    let now = crate::clock::now_ms();
-    let environment = login.environment;
-    let stale = {
-        let references = lock(day_ago);
-        references.fill(environment, &mut quotes, requests, now);
-        references.stale(environment, requests, now)
-    };
-    if !stale.is_empty()
-        && refreshing
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
-    {
-        let references = Arc::clone(day_ago);
-        let flag = Arc::clone(refreshing);
-        crate::service::work_queue::submit_for(DataSource::Oanda, move || {
-            for instrument in stale {
-                if let Ok(reference) = oanda_day_ago_price(&login, &instrument, now) {
-                    lock(&references).insert(environment, instrument, reference);
-                }
-            }
-            flag.store(false, Ordering::Release);
-        });
-    }
-    Ok(quotes)
-}
-
-const HOUR_MS: i64 = 3_600_000;
-
-#[derive(Clone, Copy)]
-struct DayAgoReference {
-    hour: i64,
-    price: Option<f64>,
-}
-
-fn day_ago_hour(now: i64) -> i64 {
-    (now - 24 * HOUR_MS).div_euclid(HOUR_MS) * HOUR_MS
-}
-
-/// Each Oanda instrument's reference for a given cutoff hour, apart by environment: a practice
-/// quote is never measured against a live candle, nor the other way round.
-#[derive(Default)]
-struct DayAgoReferences(HashMap<(OandaEnvironment, String), DayAgoReference>);
-
-impl DayAgoReferences {
-    fn current(
-        &self,
-        environment: OandaEnvironment,
-        instrument: &str,
-        now: i64,
-    ) -> Option<DayAgoReference> {
-        self.0
-            .get(&(environment, instrument.to_uppercase()))
-            .copied()
-            .filter(|reference| reference.hour == day_ago_hour(now))
-    }
-
-    /// Attach references already obtained for the current cutoff hour.
-    fn fill(
-        &self,
-        environment: OandaEnvironment,
-        quotes: &mut HashMap<String, SourceQuote>,
-        requests: &[QuoteRequest],
-        now: i64,
-    ) {
-        for request in requests {
-            if let Some(quote) = quotes.get_mut(&request.symbol)
-                && let Some(reference) = self.current(environment, &request.symbol, now)
-            {
-                quote.previous_day_price = reference.price;
-            }
-        }
-    }
-
-    /// The instruments that have no reference for the current cutoff hour.
-    fn stale(
-        &self,
-        environment: OandaEnvironment,
-        requests: &[QuoteRequest],
-        now: i64,
-    ) -> Vec<String> {
-        requests
-            .iter()
-            .map(|request| request.symbol.to_uppercase())
-            .filter(|instrument| self.current(environment, instrument, now).is_none())
-            .collect()
-    }
-
-    fn insert(
-        &mut self,
-        environment: OandaEnvironment,
-        instrument: String,
-        reference: DayAgoReference,
-    ) {
-        self.0.insert((environment, instrument), reference);
-    }
-}
-
-/// The opening midpoint of the candle covering 24 hours ago. A closed market
-/// has no reference for that hour.
-fn oanda_day_ago_price(
-    login: &OandaCredentials,
-    instrument: &str,
-    now: i64,
-) -> Result<DayAgoReference, ProviderError> {
-    day_ago_reference(now, |start, end| {
-        crate::service::wiring::venues()
-            .oanda
-            .klines_range(login, instrument, Timeframe::HOUR_1, start, end, 1)
-            .map(crate::service::normalize)
-    })
-}
-
-fn day_ago_reference(
-    now: i64,
-    fetch: impl FnOnce(i64, i64) -> Result<Vec<Kline>, ProviderError>,
-) -> Result<DayAgoReference, ProviderError> {
-    let hour = day_ago_hour(now);
-    let price = fetch(hour, hour + HOUR_MS)?
-        .into_iter()
-        .find(|candle| candle.open_time == hour)
-        .map(|candle| candle.open);
-    Ok(DayAgoReference { hour, price })
-}
-
-/// `{"prices": [{"instrument": "EUR_USD", "bids": [{"price": "1.08501"}], "asks": [{"price":
-/// "1.08521"}], "time": ISO}]}`: the quote of a market is the mid of its inside bid and ask.
-/// A market that is not tradeable right now has empty level arrays, so the closeout prices
-/// are the fallback.
-pub fn parse_oanda_pricing(
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let value = json(DataSource::Oanda, body)?;
-    let prices = value
-        .get("prices")
-        .and_then(Value::as_array)
-        .ok_or_else(|| ProviderError::malformed(DataSource::Oanda, "expected a price list"))?;
-    let mut quotes = HashMap::new();
-    for request in requests {
-        let Some(price) = prices.iter().find(|price| {
-            price
-                .get("instrument")
-                .and_then(Value::as_str)
-                .is_some_and(|name| name.eq_ignore_ascii_case(&request.symbol))
-        }) else {
-            continue;
-        };
-        let bid = number(price.pointer("/bids/0/price"))
-            .or_else(|| number(price.pointer("/closeoutBid")));
-        let ask = number(price.pointer("/asks/0/price"))
-            .or_else(|| number(price.pointer("/closeoutAsk")));
-        let mid = match (bid, ask) {
-            (Some(bid), Some(ask)) => (bid + ask) / 2.0,
-            _ => continue,
-        };
-        if mid > 0.0 {
-            quotes.insert(
-                request.symbol.clone(),
-                SourceQuote {
-                    price: mid,
-                    previous_day_price: None,
-                    volume_24h: None,
-                    volume_kind: None,
-                    timestamp_ms: price
-                        .pointer("/time")
-                        .and_then(Value::as_str)
-                        .and_then(crate::format::parse_iso8601),
-                },
-            );
-        }
-    }
-    Ok(quotes)
 }
 
 /// The hourly points a prediction market's quote reads: a month of them, from which the price a
@@ -429,190 +199,6 @@ mod tests {
             Some(0.4)
         );
         assert_eq!(super::day_before(&[]), None);
-    }
-
-    /// What a quote request of `listing` for `symbols` makes of an HTTP `code`.
-    fn quote_failure(listing: Listing, symbols: &[&str], code: u16) -> ProviderError {
-        let requests: Vec<QuoteRequest> = symbols.iter().map(|symbol| request(symbol)).collect();
-        ProviderError::http_with(
-            listing,
-            quote_statuses(listing, &requests),
-            crate::service::market::ports::http::Error::Status(code),
-        )
-    }
-
-    #[test]
-    fn only_a_symbol_level_refusal_makes_the_engine_search_for_the_bad_symbol() {
-        let kind = |source: DataSource, code: u16| {
-            quote_failure(source.into(), &["AAA", "BBB"], code).kind
-        };
-        // Documented "unknown symbol in this request" answers.
-        for (source, code) in [(DataSource::Oanda, 400)] {
-            assert_eq!(
-                kind(source, code).scope(),
-                Scope::Symbol,
-                "{source:?} {code}"
-            );
-        }
-        // Everything that is about the request, the key, the region or the endpoint.
-        for (source, code) in [] {
-            assert_eq!(
-                kind(source, code).scope(),
-                Scope::Source,
-                "{source:?} {code}"
-            );
-        }
-        assert_eq!(kind(DataSource::Oanda, 403), ErrorKind::Unauthorized);
-    }
-
-    #[test]
-    fn oanda_quotes_are_the_mid_of_the_inside_bid_and_ask() {
-        // Oanda answers with arrays of price levels; the first of each is the inside market.
-        let body = r#"{
-            "prices":[
-                {"instrument":"EUR_USD","bids":[{"price":"1.08501","liquidity":10000000}],"asks":[{"price":"1.08521","liquidity":10000000}],"status":"tradeable","time":"2026-10-09T13:00:00Z"},
-                {"instrument":"XAU_USD","bids":[{"price":"2650.10"}],"asks":[{"price":"2650.30"}],"status":"tradeable","time":"2026-10-09T13:00:00Z"},
-                {"instrument":"HALTED","bids":[],"asks":[],"closeoutBid":"1.10000","closeoutAsk":"1.10020","status":"halted","time":"2026-10-09T13:00:00Z"},
-                {"instrument":"NOLEVELS","status":"halted"}
-            ]
-        }"#;
-        let quotes = parse_oanda_pricing(
-            body,
-            &[
-                request("eur_usd"),
-                request("XAU_USD"),
-                request("HALTED"),
-                request("NOLEVELS"),
-                request("ABSENT"),
-            ],
-        )
-        .unwrap();
-        assert_eq!(quotes.len(), 3);
-        assert_eq!(quotes["eur_usd"].price, 1.08511);
-        assert_eq!(
-            quotes["eur_usd"].timestamp_ms,
-            Some(crate::format::days_from_civil(2026, 10, 9) * 86_400_000 + 13 * 3_600_000)
-        );
-        assert_eq!(quotes["XAU_USD"].price, 2650.2);
-        // A halted market still has a price, from its closeout levels.
-        assert_eq!(quotes["HALTED"].price, 1.10010);
-        assert!(parse_oanda_pricing("not json", &[request("EUR_USD")]).is_err());
-        assert_eq!(
-            parse_oanda_pricing(r#"{"errorMessage":"bad"}"#, &[request("EUR_USD")])
-                .expect_err("no prices"),
-            ProviderError::malformed(DataSource::Oanda, "expected a price list")
-        );
-    }
-
-    #[test]
-    fn the_day_ago_reference_requests_the_hour_covering_the_cutoff() {
-        let hour = crate::format::parse_iso8601("2026-11-25T17:00:00Z").unwrap();
-        let now = hour + 24 * HOUR_MS + 123_456;
-        let reference = day_ago_reference(now, |start, end| {
-            assert_eq!((start, end), (hour, hour + HOUR_MS));
-            Ok(vec![Kline {
-                open_time: start,
-                close_time: end - 1,
-                open: 5100.0,
-                high: 5110.0,
-                low: 5090.0,
-                close: 5105.0,
-                volume: 1.0,
-            }])
-        })
-        .unwrap();
-        assert_eq!(reference.price, Some(5100.0));
-    }
-
-    #[test]
-    fn a_closed_hour_has_no_reference_and_is_not_fetched_again() {
-        let now = crate::format::parse_iso8601("2026-11-29T23:00:00Z").unwrap();
-        let reference = day_ago_reference(now, |_, _| Ok(Vec::new())).unwrap();
-        assert_eq!(reference.price, None);
-        let mut references = DayAgoReferences::default();
-        references.insert(OandaEnvironment::Live, "EUR_USD".to_owned(), reference);
-        assert!(
-            references
-                .stale(OandaEnvironment::Live, &[request("EUR_USD")], now + 1)
-                .is_empty()
-        );
-    }
-
-    fn quote(price: f64) -> SourceQuote {
-        SourceQuote {
-            price,
-            previous_day_price: None,
-            volume_24h: None,
-            volume_kind: None,
-            timestamp_ms: None,
-        }
-    }
-
-    #[test]
-    fn the_publication_path_reads_only_the_cache_and_the_rest_is_stale() {
-        let requests = vec![
-            request("EUR_USD"),
-            request("SPX500_USD"),
-            request("NOQUOTE"),
-        ];
-        let mut quotes: HashMap<String, SourceQuote> = requests
-            .iter()
-            .map(|request| (request.symbol.clone(), quote(1.0)))
-            .collect();
-        let now = 25 * HOUR_MS - 1;
-        let live = OandaEnvironment::Live;
-        let mut references = DayAgoReferences::default();
-        references.insert(
-            live,
-            "EUR_USD".to_owned(),
-            DayAgoReference {
-                hour: day_ago_hour(now),
-                price: Some(1.05),
-            },
-        );
-        references.fill(live, &mut quotes, &requests, now);
-        assert_eq!(quotes["EUR_USD"].previous_day_price, Some(1.05));
-        assert_eq!(
-            quotes["SPX500_USD"].previous_day_price, None,
-            "no network read on the publication path"
-        );
-        assert_eq!(
-            references.stale(live, &requests, now),
-            ["SPX500_USD", "NOQUOTE"],
-            "the instruments to refresh in the background"
-        );
-        // Once the entry ages out it is stale too, and a fresh quote is left without a change.
-        let aged = now + 1;
-        assert_eq!(
-            references.stale(live, &requests, aged),
-            ["EUR_USD", "SPX500_USD", "NOQUOTE"]
-        );
-        let mut fresh: HashMap<String, SourceQuote> =
-            HashMap::from([(request("EUR_USD").symbol, quote(1.1))]);
-        references.fill(live, &mut fresh, &requests, aged);
-        assert_eq!(fresh["EUR_USD"].previous_day_price, None);
-    }
-
-    #[test]
-    fn a_reference_serves_only_the_environment_it_was_read_from() {
-        let now = 25 * HOUR_MS;
-        let requests = vec![request("EUR_USD")];
-        let mut references = DayAgoReferences::default();
-        references.insert(
-            OandaEnvironment::Live,
-            "EUR_USD".to_owned(),
-            DayAgoReference {
-                hour: day_ago_hour(now),
-                price: Some(1.05),
-            },
-        );
-        let mut quotes = HashMap::from([(requests[0].symbol.clone(), quote(1.1))]);
-        references.fill(OandaEnvironment::Practice, &mut quotes, &requests, now);
-        assert_eq!(quotes["EUR_USD"].previous_day_price, None);
-        assert_eq!(
-            references.stale(OandaEnvironment::Practice, &requests, now),
-            ["EUR_USD"]
-        );
     }
 
     #[test]
