@@ -545,7 +545,7 @@ fn wants_older(series: &Series, timeframe: Timeframe, now: Instant) -> bool {
     };
     first.open_time > wanted.saturating_add(timeframe.nominal_ms())
         && series.older.should_request(
-            series.instrument.source.supports_older_history(timeframe),
+            crate::service::pages_back(series.instrument.source, timeframe),
             true,
             series.candles.len(),
             now,

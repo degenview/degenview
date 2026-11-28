@@ -49,31 +49,47 @@ pub(crate) fn days(span_ms: i64) -> u32 {
     (span_ms.max(0) as f64 / DAY_MS as f64).ceil() as u32 + 2
 }
 
+/// How an asset's daily candles are asked for.
+#[derive(Debug, Eq, PartialEq)]
+enum DailyAsk {
+    /// The span of time itself.
+    Range,
+    /// The newest `n`.
+    Newest(u32),
+}
+
+/// A span of more than `MAX_BARS` days is asked for as a time range where the source's venue
+/// pages back; otherwise the newest `MAX_BARS` are all there is, and the caller sees where they
+/// begin.
+fn daily_ask(source: DataSource, wanted: u32) -> DailyAsk {
+    if wanted <= MAX_BARS {
+        DailyAsk::Newest(wanted)
+    } else if crate::service::pages_back(source, Timeframe::DAY_1) {
+        DailyAsk::Range
+    } else {
+        DailyAsk::Newest(MAX_BARS)
+    }
+}
+
 /// Ascending daily candles covering `start` (and the days just before it) through now.
-/// A failed request is an empty series: that asset simply goes unpriced. A span of more than
-/// `MAX_BARS` days asks the provider for a time range where it has one; otherwise the newest
-/// `MAX_BARS` are all there is, and the caller sees where they begin.
+/// A failed request is an empty series: that asset simply goes unpriced.
 pub(crate) fn daily_bars(asset: &PortfolioAsset, start_ms: i64, now_ms: i64) -> Vec<Kline> {
     let first = start_ms - LOOKBACK_MS;
     let wanted = days(now_ms - first);
     let symbol = market_symbol(asset);
-    let recent =
-        |limit: u32| crate::service::fetch_klines(asset.source, &symbol, Timeframe::DAY_1, limit);
-    let mut bars = if wanted > MAX_BARS {
-        crate::service::fetch_candles(&crate::service::CandleRequest::between(
+    let mut bars = match daily_ask(asset.source, wanted) {
+        DailyAsk::Range => crate::service::fetch_candles(&crate::service::CandleRequest::between(
             &crate::model::VenueSymbol::new(asset.source, &symbol),
             Timeframe::DAY_1,
             first - DAY_MS,
             now_ms + DAY_MS,
             wanted as usize,
-        ))
-        .ok()
-        .filter(|bars| !bars.is_empty())
-        .or_else(|| recent(MAX_BARS).ok())
-        .unwrap_or_default()
-    } else {
-        recent(wanted).unwrap_or_default()
-    };
+        )),
+        DailyAsk::Newest(limit) => {
+            crate::service::fetch_klines(asset.source, &symbol, Timeframe::DAY_1, limit)
+        }
+    }
+    .unwrap_or_default();
     bars.sort_by_key(|bar| bar.open_time);
     bars
 }
@@ -515,6 +531,33 @@ mod tests {
     use super::*;
     use crate::model::portfolio::{PortfolioSource, PortfolioTransactionType};
     use crate::service::market::fx_rates::Conversion;
+
+    #[test]
+    fn a_long_span_is_a_time_range_only_where_the_venue_pages_back() {
+        assert_eq!(
+            daily_ask(DataSource::Binance, MAX_BARS + 1),
+            DailyAsk::Range
+        );
+        for source in [
+            DataSource::CoinGecko,
+            DataSource::Polymarket,
+            DataSource::DexScreener,
+        ] {
+            assert_eq!(
+                daily_ask(source, MAX_BARS + 1),
+                DailyAsk::Newest(MAX_BARS),
+                "{source:?}: asked for what it has, not for a range it refuses"
+            );
+        }
+        for source in DataSource::ALL {
+            assert_eq!(daily_ask(source, 30), DailyAsk::Newest(30), "{source:?}");
+            assert_eq!(
+                daily_ask(source, MAX_BARS),
+                DailyAsk::Newest(MAX_BARS),
+                "{source:?}"
+            );
+        }
+    }
 
     /// Dollars are worth 0.9 euros, except on `no_rate_on`.
     struct Fx {

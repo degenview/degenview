@@ -108,6 +108,39 @@ fn a_listing_streams_its_candles_only_where_its_venue_follows_that_market() {
 }
 
 #[test]
+fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_hand() {
+    // The hand list: every exchange, Kraken once (it holds 720 candles), and GeckoTerminal's
+    // pools while a page of the base candles is short of its 180 days (from 1m up to the 8h
+    // folded from 4h; no seconds, and 12h and longer are first-fetch cap); no line chart.
+    let exchanges = [
+        Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc, Alpaca, Oanda,
+    ];
+    let pools = [
+        Timeframe::MINUTE_1,
+        Timeframe::MINUTE_5,
+        Timeframe::MINUTE_15,
+        Timeframe::MINUTE_30,
+        Timeframe::HOUR_1,
+        Timeframe::HOUR_4,
+        Timeframe::HOUR_8,
+    ];
+    for source in DataSource::ALL {
+        for timeframe in Timeframe::PRESETS {
+            let expected = match source {
+                source if exchanges.contains(&source) => true,
+                DexScreener => pools.contains(&timeframe),
+                _ => false,
+            };
+            assert_eq!(
+                crate::service::pages_back(source, timeframe),
+                expected,
+                "{source:?} {timeframe}"
+            );
+        }
+    }
+}
+
+#[test]
 fn watchlist_prices_come_from_a_ticker_socket_on_five_venues() {
     assert_eq!(
         having(|venue| venue.quote_stream().is_some()),

@@ -47,6 +47,8 @@ impl Kraken {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Kraken,
     caching: Caching::Never,
+    // Its OHLC answers the newest 720 candles whatever is asked: the chart's first 500 leave the
+    // rest for the first older page, and a second page is empty.
     spans: Spans::Any,
     pace: Some(Pace::Kraken),
 };

@@ -143,17 +143,6 @@ fn gate_has_every_documented_bar_on_our_grid_and_folds_the_rest() {
 }
 
 #[test]
-fn kraken_pages_back_once_to_the_rest_of_the_candles_it_holds() {
-    // Its OHLC answers the newest 720 whatever is asked; the chart's first 500 leave 220 behind.
-    for text in TABLE {
-        assert!(
-            DataSource::Kraken.supports_older_history(tf(text)),
-            "{text}"
-        );
-    }
-}
-
-#[test]
 fn a_source_without_candles_has_no_natives() {
     for source in [
         DataSource::CoinGecko,
@@ -279,29 +268,17 @@ fn lines_follow_any_timeframe() {
 }
 
 #[test]
-fn exchanges_page_back_at_any_length() {
-    for source in [
-        DataSource::Binance,
-        DataSource::Coinbase,
-        DataSource::Okx,
-        DataSource::Bybit,
-        DataSource::Gate,
-        DataSource::Mexc,
-        DataSource::Alpaca,
-    ] {
-        for text in TABLE {
-            assert!(source.supports_older_history(tf(text)), "{source:?} {text}");
+fn only_geckoterminals_history_ends_within_a_page() {
+    for source in DataSource::ALL {
+        if source == DataSource::DexScreener {
+            continue;
         }
-    }
-    for source in [
-        DataSource::CoinGecko,
-        DataSource::Polymarket,
-        DataSource::Kalshi,
-    ] {
-        assert!(
-            !source.supports_older_history(Timeframe::HOUR_1),
-            "{source:?}"
-        );
+        for text in TABLE {
+            assert!(
+                source.history_outlasts_a_page(tf(text)),
+                "{source:?} {text}"
+            );
+        }
     }
 }
 
@@ -324,7 +301,7 @@ fn geckoterminal_pages_back_while_a_page_of_its_base_candles_is_short_of_180_day
         ("1M", false),
     ] {
         assert_eq!(
-            DataSource::DexScreener.supports_older_history(tf(text)),
+            DataSource::DexScreener.history_outlasts_a_page(tf(text)),
             pages,
             "{text}"
         );

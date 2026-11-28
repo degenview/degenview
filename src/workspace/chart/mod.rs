@@ -477,7 +477,7 @@ impl Chart {
         // Near the oldest candle, ahead of the user once, or while the scripts on the chart have
         // fewer candles than they are meant to run over.
         let wanted = self.older.should_request(
-            self.source.supports_older_history(timeframe),
+            crate::service::pages_back(self.source, timeframe),
             self.chart.near_oldest_bar()
                 || self.older.untouched()
                 || market::history::short_for_scripts(

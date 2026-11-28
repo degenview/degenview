@@ -196,7 +196,9 @@ seen: a live feed that kept adding candles for longer than an answer spans while
 with candles of its own missing. Line charts (prediction markets,
 CoinMarketCap) are the window they were asked for, so each answer replaces them.
 
-`DataSource::supports_older_history(timeframe)` says what can page. Coarser bars (1w, 1M, 3M, 1Y)
+`service::pages_back(source, timeframe)` says what can page: a source whose venue serves older
+pages (`VenueInfo::spans` is `Spans::Any`) and whose history goes on past one page of its base candles
+(`DataSource::history_outlasts_a_page`, which only GeckoTerminal's 180 days limit). Coarser bars (1w, 1M, 3M, 1Y)
 are folded from finer pages with `bucket::Grid::fold`, whose first bucket is dropped when the
 page was cut by the request, so a bar is never split across two pages.
 

@@ -204,6 +204,13 @@ pub fn candle_stream_listings() -> impl Iterator<Item = Listing> {
         .flat_map(|stream| stream.listings().iter().copied())
 }
 
+/// Whether candles older than the ones held can be had for `source` at `timeframe`, which
+/// scrolling back past what a refresh brings needs: its venue serves older pages, and its history
+/// goes on past one page of the candles it makes `timeframe` from.
+pub fn pages_back(source: DataSource, timeframe: Timeframe) -> bool {
+    for_source(source).info().spans == Spans::Any && source.history_outlasts_a_page(timeframe)
+}
+
 /// Whether a chart of `listing` takes its forming candle from a socket: its venue streams candles
 /// and follows that market.
 pub fn streams_candles(listing: Listing) -> bool {
