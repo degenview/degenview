@@ -3,14 +3,14 @@
 use super::wire::result_of;
 use super::{BASE_URL, Bybit};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Bybit {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_pairs()))
     }
 }
@@ -84,7 +84,9 @@ fn parse_pairs(body: &str) -> Result<(Vec<Pair>, Option<String>), ProviderError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Bybit {
@@ -129,7 +131,7 @@ mod tests {
             },
         ];
         let pairs = Arc::new(pairs);
-        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap();
+        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");
@@ -155,7 +157,7 @@ mod tests {
                 {"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT","status":"Trading"}]}}"#,
         );
         let bybit = venue(&rig);
-        let found = bybit.search_tickers("btc").expect("hits");
+        let found = bybit.search_tickers("btc").expect("hits").hits;
         assert_eq!(
             found
                 .iter()
@@ -168,5 +170,26 @@ mod tests {
         bybit.search_tickers("eth").expect("hits");
         venue(&rig).search_tickers("eth").expect("hits");
         assert_eq!(rig.http.urls().len(), 2);
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_usdt_as_the_main_quote_and_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "instruments-info?category=spot&limit=1000",
+            r#"{"retCode":0,"result":{"nextPageCursor":"","list":[
+                {"symbol":"ETHBTC","baseCoin":"ETH","quoteCoin":"BTC","status":"Trading"},
+                {"symbol":"WBTCUSDT","baseCoin":"WBTC","quoteCoin":"USDT","status":"Trading"},
+                {"symbol":"BTCEUR","baseCoin":"BTC","quoteCoin":"EUR","status":"Trading"},
+                {"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT","status":"Trading"}]}}"#,
+        );
+        let search = venue(&rig);
+        let found = search.search_tickers("btc").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTC"));
+        assert_eq!(found.cut, Cut::First(HITS));
+        assert_eq!(
+            shown(&search, "btc"),
+            ["BTCUSDT", "BTCEUR", "WBTCUSDT", "ETHBTC"]
+        );
     }
 }

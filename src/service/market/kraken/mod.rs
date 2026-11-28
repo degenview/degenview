@@ -97,7 +97,7 @@ mod tests {
     #[ignore = "needs the network"]
     fn live_kraken_serves_candles_pairs_and_every_native() {
         let kraken = &crate::service::wiring::venues().kraken;
-        let hits = kraken.search_tickers("xbt/usd").expect("search");
+        let hits = crate::service::search_in(kraken, "xbt/usd").expect("search");
         assert_eq!(hits[0].symbol, "BTC/USD");
         assert_eq!(hits[0].quote.as_deref(), Some("USD"));
         for native in DataSource::Kraken.natives() {

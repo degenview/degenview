@@ -212,7 +212,7 @@ impl ProviderForm {
         let destination = Destination::new(provider, settings);
         let store = Arc::clone(secrets);
         self.test.start(subject, || {
-            work_queue::SNAPSHOTS.start(Some(repaint), move || {
+            work_queue::SNAPSHOTS.start(Some(repaint.into()), move || {
                 // Read here, on the worker: the secure storage may prompt.
                 let mut secrets = store.read_all(provider);
                 for (key, value) in typed {

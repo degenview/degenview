@@ -1,12 +1,12 @@
 //! The top coins by market cap, read from CoinGecko once a day: artwork for the icon resolver and
-//! names for the markets of exchanges that list none.
+//! names for the markets of exchanges that list none. What CoinGecko says is its venue's
+//! (`CoinDirectory`); how long the ranking is kept, and when it is asked again, is decided here.
 
 use crate::lock::lock;
+use crate::model::DataSource;
 use crate::model::market::asset_name::sanitize;
+use crate::model::market::coin::Coin;
 use crate::service::cache::lookup;
-use crate::service::market::coingecko;
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -20,15 +20,6 @@ const SNAPSHOT_TTL: Duration = Duration::from_secs(86_400);
 const MAX_COINS: usize = 250;
 /// Minimum spacing between attempts: a failed refresh must not re-fire for every card.
 const REFRESH_RETRY: Duration = Duration::from_secs(300);
-
-/// One coin of the market-cap ranking, as stored.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-struct Coin {
-    id: String,
-    symbol: String,
-    name: String,
-    image: String,
-}
 
 /// What one coin of the ranking is known by.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -165,33 +156,10 @@ pub fn load() -> (Arc<CoinIndex>, bool) {
 }
 
 fn fetch_coins() -> Option<Vec<Coin>> {
-    crate::service::net::rate_limit::coingecko().wait_for_slot();
-    let url = format!(
-        "{}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page={MAX_COINS}&sparkline=false",
-        coingecko::BASE_URL
-    );
-    let body =
-        crate::service::net::http::get_text(&url, &[], crate::service::net::http::Retry::Transient)
-            .ok()?;
-    parse_coins(&body)
-}
-
-/// The coins of a `/coins/markets` response that have an id, a symbol and artwork.
-fn parse_coins(body: &str) -> Option<Vec<Coin>> {
-    let coins: Vec<Value> = serde_json::from_str(body).ok()?;
-    let coins: Vec<Coin> = coins
-        .iter()
-        .filter_map(|coin| {
-            let text = |field: &str| coin.get(field).and_then(Value::as_str);
-            Some(Coin {
-                id: text("id")?.to_owned(),
-                symbol: text("symbol")?.to_owned(),
-                name: text("name").unwrap_or_default().to_owned(),
-                image: text("image")?.to_owned(),
-            })
-        })
-        .collect();
-    (!coins.is_empty()).then_some(coins)
+    crate::service::for_source(DataSource::CoinGecko)
+        .coins()?
+        .top_coins(MAX_COINS)
+        .ok()
 }
 
 #[cfg(test)]
@@ -200,13 +168,17 @@ mod tests {
 
     #[test]
     fn the_ranking_is_indexed_by_symbol_and_id_and_the_biggest_coin_owns_a_symbol() {
-        let body = r#"[
-            {"id":"bitcoin","symbol":"btc","name":"Bitcoin","image":"https://x/bitcoin.png"},
-            {"id":"sei-network","symbol":"sei","name":"Sei","image":"https://x/sei.png"},
-            {"id":"batcat","symbol":"btc","name":"batcat","image":"https://x/batcat.png"},
-            {"id":"broken","symbol":"zzz","name":"No art"}
-        ]"#;
-        let index = CoinIndex::from_coins(&parse_coins(body).expect("coins"));
+        let coin = |id: &str, symbol: &str, name: &str| Coin {
+            id: id.to_owned(),
+            symbol: symbol.to_owned(),
+            name: name.to_owned(),
+            image: format!("https://x/{id}.png"),
+        };
+        let index = CoinIndex::from_coins(&[
+            coin("bitcoin", "btc", "Bitcoin"),
+            coin("sei-network", "sei", "Sei"),
+            coin("batcat", "btc", "batcat"),
+        ]);
         let btc = index.by_symbol("BTC").expect("btc");
         assert_eq!(
             (btc.name.as_deref(), btc.image.as_str()),
@@ -216,7 +188,14 @@ mod tests {
         assert_eq!(name("sei-network"), Some("Sei"));
         assert_eq!(name("batcat"), Some("batcat"));
         assert!(index.by_id("broken").is_none());
-        assert!(parse_coins("[]").is_none());
-        assert!(parse_coins("not json").is_none());
+    }
+
+    #[test]
+    fn the_stored_ranking_keeps_the_shape_earlier_releases_wrote() {
+        let stored =
+            r#"[{"id":"bitcoin","symbol":"btc","name":"Bitcoin","image":"https://x/bitcoin.png"}]"#;
+        let coins: Vec<Coin> = serde_json::from_str(stored).expect("an earlier release's ranking");
+        assert_eq!(coins[0].id, "bitcoin");
+        assert_eq!(serde_json::to_string(&coins).expect("coins"), stored);
     }
 }

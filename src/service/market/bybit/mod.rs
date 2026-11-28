@@ -124,9 +124,7 @@ mod tests {
     #[test]
     #[ignore = "needs the network"]
     fn live_bybit_serves_candles_pairs_and_every_native() {
-        let hits = crate::service::wiring::venues()
-            .bybit
-            .search_tickers("btc-usdt")
+        let hits = crate::service::search_in(&crate::service::wiring::venues().bybit, "btc-usdt")
             .expect("search");
         assert_eq!(hits[0].symbol, "BTCUSDT");
         assert_eq!(hits[0].quote.as_deref(), Some("USDT"));

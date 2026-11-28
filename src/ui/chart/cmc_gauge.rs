@@ -3,7 +3,7 @@
 
 use crate::i18n::tr;
 use crate::model::market::cmc;
-use crate::service::market::cmc::{Classification, LatestReading};
+use crate::model::market::cmc::{Classification, LatestReading};
 use crate::ui::kit::{self, BOLD, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::theme;
 use eframe::egui::{

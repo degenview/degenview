@@ -4,16 +4,16 @@ use super::Oanda;
 use super::wire::instruments_path;
 use crate::model::DataSource;
 use crate::model::market::oanda::OandaCredentials;
+use crate::model::market::search_text::normalize;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket, WIDE_HITS};
 use crate::service::market::ports::http::Retry;
-use crate::service::market::search_rank::normalize;
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Oanda {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         // Credentials first: with none saved, a cached list must not make search seem available.
         let login = self.login()?;
         search::find(query, || {
@@ -100,6 +100,7 @@ mod tests {
     use super::*;
     use crate::service::market::oanda::tests::{practice_login, venue};
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     #[test]
@@ -111,7 +112,7 @@ mod tests {
             r#"{"instruments":[{"name":"EUR_USD","displayName":"EUR/USD"},{"name":"XAU_USD","displayName":"Gold"}]}"#,
         );
         let oanda = venue(&rig);
-        let found = oanda.search_tickers("xau").expect("hits");
+        let found = oanda.search_tickers("xau").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "XAU_USD");
         assert_eq!(found[0].names.base.as_deref(), Some("Gold"));
@@ -143,7 +144,11 @@ mod tests {
             },
         ];
         let instruments = Arc::new(instruments);
-        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&instruments))).unwrap();
+        let ask = |query: &str| {
+            search::find(query, || Ok(Arc::clone(&instruments)))
+                .unwrap()
+                .hits
+        };
         for query in ["eurusd", "EUR/USD", "eur_usd", "EUR USD"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");
@@ -168,5 +173,20 @@ mod tests {
         assert_eq!(instruments[0].name, "EUR_USD");
         assert!(parse_instruments("not json").is_err());
         assert!(parse_instruments("{}").expect("no instruments").is_empty());
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_the_dollar_first_and_cut_to_thirty() {
+        let rig = Rig::new();
+        rig.credentials.save_oanda(practice_login());
+        rig.http.on(
+            "/accounts/101-001/instruments",
+            r#"{"instruments":[{"name":"GBP_EUR"},{"name":"EUR_GBP"},{"name":"EUR_USD"}]}"#,
+        );
+        let oanda = venue(&rig);
+        let found = oanda.search_tickers("eur").expect("hits");
+        assert_eq!(found.order, Order::ranked("EUR"));
+        assert_eq!(found.cut, Cut::First(WIDE_HITS));
+        assert_eq!(shown(&oanda, "eur"), ["EUR_USD", "EUR_GBP", "GBP_EUR"]);
     }
 }

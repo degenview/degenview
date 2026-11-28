@@ -66,7 +66,7 @@ impl ChartWorkspace {
         if changed {
             let feed = wanted.and_then(|(symbols, base)| {
                 let stream = service::for_source(source).candle_stream()?;
-                LiveFeed::connect(stream, listing, symbols, base, ctx.clone())
+                LiveFeed::connect(stream, listing, symbols, base, ctx.into())
             });
             match feed {
                 Some(feed) => {

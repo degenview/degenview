@@ -20,7 +20,7 @@ every six hours, then exposes availability, byte progress, failure, and restart 
   discard stale replies.
 - One-answer jobs started from a frame (searches, test connections, file dialogs, uploads) return a
   `work_queue::Pending<T>` (`PendingAll` for several providers at once) that the frame polls. The job
-  asks for a repaint when it ends. Picker searches go through `start_search` (CoinGecko and
+  calls its `Notify` (a repaint) when it ends. Picker searches go through `start_search` (CoinGecko and
   GeckoTerminal on their rate-limit lanes, the rest on search workers apart from candle fetches);
   other provider requests through `start_for`; dialogs and Keychain reads use `SNAPSHOTS`.
 - `LiveFeed` (candle sockets), `WatchlistQuoteCoordinator` and its ticker sockets own reconnecting

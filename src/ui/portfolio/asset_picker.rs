@@ -263,7 +263,9 @@ impl AssetPickerState {
         let searches = self.sources().into_iter().map(|source| {
             let search = Arc::clone(&self.search);
             let query = query.clone();
-            work_queue::start_search(source, Some(ctx), move || (source, search(source, &query)))
+            work_queue::start_search(source, Some(ctx.into()), move || {
+                (source, search(source, &query))
+            })
         });
         self.inbox = Some(PendingAll::new(searches));
     }
@@ -296,7 +298,7 @@ impl AssetPickerState {
                     source,
                     result.map(|mut hits| {
                         hits.retain(offers);
-                        crate::service::rank_results(hits, &query)
+                        crate::service::discovery::rank::rank_results(hits, &query)
                     }),
                 )
             })
@@ -623,7 +625,7 @@ impl AssetPickerState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::market::error::ErrorKind;
+    use crate::service::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
 

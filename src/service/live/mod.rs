@@ -5,7 +5,7 @@
 use crate::lock::lock;
 use crate::model::{Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
-use eframe::egui;
+use crate::service::notify::Notify;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -60,7 +60,7 @@ impl LiveFeed {
         listing: Listing,
         symbols: Vec<VenueSymbol>,
         base: Timeframe,
-        ctx: egui::Context,
+        notify: Notify,
     ) -> Option<Self> {
         let CandleSockets { sessions, parse } = stream.open(listing, &symbols, base)?;
         let inbox = Arc::new(LiveInbox::default());
@@ -69,12 +69,12 @@ impl LiveFeed {
             let thread_shutdown = Arc::clone(&shutdown);
             let thread_inbox = Arc::clone(&inbox);
             let parse = Arc::clone(&parse);
-            let ctx = ctx.clone();
+            let notify = notify.clone();
             std::thread::spawn(move || {
                 session.run_frames(&thread_shutdown, |frame| {
                     if let Some((symbol, kline)) = parse(frame) {
                         thread_inbox.push(symbol, kline);
-                        ctx.request_repaint();
+                        notify.notify();
                     }
                     true
                 });
@@ -110,7 +110,7 @@ mod tests {
         listing: impl Into<Listing>,
         symbols: &[&str],
         base: Timeframe,
-        ctx: egui::Context,
+        notify: Notify,
     ) -> Option<LiveFeed> {
         let listing = listing.into();
         let stream = crate::service::for_source(listing.source).candle_stream()?;
@@ -118,7 +118,7 @@ mod tests {
             .iter()
             .map(|symbol| VenueSymbol::new(listing.source, symbol))
             .collect();
-        LiveFeed::connect(stream, listing, symbols, base, ctx)
+        LiveFeed::connect(stream, listing, symbols, base, notify)
     }
 
     fn kline(open_time: i64, close: f64) -> Kline {
@@ -189,7 +189,7 @@ mod tests {
             Listing::BINANCE_PERPETUAL,
             &["BTCUSDT.P"],
             Timeframe::MINUTE_1,
-            egui::Context::default(),
+            Notify::new(|| {}),
         )
         .expect("Binance streams one-minute candles");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
@@ -212,7 +212,7 @@ mod tests {
             DataSource::Okx,
             &["BTC-USDT"],
             Timeframe::MINUTE_1,
-            egui::Context::default(),
+            Notify::new(|| {}),
         )
         .expect("OKX streams one-minute candles");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
@@ -235,7 +235,7 @@ mod tests {
             DataSource::Kraken,
             &["BTC/USD"],
             Timeframe::MINUTE_1,
-            egui::Context::default(),
+            Notify::new(|| {}),
         )
         .expect("Kraken streams one-minute candles");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -259,7 +259,7 @@ mod tests {
             DataSource::Bybit,
             &["NOPEUSDT", "BTCUSDT", "eth/usdt"],
             Timeframe::MINUTE_1,
-            egui::Context::default(),
+            Notify::new(|| {}),
         )
         .expect("Bybit streams one-minute candles");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -286,7 +286,7 @@ mod tests {
             DataSource::Gate,
             &["NOPE_USDT", "BTC_USDT", "eth/usdt"],
             Timeframe::MINUTE_1,
-            egui::Context::default(),
+            Notify::new(|| {}),
         )
         .expect("Gate.io streams one-minute candles");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -316,7 +316,7 @@ mod tests {
             DataSource::Mexc,
             &["NOPEUSDT", "BTCUSDT", "eth/usdt"],
             Timeframe::MINUTE_1,
-            egui::Context::default(),
+            Notify::new(|| {}),
         )
         .expect("MEXC streams one-minute candles");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -342,7 +342,7 @@ mod tests {
                 DataSource::Coinbase,
                 &["BTC-USD"],
                 Timeframe::MINUTE_1,
-                egui::Context::default()
+                Notify::new(|| {})
             )
             .is_none()
         );
@@ -352,7 +352,7 @@ mod tests {
                 DataSource::Okx,
                 &["BTC-USDT"],
                 Timeframe::parse("8h").unwrap(),
-                egui::Context::default()
+                Notify::new(|| {})
             )
             .is_none()
         );

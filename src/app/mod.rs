@@ -40,7 +40,7 @@ use crate::model::watchlist::WatchlistInstrument;
 use crate::native_bridge;
 use crate::pine_studio::PineStudio;
 use crate::service::alert::macos_notifications::{self, Notifier};
-use crate::service::market::fx_rates::FxRateService;
+use crate::service::fx::FxRateService;
 use crate::service::portfolio::quotes::PortfolioQuoteFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;

@@ -389,12 +389,15 @@ impl BrokerHost {
     ) -> Pending<Result<Session, BrokerError>> {
         let env = self.env.clone();
         let broker = degenview_brokers::registry::by_id(id);
-        work_queue::start(self.waker.context.get(), move || match broker {
-            Some(broker) => broker
-                .connect(&credentials, &env)
-                .map(|connection| connection.session().clone()),
-            None => Err(BrokerError::invalid(tr!("That broker is not available."))),
-        })
+        work_queue::start(
+            self.waker.context.get().map(Into::into),
+            move || match broker {
+                Some(broker) => broker
+                    .connect(&credentials, &env)
+                    .map(|connection| connection.session().clone()),
+                None => Err(BrokerError::invalid(tr!("That broker is not available."))),
+            },
+        )
     }
 
     /// Replaces the record of unconfirmed orders with something that is not one, as a damaged

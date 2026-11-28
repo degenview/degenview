@@ -19,12 +19,36 @@ pub mod trading;
 pub mod tradingview;
 pub mod update;
 
-use crate::service::stream::Repaint;
+use crate::service::notify::Notify;
 use eframe::egui;
-use std::sync::Arc;
 
-/// What a feed calls when its record changed: asks `ctx` for another frame.
-pub fn repaint_of(ctx: &egui::Context) -> Repaint {
-    let ctx = ctx.clone();
-    Arc::new(move || ctx.request_repaint())
+/// What a feed or a job calls when it has something to show: asks `ctx` for another frame.
+impl From<&egui::Context> for Notify {
+    fn from(ctx: &egui::Context) -> Self {
+        let ctx = ctx.clone();
+        Notify::new(move || ctx.request_repaint())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn a_notify_built_from_a_context_asks_it_for_a_frame_from_a_job_thread() {
+        let ctx = egui::Context::default();
+        let repaints = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&repaints);
+        ctx.set_request_repaint_callback(move |_| {
+            counter.fetch_add(1, Ordering::SeqCst);
+        });
+        let notify = Notify::from(&ctx);
+        assert_eq!(repaints.load(Ordering::SeqCst), 0);
+        std::thread::spawn(move || notify.notify())
+            .join()
+            .expect("the job ends");
+        assert_eq!(repaints.load(Ordering::SeqCst), 1);
+    }
 }

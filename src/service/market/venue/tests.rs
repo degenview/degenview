@@ -220,6 +220,11 @@ fn only_polymarket_ranks_its_busiest_markets() {
 }
 
 #[test]
+fn only_coingecko_ranks_coins_by_market_cap() {
+    assert_eq!(having(|venue| venue.coins().is_some()), [CoinGecko]);
+}
+
+#[test]
 fn gate_and_mexc_name_the_assets_they_list() {
     assert_eq!(having(|venue| venue.asset_names().is_some()), [Gate, Mexc]);
 }

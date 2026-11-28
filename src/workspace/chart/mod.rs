@@ -21,7 +21,7 @@ use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{DataSource, Drawing, IndicatorConfig, Kline, PmSeries, Timeframe};
-use crate::service::market::error::ErrorKind;
+use crate::service::ErrorKind;
 use crate::service::{self, ProviderError};
 use crate::ui::{ChartCard, SeriesLine};
 use eframe::egui;

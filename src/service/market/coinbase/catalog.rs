@@ -2,15 +2,15 @@
 
 use super::{BASE_URL, Coinbase};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Coinbase {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_products()))
     }
 }
@@ -68,7 +68,9 @@ fn parse_products(body: &str) -> Result<Vec<Product>, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Coinbase {
@@ -83,7 +85,7 @@ mod tests {
             r#"[{"id":"BTC-USD","base_currency":"BTC","quote_currency":"USD","status":"online"},
                 {"id":"OLD-USD","base_currency":"OLD","quote_currency":"USD","status":"delisted"}]"#,
         );
-        let found = venue(&rig).search_tickers("btc usd").expect("hits");
+        let found = venue(&rig).search_tickers("btc usd").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC-USD");
         venue(&rig).search_tickers("btc").expect("hits");
@@ -126,7 +128,11 @@ mod tests {
             },
         ];
         let products = Arc::new(products);
-        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&products))).unwrap();
+        let ask = |query: &str| {
+            search::find(query, || Ok(Arc::clone(&products)))
+                .unwrap()
+                .hits
+        };
         for query in ["btc-usdt", "BTCUSDT", "btc/usdt", "BTC USDT"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");
@@ -136,5 +142,25 @@ mod tests {
             assert_eq!(found[0].quote.as_deref(), Some("USDT"));
         }
         assert_eq!(ask("BTC").len(), 2);
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_usd_as_the_main_quote_and_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/products",
+            r#"[{"id":"ETH-BTC","base_currency":"ETH","quote_currency":"BTC","status":"online"},
+                {"id":"WBTC-USD","base_currency":"WBTC","quote_currency":"USD","status":"online"},
+                {"id":"BTC-EUR","base_currency":"BTC","quote_currency":"EUR","status":"online"},
+                {"id":"BTC-USD","base_currency":"BTC","quote_currency":"USD","status":"online"}]"#,
+        );
+        let search = venue(&rig);
+        let found = search.search_tickers("btc").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTC"));
+        assert_eq!(found.cut, Cut::First(HITS));
+        assert_eq!(
+            shown(&search, "btc"),
+            ["BTC-USD", "BTC-EUR", "WBTC-USD", "ETH-BTC"]
+        );
     }
 }

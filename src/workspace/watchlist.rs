@@ -27,7 +27,7 @@ fn report_watchlist(slot: &mut Option<WatchlistNotice>, result: Result<(), Watch
 /// Asks for a file of watchlist symbols and reads it, on the workers that wait on the user. The
 /// answer is `None` when the user cancels.
 fn read_import_file(ctx: &egui::Context) -> Pending<Result<Option<String>, String>> {
-    work_queue::SNAPSHOTS.start(Some(ctx), || {
+    work_queue::SNAPSHOTS.start(Some(ctx.into()), || {
         file_dialog::choose_csv(tr!("Choose watchlist symbols")).and_then(|path| {
             path.map(|path| {
                 file_dialog::read_text_up_to(&path, crate::model::watchlist::text::MAX_IMPORT_BYTES)
@@ -41,7 +41,7 @@ fn read_import_file(ctx: &egui::Context) -> Pending<Result<Option<String>, Strin
 /// the user.
 fn export_to_file(ctx: &egui::Context, name: &str, text: String) -> Pending<Result<(), String>> {
     let file_name = crate::model::watchlist::text::export_file_name(name);
-    work_queue::SNAPSHOTS.start(Some(ctx), move || {
+    work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
         file_dialog::choose_save_path(tr!("Export watchlist"), &file_name)
             .and_then(|path| {
                 path.map(|path| file_dialog::write_text(&path, &text))

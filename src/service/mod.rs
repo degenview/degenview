@@ -2,7 +2,9 @@ pub mod alert;
 pub mod annotation;
 pub mod cache;
 pub mod depth;
+pub mod discovery;
 pub mod editor_theme;
+pub mod fx;
 pub mod image;
 pub mod keychain;
 pub mod liquidation;
@@ -10,6 +12,7 @@ pub mod live;
 pub mod llm;
 pub mod market;
 pub mod net;
+pub mod notify;
 pub mod portfolio;
 pub mod provider_message;
 pub mod snapshot;
@@ -24,17 +27,18 @@ pub mod webhook;
 pub(in crate::service) mod wiring;
 pub mod work_queue;
 
-pub use market::error::ProviderError;
+pub use market::error::{ErrorKind, ProviderError};
 pub use market::venue::candles::{CandleRequest, Span};
 
 use crate::model::exchange::{Exchange, Market};
 use crate::model::market::asset_name::AssetNames;
+use crate::model::market::cmc::LatestReading;
 use crate::model::market::oanda::OandaCredentials;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
 pub(crate) use market::candles::normalize;
-pub(crate) use market::search_rank::rank_results;
 use market::venue::Venue;
 use market::venue::exchange::ExchangeVenue;
+use market::venue::search::SymbolSearch;
 
 /// A search hit on one provider: a display label, the provider's own id, and the
 /// source it came from.
@@ -240,14 +244,14 @@ pub fn cmc_test_connection() -> Result<(), ProviderError> {
 
 /// The last reading fetched for a CoinMarketCap "Latest" chart, if any. Cheap enough to ask at
 /// every frame: it reads what a fetch kept.
-pub fn cmc_latest_reading(symbol: &str) -> Option<market::cmc::LatestReading> {
+pub fn cmc_latest_reading(symbol: &str) -> Option<LatestReading> {
     wiring::venues().cmc.latest_reading(symbol)
 }
 
 /// The names the venues that publish them call the assets they list, from their day-long market
 /// lists. Blocks.
-pub fn listed_asset_names() -> std::sync::Arc<market::names::Listed> {
-    market::names::listed(
+pub fn listed_asset_names() -> std::sync::Arc<discovery::names::Listed> {
+    discovery::names::listed(
         venues()
             .filter_map(Venue::asset_names)
             .flat_map(|names| names.fetch_asset_names()),
@@ -256,10 +260,10 @@ pub fn listed_asset_names() -> std::sync::Arc<market::names::Listed> {
 
 /// The month every watchlist sidebar draws. One for the app, so tabs and windows showing the same
 /// markets share their reads.
-pub fn month_trends() -> &'static market::trend::TrendLoader {
-    static MONTH: std::sync::LazyLock<market::trend::TrendLoader> =
+pub fn month_trends() -> &'static discovery::trend::TrendLoader {
+    static MONTH: std::sync::LazyLock<discovery::trend::TrendLoader> =
         std::sync::LazyLock::new(|| {
-            market::trend::TrendLoader::new(market::trend::MONTH_DAYS, fetch_klines)
+            discovery::trend::TrendLoader::new(discovery::trend::MONTH_DAYS, fetch_klines)
         });
     &MONTH
 }
@@ -385,9 +389,14 @@ pub fn fetch_choices(
     histories
 }
 
-/// Search one provider.
+/// Search one provider: its hits best first, as many as it keeps.
 pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-    for_source(source).search().search_tickers(query)
+    search_in(for_source(source).search(), query)
+}
+
+/// What `venue` finds for `query`, in the order and as many as it says.
+fn search_in(venue: &dyn SymbolSearch, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    Ok(discovery::rank::settle(venue.search_tickers(query)?))
 }
 
 /// Whether a provider can say which markets are busiest right now (Kalshi cannot).

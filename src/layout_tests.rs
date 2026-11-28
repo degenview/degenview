@@ -386,25 +386,9 @@ const PORTED_GLOBALS: &[(&[&str], &str)] = &[
 ];
 
 /// Uses of [`PORTED_GLOBALS`] that are not behind a port yet, as `(file under src/, path named)`.
-/// None is a venue. The coin index is an application service with a global of its own, and the FX
-/// rates keep a transport of their own (raw replies, their own retry schedule); both are planned
-/// for `docs/architecture-refactor/plan.md` step 6. The list only shrinks, and an entry that no
-/// longer matches fails the test too.
-const KNOWN_UNPORTED: &[(&str, &str)] = &[
-    (
-        "service/market/coin_index.rs",
-        "crate::service::cache::lookup",
-    ),
-    ("service/market/coin_index.rs", "crate::service::net::http"),
-    (
-        "service/market/coin_index.rs",
-        "crate::service::net::rate_limit",
-    ),
-    ("service/market/fx_rates.rs", "crate::service::for_source"),
-    ("service/market/fx_rates.rs", "crate::service::net::agent"),
-    ("service/market/fx_rates.rs", "std::time::SystemTime"),
-    ("service/market/fx_rates.rs", "ureq"),
-];
+/// Empty: every venue is behind its ports. The list only shrinks, and an entry that no longer
+/// matches fails the test too.
+const KNOWN_UNPORTED: &[(&str, &str)] = &[];
 
 /// A name a `use` brings in: the path it stands for, and the name it is known by (`None` for a
 /// glob or `as _`).
@@ -808,6 +792,126 @@ fn module_of(file: &str) -> Vec<String> {
     module
 }
 
+/// What a layer may not name, as `(module under src/, path, what it does instead)`. Unlike
+/// [`FORBIDDEN_IMPORTS`] these are paths of any crate, and a path counts however it is written (a
+/// `use`, a group, an alias or in the code). The service layer draws nothing: a job that wants a
+/// frame calls the [`Notify`](crate::service::notify::Notify) it was given. The views know no
+/// venue: what they show of one comes through `service::`, a host or the model.
+const FORBIDDEN_PATHS: &[(&str, &[&str], &str)] = &[
+    ("service", &["egui"], "call a Notify to ask for a frame"),
+    ("service", &["eframe"], "call a Notify to ask for a frame"),
+    (
+        "ui",
+        &["crate", "service", "market"],
+        "ask a `service::` function or a host; the venues are the services' to know",
+    ),
+    (
+        "pine_studio",
+        &["crate", "service", "market"],
+        "ask a `service::` function; the venues are the services' to know",
+    ),
+    (
+        "service/discovery",
+        &["crate", "service", "market", "coingecko"],
+        "ask the venue's capability (`for_source(..).coins()`), not its module",
+    ),
+    (
+        "service/image",
+        &["crate", "service", "market", "coingecko"],
+        "ask the venue's capability (`for_source(..).coins()`), not its module",
+    ),
+];
+
+/// Uses of [`FORBIDDEN_PATHS`] that remain, as `(file under src/, path named)`. These hand egui
+/// the pictures it shows (decoded images, textures, image loaders, the Screenshot Studio's
+/// pixels), which is drawing, and are to move into `ui/`. The list only shrinks, and an entry that
+/// no longer matches fails the test too.
+const KNOWN_FORBIDDEN_PATHS: &[(&str, &str)] = &[
+    ("service/annotation/asset_host.rs", "eframe"),
+    ("service/annotation/ingest.rs", "eframe"),
+    ("service/cache/control.rs", "eframe"),
+    ("service/image/loader.rs", "eframe"),
+    ("service/snapshot/export.rs", "eframe"),
+    ("service/snapshot/job.rs", "eframe"),
+    ("service/snapshot/providers/imgbb.rs", "eframe"),
+    ("service/snapshot/providers/mod.rs", "eframe"),
+    ("service/snapshot/raster.rs", "eframe"),
+    ("service/snapshot/upload.rs", "eframe"),
+];
+
+/// Whether `source` names `forbidden` or anything below it, however it is written.
+fn names_path(source: &str, module: &[String], forbidden: &[&str]) -> bool {
+    survey(source, module)
+        .named
+        .iter()
+        .any(|path| reaches(path, forbidden))
+}
+
+/// Whether a resolved `path` names `target` or something below it. A glob reaches whatever its
+/// head is a prefix of (`use crate::service::*;` reaches `crate::service::market`).
+fn reaches(path: &[String], target: &[&str]) -> bool {
+    let glob = path.last().is_some_and(|last| last == "*");
+    let head = if glob { &path[..path.len() - 1] } else { path };
+    let shared = head.len().min(target.len());
+    let below_the_glob = glob && head.len() < target.len();
+    let inside = head.len() >= target.len();
+    (below_the_glob || inside) && head[..shared] == target[..shared]
+}
+
+#[test]
+fn a_forbidden_path_is_found_however_it_is_written() {
+    let market = ["crate", "service", "market"];
+    let names = |source: &str| names_path(source, &module_of("ui/chart/mod.rs"), &market);
+    assert!(names("use crate::service::market::cmc::LatestReading;"));
+    assert!(names("use crate::service::{ProviderError, market::error};"));
+    assert!(names(
+        "use crate::service as s;\nfn f() { s::market::fx(); }"
+    ));
+    assert!(names("fn f() { crate::service::market::fx(); }"));
+    assert!(names("use crate::service::*;\nfn f() { market::fx(); }"));
+    assert!(!names("#[cfg(test)]\nuse crate::service::market::fx;"));
+    assert!(!names("use crate::service::{ProviderError, fetch_klines};"));
+    assert!(!names("use crate::model::market::cmc;"));
+    // A bound that captures a lifetime is no import.
+    assert!(!names(
+        "fn f<'a>() -> impl Iterator<Item = u8> + use<'a> { x() }"
+    ));
+}
+
+#[test]
+fn layers_name_only_what_they_may() {
+    let mut offenders = Vec::new();
+    let mut found_debt = BTreeSet::new();
+    for (module, forbidden, instead) in FORBIDDEN_PATHS {
+        let named = forbidden.join("::");
+        for (file, text) in module_sources(module) {
+            if !names_path(&text, &module_of(&file), forbidden) {
+                continue;
+            }
+            if KNOWN_FORBIDDEN_PATHS.contains(&(file.as_str(), named.as_str())) {
+                found_debt.insert((file, named.clone()));
+            } else {
+                offenders.push(format!("{file} names `{named}`: {instead}"));
+            }
+        }
+    }
+    let settled: Vec<String> = KNOWN_FORBIDDEN_PATHS
+        .iter()
+        .filter(|(file, path)| !found_debt.contains(&((*file).to_owned(), (*path).to_owned())))
+        .map(|(file, path)| format!("(\"{file}\", \"{path}\")"))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "a layer names what belongs to another (docs/architecture/modules.md):\n{}",
+        offenders.join("\n")
+    );
+    assert!(
+        settled.is_empty(),
+        "these no longer name it; remove them from KNOWN_FORBIDDEN_PATHS:\n{}",
+        settled.join("\n")
+    );
+}
+
 #[test]
 fn venues_reach_the_world_only_through_their_ports() {
     let mut offenders = Vec::new();
@@ -839,12 +943,14 @@ fn venues_reach_the_world_only_through_their_ports() {
 }
 
 /// The app's engines that run on the venues: the quote engine, the candle feed, the depth,
-/// liquidation and taker-flow feeds, and the lease and thread runner they share. They ask the venues; a venue
+/// liquidation and taker-flow feeds, the lease and thread runner they share, and what is offered
+/// over every venue before a market is chosen (`discovery`). They ask the venues; a venue
 /// defines what it gives them (the capability traits and the types those mention, in
 /// `service::market::venue`) and never names one, so the engines can change and the venues move out
 /// of the app with them untouched.
 const ENGINES_ABOVE_THE_VENUES: &[&[&str]] = &[
     &["crate", "service", "depth"],
+    &["crate", "service", "discovery"],
     &["crate", "service", "liquidation"],
     &["crate", "service", "live"],
     &["crate", "service", "stream"],
@@ -858,13 +964,8 @@ const ENGINES_ABOVE_THE_VENUES: &[&[&str]] = &[
 fn engines_named(source: &str, module: &[String]) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     for path in survey(source, module).named {
-        let glob = path.last().is_some_and(|last| last == "*");
-        let head: &[String] = if glob { &path[..path.len() - 1] } else { &path };
         for engine in ENGINES_ABOVE_THE_VENUES {
-            let shared = head.len().min(engine.len());
-            let below_the_glob = glob && head.len() < engine.len();
-            let inside = head.len() >= engine.len();
-            if (below_the_glob || inside) && head[..shared] == engine[..shared] {
+            if reaches(&path, engine) {
                 found.insert(engine.join("::"));
             }
         }
@@ -919,6 +1020,7 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
         found("use super::super::super::*;\nfn f() { stream::Worker::new(); }"),
         [
             "crate::service::depth",
+            "crate::service::discovery",
             "crate::service::liquidation",
             "crate::service::live",
             "crate::service::stream",
@@ -930,6 +1032,7 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
         found("use crate::service::*;"),
         [
             "crate::service::depth",
+            "crate::service::discovery",
             "crate::service::liquidation",
             "crate::service::live",
             "crate::service::stream",

@@ -3,14 +3,14 @@
 use super::wire::LIST_STATUSES;
 use super::{BASE_URL, Gate};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
-use crate::service::market::venue::search::{NamedAssets, SymbolSearch};
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, NamedAssets, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Gate {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_pairs()))
     }
 }
@@ -79,7 +79,9 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Gate {
@@ -94,7 +96,7 @@ mod tests {
             r#"[{"id":"BTC_USDT","base":"BTC","quote":"USDT","base_name":"Bitcoin","trade_status":"tradable"},
                 {"id":"OLD_USDT","base":"OLD","quote":"USDT","trade_status":"untradable"}]"#,
         );
-        let found = venue(&rig).search_tickers("btc usdt").expect("hits");
+        let found = venue(&rig).search_tickers("btc usdt").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC_USDT");
         assert_eq!(
@@ -145,7 +147,7 @@ mod tests {
             },
         ];
         let pairs = Arc::new(pairs);
-        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap();
+        let ask = |query: &str| search::find(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
         for query in ["btcusdt", "BTC_USDT", "btc/usdt", "BTC USDT", "btc-usdt"] {
             let found = ask(query);
             assert_eq!(found.len(), 1, "{query}");
@@ -155,5 +157,25 @@ mod tests {
             assert_eq!(found[0].quote.as_deref(), Some("USDT"));
         }
         assert_eq!(ask("BTC").len(), 2);
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_usdt_as_the_main_quote_and_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/currency_pairs",
+            r#"[{"id":"ETH_BTC","base":"ETH","quote":"BTC","trade_status":"tradable"},
+                {"id":"WBTC_USDT","base":"WBTC","quote":"USDT","trade_status":"tradable"},
+                {"id":"BTC_EUR","base":"BTC","quote":"EUR","trade_status":"tradable"},
+                {"id":"BTC_USDT","base":"BTC","quote":"USDT","trade_status":"tradable"}]"#,
+        );
+        let search = venue(&rig);
+        let found = search.search_tickers("btc").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTC"));
+        assert_eq!(found.cut, Cut::First(HITS));
+        assert_eq!(
+            shown(&search, "btc"),
+            ["BTC_USDT", "BTC_EUR", "WBTC_USDT", "ETH_BTC"]
+        );
     }
 }

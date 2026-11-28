@@ -19,7 +19,9 @@
 
 use crate::model::DataSource;
 use crate::model::exchange::Market;
+use crate::model::market::search_text::normalize;
 use crate::service::SearchResult;
+use crate::service::market::venue::search::{Cut, Found, Order};
 
 /// Quotes that read as US dollars, in the order they sort.
 const DOLLAR_QUOTES: [&str; 9] = [
@@ -37,12 +39,34 @@ fn dollar_rank(quote: &str) -> Option<usize> {
         .position(|dollar| dollar.eq_ignore_ascii_case(quote))
 }
 
-/// Letters and digits only, upper-cased: `btc/usd`, `BTC-USD` and `BTC USD` are all `BTCUSD`.
-pub fn normalize(text: &str) -> String {
-    text.chars()
-        .filter(|c| c.is_alphanumeric())
-        .flat_map(char::to_uppercase)
-        .collect()
+/// What a venue found, in the order and as many as it says: its own order stands, or the hits are
+/// ranked by what it looked for, and the first `n` kept (of each market, for a venue whose list
+/// holds spot markets and perpetuals).
+pub fn settle(found: Found) -> Vec<SearchResult> {
+    let Found { hits, order, cut } = found;
+    let ordered = match order {
+        Order::Answered => hits,
+        Order::Ranked { looked_for } => rank_results(hits, &looked_for),
+    };
+    match cut {
+        Cut::All => ordered,
+        Cut::First(n) => ordered.into_iter().take(n).collect(),
+        Cut::OfEachMarket(n) => {
+            let (mut spot, mut perpetual) = (0, 0);
+            ordered
+                .into_iter()
+                .filter(|hit| {
+                    let seen = if hit.market() == Market::Perpetual {
+                        &mut perpetual
+                    } else {
+                        &mut spot
+                    };
+                    *seen += 1;
+                    *seen <= n
+                })
+                .collect()
+        }
+    }
 }
 
 /// One provider's hits, best first. Hits that rank alike keep the provider's order.
@@ -322,5 +346,78 @@ mod tests {
         assert!(is_dollar_quote("USD"));
         assert!(!is_dollar_quote("EUR"));
         assert!(!is_dollar_quote("BTC"));
+    }
+
+    #[test]
+    fn a_venue_that_answered_in_its_own_order_keeps_it() {
+        let hits = vec![binance("BTC", "TRY"), binance("BTC", "USDT")];
+        let results = settle(Found::answered(hits));
+        assert_eq!(symbols(&results), ["BTCTRY", "BTCUSDT"]);
+    }
+
+    #[test]
+    fn hits_are_ranked_by_what_the_venue_looked_for() {
+        let hits = || {
+            vec![
+                binance("WBTC", "USDT"),
+                binance("BTC", "EUR"),
+                binance("BTC", "USDT"),
+            ]
+        };
+        let results = settle(Found::ranked(hits(), "btc", Cut::All));
+        assert_eq!(symbols(&results), ["BTCUSDT", "BTCEUR", "WBTCUSDT"]);
+        // Whatever was typed, the hits answer the name the venue matched.
+        let results = settle(Found::ranked(hits(), "wbtc", Cut::All));
+        assert_eq!(symbols(&results), ["WBTCUSDT", "BTCUSDT", "BTCEUR"]);
+    }
+
+    #[test]
+    fn an_answered_order_is_cut_where_the_venue_says_without_ranking() {
+        let hits = vec![
+            binance("BTC", "TRY"),
+            binance("BTC", "USDT"),
+            binance("BTC", "EUR"),
+        ];
+        let kept = Found {
+            cut: Cut::First(2),
+            ..Found::answered(hits)
+        };
+        assert_eq!(symbols(&settle(kept)), ["BTCTRY", "BTCUSDT"]);
+    }
+
+    #[test]
+    fn a_search_keeps_the_best_hits_and_the_cut_falls_on_the_worst() {
+        let okx = |base: &str, quote: &str| {
+            let symbol = format!("{base}-{quote}");
+            SearchResult::new(DataSource::Okx, symbol.clone(), symbol).pair(base, quote)
+        };
+        let hits = || vec![okx("BTC", "EUR"), okx("BTC", "USDT"), okx("BTC", "USD")];
+        let ranked = |cut| settle(Found::ranked(hits(), "btc", cut));
+        // OKX's main dollar quote is USDT.
+        assert_eq!(
+            symbols(&ranked(Cut::First(20))),
+            ["BTC-USDT", "BTC-USD", "BTC-EUR"]
+        );
+        assert_eq!(symbols(&ranked(Cut::First(2))), ["BTC-USDT", "BTC-USD"]);
+        assert!(ranked(Cut::First(0)).is_empty());
+    }
+
+    #[test]
+    fn each_market_keeps_its_own_best_before_they_are_ranked_together() {
+        let perp = |base: &str, quote: &str| {
+            let symbol = format!("{base}{quote}.P");
+            SearchResult::new(Binance, symbol.clone(), symbol).pair(base, quote)
+        };
+        let hits = vec![
+            binance("BTC", "TRY"),
+            perp("BTC", "USDT"),
+            binance("BTC", "USDT"),
+            perp("BTC", "USDC"),
+            binance("BTC", "USDC"),
+            perp("BTC", "EUR"),
+        ];
+        // One spot and one perpetual survive, not the two best of all six.
+        let results = settle(Found::ranked(hits, "btc", Cut::OfEachMarket(1)));
+        assert_eq!(symbols(&results), ["BTCUSDT", "BTCUSDT.P"]);
     }
 }

@@ -146,3 +146,13 @@ fn a_stored_instrument_is_trimmed_where_it_is_read() {
         assert_eq!(read, InstrumentId::new(*source, *padded));
     }
 }
+
+#[test]
+fn a_search_looks_for_what_the_venue_lists_under_its_legacy_names() {
+    let kraken = of(DataSource::Kraken);
+    assert_eq!(kraken.listed_as("XBTUSD"), "BTCUSD");
+    assert_eq!(kraken.listed_as("XDGXBT"), "DOGEBTC");
+    assert_eq!(kraken.listed_as("ETHUSD"), "ETHUSD");
+    // Only Kraken writes them: elsewhere the letters are part of an asset's name.
+    assert_eq!(of(DataSource::Binance).listed_as("XBTUSDT"), "XBTUSDT");
+}

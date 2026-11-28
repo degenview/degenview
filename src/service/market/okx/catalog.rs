@@ -3,15 +3,15 @@
 use super::wire::data_rows;
 use super::{BASE_URL, Okx};
 use crate::model::DataSource;
+use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
 use crate::service::market::error::Asked;
-use crate::service::market::venue::search::SymbolSearch;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Okx {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         search::find(query, || self.catalog.get(|| self.download_pairs()))
     }
 }
@@ -60,7 +60,9 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order, shown};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Okx {
@@ -77,7 +79,7 @@ mod tests {
                 {"instId":"OLD-USDT","state":"suspend","baseCcy":"OLD","quoteCcy":"USDT"}]}"#,
         );
         let okx = venue(&rig);
-        let found = okx.search_tickers("btcusdt").expect("hits");
+        let found = okx.search_tickers("btcusdt").expect("hits").hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC-USDT");
         okx.search_tickers("old").expect("hits");
@@ -121,14 +123,14 @@ mod tests {
         ];
         let pairs = Arc::new(pairs);
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
-            let found = search::find(query, || Ok(Arc::clone(&pairs))).unwrap();
+            let found = search::find(query, || Ok(Arc::clone(&pairs))).unwrap().hits;
             assert_eq!(found.len(), 1, "{query}");
             assert_eq!(found[0].source, DataSource::Okx);
             assert_eq!(found[0].symbol, "BTC-USDT");
             assert_eq!(found[0].base.as_deref(), Some("BTC"));
             assert_eq!(found[0].quote.as_deref(), Some("USDT"));
         }
-        let all = search::find("BTC", || Ok(Arc::clone(&pairs))).unwrap();
+        let all = search::find("BTC", || Ok(Arc::clone(&pairs))).unwrap().hits;
         assert_eq!(all.len(), 2);
     }
 
@@ -139,6 +141,27 @@ mod tests {
             parse_pairs(body).is_err_and(
                 |error| error.kind.scope() == crate::service::market::error::Scope::Source
             )
+        );
+    }
+
+    #[test]
+    fn its_hits_are_ranked_with_usdt_as_the_main_quote_and_cut_to_twenty() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/public/instruments?instType=SPOT",
+            r#"{"code":"0","data":[
+                {"instId":"ETH-BTC","state":"live","baseCcy":"ETH","quoteCcy":"BTC"},
+                {"instId":"WBTC-USDT","state":"live","baseCcy":"WBTC","quoteCcy":"USDT"},
+                {"instId":"BTC-EUR","state":"live","baseCcy":"BTC","quoteCcy":"EUR"},
+                {"instId":"BTC-USDT","state":"live","baseCcy":"BTC","quoteCcy":"USDT"}]}"#,
+        );
+        let search = venue(&rig);
+        let found = search.search_tickers("btc").expect("hits");
+        assert_eq!(found.order, Order::ranked("BTC"));
+        assert_eq!(found.cut, Cut::First(HITS));
+        assert_eq!(
+            shown(&search, "btc"),
+            ["BTC-USDT", "BTC-EUR", "WBTC-USDT", "ETH-BTC"]
         );
     }
 }

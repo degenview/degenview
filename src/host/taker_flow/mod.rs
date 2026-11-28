@@ -6,7 +6,6 @@
 use crate::clock::now_ms;
 use crate::host::lease_map::{LeaseMap, Running};
 use crate::host::memo::Memo;
-use crate::host::repaint_of;
 use crate::lock::lock;
 use crate::model::taker_flow::{Flow, Snapshot};
 use crate::service::taker_flow::TakerFlowFeed;
@@ -49,7 +48,7 @@ impl TakerFlowHost {
         let mut feeds = lock(&self.feeds);
         let now = now_ms();
         let entry = feeds.entry_for(&asset.to_owned(), now, Flow::default, |flow, lease| {
-            TakerFlowFeed::start(asset, Arc::clone(flow), lease.clone(), repaint_of(ctx))
+            TakerFlowFeed::start(asset, Arc::clone(flow), lease.clone(), ctx.into())
         });
         ctx.request_repaint_after(REFRESH);
         snapshot(&entry.record, &mut entry.cache, now)

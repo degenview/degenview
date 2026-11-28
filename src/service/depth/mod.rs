@@ -9,7 +9,8 @@
 #[cfg(test)]
 mod tests;
 
-pub use crate::service::stream::{Lease, Repaint};
+use crate::service::notify::Notify;
+pub use crate::service::stream::Lease;
 
 use crate::clock::now_ms;
 use crate::lock::lock;
@@ -49,7 +50,7 @@ impl DepthFeed {
         market: DepthMarket,
         record: Arc<Mutex<DepthRecord>>,
         lease: Lease,
-        repaint: Repaint,
+        repaint: Notify,
     ) -> Self {
         let venue = for_venue(market.venue);
         let stream = Stream::new(lease, repaint);

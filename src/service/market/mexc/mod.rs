@@ -91,7 +91,7 @@ mod tests {
     #[ignore = "needs the network"]
     fn live_mexc_serves_candles_pairs_and_every_native() {
         let mexc = &crate::service::wiring::venues().mexc;
-        let hits = mexc.search_tickers("btc-usdt").expect("search");
+        let hits = crate::service::search_in(mexc, "btc-usdt").expect("search");
         assert_eq!(hits[0].symbol, "BTCUSDT");
         assert_eq!(hits[0].quote.as_deref(), Some("USDT"));
         for native in DataSource::Mexc.natives() {

@@ -9,7 +9,8 @@ use crate::model::liquidation::{Liquidation, Tape};
 use crate::service::market::venue::Venue;
 use crate::service::market::venue::flows::LiquidationParser;
 use crate::service::net::ws::Session;
-pub use crate::service::stream::{Lease, Repaint};
+use crate::service::notify::Notify;
+pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use crate::service::venues;
 use std::sync::{Arc, Mutex};
@@ -26,7 +27,7 @@ pub struct LiquidationFeed {
 
 impl LiquidationFeed {
     /// Starts every exchange's stream, adding what they announce to `tape`.
-    pub fn start(tape: Arc<Mutex<Tape>>, lease: Lease, repaint: Repaint) -> Self {
+    pub fn start(tape: Arc<Mutex<Tape>>, lease: Lease, repaint: Notify) -> Self {
         let stream = Stream::new(lease, repaint);
         for exchange in venues().filter_map(Venue::exchange) {
             let tape = Arc::clone(&tape);
@@ -108,7 +109,7 @@ mod tests {
         let tape = Arc::new(Mutex::new(Tape::default()));
         let lease = Lease::default();
         lease.renew(Duration::from_secs(300));
-        let feed = LiquidationFeed::start(Arc::clone(&tape), lease, Arc::new(|| {}));
+        let feed = LiquidationFeed::start(Arc::clone(&tape), lease, Notify::new(|| {}));
         let deadline = std::time::Instant::now() + Duration::from_secs(240);
         let mut seen = std::collections::HashSet::new();
         while std::time::Instant::now() < deadline && seen.len() < 2 {

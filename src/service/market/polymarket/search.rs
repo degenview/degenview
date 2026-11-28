@@ -4,7 +4,7 @@ use super::wire::{decode_string_array, probability};
 use super::{GAMMA_BASE, Polymarket};
 use crate::model::DataSource;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::{SymbolSearch, Trending};
+use crate::service::market::venue::search::{Found, SymbolSearch, Trending};
 use crate::service::net::url::encode_component;
 use crate::service::{EventInfo, EventStats, ProviderError, SearchResult, whole_dollars};
 use serde_json::Value;
@@ -18,10 +18,10 @@ fn search_url(query: &str) -> String {
 }
 
 impl SymbolSearch for Polymarket {
-    fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         let q = query.trim().to_owned();
         if q.is_empty() {
-            return Ok(Vec::new());
+            return Ok(Found::none());
         }
         let url = search_url(&q);
         let body = self
@@ -36,7 +36,7 @@ impl SymbolSearch for Polymarket {
             .map(Vec::as_slice)
             .unwrap_or_default();
         let results = events.iter().flat_map(event_results).collect();
-        Ok(results)
+        Ok(Found::answered(results))
     }
 }
 
@@ -162,6 +162,7 @@ impl Trending for Polymarket {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::search::{Cut, Order};
 
     fn venue(rig: &Rig) -> Polymarket {
         Polymarket::new(&rig.context())
@@ -179,6 +180,8 @@ mod tests {
         );
         let polymarket = venue(&rig);
         let found = polymarket.search_tickers(" fed ").expect("hits");
+        assert_eq!((found.order, found.cut), (Order::Answered, Cut::All));
+        let found = found.hits;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].full_symbol, "1");
         let busiest = polymarket.fetch_trending(5).expect("events");
