@@ -128,7 +128,7 @@ pub struct Engine {
     rejected: HashMap<String, i64>,
     chains: HashMap<String, String>,
     unresolved_chains: HashSet<String>,
-    /// Per streamed source: upper-case product id -> instrument key.
+    /// Per streamed source: product id -> the market and the instrument key it prices.
     stream_products: HashMap<DataSource, HashMap<String, Streamed>>,
     /// When each streamed market was first asked for, by instrument key.
     stream_subscribed_at: HashMap<String, i64>,

@@ -52,7 +52,7 @@ impl SymbolGrammar for Grammar {
 
 const PERPETUAL_SUFFIX: &str = ".P";
 
-/// The pair `symbol` names, as Binance's APIs spell it when `symbol` is canonical, and which of
+/// The pair `symbol` names, as Binance's APIs spell it when `symbol` is an id, and which of
 /// its two markets.
 pub fn split_market(symbol: &str) -> (&str, Market) {
     let split = symbol.len().checked_sub(PERPETUAL_SUFFIX.len());
