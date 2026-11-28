@@ -1,5 +1,5 @@
 //! Binance's REST market data, spot and USDⓈ-M perpetuals alike: a symbol says which
-//! (`model::market::binance`) and [`endpoints`] where that market is served.
+//! (`model::market::grammar::binance`) and [`endpoints`] where that market is served.
 //!
 //! Its other capabilities are beside it: `quotes` (the 24-hour ticker), `candle_stream` (the
 //! combined kline socket), `depth`, `liquidations` and `taker_flow`.

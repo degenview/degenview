@@ -1,5 +1,5 @@
 use crate::model::exchange::Market;
-use crate::model::market::binance::{join_market, split_market};
+use crate::model::market::grammar;
 use crate::model::{DataSource, Listing};
 use serde::{Deserialize, Serialize};
 
@@ -28,16 +28,13 @@ impl InstrumentId {
         format!(
             "{}:{}",
             self.source.watchlist_slug(),
-            Self::normalized(&self.symbol, self.source)
+            grammar::of(self.source).id(&self.symbol)
         )
     }
 
     /// Which of its source's markets this is.
     pub fn market(&self) -> Market {
-        match self.source {
-            DataSource::Binance => split_market(&self.symbol).1,
-            _ => Market::Spot,
-        }
+        grammar::of(self.source).market(&self.symbol)
     }
 
     pub fn listing(&self) -> Listing {
@@ -47,7 +44,7 @@ impl InstrumentId {
     /// The short name of this market, given `asset`, the name of what it trades: `BTC`, or
     /// `BTC.P` for a perpetual, which is not to be read as the asset's spot market.
     pub fn short_name(&self, asset: &str) -> String {
-        join_market(asset, self.market())
+        grammar::of(self.source).short_name(asset, self.market())
     }
 
     /// The one spelling of the market the app stores and compares, which a provider's answers
@@ -55,57 +52,9 @@ impl InstrumentId {
     /// `BASE-QUOTE` (a bare asset is quoted in USD) and so are OKX's (in USDT); Kraken's are
     /// `BASE/QUOTE` (USD) in the common tickers, never the legacy `XBT`. It is also the id the
     /// provider's API takes, except for a Binance perpetual (`BTCUSDT.P`), whose suffix the
-    /// Binance adapter takes off (`split_market`).
+    /// Binance adapter takes off (`grammar::binance::split_market`).
     pub fn canonical_symbol(&self) -> String {
-        match self.source {
-            DataSource::Mexc => {
-                let upper = self.symbol.to_uppercase().replace(['/', '-', '_', ' '], "");
-                // Its own quotes (`USDE`, `USDF`).
-                if crate::model::market::source::split_mexc_pair(&upper).is_some() {
-                    upper
-                } else {
-                    format!("{upper}USDT")
-                }
-            }
-            DataSource::Binance => {
-                let upper = self.symbol.to_uppercase().replace(['/', '-'], "");
-                let (pair, market) = split_market(&upper);
-                join_market(&quoted_in_usdt(pair), market)
-            }
-            DataSource::Bybit => {
-                quoted_in_usdt(&self.symbol.to_uppercase().replace(['/', '-'], ""))
-            }
-            DataSource::Coinbase | DataSource::Okx => {
-                let id = self.symbol.to_uppercase().replace('/', "-");
-                if id.contains('-') {
-                    id
-                } else if self.source == DataSource::Okx {
-                    format!("{id}-USDT")
-                } else {
-                    format!("{id}-USD")
-                }
-            }
-            DataSource::Gate => {
-                let id = self.symbol.to_uppercase().replace(['/', '-', ' '], "_");
-                if id.contains('_') {
-                    id
-                } else {
-                    format!("{id}_USDT")
-                }
-            }
-            DataSource::Kraken => {
-                let id = self.symbol.to_uppercase().replace(['-', ' '], "/");
-                match id.split_once('/') {
-                    Some((base, quote)) => format!(
-                        "{}/{}",
-                        crate::model::market::source::kraken_asset(base),
-                        crate::model::market::source::kraken_asset(quote)
-                    ),
-                    None => format!("{}/USD", crate::model::market::source::kraken_asset(&id)),
-                }
-            }
-            _ => self.symbol.clone(),
-        }
+        grammar::of(self.source).canonical(&self.symbol)
     }
 
     /// Whether both name one market on one provider, comparing by the id the
@@ -133,51 +82,9 @@ impl InstrumentId {
     pub fn current_key(key: &str) -> Option<String> {
         let (slug, symbol) = key.split_once(':')?;
         let source = DataSource::from_watchlist_slug(slug)?;
-        if !matches!(source, DataSource::Binance | DataSource::Bybit) {
-            return None;
-        }
-        let pair = symbol.strip_suffix("USDT")?;
+        let pair = grammar::of(source).requoted_pair(symbol)?;
         let instrument = Self::new(source, pair);
-        (!released_as_pair(pair) && instrument.canonical_symbol() == pair).then(|| instrument.key())
-    }
-
-    fn normalized(symbol: &str, source: DataSource) -> String {
-        match source {
-            DataSource::Binance
-            | DataSource::Bybit
-            | DataSource::Mexc
-            | DataSource::Coinbase
-            | DataSource::Okx
-            | DataSource::Kraken
-            | DataSource::Gate => Self::new(source, symbol).canonical_symbol(),
-            DataSource::Alpaca | DataSource::Oanda => symbol.to_uppercase(),
-            DataSource::CoinGecko => symbol.to_lowercase(),
-            _ => symbol.to_owned(),
-        }
-    }
-}
-
-/// The quotes releases up to 0.6.0-rc.37 read in Binance and Bybit ids. Keys they stored were
-/// spelled by this list, so it does not change.
-const RELEASED_QUOTES: [&str; 16] = [
-    "FDUSD", "USDT", "USDC", "BUSD", "TUSD", "USDP", "DAI", "EUR", "GBP", "TRY", "BRL", "JPY",
-    "USD", "BTC", "ETH", "BNB",
-];
-
-/// Whether those releases read `symbol` as a pair, and so left it as it was.
-fn released_as_pair(symbol: &str) -> bool {
-    RELEASED_QUOTES
-        .iter()
-        .find_map(|quote| symbol.strip_suffix(quote).filter(|base| !base.is_empty()))
-        .is_some_and(|base| base.len() > 1)
-}
-
-/// `pair` as Binance and Bybit write it: a bare asset is quoted in USDT.
-fn quoted_in_usdt(pair: &str) -> String {
-    if crate::model::market::source::split_binance_pair(pair).is_some() {
-        pair.to_owned()
-    } else {
-        format!("{pair}USDT")
+        (instrument.canonical_symbol() == pair).then(|| instrument.key())
     }
 }
 

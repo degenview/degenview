@@ -1,7 +1,7 @@
 //! Which markets have an order book to show.
 
 use crate::model::exchange::{Exchange, Venue};
-use crate::model::market::binance::split_market;
+use crate::model::market::grammar::binance::split_market;
 use crate::model::{DataSource, InstrumentId};
 
 /// A market on an exchange whose book can be followed: the key of one feed.

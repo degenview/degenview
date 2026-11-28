@@ -3,7 +3,7 @@
 
 use super::wire::probability;
 use super::{BASE_URL, Kalshi};
-use crate::model::market::line;
+use crate::model::market::{grammar, line};
 use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::http::Request;
@@ -35,8 +35,7 @@ impl CandleSource for Kalshi {
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let (series, market) = symbol
-            .split_once('/')
+        let (series, market) = grammar::kalshi::split(symbol)
             .ok_or_else(|| ProviderError::new(DataSource::Kalshi, ErrorKind::UnknownSymbol))?;
         let (period, span) = kalshi_window(timeframe);
         let now = self.clock.now_ms() / 1_000;

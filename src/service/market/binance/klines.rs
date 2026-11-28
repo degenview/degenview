@@ -2,7 +2,7 @@
 //! the shape of a row.
 
 use super::{Binance, Endpoints, endpoints};
-use crate::model::market::binance::split_market;
+use crate::model::market::grammar::binance::split_market;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;

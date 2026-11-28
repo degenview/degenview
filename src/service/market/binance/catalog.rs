@@ -3,7 +3,7 @@
 use super::Binance;
 use super::endpoints::{Endpoints, endpoints};
 use crate::model::exchange::Market;
-use crate::model::market::binance::join_market;
+use crate::model::market::grammar::binance::join_market;
 use crate::model::{DataSource, InstrumentId, Listing};
 use crate::service::market::catalog::search::HITS;
 use crate::service::market::ports::http::Request;

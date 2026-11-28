@@ -4,8 +4,7 @@
 
 use crate::model::DataSource;
 use crate::model::exchange::Market;
-use crate::model::market::binance::split_market;
-use crate::model::market::source::{split_binance_pair, split_mexc_pair};
+use crate::model::market::grammar::{self, binance::split_market};
 use crate::model::market::venue;
 use std::fmt;
 
@@ -82,12 +81,8 @@ impl TvSymbol {
         }
         let ticker = self.ticker();
         let split = match self.source() {
-            Some(DataSource::Binance | DataSource::Bybit) => split_binance_pair(ticker),
-            Some(DataSource::Mexc) => split_mexc_pair(ticker),
-            _ => QUOTES.iter().find_map(|quote| {
-                let base = ticker.strip_suffix(quote)?;
-                (!base.is_empty()).then_some((base, *quote))
-            }),
+            Some(source) => grammar::of(source).split_pair(ticker),
+            None => grammar::split_at_known_quote(ticker),
         };
         let (base, quote) = split?;
         let base = base.trim_end_matches(['-', '/', '_']);
@@ -100,12 +95,6 @@ impl fmt::Display for TvSymbol {
         formatter.write_str(&self.0)
     }
 }
-
-/// What pairs are priced in away from Binance, Bybit and MEXC, longest first.
-const QUOTES: [&str; 14] = [
-    "PYUSD", "USDT", "USDC", "USDE", "USD", "EUR", "GBP", "JPY", "BRL", "AUD", "CAD", "CHF", "BTC",
-    "ETH",
-];
 
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
@@ -120,24 +109,7 @@ pub fn substitutes(quote: &str) -> [DataSource; 7] {
 
 /// How `source` writes the pair `base`/`quote`; `None` for a provider that has no pair names.
 pub fn pair_on(source: DataSource, base: &str, quote: &str) -> Option<String> {
-    match source {
-        DataSource::Binance | DataSource::Bybit | DataSource::Mexc => {
-            Some(format!("{base}{quote}"))
-        }
-        DataSource::Coinbase | DataSource::Okx => Some(format!("{base}-{quote}")),
-        DataSource::Gate => Some(format!("{base}_{quote}")),
-        DataSource::Kraken => Some(format!("{}/{quote}", kraken_base(base))),
-        _ => None,
-    }
-}
-
-/// Kraken's old codes, which TradingView keeps for it.
-fn kraken_base(base: &str) -> &str {
-    match base {
-        "XBT" => "BTC",
-        "XDG" => "DOGE",
-        other => other,
-    }
+    grammar::of(source).pair_symbol(base, quote)
 }
 
 /// The name `symbol`'s own provider would give the market, when it can be told from the ticker.

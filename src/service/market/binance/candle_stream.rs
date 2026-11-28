@@ -3,7 +3,7 @@
 
 use super::{Binance, endpoints};
 use crate::model::exchange::Market;
-use crate::model::market::binance::{join_market, split_market};
+use crate::model::market::grammar::binance::{join_market, split_market};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::url::encode_component;
