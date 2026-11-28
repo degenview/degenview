@@ -14,15 +14,12 @@ use std::time::Duration;
 const HOST: &str = "stream.bybit.com";
 
 /// `None` when Bybit has no interval of `base`.
-fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
+fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
     let interval = interval(base)?;
     let subscribe = symbols
         .iter()
         .map(|symbol| {
-            let topic = format!(
-                "kline.{interval}.{}",
-                VenueSymbol::new(DataSource::Bybit, symbol).as_str()
-            );
+            let topic = format!("kline.{interval}.{}", symbol.as_str());
             json!({"op": "subscribe", "args": [topic]}).to_string()
         })
         .collect();
@@ -73,7 +70,7 @@ impl CandleStream for Bybit {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
         Some(CandleSockets::text(
             vec![session(symbols, base)?],
             parse_kline,
@@ -85,9 +82,16 @@ impl CandleStream for Bybit {
 mod tests {
     use super::*;
 
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Bybit, text))
+            .collect()
+    }
+
     #[test]
     fn every_market_is_its_own_subscribe_request_for_the_interval_of_the_base_candle() {
-        let days = session(&["btc/usdt".into(), "ETHUSDT".into()], Timeframe::DAY_1).unwrap();
+        let days = session(&symbols(&["btc/usdt", "ETHUSDT"]), Timeframe::DAY_1).unwrap();
         assert_eq!(days.url, "wss://stream.bybit.com/v5/public/spot");
         let messages: Vec<Value> = days
             .subscribe
@@ -101,15 +105,15 @@ mod tests {
                 json!({"op": "subscribe", "args": ["kline.D.ETHUSDT"]}),
             ]
         );
-        let hours = session(&["BTCUSDT".into()], Timeframe::HOUR_4).unwrap();
+        let hours = session(&symbols(&["BTCUSDT"]), Timeframe::HOUR_4).unwrap();
         assert!(hours.subscribe[0].contains("kline.240.BTCUSDT"));
     }
 
     #[test]
     fn a_length_bybit_has_no_interval_for_has_no_session() {
         let eight_hours = Timeframe::parse("8h").unwrap();
-        assert!(session(&["BTCUSDT".into()], eight_hours).is_none());
-        assert!(session(&["BTCUSDT".into()], Timeframe::parse("3M").unwrap()).is_none());
+        assert!(session(&symbols(&["BTCUSDT"]), eight_hours).is_none());
+        assert!(session(&symbols(&["BTCUSDT"]), Timeframe::parse("3M").unwrap()).is_none());
     }
 
     #[test]

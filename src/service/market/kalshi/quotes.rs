@@ -1,7 +1,6 @@
 //! Kalshi's prices for a watchlist, read from its hourly line.
 
 use super::Kalshi;
-use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::service::ProviderError;
 use crate::service::market::venue::prediction::{self, BATCH};
@@ -13,7 +12,7 @@ impl QuoteSource for Kalshi {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
-        Ok(prediction::quotes(self, DataSource::Kalshi, requests).into())
+        Ok(prediction::quotes(self, requests).into())
     }
 }
 
@@ -46,7 +45,13 @@ mod tests {
             r#"{"market":{"yes_ask_dollars":"0.5800"}}"#,
         );
         let outcome = Kalshi::new(&rig.context())
-            .fetch_quotes(Market::Spot, &[QuoteRequest::plain(MARKET)])
+            .fetch_quotes(
+                Market::Spot,
+                &[QuoteRequest::plain(
+                    crate::model::DataSource::Kalshi,
+                    MARKET,
+                )],
+            )
             .expect("priced")
             .outcome;
         assert_eq!(outcome.quotes[MARKET].price, 0.58);

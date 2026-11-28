@@ -24,7 +24,7 @@ use crate::model::market::history::OlderHistory;
 use crate::model::market::live::{LiveFold, LiveMark};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
-use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
+use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::provider_message;
 use crate::service::{self, LiveCandles, ProviderError};
 use eframe::egui;
@@ -473,14 +473,14 @@ impl OverlayHub {
     }
 
     /// The symbols of `listing` the live feed should also stream: shown overlay markets.
-    pub(super) fn streamed_symbols(&self, listing: Listing) -> Vec<String> {
-        let mut symbols: Vec<String> = self
+    pub(super) fn streamed_symbols(&self, listing: Listing) -> Vec<VenueSymbol> {
+        let mut symbols: Vec<VenueSymbol> = self
             .series
             .values()
             .filter(|series| series.instrument.listing() == listing && series.shown())
-            .map(|series| series.instrument.canonical_symbol())
+            .map(|series| series.instrument.venue_symbol())
             .collect();
-        symbols.sort();
+        symbols.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         symbols.dedup();
         symbols
     }

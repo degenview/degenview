@@ -70,8 +70,8 @@ fn parse(
     Ok(requests
         .iter()
         .filter_map(|request| {
-            let quote = tickers.get(&request.symbol.to_uppercase())?;
-            Some((request.symbol.clone(), *quote))
+            let quote = tickers.get(request.symbol.as_str())?;
+            Some((request.symbol.as_str().to_owned(), *quote))
         })
         .collect())
 }
@@ -93,10 +93,10 @@ mod tests {
         let quotes = parse(
             body,
             &[
-                QuoteRequest::plain("BTCUSDT"),
-                QuoteRequest::plain("ETHBTC"),
-                QuoteRequest::plain("DEADUSDT"),
-                QuoteRequest::plain("MISSINGUSDT"),
+                QuoteRequest::plain(crate::model::DataSource::Bybit, "BTCUSDT"),
+                QuoteRequest::plain(crate::model::DataSource::Bybit, "ETHBTC"),
+                QuoteRequest::plain(crate::model::DataSource::Bybit, "DEADUSDT"),
+                QuoteRequest::plain(crate::model::DataSource::Bybit, "MISSINGUSDT"),
             ],
         )
         .unwrap();
@@ -142,7 +142,13 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/tickers", TICKERS);
         let outcome = Bybit::new(&rig.context())
-            .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTCUSDT")])
+            .fetch_quotes(
+                Market::Spot,
+                &[QuoteRequest::plain(
+                    crate::model::DataSource::Bybit,
+                    "BTCUSDT",
+                )],
+            )
             .expect("priced")
             .outcome;
         assert_eq!(outcome.quotes["BTCUSDT"].price, 64_298.1);
@@ -164,7 +170,13 @@ mod tests {
             let rig = Rig::new();
             rig.http.fail("/tickers", Error::Status(status));
             Bybit::new(&rig.context())
-                .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTCUSDT")])
+                .fetch_quotes(
+                    Market::Spot,
+                    &[QuoteRequest::plain(
+                        crate::model::DataSource::Bybit,
+                        "BTCUSDT",
+                    )],
+                )
                 .unwrap_err()
                 .kind
         };

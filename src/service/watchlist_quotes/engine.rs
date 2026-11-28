@@ -17,7 +17,7 @@ use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{
     Freshness, SourceQuote, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
 };
-use crate::model::{DataSource, InstrumentId, Listing};
+use crate::model::{DataSource, InstrumentId, Listing, VenueSymbol};
 use crate::service::market::error::{ErrorKind, Scope};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::market::venue::streams::StreamTick;
@@ -110,6 +110,12 @@ pub struct Planned {
     pub requests: Vec<(String, QuoteRequest)>,
 }
 
+/// A market the shared socket of its source carries, and the watchlist entry whose price it is.
+struct Streamed {
+    symbol: VenueSymbol,
+    key: String,
+}
+
 pub struct Engine {
     book: WatchlistQuoteBook,
     config: Config,
@@ -123,7 +129,7 @@ pub struct Engine {
     chains: HashMap<String, String>,
     unresolved_chains: HashSet<String>,
     /// Per streamed source: upper-case product id -> instrument key.
-    stream_products: HashMap<DataSource, HashMap<String, String>>,
+    stream_products: HashMap<DataSource, HashMap<String, Streamed>>,
     /// When each streamed market was first asked for, by instrument key.
     stream_subscribed_at: HashMap<String, i64>,
     /// The price a day ago the last tick of each streamed market gave, and when: instrument key ->
@@ -307,13 +313,18 @@ impl Engine {
     }
 
     /// The products the shared socket of `source` should carry, sorted.
-    pub fn stream_products(&self, source: DataSource) -> Vec<String> {
-        let mut products: Vec<String> = self
+    pub fn stream_products(&self, source: DataSource) -> Vec<VenueSymbol> {
+        let mut products: Vec<VenueSymbol> = self
             .stream_products
             .get(&source)
-            .map(|products| products.keys().cloned().collect())
+            .map(|products| {
+                products
+                    .values()
+                    .map(|streamed| streamed.symbol.clone())
+                    .collect()
+            })
             .unwrap_or_default();
-        products.sort();
+        products.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         products
     }
 
@@ -404,13 +415,17 @@ impl Engine {
     }
 
     fn sync_streams(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
-        let mut streams: HashMap<DataSource, HashMap<String, String>> = HashMap::new();
+        let mut streams: HashMap<DataSource, HashMap<String, Streamed>> = HashMap::new();
         for (key, instrument) in wanted {
             if streams_quotes(instrument.source) {
-                streams
-                    .entry(instrument.source)
-                    .or_default()
-                    .insert(instrument.canonical_symbol().to_uppercase(), key.clone());
+                let symbol = instrument.venue_symbol();
+                streams.entry(instrument.source).or_default().insert(
+                    symbol.as_str().to_owned(),
+                    Streamed {
+                        symbol,
+                        key: key.clone(),
+                    },
+                );
                 self.stream_subscribed_at.entry(key.clone()).or_insert(now);
             }
         }
@@ -497,7 +512,7 @@ impl Engine {
             }
             let listing = instrument.listing();
             let request = QuoteRequest {
-                symbol: instrument.canonical_symbol(),
+                symbol: instrument.venue_symbol(),
                 chain: self.chains.get(key).cloned(),
             };
             by_listing
@@ -570,7 +585,7 @@ impl Engine {
         }
 
         for (key, request) in &planned.requests {
-            if let Some(quote) = outcome.quotes.get(&request.symbol) {
+            if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
                 let quote = self.with_stream_reference(source, key, *quote, now);
                 updates.insert(
                     key.clone(),
@@ -588,7 +603,7 @@ impl Engine {
                         _ => self.fallback(key, Some(quote_message(failure))),
                     },
                 );
-            } else if source_answered && outcome.rejected.contains(&request.symbol) {
+            } else if source_answered && outcome.rejected.contains(request.symbol.as_str()) {
                 self.rejected
                     .insert(key.clone(), now + self.config.rejected_retry_ms);
                 updates.insert(
@@ -697,6 +712,7 @@ impl Engine {
                 .stream_products
                 .get(&tick.source)
                 .and_then(|products| products.get(&tick.product_id.to_uppercase()))
+                .map(|streamed| &streamed.key)
             else {
                 continue;
             };
@@ -792,7 +808,7 @@ pub fn fetch(provider: &dyn QuoteProvider, listing: Listing, requests: &[QuoteRe
 fn symbols(requests: &[QuoteRequest]) -> Vec<String> {
     requests
         .iter()
-        .map(|request| request.symbol.clone())
+        .map(|request| request.symbol.as_str().to_owned())
         .collect()
 }
 
@@ -835,7 +851,7 @@ fn bisect(
                 return Outcome {
                     rejected: requests
                         .iter()
-                        .map(|request| request.symbol.clone())
+                        .map(|request| request.symbol.as_str().to_owned())
                         .collect(),
                     ..Outcome::default()
                 };
@@ -902,7 +918,7 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
                         planned
                             .requests
                             .iter()
-                            .map(|(_, request)| request.symbol.clone())
+                            .map(|(_, request)| request.symbol.as_str().to_owned())
                             .collect(),
                         ProviderError::interrupted(planned.listing),
                     )
@@ -963,7 +979,10 @@ mod tests {
             listing: Listing,
             requests: &[QuoteRequest],
         ) -> Result<Outcome, ProviderError> {
-            let mut symbols: Vec<String> = requests.iter().map(|r| r.symbol.clone()).collect();
+            let mut symbols: Vec<String> = requests
+                .iter()
+                .map(|r| r.symbol.as_str().to_owned())
+                .collect();
             symbols.sort();
             let made = {
                 let mut calls = self.calls.lock().unwrap();
@@ -986,7 +1005,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .iter()
-                .any(|symbol| requests.iter().any(|r| &r.symbol == symbol))
+                .any(|symbol| requests.iter().any(|r| r.symbol.as_str() == symbol))
             {
                 return Err(ProviderError::refused(listing, "page failed"));
             }
@@ -994,7 +1013,7 @@ mod tests {
                 return Err(ProviderError::new(listing, ErrorKind::UnknownSymbol));
             }
             let rejects = self.reject.lock().unwrap();
-            if requests.iter().any(|r| rejects.contains(&r.symbol)) {
+            if requests.iter().any(|r| rejects.contains(r.symbol.as_str())) {
                 return Err(ProviderError::new(listing, ErrorKind::UnknownSymbol));
             }
             let prices = self.prices.lock().unwrap();
@@ -1002,9 +1021,9 @@ mod tests {
                 requests
                     .iter()
                     .filter_map(|r| {
-                        prices.get(&r.symbol).map(|price| {
+                        prices.get(r.symbol.as_str()).map(|price| {
                             (
-                                r.symbol.clone(),
+                                r.symbol.as_str().to_owned(),
                                 SourceQuote {
                                     price: *price,
                                     previous_day_price: (!*self.without_reference.lock().unwrap())
@@ -1875,7 +1894,7 @@ mod tests {
         lock(&engine).update(1, vec![btc.clone()], true, T0);
         assert_eq!(
             lock(&engine).stream_products(DataSource::Coinbase),
-            vec!["BTC-USD".to_owned()]
+            vec![VenueSymbol::new(DataSource::Coinbase, "BTC-USD")]
         );
 
         // The socket has not answered yet: REST waits out the fallback delay.
@@ -1979,11 +1998,11 @@ mod tests {
         lock(&engine).update(1, vec![okx.clone(), coinbase.clone()], true, T0);
         assert_eq!(
             lock(&engine).stream_products(DataSource::Okx),
-            vec!["BTC-USDT".to_owned()]
+            vec![VenueSymbol::new(DataSource::Okx, "BTC-USDT")]
         );
         assert_eq!(
             lock(&engine).stream_products(DataSource::Coinbase),
-            vec!["BTC-USD".to_owned()]
+            vec![VenueSymbol::new(DataSource::Coinbase, "BTC-USD")]
         );
 
         // A Coinbase tick under an OKX product's name does not reach the OKX market.
@@ -2020,8 +2039,29 @@ mod tests {
         lock(&engine).update(1, vec![id(DataSource::Coinbase, "eth")], true, T0);
         assert_eq!(
             lock(&engine).stream_products(DataSource::Coinbase),
-            vec!["ETH-USD".to_owned()]
+            vec![VenueSymbol::new(DataSource::Coinbase, "ETH-USD")]
         );
+    }
+
+    #[test]
+    fn a_market_is_asked_for_by_its_id_whatever_it_was_typed_as() {
+        let (engine, _book, provider) = setup();
+        for (source, typed, named) in [
+            (DataSource::Alpaca, "aapl", "AAPL"),
+            (DataSource::Oanda, "eur_usd", "EUR_USD"),
+            (DataSource::CoinGecko, "Bitcoin", "bitcoin"),
+            (DataSource::Binance, "btc/usdt", "BTCUSDT"),
+        ] {
+            lock(&engine).update(1, vec![id(source, typed)], true, T0);
+            round(&engine, &provider, T0);
+            let asked: Vec<_> = provider
+                .calls()
+                .into_iter()
+                .filter(|(asked, _)| *asked == source)
+                .flat_map(|(_, symbols)| symbols)
+                .collect();
+            assert_eq!(asked, [named.to_owned()], "{source:?} {typed}");
+        }
     }
 
     #[test]

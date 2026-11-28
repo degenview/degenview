@@ -3,7 +3,7 @@
 //! and source and leaves what it receives in an inbox for the workspace to apply.
 
 use crate::lock::lock;
-use crate::model::{Kline, Listing, Timeframe};
+use crate::model::{Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use eframe::egui;
 use std::collections::BTreeMap;
@@ -48,7 +48,7 @@ impl LiveInbox {
 /// put `(symbol, kline)` updates in the inbox.
 pub struct LiveFeed {
     pub inbox: Arc<LiveInbox>,
-    signature: (Vec<String>, Timeframe),
+    signature: (Vec<VenueSymbol>, Timeframe),
     shutdown: Arc<AtomicBool>,
 }
 
@@ -58,7 +58,7 @@ impl LiveFeed {
     pub fn connect(
         stream: &dyn CandleStream,
         listing: Listing,
-        symbols: Vec<String>,
+        symbols: Vec<VenueSymbol>,
         base: Timeframe,
         ctx: egui::Context,
     ) -> Option<Self> {
@@ -89,7 +89,7 @@ impl LiveFeed {
 
     /// The symbols and candle length this feed was opened for, so the owner can tell when a
     /// reconnect is needed.
-    pub fn signature(&self) -> &(Vec<String>, Timeframe) {
+    pub fn signature(&self) -> &(Vec<VenueSymbol>, Timeframe) {
         &self.signature
     }
 }
@@ -108,12 +108,16 @@ mod tests {
     /// The feed the app opens for `listing`; `None` when its venue has no candle stream.
     fn connect(
         listing: impl Into<Listing>,
-        symbols: Vec<String>,
+        symbols: &[&str],
         base: Timeframe,
         ctx: egui::Context,
     ) -> Option<LiveFeed> {
         let listing = listing.into();
         let stream = crate::service::for_source(listing.source).candle_stream()?;
+        let symbols = symbols
+            .iter()
+            .map(|symbol| VenueSymbol::new(listing.source, symbol))
+            .collect();
         LiveFeed::connect(stream, listing, symbols, base, ctx)
     }
 
@@ -183,7 +187,7 @@ mod tests {
     fn live_binance_perpetual_streams_the_forming_candle() {
         let feed = connect(
             Listing::BINANCE_PERPETUAL,
-            vec!["BTCUSDT.P".to_owned()],
+            &["BTCUSDT.P"],
             Timeframe::MINUTE_1,
             egui::Context::default(),
         )
@@ -206,7 +210,7 @@ mod tests {
     fn live_okx_streams_the_forming_candle() {
         let feed = connect(
             DataSource::Okx,
-            vec!["BTC-USDT".to_owned()],
+            &["BTC-USDT"],
             Timeframe::MINUTE_1,
             egui::Context::default(),
         )
@@ -229,7 +233,7 @@ mod tests {
     fn live_kraken_streams_the_forming_candle() {
         let feed = connect(
             DataSource::Kraken,
-            vec!["BTC/USD".to_owned()],
+            &["BTC/USD"],
             Timeframe::MINUTE_1,
             egui::Context::default(),
         )
@@ -253,11 +257,7 @@ mod tests {
     {
         let feed = connect(
             DataSource::Bybit,
-            vec![
-                "NOPEUSDT".to_owned(),
-                "BTCUSDT".to_owned(),
-                "eth/usdt".to_owned(),
-            ],
+            &["NOPEUSDT", "BTCUSDT", "eth/usdt"],
             Timeframe::MINUTE_1,
             egui::Context::default(),
         )
@@ -284,11 +284,7 @@ mod tests {
     fn live_gate_streams_the_forming_candle_of_every_market_asked_for_even_beside_an_unknown_one() {
         let feed = connect(
             DataSource::Gate,
-            vec![
-                "NOPE_USDT".to_owned(),
-                "BTC_USDT".to_owned(),
-                "eth/usdt".to_owned(),
-            ],
+            &["NOPE_USDT", "BTC_USDT", "eth/usdt"],
             Timeframe::MINUTE_1,
             egui::Context::default(),
         )
@@ -318,11 +314,7 @@ mod tests {
     fn live_mexc_streams_the_forming_candle_of_every_market_asked_for_even_beside_an_unknown_one() {
         let feed = connect(
             DataSource::Mexc,
-            vec![
-                "NOPEUSDT".to_owned(),
-                "BTCUSDT".to_owned(),
-                "eth/usdt".to_owned(),
-            ],
+            &["NOPEUSDT", "BTCUSDT", "eth/usdt"],
             Timeframe::MINUTE_1,
             egui::Context::default(),
         )
@@ -348,7 +340,7 @@ mod tests {
         assert!(
             connect(
                 DataSource::Coinbase,
-                vec!["BTC-USD".to_owned()],
+                &["BTC-USD"],
                 Timeframe::MINUTE_1,
                 egui::Context::default()
             )
@@ -358,7 +350,7 @@ mod tests {
         assert!(
             connect(
                 DataSource::Okx,
-                vec!["BTC-USDT".to_owned()],
+                &["BTC-USDT"],
                 Timeframe::parse("8h").unwrap(),
                 egui::Context::default()
             )

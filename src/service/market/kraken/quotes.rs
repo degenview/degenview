@@ -63,7 +63,7 @@ fn parse(
         .ok_or_else(|| ProviderError::malformed(DataSource::Kraken, "expected a ticker list"))?;
     let mut quotes = HashMap::new();
     for request in requests {
-        let Some(ticker) = tickers.get(&request.symbol) else {
+        let Some(ticker) = tickers.get(request.symbol.as_str()) else {
             continue;
         };
         let pair = |key: &str, index: usize| number(ticker.get(key)?.get(index));
@@ -76,11 +76,11 @@ fn parse(
             ..SourceQuote::default()
         };
         if let (Some(base), Some(vwap)) = (pair("v", 1), pair("p", 1)) {
-            let (volume, kind) = volume(&request.symbol, base, vwap);
+            let (volume, kind) = volume(request.symbol.as_str(), base, vwap);
             quote.volume_24h = Some(volume);
             quote.volume_kind = Some(kind);
         }
-        quotes.insert(request.symbol.clone(), quote);
+        quotes.insert(request.symbol.as_str().to_owned(), quote);
     }
     Ok(quotes)
 }
@@ -102,10 +102,10 @@ mod tests {
         let quotes = parse(
             body,
             &[
-                QuoteRequest::plain("BTC/USD"),
-                QuoteRequest::plain("ETH/BTC"),
-                QuoteRequest::plain("DEAD/USD"),
-                QuoteRequest::plain("MISSING/USD"),
+                QuoteRequest::plain(crate::model::DataSource::Kraken, "BTC/USD"),
+                QuoteRequest::plain(crate::model::DataSource::Kraken, "ETH/BTC"),
+                QuoteRequest::plain(crate::model::DataSource::Kraken, "DEAD/USD"),
+                QuoteRequest::plain(crate::model::DataSource::Kraken, "MISSING/USD"),
             ],
             Rig::NOON,
         )
@@ -154,8 +154,8 @@ mod tests {
             .fetch_quotes(
                 Market::Spot,
                 &[
-                    QuoteRequest::plain("BTC/USD"),
-                    QuoteRequest::plain("ETH/USD"),
+                    QuoteRequest::plain(crate::model::DataSource::Kraken, "BTC/USD"),
+                    QuoteRequest::plain(crate::model::DataSource::Kraken, "ETH/USD"),
                 ],
             )
             .expect("priced")
@@ -179,7 +179,13 @@ mod tests {
             let rig = Rig::new();
             rig.http.fail("/Ticker", Error::Status(status));
             Kraken::new(&rig.context())
-                .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTC/USD")])
+                .fetch_quotes(
+                    Market::Spot,
+                    &[QuoteRequest::plain(
+                        crate::model::DataSource::Kraken,
+                        "BTC/USD",
+                    )],
+                )
                 .unwrap_err()
                 .kind
         };

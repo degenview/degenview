@@ -1,7 +1,7 @@
 //! A venue's sockets: the forming candle of a chart's market, and the prices of a watchlist's.
 
 use crate::model::watchlist::quote::SourceQuote;
-use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::net::ws::{Frame, Session};
 use std::sync::Arc;
 
@@ -38,7 +38,12 @@ pub trait CandleStream: Send + Sync {
 
     /// The sockets of `base` candles for `symbols` of `listing`; `None` when the venue's socket
     /// cannot carry that candle length.
-    fn open(&self, listing: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets>;
+    fn open(
+        &self,
+        listing: Listing,
+        symbols: &[VenueSymbol],
+        base: Timeframe,
+    ) -> Option<CandleSockets>;
 }
 
 /// One update from a ticker socket: the market as the venue names it, and its price.
@@ -55,5 +60,5 @@ pub type TickParser = fn(&str) -> Option<StreamTick>;
 /// A venue whose watchlist prices come from one shared ticker socket, REST filling in.
 pub trait QuoteStream: Send + Sync {
     /// The ticker of `products` and how to read it.
-    fn open(&self, products: &[String]) -> (Session, TickParser);
+    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser);
 }

@@ -12,11 +12,11 @@ use std::time::Duration;
 const HOST: &str = "ws.okx.com";
 
 /// `None` when OKX has no bar of `base`.
-fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
+fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
     let channel = format!("candle{}", bar(base)?);
     let args: Vec<Value> = symbols
         .iter()
-        .map(|symbol| json!({"channel": channel, "instId": VenueSymbol::new(DataSource::Okx, symbol).as_str()}))
+        .map(|symbol| json!({"channel": channel, "instId": symbol.as_str()}))
         .collect();
     Some(Session {
         url: format!("wss://{HOST}/ws/v5/business"),
@@ -48,7 +48,7 @@ impl CandleStream for Okx {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
         Some(CandleSockets::text(
             vec![session(symbols, base)?],
             move |text| parse_kline(text, base),
@@ -60,16 +60,23 @@ impl CandleStream for Okx {
 mod tests {
     use super::*;
 
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Okx, text))
+            .collect()
+    }
+
     #[test]
     fn a_second_chart_subscribes_to_the_one_second_bar() {
-        let session = session(&["BTC-USDT".into()], Timeframe::SECOND_1).unwrap();
+        let session = session(&symbols(&["BTC-USDT"]), Timeframe::SECOND_1).unwrap();
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(message["args"][0]["channel"], "candle1s");
     }
 
     #[test]
     fn one_message_subscribes_every_market_to_the_bar_of_the_base_candle() {
-        let session = session(&["btc-usdt".into(), "ETH-USDT".into()], Timeframe::DAY_1).unwrap();
+        let session = session(&symbols(&["btc-usdt", "ETH-USDT"]), Timeframe::DAY_1).unwrap();
         assert_eq!(session.url, "wss://ws.okx.com/ws/v5/business");
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(message["op"], "subscribe");
@@ -92,7 +99,7 @@ mod tests {
     #[test]
     fn a_length_okx_has_no_bar_for_has_no_session() {
         let eight_hours = Timeframe::parse("8h").unwrap();
-        assert!(session(&["BTC-USDT".into()], eight_hours).is_none());
+        assert!(session(&symbols(&["BTC-USDT"]), eight_hours).is_none());
     }
 
     #[test]

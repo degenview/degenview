@@ -5,7 +5,7 @@
 
 use super::Gate;
 use super::quotes::ticker;
-use crate::model::DataSource;
+use crate::model::{DataSource, VenueSymbol};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 const HOST: &str = "api.gateio.ws";
 
-fn session(products: &[String]) -> Session {
+fn session(products: &[VenueSymbol]) -> Session {
     Session {
         url: format!("wss://{HOST}/ws/v4/"),
         host: HOST.to_owned(),
@@ -21,7 +21,7 @@ fn session(products: &[String]) -> Session {
         subscribe: products
             .iter()
             .map(|product| {
-                json!({"channel": "spot.tickers", "event": "subscribe", "payload": [product]})
+                json!({"channel": "spot.tickers", "event": "subscribe", "payload": [product.as_str()]})
                     .to_string()
             })
             .collect(),
@@ -52,7 +52,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 }
 
 impl QuoteStream for Gate {
-    fn open(&self, products: &[String]) -> (Session, TickParser) {
+    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
         (session(products), parse_tick)
     }
 }
@@ -60,11 +60,18 @@ impl QuoteStream for Gate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Gate, text))
+            .collect()
+    }
     use crate::model::watchlist::quote::VolumeKind;
 
     #[test]
     fn every_product_is_its_own_subscribe_request() {
-        let session = session(&["BTC_USDT".into(), "ETH_BTC".into()]);
+        let session = session(&symbols(&["BTC_USDT", "ETH_BTC"]));
         assert_eq!(session.url, "wss://api.gateio.ws/ws/v4/");
         let messages: Vec<Value> = session
             .subscribe

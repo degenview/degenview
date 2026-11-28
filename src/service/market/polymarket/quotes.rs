@@ -1,7 +1,6 @@
 //! Polymarket's prices for a watchlist, read from its hourly line.
 
 use super::Polymarket;
-use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::service::ProviderError;
 use crate::service::market::venue::prediction::{self, BATCH};
@@ -13,7 +12,7 @@ impl QuoteSource for Polymarket {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
-        Ok(prediction::quotes(self, DataSource::Polymarket, requests).into())
+        Ok(prediction::quotes(self, requests).into())
     }
 }
 
@@ -36,7 +35,13 @@ mod tests {
         );
         rig.http.on("/price?token_id=123", r#"{"price":"0.61"}"#);
         let outcome = Polymarket::new(&rig.context())
-            .fetch_quotes(Market::Spot, &[QuoteRequest::plain("123")])
+            .fetch_quotes(
+                Market::Spot,
+                &[QuoteRequest::plain(
+                    crate::model::DataSource::Polymarket,
+                    "123",
+                )],
+            )
             .expect("priced")
             .outcome;
         assert_eq!(outcome.quotes["123"].price, 0.61);

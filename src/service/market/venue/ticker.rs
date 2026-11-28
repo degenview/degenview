@@ -34,7 +34,7 @@ pub(in crate::service) fn number(value: Option<&Value>) -> Option<f64> {
 pub(in crate::service) fn symbols_of(requests: &[QuoteRequest]) -> Vec<String> {
     requests
         .iter()
-        .map(|request| request.symbol.clone())
+        .map(|request| request.symbol.as_str().to_owned())
         .collect()
 }
 

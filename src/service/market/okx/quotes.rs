@@ -65,8 +65,8 @@ fn parse(
     Ok(requests
         .iter()
         .filter_map(|request| {
-            let quote = tickers.get(&request.symbol.to_uppercase())?;
-            Some((request.symbol.clone(), *quote))
+            let quote = tickers.get(request.symbol.as_str())?;
+            Some((request.symbol.as_str().to_owned(), *quote))
         })
         .collect())
 }
@@ -89,10 +89,10 @@ mod tests {
         let quotes = parse(
             body,
             &[
-                QuoteRequest::plain("BTC-USDT"),
-                QuoteRequest::plain("ETH-BTC"),
-                QuoteRequest::plain("DEAD-USDT"),
-                QuoteRequest::plain("MISSING-USDT"),
+                QuoteRequest::plain(crate::model::DataSource::Okx, "BTC-USDT"),
+                QuoteRequest::plain(crate::model::DataSource::Okx, "ETH-BTC"),
+                QuoteRequest::plain(crate::model::DataSource::Okx, "DEAD-USDT"),
+                QuoteRequest::plain(crate::model::DataSource::Okx, "MISSING-USDT"),
             ],
         )
         .unwrap();
@@ -165,7 +165,13 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/market/tickers", TICKERS);
         let outcome = Okx::new(&rig.context())
-            .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTC-USDT")])
+            .fetch_quotes(
+                Market::Spot,
+                &[QuoteRequest::plain(
+                    crate::model::DataSource::Okx,
+                    "BTC-USDT",
+                )],
+            )
             .expect("priced")
             .outcome;
         assert_eq!(outcome.quotes["BTC-USDT"].price, 64_370.7);
@@ -187,7 +193,13 @@ mod tests {
             let rig = Rig::new();
             rig.http.fail("/market/tickers", Error::Status(status));
             Okx::new(&rig.context())
-                .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTC-USDT")])
+                .fetch_quotes(
+                    Market::Spot,
+                    &[QuoteRequest::plain(
+                        crate::model::DataSource::Okx,
+                        "BTC-USDT",
+                    )],
+                )
                 .unwrap_err()
                 .kind
         };

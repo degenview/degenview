@@ -4,7 +4,7 @@
 use super::{Binance, endpoints};
 use crate::model::exchange::Market;
 use crate::model::market::grammar::binance::{join_market, split_market};
-use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::url::encode_component;
 use crate::service::net::ws::{Keepalive, Session};
@@ -12,13 +12,13 @@ use serde_json::Value;
 use std::time::Duration;
 
 /// `symbols` are all of `market`, as the app names them.
-fn session(market: Market, symbols: &[String], base: Timeframe) -> Session {
+fn session(market: Market, symbols: &[VenueSymbol], base: Timeframe) -> Session {
     let endpoints = endpoints(market);
     let interval = base.interval();
     let streams = symbols
         .iter()
         .map(|symbol| {
-            let pair = split_market(symbol).0.to_lowercase();
+            let pair = split_market(symbol.as_str()).0.to_lowercase();
             format!("{}@kline_{interval}", encode_component(&pair))
         })
         .collect::<Vec<_>>()
@@ -73,7 +73,12 @@ impl CandleStream for Binance {
         &LISTINGS
     }
 
-    fn open(&self, listing: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+    fn open(
+        &self,
+        listing: Listing,
+        symbols: &[VenueSymbol],
+        base: Timeframe,
+    ) -> Option<CandleSockets> {
         let market = listing.market;
         Some(CandleSockets::text(
             vec![session(market, symbols, base)],
@@ -86,11 +91,18 @@ impl CandleStream for Binance {
 mod tests {
     use super::*;
 
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Binance, text))
+            .collect()
+    }
+
     #[test]
     fn the_symbols_and_interval_are_in_the_url() {
         let session = session(
             Market::Spot,
-            &["BTCUSDT".into(), "ETHUSDT".into()],
+            &symbols(&["BTCUSDT", "ETHUSDT"]),
             Timeframe::HOUR_1,
         );
         assert_eq!(
@@ -102,7 +114,7 @@ mod tests {
 
     #[test]
     fn a_second_chart_streams_the_one_second_kline() {
-        let session = session(Market::Spot, &["BTCUSDT".into()], Timeframe::SECOND_1);
+        let session = session(Market::Spot, &symbols(&["BTCUSDT"]), Timeframe::SECOND_1);
         assert_eq!(
             session.url,
             "wss://stream.binance.com/stream?streams=btcusdt@kline_1s"
@@ -111,7 +123,11 @@ mod tests {
 
     #[test]
     fn a_perpetual_streams_from_the_market_path_and_keeps_its_suffix() {
-        let session = session(Market::Perpetual, &["BTCUSDT.P".into()], Timeframe::HOUR_1);
+        let session = session(
+            Market::Perpetual,
+            &symbols(&["BTCUSDT.P"]),
+            Timeframe::HOUR_1,
+        );
         assert_eq!(
             session.url,
             "wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1h"

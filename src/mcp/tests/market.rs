@@ -29,10 +29,10 @@ impl QuoteProvider for OneMarket {
     ) -> Result<Outcome, ProviderError> {
         let quotes: HashMap<String, SourceQuote> = requests
             .iter()
-            .filter(|request| request.symbol == "BTCUSDT")
+            .filter(|request| request.symbol.as_str() == "BTCUSDT")
             .map(|request| {
                 (
-                    request.symbol.clone(),
+                    request.symbol.as_str().to_owned(),
                     SourceQuote {
                         price: 64_250.5,
                         previous_day_price: Some(63_000.0),

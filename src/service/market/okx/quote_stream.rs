@@ -4,7 +4,7 @@
 
 use super::Okx;
 use super::quotes::ticker;
-use crate::model::DataSource;
+use crate::model::{DataSource, VenueSymbol};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
@@ -12,10 +12,10 @@ use std::time::Duration;
 
 const HOST: &str = "ws.okx.com";
 
-fn session(products: &[String]) -> Session {
+fn session(products: &[VenueSymbol]) -> Session {
     let args: Vec<Value> = products
         .iter()
-        .map(|product| json!({"channel": "tickers", "instId": product}))
+        .map(|product| json!({"channel": "tickers", "instId": product.as_str()}))
         .collect();
     Session {
         url: format!("wss://{HOST}/ws/v5/public"),
@@ -45,7 +45,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 }
 
 impl QuoteStream for Okx {
-    fn open(&self, products: &[String]) -> (Session, TickParser) {
+    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
         (session(products), parse_tick)
     }
 }
@@ -53,11 +53,18 @@ impl QuoteStream for Okx {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Okx, text))
+            .collect()
+    }
     use crate::model::watchlist::quote::VolumeKind;
 
     #[test]
     fn one_message_subscribes_every_product() {
-        let session = session(&["BTC-USDT".into(), "ETH-USDT".into()]);
+        let session = session(&symbols(&["BTC-USDT", "ETH-USDT"]));
         assert_eq!(session.url, "wss://ws.okx.com/ws/v5/public");
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(message["op"], "subscribe");

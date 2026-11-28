@@ -2,7 +2,7 @@
 //! the price a day before. A market is a line and has no ticker, so each is a request of its own.
 
 use crate::model::watchlist::quote::SourceQuote;
-use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::model::{Kline, Timeframe};
 use crate::service::market::candles::normalize;
 use crate::service::market::venue::candles::NewestCandles;
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
@@ -30,7 +30,6 @@ fn day_before(series: &[Kline]) -> Option<f64> {
 /// comparison.
 pub(in crate::service) fn quotes(
     candles: &dyn NewestCandles,
-    source: DataSource,
     requests: &[QuoteRequest],
 ) -> Outcome {
     let mut outcome = Outcome::default();
@@ -38,11 +37,7 @@ pub(in crate::service) fn quotes(
     for (index, request) in requests.iter().enumerate() {
         // A line is held by no cache (`Caching::Never`), only tidied like every candle series.
         let series = match candles
-            .fetch_newest(
-                &VenueSymbol::new(source, &request.symbol),
-                Timeframe::HOUR_1,
-                POINTS,
-            )
+            .fetch_newest(&request.symbol, Timeframe::HOUR_1, POINTS)
             .map(normalize)
         {
             Ok(series) => {
@@ -64,7 +59,7 @@ pub(in crate::service) fn quotes(
         };
         if let (Some(before), Some(last)) = (day_before(&series), series.last()) {
             outcome.quotes.insert(
-                request.symbol.clone(),
+                request.symbol.as_str().to_owned(),
                 SourceQuote {
                     price: last.close,
                     previous_day_price: Some(before),
@@ -79,7 +74,7 @@ pub(in crate::service) fn quotes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use crate::model::{DataSource, VenueSymbol};
     use crate::service::ProviderError;
     use crate::service::market::error::ErrorKind;
     use std::sync::Mutex;
@@ -154,8 +149,10 @@ mod tests {
         ]);
         let outcome = quotes(
             &candles,
-            DataSource::Kalshi,
-            &[QuoteRequest::plain("A"), QuoteRequest::plain("B")],
+            &[
+                QuoteRequest::plain(DataSource::Kalshi, "A"),
+                QuoteRequest::plain(DataSource::Kalshi, "B"),
+            ],
         );
         assert_eq!(outcome.quotes.len(), 1);
         assert_eq!(outcome.quotes["A"].price, 0.30);
@@ -179,9 +176,9 @@ mod tests {
         ]);
         let requests: Vec<QuoteRequest> = ["A", "B", "C", "D", "E", "F"]
             .into_iter()
-            .map(QuoteRequest::plain)
+            .map(|symbol| QuoteRequest::plain(DataSource::Kalshi, symbol))
             .collect();
-        let outcome = quotes(&candles, DataSource::Kalshi, &requests);
+        let outcome = quotes(&candles, &requests);
         assert!(outcome.quotes.contains_key("B"));
         assert!(!outcome.quotes.contains_key("F"), "the round stopped");
         let failed: Vec<&Vec<String>> = outcome.failed.iter().map(|(symbols, _)| symbols).collect();

@@ -2,9 +2,9 @@
 //! one small request per product.
 
 use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
+use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
-use crate::model::{DataSource, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::error::Scope;
 use crate::service::market::ports::http::{Request, Retry};
@@ -33,8 +33,7 @@ impl Coinbase {
             if index > 0 {
                 std::thread::sleep(Duration::from_millis(125));
             }
-            let id = VenueSymbol::new(DataSource::Coinbase, &request.symbol);
-            let id = id.as_str();
+            let id = request.symbol.as_str();
             let url = format!("{BASE_URL}/products/{id}/stats");
             let get = Request::get(&url)
                 .retry(Retry::Never)
@@ -43,12 +42,12 @@ impl Coinbase {
                 Ok(body) => {
                     streak = 0;
                     if let Some(quote) = parse_stats(&body, id, self.clock.now_ms()) {
-                        outcome.quotes.insert(request.symbol.clone(), quote);
+                        outcome.quotes.insert(id.to_owned(), quote);
                     }
                 }
                 Err(failure) if failure.kind.scope() == Scope::Symbol => {
                     streak = 0;
-                    outcome.rejected.insert(request.symbol.clone());
+                    outcome.rejected.insert(id.to_owned());
                 }
                 Err(failure) => {
                     let stop = failure.is_rate_limited() || {
@@ -128,7 +127,10 @@ mod tests {
     const STATS: &str = r#"{"open":"100","high":"120","low":"90","last":"110","volume":"50"}"#;
 
     fn fetch(rig: &Rig, symbols: &[&str]) -> Outcome {
-        let requests: Vec<QuoteRequest> = symbols.iter().map(|s| QuoteRequest::plain(s)).collect();
+        let requests: Vec<QuoteRequest> = symbols
+            .iter()
+            .map(|s| QuoteRequest::plain(crate::model::DataSource::Coinbase, s))
+            .collect();
         Coinbase::new(&rig.context()).fetch(&requests)
     }
 

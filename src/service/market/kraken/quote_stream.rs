@@ -5,8 +5,8 @@
 use super::Kraken;
 use super::quotes::volume;
 use crate::format::parse_iso8601;
-use crate::model::DataSource;
 use crate::model::watchlist::quote::SourceQuote;
+use crate::model::{DataSource, VenueSymbol};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
@@ -14,10 +14,10 @@ use std::time::Duration;
 
 const HOST: &str = "ws.kraken.com";
 
-fn session(products: &[String]) -> Session {
+fn session(products: &[VenueSymbol]) -> Session {
     let subscribe = json!({
         "method": "subscribe",
-        "params": {"channel": "ticker", "symbol": products},
+        "params": {"channel": "ticker", "symbol": products.iter().map(VenueSymbol::as_str).collect::<Vec<_>>()},
     });
     Session {
         url: format!("wss://{HOST}/v2"),
@@ -65,7 +65,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 }
 
 impl QuoteStream for Kraken {
-    fn open(&self, products: &[String]) -> (Session, TickParser) {
+    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
         (session(products), parse_tick)
     }
 }
@@ -73,11 +73,18 @@ impl QuoteStream for Kraken {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Kraken, text))
+            .collect()
+    }
     use crate::model::watchlist::quote::VolumeKind;
 
     #[test]
     fn one_message_subscribes_every_product() {
-        let session = session(&["BTC/USD".into(), "ETH/EUR".into()]);
+        let session = session(&symbols(&["BTC/USD", "ETH/EUR"]));
         assert_eq!(session.url, "wss://ws.kraken.com/v2");
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(

@@ -3,8 +3,8 @@
 
 use super::Coinbase;
 use super::quotes::volume;
-use crate::model::DataSource;
 use crate::model::watchlist::quote::SourceQuote;
+use crate::model::{DataSource, VenueSymbol};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
@@ -12,7 +12,7 @@ use std::time::Duration;
 
 const HOST: &str = "ws-feed.exchange.coinbase.com";
 
-fn session(products: &[String]) -> Session {
+fn session(products: &[VenueSymbol]) -> Session {
     Session {
         url: format!("wss://{HOST}"),
         host: HOST.to_owned(),
@@ -23,10 +23,10 @@ fn session(products: &[String]) -> Session {
     }
 }
 
-fn subscription(products: &[String]) -> String {
+fn subscription(products: &[VenueSymbol]) -> String {
     json!({
         "type": "subscribe",
-        "product_ids": products,
+        "product_ids": products.iter().map(VenueSymbol::as_str).collect::<Vec<_>>(),
         "channels": ["ticker", "heartbeat"],
     })
     .to_string()
@@ -64,7 +64,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 }
 
 impl QuoteStream for Coinbase {
-    fn open(&self, products: &[String]) -> (Session, TickParser) {
+    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
         (session(products), parse_tick)
     }
 }
@@ -72,6 +72,13 @@ impl QuoteStream for Coinbase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Coinbase, text))
+            .collect()
+    }
     use crate::model::watchlist::quote::VolumeKind;
 
     #[test]
@@ -118,7 +125,7 @@ mod tests {
 
     #[test]
     fn subscribes_to_ticker_and_heartbeat() {
-        let session = session(&["BTC-USD".into(), "ETH-USD".into()]);
+        let session = session(&symbols(&["BTC-USD", "ETH-USD"]));
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(message["type"], "subscribe");
         assert_eq!(message["product_ids"][1], "ETH-USD");

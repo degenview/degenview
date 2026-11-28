@@ -14,7 +14,7 @@ use std::time::Duration;
 const HOST: &str = "api.gateio.ws";
 
 /// `None` when Gate.io has no interval of `base`.
-fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
+fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
     let interval = interval(base)?;
     let subscribe = symbols
         .iter()
@@ -22,7 +22,7 @@ fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
             json!({
                 "channel": "spot.candlesticks",
                 "event": "subscribe",
-                "payload": [interval, VenueSymbol::new(DataSource::Gate, symbol).as_str()],
+                "payload": [interval, symbol.as_str()],
             })
             .to_string()
         })
@@ -76,7 +76,7 @@ impl CandleStream for Gate {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
         Some(CandleSockets::text(
             vec![session(symbols, base)?],
             move |text| parse_kline(text, base),
@@ -88,9 +88,16 @@ impl CandleStream for Gate {
 mod tests {
     use super::*;
 
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Gate, text))
+            .collect()
+    }
+
     #[test]
     fn every_market_is_its_own_subscribe_request_for_the_interval_of_the_base_candle() {
-        let days = session(&["btc/usdt".into(), "ETH_USDT".into()], Timeframe::DAY_1).unwrap();
+        let days = session(&symbols(&["btc/usdt", "ETH_USDT"]), Timeframe::DAY_1).unwrap();
         assert_eq!(days.url, "wss://api.gateio.ws/ws/v4/");
         let messages: Vec<Value> = days
             .subscribe
@@ -104,7 +111,7 @@ mod tests {
                 json!({"channel": "spot.candlesticks", "event": "subscribe", "payload": ["1d", "ETH_USDT"]}),
             ]
         );
-        let weeks = session(&["BTC_USDT".into()], Timeframe::WEEK_1).unwrap();
+        let weeks = session(&symbols(&["BTC_USDT"]), Timeframe::WEEK_1).unwrap();
         assert!(weeks.subscribe[0].contains(r#"["7d","BTC_USDT"]"#));
         assert_eq!(days.keepalive, Keepalive::Frame);
     }
@@ -113,13 +120,16 @@ mod tests {
     fn a_length_gate_does_not_document_has_no_session() {
         for text in ["3m", "2h", "6h", "12h", "3M"] {
             let timeframe = Timeframe::parse(text).unwrap();
-            assert!(session(&["BTC_USDT".into()], timeframe).is_none(), "{text}");
+            assert!(
+                session(&symbols(&["BTC_USDT"]), timeframe).is_none(),
+                "{text}"
+            );
         }
     }
 
     #[test]
     fn a_ten_second_candle_is_subscribed_as_such_and_closes_ten_seconds_later() {
-        let session = session(&["BTC_USDT".into()], Timeframe::SECOND_10).unwrap();
+        let session = session(&symbols(&["BTC_USDT"]), Timeframe::SECOND_10).unwrap();
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(message["payload"], json!(["10s", "BTC_USDT"]));
         let text = r#"{"channel":"spot.candlesticks","event":"update","result":{"t":"1794918310","v":"1","c":"2","h":"3","l":"1","o":"2","n":"10s_BTC_USDT","a":"0.5","w":false}}"#;

@@ -15,14 +15,10 @@ use std::time::Duration;
 const HOST: &str = "ws.kraken.com";
 
 /// `None` when Kraken has no interval of `base`.
-fn session(symbols: &[String], base: Timeframe) -> Option<Session> {
+fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
     let symbols: Vec<String> = symbols
         .iter()
-        .map(|symbol| {
-            VenueSymbol::new(DataSource::Kraken, symbol)
-                .as_str()
-                .to_owned()
-        })
+        .map(|symbol| symbol.as_str().to_owned())
         .collect();
     let subscribe = json!({
         "method": "subscribe",
@@ -77,7 +73,7 @@ impl CandleStream for Kraken {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
         Some(CandleSockets::text(
             vec![session(symbols, base)?],
             move |text| parse_kline(text, base),
@@ -89,9 +85,16 @@ impl CandleStream for Kraken {
 mod tests {
     use super::*;
 
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Kraken, text))
+            .collect()
+    }
+
     #[test]
     fn one_message_subscribes_every_market_to_the_interval_of_the_base_candle() {
-        let session = session(&["btc/usd".into(), "XDG/EUR".into()], Timeframe::DAY_1).unwrap();
+        let session = session(&symbols(&["btc/usd", "XDG/EUR"]), Timeframe::DAY_1).unwrap();
         assert_eq!(session.url, "wss://ws.kraken.com/v2");
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(
@@ -109,8 +112,8 @@ mod tests {
     #[test]
     fn a_length_kraken_has_no_interval_for_has_no_session() {
         let eight_hours = Timeframe::parse("8h").unwrap();
-        assert!(session(&["BTC/USD".into()], eight_hours).is_none());
-        assert!(session(&["BTC/USD".into()], Timeframe::WEEK_1).is_none());
+        assert!(session(&symbols(&["BTC/USD"]), eight_hours).is_none());
+        assert!(session(&symbols(&["BTC/USD"]), Timeframe::WEEK_1).is_none());
     }
 
     #[test]

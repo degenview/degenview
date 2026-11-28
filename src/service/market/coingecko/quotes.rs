@@ -20,7 +20,7 @@ impl QuoteSource for CoinGecko {
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         let ids = requests
             .iter()
-            .map(|request| request.symbol.to_lowercase())
+            .map(|request| request.symbol.as_str())
             .collect::<Vec<_>>()
             .join(",");
         let url = format!(
@@ -51,7 +51,7 @@ fn parse(
         .collect();
     let mut quotes = HashMap::new();
     for request in requests {
-        let Some(coin) = coins.get(&request.symbol.to_lowercase()) else {
+        let Some(coin) = coins.get(request.symbol.as_str()) else {
             continue;
         };
         let Some(price) = number(coin.get("current_price")).filter(|price| *price > 0.0) else {
@@ -64,7 +64,7 @@ fn parse(
             .get("last_updated")
             .and_then(Value::as_str)
             .and_then(crate::format::parse_iso8601);
-        quotes.insert(request.symbol.clone(), quote);
+        quotes.insert(request.symbol.as_str().to_owned(), quote);
     }
     Ok(quotes)
 }
@@ -86,14 +86,14 @@ mod tests {
         let quotes = parse(
             body,
             &[
-                QuoteRequest::plain("Bitcoin"),
-                QuoteRequest::plain("dead"),
-                QuoteRequest::plain("absent"),
+                QuoteRequest::plain(crate::model::DataSource::CoinGecko, "Bitcoin"),
+                QuoteRequest::plain(crate::model::DataSource::CoinGecko, "dead"),
+                QuoteRequest::plain(crate::model::DataSource::CoinGecko, "absent"),
             ],
         )
         .unwrap();
         assert_eq!(quotes.len(), 1);
-        let btc = &quotes["Bitcoin"];
+        let btc = &quotes["bitcoin"];
         assert!((btc.previous_day_price.unwrap() - 100.0).abs() < 1e-9);
         assert_eq!(btc.volume_kind, Some(VolumeKind::QuoteCurrency));
         assert_eq!(btc.timestamp_ms, Some(1_705_330_800_123));
@@ -108,11 +108,14 @@ mod tests {
         let outcome = CoinGecko::new(&rig.context())
             .fetch_quotes(
                 Market::Spot,
-                &[QuoteRequest::plain("Bitcoin"), QuoteRequest::plain("dead")],
+                &[
+                    QuoteRequest::plain(crate::model::DataSource::CoinGecko, "Bitcoin"),
+                    QuoteRequest::plain(crate::model::DataSource::CoinGecko, "dead"),
+                ],
             )
             .expect("priced")
             .outcome;
-        assert_eq!(outcome.quotes["Bitcoin"].price, 110.0);
+        assert_eq!(outcome.quotes["bitcoin"].price, 110.0);
         let [sent] = &rig.http.sent()[..] else {
             panic!("one request");
         };
@@ -132,7 +135,13 @@ mod tests {
             let rig = Rig::new();
             rig.http.fail("/coins/markets", Error::Status(status));
             CoinGecko::new(&rig.context())
-                .fetch_quotes(Market::Spot, &[QuoteRequest::plain("bitcoin")])
+                .fetch_quotes(
+                    Market::Spot,
+                    &[QuoteRequest::plain(
+                        crate::model::DataSource::CoinGecko,
+                        "bitcoin",
+                    )],
+                )
                 .unwrap_err()
                 .kind
         };

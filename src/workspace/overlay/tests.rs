@@ -237,7 +237,7 @@ fn hidden_overlays_are_not_fetched_until_shown() {
     assert_eq!(fake.pending(), 1);
     assert_eq!(
         hub.streamed_symbols(DataSource::Binance.into()),
-        ["ETHUSDT"]
+        [VenueSymbol::new(DataSource::Binance, "ETHUSDT")]
     );
 }
 
@@ -454,7 +454,10 @@ fn an_overlay_spelled_any_way_the_source_takes_streams_and_takes_the_bar_by_its_
     hub.poll(Timeframe::HOUR_1, &egui::Context::default(), now);
 
     // The feed streams and names the market as OKX does.
-    assert_eq!(hub.streamed_symbols(DataSource::Okx.into()), ["BTC-USDT"]);
+    assert_eq!(
+        hub.streamed_symbols(DataSource::Okx.into()),
+        [VenueSymbol::new(DataSource::Okx, "BTC-USDT")]
+    );
     hub.apply_live(
         DataSource::Okx,
         Timeframe::HOUR_1,

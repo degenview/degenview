@@ -5,7 +5,7 @@
 
 use super::quotes::ticker;
 use super::{Bybit, KEEPALIVE};
-use crate::model::DataSource;
+use crate::model::{DataSource, VenueSymbol};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::Session;
 use serde_json::{Value, json};
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 const HOST: &str = "stream.bybit.com";
 
-fn session(products: &[String]) -> Session {
+fn session(products: &[VenueSymbol]) -> Session {
     Session {
         url: format!("wss://{HOST}/v5/public/spot"),
         host: HOST.to_owned(),
@@ -21,7 +21,8 @@ fn session(products: &[String]) -> Session {
         subscribe: products
             .iter()
             .map(|product| {
-                json!({"op": "subscribe", "args": [format!("tickers.{product}")]}).to_string()
+                json!({"op": "subscribe", "args": [format!("tickers.{}", product.as_str())]})
+                    .to_string()
             })
             .collect(),
         // A thin market's ticker is quiet for minutes: the pong says the socket is alive, and REST
@@ -46,7 +47,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 }
 
 impl QuoteStream for Bybit {
-    fn open(&self, products: &[String]) -> (Session, TickParser) {
+    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
         (session(products), parse_tick)
     }
 }
@@ -54,11 +55,18 @@ impl QuoteStream for Bybit {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Bybit, text))
+            .collect()
+    }
     use crate::model::watchlist::quote::VolumeKind;
 
     #[test]
     fn every_product_is_its_own_subscribe_request() {
-        let session = session(&["BTCUSDT".into(), "ETHUSDC".into()]);
+        let session = session(&symbols(&["BTCUSDT", "ETHUSDC"]));
         assert_eq!(session.url, "wss://stream.bybit.com/v5/public/spot");
         let messages: Vec<Value> = session
             .subscribe

@@ -5,7 +5,7 @@ use super::{Binance, MARKET_STATUSES, endpoints};
 use crate::model::exchange::Market;
 use crate::model::market::grammar::binance::split_market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
-use crate::model::{DataSource, Listing};
+use crate::model::{DataSource, Listing, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::error::{Scope, Statuses};
 use crate::service::market::ports::http::{Request, Retry};
@@ -63,25 +63,22 @@ fn url(market: Market, requests: &[QuoteRequest]) -> String {
             [one] => format!(
                 "{}?symbol={}",
                 endpoints.ticker_url,
-                encode_component(&pair(&one.symbol))
+                encode_component(pair(&one.symbol))
             ),
             _ => endpoints.ticker_url.to_owned(),
         };
     }
     let list = requests
         .iter()
-        .map(|request| {
-            let pair = pair(&request.symbol);
-            format!("%22{}%22", encode_component(&pair))
-        })
+        .map(|request| format!("%22{}%22", encode_component(pair(&request.symbol))))
         .collect::<Vec<_>>()
         .join("%2C");
     format!("{}?symbols=%5B{list}%5D&type=MINI", endpoints.ticker_url)
 }
 
-/// The pair a symbol of the app names, as Binance's answers write it.
-fn pair(symbol: &str) -> String {
-    split_market(&symbol.to_uppercase()).0.to_owned()
+/// The pair a market of the app names, as Binance's answers write it.
+fn pair(symbol: &VenueSymbol) -> &str {
+    split_market(symbol.as_str()).0
 }
 
 /// What a failed request says. A futures market asked for by name and refused is one the exchange
@@ -97,7 +94,7 @@ fn refusal(
                 && endpoints(market).ticker_batch.is_none() =>
         {
             Ok(Outcome {
-                rejected: HashSet::from([one.symbol.clone()]),
+                rejected: HashSet::from([one.symbol.as_str().to_owned()]),
                 complete: true,
                 ..Outcome::default()
             })
@@ -123,8 +120,8 @@ fn outcome(
             .collect();
         outcome.rejected = requests
             .iter()
-            .filter(|request| !listed.contains(&pair(&request.symbol)))
-            .map(|request| request.symbol.clone())
+            .filter(|request| !listed.contains(pair(&request.symbol)))
+            .map(|request| request.symbol.as_str().to_owned())
             .collect();
         outcome.complete = true;
     }
@@ -162,7 +159,7 @@ fn parse(
     let mut quotes = HashMap::new();
     for request in requests {
         let symbol = pair(&request.symbol);
-        let Some(ticker) = tickers.get(&symbol) else {
+        let Some(ticker) = tickers.get(symbol) else {
             continue;
         };
         let Some(price) = number(ticker.get("lastPrice")).filter(|price| *price > 0.0) else {
@@ -183,7 +180,7 @@ fn parse(
             quote.volume_24h = Some(units);
             quote.volume_kind = Some(VolumeKind::Base);
         }
-        quotes.insert(request.symbol.clone(), quote);
+        quotes.insert(request.symbol.as_str().to_owned(), quote);
     }
     Ok(quotes)
 }
@@ -197,12 +194,12 @@ mod tests {
     use crate::service::market::venue::quotes::Outcome;
 
     fn request(symbol: &str) -> QuoteRequest {
-        QuoteRequest::plain(symbol)
+        QuoteRequest::plain(DataSource::Binance, symbol)
     }
 
     #[test]
     fn one_futures_market_is_asked_by_name_and_more_as_the_whole_list() {
-        let ask = QuoteRequest::plain;
+        let ask = request;
         assert_eq!(
             url(Market::Perpetual, &[ask("BTCUSDT.P")]),
             "https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT"

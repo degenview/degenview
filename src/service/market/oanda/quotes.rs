@@ -64,7 +64,7 @@ impl QuoteSource for Oanda {
         let login = self.login()?;
         let symbols = requests
             .iter()
-            .map(|request| request.symbol.to_uppercase())
+            .map(|request| request.symbol.as_str())
             .collect::<Vec<_>>()
             .join(",");
         let request = api_request(
@@ -126,7 +126,7 @@ fn parse(
             price
                 .get("instrument")
                 .and_then(Value::as_str)
-                .is_some_and(|name| name.eq_ignore_ascii_case(&request.symbol))
+                .is_some_and(|name| name.eq_ignore_ascii_case(request.symbol.as_str()))
         }) else {
             continue;
         };
@@ -140,7 +140,7 @@ fn parse(
         };
         if mid > 0.0 {
             quotes.insert(
-                request.symbol.clone(),
+                request.symbol.as_str().to_owned(),
                 SourceQuote {
                     price: mid,
                     previous_day_price: None,
@@ -172,17 +172,17 @@ fn day_ago_hour(now: i64) -> i64 {
 /// Each Oanda instrument's reference for a given cutoff hour, apart by environment: a practice
 /// quote is never measured against a live candle, nor the other way round.
 #[derive(Default)]
-struct DayAgoReferences(HashMap<(OandaEnvironment, String), DayAgoReference>);
+struct DayAgoReferences(HashMap<(OandaEnvironment, VenueSymbol), DayAgoReference>);
 
 impl DayAgoReferences {
     fn current(
         &self,
         environment: OandaEnvironment,
-        instrument: &str,
+        instrument: &VenueSymbol,
         now: i64,
     ) -> Option<DayAgoReference> {
         self.0
-            .get(&(environment, instrument.to_uppercase()))
+            .get(&(environment, instrument.clone()))
             .copied()
             .filter(|reference| reference.hour == day_ago_hour(now))
     }
@@ -196,7 +196,7 @@ impl DayAgoReferences {
         now: i64,
     ) {
         for request in requests {
-            if let Some(quote) = quotes.get_mut(&request.symbol)
+            if let Some(quote) = quotes.get_mut(request.symbol.as_str())
                 && let Some(reference) = self.current(environment, &request.symbol, now)
             {
                 quote.previous_day_price = reference.price;
@@ -210,10 +210,10 @@ impl DayAgoReferences {
         environment: OandaEnvironment,
         requests: &[QuoteRequest],
         now: i64,
-    ) -> Vec<String> {
+    ) -> Vec<VenueSymbol> {
         requests
             .iter()
-            .map(|request| request.symbol.to_uppercase())
+            .map(|request| request.symbol.clone())
             .filter(|instrument| self.current(environment, instrument, now).is_none())
             .collect()
     }
@@ -221,7 +221,7 @@ impl DayAgoReferences {
     fn insert(
         &mut self,
         environment: OandaEnvironment,
-        instrument: String,
+        instrument: VenueSymbol,
         reference: DayAgoReference,
     ) {
         self.0.insert((environment, instrument), reference);
@@ -233,7 +233,7 @@ impl DayAgoReferences {
 fn day_ago_price(
     api: &Api,
     login: &OandaCredentials,
-    instrument: &str,
+    instrument: &VenueSymbol,
     now: i64,
 ) -> Result<DayAgoReference, ProviderError> {
     day_ago_reference(now, |start, end| {
@@ -241,7 +241,7 @@ fn day_ago_price(
             login,
             now,
             &CandleRequest {
-                symbol: &VenueSymbol::new(DataSource::Oanda, instrument),
+                symbol: instrument,
                 timeframe: Timeframe::HOUR_1,
                 span: Span::Between {
                     start_ms: start,
@@ -287,28 +287,40 @@ mod tests {
         let quotes = parse(
             body,
             &[
-                QuoteRequest::plain("eur_usd"),
-                QuoteRequest::plain("XAU_USD"),
-                QuoteRequest::plain("HALTED"),
-                QuoteRequest::plain("NOLEVELS"),
-                QuoteRequest::plain("ABSENT"),
+                QuoteRequest::plain(crate::model::DataSource::Oanda, "eur_usd"),
+                QuoteRequest::plain(crate::model::DataSource::Oanda, "XAU_USD"),
+                QuoteRequest::plain(crate::model::DataSource::Oanda, "HALTED"),
+                QuoteRequest::plain(crate::model::DataSource::Oanda, "NOLEVELS"),
+                QuoteRequest::plain(crate::model::DataSource::Oanda, "ABSENT"),
             ],
         )
         .unwrap();
         assert_eq!(quotes.len(), 3);
-        assert_eq!(quotes["eur_usd"].price, 1.08511);
+        assert_eq!(quotes["EUR_USD"].price, 1.08511);
         assert_eq!(
-            quotes["eur_usd"].timestamp_ms,
+            quotes["EUR_USD"].timestamp_ms,
             Some(crate::format::days_from_civil(2026, 10, 9) * 86_400_000 + 13 * 3_600_000)
         );
         assert_eq!(quotes["XAU_USD"].price, 2650.2);
         // A halted market still has a price, from its closeout levels.
         assert_eq!(quotes["HALTED"].price, 1.10010);
-        assert!(parse("not json", &[QuoteRequest::plain("EUR_USD")]).is_err());
+        assert!(
+            parse(
+                "not json",
+                &[QuoteRequest::plain(
+                    crate::model::DataSource::Oanda,
+                    "EUR_USD"
+                )]
+            )
+            .is_err()
+        );
         assert_eq!(
             parse(
                 r#"{"errorMessage":"bad"}"#,
-                &[QuoteRequest::plain("EUR_USD")]
+                &[QuoteRequest::plain(
+                    crate::model::DataSource::Oanda,
+                    "EUR_USD"
+                )]
             )
             .expect_err("no prices"),
             ProviderError::malformed(DataSource::Oanda, "expected a price list")
@@ -341,16 +353,30 @@ mod tests {
         let reference = day_ago_reference(now, |_, _| Ok(Vec::new())).unwrap();
         assert_eq!(reference.price, None);
         let mut references = DayAgoReferences::default();
-        references.insert(OandaEnvironment::Live, "EUR_USD".to_owned(), reference);
+        references.insert(
+            OandaEnvironment::Live,
+            VenueSymbol::new(DataSource::Oanda, "EUR_USD"),
+            reference,
+        );
         assert!(
             references
                 .stale(
                     OandaEnvironment::Live,
-                    &[QuoteRequest::plain("EUR_USD")],
+                    &[QuoteRequest::plain(
+                        crate::model::DataSource::Oanda,
+                        "EUR_USD"
+                    )],
                     now + 1
                 )
                 .is_empty()
         );
+    }
+
+    fn instruments(symbols: Vec<VenueSymbol>) -> Vec<String> {
+        symbols
+            .iter()
+            .map(|symbol| symbol.as_str().to_owned())
+            .collect()
     }
 
     fn quote(price: f64) -> SourceQuote {
@@ -366,20 +392,20 @@ mod tests {
     #[test]
     fn the_publication_path_reads_only_the_cache_and_the_rest_is_stale() {
         let requests = vec![
-            QuoteRequest::plain("EUR_USD"),
-            QuoteRequest::plain("SPX500_USD"),
-            QuoteRequest::plain("NOQUOTE"),
+            QuoteRequest::plain(crate::model::DataSource::Oanda, "EUR_USD"),
+            QuoteRequest::plain(crate::model::DataSource::Oanda, "SPX500_USD"),
+            QuoteRequest::plain(crate::model::DataSource::Oanda, "NOQUOTE"),
         ];
         let mut quotes: HashMap<String, SourceQuote> = requests
             .iter()
-            .map(|request| (request.symbol.clone(), quote(1.0)))
+            .map(|request| (request.symbol.as_str().to_owned(), quote(1.0)))
             .collect();
         let now = 25 * HOUR_MS - 1;
         let live = OandaEnvironment::Live;
         let mut references = DayAgoReferences::default();
         references.insert(
             live,
-            "EUR_USD".to_owned(),
+            VenueSymbol::new(DataSource::Oanda, "EUR_USD"),
             DayAgoReference {
                 hour: day_ago_hour(now),
                 price: Some(1.05),
@@ -392,18 +418,18 @@ mod tests {
             "no network read on the publication path"
         );
         assert_eq!(
-            references.stale(live, &requests, now),
+            instruments(references.stale(live, &requests, now)),
             ["SPX500_USD", "NOQUOTE"],
             "the instruments to refresh in the background"
         );
         // Once the entry ages out it is stale too, and a fresh quote is left without a change.
         let aged = now + 1;
         assert_eq!(
-            references.stale(live, &requests, aged),
+            instruments(references.stale(live, &requests, aged)),
             ["EUR_USD", "SPX500_USD", "NOQUOTE"]
         );
         let mut fresh: HashMap<String, SourceQuote> =
-            HashMap::from([(QuoteRequest::plain("EUR_USD").symbol, quote(1.1))]);
+            HashMap::from([("EUR_USD".to_owned(), quote(1.1))]);
         references.fill(live, &mut fresh, &requests, aged);
         assert_eq!(fresh["EUR_USD"].previous_day_price, None);
     }
@@ -411,21 +437,24 @@ mod tests {
     #[test]
     fn a_reference_serves_only_the_environment_it_was_read_from() {
         let now = 25 * HOUR_MS;
-        let requests = vec![QuoteRequest::plain("EUR_USD")];
+        let requests = vec![QuoteRequest::plain(
+            crate::model::DataSource::Oanda,
+            "EUR_USD",
+        )];
         let mut references = DayAgoReferences::default();
         references.insert(
             OandaEnvironment::Live,
-            "EUR_USD".to_owned(),
+            VenueSymbol::new(DataSource::Oanda, "EUR_USD"),
             DayAgoReference {
                 hour: day_ago_hour(now),
                 price: Some(1.05),
             },
         );
-        let mut quotes = HashMap::from([(requests[0].symbol.clone(), quote(1.1))]);
+        let mut quotes = HashMap::from([(requests[0].symbol.as_str().to_owned(), quote(1.1))]);
         references.fill(OandaEnvironment::Practice, &mut quotes, &requests, now);
         assert_eq!(quotes["EUR_USD"].previous_day_price, None);
         assert_eq!(
-            references.stale(OandaEnvironment::Practice, &requests, now),
+            instruments(references.stale(OandaEnvironment::Practice, &requests, now)),
             ["EUR_USD"]
         );
     }
@@ -441,7 +470,13 @@ mod tests {
     const PRICING: &str = r#"{"prices":[{"instrument":"EUR_USD","bids":[{"price":"1.0850"}],"asks":[{"price":"1.0852"}],"time":"2026-11-16T12:00:00Z"}]}"#;
 
     fn fetch(oanda: &Oanda) -> Result<Fetched, ProviderError> {
-        oanda.fetch_quotes(Market::Spot, &[QuoteRequest::plain("EUR_USD")])
+        oanda.fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(
+                crate::model::DataSource::Oanda,
+                "EUR_USD",
+            )],
+        )
     }
 
     #[test]

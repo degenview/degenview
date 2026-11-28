@@ -1,5 +1,6 @@
 //! A venue's prices for a watchlist: one batched request per round.
 
+use crate::model::VenueSymbol;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::SourceQuote;
 use crate::service::ProviderError;
@@ -9,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 /// One market to price. `symbol` is the id the venue's quote call takes.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct QuoteRequest {
-    pub symbol: String,
+    pub symbol: VenueSymbol,
     /// The network of a DEX pair; other venues leave it `None`.
     pub chain: Option<String>,
 }
@@ -41,7 +42,7 @@ impl std::fmt::Debug for Background {
 /// is why the work a venue leaves for later is not part of one ([`Fetched`]).
 #[derive(Debug, Default)]
 pub struct Outcome {
-    /// Keyed by `QuoteRequest::symbol`; a symbol the venue did not answer is omitted.
+    /// Keyed by the id of `QuoteRequest::symbol`; a symbol the venue did not answer is omitted.
     pub quotes: HashMap<String, SourceQuote>,
     pub rejected: HashSet<String>,
     pub failed: Vec<(Vec<String>, ProviderError)>,
@@ -75,10 +76,10 @@ impl From<Outcome> for Fetched {
 
 #[cfg(test)]
 impl QuoteRequest {
-    /// A request for `symbol` on no chain.
-    pub(in crate::service) fn plain(symbol: &str) -> Self {
+    /// A request for the market `symbol` names on `source`, on no chain.
+    pub(in crate::service) fn plain(source: crate::model::DataSource, symbol: &str) -> Self {
         Self {
-            symbol: symbol.to_owned(),
+            symbol: VenueSymbol::new(source, symbol),
             chain: None,
         }
     }

@@ -22,7 +22,7 @@ impl QuoteSource for Alpaca {
         let (key, secret) = self.keys()?;
         let symbols = requests
             .iter()
-            .map(|request| request.symbol.to_uppercase())
+            .map(|request| request.symbol.as_str())
             .collect::<Vec<_>>()
             .join(",");
         let url = format!("{BARS_URL}/snapshots?symbols={symbols}&feed=iex");
@@ -50,7 +50,7 @@ fn parse(
     })?;
     let mut quotes = HashMap::new();
     for request in requests {
-        let Some(snapshot) = snapshots.get(&request.symbol.to_uppercase()) else {
+        let Some(snapshot) = snapshots.get(request.symbol.as_str()) else {
             continue;
         };
         let Some(price) = number(snapshot.pointer("/latestTrade/p"))
@@ -61,7 +61,7 @@ fn parse(
         };
         let volume = number(snapshot.pointer("/dailyBar/v"));
         quotes.insert(
-            request.symbol.clone(),
+            request.symbol.as_str().to_owned(),
             SourceQuote {
                 price,
                 previous_day_price: number(snapshot.pointer("/prevDailyBar/c")),
@@ -95,15 +95,15 @@ mod tests {
         let quotes = parse(
             body,
             &[
-                QuoteRequest::plain("aapl"),
-                QuoteRequest::plain("TSLA"),
-                QuoteRequest::plain("ZERO"),
-                QuoteRequest::plain("MISSING"),
+                QuoteRequest::plain(crate::model::DataSource::Alpaca, "aapl"),
+                QuoteRequest::plain(crate::model::DataSource::Alpaca, "TSLA"),
+                QuoteRequest::plain(crate::model::DataSource::Alpaca, "ZERO"),
+                QuoteRequest::plain(crate::model::DataSource::Alpaca, "MISSING"),
             ],
         )
         .unwrap();
         assert_eq!(quotes.len(), 2);
-        let aapl = &quotes["aapl"];
+        let aapl = &quotes["AAPL"];
         assert_eq!((aapl.price, aapl.previous_day_price), (190.5, Some(188.0)));
         assert_eq!(aapl.volume_kind, Some(VolumeKind::Shares));
         assert_eq!(aapl.timestamp_ms, Some(1_705_330_800_000));
@@ -117,7 +117,10 @@ mod tests {
         Alpaca::new(&rig.context())
             .fetch_quotes(
                 Market::Spot,
-                &[QuoteRequest::plain("aapl"), QuoteRequest::plain("TSLA")],
+                &[
+                    QuoteRequest::plain(crate::model::DataSource::Alpaca, "aapl"),
+                    QuoteRequest::plain(crate::model::DataSource::Alpaca, "TSLA"),
+                ],
             )
             .map(|fetched| fetched.outcome)
     }
@@ -128,7 +131,7 @@ mod tests {
         rig.credentials.save_alpaca("key-id", "secret");
         rig.http.on("/v2/stocks/snapshots", SNAPSHOTS);
         let outcome = fetch(&rig).expect("priced");
-        assert_eq!(outcome.quotes["aapl"].price, 190.5);
+        assert_eq!(outcome.quotes["AAPL"].price, 190.5);
         assert_eq!(
             rig.http.sent(),
             [Sent {

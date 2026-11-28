@@ -38,8 +38,10 @@ impl QuoteSource for DexScreener {
         let mut limited = false;
         for (chain, pairs) in by_chain {
             for page in pairs.chunks(BATCH) {
-                let names: Vec<String> =
-                    page.iter().map(|request| request.symbol.clone()).collect();
+                let names: Vec<String> = page
+                    .iter()
+                    .map(|request| request.symbol.as_str().to_owned())
+                    .collect();
                 if limited {
                     outcome.failed.push((
                         names,
@@ -104,7 +106,7 @@ fn parse_pairs(
         .unwrap_or_default();
     let mut quotes = HashMap::new();
     for request in requests {
-        let Some(pair) = pairs.get(&request.symbol.to_lowercase()) else {
+        let Some(pair) = pairs.get(&request.symbol.as_str().to_lowercase()) else {
             continue;
         };
         let Some(price) = number(pair.get("priceUsd")).filter(|price| *price > 0.0) else {
@@ -114,7 +116,7 @@ fn parse_pairs(
         quote.volume_24h = number(pair.pointer("/volume/h24"));
         quote.volume_kind = quote.volume_24h.map(|_| VolumeKind::QuoteCurrency);
         quote.timestamp_ms = Some(now_ms);
-        quotes.insert(request.symbol.clone(), quote);
+        quotes.insert(request.symbol.as_str().to_owned(), quote);
     }
     quotes
 }
@@ -139,6 +141,7 @@ fn parse_chain(body: &str, address: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::VenueSymbol;
     use crate::service::market::ports::fakes::{Rig, Sent};
     use crate::service::market::ports::http::Error;
 
@@ -146,7 +149,7 @@ mod tests {
 
     fn on_solana(address: &str) -> QuoteRequest {
         QuoteRequest {
-            symbol: address.to_owned(),
+            symbol: VenueSymbol::new(DataSource::DexScreener, address),
             chain: Some("solana".to_owned()),
         }
     }

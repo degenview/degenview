@@ -34,16 +34,11 @@ const KLINE_LOW: u32 = 6;
 const KLINE_VOLUME: u32 = 7;
 
 /// The connections for `symbols`; `None` when MEXC has no interval of `base`.
-fn sessions(symbols: &[String], base: Timeframe) -> Option<Vec<Session>> {
+fn sessions(symbols: &[VenueSymbol], base: Timeframe) -> Option<Vec<Session>> {
     let interval = socket_interval(base)?;
     let topics: Vec<String> = symbols
         .iter()
-        .map(|symbol| {
-            format!(
-                "{KLINE_CHANNEL}{}@{interval}",
-                VenueSymbol::new(DataSource::Mexc, symbol).as_str()
-            )
-        })
+        .map(|symbol| format!("{KLINE_CHANNEL}{}@{interval}", symbol.as_str()))
         .collect();
     Some(
         topics
@@ -103,7 +98,7 @@ impl CandleStream for Mexc {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[String], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
         Some(CandleSockets {
             sessions: sessions(symbols, base)?,
             parse: Arc::new(move |frame| parse_kline(frame, base)),
@@ -114,6 +109,13 @@ impl CandleStream for Mexc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn symbols(texts: &[&str]) -> Vec<VenueSymbol> {
+        texts
+            .iter()
+            .map(|text| VenueSymbol::new(DataSource::Mexc, text))
+            .collect()
+    }
     use crate::service::net::protobuf::encode::{nested, text, varint};
 
     /// A kline push as MEXC sends it (captured from the live socket, one minute of BTCUSDT).
@@ -137,8 +139,9 @@ mod tests {
 
     #[test]
     fn markets_are_spread_over_connections_of_thirty_topics_one_request_each() {
-        let symbols: Vec<String> = (0..65).map(|index| format!("COIN{index}USDT")).collect();
-        let connections = sessions(&symbols, Timeframe::MINUTE_1).unwrap();
+        let coins: Vec<String> = (0..65).map(|index| format!("COIN{index}USDT")).collect();
+        let coins: Vec<&str> = coins.iter().map(String::as_str).collect();
+        let connections = sessions(&symbols(&coins), Timeframe::MINUTE_1).unwrap();
         let counts: Vec<usize> = connections
             .iter()
             .map(|session| session.subscribe.len())
@@ -156,20 +159,23 @@ mod tests {
     }
 
     fn sessions_for(symbol: &str, base: Timeframe) -> String {
-        sessions(&[symbol.to_owned()], base).unwrap()[0].subscribe[0].clone()
+        sessions(&symbols(&[symbol]), base).unwrap()[0].subscribe[0].clone()
     }
 
     #[test]
     fn a_length_mexc_has_no_topic_for_has_no_connection() {
         for text in ["3m", "2h", "6h", "12h", "3M"] {
             let timeframe = Timeframe::parse(text).unwrap();
-            assert!(sessions(&["BTCUSDT".into()], timeframe).is_none(), "{text}");
+            assert!(
+                sessions(&symbols(&["BTCUSDT"]), timeframe).is_none(),
+                "{text}"
+            );
         }
     }
 
     #[test]
     fn a_ping_is_answered_by_a_pong_that_a_subscription_answer_is_not() {
-        let session = &sessions(&["BTCUSDT".into()], Timeframe::MINUTE_1).unwrap()[0];
+        let session = &sessions(&symbols(&["BTCUSDT"]), Timeframe::MINUTE_1).unwrap()[0];
         let Keepalive::Text { ping, pong } = session.keepalive else {
             panic!("a text keepalive");
         };

@@ -115,7 +115,10 @@ mod tests {
         });
         let listing = Listing::from(DataSource::Oanda);
         let outcome = provider
-            .quotes(listing, &[QuoteRequest::plain("EUR_USD")])
+            .quotes(
+                listing,
+                &[QuoteRequest::plain(DataSource::Oanda, "EUR_USD")],
+            )
             .expect("priced");
         assert_eq!(outcome.quotes["EUR_USD"].price, 1.0851);
         let submitted = jobs.lock().unwrap().len();
@@ -132,7 +135,10 @@ mod tests {
         let listing = Listing::from(DataSource::Oanda);
         let round = || {
             provider
-                .quotes(listing, &[QuoteRequest::plain("EUR_USD")])
+                .quotes(
+                    listing,
+                    &[QuoteRequest::plain(DataSource::Oanda, "EUR_USD")],
+                )
                 .expect("priced")
         };
 

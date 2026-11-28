@@ -62,8 +62,8 @@ fn parse(
     Ok(requests
         .iter()
         .filter_map(|request| {
-            let quote = tickers.get(&request.symbol.to_uppercase())?;
-            Some((request.symbol.clone(), *quote))
+            let quote = tickers.get(request.symbol.as_str())?;
+            Some((request.symbol.as_str().to_owned(), *quote))
         })
         .collect())
 }
@@ -87,11 +87,11 @@ mod tests {
         let quotes = parse(
             body,
             &[
-                QuoteRequest::plain("BTCUSDT"),
-                QuoteRequest::plain("ETHBTC"),
-                QuoteRequest::plain("DEADUSDT"),
-                QuoteRequest::plain("NEWUSDT"),
-                QuoteRequest::plain("MISSINGUSDT"),
+                QuoteRequest::plain(crate::model::DataSource::Mexc, "BTCUSDT"),
+                QuoteRequest::plain(crate::model::DataSource::Mexc, "ETHBTC"),
+                QuoteRequest::plain(crate::model::DataSource::Mexc, "DEADUSDT"),
+                QuoteRequest::plain(crate::model::DataSource::Mexc, "NEWUSDT"),
+                QuoteRequest::plain(crate::model::DataSource::Mexc, "MISSINGUSDT"),
             ],
         )
         .unwrap();
@@ -141,7 +141,13 @@ mod tests {
 
     fn fetch(rig: &Rig) -> Result<Outcome, ProviderError> {
         Mexc::new(&rig.context())
-            .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTCUSDT")])
+            .fetch_quotes(
+                Market::Spot,
+                &[QuoteRequest::plain(
+                    crate::model::DataSource::Mexc,
+                    "BTCUSDT",
+                )],
+            )
             .map(|fetched| fetched.outcome)
     }
 
