@@ -193,35 +193,27 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
 }
 
 #[test]
-fn an_exchange_with_public_sockets_is_a_venue_with_all_three() {
-    let flows = |venue: &dyn Venue| {
-        (
-            venue.depth().is_some(),
-            venue.liquidations().is_some(),
-            venue.taker_flow().is_some(),
-        )
-    };
+fn an_exchange_is_a_venue_that_says_so_and_the_model_names_the_same_ones() {
     let venues = venues();
-    for exchange in [Exchange::Binance, Exchange::Bybit] {
-        assert_eq!(Exchange::of(exchange.source()), Some(exchange));
-        assert_eq!(flows(venues.venue(exchange.source())), (true, true, true));
+    assert_eq!(having(|venue| venue.exchange().is_some()), [Binance, Bybit]);
+    for source in DataSource::ALL {
+        let venue = venues.venue(source).exchange();
+        let Some(exchange) = Exchange::of(source) else {
+            assert!(venue.is_none(), "{source:?}");
+            continue;
+        };
+        let venue = venue.unwrap_or_else(|| panic!("{source:?} is an exchange"));
+        assert!(
+            std::ptr::addr_eq(venue, venues.exchange(exchange)),
+            "{exchange:?} is found the same way by its source and by itself"
+        );
     }
-    assert_eq!(having(|venue| venue.depth().is_some()), [Binance, Bybit]);
-    assert_eq!(
-        having(|venue| venue.liquidations().is_some()),
-        [Binance, Bybit]
-    );
-    assert_eq!(
-        having(|venue| venue.taker_flow().is_some()),
-        [Binance, Bybit]
-    );
-    assert_eq!(Exchange::of(Okx), None);
 }
 
 #[test]
 fn binance_serves_a_book_for_spot_and_for_its_perpetual() {
     let venues = venues();
-    let depth = venues.venue(Binance).depth().expect("depth");
+    let depth = venues.exchange(Exchange::Binance).depth();
     let spot = depth.book(Market::Spot);
     let perpetual = depth.book(Market::Perpetual);
     assert_ne!(

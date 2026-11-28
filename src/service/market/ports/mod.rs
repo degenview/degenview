@@ -15,8 +15,8 @@
 //! The websocket transport (`service::net::ws`: a `Session` to connect, subscribe to and read, and
 //! its `Keepalive`) is no port. A venue only describes a connection and parses its messages; the
 //! feeds that run it (`service::stream`, the quote engine, `live`) own the thread and the
-//! reconnect backoff, which a test of the venue never needs. `service::net::retry` is the same
-//! kind of plumbing: how long a socket's look-up waits to be tried again.
+//! reconnect backoff, which a test of the venue never needs, and the wait before a look-up a socket
+//! needs is tried again.
 
 pub mod cache;
 pub mod clock;

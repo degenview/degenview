@@ -24,14 +24,6 @@ impl Exchange {
         }
     }
 
-    /// The provider that serves this exchange's markets.
-    pub fn source(self) -> DataSource {
-        match self {
-            Self::Binance => DataSource::Binance,
-            Self::Bybit => DataSource::Bybit,
-        }
-    }
-
     /// The exchange behind `source`, when its public sockets are followed.
     pub fn of(source: DataSource) -> Option<Self> {
         match source {

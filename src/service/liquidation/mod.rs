@@ -13,6 +13,11 @@ pub use crate::service::stream::{Lease, Repaint};
 use crate::service::stream::{Stream, Worker};
 use crate::service::venues;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// How long a socket that could not be set up (a list of markets that did not come) waits before
+/// the next try.
+const RETRY_AFTER: Duration = Duration::from_secs(10);
 
 /// The running sockets; dropping it closes them.
 pub struct LiquidationFeed {
@@ -23,10 +28,12 @@ impl LiquidationFeed {
     /// Starts every exchange's stream, adding what they announce to `tape`.
     pub fn start(tape: Arc<Mutex<Tape>>, lease: Lease, repaint: Repaint) -> Self {
         let stream = Stream::new(lease, repaint);
-        for venue in venues().filter_map(Venue::liquidations) {
+        for exchange in venues().filter_map(Venue::exchange) {
             let tape = Arc::clone(&tape);
             stream.spawn(move |worker| {
-                let Some((session, parse)) = venue.open(worker.shutdown()) else {
+                let liquidations = exchange.liquidations();
+                let Some((session, parse)) = worker.retry(RETRY_AFTER, || liquidations.open())
+                else {
                     return;
                 };
                 follow(worker, &tape, &session, parse);

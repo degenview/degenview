@@ -6,28 +6,19 @@ use super::{Bybit, KEEPALIVE};
 use crate::model::exchange::Exchange;
 use crate::model::liquidation::{Liquidation, Side};
 use crate::service::market::venue::flows::{LiquidationParser, LiquidationStream};
-use crate::service::net::retry::until_shutdown;
 use crate::service::net::ws::Session;
 use serde_json::{Value, json};
-use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 const HOST: &str = "stream.bybit.com";
 const TICKERS: &str = "https://api.bybit.com/v5/market/tickers?category=linear";
 /// How many markets are followed: those with the most turnover in the last day.
 const MARKETS: usize = 60;
-const RETRY_AFTER: Duration = Duration::from_secs(10);
 
-/// The session over the busiest markets, once their list is known; `None` when the feed was shut
-/// down first.
-fn session(bybit: &Bybit, shutdown: &AtomicBool) -> Option<Session> {
-    let symbols = until_shutdown(shutdown, RETRY_AFTER, || {
-        bybit
-            .get(TICKERS)
-            .ok()
-            .and_then(|body| busiest_markets(&body, MARKETS))
-    })?;
-    Some(session_for(&symbols))
+/// The session over the busiest markets; `None` when their list did not come.
+fn session(bybit: &Bybit) -> Option<Session> {
+    let body = bybit.get(TICKERS).ok()?;
+    busiest_markets(&body, MARKETS).map(|symbols| session_for(&symbols))
 }
 
 fn session_for(symbols: &[String]) -> Session {
@@ -110,14 +101,20 @@ fn parse_row(row: &Value) -> Option<Liquidation> {
 }
 
 impl LiquidationStream for Bybit {
-    fn open(&self, shutdown: &AtomicBool) -> Option<(Session, LiquidationParser)> {
-        Some((session(self, shutdown)?, parse))
+    fn open(&self) -> Option<(Session, LiquidationParser)> {
+        Some((session(self)?, parse))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::ports::http::Error;
+
+    fn bybit(rig: &Rig) -> Bybit {
+        Bybit::new(&rig.context())
+    }
 
     const PUSH: &str = r#"{"topic":"allLiquidation.ROSEUSDT","type":"snapshot","ts":1739502303204,"data":[{"T":1739502302929,"s":"ROSEUSDT","S":"Sell","v":"20000","p":"0.04499"},{"T":1739502302930,"s":"ROSEUSDT","S":"Buy","v":"100","p":"0.045"}]}"#;
 
@@ -183,5 +180,42 @@ mod tests {
         assert!(busiest_markets(r#"{"retCode":10006,"result":{"list":[]}}"#, 5).is_none());
         assert!(busiest_markets(r#"{"retCode":0,"result":{"list":[]}}"#, 5).is_none());
         assert!(busiest_markets("nope", 5).is_none());
+    }
+
+    #[test]
+    fn the_socket_follows_the_markets_the_ticker_list_names() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/tickers?category=linear",
+            r#"{"retCode":0,"result":{"list":[{"symbol":"ETHUSDT","turnover24h":"5"},{"symbol":"BTCUSDT","turnover24h":"9"}]}}"#,
+        );
+        let (session, _) = bybit(&rig).open().expect("a socket");
+        assert_eq!(
+            session.subscribe.len(),
+            2,
+            "one subscribe request per market"
+        );
+        assert!(session.subscribe[0].contains("allLiquidation.BTCUSDT"));
+        assert_eq!(rig.http.urls(), [TICKERS]);
+    }
+
+    #[test]
+    fn a_list_that_does_not_come_is_one_failed_attempt_not_a_wait() {
+        let rig = Rig::new();
+        rig.http.fail("/tickers", Error::Network("down".to_owned()));
+        let started = std::time::Instant::now();
+        assert!(bybit(&rig).open().is_none());
+        assert_eq!(
+            rig.http.urls().len(),
+            1,
+            "it asks once and leaves the rest to the feed"
+        );
+        assert!(started.elapsed() < Duration::from_secs(1));
+
+        let refused = Rig::new();
+        refused
+            .http
+            .on("/tickers", r#"{"retCode":10006,"result":{"list":[]}}"#);
+        assert!(bybit(&refused).open().is_none());
     }
 }

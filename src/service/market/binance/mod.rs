@@ -21,6 +21,7 @@ use super::search_rank::normalize;
 use super::venue::Venue;
 use super::venue::candles::{CandleSource, Spans};
 use super::venue::depth::DepthSource;
+use super::venue::exchange::ExchangeVenue;
 use super::venue::flows::{LiquidationStream, TakerFlowStream};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
@@ -120,15 +121,21 @@ impl Venue for Binance {
         Some(self)
     }
 
-    fn depth(&self) -> Option<&dyn DepthSource> {
+    fn exchange(&self) -> Option<&dyn ExchangeVenue> {
         Some(self)
     }
+}
 
-    fn liquidations(&self) -> Option<&dyn LiquidationStream> {
-        Some(self)
+impl ExchangeVenue for Binance {
+    fn depth(&self) -> &dyn DepthSource {
+        self
     }
 
-    fn taker_flow(&self) -> Option<&dyn TakerFlowStream> {
-        Some(self)
+    fn liquidations(&self) -> &dyn LiquidationStream {
+        self
+    }
+
+    fn taker_flow(&self) -> &dyn TakerFlowStream {
+        self
     }
 }

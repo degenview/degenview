@@ -8,7 +8,6 @@
 //! Dropping the stream closes them at once.
 
 use crate::clock::now_ms;
-use crate::service::net::retry::until_shutdown;
 use crate::service::net::ws::{Frame, Session};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
@@ -75,11 +74,6 @@ impl Worker {
     /// size), which fail when the network does.
     pub fn retry<T>(&self, every: Duration, attempt: impl FnMut() -> Option<T>) -> Option<T> {
         until_shutdown(&self.shutdown, every, attempt)
-    }
-
-    /// Set once the stream is shut down: what a look-up outside the worker waits on.
-    pub fn shutdown(&self) -> &AtomicBool {
-        &self.shutdown
     }
 
     /// A worker on no stream, shut down already or not, for tests of what runs on one.
@@ -160,6 +154,42 @@ impl Stream {
     }
 }
 
+/// How often a wait looks at the shutdown flag.
+const WAIT_SLICE: Duration = Duration::from_millis(250);
+
+/// Waits `span` in slices; `false` when `shutdown` was set meanwhile.
+fn sleep_unless_stopped(shutdown: &AtomicBool, span: Duration) -> bool {
+    let mut waited = Duration::ZERO;
+    while waited < span {
+        if shutdown.load(Ordering::Acquire) {
+            return false;
+        }
+        std::thread::sleep(WAIT_SLICE);
+        waited += WAIT_SLICE;
+    }
+    !shutdown.load(Ordering::Acquire)
+}
+
+/// Calls `attempt` until it answers, waiting `every` between tries; `None` when `shutdown` came
+/// first.
+fn until_shutdown<T>(
+    shutdown: &AtomicBool,
+    every: Duration,
+    mut attempt: impl FnMut() -> Option<T>,
+) -> Option<T> {
+    loop {
+        if shutdown.load(Ordering::Acquire) {
+            return None;
+        }
+        if let Some(answer) = attempt() {
+            return Some(answer);
+        }
+        if !sleep_unless_stopped(shutdown, every) {
+            return None;
+        }
+    }
+}
+
 impl Drop for Stream {
     fn drop(&mut self) {
         self.worker.shutdown.store(true, Ordering::Release);
@@ -172,6 +202,45 @@ mod tests {
 
     fn stream(lease: &Lease, repaint: Repaint) -> Stream {
         Stream::new(lease.clone(), repaint)
+    }
+
+    #[test]
+    fn a_wait_ends_early_when_the_stream_is_stopped() {
+        let stopped = AtomicBool::new(true);
+        assert!(!sleep_unless_stopped(&stopped, Duration::from_secs(60)));
+        let running = AtomicBool::new(false);
+        assert!(sleep_unless_stopped(&running, Duration::from_millis(10)));
+    }
+
+    #[test]
+    fn a_lookup_is_tried_again_until_it_answers() {
+        let worker = Worker::detached(false);
+        let mut calls = 0;
+        let answer = worker.retry(Duration::from_millis(10), || {
+            calls += 1;
+            (calls == 3).then_some("done")
+        });
+        assert_eq!(answer, Some("done"));
+        assert_eq!(calls, 3);
+    }
+
+    #[test]
+    fn a_lookup_gives_up_when_the_stream_is_stopped() {
+        let stopped = Worker::detached(true);
+        let mut calls = 0;
+        let answer: Option<()> = stopped.retry(Duration::from_millis(10), || {
+            calls += 1;
+            None
+        });
+        assert_eq!(answer, None);
+        assert_eq!(calls, 0);
+
+        let running = Worker::detached(false);
+        let answer: Option<()> = running.retry(Duration::from_millis(10), || {
+            running.shutdown.store(true, Ordering::Release);
+            None
+        });
+        assert_eq!(answer, None, "stopped while it waited");
     }
 
     #[test]

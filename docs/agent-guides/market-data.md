@@ -12,8 +12,8 @@
    `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
    Implement the venue's capabilities (`service::market::venue`: `CandleSource` and `SymbolSearch`
    always; `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
-   `NamedAssets` and the exchange sockets `DepthSource`, `LiquidationStream`, `TakerFlowStream` only
-   where the venue has them) on a value built with its ports: `new(&MarketContext)` keeps
+   `NamedAssets` and, for an exchange the app follows, `ExchangeVenue` (its `DepthSource`,
+   `LiquidationStream` and `TakerFlowStream` together) only where the venue has them) on a value built with its ports: `new(&MarketContext)` keeps
    the ones it uses (`Http` for every request, `Clock` for the time it plans by, `Credentials` for
    a key, `CacheStore` for a `Catalog`'s lookups; `service::market::ports`) and nothing under
    `service::market` names a global (`service::net::http`, `ureq`, `crate::clock`, `SystemTime`,
@@ -24,9 +24,10 @@
    never opens one. The same rule keeps the engines out of the venues: nothing under
    `service::market` names `service::watchlist_quotes`, `depth`, `liquidation`, `taker_flow` or `stream`
    (`layout_tests.rs`). What an engine asks of a venue (a `DepthVenue`, the types of a
-   `QuoteSource`, a `StreamTick`, the flag that says a feed was shut down) is defined with the
-   capability in `service::market::venue`, and a look-up a socket needs before it can start waits on
-   `service::net::retry::until_shutdown`. The ports have their own `http::Error`, `http::Retry` and
+   `QuoteSource`, a `StreamTick`) is defined with the capability in `service::market::venue`. A
+   capability is one attempt: a look-up a socket needs before it can start (Bybit's list of
+   markets for its liquidations) answers `None` and the feed asks again (`Worker::retry`), so a
+   venue never waits and never knows about a shutdown. The ports have their own `http::Error`, `http::Retry` and
    `cache::Cached`; import those, never the transport's. A request is
    `Request::get(url)` and, where the venue needs it, `.headers(..)`, `.retry(Retry::Never)`,
    `.max_body_bytes(..)`, `.paced(Pace::..)` (a host's own schedule) or `.statuses(..)` (what its

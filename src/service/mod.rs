@@ -26,7 +26,7 @@ pub mod work_queue;
 pub use market::error::ProviderError;
 pub use market::venue::candles::{CandleRequest, Span};
 
-use crate::model::exchange::Market;
+use crate::model::exchange::{Exchange, Market};
 use crate::model::market::asset_name::AssetNames;
 use crate::model::market::oanda::OandaCredentials;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
@@ -35,6 +35,7 @@ use market::error::ErrorKind;
 pub(crate) use market::search_rank::rank_results;
 use market::venue::Venue;
 use market::venue::candles::Spans;
+use market::venue::exchange::ExchangeVenue;
 
 /// A search hit on one provider: a display label, the provider's own id, and the
 /// source it came from.
@@ -183,6 +184,11 @@ pub(crate) fn whole_dollars(raw: &serde_json::Value) -> Option<u64> {
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {
     wiring::venues().venue(source)
+}
+
+/// The venue of `exchange`, with its order book, liquidations and trades.
+pub fn for_exchange(exchange: Exchange) -> &'static dyn ExchangeVenue {
+    wiring::venues().exchange(exchange)
 }
 
 /// Every venue, in the order the pickers list them.

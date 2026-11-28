@@ -16,7 +16,9 @@ use super::okx::Okx;
 use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
 use super::venue::Venue;
+use super::venue::exchange::ExchangeVenue;
 use crate::model::DataSource;
+use crate::model::exchange::Exchange;
 
 pub struct Venues {
     pub alpaca: Alpaca,
@@ -60,6 +62,14 @@ impl Venues {
     /// Every venue, in the order the pickers list them.
     pub fn all(&self) -> impl Iterator<Item = &dyn Venue> {
         DataSource::ALL.into_iter().map(|id| self.venue(id))
+    }
+
+    /// The venue of an exchange the app follows, which has all of what that takes.
+    pub fn exchange(&self, exchange: Exchange) -> &dyn ExchangeVenue {
+        match exchange {
+            Exchange::Binance => &self.binance,
+            Exchange::Bybit => &self.bybit,
+        }
     }
 
     /// The venue behind `id`: the one place that maps an id to its venue.

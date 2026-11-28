@@ -15,7 +15,7 @@ use crate::clock::now_ms;
 use crate::lock::lock;
 use crate::model::depth::{BookEvent, DepthMarket, DepthRecord, Event, Price, SyncOutcome};
 use crate::model::exchange::ExchangeMarket;
-use crate::service::for_source;
+use crate::service::for_exchange;
 use crate::service::market::venue::depth::{DepthError, DepthVenue};
 use crate::service::net::ws::Session;
 use crate::service::stream::{Stream, Worker};
@@ -27,12 +27,9 @@ const RETRY_AFTER: Duration = Duration::from_secs(10);
 /// How long a book snapshot that failed waits: the book is empty until it comes.
 const SNAPSHOT_RETRY_AFTER: Duration = Duration::from_secs(2);
 
-/// The venue of one exchange's market. An exchange is one because it serves a book.
+/// The venue of one exchange's market.
 fn for_venue(venue: ExchangeMarket) -> Box<dyn DepthVenue> {
-    for_source(venue.exchange.source())
-        .depth()
-        .expect("an exchange serves its order book")
-        .book(venue.market)
+    for_exchange(venue.exchange).depth().book(venue.market)
 }
 
 /// An empty record of `market`, judging its exchange's book updates by that exchange's rules.

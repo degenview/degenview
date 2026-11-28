@@ -6,7 +6,7 @@ use crate::clock::now_ms;
 use crate::lock::lock;
 use crate::model::exchange::ExchangeMarket;
 use crate::model::taker_flow::{Flow, Trade};
-use crate::service::for_source;
+use crate::service::for_exchange;
 use crate::service::market::venue::flows::TradeParser;
 use crate::service::net::ws::Session;
 pub use crate::service::stream::{Lease, Repaint};
@@ -24,9 +24,7 @@ impl TakerFlowFeed {
     pub fn start(asset: &str, flow: Arc<Mutex<Flow>>, lease: Lease, repaint: Repaint) -> Self {
         let stream = Stream::new(lease, repaint);
         for venue in ExchangeMarket::ALL {
-            let Some(trades) = for_source(venue.exchange.source()).taker_flow() else {
-                continue;
-            };
+            let trades = for_exchange(venue.exchange).taker_flow();
             let flow = Arc::clone(&flow);
             let asset = asset.to_owned();
             stream.spawn(move |worker| {

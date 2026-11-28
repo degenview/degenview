@@ -11,6 +11,7 @@
 
 pub mod candles;
 pub mod depth;
+pub mod exchange;
 pub mod flows;
 pub mod info;
 pub(in crate::service) mod prediction;
@@ -23,8 +24,7 @@ pub(in crate::service) mod ticker;
 mod tests;
 
 use candles::CandleSource;
-use depth::DepthSource;
-use flows::{LiquidationStream, TakerFlowStream};
+use exchange::ExchangeVenue;
 use info::VenueInfo;
 use quotes::{PoolChains, QuoteSource};
 use search::{NamedAssets, SymbolSearch, Trending};
@@ -67,18 +67,9 @@ pub trait Venue: Send + Sync {
         None
     }
 
-    /// The order book of its markets.
-    fn depth(&self) -> Option<&dyn DepthSource> {
-        None
-    }
-
-    /// Its forced liquidations.
-    fn liquidations(&self) -> Option<&dyn LiquidationStream> {
-        None
-    }
-
-    /// Its trades, to add up into an asset's taker flow.
-    fn taker_flow(&self) -> Option<&dyn TakerFlowStream> {
+    /// Its public sockets beyond candles and prices, when it is one of the exchanges the app
+    /// follows: order book, liquidations and trades together.
+    fn exchange(&self) -> Option<&dyn ExchangeVenue> {
         None
     }
 }
