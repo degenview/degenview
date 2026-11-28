@@ -14,8 +14,7 @@ use crate::service::market::venue::ticker::{
 };
 use crate::service::market::{alpaca, oanda};
 use crate::service::market::{
-    alpaca::Alpaca, coingecko::CoinGecko, dexscreener::DexScreener, kalshi::Kalshi,
-    polymarket::Polymarket,
+    alpaca::Alpaca, dexscreener::DexScreener, kalshi::Kalshi, polymarket::Polymarket,
 };
 use crate::service::{ProviderError, for_source};
 use serde_json::Value;
@@ -73,16 +72,6 @@ const DEFAULT_BATCH: usize = 100;
 const DEX_BATCH: usize = 30;
 
 // The venues' quote capability, delegating to the adapters below.
-
-impl QuoteSource for CoinGecko {
-    fn batch_size(&self, _: Market) -> usize {
-        250
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        coingecko(requests).map(Outcome::from_quotes)
-    }
-}
 
 impl QuoteSource for DexScreener {
     fn batch_size(&self, _: Market) -> usize {
@@ -176,23 +165,6 @@ pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Sta
         DataSource::Oanda => oanda::MARKET_STATUSES,
         _ => &[],
     }
-}
-
-fn coingecko(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let ids = requests
-        .iter()
-        .map(|request| request.symbol.to_lowercase())
-        .collect::<Vec<_>>()
-        .join(",");
-    // One `/coins/markets` call prices every coin id, costing the limiter a single slot.
-    super::super::net::rate_limit::coingecko().wait_for_slot();
-    let url = format!(
-        "{}/coins/markets?vs_currency=usd&ids={ids}\
-         &sparkline=false&price_change_percentage=24h&per_page={}",
-        crate::service::market::coingecko::BASE_URL,
-        requests.len().min(250)
-    );
-    parse_coingecko_markets(&get(DataSource::CoinGecko, &url, &[])?, requests)
 }
 
 fn dexscreener(requests: &[QuoteRequest]) -> Outcome {
@@ -522,37 +494,6 @@ fn prediction(source: DataSource, requests: &[QuoteRequest]) -> Outcome {
 
 // MARK: Parsers
 
-pub fn parse_coingecko_markets(
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let value = json(DataSource::CoinGecko, body)?;
-    let coins: HashMap<String, &Value> = value
-        .as_array()
-        .ok_or_else(|| ProviderError::malformed(DataSource::CoinGecko, "expected a market list"))?
-        .iter()
-        .filter_map(|coin| Some((coin.get("id")?.as_str()?.to_lowercase(), coin)))
-        .collect();
-    let mut quotes = HashMap::new();
-    for request in requests {
-        let Some(coin) = coins.get(&request.symbol.to_lowercase()) else {
-            continue;
-        };
-        let Some(price) = number(coin.get("current_price")).filter(|price| *price > 0.0) else {
-            continue;
-        };
-        let mut quote = from_change_percent(price, number(coin.get("price_change_percentage_24h")));
-        quote.volume_24h = number(coin.get("total_volume"));
-        quote.volume_kind = quote.volume_24h.map(|_| VolumeKind::QuoteCurrency);
-        quote.timestamp_ms = coin
-            .get("last_updated")
-            .and_then(Value::as_str)
-            .and_then(crate::format::parse_iso8601);
-        quotes.insert(request.symbol.clone(), quote);
-    }
-    Ok(quotes)
-}
-
 /// `{"pairs":[{"pairAddress","priceUsd","priceChange":{"h24"},"volume":{"h24"}}]}`.
 pub fn parse_dex_pairs(body: &str, requests: &[&QuoteRequest]) -> HashMap<String, SourceQuote> {
     let Ok(value) = serde_json::from_str::<Value>(body) else {
@@ -703,8 +644,6 @@ mod tests {
             (DataSource::Alpaca, 401),
             (DataSource::Alpaca, 403),
             (DataSource::Alpaca, 404),
-            (DataSource::CoinGecko, 400),
-            (DataSource::CoinGecko, 404),
             (DataSource::DexScreener, 404),
         ] {
             assert_eq!(
@@ -718,24 +657,6 @@ mod tests {
         }
         assert_eq!(kind(DataSource::Alpaca, 401), ErrorKind::Unauthorized);
         assert_eq!(kind(DataSource::Oanda, 403), ErrorKind::Unauthorized);
-    }
-
-    #[test]
-    fn coingecko_derives_the_previous_price_from_the_percent_change() {
-        let body = r#"[
-            {"id":"bitcoin","current_price":110,"price_change_percentage_24h":10,"total_volume":5000,"last_updated":"2024-01-15T15:00:00.123Z"},
-            {"id":"dead","current_price":null}
-        ]"#;
-        let quotes = parse_coingecko_markets(
-            body,
-            &[request("Bitcoin"), request("dead"), request("absent")],
-        )
-        .unwrap();
-        assert_eq!(quotes.len(), 1);
-        let btc = &quotes["Bitcoin"];
-        assert!((btc.previous_day_price.unwrap() - 100.0).abs() < 1e-9);
-        assert_eq!(btc.volume_kind, Some(VolumeKind::QuoteCurrency));
-        assert_eq!(btc.timestamp_ms, Some(1_705_330_800_123));
     }
 
     #[test]
