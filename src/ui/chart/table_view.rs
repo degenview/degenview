@@ -464,6 +464,7 @@ mod tests {
             ohlc: true,
             volume: true,
             seconds: false,
+            timeframe: None,
             bars: vec![Kline {
                 open_time: 0,
                 close_time: 1,

@@ -136,70 +136,68 @@ mod platform {
 
 #[cfg(windows)]
 mod platform {
-    #[repr(C)]
-    struct Systemtime {
-        w_year: u16,
-        w_month: u16,
-        w_day_of_week: u16,
-        w_day: u16,
-        w_hour: u16,
-        w_minute: u16,
-        w_second: u16,
-        w_milliseconds: u16,
-    }
-
-    unsafe extern "system" {
-        fn FileTimeToSystemTime(lp_file_time: *const u64, lp_system_time: *mut Systemtime) -> i32;
-        fn SystemTimeToTzSpecificLocalTime(
-            lp_time_zone_information: *const std::ffi::c_void,
-            lp_universal_time: *const Systemtime,
-            lp_local_time: *mut Systemtime,
-        ) -> i32;
-        fn SystemTimeToFileTime(lp_system_time: *const Systemtime, lp_file_time: *mut u64) -> i32;
-    }
+    use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows_sys::Win32::System::Time::{
+        DYNAMIC_TIME_ZONE_INFORMATION, FileTimeToSystemTime, GetDynamicTimeZoneInformation,
+        SystemTimeToFileTime, SystemTimeToTzSpecificLocalTimeEx, TIME_ZONE_ID_INVALID,
+    };
 
     pub fn offset(epoch_secs: i64) -> i64 {
         // Windows FILETIME is intervals of 100ns since 1601-01-01 UTC.
         // Difference between 1601 and 1970 is 11,644,473,600 seconds.
         let ft_100ns =
             (epoch_secs.saturating_add(11_644_473_600)).saturating_mul(10_000_000) as u64;
-        let mut utc_st = Systemtime {
-            w_year: 0,
-            w_month: 0,
-            w_day_of_week: 0,
-            w_day: 0,
-            w_hour: 0,
-            w_minute: 0,
-            w_second: 0,
-            w_milliseconds: 0,
+        let ft = FILETIME {
+            dwLowDateTime: ft_100ns as u32,
+            dwHighDateTime: (ft_100ns >> 32) as u32,
         };
-        let mut local_st = Systemtime {
-            w_year: 0,
-            w_month: 0,
-            w_day_of_week: 0,
-            w_day: 0,
-            w_hour: 0,
-            w_minute: 0,
-            w_second: 0,
-            w_milliseconds: 0,
+        let mut utc_st = SYSTEMTIME {
+            wYear: 0,
+            wMonth: 0,
+            wDayOfWeek: 0,
+            wDay: 0,
+            wHour: 0,
+            wMinute: 0,
+            wSecond: 0,
+            wMilliseconds: 0,
         };
+        let mut local_st = SYSTEMTIME {
+            wYear: 0,
+            wMonth: 0,
+            wDayOfWeek: 0,
+            wDay: 0,
+            wHour: 0,
+            wMinute: 0,
+            wSecond: 0,
+            wMilliseconds: 0,
+        };
+        let mut dynamic_tzi = DYNAMIC_TIME_ZONE_INFORMATION::default();
+
         unsafe {
-            if FileTimeToSystemTime(&raw const ft_100ns, &raw mut utc_st) == 0 {
+            if FileTimeToSystemTime(&raw const ft, &raw mut utc_st) == 0 {
                 return 0;
             }
-            if SystemTimeToTzSpecificLocalTime(
-                std::ptr::null(),
+            if GetDynamicTimeZoneInformation(&raw mut dynamic_tzi) == TIME_ZONE_ID_INVALID {
+                return 0;
+            }
+            if SystemTimeToTzSpecificLocalTimeEx(
+                &raw const dynamic_tzi,
                 &raw const utc_st,
                 &raw mut local_st,
             ) == 0
             {
                 return 0;
             }
-            let mut local_ft: u64 = 0;
+            let mut local_ft = FILETIME {
+                dwLowDateTime: 0,
+                dwHighDateTime: 0,
+            };
             if SystemTimeToFileTime(&raw const local_st, &raw mut local_ft) == 0 {
                 return 0;
             }
-            let diff_100ns = (local_ft as i64).saturating_sub(ft_100ns as i64);
+            let local_ft_100ns =
+                ((local_ft.dwHighDateTime as u64) << 32) | (local_ft.dwLowDateTime as u64);
+            let diff_100ns = (local_ft_100ns as i64).saturating_sub(ft_100ns as i64);
             super::clamp_offset(diff_100ns / 10_000_000)
         }
     }

@@ -340,4 +340,23 @@ mod tests {
         );
         assert_eq!(ChartTimezone::Tokyo.offset_at(summer_ms), Some(9 * 3_600));
     }
+
+    #[test]
+    fn sao_paulo_historical_daylight_saving() {
+        // In 2018, Brazil observed DST in summer: 14:00 UTC on January 10, 2018 was 12:00 local (UTC-2).
+        // 1_515_592_800_000 is 2018-01-10T14:00:00Z.
+        let jan_10_2018_14_00_utc_ms = 1_515_592_800_000;
+        assert_eq!(
+            ChartTimezone::SaoPaulo.offset_at(jan_10_2018_14_00_utc_ms),
+            Some(-2 * 3_600)
+        );
+
+        // After DST abolition in 2019, São Paulo is permanently UTC-3 year-round.
+        // 1_768_053_600_000 is 2026-01-10T14:00:00Z.
+        let jan_10_2026_14_00_utc_ms = 1_768_053_600_000;
+        assert_eq!(
+            ChartTimezone::SaoPaulo.offset_at(jan_10_2026_14_00_utc_ms),
+            Some(-3 * 3_600)
+        );
+    }
 }
