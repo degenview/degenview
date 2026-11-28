@@ -15,6 +15,8 @@ use crate::lock::lock;
 pub use book::WatchlistQuoteBook;
 pub use engine::Config;
 pub use provider::QuoteProvider;
+#[cfg(test)]
+pub use provider::Supply;
 
 use crate::clock::now_ms;
 use crate::model::alert::AlertProviderHealth;
@@ -62,7 +64,11 @@ impl WatchlistQuoteCoordinator {
         provider: Arc<dyn QuoteProvider>,
         config: Config,
     ) -> Self {
-        let engine = Arc::new(Mutex::new(Engine::new(book.clone(), config)));
+        let engine = Arc::new(Mutex::new(Engine::new(
+            book.clone(),
+            config,
+            provider.as_ref(),
+        )));
         let shutdown = Arc::new(AtomicBool::new(false));
         {
             let (engine, book, shutdown) =

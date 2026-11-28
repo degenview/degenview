@@ -2,12 +2,44 @@
 //! substitute a recorder for the live provider, or run the real venues on fake ports.
 
 use crate::model::{DataSource, Listing};
+use crate::service::market::venue::Venue;
 use crate::service::market::venue::quotes::{Background, Outcome, QuoteRequest};
 use crate::service::market::venues::Venues;
 use crate::service::{ProviderError, wiring, work_queue};
 
+/// How a source's prices reach the engine.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Supply {
+    /// A source with no prices to give (a portfolio card, an index chart).
+    None,
+    /// A ticker socket carries them, and one request a round fills in what it has not answered.
+    Streamed,
+    /// Its markets are pools on many networks: a price is asked for by network.
+    Pools,
+    /// One batched request a round.
+    Polled,
+}
+
+impl Supply {
+    /// How `venue`'s prices are had, by what the venue can do.
+    pub fn of(venue: &dyn Venue) -> Self {
+        if venue.quotes().is_none() {
+            Self::None
+        } else if venue.quote_stream().is_some() {
+            Self::Streamed
+        } else if venue.pool_chains().is_some() {
+            Self::Pools
+        } else {
+            Self::Polled
+        }
+    }
+}
+
 /// What the engine asks for prices of: a source's markets in one round, answered by `Outcome`.
 pub trait QuoteProvider: Send + Sync {
+    /// How the prices of `source` are had.
+    fn supply(&self, source: DataSource) -> Supply;
+
     /// `requests` are all of `listing`'s markets.
     fn quotes(&self, listing: Listing, requests: &[QuoteRequest])
     -> Result<Outcome, ProviderError>;
@@ -49,6 +81,10 @@ impl<'a> LiveProvider<'a> {
 }
 
 impl QuoteProvider for LiveProvider<'_> {
+    fn supply(&self, source: DataSource) -> Supply {
+        Supply::of(self.venues.venue(source))
+    }
+
     fn quotes(
         &self,
         listing: Listing,

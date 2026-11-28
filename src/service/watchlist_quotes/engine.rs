@@ -9,7 +9,7 @@
 //! by splitting the batch and then left out for ten minutes.
 
 use super::book::WatchlistQuoteBook;
-use super::provider::QuoteProvider;
+use super::provider::{QuoteProvider, Supply};
 use crate::i18n::tr;
 use crate::lock::lock;
 use crate::model::alert::AlertProviderHealth;
@@ -18,11 +18,11 @@ use crate::model::watchlist::quote::{
     Freshness, SourceQuote, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
 };
 use crate::model::{DataSource, InstrumentId, Listing, VenueSymbol};
+use crate::service::ProviderError;
 use crate::service::market::error::{ErrorKind, Scope};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::market::venue::streams::StreamTick;
 use crate::service::provider_message::quote_message;
-use crate::service::{ProviderError, for_source};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 
@@ -110,12 +110,6 @@ pub struct Planned {
     pub requests: Vec<(String, QuoteRequest)>,
 }
 
-/// A market the shared socket of its source carries, and the watchlist entry whose price it is.
-struct Streamed {
-    symbol: VenueSymbol,
-    key: String,
-}
-
 pub struct Engine {
     book: WatchlistQuoteBook,
     config: Config,
@@ -128,8 +122,9 @@ pub struct Engine {
     rejected: HashMap<String, i64>,
     chains: HashMap<String, String>,
     unresolved_chains: HashSet<String>,
-    /// Per streamed source: product id -> the market and the instrument key it prices.
-    stream_products: HashMap<DataSource, HashMap<String, Streamed>>,
+    /// Per streamed source: the markets its shared socket carries, each with the instrument key
+    /// whose price it is.
+    stream_products: HashMap<DataSource, HashMap<VenueSymbol, String>>,
     /// When each streamed market was first asked for, by instrument key.
     stream_subscribed_at: HashMap<String, i64>,
     /// The price a day ago the last tick of each streamed market gave, and when: instrument key ->
@@ -138,10 +133,12 @@ pub struct Engine {
     /// When each remembered market stopped being asked for (see `Config::idle_grace_ms`).
     idle_since: HashMap<String, i64>,
     last_prune_ms: i64,
+    /// How the provider the engine runs on gets each source's prices.
+    supplies: HashMap<DataSource, Supply>,
 }
 
 impl Engine {
-    pub fn new(book: WatchlistQuoteBook, config: Config) -> Self {
+    pub fn new(book: WatchlistQuoteBook, config: Config, provider: &dyn QuoteProvider) -> Self {
         Self {
             book,
             config,
@@ -157,7 +154,15 @@ impl Engine {
             stream_references: HashMap::new(),
             idle_since: HashMap::new(),
             last_prune_ms: i64::MIN / 2,
+            supplies: DataSource::ALL
+                .into_iter()
+                .map(|source| (source, provider.supply(source)))
+                .collect(),
         }
+    }
+
+    fn supply(&self, source: DataSource) -> Supply {
+        self.supplies[&source]
     }
 
     pub fn poll_interval_ms(&self) -> i64 {
@@ -317,12 +322,7 @@ impl Engine {
         let mut products: Vec<VenueSymbol> = self
             .stream_products
             .get(&source)
-            .map(|products| {
-                products
-                    .values()
-                    .map(|streamed| streamed.symbol.clone())
-                    .collect()
-            })
+            .map(|products| products.keys().cloned().collect())
             .unwrap_or_default();
         products.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         products
@@ -336,7 +336,7 @@ impl Engine {
             return;
         }
         for (key, instrument) in &wanted {
-            if has_no_quotes(instrument.source) && !self.known.contains_key(key) {
+            if self.supply(instrument.source) == Supply::None && !self.known.contains_key(key) {
                 self.publish(
                     key,
                     WatchlistQuote::unsupported(Some(
@@ -415,17 +415,13 @@ impl Engine {
     }
 
     fn sync_streams(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
-        let mut streams: HashMap<DataSource, HashMap<String, Streamed>> = HashMap::new();
+        let mut streams: HashMap<DataSource, HashMap<VenueSymbol, String>> = HashMap::new();
         for (key, instrument) in wanted {
-            if streams_quotes(instrument.source) {
-                let symbol = instrument.venue_symbol();
-                streams.entry(instrument.source).or_default().insert(
-                    symbol.as_str().to_owned(),
-                    Streamed {
-                        symbol,
-                        key: key.clone(),
-                    },
-                );
+            if self.supply(instrument.source) == Supply::Streamed {
+                streams
+                    .entry(instrument.source)
+                    .or_default()
+                    .insert(instrument.venue_symbol(), key.clone());
                 self.stream_subscribed_at.entry(key.clone()).or_insert(now);
             }
         }
@@ -439,7 +435,7 @@ impl Engine {
         self.wanted()
             .into_iter()
             .filter(|(key, instrument)| {
-                has_pools(instrument.source)
+                self.supply(instrument.source) == Supply::Pools
                     && !self.chains.contains_key(key)
                     && !self.unresolved_chains.contains(key)
             })
@@ -474,9 +470,9 @@ impl Engine {
         if self.rejected.get(key).is_some_and(|until| *until > now) {
             return false;
         }
-        match instrument.source {
-            source if has_no_quotes(source) => false,
-            source if streams_quotes(source) => {
+        match self.supply(instrument.source) {
+            Supply::None => false,
+            Supply::Streamed => {
                 // The socket supplies prices; REST fills a product it has not answered, and
                 // refreshes one it has gone quiet on, so a thin market's price never ages.
                 if let Some(last) = self.received.get(key) {
@@ -486,8 +482,8 @@ impl Engine {
                     .get(key)
                     .is_some_and(|since| now - since >= self.config.stream_fallback_delay_ms)
             }
-            source if has_pools(source) => self.chains.contains_key(key),
-            _ => true,
+            Supply::Pools => self.chains.contains_key(key),
+            Supply::Polled => true,
         }
     }
 
@@ -637,7 +633,7 @@ impl Engine {
         quote: SourceQuote,
         now: i64,
     ) -> SourceQuote {
-        if quote.previous_day_price.is_some() || !streams_quotes(source) {
+        if quote.previous_day_price.is_some() || self.supply(source) != Supply::Streamed {
             return quote;
         }
         let reference = self
@@ -708,12 +704,9 @@ impl Engine {
         let mut latest: HashMap<String, WatchlistQuote> = HashMap::new();
         let mut heard: HashSet<DataSource> = HashSet::new();
         for tick in ticks {
-            let Some(key) = self
-                .stream_products
-                .get(&tick.source)
-                .and_then(|products| products.get(&tick.product_id.to_uppercase()))
-                .map(|streamed| &streamed.key)
-            else {
+            let Some(key) = self.stream_products.get(&tick.source).and_then(|products| {
+                products.get(&VenueSymbol::new(tick.source, &tick.product_id))
+            }) else {
                 continue;
             };
             if let Some(reference) = tick.quote.previous_day_price {
@@ -756,21 +749,6 @@ fn source_order(source: DataSource) -> u8 {
         .iter()
         .position(|candidate| *candidate == source)
         .unwrap_or(usize::MAX) as u8
-}
-
-/// Whether watchlist prices of `source` come from a ticker socket, REST filling in.
-fn streams_quotes(source: DataSource) -> bool {
-    for_source(source).quote_stream().is_some()
-}
-
-/// Whether the markets of `source` are pools on many networks, which a price is asked for by.
-fn has_pools(source: DataSource) -> bool {
-    for_source(source).pool_chains().is_some()
-}
-
-/// Whether `source` has no prices to give.
-fn has_no_quotes(source: DataSource) -> bool {
-    for_source(source).quotes().is_none()
 }
 
 // MARK: Fetching
@@ -944,9 +922,10 @@ mod tests {
     use crate::service::market::venues::Venues;
     use std::sync::Arc;
 
-    /// Answers from a table and records every call.
-    #[derive(Default)]
+    /// Answers from a table and records every call. What a source can do, and how many markets
+    /// its calls carry, are those of the real venues built on fake ports.
     struct FakeProvider {
+        venues: Venues,
         prices: Mutex<HashMap<String, f64>>,
         reject: Mutex<HashSet<String>>,
         failure: Mutex<Option<ProviderError>>,
@@ -965,6 +944,22 @@ mod tests {
     }
 
     impl FakeProvider {
+        fn new() -> Self {
+            Self {
+                venues: Venues::new(&Rig::new().context()),
+                prices: Mutex::default(),
+                reject: Mutex::default(),
+                failure: Mutex::default(),
+                page_fails: Mutex::default(),
+                reject_all: Mutex::default(),
+                limit_after: Mutex::default(),
+                calls: Mutex::default(),
+                chains: Mutex::default(),
+                without_reference: Mutex::default(),
+                batch: Mutex::default(),
+            }
+        }
+
         fn price(&self, symbol: &str, price: f64) {
             self.prices.lock().unwrap().insert(symbol.to_owned(), price);
         }
@@ -974,6 +969,10 @@ mod tests {
     }
 
     impl QuoteProvider for FakeProvider {
+        fn supply(&self, source: DataSource) -> Supply {
+            Supply::of(self.venues.venue(source))
+        }
+
         fn quotes(
             &self,
             listing: Listing,
@@ -1039,7 +1038,8 @@ mod tests {
 
         fn batch_size(&self, listing: Listing) -> usize {
             self.batch.lock().unwrap().unwrap_or_else(|| {
-                for_source(listing.source)
+                self.venues
+                    .venue(listing.source)
                     .quotes()
                     .map_or(0, |venue| venue.batch_size(listing.market))
             })
@@ -1068,8 +1068,13 @@ mod tests {
 
     fn setup() -> (Arc<Mutex<Engine>>, WatchlistQuoteBook, Arc<FakeProvider>) {
         let book = WatchlistQuoteBook::default();
-        let engine = Arc::new(Mutex::new(Engine::new(book.clone(), Config::default())));
-        (engine, book, Arc::new(FakeProvider::default()))
+        let provider = Arc::new(FakeProvider::new());
+        let engine = Arc::new(Mutex::new(Engine::new(
+            book.clone(),
+            Config::default(),
+            provider.as_ref(),
+        )));
+        (engine, book, provider)
     }
 
     fn round(engine: &Mutex<Engine>, provider: &FakeProvider, now: i64) {
@@ -1233,8 +1238,12 @@ mod tests {
             failure_backoff: (600.0, 600.0),
             ..Config::default()
         };
-        let engine = Arc::new(Mutex::new(Engine::new(book.clone(), config)));
-        let provider = Arc::new(FakeProvider::default());
+        let provider = Arc::new(FakeProvider::new());
+        let engine = Arc::new(Mutex::new(Engine::new(
+            book.clone(),
+            config,
+            provider.as_ref(),
+        )));
         provider.price("BTCUSDT", 100.0);
         provider.price("BTCUSDT.P", 101.0);
         provider
@@ -1935,6 +1944,15 @@ mod tests {
                 .stream_products(DataSource::Coinbase)
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_tick_is_matched_to_its_market_through_the_venues_grammar() {
+        let (engine, book, _provider) = setup();
+        let btc = id(DataSource::Coinbase, "BTC-USD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        lock(&engine).receive_ticks(vec![tick("btc-usd", 42.0, None)], T0);
+        assert_eq!(last(&book, &btc), Some(42.0));
     }
 
     #[test]

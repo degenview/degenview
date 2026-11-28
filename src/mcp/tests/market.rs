@@ -8,7 +8,7 @@ use crate::model::watchlist::quote::SourceQuote;
 use crate::model::{DataSource, Listing};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::watchlist_quotes::{
-    Config, QuoteProvider, WatchlistQuoteBook, WatchlistQuoteCoordinator,
+    Config, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
 use crate::service::{ProviderError, SearchResult};
 use serde_json::{Value, json};
@@ -22,6 +22,10 @@ const LISTS: &[Permission] = &[Permission::WatchlistsRead];
 struct OneMarket;
 
 impl QuoteProvider for OneMarket {
+    fn supply(&self, _source: DataSource) -> Supply {
+        Supply::Polled
+    }
+
     fn quotes(
         &self,
         _listing: Listing,
@@ -61,6 +65,10 @@ impl QuoteProvider for OneMarket {
 struct SlowProvider;
 
 impl QuoteProvider for SlowProvider {
+    fn supply(&self, _source: DataSource) -> Supply {
+        Supply::Polled
+    }
+
     fn quotes(
         &self,
         _listing: Listing,
