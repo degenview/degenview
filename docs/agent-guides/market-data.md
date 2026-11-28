@@ -67,9 +67,14 @@
    quote requests use the same tables and envelope readers (its `quotes` file picks the table of
    each, as Binance does for a futures ticker asked for by name or as a whole list), through
    `http.fetch` with `Retry::Never`, since the engine owns the backoff. A quote that wants a look-up
-   of its own after the round (Oanda's price a day ago) hands it back as `Outcome::background`, which
-   `watchlist_quotes::provider::LiveProvider` runs on the venue's lane; a venue never touches
-   `service::work_queue`. A service
+   of its own after the round (Oanda's price a day ago) hands it back beside the prices, as
+   `Fetched::background` (a `fetch_quotes` answer is a `Fetched { outcome, background }`, so the
+   engine's merging of pages never sees it), which `watchlist_quotes::provider::LiveProvider` runs on
+   the venue's lane; a venue never touches `service::work_queue`. A claim that keeps rounds from
+   stacking that job is held by the job itself (a guard released when it is dropped, run or not).
+   The engine asks its `QuoteProvider` for a page's size (`batch_size`) and for a pool's network by
+   source (`resolve_chain`), so a test gives it a provider of its own or the real venues on a `Rig`
+   (`LiveProvider::over`). A service
    that answers in a venue's place (GeckoTerminal draws DEXScreener pools' candles) is named by
    `ProviderError::through`, so the message blames the one that failed.
 3. Implement `service::market::venue::Venue` for it: a `static INFO: VenueInfo` (its id, which of

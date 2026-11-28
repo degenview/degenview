@@ -7,8 +7,8 @@
 mod candle_stream;
 mod catalog;
 mod klines;
-pub(in crate::service) mod quotes;
-pub(in crate::service) mod wire;
+mod quotes;
+mod wire;
 
 use self::catalog::Pair;
 use super::catalog::Catalog;

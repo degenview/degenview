@@ -37,7 +37,8 @@ impl std::fmt::Debug for Background {
 
 /// What a fetch brought back: prices, the symbols the venue refused by name, and the requests that
 /// failed for a reason that is not a symbol's fault (with the symbols they carried). A batch can
-/// hold all three, so one bad page never costs the good ones.
+/// hold all three, so one bad page never costs the good ones. The engine merges these pages, which
+/// is why the work a venue leaves for later is not part of one ([`Fetched`]).
 #[derive(Debug, Default)]
 pub struct Outcome {
     /// Keyed by `QuoteRequest::symbol`; a symbol the venue did not answer is omitted.
@@ -47,8 +48,29 @@ pub struct Outcome {
     /// The refusals are the venue's own word about those symbols (a list of everything it has, or
     /// a symbol asked for by name), so they hold even when no neighbour of them was asked for.
     pub complete: bool,
-    /// What the venue wants run once the round is in; see [`Background`].
-    pub background: Vec<Background>,
+}
+
+/// One request round's answer: what the engine merges, and the work the venue wants run once the
+/// round is in. The two travel apart so that merging pages can neither drop nor duplicate the work.
+#[derive(Debug, Default)]
+pub struct Fetched {
+    pub outcome: Outcome,
+    pub background: Option<Background>,
+}
+
+impl Fetched {
+    pub fn from_quotes(quotes: HashMap<String, SourceQuote>) -> Self {
+        Outcome::from_quotes(quotes).into()
+    }
+}
+
+impl From<Outcome> for Fetched {
+    fn from(outcome: Outcome) -> Self {
+        Self {
+            outcome,
+            background: None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -84,7 +106,6 @@ impl Outcome {
         self.rejected.extend(part.rejected);
         self.failed.extend(part.failed);
         self.complete |= part.complete;
-        self.background.extend(part.background);
     }
 
     /// The failure that decides the venue's backoff: a rate limit outranks a plain failure, which
@@ -118,5 +139,5 @@ pub trait QuoteSource: Send + Sync {
         &self,
         market: Market,
         requests: &[QuoteRequest],
-    ) -> Result<Outcome, ProviderError>;
+    ) -> Result<Fetched, ProviderError>;
 }

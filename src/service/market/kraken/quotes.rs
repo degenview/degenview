@@ -8,7 +8,7 @@ use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::error::Asked;
 use crate::service::market::ports::http::{Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{DOLLAR_QUOTES, number};
 use std::collections::HashMap;
 
@@ -17,7 +17,7 @@ impl QuoteSource for Kraken {
         100
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         // One unknown pair refuses the whole call: the engine bisects for it.
         let pairs: Vec<&str> = requests
             .iter()
@@ -32,7 +32,7 @@ impl QuoteSource for Kraken {
             &Request::get(&format!("{BASE_URL}/Ticker?pair={}", pairs.join(",")))
                 .retry(Retry::Never),
         )?;
-        parse(&body, requests, self.clock.now_ms()).map(Outcome::from_quotes)
+        parse(&body, requests, self.clock.now_ms()).map(Fetched::from_quotes)
     }
 }
 
@@ -158,7 +158,8 @@ mod tests {
                     QuoteRequest::plain("ETH/USD"),
                 ],
             )
-            .expect("priced");
+            .expect("priced")
+            .outcome;
         assert_eq!(outcome.quotes["BTC/USD"].price, 64_297.1);
         assert_eq!(
             rig.http.sent(),

@@ -8,7 +8,7 @@ use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::ports::http::{Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{json, number};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ impl QuoteSource for Alpaca {
         200
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         let (key, secret) = self.keys()?;
         let symbols = requests
             .iter()
@@ -34,7 +34,7 @@ impl QuoteSource for Alpaca {
                 .retry(Retry::Never)
                 .statuses(MARKET_STATUSES),
         )?;
-        parse(&body, requests).map(Outcome::from_quotes)
+        parse(&body, requests).map(Fetched::from_quotes)
     }
 }
 
@@ -83,6 +83,7 @@ mod tests {
     use crate::service::market::error::{ErrorKind, Scope};
     use crate::service::market::ports::fakes::{Rig, Sent};
     use crate::service::market::ports::http::Error;
+    use crate::service::market::venue::quotes::Outcome;
 
     #[test]
     fn prefers_the_latest_trade_and_falls_back_to_the_daily_bar() {
@@ -113,10 +114,12 @@ mod tests {
     const SNAPSHOTS: &str = r#"{"AAPL":{"latestTrade":{"p":190.5,"t":"2024-01-15T15:00:00Z"},"dailyBar":{"c":190,"v":1000},"prevDailyBar":{"c":188}}}"#;
 
     fn fetch(rig: &Rig) -> Result<Outcome, ProviderError> {
-        Alpaca::new(&rig.context()).fetch_quotes(
-            Market::Spot,
-            &[QuoteRequest::plain("aapl"), QuoteRequest::plain("TSLA")],
-        )
+        Alpaca::new(&rig.context())
+            .fetch_quotes(
+                Market::Spot,
+                &[QuoteRequest::plain("aapl"), QuoteRequest::plain("TSLA")],
+            )
+            .map(|fetched| fetched.outcome)
     }
 
     #[test]

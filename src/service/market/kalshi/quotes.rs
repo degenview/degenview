@@ -5,15 +5,15 @@ use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::service::ProviderError;
 use crate::service::market::venue::prediction::{self, BATCH};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 
 impl QuoteSource for Kalshi {
     fn batch_size(&self, _: Market) -> usize {
         BATCH
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        Ok(prediction::quotes(self, DataSource::Kalshi, requests))
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
+        Ok(prediction::quotes(self, DataSource::Kalshi, requests).into())
     }
 }
 
@@ -47,7 +47,8 @@ mod tests {
         );
         let outcome = Kalshi::new(&rig.context())
             .fetch_quotes(Market::Spot, &[QuoteRequest::plain(MARKET)])
-            .expect("priced");
+            .expect("priced")
+            .outcome;
         assert_eq!(outcome.quotes[MARKET].price, 0.58);
         assert_eq!(outcome.quotes[MARKET].previous_day_price, Some(0.55));
         assert_eq!(rig.http.urls().len(), 2);

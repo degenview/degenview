@@ -10,7 +10,7 @@ mod depth;
 mod endpoints;
 mod klines;
 mod liquidations;
-pub(in crate::service) mod quotes;
+mod quotes;
 mod taker_flow;
 
 use super::catalog::Catalog;

@@ -8,7 +8,7 @@ use crate::model::{DataSource, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::error::Scope;
 use crate::service::market::ports::http::{Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{CONSECUTIVE_FAILURES, number, symbols_of};
 use serde_json::Value;
 use std::time::Duration;
@@ -18,8 +18,8 @@ impl QuoteSource for Coinbase {
         20
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        Ok(self.fetch(requests))
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
+        Ok(self.fetch(requests).into())
     }
 }
 

@@ -8,7 +8,9 @@ use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::http::{Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, PoolChains, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{
+    Fetched, Outcome, PoolChains, QuoteRequest, QuoteSource,
+};
 use crate::service::market::venue::ticker::{from_change_percent, number};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -21,7 +23,7 @@ impl QuoteSource for DexScreener {
         BATCH
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         // One request per chain for up to 30 pools each. Pairs without a known chain are left out.
         let mut by_chain: Vec<(&str, Vec<&QuoteRequest>)> = Vec::new();
         for request in requests {
@@ -64,7 +66,7 @@ impl QuoteSource for DexScreener {
                 }
             }
         }
-        Ok(outcome)
+        Ok(outcome.into())
     }
 }
 
@@ -188,7 +190,8 @@ mod tests {
                 Market::Spot,
                 &[on_solana("0xabc"), on_solana("0xdef"), unknown],
             )
-            .expect("priced");
+            .expect("priced")
+            .outcome;
         assert_eq!(outcome.quotes["0xabc"].price, 0.5);
         assert_eq!(
             rig.http.sent(),
@@ -211,7 +214,8 @@ mod tests {
             .collect();
         let outcome = DexScreener::new(&rig.context())
             .fetch_quotes(Market::Spot, &requests)
-            .expect("settled");
+            .expect("settled")
+            .outcome;
         assert_eq!(rig.http.urls().len(), 1);
         assert_eq!(outcome.failed.len(), 2);
         assert!(

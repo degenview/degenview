@@ -424,7 +424,7 @@ impl Engine {
         self.wanted()
             .into_iter()
             .filter(|(key, instrument)| {
-                instrument.source == DataSource::DexScreener
+                has_pools(instrument.source)
                     && !self.chains.contains_key(key)
                     && !self.unresolved_chains.contains(key)
             })
@@ -471,7 +471,7 @@ impl Engine {
                     .get(key)
                     .is_some_and(|since| now - since >= self.config.stream_fallback_delay_ms)
             }
-            DataSource::DexScreener => self.chains.contains_key(key),
+            source if has_pools(source) => self.chains.contains_key(key),
             _ => true,
         }
     }
@@ -747,6 +747,11 @@ fn streams_quotes(source: DataSource) -> bool {
     for_source(source).quote_stream().is_some()
 }
 
+/// Whether the markets of `source` are pools on many networks, which a price is asked for by.
+fn has_pools(source: DataSource) -> bool {
+    for_source(source).pool_chains().is_some()
+}
+
 /// Whether `source` has no prices to give.
 fn has_no_quotes(source: DataSource) -> bool {
     for_source(source).quotes().is_none()
@@ -763,27 +768,10 @@ const ISOLATION_BUDGET: usize = 64;
 /// halves it until the bad symbols are found, so one delisted market does not blank the
 /// list. A rate limit stops the round's remaining requests at once.
 pub fn fetch(provider: &dyn QuoteProvider, listing: Listing, requests: &[QuoteRequest]) -> Outcome {
-    let Some(venue) = for_source(listing.source).quotes() else {
-        return Outcome::default();
-    };
-    fetch_chunked(
-        provider,
-        listing,
-        requests,
-        venue.batch_size(listing.market),
-    )
-}
-
-fn fetch_chunked(
-    provider: &dyn QuoteProvider,
-    listing: Listing,
-    requests: &[QuoteRequest],
-    size: usize,
-) -> Outcome {
     let mut budget = ISOLATION_BUDGET;
     let mut merged = Outcome::default();
     let mut limited: Option<ProviderError> = None;
-    for page in requests.chunks(size.max(1)) {
+    for page in requests.chunks(provider.batch_size(listing).max(1)) {
         if let Some(failure) = &limited {
             merged.absorb(Outcome::failing(symbols(page), failure.clone()));
             continue;
@@ -885,7 +873,7 @@ fn bisect(
 pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
     let missing = lock(engine).missing_chains();
     for instrument in missing {
-        let chain = provider.resolve_chain(&instrument.symbol);
+        let chain = provider.resolve_chain(instrument.source, &instrument.symbol);
         lock(engine).set_chain(&instrument, chain);
     }
 
@@ -932,8 +920,12 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
 
 #[cfg(test)]
 mod tests {
+    use super::super::provider::LiveProvider;
     use super::*;
     use crate::model::watchlist::quote::Freshness;
+    use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::ports::http;
+    use crate::service::market::venues::Venues;
     use std::sync::Arc;
 
     /// Answers from a table and records every call.
@@ -952,6 +944,8 @@ mod tests {
         chains: Mutex<HashMap<String, String>>,
         /// Answers carry no price a day ago, as Kraken's REST ticker does not.
         without_reference: Mutex<bool>,
+        /// How many markets one call carries; the real venue's own when not set.
+        batch: Mutex<Option<usize>>,
     }
 
     impl FakeProvider {
@@ -1024,7 +1018,15 @@ mod tests {
             ))
         }
 
-        fn resolve_chain(&self, address: &str) -> Option<String> {
+        fn batch_size(&self, listing: Listing) -> usize {
+            self.batch.lock().unwrap().unwrap_or_else(|| {
+                for_source(listing.source)
+                    .quotes()
+                    .map_or(0, |venue| venue.batch_size(listing.market))
+            })
+        }
+
+        fn resolve_chain(&self, _: DataSource, address: &str) -> Option<String> {
             self.chains.lock().unwrap().get(address).cloned()
         }
     }
@@ -1104,40 +1106,40 @@ mod tests {
         );
     }
 
+    /// The real venues on the fake ports, asked as the engine's provider.
+    struct Venue(Rig);
+
+    impl Venue {
+        fn answering(fragment: &str, body: &str) -> Self {
+            let rig = Rig::new();
+            rig.http.on(fragment, body);
+            Self(rig)
+        }
+
+        fn failing(fragment: &str, error: http::Error) -> Self {
+            let rig = Rig::new();
+            rig.http.fail(fragment, error);
+            Self(rig)
+        }
+
+        /// One round of the engine against the venues.
+        fn round(&self, engine: &Mutex<Engine>, now: i64) {
+            let venues = Venues::new(&self.0.context());
+            poll(engine, &LiveProvider::over(&venues, |_, _| {}), &|| now);
+        }
+    }
+
+    const FUTURES_LIST: &str = "/ticker/24hr";
+
     #[test]
     fn a_delisted_perpetual_asked_by_name_is_unknown_and_does_not_back_its_market_off() {
-        use crate::service::market::binance::quotes::outcome as binance_outcome;
         let (engine, book, _) = setup();
         let gone = id(DataSource::Binance, "OMGUSDT.P");
         lock(&engine).update(1, vec![gone.clone()], true, T0);
-        let planned = lock(&engine).plan(T0).remove(0);
-        let requests: Vec<QuoteRequest> = planned
-            .requests
-            .iter()
-            .map(|(_, request)| request.clone())
-            .collect();
         // What the futures API answers, with HTTP 200, for a contract that has settled.
-        let outcome = binance_outcome(Market::Perpetual, "{}", &requests).expect("answered");
-        lock(&engine).apply(&planned, &outcome, T0);
+        Venue::answering(FUTURES_LIST, "{}").round(&engine, T0);
         assert_eq!(book.get(&gone).unwrap().freshness, Freshness::Unavailable);
         assert_eq!(lock(&engine).provider_health()[0].last_error, None);
-    }
-
-    /// Answers as the futures API does for its whole list, which is `body`.
-    struct FuturesList(&'static str);
-
-    impl QuoteProvider for FuturesList {
-        fn quotes(
-            &self,
-            listing: Listing,
-            requests: &[QuoteRequest],
-        ) -> Result<Outcome, ProviderError> {
-            crate::service::market::binance::quotes::outcome(listing.market, self.0, requests)
-        }
-
-        fn resolve_chain(&self, _: &str) -> Option<String> {
-            None
-        }
     }
 
     #[test]
@@ -1149,8 +1151,8 @@ mod tests {
         ];
         lock(&engine).update(1, gone.to_vec(), true, T0);
 
-        let list = FuturesList(r#"[{"symbol":"BTCUSDT","lastPrice":"1"}]"#);
-        poll(&engine, &list, &|| T0);
+        Venue::answering(FUTURES_LIST, r#"[{"symbol":"BTCUSDT","lastPrice":"1"}]"#)
+            .round(&engine, T0);
 
         for instrument in &gone {
             let quote = book.get(instrument).unwrap();
@@ -1172,7 +1174,7 @@ mod tests {
         ];
         lock(&engine).update(1, held.to_vec(), true, T0);
 
-        poll(&engine, &FuturesList("[]"), &|| T0);
+        Venue::answering(FUTURES_LIST, "[]").round(&engine, T0);
 
         assert_eq!(
             lock(&engine).provider_health()[0].last_error.as_deref(),
@@ -1186,38 +1188,21 @@ mod tests {
 
     #[test]
     fn a_perpetual_refused_by_name_is_unknown_and_does_not_back_its_market_off() {
-        use crate::service::market::binance::quotes::refusal as binance_refusal;
         let (engine, book, _) = setup();
         let gone = id(DataSource::Binance, "GONEUSDT.P");
         lock(&engine).update(1, vec![gone.clone()], true, T0);
-        let planned = lock(&engine).plan(T0).remove(0);
-        let requests: Vec<QuoteRequest> = planned
-            .requests
-            .iter()
-            .map(|(_, request)| request.clone())
-            .collect();
-        let refused = ProviderError::new(Listing::BINANCE_PERPETUAL, ErrorKind::UnknownSymbol);
-        let outcome = binance_refusal(Market::Perpetual, &requests, refused).expect("settled");
-        lock(&engine).apply(&planned, &outcome, T0);
+        Venue::failing(FUTURES_LIST, http::Error::Status(400)).round(&engine, T0);
         assert_eq!(book.get(&gone).unwrap().freshness, Freshness::Unavailable);
         assert_eq!(lock(&engine).provider_health()[0].last_error, None);
     }
 
     #[test]
     fn a_perpetual_missing_from_the_complete_list_is_unknown_even_when_asked_alone() {
-        use crate::service::market::binance::quotes::outcome as binance_outcome;
         let (engine, book, _) = setup();
         let gone = id(DataSource::Binance, "GONEUSDT.P");
         lock(&engine).update(1, vec![gone.clone()], true, T0);
-        let planned = lock(&engine).plan(T0).remove(0);
-        let requests: Vec<QuoteRequest> = planned
-            .requests
-            .iter()
-            .map(|(_, request)| request.clone())
-            .collect();
-        let body = r#"[{"symbol":"BTCUSDT","lastPrice":"1"}]"#;
-        let outcome = binance_outcome(Market::Perpetual, body, &requests).expect("parsed");
-        lock(&engine).apply(&planned, &outcome, T0);
+        Venue::answering(FUTURES_LIST, r#"[{"symbol":"BTCUSDT","lastPrice":"1"}]"#)
+            .round(&engine, T0);
         assert_eq!(book.get(&gone).unwrap().freshness, Freshness::Unavailable);
         assert_eq!(lock(&engine).provider_health()[0].last_error, None);
     }
@@ -1401,6 +1386,39 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_as_big_as_the_provider_says_a_call_carries() {
+        let (engine, book, provider) = setup();
+        *provider.batch.lock().unwrap() = Some(3);
+        let markets = many_binance(&engine, &provider, 7);
+        round(&engine, &provider, T0);
+        let mut pages: Vec<usize> = provider
+            .calls()
+            .into_iter()
+            .map(|(_, symbols)| symbols.len())
+            .collect();
+        pages.sort_unstable();
+        assert_eq!(pages, [1, 3, 3]);
+        assert!(
+            markets
+                .iter()
+                .all(|market| last(&book, market) == Some(10.0))
+        );
+    }
+
+    #[test]
+    fn only_a_source_whose_markets_are_pools_has_networks_to_look_up() {
+        let (engine, _, _) = setup();
+        let pool = id(DataSource::DexScreener, "0xabc");
+        let pairs = [
+            id(DataSource::Binance, "BTCUSDT"),
+            id(DataSource::Kraken, "XBT/USD"),
+            pool.clone(),
+        ];
+        lock(&engine).update(1, pairs.to_vec(), true, T0);
+        assert_eq!(lock(&engine).missing_chains(), [pool]);
+    }
+
+    #[test]
     fn a_failed_page_keeps_the_prices_of_the_pages_that_answered() {
         let (engine, book, provider) = setup();
         let markets = many_binance(&engine, &provider, 250);
@@ -1518,58 +1536,49 @@ mod tests {
         }
     }
 
+    fn thirty_three_mexc_markets(engine: &Mutex<Engine>) -> Vec<InstrumentId> {
+        let markets: Vec<InstrumentId> = (0..33)
+            .map(|index| id(DataSource::Mexc, &format!("S{index:02}USDT")))
+            .collect();
+        lock(engine).update(1, markets.clone(), true, T0);
+        markets
+    }
+
     #[test]
     fn a_400_to_a_request_for_the_whole_list_is_one_request_and_a_backoff() {
-        use crate::service::market::ports::http;
         // MEXC's `/ticker/24hr` (like Gate.io's `/tickers`: see the venues' tests) names no
         // market, so its 400 names none either: halving the rows would ask for the same list
         // over and over. (Gate.io is quoted from its socket first, so it makes no request here.)
-        let source = DataSource::Mexc;
-        let (engine, book, provider) = setup();
-        let listing = Listing::from(source);
-        let failure = ProviderError::http_with(
-            listing,
-            crate::service::market::mexc::wire::LIST_STATUSES,
-            http::Error::Status(400),
+        let (engine, book, _) = setup();
+        let venue = Venue::failing(FUTURES_LIST, http::Error::Status(400));
+        let markets = thirty_three_mexc_markets(&engine);
+        venue.round(&engine, T0);
+        assert_eq!(venue.0.http.urls().len(), 1, "no halving");
+        let failure = ProviderError::new(
+            DataSource::Mexc,
+            ErrorKind::Transport(http::Error::Status(400)),
         );
-        *provider.failure.lock().unwrap() = Some(failure.clone());
-        let markets: Vec<InstrumentId> = (0..33)
-            .map(|index| id(source, &format!("S{index:02}-USDT")))
-            .collect();
-        lock(&engine).update(1, markets.clone(), true, T0);
-        round(&engine, &provider, T0);
-        assert_eq!(provider.calls().len(), 1, "{source:?}: no halving");
         let health = lock(&engine).provider_health();
         let state = health
             .iter()
-            .find(|health| health.source == source)
+            .find(|health| health.source == DataSource::Mexc)
             .unwrap();
-        assert_eq!(
-            state.last_error,
-            Some(quote_message(&failure)),
-            "{source:?}"
-        );
-        assert!(state.retry_at_ms.is_some(), "{source:?}: backed off");
+        assert_eq!(state.last_error, Some(quote_message(&failure)));
+        assert!(state.retry_at_ms.is_some(), "backed off");
         assert_eq!(book.get(&markets[0]).unwrap().last, None);
-        round(&engine, &provider, T0 + 1_000);
-        assert_eq!(provider.calls().len(), 1, "{source:?}: the backoff holds");
+        venue.round(&engine, T0 + 1_000);
+        assert_eq!(venue.0.http.urls().len(), 1, "the backoff holds");
     }
 
     #[test]
     fn an_unknown_symbol_code_in_the_answer_to_the_whole_list_is_one_request_and_a_backoff() {
-        use crate::service::market::mexc::quotes::parse as parse_mexc;
         // MEXC's whole ticker names no symbol, so "invalid symbol" there is not about any of the
         // rows: the engine must not halve them looking for it.
-        let (engine, book, provider) = setup();
-        let failure = parse_mexc(r#"{"code":-1121,"msg":"Invalid symbol."}"#, &[]).unwrap_err();
-        assert_ne!(failure.kind, ErrorKind::UnknownSymbol);
-        *provider.failure.lock().unwrap() = Some(failure);
-        let markets: Vec<InstrumentId> = (0..33)
-            .map(|index| id(DataSource::Mexc, &format!("S{index:02}USDT")))
-            .collect();
-        lock(&engine).update(1, markets.clone(), true, T0);
-        round(&engine, &provider, T0);
-        assert_eq!(provider.calls().len(), 1, "no halving");
+        let (engine, book, _) = setup();
+        let venue = Venue::answering(FUTURES_LIST, r#"{"code":-1121,"msg":"Invalid symbol."}"#);
+        let markets = thirty_three_mexc_markets(&engine);
+        venue.round(&engine, T0);
+        assert_eq!(venue.0.http.urls().len(), 1, "no halving");
         assert!(lock(&engine).provider_health()[0].retry_at_ms.is_some());
         assert_eq!(book.get(&markets[0]).unwrap().last, None);
     }

@@ -48,7 +48,11 @@ impl QuoteProvider for OneMarket {
         Ok(Outcome::from_quotes(quotes))
     }
 
-    fn resolve_chain(&self, _address: &str) -> Option<String> {
+    fn batch_size(&self, _listing: Listing) -> usize {
+        usize::MAX
+    }
+
+    fn resolve_chain(&self, _source: DataSource, _address: &str) -> Option<String> {
         None
     }
 }
@@ -66,7 +70,11 @@ impl QuoteProvider for SlowProvider {
         Ok(Outcome::from_quotes(HashMap::new()))
     }
 
-    fn resolve_chain(&self, _address: &str) -> Option<String> {
+    fn batch_size(&self, _listing: Listing) -> usize {
+        usize::MAX
+    }
+
+    fn resolve_chain(&self, _source: DataSource, _address: &str) -> Option<String> {
         None
     }
 }

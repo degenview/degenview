@@ -7,7 +7,7 @@ use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::ports::http::{Pace, Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{from_change_percent, json, number};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -17,7 +17,7 @@ impl QuoteSource for CoinGecko {
         250
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         let ids = requests
             .iter()
             .map(|request| request.symbol.to_lowercase())
@@ -35,7 +35,7 @@ impl QuoteSource for CoinGecko {
                 .retry(Retry::Never)
                 .paced(Pace::CoinGecko),
         )?;
-        parse(&body, requests).map(Outcome::from_quotes)
+        parse(&body, requests).map(Fetched::from_quotes)
     }
 }
 
@@ -111,7 +111,8 @@ mod tests {
                 Market::Spot,
                 &[QuoteRequest::plain("Bitcoin"), QuoteRequest::plain("dead")],
             )
-            .expect("priced");
+            .expect("priced")
+            .outcome;
         assert_eq!(outcome.quotes["Bitcoin"].price, 110.0);
         let [sent] = &rig.http.sent()[..] else {
             panic!("one request");

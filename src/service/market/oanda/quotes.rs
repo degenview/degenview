@@ -16,7 +16,9 @@ use crate::service::ProviderError;
 use crate::service::market::candles::normalize;
 use crate::service::market::ports::http::Retry;
 use crate::service::market::venue::candles::{CandleRequest, Span};
-use crate::service::market::venue::quotes::{Background, Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{
+    Background, Fetched, Outcome, QuoteRequest, QuoteSource,
+};
 use crate::service::market::venue::ticker::{json, number};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -33,12 +35,32 @@ pub(super) struct DayAgo {
     refreshing: Arc<AtomicBool>,
 }
 
+/// The claim on the refresh of the prices a day ago, held by the job that does it. Dropping the
+/// job, run or not (a lane that was shut, a panic in a request), gives the claim back, so the
+/// next round can ask again.
+struct Refreshing(Arc<AtomicBool>);
+
+impl Refreshing {
+    /// The claim, unless a refresh holds it.
+    fn claim(flag: &Arc<AtomicBool>) -> Option<Self> {
+        flag.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+            .then(|| Self(Arc::clone(flag)))
+    }
+}
+
+impl Drop for Refreshing {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
 impl QuoteSource for Oanda {
     fn batch_size(&self, _: Market) -> usize {
         100
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         let login = self.login()?;
         let symbols = requests
             .iter()
@@ -62,27 +84,26 @@ impl QuoteSource for Oanda {
             references.fill(environment, &mut quotes, requests, now);
             references.stale(environment, requests, now)
         };
-        let mut outcome = Outcome::from_quotes(quotes);
-        if !stale.is_empty()
-            && self
-                .day_ago
-                .refreshing
-                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-                .is_ok()
-        {
-            let references = Arc::clone(&self.day_ago.references);
-            let flag = Arc::clone(&self.day_ago.refreshing);
-            let api = self.api.clone();
-            outcome.background.push(Background::new(move || {
-                for instrument in stale {
-                    if let Ok(reference) = day_ago_price(&api, &login, &instrument, now) {
-                        lock(&references).insert(environment, instrument, reference);
+        let background = if stale.is_empty() {
+            None
+        } else {
+            Refreshing::claim(&self.day_ago.refreshing).map(|claim| {
+                let references = Arc::clone(&self.day_ago.references);
+                let api = self.api.clone();
+                Background::new(move || {
+                    let _claim = claim;
+                    for instrument in stale {
+                        if let Ok(reference) = day_ago_price(&api, &login, &instrument, now) {
+                            lock(&references).insert(environment, instrument, reference);
+                        }
                     }
-                }
-                flag.store(false, Ordering::Release);
-            }));
-        }
-        Ok(outcome)
+                })
+            })
+        };
+        Ok(Fetched {
+            outcome: Outcome::from_quotes(quotes),
+            background,
+        })
     }
 }
 
@@ -419,7 +440,7 @@ mod tests {
 
     const PRICING: &str = r#"{"prices":[{"instrument":"EUR_USD","bids":[{"price":"1.0850"}],"asks":[{"price":"1.0852"}],"time":"2026-11-16T12:00:00Z"}]}"#;
 
-    fn fetch(oanda: &Oanda) -> Result<Outcome, ProviderError> {
+    fn fetch(oanda: &Oanda) -> Result<Fetched, ProviderError> {
         oanda.fetch_quotes(Market::Spot, &[QuoteRequest::plain("EUR_USD")])
     }
 
@@ -428,8 +449,8 @@ mod tests {
         let rig = Rig::new();
         rig.credentials.save_oanda(login());
         rig.http.on("/pricing", PRICING);
-        let outcome = fetch(&Oanda::new(&rig.context())).expect("priced");
-        assert_eq!(outcome.quotes["EUR_USD"].price, 1.0851);
+        let fetched = fetch(&Oanda::new(&rig.context())).expect("priced");
+        assert_eq!(fetched.outcome.quotes["EUR_USD"].price, 1.0851);
         assert_eq!(
             rig.http.sent()[0],
             Sent {
@@ -476,11 +497,11 @@ mod tests {
         let oanda = Oanda::new(&rig.context());
 
         let mut first = fetch(&oanda).expect("priced");
-        assert_eq!(first.quotes["EUR_USD"].previous_day_price, None);
-        assert_eq!(first.background.len(), 1);
+        assert_eq!(first.outcome.quotes["EUR_USD"].previous_day_price, None);
+        assert!(first.background.is_some());
         // Another round before the refresh has run does not stack a second one.
         let second = fetch(&oanda).expect("priced");
-        assert!(second.background.is_empty());
+        assert!(second.background.is_none());
 
         let cutoff = day_ago_hour(Rig::NOON);
         rig.http.on(
@@ -490,11 +511,49 @@ mod tests {
                 crate::format::iso8601(cutoff)
             ),
         );
-        first.background.remove(0).run();
+        first.background.take().expect("a refresh").run();
         assert!(rig.http.urls().iter().any(|url| url.contains("/candles?")));
 
         let third = fetch(&oanda).expect("priced");
-        assert_eq!(third.quotes["EUR_USD"].previous_day_price, Some(1.05));
-        assert!(third.background.is_empty(), "nothing is stale any more");
+        assert_eq!(
+            third.outcome.quotes["EUR_USD"].previous_day_price,
+            Some(1.05)
+        );
+        assert!(third.background.is_none(), "nothing is stale any more");
+    }
+
+    #[test]
+    fn a_refresh_that_never_runs_gives_its_claim_back() {
+        let rig = Rig::new();
+        rig.credentials.save_oanda(login());
+        for _ in 0..3 {
+            rig.http.on("/pricing", PRICING);
+        }
+        let oanda = Oanda::new(&rig.context());
+
+        let dropped = fetch(&oanda).expect("priced").background;
+        assert!(dropped.is_some());
+        assert!(
+            fetch(&oanda).expect("priced").background.is_none(),
+            "held while the job is pending"
+        );
+        drop(dropped);
+        assert!(
+            fetch(&oanda).expect("priced").background.is_some(),
+            "a job dropped unrun releases the claim"
+        );
+    }
+
+    #[test]
+    fn a_refresh_that_panics_gives_its_claim_back() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let claim = Refreshing::claim(&flag).expect("free");
+        assert!(Refreshing::claim(&flag).is_none(), "held");
+        let job = Background::new(move || {
+            let _claim = claim;
+            panic!("a request panicked");
+        });
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job.run())).is_err());
+        assert!(Refreshing::claim(&flag).is_some(), "released by the unwind");
     }
 }

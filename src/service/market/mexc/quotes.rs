@@ -9,7 +9,7 @@ use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::error::Asked;
 use crate::service::market::ports::http::{Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{DOLLAR_QUOTES, number};
 use std::collections::HashMap;
 
@@ -18,7 +18,7 @@ impl QuoteSource for Mexc {
         2_500
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         // The caller owns backoff: a refused round is not asked again. The list names no market,
         // so a 400 says nothing about any.
         let body = self.http.fetch(
@@ -27,14 +27,14 @@ impl QuoteSource for Mexc {
                 .retry(Retry::Never)
                 .statuses(LIST_STATUSES),
         )?;
-        parse(&body, requests).map(Outcome::from_quotes)
+        parse(&body, requests).map(Fetched::from_quotes)
     }
 }
 
 /// `/ticker/24hr`: every spot market in one answer (its `symbols` parameter is ignored); the
 /// requested ones are kept. `openPrice` is the price 24 hours ago, so the change is a real rolling
 /// one, and the quote-currency volume of a dollar-quoted pair is `quoteVolume`.
-pub(in crate::service) fn parse(
+fn parse(
     body: &str,
     requests: &[QuoteRequest],
 ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
@@ -74,6 +74,7 @@ mod tests {
     use crate::service::market::error::{ErrorKind, Scope};
     use crate::service::market::ports::fakes::{Rig, Sent};
     use crate::service::market::ports::http::Error;
+    use crate::service::market::venue::quotes::Outcome;
 
     #[test]
     fn answers_every_spot_market_with_the_price_24_hours_ago() {
@@ -139,7 +140,9 @@ mod tests {
     const TICKERS: &str = r#"[{"symbol":"BTCUSDT","lastPrice":"64990.71","openPrice":"64185.22","volume":"1","quoteVolume":"2"}]"#;
 
     fn fetch(rig: &Rig) -> Result<Outcome, ProviderError> {
-        Mexc::new(&rig.context()).fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTCUSDT")])
+        Mexc::new(&rig.context())
+            .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTCUSDT")])
+            .map(|fetched| fetched.outcome)
     }
 
     #[test]

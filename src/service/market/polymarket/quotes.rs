@@ -5,15 +5,15 @@ use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::service::ProviderError;
 use crate::service::market::venue::prediction::{self, BATCH};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 
 impl QuoteSource for Polymarket {
     fn batch_size(&self, _: Market) -> usize {
         BATCH
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        Ok(prediction::quotes(self, DataSource::Polymarket, requests))
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
+        Ok(prediction::quotes(self, DataSource::Polymarket, requests).into())
     }
 }
 
@@ -37,7 +37,8 @@ mod tests {
         rig.http.on("/price?token_id=123", r#"{"price":"0.61"}"#);
         let outcome = Polymarket::new(&rig.context())
             .fetch_quotes(Market::Spot, &[QuoteRequest::plain("123")])
-            .expect("priced");
+            .expect("priced")
+            .outcome;
         assert_eq!(outcome.quotes["123"].price, 0.61);
         assert_eq!(outcome.quotes["123"].previous_day_price, Some(0.50));
         assert_eq!(rig.http.urls().len(), 2);

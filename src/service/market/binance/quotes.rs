@@ -9,7 +9,7 @@ use crate::model::{DataSource, Listing};
 use crate::service::ProviderError;
 use crate::service::market::error::{Scope, Statuses};
 use crate::service::market::ports::http::{Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{DOLLAR_QUOTES, json, number};
 use crate::service::net::url::encode_component;
 use serde_json::Value;
@@ -25,7 +25,7 @@ impl QuoteSource for Binance {
         &self,
         market: Market,
         requests: &[QuoteRequest],
-    ) -> Result<Outcome, ProviderError> {
+    ) -> Result<Fetched, ProviderError> {
         let listing = Listing::new(DataSource::Binance, market);
         let url = url(market, requests);
         // The caller owns backoff: a refused round is not asked again.
@@ -36,6 +36,7 @@ impl QuoteSource for Binance {
             Ok(body) => outcome(market, &body, requests),
             Err(failure) => refusal(market, requests, failure),
         }
+        .map(Fetched::from)
     }
 }
 
@@ -85,7 +86,7 @@ fn pair(symbol: &str) -> String {
 
 /// What a failed request says. A futures market asked for by name and refused is one the exchange
 /// never listed; a refused spot batch is left to be halved.
-pub(in crate::service) fn refusal(
+fn refusal(
     market: Market,
     requests: &[QuoteRequest],
     failure: ProviderError,
@@ -107,7 +108,7 @@ pub(in crate::service) fn refusal(
 
 /// The quotes of an answer. A futures answer also says which of the asked markets do not exist,
 /// those it lacks: a spot request for an unknown one is refused instead, and found by halving.
-pub(in crate::service) fn outcome(
+fn outcome(
     market: Market,
     body: &str,
     requests: &[QuoteRequest],
@@ -193,6 +194,7 @@ mod tests {
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::{Rig, Sent};
     use crate::service::market::ports::http::Error;
+    use crate::service::market::venue::quotes::Outcome;
 
     fn request(symbol: &str) -> QuoteRequest {
         QuoteRequest::plain(symbol)
@@ -304,7 +306,9 @@ mod tests {
 
     fn fetch(rig: &Rig, market: Market, symbols: &[&str]) -> Result<Outcome, ProviderError> {
         let requests: Vec<QuoteRequest> = symbols.iter().map(|s| request(s)).collect();
-        Binance::new(&rig.context()).fetch_quotes(market, &requests)
+        Binance::new(&rig.context())
+            .fetch_quotes(market, &requests)
+            .map(|fetched| fetched.outcome)
     }
 
     #[test]

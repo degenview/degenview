@@ -283,7 +283,11 @@ mod tests {
             Ok(Outcome::default())
         }
 
-        fn resolve_chain(&self, _: &str) -> Option<String> {
+        fn batch_size(&self, _: Listing) -> usize {
+            usize::MAX
+        }
+
+        fn resolve_chain(&self, _: DataSource, _: &str) -> Option<String> {
             None
         }
     }

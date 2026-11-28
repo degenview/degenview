@@ -9,7 +9,7 @@ use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::error::Asked;
 use crate::service::market::ports::http::{Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{DOLLAR_QUOTES, number};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -20,13 +20,13 @@ impl QuoteSource for Okx {
         2_000
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         // The caller owns backoff: a refused round is not asked again.
         let body = self.http.fetch(
             DataSource::Okx,
             &Request::get(&format!("{BASE_URL}/market/tickers?instType=SPOT")).retry(Retry::Never),
         )?;
-        parse(&body, requests).map(Outcome::from_quotes)
+        parse(&body, requests).map(Fetched::from_quotes)
     }
 }
 
@@ -166,7 +166,8 @@ mod tests {
         rig.http.on("/market/tickers", TICKERS);
         let outcome = Okx::new(&rig.context())
             .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTC-USDT")])
-            .expect("priced");
+            .expect("priced")
+            .outcome;
         assert_eq!(outcome.quotes["BTC-USDT"].price, 64_370.7);
         assert_eq!(
             rig.http.sent(),

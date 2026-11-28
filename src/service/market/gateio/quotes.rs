@@ -8,7 +8,7 @@ use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::ports::http::{Request, Retry};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
+use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{DOLLAR_QUOTES, json, number};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ impl QuoteSource for Gate {
         2_500
     }
 
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         // The caller owns backoff: a refused round is not asked again. The list names no market,
         // so a 400 says nothing about any.
         let body = self.http.fetch(
@@ -27,7 +27,7 @@ impl QuoteSource for Gate {
                 .retry(Retry::Never)
                 .statuses(LIST_STATUSES),
         )?;
-        parse(&body, requests).map(Outcome::from_quotes)
+        parse(&body, requests).map(Fetched::from_quotes)
     }
 }
 
@@ -83,6 +83,7 @@ mod tests {
     use crate::service::market::error::{ErrorKind, Scope};
     use crate::service::market::ports::fakes::{Rig, Sent};
     use crate::service::market::ports::http::Error;
+    use crate::service::market::venue::quotes::Outcome;
 
     #[test]
     fn answers_every_spot_market_with_the_price_a_day_ago_from_the_change() {
@@ -135,7 +136,9 @@ mod tests {
     const TICKERS: &str = r#"[{"currency_pair":"BTC_USDT","last":"65100","change_percentage":"2","base_volume":"1","quote_volume":"2"}]"#;
 
     fn fetch(rig: &Rig) -> Result<Outcome, ProviderError> {
-        Gate::new(&rig.context()).fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTC_USDT")])
+        Gate::new(&rig.context())
+            .fetch_quotes(Market::Spot, &[QuoteRequest::plain("BTC_USDT")])
+            .map(|fetched| fetched.outcome)
     }
 
     #[test]
