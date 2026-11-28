@@ -10,6 +10,7 @@
 //! `Venues::venue` (the registry, `venues.rs`) is the one place that maps an id to its venue.
 
 pub mod candles;
+pub mod coins;
 pub mod depth;
 pub mod exchange;
 pub mod flows;
@@ -24,6 +25,7 @@ pub(in crate::service) mod ticker;
 mod tests;
 
 use candles::Candles;
+use coins::CoinDirectory;
 use exchange::ExchangeVenue;
 use info::VenueInfo;
 use quotes::{PoolChains, QuoteSource};
@@ -45,6 +47,11 @@ pub trait Venue: Send + Sync {
 
     /// The names it publishes for the assets it lists.
     fn asset_names(&self) -> Option<&dyn NamedAssets> {
+        None
+    }
+
+    /// The coins it ranks by market cap, with their artwork.
+    fn coins(&self) -> Option<&dyn CoinDirectory> {
         None
     }
 

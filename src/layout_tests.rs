@@ -810,6 +810,16 @@ const FORBIDDEN_PATHS: &[(&str, &[&str], &str)] = &[
         &["crate", "service", "market"],
         "ask a `service::` function; the venues are the services' to know",
     ),
+    (
+        "service/discovery",
+        &["crate", "service", "market", "coingecko"],
+        "ask the venue's capability (`for_source(..).coins()`), not its module",
+    ),
+    (
+        "service/image",
+        &["crate", "service", "market", "coingecko"],
+        "ask the venue's capability (`for_source(..).coins()`), not its module",
+    ),
 ];
 
 /// Uses of [`FORBIDDEN_PATHS`] that remain, as `(file under src/, path named)`. These hand egui

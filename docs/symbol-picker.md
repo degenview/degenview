@@ -170,7 +170,7 @@ The Description column and the line under the preview's ticker come from
 | Polymarket, Kalshi | the event's title | |
 
 The coin ranking is the top 250 by market cap (`service::discovery::coin_index`, shared with the icon
-resolver); the biggest coin owns a ticker. A long-tail ticker that means different coins on two
+resolver, asked of CoinGecko's `CoinDirectory` once a day); the biggest coin owns a ticker. A long-tail ticker that means different coins on two
 exchanges can borrow the wrong name. The ranking and the Gate.io/MEXC lists load in the background
 when the picker first opens; until then, and if they fail, those descriptions are blank. Recents
 store the pair and the provider's names. Searching "bitcoin" does not find exchange pairs by name.

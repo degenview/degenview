@@ -2,8 +2,10 @@
 //! No key.
 //!
 //! Its concerns are beside this file: `klines` (candles folded from the price samples), `search`
-//! (the coins that match a query) and `quotes` (watchlist prices).
+//! (the coins that match a query), `coins` (the market-cap ranking and the coins' artwork) and
+//! `quotes` (watchlist prices).
 
+mod coins;
 mod klines;
 mod quotes;
 mod search;
@@ -12,6 +14,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::Candles;
+use super::venue::coins::CoinDirectory;
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
@@ -53,6 +56,10 @@ impl Venue for CoinGecko {
 
     fn search(&self) -> &dyn SymbolSearch {
         self
+    }
+
+    fn coins(&self) -> Option<&dyn CoinDirectory> {
+        Some(self)
     }
 
     fn quotes(&self) -> Option<&dyn QuoteSource> {

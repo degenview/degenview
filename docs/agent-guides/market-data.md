@@ -12,7 +12,7 @@
    `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
    Implement the venue's capabilities (`service::market::venue`: candles, as `CandleSource` or `NewestCandles`, and `SymbolSearch`
    always; `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
-   `NamedAssets` and, for an exchange the app follows, `ExchangeVenue` (its `DepthSource`,
+   `NamedAssets`, `CoinDirectory` (CoinGecko's ranking by market cap and its coins' artwork, which `service::discovery::coin_index` and the icon resolver ask through `Venue::coins`) and, for an exchange the app follows, `ExchangeVenue` (its `DepthSource`,
    `LiquidationStream` and `TakerFlowStream` together) only where the venue has them) on a value built with its ports: `new(&MarketContext)` keeps
    the ones it uses (`Http` for every request, `Clock` for the time it plans by, `Credentials` for
    a key, `CacheStore` for a `Catalog`'s lookups; `service::market::ports`) and nothing under

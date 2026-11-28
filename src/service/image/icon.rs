@@ -22,7 +22,7 @@ use crate::lock::lock;
 use crate::model::DataSource;
 use crate::service::cache::lookup::{self, Hit, LookupCache};
 use crate::service::discovery::coin_index;
-use crate::service::market::coingecko::BASE_URL;
+use crate::service::market::venue::coins::CoinDirectory;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -324,42 +324,16 @@ fn resolve_symbol(symbol: &str) -> (Option<String>, bool) {
     (found, failed)
 }
 
-/// CoinGecko `/search` reaches every listed coin. Prefers an exact symbol match and, among
-/// those, the best-ranked coin, so "btc" resolves to bitcoin rather than a same-ticker copycat.
+/// The biggest coin CoinGecko lists under `base`, which reaches every listed coin.
 fn coingecko_search_icon(base: &str) -> Result<Option<String>, ()> {
-    crate::service::net::rate_limit::coingecko().wait_for_slot();
-    let url = format!("{BASE_URL}/search?query={base}");
-    let body =
-        crate::service::net::http::get_text(&url, &[], crate::service::net::http::Retry::Transient)
-            .map_err(|_| ())?;
-    let value: Value = serde_json::from_str(&body).map_err(|_| ())?;
-    Ok(best_search_icon(&value, base))
+    coin_directory()?.artwork_for_symbol(base).map_err(|_| ())
 }
 
-fn best_search_icon(value: &Value, base: &str) -> Option<String> {
-    let coins = value.get("coins")?.as_array()?;
-    let exact: Vec<&Value> = coins
-        .iter()
-        .filter(|coin| {
-            coin.get("symbol")
-                .and_then(Value::as_str)
-                .is_some_and(|symbol| symbol.eq_ignore_ascii_case(base))
-        })
-        .collect();
-    let candidates: Vec<&Value> = if exact.is_empty() {
-        coins.iter().collect()
-    } else {
-        exact
-    };
-    let best = candidates.into_iter().min_by_key(|coin| {
-        coin.get("market_cap_rank")
-            .and_then(Value::as_i64)
-            .unwrap_or(i64::MAX)
-    })?;
-    best.get("large")
-        .or_else(|| best.get("thumb"))
-        .and_then(Value::as_str)
-        .map(str::to_owned)
+/// What CoinGecko says about coins: its venue's, asked through the registry.
+fn coin_directory() -> Result<&'static dyn CoinDirectory, ()> {
+    crate::service::for_source(DataSource::CoinGecko)
+        .coins()
+        .ok_or(())
 }
 
 /// A plain file in a public repo: no API, no rate limit, 404 on miss. The 404 is checked here
@@ -385,20 +359,7 @@ fn verified(url: String) -> Option<String> {
 
 /// A coin's artwork by CoinGecko id, for ids outside the snapshot.
 fn coingecko_icon_by_id(id: &str) -> Result<Option<String>, ()> {
-    crate::service::net::rate_limit::coingecko().wait_for_slot();
-    let url = format!(
-        "{BASE_URL}/coins/markets?vs_currency=usd&ids={}&per_page=1&sparkline=false",
-        id.to_lowercase()
-    );
-    let body =
-        crate::service::net::http::get_text(&url, &[], crate::service::net::http::Retry::Transient)
-            .map_err(|_| ())?;
-    let coins: Vec<Value> = serde_json::from_str(&body).map_err(|_| ())?;
-    Ok(coins
-        .first()
-        .and_then(|coin| coin.get("image"))
-        .and_then(Value::as_str)
-        .map(str::to_owned))
+    coin_directory()?.artwork_of(id).map_err(|_| ())
 }
 
 struct DexPairIcon {
@@ -610,33 +571,6 @@ mod tests {
         assert_eq!(base_symbol(DataSource::Bybit, "SEIUSDT"), "sei");
         assert_eq!(base_symbol(DataSource::Gate, "SEI_USDT"), "sei");
         assert_eq!(base_symbol(DataSource::Mexc, "SEIUSDT"), "sei");
-    }
-
-    #[test]
-    fn search_prefers_an_exact_symbol_and_the_best_rank() {
-        let value: Value = serde_json::from_str(
-            r#"{"coins":[
-                {"symbol":"SEIX","large":"https://x/seix.png","market_cap_rank":3},
-                {"symbol":"SEI","large":"https://x/copy.png","market_cap_rank":900},
-                {"symbol":"SEI","large":"https://x/sei.png","market_cap_rank":120},
-                {"symbol":"SEI","thumb":"https://x/none.png"}
-            ]}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            best_search_icon(&value, "sei").as_deref(),
-            Some("https://x/sei.png")
-        );
-        // With no exact symbol the best-ranked coin of any symbol answers.
-        let loose: Value = serde_json::from_str(
-            r#"{"coins":[{"symbol":"AAA","large":"https://x/a.png","market_cap_rank":50}]}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            best_search_icon(&loose, "zzz").as_deref(),
-            Some("https://x/a.png")
-        );
-        assert!(best_search_icon(&serde_json::json!({"coins": []}), "sei").is_none());
     }
 
     #[test]
