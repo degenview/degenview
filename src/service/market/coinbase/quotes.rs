@@ -42,7 +42,7 @@ impl Coinbase {
             match self.http.fetch(DataSource::Coinbase, &get) {
                 Ok(body) => {
                     streak = 0;
-                    if let Some(quote) = parse_stats(&body, &id, self.clock.now_ms()) {
+                    if let Some(quote) = parse_stats(&body, id, self.clock.now_ms()) {
                         outcome.quotes.insert(request.symbol.clone(), quote);
                     }
                 }

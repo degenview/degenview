@@ -126,7 +126,17 @@ const SPELLINGS: &[(DataSource, &[&str])] = &[
 
 /// `(source, typed, key, canonical, display, base, quote)`: what each spelling has always meant,
 /// since keys, drawings, watchlists and synced layouts are filed by it.
-const EXPECTED: &[(DataSource, &str, &str, &str, &str, &str, Option<&str>)] = &[
+type Row = (
+    DataSource,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+);
+
+const EXPECTED: &[Row] = &[
     (
         DataSource::Binance,
         "BTC",

@@ -109,7 +109,7 @@ mod tests {
             if *native >= Timeframe::WEEK_1 {
                 assert!(candles.len() > 30, "{native}");
             } else {
-                assert_eq!(candles.len(), wanted as usize, "{native}");
+                assert_eq!(candles.len(), wanted, "{native}");
             }
             assert!(
                 candles
