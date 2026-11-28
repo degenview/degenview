@@ -32,10 +32,8 @@ use crate::model::market::asset_name::AssetNames;
 use crate::model::market::oanda::OandaCredentials;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
 pub(crate) use market::candles::normalize;
-use market::error::ErrorKind;
 pub(crate) use market::search_rank::rank_results;
 use market::venue::Venue;
-use market::venue::candles::Spans;
 use market::venue::exchange::ExchangeVenue;
 
 /// A search hit on one provider: a display label, the provider's own id, and the
@@ -208,7 +206,7 @@ pub fn candle_stream_listings() -> impl Iterator<Item = Listing> {
 /// scrolling back past what a refresh brings needs: its venue serves older pages, and its history
 /// goes on past one page of the candles it makes `timeframe` from.
 pub fn pages_back(source: DataSource, timeframe: Timeframe) -> bool {
-    for_source(source).info().spans == Spans::Any && source.history_outlasts_a_page(timeframe)
+    for_source(source).candles().serves_ranges() && source.history_outlasts_a_page(timeframe)
 }
 
 /// Whether a chart of `listing` takes its forming candle from a socket: its venue streams candles
@@ -269,14 +267,11 @@ pub fn month_trends() -> &'static market::trend::TrendLoader {
 /// The candles `request` names from the provider behind its symbol's source, oldest first. A
 /// source folds finer candles for a length it lacks and answers `ErrorKind::Unsupported` when it
 /// cannot reach it, never a nearby one. A source whose API takes no time range
-/// (`Spans::Latest`) answers `ErrorKind::NoTimeRange` to any span but the newest.
+/// (`Candles::Newest`) answers `ErrorKind::NoTimeRange` to any span but the newest.
 pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
     let source = request.symbol.source();
     let venue = for_source(source);
-    if venue.info().spans == Spans::Latest && !matches!(request.span, Span::Latest(_)) {
-        return Err(ProviderError::new(source, ErrorKind::NoTimeRange));
-    }
-    let fetch = |request: &CandleRequest<'_>| venue.candles().fetch_candles(request).map(normalize);
+    let fetch = |request: &CandleRequest<'_>| venue.candles().fetch(request).map(normalize);
     let Span::Latest(limit) = request.span else {
         return fetch(request);
     };

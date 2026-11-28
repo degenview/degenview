@@ -135,7 +135,7 @@ mod tests {
             }
             let error = crate::service::for_source(DataSource::CoinGecko)
                 .candles()
-                .fetch_candles(&crate::service::CandleRequest::latest(
+                .fetch(&crate::service::CandleRequest::latest(
                     &crate::model::VenueSymbol::new(DataSource::CoinGecko, "bitcoin"),
                     timeframe,
                     10,

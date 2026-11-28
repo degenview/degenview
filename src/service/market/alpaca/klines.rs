@@ -11,7 +11,7 @@ use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::candles::{CandleRequest, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
 use serde_json::Value;
 
 const DAY_MS: i64 = 86_400_000;
@@ -88,13 +88,17 @@ impl CandleSource for Alpaca {
         } = *request;
         let plan = plan(DataSource::Alpaca, timeframe)?;
         let requested = plan.base_count(span.count()).min(MAX_BARS);
-        match span.range() {
-            None => {
+        match span {
+            Span::Latest(_) => {
                 let since = lookback_start_ms(plan.base(), requested as i64, self.clock.now_ms());
                 let bars = self.fetch_bars(symbol.as_str(), plan.base(), since, None, requested)?;
                 Ok(plan.shape_since(bars, requested, since, span.count()))
             }
-            Some((start_ms, end_ms, max)) => {
+            Span::Between {
+                start_ms,
+                end_ms,
+                max,
+            } => {
                 // Alpaca's data starts in the 2010s; an earlier start only costs it a refusal.
                 let start = start_ms.max(EARLIEST_MS);
                 let bars: Vec<Kline> = self

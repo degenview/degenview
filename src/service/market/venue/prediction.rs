@@ -4,7 +4,7 @@
 use crate::model::watchlist::quote::SourceQuote;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::market::candles::normalize;
-use crate::service::market::venue::candles::{CandleRequest, CandleSource};
+use crate::service::market::venue::candles::NewestCandles;
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::market::venue::ticker::{CONSECUTIVE_FAILURES, symbols_of};
 
@@ -29,7 +29,7 @@ fn day_before(series: &[Kline]) -> Option<f64> {
 /// Last price of a prediction market's hourly series, and its price a day earlier as the
 /// comparison.
 pub(in crate::service) fn quotes(
-    candles: &dyn CandleSource,
+    candles: &dyn NewestCandles,
     source: DataSource,
     requests: &[QuoteRequest],
 ) -> Outcome {
@@ -38,11 +38,11 @@ pub(in crate::service) fn quotes(
     for (index, request) in requests.iter().enumerate() {
         // A line is held by no cache (`Caching::Never`), only tidied like every candle series.
         let series = match candles
-            .fetch_candles(&CandleRequest::latest(
+            .fetch_newest(
                 &VenueSymbol::new(source, &request.symbol),
                 Timeframe::HOUR_1,
                 POINTS,
-            ))
+            )
             .map(normalize)
         {
             Ok(series) => {
@@ -82,7 +82,6 @@ mod tests {
     use crate::model::DataSource;
     use crate::service::ProviderError;
     use crate::service::market::error::ErrorKind;
-    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
     use std::sync::Mutex;
 
     fn point(hours: i64, price: f64) -> Kline {
@@ -112,14 +111,17 @@ mod tests {
         asked: Mutex<Vec<(String, Timeframe, usize)>>,
     }
 
-    impl CandleSource for Lines {
-        fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
-            let symbol = request.symbol;
-            self.asked.lock().unwrap().push((
-                symbol.as_str().to_owned(),
-                request.timeframe,
-                request.span.count(),
-            ));
+    impl NewestCandles for Lines {
+        fn fetch_newest(
+            &self,
+            symbol: &VenueSymbol,
+            timeframe: Timeframe,
+            count: usize,
+        ) -> Result<Vec<Kline>, ProviderError> {
+            self.asked
+                .lock()
+                .unwrap()
+                .push((symbol.as_str().to_owned(), timeframe, count));
             self.lines
                 .iter()
                 .find(|(name, _)| *name == symbol.as_str())

@@ -7,7 +7,7 @@ use crate::model::market::grammar::binance::split_market;
 use crate::model::{DataSource, Kline, Listing, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
-use crate::service::market::venue::candles::{CandleRequest, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
 use crate::service::net::url::encode_component;
 use serde_json::Value;
 
@@ -42,15 +42,19 @@ impl CandleSource for Binance {
         } = *request;
         let target = Target::of(symbol);
         let plan = plan(target.listing, timeframe)?;
-        let (start_ms, end_ms, max) = match span.range() {
-            Some(range) => range,
-            None => {
-                let requested = plan.base_count(span.count());
+        let (start_ms, end_ms, max) = match span {
+            Span::Between {
+                start_ms,
+                end_ms,
+                max,
+            } => (start_ms, end_ms, max),
+            Span::Latest(count) => {
+                let requested = plan.base_count(count);
                 if requested <= MAX_PER_REQUEST {
-                    return self.newest(&target, plan, requested, span.count());
+                    return self.newest(&target, plan, requested, count);
                 }
                 // More finer candles than one request holds: page back from now.
-                (0, self.clock.now_ms() + 1, span.count())
+                (0, self.clock.now_ms() + 1, count)
             }
         };
         self.page_back(&target, plan, start_ms, end_ms, max)

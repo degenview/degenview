@@ -20,7 +20,7 @@ use super::ports::context::MarketContext;
 use super::ports::credentials::Credentials;
 use super::ports::http::Http;
 use super::venue::Venue;
-use super::venue::candles::{CandleSource, Spans};
+use super::venue::candles::Candles;
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
@@ -52,7 +52,6 @@ impl Alpaca {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Alpaca,
     caching: Caching::Always(Duration::ZERO),
-    spans: Spans::Any,
     paced_hosts: &[],
 };
 
@@ -61,8 +60,8 @@ impl Venue for Alpaca {
         &INFO
     }
 
-    fn candles(&self) -> &dyn CandleSource {
-        self
+    fn candles(&self) -> Candles<'_> {
+        Candles::Ranged(self)
     }
 
     fn search(&self) -> &dyn SymbolSearch {

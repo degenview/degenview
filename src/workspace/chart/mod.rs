@@ -495,9 +495,10 @@ impl Chart {
         let repaint = ctx.clone();
         let asked = symbol.clone();
         service::work_queue::submit_for(source, move || {
-            let page = service::fetch_candles(&service::CandleRequest::before(
+            let page = service::fetch_candles(&service::CandleRequest::between(
                 &crate::model::VenueSymbol::new(source, &asked),
                 timeframe,
+                0,
                 end,
                 market::history::PAGE,
             ));

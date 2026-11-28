@@ -258,9 +258,10 @@ mod tests {
             &minute_candles(end_ms - (first_page - 1) * 60_000, 102),
         );
         let candles = venue(&rig)
-            .fetch_candles(&CandleRequest::before(
+            .fetch_candles(&CandleRequest::between(
                 &symbol("EUR_USD"),
                 Timeframe::MINUTE_1,
+                0,
                 end_ms,
                 MAX_PER_REQUEST + 100,
             ))

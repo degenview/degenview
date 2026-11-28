@@ -10,7 +10,7 @@
    `liquidations`, `taker_flow`, `wire` for an envelope or a shape shared by two of them. Nothing
    is left outside the directory (not in `service::watchlist_quotes`, `live`, `depth`, `liquidation`,
    `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
-   Implement the venue's capabilities (`service::market::venue`: `CandleSource` and `SymbolSearch`
+   Implement the venue's capabilities (`service::market::venue`: candles, as `CandleSource` or `NewestCandles`, and `SymbolSearch`
    always; `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
    `NamedAssets` and, for an exchange the app follows, `ExchangeVenue` (its `DepthSource`,
    `LiquidationStream` and `TakerFlowStream` together) only where the venue has them) on a value built with its ports: `new(&MarketContext)` keeps
@@ -41,7 +41,7 @@
    request answers a fixed number of rows older than a cursor (OKX, Bybit, MEXC, Gate.io, Oanda)
    implements `service::market::kline_endpoint::KlineEndpoint` and answers
    `CandleSource::fetch_candles` with `kline_endpoint::candles`, which reads the request's `Span`
-   (the newest, a page `Before` an instant, or `Between` two): it declares its `Paging`, how one page is asked for (`before` `None` is the newest, `Some(ms)` the candles opening
+   (`Latest` or `Between` two instants; a page of older history is `Between` from 0): it declares its `Paging`, how one page is asked for (`before` `None` is the newest, `Some(ms)` the candles opening
    before it) and, if its history is limited, `reach`. The plan, the cap before the fold, the
    pages and the shape of the answer are written once there.
    Its failures are kinds of `service::market::error::ErrorKind`, never text. A request that fails
@@ -79,8 +79,9 @@
    that answers in a venue's place (GeckoTerminal draws DEXScreener pools' candles) is named by
    `ProviderError::through`, so the message blames the one that failed.
 3. Implement `service::market::venue::Venue` for it: a `static INFO: VenueInfo` (its id, which of
-   its candle series the cache holds (`Caching`), its `spans`, and its `paced_hosts`, the hosts it asks that keep a
-   schedule) and one accessor per capability it has. A capability it lacks stays `None`: nothing
+   its candle series the cache holds (`Caching`) and its `paced_hosts`, the hosts it asks that keep a
+   schedule) and one accessor per capability it has (`candles` answers `Candles::Ranged` for a venue that serves
+   any span and `Candles::Newest` for one that takes a count and no time range). A capability it lacks stays `None`: nothing
    else lists it. Then add the venue to `service::market::venues::Venues` (its field and its arm of
    `venue`), which `service::for_source` answers from. What the app lists about its venues is read
    from the venues, never written beside them: the sources that stream candles
@@ -88,9 +89,10 @@
    markets a quote request carries (`QuoteSource::batch_size`), how long candles are cached
    (`cache::policy`), which lane a request runs on (`work_queue`), which sources a chart asks
    for less often (`service::is_paced`), which listings stream their candles
-   (`service::streams_candles`) and whether older candles can be had (`service::pages_back`). `service::fetch_candles` answers
-   `ErrorKind::NoTimeRange` to any span but the newest for a venue whose `VenueInfo::spans` is
-   `Spans::Latest`, so such a venue is never asked for a range and says nothing of it itself. `service::market::venue::tests`
+   (`service::streams_candles`) and whether older candles can be had (`service::pages_back`). `Candles::fetch` (what
+   `service::fetch_candles` calls) answers `ErrorKind::NoTimeRange` to any span but the newest for a venue
+   that serves `Candles::Newest`, which implements `NewestCandles::fetch_newest(symbol, timeframe, count)` and so
+   cannot read a range. `service::market::venue::tests`
    writes each capability's venues out: add the new venue to the lists it belongs in.
    Test it offline with `ports::fakes::Rig`: record the bodies (`rig.http.on(url fragment, body)`,
    `.fail(fragment, error)`), build the venue from `rig.context()` and assert the exact URLs, headers
@@ -209,7 +211,8 @@ watchlists.
   where a request stopped, to drop the partial first bucket. A grid that leaves candles out asks the
   provider for more (`Grid::fetch_slack`, three times as many on the session grid): the newest `n`
   base candles can be all pre or post market.
-- **Every source serves any timeframe, or says it cannot.** `CandleSource::fetch_candles` takes a
+- **Every source serves any timeframe, or says it cannot.** `CandleSource::fetch_candles` (`NewestCandles::fetch_newest` takes the
+  symbol, timeframe and count) takes a
   `CandleRequest { symbol: &VenueSymbol, timeframe, span: Span }`, with a `Timeframe` (never a token string) and answer
   `ErrorKind::Unsupported { timeframe }` (`ProviderError::unsupported(venue, timeframe)`), "Polymarket
   has no 1m history" (`is_unsupported_interval()`; decide on the kind, never the text). The timeframe picker offers the
@@ -306,7 +309,7 @@ watchlists.
   is its UTC start plus the offset the provider stamps its bars with (New York midnight for days and
   months), so a window that began at the first of those bars keeps its first bucket; an answer that is
   only a fragment of one bucket is empty.
-- **Older history** (`service::pages_back`, from the venue's `Spans` and `DataSource::history_outlasts_a_page`): Binance, Coinbase, OKX, Bybit, Gate.io (to its 8,900-candle reach), MEXC and Alpaca page back at
+- **Older history** (`service::pages_back`, from the venue's `Candles::serves_ranges` and `DataSource::history_outlasts_a_page`): Binance, Coinbase, OKX, Bybit, Gate.io (to its 8,900-candle reach), MEXC and Alpaca page back at
   any length. GeckoTerminal's free API reaches back 180 days, so it pages (one page of base candles,
   folded) only while a page of the base candle (1,000 of them) is shorter than that: bases up to 4h
   (1h, 3h and 4h charts yes; 12h, 1D, 1W and 1M, whose first fetch already reaches the cap, no). A

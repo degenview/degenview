@@ -5,7 +5,7 @@
 
 use super::candles::plan;
 use super::paging::Paging;
-use super::venue::candles::CandleRequest;
+use super::venue::candles::{CandleRequest, Span};
 use crate::model::market::bucket::FoldPlan;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
@@ -48,9 +48,13 @@ pub(in crate::service) fn candles<E: KlineEndpoint>(
         timeframe,
         span,
     } = *request;
-    match span.range() {
-        None => latest(endpoint, now_ms, symbol, timeframe, span.count()),
-        Some((start_ms, end_ms, max)) => range(endpoint, symbol, timeframe, start_ms, end_ms, max),
+    match span {
+        Span::Latest(count) => latest(endpoint, now_ms, symbol, timeframe, count),
+        Span::Between {
+            start_ms,
+            end_ms,
+            max,
+        } => range(endpoint, symbol, timeframe, start_ms, end_ms, max),
     }
 }
 

@@ -12,7 +12,7 @@
 //! are not fetched. Nothing here blocks: every request runs on the shared work queue and answers
 //! over a channel polled once per frame.
 //!
-//! The pieces are the chart's own: `service::fetch_klines`, `fetch_klines_range`, the same merge
+//! The pieces are the chart's own: `service::fetch_klines_live` and `service::fetch_candles`, the same merge
 //! rules for a live bar, the same `OlderHistory` paging gate.
 
 pub(in crate::workspace) mod actions;
@@ -93,9 +93,10 @@ impl OverlayBackend for ServiceBackend {
         timeframe: Timeframe,
         end_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
-        service::fetch_candles(&service::CandleRequest::before(
+        service::fetch_candles(&service::CandleRequest::between(
             &crate::model::VenueSymbol::new(source, symbol),
             timeframe,
+            0,
             end_ms,
             market::history::PAGE,
         ))

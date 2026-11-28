@@ -7,7 +7,7 @@ use crate::model::{DataSource, Kline};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::candles::{CandleRequest, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -38,11 +38,11 @@ impl CandleSource for Coinbase {
         } = *request;
         let plan = plan(DataSource::Coinbase, timeframe)?;
         let (seconds, needed) = Self::request(plan, span.count());
-        let (source, window_start) = match span.range() {
-            None => self.source_candles(symbol.as_str(), seconds, needed)?,
-            Some((start_ms, end_ms, _)) => {
-                self.source_candles_before(symbol.as_str(), seconds, start_ms, end_ms, needed)?
-            }
+        let (source, window_start) = match span {
+            Span::Latest(_) => self.source_candles(symbol.as_str(), seconds, needed)?,
+            Span::Between {
+                start_ms, end_ms, ..
+            } => self.source_candles_before(symbol.as_str(), seconds, start_ms, end_ms, needed)?,
         };
         Ok(shaped(plan, source, needed, window_start, span.count()))
     }

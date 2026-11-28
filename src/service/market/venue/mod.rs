@@ -23,7 +23,7 @@ pub(in crate::service) mod ticker;
 #[cfg(test)]
 mod tests;
 
-use candles::CandleSource;
+use candles::Candles;
 use exchange::ExchangeVenue;
 use info::VenueInfo;
 use quotes::{PoolChains, QuoteSource};
@@ -33,7 +33,8 @@ use streams::{CandleStream, QuoteStream};
 pub trait Venue: Send + Sync {
     fn info(&self) -> &'static VenueInfo;
 
-    fn candles(&self) -> &dyn CandleSource;
+    /// How it serves candles: the newest only, or any span.
+    fn candles(&self) -> Candles<'_>;
 
     fn search(&self) -> &dyn SymbolSearch;
 

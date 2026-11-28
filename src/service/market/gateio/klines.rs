@@ -320,7 +320,7 @@ mod tests {
             let shown = kline_endpoint::candles(
                 &market,
                 market.now_ms,
-                &CandleRequest::before(&symbol("btc_usdt"), target, now + 1, 500),
+                &CandleRequest::between(&symbol("btc_usdt"), target, 0, now + 1, 500),
             )
             .expect("candles");
             assert!(shown.len() > 300, "{}", shown.len());
@@ -342,7 +342,7 @@ mod tests {
         let page = kline_endpoint::candles(
             &market,
             market.now_ms,
-            &CandleRequest::before(&symbol("btc_usdt"), target, end, 1_000),
+            &CandleRequest::between(&symbol("btc_usdt"), target, 0, end, 1_000),
         )
         .expect("an older page");
         assert!(!page.is_empty());
@@ -353,7 +353,7 @@ mod tests {
         let past = kline_endpoint::candles(
             &market,
             market.now_ms,
-            &CandleRequest::before(&symbol("btc_usdt"), target, end, 1_000),
+            &CandleRequest::between(&symbol("btc_usdt"), target, 0, end, 1_000),
         )
         .expect("nothing past the reach");
         assert!(past.is_empty());
@@ -371,7 +371,7 @@ mod tests {
         let shown = kline_endpoint::candles(
             &market,
             market.now_ms,
-            &CandleRequest::before(&symbol("btc_usdt"), target, NOW_MS + 1, 500),
+            &CandleRequest::between(&symbol("btc_usdt"), target, 0, NOW_MS + 1, 500),
         )
         .expect("candles");
         // Listed 3,000 minutes ago: its first bucket is genuinely short.
@@ -384,7 +384,13 @@ mod tests {
         let all = kline_endpoint::candles(
             &market,
             market.now_ms,
-            &CandleRequest::before(&symbol("btc_usdt"), Timeframe::MINUTE_1, NOW_MS + 1, 8_900),
+            &CandleRequest::between(
+                &symbol("btc_usdt"),
+                Timeframe::MINUTE_1,
+                0,
+                NOW_MS + 1,
+                8_900,
+            ),
         )
         .expect("candles");
         assert_eq!(all.len(), 8_899);
@@ -482,9 +488,10 @@ mod tests {
         let rig = Rig::new();
         let gate = venue(&rig);
         let past = gate
-            .fetch_candles(&CandleRequest::before(
+            .fetch_candles(&CandleRequest::between(
                 &symbol("BTC_USDT"),
                 Timeframe::MINUTE_1,
+                0,
                 NOW - 8_950 * MINUTE,
                 100,
             ))

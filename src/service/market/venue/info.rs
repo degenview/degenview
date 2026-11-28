@@ -1,6 +1,5 @@
 //! What a venue is, as data: the facts about it that need no request to know.
 
-use super::candles::Spans;
 use crate::model::DataSource;
 use crate::service::market::ports::http::{Pace, Request};
 use std::time::Duration;
@@ -10,8 +9,6 @@ pub struct VenueInfo {
     pub id: DataSource,
     /// Which of its candle series the cache holds in memory.
     pub caching: Caching,
-    /// Which spans of candles its API can be asked for.
-    pub spans: Spans,
     /// The hosts it asks that keep a schedule of their own for requests. A request that waits for
     /// its turn there ([`Self::paced`]) must not hold a worker that other venues' requests need,
     /// so the venue's requests run on a lane of that schedule ([`Self::pace`]).

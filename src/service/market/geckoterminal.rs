@@ -3,7 +3,7 @@ use super::ports::cache::CacheStore;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Request};
-use super::venue::candles::CandleRequest;
+use super::venue::candles::{CandleRequest, Span};
 use super::venue::info::VenueInfo;
 use crate::model::market::bucket::{self, FoldPlan};
 use crate::model::market::natives::{GECKOTERMINAL_HISTORY_DAYS, GECKOTERMINAL_PAGE};
@@ -80,11 +80,13 @@ impl GeckoTerminal {
     /// The candles `request` names: of an on-chain DEX pool, whose address is the symbol.
     pub fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let pool = request.symbol.as_str();
-        match request.span.range() {
-            None => self.newest(pool, request.timeframe, request.span.count()),
-            Some((start_ms, end_ms, max)) => {
-                self.between(pool, request.timeframe, start_ms, end_ms, max)
-            }
+        match request.span {
+            Span::Latest(count) => self.newest(pool, request.timeframe, count),
+            Span::Between {
+                start_ms,
+                end_ms,
+                max,
+            } => self.between(pool, request.timeframe, start_ms, end_ms, max),
         }
     }
 

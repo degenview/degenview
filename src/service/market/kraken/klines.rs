@@ -10,7 +10,7 @@ use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::error::Asked;
-use crate::service::market::venue::candles::{CandleRequest, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
 use serde_json::Value;
 
 /// Kraken's `interval` (minutes) for a candle length it serves itself.
@@ -29,13 +29,17 @@ impl CandleSource for Kraken {
             span,
         } = *request;
         let plan = plan(DataSource::Kraken, timeframe)?;
-        match span.range() {
-            None => {
-                let requested = plan.base_count(span.count()).min(KRAKEN_BARS);
+        match span {
+            Span::Latest(count) => {
+                let requested = plan.base_count(count).min(KRAKEN_BARS);
                 let candles = self.fetch_ohlc(symbol, plan.base(), Some(requested))?;
-                Ok(plan.shape(newest(candles, requested), requested, span.count()))
+                Ok(plan.shape(newest(candles, requested), requested, count))
             }
-            Some((start_ms, end_ms, max)) => {
+            Span::Between {
+                start_ms,
+                end_ms,
+                max,
+            } => {
                 let rows = self.fetch_ohlc(symbol, plan.base(), None)?;
                 Ok(window(plan, rows, start_ms, end_ms, max))
             }

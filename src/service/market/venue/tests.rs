@@ -4,7 +4,7 @@
 //! these are the lists the readers see.
 
 use super::Venue;
-use super::candles::{CandleRequest, Spans};
+use super::candles::CandleRequest;
 use super::info::Caching;
 use crate::model::exchange::{Exchange, Market};
 use crate::model::{DataSource, Listing, Timeframe};
@@ -43,7 +43,7 @@ fn every_source_has_the_venue_that_names_it() {
 #[test]
 fn a_time_range_of_candles_is_asked_of_ten_venues() {
     assert_eq!(
-        having(|venue| venue.info().spans == Spans::Any),
+        having(|venue| venue.candles().serves_ranges()),
         [
             Binance,
             Coinbase,
@@ -60,7 +60,27 @@ fn a_time_range_of_candles_is_asked_of_ten_venues() {
 }
 
 #[test]
-fn a_venue_without_a_time_range_says_so_once_where_it_is_asked() {
+fn a_venue_without_a_time_range_refuses_one_asked_of_it_directly_and_makes_no_request() {
+    let rig = Rig::new();
+    let venues = Venues::new(&rig.context());
+    for venue in venues.all() {
+        let source = venue.info().id;
+        let symbol = crate::model::VenueSymbol::new(source, "x");
+        let request = CandleRequest::between(&symbol, Timeframe::HOUR_1, 0, 1, 1);
+        let asked_before = rig.http.urls().len();
+        let refused = venue
+            .candles()
+            .fetch(&request)
+            .is_err_and(|error| error.kind == ErrorKind::NoTimeRange);
+        assert_eq!(refused, !venue.candles().serves_ranges(), "{source:?}");
+        if refused {
+            assert_eq!(rig.http.urls().len(), asked_before, "{source:?}");
+        }
+    }
+}
+
+#[test]
+fn the_service_gives_the_same_answer_to_a_time_range() {
     for source in [CoinGecko, Polymarket, Kalshi, CoinMarketCap] {
         let symbol = crate::model::VenueSymbol::new(source, "x");
         let error = crate::service::fetch_candles(&CandleRequest::between(
