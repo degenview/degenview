@@ -2,13 +2,13 @@
 //! vwap of every market asked for. One subscribe message names them all; the server sends a
 //! `heartbeat` every second.
 
+use super::Kraken;
+use super::quotes::volume;
 use crate::format::parse_iso8601;
 use crate::model::DataSource;
 use crate::model::watchlist::quote::SourceQuote;
-use crate::service::market::kraken::Kraken;
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
-use crate::service::watchlist_quotes::provider::kraken_volume;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -53,7 +53,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
         ..SourceQuote::default()
     };
     if let (Some(base), Some(vwap)) = (number("volume"), number("vwap")) {
-        let (volume, kind) = kraken_volume(&product_id, base, vwap);
+        let (volume, kind) = volume(&product_id, base, vwap);
         quote.volume_24h = Some(volume);
         quote.volume_kind = Some(kind);
     }

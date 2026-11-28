@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 mod gateio;
-mod kraken;
 mod mexc;
 
 /// The most bars the inbox keeps. A feed nobody reads for days (a background tab, a hidden

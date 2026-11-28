@@ -12,10 +12,10 @@ use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{
     CONSECUTIVE_FAILURES, DOLLAR_QUOTES, from_change_percent, json, number, symbols_of,
 };
-use crate::service::market::{alpaca, gateio, kraken, mexc, oanda};
+use crate::service::market::{alpaca, gateio, mexc, oanda};
 use crate::service::market::{
     alpaca::Alpaca, coingecko::CoinGecko, dexscreener::DexScreener, gateio::Gate, kalshi::Kalshi,
-    kraken::Kraken, mexc::Mexc, polymarket::Polymarket,
+    mexc::Mexc, polymarket::Polymarket,
 };
 use crate::service::{ProviderError, for_source};
 use serde_json::Value;
@@ -39,7 +39,6 @@ pub trait QuoteProvider: Send + Sync {
 /// The prices the app's venues give.
 pub struct LiveProvider;
 
-const KRAKEN_URL: &str = crate::service::market::kraken::BASE_URL;
 const GATE_URL: &str = crate::service::market::gateio::BASE_URL;
 const MEXC_URL: &str = crate::service::market::mexc::BASE_URL;
 const DEX_URL: &str = "https://api.dexscreener.com/latest/dex";
@@ -76,16 +75,6 @@ const DEFAULT_BATCH: usize = 100;
 const DEX_BATCH: usize = 30;
 
 // The venues' quote capability, delegating to the adapters below.
-
-impl QuoteSource for Kraken {
-    fn batch_size(&self, _: Market) -> usize {
-        DEFAULT_BATCH
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        kraken(requests).map(Outcome::from_quotes)
-    }
-}
 
 impl QuoteSource for Gate {
     fn batch_size(&self, _: Market) -> usize {
@@ -231,24 +220,6 @@ fn gateio(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, Pro
         &[],
     )?;
     parse_gateio(&body, requests)
-}
-
-fn kraken(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    // One unknown pair refuses the whole call: the engine bisects for it.
-    let pairs: Vec<&str> = requests
-        .iter()
-        .map(|request| request.symbol.as_str())
-        .collect();
-    // No wait for Kraken's one-a-second slot here: a round joins every source's request before
-    // anything is applied, so a sleeping Kraken call (up to `ISOLATION_BUDGET` of them while a
-    // refused pair is isolated) would hold back every other source's prices. A round is one call
-    // and Kraken's own refusal backs the source off.
-    let body = get(
-        DataSource::Kraken,
-        &format!("{KRAKEN_URL}/Ticker?pair={}", pairs.join(",")),
-        &[],
-    )?;
-    parse_kraken(&body, requests)
 }
 
 fn coingecko(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
@@ -678,54 +649,6 @@ pub fn parse_gateio(
         .collect())
 }
 
-/// 24h volume as a dollar turnover where the pair is dollar-quoted, otherwise in base units.
-/// Kraken reports the base volume and the 24h vwap, so turnover is their product.
-pub fn kraken_volume(pair: &str, base_volume: f64, vwap: f64) -> (f64, VolumeKind) {
-    let pair = pair.to_uppercase();
-    if vwap > 0.0 && DOLLAR_QUOTES.iter().any(|quote| pair.ends_with(quote)) {
-        (base_volume * vwap, VolumeKind::QuoteCurrency)
-    } else {
-        (base_volume, VolumeKind::Base)
-    }
-}
-
-/// `/Ticker?pair=BTC/USD,…`: the last trade `c[0]`, the 24h volume `v[1]` and vwap `p[1]`. Its
-/// `o` is the UTC day's open, not what the price was a day ago, and Kraken's REST has no rolling
-/// 24h open, so no change is reported: the ticker socket's `change` gives it, and the engine keeps
-/// that reference for a REST refresh of a market the socket has gone quiet about. A refusal of the
-/// call is the provider's own code.
-pub fn parse_kraken(
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let result = kraken::result_of(body, Asked::Markets)?;
-    let tickers = result
-        .as_object()
-        .ok_or_else(|| ProviderError::malformed(DataSource::Kraken, "expected a ticker list"))?;
-    let mut quotes = HashMap::new();
-    for request in requests {
-        let Some(ticker) = tickers.get(&request.symbol) else {
-            continue;
-        };
-        let pair = |key: &str, index: usize| number(ticker.get(key)?.get(index));
-        let Some(price) = pair("c", 0).filter(|price| *price > 0.0) else {
-            continue;
-        };
-        let mut quote = SourceQuote {
-            price,
-            timestamp_ms: Some(crate::clock::now_ms()),
-            ..SourceQuote::default()
-        };
-        if let (Some(base), Some(vwap)) = (pair("v", 1), pair("p", 1)) {
-            let (volume, kind) = kraken_volume(&request.symbol, base, vwap);
-            quote.volume_24h = Some(volume);
-            quote.volume_kind = Some(kind);
-        }
-        quotes.insert(request.symbol.clone(), quote);
-    }
-    Ok(quotes)
-}
-
 pub fn parse_coingecko_markets(
     body: &str,
     requests: &[QuoteRequest],
@@ -910,7 +833,6 @@ mod tests {
             (DataSource::CoinGecko, 400),
             (DataSource::CoinGecko, 404),
             (DataSource::DexScreener, 404),
-            (DataSource::Kraken, 400),
         ] {
             assert_eq!(
                 kind(source, code).scope(),
@@ -918,7 +840,7 @@ mod tests {
                 "{source:?} {code}"
             );
         }
-        for source in [DataSource::Alpaca, DataSource::Kraken] {
+        for source in [DataSource::Alpaca] {
             assert_eq!(kind(source, 429), ErrorKind::RateLimited);
         }
         assert_eq!(kind(DataSource::Alpaca, 401), ErrorKind::Unauthorized);
@@ -1049,56 +971,6 @@ mod tests {
     fn gate_odd_answers_and_refusals() {
         assert!(parse_gateio("not json", &[]).is_err());
         assert!(parse_gateio(r#"{"label":"INVALID_CURRENCY"}"#, &[]).is_err());
-    }
-
-    #[test]
-    fn kraken_answers_by_the_pairs_asked_for_with_the_open_and_the_24h_volume() {
-        let body = r#"{"error":[],"result":{
-            "BTC/USD":{"c":["64297.1","0.0003"],"o":"64813.7","v":["1383.5","4526.9"],"p":["64571.4","64719.4"]},
-            "ETH/BTC":{"c":["0.05","1"],"o":"0.049","v":["10","2000"],"p":["0.05","0.05"]},
-            "DEAD/USD":{"c":["0","0"],"o":"1","v":["1","1"],"p":["1","1"]}
-        }}"#;
-        let quotes = parse_kraken(
-            body,
-            &[
-                request("BTC/USD"),
-                request("ETH/BTC"),
-                request("DEAD/USD"),
-                request("MISSING/USD"),
-            ],
-        )
-        .unwrap();
-        assert_eq!(quotes.len(), 2, "priceless and unlisted pairs are left out");
-        let btc = &quotes["BTC/USD"];
-        assert_eq!(btc.price, 64_297.1);
-        // `o` is the UTC day's open, not what the price was a day ago: no change is reported.
-        assert_eq!(btc.previous_day_price, None);
-        assert_eq!(
-            (btc.volume_24h, btc.volume_kind),
-            (Some(4526.9 * 64_719.4), Some(VolumeKind::QuoteCurrency))
-        );
-        // A pair quoted in a coin reports the units traded.
-        let eth = &quotes["ETH/BTC"];
-        assert_eq!(
-            (eth.volume_24h, eth.volume_kind),
-            (Some(2_000.0), Some(VolumeKind::Base))
-        );
-    }
-
-    #[test]
-    fn kraken_refusals_are_told_apart_by_their_code() {
-        let refused =
-            |code: &str| parse_kraken(&format!(r#"{{"error":["{code}"]}}"#), &[]).unwrap_err();
-        let kind = |code: &str| refused(code).kind;
-        assert_eq!(kind("EQuery:Unknown asset pair"), ErrorKind::UnknownSymbol);
-        assert_eq!(kind("EAPI:Rate limit exceeded"), ErrorKind::RateLimited);
-        assert_eq!(kind("EGeneral:Too many requests"), ErrorKind::RateLimited);
-        assert_eq!(
-            kind("EService:Unavailable"),
-            ErrorKind::Refused(Some("Unavailable".to_owned()))
-        );
-        assert!(parse_kraken("not json", &[]).is_err());
-        assert!(parse_kraken(r#"{"error":[]}"#, &[]).is_err());
     }
 
     #[test]

@@ -4,6 +4,10 @@
 //! the end this side of them. Rows are `[open time s, open, high, low, close, vwap, volume,
 //! trades]`, the last one still forming. Failures arrive as HTTP 200 with an `error` list.
 
+mod candle_stream;
+mod quote_stream;
+mod quotes;
+
 use super::candles::plan;
 use super::catalog::Catalog;
 use super::catalog::search::{self, ListedMarket};

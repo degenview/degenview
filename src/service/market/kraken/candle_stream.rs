@@ -2,10 +2,10 @@
 //! interval; the server sends a `heartbeat` every second, which keeps the socket alive along with
 //! the protocol pings.
 
+use super::{Kraken, interval, pair};
 use crate::format::parse_iso8601;
 use crate::model::market::bucket::next_bucket_start_ms;
 use crate::model::{DataSource, Kline, Listing, Timeframe};
-use crate::service::market::kraken::{Kraken, interval, pair};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
