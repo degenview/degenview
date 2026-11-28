@@ -7,6 +7,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use proc_macro2::{TokenStream, TokenTree};
+use syn::spanned::Spanned;
+use syn::visit::{self, Visit};
+use syn::{Attribute, Ident, UseTree};
+
 /// Every directory under `src/`, with the names of the `.rs` files and the subdirectories in it.
 fn directories() -> Vec<(PathBuf, Vec<String>, Vec<String>)> {
     fn walk(dir: &Path, found: &mut Vec<(PathBuf, Vec<String>, Vec<String>)>) {
@@ -260,61 +265,6 @@ fn identifier(text: &str) -> String {
         .collect()
 }
 
-/// The source without its `#[cfg(test)]` items (a test module, inline or declared with `mod
-/// tests;`, or a helper only tests use), and with comment lines left out (doc links name other
-/// layers without depending on them). Tests import fixtures from anywhere; what follows a test
-/// item is still production code.
-fn production_code(source: &str) -> String {
-    let chars: Vec<char> = source.chars().collect();
-    let lexed = lex(source);
-    let is = |at: usize, token: Token| lexed.get(at).is_some_and(|(found, _)| *found == token);
-    let name = |text: &str| Token::Name(text.to_owned());
-    let mut kept = String::new();
-    let mut copied = 0;
-    let mut at = 0;
-    while at < lexed.len() {
-        let is_cfg_test = is(at, Token::Punct('#'))
-            && is(at + 1, Token::Punct('['))
-            && is(at + 2, name("cfg"))
-            && is(at + 3, Token::Punct('('))
-            && is(at + 4, name("test"))
-            && is(at + 5, Token::Punct(')'))
-            && is(at + 6, Token::Punct(']'));
-        if !is_cfg_test {
-            at += 1;
-            continue;
-        }
-        let end = end_of_item(&lexed, at + 7);
-        let from = lexed[at].1;
-        kept.extend(&chars[copied..from]);
-        copied = lexed.get(end).map_or(chars.len(), |(_, start)| *start);
-        at = end;
-    }
-    kept.extend(&chars[copied..]);
-    kept.lines()
-        .filter(|line| !line.trim_start().starts_with("//"))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// The index of the first token after the item that starts at `from` (past its attributes): at the
-/// `;` outside every bracket (`mod tests;`, `use a::b;`), or at the `}` that closes its body (or the
-/// one that closes what holds it, for a field).
-fn end_of_item(lexed: &[(Token, usize)], from: usize) -> usize {
-    let mut depth = 0usize;
-    for (at, (token, _)) in lexed.iter().enumerate().skip(from) {
-        match token {
-            Token::Punct('{' | '(' | '[') => depth += 1,
-            Token::Punct(';') if depth == 0 => return at + 1,
-            Token::Punct('}') if depth == 0 => return at,
-            Token::Punct('}') if depth == 1 => return at + 1,
-            Token::Punct('}' | ')' | ']') => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    lexed.len()
-}
-
 #[test]
 fn every_module_names_each_module_of_the_crate() {
     let lib = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs"))
@@ -456,291 +406,378 @@ const KNOWN_UNPORTED: &[(&str, &str)] = &[
     ("service/market/fx_rates.rs", "ureq"),
 ];
 
-/// A token of Rust source as far as paths go: a name, `::`, or any other single character.
-#[derive(Clone, Debug, Eq, PartialEq)]
-enum Token {
-    Name(String),
-    PathSep,
-    Punct(char),
+/// A name a `use` brings in: the path it stands for, and the name it is known by (`None` for a
+/// glob or `as _`).
+struct Import {
+    path: Vec<String>,
+    local: Option<String>,
 }
 
-/// The tokens of `source`, with comments dropped and the inside of every string and character
-/// literal left out (a path in a message or a doc is no dependency).
-fn tokens(source: &str) -> Vec<Token> {
-    lex(source).into_iter().map(|(token, _)| token).collect()
+/// What reading a file as Rust finds.
+struct Survey {
+    /// The characters of its test-only code: an item, field, parameter, match arm, statement or
+    /// expression that carries `#[cfg(test)]`, attribute included.
+    test_only: Vec<(usize, usize)>,
+    /// Every path the production code names, resolved: a `use` leaf as it is written out, and a
+    /// path in the code through the names the file's `use`s gave its first segment (`use a::b as c;
+    /// c::d()` names `a::b::d`), however many `use`s it takes. `self::` and `super::` are
+    /// resolved from where the file, or the inline module, sits.
+    named: Vec<Vec<String>>,
 }
 
-/// The tokens of `source` as [`tokens`] reads them, each with the index of its first character.
-fn lex(source: &str) -> Vec<(Token, usize)> {
-    let chars: Vec<char> = source.chars().collect();
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < chars.len() {
-        let ch = chars[at];
-        let next = chars.get(at + 1).copied();
-        match ch {
-            '/' if next == Some('/') => {
-                while at < chars.len() && chars[at] != '\n' {
-                    at += 1;
-                }
-            }
-            '/' if next == Some('*') => {
-                let mut depth = 0;
-                while at < chars.len() {
-                    match (chars[at], chars.get(at + 1)) {
-                        ('/', Some('*')) => {
-                            depth += 1;
-                            at += 2;
-                        }
-                        ('*', Some('/')) => {
-                            depth -= 1;
-                            at += 2;
-                            if depth == 0 {
-                                break;
-                            }
-                        }
-                        _ => at += 1,
-                    }
-                }
-            }
-            '"' => at = end_of_string(&chars, at + 1, 0),
-            'r' | 'b'
-                if raw_string_hashes(&chars, at).is_some()
-                    && !chars
-                        .get(at.wrapping_sub(1))
-                        .is_some_and(|before| before.is_alphanumeric() || *before == '_') =>
-            {
-                let hashes = raw_string_hashes(&chars, at).unwrap_or(0);
-                let quote = chars[at..].iter().position(|c| *c == '"').unwrap_or(0);
-                at = end_of_string(&chars, at + quote + 1, hashes + 1);
-            }
-            '\'' => {
-                // A character literal is `'x'` or `'\…'`; anything else is a lifetime.
-                let literal = match (next, chars.get(at + 2)) {
-                    (Some('\\'), _) => chars[at + 2..]
-                        .iter()
-                        .position(|c| *c == '\'')
-                        .map(|n| n + 3),
-                    (Some(_), Some('\'')) => Some(3),
-                    _ => None,
-                };
-                at += literal.unwrap_or(1);
-            }
-            ':' if next == Some(':') => {
-                found.push((Token::PathSep, at));
-                at += 2;
-            }
-            c if c.is_alphabetic() || c == '_' => {
-                let start = at;
-                let mut name = String::new();
-                while at < chars.len() && (chars[at].is_alphanumeric() || chars[at] == '_') {
-                    name.push(chars[at]);
-                    at += 1;
-                }
-                found.push((Token::Name(name), start));
-            }
-            c if c.is_whitespace() => at += 1,
-            c => {
-                found.push((Token::Punct(c), at));
-                at += 1;
-            }
+/// Reads `source` the way the compiler does. `module` is where the file sits
+/// (`["crate", "service", "market", "okx"]`).
+fn survey(source: &str, module: &[String]) -> Survey {
+    let file = syn::parse_file(source).expect("source is Rust");
+    let mut lines = vec![0];
+    let mut total = 0;
+    for ch in source.chars() {
+        total += 1;
+        if ch == '\n' {
+            lines.push(total);
         }
     }
-    found
+    let mut reader = Reader {
+        module: module.to_vec(),
+        lines,
+        test_only: Vec::new(),
+        imports: Vec::new(),
+        written: Vec::new(),
+    };
+    if file.attrs.iter().any(is_cfg_test) {
+        reader.test_only.push((0, total));
+    } else {
+        reader.visit_file(&file);
+    }
+    let Reader {
+        test_only,
+        imports,
+        written,
+        ..
+    } = reader;
+    let mut named = Vec::new();
+    for (at, import) in imports.iter().enumerate() {
+        named.extend(through_imports(
+            &imports,
+            import.path.clone(),
+            &mut vec![at],
+        ));
+    }
+    for path in written {
+        named.extend(through_imports(&imports, path, &mut Vec::new()));
+    }
+    Survey { test_only, named }
 }
 
-/// How many `#` open the raw string (`r"…"`, `br#"…"#`) that starts at `at`, if one does.
-fn raw_string_hashes(chars: &[char], at: usize) -> Option<usize> {
-    let mut cursor = at;
-    if chars[cursor] == 'b' {
-        cursor += 1;
+/// `path` with its first segment replaced by what an import stands for it, as every import that
+/// is known by that name says. `entered` holds the imports being followed, so a name that is
+/// imported under itself (`use a::b as b`) ends at the outer one.
+fn through_imports(
+    imports: &[Import],
+    path: Vec<String>,
+    entered: &mut Vec<usize>,
+) -> Vec<Vec<String>> {
+    let Some(first) = path.first() else {
+        return vec![path];
+    };
+    let known_by_it: Vec<usize> = (0..imports.len())
+        .filter(|at| !entered.contains(at) && imports[*at].local.as_ref() == Some(first))
+        .collect();
+    if known_by_it.is_empty() {
+        return vec![path];
     }
-    if chars.get(cursor) != Some(&'r') {
-        return None;
+    let mut resolved = Vec::new();
+    for at in known_by_it {
+        entered.push(at);
+        for mut target in through_imports(imports, imports[at].path.clone(), entered) {
+            target.extend(path[1..].iter().cloned());
+            resolved.push(target);
+        }
+        entered.pop();
     }
-    cursor += 1;
-    let hashes = chars[cursor..].iter().take_while(|c| **c == '#').count();
-    (chars.get(cursor + hashes) == Some(&'"')).then_some(hashes)
+    resolved
 }
 
-/// Where the string whose contents start at `from` ends (after its closing quote and the `closing`
-/// hashes of a raw one, which has no escapes; 0 for an ordinary string).
-fn end_of_string(chars: &[char], from: usize, closing: usize) -> usize {
-    let mut at = from;
-    while at < chars.len() {
-        match chars[at] {
-            '\\' if closing == 0 => at += 2,
-            '"' if closing <= 1 => return at + 1,
-            '"' if chars[at + 1..].iter().take_while(|c| **c == '#').count() >= closing - 1 => {
-                return at + closing;
+/// `#[cfg(test)]` and nothing else: `cfg(all(test, …))` and `cfg(not(test))` can be production.
+fn is_cfg_test(attribute: &Attribute) -> bool {
+    attribute.path().is_ident("cfg")
+        && attribute
+            .parse_args::<Ident>()
+            .is_ok_and(|argument| argument == "test")
+}
+
+/// `path` as an absolute one when it starts at `self::` or `super::`.
+fn absolute(module: &[String], path: Vec<String>) -> Vec<String> {
+    match path.first().map(String::as_str) {
+        Some("self") if path.len() > 1 => module
+            .iter()
+            .cloned()
+            .chain(path.into_iter().skip(1))
+            .collect(),
+        Some("super") => {
+            let up = path
+                .iter()
+                .take_while(|segment| *segment == "super")
+                .count();
+            let keep = module.len().saturating_sub(up);
+            module[..keep]
+                .iter()
+                .cloned()
+                .chain(path.into_iter().skip(up))
+                .collect()
+        }
+        _ => path,
+    }
+}
+
+/// The paths a macro's arguments name: the macro's own tokens are not parsed, so a path is a name
+/// followed by `::` and names.
+fn paths_in_tokens(tokens: TokenStream, found: &mut Vec<Vec<String>>) {
+    let trees: Vec<TokenTree> = tokens.into_iter().collect();
+    let mut at = 0;
+    while at < trees.len() {
+        match &trees[at] {
+            TokenTree::Group(group) => {
+                paths_in_tokens(group.stream(), found);
+                at += 1;
+            }
+            TokenTree::Ident(first) => {
+                let mut path = vec![first.to_string()];
+                at += 1;
+                while let [
+                    TokenTree::Punct(one),
+                    TokenTree::Punct(two),
+                    TokenTree::Ident(next),
+                    ..,
+                ] = &trees[at..]
+                {
+                    if one.as_char() != ':' || two.as_char() != ':' {
+                        break;
+                    }
+                    path.push(next.to_string());
+                    at += 3;
+                }
+                found.push(path);
             }
             _ => at += 1,
         }
     }
-    chars.len()
 }
 
-/// The paths a `use` tree names, one per leaf, with the name each leaf is known by (`None` for a
-/// glob). `tokens` start after the `use` keyword and stop before its `;`.
-fn use_leaves(tokens: &[Token], prefix: &[String]) -> Vec<(Vec<String>, Option<String>)> {
-    let mut leaves = Vec::new();
-    let mut path = prefix.to_vec();
-    let mut at = 0;
-    let mut alias = None;
-    while at < tokens.len() {
-        match &tokens[at] {
-            Token::Name(name) if name == "as" => {
-                if let Some(Token::Name(local)) = tokens.get(at + 1) {
-                    alias = Some(local.clone());
-                }
-                at += 2;
-            }
-            Token::Name(name) if name == "self" && path.len() > prefix.len() => at += 1,
-            Token::Name(name) if name == "self" => {
-                // `a::{self, b}`: the module `a` itself.
-                at += 1;
-            }
-            Token::Name(name) => {
-                path.push(name.clone());
-                at += 1;
-            }
-            Token::PathSep => at += 1,
-            Token::Punct('*') => {
-                path.push("*".to_owned());
-                at += 1;
-            }
-            Token::Punct('{') => {
-                let mut depth = 0;
-                let mut end = at;
-                for (offset, token) in tokens[at..].iter().enumerate() {
-                    match token {
-                        Token::Punct('{') => depth += 1,
-                        Token::Punct('}') => {
-                            depth -= 1;
-                            if depth == 0 {
-                                end = at + offset;
-                                break;
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                let inner = &tokens[at + 1..end];
-                let mut start = 0;
-                let mut level = 0;
-                for (offset, token) in inner.iter().enumerate() {
-                    match token {
-                        Token::Punct('{') => level += 1,
-                        Token::Punct('}') => level -= 1,
-                        Token::Punct(',') if level == 0 => {
-                            leaves.extend(use_leaves(&inner[start..offset], &path));
-                            start = offset + 1;
-                        }
-                        _ => {}
-                    }
-                }
-                if start < inner.len() {
-                    leaves.extend(use_leaves(&inner[start..], &path));
-                }
-                return leaves;
-            }
-            Token::Punct(_) => at += 1,
-        }
-    }
-    if path.len() > prefix.len() || tokens.iter().any(|t| *t == Token::Name("self".to_owned())) {
-        let local = alias.or_else(|| path.last().filter(|last| *last != "*").cloned());
-        leaves.push((path, local));
-    }
-    leaves
+/// Walks a file, leaving out what only tests use, and keeps what it needs to resolve the paths.
+struct Reader {
+    /// Where the code being read sits: the file's module, then the inline modules entered.
+    module: Vec<String>,
+    /// The index of the first character of each line, to turn a span into characters.
+    lines: Vec<usize>,
+    test_only: Vec<(usize, usize)>,
+    imports: Vec<Import>,
+    /// The paths the code writes, as written (after `self::` and `super::`).
+    written: Vec<Vec<String>>,
 }
 
-/// Every path `source` names, resolved: a `use` leaf as it is written out, and a path in the code
-/// through the names the file's `use`s gave its first segment (`use a::b as c; c::d()` names
-/// `a::b::d`). `module` is where the file sits (`["crate", "service", "market", "okx"]`), which is
-/// what `self::` and `super::` start from.
-fn named_paths(source: &str, module: &[String]) -> Vec<Vec<String>> {
-    let tokens = tokens(source);
-    let absolute = |path: Vec<String>| -> Vec<String> {
-        let mut base = module.to_vec();
-        let mut rest = path.as_slice();
-        match rest.first().map(String::as_str) {
-            Some("self") => rest = &rest[1..],
-            Some("super") => {
-                while rest.first().map(String::as_str) == Some("super") {
-                    base.pop();
-                    rest = &rest[1..];
-                }
-            }
-            _ => return path,
+impl Reader {
+    /// Leaves `node` out when `attrs` make it test-only, and says so.
+    fn is_test_only(&mut self, attrs: &[Attribute], node: &impl Spanned) -> bool {
+        if !attrs.iter().any(is_cfg_test) {
+            return false;
         }
-        base.extend(rest.iter().cloned());
-        base
-    };
-    let mut imported = BTreeMap::new();
-    let mut named = Vec::new();
-    let mut at = 0;
-    let mut spans = Vec::new();
-    while at < tokens.len() {
-        let is_use = tokens[at] == Token::Name("use".to_owned())
-            && (at == 0 || tokens[at - 1] != Token::PathSep)
-            && tokens.get(at + 1) != Some(&Token::Punct('('));
-        if is_use {
-            let end = tokens[at..]
-                .iter()
-                .position(|token| *token == Token::Punct(';'))
-                .map_or(tokens.len(), |offset| at + offset);
-            for (path, local) in use_leaves(&tokens[at + 1..end], &[]) {
-                let path = absolute(path);
-                if let Some(local) = local {
-                    imported.insert(local, path.clone());
-                }
-                named.push(path);
-            }
-            spans.push((at, end));
-            at = end;
-        }
-        at += 1;
+        let span = node.span();
+        let from = self.lines[span.start().line - 1] + span.start().column;
+        let to = self.lines[span.end().line - 1] + span.end().column;
+        self.test_only.push((from, to));
+        true
     }
-    let mut at = 0;
-    while at < tokens.len() {
-        if spans
-            .iter()
-            .any(|(start, end)| (*start..=*end).contains(&at))
-        {
-            at += 1;
-            continue;
-        }
-        let Token::Name(first) = &tokens[at] else {
-            at += 1;
-            continue;
+
+    fn use_tree(&mut self, prefix: &[String], tree: &UseTree) {
+        let mut import = |path: Vec<String>, local: Option<String>| {
+            let path = absolute(&self.module, path);
+            self.imports.push(Import { path, local });
         };
-        let mut path = vec![first.clone()];
-        at += 1;
-        while tokens.get(at) == Some(&Token::PathSep) {
-            if let Some(Token::Name(next)) = tokens.get(at + 1) {
-                path.push(next.clone());
-                at += 2;
-            } else {
-                break;
+        let with = |name: &Ident| -> Vec<String> {
+            prefix.iter().cloned().chain([name.to_string()]).collect()
+        };
+        match tree {
+            UseTree::Path(inner) => {
+                let deeper: Vec<String> = with(&inner.ident);
+                self.use_tree(&deeper, &inner.tree);
+            }
+            UseTree::Name(name) if name.ident == "self" => {
+                import(prefix.to_vec(), prefix.last().cloned());
+            }
+            UseTree::Name(name) => import(with(&name.ident), Some(name.ident.to_string())),
+            UseTree::Rename(rename) => {
+                let path = if rename.ident == "self" {
+                    prefix.to_vec()
+                } else {
+                    with(&rename.ident)
+                };
+                let local = (rename.rename != "_").then(|| rename.rename.to_string());
+                import(path, local);
+            }
+            UseTree::Glob(_) => import(
+                prefix.iter().cloned().chain(["*".to_owned()]).collect(),
+                None,
+            ),
+            UseTree::Group(group) => {
+                for item in &group.items {
+                    self.use_tree(prefix, item);
+                }
             }
         }
-        named.push(match imported.get(&path[0]) {
-            Some(target) => {
-                let mut resolved = target.clone();
-                resolved.extend(path.into_iter().skip(1));
-                resolved
-            }
-            None => absolute(path),
-        });
     }
-    named
+}
+
+/// Overrides of [`Visit`] for every node that can carry attributes: the node and what is inside
+/// it is skipped when it is test-only.
+macro_rules! unless_test_only {
+    ($($visit:ident: $node:ty,)*) => {$(
+        fn $visit(&mut self, node: &'ast $node) {
+            if !self.is_test_only(&node.attrs, node) {
+                visit::$visit(self, node);
+            }
+        }
+    )*};
+}
+
+impl<'ast> Visit<'ast> for Reader {
+    unless_test_only! {
+        visit_item_const: syn::ItemConst,
+        visit_item_enum: syn::ItemEnum,
+        visit_item_extern_crate: syn::ItemExternCrate,
+        visit_item_fn: syn::ItemFn,
+        visit_item_foreign_mod: syn::ItemForeignMod,
+        visit_item_impl: syn::ItemImpl,
+        visit_item_macro: syn::ItemMacro,
+        visit_item_static: syn::ItemStatic,
+        visit_item_struct: syn::ItemStruct,
+        visit_item_trait: syn::ItemTrait,
+        visit_item_trait_alias: syn::ItemTraitAlias,
+        visit_item_type: syn::ItemType,
+        visit_item_union: syn::ItemUnion,
+        visit_impl_item_const: syn::ImplItemConst,
+        visit_impl_item_fn: syn::ImplItemFn,
+        visit_impl_item_macro: syn::ImplItemMacro,
+        visit_impl_item_type: syn::ImplItemType,
+        visit_trait_item_const: syn::TraitItemConst,
+        visit_trait_item_fn: syn::TraitItemFn,
+        visit_trait_item_macro: syn::TraitItemMacro,
+        visit_trait_item_type: syn::TraitItemType,
+        visit_foreign_item_fn: syn::ForeignItemFn,
+        visit_foreign_item_macro: syn::ForeignItemMacro,
+        visit_foreign_item_static: syn::ForeignItemStatic,
+        visit_foreign_item_type: syn::ForeignItemType,
+        visit_field: syn::Field,
+        visit_variant: syn::Variant,
+        visit_arm: syn::Arm,
+        visit_field_value: syn::FieldValue,
+        visit_field_pat: syn::FieldPat,
+        visit_local: syn::Local,
+        visit_stmt_macro: syn::StmtMacro,
+        visit_bare_fn_arg: syn::BareFnArg,
+        visit_pat_type: syn::PatType,
+        visit_receiver: syn::Receiver,
+        visit_type_param: syn::TypeParam,
+        visit_lifetime_param: syn::LifetimeParam,
+        visit_const_param: syn::ConstParam,
+        visit_expr_array: syn::ExprArray,
+        visit_expr_assign: syn::ExprAssign,
+        visit_expr_async: syn::ExprAsync,
+        visit_expr_await: syn::ExprAwait,
+        visit_expr_binary: syn::ExprBinary,
+        visit_expr_block: syn::ExprBlock,
+        visit_expr_break: syn::ExprBreak,
+        visit_expr_call: syn::ExprCall,
+        visit_expr_cast: syn::ExprCast,
+        visit_expr_closure: syn::ExprClosure,
+        visit_expr_const: syn::ExprConst,
+        visit_expr_continue: syn::ExprContinue,
+        visit_expr_field: syn::ExprField,
+        visit_expr_for_loop: syn::ExprForLoop,
+        visit_expr_group: syn::ExprGroup,
+        visit_expr_if: syn::ExprIf,
+        visit_expr_index: syn::ExprIndex,
+        visit_expr_infer: syn::ExprInfer,
+        visit_expr_let: syn::ExprLet,
+        visit_expr_lit: syn::ExprLit,
+        visit_expr_loop: syn::ExprLoop,
+        visit_expr_macro: syn::ExprMacro,
+        visit_expr_match: syn::ExprMatch,
+        visit_expr_method_call: syn::ExprMethodCall,
+        visit_expr_paren: syn::ExprParen,
+        visit_expr_path: syn::ExprPath,
+        visit_expr_range: syn::ExprRange,
+        visit_expr_raw_addr: syn::ExprRawAddr,
+        visit_expr_reference: syn::ExprReference,
+        visit_expr_repeat: syn::ExprRepeat,
+        visit_expr_return: syn::ExprReturn,
+        visit_expr_struct: syn::ExprStruct,
+        visit_expr_try: syn::ExprTry,
+        visit_expr_try_block: syn::ExprTryBlock,
+        visit_expr_tuple: syn::ExprTuple,
+        visit_expr_unary: syn::ExprUnary,
+        visit_expr_unsafe: syn::ExprUnsafe,
+        visit_expr_while: syn::ExprWhile,
+        visit_expr_yield: syn::ExprYield,
+    }
+
+    fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
+        if self.is_test_only(&node.attrs, node) {
+            return;
+        }
+        self.module.push(node.ident.to_string());
+        visit::visit_item_mod(self, node);
+        self.module.pop();
+    }
+
+    fn visit_item_use(&mut self, node: &'ast syn::ItemUse) {
+        if !self.is_test_only(&node.attrs, node) {
+            self.use_tree(&[], &node.tree);
+        }
+    }
+
+    fn visit_path(&mut self, node: &'ast syn::Path) {
+        let path = node
+            .segments
+            .iter()
+            .map(|segment| segment.ident.to_string());
+        self.written.push(absolute(&self.module, path.collect()));
+        visit::visit_path(self, node);
+    }
+
+    fn visit_macro(&mut self, node: &'ast syn::Macro) {
+        visit::visit_macro(self, node);
+        let mut inside = Vec::new();
+        paths_in_tokens(node.tokens.clone(), &mut inside);
+        self.written
+            .extend(inside.into_iter().map(|path| absolute(&self.module, path)));
+    }
+}
+
+/// The source without its `#[cfg(test)]` code (a test module, inline or declared with `mod
+/// tests;`, a helper only tests use, a field, a parameter, a match arm or a statement), and with
+/// comment lines left out (doc links name other layers without depending on them). Tests import
+/// fixtures from anywhere; what follows a test item is still production code.
+fn production_code(source: &str) -> String {
+    let chars: Vec<char> = source.chars().collect();
+    let mut kept = String::new();
+    let mut copied = 0;
+    for (from, to) in survey(source, &[]).test_only {
+        kept.extend(&chars[copied..from]);
+        copied = to;
+    }
+    kept.extend(&chars[copied..]);
+    kept.lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The forbidden paths `source` names, as written in [`PORTED_GLOBALS`] (`a::b::c`), with what to
 /// ask instead. A glob import of a module that holds a forbidden one counts.
 fn ported_globals_named(source: &str, module: &[String]) -> BTreeMap<String, &'static str> {
     let mut found = BTreeMap::new();
-    for path in named_paths(source, module) {
+    for path in survey(source, module).named {
         for (forbidden, port) in PORTED_GLOBALS {
             let glob = path.last().is_some_and(|last| last == "*");
             let head: &[String] = if glob { &path[..path.len() - 1] } else { &path };
@@ -776,8 +813,7 @@ fn venues_reach_the_world_only_through_their_ports() {
     let mut offenders = Vec::new();
     let mut found_debt = BTreeSet::new();
     for (file, text) in module_sources("service/market") {
-        let code = production_code(&text);
-        for (global, port) in ported_globals_named(&code, &module_of(&file)) {
+        for (global, port) in ported_globals_named(&text, &module_of(&file)) {
             if KNOWN_UNPORTED.contains(&(file.as_str(), global.as_str())) {
                 found_debt.insert((file.clone(), global));
             } else {
@@ -821,7 +857,7 @@ const ENGINES_ABOVE_THE_VENUES: &[&[&str]] = &[
 /// that holds an engine names it, as it does for [`ported_globals_named`].
 fn engines_named(source: &str, module: &[String]) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
-    for path in named_paths(source, module) {
+    for path in survey(source, module).named {
         let glob = path.last().is_some_and(|last| last == "*");
         let head: &[String] = if glob { &path[..path.len() - 1] } else { &path };
         for engine in ENGINES_ABOVE_THE_VENUES {
@@ -840,7 +876,7 @@ fn engines_named(source: &str, module: &[String]) -> BTreeSet<String> {
 fn venues_do_not_import_the_engines_built_on_them() {
     let mut offenders = Vec::new();
     for (file, text) in module_sources("service/market") {
-        for engine in engines_named(&production_code(&text), &module_of(&file)) {
+        for engine in engines_named(&text, &module_of(&file)) {
             offenders.push(format!(
                 "{file} names `{engine}`: the venue defines what the engine asks of it"
             ));
@@ -905,6 +941,87 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
         found("use crate::service::stream::*;"),
         ["crate::service::stream"]
     );
+    // Test-only code is left out at any depth, and what follows it is still read.
+    assert_eq!(
+        found(
+            "struct S {\n\
+                 #[cfg(test)]\n\
+                 seen: u8,\n\
+                 feed: crate::service::live::LiveFeed,\n\
+             }"
+        ),
+        ["crate::service::live"],
+        "a field ends at its comma, not at the struct's brace"
+    );
+    assert_eq!(
+        found(
+            "fn f(#[cfg(test)] p: u8, w: u8) { crate::service::stream::Worker::new(); }\n\
+             #[cfg(test)]\n\
+             fn g(a: u8) { crate::service::depth::Book::new(); }"
+        ),
+        ["crate::service::stream"],
+        "a parameter ends at its comma, not at the parenthesis"
+    );
+    assert_eq!(
+        found(
+            "fn f(x: u8) -> u8 {\n\
+                 match x {\n\
+                     #[cfg(test)]\n\
+                     0 => 1,\n\
+                     _ => crate::service::stream::go(),\n\
+                 }\n\
+             }"
+        ),
+        ["crate::service::stream"],
+        "an arm without braces ends at its comma"
+    );
+    assert_eq!(
+        found(
+            "#[cfg(test)]\n\
+             use crate::service::depth::Book;\n\
+             fn f() {\n\
+                 #[cfg(test)]\n\
+                 crate::service::taker_flow::trade_socket();\n\
+                 #[cfg(test)]\n\
+                 let _ = crate::service::liquidation::feed();\n\
+                 crate::service::live::start();\n\
+             }"
+        ),
+        ["crate::service::live"]
+    );
+    assert_eq!(
+        found("#[cfg(all(test, unix))]\nfn f() { crate::service::stream::go(); }"),
+        ["crate::service::stream"],
+        "only `cfg(test)` itself is a test"
+    );
+    // A `use` starts at what an earlier `use` imported, in whichever order they are written.
+    assert_eq!(
+        found("use crate::service;\nuse service::stream::Worker;\nfn f() { Worker::new(); }"),
+        ["crate::service::stream"]
+    );
+    assert_eq!(
+        found("use service::stream::Worker;\nuse crate::service;\nfn f() { Worker::new(); }"),
+        ["crate::service::stream"]
+    );
+    assert_eq!(
+        found("use crate::service as s;\nuse s::depth as d;\nfn f() { d::Book::new(); }"),
+        ["crate::service::depth"]
+    );
+    assert_eq!(
+        found("use crate::service::stream as stream;\nfn f() { stream::go(); }"),
+        ["crate::service::stream"],
+        "a name imported under itself is not followed forever"
+    );
+    // Macro arguments are paths too, and so is a module declared inline.
+    assert_eq!(
+        found("fn f() { println!(\"{:?}\", crate::service::stream::Worker::new()); }"),
+        ["crate::service::stream"]
+    );
+    assert_eq!(
+        found("mod inner { use super::super::super::super::depth::Book; }"),
+        ["crate::service::depth"],
+        "an inline module is one `super` further from `service`"
+    );
     // The venues' own modules that read alike are no engine.
     assert!(
         found(
@@ -939,6 +1056,31 @@ fn production_code_leaves_out_only_the_test_items() {
         }\n\
         #[cfg(test)]\n\
         fn helper() -> [u8; 2] { [0; 2] }\n\
+        struct Fields {\n\
+            #[cfg(test)]\n\
+            probe: Probe,\n\
+            feed: Feed,\n\
+        }\n\
+        fn params(#[cfg(test)] spy: Spy, kept_param: u8) {}\n\
+        fn arms(x: u8) -> u8 {\n\
+            match x {\n\
+                #[cfg(test)]\n\
+                0 => spied(),\n\
+                _ => kept_arm(),\n\
+            }\n\
+        }\n\
+        fn statements() {\n\
+            #[cfg(test)]\n\
+            let seen = spied_statement();\n\
+            #[cfg(test)]\n\
+            spied_call();\n\
+            kept_statement();\n\
+            let _ = Point { #[cfg(test)] spied_field: 0, kept_field: 1 };\n\
+        }\n\
+        #[cfg(all(test, unix))]\n\
+        fn only_some_tests() {}\n\
+        #[cfg(not(test))]\n\
+        fn not_a_test() {}\n\
         fn kept() {}";
     let code = production_code(source);
     assert!(code.contains("use a::b;"));
@@ -953,11 +1095,29 @@ fn production_code_leaves_out_only_the_test_items() {
         "helper",
         "BRACE",
         "service::stream",
+        "probe",
+        "Probe",
+        "spy",
+        "spied",
+        "seen",
     ] {
         assert!(
             !code.contains(left_out),
             "{left_out} is not production code"
         );
+    }
+    // What stays: the next field, parameter, arm and statement, and the `cfg`s that are not
+    // exactly `cfg(test)`.
+    for kept in [
+        "feed: Feed",
+        "kept_param",
+        "kept_arm()",
+        "kept_statement()",
+        "kept_field",
+        "only_some_tests",
+        "not_a_test",
+    ] {
+        assert!(code.contains(kept), "{kept} is production code");
     }
 }
 
