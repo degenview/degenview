@@ -370,7 +370,7 @@ fn recording_what_could_not_be_priced_touches_no_point() {
         .replace_portfolio_history(
             1,
             0,
-            &[point.clone()],
+            std::slice::from_ref(&point),
             &HashMap::from([(1, 3)]),
             &HashMap::new(),
         )

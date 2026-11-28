@@ -383,17 +383,19 @@ mod tests {
         let binance = asset("binance:BTCUSDT", "BTC/USDT", DataSource::Binance);
         let coinbase = asset("coinbase:BTC-USD", "BTC/USD", DataSource::Coinbase);
         let alpaca = asset("alpaca:AAPL", "AAPL", DataSource::Alpaca);
-        let mut ledger = PortfolioLedgerSnapshot::default();
-        ledger.transactions = vec![
-            buy(1, 1, binance),
-            buy(2, 1, coinbase),
-            buy(3, 1, alpaca),
-            buy(
-                4,
-                2,
-                asset("binance:ETHUSDT", "ETH/USDT", DataSource::Binance),
-            ),
-        ];
+        let mut ledger = PortfolioLedgerSnapshot {
+            transactions: vec![
+                buy(1, 1, binance),
+                buy(2, 1, coinbase),
+                buy(3, 1, alpaca),
+                buy(
+                    4,
+                    2,
+                    asset("binance:ETHUSDT", "ETH/USDT", DataSource::Binance),
+                ),
+            ],
+            ..Default::default()
+        };
         ledger.unpriced_history.insert(
             1,
             mark(
@@ -432,8 +434,10 @@ mod tests {
     #[test]
     fn an_asset_two_portfolios_leave_out_is_listed_once_by_the_reason_that_comes_first() {
         let btc = asset("binance:BTCUSDT", "BTC/USDT", DataSource::Binance);
-        let mut ledger = PortfolioLedgerSnapshot::default();
-        ledger.transactions = vec![buy(1, 1, btc.clone()), buy(2, 2, btc)];
+        let mut ledger = PortfolioLedgerSnapshot {
+            transactions: vec![buy(1, 1, btc.clone()), buy(2, 2, btc)],
+            ..Default::default()
+        };
         for (id, gap) in [(1, NotListed), (2, NoKey)] {
             ledger
                 .unpriced_history
