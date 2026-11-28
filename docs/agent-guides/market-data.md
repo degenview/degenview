@@ -11,7 +11,7 @@
    is left outside the directory (not in `service::watchlist_quotes`, `depth`, `liquidation`,
    `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
    Implement the venue's capabilities (`service::market::venue`: `CandleSource` and `SymbolSearch`
-   always; `CandleRange`, `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
+   always; `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
    `NamedAssets` and the exchange sockets `DepthSource`, `LiquidationStream`, `TakerFlowStream` only
    where the venue has them) on a value built with its ports: `new(&MarketContext)` keeps
    the ones it uses (`Http` for every request, `Clock` for the time it plans by, `Credentials` for
@@ -37,9 +37,9 @@
    Declare its candle lengths in `model::market::natives` and plan every request through
    `DataSource::plan` (see Timeframes), so `serves` and the fetch agree. A REST venue whose kline
    request answers a fixed number of rows older than a cursor (OKX, Bybit, MEXC, Gate.io, Oanda)
-   implements `service::market::kline_endpoint::KlineEndpoint` and calls `latest` and `range`
-   from its `fetch_klines` and `fetch_klines_range` (`CandleRange`): it declares its `Paging`, how it names a
-   market, how one page is asked for (`before` `None` is the newest, `Some(ms)` the candles opening
+   implements `service::market::kline_endpoint::KlineEndpoint` and answers
+   `CandleSource::fetch_candles` with `kline_endpoint::candles`, which reads the request's `Span`
+   (the newest, a page `Before` an instant, or `Between` two): it declares its `Paging`, how one page is asked for (`before` `None` is the newest, `Some(ms)` the candles opening
    before it) and, if its history is limited, `reach`. The plan, the cap before the fold, the
    pages and the shape of the answer are written once there.
    Its failures are kinds of `service::market::error::ErrorKind`, never text. A request that fails
@@ -80,8 +80,9 @@
    (`service::candle_stream_listings`) or prices (`quote_stream`), the pool network of a DEX pair (`pool_chains`), `supports_trending`, how many
    markets a quote request carries (`QuoteSource::batch_size`), how long candles are cached
    (`cache::policy`), which lane a request runs on (`work_queue`) and which sources a chart asks
-   for less often (`service::is_paced`). `service::fetch_klines_range` answers
-   `ErrorKind::NoTimeRange` for a venue with no `candle_range`. `service::market::venue::tests`
+   for less often (`service::is_paced`). `service::fetch_candles` answers
+   `ErrorKind::NoTimeRange` to any span but the newest for a venue whose `VenueInfo::spans` is
+   `Spans::Latest`, so such a venue is never asked for a range and says nothing of it itself. `service::market::venue::tests`
    writes each capability's venues out: add the new venue to the lists it belongs in.
    Test it offline with `ports::fakes::Rig`: record the bodies (`rig.http.on(url fragment, body)`,
    `.fail(fragment, error)`), build the venue from `rig.context()` and assert the exact URLs, headers
@@ -120,7 +121,8 @@ watchlists.
   canonical, display, base and quote, and a change there is a change to saved data.
 - A venue is asked about a market by a `model::VenueSymbol`, built with
   `VenueSymbol::new(source, text)` where text a person typed or a file saved becomes a request
-  (`service::fetch_klines*` do it, so a caller outside `service::market` keeps passing text). It
+  (`service::fetch_klines*` do it for a caller that holds text; one that asks for a span builds it for
+  `service::fetch_candles`). It
   holds the grammar's `id`: what `InstrumentId::key()` files the market under after the slug and
   what the venue's API takes (Binance's carries `.P` for a perpetual), so a venue never
   canonicalises: it reads `symbol.as_str()`. A socket's symbols are text from the chart and are
@@ -199,8 +201,8 @@ watchlists.
   where a request stopped, to drop the partial first bucket. A grid that leaves candles out asks the
   provider for more (`Grid::fetch_slack`, three times as many on the session grid): the newest `n`
   base candles can be all pre or post market.
-- **Every source serves any timeframe, or says it cannot.** `CandleSource::fetch_klines` and
-  `CandleRange::fetch_klines_range` take a `Timeframe` (never a token string) and answer
+- **Every source serves any timeframe, or says it cannot.** `CandleSource::fetch_candles` takes a
+  `CandleRequest { symbol: &VenueSymbol, timeframe, span: Span }`, with a `Timeframe` (never a token string) and answer
   `ErrorKind::Unsupported { timeframe }` (`ProviderError::unsupported(venue, timeframe)`), "Polymarket
   has no 1m history" (`is_unsupported_interval()`; decide on the kind, never the text). The timeframe picker offers the
   presets and any timeframe typed or pinned (`1m`, `22m`, `3h`, `2D`, `2W`, `6M`), and warns before a
@@ -318,7 +320,7 @@ watchlists.
   gives no intrabars (`request.security_lower_tf` returns empty arrays, `request.security` to a finer
   timeframe raises PINE4021) and the session asks again after 15 s or at the next rebuild, rather than
   answering with the newest candles of that length, which would leave older bars empty without a word.
-- `service::fetch_klines` runs every provider through `service::normalize` (ascending, one candle per
+- `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
   open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,
   shares, USD); CoinGecko has none.
@@ -336,7 +338,7 @@ watchlists.
   (`cache::policy(source, timeframe)` lists them and TTLs: Binance only for a folded timeframe, where
   a series takes a dozen requests); refreshes a held series with only its last `TAIL_LIMIT`
   candles; concurrent requests for one series share one call. Add a provider to `policy` only if a
-  whole fetch is slow; its `fetch_klines` must honour a small `limit` cheaply. `service::net::rate_limit`
+  whole fetch is slow; its `fetch_candles` must honour a small `Span::Latest` cheaply. `service::net::rate_limit`
   spaces CoinGecko and GeckoTerminal; `work_queue::submit_for` gives each its own worker; submit chart
   requests through it.
 - Regenerable slow data persists in the OS cache directory, never the data directory, via

@@ -5,12 +5,12 @@
 use super::wire::{MARKET_STATUSES, rows_of};
 use super::{BASE_URL, Mexc};
 use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
-use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::ProviderError;
 use crate::service::market::error::Asked;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
 use crate::service::market::paging::Paging;
-use crate::service::market::venue::candles::{CandleRange, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -81,26 +81,8 @@ impl KlineEndpoint for Mexc {
 }
 
 impl CandleSource for Mexc {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        kline_endpoint::latest(self, self.clock.now_ms(), symbol, timeframe, limit as usize)
-    }
-}
-
-impl CandleRange for Mexc {
-    fn fetch_klines_range(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        start_ms: i64,
-        end_ms: i64,
-        max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        kline_endpoint::range(self, symbol, timeframe, start_ms, end_ms, max)
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        kline_endpoint::candles(self, self.clock.now_ms(), request)
     }
 }
 
@@ -175,10 +157,12 @@ fn parse_row(row: &Value, base: Timeframe) -> Result<Kline, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::candles::plan;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Mexc, text)
@@ -350,7 +334,11 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/klines?", ROWS);
         let candles = venue(&rig)
-            .fetch_klines(&symbol("btc/usdt"), Timeframe::HOUR_1, 2)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("btc/usdt"),
+                Timeframe::HOUR_1,
+                2,
+            ))
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -373,7 +361,13 @@ mod tests {
         rig.http
             .on("&limit=200&startTime=", &minute_rows(second, 200));
         let candles = venue(&rig)
-            .fetch_klines_range(&symbol("BTCUSDT"), Timeframe::MINUTE_1, 0, end, 700)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::MINUTE_1,
+                0,
+                end,
+                700,
+            ))
             .expect("candles");
         let base = "https://api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=1m";
         assert_eq!(
@@ -397,7 +391,11 @@ mod tests {
                 Err(error) => rig.http.fail("/klines?", error),
             };
             venue(&rig)
-                .fetch_klines(&symbol("BTCUSDT"), Timeframe::HOUR_1, 5)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("BTCUSDT"),
+                    Timeframe::HOUR_1,
+                    5,
+                ))
                 .unwrap_err()
                 .kind
         };

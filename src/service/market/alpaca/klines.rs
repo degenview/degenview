@@ -6,12 +6,12 @@ use super::wire::bars_statuses;
 use super::{Alpaca, BARS_URL};
 use crate::model::market::bucket;
 use crate::model::market::feed::AlpacaFeed;
-use crate::model::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::candles::{CandleRange, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use serde_json::Value;
 
 const DAY_MS: i64 = 86_400_000;
@@ -80,39 +80,31 @@ fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
 }
 
 impl CandleSource for Alpaca {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let CandleRequest {
+            symbol,
+            timeframe,
+            span,
+        } = *request;
         let plan = plan(DataSource::Alpaca, timeframe)?;
-        let requested = plan.base_count(limit as usize).min(MAX_BARS);
-        let since = lookback_start_ms(plan.base(), requested as i64, self.clock.now_ms());
-        let bars = self.fetch_bars(symbol.as_str(), plan.base(), since, None, requested)?;
-        Ok(plan.shape_since(bars, requested, since, limit as usize))
-    }
-}
-
-impl CandleRange for Alpaca {
-    fn fetch_klines_range(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        start_ms: i64,
-        end_ms: i64,
-        max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let plan = plan(DataSource::Alpaca, timeframe)?;
-        // Alpaca's data starts in the 2010s; an earlier start only costs it a refusal.
-        let start = start_ms.max(EARLIEST_MS);
-        let requested = plan.base_count(max).min(MAX_BARS);
-        let bars: Vec<Kline> = self
-            .fetch_bars(symbol.as_str(), plan.base(), start, Some(end_ms), requested)?
-            .into_iter()
-            .filter(|bar| bar.open_time < end_ms)
-            .collect();
-        Ok(plan.shape_since(bars, requested, start, max))
+        let requested = plan.base_count(span.count()).min(MAX_BARS);
+        match span.range() {
+            None => {
+                let since = lookback_start_ms(plan.base(), requested as i64, self.clock.now_ms());
+                let bars = self.fetch_bars(symbol.as_str(), plan.base(), since, None, requested)?;
+                Ok(plan.shape_since(bars, requested, since, span.count()))
+            }
+            Some((start_ms, end_ms, max)) => {
+                // Alpaca's data starts in the 2010s; an earlier start only costs it a refusal.
+                let start = start_ms.max(EARLIEST_MS);
+                let bars: Vec<Kline> = self
+                    .fetch_bars(symbol.as_str(), plan.base(), start, Some(end_ms), requested)?
+                    .into_iter()
+                    .filter(|bar| bar.open_time < end_ms)
+                    .collect();
+                Ok(plan.shape_since(bars, requested, start, max))
+            }
+        }
     }
 }
 
@@ -254,11 +246,13 @@ fn parse_iso8601(text: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::alpaca::tests::{DAYS, KEY_HEADERS, headers_of, venue};
     use crate::service::market::candles::plan;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Alpaca, text)
@@ -269,7 +263,7 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/AAPL/bars?", DAYS);
         let bars = venue(&rig)
-            .fetch_klines(&symbol("aapl"), Timeframe::DAY_1, 3)
+            .fetch_candles(&CandleRequest::latest(&symbol("aapl"), Timeframe::DAY_1, 3))
             .expect("bars");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -296,7 +290,13 @@ mod tests {
         rig.http.on("/AAPL/bars?", DAYS);
         let (start, end) = (day_ms(2026, 11, 10), day_ms(2026, 11, 13));
         let bars = venue(&rig)
-            .fetch_klines_range(&symbol("AAPL"), Timeframe::DAY_1, start, end, 10)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::DAY_1,
+                start,
+                end,
+                10,
+            ))
             .expect("bars");
         let url = rig.http.urls().remove(0);
         assert!(
@@ -318,7 +318,7 @@ mod tests {
         let alpaca = venue(&rig);
         assert_eq!(
             alpaca
-                .fetch_klines(&symbol("zzzz"), Timeframe::DAY_1, 3)
+                .fetch_candles(&CandleRequest::latest(&symbol("zzzz"), Timeframe::DAY_1, 3))
                 .unwrap_err()
                 .kind,
             ErrorKind::NotOnFeed {
@@ -328,13 +328,13 @@ mod tests {
         );
         rig.http.on("/ZZZZ/bars?", r#"{"bars":null}"#);
         let older = alpaca
-            .fetch_klines_range(
+            .fetch_candles(&CandleRequest::between(
                 &symbol("ZZZZ"),
                 Timeframe::DAY_1,
                 day_ms(2026, 1, 1),
                 day_ms(2026, 2, 1),
                 10,
-            )
+            ))
             .expect("an older page");
         assert!(older.is_empty());
     }
@@ -345,7 +345,7 @@ mod tests {
             let rig = Rig::new();
             rig.http.fail("/bars?", http::Error::Status(status));
             venue(&rig)
-                .fetch_klines(&symbol("AAPL"), Timeframe::DAY_1, 3)
+                .fetch_candles(&CandleRequest::latest(&symbol("AAPL"), Timeframe::DAY_1, 3))
                 .unwrap_err()
                 .kind
         };

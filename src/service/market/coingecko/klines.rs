@@ -3,20 +3,21 @@
 use super::{BASE_URL, CoinGecko};
 use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use crate::model::market::samples;
-use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::ProviderError;
 use crate::service::market::ports::http::Retry;
 use crate::service::market::ports::http::{Pace, Request};
-use crate::service::market::venue::candles::CandleSource;
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use serde_json::Value;
 
 impl CandleSource for CoinGecko {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let CandleRequest {
+            symbol,
+            timeframe,
+            span,
+        } = *request;
+        let limit = span.count() as u32;
         let coin_id = symbol.as_str();
         let days = samples::chart_days(timeframe, limit)
             .ok_or_else(|| ProviderError::unsupported(DataSource::CoinGecko, timeframe))?;
@@ -128,9 +129,11 @@ fn fold_prices(prices: &[(i64, f64)], target: Timeframe) -> Vec<Kline> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::CoinGecko, text)
@@ -157,7 +160,11 @@ mod tests {
             &format!(r#"{{"prices":[{}]}}"#, samples.join(",")),
         );
         let candles = venue(&rig)
-            .fetch_klines(&symbol("Bitcoin"), Timeframe::HOUR_1, 24)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("Bitcoin"),
+                Timeframe::HOUR_1,
+                24,
+            ))
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -179,7 +186,11 @@ mod tests {
             let rig = Rig::new();
             rig.http.fail("/market_chart?", http::Error::Status(status));
             venue(&rig)
-                .fetch_klines(&symbol("bitcoin"), Timeframe::HOUR_1, 24)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("bitcoin"),
+                    Timeframe::HOUR_1,
+                    24,
+                ))
                 .unwrap_err()
                 .kind
         };
@@ -190,7 +201,11 @@ mod tests {
             .on("/market_chart?", r#"{"error":"coin not found"}"#);
         assert!(matches!(
             venue(&rig)
-                .fetch_klines(&symbol("nope"), Timeframe::HOUR_1, 24)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("nope"),
+                    Timeframe::HOUR_1,
+                    24
+                ))
                 .unwrap_err()
                 .kind,
             ErrorKind::Malformed(_)
@@ -202,7 +217,7 @@ mod tests {
         for timeframe in [Timeframe::MINUTE_1, Timeframe::parse("22m").unwrap()] {
             let rig = Rig::new();
             let error = venue(&rig)
-                .fetch_klines(&symbol("bitcoin"), timeframe, 100)
+                .fetch_candles(&CandleRequest::latest(&symbol("bitcoin"), timeframe, 100))
                 .unwrap_err();
             assert!(rig.http.urls().is_empty());
             assert_eq!(

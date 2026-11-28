@@ -10,7 +10,7 @@ use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::error::Asked;
-use crate::service::market::venue::candles::{CandleRange, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use serde_json::Value;
 
 /// Kraken's `interval` (minutes) for a candle length it serves itself.
@@ -22,31 +22,24 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<u32> {
 }
 
 impl CandleSource for Kraken {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let CandleRequest {
+            symbol,
+            timeframe,
+            span,
+        } = *request;
         let plan = plan(DataSource::Kraken, timeframe)?;
-        let requested = plan.base_count(limit as usize).min(KRAKEN_BARS);
-        let candles = self.fetch_ohlc(symbol, plan.base(), Some(requested))?;
-        Ok(plan.shape(newest(candles, requested), requested, limit as usize))
-    }
-}
-
-impl CandleRange for Kraken {
-    fn fetch_klines_range(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        start_ms: i64,
-        end_ms: i64,
-        max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let plan = plan(DataSource::Kraken, timeframe)?;
-        let rows = self.fetch_ohlc(symbol, plan.base(), None)?;
-        Ok(window(plan, rows, start_ms, end_ms, max))
+        match span.range() {
+            None => {
+                let requested = plan.base_count(span.count()).min(KRAKEN_BARS);
+                let candles = self.fetch_ohlc(symbol, plan.base(), Some(requested))?;
+                Ok(plan.shape(newest(candles, requested), requested, span.count()))
+            }
+            Some((start_ms, end_ms, max)) => {
+                let rows = self.fetch_ohlc(symbol, plan.base(), None)?;
+                Ok(window(plan, rows, start_ms, end_ms, max))
+            }
+        }
     }
 }
 
@@ -150,11 +143,13 @@ fn parse_row(row: &Value, base: Timeframe) -> Result<Kline, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::candles::plan;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
     use crate::service::market::ports::http::Pace;
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Kraken, text)
@@ -212,7 +207,11 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/OHLC?", OHLC);
         let candles = venue(&rig)
-            .fetch_klines(&symbol("btc-usd"), Timeframe::HOUR_1, 2)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("btc-usd"),
+                Timeframe::HOUR_1,
+                2,
+            ))
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -232,13 +231,13 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/OHLC?", OHLC);
         let candles = venue(&rig)
-            .fetch_klines_range(
+            .fetch_candles(&CandleRequest::between(
                 &symbol("BTC/USD"),
                 Timeframe::HOUR_1,
                 1_700_000_000_000,
                 i64::MAX,
                 10,
-            )
+            ))
             .expect("candles");
         assert_eq!(
             rig.http.urls(),
@@ -257,7 +256,11 @@ mod tests {
                 Err(error) => rig.http.fail("/OHLC?", error),
             };
             venue(&rig)
-                .fetch_klines(&symbol("BTC/USD"), Timeframe::HOUR_1, 5)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("BTC/USD"),
+                    Timeframe::HOUR_1,
+                    5,
+                ))
                 .unwrap_err()
                 .kind
         };

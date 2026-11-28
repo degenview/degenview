@@ -4,7 +4,7 @@
 use crate::model::watchlist::quote::SourceQuote;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::market::candles::normalize;
-use crate::service::market::venue::candles::CandleSource;
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::market::venue::ticker::{CONSECUTIVE_FAILURES, symbols_of};
 
@@ -13,7 +13,7 @@ pub(in crate::service) const BATCH: usize = 100;
 
 /// The hourly points a prediction market's quote reads: a month of them, from which the price a
 /// day before the last one is picked.
-const POINTS: u32 = 720;
+const POINTS: usize = 720;
 
 /// The price a day before the last point of `series` (oldest first), or the oldest one when the
 /// market has not been traded that long.
@@ -38,11 +38,11 @@ pub(in crate::service) fn quotes(
     for (index, request) in requests.iter().enumerate() {
         // A line is held by no cache (`Caching::Never`), only tidied like every candle series.
         let series = match candles
-            .fetch_klines(
+            .fetch_candles(&CandleRequest::latest(
                 &VenueSymbol::new(source, &request.symbol),
                 Timeframe::HOUR_1,
                 POINTS,
-            )
+            ))
             .map(normalize)
         {
             Ok(series) => {
@@ -82,6 +82,7 @@ mod tests {
     use crate::model::DataSource;
     use crate::service::ProviderError;
     use crate::service::market::error::ErrorKind;
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
     use std::sync::Mutex;
 
     fn point(hours: i64, price: f64) -> Kline {
@@ -108,20 +109,17 @@ mod tests {
     /// Answers each symbol with its line, or the failure it is given, and notes what was asked.
     struct Lines {
         lines: Vec<(&'static str, Result<Vec<Kline>, ProviderError>)>,
-        asked: Mutex<Vec<(String, Timeframe, u32)>>,
+        asked: Mutex<Vec<(String, Timeframe, usize)>>,
     }
 
     impl CandleSource for Lines {
-        fn fetch_klines(
-            &self,
-            symbol: &VenueSymbol,
-            timeframe: Timeframe,
-            limit: u32,
-        ) -> Result<Vec<Kline>, ProviderError> {
-            self.asked
-                .lock()
-                .unwrap()
-                .push((symbol.as_str().to_owned(), timeframe, limit));
+        fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+            let symbol = request.symbol;
+            self.asked.lock().unwrap().push((
+                symbol.as_str().to_owned(),
+                request.timeframe,
+                request.span.count(),
+            ));
             self.lines
                 .iter()
                 .find(|(name, _)| *name == symbol.as_str())

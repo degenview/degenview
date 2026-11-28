@@ -3,6 +3,7 @@ use super::ports::cache::CacheStore;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace, Request};
+use super::venue::candles::CandleRequest;
 use crate::model::market::bucket::{self, FoldPlan};
 use crate::model::market::natives::{GECKOTERMINAL_HISTORY_DAYS, GECKOTERMINAL_PAGE};
 use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
@@ -72,19 +73,30 @@ impl Window {
 }
 
 impl GeckoTerminal {
+    /// The candles `request` names: of an on-chain DEX pool, whose address is the symbol.
+    pub fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let pool = request.symbol.as_str();
+        match request.span.range() {
+            None => self.newest(pool, request.timeframe, request.span.count()),
+            Some((start_ms, end_ms, max)) => {
+                self.between(pool, request.timeframe, start_ms, end_ms, max)
+            }
+        }
+    }
+
     /// OHLCV for an on-chain DEX pool. `pair_address` is a contract address; the
     /// network is resolved through GeckoTerminal's pool search.
     ///
     /// GeckoTerminal only lists intervals that traded and tops out at daily bars, so empty
     /// buckets are filled flat and coarser bars are folded on the calendar, which makes the
     /// series line up with an exchange's.
-    pub fn fetch_klines(
+    fn newest(
         &self,
         pair_address: &str,
         timeframe: Timeframe,
-        limit: u32,
+        limit: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let window = Window::new(plan(DataSource::DexScreener, timeframe)?, limit as usize);
+        let window = Window::new(plan(DataSource::DexScreener, timeframe)?, limit);
         let network = self.network_for(pair_address)?;
         let side = self.side_for(&network, pair_address);
         let raw = self.fetch_ohlcv(&network, pair_address, side, &window, None)?;
@@ -93,7 +105,7 @@ impl GeckoTerminal {
         }
         let now = self.clock.now_ms();
         let mut candles = shape(raw, &window, reach_ms(now), now);
-        let skip = candles.len().saturating_sub(limit as usize);
+        let skip = candles.len().saturating_sub(limit);
         candles.drain(..skip);
         Ok(candles)
     }
@@ -102,7 +114,7 @@ impl GeckoTerminal {
     /// (the newest), oldest first, folded from one page of the native candles before `end_ms`.
     /// Nothing older than 180 days exists on the free API, which ends the history with an empty
     /// page.
-    pub fn fetch_klines_range(
+    fn between(
         &self,
         pair_address: &str,
         timeframe: Timeframe,
@@ -410,6 +422,11 @@ fn pool_network(body: &str, key: &str) -> Result<String, ProviderError> {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::venue::candles::CandleRequest;
+
+    fn pool() -> crate::model::VenueSymbol {
+        crate::model::VenueSymbol::new(DataSource::DexScreener, POOL)
+    }
 
     const HOUR: i64 = 3_600_000;
     const POOL: &str = "0xAbC";
@@ -458,7 +475,7 @@ mod tests {
         rig.http.on(&ohlcv, &hour_rows(Rig::NOON - HOUR, 3));
         let gecko = venue(&rig);
         let candles = gecko
-            .fetch_klines(POOL, Timeframe::HOUR_1, 3)
+            .fetch_candles(&CandleRequest::latest(&pool(), Timeframe::HOUR_1, 3))
             .expect("candles");
         assert_eq!(candles.len(), 3);
         assert!(
@@ -484,7 +501,7 @@ mod tests {
 
         // Asked again, or after a relaunch: only the candles.
         gecko
-            .fetch_klines(POOL, Timeframe::HOUR_1, 3)
+            .fetch_candles(&CandleRequest::latest(&pool(), Timeframe::HOUR_1, 3))
             .expect("candles");
         assert_eq!(rig.http.urls().len(), 4);
         assert!(rig.http.urls()[3].contains("/ohlcv/hour"));
@@ -499,7 +516,7 @@ mod tests {
         );
         assert_eq!(
             venue(&rig)
-                .fetch_klines(POOL, Timeframe::HOUR_1, 3)
+                .fetch_candles(&CandleRequest::latest(&pool(), Timeframe::HOUR_1, 3))
                 .unwrap_err()
                 .kind,
             ErrorKind::UnknownSymbol
@@ -517,7 +534,13 @@ mod tests {
         );
         let gecko = venue(&rig);
         let page = gecko
-            .fetch_klines_range(POOL, Timeframe::HOUR_1, 0, end, 5)
+            .fetch_candles(&CandleRequest::between(
+                &pool(),
+                Timeframe::HOUR_1,
+                0,
+                end,
+                5,
+            ))
             .expect("an older page");
         assert_eq!(page.len(), 5);
         assert_eq!(page[4].open_time, end - HOUR);
@@ -527,7 +550,13 @@ mod tests {
             crate::service::market::ports::http::Error::Status(401),
         );
         let past = gecko
-            .fetch_klines_range(POOL, Timeframe::HOUR_1, 0, end - 24 * HOUR, 5)
+            .fetch_candles(&CandleRequest::between(
+                &pool(),
+                Timeframe::HOUR_1,
+                0,
+                end - 24 * HOUR,
+                5,
+            ))
             .expect("the end of the history");
         assert!(past.is_empty());
 
@@ -538,7 +567,7 @@ mod tests {
         );
         assert_eq!(
             gecko
-                .fetch_klines(POOL, Timeframe::HOUR_1, 3)
+                .fetch_candles(&CandleRequest::latest(&pool(), Timeframe::HOUR_1, 3))
                 .unwrap_err()
                 .kind,
             ErrorKind::Transport(crate::service::market::ports::http::Error::Status(401))

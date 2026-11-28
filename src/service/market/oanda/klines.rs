@@ -8,12 +8,12 @@
 use super::Oanda;
 use super::wire::{Api, MARKET_STATUSES, api_request};
 use crate::model::market::oanda::OandaCredentials;
-use crate::model::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
 use crate::service::ProviderError;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
 use crate::service::market::paging::Paging;
 use crate::service::market::ports::http::Retry;
-use crate::service::market::venue::candles::{CandleRange, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -29,30 +29,14 @@ const PAGING: Paging = Paging {
 };
 
 impl Api {
-    /// The candles of one login that open in `[start_ms, end_ms)`, at most `max` of them, paged
-    /// back from the end.
-    pub(super) fn klines_range(
+    /// The candles `request` names, as one login, as of `now_ms`.
+    pub(super) fn candles(
         &self,
         login: &OandaCredentials,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        start_ms: i64,
-        end_ms: i64,
-        max: usize,
+        now_ms: i64,
+        request: &CandleRequest<'_>,
     ) -> Result<Vec<Kline>, ProviderError> {
-        kline_endpoint::range(
-            &self.klines(login),
-            symbol,
-            timeframe,
-            start_ms,
-            end_ms,
-            max,
-        )
-    }
-
-    /// Oanda's candles endpoint, asked as one login.
-    fn klines<'a>(&'a self, login: &'a OandaCredentials) -> Klines<'a> {
-        Klines { api: self, login }
+        kline_endpoint::candles(&Klines { api: self, login }, now_ms, request)
     }
 }
 
@@ -102,34 +86,9 @@ impl KlineEndpoint for Klines<'_> {
 }
 
 impl CandleSource for Oanda {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let login = self.login()?;
-        kline_endpoint::latest(
-            &self.api.klines(&login),
-            self.clock.now_ms(),
-            symbol,
-            timeframe,
-            limit as usize,
-        )
-    }
-}
-
-impl CandleRange for Oanda {
-    fn fetch_klines_range(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        start_ms: i64,
-        end_ms: i64,
-        max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         self.api
-            .klines_range(&self.login()?, symbol, timeframe, start_ms, end_ms, max)
+            .candles(&self.login()?, self.clock.now_ms(), request)
     }
 }
 
@@ -208,11 +167,13 @@ fn parse_candle(row: &Value, bar: Timeframe) -> Result<Kline, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::candles::plan;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::oanda::tests::{practice_login, venue};
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Oanda, text)
@@ -297,13 +258,12 @@ mod tests {
             &minute_candles(end_ms - (first_page - 1) * 60_000, 102),
         );
         let candles = venue(&rig)
-            .fetch_klines_range(
+            .fetch_candles(&CandleRequest::before(
                 &symbol("EUR_USD"),
                 Timeframe::MINUTE_1,
-                0,
                 end_ms,
                 MAX_PER_REQUEST + 100,
-            )
+            ))
             .expect("history");
 
         assert_eq!(candles.len(), MAX_PER_REQUEST + 100);
@@ -337,7 +297,11 @@ mod tests {
         rig.credentials.save_oanda(practice_login());
         rig.http.on("/candles?", &minute_candles(Rig::NOON, 3));
         let candles = venue(&rig)
-            .fetch_klines(&symbol("EUR_USD"), Timeframe::MINUTE_1, 3)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("EUR_USD"),
+                Timeframe::MINUTE_1,
+                3,
+            ))
             .expect("candles");
         assert_eq!(
             rig.http.urls(),
@@ -357,7 +321,11 @@ mod tests {
             rig.credentials.save_oanda(practice_login());
             rig.http.fail("/candles?", http::Error::Status(status));
             venue(&rig)
-                .fetch_klines(&symbol("EUR_USD"), Timeframe::MINUTE_1, 3)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("EUR_USD"),
+                    Timeframe::MINUTE_1,
+                    3,
+                ))
                 .unwrap_err()
                 .kind
         };

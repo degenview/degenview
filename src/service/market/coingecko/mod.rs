@@ -11,7 +11,7 @@ mod search;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace};
 use super::venue::Venue;
-use super::venue::candles::CandleSource;
+use super::venue::candles::{CandleSource, Spans};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
@@ -36,6 +36,7 @@ impl CoinGecko {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::CoinGecko,
     caching: Caching::Always(Duration::from_secs(120)),
+    spans: Spans::Latest,
     pace: Some(Pace::CoinGecko),
 };
 

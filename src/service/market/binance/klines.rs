@@ -2,11 +2,12 @@
 //! the shape of a row.
 
 use super::{Binance, Endpoints, endpoints};
+use crate::model::market::bucket::FoldPlan;
 use crate::model::market::grammar::binance::split_market;
-use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline, Listing, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
-use crate::service::market::venue::candles::{CandleRange, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use crate::service::net::url::encode_component;
 use serde_json::Value;
 
@@ -33,20 +34,39 @@ impl Target {
 }
 
 impl CandleSource for Binance {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let CandleRequest {
+            symbol,
+            timeframe,
+            span,
+        } = *request;
         let target = Target::of(symbol);
         let plan = plan(target.listing, timeframe)?;
-        let requested = plan.base_count(limit as usize);
-        if requested > MAX_PER_REQUEST {
-            // More finer candles than one request holds: page back from now.
-            let end_ms = self.clock.now_ms() + 1;
-            return self.fetch_klines_range(symbol, timeframe, 0, end_ms, limit as usize);
-        }
+        let (start_ms, end_ms, max) = match span.range() {
+            Some(range) => range,
+            None => {
+                let requested = plan.base_count(span.count());
+                if requested <= MAX_PER_REQUEST {
+                    return self.newest(&target, plan, requested, span.count());
+                }
+                // More finer candles than one request holds: page back from now.
+                (0, self.clock.now_ms() + 1, span.count())
+            }
+        };
+        self.page_back(&target, plan, start_ms, end_ms, max)
+    }
+}
+
+impl Binance {
+    /// The newest `limit` candles of `plan`'s target, from one request for `requested` base
+    /// candles.
+    fn newest(
+        &self,
+        target: &Target,
+        plan: FoldPlan,
+        requested: usize,
+        limit: usize,
+    ) -> Result<Vec<Kline>, ProviderError> {
         let url = format!(
             "{}?symbol={}&interval={}&limit={requested}",
             target.endpoints.klines_url,
@@ -54,19 +74,14 @@ impl CandleSource for Binance {
             plan.base().interval()
         );
         let body = self.get(target.listing, &url)?;
-        Ok(plan.shape(
-            parse_klines(target.listing, &body)?,
-            requested,
-            limit as usize,
-        ))
+        Ok(plan.shape(parse_klines(target.listing, &body)?, requested, limit))
     }
-}
 
-impl CandleRange for Binance {
-    fn fetch_klines_range(
+    /// The newest `max` candles of `plan`'s target that open in `[start_ms, end_ms)`.
+    fn page_back(
         &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
+        target: &Target,
+        plan: FoldPlan,
         start_ms: i64,
         end_ms: i64,
         max: usize,
@@ -74,8 +89,6 @@ impl CandleRange for Binance {
         const PAGE: usize = MAX_PER_REQUEST;
         // Pages are fetched side by side: their start times follow from the interval alone.
         const PARALLEL: usize = 8;
-        let target = Target::of(symbol);
-        let plan = plan(target.listing, timeframe)?;
         let interval = plan.base().interval();
         let requested = plan.base_count(max);
         let step = plan.base().nominal_ms();
@@ -91,7 +104,7 @@ impl CandleRange for Binance {
                 let handles: Vec<_> = batch
                     .iter()
                     .map(|&from| {
-                        let (interval, target) = (&interval, &target);
+                        let (interval, target) = (&interval, target);
                         scope.spawn(move || {
                             let to = (from + page_ms).min(end_ms) - 1;
                             let url = format!(
@@ -161,9 +174,11 @@ fn parse_row(listing: Listing, row: &Value) -> Result<Kline, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Binance, text)
@@ -199,10 +214,18 @@ mod tests {
             .on("fapi.binance.com", &minute_rows(NOON - 2 * MINUTE, 2));
         let binance = venue(&rig);
         let spot = binance
-            .fetch_klines(&symbol("btc/usdt"), Timeframe::MINUTE_1, 3)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("btc/usdt"),
+                Timeframe::MINUTE_1,
+                3,
+            ))
             .expect("candles");
         let perpetual = binance
-            .fetch_klines(&symbol("BTCUSDT.P"), Timeframe::MINUTE_1, 2)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTCUSDT.P"),
+                Timeframe::MINUTE_1,
+                2,
+            ))
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(
@@ -230,7 +253,13 @@ mod tests {
         rig.http
             .on(&format!("startTime={second}&"), &minute_rows(second, 500));
         let candles = venue(&rig)
-            .fetch_klines_range(&symbol("BTCUSDT"), Timeframe::MINUTE_1, 0, end, 1_500)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::MINUTE_1,
+                0,
+                end,
+                1_500,
+            ))
             .expect("candles");
         // The pages are asked side by side, so in no fixed order.
         let mut urls = rig.http.urls();
@@ -258,7 +287,11 @@ mod tests {
             &minute_rows(first + 1_000 * MINUTE, 200),
         );
         let candles = venue(&rig)
-            .fetch_klines(&symbol("BTCUSDT"), Timeframe::MINUTE_1, 1_200)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTCUSDT"),
+                Timeframe::MINUTE_1,
+                1_200,
+            ))
             .expect("candles");
         let urls = rig.http.urls();
         assert_eq!(urls.len(), 2);
@@ -284,7 +317,11 @@ mod tests {
                 Err(error) => rig.http.fail("/klines?", error),
             };
             venue(&rig)
-                .fetch_klines(&self::symbol(symbol), Timeframe::HOUR_1, 5)
+                .fetch_candles(&CandleRequest::latest(
+                    &self::symbol(symbol),
+                    Timeframe::HOUR_1,
+                    5,
+                ))
                 .unwrap_err()
         };
         assert_eq!(

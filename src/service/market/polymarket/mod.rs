@@ -14,7 +14,7 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
-use super::venue::candles::CandleSource;
+use super::venue::candles::{CandleSource, Spans};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{SymbolSearch, Trending};
@@ -41,6 +41,7 @@ impl Polymarket {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Polymarket,
     caching: Caching::Never,
+    spans: Spans::Latest,
     pace: None,
 };
 

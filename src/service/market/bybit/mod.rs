@@ -21,7 +21,7 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
-use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::candles::{CandleSource, Spans};
 use super::venue::depth::DepthSource;
 use super::venue::flows::{LiquidationStream, TakerFlowStream};
 use super::venue::info::{Caching, VenueInfo};
@@ -61,6 +61,7 @@ pub const KEEPALIVE: Keepalive = Keepalive::Text {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Bybit,
     caching: Caching::WhenFolded,
+    spans: Spans::Any,
     pace: None,
 };
 
@@ -71,10 +72,6 @@ impl Venue for Bybit {
 
     fn candles(&self) -> &dyn CandleSource {
         self
-    }
-
-    fn candle_range(&self) -> Option<&dyn CandleRange> {
-        Some(self)
     }
 
     fn search(&self) -> &dyn SymbolSearch {
@@ -111,6 +108,7 @@ mod tests {
     use super::*;
     use crate::model::{Timeframe, VenueSymbol};
     use crate::service::ProviderError;
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Bybit, text)
@@ -135,7 +133,7 @@ mod tests {
             };
             let candles = crate::service::wiring::venues()
                 .bybit
-                .fetch_klines(&symbol("BTCUSDT"), *native, wanted)
+                .fetch_candles(&CandleRequest::latest(&symbol("BTCUSDT"), *native, wanted))
                 .expect("candles");
             // Weeks and months reach back only to the market's listing.
             if *native >= Timeframe::WEEK_1 {
@@ -153,12 +151,20 @@ mod tests {
         // A 22-minute chart of 500 candles is eleven thousand one-minute ones: 12 pages.
         let folded = crate::service::wiring::venues()
             .bybit
-            .fetch_klines(&symbol("BTCUSDT"), Timeframe::parse("22m").unwrap(), 500)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTCUSDT"),
+                Timeframe::parse("22m").unwrap(),
+                500,
+            ))
             .expect("folded candles");
         assert_eq!(folded.len(), 500);
         let error = crate::service::wiring::venues()
             .bybit
-            .fetch_klines(&symbol("NOPEUSDT"), Timeframe::HOUR_1, 5)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("NOPEUSDT"),
+                Timeframe::HOUR_1,
+                5,
+            ))
             .unwrap_err();
         assert_eq!(
             error,

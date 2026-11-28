@@ -19,7 +19,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::{Http, Request};
 use super::search_rank::normalize;
 use super::venue::Venue;
-use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::candles::{CandleSource, Spans};
 use super::venue::depth::DepthSource;
 use super::venue::flows::{LiquidationStream, TakerFlowStream};
 use super::venue::info::{Caching, VenueInfo};
@@ -95,6 +95,7 @@ impl SymbolSearch for Binance {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Binance,
     caching: Caching::WhenFolded,
+    spans: Spans::Any,
     pace: None,
 };
 
@@ -105,10 +106,6 @@ impl Venue for Binance {
 
     fn candles(&self) -> &dyn CandleSource {
         self
-    }
-
-    fn candle_range(&self) -> Option<&dyn CandleRange> {
-        Some(self)
     }
 
     fn search(&self) -> &dyn SymbolSearch {

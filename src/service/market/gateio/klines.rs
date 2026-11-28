@@ -5,11 +5,11 @@
 use super::wire::MARKET_STATUSES;
 use super::{BASE_URL, Gate};
 use crate::model::market::bucket::next_bucket_start_ms;
-use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::ProviderError;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
 use crate::service::market::paging::Paging;
-use crate::service::market::venue::candles::{CandleRange, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -97,27 +97,9 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<&'static str> {
 }
 
 impl CandleSource for Gate {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let klines = self.klines();
-        kline_endpoint::latest(&klines, klines.now_ms, symbol, timeframe, limit as usize)
-    }
-}
-
-impl CandleRange for Gate {
-    fn fetch_klines_range(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        start_ms: i64,
-        end_ms: i64,
-        max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        kline_endpoint::range(&self.klines(), symbol, timeframe, start_ms, end_ms, max)
+        kline_endpoint::candles(&klines, klines.now_ms, request)
     }
 }
 
@@ -183,10 +165,12 @@ fn parse_row(row: &Value, base: Timeframe) -> Result<Kline, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::candles::plan;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Gate, text)
@@ -333,9 +317,12 @@ mod tests {
         for minute in 0..22 {
             let now = NOW_MS + minute * MINUTE;
             let market = Fake::at(20_000, now);
-            let shown =
-                kline_endpoint::range(&market, &symbol("btc_usdt"), target, 0, now + 1, 500)
-                    .expect("candles");
+            let shown = kline_endpoint::candles(
+                &market,
+                market.now_ms,
+                &CandleRequest::before(&symbol("btc_usdt"), target, now + 1, 500),
+            )
+            .expect("candles");
             assert!(shown.len() > 300, "{}", shown.len());
             assert!(
                 is_whole(&shown[0], target),
@@ -352,15 +339,23 @@ mod tests {
         let market = Fake::new(20_000);
         let newest = NOW_MS / MINUTE * MINUTE;
         let end = newest - 8_400 * MINUTE;
-        let page = kline_endpoint::range(&market, &symbol("btc_usdt"), target, 0, end, 1_000)
-            .expect("an older page");
+        let page = kline_endpoint::candles(
+            &market,
+            market.now_ms,
+            &CandleRequest::before(&symbol("btc_usdt"), target, end, 1_000),
+        )
+        .expect("an older page");
         assert!(!page.is_empty());
         assert!(is_whole(&page[0], target), "{}", page[0].volume);
 
         let asked = market.asked.get();
         let end = newest - 8_899 * MINUTE;
-        let past = kline_endpoint::range(&market, &symbol("btc_usdt"), target, 0, end, 1_000)
-            .expect("nothing past the reach");
+        let past = kline_endpoint::candles(
+            &market,
+            market.now_ms,
+            &CandleRequest::before(&symbol("btc_usdt"), target, end, 1_000),
+        )
+        .expect("nothing past the reach");
         assert!(past.is_empty());
         assert_eq!(
             market.asked.get(),
@@ -373,8 +368,12 @@ mod tests {
     fn a_market_that_began_inside_the_reach_keeps_its_first_candle_as_it_is() {
         let target = Timeframe::parse("22m").unwrap();
         let market = Fake::new(3_000);
-        let shown = kline_endpoint::range(&market, &symbol("btc_usdt"), target, 0, NOW_MS + 1, 500)
-            .expect("candles");
+        let shown = kline_endpoint::candles(
+            &market,
+            market.now_ms,
+            &CandleRequest::before(&symbol("btc_usdt"), target, NOW_MS + 1, 500),
+        )
+        .expect("candles");
         // Listed 3,000 minutes ago: its first bucket is genuinely short.
         assert!(!is_whole(&shown[0], target), "{}", shown[0].volume);
     }
@@ -382,13 +381,10 @@ mod tests {
     #[test]
     fn a_native_length_reaches_as_far_back_as_gate_lets_it() {
         let market = Fake::new(20_000);
-        let all = kline_endpoint::range(
+        let all = kline_endpoint::candles(
             &market,
-            &symbol("btc_usdt"),
-            Timeframe::MINUTE_1,
-            0,
-            NOW_MS + 1,
-            8_900,
+            market.now_ms,
+            &CandleRequest::before(&symbol("btc_usdt"), Timeframe::MINUTE_1, NOW_MS + 1, 8_900),
         )
         .expect("candles");
         assert_eq!(all.len(), 8_899);
@@ -433,7 +429,11 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/candlesticks?", ROWS);
         let candles = venue(&rig)
-            .fetch_klines(&symbol("btc/usdt"), Timeframe::HOUR_1, 2)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("btc/usdt"),
+                Timeframe::HOUR_1,
+                2,
+            ))
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -454,7 +454,13 @@ mod tests {
         rig.http.on("&limit=1000&to=", &minute_rows(first, 1_000));
         rig.http.on("&limit=500&to=", &minute_rows(second, 500));
         let candles = venue(&rig)
-            .fetch_klines_range(&symbol("BTC_USDT"), Timeframe::MINUTE_1, 0, end, 1_500)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTC_USDT"),
+                Timeframe::MINUTE_1,
+                0,
+                end,
+                1_500,
+            ))
             .expect("candles");
         // `to` includes the candle that opens at it: the cursor is the last second before.
         let base =
@@ -476,13 +482,12 @@ mod tests {
         let rig = Rig::new();
         let gate = venue(&rig);
         let past = gate
-            .fetch_klines_range(
+            .fetch_candles(&CandleRequest::before(
                 &symbol("BTC_USDT"),
                 Timeframe::MINUTE_1,
-                0,
                 NOW - 8_950 * MINUTE,
                 100,
-            )
+            ))
             .expect("nothing past the reach");
         assert!(past.is_empty());
         assert!(rig.http.urls().is_empty());
@@ -491,8 +496,14 @@ mod tests {
         rig.http
             .on("/candlesticks?", &minute_rows(NOW - 8_500 * MINUTE, 100));
         let end = NOW - 8_400 * MINUTE;
-        gate.fetch_klines_range(&symbol("BTC_USDT"), Timeframe::MINUTE_1, 0, end, 100)
-            .expect("candles");
+        gate.fetch_candles(&CandleRequest::between(
+            &symbol("BTC_USDT"),
+            Timeframe::MINUTE_1,
+            0,
+            end,
+            100,
+        ))
+        .expect("candles");
         assert_eq!(rig.http.urls().len(), 1);
     }
 
@@ -502,7 +513,11 @@ mod tests {
             let rig = Rig::new();
             rig.http.fail("/candlesticks?", http::Error::Status(status));
             venue(&rig)
-                .fetch_klines(&symbol("BTC_USDT"), Timeframe::HOUR_1, 5)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("BTC_USDT"),
+                    Timeframe::HOUR_1,
+                    5,
+                ))
                 .unwrap_err()
                 .kind
         };
@@ -514,7 +529,11 @@ mod tests {
         rig.http
             .on("/candlesticks?", r#"{"label":"INVALID_CURRENCY_PAIR"}"#);
         let error = venue(&rig)
-            .fetch_klines(&symbol("BTC_USDT"), Timeframe::HOUR_1, 5)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTC_USDT"),
+                Timeframe::HOUR_1,
+                5,
+            ))
             .unwrap_err();
         assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{error:?}");
     }

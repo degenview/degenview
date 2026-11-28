@@ -17,7 +17,7 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
-use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::candles::{CandleSource, Spans};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
@@ -48,6 +48,7 @@ impl Okx {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Okx,
     caching: Caching::Always(Duration::ZERO),
+    spans: Spans::Any,
     pace: None,
 };
 
@@ -58,10 +59,6 @@ impl Venue for Okx {
 
     fn candles(&self) -> &dyn CandleSource {
         self
-    }
-
-    fn candle_range(&self) -> Option<&dyn CandleRange> {
-        Some(self)
     }
 
     fn search(&self) -> &dyn SymbolSearch {
@@ -86,6 +83,7 @@ mod tests {
     use super::*;
     use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::error::ErrorKind;
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Okx, text)
@@ -101,7 +99,7 @@ mod tests {
         assert_eq!(hits[0].quote.as_deref(), Some("USDT"));
         for native in DataSource::Okx.natives() {
             let candles = okx
-                .fetch_klines(&symbol("BTC-USDT"), *native, 350)
+                .fetch_candles(&CandleRequest::latest(&symbol("BTC-USDT"), *native, 350))
                 .expect("candles");
             // Months and quarters reach back only to the market's listing.
             if *native >= Timeframe::MONTH_1 {
@@ -118,11 +116,19 @@ mod tests {
         }
         // A 22-minute chart of 500 candles is eleven thousand one-minute ones: 37 pages.
         let folded = okx
-            .fetch_klines(&symbol("BTC-USDT"), Timeframe::parse("22m").unwrap(), 500)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTC-USDT"),
+                Timeframe::parse("22m").unwrap(),
+                500,
+            ))
             .expect("folded candles");
         assert_eq!(folded.len(), 500);
         let error = okx
-            .fetch_klines(&symbol("NOPE-USDT"), Timeframe::HOUR_1, 5)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("NOPE-USDT"),
+                Timeframe::HOUR_1,
+                5,
+            ))
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
     }

@@ -12,7 +12,7 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace};
 use super::venue::Venue;
-use super::venue::candles::{CandleRange, CandleSource};
+use super::venue::candles::{CandleSource, Spans};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::{PoolChains, QuoteSource};
 use super::venue::search::SymbolSearch;
@@ -41,6 +41,7 @@ impl DexScreener {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::DexScreener,
     caching: Caching::Always(Duration::from_secs(30)),
+    spans: Spans::Any,
     pace: Some(Pace::GeckoTerminal),
 };
 
@@ -51,10 +52,6 @@ impl Venue for DexScreener {
 
     fn candles(&self) -> &dyn CandleSource {
         self
-    }
-
-    fn candle_range(&self) -> Option<&dyn CandleRange> {
-        Some(self)
     }
 
     fn search(&self) -> &dyn SymbolSearch {

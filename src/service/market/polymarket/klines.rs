@@ -3,10 +3,10 @@
 use super::wire::probability;
 use super::{CLOB_BASE, Polymarket};
 use crate::model::market::line;
-use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::candles::CandleSource;
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use crate::service::{ProviderError, downsample, replace_last_price};
 use serde_json::Value;
 
@@ -50,12 +50,13 @@ fn pm_window(timeframe: Timeframe) -> PmWindow {
 }
 
 impl CandleSource for Polymarket {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let CandleRequest {
+            symbol,
+            timeframe,
+            span,
+        } = *request;
+        let limit = span.count() as u32;
         let window = pm_window(timeframe);
         let url = format!(
             "{CLOB_BASE}/prices-history?market={}&interval={}&fidelity={}",
@@ -129,9 +130,11 @@ impl Polymarket {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Polymarket, text)
@@ -157,7 +160,11 @@ mod tests {
         );
         rig.http.on("/price?token_id=123", r#"{"price":"0.61"}"#);
         let candles = venue(&rig)
-            .fetch_klines(&symbol("123"), Timeframe::HOUR_1, 100)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("123"),
+                Timeframe::HOUR_1,
+                100,
+            ))
             .expect("a line");
         let sent = rig.http.sent();
         assert_eq!(
@@ -183,7 +190,11 @@ mod tests {
         rig.http.on("/prices-history?", r#"{"history":[]}"#);
         assert_eq!(
             venue(&rig)
-                .fetch_klines(&symbol("123"), Timeframe::HOUR_1, 100)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("123"),
+                    Timeframe::HOUR_1,
+                    100
+                ))
                 .unwrap_err()
                 .kind,
             ErrorKind::NoData
@@ -192,7 +203,11 @@ mod tests {
         rig.http.fail("/prices-history?", http::Error::Status(429));
         assert_eq!(
             venue(&rig)
-                .fetch_klines(&symbol("123"), Timeframe::HOUR_1, 100)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("123"),
+                    Timeframe::HOUR_1,
+                    100
+                ))
                 .unwrap_err()
                 .kind,
             ErrorKind::RateLimited

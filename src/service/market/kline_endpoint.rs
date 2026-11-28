@@ -5,6 +5,7 @@
 
 use super::candles::plan;
 use super::paging::Paging;
+use super::venue::candles::CandleRequest;
 use crate::model::market::bucket::FoldPlan;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
@@ -36,9 +37,26 @@ pub(in crate::service) trait KlineEndpoint {
     }
 }
 
+/// The candles `request` names, as of `now_ms`.
+pub(in crate::service) fn candles<E: KlineEndpoint>(
+    endpoint: &E,
+    now_ms: i64,
+    request: &CandleRequest<'_>,
+) -> Result<Vec<Kline>, ProviderError> {
+    let CandleRequest {
+        symbol,
+        timeframe,
+        span,
+    } = *request;
+    match span.range() {
+        None => latest(endpoint, now_ms, symbol, timeframe, span.count()),
+        Some((start_ms, end_ms, max)) => range(endpoint, symbol, timeframe, start_ms, end_ms, max),
+    }
+}
+
 /// The newest `limit` candles of `timeframe`, as of `now_ms`: a request for more than one page
 /// pages back from just after it.
-pub(in crate::service) fn latest<E: KlineEndpoint>(
+fn latest<E: KlineEndpoint>(
     endpoint: &E,
     now_ms: i64,
     symbol: &VenueSymbol,
@@ -57,7 +75,7 @@ pub(in crate::service) fn latest<E: KlineEndpoint>(
 }
 
 /// The newest `max` candles of `timeframe` that open in `[start_ms, end_ms)`, oldest first.
-pub(in crate::service) fn range<E: KlineEndpoint>(
+fn range<E: KlineEndpoint>(
     endpoint: &E,
     symbol: &VenueSymbol,
     timeframe: Timeframe,

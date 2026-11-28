@@ -27,6 +27,10 @@ impl VenueSymbol {
         &self.id
     }
 
+    pub fn source(&self) -> DataSource {
+        self.source
+    }
+
     /// Which of its venue's markets this is.
     pub fn market(&self) -> Market {
         of(self.source).market(&self.id)

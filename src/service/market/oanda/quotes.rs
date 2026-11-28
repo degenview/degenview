@@ -15,6 +15,7 @@ use crate::model::{Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::normalize;
 use crate::service::market::ports::http::Retry;
+use crate::service::market::venue::candles::{CandleRequest, Span};
 use crate::service::market::venue::quotes::{Background, Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{json, number};
 use serde_json::Value;
@@ -215,13 +216,18 @@ fn day_ago_price(
     now: i64,
 ) -> Result<DayAgoReference, ProviderError> {
     day_ago_reference(now, |start, end| {
-        api.klines_range(
+        api.candles(
             login,
-            &VenueSymbol::new(DataSource::Oanda, instrument),
-            Timeframe::HOUR_1,
-            start,
-            end,
-            1,
+            now,
+            &CandleRequest {
+                symbol: &VenueSymbol::new(DataSource::Oanda, instrument),
+                timeframe: Timeframe::HOUR_1,
+                span: Span::Between {
+                    start_ms: start,
+                    end_ms: end,
+                    max: 1,
+                },
+            },
         )
         .map(normalize)
     })

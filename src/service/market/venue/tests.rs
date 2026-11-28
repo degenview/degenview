@@ -4,6 +4,7 @@
 //! these are the lists the readers see.
 
 use super::Venue;
+use super::candles::{CandleRequest, Spans};
 use super::info::Caching;
 use crate::model::exchange::{Exchange, Market};
 use crate::model::{DataSource, Listing, Timeframe};
@@ -42,7 +43,7 @@ fn every_source_has_the_venue_that_names_it() {
 #[test]
 fn a_time_range_of_candles_is_asked_of_ten_venues() {
     assert_eq!(
-        having(|venue| venue.candle_range().is_some()),
+        having(|venue| venue.info().spans == Spans::Any),
         [
             Binance,
             Coinbase,
@@ -61,8 +62,15 @@ fn a_time_range_of_candles_is_asked_of_ten_venues() {
 #[test]
 fn a_venue_without_a_time_range_says_so_once_where_it_is_asked() {
     for source in [CoinGecko, Polymarket, Kalshi, CoinMarketCap] {
-        let error = crate::service::fetch_klines_range(source, "x", Timeframe::HOUR_1, 0, 1, 1)
-            .expect_err("no range");
+        let symbol = crate::model::VenueSymbol::new(source, "x");
+        let error = crate::service::fetch_candles(&CandleRequest::between(
+            &symbol,
+            Timeframe::HOUR_1,
+            0,
+            1,
+            1,
+        ))
+        .expect_err("no range");
         assert_eq!(error.kind, ErrorKind::NoTimeRange, "{source:?}");
     }
 }

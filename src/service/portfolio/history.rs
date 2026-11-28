@@ -60,14 +60,13 @@ pub(crate) fn daily_bars(asset: &PortfolioAsset, start_ms: i64, now_ms: i64) -> 
     let recent =
         |limit: u32| crate::service::fetch_klines(asset.source, &symbol, Timeframe::DAY_1, limit);
     let mut bars = if wanted > MAX_BARS {
-        crate::service::fetch_klines_range(
-            asset.source,
-            &symbol,
+        crate::service::fetch_candles(&crate::service::CandleRequest::between(
+            &crate::model::VenueSymbol::new(asset.source, &symbol),
             Timeframe::DAY_1,
             first - DAY_MS,
             now_ms + DAY_MS,
             wanted as usize,
-        )
+        ))
         .ok()
         .filter(|bars| !bars.is_empty())
         .or_else(|| recent(MAX_BARS).ok())

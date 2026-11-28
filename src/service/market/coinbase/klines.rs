@@ -3,11 +3,11 @@
 
 use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
 use crate::model::market::bucket::FoldPlan;
-use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline};
 use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::candles::{CandleRange, CandleSource};
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -30,33 +30,21 @@ impl Coinbase {
 }
 
 impl CandleSource for Coinbase {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let CandleRequest {
+            symbol,
+            timeframe,
+            span,
+        } = *request;
         let plan = plan(DataSource::Coinbase, timeframe)?;
-        let (seconds, needed) = Self::request(plan, limit as usize);
-        let (source, window_start) = self.source_candles(symbol.as_str(), seconds, needed)?;
-        Ok(shaped(plan, source, needed, window_start, limit as usize))
-    }
-}
-
-impl CandleRange for Coinbase {
-    fn fetch_klines_range(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        start_ms: i64,
-        end_ms: i64,
-        max: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let plan = plan(DataSource::Coinbase, timeframe)?;
-        let (seconds, needed) = Self::request(plan, max);
-        let (source, window_start) =
-            self.source_candles_before(symbol.as_str(), seconds, start_ms, end_ms, needed)?;
-        Ok(shaped(plan, source, needed, window_start, max))
+        let (seconds, needed) = Self::request(plan, span.count());
+        let (source, window_start) = match span.range() {
+            None => self.source_candles(symbol.as_str(), seconds, needed)?,
+            Some((start_ms, end_ms, _)) => {
+                self.source_candles_before(symbol.as_str(), seconds, start_ms, end_ms, needed)?
+            }
+        };
+        Ok(shaped(plan, source, needed, window_start, span.count()))
     }
 }
 
@@ -235,10 +223,12 @@ fn parse_page(body: &str, granularity: i64) -> Result<Vec<Kline>, ProviderError>
 mod tests {
     use super::*;
     use crate::model::market::bucket;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::candles::plan;
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::{self, Retry};
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Coinbase, text)
@@ -270,7 +260,7 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/candles?", &hour_rows(NOON - HOUR, 2));
         let candles = venue(&rig)
-            .fetch_klines(&symbol("btc"), Timeframe::HOUR_1, 2)
+            .fetch_candles(&CandleRequest::latest(&symbol("btc"), Timeframe::HOUR_1, 2))
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -295,7 +285,11 @@ mod tests {
             .on("granularity=3600&end=", &hour_rows(NOON - HOUR, page));
         rig.http.on("&start=", &hour_rows(oldest - HOUR, 20));
         let candles = venue(&rig)
-            .fetch_klines(&symbol("BTC-USD"), Timeframe::HOUR_1, 300)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTC-USD"),
+                Timeframe::HOUR_1,
+                300,
+            ))
             .expect("candles");
         let urls = rig.http.urls();
         let base = "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600";
@@ -320,7 +314,13 @@ mod tests {
         let (start, end) = (NOON - 10 * HOUR, NOON - 7 * HOUR);
         rig.http.on("&start=", &hour_rows(end - HOUR, 3));
         let candles = venue(&rig)
-            .fetch_klines_range(&symbol("BTC-USD"), Timeframe::HOUR_1, start, end, 3)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTC-USD"),
+                Timeframe::HOUR_1,
+                start,
+                end,
+                3,
+            ))
             .expect("candles");
         assert_eq!(
             rig.http.urls(),
@@ -337,13 +337,13 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("&start=", &hour_rows(NOON, 1));
         venue(&rig)
-            .fetch_klines_range(
+            .fetch_candles(&CandleRequest::between(
                 &symbol("BTC-USD"),
                 Timeframe::HOUR_1,
                 NOON - HOUR,
                 NOON + 5 * HOUR,
                 1,
-            )
+            ))
             .expect("candles");
         let url = rig.http.urls().remove(0);
         assert!(
@@ -361,7 +361,11 @@ mod tests {
                 Err(error) => rig.http.fail("/candles?", error),
             };
             venue(&rig)
-                .fetch_klines(&symbol("NOPE-USD"), Timeframe::HOUR_1, 5)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("NOPE-USD"),
+                    Timeframe::HOUR_1,
+                    5,
+                ))
                 .unwrap_err()
                 .kind
         };

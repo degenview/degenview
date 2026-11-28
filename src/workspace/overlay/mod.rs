@@ -93,7 +93,12 @@ impl OverlayBackend for ServiceBackend {
         timeframe: Timeframe,
         end_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
-        service::fetch_klines_range(source, symbol, timeframe, 0, end_ms, market::history::PAGE)
+        service::fetch_candles(&service::CandleRequest::before(
+            &crate::model::VenueSymbol::new(source, symbol),
+            timeframe,
+            end_ms,
+            market::history::PAGE,
+        ))
     }
 }
 

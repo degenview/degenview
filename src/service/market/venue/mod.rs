@@ -22,7 +22,7 @@ pub(in crate::service) mod ticker;
 #[cfg(test)]
 mod tests;
 
-use candles::{CandleRange, CandleSource};
+use candles::CandleSource;
 use depth::DepthSource;
 use flows::{LiquidationStream, TakerFlowStream};
 use info::VenueInfo;
@@ -34,11 +34,6 @@ pub trait Venue: Send + Sync {
     fn info(&self) -> &'static VenueInfo;
 
     fn candles(&self) -> &dyn CandleSource;
-
-    /// Candles in a time range, for a venue whose endpoint takes one.
-    fn candle_range(&self) -> Option<&dyn CandleRange> {
-        None
-    }
 
     fn search(&self) -> &dyn SymbolSearch;
 

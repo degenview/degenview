@@ -495,14 +495,12 @@ impl Chart {
         let repaint = ctx.clone();
         let asked = symbol.clone();
         service::work_queue::submit_for(source, move || {
-            let page = service::fetch_klines_range(
-                source,
-                &asked,
+            let page = service::fetch_candles(&service::CandleRequest::before(
+                &crate::model::VenueSymbol::new(source, &asked),
                 timeframe,
-                0,
                 end,
                 market::history::PAGE,
-            );
+            ));
             let _ = sender.send(page);
             repaint.request_repaint();
         });

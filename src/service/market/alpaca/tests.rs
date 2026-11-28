@@ -4,7 +4,7 @@ use super::Alpaca;
 use crate::model::{DataSource, Timeframe, VenueSymbol};
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::fakes::Rig;
-use crate::service::market::venue::candles::CandleSource;
+use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use crate::service::market::venue::search::SymbolSearch;
 
 pub(super) fn venue(rig: &Rig) -> Alpaca {
@@ -37,7 +37,7 @@ fn without_saved_keys_nothing_is_asked_and_the_key_is_what_is_missing() {
     let alpaca = Alpaca::new(&rig.context());
     assert_eq!(
         alpaca
-            .fetch_klines(&symbol("AAPL"), Timeframe::DAY_1, 3)
+            .fetch_candles(&CandleRequest::latest(&symbol("AAPL"), Timeframe::DAY_1, 3))
             .unwrap_err()
             .kind,
         ErrorKind::MissingKey

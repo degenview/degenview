@@ -135,11 +135,11 @@ mod tests {
             }
             let error = crate::service::for_source(DataSource::CoinGecko)
                 .candles()
-                .fetch_klines(
+                .fetch_candles(&crate::service::CandleRequest::latest(
                     &crate::model::VenueSymbol::new(DataSource::CoinGecko, "bitcoin"),
                     timeframe,
                     10,
-                )
+                ))
                 .unwrap_err();
             assert!(error.is_unsupported_interval(), "{text}: {error:?}");
         }

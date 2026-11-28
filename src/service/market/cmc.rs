@@ -3,13 +3,13 @@ use super::ports::context::MarketContext;
 use super::ports::credentials::Credentials;
 use super::ports::http::{Http, Request};
 use super::venue::Venue;
-use super::venue::candles::CandleSource;
+use super::venue::candles::{CandleRequest, CandleSource, Spans};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::search::SymbolSearch;
 use crate::model::market::cmc::{
     ALTCOIN_HISTORICAL, ALTCOIN_LATEST, CHART_TYPES, FEAR_GREED_HISTORICAL, FEAR_GREED_LATEST,
 };
-use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::model::{DataSource, Kline};
 use crate::service::market::error::{ErrorKind, Statuses};
 use crate::service::{ProviderError, SearchResult, downsample};
 use serde_json::Value;
@@ -140,7 +140,7 @@ pub struct CoinMarketCap {
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
     credentials: Arc<dyn Credentials>,
-    /// Readings by chart symbol, filled by `fetch_klines` for the chart body to draw.
+    /// Readings by chart symbol, filled by `fetch_candles` for the chart body to draw.
     latest: Mutex<HashMap<String, LatestReading>>,
     responses: Mutex<ResponseCache>,
 }
@@ -313,13 +313,9 @@ fn to_klines(points: Vec<(i64, f64)>, limit: u32) -> Result<Vec<Kline>, Provider
 }
 
 impl CandleSource for CoinMarketCap {
-    fn fetch_klines(
-        &self,
-        symbol: &VenueSymbol,
-        _timeframe: Timeframe,
-        limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let symbol = symbol.as_str();
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let symbol = request.symbol.as_str();
+        let limit = request.span.count() as u32;
         let key = self.api_key();
         match symbol {
             ALTCOIN_HISTORICAL => {
@@ -401,6 +397,7 @@ impl SymbolSearch for CoinMarketCap {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::CoinMarketCap,
     caching: Caching::Never,
+    spans: Spans::Latest,
     pace: None,
 };
 
@@ -510,8 +507,10 @@ fn parse_date(text: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Timeframe, VenueSymbol};
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
+    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::CoinMarketCap, text)
@@ -538,7 +537,11 @@ mod tests {
         );
         let cmc = venue(&rig);
         let candles = cmc
-            .fetch_klines(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(FEAR_GREED_LATEST),
+                Timeframe::DAY_1,
+                1,
+            ))
             .expect("one point");
         assert_eq!(candles.len(), 1);
         assert_eq!(candles[0].close, 56.0);
@@ -579,10 +582,18 @@ mod tests {
         rig.http.on("/v3/fear-and-greed/latest", LATEST_FEAR);
         rig.http.on("/v3/fear-and-greed/historical", FEAR_HISTORY);
         let cmc = venue(&rig);
-        cmc.fetch_klines(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
-            .expect("one point");
-        cmc.fetch_klines(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
-            .expect("one point");
+        cmc.fetch_candles(&CandleRequest::latest(
+            &symbol(FEAR_GREED_LATEST),
+            Timeframe::DAY_1,
+            1,
+        ))
+        .expect("one point");
+        cmc.fetch_candles(&CandleRequest::latest(
+            &symbol(FEAR_GREED_LATEST),
+            Timeframe::DAY_1,
+            1,
+        ))
+        .expect("one point");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 2, "the second answer is the first, kept");
         assert!(
@@ -605,7 +616,11 @@ mod tests {
         );
         let cmc = venue(&rig);
         let first = cmc
-            .fetch_klines(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(FEAR_GREED_LATEST),
+                Timeframe::DAY_1,
+                1,
+            ))
             .unwrap_err();
         assert_eq!(
             first.kind,
@@ -614,7 +629,11 @@ mod tests {
             ))
         );
         let again = cmc
-            .fetch_klines(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(FEAR_GREED_LATEST),
+                Timeframe::DAY_1,
+                1,
+            ))
             .unwrap_err();
         assert_eq!(again, first);
         assert_eq!(rig.http.urls().len(), 1);
@@ -632,7 +651,11 @@ mod tests {
                 .fail("/v3/fear-and-greed/latest", http::Error::Status(401));
             assert_eq!(
                 venue(&rig)
-                    .fetch_klines(&symbol(FEAR_GREED_LATEST), Timeframe::DAY_1, 1)
+                    .fetch_candles(&CandleRequest::latest(
+                        &symbol(FEAR_GREED_LATEST),
+                        Timeframe::DAY_1,
+                        1
+                    ))
                     .unwrap_err()
                     .kind,
                 kind
@@ -644,7 +667,11 @@ mod tests {
     fn a_chart_cmc_does_not_have_is_unknown_without_a_request() {
         let rig = Rig::new();
         let error = venue(&rig)
-            .fetch_klines(&symbol("cmc.nope"), Timeframe::DAY_1, 1)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("cmc.nope"),
+                Timeframe::DAY_1,
+                1,
+            ))
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
         assert!(rig.http.urls().is_empty());

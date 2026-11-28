@@ -24,6 +24,7 @@ pub(in crate::service) mod wiring;
 pub mod work_queue;
 
 pub use market::error::ProviderError;
+pub use market::venue::candles::{CandleRequest, Span};
 
 use crate::model::exchange::Market;
 use crate::model::market::asset_name::AssetNames;
@@ -33,6 +34,7 @@ pub(crate) use market::candles::normalize;
 use market::error::ErrorKind;
 pub(crate) use market::search_rank::rank_results;
 use market::venue::Venue;
+use market::venue::candles::Spans;
 
 /// A search hit on one provider: a display label, the provider's own id, and the
 /// source it came from.
@@ -242,26 +244,49 @@ pub fn month_trends() -> &'static market::trend::TrendLoader {
     &MONTH
 }
 
-/// Fetch candles of `timeframe` from the provider behind `source`, oldest first. A source folds
-/// finer candles for a length it lacks and answers `ErrorKind::Unsupported` when it
-/// cannot reach it, never a nearby one.
+/// The candles `request` names from the provider behind its symbol's source, oldest first. A
+/// source folds finer candles for a length it lacks and answers `ErrorKind::Unsupported` when it
+/// cannot reach it, never a nearby one. A source whose API takes no time range
+/// (`Spans::Latest`) answers `ErrorKind::NoTimeRange` to any span but the newest.
+pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+    let source = request.symbol.source();
+    let venue = for_source(source);
+    if venue.info().spans == Spans::Latest && !matches!(request.span, Span::Latest(_)) {
+        return Err(ProviderError::new(source, ErrorKind::NoTimeRange));
+    }
+    let fetch = |request: &CandleRequest<'_>| venue.candles().fetch_candles(request).map(normalize);
+    let Span::Latest(limit) = request.span else {
+        return fetch(request);
+    };
+    let symbol = request.symbol;
+    let timeframe = request.timeframe;
+    let tail = |limit: u32| fetch(&CandleRequest::latest(symbol, timeframe, limit as usize));
+    match cache::policy(symbol.listing(), timeframe) {
+        Some(policy) => cache::fetch(
+            source,
+            symbol.as_str(),
+            timeframe,
+            limit as u32,
+            policy,
+            tail,
+        ),
+        None => tail(limit as u32),
+    }
+}
+
+/// The newest `limit` candles of the market `symbol` names on `source`: [`fetch_candles`] for a
+/// caller that holds the market as text.
 pub fn fetch_klines(
     source: DataSource,
     symbol: &str,
     timeframe: Timeframe,
     limit: u32,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let candles = for_source(source).candles();
-    let symbol = VenueSymbol::new(source, symbol);
-    let fetch = |limit: u32| {
-        candles
-            .fetch_klines(&symbol, timeframe, limit)
-            .map(normalize)
-    };
-    match cache::policy(symbol.listing(), timeframe) {
-        Some(policy) => cache::fetch(source, symbol.as_str(), timeframe, limit, policy, fetch),
-        None => fetch(limit),
-    }
+    fetch_candles(&CandleRequest::latest(
+        &VenueSymbol::new(source, symbol),
+        timeframe,
+        limit as usize,
+    ))
 }
 
 /// A chart's candles and, for a streamed source that folds its candles, the base candles the
@@ -294,41 +319,23 @@ pub fn fetch_klines_live(
     timeframe: Timeframe,
     limit: u32,
 ) -> Result<LiveCandles, ProviderError> {
-    let candles = fetch_klines(source, symbol, timeframe, limit)?;
-    let bars = VenueSymbol::new(source, symbol)
+    let symbol = VenueSymbol::new(source, symbol);
+    let candles = fetch_candles(&CandleRequest::latest(&symbol, timeframe, limit as usize))?;
+    let bars = symbol
         .listing()
         .plan(timeframe)
         .filter(|plan| !plan.is_native() && for_source(source).candle_stream().is_some())
         .and_then(|plan| {
-            let base = fetch_klines(source, symbol, plan.base(), plan.per_target() as u32).ok()?;
+            let base = fetch_candles(&CandleRequest::latest(
+                &symbol,
+                plan.base(),
+                plan.per_target(),
+            ))
+            .ok()?;
             Some(plan.newest_bucket(&base))
         })
         .unwrap_or_default();
     Ok(LiveCandles { candles, bars })
-}
-
-/// Candles that open in `[start_ms, end_ms)`, oldest first, at most `max` of them (the newest if
-/// there are more), from the provider behind `source`. A source whose API takes no time range
-/// answers `ErrorKind::NoTimeRange`.
-pub fn fetch_klines_range(
-    source: DataSource,
-    symbol: &str,
-    timeframe: Timeframe,
-    start_ms: i64,
-    end_ms: i64,
-    max: usize,
-) -> Result<Vec<Kline>, ProviderError> {
-    for_source(source)
-        .candle_range()
-        .ok_or_else(|| ProviderError::new(source, ErrorKind::NoTimeRange))?
-        .fetch_klines_range(
-            &VenueSymbol::new(source, symbol),
-            timeframe,
-            start_ms,
-            end_ms,
-            max,
-        )
-        .map(normalize)
 }
 
 /// How many choices of an event are fetched at once.

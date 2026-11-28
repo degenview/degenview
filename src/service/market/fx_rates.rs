@@ -11,6 +11,7 @@ use crate::format::civil_from_days;
 use crate::lock::lock;
 use crate::model::Timeframe;
 use crate::model::portfolio::PortfolioCurrency;
+use crate::service::market::venue::candles::CandleRequest;
 use crate::service::net::agent::FollowingAgent;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -354,11 +355,11 @@ fn binance_btc_spot() -> Option<f64> {
     let source = crate::service::for_source(crate::model::DataSource::Binance);
     let bars = source
         .candles()
-        .fetch_klines(
+        .fetch_candles(&CandleRequest::latest(
             &crate::model::VenueSymbol::new(crate::model::DataSource::Binance, "BTCUSDT"),
             Timeframe::HOUR_1,
             1,
-        )
+        ))
         .ok()?;
     bars.last().map(|bar| bar.close)
 }
