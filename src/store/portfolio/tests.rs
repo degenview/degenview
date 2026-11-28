@@ -1,7 +1,7 @@
 use super::*;
 use crate::model::DataSource;
 use crate::model::portfolio::{
-    PortfolioAsset, PortfolioCurrency, PortfolioSnapshot, PortfolioTransaction,
+    PortfolioAsset, PortfolioCurrency, PortfolioSnapshot, PortfolioTransaction, UnpricedHistory,
 };
 use std::collections::HashMap;
 
@@ -53,6 +53,14 @@ fn ledger_round_trips() {
         }],
         selected_portfolio_id: Some(3),
         invalidated_after: HashMap::from([(3, 2_500)]),
+        unpriced_history: HashMap::from([(
+            3,
+            UnpricedHistory {
+                from: 2_000,
+                assets: ["binance:BTCUSDT".to_owned()].into(),
+                retry_at: 9_000,
+            },
+        )]),
     };
     store.save_portfolio_ledger(&snapshot).expect("save");
 
@@ -62,6 +70,7 @@ fn ledger_round_trips() {
     assert_eq!(loaded.historical_snapshots.len(), 1);
     assert_eq!(loaded.selected_portfolio_id, Some(3));
     assert_eq!(loaded.invalidated_after.get(&3), Some(&2_500));
+    assert_eq!(loaded.unpriced_history, snapshot.unpriced_history);
 }
 
 // MARK: Sync tracking
@@ -295,6 +304,7 @@ fn an_empty_ledger_is_clean() {
     assert!(loaded.portfolios.is_empty());
     assert_eq!(loaded.selected_portfolio_id, None);
     assert!(loaded.invalidated_after.is_empty());
+    assert!(loaded.unpriced_history.is_empty());
 }
 
 #[test]

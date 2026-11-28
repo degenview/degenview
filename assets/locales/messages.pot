@@ -7808,6 +7808,10 @@ msgstr ""
 msgid "Income"
 msgstr ""
 
+#: src/ui/portfolio/blocks.rs
+msgid "Incomplete"
+msgstr ""
+
 #: src/pine_studio/ai/mod.rs
 msgid "Incomplete. {reason}"
 msgstr ""
@@ -12211,6 +12215,16 @@ msgstr ""
 #: src/ui/portfolio/transactions.rs
 msgid "Prices and fees in {currency}"
 msgstr ""
+
+#: src/ui/portfolio/blocks.rs
+msgid ""
+"Prices for {assets} could not be loaded, so part of this history leaves it "
+"out. DegenView tries again every 10 minutes."
+msgid_plural ""
+"Prices for {assets} could not be loaded, so part of this history leaves them "
+"out. DegenView tries again every 10 minutes."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/portfolio/empty.rs
 msgid "Prices stream in for every asset you hold."

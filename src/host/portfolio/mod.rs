@@ -9,7 +9,7 @@ pub mod card;
 pub mod import_flow;
 
 use crate::clock::now_ms;
-use crate::model::portfolio::history::{rebuild_start, transactions_fingerprint};
+use crate::model::portfolio::history::{RebuiltHistory, rebuild_start, transactions_fingerprint};
 use crate::model::portfolio::ledger::PortfolioLedger;
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioLedgerSnapshot,
@@ -109,8 +109,9 @@ impl PortfolioHost {
     }
 
     /// Keeps the daily value history of `scope` current: stores what finished rebuilding and
-    /// starts a rebuild for any portfolio whose history is missing days. A result is dropped
-    /// when the ledger changed under it (the next frame starts a fresh one).
+    /// starts a rebuild for any portfolio whose history is missing days, or left out an asset
+    /// and is due to try again. A result is dropped when the ledger changed under it (the next
+    /// frame starts a fresh one).
     pub fn drive_history(
         &mut self,
         ctx: &egui::Context,
@@ -134,9 +135,8 @@ impl PortfolioHost {
             if !self.history.can_start(portfolio.id, now_ms) {
                 continue;
             }
-            let from = rebuild_start(portfolio.id, snapshot, now_ms, local_utc_offset_secs)
-                .or_else(|| self.history.partial_due(portfolio.id, now_ms));
-            if let Some(from) = from {
+            if let Some(from) = rebuild_start(portfolio.id, snapshot, now_ms, local_utc_offset_secs)
+            {
                 let transactions: Vec<PortfolioTransaction> = snapshot
                     .transactions
                     .iter()
@@ -332,7 +332,7 @@ impl PortfolioHost {
     /// from. The result is for those: if the portfolio has changed since, it is dropped and the
     /// next frame starts a fresh rebuild.
     fn accept_rebuilt(&mut self, result: HistoryResult, now_ms: i64) {
-        let Some(snapshots) = result.snapshots else {
+        let Some(rebuilt) = result.history else {
             return;
         };
         let basis = transactions_fingerprint(
@@ -345,35 +345,44 @@ impl PortfolioHost {
                 .cloned()
                 .collect::<Vec<_>>(),
         );
-        if basis == result.basis
-            && self
-                .store_snapshots(snapshots, result.portfolio_id, result.from)
-                .is_err()
-        {
-            // `store_snapshots` has told the error sheet. Without a pause the next frame
+        if basis == result.basis && self.store_history(rebuilt, now_ms).is_err() {
+            // `store_history` has told the error sheet. Without a pause the next frame
             // would rebuild the same days and fail the same way.
             self.history.defer(result.portfolio_id, now_ms);
         }
     }
 
-    /// Stores a rebuilt stretch of one portfolio's history. Only that stretch and the stale
-    /// marks are written; a background save does not dismiss an error the user has not seen.
-    pub fn store_snapshots(
+    /// Stores a rebuilt stretch of one portfolio's history. Only that stretch and the stale and
+    /// unpriced marks are written; a background save does not dismiss an error the user has not
+    /// seen.
+    pub fn store_history(
         &mut self,
-        snapshots: Vec<PortfolioSnapshot>,
-        portfolio_id: u64,
-        from: i64,
+        rebuilt: RebuiltHistory,
+        now_ms: i64,
     ) -> Result<(), PortfolioHostError> {
         self.ensure_loaded()?;
-        let mut invalidated = self.ledger.snapshot().invalidated_after.clone();
-        invalidated.remove(&portfolio_id);
+        let (portfolio_id, from) = (rebuilt.portfolio_id, rebuilt.from);
+        let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
+        candidate.store_history(rebuilt, now_ms);
+        let stored = candidate.snapshot();
+        let stretch: Vec<PortfolioSnapshot> = stored
+            .historical_snapshots
+            .iter()
+            .filter(|point| point.portfolio_id == portfolio_id && point.timestamp >= from)
+            .cloned()
+            .collect();
         if let Err(error) = self.save_setting(|store| {
-            store.replace_portfolio_history(portfolio_id, from, &snapshots, &invalidated)
+            store.replace_portfolio_history(
+                portfolio_id,
+                from,
+                &stretch,
+                &stored.invalidated_after,
+                &stored.unpriced_history,
+            )
         }) {
             return self.fail(error);
         }
-        // Cannot fail: it only mirrors in memory what was just written.
-        let _ = self.ledger.store_snapshots(snapshots, portfolio_id, from);
+        self.ledger = candidate;
         Ok(())
     }
 

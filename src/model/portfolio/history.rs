@@ -9,9 +9,9 @@ use crate::model::Kline;
 use crate::model::portfolio::accounting::{holdings_and_closed, net_contributions};
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioLedgerSnapshot, PortfolioQuote, PortfolioSnapshot,
-    PortfolioTransaction,
+    PortfolioTransaction, UnpricedHistory,
 };
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 pub const DAY_MS: i64 = 86_400_000;
 /// A candle older than this is no quote at all: the market was not traded then.
@@ -20,6 +20,8 @@ pub const LOOKBACK_MS: i64 = 3 * DAY_MS;
 pub const INTRADAY_STEP_MS: i64 = 30 * 60 * 1_000;
 /// How far back the 1D chart looks.
 pub const INTRADAY_WINDOW_MS: i64 = DAY_MS;
+/// A stretch of history that left out an asset is rebuilt again after this long.
+pub const UNPRICED_RETRY_MS: i64 = 10 * 60_000;
 
 /// The UTC offset, in seconds east, in force at an instant. A bare number is a fixed offset;
 /// a function of the instant follows daylight saving, so a spring day is 23 hours long.
@@ -70,9 +72,10 @@ pub fn transactions_fingerprint(transactions: &[PortfolioTransaction]) -> u64 {
         .fold(0u64, u64::wrapping_add)
 }
 
-/// Where a portfolio's daily history must be (re)built from, or `None` when it is up to date.
-/// An edited ledger invalidates from the edit's day; otherwise only the days after the newest
-/// stored point are missing; with nothing stored the history starts at the first transaction.
+/// Where a portfolio's daily history must be (re)built from, or `None` when it is up to date:
+/// the earliest of the day an edit invalidated, the first day missing after the newest stored
+/// point (the first transaction's, with nothing stored), and a stretch that left out an asset
+/// once it is due to be tried again.
 pub fn rebuild_start(
     portfolio_id: u64,
     snapshot: &PortfolioLedgerSnapshot,
@@ -80,26 +83,99 @@ pub fn rebuild_start(
     zone: impl ZoneOffset + Copy,
 ) -> Option<i64> {
     let today = start_of_day(now_ms, zone);
-    if let Some(invalidated) = snapshot.invalidated_after.get(&portfolio_id) {
-        return Some(start_of_day(*invalidated, zone).min(today));
-    }
+    let invalidated = snapshot
+        .invalidated_after
+        .get(&portfolio_id)
+        .map(|invalidated| start_of_day(*invalidated, zone).min(today));
+    let unpriced = snapshot
+        .unpriced_history
+        .get(&portfolio_id)
+        .filter(|unpriced| now_ms >= unpriced.retry_at)
+        .map(|unpriced| start_of_day(unpriced.from, zone).min(today));
     let latest = snapshot
         .historical_snapshots
         .iter()
         .filter(|point| point.portfolio_id == portfolio_id)
         .map(|point| point.timestamp)
         .max();
-    if let Some(latest) = latest {
+    let missing = match latest {
         // The next midnight, found from the calendar: a day is not always 24 hours.
-        let next = start_of_day(start_of_day(latest, zone) + DAY_MS + DAY_MS / 2, zone);
-        return (next <= today).then_some(next);
+        Some(latest) => Some(start_of_day(
+            start_of_day(latest, zone) + DAY_MS + DAY_MS / 2,
+            zone,
+        ))
+        .filter(|next| *next <= today),
+        None => snapshot
+            .transactions
+            .iter()
+            .filter(|transaction| transaction.portfolio_id == portfolio_id)
+            .map(|transaction| start_of_day(transaction.timestamp, zone))
+            .min(),
+    };
+    [invalidated, unpriced, missing].into_iter().flatten().min()
+}
+
+/// A rebuilt stretch of one portfolio's daily history, ready to store.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RebuiltHistory {
+    pub portfolio_id: u64,
+    /// The first day rebuilt: the stored points from here on are replaced by `snapshots`.
+    pub from: i64,
+    pub snapshots: Vec<PortfolioSnapshot>,
+    /// Keys of the assets held in the stretch whose candles could not be fetched, so the
+    /// snapshots leave them out.
+    pub unpriced: BTreeSet<String>,
+}
+
+impl RebuiltHistory {
+    /// What is left unpriced once this stretch replaces the stored one from `from` on, given
+    /// what was unpriced before (`previous`). A stretch that starts at or before the previous
+    /// one replaces it; one that starts later keeps the earlier days' gaps.
+    pub fn unpriced_after(
+        &self,
+        previous: Option<&UnpricedHistory>,
+        now_ms: i64,
+    ) -> Option<UnpricedHistory> {
+        let earlier = previous.filter(|previous| previous.from < self.from);
+        if self.unpriced.is_empty() {
+            return earlier.cloned();
+        }
+        let mut assets = self.unpriced.clone();
+        if let Some(earlier) = earlier {
+            assets.extend(earlier.assets.iter().cloned());
+        }
+        Some(UnpricedHistory {
+            from: earlier.map_or(self.from, |earlier| earlier.from),
+            assets,
+            retry_at: now_ms + UNPRICED_RETRY_MS,
+        })
     }
-    snapshot
-        .transactions
+}
+
+/// The assets of `portfolio_ids` whose stored history leaves them out somewhere, by ticker.
+pub fn unpriced_assets(
+    snapshot: &PortfolioLedgerSnapshot,
+    portfolio_ids: &HashSet<u64>,
+) -> Vec<PortfolioAsset> {
+    let keys: HashSet<&str> = snapshot
+        .unpriced_history
         .iter()
-        .filter(|transaction| transaction.portfolio_id == portfolio_id)
-        .map(|transaction| start_of_day(transaction.timestamp, zone))
-        .min()
+        .filter(|(id, _)| portfolio_ids.contains(id))
+        .flat_map(|(_, unpriced)| unpriced.assets.iter().map(String::as_str))
+        .collect();
+    let mut found: HashMap<&str, &PortfolioAsset> = HashMap::new();
+    for tx in snapshot.transactions.iter().filter(|tx| {
+        portfolio_ids.contains(&tx.portfolio_id) && keys.contains(tx.asset.key.as_str())
+    }) {
+        found.entry(tx.asset.key.as_str()).or_insert(&tx.asset);
+    }
+    let mut assets: Vec<PortfolioAsset> = found.into_values().cloned().collect();
+    assets.sort_by(|a, b| {
+        a.display_ticker()
+            .cmp(&b.display_ticker())
+            .then_with(|| a.key.cmp(&b.key))
+    });
+    assets
 }
 
 /// The last daily bar that had finished by `ms`, in bars sorted by open time. A bar still
@@ -383,6 +459,82 @@ mod tests {
         assert_eq!(rebuild_start(1, &ledger, now, 0), Some(day(12)));
         ledger.invalidated_after.insert(1, day(40));
         assert_eq!(rebuild_start(1, &ledger, now, 0), Some(day(20)));
+    }
+
+    #[test]
+    fn a_stretch_that_left_out_an_asset_is_rebuilt_once_it_is_due() {
+        let day = |n: i64| n * DAY_MS;
+        let mut ledger = PortfolioLedgerSnapshot::default();
+        ledger.transactions.push(buy(1, day(10) + 5_000, 1.0, 10.0));
+        ledger.historical_snapshots.push(snapshot_point(day(20)));
+        let now = day(20) + 7 * 3_600_000;
+        ledger.unpriced_history.insert(
+            1,
+            UnpricedHistory {
+                from: day(12),
+                assets: BTreeSet::from(["binance:BTCUSDT".to_owned()]),
+                retry_at: now + 1,
+            },
+        );
+        // Up to date otherwise, and not due yet.
+        assert_eq!(rebuild_start(1, &ledger, now, 0), None);
+        // Due: from where the stretch began.
+        assert_eq!(rebuild_start(1, &ledger, now + 1, 0), Some(day(12)));
+        // An edit before it starts there; missing days after it do not.
+        ledger.invalidated_after.insert(1, day(11));
+        assert_eq!(rebuild_start(1, &ledger, now + 1, 0), Some(day(11)));
+        ledger.invalidated_after.clear();
+        ledger.historical_snapshots = vec![snapshot_point(day(15))];
+        assert_eq!(rebuild_start(1, &ledger, now + 1, 0), Some(day(12)));
+        assert_eq!(rebuild_start(1, &ledger, now, 0), Some(day(16)));
+    }
+
+    #[test]
+    fn a_rebuild_settles_what_is_left_unpriced() {
+        let keys = |names: &[&str]| -> BTreeSet<String> {
+            names.iter().map(|name| (*name).to_owned()).collect()
+        };
+        let rebuilt = |from: i64, unpriced: &[&str]| RebuiltHistory {
+            portfolio_id: 1,
+            from,
+            snapshots: Vec::new(),
+            unpriced: keys(unpriced),
+        };
+        let previous = UnpricedHistory {
+            from: 100,
+            assets: keys(&["btc"]),
+            retry_at: 5,
+        };
+        let now = 1_000;
+
+        // Priced everything from the gap's start or earlier: nothing is left.
+        assert_eq!(rebuilt(100, &[]).unpriced_after(Some(&previous), now), None);
+        assert_eq!(rebuilt(50, &[]).unpriced_after(Some(&previous), now), None);
+        // Priced only later days: the earlier gap stays as it was.
+        assert_eq!(
+            rebuilt(200, &[]).unpriced_after(Some(&previous), now),
+            Some(previous.clone())
+        );
+        // Still failing from the start: the gap is the new one, tried again later.
+        let again = UnpricedHistory {
+            from: 100,
+            assets: keys(&["eth"]),
+            retry_at: now + UNPRICED_RETRY_MS,
+        };
+        assert_eq!(
+            rebuilt(100, &["eth"]).unpriced_after(Some(&previous), now),
+            Some(again)
+        );
+        // A later stretch with its own gap keeps the earlier start and both assets.
+        assert_eq!(
+            rebuilt(200, &["eth"]).unpriced_after(Some(&previous), now),
+            Some(UnpricedHistory {
+                from: 100,
+                assets: keys(&["btc", "eth"]),
+                retry_at: now + UNPRICED_RETRY_MS,
+            })
+        );
+        assert_eq!(rebuilt(200, &[]).unpriced_after(None, now), None);
     }
 
     #[test]

@@ -80,6 +80,7 @@ impl Store {
         self.retag_id_setting("portfolio.selectedPortfolioID", map)?;
         self.retag_id_setting("paper.selectedAccountID", map)?;
         self.retag_id_keys("portfolio.invalidatedAfter", map)?;
+        self.retag_id_keys("portfolio.unpricedHistory", map)?;
 
         for kind in [
             EntityKind::Portfolio,
@@ -211,7 +212,7 @@ mod tests {
     };
     use crate::model::portfolio::{
         Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioLedgerSnapshot, PortfolioSnapshot,
-        PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
+        PortfolioSource, PortfolioTransaction, PortfolioTransactionType, UnpricedHistory,
     };
     use crate::store::sync::Load;
     use std::collections::HashMap;
@@ -317,6 +318,14 @@ mod tests {
                 }],
                 selected_portfolio_id: Some(8),
                 invalidated_after: HashMap::from([(8, 77)]),
+                unpriced_history: HashMap::from([(
+                    8,
+                    UnpricedHistory {
+                        from: 5,
+                        assets: ["binance:BTCUSDT".to_owned()].into(),
+                        retry_at: 99,
+                    },
+                )]),
             })
             .unwrap();
         let (mut paper, account) = traded();
@@ -374,6 +383,10 @@ mod tests {
         assert_eq!(
             ledger.invalidated_after,
             HashMap::from([(old_portfolio, 77)])
+        );
+        assert_eq!(
+            ledger.unpriced_history.keys().collect::<Vec<_>>(),
+            [&old_portfolio]
         );
         let paper = store.paper_trading().unwrap();
         assert_eq!(paper.accounts[0].id, old_account);

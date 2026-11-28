@@ -1,8 +1,9 @@
 //! Portfolio ledger storage. `PortfolioLedger` persists whole snapshots, so each save replaces
 //! the ledger tables in one transaction. Ported from `AppDatabase+Portfolio.swift`.
 
-use crate::model::portfolio::PortfolioSnapshot;
-use crate::model::portfolio::{Portfolio, PortfolioLedgerSnapshot};
+use crate::model::portfolio::{
+    Portfolio, PortfolioLedgerSnapshot, PortfolioSnapshot, UnpricedHistory,
+};
 use crate::store::{Document, Store};
 use rusqlite::params;
 use serde::Serialize;
@@ -10,6 +11,7 @@ use std::collections::HashMap;
 
 const KEY_SELECTED: &str = "portfolio.selectedPortfolioID";
 const KEY_INVALIDATED_AFTER: &str = "portfolio.invalidatedAfter";
+const KEY_UNPRICED_HISTORY: &str = "portfolio.unpricedHistory";
 
 impl Document for Portfolio {
     fn document_id(&self) -> String {
@@ -31,6 +33,9 @@ impl Store {
             invalidated_after: self
                 .setting_strict(KEY_INVALIDATED_AFTER)?
                 .unwrap_or_default(),
+            unpriced_history: self
+                .setting_strict(KEY_UNPRICED_HISTORY)?
+                .unwrap_or_default(),
         })
     }
 
@@ -43,13 +48,15 @@ impl Store {
     }
 
     /// Replaces one portfolio's value history from `from` on with `snapshots`, and stores the
-    /// updated stale marks, touching nothing else: a rebuild must not rewrite every transaction.
+    /// updated stale and unpriced marks, touching nothing else: a rebuild must not rewrite every
+    /// transaction.
     pub fn replace_portfolio_history(
         &self,
         portfolio_id: u64,
         from: i64,
         snapshots: &[PortfolioSnapshot],
         invalidated_after: &HashMap<u64, i64>,
+        unpriced_history: &HashMap<u64, UnpricedHistory>,
     ) -> rusqlite::Result<()> {
         self.in_transaction(|| {
             self.connection.execute(
@@ -67,11 +74,8 @@ impl Store {
                 ])?;
             }
             drop(insert);
-            if invalidated_after.is_empty() {
-                self.remove_setting(KEY_INVALIDATED_AFTER)
-            } else {
-                self.set_setting(KEY_INVALIDATED_AFTER, invalidated_after)
-            }
+            self.set_marks(KEY_INVALIDATED_AFTER, invalidated_after)?;
+            self.set_marks(KEY_UNPRICED_HISTORY, unpriced_history)
         })
     }
 
@@ -113,12 +117,8 @@ impl Store {
                 Some(id) => self.set_setting(KEY_SELECTED, &id)?,
                 None => self.remove_setting(KEY_SELECTED)?,
             }
-            if snapshot.invalidated_after.is_empty() {
-                self.remove_setting(KEY_INVALIDATED_AFTER)?;
-            } else {
-                self.set_setting(KEY_INVALIDATED_AFTER, &snapshot.invalidated_after)?;
-            }
-            Ok(())
+            self.set_marks(KEY_INVALIDATED_AFTER, &snapshot.invalidated_after)?;
+            self.set_marks(KEY_UNPRICED_HISTORY, &snapshot.unpriced_history)
         })
     }
 }
@@ -219,9 +219,13 @@ impl Store {
         let mut stale: std::collections::HashMap<u64, i64> = self
             .setting_strict(KEY_INVALIDATED_AFTER)?
             .unwrap_or_default();
+        let mut unpriced: HashMap<u64, UnpricedHistory> = self
+            .setting_strict(KEY_UNPRICED_HISTORY)?
+            .unwrap_or_default();
         let selected: Option<u64> = self.setting_strict(KEY_SELECTED)?;
         for portfolio in portfolios {
             stale.remove(portfolio);
+            unpriced.remove(portfolio);
             self.connection.execute(
                 "DELETE FROM portfolio_snapshot WHERE portfolio_id = ?1",
                 [portfolio.to_string()],
@@ -230,10 +234,16 @@ impl Store {
                 self.remove_setting(KEY_SELECTED)?;
             }
         }
-        if stale.is_empty() {
-            self.remove_setting(KEY_INVALIDATED_AFTER)
+        self.set_marks(KEY_INVALIDATED_AFTER, &stale)?;
+        self.set_marks(KEY_UNPRICED_HISTORY, &unpriced)
+    }
+
+    /// Stores a map of per-portfolio marks, or removes the key when there are none.
+    fn set_marks<V: Serialize>(&self, key: &str, marks: &HashMap<u64, V>) -> rusqlite::Result<()> {
+        if marks.is_empty() {
+            self.remove_setting(key)
         } else {
-            self.set_setting(KEY_INVALIDATED_AFTER, &stale)
+            self.set_setting(key, marks)
         }
     }
 }

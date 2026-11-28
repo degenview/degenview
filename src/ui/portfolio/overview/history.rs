@@ -5,10 +5,10 @@ use crate::i18n::tr;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{MEDIUM, REGULAR};
-use crate::ui::portfolio::blocks::{panel, text_at};
+use crate::ui::portfolio::blocks::{panel, text_at, unpriced_badge};
 use crate::ui::portfolio::charts::{self, HistoryInput};
 use crate::ui::theme;
-use eframe::egui::{self, Align2, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2, pos2};
 
 pub(super) fn history_card(
     ui: &mut egui::Ui,
@@ -22,7 +22,13 @@ pub(super) fn history_card(
         Icon::ChartUptrend,
         tr!("Portfolio Value"),
         |header, ui| {
-            history_range_control(header, &mut state.range);
+            let range = history_range_control(header, &mut state.range);
+            unpriced_badge(
+                header,
+                pos2(range.left() - 10.0, range.center().y),
+                Align2::RIGHT_CENTER,
+                input.unpriced,
+            );
             let loading =
                 input.is_loading_initial || (input.is_loading_history && input.history.is_empty());
             charts::show_history(
@@ -48,7 +54,8 @@ pub(super) fn history_card(
     );
 }
 
-fn history_range_control(ui: &mut egui::Ui, selected: &mut PortfolioHistoryRange) {
+/// The range segments; returns where they are.
+fn history_range_control(ui: &mut egui::Ui, selected: &mut PortfolioHistoryRange) -> Rect {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(195.0, 27.0), Sense::hover());
     let painter = ui.painter().clone();
     painter.rect_filled(rect, 7.0, theme::quaternary(0.6));
@@ -99,4 +106,5 @@ fn history_range_control(ui: &mut egui::Ui, selected: &mut PortfolioHistoryRange
             },
         );
     }
+    rect
 }

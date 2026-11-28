@@ -5,10 +5,11 @@ use std::collections::{HashMap, HashSet};
 
 use crate::clock::now_ms;
 use crate::model::portfolio::accounting::{holdings, validate};
+use crate::model::portfolio::history::RebuiltHistory;
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioHoldingsSort,
-    PortfolioLedgerSnapshot, PortfolioSnapshot, PortfolioSource, PortfolioTransaction,
-    normalize_name, unique_copy_name,
+    PortfolioLedgerSnapshot, PortfolioSource, PortfolioTransaction, normalize_name,
+    unique_copy_name,
 };
 
 pub struct PortfolioLedger {
@@ -174,6 +175,7 @@ impl PortfolioLedger {
             .historical_snapshots
             .retain(|snapshot| snapshot.portfolio_id != id);
         self.snapshot.invalidated_after.remove(&id);
+        self.snapshot.unpriced_history.remove(&id);
         if self.snapshot.selected_portfolio_id == Some(id) {
             self.snapshot.selected_portfolio_id = self.snapshot.portfolios.first().map(|p| p.id);
         }
@@ -338,18 +340,25 @@ impl PortfolioLedger {
         Ok(())
     }
 
-    pub fn store_snapshots(
-        &mut self,
-        snapshots: Vec<PortfolioSnapshot>,
-        portfolio_id: u64,
-        from: i64,
-    ) -> Result<(), PortfolioError> {
+    /// Puts a rebuilt stretch of history in place of the stored one, and settles the marks:
+    /// the portfolio is no longer stale, and what the stretch left unpriced is remembered (or
+    /// forgotten) so it is rebuilt again later.
+    pub fn store_history(&mut self, rebuilt: RebuiltHistory, now_ms: i64) {
+        let (portfolio_id, from) = (rebuilt.portfolio_id, rebuilt.from);
+        let unpriced =
+            rebuilt.unpriced_after(self.snapshot.unpriced_history.get(&portfolio_id), now_ms);
+        match unpriced {
+            Some(unpriced) => self
+                .snapshot
+                .unpriced_history
+                .insert(portfolio_id, unpriced),
+            None => self.snapshot.unpriced_history.remove(&portfolio_id),
+        };
         self.snapshot
             .historical_snapshots
             .retain(|snapshot| snapshot.portfolio_id != portfolio_id || snapshot.timestamp < from);
-        self.snapshot.historical_snapshots.extend(snapshots);
+        self.snapshot.historical_snapshots.extend(rebuilt.snapshots);
         self.snapshot.invalidated_after.remove(&portfolio_id);
-        Ok(())
     }
 
     fn mint(&mut self) -> u64 {

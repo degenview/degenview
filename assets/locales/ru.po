@@ -22721,3 +22721,12 @@ msgstr "Будет сохранён как «{name}»."
 
 msgid "The script’s file would land outside the library."
 msgstr "Файл скрипта оказался бы вне библиотеки."
+
+msgid "Incomplete"
+msgstr "Неполные данные"
+
+msgid "Prices for {assets} could not be loaded, so part of this history leaves it out. DegenView tries again every 10 minutes."
+msgid_plural "Prices for {assets} could not be loaded, so part of this history leaves them out. DegenView tries again every 10 minutes."
+msgstr[0] "Не удалось загрузить цены для {assets}, поэтому часть этой истории неполная. DegenView повторяет попытку каждые 10 минут."
+msgstr[1] "Не удалось загрузить цены для {assets}, поэтому часть этой истории неполная. DegenView повторяет попытку каждые 10 минут."
+msgstr[2] "Не удалось загрузить цены для {assets}, поэтому часть этой истории неполная. DegenView повторяет попытку каждые 10 минут."

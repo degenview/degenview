@@ -48,14 +48,26 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   editor still shows a past time with today's offset.
 - A rebuild carries `transactions_fingerprint` of the transactions it was computed from and is
   stored only while the portfolio still has exactly those (an edit made while it ran drops it).
-- A rebuild that could not fetch some asset's candles is stored (so the chart has something) and
-  repeated every 10 minutes (`PARTIAL_RETRY_MS`) until every asset it can price comes back.
+- A rebuild that could not fetch the candles of an asset it holds in the stretch (a failed
+  request, a rate limit) is stored, so the chart has something, together with an
+  `UnpricedHistory` mark: where the stretch begins, which assets it leaves out, and when to try
+  again (`UNPRICED_RETRY_MS`, 10 minutes). The mark lives in the ledger snapshot
+  (`unpriced_history`) and the local `portfolio.unpricedHistory` setting, written in the same
+  transaction as the stretch, so a restart keeps it; `rebuild_start` returns its start once it is
+  due. A rebuild from that start or earlier that prices everything clears it; one that starts
+  later keeps the earlier gap (`RebuiltHistory::unpriced_after`). An asset sold before the
+  stretch is not counted.
+- While a mark covers the portfolios in view, the Overview's Portfolio Value header (beside the
+  range control, not over the 1D intraday replay) and the Statistics Value Range strip show an
+  orange "Incomplete" badge; hovering it names the assets (`blocks::unpriced_badge`).
 - Candles quoted in another currency than the portfolio's are converted at each day's rate
   (`in_currency`, the same FX service as the live valuation); a day with no rate has no candle.
-  A span over 1,000 days asks the provider for a time range (Binance, Coinbase, Alpaca and
-  DexScreener have one; the rest give their newest 1,000). Where an asset's candles begin after
-  its first transaction needs, no point is made for the days before. The 1D chart is still
-  dollar-quoted markets only.
+  A span over 1,000 days asks the provider for a time range where its venue pages back
+  (`service::pages_back`); the rest give their newest 1,000. A range that fails is not answered
+  with the newest 1,000 instead: that would start the asset's history late with nothing to say it
+  was cut short, so the asset is left unpriced and asked for again (above). Where an asset's
+  candles really begin after its first transaction needs, no point is made for the days before.
+  The 1D chart is still dollar-quoted markets only.
 - A ledger that cannot be replayed (a sale of more than is held) is shown as an error, not as an
   empty portfolio, and its history is not rebuilt into zeros.
 - Realized profit counts positions closed completely (`holdings_and_closed`), not only the open

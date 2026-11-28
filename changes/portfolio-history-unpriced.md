@@ -1,0 +1,1 @@
+fixed: When prices for an asset fail to load, the Portfolio value history now says it is incomplete and fills the asset in once its prices load, even after a restart, instead of leaving it out until the transactions are edited.

@@ -12,6 +12,7 @@ use crate::i18n::{tr, tr_n};
 use crate::model::portfolio;
 use crate::model::portfolio::accounting::{holdings_and_closed, net_contributions};
 use crate::model::portfolio::format::{PORTFOLIO_CURRENCIES, PortfolioValueFormatter};
+use crate::model::portfolio::history::unpriced_assets;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioCurrency, PortfolioHoldingsSort, PortfolioLedgerSnapshot,
@@ -373,6 +374,7 @@ impl PortfolioTab {
             &intraday
         };
         let history = &daily_history;
+        let unpriced = unpriced_assets(snapshot, &portfolio_ids);
         if let Some(export) = self.pending_export.take() {
             let (text, name) = match export {
                 PendingExport::Holdings => (
@@ -435,6 +437,7 @@ impl PortfolioTab {
                                 .map(|portfolio| portfolio.name.as_str()),
                             holdings: &holding_values,
                             history: overview_history,
+                            unpriced: if intraday.is_empty() { &unpriced } else { &[] },
                             total_value,
                             net_contributions,
                             formatter,
@@ -543,6 +546,7 @@ impl PortfolioTab {
                         holdings: &holding_values,
                         closed: &closed_positions,
                         history,
+                        unpriced: &unpriced,
                         transactions: &transactions,
                         formatter,
                         now_ms,

@@ -4,7 +4,7 @@ use super::{RANGE_HEIGHT, StatisticsInput};
 use crate::i18n::tr;
 use crate::model::portfolio::statistics::PortfolioStatistics;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, time_text::date_text};
-use crate::ui::portfolio::blocks::{caption_color, card_frame, text_at};
+use crate::ui::portfolio::blocks::{caption_color, card_frame, text_at, unpriced_badge};
 use crate::ui::portfolio::table::tone_option;
 use crate::ui::theme;
 use eframe::egui::{Align2, Rect, Ui, pos2};
@@ -16,7 +16,7 @@ pub(super) fn range_strip(ui: &mut Ui, input: &StatisticsInput, stats: &Portfoli
     let rect = card_frame(ui, RANGE_HEIGHT, None);
     let (left, right) = (rect.left() + 16.0, rect.right() - 16.0);
     let secondary = caption_color();
-    text_at(
+    let title = text_at(
         ui,
         pos2(left, rect.top() + 13.0),
         Align2::LEFT_TOP,
@@ -24,6 +24,12 @@ pub(super) fn range_strip(ui: &mut Ui, input: &StatisticsInput, stats: &Portfoli
         kit::size::CAPTION,
         REGULAR,
         secondary,
+    );
+    unpriced_badge(
+        ui,
+        pos2(title.right() + 8.0, title.center().y),
+        Align2::LEFT_CENTER,
+        input.unpriced,
     );
 
     let ends = stats

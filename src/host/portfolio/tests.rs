@@ -167,21 +167,21 @@ fn remapping_an_asset_moves_its_transactions_durably_and_only_in_scope() {
     assert!(host.last_error().is_none());
 }
 
+/// A rebuilt stretch from `from` that priced everything.
+fn stretch(portfolio_id: u64, from: i64, snapshots: Vec<PortfolioSnapshot>) -> RebuiltHistory {
+    RebuiltHistory {
+        portfolio_id,
+        from,
+        snapshots,
+        unpriced: Default::default(),
+    }
+}
+
 fn rebuilt(portfolio_id: u64, basis: u64) -> HistoryResult {
     HistoryResult {
         portfolio_id,
-        from: 0,
-        snapshots: Some(vec![PortfolioSnapshot {
-            portfolio_id,
-            timestamp: 0,
-            value: 1.0,
-            net_contributions: 1.0,
-            realized_pnl: 0.0,
-            unrealized_pnl: 0.0,
-            is_complete: true,
-        }]),
+        history: Some(stretch(portfolio_id, 0, vec![point(portfolio_id, 0, 1.0)])),
         hopeless: false,
-        incomplete: false,
         basis,
     }
 }
@@ -256,7 +256,7 @@ fn selecting_a_portfolio_does_not_rewrite_the_ledger() {
     let first = host.create_portfolio("A", PortfolioCurrency::Usd).unwrap();
     let second = host.create_portfolio("B", PortfolioCurrency::Usd).unwrap();
     host.add_transaction(transaction(1, first, 1.0)).unwrap();
-    host.store_snapshots(vec![point(first, 10, 1.0)], first, 0)
+    host.store_history(stretch(first, 0, vec![point(first, 10, 1.0)]), 0)
         .unwrap();
     let before = row_ids(&store);
 
@@ -287,17 +287,20 @@ fn a_rebuild_replaces_only_its_portfolios_later_history() {
     let first = host.create_portfolio("A", PortfolioCurrency::Usd).unwrap();
     let second = host.create_portfolio("B", PortfolioCurrency::Usd).unwrap();
     host.add_transaction(transaction(1, first, 1.0)).unwrap();
-    host.store_snapshots(
-        vec![
-            point(first, 0, 1.0),
-            point(first, 10, 2.0),
-            point(first, 20, 3.0),
-        ],
-        first,
+    host.store_history(
+        stretch(
+            first,
+            0,
+            vec![
+                point(first, 0, 1.0),
+                point(first, 10, 2.0),
+                point(first, 20, 3.0),
+            ],
+        ),
         0,
     )
     .unwrap();
-    host.store_snapshots(vec![point(second, 5, 7.0)], second, 0)
+    host.store_history(stretch(second, 0, vec![point(second, 5, 7.0)]), 0)
         .unwrap();
     let other_before: String = store
         .lock()
@@ -310,7 +313,7 @@ fn a_rebuild_replaces_only_its_portfolios_later_history() {
         )
         .unwrap();
 
-    host.store_snapshots(vec![point(first, 10, 9.0)], first, 10)
+    host.store_history(stretch(first, 10, vec![point(first, 10, 9.0)]), 0)
         .unwrap();
 
     let other_after: String = store
@@ -400,5 +403,81 @@ fn privacy_and_reporting_currency_are_remembered_per_selection() {
         again.reporting_currency_for(Some(999)),
         PortfolioCurrency::Usd,
         "unknown selection"
+    );
+}
+
+#[test]
+fn an_asset_a_rebuild_could_not_price_is_tried_again_after_a_restart_until_it_is_filled_in() {
+    use crate::model::portfolio::history::{DAY_MS, UNPRICED_RETRY_MS};
+    let day = |n: i64| n * DAY_MS;
+    let store = store();
+    let mut host = PortfolioHost::load(store.clone());
+    let portfolio = host
+        .create_portfolio("Main", PortfolioCurrency::Usd)
+        .unwrap();
+    let mut bought = transaction(1, portfolio, 1.0);
+    bought.timestamp = day(10) + 5_000;
+    host.add_transaction(bought).unwrap();
+    let now = day(20) + 7 * 3_600_000;
+    let days = |value: f64| -> Vec<PortfolioSnapshot> {
+        (10..=20).map(|n| point(portfolio, day(n), value)).collect()
+    };
+    let basis = transactions_fingerprint(&host.snapshot().transactions);
+
+    // The range request for BTC failed: the stretch is stored without it.
+    let mut gap = stretch(portfolio, day(10), days(0.0));
+    gap.unpriced.insert("binance:BTCUSDT".to_owned());
+    host.accept_rebuilt(
+        HistoryResult {
+            portfolio_id: portfolio,
+            history: Some(gap),
+            hopeless: false,
+            basis,
+        },
+        now,
+    );
+
+    // A restart still knows, says so, and tries again once it is due, from where it was.
+    let restarted = PortfolioHost::load(store.clone());
+    let scope = HashSet::from([portfolio]);
+    let unpriced = crate::model::portfolio::history::unpriced_assets(restarted.snapshot(), &scope);
+    assert_eq!(
+        unpriced.iter().map(|a| a.key.as_str()).collect::<Vec<_>>(),
+        ["binance:BTCUSDT"]
+    );
+    assert_eq!(
+        rebuild_start(portfolio, restarted.snapshot(), now + 1_000, 0),
+        None,
+        "not before it is due"
+    );
+    assert_eq!(
+        rebuild_start(portfolio, restarted.snapshot(), now + UNPRICED_RETRY_MS, 0),
+        Some(day(10))
+    );
+
+    // The next attempt prices it: the gap is filled in and nothing is left to retry.
+    let mut host = restarted;
+    let later = now + UNPRICED_RETRY_MS;
+    host.accept_rebuilt(
+        HistoryResult {
+            portfolio_id: portfolio,
+            history: Some(stretch(portfolio, day(10), days(50_000.0))),
+            hopeless: false,
+            basis,
+        },
+        later,
+    );
+    let restarted = PortfolioHost::load(store);
+    assert!(restarted.snapshot().unpriced_history.is_empty());
+    assert_eq!(
+        rebuild_start(portfolio, restarted.snapshot(), later + DAY_MS / 4, 0),
+        None
+    );
+    assert!(
+        restarted
+            .snapshot()
+            .historical_snapshots
+            .iter()
+            .all(|p| p.value == 50_000.0)
     );
 }

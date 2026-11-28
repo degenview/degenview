@@ -20977,3 +20977,11 @@ msgstr "Este Flatpak no puede buscar por sí solo los datos de TradingView."
 
 msgid "Choose TradingView’s data folder: usually snap/tradingview/current/.config/TradingView or .config/TradingView in your home folder. Press Ctrl+H to see hidden folders."
 msgstr "Elige la carpeta de datos de TradingView: normalmente snap/tradingview/current/.config/TradingView o .config/TradingView en tu carpeta personal. Pulsa Ctrl+H para ver las carpetas ocultas."
+
+msgid "Incomplete"
+msgstr "Incompleto"
+
+msgid "Prices for {assets} could not be loaded, so part of this history leaves it out. DegenView tries again every 10 minutes."
+msgid_plural "Prices for {assets} could not be loaded, so part of this history leaves them out. DegenView tries again every 10 minutes."
+msgstr[0] "No se han podido cargar los precios de {assets}, así que parte de este historial no lo incluye. DegenView vuelve a intentarlo cada 10 minutos."
+msgstr[1] "No se han podido cargar los precios de {assets}, así que parte de este historial no los incluye. DegenView vuelve a intentarlo cada 10 minutos."
