@@ -1521,8 +1521,7 @@ mod tests {
     #[test]
     fn a_400_to_a_request_for_the_whole_list_is_one_request_and_a_backoff() {
         use crate::service::market::ports::http;
-        use crate::service::watchlist_quotes::provider::quote_statuses;
-        // MEXC's `/ticker/24hr` (like Gate.io's `/tickers`: see the provider's tests) names no
+        // MEXC's `/ticker/24hr` (like Gate.io's `/tickers`: see the venues' tests) names no
         // market, so its 400 names none either: halving the rows would ask for the same list
         // over and over. (Gate.io is quoted from its socket first, so it makes no request here.)
         let source = DataSource::Mexc;
@@ -1530,7 +1529,7 @@ mod tests {
         let listing = Listing::from(source);
         let failure = ProviderError::http_with(
             listing,
-            quote_statuses(listing, &[]),
+            crate::service::market::mexc::LIST_STATUSES,
             http::Error::Status(400),
         );
         *provider.failure.lock().unwrap() = Some(failure.clone());
@@ -1558,7 +1557,7 @@ mod tests {
 
     #[test]
     fn an_unknown_symbol_code_in_the_answer_to_the_whole_list_is_one_request_and_a_backoff() {
-        use crate::service::watchlist_quotes::provider::parse_mexc;
+        use crate::service::market::mexc::quotes::parse as parse_mexc;
         // MEXC's whole ticker names no symbol, so "invalid symbol" there is not about any of the
         // rows: the engine must not halve them looking for it.
         let (engine, book, provider) = setup();

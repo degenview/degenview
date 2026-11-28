@@ -12,9 +12,9 @@ use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{
     CONSECUTIVE_FAILURES, DOLLAR_QUOTES, from_change_percent, json, number, symbols_of,
 };
-use crate::service::market::{alpaca, mexc, oanda};
+use crate::service::market::{alpaca, oanda};
 use crate::service::market::{
-    alpaca::Alpaca, coingecko::CoinGecko, dexscreener::DexScreener, kalshi::Kalshi, mexc::Mexc,
+    alpaca::Alpaca, coingecko::CoinGecko, dexscreener::DexScreener, kalshi::Kalshi,
     polymarket::Polymarket,
 };
 use crate::service::{ProviderError, for_source};
@@ -39,7 +39,6 @@ pub trait QuoteProvider: Send + Sync {
 /// The prices the app's venues give.
 pub struct LiveProvider;
 
-const MEXC_URL: &str = crate::service::market::mexc::BASE_URL;
 const DEX_URL: &str = "https://api.dexscreener.com/latest/dex";
 
 impl QuoteProvider for LiveProvider {
@@ -74,16 +73,6 @@ const DEFAULT_BATCH: usize = 100;
 const DEX_BATCH: usize = 30;
 
 // The venues' quote capability, delegating to the adapters below.
-
-impl QuoteSource for Mexc {
-    fn batch_size(&self, _: Market) -> usize {
-        2_500
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        mexc(requests).map(Outcome::from_quotes)
-    }
-}
 
 impl QuoteSource for CoinGecko {
     fn batch_size(&self, _: Market) -> usize {
@@ -185,19 +174,8 @@ pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Sta
     match listing.source {
         DataSource::Alpaca => alpaca::MARKET_STATUSES,
         DataSource::Oanda => oanda::MARKET_STATUSES,
-        DataSource::Mexc => mexc::LIST_STATUSES,
         _ => &[],
     }
-}
-
-fn mexc(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let body = get_with(
-        DataSource::Mexc,
-        quote_statuses(DataSource::Mexc.into(), requests),
-        &format!("{MEXC_URL}/ticker/24hr"),
-        &[],
-    )?;
-    parse_mexc(&body, requests)
 }
 
 fn coingecko(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
@@ -544,43 +522,6 @@ fn prediction(source: DataSource, requests: &[QuoteRequest]) -> Outcome {
 
 // MARK: Parsers
 
-/// `/ticker/24hr`: every spot market in one answer (its `symbols` parameter is ignored); the
-/// requested ones are kept. `openPrice` is the price 24 hours ago, so the change is a real rolling
-/// one, and the quote-currency volume of a dollar-quoted pair is `quoteVolume`.
-pub fn parse_mexc(
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let tickers: HashMap<String, SourceQuote> = mexc::rows_of(body, Asked::List)?
-        .iter()
-        .filter_map(|ticker| {
-            let id = ticker.get("symbol")?.as_str()?.to_uppercase();
-            let price = number(ticker.get("lastPrice")).filter(|price| *price > 0.0)?;
-            let mut quote = SourceQuote {
-                price,
-                previous_day_price: number(ticker.get("openPrice")).filter(|open| *open > 0.0),
-                ..SourceQuote::default()
-            };
-            let dollar_quoted = DOLLAR_QUOTES.iter().any(|quote| id.ends_with(quote));
-            if let (true, Some(turnover)) = (dollar_quoted, number(ticker.get("quoteVolume"))) {
-                quote.volume_24h = Some(turnover);
-                quote.volume_kind = Some(VolumeKind::QuoteCurrency);
-            } else if let Some(units) = number(ticker.get("volume")) {
-                quote.volume_24h = Some(units);
-                quote.volume_kind = Some(VolumeKind::Base);
-            }
-            Some((id, quote))
-        })
-        .collect();
-    Ok(requests
-        .iter()
-        .filter_map(|request| {
-            let quote = tickers.get(&request.symbol.to_uppercase())?;
-            Some((request.symbol.clone(), *quote))
-        })
-        .collect())
-}
-
 pub fn parse_coingecko_markets(
     body: &str,
     requests: &[QuoteRequest],
@@ -777,84 +718,6 @@ mod tests {
         }
         assert_eq!(kind(DataSource::Alpaca, 401), ErrorKind::Unauthorized);
         assert_eq!(kind(DataSource::Oanda, 403), ErrorKind::Unauthorized);
-        for source in [DataSource::Mexc] {
-            assert_eq!(kind(source, 403), ErrorKind::Blocked, "{source:?}");
-        }
-    }
-
-    #[test]
-    fn a_400_to_a_request_that_names_no_market_is_the_sources_and_is_not_bisected() {
-        // Gate.io's `/tickers` and MEXC's `/ticker/24hr` answer every market whatever is asked.
-        for source in [DataSource::Mexc] {
-            let failure = quote_failure(source.into(), &["AAA", "BBB", "CCC"], 400);
-            assert_eq!(
-                failure.kind,
-                ErrorKind::Transport(crate::service::market::ports::http::Error::Status(400)),
-                "{source:?}"
-            );
-            assert_eq!(failure.kind.scope(), Scope::Source, "{source:?}");
-        }
-    }
-
-    #[test]
-    fn mexc_answers_every_spot_market_with_the_price_24_hours_ago() {
-        let body = r#"[
-            {"symbol":"BTCUSDT","lastPrice":"64990.71","openPrice":"64185.22","volume":"5486.66","quoteVolume":"354947733.48"},
-            {"symbol":"ETHBTC","lastPrice":"0.05","openPrice":"0.049","volume":"2000","quoteVolume":"100"},
-            {"symbol":"DEADUSDT","lastPrice":"0","openPrice":"1","volume":"1","quoteVolume":"1"},
-            {"symbol":"NEWUSDT","lastPrice":"2","openPrice":"0","volume":"1","quoteVolume":"2"}
-        ]"#;
-        let quotes = parse_mexc(
-            body,
-            &[
-                request("BTCUSDT"),
-                request("ETHBTC"),
-                request("DEADUSDT"),
-                request("NEWUSDT"),
-                request("MISSINGUSDT"),
-            ],
-        )
-        .unwrap();
-        assert_eq!(
-            quotes.len(),
-            3,
-            "unrequested, unlisted and priceless are left out"
-        );
-        let btc = &quotes["BTCUSDT"];
-        assert_eq!(btc.price, 64_990.71);
-        assert_eq!(btc.previous_day_price, Some(64_185.22));
-        assert_eq!(
-            (btc.volume_24h, btc.volume_kind),
-            (Some(354_947_733.48), Some(VolumeKind::QuoteCurrency))
-        );
-        // A pair quoted in a coin reports the units traded.
-        let eth = &quotes["ETHBTC"];
-        assert_eq!(
-            (eth.volume_24h, eth.volume_kind),
-            (Some(2_000.0), Some(VolumeKind::Base))
-        );
-        // A market with no open price has no reference rather than a division by zero.
-        assert_eq!(quotes["NEWUSDT"].previous_day_price, None);
-    }
-
-    #[test]
-    fn mexc_odd_answers_and_refusals() {
-        assert!(parse_mexc("not json", &[]).is_err());
-        // The venue's own envelope reader says what the refusal is, as it does for candles.
-        let kind = |body| parse_mexc(body, &[]).unwrap_err().kind;
-        // The whole ticker names no symbol, so "invalid symbol" cannot be about one of them.
-        assert_eq!(
-            kind(r#"{"code":-1121,"msg":"Invalid symbol."}"#),
-            ErrorKind::Refused(Some("Invalid symbol.".to_owned()))
-        );
-        assert_eq!(
-            kind(r#"{"code":-1003,"msg":"Too many requests"}"#),
-            ErrorKind::RateLimited
-        );
-        assert_eq!(
-            kind(r#"{"code":-1100,"msg":"Illegal characters"}"#),
-            ErrorKind::Refused(Some("Illegal characters".to_owned()))
-        );
     }
 
     #[test]

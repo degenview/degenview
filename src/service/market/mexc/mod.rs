@@ -5,6 +5,9 @@
 //! `endTime` window; an `endTime` alone is ignored. Failures are HTTP 400 with a JSON code, and
 //! some regions get 403.
 
+mod candle_stream;
+pub(in crate::service) mod quotes;
+
 use super::catalog::Catalog;
 use super::catalog::search::{self, ListedMarket};
 use super::kline_endpoint::{self, KlineEndpoint};
