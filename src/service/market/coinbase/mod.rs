@@ -1,3 +1,6 @@
+mod quote_stream;
+mod quotes;
+
 use super::candles::plan;
 use super::catalog::Catalog;
 use super::catalog::search::{self, ListedMarket};

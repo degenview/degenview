@@ -9,12 +9,14 @@ use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::error::{Asked, ErrorKind, Scope, Statuses};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
-use crate::service::market::{alpaca, coinbase, gateio, kraken, mexc, oanda, okx};
-use crate::service::market::{
-    alpaca::Alpaca, coinbase::Coinbase, coingecko::CoinGecko, dexscreener::DexScreener,
-    gateio::Gate, kalshi::Kalshi, kraken::Kraken, mexc::Mexc, okx::Okx, polymarket::Polymarket,
+use crate::service::market::venue::ticker::{
+    CONSECUTIVE_FAILURES, DOLLAR_QUOTES, from_change_percent, json, number, symbols_of,
 };
-use crate::service::net::url::encode_component;
+use crate::service::market::{alpaca, gateio, kraken, mexc, oanda, okx};
+use crate::service::market::{
+    alpaca::Alpaca, coingecko::CoinGecko, dexscreener::DexScreener, gateio::Gate, kalshi::Kalshi,
+    kraken::Kraken, mexc::Mexc, okx::Okx, polymarket::Polymarket,
+};
 use crate::service::{ProviderError, for_source};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -37,7 +39,6 @@ pub trait QuoteProvider: Send + Sync {
 /// The prices the app's venues give.
 pub struct LiveProvider;
 
-const COINBASE_URL: &str = "https://api.exchange.coinbase.com";
 const OKX_URL: &str = "https://www.okx.com/api/v5";
 const KRAKEN_URL: &str = crate::service::market::kraken::BASE_URL;
 const GATE_URL: &str = crate::service::market::gateio::BASE_URL;
@@ -76,16 +77,6 @@ const DEFAULT_BATCH: usize = 100;
 const DEX_BATCH: usize = 30;
 
 // The venues' quote capability, delegating to the adapters below.
-
-impl QuoteSource for Coinbase {
-    fn batch_size(&self, _: Market) -> usize {
-        20
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        Ok(coinbase(requests))
-    }
-}
 
 impl QuoteSource for Okx {
     fn batch_size(&self, _: Market) -> usize {
@@ -226,7 +217,6 @@ fn get_with(
 /// any, and backs the source off.
 pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Statuses {
     match listing.source {
-        DataSource::Coinbase => coinbase::PRODUCT_STATUSES,
         DataSource::Alpaca => alpaca::MARKET_STATUSES,
         DataSource::Oanda => oanda::MARKET_STATUSES,
         DataSource::Gate => gateio::LIST_STATUSES,
@@ -234,10 +224,6 @@ pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Sta
         _ => &[],
     }
 }
-
-/// How many answers in a row may fail before an adapter stops asking: the endpoint is
-/// down, and the rest of the batch would only add requests.
-const CONSECUTIVE_FAILURES: usize = 3;
 
 fn mexc(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
     let body = get_with(
@@ -284,57 +270,6 @@ fn okx(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, Provid
         &[],
     )?;
     parse_okx(&body, requests)
-}
-
-fn coinbase(requests: &[QuoteRequest]) -> Outcome {
-    // No multi-product price call; `/stats` is one small request per product, paced under
-    // the exchange's public limit. A product that fails is reported, and the rest still answer.
-    let mut outcome = Outcome::default();
-    let mut streak = 0;
-    for (index, request) in requests.iter().enumerate() {
-        if index > 0 {
-            std::thread::sleep(Duration::from_millis(125));
-        }
-        let id = crate::service::market::coinbase::product_id(&request.symbol);
-        match get_with(
-            DataSource::Coinbase,
-            quote_statuses(DataSource::Coinbase.into(), requests),
-            &format!("{COINBASE_URL}/products/{id}/stats"),
-            &[],
-        ) {
-            Ok(body) => {
-                streak = 0;
-                if let Some(quote) = parse_coinbase_stats(&body, &id) {
-                    outcome.quotes.insert(request.symbol.clone(), quote);
-                }
-            }
-            Err(failure) if failure.kind.scope() == Scope::Symbol => {
-                streak = 0;
-                outcome.rejected.insert(request.symbol.clone());
-            }
-            Err(failure) => {
-                let stop = failure.is_rate_limited() || {
-                    streak += 1;
-                    streak >= CONSECUTIVE_FAILURES
-                };
-                let upto = if stop { requests.len() } else { index + 1 };
-                outcome
-                    .failed
-                    .push((symbols_of(&requests[index..upto]), failure));
-                if stop {
-                    break;
-                }
-            }
-        }
-    }
-    outcome
-}
-
-fn symbols_of(requests: &[QuoteRequest]) -> Vec<String> {
-    requests
-        .iter()
-        .map(|request| request.symbol.clone())
-        .collect()
 }
 
 fn coingecko(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
@@ -681,22 +616,6 @@ fn prediction(source: DataSource, requests: &[QuoteRequest]) -> Outcome {
 
 // MARK: Parsers
 
-fn json(venue: impl Into<Listing>, body: &str) -> Result<Value, ProviderError> {
-    serde_json::from_str(body).map_err(|error| ProviderError::malformed(venue, error))
-}
-
-fn number(value: Option<&Value>) -> Option<f64> {
-    match value? {
-        Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.trim().parse().ok(),
-        _ => None,
-    }
-}
-
-const DOLLAR_QUOTES: [&str; 8] = [
-    "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USD",
-];
-
 /// `/ticker/24hr`: every spot market in one answer (its `symbols` parameter is ignored); the
 /// requested ones are kept. `openPrice` is the price 24 hours ago, so the change is a real rolling
 /// one, and the quote-currency volume of a dollar-quoted pair is `quoteVolume`.
@@ -869,47 +788,6 @@ pub fn parse_okx(
         .collect())
 }
 
-/// 24h volume as a dollar turnover where the product is dollar-quoted, otherwise in base
-/// units. Coinbase reports base volume only, so turnover is that volume priced at the last trade.
-pub fn coinbase_volume(product_id: &str, base_volume: f64, price: f64) -> (f64, VolumeKind) {
-    let quote = product_id.rsplit('-').next().unwrap_or("").to_uppercase();
-    if ["USD", "USDC", "USDT"].contains(&quote.as_str()) {
-        (base_volume * price, VolumeKind::QuoteCurrency)
-    } else {
-        (base_volume, VolumeKind::Base)
-    }
-}
-
-/// `/products/{id}/stats`: `{"open","high","low","last","volume"}` as strings.
-pub fn parse_coinbase_stats(body: &str, product_id: &str) -> Option<SourceQuote> {
-    let value: Value = serde_json::from_str(body).ok()?;
-    let price = number(value.get("last")).filter(|price| *price > 0.0)?;
-    let mut quote = SourceQuote {
-        price,
-        previous_day_price: number(value.get("open")),
-        timestamp_ms: Some(crate::clock::now_ms()),
-        ..SourceQuote::default()
-    };
-    if let Some(base) = number(value.get("volume")) {
-        let (volume, kind) = coinbase_volume(product_id, base, price);
-        quote.volume_24h = Some(volume);
-        quote.volume_kind = Some(kind);
-    }
-    Some(quote)
-}
-
-/// Sources that report a 24h percent change rather than a price:
-/// `previous = price / (1 + pct / 100)`.
-pub fn from_change_percent(price: f64, change_percent_24h: Option<f64>) -> SourceQuote {
-    SourceQuote {
-        price,
-        previous_day_price: change_percent_24h
-            .filter(|percent| *percent > -100.0)
-            .map(|percent| price / (1.0 + percent / 100.0)),
-        ..SourceQuote::default()
-    }
-}
-
 pub fn parse_coingecko_markets(
     body: &str,
     requests: &[QuoteRequest],
@@ -1079,11 +957,7 @@ mod tests {
             quote_failure(source.into(), &["AAA", "BBB"], code).kind
         };
         // Documented "unknown symbol in this request" answers.
-        for (source, code) in [
-            (DataSource::Alpaca, 400),
-            (DataSource::Oanda, 400),
-            (DataSource::Coinbase, 404),
-        ] {
+        for (source, code) in [(DataSource::Alpaca, 400), (DataSource::Oanda, 400)] {
             assert_eq!(
                 kind(source, code).scope(),
                 Scope::Symbol,
@@ -1098,8 +972,6 @@ mod tests {
             (DataSource::CoinGecko, 400),
             (DataSource::CoinGecko, 404),
             (DataSource::DexScreener, 404),
-            (DataSource::Coinbase, 400),
-            (DataSource::Coinbase, 403),
             (DataSource::Kraken, 400),
         ] {
             assert_eq!(
@@ -1108,7 +980,7 @@ mod tests {
                 "{source:?} {code}"
             );
         }
-        for source in [DataSource::Alpaca, DataSource::Coinbase, DataSource::Kraken] {
+        for source in [DataSource::Alpaca, DataSource::Kraken] {
             assert_eq!(kind(source, 429), ErrorKind::RateLimited);
         }
         assert_eq!(kind(DataSource::Alpaca, 401), ErrorKind::Unauthorized);
@@ -1372,24 +1244,6 @@ mod tests {
     }
 
     #[test]
-    fn coinbase_stats_price_volume_in_dollars_only_for_dollar_pairs() {
-        let body = r#"{"open":"100","high":"120","low":"90","last":"110","volume":"50"}"#;
-        let usd = parse_coinbase_stats(body, "BTC-USD").unwrap();
-        assert_eq!((usd.price, usd.previous_day_price), (110.0, Some(100.0)));
-        assert_eq!(
-            (usd.volume_24h, usd.volume_kind),
-            (Some(5_500.0), Some(VolumeKind::QuoteCurrency))
-        );
-        let btc = parse_coinbase_stats(body, "ETH-BTC").unwrap();
-        assert_eq!(
-            (btc.volume_24h, btc.volume_kind),
-            (Some(50.0), Some(VolumeKind::Base))
-        );
-        assert!(parse_coinbase_stats(r#"{"last":"0"}"#, "BTC-USD").is_none());
-        assert!(parse_coinbase_stats("nope", "BTC-USD").is_none());
-    }
-
-    #[test]
     fn coingecko_derives_the_previous_price_from_the_percent_change() {
         let body = r#"[
             {"id":"bitcoin","current_price":110,"price_change_percentage_24h":10,"total_volume":5000,"last_updated":"2024-01-15T15:00:00.123Z"},
@@ -1405,23 +1259,6 @@ mod tests {
         assert!((btc.previous_day_price.unwrap() - 100.0).abs() < 1e-9);
         assert_eq!(btc.volume_kind, Some(VolumeKind::QuoteCurrency));
         assert_eq!(btc.timestamp_ms, Some(1_705_330_800_123));
-    }
-
-    #[test]
-    fn percent_change_of_minus_100_or_worse_has_no_reference() {
-        assert_eq!(
-            from_change_percent(5.0, Some(-100.0)).previous_day_price,
-            None
-        );
-        assert_eq!(
-            from_change_percent(5.0, Some(-150.0)).previous_day_price,
-            None
-        );
-        assert_eq!(from_change_percent(5.0, None).previous_day_price, None);
-        assert_eq!(
-            from_change_percent(50.0, Some(-50.0)).previous_day_price,
-            Some(100.0)
-        );
     }
 
     #[test]

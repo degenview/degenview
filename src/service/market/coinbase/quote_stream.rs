@@ -1,12 +1,12 @@
 //! Coinbase's `ticker` channel. It has no candle channel, but the ticker carries the last trade
 //! plus the 24h open and volume.
 
+use super::Coinbase;
+use super::quotes::volume;
 use crate::model::DataSource;
 use crate::model::watchlist::quote::SourceQuote;
-use crate::service::market::coinbase::Coinbase;
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
-use crate::service::watchlist_quotes::provider::coinbase_volume;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -52,7 +52,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
         ..SourceQuote::default()
     };
     if let Some(base) = number("volume_24h") {
-        let (volume, kind) = coinbase_volume(&product_id, base, price);
+        let (volume, kind) = volume(&product_id, base, price);
         quote.volume_24h = Some(volume);
         quote.volume_kind = Some(kind);
     }
