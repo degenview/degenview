@@ -149,6 +149,10 @@ pub fn plan(
             renames.names.insert(slot, new);
         }
     }
+    // A pair loop's name that means an outer variable: what the loop puts there is read by nothing.
+    for slot in bindings.unread() {
+        renames.names.insert(*slot, "_".to_owned());
+    }
     if !renames.uses.is_empty() {
         traversal::for_each_call(statements, &mut |name, range| {
             if keeps_name(name) {

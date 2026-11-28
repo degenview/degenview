@@ -151,6 +151,10 @@ impl SourceMap {
         offset: usize,
         global: bool,
     ) {
+        // `_` holds a value nothing reads: it is not a variable to show.
+        if name == "_" {
+            return;
+        }
         let shown = rename::display_name(name);
         if shown != name {
             self.renamed.insert(shown.to_owned());

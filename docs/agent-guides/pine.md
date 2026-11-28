@@ -81,6 +81,15 @@
   stashes only the ones that are set: "declared" is "present in the table", so a `var` in a block
   that has not run must leave no entry (not an `na`). TradingView initialises it on the block's
   first run (measured 2026-11-28).
+  - **`for [x, y] in` and outer names** (TradingView, measured 2026-11-28; it looks like a
+    compiler slip there, copied because scripts are written against what runs). Where the nearest
+    `=` declaration or loop variable of a name (parameters not counted: a global wins over a
+    parameter of its name) is an `=` declaration, the body reads that variable;
+    `scopes::resolve` binds it so and lists the loop's slot as `unread`, which the rename turns
+    into `_`. The single form and the counting loop always read their own variable. A `for ... in`
+    name cannot be assigned (`PINE3075`, CE10174). Not copied: TradingView also refuses
+    `name[1]` on one (CE10070), and its checker, unlike its runtime, takes a shadowing pair name
+    for the loop's own.
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**
     `call_binding::is_declared_call` says which, mirroring the chain's order: a builtin
     (`is_builtin_call`: `route_of`, plus the by-value names in `is_by_value`: `request.*`, `log.*`,
