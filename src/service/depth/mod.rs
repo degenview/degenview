@@ -3,23 +3,22 @@
 //! One thread (`service::stream`) on the lease the viewer renews each frame it draws. It asks the
 //! exchange for the market's tick size, opens the socket, and gives everything the socket says to
 //! the record, which knows what it means. What differs between exchanges is behind
-//! [`DepthVenue`]; nothing here knows which one it is.
+//! [`DepthVenue`], which the exchange's venue gives (`service::market::venue::depth`); nothing
+//! here knows which one it is.
 
 mod binance;
 mod bybit;
-mod error;
-mod levels;
 #[cfg(test)]
 mod tests;
-mod venue;
 
 pub use crate::service::stream::{Lease, Repaint};
-pub use error::DepthError;
-pub use venue::DepthVenue;
 
 use crate::clock::now_ms;
 use crate::lock::lock;
 use crate::model::depth::{BookEvent, DepthMarket, DepthRecord, Event, Price, SyncOutcome};
+use crate::model::exchange::Venue;
+use crate::service::for_source;
+use crate::service::market::venue::depth::{DepthError, DepthVenue};
 use crate::service::net::ws::Session;
 use crate::service::stream::{Stream, Worker};
 use std::sync::{Arc, Mutex};
@@ -30,9 +29,17 @@ const RETRY_AFTER: Duration = Duration::from_secs(10);
 /// How long a book snapshot that failed waits: the book is empty until it comes.
 const SNAPSHOT_RETRY_AFTER: Duration = Duration::from_secs(2);
 
+/// The venue of one exchange's market. An exchange is one because it serves a book.
+fn for_venue(venue: Venue) -> Box<dyn DepthVenue> {
+    for_source(venue.exchange.source())
+        .depth()
+        .expect("an exchange serves its order book")
+        .book(venue.market)
+}
+
 /// An empty record of `market`, judging its exchange's book updates by that exchange's rules.
 pub fn new_record(market: &DepthMarket) -> DepthRecord {
-    DepthRecord::new(venue::for_venue(market.venue).book_sync())
+    DepthRecord::new(for_venue(market.venue).book_sync())
 }
 
 /// The running socket of one market; dropping it closes it.
@@ -49,10 +56,10 @@ impl DepthFeed {
         lease: Lease,
         repaint: Repaint,
     ) -> Self {
-        let venue = venue::for_venue(market.venue);
+        let venue = for_venue(market.venue);
         let stream = Stream::new(lease, repaint);
         if let Some(trades) = venue.sessions(&market.symbol).trades {
-            let venue = venue::for_venue(market.venue);
+            let venue = for_venue(market.venue);
             let (symbol, record) = (market.symbol.clone(), Arc::clone(&record));
             stream.spawn(move |worker| {
                 Follower {

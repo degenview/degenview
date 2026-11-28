@@ -7,11 +7,8 @@
 //! to reconnect or still looking something up, so nothing keeps retrying for a viewer that left.
 //! Dropping the stream closes them at once.
 
-mod retry;
-
-use retry::retry_until_shutdown;
-
 use crate::clock::now_ms;
+use crate::service::net::retry::until_shutdown;
 use crate::service::net::ws::{Frame, Session};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
@@ -77,7 +74,12 @@ impl Worker {
     /// shut down first. For the lookups a feed needs before it can start (a market list, a tick
     /// size), which fail when the network does.
     pub fn retry<T>(&self, every: Duration, attempt: impl FnMut() -> Option<T>) -> Option<T> {
-        retry_until_shutdown(&self.shutdown, every, attempt)
+        until_shutdown(&self.shutdown, every, attempt)
+    }
+
+    /// Set once the stream is shut down: what a look-up outside the worker waits on.
+    pub fn shutdown(&self) -> &AtomicBool {
+        &self.shutdown
     }
 
     /// A worker on no stream, shut down already or not, for tests of what runs on one.

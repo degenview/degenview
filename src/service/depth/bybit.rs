@@ -2,16 +2,15 @@
 //! again whenever Bybit restarts the book, then deltas) and the public trades, and the tick size
 //! from the instrument list. The socket sends its own snapshots, so none is fetched.
 
-use super::DepthError;
-use super::levels;
-use super::venue::{DepthVenue, Sessions};
 use crate::model::depth::{
     BookEvent, BookSync, Delta, Event, Levels, Price, Snapshot, SnapshotAndDeltas, Trade,
 };
 use crate::model::exchange::Market;
 use crate::model::taker_flow::Taker;
 use crate::service::market::bybit::KEEPALIVE;
-use crate::service::market::venue::flows::DepthSource;
+use crate::service::market::venue::depth::{
+    DepthError, DepthSource, DepthVenue, Sessions, parse_levels,
+};
 use crate::service::net::http::{self, Retry};
 use crate::service::net::ws::Session;
 use serde_json::{Value, json};
@@ -45,7 +44,8 @@ impl DepthVenue for Bybit {
 
     fn tick_size(&self, symbol: &str) -> Result<Price, DepthError> {
         let url = format!("{REST}/instruments-info?category=spot&symbol={symbol}");
-        let body = http::get_text(&url, &[], Retry::Transient)?;
+        let body = http::get_text(&url, &[], Retry::Transient)
+            .map_err(|error| DepthError::Http(error.into()))?;
         parse_tick_size(&body, symbol)
     }
 
@@ -118,8 +118,8 @@ fn parse_message(text: &str) -> Vec<Event> {
 fn parse_book(data: &Value, snapshot: bool) -> Option<Event> {
     let id = data.get("u")?.as_u64()?;
     let levels = Levels {
-        bids: levels::parse(data.get("b")?)?,
-        asks: levels::parse(data.get("a")?)?,
+        bids: parse_levels(data.get("b")?)?,
+        asks: parse_levels(data.get("a")?)?,
     };
     Some(Event::Book(if snapshot || id == 1 {
         BookEvent::Snapshot(Snapshot { id, levels })

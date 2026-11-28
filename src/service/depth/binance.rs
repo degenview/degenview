@@ -4,16 +4,15 @@
 //! the diffs chain by `pu`, the snapshot has 1,000 levels and the tick size comes from the list
 //! of markets the search already holds.
 
-use super::DepthError;
-use super::levels;
-use super::venue::{DepthVenue, Sessions};
 use crate::model::depth::{
     BookEvent, BookSync, ChainedDiffStream, Delta, DiffStream, Event, Levels, Price, Snapshot,
     Trade,
 };
 use crate::model::exchange::Market;
 use crate::model::taker_flow::Taker;
-use crate::service::market::venue::flows::DepthSource;
+use crate::service::market::venue::depth::{
+    DepthError, DepthSource, DepthVenue, Sessions, parse_levels,
+};
 use crate::service::net::http::{self, Retry};
 use crate::service::net::url::encode_component;
 use crate::service::net::ws::{Keepalive, Session};
@@ -67,7 +66,7 @@ impl DepthVenue for Binance {
 fn get(url: &str, symbol: &str) -> Result<String, DepthError> {
     http::get_text(url, &[], Retry::Transient).map_err(|error| match error {
         http::Error::Status(400) => DepthError::UnknownSymbol(symbol.to_owned()),
-        other => DepthError::Http(other),
+        other => DepthError::Http(other.into()),
     })
 }
 
@@ -89,7 +88,7 @@ fn parse_tick_size(body: &str) -> Result<Price, DepthError> {
 /// `{"lastUpdateId":103300538249,"bids":[["59090.00000000","0.28354000"],…],"asks":[…]}`.
 fn parse_snapshot(body: &str) -> Result<Snapshot, DepthError> {
     let value: Value = serde_json::from_str(body).map_err(|_| DepthError::Parse("depth"))?;
-    let side = |key| value.get(key).and_then(levels::parse);
+    let side = |key| value.get(key).and_then(parse_levels);
     Ok(Snapshot {
         id: value
             .get("lastUpdateId")
@@ -117,8 +116,8 @@ fn parse_message(text: &str) -> Option<Event> {
             first: data.get("U")?.as_u64()?,
             last: data.get("u")?.as_u64()?,
             levels: Levels {
-                bids: levels::parse(data.get("b")?)?,
-                asks: levels::parse(data.get("a")?)?,
+                bids: parse_levels(data.get("b")?)?,
+                asks: parse_levels(data.get("a")?)?,
             },
         }))),
         "aggTrade" => {
@@ -194,7 +193,7 @@ fn socket(host: &str, path: String) -> Session {
 }
 
 impl DepthSource for crate::service::market::binance::Binance {
-    fn book(&self, market: Market) -> Box<dyn DepthVenue> {
+    fn book(&self, market: Market) -> Box<dyn DepthVenue + '_> {
         match market {
             Market::Spot => Box::new(Binance),
             Market::Perpetual => Box::new(BinanceFutures),

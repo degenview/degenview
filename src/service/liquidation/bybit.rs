@@ -8,8 +8,9 @@ use crate::service::market::bybit::Bybit;
 use crate::service::market::bybit::KEEPALIVE;
 use crate::service::market::venue::flows::{LiquidationParser, LiquidationStream};
 use crate::service::net::ws::Session;
-use crate::service::stream::Worker;
+use crate::service::net::retry::until_shutdown;
 use serde_json::{Value, json};
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 const HOST: &str = "stream.bybit.com";
@@ -20,8 +21,8 @@ const RETRY_AFTER: Duration = Duration::from_secs(10);
 
 /// The session over the busiest markets, once their list is known; `None` when the feed was shut
 /// down first.
-fn session(bybit: &Bybit, worker: &Worker) -> Option<Session> {
-    let symbols = worker.retry(RETRY_AFTER, || {
+fn session(bybit: &Bybit, shutdown: &AtomicBool) -> Option<Session> {
+    let symbols = until_shutdown(shutdown, RETRY_AFTER, || {
         bybit
             .get(TICKERS)
             .ok()
@@ -110,8 +111,8 @@ fn parse_row(row: &Value) -> Option<Liquidation> {
 }
 
 impl LiquidationStream for Bybit {
-    fn open(&self, worker: &Worker) -> Option<(Session, LiquidationParser)> {
-        Some((session(self, worker)?, parse))
+    fn open(&self, shutdown: &AtomicBool) -> Option<(Session, LiquidationParser)> {
+        Some((session(self, shutdown)?, parse))
     }
 }
 

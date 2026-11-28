@@ -9,8 +9,8 @@ use crate::model::liquidation::{Liquidation, Side};
 use crate::service::market::binance::Binance;
 use crate::service::market::venue::flows::{LiquidationParser, LiquidationStream};
 use crate::service::net::ws::{Keepalive, Session};
-use crate::service::stream::Worker;
 use serde_json::Value;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 const HOST: &str = "fstream.binance.com";
@@ -73,7 +73,7 @@ fn parse_order(text: &str) -> Option<Liquidation> {
 }
 
 impl LiquidationStream for Binance {
-    fn open(&self, _: &Worker) -> Option<(Session, LiquidationParser)> {
+    fn open(&self, _: &AtomicBool) -> Option<(Session, LiquidationParser)> {
         Some((session(), parse))
     }
 }

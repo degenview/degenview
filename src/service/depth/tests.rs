@@ -1,5 +1,5 @@
-use super::venue::Sessions;
 use super::*;
+use crate::service::market::venue::depth::Sessions;
 use crate::model::depth::{
     BookSync, Delta, DiffStream, Levels, Link, Price, Snapshot, SnapshotAndDeltas, View,
 };

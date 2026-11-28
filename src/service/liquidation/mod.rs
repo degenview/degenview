@@ -29,7 +29,7 @@ impl LiquidationFeed {
         for venue in venues().filter_map(Venue::liquidations) {
             let tape = Arc::clone(&tape);
             stream.spawn(move |worker| {
-                let Some((session, parse)) = venue.open(worker) else {
+                let Some((session, parse)) = venue.open(worker.shutdown()) else {
                     return;
                 };
                 follow(worker, &tape, &session, parse);

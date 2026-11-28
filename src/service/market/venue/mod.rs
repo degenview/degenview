@@ -10,6 +10,7 @@
 //! `Venues::venue` (the registry, `venues.rs`) is the one place that maps an id to its venue.
 
 pub mod candles;
+pub mod depth;
 pub mod flows;
 pub mod info;
 pub mod quotes;
@@ -20,7 +21,8 @@ pub mod streams;
 mod tests;
 
 use candles::{CandleRange, CandleSource};
-use flows::{DepthSource, LiquidationStream, TakerFlowStream};
+use depth::DepthSource;
+use flows::{LiquidationStream, TakerFlowStream};
 use info::VenueInfo;
 use quotes::QuoteSource;
 use search::{NamedAssets, SymbolSearch, Trending};
