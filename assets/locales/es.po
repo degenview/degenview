@@ -20981,7 +20981,33 @@ msgstr "Elige la carpeta de datos de TradingView: normalmente snap/tradingview/c
 msgid "Incomplete"
 msgstr "Incompleto"
 
-msgid "Prices for {assets} could not be loaded, so part of this history leaves it out. DegenView tries again every 10 minutes."
-msgid_plural "Prices for {assets} could not be loaded, so part of this history leaves them out. DegenView tries again every 10 minutes."
-msgstr[0] "No se han podido cargar los precios de {assets}, así que parte de este historial no lo incluye. DegenView vuelve a intentarlo cada 10 minutos."
-msgstr[1] "No se han podido cargar los precios de {assets}, así que parte de este historial no los incluye. DegenView vuelve a intentarlo cada 10 minutos."
+msgid "Add your {venue} key in Settings to price {assets}."
+msgstr "Añade tu clave de {venue} en Ajustes para obtener los precios de {assets}."
+
+msgid "History Unavailable"
+msgstr "Historial no disponible"
+
+msgid "Only the newest prices of {assets} could be loaded, so this history starts after the first purchase. DegenView tries again later."
+msgstr "Solo se han podido cargar los precios más recientes de {assets}, así que este historial empieza después de la primera compra. DegenView volverá a intentarlo más tarde."
+
+msgid "Prices for {assets} could not be loaded, so this history leaves it out. DegenView tries again later."
+msgid_plural "Prices for {assets} could not be loaded, so this history leaves them out. DegenView tries again later."
+msgstr[0] "No se han podido cargar los precios de {assets}, así que este historial no lo incluye. DegenView vuelve a intentarlo más tarde."
+msgstr[1] "No se han podido cargar los precios de {assets}, así que este historial no los incluye. DegenView vuelve a intentarlo más tarde."
+
+msgid "{market} on {venue}"
+msgstr "{market} en {venue}"
+
+msgid "{venue} could not give prices for {assets}. DegenView tries again later."
+msgstr "{venue} no ha podido dar los precios de {assets}. DegenView vuelve a intentarlo más tarde."
+
+msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
+msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
+msgstr[0] "{venue} no tiene precios diarios de {assets}. Reasígnalo en Tenencias."
+msgstr[1] "{venue} no tiene precios diarios de {assets}. Reasígnalos en Tenencias."
+
+msgid "{venue} has no older prices for {assets}, so this history starts after the first purchase."
+msgstr "{venue} no tiene precios anteriores de {assets}, así que este historial empieza después de la primera compra."
+
+msgid "{venue} refused the request for {assets}. Check your key and plan in Settings."
+msgstr "{venue} ha rechazado la solicitud de {assets}. Revisa tu clave y tu plan en Ajustes."

@@ -4,8 +4,6 @@
 //! Every block has a fixed height and paints its text at measured positions, so nothing reflows
 //! while prices stream in and cards in one row always end level.
 
-use crate::i18n::{join_list, tr, tr_n};
-use crate::model::portfolio::PortfolioAsset;
 use crate::model::portfolio::format::{PortfolioValueFormatter, Tone};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
@@ -42,28 +40,6 @@ pub(super) fn line(ui: &Ui, text: &str, size: f32, weight: f32, color: Color32) 
 pub(super) fn draw(ui: &Ui, at: Pos2, galley: &Arc<Galley>) {
     ui.painter()
         .galley(at, galley.clone(), Color32::PLACEHOLDER);
-}
-
-/// The "Incomplete" badge of a value history that leaves out assets it could not price, anchored
-/// at `at`; hovering it names them. Nothing when every asset is priced.
-pub(super) fn unpriced_badge(ui: &Ui, at: Pos2, anchor: Align2, unpriced: &[PortfolioAsset]) {
-    if unpriced.is_empty() {
-        return;
-    }
-    let label = tr!("Incomplete");
-    let rect = anchor.anchor_size(at, kit::status_badge_size(ui, label));
-    kit::paint_status_badge(ui, rect.right(), rect.center().y, label, kit::Tone::Warning);
-    let tickers: Vec<String> = unpriced
-        .iter()
-        .map(PortfolioAsset::display_ticker)
-        .collect();
-    ui.interact(rect, ui.id().with("unpriced-history"), Sense::hover())
-        .on_hover_text(tr_n!(
-            unpriced.len(),
-            "Prices for {assets} could not be loaded, so part of this history leaves it out. DegenView tries again every 10 minutes.",
-            "Prices for {assets} could not be loaded, so part of this history leaves them out. DegenView tries again every 10 minutes.",
-            assets = join_list(&tickers)
-        ));
 }
 
 /// Paints `text` anchored at `pos`; returns the rect it covers.

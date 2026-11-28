@@ -22725,8 +22725,35 @@ msgstr "Файл скрипта оказался бы вне библиотек�
 msgid "Incomplete"
 msgstr "Неполные данные"
 
-msgid "Prices for {assets} could not be loaded, so part of this history leaves it out. DegenView tries again every 10 minutes."
-msgid_plural "Prices for {assets} could not be loaded, so part of this history leaves them out. DegenView tries again every 10 minutes."
-msgstr[0] "Не удалось загрузить цены для {assets}, поэтому часть этой истории неполная. DegenView повторяет попытку каждые 10 минут."
-msgstr[1] "Не удалось загрузить цены для {assets}, поэтому часть этой истории неполная. DegenView повторяет попытку каждые 10 минут."
-msgstr[2] "Не удалось загрузить цены для {assets}, поэтому часть этой истории неполная. DegenView повторяет попытку каждые 10 минут."
+msgid "Add your {venue} key in Settings to price {assets}."
+msgstr "Добавьте ключ {venue} в Настройках, чтобы получить цены для {assets}."
+
+msgid "History Unavailable"
+msgstr "История недоступна"
+
+msgid "Only the newest prices of {assets} could be loaded, so this history starts after the first purchase. DegenView tries again later."
+msgstr "Удалось загрузить только самые свежие цены для {assets}, поэтому эта история начинается после первой покупки. DegenView повторит попытку позже."
+
+msgid "Prices for {assets} could not be loaded, so this history leaves it out. DegenView tries again later."
+msgid_plural "Prices for {assets} could not be loaded, so this history leaves them out. DegenView tries again later."
+msgstr[0] "Не удалось загрузить цены для {assets}, поэтому эта история неполная. DegenView повторит попытку позже."
+msgstr[1] "Не удалось загрузить цены для {assets}, поэтому эта история неполная. DegenView повторит попытку позже."
+msgstr[2] "Не удалось загрузить цены для {assets}, поэтому эта история неполная. DegenView повторит попытку позже."
+
+msgid "{market} on {venue}"
+msgstr "{market} на {venue}"
+
+msgid "{venue} could not give prices for {assets}. DegenView tries again later."
+msgstr "Не удалось получить цены для {assets} от {venue}. DegenView повторит попытку позже."
+
+msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
+msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
+msgstr[0] "На {venue} нет дневных цен для {assets}. Перепривяжите его в разделе «Активы»."
+msgstr[1] "На {venue} нет дневных цен для {assets}. Перепривяжите их в разделе «Активы»."
+msgstr[2] "На {venue} нет дневных цен для {assets}. Перепривяжите их в разделе «Активы»."
+
+msgid "{venue} has no older prices for {assets}, so this history starts after the first purchase."
+msgstr "На {venue} нет более ранних цен для {assets}, поэтому эта история начинается после первой покупки."
+
+msgid "{venue} refused the request for {assets}. Check your key and plan in Settings."
+msgstr "Запрос к {venue} для {assets} отклонён. Проверьте ключ и тариф в Настройках."

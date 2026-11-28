@@ -10,6 +10,7 @@ pub mod empty;
 #[cfg(test)]
 mod gallery_tests;
 pub mod grid;
+pub mod history_notice;
 pub mod holdings;
 pub mod import_preview;
 pub mod overview;

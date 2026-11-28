@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::clock::now_ms;
 use crate::model::portfolio::accounting::{holdings, validate};
+use crate::model::portfolio::gaps::{UnpricedHistory, held_keys};
 use crate::model::portfolio::history::RebuiltHistory;
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioHoldingsSort,
@@ -342,11 +343,17 @@ impl PortfolioLedger {
 
     /// Puts a rebuilt stretch of history in place of the stored one, and settles the marks:
     /// the portfolio is no longer stale, and what the stretch left unpriced is remembered (or
-    /// forgotten) so it is rebuilt again later.
+    /// forgotten) so it is asked for again later. A rebuild that priced nothing leaves the stored
+    /// points and the stale mark as they are and only records what it could not price.
     pub fn store_history(&mut self, rebuilt: RebuiltHistory, now_ms: i64) {
         let (portfolio_id, from) = (rebuilt.portfolio_id, rebuilt.from);
-        let unpriced =
-            rebuilt.unpriced_after(self.snapshot.unpriced_history.get(&portfolio_id), now_ms);
+        let unpriced = UnpricedHistory::settle(
+            self.snapshot.unpriced_history.get(&portfolio_id),
+            from,
+            &rebuilt.gaps,
+            &held_keys(&self.snapshot, portfolio_id),
+            now_ms,
+        );
         match unpriced {
             Some(unpriced) => self
                 .snapshot
@@ -354,10 +361,13 @@ impl PortfolioLedger {
                 .insert(portfolio_id, unpriced),
             None => self.snapshot.unpriced_history.remove(&portfolio_id),
         };
+        let Some(snapshots) = rebuilt.snapshots else {
+            return;
+        };
         self.snapshot
             .historical_snapshots
             .retain(|snapshot| snapshot.portfolio_id != portfolio_id || snapshot.timestamp < from);
-        self.snapshot.historical_snapshots.extend(rebuilt.snapshots);
+        self.snapshot.historical_snapshots.extend(snapshots);
         self.snapshot.invalidated_after.remove(&portfolio_id);
     }
 
@@ -649,5 +659,69 @@ mod tests {
         };
         assert_eq!(name(first), "A Copy");
         assert_eq!(name(second), "A Copy 2");
+    }
+
+    fn unpriced_btc(from: i64) -> crate::model::portfolio::gaps::UnpricedHistory {
+        use crate::model::portfolio::gaps::{HistoryGap, UnpricedHistory};
+        UnpricedHistory {
+            from,
+            gaps: [("btc".to_owned(), HistoryGap::NotListed)].into(),
+            retry_at: None,
+            attempts: 0,
+        }
+    }
+
+    fn rebuilt(portfolio_id: u64, from: i64) -> RebuiltHistory {
+        RebuiltHistory {
+            portfolio_id,
+            from,
+            snapshots: Some(Vec::new()),
+            gaps: Default::default(),
+        }
+    }
+
+    #[test]
+    fn deleting_a_portfolio_forgets_what_its_history_could_not_price() {
+        let (mut ledger, a, b) = ledger_with_two_portfolios();
+        ledger.snapshot.unpriced_history.insert(a, unpriced_btc(5));
+        ledger.snapshot.unpriced_history.insert(b, unpriced_btc(6));
+        ledger.delete_portfolio(a).unwrap();
+        assert_eq!(
+            ledger
+                .snapshot()
+                .unpriced_history
+                .keys()
+                .collect::<Vec<_>>(),
+            [&b]
+        );
+    }
+
+    #[test]
+    fn remapping_an_asset_clears_its_gap_once_the_history_is_rebuilt() {
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        ledger
+            .add_transaction(transaction(1, a, "btc", 1.0, 50.0))
+            .unwrap();
+        ledger.snapshot.unpriced_history.insert(a, unpriced_btc(0));
+        let destination = asset("coinbase:BTC-USD");
+        ledger
+            .remap_asset("btc", &destination, &HashSet::from([a]))
+            .unwrap();
+        // The remapped transactions invalidate the days from the first of them; the stretch
+        // rebuilt from there has no gap for a market nobody holds any more.
+        let from = ledger.snapshot().invalidated_after[&a];
+        ledger.store_history(rebuilt(a, from), 10);
+        assert!(ledger.snapshot().unpriced_history.is_empty());
+    }
+
+    #[test]
+    fn a_gap_of_an_asset_still_held_survives_a_later_stretch() {
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        ledger
+            .add_transaction(transaction(1, a, "btc", 1.0, 50.0))
+            .unwrap();
+        ledger.snapshot.unpriced_history.insert(a, unpriced_btc(0));
+        ledger.store_history(rebuilt(a, 2_000), 10);
+        assert_eq!(ledger.snapshot().unpriced_history[&a], unpriced_btc(0));
     }
 }

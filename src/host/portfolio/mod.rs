@@ -102,6 +102,7 @@ impl PortfolioHost {
                     snapshot.selected_portfolio_id = snapshot.portfolios.first().map(|p| p.id);
                 }
                 self.ledger = PortfolioLedger::new(snapshot);
+                self.history.release();
                 self.load_error = None;
             }
             Err(error) => self.last_error = Some(error),
@@ -345,10 +346,25 @@ impl PortfolioHost {
                 .cloned()
                 .collect::<Vec<_>>(),
         );
-        if basis == result.basis && self.store_history(rebuilt, now_ms).is_err() {
+        if basis != result.basis {
+            return;
+        }
+        let priced_nothing = rebuilt.snapshots.is_none();
+        if self.store_history(rebuilt, now_ms).is_err() {
             // `store_history` has told the error sheet. Without a pause the next frame
             // would rebuild the same days and fail the same way.
             self.history.defer(result.portfolio_id, now_ms);
+        } else if priced_nothing {
+            // No point was stored, so the history still looks like missing days: wait for the
+            // mark's time, or for the ledger to change when asking again cannot help.
+            let retry_at = self
+                .ledger
+                .snapshot()
+                .unpriced_history
+                .get(&result.portfolio_id)
+                .and_then(|unpriced| unpriced.retry_at);
+            self.history
+                .hold(result.portfolio_id, retry_at.unwrap_or(i64::MAX));
         }
     }
 
@@ -362,16 +378,21 @@ impl PortfolioHost {
     ) -> Result<(), PortfolioHostError> {
         self.ensure_loaded()?;
         let (portfolio_id, from) = (rebuilt.portfolio_id, rebuilt.from);
+        let has_points = rebuilt.snapshots.is_some();
         let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
         candidate.store_history(rebuilt, now_ms);
         let stored = candidate.snapshot();
-        let stretch: Vec<PortfolioSnapshot> = stored
-            .historical_snapshots
-            .iter()
-            .filter(|point| point.portfolio_id == portfolio_id && point.timestamp >= from)
-            .cloned()
-            .collect();
-        if let Err(error) = self.save_setting(|store| {
+        let saved = self.save_setting(|store| {
+            if !has_points {
+                // Nothing was priced: only what it could not price is new.
+                return store.set_unpriced_history(&stored.unpriced_history);
+            }
+            let stretch: Vec<PortfolioSnapshot> = stored
+                .historical_snapshots
+                .iter()
+                .filter(|point| point.portfolio_id == portfolio_id && point.timestamp >= from)
+                .cloned()
+                .collect();
             store.replace_portfolio_history(
                 portfolio_id,
                 from,
@@ -379,7 +400,8 @@ impl PortfolioHost {
                 &stored.invalidated_after,
                 &stored.unpriced_history,
             )
-        }) {
+        });
+        if let Err(error) = saved {
             return self.fail(error);
         }
         self.ledger = candidate;
@@ -419,6 +441,7 @@ impl PortfolioHost {
         }
 
         self.ledger = candidate;
+        self.history.release();
         self.last_error = None;
         Ok(value)
     }

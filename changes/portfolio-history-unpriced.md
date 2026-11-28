@@ -1,1 +1,1 @@
-fixed: When prices for an asset fail to load, the Portfolio value history now says it is incomplete and fills the asset in once its prices load, even after a restart, instead of leaving it out until the transactions are edited.
+fixed: When prices for an asset fail to load, the Portfolio value history now says it is incomplete and why, shows the whole history again once the prices load (even after a restart) and stops asking for markets a venue does not list, instead of leaving the asset out until the transactions are edited.

@@ -1,9 +1,8 @@
 //! Portfolio ledger storage. `PortfolioLedger` persists whole snapshots, so each save replaces
 //! the ledger tables in one transaction. Ported from `AppDatabase+Portfolio.swift`.
 
-use crate::model::portfolio::{
-    Portfolio, PortfolioLedgerSnapshot, PortfolioSnapshot, UnpricedHistory,
-};
+use crate::model::portfolio::gaps::UnpricedHistory;
+use crate::model::portfolio::{Portfolio, PortfolioLedgerSnapshot, PortfolioSnapshot};
 use crate::store::{Document, Store};
 use rusqlite::params;
 use serde::Serialize;
@@ -77,6 +76,15 @@ impl Store {
             self.set_marks(KEY_INVALIDATED_AFTER, invalidated_after)?;
             self.set_marks(KEY_UNPRICED_HISTORY, unpriced_history)
         })
+    }
+
+    /// Stores what the history leaves unpriced and nothing else: a rebuild that priced nothing
+    /// changes no point.
+    pub fn set_unpriced_history(
+        &self,
+        unpriced_history: &HashMap<u64, UnpricedHistory>,
+    ) -> rusqlite::Result<()> {
+        self.set_marks(KEY_UNPRICED_HISTORY, unpriced_history)
     }
 
     pub fn save_portfolio_ledger(

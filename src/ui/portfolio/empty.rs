@@ -296,14 +296,20 @@ pub fn compact(ui: &Ui, area: Rect, scene: Scene, title: &str, detail: &str) {
         theme::text_primary(),
         area.width() - 24.0,
     );
-    let body = kit::galley(
-        ui,
+    // Wrapped and centred: what a panel says can be a sentence, in a language longer than English.
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
         detail,
-        kit::size::SUBHEADLINE,
-        kit::REGULAR,
-        theme::text_secondary(),
-        (area.width() - 32.0).min(320.0),
+        0.0,
+        egui::TextFormat {
+            font_id: egui::FontId::proportional(kit::size::SUBHEADLINE),
+            color: theme::text_secondary(),
+            ..Default::default()
+        },
     );
+    job.wrap.max_width = (area.width() - 32.0).clamp(1.0, 320.0);
+    job.halign = egui::Align::Center;
+    let body = ui.painter().layout_job(job);
     let picture = crate::ui::kit::art::SIZE;
     let total = picture.y + 8.0 + heading.size().y + 4.0 + body.size().y;
     let top = area.center().y - total / 2.0;
@@ -313,14 +319,14 @@ pub fn compact(ui: &Ui, area: Rect, scene: Scene, title: &str, detail: &str) {
         scene,
     );
     let mut y = top + picture.y + 8.0;
-    for galley in [heading, body] {
-        ui.painter().galley(
-            pos2(area.center().x - galley.size().x / 2.0, y),
-            galley.clone(),
-            Color32::PLACEHOLDER,
-        );
-        y += galley.size().y + 4.0;
-    }
+    ui.painter().galley(
+        pos2(area.center().x - heading.size().x / 2.0, y),
+        heading.clone(),
+        Color32::PLACEHOLDER,
+    );
+    y += heading.size().y + 4.0;
+    ui.painter()
+        .galley(pos2(area.center().x, y), body, Color32::PLACEHOLDER);
 }
 
 /// How a sample row starts.

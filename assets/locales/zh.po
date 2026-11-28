@@ -20787,6 +20787,31 @@ msgstr "请选择 TradingView 的数据文件夹：通常是主文件夹中的 s
 msgid "Incomplete"
 msgstr "不完整"
 
-msgid "Prices for {assets} could not be loaded, so part of this history leaves it out. DegenView tries again every 10 minutes."
-msgid_plural "Prices for {assets} could not be loaded, so part of this history leaves them out. DegenView tries again every 10 minutes."
-msgstr[0] "无法加载 {assets} 的价格，因此这段历史有一部分未计入。DegenView 每 10 分钟重试一次。"
+msgid "Add your {venue} key in Settings to price {assets}."
+msgstr "在设置中添加你的 {venue} 密钥，以获取 {assets} 的价格。"
+
+msgid "History Unavailable"
+msgstr "历史不可用"
+
+msgid "Only the newest prices of {assets} could be loaded, so this history starts after the first purchase. DegenView tries again later."
+msgstr "只加载到了 {assets} 的最新价格，因此这段历史从首次买入之后开始。DegenView 稍后会重试。"
+
+msgid "Prices for {assets} could not be loaded, so this history leaves it out. DegenView tries again later."
+msgid_plural "Prices for {assets} could not be loaded, so this history leaves them out. DegenView tries again later."
+msgstr[0] "无法加载 {assets} 的价格，因此这段历史缺少相应数据。DegenView 稍后会重试。"
+
+msgid "{market} on {venue}"
+msgstr "{venue} 上的 {market}"
+
+msgid "{venue} could not give prices for {assets}. DegenView tries again later."
+msgstr "{venue} 未能提供 {assets} 的价格。DegenView 稍后会重试。"
+
+msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
+msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
+msgstr[0] "{venue} 没有 {assets} 的日线价格。请在持仓中重新映射。"
+
+msgid "{venue} has no older prices for {assets}, so this history starts after the first purchase."
+msgstr "{venue} 没有 {assets} 更早的价格，因此这段历史从首次买入之后开始。"
+
+msgid "{venue} refused the request for {assets}. Check your key and plan in Settings."
+msgstr "{venue} 拒绝了 {assets} 的请求。请到设置中检查密钥和套餐。"

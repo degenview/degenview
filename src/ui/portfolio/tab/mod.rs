@@ -12,7 +12,7 @@ use crate::i18n::{tr, tr_n};
 use crate::model::portfolio;
 use crate::model::portfolio::accounting::{holdings_and_closed, net_contributions};
 use crate::model::portfolio::format::{PORTFOLIO_CURRENCIES, PortfolioValueFormatter};
-use crate::model::portfolio::history::unpriced_assets;
+use crate::model::portfolio::gaps::unpriced_assets;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioCurrency, PortfolioHoldingsSort, PortfolioLedgerSnapshot,

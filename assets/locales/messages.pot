@@ -940,6 +940,10 @@ msgstr ""
 msgid "Add your {provider} API key to start"
 msgstr ""
 
+#: src/ui/portfolio/history_notice.rs
+msgid "Add your {venue} key in Settings to price {assets}."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Add {count} choice"
 msgid_plural "Add {count} choices"
@@ -7370,6 +7374,10 @@ msgid "History"
 msgstr ""
 
 #: src/ui/portfolio/charts.rs
+msgid "History Unavailable"
+msgstr ""
+
+#: src/ui/portfolio/charts.rs
 msgid "History builds from transaction dates and available market candles."
 msgstr ""
 
@@ -7808,7 +7816,7 @@ msgstr ""
 msgid "Income"
 msgstr ""
 
-#: src/ui/portfolio/blocks.rs
+#: src/ui/portfolio/history_notice.rs
 msgid "Incomplete"
 msgstr ""
 
@@ -10971,6 +10979,12 @@ msgstr ""
 msgid "Only open orders can be edited."
 msgstr ""
 
+#: src/ui/portfolio/history_notice.rs
+msgid ""
+"Only the newest prices of {assets} could be loaded, so this history starts "
+"after the first purchase. DegenView tries again later."
+msgstr ""
+
 #: src/ui/portfolio/cmc_import.rs
 msgid ""
 "Only transactions for matched tickers are imported. Skip a ticker to leave all"
@@ -12216,13 +12230,13 @@ msgstr ""
 msgid "Prices and fees in {currency}"
 msgstr ""
 
-#: src/ui/portfolio/blocks.rs
+#: src/ui/portfolio/history_notice.rs
 msgid ""
-"Prices for {assets} could not be loaded, so part of this history leaves it "
-"out. DegenView tries again every 10 minutes."
+"Prices for {assets} could not be loaded, so this history leaves it out. "
+"DegenView tries again later."
 msgid_plural ""
-"Prices for {assets} could not be loaded, so part of this history leaves them "
-"out. DegenView tries again every 10 minutes."
+"Prices for {assets} could not be loaded, so this history leaves them out. "
+"DegenView tries again later."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -20878,6 +20892,10 @@ msgid ""
 "chart."
 msgstr ""
 
+#: src/ui/portfolio/history_notice.rs
+msgid "{market} on {venue}"
+msgstr ""
+
 #: src/host/mcp/confirmation.rs
 msgid "{market} on “{account}”"
 msgstr ""
@@ -21579,8 +21597,29 @@ msgstr ""
 msgid "{venue} could not be searched"
 msgstr ""
 
+#: src/ui/portfolio/history_notice.rs
+msgid "{venue} could not give prices for {assets}. DegenView tries again later."
+msgstr ""
+
+#: src/ui/portfolio/history_notice.rs
+msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
+msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "{venue} has no markets under {tab}. Try another tab."
+msgstr ""
+
+#: src/ui/portfolio/history_notice.rs
+msgid ""
+"{venue} has no older prices for {assets}, so this history starts after the "
+"first purchase."
+msgstr ""
+
+#: src/ui/portfolio/history_notice.rs
+msgid ""
+"{venue} refused the request for {assets}. Check your key and plan in Settings."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs

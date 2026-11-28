@@ -35,7 +35,7 @@ pub fn paint_asset_icon(ui: &egui::Ui, rect: egui::Rect, asset: &PortfolioAsset)
     let looked_up =
         !asset.source.is_prediction_market() && asset.source != DataSource::CoinMarketCap;
     if looked_up {
-        let market = service::portfolio::history::market_symbol(asset);
+        let market = service::portfolio::daily::market_symbol(asset);
         if kit::cached_logo(
             ui,
             rect,

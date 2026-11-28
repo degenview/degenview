@@ -210,9 +210,10 @@ mod tests {
         PaperCurrency, PaperInstrument, PaperOrderRequest, PaperOrderSide, PaperOrderType,
         PaperQuote, PaperTimeInForce, PaperTradingSnapshot,
     };
+    use crate::model::portfolio::gaps::{HistoryGap, UnpricedHistory};
     use crate::model::portfolio::{
         Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioLedgerSnapshot, PortfolioSnapshot,
-        PortfolioSource, PortfolioTransaction, PortfolioTransactionType, UnpricedHistory,
+        PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
     };
     use crate::store::sync::Load;
     use std::collections::HashMap;
@@ -322,8 +323,9 @@ mod tests {
                     8,
                     UnpricedHistory {
                         from: 5,
-                        assets: ["binance:BTCUSDT".to_owned()].into(),
-                        retry_at: 99,
+                        gaps: [("binance:BTCUSDT".to_owned(), HistoryGap::Unreachable)].into(),
+                        retry_at: Some(99),
+                        attempts: 1,
                     },
                 )]),
             })

@@ -3,6 +3,7 @@
 
 use crate::model::DataSource;
 use crate::model::portfolio::format::PortfolioValueFormatter;
+use crate::model::portfolio::gaps::{HistoryGap, UnpricedAsset};
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioCurrency, PortfolioHolding, PortfolioSnapshot,
 };
@@ -102,19 +103,35 @@ fn both_themes(name: &str, size: egui::Vec2, body: impl Fn(&mut egui::Ui) + Copy
     }
 }
 
-/// The assets a picture's history leaves out: the first holding's, when `incomplete`.
-fn unpriced(incomplete: bool) -> Vec<PortfolioAsset> {
+/// The assets a picture's history leaves out: the first holding's, when `incomplete`, because its
+/// prices could not be loaded.
+fn unpriced(incomplete: bool) -> Vec<UnpricedAsset> {
     holdings()
         .into_iter()
         .take(usize::from(incomplete))
-        .map(|holding| holding.asset)
+        .map(|holding| UnpricedAsset {
+            asset: holding.asset,
+            gap: HistoryGap::Unreachable,
+        })
         .collect()
 }
 
-fn overview(ui: &mut egui::Ui, state: &mut OverviewState, empty: bool, incomplete: bool) {
+/// The Overview with its holdings and history, or `empty`, or its holdings and no history at all
+/// (`no_history`: nothing could be priced).
+fn overview(
+    ui: &mut egui::Ui,
+    state: &mut OverviewState,
+    empty: bool,
+    no_history: bool,
+    incomplete: bool,
+) {
     let holdings = if empty { Vec::new() } else { holdings() };
     let unpriced = unpriced(incomplete);
-    let history = if empty { Vec::new() } else { history() };
+    let history = if empty || no_history {
+        Vec::new()
+    } else {
+        history()
+    };
     let total: f64 = holdings.iter().filter_map(|h| h.current_value).sum();
     let subtitle = |asset: &PortfolioAsset| asset.name.clone();
     overview::show_overview(
@@ -156,10 +173,17 @@ fn portfolio_gallery_overview() {
             vec2(760.0, 1100.0),
             true,
         ),
+        // A phone-wide page, where the header has no room for the whole badge.
+        ("portfolio-overview-420", vec2(420.0, 1700.0), false),
+        (
+            "portfolio-overview-incomplete-420",
+            vec2(420.0, 1700.0),
+            true,
+        ),
     ] {
         both_themes(name, size, move |ui| {
             let mut state = OverviewState::default();
-            overview(ui, &mut state, false, incomplete);
+            overview(ui, &mut state, false, false, incomplete);
         });
     }
     // The first frames, before any price: the holdings exist, the valuation does not.
@@ -197,9 +221,15 @@ fn portfolio_gallery_overview() {
             );
         });
     }
+    // Every price failed: the chart says why instead of calling the portfolio new.
+    for (name, size) in [("portfolio-overview-unavailable", vec2(1100.0, 1000.0))] {
+        both_themes(name, size, |ui| {
+            overview(ui, &mut OverviewState::default(), false, true, true);
+        });
+    }
     both_themes("portfolio-overview-empty", vec2(1100.0, 1000.0), |ui| {
         let mut state = OverviewState::default();
-        overview(ui, &mut state, true, false);
+        overview(ui, &mut state, true, false, false);
     });
 }
 
@@ -1110,7 +1140,7 @@ fn the_pages_draw_in_the_pseudo_locale() {
         });
     }
     in_pseudo_locale("portfolio-overview", vec2(1100.0, 1000.0), &data, |ui| {
-        overview(ui, &mut OverviewState::default(), false, false);
+        overview(ui, &mut OverviewState::default(), false, false, false);
     });
     let subtitle = |asset: &PortfolioAsset| asset.name.clone();
     in_pseudo_locale("portfolio-holdings", vec2(1100.0, 640.0), &data, |ui| {

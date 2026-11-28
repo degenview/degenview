@@ -7,15 +7,17 @@ pub mod card;
 pub mod csv;
 pub mod editor;
 pub mod format;
+pub mod gaps;
 pub mod history;
 pub mod ledger;
 pub mod statistics;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::model::DataSource;
+use gaps::UnpricedHistory;
 
 /// The currency a portfolio or transaction is denominated in.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -305,19 +307,6 @@ pub struct PortfolioLedgerSnapshot {
     /// Portfolios whose stored history leaves out an asset it could not price.
     #[serde(default)]
     pub unpriced_history: HashMap<u64, UnpricedHistory>,
-}
-
-/// A stretch of stored history that leaves out assets whose daily candles could not be fetched
-/// (a failed request, usually). It is rebuilt again from `from` at `retry_at`, until a rebuild
-/// prices every asset; see `history::rebuild_start`.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub struct UnpricedHistory {
-    /// The first day of the stretch, a local midnight.
-    pub from: i64,
-    /// Keys of the assets the stretch leaves out.
-    pub assets: BTreeSet<String>,
-    /// When to rebuild it again, epoch milliseconds.
-    pub retry_at: i64,
 }
 
 /// A market price for one asset, fetched live.
