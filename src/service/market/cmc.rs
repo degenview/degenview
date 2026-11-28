@@ -398,7 +398,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::CoinMarketCap,
     caching: Caching::Never,
     spans: Spans::Latest,
-    pace: None,
+    paced_hosts: &[],
 };
 
 impl Venue for CoinMarketCap {

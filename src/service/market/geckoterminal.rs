@@ -2,8 +2,9 @@ use super::candles::plan;
 use super::ports::cache::CacheStore;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
-use super::ports::http::{Http, Pace, Request};
+use super::ports::http::{Http, Request};
 use super::venue::candles::CandleRequest;
+use super::venue::info::VenueInfo;
 use crate::model::market::bucket::{self, FoldPlan};
 use crate::model::market::natives::{GECKOTERMINAL_HISTORY_DAYS, GECKOTERMINAL_PAGE};
 use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
@@ -25,14 +26,17 @@ fn failed(kind: ErrorKind) -> ProviderError {
 
 /// GeckoTerminal's candles of an on-chain DEX pool, which DEXScreener's markets are charted from.
 pub struct GeckoTerminal {
+    /// The venue the candles are charted for, which says GeckoTerminal keeps a schedule.
+    info: &'static VenueInfo,
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
     cache: Arc<dyn CacheStore>,
 }
 
 impl GeckoTerminal {
-    pub fn new(context: &MarketContext) -> Self {
+    pub fn new(info: &'static VenueInfo, context: &MarketContext) -> Self {
         Self {
+            info,
             http: context.http.clone(),
             clock: context.clock.clone(),
             cache: context.cache.clone(),
@@ -213,11 +217,8 @@ impl GeckoTerminal {
 
     /// A request on GeckoTerminal's schedule, asked once.
     fn get(&self, url: &str) -> Result<String, Error> {
-        self.http.get(
-            &Request::get(url)
-                .retry(Retry::Never)
-                .paced(Pace::GeckoTerminal),
-        )
+        self.http
+            .get(&self.info.paced(Request::get(url).retry(Retry::Never)))
     }
 }
 
@@ -422,6 +423,8 @@ fn pool_network(body: &str, key: &str) -> Result<String, ProviderError> {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
+    use crate::service::market::ports::http::Pace;
+    use crate::service::market::venue::Venue;
     use crate::service::market::venue::candles::CandleRequest;
 
     fn pool() -> crate::model::VenueSymbol {
@@ -432,7 +435,8 @@ mod tests {
     const POOL: &str = "0xAbC";
 
     fn venue(rig: &Rig) -> GeckoTerminal {
-        GeckoTerminal::new(&rig.context())
+        let info = crate::service::market::dexscreener::DexScreener::new(&rig.context()).info();
+        GeckoTerminal::new(info, &rig.context())
     }
 
     /// The answers that name a pool's chain and its tokens: PEPE traded for WETH, on Ethereum.

@@ -52,7 +52,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::Coinbase,
     caching: Caching::Always(Duration::ZERO),
     spans: Spans::Any,
-    pace: None,
+    paced_hosts: &[],
 };
 
 impl Venue for Coinbase {

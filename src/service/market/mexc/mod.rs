@@ -47,7 +47,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::Mexc,
     caching: Caching::WhenFolded,
     spans: Spans::Any,
-    pace: None,
+    paced_hosts: &[],
 };
 
 impl Venue for Mexc {

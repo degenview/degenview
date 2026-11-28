@@ -59,7 +59,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::Oanda,
     caching: Caching::Never,
     spans: Spans::Any,
-    pace: None,
+    paced_hosts: &[],
 };
 
 impl Venue for Oanda {

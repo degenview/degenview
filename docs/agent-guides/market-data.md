@@ -30,7 +30,8 @@
    venue never waits and never knows about a shutdown. The ports have their own `http::Error`, `http::Retry` and
    `cache::Cached`; import those, never the transport's. A request is
    `Request::get(url)` and, where the venue needs it, `.headers(..)`, `.retry(Retry::Never)`,
-   `.max_body_bytes(..)`, `.paced(Pace::..)` (a host's own schedule) or `.statuses(..)` (what its
+   `.max_body_bytes(..)`, `INFO.paced(request)` (the schedule its host keeps, which the venue's
+   `paced_hosts` name: the one statement the lane and the limiter both read) or `.statuses(..)` (what its
    HTTP statuses mean, below), sent through
    `http.fetch(venue, &request)`, which turns a failure into the venue's `ProviderError`. State a
    venue keeps (a catalog, a response cache) is a field, so each test has its own. A parser for a
@@ -78,7 +79,7 @@
    that answers in a venue's place (GeckoTerminal draws DEXScreener pools' candles) is named by
    `ProviderError::through`, so the message blames the one that failed.
 3. Implement `service::market::venue::Venue` for it: a `static INFO: VenueInfo` (its id, which of
-   its candle series the cache holds (`Caching`), and the `Pace` of its host if the host keeps a
+   its candle series the cache holds (`Caching`), its `spans`, and its `paced_hosts`, the hosts it asks that keep a
    schedule) and one accessor per capability it has. A capability it lacks stays `None`: nothing
    else lists it. Then add the venue to `service::market::venues::Venues` (its field and its arm of
    `venue`), which `service::for_source` answers from. What the app lists about its venues is read

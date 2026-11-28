@@ -10,7 +10,7 @@ use crate::model::exchange::{Exchange, Market};
 use crate::model::{DataSource, Listing, Timeframe};
 use crate::service::market::error::ErrorKind;
 use crate::service::market::ports::fakes::Rig;
-use crate::service::market::ports::http::Pace;
+use crate::service::market::ports::http::{Pace, Request};
 use crate::service::market::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate, Kalshi, Kraken,
@@ -208,7 +208,7 @@ fn gate_and_mexc_name_the_assets_they_list() {
 fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
     let paced: Vec<_> = venues()
         .all()
-        .filter_map(|venue| Some((venue.info().id, venue.info().pace?)))
+        .filter_map(|venue| Some((venue.info().id, venue.info().pace()?)))
         .collect();
     assert_eq!(
         paced,
@@ -218,6 +218,52 @@ fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
             (DexScreener, Pace::GeckoTerminal),
         ]
     );
+}
+
+#[test]
+fn a_request_waits_on_the_schedule_the_venue_says_its_host_keeps() {
+    let venues = venues();
+    let pace =
+        |source: DataSource, url: &str| venues.venue(source).info().paced(Request::get(url)).pace;
+    assert_eq!(
+        pace(Kraken, "https://api.kraken.com/0/public/OHLC?pair=XBTUSD"),
+        Some(Pace::Kraken)
+    );
+    assert_eq!(
+        pace(CoinGecko, "https://api.coingecko.com/api/v3/coins/markets"),
+        Some(Pace::CoinGecko)
+    );
+    // DEXScreener's own API keeps no schedule; the GeckoTerminal behind its candles does.
+    assert_eq!(
+        pace(
+            DexScreener,
+            "https://api.geckoterminal.com/api/v2/networks/eth/pools/0xabc/ohlcv/hour"
+        ),
+        Some(Pace::GeckoTerminal)
+    );
+    assert_eq!(
+        pace(
+            DexScreener,
+            "https://api.dexscreener.com/latest/dex/search?q=pepe"
+        ),
+        None
+    );
+    // A host of another venue is none of this venue's.
+    assert_eq!(pace(Kraken, "https://api.coingecko.com/api/v3/ping"), None);
+    assert_eq!(pace(Binance, "https://api.kraken.com/0/public/Time"), None);
+    for venue in venues.all() {
+        let paces: Vec<Pace> = venue
+            .info()
+            .paced_hosts
+            .iter()
+            .map(|paced| paced.pace)
+            .collect();
+        assert!(
+            paces.iter().all(|pace| *pace == paces[0]),
+            "{:?} has one lane to run on",
+            venue.info().id
+        );
+    }
 }
 
 #[test]

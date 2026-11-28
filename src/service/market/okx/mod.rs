@@ -49,7 +49,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::Okx,
     caching: Caching::Always(Duration::ZERO),
     spans: Spans::Any,
-    pace: None,
+    paced_hosts: &[],
 };
 
 impl Venue for Okx {

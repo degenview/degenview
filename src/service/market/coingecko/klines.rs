@@ -1,12 +1,12 @@
 //! CoinGecko candles: the price samples of `/market_chart`, folded into the candles asked for.
 
-use super::{BASE_URL, CoinGecko};
+use super::{BASE_URL, CoinGecko, INFO};
 use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use crate::model::market::samples;
 use crate::model::{DataSource, Kline, Timeframe};
 use crate::service::ProviderError;
+use crate::service::market::ports::http::Request;
 use crate::service::market::ports::http::Retry;
-use crate::service::market::ports::http::{Pace, Request};
 use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 use serde_json::Value;
 
@@ -24,9 +24,7 @@ impl CandleSource for CoinGecko {
         let url = format!("{BASE_URL}/coins/{coin_id}/market_chart?vs_currency=usd&days={days}");
         let body = self.http.fetch(
             DataSource::CoinGecko,
-            &Request::get(&url)
-                .retry(Retry::Never)
-                .paced(Pace::CoinGecko),
+            &INFO.paced(Request::get(&url).retry(Retry::Never)),
         )?;
         let prices = parse_prices(&body)?;
         Ok(newest_candles(
@@ -133,6 +131,7 @@ mod tests {
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
+    use crate::service::market::ports::http::Pace;
     use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {

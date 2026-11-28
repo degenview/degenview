@@ -1,12 +1,12 @@
 //! CoinGecko's prices for a watchlist. One `/coins/markets` call prices every coin id asked for,
 //! costing the host's schedule a single slot.
 
-use super::{BASE_URL, CoinGecko};
+use super::{BASE_URL, CoinGecko, INFO};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
-use crate::service::market::ports::http::{Pace, Request, Retry};
+use crate::service::market::ports::http::{Request, Retry};
 use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{from_change_percent, json, number};
 use serde_json::Value;
@@ -31,9 +31,7 @@ impl QuoteSource for CoinGecko {
         // The caller owns backoff: a refused round is not asked again.
         let body = self.http.fetch(
             DataSource::CoinGecko,
-            &Request::get(&url)
-                .retry(Retry::Never)
-                .paced(Pace::CoinGecko),
+            &INFO.paced(Request::get(&url).retry(Retry::Never)),
         )?;
         parse(&body, requests).map(Fetched::from_quotes)
     }
@@ -77,6 +75,7 @@ mod tests {
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::Error;
+    use crate::service::market::ports::http::Pace;
 
     #[test]
     fn derives_the_previous_price_from_the_percent_change() {
