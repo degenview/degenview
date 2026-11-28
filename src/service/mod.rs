@@ -27,11 +27,12 @@ pub mod webhook;
 pub(in crate::service) mod wiring;
 pub mod work_queue;
 
-pub use market::error::ProviderError;
+pub use market::error::{ErrorKind, ProviderError};
 pub use market::venue::candles::{CandleRequest, Span};
 
 use crate::model::exchange::{Exchange, Market};
 use crate::model::market::asset_name::AssetNames;
+use crate::model::market::cmc::LatestReading;
 use crate::model::market::oanda::OandaCredentials;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
 pub(crate) use market::candles::normalize;
@@ -242,7 +243,7 @@ pub fn cmc_test_connection() -> Result<(), ProviderError> {
 
 /// The last reading fetched for a CoinMarketCap "Latest" chart, if any. Cheap enough to ask at
 /// every frame: it reads what a fetch kept.
-pub fn cmc_latest_reading(symbol: &str) -> Option<market::cmc::LatestReading> {
+pub fn cmc_latest_reading(symbol: &str) -> Option<LatestReading> {
     wiring::venues().cmc.latest_reading(symbol)
 }
 

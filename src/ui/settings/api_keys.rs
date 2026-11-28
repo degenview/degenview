@@ -746,7 +746,7 @@ mod tests {
         form.start_test(None, || {
             Err(ProviderError::new(
                 crate::model::DataSource::CoinMarketCap,
-                crate::service::market::error::ErrorKind::Unauthorized,
+                crate::service::ErrorKind::Unauthorized,
             ))
         });
         wait_for_test(&mut form);

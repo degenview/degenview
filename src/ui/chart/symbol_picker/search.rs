@@ -462,7 +462,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::market::error::ErrorKind;
+    use crate::service::ErrorKind;
 
     #[test]
     fn the_scopes_cover_their_own_markets() {

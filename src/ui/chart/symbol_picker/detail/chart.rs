@@ -121,7 +121,7 @@ fn paint(ui: &Ui, rect: Rect, trend: Option<Trend>, quote: Option<&WatchlistQuot
 mod tests {
     use super::*;
     use crate::model::{DataSource, Kline, Timeframe};
-    use crate::service::market::error::ErrorKind;
+    use crate::service::ErrorKind;
     use crate::service::ProviderError;
     use crate::ui::render_tests::Screen;
     use eframe::egui::{pos2, vec2};

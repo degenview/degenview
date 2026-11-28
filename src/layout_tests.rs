@@ -795,10 +795,21 @@ fn module_of(file: &str) -> Vec<String> {
 /// What a layer may not name, as `(module under src/, path, what it does instead)`. Unlike
 /// [`FORBIDDEN_IMPORTS`] these are paths of any crate, and a path counts however it is written (a
 /// `use`, a group, an alias or in the code). The service layer draws nothing: a job that wants a
-/// frame calls the [`Notify`](crate::service::notify::Notify) it was given.
+/// frame calls the [`Notify`](crate::service::notify::Notify) it was given. The views know no
+/// venue: what they show of one comes through `service::`, a host or the model.
 const FORBIDDEN_PATHS: &[(&str, &[&str], &str)] = &[
     ("service", &["egui"], "call a Notify to ask for a frame"),
     ("service", &["eframe"], "call a Notify to ask for a frame"),
+    (
+        "ui",
+        &["crate", "service", "market"],
+        "ask a `service::` function or a host; the venues are the services' to know",
+    ),
+    (
+        "pine_studio",
+        &["crate", "service", "market"],
+        "ask a `service::` function; the venues are the services' to know",
+    ),
 ];
 
 /// Uses of [`FORBIDDEN_PATHS`] that remain, as `(file under src/, path named)`. These hand egui
@@ -818,6 +829,45 @@ const KNOWN_FORBIDDEN_PATHS: &[(&str, &str)] = &[
     ("service/snapshot/upload.rs", "eframe"),
 ];
 
+/// Whether `source` names `forbidden` or anything below it, however it is written.
+fn names_path(source: &str, module: &[String], forbidden: &[&str]) -> bool {
+    survey(source, module)
+        .named
+        .iter()
+        .any(|path| reaches(path, forbidden))
+}
+
+/// Whether a resolved `path` names `target` or something below it. A glob reaches whatever its
+/// head is a prefix of (`use crate::service::*;` reaches `crate::service::market`).
+fn reaches(path: &[String], target: &[&str]) -> bool {
+    let glob = path.last().is_some_and(|last| last == "*");
+    let head = if glob { &path[..path.len() - 1] } else { path };
+    let shared = head.len().min(target.len());
+    let below_the_glob = glob && head.len() < target.len();
+    let inside = head.len() >= target.len();
+    (below_the_glob || inside) && head[..shared] == target[..shared]
+}
+
+#[test]
+fn a_forbidden_path_is_found_however_it_is_written() {
+    let market = ["crate", "service", "market"];
+    let names = |source: &str| names_path(source, &module_of("ui/chart/mod.rs"), &market);
+    assert!(names("use crate::service::market::cmc::LatestReading;"));
+    assert!(names("use crate::service::{ProviderError, market::error};"));
+    assert!(names(
+        "use crate::service as s;\nfn f() { s::market::fx(); }"
+    ));
+    assert!(names("fn f() { crate::service::market::fx(); }"));
+    assert!(names("use crate::service::*;\nfn f() { market::fx(); }"));
+    assert!(!names("#[cfg(test)]\nuse crate::service::market::fx;"));
+    assert!(!names("use crate::service::{ProviderError, fetch_klines};"));
+    assert!(!names("use crate::model::market::cmc;"));
+    // A bound that captures a lifetime is no import.
+    assert!(!names(
+        "fn f<'a>() -> impl Iterator<Item = u8> + use<'a> { x() }"
+    ));
+}
+
 #[test]
 fn layers_name_only_what_they_may() {
     let mut offenders = Vec::new();
@@ -825,12 +875,7 @@ fn layers_name_only_what_they_may() {
     for (module, forbidden, instead) in FORBIDDEN_PATHS {
         let named = forbidden.join("::");
         for (file, text) in module_sources(module) {
-            let code = production_code(&text);
-            let breaks = named_paths(&code, &module_of(&file)).iter().any(|path| {
-                path.len() >= forbidden.len()
-                    && path.iter().zip(forbidden.iter()).all(|(a, b)| a == b)
-            });
-            if !breaks {
+            if !names_path(&text, &module_of(&file), forbidden) {
                 continue;
             }
             if KNOWN_FORBIDDEN_PATHS.contains(&(file.as_str(), named.as_str())) {
@@ -909,13 +954,8 @@ const ENGINES_ABOVE_THE_VENUES: &[&[&str]] = &[
 fn engines_named(source: &str, module: &[String]) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     for path in survey(source, module).named {
-        let glob = path.last().is_some_and(|last| last == "*");
-        let head: &[String] = if glob { &path[..path.len() - 1] } else { &path };
         for engine in ENGINES_ABOVE_THE_VENUES {
-            let shared = head.len().min(engine.len());
-            let below_the_glob = glob && head.len() < engine.len();
-            let inside = head.len() >= engine.len();
-            if (below_the_glob || inside) && head[..shared] == engine[..shared] {
+            if reaches(&path, engine) {
                 found.insert(engine.join("::"));
             }
         }

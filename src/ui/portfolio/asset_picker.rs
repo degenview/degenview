@@ -625,7 +625,7 @@ impl AssetPickerState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::market::error::ErrorKind;
+    use crate::service::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
 
