@@ -258,10 +258,10 @@ pub fn listed_asset_names() -> std::sync::Arc<discovery::names::Listed> {
 
 /// The month every watchlist sidebar draws. One for the app, so tabs and windows showing the same
 /// markets share their reads.
-pub fn month_trends() -> &'static market::trend::TrendLoader {
-    static MONTH: std::sync::LazyLock<market::trend::TrendLoader> =
+pub fn month_trends() -> &'static discovery::trend::TrendLoader {
+    static MONTH: std::sync::LazyLock<discovery::trend::TrendLoader> =
         std::sync::LazyLock::new(|| {
-            market::trend::TrendLoader::new(market::trend::MONTH_DAYS, fetch_klines)
+            discovery::trend::TrendLoader::new(discovery::trend::MONTH_DAYS, fetch_klines)
         });
     &MONTH
 }

@@ -16,7 +16,7 @@ use crate::model::market::well_known;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::{self, Listed};
 use crate::service::discovery::rank::{self, is_dollar_quote};
-use crate::service::market::trend::Fetch;
+use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
 use crate::service::{self, ProviderError, SearchResult};
 use eframe::egui;
