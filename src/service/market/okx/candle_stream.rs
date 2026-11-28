@@ -1,8 +1,8 @@
 //! OKX's `candle<bar>` channels, on the `business` endpoint (the `public` one refuses them). A
 //! single subscribe message names every market; the socket is kept alive with the text `"ping"`.
 
+use super::{Okx, bar, instrument_id, parse_row};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
-use crate::service::market::okx::{Okx, bar, instrument_id, parse_row};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};

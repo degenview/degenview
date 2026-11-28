@@ -3,7 +3,6 @@
 
 mod gateio;
 mod kraken;
-mod okx;
 
 use crate::service::market::venue::streams::{QuoteStream, StreamTick};
 use std::sync::Arc;

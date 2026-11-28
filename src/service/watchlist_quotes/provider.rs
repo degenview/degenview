@@ -12,10 +12,10 @@ use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{
     CONSECUTIVE_FAILURES, DOLLAR_QUOTES, from_change_percent, json, number, symbols_of,
 };
-use crate::service::market::{alpaca, gateio, kraken, mexc, oanda, okx};
+use crate::service::market::{alpaca, gateio, kraken, mexc, oanda};
 use crate::service::market::{
     alpaca::Alpaca, coingecko::CoinGecko, dexscreener::DexScreener, gateio::Gate, kalshi::Kalshi,
-    kraken::Kraken, mexc::Mexc, okx::Okx, polymarket::Polymarket,
+    kraken::Kraken, mexc::Mexc, polymarket::Polymarket,
 };
 use crate::service::{ProviderError, for_source};
 use serde_json::Value;
@@ -39,7 +39,6 @@ pub trait QuoteProvider: Send + Sync {
 /// The prices the app's venues give.
 pub struct LiveProvider;
 
-const OKX_URL: &str = "https://www.okx.com/api/v5";
 const KRAKEN_URL: &str = crate::service::market::kraken::BASE_URL;
 const GATE_URL: &str = crate::service::market::gateio::BASE_URL;
 const MEXC_URL: &str = crate::service::market::mexc::BASE_URL;
@@ -77,17 +76,6 @@ const DEFAULT_BATCH: usize = 100;
 const DEX_BATCH: usize = 30;
 
 // The venues' quote capability, delegating to the adapters below.
-
-impl QuoteSource for Okx {
-    fn batch_size(&self, _: Market) -> usize {
-        // One call answers every spot market, so a round is one request however many rows.
-        2_000
-    }
-
-    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-        okx(requests).map(Outcome::from_quotes)
-    }
-}
 
 impl QuoteSource for Kraken {
     fn batch_size(&self, _: Market) -> usize {
@@ -261,15 +249,6 @@ fn kraken(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, Pro
         &[],
     )?;
     parse_kraken(&body, requests)
-}
-
-fn okx(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let body = get(
-        DataSource::Okx,
-        &format!("{OKX_URL}/market/tickers?instType=SPOT"),
-        &[],
-    )?;
-    parse_okx(&body, requests)
 }
 
 fn coingecko(requests: &[QuoteRequest]) -> Result<HashMap<String, SourceQuote>, ProviderError> {
@@ -747,47 +726,6 @@ pub fn parse_kraken(
     Ok(quotes)
 }
 
-/// One OKX spot ticker (`/market/tickers` and the `tickers` channel carry the same fields): the
-/// market's id and its price, with the change measured against the rolling 24h open.
-pub fn okx_ticker(ticker: &Value) -> Option<(String, SourceQuote)> {
-    let id = ticker.get("instId")?.as_str()?.to_uppercase();
-    let price = number(ticker.get("last")).filter(|price| *price > 0.0)?;
-    let mut quote = SourceQuote {
-        price,
-        previous_day_price: number(ticker.get("open24h")).filter(|open| *open > 0.0),
-        timestamp_ms: number(ticker.get("ts")).map(|ms| ms as i64),
-        ..SourceQuote::default()
-    };
-    // Turnover is only a dollar figure on a dollar-quoted pair; otherwise report units traded.
-    let dollar_quoted = DOLLAR_QUOTES.iter().any(|quote| id.ends_with(quote));
-    if let (true, Some(turnover)) = (dollar_quoted, number(ticker.get("volCcy24h"))) {
-        quote.volume_24h = Some(turnover);
-        quote.volume_kind = Some(VolumeKind::QuoteCurrency);
-    } else if let Some(units) = number(ticker.get("vol24h")) {
-        quote.volume_24h = Some(units);
-        quote.volume_kind = Some(VolumeKind::Base);
-    }
-    Some((id, quote))
-}
-
-/// `/market/tickers?instType=SPOT`: every spot market in one answer; the requested ones are kept.
-pub fn parse_okx(
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let tickers: HashMap<String, SourceQuote> = okx::data_rows(body, Asked::List)?
-        .iter()
-        .filter_map(okx_ticker)
-        .collect();
-    Ok(requests
-        .iter()
-        .filter_map(|request| {
-            let quote = tickers.get(&request.symbol.to_uppercase())?;
-            Some((request.symbol.clone(), *quote))
-        })
-        .collect())
-}
-
 pub fn parse_coingecko_markets(
     body: &str,
     requests: &[QuoteRequest],
@@ -1005,51 +943,6 @@ mod tests {
     }
 
     #[test]
-    fn okx_answers_every_spot_market_and_the_requested_ones_are_kept() {
-        let body = r#"{"code":"0","data":[
-            {"instId":"BTC-USDT","last":"64370.7","open24h":"64561.6","vol24h":"10021.2","volCcy24h":"648492231.3","ts":"1794904542764"},
-            {"instId":"ETH-BTC","last":"0.05","open24h":"0.049","vol24h":"2000","volCcy24h":"100","ts":"1794904542765"},
-            {"instId":"DEAD-USDT","last":"0","open24h":"1","vol24h":"1","volCcy24h":"1","ts":"1"},
-            {"instId":"SOL-USDT","last":"150","open24h":"","vol24h":"5","volCcy24h":"750","ts":"1794904542766"}
-        ]}"#;
-        let quotes = parse_okx(
-            body,
-            &[
-                request("BTC-USDT"),
-                request("ETH-BTC"),
-                request("DEAD-USDT"),
-                request("MISSING-USDT"),
-            ],
-        )
-        .unwrap();
-        assert_eq!(
-            quotes.len(),
-            2,
-            "unrequested, unlisted and priceless are left out"
-        );
-        let btc = &quotes["BTC-USDT"];
-        assert_eq!(btc.price, 64_370.7);
-        assert_eq!(btc.previous_day_price, Some(64_561.6));
-        assert_eq!(btc.timestamp_ms, Some(1_794_904_542_764));
-        assert_eq!(
-            (btc.volume_24h, btc.volume_kind),
-            (Some(648_492_231.3), Some(VolumeKind::QuoteCurrency))
-        );
-        // A pair quoted in BTC reports the units traded, not a dollar figure.
-        let eth = &quotes["ETH-BTC"];
-        assert_eq!(
-            (eth.volume_24h, eth.volume_kind),
-            (Some(2_000.0), Some(VolumeKind::Base))
-        );
-        // An empty open is no reference.
-        let (_, sol) = okx_ticker(
-            &serde_json::json!({"instId":"SOL-USDT","last":"150","open24h":"","vol24h":"5","volCcy24h":"750"}),
-        )
-        .unwrap();
-        assert_eq!(sol.previous_day_price, None);
-    }
-
-    #[test]
     fn mexc_answers_every_spot_market_with_the_price_24_hours_ago() {
         let body = r#"[
             {"symbol":"BTCUSDT","lastPrice":"64990.71","openPrice":"64185.22","volume":"5486.66","quoteVolume":"354947733.48"},
@@ -1206,41 +1099,6 @@ mod tests {
         );
         assert!(parse_kraken("not json", &[]).is_err());
         assert!(parse_kraken(r#"{"error":[]}"#, &[]).is_err());
-    }
-
-    #[test]
-    fn okx_reports_its_own_error_and_odd_answers() {
-        let failure = parse_okx(
-            r#"{"code":"50011","msg":"Too many requests","data":[]}"#,
-            &[],
-        );
-        assert_eq!(
-            failure.unwrap_err(),
-            ProviderError::new(DataSource::Okx, ErrorKind::RateLimited)
-        );
-        let refused = parse_okx(r#"{"code":"50013","msg":"System is busy","data":[]}"#, &[]);
-        assert_eq!(
-            refused.unwrap_err(),
-            ProviderError::refused(DataSource::Okx, "System is busy")
-        );
-        // A refusal that gives no reason has none to word.
-        let silent = parse_okx(r#"{"code":"50013","msg":"","data":[]}"#, &[]);
-        assert_eq!(
-            silent.unwrap_err(),
-            ProviderError::new(DataSource::Okx, ErrorKind::Refused(None))
-        );
-        // "Instrument does not exist" is about an instrument the request named, and the ticker
-        // list names none: here it is the venue's refusal, which backs the source off.
-        let unknown = parse_okx(
-            r#"{"code":"51001","msg":"Instrument ID does not exist","data":[]}"#,
-            &[],
-        );
-        assert_eq!(
-            unknown.unwrap_err(),
-            ProviderError::refused(DataSource::Okx, "Instrument ID does not exist")
-        );
-        assert!(parse_okx("not json", &[]).is_err());
-        assert!(parse_okx(r#"{"code":"0"}"#, &[]).is_err());
     }
 
     #[test]

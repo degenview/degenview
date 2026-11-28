@@ -2,11 +2,11 @@
 //! of every market asked for. A single subscribe message names them all; the socket is kept alive
 //! with the text `"ping"`.
 
+use super::Okx;
+use super::quotes::ticker;
 use crate::model::DataSource;
-use crate::service::market::okx::Okx;
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
-use crate::service::watchlist_quotes::provider::okx_ticker;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -36,7 +36,7 @@ fn session(products: &[String]) -> Session {
 /// "open24h":"…","vol24h":"…","volCcy24h":"…","ts":"…"}]}`.
 fn parse_tick(text: &str) -> Option<StreamTick> {
     let value: Value = serde_json::from_str(text).ok()?;
-    let (product_id, quote) = okx_ticker(value.get("data")?.as_array()?.first()?)?;
+    let (product_id, quote) = ticker(value.get("data")?.as_array()?.first()?)?;
     Some(StreamTick {
         source: DataSource::Okx,
         product_id,

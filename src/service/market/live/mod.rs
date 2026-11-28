@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 mod gateio;
 mod kraken;
 mod mexc;
-mod okx;
 
 /// The most bars the inbox keeps. A feed nobody reads for days (a background tab, a hidden
 /// window) still sees one new bar per symbol per interval, so this is only a backstop.

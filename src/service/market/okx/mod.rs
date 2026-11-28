@@ -5,6 +5,10 @@
 //! paged back with `/market/history-candles` and an `after` cursor. Failures arrive as HTTP 200
 //! with a `code` other than `"0"`.
 
+mod candle_stream;
+mod quote_stream;
+mod quotes;
+
 use super::catalog::Catalog;
 use super::catalog::search::{self, ListedMarket};
 use super::kline_endpoint::{self, KlineEndpoint};
