@@ -3,7 +3,7 @@
 //! skips.
 
 use super::{Bybit, KEEPALIVE};
-use crate::model::exchange::{Market, Venue};
+use crate::model::exchange::{ExchangeMarket, Market};
 use crate::model::taker_flow::{Taker, Trade};
 use crate::service::market::venue::flows::{TakerFlowStream, TradeParser};
 use crate::service::net::ws::Session;
@@ -33,7 +33,7 @@ fn session(market: Market, asset: &str) -> Session {
 
 /// `{"topic":"publicTrade.BTCUSDT","type":"snapshot","ts":…,"data":[{"T":…,"s":"BTCUSDT",
 /// "S":"Buy","v":"0.001","p":"16578.50",…}]}`. `S` is the side of the taker.
-fn parse(venue: Venue, text: &str) -> Vec<Trade> {
+fn parse(venue: ExchangeMarket, text: &str) -> Vec<Trade> {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
         return Vec::new();
     };
@@ -53,7 +53,7 @@ fn parse(venue: Venue, text: &str) -> Vec<Trade> {
         .collect()
 }
 
-fn parse_row(venue: Venue, row: &Value) -> Option<Trade> {
+fn parse_row(venue: ExchangeMarket, row: &Value) -> Option<Trade> {
     let number = |key: &str| row.get(key)?.as_str()?.parse::<f64>().ok();
     let taker = match row.get("S")?.as_str()? {
         "Buy" => Taker::Buy,
@@ -82,8 +82,8 @@ mod tests {
 
     const PUSH: &str = r#"{"topic":"publicTrade.BTCUSDT","type":"snapshot","ts":1672304486868,"data":[{"T":1672304486865,"s":"BTCUSDT","S":"Buy","v":"0.001","p":"16578.50","L":"PlusTick","i":"x","BT":false},{"T":1672304486866,"s":"BTCUSDT","S":"Sell","v":"0.5","p":"16578.00","i":"y","BT":false}]}"#;
 
-    fn venue() -> Venue {
-        Venue::ALL[2]
+    fn venue() -> ExchangeMarket {
+        ExchangeMarket::ALL[2]
     }
 
     #[test]

@@ -17,7 +17,7 @@ pub use state::BookViewState;
 use super::{MARGIN, footnote, footnote_height, usd};
 use crate::i18n::tr;
 use crate::model::depth::{DepthSnapshot, Link};
-use crate::model::exchange::Venue;
+use crate::model::exchange::ExchangeMarket;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::kit::time_text::clock_time_seconds;
@@ -31,7 +31,7 @@ const MIN_PART: f32 = 120.0;
 /// The market the panel follows, and what its exchange has said of it.
 #[derive(Clone, Copy)]
 pub struct BookFeed<'a> {
-    pub venue: Venue,
+    pub venue: ExchangeMarket,
     pub symbol: &'a str,
     pub snapshot: &'a DepthSnapshot,
 }

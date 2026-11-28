@@ -52,12 +52,12 @@ pub enum Market {
 
 /// One market of an asset on one exchange.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct Venue {
+pub struct ExchangeMarket {
     pub exchange: Exchange,
     pub market: Market,
 }
 
-impl Venue {
+impl ExchangeMarket {
     /// Every venue, in the order a panel lists them.
     pub const ALL: [Self; 4] = [
         Self::new(Exchange::Binance, Market::Spot),

@@ -3,7 +3,7 @@ use crate::model::depth::{
     BookEvent, Delta, DepthRecord, DepthSnapshot, DiffStream, Event, Levels, Price,
     Snapshot as BookSnapshot, Trade as DepthTrade, View,
 };
-use crate::model::exchange::{Exchange, Venue};
+use crate::model::exchange::{Exchange, ExchangeMarket};
 use crate::model::liquidation::Tape;
 use crate::model::taker_flow::{Flow, Taker, Trade};
 use crate::ui::render_tests::Screen;
@@ -68,11 +68,11 @@ fn longs_read_red_and_shorts_green() {
 /// Half an hour of trades on every venue, the buyers ahead early and the sellers late.
 fn busy_flow() -> taker_flow::Snapshot {
     let mut flow = Flow::default();
-    for venue in Venue::ALL {
+    for venue in ExchangeMarket::ALL {
         flow.link(venue, true, NOW - 3_600_000);
     }
     for second in 0..1_800_i64 {
-        for (index, venue) in Venue::ALL.iter().enumerate() {
+        for (index, venue) in ExchangeMarket::ALL.iter().enumerate() {
             let leaning_up = second > 900;
             let taker = if (second + index as i64) % 5 < if leaning_up { 3 } else { 2 } {
                 Taker::Buy
@@ -97,17 +97,17 @@ fn busy_flow() -> taker_flow::Snapshot {
 /// connected, and an outage left a hole in the bars.
 fn partial_flow() -> taker_flow::Snapshot {
     let mut flow = Flow::default();
-    flow.link(Venue::ALL[0], true, NOW - 5 * 60_000);
-    flow.link(Venue::ALL[0], false, NOW - 3 * 60_000);
-    flow.link(Venue::ALL[0], true, NOW - 2 * 60_000);
-    flow.link(Venue::ALL[1], true, NOW - 20_000);
+    flow.link(ExchangeMarket::ALL[0], true, NOW - 5 * 60_000);
+    flow.link(ExchangeMarket::ALL[0], false, NOW - 3 * 60_000);
+    flow.link(ExchangeMarket::ALL[0], true, NOW - 2 * 60_000);
+    flow.link(ExchangeMarket::ALL[1], true, NOW - 20_000);
     for (index, age) in [(0, 150_000), (0, 30_000), (1, 5_000)]
         .into_iter()
         .enumerate()
     {
         flow.push(
             Trade {
-                venue: Venue::ALL[age.0],
+                venue: ExchangeMarket::ALL[age.0],
                 notional: 80_000.0 + 40_000.0 * index as f64,
                 taker: if index == 1 { Taker::Buy } else { Taker::Sell },
                 time_ms: NOW - age.1,
@@ -220,7 +220,7 @@ pub(in crate::ui::market_flow) fn waiting_depth(link: crate::model::depth::Link)
 
 pub(in crate::ui::market_flow) fn feed(snapshot: &DepthSnapshot) -> BookFeed<'_> {
     BookFeed {
-        venue: Venue {
+        venue: ExchangeMarket {
             exchange: Exchange::Binance,
             market: crate::model::exchange::Market::Spot,
         },
@@ -421,14 +421,14 @@ fn every_word_of_the_panel_is_translated_and_fits_in_the_pseudo_locale() {
 #[test]
 fn the_labels_of_the_panel_follow_the_language() {
     use crate::i18n::{Locale, with_locale};
-    use crate::model::exchange::Venue;
+    use crate::model::exchange::ExchangeMarket;
     assert_eq!(side_name(Side::Long), "Long");
     assert_eq!(MinSize::HundredThousand.label(), "$100K and up");
-    assert_eq!(Venue::ALL[1].label(), "Binance perp");
+    assert_eq!(ExchangeMarket::ALL[1].label(), "Binance perp");
     with_locale(Locale::PSEUDO, || {
         assert_ne!(side_name(Side::Short), "Short");
         assert_ne!(MinSize::Any.label(), "Any size");
-        assert_ne!(Venue::ALL[2].label(), "Bybit spot");
+        assert_ne!(ExchangeMarket::ALL[2].label(), "Bybit spot");
     });
 }
 

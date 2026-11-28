@@ -3,7 +3,7 @@
 //! flow needs.
 
 use super::Binance;
-use crate::model::exchange::{Market, Venue};
+use crate::model::exchange::{ExchangeMarket, Market};
 use crate::model::taker_flow::{Taker, Trade};
 use crate::service::market::venue::flows::{TakerFlowStream, TradeParser};
 use crate::service::net::ws::{Keepalive, Session};
@@ -38,11 +38,11 @@ pub(super) fn trade_socket(market: Market, pair: &str) -> Session {
 
 /// `{"e":"aggTrade","s":"BTCUSDT","p":"16578.5","q":"0.001","T":1672515782136,"m":true,…}`. `m` is
 /// whether the buyer was the market maker: then the taker sold.
-fn parse(venue: Venue, text: &str) -> Vec<Trade> {
+fn parse(venue: ExchangeMarket, text: &str) -> Vec<Trade> {
     parse_trade(venue, text).into_iter().collect()
 }
 
-fn parse_trade(venue: Venue, text: &str) -> Option<Trade> {
+fn parse_trade(venue: ExchangeMarket, text: &str) -> Option<Trade> {
     let value: Value = serde_json::from_str(text).ok()?;
     if value.get("e")?.as_str()? != "aggTrade" {
         return None;
@@ -75,8 +75,8 @@ mod tests {
 
     const TRADE: &str = r#"{"e":"aggTrade","E":1672515782136,"s":"BTCUSDT","a":12345,"p":"20000.5","q":"0.25","f":100,"l":105,"T":1672515782130,"m":false}"#;
 
-    fn venue() -> Venue {
-        Venue::ALL[0]
+    fn venue() -> ExchangeMarket {
+        ExchangeMarket::ALL[0]
     }
 
     #[test]

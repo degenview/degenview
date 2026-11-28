@@ -17,7 +17,7 @@ numbers undercount a busy moment (below).
 
 | Piece | File |
 | --- | --- |
-| `Exchange`, `Market` and `Venue`: which exchange and market a feed is about, shared by all three modes | `model/exchange/mod.rs` |
+| `Exchange`, `Market` and `ExchangeMarket`: which exchange and market a feed is about, shared by all three modes | `model/exchange/mod.rs` |
 | `Liquidation`, `Side`, `MinSize`, the rolling `Tape` and its `Snapshot` (totals, rows) | `model/liquidation/mod.rs` (pure; tests in `tests.rs`) |
 | The sockets | `service/market/<exchange>/liquidations.rs` (session and parser; `Venue::liquidations`) |
 | The lease and the feed | `service/liquidation/mod.rs` (`LiquidationFeed`), on `service/stream` |
@@ -119,7 +119,7 @@ To add an exchange (OKX, say), for the order book:
   `service/depth` depends on them, never the other way round.
 - The `DataSource` that charts use for it, in `market_of` (`model/depth/market.rs`).
 
-The new variant says which `DataSource` it is (`Exchange::source`, `Exchange::of`), and `Venue::ALL`
+The new variant says which `DataSource` it is (`Exchange::source`, `Exchange::of`), and `ExchangeMarket::ALL`
 (which sizes the taker flow table) lists every market of it. Taker flow and liquidations are found
 through the exchange's venue (`Venue::taker_flow`, `Venue::liquidations`): `taker_flow.rs` and
 `liquidations.rs` in the exchange's directory under `service/market/`, implementing `TakerFlowStream`
