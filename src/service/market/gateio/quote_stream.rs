@@ -3,11 +3,11 @@
 //! is refused whole, so each market is its own request. The socket is kept alive with protocol
 //! pings, which the server answers.
 
+use super::Gate;
+use super::quotes::ticker;
 use crate::model::DataSource;
-use crate::service::market::gateio::Gate;
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
-use crate::service::watchlist_quotes::provider::gateio_ticker;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -42,7 +42,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
     {
         return None;
     }
-    let (product_id, mut quote) = gateio_ticker(value.get("result")?)?;
+    let (product_id, mut quote) = ticker(value.get("result")?)?;
     quote.timestamp_ms = value.get("time_ms").and_then(Value::as_i64);
     Some(StreamTick {
         source: DataSource::Gate,

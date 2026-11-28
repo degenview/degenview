@@ -1,8 +1,6 @@
 //! One shared ticker socket per streamed source, for every market a visible watchlist shows of
 //! it. The ticker carries the last trade plus the 24h open and volume, which is all a row needs.
 
-mod gateio;
-
 use crate::service::market::venue::streams::{QuoteStream, StreamTick};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

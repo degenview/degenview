@@ -4,6 +4,10 @@
 //! high, low, open, base volume, window closed]`, all strings, and pages back with a `to` cursor
 //! (inclusive, in seconds). Failures are HTTP 4xx with a JSON label; some regions get 403.
 
+mod candle_stream;
+mod quote_stream;
+mod quotes;
+
 use super::catalog::Catalog;
 use super::catalog::search::{self, ListedMarket};
 use super::kline_endpoint::{self, KlineEndpoint};
