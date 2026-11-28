@@ -2,9 +2,9 @@
 //! nothing is sent. An aggregated trade is the fills of one taker order at one price, which is what
 //! flow needs.
 
+use super::Binance;
 use crate::model::exchange::{Market, Venue};
 use crate::model::taker_flow::{Taker, Trade};
-use crate::service::market::binance::Binance;
 use crate::service::market::venue::flows::{TakerFlowStream, TradeParser};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::Value;
@@ -19,7 +19,7 @@ fn session(market: Market, asset: &str) -> Session {
 }
 
 /// The trades of `pair`, written as a stream names it: lower case.
-pub(in crate::service) fn trade_socket(market: Market, pair: &str) -> Session {
+pub(super) fn trade_socket(market: Market, pair: &str) -> Session {
     let stream = format!("{pair}@aggTrade");
     let (host, path) = match market {
         Market::Spot => (SPOT_HOST, format!("/ws/{stream}")),

@@ -1,11 +1,10 @@
 //! Binance's combined kline stream: the symbols and interval are in the URL, nothing is sent.
 //! Spot and perpetuals are separate sockets of the same shape.
 
+use super::{Binance, endpoints};
 use crate::model::exchange::Market;
 use crate::model::market::binance::{join_market, split_market};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
-use crate::service::market::binance::Binance;
-use crate::service::market::binance::endpoints;
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::url::encode_component;
 use crate::service::net::ws::{Keepalive, Session};

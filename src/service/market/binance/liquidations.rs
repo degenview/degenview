@@ -4,9 +4,9 @@
 //! sizes are contracts worth a fixed dollar amount, not coins: they are left out, so every figure is
 //! a USDⓈ-M one.
 
+use super::Binance;
 use crate::model::exchange::Exchange;
 use crate::model::liquidation::{Liquidation, Side};
-use crate::service::market::binance::Binance;
 use crate::service::market::venue::flows::{LiquidationParser, LiquidationStream};
 use crate::service::net::ws::{Keepalive, Session};
 use serde_json::Value;

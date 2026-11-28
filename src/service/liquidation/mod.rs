@@ -3,8 +3,6 @@
 //! One thread per exchange (`service::stream`) reconnects with backoff, on a lease the viewer
 //! renews each frame it draws.
 
-mod binance;
-
 use crate::clock::now_ms;
 use crate::lock::lock;
 use crate::model::liquidation::{Liquidation, Tape};

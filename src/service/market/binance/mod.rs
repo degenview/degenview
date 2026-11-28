@@ -1,5 +1,8 @@
 //! Binance's REST market data, spot and USDⓈ-M perpetuals alike: a symbol says which
 //! (`model::market::binance`) and [`endpoints`] where that market is served.
+//!
+//! Its other capabilities are beside it: `quotes` (the 24-hour ticker), `candle_stream` (the
+//! combined kline socket), `depth`, `liquidations` and `taker_flow`.
 
 use super::candles::plan;
 use super::catalog::Catalog;
@@ -25,8 +28,13 @@ use catalog::Pair;
 use serde_json::Value;
 use std::sync::Arc;
 
+mod candle_stream;
 mod catalog;
+mod depth;
 mod endpoints;
+mod liquidations;
+pub(in crate::service) mod quotes;
+mod taker_flow;
 
 pub(in crate::service) use endpoints::{Endpoints, endpoints};
 

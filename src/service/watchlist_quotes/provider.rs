@@ -4,17 +4,15 @@
 
 use crate::lock::lock;
 use crate::model::exchange::Market;
-use crate::model::market::binance::split_market;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
 use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::market::error::{Asked, ErrorKind, Scope, Statuses};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest, QuoteSource};
-use crate::service::market::{alpaca, binance, coinbase, gateio, kraken, mexc, oanda, okx};
+use crate::service::market::{alpaca, coinbase, gateio, kraken, mexc, oanda, okx};
 use crate::service::market::{
-    alpaca::Alpaca, binance::Binance, coinbase::Coinbase, coingecko::CoinGecko,
-    dexscreener::DexScreener, gateio::Gate, kalshi::Kalshi, kraken::Kraken, mexc::Mexc, okx::Okx,
-    polymarket::Polymarket,
+    alpaca::Alpaca, coinbase::Coinbase, coingecko::CoinGecko, dexscreener::DexScreener,
+    gateio::Gate, kalshi::Kalshi, kraken::Kraken, mexc::Mexc, okx::Okx, polymarket::Polymarket,
 };
 use crate::service::net::url::encode_component;
 use crate::service::{ProviderError, for_source};
@@ -78,23 +76,6 @@ const DEFAULT_BATCH: usize = 100;
 const DEX_BATCH: usize = 30;
 
 // The venues' quote capability, delegating to the adapters below.
-
-impl QuoteSource for Binance {
-    fn batch_size(&self, market: Market) -> usize {
-        // Without a batch size one call answers every market of the listing.
-        binance::endpoints(market)
-            .ticker_batch
-            .unwrap_or(usize::MAX)
-    }
-
-    fn fetch_quotes(
-        &self,
-        market: Market,
-        requests: &[QuoteRequest],
-    ) -> Result<Outcome, ProviderError> {
-        binance_quotes(market, requests)
-    }
-}
 
 impl QuoteSource for Coinbase {
     fn batch_size(&self, _: Market) -> usize {
@@ -239,50 +220,12 @@ fn get_with(
         .map_err(|error| ProviderError::http_with(venue, statuses, error.into()))
 }
 
-/// The 24-hour ticker URL of `market` for `requests`. Spot takes a list: `symbols` is a JSON
-/// array, so its brackets and quotes are percent-encoded: sent raw they are not valid in a URL,
-/// the HTTP client refuses the request, and every Binance quote in every watchlist stays empty.
-/// The futures API ignores a list: one market is asked for by name, more as the whole exchange.
-pub fn binance_url(market: Market, requests: &[QuoteRequest]) -> String {
-    let endpoints = binance::endpoints(market);
-    if endpoints.ticker_batch.is_none() {
-        return match requests {
-            [one] => format!(
-                "{}?symbol={}",
-                endpoints.ticker_url,
-                encode_component(&binance_pair(&one.symbol))
-            ),
-            _ => endpoints.ticker_url.to_owned(),
-        };
-    }
-    let list = requests
-        .iter()
-        .map(|request| {
-            let pair = binance_pair(&request.symbol);
-            format!("%22{}%22", encode_component(&pair))
-        })
-        .collect::<Vec<_>>()
-        .join("%2C");
-    format!("{}?symbols=%5B{list}%5D&type=MINI", endpoints.ticker_url)
-}
-
-/// The pair a symbol of the app names, as Binance's answers write it.
-fn binance_pair(symbol: &str) -> String {
-    split_market(&symbol.to_uppercase()).0.to_owned()
-}
-
 /// What the statuses of `listing`'s quote request mean. They mean what the endpoint makes of them:
 /// a 400 or 404 from a request that names the markets it asks for says one of them is unknown (the
 /// engine then looks for it), from one that names none (a whole ticker list) it says nothing about
 /// any, and backs the source off.
 pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Statuses {
     match listing.source {
-        // Spot names its markets; the futures API only does for one.
-        DataSource::Binance
-            if binance::endpoints(listing.market).ticker_batch.is_some() || requests.len() == 1 =>
-        {
-            binance::MARKET_STATUSES
-        }
         DataSource::Coinbase => coinbase::PRODUCT_STATUSES,
         DataSource::Alpaca => alpaca::MARKET_STATUSES,
         DataSource::Oanda => oanda::MARKET_STATUSES,
@@ -290,66 +233,6 @@ pub(super) fn quote_statuses(listing: Listing, requests: &[QuoteRequest]) -> Sta
         DataSource::Mexc => mexc::LIST_STATUSES,
         _ => &[],
     }
-}
-
-fn binance_quotes(market: Market, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
-    let listing = Listing::new(DataSource::Binance, market);
-    match get_with(
-        listing,
-        quote_statuses(listing, requests),
-        &binance_url(market, requests),
-        &[],
-    ) {
-        Ok(body) => binance_outcome(market, &body, requests),
-        Err(failure) => binance_refusal(market, requests, failure),
-    }
-}
-
-/// What a failed request says. A futures market asked for by name and refused is one the exchange
-/// never listed; a refused spot batch is left to be halved.
-pub fn binance_refusal(
-    market: Market,
-    requests: &[QuoteRequest],
-    failure: ProviderError,
-) -> Result<Outcome, ProviderError> {
-    match (failure, requests) {
-        (failure, [one])
-            if failure.kind.scope() == Scope::Symbol
-                && binance::endpoints(market).ticker_batch.is_none() =>
-        {
-            Ok(Outcome {
-                rejected: HashSet::from([one.symbol.clone()]),
-                complete: true,
-                ..Outcome::default()
-            })
-        }
-        (failure, _) => Err(failure),
-    }
-}
-
-/// The quotes of an answer. A futures answer also says which of the asked markets do not exist,
-/// those it lacks: a spot request for an unknown one is refused instead, and found by halving.
-pub fn binance_outcome(
-    market: Market,
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<Outcome, ProviderError> {
-    let mut outcome = Outcome::from_quotes(parse_binance(market, body, requests)?);
-    if binance::endpoints(market).ticker_batch.is_none() {
-        let answer = json(Listing::new(DataSource::Binance, market), body)?;
-        let listed: HashSet<String> = binance_tickers(&answer)
-            .into_iter()
-            .flatten()
-            .filter_map(|ticker| Some(ticker.get("symbol")?.as_str()?.to_uppercase()))
-            .collect();
-        outcome.rejected = requests
-            .iter()
-            .filter(|request| !listed.contains(&binance_pair(&request.symbol)))
-            .map(|request| request.symbol.clone())
-            .collect();
-        outcome.complete = true;
-    }
-    Ok(outcome)
 }
 
 /// How many answers in a row may fail before an adapter stops asking: the endpoint is
@@ -814,63 +697,6 @@ const DOLLAR_QUOTES: [&str; 8] = [
     "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USD",
 ];
 
-/// The tickers of a `/ticker/24hr` answer: a list, or the one object of a market asked for alone.
-/// A futures market asked for alone that no longer trades is answered with an empty object. An
-/// empty list says nothing about any market, so it is no answer.
-fn binance_tickers(answer: &Value) -> Option<&[Value]> {
-    match answer {
-        Value::Array(tickers) if !tickers.is_empty() => Some(tickers),
-        Value::Object(ticker) if ticker.is_empty() => Some(&[]),
-        Value::Object(ticker) if ticker.contains_key("symbol") => {
-            Some(std::slice::from_ref(answer))
-        }
-        _ => None,
-    }
-}
-
-/// `/ticker/24hr?type=MINI`: `openPrice` is the rolling 24h open, a truer day-change
-/// reference than a candle picked from the last 25 hours.
-pub fn parse_binance(
-    market: Market,
-    body: &str,
-    requests: &[QuoteRequest],
-) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-    let listing = Listing::new(DataSource::Binance, market);
-    let value = json(listing, body)?;
-    let tickers: HashMap<String, &Value> = binance_tickers(&value)
-        .ok_or_else(|| ProviderError::malformed(listing, "expected a ticker list"))?
-        .iter()
-        .filter_map(|ticker| Some((ticker.get("symbol")?.as_str()?.to_uppercase(), ticker)))
-        .collect();
-    let mut quotes = HashMap::new();
-    for request in requests {
-        let symbol = binance_pair(&request.symbol);
-        let Some(ticker) = tickers.get(&symbol) else {
-            continue;
-        };
-        let Some(price) = number(ticker.get("lastPrice")).filter(|price| *price > 0.0) else {
-            continue;
-        };
-        let mut quote = SourceQuote {
-            price,
-            previous_day_price: number(ticker.get("openPrice")),
-            timestamp_ms: ticker.get("closeTime").and_then(Value::as_i64),
-            ..SourceQuote::default()
-        };
-        // Turnover is only a dollar figure on a dollar-quoted pair; otherwise report units traded.
-        let dollar_quoted = DOLLAR_QUOTES.iter().any(|quote| symbol.ends_with(quote));
-        if let (true, Some(turnover)) = (dollar_quoted, number(ticker.get("quoteVolume"))) {
-            quote.volume_24h = Some(turnover);
-            quote.volume_kind = Some(VolumeKind::QuoteCurrency);
-        } else if let Some(units) = number(ticker.get("volume")) {
-            quote.volume_24h = Some(units);
-            quote.volume_kind = Some(VolumeKind::Base);
-        }
-        quotes.insert(request.symbol.clone(), quote);
-    }
-    Ok(quotes)
-}
-
 /// `/ticker/24hr`: every spot market in one answer (its `symbols` parameter is ignored); the
 /// requested ones are kept. `openPrice` is the price 24 hours ago, so the change is a real rolling
 /// one, and the quote-currency volume of a dollar-quoted pair is `quoteVolume`.
@@ -1216,30 +1042,6 @@ mod tests {
     }
 
     #[test]
-    fn one_futures_market_is_asked_by_name_and_more_as_the_whole_list() {
-        let ask = |symbol: &str| QuoteRequest {
-            symbol: symbol.to_owned(),
-            chain: None,
-        };
-        assert_eq!(
-            binance_url(Market::Perpetual, &[ask("BTCUSDT.P")]),
-            "https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT"
-        );
-        assert_eq!(
-            binance_url(Market::Perpetual, &[ask("BTCUSDT.P"), ask("ETHUSDT.P")]),
-            "https://fapi.binance.com/fapi/v1/ticker/24hr"
-        );
-        let one = r#"{"symbol":"BTCUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5"}"#;
-        let outcome = binance_outcome(Market::Perpetual, one, &[ask("BTCUSDT.P")]).expect("parsed");
-        assert_eq!(outcome.quotes["BTCUSDT.P"].price, 2.0);
-        assert!(outcome.rejected.is_empty());
-        let body = r#"[{"symbol":"BTCUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5"}]"#;
-        let quotes = parse_binance(Market::Perpetual, body, &[ask("BTCUSDT.P")]).expect("parsed");
-        assert_eq!(quotes["BTCUSDT.P"].price, 2.0);
-        assert_eq!(quotes["BTCUSDT.P"].volume_24h, Some(5.0), "dollar quoted");
-    }
-
-    #[test]
     fn a_prediction_quote_compares_with_the_price_a_day_earlier() {
         use Kline;
         let point = |hours: i64, price: f64| Kline {
@@ -1278,7 +1080,6 @@ mod tests {
         };
         // Documented "unknown symbol in this request" answers.
         for (source, code) in [
-            (DataSource::Binance, 400),
             (DataSource::Alpaca, 400),
             (DataSource::Oanda, 400),
             (DataSource::Coinbase, 404),
@@ -1291,11 +1092,6 @@ mod tests {
         }
         // Everything that is about the request, the key, the region or the endpoint.
         for (source, code) in [
-            (DataSource::Binance, 401),
-            (DataSource::Binance, 403),
-            (DataSource::Binance, 404),
-            (DataSource::Binance, 418),
-            (DataSource::Binance, 451),
             (DataSource::Alpaca, 401),
             (DataSource::Alpaca, 403),
             (DataSource::Alpaca, 404),
@@ -1312,12 +1108,7 @@ mod tests {
                 "{source:?} {code}"
             );
         }
-        for source in [
-            DataSource::Binance,
-            DataSource::Alpaca,
-            DataSource::Coinbase,
-            DataSource::Kraken,
-        ] {
+        for source in [DataSource::Alpaca, DataSource::Coinbase, DataSource::Kraken] {
             assert_eq!(kind(source, 429), ErrorKind::RateLimited);
         }
         assert_eq!(kind(DataSource::Alpaca, 401), ErrorKind::Unauthorized);
@@ -1339,22 +1130,6 @@ mod tests {
             );
             assert_eq!(failure.kind.scope(), Scope::Source, "{source:?}");
         }
-        // Binance's futures API names a market only when it is asked for one.
-        let perpetual = Listing::BINANCE_PERPETUAL;
-        assert_eq!(
-            quote_failure(perpetual, &["AAA"], 400).kind.scope(),
-            Scope::Symbol
-        );
-        assert_eq!(
-            quote_failure(perpetual, &["AAA", "BBB"], 400).kind.scope(),
-            Scope::Source
-        );
-        assert_eq!(
-            quote_failure(Listing::spot(DataSource::Binance), &["AAA", "BBB"], 400)
-                .kind
-                .scope(),
-            Scope::Symbol
-        );
     }
 
     #[test]
@@ -1594,86 +1369,6 @@ mod tests {
         );
         assert!(parse_okx("not json", &[]).is_err());
         assert!(parse_okx(r#"{"code":"0"}"#, &[]).is_err());
-    }
-
-    #[test]
-    fn binance_mini_ticker_with_dollar_and_base_volume() {
-        let body = r#"[
-            {"symbol":"BTCUSDT","lastPrice":"67000.5","openPrice":"66000","volume":"100","quoteVolume":"6700000","closeTime":1700000000000},
-            {"symbol":"ETHBTC","lastPrice":"0.05","openPrice":"0.049","volume":"2000","quoteVolume":"100","closeTime":1700000000001}
-        ]"#;
-        let quotes = parse_binance(
-            Market::Spot,
-            body,
-            &[request("BTCUSDT"), request("ETHBTC"), request("GONEUSDT")],
-        )
-        .unwrap();
-        assert_eq!(quotes.len(), 2, "an unanswered symbol is omitted");
-        let btc = &quotes["BTCUSDT"];
-        assert_eq!(
-            (btc.price, btc.previous_day_price),
-            (67_000.5, Some(66_000.0))
-        );
-        assert_eq!(
-            (btc.volume_24h, btc.volume_kind),
-            (Some(6_700_000.0), Some(VolumeKind::QuoteCurrency))
-        );
-        assert_eq!(btc.timestamp_ms, Some(1_700_000_000_000));
-        let eth = &quotes["ETHBTC"];
-        assert_eq!(
-            (eth.volume_24h, eth.volume_kind),
-            (Some(2_000.0), Some(VolumeKind::Base)),
-            "no dollar figure on a non-dollar pair"
-        );
-    }
-
-    #[test]
-    fn the_binance_url_encodes_its_symbol_list() {
-        let url = binance_url(Market::Spot, &[request("btcusdt"), request("ETHUSDT")]);
-        assert_eq!(
-            url,
-            "https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%2C%22ETHUSDT%22%5D&type=MINI"
-        );
-        assert!(!url.contains(['[', ']', '"']), "only URL-safe characters");
-    }
-
-    #[test]
-    fn an_unreadable_binance_answer_names_the_list_that_was_asked() {
-        for (market, listing) in [
-            (Market::Spot, Listing::spot(DataSource::Binance)),
-            (Market::Perpetual, Listing::BINANCE_PERPETUAL),
-        ] {
-            for body in ["not json", r#"{"code":-1121}"#] {
-                let asked = [request("BTCUSDT")];
-                assert_eq!(
-                    parse_binance(market, body, &asked).unwrap_err().venue,
-                    listing,
-                    "{market:?} {body}"
-                );
-                assert_eq!(
-                    binance_outcome(market, body, &asked).unwrap_err().venue,
-                    listing,
-                    "{market:?} {body}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn binance_rejects_non_arrays_and_zero_prices() {
-        assert!(matches!(
-            parse_binance(Market::Spot, r#"{"code":-1121}"#, &[request("X")]),
-            Err(ProviderError {
-                kind: ErrorKind::Malformed(_),
-                ..
-            })
-        ));
-        let zero = r#"[{"symbol":"AUSDT","lastPrice":"0","openPrice":"1"}]"#;
-        assert!(
-            parse_binance(Market::Spot, zero, &[request("AUSDT")])
-                .unwrap()
-                .is_empty()
-        );
     }
 
     #[test]

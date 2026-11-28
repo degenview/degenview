@@ -6,7 +6,6 @@
 //! [`DepthVenue`], which the exchange's venue gives (`service::market::venue::depth`); nothing
 //! here knows which one it is.
 
-mod binance;
 #[cfg(test)]
 mod tests;
 

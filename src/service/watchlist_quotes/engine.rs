@@ -1106,7 +1106,7 @@ mod tests {
 
     #[test]
     fn a_delisted_perpetual_asked_by_name_is_unknown_and_does_not_back_its_market_off() {
-        use crate::service::watchlist_quotes::provider::binance_outcome;
+        use crate::service::market::binance::quotes::outcome as binance_outcome;
         let (engine, book, _) = setup();
         let gone = id(DataSource::Binance, "OMGUSDT.P");
         lock(&engine).update(1, vec![gone.clone()], true, T0);
@@ -1132,11 +1132,7 @@ mod tests {
             listing: Listing,
             requests: &[QuoteRequest],
         ) -> Result<Outcome, ProviderError> {
-            crate::service::watchlist_quotes::provider::binance_outcome(
-                listing.market,
-                self.0,
-                requests,
-            )
+            crate::service::market::binance::quotes::outcome(listing.market, self.0, requests)
         }
 
         fn resolve_chain(&self, _: &str) -> Option<String> {
@@ -1190,7 +1186,7 @@ mod tests {
 
     #[test]
     fn a_perpetual_refused_by_name_is_unknown_and_does_not_back_its_market_off() {
-        use crate::service::watchlist_quotes::provider::binance_refusal;
+        use crate::service::market::binance::quotes::refusal as binance_refusal;
         let (engine, book, _) = setup();
         let gone = id(DataSource::Binance, "GONEUSDT.P");
         lock(&engine).update(1, vec![gone.clone()], true, T0);
@@ -1209,7 +1205,7 @@ mod tests {
 
     #[test]
     fn a_perpetual_missing_from_the_complete_list_is_unknown_even_when_asked_alone() {
-        use crate::service::watchlist_quotes::provider::binance_outcome;
+        use crate::service::market::binance::quotes::outcome as binance_outcome;
         let (engine, book, _) = setup();
         let gone = id(DataSource::Binance, "GONEUSDT.P");
         lock(&engine).update(1, vec![gone.clone()], true, T0);

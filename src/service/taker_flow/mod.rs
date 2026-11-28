@@ -2,8 +2,6 @@
 //! looking: the `{ASSET}USDT` spot and perpetual markets of Binance and Bybit. One thread per
 //! market (`service::stream`), on the lease the viewer renews each frame it draws.
 
-mod binance;
-
 use crate::clock::now_ms;
 use crate::lock::lock;
 use crate::model::exchange::Venue;
@@ -13,7 +11,6 @@ use crate::service::market::venue::flows::TradeParser;
 use crate::service::net::ws::Session;
 pub use crate::service::stream::{Lease, Repaint};
 use crate::service::stream::{Stream, Worker};
-pub(in crate::service) use binance::trade_socket;
 use std::sync::{Arc, Mutex};
 
 /// The running sockets of one asset; dropping it closes them.
