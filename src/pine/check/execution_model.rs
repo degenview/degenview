@@ -16,14 +16,15 @@
 //!   `while`, the bounds of a `for`, a `switch` subject and the first test of a chain belong to the
 //!   scope they are written in.
 //! - `CW10004`: the value of a ternary arm whose condition is a series, or the condition of an `else
-//!   if` or `switch` arm that follows a series one. Only a call that *is* that value counts: it is
+//!   if` or `switch` arm after a series first one. Only a call that *is* that value counts: it is
 //!   followed through operators, nested ternaries and a method's receiver, not into a call's
 //!   arguments or a history reference (`c ? math.abs(ta.sma(close, 3)) : na` and
 //!   `c ? ta.sma(close, 3)[1] : na` do not warn).
 //!
 //! A branch decided by an input, a constant or `syminfo` takes the same path on every bar, so only
-//! `CW10002` is raised there (`series`). An `else` block and a `switch` default follow the first
-//! condition of their chain.
+//! `CW10002` is raised there (`series`). In a chain TradingView follows the first condition (and a
+//! `switch` subject): it decides the later tests, the `else` or default block, and, together with an
+//! arm's own condition, that arm. Conditions in between are not followed.
 //!
 //! Two measured corners are not copied: a function reading a `var float x = 0.0` global in
 //! `if x > 0` is silent on TradingView even after `x := close`, and in a `for` body TradingView
@@ -33,7 +34,7 @@
 
 use std::collections::HashMap;
 
-use super::series::{Summary, Values, builtin_keeps_state};
+use super::series::{Level, Summary, Values, builtin_keeps_state};
 use crate::pine::syntax::ast::{BinaryOperator, Expression, Qualifier, Statement, SwitchArm};
 use crate::pine::syntax::traversal::{children, expressions};
 use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange};
@@ -73,10 +74,10 @@ impl Place {
         }
     }
 
-    /// A ternary arm, or a test that runs only when the ones before it failed.
-    fn branch(self) -> Self {
+    /// A ternary arm, or a later test of a chain, which a bar can skip if `skippable`.
+    fn branch_if(self, skippable: bool) -> Self {
         Self {
-            branch_value: true,
+            branch_value: self.branch_value || skippable,
             ..self
         }
     }
@@ -114,21 +115,31 @@ struct Walker<'a> {
     warnings: Vec<Diagnostic>,
 }
 
-/// Walking a statement or a block also answers whether the value it gives can change.
+/// Walking a statement or a block also answers how much the value it gives can change.
 impl<'a> Walker<'a> {
-    /// A local block, which a bar can skip if `skippable`.
-    fn block(&mut self, statements: &'a [Statement], place: Place, skippable: bool) -> bool {
-        let place = place.block(skippable);
-        self.values.enter();
-        let mut varies = false;
+    /// A local block, which a bar runs or skips by something of level `decided_by`.
+    fn block(&mut self, statements: &'a [Statement], place: Place, decided_by: Level) -> Level {
+        let place = place.block(decided_by.varies());
+        self.values.enter(decided_by);
+        let mut level = Level::Fixed;
         for statement in statements {
-            varies = self.statement(statement, place);
+            level = self.statement(statement, place);
         }
         self.values.leave();
-        varies
+        level
     }
 
-    fn statement(&mut self, statement: &'a Statement, place: Place) -> bool {
+    /// An expression, answering how much its value can change.
+    fn value(&mut self, expression: &'a Expression, place: Place) -> Level {
+        // `x = if …` and `x = switch …` are as variable as what decides them and what they give.
+        if let Expression::Statement(statement, _) = expression {
+            return self.statement(statement, place);
+        }
+        self.expression(expression, place);
+        self.values.level(expression)
+    }
+
+    fn statement(&mut self, statement: &'a Statement, place: Place) -> Level {
         match statement {
             Statement::Declaration {
                 name,
@@ -136,34 +147,27 @@ impl<'a> Walker<'a> {
                 value,
                 ..
             } => {
-                self.expression(value, place);
-                let varies =
-                    annotation.qualifier == Some(Qualifier::Series) || self.values.varies(value);
-                self.values.declare(name, varies);
-                varies
+                let series = annotation.qualifier == Some(Qualifier::Series);
+                let level = self.value(value, place).max(Level::series_if(series));
+                self.values.declare(name, level);
+                level
             }
             Statement::TupleDeclaration { names, value, .. } => {
-                self.expression(value, place);
-                let varies = self.values.varies(value);
+                let level = self.value(value, place);
                 for name in names {
-                    self.values.declare(name, varies);
+                    self.values.declare(name, level);
                 }
-                varies
+                level
             }
             Statement::Assignment { name, value, .. } => {
-                self.expression(value, place);
-                // Assigned only on some bars, the variable differs from bar to bar.
-                let varies = place.local_block || self.values.varies(value);
-                self.values.assign(name, varies);
-                varies
+                let level = self.value(value, place);
+                self.values.assign(name, level);
+                level
             }
-            Statement::Expression(expression) => {
-                self.expression(expression, place);
-                self.values.varies(expression)
-            }
+            Statement::Expression(expression) => self.value(expression, place),
             Statement::Conditional { condition, .. } => {
-                let first = self.values.varies(condition);
-                self.conditional(statement, place, place, false, first)
+                let first = self.values.level(condition);
+                self.conditional(statement, place, place, first)
             }
             Statement::ForRange {
                 variable,
@@ -176,11 +180,11 @@ impl<'a> Walker<'a> {
                 for bound in [from, to].into_iter().chain(step) {
                     self.expression(bound, place);
                 }
-                self.values.enter();
-                self.values.declare(variable, true);
-                self.block(body, place, true);
+                self.values.enter(Level::Fixed);
+                self.values.declare(variable, Level::Series);
+                self.block(body, place, Level::Series);
                 self.values.leave();
-                true
+                Level::Series
             }
             Statement::ForIn {
                 index,
@@ -190,31 +194,29 @@ impl<'a> Walker<'a> {
                 ..
             } => {
                 self.expression(collection, place);
-                self.values.enter();
+                self.values.enter(Level::Fixed);
                 for name in index.iter().chain([value]) {
-                    self.values.declare(name, true);
+                    self.values.declare(name, Level::Series);
                 }
-                self.block(body, place, true);
+                self.block(body, place, Level::Series);
                 self.values.leave();
-                true
+                Level::Series
             }
             Statement::WhileLoop {
                 condition, body, ..
             } => {
-                self.expression(condition, place);
-                let skippable = self.values.varies(condition);
-                self.block(body, place, skippable);
-                true
+                let condition = self.value(condition, place);
+                self.block(body, place, condition);
+                Level::Series
             }
             Statement::Once {
                 condition, body, ..
             } => {
-                if let Some(condition) = condition {
-                    self.expression(condition, place);
-                }
-                let skippable = condition.as_ref().is_some_and(|c| self.values.varies(c));
-                self.block(body, place, skippable);
-                true
+                let condition = condition
+                    .as_ref()
+                    .map_or(Level::Fixed, |c| self.value(c, place));
+                self.block(body, place, condition);
+                Level::Series
             }
             Statement::Switch { subject, arms, .. } => self.switch(subject.as_ref(), arms, place),
             Statement::Function {
@@ -223,44 +225,43 @@ impl<'a> Walker<'a> {
                 body,
                 ..
             } => {
-                self.values.enter();
+                self.values.enter(Level::Fixed);
                 for parameter in parameters {
                     self.values.declare_parameter(parameter);
                 }
                 self.keeps_state = false;
-                let mut varies = false;
+                let mut returns = Level::Fixed;
                 // The body is not a conditional place by itself.
                 for statement in body {
-                    varies = self.statement(statement, Place::default());
+                    returns = self.statement(statement, Place::default());
                 }
                 self.values.leave();
                 self.values.define(Summary {
                     name,
-                    varies,
+                    returns_series: returns == Level::Series,
                     keeps_state: std::mem::take(&mut self.keeps_state),
                 });
-                false
+                Level::Fixed
             }
             other => {
                 for expression in expressions(other) {
                     self.expression(expression, place);
                 }
-                false
+                Level::Fixed
             }
         }
     }
 
     /// An `if` whose condition is written at `test`. The `else if`s chained to it are tests of the
-    /// same chain at `place`, not an `if` inside an `else` block. `chain` says whether an earlier
-    /// condition of the chain varies, `first` whether its first one does.
+    /// same chain at `place`, not an `if` inside an `else` block. `first` is the level of the
+    /// chain's first condition.
     fn conditional(
         &mut self,
         statement: &'a Statement,
         place: Place,
         test: Place,
-        chain: bool,
-        first: bool,
-    ) -> bool {
+        first: Level,
+    ) -> Level {
         let Statement::Conditional {
             condition,
             when_true,
@@ -271,18 +272,18 @@ impl<'a> Walker<'a> {
         else {
             return self.statement(statement, place);
         };
-        self.expression(condition, test);
-        let chain = chain || self.values.varies(condition);
-        let mut varies = self.block(when_true, place, chain) || chain;
+        let own = self.value(condition, test);
+        let arm = first.max(own);
+        let mut level = arm.max(self.block(when_true, place, arm));
         if *else_if {
-            let later = if chain { place.branch() } else { place };
+            let later = place.branch_if(first.varies());
             for chained in when_false {
-                varies |= self.conditional(chained, place, later, chain, first);
+                level = level.max(self.conditional(chained, place, later, first));
             }
         } else {
-            varies |= self.block(when_false, place, first);
+            level = level.max(self.block(when_false, place, first));
         }
-        varies
+        level
     }
 
     fn switch(
@@ -290,31 +291,28 @@ impl<'a> Walker<'a> {
         subject: Option<&'a Expression>,
         arms: &'a [SwitchArm],
         place: Place,
-    ) -> bool {
-        if let Some(subject) = subject {
-            self.expression(subject, place);
-        }
-        let subject = subject.is_some_and(|s| self.values.varies(s));
-        let first = subject
-            || arms
-                .first()
-                .and_then(|arm| arm.condition.as_ref())
-                .is_some_and(|c| self.values.varies(c));
-        let mut chain = subject;
-        let mut varies = false;
+    ) -> Level {
+        let subject = subject.map_or(Level::Fixed, |s| self.value(s, place));
+        // What the subject and the first condition decide.
+        let mut first = subject;
+        let mut level = subject;
         for (index, arm) in arms.iter().enumerate() {
-            let skippable = match &arm.condition {
+            let own = match &arm.condition {
                 Some(condition) => {
-                    let later = index > 0 && chain;
-                    self.expression(condition, if later { place.branch() } else { place });
-                    chain |= self.values.varies(condition);
-                    chain
+                    let test = place.branch_if(index > 0 && first.varies());
+                    self.value(condition, test)
                 }
-                None => first,
+                None => Level::Fixed,
             };
-            varies |= self.block(&arm.body, place, skippable) || skippable;
+            if index == 0 {
+                first = first.max(own);
+            }
+            let decided_by = first.max(own);
+            level = level
+                .max(decided_by)
+                .max(self.block(&arm.body, place, decided_by));
         }
-        varies
+        level
     }
 
     fn expression(&mut self, expression: &'a Expression, place: Place) {
@@ -326,11 +324,7 @@ impl<'a> Walker<'a> {
                 ..
             } => {
                 self.expression(condition, place.condition());
-                let arm = if self.values.varies(condition) {
-                    place.branch()
-                } else {
-                    place
-                };
+                let arm = place.branch_if(self.values.level(condition).varies());
                 self.expression(when_true, arm);
                 self.expression(when_false, arm);
             }
@@ -793,6 +787,58 @@ over(string s) => s
             (
                 "if fixed\n    x := 1\nelse if c\n    x := ta.sma(close, 3)\nelse\n    x := ta.ema(close, 3)",
                 &["3:ta.sma"],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_chain_follows_its_first_condition() {
+        let chain = |first: &str, second: &str, third: &str| {
+            format!(
+                "if {first}\n    x := 1\nelse if {second}\n    x := 2\nelse if ta.sma(close, 3) > {third}\n    x := ta.ema(close, 3)\nelse\n    x := ta.rma(close, 3)"
+            )
+        };
+        assert_eq!(found(&chain("fixed", "c", "0")), ["3:ta.ema"]);
+        assert_eq!(
+            found(&chain("c", "fixed", "0")),
+            ["4:ta.sma", "3:ta.ema", "3:ta.rma"]
+        );
+        check(&[
+            (
+                "if fixed\n    x := 1\nelse if c\n    x := 2\nelse if fixed\n    x := ta.sma(close, 3)",
+                &[],
+            ),
+            (
+                "x := switch\n    fixed => 1.0\n    c => 2.0\n    fixed => ta.sma(close, 3)\n    => ta.ema(close, 3)",
+                &[],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_variable_turns_series_by_what_happens_to_it() {
+        check(&[
+            // Assigned in the block that declares it, which says nothing about its value.
+            (
+                "for i = 0 to 1\n    n = 1\n    n += 1\n    x := n > 0 ? ta.sma(close, 3) : na",
+                &["3:ta.sma"],
+            ),
+            (
+                "n = switch\n    fixed => 1\n    => 2\nx := n > 0 ? ta.sma(close, 3) : na",
+                &[],
+            ),
+            (
+                "n = if c\n    1\nelse\n    2\nx := n > 0 ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
+            ),
+            // A typed parameter's function gives back what its arguments make of it.
+            (
+                "code(string kind) => kind == \"a\" ? 1 : 2\nn = code(\"a\")\nx := n > 0 ? ta.sma(close, 3) : na",
+                &[],
+            ),
+            (
+                "code(float v) => v > 0 ? 1 : 2\nn = code(close)\nx := n > 0 ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
             ),
         ]);
     }

@@ -365,9 +365,10 @@
   separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
   (but not in the condition of a ternary written there, nor in a method's or field's receiver);
   `CW10003` anywhere in a local block a bar can skip (loop bodies, and `if`/`switch`/`while`/`once`
-  decided by a series); `CW10004` a call that is itself the value of a series ternary arm, or of the
-  `else if` condition or `switch` test after a series one (followed through operators and method
-  receivers, not into call arguments or `[]`). Only `CW10002` ignores what decides: a branch on an
+  decided by a series); `CW10004` a call that is itself the value of a series ternary arm, or of a
+  later `else if` condition or `switch` test of a chain whose first condition is series (followed
+  through operators and method receivers, not into call arguments or `[]`). In a chain only the first
+  condition (with the `switch` subject) and an arm's own decide that arm; `else` follows the first. Only `CW10002` ignores what decides: a branch on an
   input, constant or `syminfo` value is silent. What is series is decided in `check/series.rs`.
   Stateful: `ta.*` except `ta.tr`, `math.sum`, `fixnan`, and every script function or method that
   calls one or reads the history of its own series. Change a rule only with a TradingView
