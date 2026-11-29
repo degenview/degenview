@@ -4,6 +4,7 @@
 
 use crate::i18n::tr;
 use crate::model::DataSource;
+use crate::model::labels;
 use crate::service::market::error::{ErrorKind, ProviderError};
 use crate::service::market::ports::http;
 
@@ -12,7 +13,7 @@ use crate::service::market::ports::http;
 fn provider(error: &ProviderError) -> String {
     error
         .via
-        .map_or_else(|| crate::model::labels::listing(error.venue), str::to_owned)
+        .map_or_else(|| labels::listing(error.venue), str::to_owned)
 }
 
 /// What a failed request says for itself, after "Network error:".

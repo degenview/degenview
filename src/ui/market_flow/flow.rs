@@ -4,6 +4,7 @@
 
 use super::{FlowBody, MARGIN, footnote, footnote_height, usd};
 use crate::i18n::{tr, tr_c};
+use crate::model::labels;
 use crate::model::taker_flow::{
     HOUR_MS, MINUTE_MS, MINUTES, Observed, Snapshot, Spans, VENUES, Volumes, full,
 };
@@ -453,7 +454,7 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
         }
         let label = kit::galley(
             ui,
-            &crate::model::labels::exchange_market(*venue),
+            &labels::exchange_market(*venue),
             12.0,
             MEDIUM,
             theme::text_primary(),
@@ -492,7 +493,7 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
         }
         let mut text = tr!(
             "{venue}: in the last hour takers bought {bought} and sold {sold}",
-            venue = crate::model::labels::exchange_market(*venue),
+            venue = labels::exchange_market(*venue),
             bought = usd(spans.hour.buy),
             sold = usd(spans.hour.sell)
         );

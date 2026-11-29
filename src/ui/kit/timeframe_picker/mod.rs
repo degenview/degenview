@@ -18,6 +18,7 @@ use super::{
     menu_scope, menu_separator, size, tile_chip, tile_chip_text_width,
 };
 use crate::i18n::tr;
+use crate::model::labels;
 use crate::model::{Listing, Timeframe};
 use crate::ui::icons::Icon;
 use crate::ui::theme;
@@ -218,7 +219,7 @@ impl Body<'_> {
                             *timeframe == self.input.current,
                             highlighted == Some(*timeframe),
                         )
-                        .on_hover_text(crate::model::labels::timeframe_description(*timeframe));
+                        .on_hover_text(labels::timeframe_description(*timeframe));
                         if response.clicked() {
                             pick = Some(TimeframePick::Chart(*timeframe));
                         }
@@ -261,7 +262,7 @@ fn typed_row(ui: &mut Ui, timeframe: Timeframe, highlighted: bool) -> bool {
     );
     let description = galley(
         ui,
-        &crate::model::labels::timeframe_description(timeframe),
+        &labels::timeframe_description(timeframe),
         size::SUBHEADLINE,
         REGULAR,
         theme::text_secondary(),

@@ -4,8 +4,7 @@
 
 use super::Bybit;
 use crate::model::DataSource;
-use crate::service::market::error::ProviderError;
-use crate::service::market::error::{ErrorKind, Statuses};
+use crate::service::market::error::{ErrorKind, ProviderError, Statuses};
 use crate::service::market::ports::http::Request;
 use serde_json::Value;
 

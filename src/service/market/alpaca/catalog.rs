@@ -6,8 +6,7 @@ use crate::model::DataSource;
 use crate::service::market::catalog::search::WIDE_HITS;
 use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::SearchResult;
-use crate::service::market::venue::search::{Cut, Found, SymbolSearch};
+use crate::service::market::venue::search::{Cut, Found, SearchResult, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

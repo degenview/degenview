@@ -9,6 +9,7 @@ use super::library;
 use super::preview;
 use crate::i18n::tr;
 use crate::model::Timeframe;
+use crate::model::labels;
 use crate::ui::icons::Icon;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::kit::timeframe_picker::{self, TimeframePick};
@@ -66,7 +67,7 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
     timeframe.weight = SEMIBOLD;
     timeframe.access = Some(tr!(
         "Timeframe: {description}. Choose another",
-        description = crate::model::labels::timeframe_description(state.market.timeframe)
+        description = labels::timeframe_description(state.market.timeframe)
     ));
     left.push(Item::Button(timeframe));
     left.push(Item::Separator);

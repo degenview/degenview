@@ -4,10 +4,8 @@
 use super::Oanda;
 use crate::model::DataSource;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::service::market::error::ProviderError;
-use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::market::ports::http::Retry;
-use crate::service::market::ports::http::{Http, Request};
+use crate::service::market::error::{ErrorKind, ProviderError, Statuses};
+use crate::service::market::ports::http::{Http, Request, Retry};
 use std::sync::Arc;
 
 /// What the statuses of a request that names instruments mean at Oanda (candles, pricing): a 400

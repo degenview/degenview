@@ -26,18 +26,12 @@ fn day_before(series: &[Kline]) -> Option<f64> {
         .map(|point| point.close)
 }
 
-/// A provider's number (a JSON number or a numeric string) as whole dollars; `None` for anything
-/// that is not a finite, non-negative figure.
-pub(crate) fn whole_dollars(raw: &serde_json::Value) -> Option<u64> {
-    let value = raw
-        .as_f64()
-        .or_else(|| raw.as_str().and_then(|text| text.parse().ok()))?;
-    (value.is_finite() && value >= 0.0).then(|| value.round() as u64)
-}
-
 /// Overlay the executable YES ask on the final sample so the chart's endpoint,
 /// current-price line, and headline match the provider's market page.
-pub(crate) fn replace_last_price(mut candles: Vec<Kline>, price: f64) -> Vec<Kline> {
+pub(in crate::service::market) fn replace_last_price(
+    mut candles: Vec<Kline>,
+    price: f64,
+) -> Vec<Kline> {
     if price.is_finite()
         && (0.0..=1.0).contains(&price)
         && let Some(last) = candles.last_mut()
@@ -98,8 +92,7 @@ pub(in crate::service::market) fn quotes(
 mod tests {
     use super::*;
     use crate::model::{DataSource, VenueSymbol};
-    use crate::service::market::error::ErrorKind;
-    use crate::service::market::error::ProviderError;
+    use crate::service::market::error::{ErrorKind, ProviderError};
     use std::sync::Mutex;
 
     fn point(hours: i64, price: f64) -> Kline {
@@ -121,6 +114,22 @@ mod tests {
         // A market younger than a day compares with its first price.
         assert_eq!(day_before(&[point(0, 0.4), point(5, 0.5)]), Some(0.4));
         assert_eq!(day_before(&[]), None);
+    }
+
+    #[test]
+    fn the_ask_replaces_the_last_point_only_when_it_is_a_probability() {
+        let line = || vec![point(0, 0.2), point(1, 0.3)];
+        let replaced = replace_last_price(line(), 0.55);
+        assert_eq!(replaced[0], point(0, 0.2));
+        assert_eq!(
+            (replaced[1].close, replaced[1].high, replaced[1].low),
+            (0.55, 0.55, 0.55)
+        );
+        assert_eq!(replaced[1].open, 0.3, "the open stays");
+        for rejected in [1.2, -0.1, f64::NAN, f64::INFINITY] {
+            assert_eq!(replace_last_price(line(), rejected), line(), "{rejected}");
+        }
+        assert!(replace_last_price(Vec::new(), 0.5).is_empty());
     }
 
     /// Answers each symbol with its line, or the failure it is given, and notes what was asked.

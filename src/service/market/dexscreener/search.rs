@@ -6,8 +6,7 @@ use crate::model::market::asset_name::AssetNames;
 use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
 use crate::service::market::url::encode_component;
-use crate::service::market::venue::search::SearchResult;
-use crate::service::market::venue::search::{Cut, Found, SymbolSearch};
+use crate::service::market::venue::search::{Cut, Found, SearchResult, SymbolSearch};
 use serde_json::Value;
 use std::collections::HashMap;
 

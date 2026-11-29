@@ -9,8 +9,7 @@ use crate::model::{DataSource, InstrumentId, Listing};
 use crate::service::market::catalog::search::HITS;
 use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::SearchResult;
-use crate::service::market::venue::search::{Cut, Found};
+use crate::service::market::venue::search::{Cut, Found, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -170,8 +169,7 @@ mod tests {
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::Error;
-    use crate::service::market::venue::search::SymbolSearch;
-    use crate::service::market::venue::search::{Cut, Order};
+    use crate::service::market::venue::search::{Cut, Order, SymbolSearch};
 
     #[test]
     fn a_pair_is_found_however_it_is_separated() {

@@ -1,6 +1,7 @@
 //! The line that says a chart of the tab cannot draw the highlighted timeframe.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::labels;
 use crate::model::{Listing, Timeframe};
 
 /// "CoinGecko can't chart 1m", naming up to two sources and counting more; `None` when every
@@ -19,13 +20,13 @@ fn sentence(refusing: &[Listing], timeframe: Timeframe) -> String {
     match refusing {
         [one] => tr!(
             "{source} can't chart {timeframe}",
-            source = crate::model::labels::listing(*one),
+            source = labels::listing(*one),
             timeframe = timeframe
         ),
         [first, second] => tr!(
             "{first} and {second} can't chart {timeframe}",
-            first = crate::model::labels::listing(*first),
-            second = crate::model::labels::listing(*second),
+            first = labels::listing(*first),
+            second = labels::listing(*second),
             timeframe = timeframe
         ),
         many => tr_n!(

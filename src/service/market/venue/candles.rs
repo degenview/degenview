@@ -1,8 +1,7 @@
 //! A venue's candles: one call, for the newest ones or for a span of time.
 
 use crate::model::{Kline, Timeframe, VenueSymbol};
-use crate::service::market::error::ErrorKind;
-use crate::service::market::error::ProviderError;
+use crate::service::market::error::{ErrorKind, ProviderError};
 
 /// Candles a refresh asks for when it only needs the end of a held series. Four is at least two
 /// whole buckets of a folded interval, so the oldest (cut by the request) can be dropped. A venue

@@ -80,6 +80,7 @@ fn add(flow: &Mutex<Flow>, trades: Vec<Trade>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::labels;
     use crate::model::taker_flow::Taker;
     use std::time::Duration;
 
@@ -118,7 +119,7 @@ mod tests {
                     heard[index] = true;
                     println!(
                         "{}: bought {:.0}, sold {:.0}",
-                        crate::model::labels::exchange_market(*venue),
+                        labels::exchange_market(*venue),
                         spans.hour.buy,
                         spans.hour.sell
                     );

@@ -9,6 +9,7 @@ use crate::model::Listing;
 use crate::model::alert::{
     AlertNotificationPermission, AlertNotificationSettings, AlertRuntimeHealth, AlertServiceState,
 };
+use crate::model::labels;
 use crate::model::mcp::McpAction;
 use crate::platform;
 use crate::service::keychain::api_keys::{
@@ -922,7 +923,7 @@ fn notifications_page(ui: &mut egui::Ui, input: &SettingsInput, actions: &mut Ve
                 for provider in &health.providers {
                     kit::divider(ui);
                     let listing = Listing::new(provider.source, provider.market);
-                    row(ui, &crate::model::labels::listing(listing), |ui| {
+                    row(ui, &labels::listing(listing), |ui| {
                         kit::status_badge(
                             ui,
                             &provider_label(

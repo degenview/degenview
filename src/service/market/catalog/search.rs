@@ -7,8 +7,7 @@ use crate::model::DataSource;
 use crate::model::market::grammar;
 use crate::model::market::search_text::normalize;
 use crate::service::market::error::ProviderError;
-use crate::service::market::venue::search::SearchResult;
-use crate::service::market::venue::search::{Cut, Found};
+use crate::service::market::venue::search::{Cut, Found, SearchResult};
 use std::sync::Arc;
 
 /// How many hits one venue keeps once they are ranked, so the dollar markets are never cut off by

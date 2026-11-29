@@ -8,8 +8,7 @@ use crate::model::market::bucket::{FoldPlan, bucket_start_ms, next_bucket_start_
 use crate::model::market::natives::KRAKEN_BARS;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::market::candles::plan;
-use crate::service::market::error::Asked;
-use crate::service::market::error::ProviderError;
+use crate::service::market::error::{Asked, ProviderError};
 use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
 use serde_json::Value;
 

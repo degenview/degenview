@@ -6,7 +6,7 @@ use crate::model::{Kline, Listing, Timeframe};
 use crate::service::market::error::ProviderError;
 
 /// How a source's market makes `timeframe` from the candles it has, or the error that it cannot.
-pub(crate) fn plan(
+pub(in crate::service::market) fn plan(
     listing: impl Into<Listing>,
     timeframe: Timeframe,
 ) -> Result<FoldPlan, ProviderError> {
@@ -43,7 +43,7 @@ pub(crate) fn normalize(mut candles: Vec<Kline>) -> Vec<Kline> {
 }
 
 /// Thin to at most `count` points by uniform stride, always keeping the newest one.
-pub(crate) fn downsample(candles: &[Kline], count: usize) -> Vec<Kline> {
+pub(in crate::service::market) fn downsample(candles: &[Kline], count: usize) -> Vec<Kline> {
     if count == 0 || candles.len() <= count {
         return candles.to_vec();
     }
@@ -89,6 +89,25 @@ mod tests {
                 }
             })
             .collect()
+    }
+
+    #[test]
+    fn thinning_keeps_the_newest_point_and_spaces_the_rest() {
+        let series = daily(day(2024, 1, 1), 11);
+        let opens = |kept: Vec<Kline>| kept.iter().map(|c| c.open_time).collect::<Vec<_>>();
+        let at = |index: i64| day(2024, 1, 1) + index * DAY_MS;
+        assert_eq!(
+            opens(downsample(&series, 6)),
+            [at(0), at(2), at(4), at(6), at(8), at(10)]
+        );
+        // Two points are the first and the newest; one is the newest alone.
+        assert_eq!(opens(downsample(&series, 2)), [at(0), at(10)]);
+        assert_eq!(opens(downsample(&series, 1)), [at(10)]);
+        // A series that fits, and a count of none, are left as they are.
+        assert_eq!(downsample(&series, 11), series);
+        assert_eq!(downsample(&series, 50), series);
+        assert_eq!(downsample(&series, 0), series);
+        assert!(downsample(&[], 5).is_empty());
     }
 
     #[test]

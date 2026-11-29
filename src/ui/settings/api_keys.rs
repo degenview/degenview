@@ -6,6 +6,7 @@
 
 use crate::i18n::tr;
 use crate::model::DataSource;
+use crate::model::labels;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::service::keychain::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, CredentialPair,
@@ -413,12 +414,8 @@ pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCred
                 kit::segmented(
                     ui,
                     egui::Id::new("oanda-environment"),
-                    &OandaEnvironment::ALL.map(|environment| {
-                        (
-                            environment,
-                            crate::model::labels::oanda_environment(environment),
-                        )
-                    }),
+                    &OandaEnvironment::ALL
+                        .map(|environment| (environment, labels::oanda_environment(environment))),
                     &mut form.credentials.environment,
                 );
                 if form.credentials.environment != chosen {

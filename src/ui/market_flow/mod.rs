@@ -10,6 +10,7 @@ mod flow;
 mod tests;
 
 use crate::i18n::tr;
+use crate::model::labels;
 use crate::model::liquidation::{Liquidation, MinSize, Side, Snapshot, Totals};
 use crate::model::taker_flow;
 use crate::ui::icons::{self, Icon};
@@ -321,7 +322,7 @@ fn filter_row(ui: &mut Ui, state: &mut MarketFlowState) {
                 ui.add_space(MARGIN);
                 let labels: Vec<String> = MinSize::ALL
                     .iter()
-                    .map(|size| crate::model::labels::min_size(*size).to_owned())
+                    .map(|size| labels::min_size(*size).to_owned())
                     .collect();
                 let selected = MinSize::ALL
                     .iter()

@@ -20,6 +20,7 @@ use crate::model::PriceFormat;
 use crate::model::SmallPrices;
 use crate::model::depth::{DepthSnapshot, Link, Price};
 use crate::model::exchange::ExchangeMarket;
+use crate::model::labels;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::kit::time_text::clock_time_seconds;
@@ -85,7 +86,7 @@ pub(super) fn show(ui: &mut Ui, state: &mut BookViewState, body: &BookBody<'_>) 
             tr!("No order book").to_owned(),
             tr!(
                 "{exchange} does not list {symbol}.",
-                exchange = crate::model::labels::exchange_market(feed.venue),
+                exchange = labels::exchange_market(feed.venue),
                 symbol = feed.symbol
             ),
         )),
@@ -111,10 +112,7 @@ fn live(ui: &mut Ui, state: &mut BookViewState, feed: BookFeed<'_>) {
 }
 
 fn footnote_text(feed: BookFeed<'_>) -> String {
-    let (symbol, venue) = (
-        feed.symbol,
-        crate::model::labels::exchange_market(feed.venue),
-    );
+    let (symbol, venue) = (feed.symbol, labels::exchange_market(feed.venue));
     match feed.snapshot.tape.since_ms {
         None => tr!(
             "{symbol}, {venue}. Sizes are in the base coin. No trades yet. Stack is size added or taken away over the last 10 seconds.",

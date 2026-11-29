@@ -140,6 +140,15 @@ impl EventStats {
     }
 }
 
+/// A provider's number (a JSON number or a numeric string) as whole dollars; `None` for anything
+/// that is not a finite, non-negative figure.
+pub(in crate::service::market) fn whole_dollars(raw: &serde_json::Value) -> Option<u64> {
+    let value = raw
+        .as_f64()
+        .or_else(|| raw.as_str().and_then(|text| text.parse().ok()))?;
+    (value.is_finite() && value >= 0.0).then(|| value.round() as u64)
+}
+
 pub trait SymbolSearch: Send + Sync {
     /// The venue's markets matching `query`.
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError>;
@@ -222,4 +231,26 @@ pub trait NamedAssets: Send + Sync {
 pub trait Trending: Send + Sync {
     /// The venue's busiest markets, flattened like search results.
     fn fetch_trending(&self, limit: usize) -> Result<Vec<SearchResult>, ProviderError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_figure_is_whole_dollars_whether_a_number_or_a_string() {
+        use serde_json::json;
+        assert_eq!(whole_dollars(&json!(1234.4)), Some(1234));
+        assert_eq!(whole_dollars(&json!("1234.50")), Some(1235));
+        assert_eq!(whole_dollars(&json!(0)), Some(0));
+        for rejected in [
+            json!(-1),
+            json!("-3"),
+            json!("many"),
+            json!(null),
+            json!(true),
+        ] {
+            assert_eq!(whole_dollars(&rejected), None, "{rejected}");
+        }
+    }
 }

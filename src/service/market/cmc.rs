@@ -12,8 +12,7 @@ use crate::model::market::cmc::{
 };
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::market::candles::downsample;
-use crate::service::market::error::ProviderError;
-use crate::service::market::error::{ErrorKind, Statuses};
+use crate::service::market::error::{ErrorKind, ProviderError, Statuses};
 use crate::service::market::venue::search::SearchResult;
 use serde_json::Value;
 use std::collections::HashMap;

@@ -3,8 +3,7 @@
 
 use super::Okx;
 use crate::model::DataSource;
-use crate::service::market::error::ProviderError;
-use crate::service::market::error::{Asked, ErrorKind};
+use crate::service::market::error::{Asked, ErrorKind, ProviderError};
 use crate::service::market::ports::http::Request;
 use serde_json::Value;
 
