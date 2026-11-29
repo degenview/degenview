@@ -7,6 +7,13 @@ use crate::ui::theme;
 use eframe::egui;
 
 #[test]
+fn a_price_is_written_with_its_places_and_grouped() {
+    let price = |text: &str| Price::parse(text).unwrap();
+    assert_eq!(price_text(price("58884.1"), 2), "58,884.10");
+    assert_eq!(price_text(price("0.00001234"), 8), "0.00001234");
+}
+
+#[test]
 fn sizes_are_short_and_keep_their_magnitude() {
     assert_eq!(size_text(0.0), "0");
     assert_eq!(size_text(0.0004), "<0.001");

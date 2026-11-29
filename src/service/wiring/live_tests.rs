@@ -20,7 +20,6 @@ fn search(venue: &dyn SymbolSearch, query: &str) -> Result<Vec<SearchResult>, Pr
     Ok(settle(venue.search_tickers(query)?))
 }
 
-/// Run with `cargo test --lib okx::tests::live -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_okx_serves_candles_pairs_and_a_chart_of_every_native() {
@@ -68,7 +67,6 @@ fn live_okx_serves_candles_pairs_and_a_chart_of_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
-/// Run with `cargo test --lib bybit::tests::live -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_bybit_serves_candles_pairs_and_every_native() {
@@ -127,7 +125,6 @@ fn live_bybit_serves_candles_pairs_and_every_native() {
     );
 }
 
-/// Run with `cargo test --lib mexc::tests::live -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_mexc_serves_candles_pairs_and_every_native() {
@@ -207,7 +204,6 @@ fn live_mexc_serves_candles_pairs_and_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
-/// Run with `cargo test --lib kraken::tests::live -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_kraken_serves_candles_pairs_and_every_native() {
@@ -289,7 +285,6 @@ fn live_kraken_serves_candles_pairs_and_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
-/// Run with `cargo test --lib gateio::tests::live -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_gate_serves_candles_pairs_and_every_native() {

@@ -388,37 +388,14 @@ fn no_layer_imports_a_layer_above_it() {
     );
 }
 
-/// What `service/market` may not name, as the path of a module or item and what a venue has
-/// instead (`service::market::ports`). A segment ending in `*` is a prefix: `fetch_*` is every
-/// `service::fetch_…`. The implementations the app runs on are in `service::wiring`, which is
-/// where they are named; `service::for_source` and the `service::fetch_*` functions answer from
-/// them, so a venue that calls one reaches the app's own wiring from inside it.
+/// What `service/market` may not name that is not the app's own path, and what a venue has
+/// instead (`service::market::ports`). The app's own paths (`service::net::http`, `net::agent`,
+/// `net::rate_limit`, `cache::lookup`, `keychain`, `wiring`, `for_source` and the `fetch_*`
+/// functions) are out of its reach already: `the_market_code_names_only_itself_and_the_core`
+/// fails for any `crate::` path outside the market and its core.
 const PORTED_GLOBALS: &[(&[&str], &str)] = &[
-    (&["crate", "service", "net", "http"], "the Http port"),
-    (&["crate", "service", "net", "agent"], "the Http port"),
-    (
-        &["crate", "service", "net", "rate_limit"],
-        "a Pace of the Http port",
-    ),
     (&["ureq"], "the Http port"),
-    (
-        &["crate", "service", "cache", "lookup"],
-        "the CacheStore port",
-    ),
-    (&["crate", "service", "keychain"], "the Credentials port"),
     (&["std", "time", "SystemTime"], "the Clock port"),
-    (
-        &["crate", "service", "wiring"],
-        "the context the venue is built with",
-    ),
-    (
-        &["crate", "service", "for_source"],
-        "the venue the caller holds",
-    ),
-    (
-        &["crate", "service", "fetch_*"],
-        "the venue or the fetch the caller holds",
-    ),
 ];
 
 /// Uses of [`PORTED_GLOBALS`] that are not behind a port yet, as `(file under src/, path named)`.
@@ -811,17 +788,7 @@ fn ported_globals_named(source: &str, module: &[String]) -> BTreeMap<String, &'s
     let mut found = BTreeMap::new();
     for path in survey(source, module).named {
         for (forbidden, port) in PORTED_GLOBALS {
-            let glob = path.last().is_some_and(|last| last == "*");
-            let head: &[String] = if glob { &path[..path.len() - 1] } else { &path };
-            let matches = forbidden.iter().enumerate().all(|(index, wanted)| {
-                match (head.get(index), wanted.strip_suffix('*')) {
-                    (Some(segment), Some(prefix)) => segment.starts_with(prefix),
-                    (Some(segment), None) => segment == wanted,
-                    // A glob stops short: it brings in what is below it.
-                    (None, _) => glob,
-                }
-            });
-            if matches {
+            if reaches(&path, forbidden) {
                 found.insert(forbidden.join("::"), *port);
             }
         }
@@ -993,30 +960,77 @@ const VIEWS_MAY_NAME_OF_THE_MARKET: &[&[&str]] = &[
     ],
 ];
 
+/// What `source`, a file of a view at `module`, names of `service::market` beyond
+/// [`VIEWS_MAY_NAME_OF_THE_MARKET`], as the paths are written. A glob is within an allowed type only
+/// when it is inside it, so `use crate::service::market::*;` is never allowed.
+fn market_beyond_what_views_may_name(source: &str, module: &[String]) -> BTreeSet<String> {
+    let market = ["crate", "service", "market"];
+    survey(source, module)
+        .named
+        .into_iter()
+        .filter(|path| reaches(path, &market))
+        .filter(|path| {
+            !VIEWS_MAY_NAME_OF_THE_MARKET
+                .iter()
+                .any(|allowed| is_within(path, allowed))
+        })
+        .map(|path| path.join("::"))
+        .collect()
+}
+
 #[test]
 fn views_name_only_the_types_the_market_defines_for_them() {
-    let market = ["crate", "service", "market"];
     let mut offenders = Vec::new();
     for module in VIEW_MODULES {
         for (file, text) in module_sources(module) {
-            for path in survey(&text, &module_of(&file)).named {
-                let allowed = VIEWS_MAY_NAME_OF_THE_MARKET
-                    .iter()
-                    .any(|allowed| reaches(&path, allowed));
-                if reaches(&path, &market) && !allowed {
-                    offenders.push(format!("{file} names `{}`", path.join("::")));
-                }
+            for name in market_beyond_what_views_may_name(&text, &module_of(&file)) {
+                offenders.push(format!("{file} names `{name}`"));
             }
         }
     }
-    offenders.sort();
-    offenders.dedup();
     assert!(
         offenders.is_empty(),
         "a view asks a `service::` function, a host or `service::discovery`; the venues are the \
          services' to know (VIEWS_MAY_NAME_OF_THE_MARKET):\n{}",
         offenders.join("\n")
     );
+}
+
+#[test]
+fn a_view_naming_the_market_is_found_however_it_is_written() {
+    let at = module_of("ui/chart/mod.rs");
+    let beyond = |source: &str| {
+        market_beyond_what_views_may_name(source, &at)
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    assert!(beyond("use crate::service::market::error::ProviderError;").is_empty());
+    assert!(
+        beyond("use crate::service::market::{error::ErrorKind, venue::candles::Span};").is_empty()
+    );
+    assert!(beyond("fn f(e: crate::service::market::venue::search::SearchResult) {}").is_empty());
+    assert_eq!(
+        beyond("use crate::service::market::*;"),
+        ["crate::service::market::*"]
+    );
+    assert_eq!(
+        beyond("use crate::service::market::venue::*;"),
+        ["crate::service::market::venue::*"]
+    );
+    assert_eq!(
+        beyond("use crate::service::market::venue::search::*;"),
+        ["crate::service::market::venue::search::*"]
+    );
+    assert_eq!(
+        beyond("use crate::service::*;"),
+        ["crate::service::*"],
+        "a glob of `service` brings in `market`"
+    );
+    assert_eq!(
+        beyond("use crate::service::market::cmc::LatestReading;"),
+        ["crate::service::market::cmc::LatestReading"]
+    );
+    assert!(beyond("#[cfg(test)]\nuse crate::service::market::venues::Venues;").is_empty());
 }
 
 #[test]
@@ -1484,77 +1498,31 @@ fn production_code_leaves_out_only_the_test_items() {
 fn the_detection_follows_a_path_through_braces_aliases_and_relative_names() {
     let found = |source: &str| ported_globals_named(source, &module_of("service/market/okx.rs"));
     let names = |source: &str| found(source).into_keys().collect::<Vec<_>>();
-    // A braced import, with the other names beside it.
-    assert_eq!(
-        names("use crate::service::net::http::{Retry, get_text};"),
-        ["crate::service::net::http"]
-    );
-    assert_eq!(
-        names("use crate::service::cache::lookup::{self, Hit};"),
-        ["crate::service::cache::lookup"]
-    );
-    // A group of modules, a rename, and the module reached through its parent.
-    assert_eq!(
-        names("use crate::service::net::{http, rate_limit as limits};"),
-        [
-            "crate::service::net::http",
-            "crate::service::net::rate_limit"
-        ]
-    );
-    assert_eq!(
-        names("use crate::service::net;\nfn f() { net::http::get_text(); }"),
-        ["crate::service::net::http"]
-    );
-    // An alias for a module, used where the call is.
-    assert_eq!(
-        names("use crate::service::net::http as transport;\nfn f() { transport::get_text(); }"),
-        ["crate::service::net::http"]
-    );
-    // The path written out in the code, relative paths and external crates.
-    assert_eq!(
-        names("fn f() { let _ = crate::service::keychain::api_keys::cmc_api_key(); }"),
-        ["crate::service::keychain"]
-    );
-    assert_eq!(
-        names("fn f() { let _ = super::super::net::http::get_text; }"),
-        ["crate::service::net::http"],
-        "this file is in `market`, so two `super`s reach `service`"
-    );
-    assert_eq!(
-        names("use super::super::keychain::api_keys;"),
-        ["crate::service::keychain"]
-    );
     assert_eq!(names("fn f() { ureq::get(url); }"), ["ureq"]);
+    assert_eq!(names("use ureq::{Agent, get};"), ["ureq"]);
+    assert_eq!(
+        names("use ureq as transport;\nfn f() { transport::get(url); }"),
+        ["ureq"]
+    );
     assert_eq!(
         names("use std::time::{Duration, SystemTime};\nfn f() { SystemTime::now(); }"),
         ["std::time::SystemTime"]
     );
-    // The production wiring, whether by its function or its module.
     assert_eq!(
-        names("use crate::service::{self, for_source};\nfn f() { service::fetch_klines(); }"),
-        ["crate::service::fetch_*", "crate::service::for_source"]
-    );
-    assert_eq!(
-        names("use crate::service::wiring::venues;"),
-        ["crate::service::wiring"]
+        names("use std::time as clock;\nfn f() { clock::SystemTime::now(); }"),
+        ["std::time::SystemTime"]
     );
     // A glob brings in what is below it.
-    assert_eq!(
-        names("use crate::service::net::*;"),
-        [
-            "crate::service::net::agent",
-            "crate::service::net::http",
-            "crate::service::net::rate_limit"
-        ]
-    );
+    assert_eq!(names("use std::time::*;"), ["std::time::SystemTime"]);
     // What is no dependency: the ports, a message, a comment, a lifetime and a char.
     assert!(
         found(
             "use super::ports::http::{Http, Request};\n\
+             use std::time::{Duration, Instant};\n\
              use crate::service::market::url::encode_component;\n\
-             // use crate::service::net::http;\n\
-             /* crate::service::keychain */\n\
-             const WHY: &str = \"crate::service::net::http::get_text\";\n\
+             // use ureq::Agent;\n\
+             /* SystemTime */\n\
+             const WHY: &str = \"std::time::SystemTime\";\n\
              const RAW: &str = r#\"ureq::get\"#;\n\
              fn f<'a>(x: &'a str) -> char { '\"' }"
         )
