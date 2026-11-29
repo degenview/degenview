@@ -87,14 +87,14 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     fresh, a failure retried after 30 seconds and shown as nothing); Kalshi cannot rank its markets,
     so with it chosen only the topics show. Predictions are never kept as recents.
   - **Dashboards** (`dashboards.rs`) is a list, not a search: "Market indices" (the four CoinMarketCap
-    gauges, `model::market::cmc::CHART_TYPES`) and "Portfolio" (the four card kinds, `CardKind::ALL`, for the portfolio
+    gauges, `degenview_market_core::market::cmc::CHART_TYPES`) and "Portfolio" (the four card kinds, `CardKind::ALL`, for the portfolio
     the pull-down chooses). The box filters titles and descriptions. An index replaces or adds a chart
     like a market; a card only ever adds (`Output::AddCard`, a card cannot take a chart's place), and
     a check marks a card or index already on the tab (`Env::cards_on_tab`). Without a portfolio the
     cards are not offered and a note says where they come from (`wants_portfolios` feeds the list
     while the tab shows). Nothing here has a price to fetch.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
-  is read by `model::market::venue`, the same parser the watchlist import uses (a provider's
+  is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
   watchlist slug, or a US exchange, which is Alpaca's), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down
   then shows that venue). `BINANCE:` alone lists the venue's recent or popular markets. The Watchlists
@@ -138,7 +138,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   "No chart for this market" when the provider has none; failures are asked again when the picker is
   next opened. There is deliberately no range picker.
 - **Empty box**: recent picks (shared with the new-tab page and the portfolio asset picker), else
-  popular markets (`model::market::well_known`, the one list the new tab's starter tiles use too).
+  popular markets (`degenview_market_core::market::well_known`, the one list the new tab's starter tiles use too).
 - **Tab bar width** (`fit_tabs`): the tabs, drawn as pills in one well, and the pull-down do not fit
   at the narrowest width with roomy padding, so the row gives up room in order: tab padding 28 → 20, the pull-down to
   its icon, tab padding 12. The tab titles are measured, not guessed.
@@ -146,7 +146,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
 ## Names
 
 A market is named as its exchange names it everywhere: `DataSource::display_symbol` (the venue's
-`SymbolGrammar::display`, in `model::market::grammar`) upper-cases and nothing else. There is no `BTC/USDT` rewriting any more. A pair's parts are never guessed from the
+`SymbolGrammar::display`, in `degenview_market_core::market::grammar`) upper-cases and nothing else. There is no `BTC/USDT` rewriting any more. A pair's parts are never guessed from the
 name: `SearchResult::base` and `quote` carry what the provider listed (Binance `baseAsset`,
 Coinbase `base_currency`, DEXScreener token symbols), and `DataSource::base_asset` reads the asset
 out of any spelling for artwork, alerts and paper tickets. Portfolios keep their stored
@@ -165,7 +165,7 @@ The Description column and the line under the preview's ticker come from
 | Binance, Coinbase, OKX, Bybit, Kraken | none in the lists used | coin ranking, Gate.io/MEXC names, currency table |
 | CoinGecko | `/search` `name` | coin ranking by id, the title-cased id |
 | DEXScreener | `baseToken.name`, `quoteToken.name` | nothing: a ticker would name another token |
-| Alpaca | the company, without "Common Stock" and the like | the well-known companies (`model::market::well_known`) |
+| Alpaca | the company, without "Common Stock" and the like | the well-known companies (`degenview_market_core::market::well_known`) |
 | Oanda | `displayName`, when it says more than the id | currency table only |
 | Polymarket, Kalshi | the event's title | |
 
