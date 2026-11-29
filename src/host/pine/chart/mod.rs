@@ -138,6 +138,40 @@ pub struct InstanceStatus<'a> {
     pub error: Option<&'a Diagnostic>,
 }
 
+/// An output with the bars it was computed over. Its bar 0 is the first of them, and a script that
+/// stopped covers only as many as it got through.
+#[derive(Clone)]
+struct Computed {
+    output: Arc<VisualOutput>,
+    bars: Arc<Vec<Kline>>,
+}
+
+impl Computed {
+    /// Where the run's bar 0 lies among `bars`, which hold the same candles or more or fewer of
+    /// them: told by open time. `None` when they share none to go by.
+    fn first_on(&self, bars: &[Kline]) -> Option<i64> {
+        let position = |bars: &[Kline], time: i64| {
+            let index = bars.partition_point(|bar| bar.open_time < time);
+            (bars.get(index)?.open_time == time).then_some(index as i64)
+        };
+        let ran = self.bars.first()?.open_time;
+        let shown = bars.first()?.open_time;
+        if ran >= shown {
+            position(bars, ran)
+        } else {
+            position(&self.bars, shown).map(|index| -index)
+        }
+    }
+}
+
+/// How an output was last made ready to draw: the style choices and where on how many bars.
+#[derive(PartialEq)]
+struct Styling {
+    overrides: HashMap<String, String>,
+    first: Option<i64>,
+    bar_count: usize,
+}
+
 /// What a script has shown of itself, which holds whatever bars it runs over: where it draws and
 /// what can be restyled. The output these are read from may be of other bars than the run holding
 /// this, so nothing else of it is handed out.
@@ -164,6 +198,8 @@ struct Run {
     theme: ChartTheme,
     worker: PineWorker,
     requested: Option<RunRevision>,
+    /// The bars of that request: what the next result is computed over.
+    requested_bars: Arc<Vec<Kline>>,
     generation: u64,
     /// Which run of this chart this is; a restart (new source, inputs, symbol) is a new epoch.
     epoch: u64,
@@ -176,17 +212,16 @@ struct Run {
     /// What was computed over `series`: this run's latest result, or until it has one what the run
     /// it replaced last drew cleanly over the same series. `None` while there is neither, and the
     /// run is still to be answered.
-    output: Option<Arc<VisualOutput>>,
+    output: Option<Computed>,
     /// The runtime failure that stopped this run early.
     error: Option<Diagnostic>,
     /// The last run that finished without a runtime failure: what stays on screen while a newer
     /// source fails to run.
-    last_valid: Option<Arc<VisualOutput>>,
-    /// What the chart draws: `output` with the instance's style choices applied, or while there
-    /// is none only where the script draws. With it the choices it was made with (`None` until the
-    /// first styling).
+    last_valid: Option<Computed>,
+    /// What the chart draws: [`Self::drawing`] as last made, and what for (`None` until the first
+    /// styling and after a new result).
     styled: Arc<VisualOutput>,
-    styled_with: Option<HashMap<String, String>>,
+    styled_with: Option<Styling>,
     /// When the run in flight was first requested; `None` while its latest result is in.
     busy_since: Option<Instant>,
 }
@@ -199,23 +234,47 @@ impl Run {
     }
 
     fn status(&self) -> Option<InstanceStatus<'_>> {
-        self.output.as_deref().map(|output| InstanceStatus {
-            output,
+        self.output.as_ref().map(|computed| InstanceStatus {
+            output: &computed.output,
             error: self.error.as_ref(),
         })
     }
 
-    /// Makes `styled` again if the style choices or what they are applied to changed.
-    fn restyle(&mut self, overrides: &HashMap<String, String>) {
-        if self.styled_with.as_ref() == Some(overrides) {
-            return;
+    /// What making this run's output ready for a chart of `bars` depends on.
+    fn styling(&self, overrides: &HashMap<String, String>, bars: &[Kline]) -> Styling {
+        Styling {
+            overrides: overrides.clone(),
+            first: self
+                .output
+                .as_ref()
+                .and_then(|computed| computed.first_on(bars)),
+            bar_count: bars.len(),
         }
-        self.styled = match (&self.output, &self.declared) {
-            (Some(output), _) => Arc::new(StyleOverrides::new(overrides.clone()).apply(output)),
-            (None, Some(declared)) => declared.placement(),
-            (None, None) => Arc::default(),
-        };
-        self.styled_with = Some(overrides.clone());
+    }
+
+    /// `output` with the style choices applied and laid on the chart's bars, or only where the
+    /// script draws while there is none, or none that is of these bars.
+    fn drawing(&self, styling: &Styling) -> Arc<VisualOutput> {
+        match (&self.output, styling.first) {
+            (Some(computed), Some(first)) => Arc::new(
+                StyleOverrides::new(styling.overrides.clone())
+                    .apply(&computed.output)
+                    .on_bars(first, styling.bar_count),
+            ),
+            _ => self
+                .declared
+                .as_ref()
+                .map_or_else(Arc::default, Declared::placement),
+        }
+    }
+
+    /// Makes `styled` again if the style choices, the bars or the output changed.
+    fn restyle(&mut self, overrides: &HashMap<String, String>, bars: &[Kline]) {
+        let styling = self.styling(overrides, bars);
+        if self.styled_with.as_ref() != Some(&styling) {
+            self.styled = self.drawing(&styling);
+            self.styled_with = Some(styling);
+        }
     }
 }
 
@@ -334,21 +393,22 @@ impl ChartRuns {
             .is_some_and(|run| run.last_valid.is_some())
     }
 
-    /// The instance's output as the script made it (strategy report, alerts), once a script that
-    /// compiled has computed one.
+    /// The instance's output as the script made it (strategy report, alerts), on the run's own bar
+    /// numbers, once a script that compiled has computed one.
     pub fn output(&self, id: u64) -> Option<&VisualOutput> {
         let run = self.runs.get(&id)?;
         run.declared.as_ref()?;
-        run.output.as_deref()
+        Some(&run.output.as_ref()?.output)
     }
 
-    /// The visible instances' last styled outputs for a chart of `series`, in order: of a run over
-    /// another one, only where its script draws. Unlike [`Self::update`] it starts and requests
-    /// nothing.
+    /// The visible instances' last styled outputs for a chart of `bars` of `series`, in order and
+    /// laid on those bars: of a run over another series, only where its script draws. Unlike
+    /// [`Self::update`] it starts and requests nothing.
     pub fn last_outputs(
         &self,
         instances: &[PineInstance],
         series: &Series,
+        bars: &[Kline],
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
         instances
             .iter()
@@ -356,18 +416,24 @@ impl ChartRuns {
             .filter_map(|instance| {
                 let run = self.runs.get(&instance.id)?;
                 let declared = run.declared.as_ref()?;
-                let output = if run.series == *series {
-                    Arc::clone(&run.styled)
-                } else {
+                let output = if run.series != *series {
                     declared.placement()
+                } else {
+                    let styling = run.styling(&instance.style_overrides, bars);
+                    if run.styled_with.as_ref() == Some(&styling) {
+                        Arc::clone(&run.styled)
+                    } else {
+                        run.drawing(&styling)
+                    }
                 };
                 Some((output, instance.visual_order, instance.id))
             })
             .collect()
     }
 
-    /// The visible instances' styled outputs in order, after taking in what their workers
-    /// finished and asking for a run of each whose script, inputs, market, look or bars changed.
+    /// The visible instances' styled outputs in order, laid on the chart's bars, after taking in
+    /// what their workers finished and asking for a run of each whose script, inputs, market, look
+    /// or bars changed.
     pub fn update(
         &mut self,
         repaint: &egui::Context,
@@ -415,17 +481,20 @@ impl ChartRuns {
                     continue;
                 }
                 run.busy_since = None;
-                let output = Arc::new(result.output);
+                let computed = Computed {
+                    output: Arc::new(result.output),
+                    bars: Arc::clone(&run.requested_bars),
+                };
                 let shown = match (&result.error, run.last_valid.clone()) {
                     (None, _) => {
-                        run.last_valid = Some(Arc::clone(&output));
-                        Arc::clone(&output)
+                        run.last_valid = Some(computed.clone());
+                        computed
                     }
                     (Some(_), Some(valid)) => valid,
-                    (Some(_), None) => Arc::clone(&output),
+                    (Some(_), None) => computed,
                 };
                 let compiled = result.placement_known || run.last_valid.is_some();
-                run.declared = compiled.then(|| Declared(Arc::clone(&shown)));
+                run.declared = compiled.then(|| Declared(Arc::clone(&shown.output)));
                 run.output = Some(shown);
                 run.error = result.error;
                 run.styled_with = None;
@@ -446,6 +515,7 @@ impl ChartRuns {
             if run.requested != Some(revision) {
                 run.generation = run.generation.wrapping_add(1);
                 run.requested = Some(revision);
+                run.requested_bars = Arc::clone(&bars);
                 run.worker.request(WorkerRequest {
                     generation: run.generation,
                     bars: Arc::clone(&bars),
@@ -460,7 +530,7 @@ impl ChartRuns {
                     repaint.request_repaint_after(left);
                 }
             }
-            run.restyle(&instance.style_overrides);
+            run.restyle(&instance.style_overrides, chart.bars);
             if run.declared.is_some() {
                 outputs.push((Arc::clone(&run.styled), instance.visual_order, instance.id));
             }
@@ -500,6 +570,7 @@ impl ChartRuns {
                 theme: chart.theme,
                 worker,
                 requested: None,
+                requested_bars: Arc::default(),
                 generation: 0,
                 epoch: self.epochs,
                 logs: LogHistory::default(),
