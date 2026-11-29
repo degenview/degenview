@@ -130,7 +130,10 @@ fn compile_internal(
             &statements,
             &checked.builtin_methods,
         ));
-        diagnostics.extend(super::check::execution_model::validate(&statements));
+        diagnostics.extend(super::check::execution_model::validate(
+            &statements,
+            &resolutions,
+        ));
         diagnostics.extend(super::check::name_check::validate(
             &statements,
             &import_aliases,

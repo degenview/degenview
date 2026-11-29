@@ -545,15 +545,21 @@ fn a_tuple_builtin_may_be_returned_and_requested() {
         "[a, b] = request.security_lower_tf(syminfo.tickerid, \"1\", ta.supertrend(3, 10))\nplot(close)",
         // A statement on its own discards the tuple.
         "ta.supertrend(3, 10)\nplot(close)",
-        // A block that ends in the tuple hands it to the declaration.
-        "[x, y] = if close > open\n    ta.supertrend(3, 10)\nelse\n    [1.0, 1]\nplot(x)",
-        "[x, y] = switch\n    close > open => ta.supertrend(3, 10)\n    => [1.0, 1]\nplot(x)",
-        "for i = 0 to 1\n    [a, b] = ta.supertrend(3, 10)\nplot(close)",
         "f() =>\n    [a, b] = ta.supertrend(3, 10)\n    [a, b]\n[x, y] = f()\nplot(x)",
     ];
     for body in allowed {
         let codes = diagnostic_codes(body);
         assert!(codes.is_empty(), "{body}: {codes:?}");
+    }
+    // Allowed as well, with TradingView's warning for the call a bar can skip.
+    let in_a_local_block = [
+        // A block that ends in the tuple hands it to the declaration.
+        "[x, y] = if close > open\n    ta.supertrend(3, 10)\nelse\n    [1.0, 1]\nplot(x)",
+        "[x, y] = switch\n    close > open => ta.supertrend(3, 10)\n    => [1.0, 1]\nplot(x)",
+        "for i = 0 to 1\n    [a, b] = ta.supertrend(3, 10)\nplot(close)",
+    ];
+    for body in in_a_local_block {
+        assert_eq!(diagnostic_codes(body), ["CW10003"], "{body}");
     }
 }
 

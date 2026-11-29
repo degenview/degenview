@@ -420,7 +420,7 @@ fn corpus_matches_expectations() {
 }
 
 /// The committed scripts are original work that must compile without a single diagnostic, warnings
-/// included: none may call a stateful `ta.*` function where a bar can skip it (`CW10004`).
+/// included: none may call a stateful function where a bar can skip it (`CW10002` to `CW10004`).
 #[test]
 fn committed_scripts_have_no_diagnostics() {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pine/corpus/scripts");
