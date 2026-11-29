@@ -57,11 +57,8 @@ impl PreviewState {
 
     pub(super) fn select_market(&mut self, market: PreviewMarket) {
         if market != self.market {
-            self.set_candles(Vec::new());
-            self.show_newest_bars();
+            self.forget_candles();
             self.market = market.clone();
-            self.fetched_for = None;
-            self.error = None;
         }
         self.recents.retain(|m| m != &market);
         self.recents.insert(0, market);
@@ -72,12 +69,21 @@ impl PreviewState {
 
     pub(in crate::pine_studio) fn select_timeframe(&mut self, timeframe: Timeframe) {
         if timeframe != self.timeframe {
+            self.forget_candles();
             self.timeframe = timeframe;
-            self.set_candles(Vec::new());
-            self.show_newest_bars();
-            self.fetched_for = None;
             self.save(TIMEFRAME_KEY, &timeframe);
         }
+    }
+
+    /// Drops the candles of the market or timeframe being left, with the fetch still on its way
+    /// for it: its answer would be taken for the new one's.
+    fn forget_candles(&mut self) {
+        self.set_candles(Vec::new());
+        self.show_newest_bars();
+        self.inbox = None;
+        self.loading = false;
+        self.fetched_for = None;
+        self.error = None;
     }
 
     /// Back to the newest bars with the price axis on autoscale, as the workspace does when a

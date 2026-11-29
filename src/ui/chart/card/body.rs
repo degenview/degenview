@@ -418,11 +418,7 @@ impl ChartCard {
         // A price-based chart type draws bars it constructed from the candles, and the scripts
         // and indicators on it read those same bars; every other type draws the candles as they
         // are. Either way `bars` is what the chart is, and `candles` stays the market.
-        let chart_type = if line {
-            ChartType::Candles
-        } else {
-            self.appearance.style.effective_type(source)
-        };
+        let chart_type = self.plotted_type(source);
         self.drawn_type = chart_type;
         let constructed = self.constructed_series(candles, chart_type);
         // Editing a price-based type's construction (box size, reversal) rebuilds its bars, which
@@ -437,10 +433,8 @@ impl ChartCard {
             .map_or(candles, |built| built.klines.as_slice());
         self.keep_view_on_its_bars(bars);
         self.begin_sync_frame();
-        let symbol_info = body::symbol_info(symbol, source, chart_type);
-        let source_bar_seconds =
-            body::source_bar_seconds(candles, self.timeframe, constructed.is_some());
-        let placed = self.pine_outputs(ui.ctx(), &symbol_info, bars, source_bar_seconds);
+        let series = self.pine_series(symbol, source, self.timeframe, candles);
+        let placed = self.pine_outputs(ui.ctx(), series, bars);
         let outputs = frame::split_forced_overlays(placed, line);
         self.feed_table(
             bars,

@@ -21,15 +21,14 @@ pub struct PineChartTarget {
     pub instances: Vec<crate::model::pine::instance::PineInstance>,
 }
 
-/// What a chart's run of one applied Pine script has produced so far. A script runs only while its
-/// chart is drawn, so a chart in a window nobody has looked at yet has none.
+/// What a chart's run of one applied Pine script produced for the script, inputs and bars the chart
+/// has now. A script runs only while its chart is drawn, so a chart nobody has looked at since one
+/// of those changed has none.
 #[derive(Clone, Debug)]
 pub struct PineRunView {
     /// The last run's failure; the chart keeps showing the previous good output meanwhile.
     pub error: Option<crate::pine::syntax::token::Diagnostic>,
     pub bar_count: usize,
-    /// What the script lets the user restyle (empty until it has run).
-    pub style_rows: Vec<crate::pine::outputs::style_overrides::StyleRow>,
     pub is_strategy: bool,
     /// The backtest report, only when it was asked for (it can be large).
     pub strategy: Option<crate::pine::strategy::StrategyReport>,
@@ -43,6 +42,9 @@ pub struct PineInstanceView {
     pub timeframe: Timeframe,
     pub instance: crate::model::pine::instance::PineInstance,
     pub run: Option<PineRunView>,
+    /// What the script lets the user restyle, whatever bars it last ran over; `None` until it has
+    /// run.
+    pub style_rows: Option<Vec<crate::pine::outputs::style_overrides::StyleRow>>,
 }
 
 /// What [`ChartWorkspace::remove_indicator`] did.
@@ -97,11 +99,16 @@ impl ChartWorkspace {
                     instance: instance.clone(),
                     run: chart
                         .chart
-                        .pine_status(instance.id)
+                        .current_pine_status(
+                            instance,
+                            &chart.symbol,
+                            chart.source,
+                            self.timeframe,
+                            &chart.candles,
+                        )
                         .map(|status| PineRunView {
                             error: status.error.cloned(),
                             bar_count: status.output.bar_count,
-                            style_rows: chart.chart.pine_style_rows(instance.id),
                             is_strategy: status.output.strategy.is_some(),
                             strategy: if with_report {
                                 status.output.strategy.clone()
@@ -109,6 +116,7 @@ impl ChartWorkspace {
                                 None
                             },
                         }),
+                    style_rows: chart.chart.pine_style_rows(instance.id),
                 })
                 .collect(),
         )
@@ -515,7 +523,7 @@ impl ChartWorkspace {
                 Some(PineSettingsPopover::open(
                     chart_id,
                     instance,
-                    chart.chart.pine_style_rows(instance_id),
+                    chart.chart.pine_style_rows(instance_id).unwrap_or_default(),
                     anchor,
                 ))
             });

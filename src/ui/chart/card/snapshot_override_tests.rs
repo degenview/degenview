@@ -256,7 +256,7 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
     let extent = format!("{:?}", harness.card.script_extent);
     let near_oldest = harness.card.near_oldest;
     let own = dumped(&painted(&harness, &input(&harness, false)));
-    let frozen = harness.card.snapshot_outputs();
+    let frozen = harness.card.snapshot_outputs(&input(&harness, false));
     let mut overridden = input(&harness, false);
     overridden.frame = SnapshotFrame {
         viewport: Some(showing(
@@ -357,7 +357,7 @@ fn without_indicators_an_overlay_script_reserves_no_slots_and_widens_no_scale() 
 #[test]
 fn frozen_outputs_are_drawn_whatever_the_scripts_do_afterwards() {
     let (mut harness, id) = busy_harness();
-    let frozen = harness.card.snapshot_outputs();
+    let frozen = harness.card.snapshot_outputs(&input(&harness, false));
     let before = dumped(&painted(&harness, &input(&harness, false)));
     let tall = geometry(&harness, &input(&harness, false));
 

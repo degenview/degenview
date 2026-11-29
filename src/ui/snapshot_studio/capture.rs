@@ -95,7 +95,7 @@ impl ChartCapture {
         pixels_per_point: f32,
         portion: Option<Rect>,
     ) -> Result<Self, SnapshotError> {
-        let outputs = card.snapshot_outputs();
+        let outputs = card.snapshot_outputs(&parts.input(SnapshotFrame::default()));
         let full = card.snapshot_size();
         let measure = |frame: SnapshotFrame, size: Vec2| {
             card.snapshot_geometry(&parts.input(frame), size, pixels_per_point)

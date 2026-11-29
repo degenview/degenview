@@ -512,7 +512,7 @@ pub(super) fn styles_of(workspace_id: u64, view: &PineInstanceView) -> PineStyle
         reason: None,
         rows: Vec::new(),
     };
-    let Some(run) = &view.run else {
+    let Some(style_rows) = &view.style_rows else {
         return PineStylesResult {
             reason: Some(
                 "The script has not run yet: its style options exist once its chart has drawn it"
@@ -522,8 +522,7 @@ pub(super) fn styles_of(workspace_id: u64, view: &PineInstanceView) -> PineStyle
         };
     };
     let overrides = &view.instance.style_overrides;
-    let rows = run
-        .style_rows
+    let rows = style_rows
         .iter()
         .map(|row| {
             let key = |attribute: &str| format!("{}.{attribute}", row.id());
@@ -608,7 +607,8 @@ pub(super) fn report_of(
     };
     let Some(run) = &view.run else {
         return unavailable(
-            "No report yet: the chart has not run this script (its window has not drawn it)",
+            "No report yet: the chart has not run this script, as applied, on its current bars \
+             (scripts run only while their chart is drawn)",
         );
     };
     let Some(report) = &run.strategy else {
