@@ -9,7 +9,7 @@
 use crate::format;
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::quote::compact_number;
-use crate::model::{Kline, PriceFormat};
+use crate::model::{Kline, PriceFormat, Timeframe};
 
 /// How a column's numbers read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -71,6 +71,8 @@ pub struct TableFeed {
     /// Whether the bars are shorter than a minute, so the Time column writes their seconds: two
     /// bars of one minute must not read as one time.
     pub seconds: bool,
+    /// The timeframe of the chart's bars, if known.
+    pub timeframe: Option<Timeframe>,
     /// The bars the chart draws, oldest first.
     pub bars: Vec<Kline>,
     pub extras: Vec<Extra>,
@@ -132,8 +134,20 @@ impl TableFeed {
             return String::new();
         };
         match column {
-            Column::Time if self.seconds => format::timestamp_seconds(kline.open_time),
-            Column::Time => format::timestamp(kline.open_time),
+            Column::Time => {
+                let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
+                if is_calendar {
+                    format::timestamp(kline.open_time)
+                } else {
+                    let offset_secs =
+                        crate::model::timezone::effective_offset_secs(kline.open_time);
+                    if self.seconds {
+                        format::timestamp_seconds_with_offset(kline.open_time, offset_secs)
+                    } else {
+                        format::timestamp_with_offset(kline.open_time, offset_secs)
+                    }
+                }
+            }
             Column::Open => price.format(kline.open),
             Column::High => price.format(kline.high),
             Column::Low => price.format(kline.low),
@@ -193,6 +207,7 @@ mod tests {
             ohlc: true,
             volume: true,
             seconds: false,
+            timeframe: None,
             bars: vec![
                 bar(0, 100.0, 101.0),
                 bar(60_000, 101.0, 99.5),
@@ -306,5 +321,24 @@ mod tests {
         let long = [Some(1.0), Some(2.0), Some(3.0)];
         assert_eq!(align_right(&long, 2), [Some(2.0), Some(3.0)]);
         assert_eq!(align_right(&[], 2), [None, None]);
+    }
+
+    #[test]
+    fn time_cell_preserves_session_date_on_calendar_bars() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        let mut feed = feed();
+        // 2026-07-01 00:00:00 UTC
+        feed.bars[0].open_time = 1_782_864_000_000;
+        let price = PriceFormat::default();
+
+        with_timezone(ChartTimezone::NewYork, || {
+            // Intraday: shifted to New York (UTC-4), displays June 30 at 20:00.
+            feed.timeframe = Some(Timeframe::MINUTE_5);
+            assert_eq!(feed.cell(0, Column::Time, price), "2026-06-30 20:00");
+
+            // Daily (calendar bar): preserves session date (July 1), formatted as UTC.
+            feed.timeframe = Some(Timeframe::DAY_1);
+            assert_eq!(feed.cell(0, Column::Time, price), "2026-07-01 00:00");
+        });
     }
 }
