@@ -31,7 +31,7 @@ numbers undercount a busy moment (below).
   3 s `Lease`, starts the feed if there is none (with an empty tape: a record with a gap in it adds
   up wrongly) and returns an `Arc<Snapshot>`, rebuilt only when the tape's revision, the size filter
   or the second changed. Two tabs share one feed.
-- `service::stream::Stream` runs each exchange's `net::ws::Session` on its own thread, with a
+- `service::stream::Stream` runs each exchange's `Session` (`market::venue::socket`) on its own thread, with a
   watchdog on the lease: when it lapses the watchdog sets the shutdown flag, which every thread
   honours while reading, waiting to reconnect or (Bybit) waiting to ask for its market list again,
   so nothing keeps retrying for a viewer that left. `is_running` is true only while **every** thread started still

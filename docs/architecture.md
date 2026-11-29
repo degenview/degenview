@@ -19,6 +19,23 @@ architecture index; use the topic documents for detail.
 | `mcp/`, `host/mcp/` | Local MCP transport and app-thread bridge |
 | `bin/` | The login-item alert agent (`degenview-alert-agent`) |
 
+## The market crate boundary
+
+`service::market` (the venues, their ports, paging, catalogs and the capabilities the app's feeds
+run them through) and the pure types it is built from are kept apart from the rest of the app, so
+they can become two crates. `layout_tests.rs` fails when this stops being true.
+
+| Part | Is | Imports |
+| --- | --- | --- |
+| Core | `model::market` (sources, timeframes, candles and their buckets, symbols, quotes), `model::exchange`, `model::depth`, `model::liquidation`, `model::taker_flow`, and the leaves `calendar` (the calendar and ISO-8601 arithmetic) and `lock` (locks that survive a poisoning panic) | only each other: no `i18n`, `format`, service, host or view, no egui, network or files |
+| Market | `service::market` | itself and the core |
+| App | everything else: search ranking (`service::discovery`), the names directory, the trend loader, FX, `service::wiring` (the real network, clock, Keychain and cache behind the ports), the transport that runs a venue's sockets (`service::net::ws`, through the proxy) and the words (`model::labels`, `service::provider_message`) | the market and the core |
+
+The app asks the venues through their capabilities (`service::for_source`) and answers them through
+their ports; a venue calls nothing above it. Tests follow the code: a venue's test builds it from
+`ports::fakes::Rig`, and a test that needs the app (its ranking, its wiring, the live network) is the
+app's (`service::discovery::tests`, `service::tests`, `service::wiring::live_tests`).
+
 ## Topic map
 
 | Work | Read |
