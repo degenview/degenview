@@ -2,13 +2,13 @@
 //! highlight has rested on it, so arrowing down the list asks the providers for nothing.
 
 use crate::i18n::tr;
-use crate::model::InstrumentId;
-use crate::model::market::trend::Trend;
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::service::discovery::trend::{Fetch, TrendLoader};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{self, REGULAR, sparkline};
 use crate::ui::theme;
+use degenview_market_core::InstrumentId;
+use degenview_market_core::market::trend::Trend;
 use eframe::egui::{self, Rect, Ui, Vec2};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -140,9 +140,9 @@ fn paint(ui: &Ui, rect: Rect, trend: Option<Trend>, quote: Option<&WatchlistQuot
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, Kline, Timeframe};
-    use crate::service::market::error::{ErrorKind, ProviderError};
     use crate::ui::render_tests::Screen;
+    use degenview_market::error::{ErrorKind, ProviderError};
+    use degenview_market_core::{DataSource, Kline, Timeframe};
     use eframe::egui::{pos2, vec2};
 
     static ASKED: Mutex<Vec<String>> = Mutex::new(Vec::new());

@@ -13,12 +13,13 @@
 //! whole.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::ChartAppearance;
 use crate::model::chart::canvas::{
     BackgroundAppearance, BackgroundMode, ChartCanvas, ChartMargins, LineAppearance,
     ScaleAppearance, ScaleTextSize, WatermarkAppearance, WatermarkMode,
 };
 use crate::model::chart::kind::LineDash;
-use crate::model::{ChartAppearance, DataSource};
+use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
 
 pub type TemplateId = u64;

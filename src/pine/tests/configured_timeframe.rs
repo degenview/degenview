@@ -3,12 +3,12 @@
 //! would otherwise shorten the chart's length for the next bar, and `request.security_lower_tf`
 //! to a timeframe the chart still has would be refused.
 
-use crate::model::Kline;
 use crate::pine::compiler::NoLibraries;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::syntax::token::Limits;
+use degenview_market_core::Kline;
 use std::collections::HashMap;
 
 const DAY: i64 = 86_400_000;

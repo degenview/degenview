@@ -455,8 +455,8 @@ fn value_color(feed: &TableFeed, bar: usize, column: Field) -> Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Kline;
     use crate::model::chart::table::Extra;
+    use degenview_market_core::Kline;
 
     fn feed(extras: usize) -> TableFeed {
         TableFeed {

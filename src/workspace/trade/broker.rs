@@ -281,10 +281,10 @@ mod tests {
     use crate::host::broker::{BrokerHost, store_journal};
     use crate::host::paper::PaperHost;
     use crate::host::trading::TradingHub;
-    use crate::lock::lock;
     use crate::model::broker::venue::TradingVenue;
-    use crate::model::{DataSource, InstrumentId};
     use crate::workspace::test_support::empty_workspace;
+    use degenview_market_core::lock::lock;
+    use degenview_market_core::{DataSource, InstrumentId};
 
     const ID: BrokerId = BrokerId::new("coinbase");
 

@@ -1,7 +1,6 @@
 //! Pictures of the Portfolio pages at several window sizes, for a person to look at. Run by hand:
 //! `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib portfolio_gallery -- --ignored`.
 
-use crate::model::DataSource;
 use crate::model::portfolio::format::PortfolioValueFormatter;
 use crate::model::portfolio::gaps::{HistoryGap, UnpricedAsset};
 use crate::model::portfolio::{
@@ -14,6 +13,7 @@ use crate::ui::portfolio::statistics::{self, StatisticsInput};
 use crate::ui::portfolio::transactions::{self, Projection, TransactionsInput, TransactionsState};
 use crate::ui::render_tests::Screen;
 use crate::ui::{icons::Icon, kit::header_controls, theme};
+use degenview_market_core::DataSource;
 use eframe::egui::{self, vec2};
 use std::collections::HashMap;
 
@@ -685,7 +685,7 @@ fn portfolio_gallery_asset_picker() {
             ] {
                 crate::ui::chart::picker_kit::recents::record_recent(
                     &mut recents,
-                    &crate::service::market::venue::search::SearchResult {
+                    &degenview_market::venue::search::SearchResult {
                         symbol: symbol.into(),
                         full_symbol: full.into(),
                         source,

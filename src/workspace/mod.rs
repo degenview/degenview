@@ -1,16 +1,12 @@
 use crate::clock::now_ms;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
-use crate::lock::lock;
 use crate::model::alert::PriceAlert;
 use crate::model::chart::sync::SyncHub;
 use crate::model::tab::link::LinkColor;
 use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{
-    BuiltIn, ChartColumn, ChartSyncSettings, DataSource, Drawing, DrawingCommand, InstrumentId,
-    Listing, Timeframe,
-};
+use crate::model::{BuiltIn, ChartColumn, ChartSyncSettings, Drawing, DrawingCommand};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
@@ -27,6 +23,8 @@ use alerts::AlertUi;
 use chart::context::ContextState;
 use chart::snapshot::SnapshotState;
 use chart::{Chart, displayed_candles};
+use degenview_market_core::lock::lock;
+use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 use drawing::is_lockable;
 use drawing::tools::DrawingTools;
 use eframe::egui;
@@ -744,7 +742,10 @@ mod tests {
     #[test]
     fn closing_the_sidebar_stops_its_quote_demand_at_once() {
         let workspace = empty_workspace(1);
-        let btc = crate::model::InstrumentId::new(crate::model::DataSource::Binance, "BTCUSDT");
+        let btc = degenview_market_core::InstrumentId::new(
+            degenview_market_core::DataSource::Binance,
+            "BTCUSDT",
+        );
         workspace
             .quote_coordinator
             .set_sidebar_demand(workspace.id, vec![btc], true);

@@ -13,7 +13,8 @@ use crate::model::pine::script_name;
 use crate::model::tradingview::TvSymbol;
 use crate::model::tradingview::placement::Spot;
 use crate::model::watchlist::{MAX_NAME_CHARS, Watchlist, WatchlistInstrument};
-use crate::model::{ChartAppearance, ChartColumn, DataSource, PersistedChart, Timeframe};
+use crate::model::{ChartAppearance, ChartColumn, PersistedChart};
+use degenview_market_core::{DataSource, Timeframe};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// The prices worked out for [`Selection::spots`]; `None` is a spot that has none.

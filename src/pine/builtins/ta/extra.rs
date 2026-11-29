@@ -7,10 +7,10 @@
 //! site's [`State`], so a realtime tick that is rolled back rolls these back with it.
 
 use super::State;
-use crate::model::Kline;
 use crate::pine::builtins::ta;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
+use degenview_market_core::Kline;
 
 /// The `ta.*` functions this module computes (parameters in `builtins::ta::call::parameters`).
 pub const FUNCTIONS: [&str; 16] = [

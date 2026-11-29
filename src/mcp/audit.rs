@@ -13,10 +13,10 @@
 //! error message, a token or a script.
 
 use crate::clock::now_ms;
-use crate::lock::lock;
 use crate::mcp::state::{ClientIdentity, McpShared};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome, McpAuditTarget, Peer};
 use crate::model::watchlist::new_id;
+use degenview_market_core::lock::lock;
 use rmcp::model::{CallToolResult, NumberOrString};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, VecDeque};

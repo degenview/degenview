@@ -7,11 +7,11 @@
 
 use super::{ChartCard, Projection};
 use crate::format;
-use crate::model::Kline;
-use crate::model::Timeframe;
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
 use crate::ui::chart::canvas::{self, CanvasStyle};
 use crate::ui::theme;
+use degenview_market_core::Kline;
+use degenview_market_core::Timeframe;
 use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke, Vec2};
 use std::time::{Duration, Instant};
 
@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn linked_charts_are_told_about_the_scroll() {
-        use crate::model::DataSource;
+        use degenview_market_core::DataSource;
         let bars = candles(500);
         let mut card = ChartCard::default();
         card.scroll_to_time(100 * 3_600_000, &bars);

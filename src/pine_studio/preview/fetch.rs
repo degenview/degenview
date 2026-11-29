@@ -6,10 +6,10 @@ use super::{
     TIMEFRAME_KEY,
 };
 use crate::format;
-use crate::model::Timeframe;
-use crate::service::market::error::ProviderError;
 use crate::service::work_queue;
 use crate::service::{self};
+use degenview_market::error::ProviderError;
+use degenview_market_core::Timeframe;
 use eframe::egui;
 use std::time::Instant;
 

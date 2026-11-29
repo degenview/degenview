@@ -595,13 +595,13 @@ fn system_backend(destination: Option<Destination>) -> Arc<dyn job::Backend> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Kline;
     use crate::model::chart::snapshot::SELF_HOSTED;
     use crate::model::chart::snapshot::{SharedSnapshot, UploadError};
     use crate::service::keychain::api_keys::MemoryBackend;
     use crate::service::keychain::snapshot_secrets::SnapshotSecrets;
     use crate::service::snapshot::export::ExportError;
     use crate::store::SharedStore;
+    use degenview_market_core::Kline;
     use std::path::{Path, PathBuf};
 
     #[derive(Default)]
@@ -1308,7 +1308,7 @@ mod tests {
     fn make_live(rig: &mut Rig) {
         let index = rig.workspace.chart_index(rig.chart_id).unwrap();
         let now = crate::clock::now_ms();
-        let open = crate::model::market::bucket::bucket_start_ms(Timeframe::HOUR_1, now);
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::HOUR_1, now);
         let chart = &mut rig.workspace.charts[index];
         chart.candles = vec![Kline {
             open_time: open,

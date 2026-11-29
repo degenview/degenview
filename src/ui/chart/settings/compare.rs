@@ -648,12 +648,12 @@ fn details(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
-    use crate::model::InstrumentId;
     use crate::model::overlay::OverlayList;
     use crate::model::overlay::ScaleChoice;
     use crate::model::overlay::feed::OverlayFeed;
     use crate::ui::chart::settings::overlay::scale_hint;
+    use degenview_market_core::DataSource;
+    use degenview_market_core::InstrumentId;
 
     fn list_of(symbols: &[&str]) -> OverlayList {
         let main = InstrumentId::new(DataSource::Binance, "BTCUSDT");

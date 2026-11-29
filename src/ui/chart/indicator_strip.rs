@@ -964,7 +964,7 @@ fn item_menu(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     #[test]
     fn built_in_visibility_keeps_the_applied_chip() {
@@ -1261,12 +1261,12 @@ mod tests {
     fn card_comparing(symbols: &[&str]) -> ChartCard {
         use crate::model::overlay::OverlayList;
         use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
-        let main = crate::model::InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let main = degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT");
         let mut list = OverlayList::new();
         for symbol in symbols {
             list.add(
                 &main,
-                crate::model::InstrumentId::new(DataSource::Binance, *symbol),
+                degenview_market_core::InstrumentId::new(DataSource::Binance, *symbol),
                 None,
             );
         }

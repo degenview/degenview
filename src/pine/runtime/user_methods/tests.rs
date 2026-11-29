@@ -5,12 +5,12 @@
 
 use std::collections::HashMap;
 
-use crate::model::Kline;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
+use degenview_market_core::Kline;
 
 fn bars(count: usize) -> Vec<Kline> {
     (0..count)

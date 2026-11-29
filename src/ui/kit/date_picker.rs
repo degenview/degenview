@@ -6,13 +6,13 @@
 //! exact instant it opened with. The calendar arithmetic is pure and
 //! tested; only `show` paints.
 
-use crate::calendar::{civil_from_days, days_from_civil};
 use crate::i18n::tr;
 use crate::model::portfolio::editor::{date_text, parse_date_text};
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, time_text::date_time_text};
 use crate::ui::theme;
+use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, Id, PopupCloseBehavior, Pos2, Rect, Sense, Stroke,
     StrokeKind, Ui, Vec2, pos2, vec2,

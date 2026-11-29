@@ -4,10 +4,10 @@
 use super::state::BigTrade;
 use super::{BookViewState, MARGIN, price_text};
 use crate::i18n::tr;
-use crate::model::depth::Ladder;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, size};
 use crate::ui::theme;
+use degenview_market_core::depth::Ladder;
 use eframe::egui::{Align, Layout, Ui, vec2};
 
 const HEIGHT: f32 = 36.0;

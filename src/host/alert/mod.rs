@@ -93,7 +93,7 @@ impl AlertHost {
         self.load_error.as_deref()
     }
 
-    pub fn active_instruments(&self) -> Vec<crate::model::InstrumentId> {
+    pub fn active_instruments(&self) -> Vec<degenview_market_core::InstrumentId> {
         self.engine
             .active_assets()
             .into_iter()

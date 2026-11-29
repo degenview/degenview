@@ -7,8 +7,8 @@
 use crate::model::portfolio::PortfolioAsset;
 use crate::model::portfolio::gaps::HistoryGap;
 use crate::model::portfolio::history::{DAY_MS, LOOKBACK_MS};
-use crate::model::{DataSource, Kline, Timeframe};
-use crate::service::market::error::{ErrorKind, ProviderError};
+use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market_core::{DataSource, Kline, Timeframe};
 
 /// The most daily bars one request asks for; Binance caps a page at 1000.
 pub(super) const MAX_BARS: u32 = 1_000;
@@ -130,10 +130,10 @@ pub(crate) fn daily_candles(
 ) -> Result<Daily, HistoryGap> {
     let first = start_ms - LOOKBACK_MS;
     let wanted = days(now_ms - first);
-    let symbol = crate::model::VenueSymbol::new(asset.source, &market_symbol(asset));
+    let symbol = degenview_market_core::VenueSymbol::new(asset.source, &market_symbol(asset));
     let mut daily = fetch_daily(&daily_ask(asset.source, wanted), |ask| match *ask {
         DailyAsk::Range => crate::service::fetch_candles(
-            &crate::service::market::venue::candles::CandleRequest::between(
+            &degenview_market::venue::candles::CandleRequest::between(
                 &symbol,
                 Timeframe::DAY_1,
                 first - DAY_MS,
@@ -141,13 +141,13 @@ pub(crate) fn daily_candles(
                 wanted as usize,
             ),
         ),
-        DailyAsk::Newest(limit) => crate::service::fetch_candles(
-            &crate::service::market::venue::candles::CandleRequest::latest(
+        DailyAsk::Newest(limit) => {
+            crate::service::fetch_candles(&degenview_market::venue::candles::CandleRequest::latest(
                 &symbol,
                 Timeframe::DAY_1,
                 limit as usize,
-            ),
-        ),
+            ))
+        }
     })?;
     daily.bars.sort_by_key(|bar| bar.open_time);
     Ok(daily)
@@ -156,7 +156,7 @@ pub(crate) fn daily_candles(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::market::ports::http;
+    use degenview_market::ports::http;
     use std::cell::RefCell;
 
     fn flat(first: i64, last: i64) -> Vec<Kline> {

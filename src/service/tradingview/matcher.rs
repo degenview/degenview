@@ -1,12 +1,12 @@
 //! Finds the DegenView market for a TradingView symbol: the same market on its own exchange, or
 //! the same pair on another. Only an exact name counts; nothing that merely looks alike is taken.
 
-use crate::model::DataSource;
 use crate::model::tradingview::TvSymbol;
 use crate::model::tradingview::plan::{Market, Match, Unmatched};
 use crate::model::tradingview::symbol;
-use crate::service::market::error::ProviderError;
-use crate::service::market::venue::search::SearchResult;
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use std::collections::VecDeque;
 
 pub fn market_of(result: &SearchResult) -> Market {
@@ -170,7 +170,7 @@ impl Resolution {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::market::error::ErrorKind;
+    use degenview_market::error::ErrorKind;
 
     /// A whole resolution, its requests answered one after another.
     fn resolve(tv: &TvSymbol, search: &Search) -> Match {
@@ -258,7 +258,7 @@ mod tests {
     fn an_exchange_that_does_not_answer_is_not_replaced() {
         let binance_down = |source: DataSource, query: &str| match source {
             DataSource::Binance => Err(ProviderError::refused(
-                crate::model::DataSource::Binance,
+                degenview_market_core::DataSource::Binance,
                 "timeout",
             )),
             _ => Ok(vec![hit(source, query)]),

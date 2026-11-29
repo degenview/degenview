@@ -33,12 +33,12 @@
 //! Pure: no egui types, nothing read but the slice of bars it is given. Replay works because the
 //! chart hands over the bars it draws.
 
-use crate::calendar::days_from_civil;
 use crate::i18n::tr;
-use crate::model::market::kline::Kline;
-use crate::model::market::session;
 use crate::pine::time::calendar;
 use crate::pine::time::trading_session::MarketSessions;
+use degenview_market_core::Kline;
+use degenview_market_core::calendar::days_from_civil;
+use degenview_market_core::market::session;
 
 /// A half needs this many days before the older-versus-newer comparison is shown.
 pub const MIN_HALF_SAMPLE: usize = 10;
@@ -366,9 +366,9 @@ pub enum MarketHours {
 }
 
 impl MarketHours {
-    pub fn for_source(source: super::DataSource) -> Self {
+    pub fn for_source(source: degenview_market_core::DataSource) -> Self {
         match source {
-            super::DataSource::Alpaca => Self::UsStock,
+            degenview_market_core::DataSource::Alpaca => Self::UsStock,
             _ => Self::Continuous,
         }
     }

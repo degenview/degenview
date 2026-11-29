@@ -3,13 +3,13 @@
 use super::lookup::Lookup;
 use super::search::{Listing, Scope};
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::service;
 use crate::service::provider_message;
 use crate::ui::chart::picker_kit::widgets;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Rect, Stroke, Ui, Vec2, pos2, vec2};
 
 /// Whether the view is about `source` alone: its tab, or a `VENUE:` prefix or the pull-down

@@ -4,7 +4,6 @@
 //! both themes, with and without a pointer over the card.
 
 use super::{body, header};
-use crate::model::DataSource;
 use crate::model::portfolio::card::{AssetMove, CardData, CardKind, PortfolioCard, performance};
 use crate::model::portfolio::format::PortfolioValueFormatter;
 use crate::model::portfolio::statistics::{
@@ -15,6 +14,7 @@ use crate::model::portfolio::{
 };
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::{ChartCardAction, theme};
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Pos2, Rect, Vec2, vec2};
 use std::collections::HashMap;
 

@@ -6,12 +6,12 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use super::{INTERNAL_PREFIX, IntrabarObject, RunError, STRATEGY_SERIES, Session};
-use crate::model::Kline;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::strategy::builtins;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::Kline;
 
 impl Session {
     /// Keeps what a `varip` variable points at, the `varip` fields of every object, and everything

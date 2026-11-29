@@ -175,7 +175,7 @@ pub fn own_scales<'a>(
 mod tests {
     use super::*;
     use crate::model::overlay::OverlayList;
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
     use eframe::egui::{self, pos2, vec2};
 
     fn list() -> OverlayList {

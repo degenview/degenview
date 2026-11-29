@@ -1,11 +1,6 @@
 //! The functions of `service` that answer from the app's venues. What each venue can do is written
-//! out in `service::market::venue::tests`; these check that what the app lists and asks follows it.
+//! out in `crates/market/src/venue/tests.rs`; these check that what the app lists and asks follows it.
 
-use crate::model::exchange::Market;
-use crate::model::{DataSource, Listing, Timeframe, VenueSymbol};
-use crate::service::market::error::ErrorKind;
-use crate::service::market::venue::Venue;
-use crate::service::market::venue::candles::CandleRequest;
 use crate::service::{
     candle_stream_listings, fetch_candles, for_source, pages_back, streams_candles,
     supports_trending, trending, venues,
@@ -14,6 +9,11 @@ use DataSource::{
     Alpaca, Binance, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate, Kalshi, Kraken,
     Mexc, Oanda, Okx, Polymarket,
 };
+use degenview_market::error::ErrorKind;
+use degenview_market::venue::Venue;
+use degenview_market::venue::candles::CandleRequest;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::{DataSource, Listing, Timeframe, VenueSymbol};
 
 #[test]
 fn the_app_lists_the_listings_that_stream_from_its_venues() {

@@ -9,10 +9,10 @@
 use super::ChartWorkspace;
 use crate::host::tab::link::TabLinkHost;
 use crate::i18n::tr;
-use crate::model::InstrumentId;
 use crate::model::chart::sync::{ChartSyncSettings, SyncHub};
 use crate::model::tab::link::{LinkKind, LinkOutbox, LinkSignal, Member};
 use crate::model::watchlist::WatchlistInstrument;
+use degenview_market_core::InstrumentId;
 use eframe::egui;
 
 /// A symbol a group asked this tab to show, until it has proved it can load. If the first fetch
@@ -172,7 +172,7 @@ impl ChartWorkspace {
                 let chart_id = chart.id;
                 let previous = self.favorite_item(chart);
                 let shows_it = chart.source == item.instrument.source
-                    && crate::model::InstrumentId::new(chart.source, &chart.symbol)
+                    && degenview_market_core::InstrumentId::new(chart.source, &chart.symbol)
                         .is_same_market(&item.instrument);
                 if shows_it {
                     false

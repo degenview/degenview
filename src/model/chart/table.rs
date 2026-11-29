@@ -8,8 +8,9 @@
 
 use crate::format;
 use crate::i18n::{tr, tr_c};
+use crate::model::PriceFormat;
 use crate::model::watchlist::quote::compact_number;
-use crate::model::{Kline, PriceFormat, Timeframe};
+use degenview_market_core::{Kline, Timeframe};
 
 /// How a column's numbers read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

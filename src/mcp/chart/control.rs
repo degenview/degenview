@@ -8,8 +8,9 @@ use crate::mcp::tools::{
     Caller, DegenViewMcp, failure, invalid, parse_chart_id, parse_workspace_id, unexpected,
 };
 use crate::mcp::types::ChartInfo;
+use crate::model::ChartType;
 use crate::model::mcp::Permission;
-use crate::model::{ChartType, Timeframe};
+use degenview_market_core::Timeframe;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};

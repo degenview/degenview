@@ -1,10 +1,10 @@
 use super::*;
-use crate::model::depth::{
+use degenview_market::venue::depth::Sessions;
+use degenview_market::venue::socket::{Keepalive, Session};
+use degenview_market_core::depth::{
     BookSync, Delta, DiffStream, Levels, Link, Price, Snapshot, SnapshotAndDeltas, View,
 };
-use crate::model::exchange::{Exchange, ExchangeMarket, Market};
-use crate::service::market::venue::depth::Sessions;
-use crate::service::market::venue::socket::{Keepalive, Session};
+use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn price(text: &str) -> Price {

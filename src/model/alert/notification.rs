@@ -171,7 +171,7 @@ pub fn failed(attempted: &AlertDeliveryRecord, error: &str, now_ms: i64) -> Aler
 mod tests {
     use super::*;
     use crate::model::alert::{AlertAsset, AlertCurrency};
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn event(origin: AlertEventOrigin) -> AlertTriggerEvent {
         AlertTriggerEvent {

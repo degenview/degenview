@@ -4,7 +4,6 @@
 
 use crate::host::alert::runtime::{AlertRuntimeLease, GuiRuntimeDecision, gui_runtime_decision};
 use crate::host::mcp::alert::SaveAlert;
-use crate::lock::lock;
 use crate::model::alert::{
     AlertPrecondition, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertRuntimeHealth,
     AlertServiceState, PriceAlert,
@@ -12,6 +11,7 @@ use crate::model::alert::{
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::alert::macos_notifications::Notifier;
 use crate::store::Store;
+use degenview_market_core::lock::lock;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 

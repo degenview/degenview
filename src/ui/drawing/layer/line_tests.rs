@@ -5,7 +5,8 @@
 use super::shape::{Screen, Tag, TextPlace};
 use super::*;
 use crate::model::chart::kind::PriceSource;
-use crate::model::{DrawingStyle, Kline, PitchforkVariant};
+use crate::model::{DrawingStyle, PitchforkVariant};
+use degenview_market_core::Kline;
 use eframe::egui::{Rect, Vec2, pos2};
 
 pub(super) const PLOT: Rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 400.0));

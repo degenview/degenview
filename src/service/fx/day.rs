@@ -1,6 +1,6 @@
 //! Calendar days as UTC milliseconds and `YYYY-MM-DD` keys.
 
-use crate::calendar::civil_from_days;
+use degenview_market_core::calendar::civil_from_days;
 
 pub(super) const DAY_MS: i64 = 86_400_000;
 
@@ -23,5 +23,5 @@ pub(super) fn parse_day(key: &str) -> Option<i64> {
         parts.next()?.parse().ok()?,
         parts.next()?.parse().ok()?,
     );
-    Some(crate::calendar::days_from_civil(year, month, day) * DAY_MS)
+    Some(degenview_market_core::calendar::days_from_civil(year, month, day) * DAY_MS)
 }

@@ -1,7 +1,7 @@
 //! Proleptic Gregorian calendar math in UTC, ported from `PineCalendar.swift`. Days are counted
 //! from the Unix epoch using Howard Hinnant's civil-calendar algorithms (reusing `format.rs`).
 
-use crate::calendar::{civil_from_days, days_from_civil};
+use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 const MAX_MILLIS: f64 = 9e18;

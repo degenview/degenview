@@ -1,13 +1,13 @@
 //! What a person is shown when the app searches a venue: the venue lists its markets unordered and
-//! says what it looked for and how many to keep (`service::market::venue::search::Found`), and
+//! says what it looked for and how many to keep (`degenview_market::venue::search::Found`), and
 //! `rank::settle` puts them in order. Each test gives a venue the answer its exchange would send
 //! and reads the symbols in the order the app shows them.
 
-use crate::model::DataSource;
-use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::service::discovery::rank::settle;
-use crate::service::market::ports::fakes::Rig;
-use crate::service::market::venues::Venues;
+use degenview_market::ports::fakes::Rig;
+use degenview_market::venues::Venues;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 
 /// The symbols shown for `query` on `source`, in order.
 fn shown(venues: &Venues, source: DataSource, query: &str) -> Vec<String> {

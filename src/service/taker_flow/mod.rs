@@ -3,15 +3,15 @@
 //! market (`service::stream`), on the lease the viewer renews each frame it draws.
 
 use crate::clock::now_ms;
-use crate::lock::lock;
-use crate::model::exchange::ExchangeMarket;
-use crate::model::taker_flow::{Flow, Trade};
 use crate::service::for_exchange;
-use crate::service::market::venue::flows::TradeParser;
-use crate::service::market::venue::socket::Session;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
+use degenview_market::venue::flows::TradeParser;
+use degenview_market::venue::socket::Session;
+use degenview_market_core::exchange::ExchangeMarket;
+use degenview_market_core::lock::lock;
+use degenview_market_core::taker_flow::{Flow, Trade};
 use std::sync::{Arc, Mutex};
 
 /// The running sockets of one asset; dropping it closes them.
@@ -81,7 +81,7 @@ fn add(flow: &Mutex<Flow>, trades: Vec<Trade>) -> bool {
 mod tests {
     use super::*;
     use crate::model::labels;
-    use crate::model::taker_flow::Taker;
+    use degenview_market_core::taker_flow::Taker;
     use std::time::Duration;
 
     #[test]

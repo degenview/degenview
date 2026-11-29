@@ -2,7 +2,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::labels;
-use crate::model::{Listing, Timeframe};
+use degenview_market_core::{Listing, Timeframe};
 
 /// "CoinGecko can't chart 1m", naming up to two sources and counting more; `None` when every
 /// source can.
@@ -41,7 +41,7 @@ fn sentence(refusing: &[Listing], timeframe: Timeframe) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     #[test]
     fn a_perpetual_chart_says_which_market_lacks_the_length() {

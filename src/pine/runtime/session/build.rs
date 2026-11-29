@@ -4,7 +4,6 @@
 use std::collections::{HashMap, HashSet};
 
 use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
-use crate::model::market::bucket::Grid;
 use crate::pine::Limits;
 use crate::pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::pine::outputs::drawings;
@@ -16,6 +15,7 @@ use crate::pine::runtime::types::RuntimeFunction;
 use crate::pine::strategy::broker::Broker;
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::syntax::rename;
+use degenview_market_core::market::bucket::Grid;
 
 impl Session {
     #[allow(clippy::too_many_arguments)]

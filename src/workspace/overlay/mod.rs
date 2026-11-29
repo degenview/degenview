@@ -19,15 +19,15 @@ pub(in crate::workspace) mod actions;
 
 use super::chart::CANDLE_LIMIT;
 use crate::i18n::tr;
-use crate::model::market;
-use crate::model::market::history::OlderHistory;
-use crate::model::market::live::{LiveFold, LiveMark};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
-use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
-use crate::service::market::error::ProviderError;
 use crate::service::provider_message;
 use crate::service::{self, LiveCandles};
+use degenview_market::error::ProviderError;
+use degenview_market_core::market;
+use degenview_market_core::market::history::OlderHistory;
+use degenview_market_core::market::live::{LiveFold, LiveMark};
+use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -94,15 +94,13 @@ impl OverlayBackend for ServiceBackend {
         timeframe: Timeframe,
         end_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
-        service::fetch_candles(
-            &crate::service::market::venue::candles::CandleRequest::between(
-                &crate::model::VenueSymbol::new(source, symbol),
-                timeframe,
-                0,
-                end_ms,
-                market::history::PAGE,
-            ),
-        )
+        service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
+            &degenview_market_core::VenueSymbol::new(source, symbol),
+            timeframe,
+            0,
+            end_ms,
+            market::history::PAGE,
+        ))
     }
 }
 

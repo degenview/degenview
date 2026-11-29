@@ -1,10 +1,11 @@
 //! The drawing tool rail beside the charts and which tool each of its grouped tiles shows.
 
-use crate::model::{DataSource, Tool};
+use crate::model::Tool;
 use crate::ui::ViewMove;
 use crate::ui::workspace::tool_sidebar::{self, ToolSidebarAction};
 use crate::workspace::chart::Chart;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
+use degenview_market_core::DataSource;
 use eframe::egui;
 
 impl ChartWorkspace {

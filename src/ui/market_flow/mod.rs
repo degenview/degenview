@@ -11,12 +11,12 @@ mod tests;
 
 use crate::i18n::tr;
 use crate::model::labels;
-use crate::model::liquidation::{Liquidation, MinSize, Side, Snapshot, Totals};
-use crate::model::taker_flow;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 pub use book::{BookBody, BookFeed, BookViewState};
+use degenview_market_core::liquidation::{Liquidation, MinSize, Side, Snapshot, Totals};
+use degenview_market_core::taker_flow;
 use eframe::egui::{self, Align, Color32, Layout, Rect, Sense, Ui, pos2, vec2};
 
 const HEADER_HEIGHT: f32 = 44.0;

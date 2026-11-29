@@ -7,9 +7,10 @@ use super::chart::Chart;
 use crate::host::pine::subscription::{ChartFeed, ChartRun};
 use crate::model::alert::pine::ChartKey;
 use crate::model::pine::bundled::{self, BundledIndicator};
-use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig, InstrumentId, Timeframe};
+use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig};
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
+use degenview_market_core::{InstrumentId, Timeframe};
 use eframe::egui;
 use std::collections::HashMap;
 
@@ -576,8 +577,8 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::workspace::test_support::empty_workspace;
+    use degenview_market_core::DataSource;
 
     #[test]
     fn agent_script_changes_are_undoable_and_only_real_changes_take_a_step() {
@@ -642,7 +643,8 @@ mod tests {
 
     #[test]
     fn mcp_chart_control_changes_timeframe_type_and_removes_charts() {
-        use crate::model::{ChartType, Timeframe};
+        use crate::model::ChartType;
+        use degenview_market_core::Timeframe;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
         let btc = workspace

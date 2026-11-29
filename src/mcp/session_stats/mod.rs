@@ -5,10 +5,10 @@
 pub mod tools;
 
 use crate::mcp::bridge::McpError;
-use crate::model::Kline;
 use crate::model::session_stats::{
     self, Estimate, Filter, MarketHours, Outcome, Stats, Unavailable,
 };
+use degenview_market_core::Kline;
 use schemars::JsonSchema;
 use serde::Serialize;
 

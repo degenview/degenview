@@ -98,12 +98,12 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Kline;
     use crate::pine::compiler::program::SymbolInfo;
     use crate::pine::compiler::{self, NoLibraries};
     use crate::pine::runtime::types::BarFlags;
     use crate::pine::syntax::ast::{Argument, Expression, Literal};
     use crate::pine::syntax::token::{Limits, SourceRange};
+    use degenview_market_core::Kline;
 
     fn bar() -> Kline {
         Kline {

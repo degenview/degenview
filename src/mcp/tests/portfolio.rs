@@ -3,12 +3,12 @@
 
 use super::market::feed;
 use super::{Harness, call, error_code, rpc, tool_names};
-use crate::model::DataSource;
 use crate::model::mcp::Permission;
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioCurrency, PortfolioTransaction, PortfolioTransactionType,
 };
 use crate::model::watchlist::new_id;
+use degenview_market_core::DataSource;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 

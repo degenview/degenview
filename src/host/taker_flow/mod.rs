@@ -6,9 +6,9 @@
 use crate::clock::now_ms;
 use crate::host::lease_map::{LeaseMap, Running};
 use crate::host::memo::Memo;
-use crate::lock::lock;
-use crate::model::taker_flow::{Flow, Snapshot};
 use crate::service::taker_flow::TakerFlowFeed;
+use degenview_market_core::lock::lock;
+use degenview_market_core::taker_flow::{Flow, Snapshot};
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -64,8 +64,8 @@ fn snapshot(record: &Mutex<Flow>, cache: &mut Memo<Made, Snapshot>, now_ms: i64)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::exchange::{Exchange, ExchangeMarket, Market};
-    use crate::model::taker_flow::{Taker, Trade};
+    use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
+    use degenview_market_core::taker_flow::{Taker, Trade};
 
     const NOW: i64 = 5_000_000_000;
 

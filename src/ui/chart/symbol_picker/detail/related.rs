@@ -5,11 +5,11 @@ use super::super::list::result_label;
 use super::super::search::trading_kind;
 use super::layout::{RELATED_CAPTION, RELATED_CAPTION_GAP, RELATED_ROW, RELATED_RULE};
 use crate::i18n::tr;
-use crate::service::market::venue::search::SearchResult;
 use crate::ui::chart::picker_kit::artwork::result_icon;
 use crate::ui::kit::scroll::Beyond;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::{kit::source_logo, theme};
+use degenview_market::venue::search::SearchResult;
 use eframe::egui::{self, Align, Layout, Rect, Sense, Stroke, Ui, UiBuilder, Vec2, pos2, vec2};
 
 const ICON: f32 = 20.0;

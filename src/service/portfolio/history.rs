@@ -5,8 +5,6 @@
 //! Both run on `service::work_queue` threads and report over `mpsc` channels the UI drains each
 //! frame, like the quote feed.
 
-use crate::lock::lock;
-use crate::model::Kline;
 use crate::model::portfolio::accounting::{holdings, unique_assets};
 use crate::model::portfolio::gaps::{HistoryGap, KeyState, UnpricedHistory};
 use crate::model::portfolio::history::{
@@ -16,11 +14,13 @@ use crate::model::portfolio::history::{
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioSnapshot, PortfolioTransaction,
 };
-use crate::model::{DataSource, Timeframe};
 use crate::service::keychain::key_standing;
 use crate::service::notify::Notify;
 use crate::service::portfolio::daily::{Daily, daily_candles, market_symbol};
 use crate::service::portfolio::quotes::PortfolioFxRates;
+use degenview_market_core::Kline;
+use degenview_market_core::lock::lock;
+use degenview_market_core::{DataSource, Timeframe};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};

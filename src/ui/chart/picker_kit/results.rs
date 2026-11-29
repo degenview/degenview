@@ -1,11 +1,11 @@
 //! Result rows and the grouped result well the portfolio pickers list markets in.
 
 use super::artwork::result_icon;
-use crate::model::DataSource;
-use crate::service::market::venue::search::SearchResult;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 const RESULT_ROW_HEIGHT: f32 = 38.0;

@@ -1,12 +1,12 @@
 //! Where the quote engine gets prices from: the venues, one batched call per source. Tests
 //! substitute a recorder for the live provider, or run the real venues on fake ports.
 
-use crate::model::{DataSource, Listing};
-use crate::service::market::error::ProviderError;
-use crate::service::market::venue::Venue;
-use crate::service::market::venue::quotes::{Background, Outcome, QuoteRequest};
-use crate::service::market::venues::Venues;
 use crate::service::{wiring, work_queue};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::Venue;
+use degenview_market::venue::quotes::{Background, Outcome, QuoteRequest};
+use degenview_market::venues::Venues;
+use degenview_market_core::{DataSource, Listing};
 
 /// How a source's prices reach the engine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -122,9 +122,9 @@ impl QuoteProvider for LiveProvider<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::exchange::Market;
-    use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-    use crate::service::market::ports::fakes::Rig;
+    use degenview_market::ports::fakes::Rig;
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
     use std::sync::Mutex;
 
     const PRICING: &str = r#"{"prices":[{"instrument":"EUR_USD","bids":[{"price":"1.0850"}],"asks":[{"price":"1.0852"}],"time":"2026-11-16T12:00:00Z"}]}"#;

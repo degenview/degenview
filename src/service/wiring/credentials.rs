@@ -1,8 +1,8 @@
-use crate::model::market::oanda::OandaCredentials;
 use crate::service::keychain::api_keys::{
     self, AlpacaCredentialsStore, CoinMarketCapKeyStore, OandaCredentialsStore,
 };
-use crate::service::market::ports::credentials::Credentials;
+use degenview_market::ports::credentials::Credentials;
+use degenview_market_core::market::oanda::OandaCredentials;
 
 /// The keys saved in Settings (the Keychain, or memory when it is turned off), else the
 /// environment: `service::keychain::api_keys` holds the rules and the order. Each venue is asked

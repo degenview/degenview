@@ -118,7 +118,7 @@ impl Rig {
                 symbol: self.symbol.borrow().clone(),
             }),
             face: self.with_face.get().then_some(order_sheet::MarketFace {
-                source: crate::model::DataSource::Coinbase,
+                source: degenview_market_core::DataSource::Coinbase,
                 last: Some(90_000.0),
                 change: Some((1_350.0, 1.52)),
             }),

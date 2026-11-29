@@ -10,11 +10,11 @@ pub mod control;
 pub mod disk;
 pub mod lookup;
 
-use crate::model::{DataSource, Kline, Listing, Timeframe};
 use crate::service::for_source;
-use crate::service::market::error::ProviderError;
-use crate::service::market::venue::candles::TAIL_LIMIT;
-use crate::service::market::venue::info::Caching;
+use degenview_market::error::ProviderError;
+use degenview_market::venue::candles::TAIL_LIMIT;
+use degenview_market::venue::info::Caching;
+use degenview_market_core::{DataSource, Kline, Listing, Timeframe};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -209,7 +209,7 @@ fn forget_where(forget: impl Fn(&str) -> bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::market::ports::http;
+    use degenview_market::ports::http;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn candle(open_time: i64, close: f64) -> Kline {
@@ -328,7 +328,7 @@ mod tests {
             asked.lock().unwrap().push(limit);
             if limit == TAIL_LIMIT {
                 Err(ProviderError::refused(
-                    crate::model::DataSource::Alpaca,
+                    degenview_market_core::DataSource::Alpaca,
                     "No data in that window",
                 ))
             } else {

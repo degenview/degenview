@@ -4,10 +4,10 @@
 //! horizontal line at its level, in the chart's own price units. Pure: it reads the alerts and
 //! the FX rates the app holds and says nothing about drawing.
 
-use crate::model::InstrumentId;
 use crate::model::alert::{AlertCondition, AlertCurrency, AlertId, AlertState, PriceAlert};
 use crate::model::chart::context::{AlertSide, alert_side};
 use crate::model::paper::ticket::rounded_to_increment;
+use degenview_market_core::InstrumentId;
 use std::collections::HashMap;
 
 /// One alert on one chart.
@@ -84,8 +84,8 @@ pub fn lines_for(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::alert::{AlertAsset, AlertCondition};
+    use degenview_market_core::DataSource;
 
     fn market(symbol: &str) -> InstrumentId {
         InstrumentId::new(DataSource::Binance, symbol)

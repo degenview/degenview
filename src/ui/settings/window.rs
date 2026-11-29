@@ -5,7 +5,6 @@
 //! A pure view: it reads settings values and returns `SettingsAction`s for the host.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::Listing;
 use crate::model::alert::{
     AlertNotificationPermission, AlertNotificationSettings, AlertRuntimeHealth, AlertServiceState,
 };
@@ -24,6 +23,7 @@ use crate::ui::webhook::settings::{
     self, WebhookSettingsAction, WebhookSettingsInput, WebhookSettingsState,
 };
 use crate::ui::{kit, settings::card, theme};
+use degenview_market_core::Listing;
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 
 pub const SIDEBAR_WIDTH: f32 = 224.0;

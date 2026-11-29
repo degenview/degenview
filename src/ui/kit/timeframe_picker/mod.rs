@@ -19,9 +19,9 @@ use super::{
 };
 use crate::i18n::tr;
 use crate::model::labels;
-use crate::model::{Listing, Timeframe};
 use crate::ui::icons::Icon;
 use crate::ui::theme;
+use degenview_market_core::{Listing, Timeframe};
 use eframe::egui::{self, Id, Response, Sense, Ui, Vec2, vec2};
 use grid::{COLUMNS, Grid, title};
 use keys::Keys;

@@ -2,7 +2,6 @@
 //! the output the run leaves.
 
 use super::{Halted, Hooks, RunError, Session};
-use crate::model::Kline;
 use crate::pine::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::{AlertEvent, RuntimeState};
@@ -10,6 +9,7 @@ use crate::pine::runtime::state::{AlertEvent, RuntimeState};
 use crate::pine::runtime::support::RuntimeResult;
 use crate::pine::runtime::types::{BarFlags, RuntimeContext};
 use crate::pine::{Diagnostic, DiagnosticCategory};
+use degenview_market_core::Kline;
 
 impl Session {
     /// Runs `bars` as history and returns the output. Tests read a whole run through this; the

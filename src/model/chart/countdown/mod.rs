@@ -8,8 +8,8 @@
 
 use crate::i18n::tr;
 use crate::model::chart::kind::ChartType;
-use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
-use crate::model::{DataSource, Kline, Timeframe};
+use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use std::time::Duration;
 
 #[cfg(test)]

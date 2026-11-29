@@ -2,9 +2,6 @@
 //! a wider list with every price column, the chart off, compact rows and loading charts. Run by
 //! hand: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib watchlist::gallery -- --ignored`.
 
-use crate::model::DataSource;
-use crate::model::InstrumentId;
-use crate::model::market::trend::Trend;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::model::watchlist::{Watchlist, WatchlistColumn, WatchlistInstrument};
@@ -12,6 +9,9 @@ use crate::ui::render_tests::Screen;
 use crate::ui::theme;
 use crate::ui::watchlist::sidebar::{self, WatchlistSidebarInput, WatchlistSidebarState};
 use crate::ui::watchlist::style;
+use degenview_market_core::DataSource;
+use degenview_market_core::InstrumentId;
+use degenview_market_core::market::trend::Trend;
 use eframe::egui::{self, Vec2};
 use std::collections::HashMap;
 

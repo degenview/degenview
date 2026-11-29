@@ -3,12 +3,12 @@ use super::header::list_selector;
 use super::menus::{MENU_WIDTH, SUBMENU_WIDTH};
 use super::modals::{PROMPT_WIDTH, prompt_window};
 use super::*;
-use crate::model::DataSource;
-use crate::model::InstrumentId;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::{EntryId, Watchlist, WatchlistInstrument};
 use crate::ui::kit;
+use degenview_market_core::DataSource;
+use degenview_market_core::InstrumentId;
 use eframe::egui::{self, Id, Pos2, Rect};
 
 /// What each menu's rows need, measured with the real font: the constants above must not be

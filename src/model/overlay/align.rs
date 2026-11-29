@@ -12,7 +12,8 @@
 //! Only the bars in view are aligned (`range`), so the cost follows the screen, not the history
 //! the chart holds.
 
-use crate::model::{Kline, chart::kind::PriceSource};
+use crate::model::chart::kind::PriceSource;
+use degenview_market_core::Kline;
 use std::ops::Range;
 
 /// The values of one overlay on a run of the chart's bars, `None` where it has no candle.

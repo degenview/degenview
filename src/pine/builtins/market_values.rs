@@ -5,12 +5,13 @@
 
 use super::ta;
 use crate::clock::now_ms;
-use crate::model::{ChartKind, Kline};
+use crate::model::ChartKind;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::time;
 use crate::pine::time::trading_session::MarketSessions;
+use degenview_market_core::Kline;
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 

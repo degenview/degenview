@@ -117,8 +117,8 @@ jobs:
       # Tests never touch the Keychain or the network (see AGENTS.md); the flag keeps a stray
       # code path from blocking on a Keychain prompt on the runner.
       #
-      # `--lib`: every test is in the library (no `tests/` directory, `doctest = false`, and the two
-      # binaries hold none). A plain `cargo test` also builds the library a second time, without
+      # `--workspace --lib`: every test is in a library (no `tests/` directory, `doctest = false`, and the
+      # two binaries hold none): the app's, and those of the two market crates under `crates/`. A plain `cargo test` also builds the library a second time, without
       # `cfg(test)`, only to link those binaries: on `Test macos` that was 439 s of compiling next to
       # the 661 s test build (3 cores, 7 GiB; see `build-timings.yml`), on Linux 67 s next to 112 s.
       # The binaries are still compiled by `Lint` (`clippy --all-targets`), `Test windows` (`cargo
@@ -127,7 +127,7 @@ jobs:
       - name: Run tests
         env:
           DEGENVIEW_NO_KEYCHAIN: "1"
-        run: cargo test --locked --lib
+        run: cargo test --locked --workspace --lib
 
   # The iCloud bridge is Swift and macOS-only; this proves it still compiles and links for the
   # runner's architecture, and that the background alert agent still does not link Swift. A job of
@@ -204,7 +204,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --locked --all-targets --features alloc-count,dev-unsealed-mcp,dev-mock-broker -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets --features alloc-count,dev-unsealed-mcp,dev-mock-broker -- -D warnings
 
   # The Windows self-updater (`service::update::install::portable_binary`) only runs there, and the full
   # suite has never been run on Windows, so this job runs the update tests and no more. It also
@@ -243,7 +243,7 @@ jobs:
       # is compiled differently from the shipped binary; this is the build the release makes.
       - name: Check the crate compiles for Windows
         shell: bash
-        run: cargo check --locked
+        run: cargo check --locked --workspace
 
       - name: Run update tests
         shell: bash

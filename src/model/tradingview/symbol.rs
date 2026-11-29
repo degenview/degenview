@@ -2,10 +2,10 @@
 //! market. A pair is split only at a known quote currency; a venue no provider serves, and a
 //! derivative, are reported as such and left for the user to map.
 
-use crate::model::DataSource;
-use crate::model::exchange::Market;
-use crate::model::market::grammar::{self, binance::split_market};
-use crate::model::market::venue;
+use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::grammar::{self, binance::split_market};
+use degenview_market_core::market::venue;
 use std::fmt;
 
 /// What a chart, drawing or watchlist row names, upper-cased: usually `COINBASE:BTCUSD`. Anything

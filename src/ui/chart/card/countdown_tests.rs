@@ -2,8 +2,9 @@
 //! stays where it was, and that the axis keeps its width as the digits change.
 
 use super::canvas_tests::{Drawn, Harness};
+use crate::model::ChartCanvas;
 use crate::model::chart::countdown::Countdown;
-use crate::model::{ChartCanvas, Timeframe};
+use degenview_market_core::Timeframe;
 use eframe::egui::Pos2;
 
 fn countdown(remaining_ms: i64) -> Countdown {

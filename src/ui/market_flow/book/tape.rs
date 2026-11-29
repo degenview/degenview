@@ -3,11 +3,11 @@
 use super::ladder::taker_color;
 use super::{BookViewState, MARGIN, price_text, size_text, usd};
 use crate::i18n::{tr, tr_c};
-use crate::model::depth::{DepthSnapshot, Price, Trade};
-use crate::model::taker_flow::Taker;
 use crate::ui::accessibility;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::depth::{DepthSnapshot, Price, Trade};
+use degenview_market_core::taker_flow::Taker;
 use eframe::egui::{self, Align2, Color32, Sense, Ui, pos2, vec2};
 
 const ROW_HEIGHT: f32 = 22.0;

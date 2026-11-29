@@ -4,9 +4,9 @@ use crate::mcp::confirm::Summary;
 use crate::mcp::market::{
     self, WatchlistChangeResult, WatchlistCommand, WatchlistPage, WatchlistsResult,
 };
-use crate::model::InstrumentId;
 use crate::model::watchlist::{Watchlist, WatchlistError, WatchlistInstrument};
 use crate::store::watchlist::{ListChanges, ListEdit, Place, WatchlistStore};
+use degenview_market_core::InstrumentId;
 use eframe::egui;
 use std::sync::{Mutex, MutexGuard};
 

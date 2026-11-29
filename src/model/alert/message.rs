@@ -5,8 +5,8 @@
 //! token is untouched. Rendering finishes before the Content-Type is decided, so a
 //! template that only becomes JSON once its values are in still goes out as JSON.
 
-use crate::calendar::civil_from_days;
 use crate::model::alert::AlertTriggerEvent;
+use degenview_market_core::calendar::civil_from_days;
 
 /// What a price alert with a webhook but no message of its own posts.
 pub const DEFAULT_PRICE_ALERT_TEMPLATE: &str = "{{ticker}} alert: {{close}}";
@@ -325,7 +325,7 @@ mod tests {
         use crate::model::alert::{
             AlertAsset, AlertCandleSnapshot, AlertCurrency, AlertDeliveryRecord,
         };
-        use crate::model::{DataSource, InstrumentId};
+        use degenview_market_core::{DataSource, InstrumentId};
         AlertTriggerEvent {
             id: 1,
             alert_id: 2,

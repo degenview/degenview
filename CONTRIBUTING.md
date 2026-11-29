@@ -22,7 +22,7 @@ cargo run
 Run what CI runs before you push:
 
 ```bash
-cargo test --locked --lib
+cargo test --locked --workspace --lib
 ```
 
 ```bash
@@ -30,7 +30,7 @@ cargo fmt --all -- --check
 ```
 
 ```bash
-cargo clippy --locked --all-targets --features alloc-count,dev-unsealed-mcp,dev-mock-broker -- -D warnings
+cargo clippy --locked --workspace --all-targets --features alloc-count,dev-unsealed-mcp,dev-mock-broker -- -D warnings
 ```
 
 ## Pull requests

@@ -1,7 +1,7 @@
 use super::grid::{Grid, Step, title};
 use super::state::{State, Typed};
 use super::*;
-use crate::model::{Section, TimeUnit, TimeframeParseError};
+use degenview_market_core::{Section, TimeUnit, TimeframeParseError};
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2};
 use std::collections::HashMap;
 

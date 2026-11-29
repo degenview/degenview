@@ -21,9 +21,9 @@ use crate::model::mcp::Permission;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::model::watchlist::text::market_item;
-use crate::model::{DataSource, InstrumentId};
 use crate::service::provider_message;
 use crate::store::watchlist::{ListChanges, Place};
+use degenview_market_core::{DataSource, InstrumentId};
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};
@@ -447,7 +447,7 @@ fn search_all(
     oanda_ready: bool,
 ) -> Vec<(
     McpSource,
-    Result<Vec<crate::service::market::venue::search::SearchResult>, String>,
+    Result<Vec<degenview_market::venue::search::SearchResult>, String>,
 )> {
     std::thread::scope(|scope| {
         let handles: Vec<_> = sources
@@ -978,7 +978,7 @@ impl DegenViewMcp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::market::quote::SourceQuote;
+    use degenview_market_core::market::quote::SourceQuote;
 
     fn market(source: McpSource, symbol: &str) -> MarketRef {
         MarketRef {

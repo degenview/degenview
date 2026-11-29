@@ -4,13 +4,13 @@
 
 use std::collections::HashMap;
 
-use crate::model::Kline;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::{RunError, Session};
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::Limits;
+use degenview_market_core::Kline;
 
 const MINUTE: i64 = 60_000;
 

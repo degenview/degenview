@@ -4,10 +4,11 @@ use super::alerts::AlertRequest;
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::tradingview::Start;
 use crate::i18n::tr;
-use crate::model::{ChartType, DataSource, InstrumentId, Listing, Timeframe};
+use crate::model::ChartType;
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
+use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -247,7 +248,7 @@ mod tests {
 
     #[test]
     fn pinning_and_unpinning_change_the_shared_list_and_presets_never_join_it() {
-        use crate::model::{TimeUnit, Timeframe};
+        use degenview_market_core::{TimeUnit, Timeframe};
         let workspace = empty_workspace(1);
         let pinned = |workspace: &super::ChartWorkspace| {
             workspace.store.lock().unwrap().pinned_timeframes_cached()

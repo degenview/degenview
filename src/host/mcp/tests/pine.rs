@@ -2,7 +2,7 @@ use super::alert::NOW;
 use super::*;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::mcp::types::PineAlertFailureStage;
-use crate::model::Kline;
+use degenview_market_core::Kline;
 
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
 use crate::model::pine::instance::{PineInstance, StoredInput};
@@ -18,7 +18,7 @@ pub(super) fn empty_workspace(id: u64) -> ChartWorkspace {
     let book = WatchlistQuoteBook::default();
     ChartWorkspace::empty(
         id,
-        crate::model::Timeframe::DAY_1,
+        degenview_market_core::Timeframe::DAY_1,
         Arc::new(Mutex::new(WatchlistStore::new(store.clone()))),
         book.clone(),
         WatchlistQuoteCoordinator::new(book, Arc::new(|| {})),
@@ -91,7 +91,7 @@ fn view(run: Option<PineRunView>) -> PineInstanceView {
     PineInstanceView {
         chart_id: 2,
         instrument: InstrumentId::new(DataSource::Binance, "BTCUSDT"),
-        timeframe: crate::model::Timeframe::DAY_1,
+        timeframe: degenview_market_core::Timeframe::DAY_1,
         instance,
         run,
         style_rows,
