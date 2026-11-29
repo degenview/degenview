@@ -12,6 +12,7 @@ use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
 use crate::pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
 use crate::pine::logs::LogHistory;
+use crate::pine::outputs::rebase::BarMap;
 use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
 use crate::pine::syntax::token::Diagnostic;
 use crate::pine::time::bucket::seconds_of;
@@ -146,30 +147,13 @@ struct Computed {
     bars: Arc<Vec<Kline>>,
 }
 
-impl Computed {
-    /// Where the run's bar 0 lies among `bars`, which hold the same candles or more or fewer of
-    /// them: told by open time. `None` when they share none to go by.
-    fn first_on(&self, bars: &[Kline]) -> Option<i64> {
-        let position = |bars: &[Kline], time: i64| {
-            let index = bars.partition_point(|bar| bar.open_time < time);
-            (bars.get(index)?.open_time == time).then_some(index as i64)
-        };
-        let ran = self.bars.first()?.open_time;
-        let shown = bars.first()?.open_time;
-        if ran >= shown {
-            position(bars, ran)
-        } else {
-            position(&self.bars, shown).map(|index| -index)
-        }
-    }
-}
-
-/// How an output was last made ready to draw: the style choices and where on how many bars.
-#[derive(PartialEq)]
+/// How an output was last made ready to draw: the style choices, and where the run's bars lie
+/// among the chart's.
 struct Styling {
     overrides: HashMap<String, String>,
-    first: Option<i64>,
-    bar_count: usize,
+    /// The chart's bars `map` was read from: while they are these, it holds.
+    bars: Arc<Vec<Kline>>,
+    map: Option<BarMap>,
 }
 
 /// What a script has shown of itself, which holds whatever bars it runs over: where it draws and
@@ -240,26 +224,24 @@ impl Run {
         })
     }
 
-    /// What making this run's output ready for a chart of `bars` depends on.
-    fn styling(&self, overrides: &HashMap<String, String>, bars: &[Kline]) -> Styling {
-        Styling {
-            overrides: overrides.clone(),
-            first: self
-                .output
-                .as_ref()
-                .and_then(|computed| computed.first_on(bars)),
-            bar_count: bars.len(),
-        }
+    /// Where the output's bars lie among `bars`; `None` while there is no output, or none that
+    /// is of these bars.
+    fn bar_map(&self, bars: &[Kline]) -> Option<BarMap> {
+        BarMap::new(&self.output.as_ref()?.bars, bars)
     }
 
-    /// `output` with the style choices applied and laid on the chart's bars, or only where the
-    /// script draws while there is none, or none that is of these bars.
-    fn drawing(&self, styling: &Styling) -> Arc<VisualOutput> {
-        match (&self.output, styling.first) {
-            (Some(computed), Some(first)) => Arc::new(
-                StyleOverrides::new(styling.overrides.clone())
+    /// `output` with the style choices applied and laid on the chart's bars as `map` says, or
+    /// only where the script draws without one.
+    fn drawing(
+        &self,
+        overrides: &HashMap<String, String>,
+        map: Option<&BarMap>,
+    ) -> Arc<VisualOutput> {
+        match (&self.output, map) {
+            (Some(computed), Some(map)) => Arc::new(
+                StyleOverrides::new(overrides.clone())
                     .apply(&computed.output)
-                    .on_bars(first, styling.bar_count),
+                    .on_bars(map),
             ),
             _ => self
                 .declared
@@ -268,13 +250,34 @@ impl Run {
         }
     }
 
-    /// Makes `styled` again if the style choices, the bars or the output changed.
-    fn restyle(&mut self, overrides: &HashMap<String, String>, bars: &[Kline]) {
-        let styling = self.styling(overrides, bars);
-        if self.styled_with.as_ref() != Some(&styling) {
-            self.styled = self.drawing(&styling);
-            self.styled_with = Some(styling);
+    /// The last drawing made, if it is the one `overrides` and `map` ask for.
+    fn styled_as(
+        &self,
+        overrides: &HashMap<String, String>,
+        map: Option<&BarMap>,
+    ) -> Option<&Arc<VisualOutput>> {
+        let made = self.styled_with.as_ref()?;
+        (made.overrides == *overrides && made.map.as_ref() == map).then_some(&self.styled)
+    }
+
+    /// Makes `styled` again if the style choices, the output or where its bars lie changed.
+    fn restyle(&mut self, overrides: &HashMap<String, String>, bars: &Arc<Vec<Kline>>) {
+        if self
+            .styled_with
+            .as_ref()
+            .is_some_and(|made| Arc::ptr_eq(&made.bars, bars) && made.overrides == *overrides)
+        {
+            return;
         }
+        let map = self.bar_map(bars);
+        if self.styled_as(overrides, map.as_ref()).is_none() {
+            self.styled = self.drawing(overrides, map.as_ref());
+        }
+        self.styled_with = Some(Styling {
+            overrides: overrides.clone(),
+            bars: Arc::clone(bars),
+            map,
+        });
     }
 }
 
@@ -419,12 +422,10 @@ impl ChartRuns {
                 let output = if run.series != *series {
                     declared.placement()
                 } else {
-                    let styling = run.styling(&instance.style_overrides, bars);
-                    if run.styled_with.as_ref() == Some(&styling) {
-                        Arc::clone(&run.styled)
-                    } else {
-                        run.drawing(&styling)
-                    }
+                    let overrides = &instance.style_overrides;
+                    let map = run.bar_map(bars);
+                    run.styled_as(overrides, map.as_ref())
+                        .map_or_else(|| run.drawing(overrides, map.as_ref()), Arc::clone)
                 };
                 Some((output, instance.visual_order, instance.id))
             })
@@ -530,7 +531,7 @@ impl ChartRuns {
                     repaint.request_repaint_after(left);
                 }
             }
-            run.restyle(&instance.style_overrides, chart.bars);
+            run.restyle(&instance.style_overrides, &bars);
             if run.declared.is_some() {
                 outputs.push((Arc::clone(&run.styled), instance.visual_order, instance.id));
             }

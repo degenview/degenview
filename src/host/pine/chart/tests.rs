@@ -478,3 +478,30 @@ fn output_follows_its_bars_while_the_next_run_is_pending() {
     );
     assert_eq!(plotted(&trimmed[0].0), (0..19).collect::<Vec<_>>());
 }
+
+#[test]
+fn output_stays_on_its_candles_when_others_appear_among_them() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    let bars = hourly(20);
+    let gapped: Vec<Kline> = bars[..8].iter().chain(&bars[12..]).cloned().collect();
+    let chart = frame_in(&gapped, &symbol, Timeframe::HOUR_1);
+    wait_for_plots(&mut runs, &chart, &instances);
+
+    // The gap is filled before the script has run again.
+    let filled = runs.last_outputs(&instances, &chart.series, &bars);
+    let expected: Vec<usize> = (0..8).chain(12..20).collect();
+    assert_eq!(plotted(&filled[0].0), expected);
+
+    // Every candle replaced by others: nothing of the output is of these.
+    let other: Vec<Kline> = bars
+        .iter()
+        .map(|bar| Kline {
+            open_time: bar.open_time + 1,
+            ..bar.clone()
+        })
+        .collect();
+    let replaced = runs.last_outputs(&instances, &chart.series, &other);
+    assert!(replaced[0].0.plots.is_empty());
+}

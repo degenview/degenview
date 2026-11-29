@@ -96,7 +96,7 @@ pub struct Session {
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
     /// Set when the script fails at run time: it stays stopped, as in TradingView, until `reset`.
-    halted: Option<Halted>,
+    halted: Option<Diagnostic>,
     /// True while `load_history` replays bars: a failed bar is then settled once, afterwards, instead
     /// of keeping a copy of the state before every bar.
     bulk_replay: bool,
@@ -297,13 +297,6 @@ pub(super) const SECURITY_LIVE_REFRESH: Duration = Duration::from_secs(30);
 /// How long the provider is left alone after it gave no series: one ask a window bounds what a
 /// failing provider costs a live chart (each ask spends the host's retries).
 pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
-
-/// A script that stopped on a runtime error.
-struct Halted {
-    error: Diagnostic,
-    /// How many bars ran before the failing one.
-    completed_bars: usize,
-}
 
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).

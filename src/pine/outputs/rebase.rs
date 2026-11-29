@@ -1,26 +1,137 @@
 //! A run's output on the bars of a chart. A script numbers bars from the first one it ran over and
 //! may stop before the last. The chart numbers its own, which by now may start earlier (older
-//! history was paged in) or later (the oldest left it), and go on past what the script saw. What
-//! draws an output takes its bar `i` for the chart's bar `i`, so it is rebased first.
+//! history was paged in) or later (the oldest left it), have others among them (a gap was filled, a
+//! price-based type cut its bars again) and go on past what the script saw. What draws an output
+//! takes its bar `i` for the chart's bar `i`, so it is rebased first.
 
 use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::index_is_known;
+use degenview_market_core::Kline;
+use std::cmp::Ordering;
+
+/// Where the bars a script ran over lie among a chart's bars, told by open time.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BarMap {
+    /// The bars both have, as stretches that are consecutive in each, in order. Never empty.
+    shared: Vec<Stretch>,
+    /// How many bars the chart has.
+    bar_count: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Stretch {
+    run: usize,
+    chart: usize,
+    len: usize,
+}
+
+impl BarMap {
+    /// Matches the bars a script `ran` over to those of the `chart`, both oldest first. `None`
+    /// when they share none: nothing of what was computed is of this chart.
+    pub fn new(ran: &[Kline], chart: &[Kline]) -> Option<Self> {
+        let mut shared: Vec<Stretch> = Vec::new();
+        let (mut run, mut at) = (0, 0);
+        while let (Some(ran_bar), Some(chart_bar)) = (ran.get(run), chart.get(at)) {
+            match ran_bar.open_time.cmp(&chart_bar.open_time) {
+                Ordering::Less => run += 1,
+                Ordering::Greater => at += 1,
+                Ordering::Equal => {
+                    match shared.last_mut() {
+                        Some(last) if last.run + last.len == run && last.chart + last.len == at => {
+                            last.len += 1;
+                        }
+                        _ => shared.push(Stretch {
+                            run,
+                            chart: at,
+                            len: 1,
+                        }),
+                    }
+                    run += 1;
+                    at += 1;
+                }
+            }
+        }
+        (!shared.is_empty()).then_some(Self {
+            shared,
+            bar_count: chart.len(),
+        })
+    }
+
+    /// Whether the first `run_bars` bars of the run are all of the chart's, each in its place.
+    fn is_identity(&self, run_bars: usize) -> bool {
+        let first = self.shared[0];
+        run_bars == self.bar_count && first.run == 0 && first.chart == 0 && first.len >= run_bars
+    }
+
+    /// The stretches that start at or before the run's bar `index`.
+    fn started_by(&self, index: i64) -> usize {
+        self.shared
+            .partition_point(|stretch| stretch.run as i64 <= index)
+    }
+
+    /// The chart bar that is the run's bar `run`, if the chart has it.
+    fn shared_bar(&self, run: usize) -> Option<usize> {
+        let stretch = self.shared[..self.started_by(run as i64)].last()?;
+        let into = run - stretch.run;
+        (into < stretch.len).then_some(stretch.chart + into)
+    }
+
+    /// Where on the chart's bar numbers the run's bar `index` falls. One the chart does not have
+    /// (off an end, or gone from between others) is counted on from the shared bar before it, or
+    /// back from the first, and never past the next shared one.
+    fn position(&self, index: i64) -> i64 {
+        let after = self.started_by(index);
+        let from = self.shared[after.saturating_sub(1)];
+        let position = index.saturating_add(from.chart as i64 - from.run as i64);
+        self.shared
+            .get(after)
+            .map_or(position, |next| position.min(next.chart as i64))
+    }
+
+    /// `values`, the last of which is the run's last bar (as the renderer reads a series, however
+    /// long it is), as one value for each of the chart's. An output that keeps none (no colours of its own, say) keeps none.
+    fn series<T: Clone + Default>(&self, values: &mut Vec<T>, run_bars: usize) {
+        if values.is_empty() {
+            return;
+        }
+        let start = run_bars as i64 - values.len() as i64;
+        let mut placed = vec![T::default(); self.bar_count];
+        for (index, value) in std::mem::take(values).into_iter().enumerate() {
+            let run = usize::try_from(start + index as i64).ok();
+            if let Some(bar) = run.and_then(|run| self.shared_bar(run)) {
+                placed[bar] = value;
+            }
+        }
+        *values = placed;
+    }
+
+    /// A drawing's bar index, which may lie off either end; a missing one stays missing.
+    fn index(&self, index: &mut i64) {
+        if index_is_known(*index) {
+            *index = self.position(*index);
+        }
+    }
+
+    /// Moves a bar number that cannot lie before the first bar; `false` when it would.
+    fn bar(&self, bar: &mut usize) -> bool {
+        match usize::try_from(self.position(*bar as i64)) {
+            Ok(moved) => {
+                *bar = moved;
+                true
+            }
+            Err(_) => false,
+        }
+    }
+}
 
 impl VisualOutput {
-    /// This output over `bar_count` bars of which bar `first` is the run's bar 0 (negative when
-    /// that one is no longer among them): each value and drawing on the bar it was computed for,
-    /// and nothing on the bars the script did not run over.
-    pub fn on_bars(self, first: i64, bar_count: usize) -> Self {
-        if first == 0 && bar_count == self.bar_count {
+    /// This output on the chart's bars as `map` finds the run's among them: each value and drawing
+    /// on the bar it was computed for, and nothing on the bars the script did not run over.
+    pub fn on_bars(self, map: &BarMap) -> Self {
+        let run_bars = self.bar_count;
+        if map.is_identity(run_bars) {
             return self;
         }
-        // Per-bar values end with the run's last bar, so one that is shorter starts later.
-        let run_bars = self.bar_count as i64;
-        let place = Place {
-            first,
-            run_bars,
-            bar_count,
-        };
         // Every field is named, so a new one cannot be left on the run's bar numbers.
         let Self {
             overlay,
@@ -44,62 +155,62 @@ impl VisualOutput {
             behind_chart,
         } = self;
         for plot in &mut plots {
-            place.series(&mut plot.values);
-            place.series(&mut plot.colors);
+            map.series(&mut plot.values, run_bars);
+            map.series(&mut plot.colors, run_bars);
         }
         for marker in &mut markers {
-            place.series(&mut marker.values);
-            place.series(&mut marker.prices);
-            place.series(&mut marker.colors);
-            place.series(&mut marker.texts);
-            place.series(&mut marker.text_colors);
+            map.series(&mut marker.values, run_bars);
+            map.series(&mut marker.prices, run_bars);
+            map.series(&mut marker.colors, run_bars);
+            map.series(&mut marker.texts, run_bars);
+            map.series(&mut marker.text_colors, run_bars);
         }
         for arrow in &mut arrows {
-            place.series(&mut arrow.values);
-            place.series(&mut arrow.up_colors);
-            place.series(&mut arrow.down_colors);
+            map.series(&mut arrow.values, run_bars);
+            map.series(&mut arrow.up_colors, run_bars);
+            map.series(&mut arrow.down_colors, run_bars);
         }
         for color in backgrounds.iter_mut().chain(&mut bar_colors) {
-            place.series(&mut color.colors);
+            map.series(&mut color.colors, run_bars);
         }
         for fill in &mut fills {
-            place.series(&mut fill.colors);
-            place.series(&mut fill.gradients);
+            map.series(&mut fill.colors, run_bars);
+            map.series(&mut fill.gradients, run_bars);
         }
         for candle in &mut candles {
-            place.series(&mut candle.bars);
+            map.series(&mut candle.bars, run_bars);
         }
         for line in &mut lines {
-            place.index(&mut line.x1);
-            place.index(&mut line.x2);
+            map.index(&mut line.x1);
+            map.index(&mut line.x2);
         }
         for label in &mut labels {
-            place.index(&mut label.x);
+            map.index(&mut label.x);
         }
         for boxed in &mut boxes {
-            place.index(&mut boxed.left);
-            place.index(&mut boxed.right);
+            map.index(&mut boxed.left);
+            map.index(&mut boxed.right);
         }
         for point in polylines
             .iter_mut()
             .flat_map(|polyline| &mut polyline.points)
         {
-            place.index(&mut point.index);
+            map.index(&mut point.index);
         }
-        alerts.retain_mut(|alert| place.bar(&mut alert.bar));
+        alerts.retain_mut(|alert| map.bar(&mut alert.bar));
         if let Some(report) = &mut strategy {
             // A trade is drawn from its entry: one whose entry bar is gone is not. The equity
             // curve is the report's, which reads the run's own output.
-            report.trades.retain_mut(|trade| {
-                place.bar(&mut trade.entry_bar) && place.bar(&mut trade.exit_bar)
-            });
+            report
+                .trades
+                .retain_mut(|trade| map.bar(&mut trade.entry_bar) && map.bar(&mut trade.exit_bar));
             report
                 .open_trades
-                .retain_mut(|trade| place.bar(&mut trade.entry_bar));
+                .retain_mut(|trade| map.bar(&mut trade.entry_bar));
         }
         Self {
             overlay,
-            bar_count,
+            bar_count: map.bar_count,
             plots,
             hlines,
             markers,
@@ -121,50 +232,6 @@ impl VisualOutput {
     }
 }
 
-/// Where the run's bars lie among the chart's.
-struct Place {
-    first: i64,
-    run_bars: i64,
-    bar_count: usize,
-}
-
-impl Place {
-    /// `values`, the last of which is the run's last bar, as one value for each of the chart's.
-    /// An output that keeps none (no colours of its own, say) keeps none.
-    fn series<T: Clone + Default>(&self, values: &mut Vec<T>) {
-        if values.is_empty() {
-            return;
-        }
-        let start = self.first + self.run_bars - values.len() as i64;
-        let mut placed = vec![T::default(); self.bar_count];
-        for (index, value) in std::mem::take(values).into_iter().enumerate() {
-            let bar = usize::try_from(start + index as i64).ok();
-            if let Some(slot) = bar.and_then(|bar| placed.get_mut(bar)) {
-                *slot = value;
-            }
-        }
-        *values = placed;
-    }
-
-    /// A drawing's bar index, which may lie off either end; a missing one stays missing.
-    fn index(&self, index: &mut i64) {
-        if index_is_known(*index) {
-            *index = index.saturating_add(self.first);
-        }
-    }
-
-    /// Moves a bar number that cannot lie before the first bar; `false` when it would.
-    fn bar(&self, bar: &mut usize) -> bool {
-        match usize::try_from(*bar as i64 + self.first) {
-            Ok(moved) => {
-                *bar = moved;
-                true
-            }
-            Err(_) => false,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,6 +241,26 @@ mod tests {
     };
     use crate::pine::runtime::state::AlertEvent;
     use crate::pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
+
+    /// Bars opening at `times`.
+    fn bars(times: impl IntoIterator<Item = i64>) -> Vec<Kline> {
+        times
+            .into_iter()
+            .map(|open_time| Kline {
+                open_time,
+                close_time: open_time + 1,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 1.0,
+            })
+            .collect()
+    }
+
+    fn map(ran: &[i64], chart: &[i64]) -> BarMap {
+        BarMap::new(&bars(ran.iter().copied()), &bars(chart.iter().copied())).expect("shared bars")
+    }
 
     fn background(colors: Vec<Option<u32>>) -> ColorOutput {
         ColorOutput {
@@ -216,7 +303,7 @@ mod tests {
         };
         let moved = StyleOverrides::new(Default::default())
             .apply(&run)
-            .on_bars(2, 7);
+            .on_bars(&map(&[2, 3, 4], &[0, 1, 2, 3, 4, 5, 6]));
         assert_eq!(moved.bar_count, 7);
         let on = |colors: &[(usize, u32)]| {
             let mut expected = vec![None; 7];
@@ -236,9 +323,66 @@ mod tests {
         assert_eq!(indexes, [3, MISSING_INDEX]);
 
         // The run's first bar has left the chart.
-        let trimmed = run.on_bars(-1, 2);
+        let trimmed = run.on_bars(&map(&[2, 3, 4], &[3, 4]));
         assert_eq!(trimmed.backgrounds[0].colors, [Some(2), Some(3)]);
         assert_eq!(trimmed.polylines[0].points[0].index, 0);
+    }
+
+    #[test]
+    fn bars_that_come_or_go_between_others_move_nothing_else() {
+        let run = VisualOutput {
+            bar_count: 4,
+            backgrounds: vec![background(vec![Some(1), Some(2), Some(3), Some(4)])],
+            polylines: vec![polyline([1, 3]), polyline([2, 5])],
+            ..VisualOutput::default()
+        };
+        let points = |output: &VisualOutput, polyline: usize| -> Vec<i64> {
+            output.polylines[polyline]
+                .points
+                .iter()
+                .map(|point| point.index)
+                .collect()
+        };
+
+        // A gap before the run's third bar is filled.
+        let filled = run
+            .clone()
+            .on_bars(&map(&[10, 20, 50, 60], &[10, 20, 30, 40, 50, 60]));
+        assert_eq!(
+            filled.backgrounds[0].colors,
+            [Some(1), Some(2), None, None, Some(3), Some(4)]
+        );
+        assert_eq!(points(&filled, 0), [1, 5]);
+        assert_eq!(
+            points(&filled, 1),
+            [4, 7],
+            "past the end, from the last bar"
+        );
+
+        // The run's second and third bars are cut into one other: what they held is gone, and
+        // what was drawn from them stays before the bar that came after them.
+        let recut = run.on_bars(&map(&[10, 20, 30, 40], &[10, 25, 40]));
+        assert_eq!(recut.backgrounds[0].colors, [Some(1), None, Some(4)]);
+        assert_eq!(points(&recut, 0), [1, 2]);
+        assert_eq!(points(&recut, 1), [2, 4]);
+    }
+
+    #[test]
+    fn a_series_longer_than_its_run_keeps_its_end() {
+        // `bgcolor` in a loop leaves more colours than there are bars.
+        let run = VisualOutput {
+            bar_count: 2,
+            backgrounds: vec![background(vec![Some(1), Some(2), Some(3)])],
+            ..VisualOutput::default()
+        };
+        let moved = run.on_bars(&map(&[10, 20], &[10, 20, 30]));
+        assert_eq!(moved.backgrounds[0].colors, [Some(2), Some(3), None]);
+    }
+
+    #[test]
+    fn a_chart_with_none_of_the_runs_bars_has_no_map() {
+        assert_eq!(BarMap::new(&bars([1, 3]), &bars([2, 4])), None);
+        assert_eq!(BarMap::new(&bars([]), &bars([1])), None);
     }
 
     #[test]
@@ -275,7 +419,7 @@ mod tests {
             }),
             ..VisualOutput::default()
         };
-        let moved = run.on_bars(-2, 3);
+        let moved = run.on_bars(&map(&[0, 1, 2, 3, 4], &[2, 3, 4]));
         assert_eq!(moved.alerts.iter().map(|a| a.bar).collect::<Vec<_>>(), [2]);
         let report = moved.strategy.expect("a strategy");
         let trades: Vec<_> = report

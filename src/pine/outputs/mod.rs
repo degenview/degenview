@@ -2,7 +2,7 @@
 //! ported from `Pine/Model/*.swift`.
 
 pub mod drawings;
-mod rebase;
+pub mod rebase;
 pub mod style_overrides;
 pub mod visuals;
 
