@@ -45,6 +45,14 @@ pub(super) struct Drawn {
 fn collect(shape: &Shape, out: &mut Drawn) {
     match shape {
         Shape::LineSegment { points, stroke } => out.segments.push((*points, *stroke)),
+        // A dash of a broken line is a two-point path: see `canvas::dashed`.
+        Shape::Path(path) if !path.closed && path.points.len() == 2 => {
+            if let egui::epaint::ColorMode::Solid(color) = path.stroke.color {
+                let stroke = Stroke::new(path.stroke.width, color);
+                out.segments
+                    .push(([path.points[0], path.points[1]], stroke));
+            }
+        }
         Shape::Text(text) => {
             let size = text
                 .galley
