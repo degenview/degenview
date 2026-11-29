@@ -184,9 +184,8 @@ fn the_revision_follows_every_change() {
 }
 
 #[test]
-fn every_size_has_a_label_and_they_grow() {
+fn the_sizes_grow() {
     let sizes: Vec<f64> = MinSize::ALL.iter().map(|size| size.notional()).collect();
     assert!(sizes.windows(2).all(|pair| pair[0] < pair[1]));
     assert_eq!(MinSize::default(), MinSize::Any);
-    assert!(MinSize::ALL.iter().all(|size| !size.label().is_empty()));
 }

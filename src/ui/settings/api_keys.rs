@@ -413,7 +413,12 @@ pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCred
                 kit::segmented(
                     ui,
                     egui::Id::new("oanda-environment"),
-                    &OandaEnvironment::ALL.map(|environment| (environment, environment.label())),
+                    &OandaEnvironment::ALL.map(|environment| {
+                        (
+                            environment,
+                            crate::model::labels::oanda_environment(environment),
+                        )
+                    }),
                     &mut form.credentials.environment,
                 );
                 if form.credentials.environment != chosen {

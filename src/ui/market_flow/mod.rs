@@ -321,7 +321,7 @@ fn filter_row(ui: &mut Ui, state: &mut MarketFlowState) {
                 ui.add_space(MARGIN);
                 let labels: Vec<String> = MinSize::ALL
                     .iter()
-                    .map(|size| size.label().to_owned())
+                    .map(|size| crate::model::labels::min_size(*size).to_owned())
                     .collect();
                 let selected = MinSize::ALL
                     .iter()

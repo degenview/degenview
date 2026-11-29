@@ -1,7 +1,6 @@
 //! Forced liquidations the exchanges announce: what one is, the rolling record of them, and the
 //! totals and rows a panel shows. Pure: the sockets that fill it are in `service::liquidation`.
 
-use crate::i18n::tr;
 use crate::model::exchange::Exchange;
 use std::collections::VecDeque;
 
@@ -72,16 +71,6 @@ impl MinSize {
             Self::TenThousand => 10_000.0,
             Self::HundredThousand => 100_000.0,
             Self::Million => 1_000_000.0,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Any => tr!("Any size"),
-            Self::Thousand => tr!("$1K and up"),
-            Self::TenThousand => tr!("$10K and up"),
-            Self::HundredThousand => tr!("$100K and up"),
-            Self::Million => tr!("$1M and up"),
         }
     }
 }

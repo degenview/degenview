@@ -2,12 +2,8 @@
 //! book all name their sources this way, so adding an exchange starts here. [`Market`] is also
 //! which market a chart's instrument is (`InstrumentId::market`).
 
-use crate::i18n::tr;
 use crate::model::DataSource;
 use serde::{Deserialize, Serialize};
-
-#[cfg(test)]
-mod tests;
 
 /// An exchange whose public sockets the app follows.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -60,13 +56,5 @@ impl ExchangeMarket {
 
     pub const fn new(exchange: Exchange, market: Market) -> Self {
         Self { exchange, market }
-    }
-
-    pub fn label(self) -> String {
-        let exchange = self.exchange.name();
-        match self.market {
-            Market::Spot => tr!("{exchange} spot", exchange = exchange),
-            Market::Perpetual => tr!("{exchange} perp", exchange = exchange),
-        }
     }
 }

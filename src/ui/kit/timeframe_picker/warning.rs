@@ -19,13 +19,13 @@ fn sentence(refusing: &[Listing], timeframe: Timeframe) -> String {
     match refusing {
         [one] => tr!(
             "{source} can't chart {timeframe}",
-            source = one.label(),
+            source = crate::model::labels::listing(*one),
             timeframe = timeframe
         ),
         [first, second] => tr!(
             "{first} and {second} can't chart {timeframe}",
-            first = first.label(),
-            second = second.label(),
+            first = crate::model::labels::listing(*first),
+            second = crate::model::labels::listing(*second),
             timeframe = timeframe
         ),
         many => tr_n!(

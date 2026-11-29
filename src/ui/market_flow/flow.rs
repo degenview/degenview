@@ -453,7 +453,7 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
         }
         let label = kit::galley(
             ui,
-            &venue.label(),
+            &crate::model::labels::exchange_market(*venue),
             12.0,
             MEDIUM,
             theme::text_primary(),
@@ -492,7 +492,7 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
         }
         let mut text = tr!(
             "{venue}: in the last hour takers bought {bought} and sold {sold}",
-            venue = venue.label(),
+            venue = crate::model::labels::exchange_market(*venue),
             bought = usd(spans.hour.buy),
             sold = usd(spans.hour.sell)
         );

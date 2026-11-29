@@ -118,7 +118,7 @@ mod tests {
                     heard[index] = true;
                     println!(
                         "{}: bought {:.0}, sold {:.0}",
-                        venue.label(),
+                        crate::model::labels::exchange_market(*venue),
                         spans.hour.buy,
                         spans.hour.sell
                     );

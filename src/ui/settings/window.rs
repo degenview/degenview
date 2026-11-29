@@ -922,7 +922,7 @@ fn notifications_page(ui: &mut egui::Ui, input: &SettingsInput, actions: &mut Ve
                 for provider in &health.providers {
                     kit::divider(ui);
                     let listing = Listing::new(provider.source, provider.market);
-                    row(ui, &listing.label(), |ui| {
+                    row(ui, &crate::model::labels::listing(listing), |ui| {
                         kit::status_badge(
                             ui,
                             &provider_label(

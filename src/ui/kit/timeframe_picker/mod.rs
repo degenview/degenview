@@ -218,7 +218,7 @@ impl Body<'_> {
                             *timeframe == self.input.current,
                             highlighted == Some(*timeframe),
                         )
-                        .on_hover_text(timeframe.description());
+                        .on_hover_text(crate::model::labels::timeframe_description(*timeframe));
                         if response.clicked() {
                             pick = Some(TimeframePick::Chart(*timeframe));
                         }
@@ -261,7 +261,7 @@ fn typed_row(ui: &mut Ui, timeframe: Timeframe, highlighted: bool) -> bool {
     );
     let description = galley(
         ui,
-        &timeframe.description(),
+        &crate::model::labels::timeframe_description(timeframe),
         size::SUBHEADLINE,
         REGULAR,
         theme::text_secondary(),

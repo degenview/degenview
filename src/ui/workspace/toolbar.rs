@@ -226,7 +226,7 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
     timeframe.weight = SEMIBOLD;
     timeframe.access = Some(tr!(
         "Timeframe: {timeframe}. Choose another",
-        timeframe = input.timeframe.description()
+        timeframe = crate::model::labels::timeframe_description(input.timeframe)
     ));
     items.push(Item::Button(timeframe));
     items.push(Item::Separator);

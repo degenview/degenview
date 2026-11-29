@@ -74,7 +74,7 @@ pub(super) fn show(ui: &mut Ui, state: &mut BookViewState, body: &BookBody<'_>) 
             tr!("No order book").to_owned(),
             tr!(
                 "{exchange} does not list {symbol}.",
-                exchange = feed.venue.label(),
+                exchange = crate::model::labels::exchange_market(feed.venue),
                 symbol = feed.symbol
             ),
         )),
@@ -100,7 +100,10 @@ fn live(ui: &mut Ui, state: &mut BookViewState, feed: BookFeed<'_>) {
 }
 
 fn footnote_text(feed: BookFeed<'_>) -> String {
-    let (symbol, venue) = (feed.symbol, feed.venue.label());
+    let (symbol, venue) = (
+        feed.symbol,
+        crate::model::labels::exchange_market(feed.venue),
+    );
     match feed.snapshot.tape.since_ms {
         None => tr!(
             "{symbol}, {venue}. Sizes are in the base coin. No trades yet. Stack is size added or taken away over the last 10 seconds.",

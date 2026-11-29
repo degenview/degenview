@@ -10,7 +10,9 @@ use crate::service::market::ports::http;
 /// Who failed, as a message names it: the service that answered in the venue's place, or the
 /// venue (`Binance perp` for its perpetuals).
 fn provider(error: &ProviderError) -> String {
-    error.via.map_or_else(|| error.venue.label(), str::to_owned)
+    error
+        .via
+        .map_or_else(|| crate::model::labels::listing(error.venue), str::to_owned)
 }
 
 /// What a failed request says for itself, after "Network error:".
