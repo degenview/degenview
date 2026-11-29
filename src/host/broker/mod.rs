@@ -17,6 +17,8 @@
 //! registry. Live trading has no path to Pine scripts, alerts, webhooks or MCP.
 
 #[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
 mod tests;
 
 use crate::i18n::tr;

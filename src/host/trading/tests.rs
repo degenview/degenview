@@ -6,10 +6,10 @@ use std::time::{Duration, Instant};
 
 use degenview_brokers::coinbase::SANDBOX_ID;
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
-use degenview_brokers::{BrokerId, Env, MemorySecretStore, SecretStore, Status};
+use degenview_brokers::{BrokerId, MemorySecretStore, SecretStore, Status};
 
 use super::{ENABLED_KEY, TradingHub};
-use crate::host::broker::{BrokerHost, store_journal};
+use crate::host::broker::{BrokerHost, store_journal, test_support};
 use crate::host::paper::PaperHost;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::{PaperAccountSettings, PaperCurrency};
@@ -50,17 +50,13 @@ impl Rig {
     fn with_store(store: SharedStore) -> Self {
         let exchange = CoinbaseExchange::start();
         let secrets = Arc::new(MemorySecretStore::new());
-        let env = Env::default()
-            .with_loopback_base_url(exchange.rest.url())
-            .with_loopback_ws_url(exchange.stream.url.clone())
-            .with_stream_timing(degenview_brokers::StreamTiming::fast())
-            .with_request_gap(Duration::from_millis(2));
+        let env = test_support::env(&exchange);
         let brokers = BrokerHost::new(
             secrets.clone(),
             Arc::new(store_journal(store.clone())),
             Some(store.clone()),
             env,
-            |config| config.fast(),
+            test_support::runtime,
         );
         let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
         Self {
@@ -310,17 +306,13 @@ fn saving_a_key_through_the_hub_enables_the_broker_and_a_failed_removal_is_repor
     }
     let exchange = CoinbaseExchange::start();
     let store = store();
-    let env = Env::default()
-        .with_loopback_base_url(exchange.rest.url())
-        .with_loopback_ws_url(exchange.stream.url.clone())
-        .with_stream_timing(degenview_brokers::StreamTiming::fast())
-        .with_request_gap(Duration::from_millis(2));
+    let env = test_support::env(&exchange);
     let brokers = BrokerHost::new(
         Arc::new(Refusing(MemorySecretStore::new())),
         Arc::new(store_journal(store.clone())),
         Some(store.clone()),
         env,
-        |config| config.fast(),
+        test_support::runtime,
     );
     let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
     let hub = TradingHub::new(brokers.clone(), paper, Some(store.clone()));
