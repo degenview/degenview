@@ -20824,3 +20824,60 @@ msgstr[0] "{venue} 没有 {assets} 的日线价格，因此这段历史无法对
 msgid "{venue} has no prices for {assets} before {date}, so this history leaves it out before then."
 msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves them out before then."
 msgstr[0] "{venue} 没有 {assets} 在 {date} 之前的价格，因此这段历史在此之前缺少相应数据。"
+
+msgid "Time zone"
+msgstr "时区"
+
+msgid "Chart time zone"
+msgstr "图表时区"
+
+msgid "Time zone shown on chart scales and tooltips."
+msgstr "图表刻度和提示信息中显示的时区。"
+
+msgid "Same as system"
+msgstr "与系统相同"
+
+msgid "(UTC+0) UTC"
+msgstr "(UTC+0) UTC"
+
+msgid "(UTC-8) Los Angeles"
+msgstr "(UTC-8) 洛杉矶"
+
+msgid "(UTC-6) Chicago"
+msgstr "(UTC-6) 芝加哥"
+
+msgid "(UTC-5) New York"
+msgstr "(UTC-5) 纽约"
+
+msgid "(UTC-3) São Paulo"
+msgstr "(UTC-3) 圣保罗"
+
+msgid "(UTC+0) London"
+msgstr "(UTC+0) 伦敦"
+
+msgid "(UTC+1) Frankfurt"
+msgstr "(UTC+1) 法兰克福"
+
+msgid "(UTC+2) Athens"
+msgstr "(UTC+2) 雅典"
+
+msgid "(UTC+3) Moscow"
+msgstr "(UTC+3) 莫斯科"
+
+msgid "(UTC+4) Dubai"
+msgstr "(UTC+4) 迪拜"
+
+msgid "(UTC+5:30) Mumbai"
+msgstr "(UTC+5:30) 孟买"
+
+msgid "(UTC+7) Bangkok"
+msgstr "(UTC+7) 曼谷"
+
+msgid "(UTC+8) Singapore"
+msgstr "(UTC+8) 新加坡"
+
+msgid "(UTC+9) Tokyo"
+msgstr "(UTC+9) 东京"
+
+msgid "(UTC+10) Sydney"
+msgstr "(UTC+10) 悉尼"

@@ -11,7 +11,7 @@ use crate::model::drawings::style::{
     DrawingStyle, HorizontalAlign, TextOrientation, TextStyle, VerticalAlign,
 };
 use crate::ui::chart::canvas::CanvasStyle;
-use crate::ui::chart::canvas::dash_pattern;
+use crate::ui::chart::canvas::{dash_pattern, dashed};
 use crate::ui::chart::price_text;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::line as lines;
@@ -71,7 +71,7 @@ fn stroke_path(painter: &Painter, points: &[Pos2], closed: bool, stroke: Stroke,
             if closed {
                 path.push(points[0]);
             }
-            painter.extend(Shape::dashed_line(&path, stroke, dash, gap));
+            painter.extend(dashed(&path, stroke, dash, gap));
         }
     }
 }

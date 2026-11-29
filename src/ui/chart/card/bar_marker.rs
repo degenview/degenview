@@ -33,13 +33,20 @@ pub enum Scrolled {
 /// The label a marked bar carries: the date for a daily or longer bar, the date and time below,
 /// with seconds on a candle shorter than a minute.
 pub fn marker_label(open_time_ms: i64, timeframe: Option<Timeframe>) -> String {
-    let full = format::timestamp(open_time_ms);
     match timeframe {
         Some(timeframe) if !timeframe.is_intraday() => {
+            // Keep the session date for calendar-period labels (daily and longer).
+            let full = format::timestamp(open_time_ms);
             full.split(' ').next().unwrap_or(&full).to_owned()
         }
-        Some(timeframe) if timeframe.is_subminute() => format::timestamp_seconds(open_time_ms),
-        _ => full,
+        Some(timeframe) if timeframe.is_subminute() => {
+            let offset_secs = crate::model::timezone::effective_offset_secs(open_time_ms);
+            format::timestamp_seconds_with_offset(open_time_ms, offset_secs)
+        }
+        _ => {
+            let offset_secs = crate::model::timezone::effective_offset_secs(open_time_ms);
+            format::timestamp_with_offset(open_time_ms, offset_secs)
+        }
     }
 }
 
@@ -299,6 +306,27 @@ mod tests {
         assert_eq!(
             marker_label(time + 22_000, Some(Timeframe::SECOND_15)),
             "2023-11-14 22:13:42"
+        );
+    }
+
+    #[test]
+    fn marker_label_preserves_session_date_on_calendar_bars() {
+        // 2026-07-01 00:00:00 UTC
+        let july_first_ms = 1_782_864_000_000;
+        crate::model::timezone::with_timezone(
+            crate::model::timezone::ChartTimezone::NewYork,
+            || {
+                // Daily bar preserves the session date (2026-07-01), not rolling back to 2026-06-30.
+                assert_eq!(
+                    marker_label(july_first_ms, Some(Timeframe::DAY_1)),
+                    "2026-07-01"
+                );
+                // Intraday bar applies the timezone offset (UTC-4 in summer = 2026-06-30 20:00).
+                assert_eq!(
+                    marker_label(july_first_ms, Some(Timeframe::HOUR_1)),
+                    "2026-06-30 20:00"
+                );
+            },
         );
     }
 }

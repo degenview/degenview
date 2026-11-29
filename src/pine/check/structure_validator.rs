@@ -24,7 +24,14 @@ pub fn validate(
         source,
         first_reads: first_reads(statements),
     };
-    validator.validate(statements, &HashSet::new(), &HashSet::new(), false, false);
+    validator.validate(
+        statements,
+        &HashSet::new(),
+        &HashSet::new(),
+        &HashSet::new(),
+        false,
+        false,
+    );
     for_each_call(statements, &mut |name, range| {
         // The data feeds the app lacks read as `na` (and warn); anything else under `request.` has no
         // meaningful stand-in, since its result is an object or a series the app cannot build.
@@ -70,16 +77,19 @@ impl Validator<'_> {
     /// `inherited` are the names visible from the enclosing scopes; `own` the ones that belong to
     /// this scope already (a function's parameters, a loop's counter). A name declared again in
     /// this scope is an error; one that only an enclosing scope has is shadowed, as in Pine.
+    /// `fixed` are the names that are a `for ... in` loop's here: they cannot be assigned.
     fn validate(
         &mut self,
         statements: &[Statement],
         inherited: &HashSet<String>,
         own: &HashSet<String>,
+        fixed: &HashSet<String>,
         in_loop: bool,
         is_nested: bool,
     ) {
         let mut declared = inherited.clone();
         let mut local = own.clone();
+        let mut fixed = fixed.clone();
         for (index, statement) in statements.iter().enumerate() {
             match statement {
                 Statement::Declaration {
@@ -90,6 +100,7 @@ impl Validator<'_> {
                     ..
                 } => {
                     self.declare(name, &mut declared, &mut local, *range);
+                    fixed.remove(name);
                     self.check_name(name, *range);
                     if annotation.kind == Some(ValueType::Bool)
                         && matches!(value, Expression::Literal(Literal::Na, _))
@@ -110,11 +121,19 @@ impl Validator<'_> {
                             format!("Cannot reassign undeclared variable '{name}'."),
                             *range,
                         );
+                    } else if fixed.contains(name) {
+                        self.report(
+                            "PINE3075",
+                            DiagnosticCategory::Semantic,
+                            format!("Variable '{name}' cannot be mutable."),
+                            *range,
+                        );
                     }
                 }
                 Statement::TupleDeclaration { names, range, .. } => {
                     for name in names.iter().filter(|name| name.as_str() != "_") {
                         self.declare(name, &mut declared, &mut local, *range);
+                        fixed.remove(name);
                         self.check_name(name, *range);
                     }
                 }
@@ -140,7 +159,9 @@ impl Validator<'_> {
                 | Statement::ForIn { .. }
                 | Statement::WhileLoop { .. }
                 | Statement::Once { .. }
-                | Statement::Switch { .. } => self.validate_nested(statement, &declared, in_loop),
+                | Statement::Switch { .. } => {
+                    self.validate_nested(statement, &declared, &fixed, in_loop);
+                }
                 Statement::Expression(expression) => {
                     // The last statement of a nested block is its value, so it may be any expression.
                     if !(is_nested && index == statements.len() - 1) {
@@ -173,16 +194,18 @@ impl Validator<'_> {
             .iter()
             .map(|parameter| parameter.name.clone())
             .collect();
-        self.validate(body, &parameters, &parameters, false, true);
+        self.validate(body, &parameters, &parameters, &HashSet::new(), false, true);
     }
 
     fn validate_nested(
         &mut self,
         statement: &Statement,
         declared: &HashSet<String>,
+        fixed: &HashSet<String>,
         in_loop: bool,
     ) {
         let mut inherited = declared.clone();
+        let mut fixed = fixed.clone();
         let mut own: HashSet<String> = HashSet::new();
         let mut looped = in_loop;
         match statement {
@@ -190,6 +213,7 @@ impl Validator<'_> {
                 variable, range, ..
             } => {
                 self.check_name(variable, *range);
+                fixed.remove(variable);
                 inherited.insert(variable.clone());
                 own.insert(variable.clone());
                 looped = true;
@@ -209,13 +233,15 @@ impl Validator<'_> {
                 }
                 inherited.insert(value.clone());
                 own.insert(value.clone());
+                fixed.extend(index.iter().cloned());
+                fixed.insert(value.clone());
                 looped = true;
             }
             Statement::WhileLoop { .. } => looped = true,
             _ => {}
         }
         for block in nested_blocks(statement) {
-            self.validate(block, &inherited, &own, looped, true);
+            self.validate(block, &inherited, &own, &fixed, looped, true);
         }
     }
 

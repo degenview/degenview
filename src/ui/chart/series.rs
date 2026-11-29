@@ -20,6 +20,7 @@ use crate::model::chart::look::{
 };
 use crate::model::chart::synthetic::{BarShape, SyntheticBar};
 use crate::model::{Kline, PriceFormat};
+use crate::ui::chart::canvas;
 use crate::ui::theme;
 use eframe::egui::{
     Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
@@ -538,10 +539,10 @@ pub(crate) fn stroke_line(painter: &Painter, points: &[Pos2], stroke: Stroke, da
             painter.add(Shape::line(points.to_vec(), stroke));
         }
         LineDash::Dashed => {
-            painter.extend(Shape::dashed_line(points, stroke, 7.0, 4.0));
+            painter.extend(canvas::dashed(points, stroke, 7.0, 4.0));
         }
         LineDash::Dotted => {
-            painter.extend(Shape::dashed_line(points, stroke, stroke.width, 3.0));
+            painter.extend(canvas::dashed(points, stroke, stroke.width, 3.0));
         }
     }
 }

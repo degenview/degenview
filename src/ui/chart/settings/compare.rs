@@ -14,6 +14,7 @@ use crate::model::chart::kind::LineDash;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::feed::OverlayStatus;
 use crate::model::overlay::{ChartOverlay, Move, OverlayCommand, OverlayId, OverlayScale};
+use crate::ui::chart::canvas;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, settings::card, theme};
@@ -520,15 +521,11 @@ fn paint_line_tile(ui: &Ui, tile: Rect, overlay: &ChartOverlay, dim: f32) {
         }
         LineDash::Dashed => {
             ui.painter()
-                .extend(egui::Shape::dashed_line(&[from, to], stroke, 4.0, 3.0));
+                .extend(canvas::dashed(&[from, to], stroke, 4.0, 3.0));
         }
         LineDash::Dotted => {
-            ui.painter().extend(egui::Shape::dashed_line(
-                &[from, to],
-                stroke,
-                stroke.width,
-                3.0,
-            ));
+            ui.painter()
+                .extend(canvas::dashed(&[from, to], stroke, stroke.width, 3.0));
         }
     }
 }

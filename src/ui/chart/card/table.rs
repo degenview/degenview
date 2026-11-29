@@ -115,6 +115,7 @@ impl ChartCard {
             ohlc: !line,
             volume: provides_volume,
             seconds: self.shows_seconds(),
+            timeframe: self.timeframe,
             bars: bars.to_vec(),
             extras,
         }));
