@@ -16,13 +16,14 @@ use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
 /// A script's output, how it is ordered against the chart, and the instance it belongs to.
 pub(super) type Placed = (Arc<VisualOutput>, VisualOrder, u64);
 
-/// A script with its own pane may send some of its visuals to the main chart (`force_overlay`):
-/// they become an overlay output of their own, in the script's place.
+/// A script with a scale of its own (its pane, or `scale.none`) may send some of its visuals to
+/// the main chart (`force_overlay`): they become an output of their own on the price scale, in the
+/// script's place.
 pub(super) fn split_forced_overlays(placed: Vec<Placed>, line: bool) -> Vec<Placed> {
     placed
         .into_iter()
         .flat_map(|(output, order, id)| {
-            if !line && !output.overlay && output.has_forced_overlay() {
+            if !line && !output.on_price_scale() && output.has_forced_overlay() {
                 let (pane, forced) = output.split_forced_overlay();
                 vec![(Arc::new(pane), order, id), (Arc::new(forced), order, id)]
             } else {

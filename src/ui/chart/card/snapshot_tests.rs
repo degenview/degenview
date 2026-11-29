@@ -2023,3 +2023,92 @@ fn gallery_of_a_script() {
     let png = crate::service::snapshot::export::encode_png(&image).expect("a PNG");
     std::fs::write(std::path::PathBuf::from(dir).join("script.png"), png).expect("written");
 }
+
+#[test]
+fn a_forced_overlay_plot_is_listed_once_in_the_table() {
+    for declaration in [
+        "indicator(\"P\")",
+        "indicator(\"H\", overlay = true, scale = scale.none)",
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let id = harness.card.add_pine_instance(
+            None,
+            "S",
+            &format!(
+                "//@version=6
+{declaration}
+plot(1.0, \"own\")
+plot(close, \"forced\", force_overlay = true)
+"
+            ),
+        );
+        wait_for_run(&mut harness, id);
+        harness.card.table_wanted = true;
+        settled(&mut harness);
+        let feed = harness.card.table_feed.as_ref().expect("a table");
+        let titles: Vec<&str> = feed
+            .extras
+            .iter()
+            .map(|extra| extra.title.as_str())
+            .collect();
+        assert_eq!(titles, ["S: own", "S: forced"], "{declaration}");
+    }
+}
+
+#[test]
+fn label_tooltips_of_a_scale_none_overlay_are_where_the_labels_are_drawn() {
+    // One label at a value of the script's own scale, one hanging off its candle.
+    for (what, label) in [
+        (
+            "on its own scale",
+            "label.new(bar_index - 20, 50.0, \"mark\", tooltip = \"the tip\")",
+        ),
+        (
+            "over its bar",
+            "label.new(bar_index - 20, na, \"mark\", yloc = yloc.abovebar, tooltip = \"the tip\")",
+        ),
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let source = format!(
+            "//@version=6
+indicator(\"Tips\", overlay = true, scale = scale.none)
+plot(50 + 40 * math.sin(bar_index / 5.0))
+if barstate.islast
+    {label}
+"
+        );
+        let id = harness.card.add_pine_instance(None, "Tips", &source);
+        wait_for_run(&mut harness, id);
+        harness.ctx.all_styles_mut(|style| {
+            style.interaction.tooltip_delay = 0.0;
+            style.interaction.show_tooltips_only_when_still = false;
+        });
+        settled(&mut harness);
+        let (shapes, rect) = settled(&mut harness);
+        let at = super::canvas_tests::gather(&shapes)
+            .texts
+            .iter()
+            .find(|(_, text, _)| text == "mark")
+            .map(|(pos, ..)| *pos)
+            .unwrap_or_else(|| panic!("{what}: the label is drawn"));
+        assert!(rect.contains(at), "{what}: {at:?} in {rect:?}");
+        let shows_tip = |harness: &mut Harness, at: Pos2| {
+            harness.pointer = Some(at);
+            let mut last = harness.frame();
+            for _ in 0..3 {
+                last = harness.frame();
+            }
+            dumped(&last.0)
+                .iter()
+                .any(|shape| shape.contains("the tip"))
+        };
+        assert!(
+            shows_tip(&mut harness, at),
+            "{what}: over the label at {at:?}"
+        );
+        assert!(
+            !shows_tip(&mut harness, at + eframe::egui::vec2(0.0, 90.0)),
+            "{what}: away from it"
+        );
+    }
+}

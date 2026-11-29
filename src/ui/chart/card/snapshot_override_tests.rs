@@ -1151,3 +1151,48 @@ fn a_script_that_stopped_partway_is_ranged_over_the_bars_it_drew() {
         );
     }
 }
+
+#[test]
+fn force_overlay_sends_a_scale_none_scripts_values_to_the_price_scale() {
+    // As on TradingView: the forced line lies on the candles and the axis reaches it, while the
+    // rest stays on the hidden scale.
+    let source = |forced: &str| {
+        format!(
+            "//@version=6
+indicator(\"Forced\", overlay = true, scale = scale.none)
+plot(50 + 40 * math.sin(bar_index / 5.0))
+plot({forced}, color = color.fuchsia, force_overlay = true)
+"
+        )
+    };
+    let (_, far, _) = painted_at_rest(&source("close * 3"));
+    assert!(far.view.maximum > 600.0, "{}", far.view.maximum);
+    let (harness, on_candles, drawn) = painted_at_rest(&source("close"));
+    let view = on_candles.view;
+    assert!(view.maximum < 400.0, "{}", view.maximum);
+    let forced: Vec<Pos2> = drawn
+        .paths
+        .iter()
+        .max_by_key(|points| points.len())
+        .expect("a path")
+        .clone();
+    assert!(forced.len() >= 50);
+    // Every path point of one of the two plots is a close, on the price scale.
+    let closes = &harness.candles[view.start..view.end];
+    let y = |price: f64| {
+        let share = (price - view.minimum) / (view.maximum - view.minimum);
+        view.plot.top()
+            + view.top_inset
+            + (view.plot.height() - view.top_inset) * (1.0 - share as f32)
+    };
+    assert!(
+        drawn.paths.iter().any(|path| {
+            path.len() == closes.len()
+                && path
+                    .iter()
+                    .zip(closes)
+                    .all(|(point, bar)| (point.y - y(bar.close)).abs() < 1.0)
+        }),
+        "no path follows the closes"
+    );
+}

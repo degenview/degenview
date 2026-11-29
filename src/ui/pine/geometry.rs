@@ -843,13 +843,13 @@ fn absolute_marker_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64>
 }
 
 /// The values of the hidden plots a `fill()` spans: the area between them is drawn all the same.
-/// A pane script's `force_overlay` plot is not one of them, though it stays here hidden for a
-/// fill to find: its values are prices of the main chart.
+/// A `force_overlay` plot split off a script with a scale of its own is not one of them, though
+/// it stays behind hidden for a fill to find: its values are prices of the main chart.
 fn hidden_fill_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
     let mut values = Vec::new();
     for plot in pine.plots.iter().filter(|plot| {
         plot.display & DISPLAY_PANE == 0
-            && (pine.overlay || !plot.force_overlay)
+            && (pine.on_price_scale() || !plot.force_overlay)
             && pine
                 .fills
                 .iter()
@@ -1037,7 +1037,7 @@ pub fn overlay_extent<'a>(
     if visible.count == 0 {
         return extent;
     }
-    for output in outputs.into_iter().filter(|o| o.overlay && !o.scale_none) {
+    for output in outputs.into_iter().filter(|o| o.on_price_scale()) {
         let mut values = series_values_in_pane(output, visible);
         values.extend(output.hlines.iter().map(|line| line.value));
         values.extend(drawing_values(output, visible));

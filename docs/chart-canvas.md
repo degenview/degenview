@@ -142,7 +142,8 @@ own.
 
 An overlay declared `indicator(..., overlay = true, scale = scale.none)` leaves the price axis
 alone: `overlay_extent` takes none of its values, hlines or drawings (it still asks for its
-`future_bars`). The renderer maps it on a hidden scale of its own, `own_scale` in
+`future_bars`). What it sends to the chart with `force_overlay = true` is split off as for a pane
+script (`split_forced_overlays`) and is on the price scale, which reaches it (as on TradingView). The renderer maps it on a hidden scale of its own, `own_scale` in
 `ui/chart/card/scripts.rs`: `pane_value_range` over the same `VisibleBars` the panes use (so it
 reaches `location.absolute` markers and the plots a `fill()` spans, hidden ones included), widened by
 the chart's own top and bottom margins and laid across the band the price scale uses (below the
@@ -155,14 +156,15 @@ oscillator's markers still sit at a 60,000 candle's high. The two are the same c
 but on `scale.none`. Labels, boxes, lines and their hover targets agree. The values tooltip and the Table
 view list the values as they are (`ValueKind::Plain` in the table). `scale.left` and `scale.right`
 are still warned about (`PINE7001`: one value axis), and so is `scale.none` on a script with its
-own pane, which TradingView only allows with `overlay = true`. Not verified against TradingView:
-the margins the hidden scale leaves (we use the chart's) and whether it follows a Percent or Log
-price axis (we keep it linear).
+own pane, which TradingView only allows with `overlay = true`.
+
+Measured on TradingView: the hidden scale leaves the chart's margins and stays linear under a
+logarithmic price axis, and a pane reaches `location.absolute` markers and hidden-plot fills.
 
 Measured on TradingView: its price axis stretches to an overlay's `location.absolute` markers and
 to the plots a `fill()` spans even when they are `display.none`, and even when the fill's colour
-is `na` and nothing is painted; hidden plots without a fill leave it alone. The price axis here does the same, and so do panes and the hidden scale (inferred for
-those two).
+is `na` and nothing is painted; hidden plots without a fill leave it alone. The price axis here does the same, and so do panes and the hidden scale (the hidden scale
+is inferred).
 
 ### Panes
 
