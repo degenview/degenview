@@ -60,6 +60,11 @@ pub struct PortfolioHost {
     sampling: Option<Pending<()>>,
 }
 
+/// Whether the history of `portfolio` is kept current: it is in view, and not archived.
+fn is_driven(scope: &HashSet<u64>, portfolio: &Portfolio) -> bool {
+    scope.contains(&portfolio.id) && !portfolio.is_archived
+}
+
 /// How long a mark that could not be saved is left alone before the next try.
 const SAVE_RETRY_MS: i64 = 60_000;
 
@@ -205,7 +210,7 @@ impl PortfolioHost {
         for portfolio in snapshot
             .portfolios
             .iter()
-            .filter(|portfolio| scope.contains(&portfolio.id) && !portfolio.is_archived)
+            .filter(|portfolio| is_driven(scope, portfolio))
         {
             if !self.history.can_start(portfolio.id, now_ms) {
                 continue;
@@ -250,15 +255,27 @@ impl PortfolioHost {
 
     /// The next moment after `now_ms` at which the history of `scope` needs a frame to go on, with
     /// nothing drawn before it: a stretch due again (a venue's wait, the day a refused key waits,
-    /// the first moment of the next day), or a rebuild that was held back being allowed again.
+    /// the first moment of the next day), a rebuild that was held back being allowed again, or a
+    /// mark that could not be saved being tried again.
     fn next_history_wake(&self, scope: &HashSet<u64>, now_ms: i64) -> Option<i64> {
-        [
-            self.ledger.next_wake(scope, now_ms, local_utc_offset_secs),
-            self.history.next_start(scope, now_ms),
-        ]
-        .into_iter()
-        .flatten()
-        .min()
+        let snapshot = self.ledger.snapshot();
+        let of_portfolios = snapshot
+            .portfolios
+            .iter()
+            .filter(|portfolio| is_driven(scope, portfolio))
+            .flat_map(|portfolio| {
+                [
+                    snapshot
+                        .unpriced_history
+                        .get(&portfolio.id)
+                        .and_then(|mark| mark.next_wake(now_ms, local_utc_offset_secs)),
+                    self.history.next_start(portfolio.id, now_ms),
+                ]
+            })
+            .flatten();
+        of_portfolios
+            .chain(Some(self.keys_paused_until).filter(|until| *until > now_ms))
+            .min()
     }
 
     /// Whether any of `scope`'s history is being rebuilt right now.
@@ -462,7 +479,7 @@ impl PortfolioHost {
         self.ensure_loaded()?;
         let portfolio_id = rebuilt.portfolio_id;
         let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
-        let from = candidate.store_history(rebuilt, now_ms);
+        let from = candidate.store_history(rebuilt, now_ms, local_utc_offset_secs);
         let stored = candidate.snapshot();
         let stretch: Vec<PortfolioSnapshot> = stored
             .historical_snapshots
@@ -497,10 +514,7 @@ impl PortfolioHost {
     /// is not known yet (the first sight after launch) is looked up by a worker, and ignored until
     /// that has answered.
     fn follow_marks(&mut self, notify: impl Into<Notify>, now_ms: i64, keys: Keys) {
-        let waited = self.ledger.keys_waited_for();
-        if !waited.is_empty() {
-            self.sample_unknown_keys(notify.into(), &waited, keys);
-        }
+        self.sample_unknown_keys(notify, keys);
         let known = |source| (keys.known)(source).and_then(state_of);
         let run = (keys.run)();
         if now_ms < self.keys_paused_until
@@ -524,24 +538,26 @@ impl PortfolioHost {
         }
     }
 
-    /// Has a worker find out whether the keys of `sources` are saved, for those a frame does not
-    /// know yet, one lookup at a time.
-    fn sample_unknown_keys(&mut self, notify: Notify, sources: &HashSet<DataSource>, keys: Keys) {
+    /// Has a worker find out whether the keys some mark waits for are saved, for those a frame does
+    /// not know yet, one lookup at a time.
+    fn sample_unknown_keys(&mut self, notify: impl Into<Notify>, keys: Keys) {
         if let Some(sampling) = &mut self.sampling {
             if sampling.poll_or(|| ()).is_none() {
                 return;
             }
             self.sampling = None;
         }
-        let unknown: Vec<DataSource> = sources
-            .iter()
-            .copied()
-            .filter(|source| (keys.known)(*source).is_some_and(|stamp| stamp.configured.is_none()))
-            .collect();
+        let mut unknown: Vec<DataSource> = Vec::new();
+        for source in self.ledger.keys_waited_for() {
+            let not_known = (keys.known)(source).is_some_and(|stamp| stamp.configured.is_none());
+            if not_known && !unknown.contains(&source) {
+                unknown.push(source);
+            }
+        }
         if unknown.is_empty() {
             return;
         }
-        self.sampling = Some(work_queue::start(Some(notify), move || {
+        self.sampling = Some(work_queue::start(Some(notify.into()), move || {
             for source in unknown {
                 (keys.sample)(source);
             }

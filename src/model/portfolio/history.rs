@@ -49,6 +49,15 @@ pub fn start_of_day(ms: i64, zone: impl ZoneOffset) -> i64 {
     midnight - zone.offset_secs(guess) * 1_000
 }
 
+/// The last moment a stored time may name, the end of the year 9999: what lies beyond is not a
+/// time but a corrupt number, and doing calendar sums with it overflows.
+const LAST_MOMENT_MS: i64 = 253_402_300_799_000;
+
+/// A time read from storage, kept within the years every calendar calculation can do sums on.
+pub fn within_the_calendar(ms: i64) -> i64 {
+    ms.clamp(-LAST_MOMENT_MS, LAST_MOMENT_MS)
+}
+
 /// FNV-1a over 64 bits. The fingerprint is stored in a mark, so its hash is fixed here instead of
 /// borrowed from the standard library, whose hashers may change between Rust releases.
 struct Fnv(u64);
@@ -196,8 +205,9 @@ pub fn rebuild_start(
             start_of_day(latest, zone) + DAY_MS + DAY_MS / 2,
             zone,
         ))
-        .filter(|next| *next <= today),
-        None => first.map(|first| start_of_day(first, zone)),
+        .filter(|next| *next <= today)
+        .map(stretch_start),
+        None => first.map(stretch_start),
     };
     let untried = [invalidated, missing]
         .into_iter()

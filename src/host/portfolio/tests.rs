@@ -1358,3 +1358,36 @@ fn an_idle_window_is_woken_when_a_stretch_is_due_again() {
     let held_until = host.next_history_wake(&scope, now + RETRY_FIRST_MS);
     assert!(held_until.is_some_and(|at| at > now + RETRY_FIRST_MS));
 }
+
+#[test]
+fn the_wake_is_for_the_portfolios_that_are_rebuilt_and_for_a_mark_that_could_not_be_saved() {
+    use crate::model::portfolio::history::DAY_MS;
+    let mut host = PortfolioHost::load(store());
+    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
+    let scope = HashSet::from([portfolio]);
+    let now = 20 * DAY_MS;
+    host.accept_rebuilt(
+        with_gaps(
+            portfolio,
+            10 * DAY_MS,
+            0,
+            None,
+            &[("binance:BTCUSDT", HistoryGap::Unreachable)],
+            basis,
+        ),
+        now,
+    );
+    assert_eq!(
+        host.next_history_wake(&scope, now),
+        Some(now + RETRY_FIRST_MS)
+    );
+    // The mark that could not be saved is tried again after its pause, which may come first.
+    host.keys_paused_until = now + 60_000;
+    assert_eq!(host.next_history_wake(&scope, now), Some(now + 60_000));
+    host.keys_paused_until = 0;
+    // An archived portfolio is never rebuilt, so nothing is waited for on its account.
+    let mut archived = host.snapshot().portfolios[0].clone();
+    archived.is_archived = true;
+    host.update_portfolio(archived).unwrap();
+    assert_eq!(host.next_history_wake(&scope, now), None);
+}

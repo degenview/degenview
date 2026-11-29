@@ -56,7 +56,8 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   (the standard hasher may change between Rust releases and would void every stored basis). The
   frame reads it through `Bases`, kept by the host and cleared whenever it publishes a new ledger,
   so a marked portfolio with missing days costs no pass over its transactions per frame.
-- A rebuild fetches only the assets the stretch holds at its start or buys within it: one sold
+- A rebuild fetches only the assets the stretch holds at its start or buys within it (a purchase dated
+  after now is not within it): one sold
   before it costs no request and says nothing about it, and a portfolio that holds none gets its
   points with value zero (what it realized stays). A rebuild that could not get such an asset's
   daily candles for the stretch, or got only some of them, stores what it could price (so the chart
@@ -113,9 +114,10 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
 - **Rebuilding is decided by the mark, not by a timer in memory.** `rebuild_start` returns the
   earliest of the day an edit invalidated, the first day missing after the newest stored point and
   the mark's `from` once `retry_at` is due. Where a stretch may begin is defined once, for all
-  three: not before the portfolio's first transaction (`Bases` keeps its moment beside the
-  fingerprint) and not after today, whatever an edit's date or the mark says; `UnpricedHistory::settle`
-  reads a previous stretch that says it began earlier as beginning at the first transaction, so a
+  reasons, the first missing day included (so a portfolio whose transactions are all dated in the
+  future is rebuilt from today, stores that day, and is left alone until the next one): not before
+  the portfolio's first transaction (`Bases` keeps its moment beside the fingerprint) and not after today, whatever an edit's date or the mark says; `UnpricedHistory::settle`
+  (given the first transaction's day) reads a previous stretch that says it began earlier as beginning at the first transaction, so a
   rebuild from there replaces the mark and does not keep its old gaps and wait as an earlier stretch
   (which would leave the mark due at once, for ever). A mark's times are also bounded when it is read
   (the years 1 to 9999), so a corrupt number never reaches the calendar sums. An invalidated or missing day the mark `has_tried`
@@ -140,9 +142,9 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   asked once), `PortfolioHost::follow_marks` makes it due when that is not this run, and the rebuild
   records this run, so it is once per run, and the backoff goes on counting. The gaps that wait for a key,
   a day (`Denied`) or nothing (`NotListed`, `StartsLate`) are not asked this way.
-  The host asks egui for a frame at the next moment a stretch is due (`next_history_wake`: its
+  The host asks egui for a frame at the next moment a stretch is due (`next_history_wake`, for the portfolios that are rebuilt, archived ones not: its
   `retry_at`, which holds the daily wait of a refused key, the start of the day after the one it
-  reached, and the end of a pause after a result that could not be stored), since nothing else
+  reached, the end of a pause after a result that could not be stored, and the end of the pause after a mark that could not be saved), since nothing else
   draws an idle window. The schedule is worked out from the gaps that wait for the clock (`UnpricedHistory::schedule`),
   each with its own wait: a stretch rebuilt for a new day waits from now for the gaps it found,
   and an earlier stretch's gaps it did not find again keep their `retry_at` and `attempts`, so
@@ -169,6 +171,9 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   began (the earlier stretch's, where it had one; `UnpricedHistory::settle`), so a source nothing
   waits for any more is forgotten and a later stretch does not hide a key saved meanwhile. A result that could not be stored waits a minute
   (`HistoryRebuilder::defer`), as does a ledger that could not be replayed.
+- **A partial retry.** A retry that prices some of the assets a stretch left out stores the whole
+  stretch again, so an asset it could not price this time (and did before) is left out of those days
+  until the next retry; it heals as the gaps do.
 - **Edits.** A rebuild that priced nothing keeps the points no edit invalidated and drops the ones
   from the edit on, so the chart never shows a value that includes a deleted buy.
 - **Cut short and late.** A time range that fails for a passing reason is followed by the newest

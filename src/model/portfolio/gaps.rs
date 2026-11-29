@@ -7,7 +7,7 @@
 //! again before there is a reason to: a pause that passed, a key that was saved, a change to the
 //! ledger or a new day.
 
-use super::history::{DAY_MS, RebuiltHistory, ZoneOffset, start_of_day};
+use super::history::{DAY_MS, RebuiltHistory, ZoneOffset, start_of_day, within_the_calendar};
 use super::{PortfolioAsset, PortfolioHolding, PortfolioLedgerSnapshot};
 use crate::model::DataSource;
 use serde::{Deserialize, Serialize};
@@ -221,15 +221,6 @@ struct StoredMark {
     doubts: BTreeMap<String, Doubt>,
 }
 
-/// The last moment a stored time may name, the end of the year 9999: what lies beyond is not a
-/// time but a corrupt number, and doing sums with it overflows.
-const LAST_MOMENT_MS: i64 = 253_402_300_799_000;
-
-/// A stored time, kept within the years every calendar calculation can do sums on.
-fn within_the_calendar(ms: i64) -> i64 {
-    ms.clamp(-LAST_MOMENT_MS, LAST_MOMENT_MS)
-}
-
 impl From<StoredMark> for UnpricedHistory {
     /// Reads the mark as stored, with its times bounded by [`within_the_calendar`].
     fn from(stored: StoredMark) -> Self {
@@ -259,7 +250,7 @@ impl UnpricedHistory {
     /// that could not be read.
     pub fn to_rebuild_from(from: i64) -> Self {
         Self {
-            from,
+            from: within_the_calendar(from),
             retry_at: Some(0),
             ..Default::default()
         }
@@ -276,11 +267,11 @@ impl UnpricedHistory {
 
     /// What is left unpriced once `rebuilt` replaces the stored stretch, given the mark before
     /// (`previous`), the assets the portfolio still has transactions of (`held`: their keys and
-    /// sources), the fingerprint of its transactions (`basis`) and the moment of the first of them
-    /// (`first_transaction`).
+    /// sources), the fingerprint of its transactions (`basis`) and the day of the first of them
+    /// (`first_day`, a local midnight).
     ///
     /// A stretch never begins before the first transaction, so a previous stretch is taken to begin
-    /// there when it says it began earlier (the transactions it began with are gone): one rebuilt
+    /// on its day when it says it began earlier (the transactions it began with are gone): one rebuilt
     /// from the first transaction replaces it. A stretch that starts at or before the previous
     /// one replaces it; one that starts later keeps the earlier days' gaps, but only for assets still in the ledger: a remapped or
     /// deleted one leaves nothing to price. The keys it waits for are those of the sources of the
@@ -294,11 +285,10 @@ impl UnpricedHistory {
         rebuilt: &RebuiltHistory,
         held: &HashMap<&str, DataSource>,
         basis: u64,
-        first_transaction: Option<i64>,
+        first_day: Option<i64>,
         now_ms: i64,
     ) -> Option<Self> {
-        let begins =
-            |mark: &Self| first_transaction.map_or(mark.from, |first| mark.from.max(first));
+        let begins = |mark: &Self| first_day.map_or(mark.from, |first| mark.from.max(first));
         let earlier = previous.filter(|previous| begins(previous) < rebuilt.from);
         let mut gaps: BTreeMap<String, HistoryGap> = earlier
             .map(|earlier| {
@@ -1233,9 +1223,13 @@ mod tests {
             r#"{"from":9223372036854775807,"through":-9223372036854775808,"retry_at":9223372036854775807}"#,
         )
         .unwrap();
-        assert_eq!(corrupt.from, LAST_MOMENT_MS);
-        assert_eq!(corrupt.through, -LAST_MOMENT_MS);
-        assert_eq!(corrupt.retry_at, Some(LAST_MOMENT_MS));
+        assert_eq!(corrupt.from, within_the_calendar(i64::MAX));
+        assert_eq!(corrupt.through, within_the_calendar(i64::MIN));
+        assert_eq!(corrupt.retry_at, Some(within_the_calendar(i64::MAX)));
+        assert_eq!(
+            UnpricedHistory::to_rebuild_from(i64::MIN).from,
+            within_the_calendar(i64::MIN)
+        );
         assert!(!corrupt.has_tried(0, 0, 0, 3_600));
     }
 

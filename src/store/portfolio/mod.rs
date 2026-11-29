@@ -2,9 +2,8 @@
 //! the ledger tables in one transaction. Ported from `AppDatabase+Portfolio.swift`.
 
 use crate::model::portfolio::gaps::UnpricedHistory;
-use crate::model::portfolio::{
-    Portfolio, PortfolioLedgerSnapshot, PortfolioSnapshot, PortfolioTransaction,
-};
+use crate::model::portfolio::history::within_the_calendar;
+use crate::model::portfolio::{Portfolio, PortfolioLedgerSnapshot, PortfolioSnapshot};
 use crate::store::{Document, SettingEntries, Store};
 use rusqlite::params;
 use serde::Serialize;
@@ -22,69 +21,109 @@ impl Document for Portfolio {
 
 impl Store {
     /// Unlike the document list, a transaction or snapshot that no longer decodes fails the
-    /// read: dropping one would silently change every balance after it. The unpriced marks are
-    /// not the person's data but what the app worked out about it: see [`Self::unpriced_history`].
+    /// read: dropping one would silently change every balance after it. The stale days and the
+    /// unpriced marks are not the person's data but what the app worked out about it: see
+    /// [`Self::derived_entries`].
     pub fn portfolio_ledger(&self) -> rusqlite::Result<PortfolioLedgerSnapshot> {
-        let transactions: Vec<PortfolioTransaction> =
-            self.payloads_strict("SELECT payload FROM portfolio_transaction ORDER BY position")?;
-        let historical_snapshots: Vec<PortfolioSnapshot> =
-            self.payloads_strict("SELECT payload FROM portfolio_snapshot ORDER BY rowid")?;
-        let unpriced_history = self.unpriced_history(&transactions, &historical_snapshots)?;
         Ok(PortfolioLedgerSnapshot {
             portfolios: self.documents_strict("portfolio")?,
-            transactions,
-            historical_snapshots,
+            transactions: self
+                .payloads_strict("SELECT payload FROM portfolio_transaction ORDER BY position")?,
+            historical_snapshots: self
+                .payloads_strict("SELECT payload FROM portfolio_snapshot ORDER BY rowid")?,
             selected_portfolio_id: self.setting_strict(KEY_SELECTED)?,
-            invalidated_after: self
-                .setting_strict(KEY_INVALIDATED_AFTER)?
-                .unwrap_or_default(),
-            unpriced_history,
+            invalidated_after: self.invalidated_after()?,
+            unpriced_history: self.unpriced_history()?,
         })
     }
 
-    /// The marks of what each portfolio's history leaves out, read one portfolio at a time: a mark
-    /// this version cannot decode (one a newer build wrote, with a reason this one does not know)
-    /// is not the person's data and must not stop the ledger from loading. It says only where its
-    /// stretch began and that it is to be rebuilt, which writes a mark this version reads.
-    ///
-    /// A mark that cannot be read that far, or a setting that holds none at all, would leave stored
-    /// points understated with nothing to say so or to mend them. It stands in as a mark that is
-    /// due from the portfolio's first transaction: the mark of the portfolio it is for, or, with
-    /// the whole setting unreadable, every portfolio with stored points.
-    fn unpriced_history(
+    /// The day each portfolio's stored history is stale from, after an edit to its transactions.
+    /// An entry that cannot be read stands in as "stale from the first transaction", which asks
+    /// for the whole history again.
+    fn invalidated_after(&self) -> rusqlite::Result<HashMap<u64, i64>> {
+        self.derived_entries(
+            KEY_INVALIDATED_AFTER,
+            |entry| entry.as_i64().map(within_the_calendar),
+            |first| first,
+        )
+    }
+
+    /// The marks of what each portfolio's history leaves out: a mark this version cannot decode
+    /// (one a newer build wrote, with a reason this one does not know) says only where its stretch
+    /// began and that it is to be rebuilt, which writes a mark this version reads.
+    fn unpriced_history(&self) -> rusqlite::Result<HashMap<u64, UnpricedHistory>> {
+        self.derived_entries(
+            KEY_UNPRICED_HISTORY,
+            |entry| {
+                serde_json::from_value(entry.clone()).ok().or_else(|| {
+                    Some(UnpricedHistory::to_rebuild_from(
+                        entry.get("from")?.as_i64()?,
+                    ))
+                })
+            },
+            UnpricedHistory::to_rebuild_from,
+        )
+    }
+
+    /// A per-portfolio setting the app works out about the person's data, read one portfolio at a
+    /// time: what it cannot read is not the person's data and must not stop the ledger from
+    /// loading, nor, left out, leave stored points understated with nothing to say so or to mend
+    /// them. An entry `read` cannot make anything of is `from_the_start` of the portfolio's first
+    /// transaction; with the whole setting unreadable, so is every portfolio with stored points.
+    fn derived_entries<V>(
         &self,
-        transactions: &[PortfolioTransaction],
-        historical_snapshots: &[PortfolioSnapshot],
-    ) -> rusqlite::Result<HashMap<u64, UnpricedHistory>> {
-        let mut first: HashMap<u64, i64> = HashMap::new();
-        for transaction in transactions {
-            first
-                .entry(transaction.portfolio_id)
-                .and_modify(|first| *first = (*first).min(transaction.timestamp))
-                .or_insert(transaction.timestamp);
-        }
-        let from_the_start =
-            |id: u64| Some((id, UnpricedHistory::to_rebuild_from(*first.get(&id)?)));
-        Ok(match self.setting_entries(KEY_UNPRICED_HISTORY)? {
-            SettingEntries::Missing => HashMap::new(),
-            SettingEntries::Unreadable => historical_snapshots
-                .iter()
-                .filter_map(|point| from_the_start(point.portfolio_id))
-                .collect(),
-            SettingEntries::Entries(entries) => entries
+        key: &str,
+        read: impl Fn(&serde_json::Value) -> Option<V>,
+        from_the_start: impl Fn(i64) -> V,
+    ) -> rusqlite::Result<HashMap<u64, V>> {
+        let entries = match self.setting_entries(key)? {
+            SettingEntries::Missing => return Ok(HashMap::new()),
+            SettingEntries::Unreadable => None,
+            SettingEntries::Entries(entries) => Some(entries),
+        };
+        let first = self.first_transactions()?;
+        let from_the_start = |id: u64| Some((id, from_the_start(*first.get(&id)?)));
+        Ok(match entries {
+            None => self
+                .portfolios_with_points()?
                 .into_iter()
-                .filter_map(|(id, entry)| {
-                    let readable = serde_json::from_value(entry.clone()).ok().or_else(|| {
-                        let from = entry.get("from")?.as_i64()?;
-                        Some(UnpricedHistory::to_rebuild_from(from))
-                    });
-                    match readable {
-                        Some(mark) => Some((id, mark)),
-                        None => from_the_start(id),
-                    }
+                .filter_map(from_the_start)
+                .collect(),
+            Some(entries) => entries
+                .into_iter()
+                .filter_map(|(id, entry)| match read(&entry) {
+                    Some(value) => Some((id, value)),
+                    None => from_the_start(id),
                 })
                 .collect(),
         })
+    }
+
+    /// The moment of each portfolio's first transaction.
+    fn first_transactions(&self) -> rusqlite::Result<HashMap<u64, i64>> {
+        let mut statement = self.connection.prepare(
+            "SELECT portfolio_id, MIN(timestamp) FROM portfolio_transaction GROUP BY portfolio_id",
+        )?;
+        let rows = statement
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(id, first)| Some((id.parse().ok()?, first)))
+            .collect())
+    }
+
+    /// The portfolios that have stored history points.
+    fn portfolios_with_points(&self) -> rusqlite::Result<HashSet<u64>> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT DISTINCT portfolio_id FROM portfolio_snapshot")?;
+        let ids = statement
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(ids.iter().filter_map(|id| id.parse().ok()).collect())
     }
 
     /// Remembers which portfolio is selected, without rewriting the ledger.
@@ -254,9 +293,7 @@ impl Store {
         &self,
         from: &std::collections::BTreeMap<u64, i64>,
     ) -> rusqlite::Result<()> {
-        let mut stale: std::collections::HashMap<u64, i64> = self
-            .setting_strict(KEY_INVALIDATED_AFTER)?
-            .unwrap_or_default();
+        let mut stale = self.invalidated_after()?;
         for (portfolio, moment) in from {
             stale
                 .entry(*portfolio)
@@ -275,9 +312,7 @@ impl Store {
         &self,
         portfolios: &std::collections::BTreeSet<u64>,
     ) -> rusqlite::Result<()> {
-        let mut stale: std::collections::HashMap<u64, i64> = self
-            .setting_strict(KEY_INVALIDATED_AFTER)?
-            .unwrap_or_default();
+        let mut stale = self.invalidated_after()?;
         let selected: Option<u64> = self.setting_strict(KEY_SELECTED)?;
         for portfolio in portfolios {
             stale.remove(portfolio);

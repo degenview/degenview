@@ -310,19 +310,6 @@ fn an_empty_ledger_is_clean() {
     assert!(loaded.unpriced_history.is_empty());
 }
 
-#[test]
-fn unreadable_ledger_setting_fails_the_load() {
-    let store = Store::open_in_memory().expect("open");
-    store
-        .connection
-        .execute(
-            "INSERT INTO setting (key, value) VALUES ('portfolio.invalidatedAfter', 'bad')",
-            [],
-        )
-        .expect("seed");
-    assert!(store.portfolio_ledger().is_err());
-}
-
 /// A store that holds these portfolios, with no transactions.
 fn store_of_portfolios(ids: &[u64]) -> Store {
     let store = Store::open_in_memory().expect("open");
@@ -643,5 +630,50 @@ fn a_ledger_older_than_a_sync_that_deleted_a_portfolio_does_not_bring_its_marks_
             .unwrap()
             .unpriced_history
             .is_empty()
+    );
+}
+
+fn seed_stale_days(store: &Store, value: &str) {
+    store
+        .connection
+        .execute(
+            "INSERT OR REPLACE INTO setting (key, value) VALUES ('portfolio.invalidatedAfter', ?1)",
+            [value],
+        )
+        .unwrap();
+}
+
+#[test]
+fn stale_days_that_cannot_be_read_stale_the_history_from_the_first_transaction() {
+    use crate::model::portfolio::history::{DAY_MS, rebuild_start_fresh};
+    let store = store_with_history();
+    let now = 10 * DAY_MS;
+    // The whole setting, one entry that is no time and one that is: the person's data loads
+    // either way, and what cannot be read asks for the whole history again.
+    for (value, stale) in [
+        ("bad", HashMap::from([(5, 1_000), (6, 2_000)])),
+        (
+            r#"{"5":"later","6":3000,"x":1}"#,
+            HashMap::from([(5, 1_000), (6, 3_000)]),
+        ),
+    ] {
+        seed_stale_days(&store, value);
+        let loaded = store.portfolio_ledger().expect("derived data never blocks");
+        assert_eq!(loaded.invalidated_after, stale, "{value}");
+        assert_eq!(loaded.transactions.len(), 4, "{value}");
+        assert_eq!(
+            rebuild_start_fresh(5, &loaded, now, 0),
+            Some(0),
+            "{value}: the day of the first transaction"
+        );
+    }
+    // Writing a stale day on top of an unreadable setting goes on from what stands in.
+    seed_stale_days(&store, "bad");
+    store
+        .invalidate_portfolio_history(&std::collections::BTreeMap::from([(7, 500)]))
+        .expect("an edit is not blocked either");
+    assert_eq!(
+        store.portfolio_ledger().unwrap().invalidated_after,
+        HashMap::from([(5, 1_000), (6, 2_000), (7, 500)])
     );
 }

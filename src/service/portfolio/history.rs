@@ -124,15 +124,13 @@ impl HistoryRebuilder {
                 .is_none_or(|after| now_ms >= *after)
     }
 
-    /// The moment after `now_ms` at which the first of `portfolios` that is held back may start a
-    /// rebuild again.
-    pub fn next_start(&self, portfolios: &HashSet<u64>, now_ms: i64) -> Option<i64> {
+    /// The moment after `now_ms` at which a rebuild of `portfolio_id` that is held back may start
+    /// again.
+    pub fn next_start(&self, portfolio_id: u64, now_ms: i64) -> Option<i64> {
         self.retry_after
-            .iter()
-            .filter(|(id, _)| portfolios.contains(id))
-            .map(|(_, after)| *after)
+            .get(&portfolio_id)
+            .copied()
             .filter(|after| *after > now_ms)
-            .min()
     }
 
     /// Holds back the next rebuild of `portfolio_id` for a while, after its result could not be
@@ -234,16 +232,16 @@ fn rebuild(
     let Ok(held_at_start) = holdings(transactions, &own_ids, Some(from), &HashMap::new(), 0) else {
         return nothing;
     };
-    // Only an asset held at some point of the stretch, at its start or bought later, has days to
+    // Only an asset held at some point of the stretch, at its start or bought within it, has days to
     // price: what was sold before it costs a request for nothing and says nothing about the
     // stretch if it cannot be had.
     let assets: Vec<PortfolioAsset> = unique_assets(transactions)
         .into_iter()
         .filter(|asset| {
             held_at_start.iter().any(|held| held.asset.key == asset.key)
-                || transactions
-                    .iter()
-                    .any(|tx| tx.asset.key == asset.key && tx.timestamp > from)
+                || transactions.iter().any(|tx| {
+                    tx.asset.key == asset.key && tx.timestamp > from && tx.timestamp <= now_ms
+                })
         })
         .collect();
     let standing = previous
@@ -697,7 +695,7 @@ mod tests {
         result: HistoryResult,
         now: i64,
     ) -> Option<UnpricedHistory> {
-        ledger.store_history(result.history.expect("a rebuilt history"), now);
+        ledger.store_history(result.history.expect("a rebuilt history"), now, 0);
         ledger.snapshot().unpriced_history.get(&1).cloned()
     }
 
@@ -1603,6 +1601,44 @@ mod tests {
             flagged,
             std::iter::once(0).chain(3..=11).collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn a_portfolio_whose_transactions_are_all_to_come_is_rebuilt_from_today_and_then_left_alone() {
+        let new = asset("new", PortfolioCurrency::Usd);
+        // Dated on day 30, when it is day 20: nothing is held, or priced, yet.
+        let txs = [buy(1, new, 30 * DAY_MS + 5_000)];
+        let mut ledger = ledger_of(&txs);
+        let now = 20 * DAY_MS + 3_600_000;
+        let start = rebuild_start_fresh(1, ledger.snapshot(), now, 0);
+        assert_eq!(start, Some(20 * DAY_MS), "not a day that has not come");
+        let result = run(
+            PortfolioCurrency::Usd,
+            &txs,
+            20 * DAY_MS,
+            now,
+            &Fx { no_rate_on: None },
+            &|_, _, _| panic!("nothing is held in the stretch"),
+        );
+        assert_eq!(
+            stored(&mut ledger, result, now),
+            None,
+            "nothing is left out"
+        );
+        let held: Vec<i64> = ledger
+            .snapshot()
+            .historical_snapshots
+            .iter()
+            .map(|point| point.timestamp / DAY_MS)
+            .collect();
+        assert_eq!(held, [20], "today, worth nothing");
+        for later in [now, now + 60_000, now + DAY_MS / 2 - 3_600_000] {
+            assert_eq!(
+                rebuild_start_fresh(1, ledger.snapshot(), later, 0),
+                None,
+                "{later}: asked for today, and not again"
+            );
+        }
     }
 
     #[test]

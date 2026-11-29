@@ -8,7 +8,7 @@ use crate::model::DataSource;
 use crate::model::portfolio::accounting::{holdings, validate};
 use crate::model::portfolio::gaps::{KeyState, UnpricedHistory, held_assets};
 use crate::model::portfolio::history::{
-    RebuiltHistory, ZoneOffset, first_transaction, transactions_fingerprint,
+    RebuiltHistory, ZoneOffset, first_transaction, start_of_day, transactions_fingerprint,
 };
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioHoldingsSort,
@@ -349,7 +349,12 @@ impl PortfolioLedger {
     /// forgotten) so it is asked for again later. A rebuild that priced nothing keeps the points
     /// no edit invalidated and drops the rest: they would show values from before the edit.
     /// Returns the time the stored points were replaced from.
-    pub fn store_history(&mut self, rebuilt: RebuiltHistory, now_ms: i64) -> i64 {
+    pub fn store_history(
+        &mut self,
+        rebuilt: RebuiltHistory,
+        now_ms: i64,
+        zone: impl ZoneOffset + Copy,
+    ) -> i64 {
         let portfolio_id = rebuilt.portfolio_id;
         let unpriced = UnpricedHistory::settle(
             self.snapshot.unpriced_history.get(&portfolio_id),
@@ -361,7 +366,7 @@ impl PortfolioLedger {
                     .iter()
                     .filter(|transaction| transaction.portfolio_id == portfolio_id),
             ),
-            first_transaction(&self.snapshot, portfolio_id),
+            first_transaction(&self.snapshot, portfolio_id).map(|first| start_of_day(first, zone)),
             now_ms,
         );
         match unpriced {
@@ -404,12 +409,11 @@ impl PortfolioLedger {
     }
 
     /// The sources whose keys some stretch waits for.
-    pub fn keys_waited_for(&self) -> HashSet<DataSource> {
+    pub fn keys_waited_for(&self) -> impl Iterator<Item = DataSource> + '_ {
         self.snapshot
             .unpriced_history
             .values()
             .flat_map(UnpricedHistory::keys_waited_for)
-            .collect()
     }
 
     /// Makes every stretch that waits for a key that is not as it was due at `now_ms`. Whether any
@@ -442,22 +446,6 @@ impl PortfolioLedger {
             changed |= mark.retry_for_run(now_ms, run);
         }
         changed
-    }
-
-    /// The next moment after `now_ms` at which a stretch of one of `portfolios` asks to be looked
-    /// at: when nothing else is drawn by then, a frame is wanted at that moment.
-    pub fn next_wake(
-        &self,
-        portfolios: &HashSet<u64>,
-        now_ms: i64,
-        zone: impl ZoneOffset + Copy,
-    ) -> Option<i64> {
-        self.snapshot
-            .unpriced_history
-            .iter()
-            .filter(|(id, _)| portfolios.contains(id))
-            .filter_map(|(_, mark)| mark.next_wake(now_ms, zone))
-            .min()
     }
 
     fn mint(&mut self) -> u64 {
@@ -798,22 +786,23 @@ mod tests {
         // The remapped transactions invalidate the days from the first of them; the stretch
         // rebuilt from there has no gap for a market nobody holds any more.
         let from = ledger.snapshot().invalidated_after[&a];
-        ledger.store_history(rebuilt(a, from), 10);
+        ledger.store_history(rebuilt(a, from), 10, 0);
         assert!(ledger.snapshot().unpriced_history.is_empty());
     }
 
     #[test]
     fn a_gap_of_an_asset_still_held_survives_a_later_stretch() {
+        use crate::model::portfolio::history::DAY_MS;
         let (mut ledger, a, _) = ledger_with_two_portfolios();
-        ledger
-            .add_transaction(transaction(1, a, "btc", 1.0, 50.0))
-            .unwrap();
+        let mut bought = transaction(1, a, "btc", 1.0, 50.0);
+        bought.timestamp = 5 * DAY_MS + 3_600_000;
+        ledger.add_transaction(bought).unwrap();
         ledger.snapshot.unpriced_history.insert(a, unpriced_btc(0));
-        ledger.store_history(rebuilt(a, 2_000), 10);
+        ledger.store_history(rebuilt(a, 8 * DAY_MS), 10, 0);
         let kept = &ledger.snapshot().unpriced_history[&a];
-        // The stretch it was built for began before the first transaction, which is where it begins.
-        let first = ledger.snapshot().transactions[0].timestamp;
-        assert_eq!((kept.from, &kept.gaps), (first, &unpriced_btc(0).gaps));
+        // The stretch it was built for began before the first transaction, whose day is where it
+        // begins: a local midnight, as every stretch's start is.
+        assert_eq!((kept.from, &kept.gaps), (5 * DAY_MS, &unpriced_btc(0).gaps));
     }
 
     fn point(portfolio_id: u64, timestamp: i64) -> PortfolioSnapshot {
@@ -847,7 +836,7 @@ mod tests {
         ledger.snapshot.historical_snapshots =
             vec![point(a, 10), point(a, 20), point(a, 30), point(b, 30)];
         ledger.snapshot.invalidated_after.insert(a, 20);
-        let from = ledger.store_history(priced_nothing(a, 20), 100);
+        let from = ledger.store_history(priced_nothing(a, 20), 100, 0);
         assert_eq!(from, 20);
         let kept: Vec<(u64, i64)> = ledger
             .snapshot()
@@ -872,7 +861,10 @@ mod tests {
             .unwrap();
         ledger.snapshot.historical_snapshots = vec![point(a, 10), point(a, 20)];
         ledger.snapshot.invalidated_after.remove(&a);
-        assert_eq!(ledger.store_history(priced_nothing(a, 10), 100), i64::MAX);
+        assert_eq!(
+            ledger.store_history(priced_nothing(a, 10), 100, 0),
+            i64::MAX
+        );
         assert_eq!(ledger.snapshot().historical_snapshots.len(), 2);
     }
 
@@ -884,7 +876,7 @@ mod tests {
             .unwrap();
         let mut rebuilt = priced_nothing(a, 5);
         rebuilt.through = 77;
-        ledger.store_history(rebuilt, 100);
+        ledger.store_history(rebuilt, 100, 0);
         let mark = &ledger.snapshot().unpriced_history[&a];
         assert_eq!(mark.through, 77);
         assert_eq!(
@@ -921,7 +913,7 @@ mod tests {
             })
         };
         assert_eq!(
-            ledger.keys_waited_for(),
+            ledger.keys_waited_for().collect::<HashSet<_>>(),
             HashSet::from([DataSource::Alpaca])
         );
         assert!(!ledger.wakes_for_keys(50, &unchanged));
@@ -983,7 +975,7 @@ mod tests {
         ledger.delete_transaction(1).unwrap();
         let from = rebuild_start_fresh(a, ledger.snapshot(), now, 0).expect("due");
         assert_eq!(from, 15 * DAY_MS, "from the first transaction left");
-        ledger.store_history(priced_everything(a, from, now), now);
+        ledger.store_history(priced_everything(a, from, now), now, 0);
         assert!(
             ledger.snapshot().unpriced_history.is_empty(),
             "a rebuild of everything there is replaces the mark"
@@ -1006,7 +998,7 @@ mod tests {
             .gaps
             .insert("eth".to_owned(), HistoryGap::NotListed);
         still_unlisted.priced.remove("eth");
-        ledger.store_history(still_unlisted, now);
+        ledger.store_history(still_unlisted, now, 0);
         let mark = &ledger.snapshot().unpriced_history[&a];
         assert_eq!(
             mark.doubts,
