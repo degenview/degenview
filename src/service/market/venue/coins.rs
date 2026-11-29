@@ -2,7 +2,7 @@
 //! they look like.
 
 use crate::model::market::coin::Coin;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 
 /// A venue that ranks the coins it lists by market cap.
 pub trait CoinDirectory: Send + Sync {

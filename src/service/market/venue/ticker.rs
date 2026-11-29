@@ -4,7 +4,7 @@
 
 use crate::model::Listing;
 use crate::model::market::quote::SourceQuote;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::venue::quotes::QuoteRequest;
 use serde_json::Value;
 

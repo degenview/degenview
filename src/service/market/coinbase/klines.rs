@@ -4,8 +4,8 @@
 use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
 use crate::model::market::bucket::FoldPlan;
 use crate::model::{DataSource, Kline};
-use crate::service::ProviderError;
 use crate::service::market::candles::plan;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
 use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
 use serde_json::Value;

@@ -113,7 +113,7 @@ impl ExchangeVenue for Bybit {
 mod tests {
     use super::*;
     use crate::model::{Timeframe, VenueSymbol};
-    use crate::service::ProviderError;
+    use crate::service::market::error::ProviderError;
     use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
     fn symbol(text: &str) -> VenueSymbol {

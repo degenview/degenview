@@ -7,7 +7,7 @@ use super::recents::RecentMarket;
 use super::results::{result_row, same_market};
 use crate::i18n::tr;
 use crate::model::DataSource;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};

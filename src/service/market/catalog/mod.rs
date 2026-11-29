@@ -21,7 +21,7 @@ pub(in crate::service) mod search;
 
 use crate::lock::lock;
 use crate::model::Listing;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::cache::CacheStore;
 use crate::service::market::ports::context::MarketContext;
 use registry::Held;

@@ -2,11 +2,12 @@
 
 use super::{BASE_URL, CoinGecko};
 use crate::model::DataSource;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
 use crate::service::market::ports::http::Retry;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::market::venue::search::{Cut, Found, Order, SymbolSearch};
 use crate::service::net::url::encode_component;
-use crate::service::{ProviderError, SearchResult};
 use serde_json::Value;
 
 /// How many coins a search keeps, in the order CoinGecko answered.

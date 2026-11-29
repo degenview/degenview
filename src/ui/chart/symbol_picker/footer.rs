@@ -3,7 +3,7 @@
 use super::offer::{Offer, Primary};
 use super::{Item, PADDING, PickKind, pick_name};
 use crate::i18n::tr;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::chart::picker_kit::widgets;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::hints::{Hint, WIDE_HINT_GAP, spaced_hint_row};

@@ -7,11 +7,11 @@
 use crate::i18n::tr;
 use crate::model::DataSource;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::service::ProviderError;
 use crate::service::keychain::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, CredentialPair,
     CredentialsStore, OandaCredentialsStore,
 };
+use crate::service::market::error::ProviderError;
 use crate::service::provider_message;
 use crate::service::work_queue;
 use crate::ui::icons::{self, Icon};
@@ -751,7 +751,7 @@ mod tests {
         form.start_test(None, || {
             Err(ProviderError::new(
                 crate::model::DataSource::CoinMarketCap,
-                crate::service::ErrorKind::Unauthorized,
+                crate::service::market::error::ErrorKind::Unauthorized,
             ))
         });
         wait_for_test(&mut form);

@@ -27,7 +27,7 @@ use crate::pine::compiler::program::ChartTheme;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
 use crate::pine::outputs::style_overrides::StyleRow;
 use crate::pine::syntax::token::Diagnostic;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::provider_message;
 use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};

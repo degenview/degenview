@@ -824,21 +824,11 @@ fn module_of(file: &str) -> Vec<String> {
 /// What a layer may not name, as `(module under src/, path, what it does instead)`. Unlike
 /// [`FORBIDDEN_IMPORTS`] these are paths of any crate, and a path counts however it is written (a
 /// `use`, a group, an alias or in the code). The service layer draws nothing: a job that wants a
-/// frame calls the [`Notify`](crate::service::notify::Notify) it was given. The views know no
-/// venue: what they show of one comes through `service::`, a host or the model.
+/// frame calls the [`Notify`](crate::service::notify::Notify) it was given. The views' use of the
+/// market code is [`VIEWS_MAY_NAME_OF_THE_MARKET`].
 const FORBIDDEN_PATHS: &[(&str, &[&str], &str)] = &[
     ("service", &["egui"], "call a Notify to ask for a frame"),
     ("service", &["eframe"], "call a Notify to ask for a frame"),
-    (
-        "ui",
-        &["crate", "service", "market"],
-        "ask a `service::` function or a host; the venues are the services' to know",
-    ),
-    (
-        "pine_studio",
-        &["crate", "service", "market"],
-        "ask a `service::` function; the venues are the services' to know",
-    ),
     (
         "service/discovery",
         &["crate", "service", "market", "coingecko"],
@@ -938,6 +928,75 @@ fn layers_name_only_what_they_may() {
         settled.is_empty(),
         "these no longer name it; remove them from KNOWN_FORBIDDEN_PATHS:\n{}",
         settled.join("\n")
+    );
+}
+
+/// What the views may name of `service::market`: the types it defines for the answers they show (a
+/// search hit, a prediction market's event, why a provider failed) and for a request they make.
+/// The venues, their capabilities and their ports are the services' to know: a view asks a
+/// `service::` function, a host or `service::discovery`.
+const VIEWS_MAY_NAME_OF_THE_MARKET: &[&[&str]] = &[
+    &["crate", "service", "market", "error", "ErrorKind"],
+    &["crate", "service", "market", "error", "ProviderError"],
+    &[
+        "crate",
+        "service",
+        "market",
+        "venue",
+        "candles",
+        "CandleRequest",
+    ],
+    &["crate", "service", "market", "venue", "candles", "Span"],
+    &["crate", "service", "market", "venue", "search", "EventInfo"],
+    &[
+        "crate",
+        "service",
+        "market",
+        "venue",
+        "search",
+        "EventStats",
+    ],
+    &[
+        "crate",
+        "service",
+        "market",
+        "venue",
+        "search",
+        "NAME_SEPARATOR",
+    ],
+    &[
+        "crate",
+        "service",
+        "market",
+        "venue",
+        "search",
+        "SearchResult",
+    ],
+];
+
+#[test]
+fn views_name_only_the_types_the_market_defines_for_them() {
+    let market = ["crate", "service", "market"];
+    let mut offenders = Vec::new();
+    for module in VIEW_MODULES {
+        for (file, text) in module_sources(module) {
+            for path in survey(&text, &module_of(&file)).named {
+                let allowed = VIEWS_MAY_NAME_OF_THE_MARKET
+                    .iter()
+                    .any(|allowed| reaches(&path, allowed));
+                if reaches(&path, &market) && !allowed {
+                    offenders.push(format!("{file} names `{}`", path.join("::")));
+                }
+            }
+        }
+    }
+    offenders.sort();
+    offenders.dedup();
+    assert!(
+        offenders.is_empty(),
+        "a view asks a `service::` function, a host or `service::discovery`; the venues are the \
+         services' to know (VIEWS_MAY_NAME_OF_THE_MARKET):\n{}",
+        offenders.join("\n")
     );
 }
 

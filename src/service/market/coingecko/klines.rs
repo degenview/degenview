@@ -4,7 +4,7 @@ use super::{BASE_URL, CoinGecko, PACE};
 use crate::model::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use crate::model::market::samples;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
 use crate::service::market::ports::http::Retry;
 use crate::service::market::venue::candles::NewestCandles;

@@ -25,8 +25,9 @@ use crate::model::market::live::{LiveFold, LiveMark};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
+use crate::service::market::error::ProviderError;
 use crate::service::provider_message;
-use crate::service::{self, LiveCandles, ProviderError};
+use crate::service::{self, LiveCandles};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -93,13 +94,15 @@ impl OverlayBackend for ServiceBackend {
         timeframe: Timeframe,
         end_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
-        service::fetch_candles(&service::CandleRequest::between(
-            &crate::model::VenueSymbol::new(source, symbol),
-            timeframe,
-            0,
-            end_ms,
-            market::history::PAGE,
-        ))
+        service::fetch_candles(
+            &crate::service::market::venue::candles::CandleRequest::between(
+                &crate::model::VenueSymbol::new(source, symbol),
+                timeframe,
+                0,
+                end_ms,
+                market::history::PAGE,
+            ),
+        )
     }
 }
 

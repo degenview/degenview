@@ -4,9 +4,11 @@
 use super::wire::probability;
 use super::{BASE_URL, Kalshi};
 use crate::model::DataSource;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
+use crate::service::market::venue::prediction::whole_dollars;
+use crate::service::market::venue::search::{EventInfo, EventStats, SearchResult};
 use crate::service::market::venue::search::{Found, SymbolSearch};
-use crate::service::{EventInfo, EventStats, ProviderError, SearchResult, whole_dollars};
 use serde_json::Value;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

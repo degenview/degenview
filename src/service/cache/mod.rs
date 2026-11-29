@@ -11,15 +11,14 @@ pub mod disk;
 pub mod lookup;
 
 use crate::model::{DataSource, Kline, Listing, Timeframe};
+use crate::service::for_source;
+use crate::service::market::error::ProviderError;
+use crate::service::market::venue::candles::TAIL_LIMIT;
 use crate::service::market::venue::info::Caching;
-use crate::service::{ProviderError, for_source};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Candles a refresh asks for when it only needs the end of a held series. Four is at least two
-/// whole buckets of a folded interval, so the oldest (cut by the request) can be dropped.
-pub const TAIL_LIMIT: u32 = 4;
 /// Series kept at once; the least recently fetched goes first.
 const MAX_ENTRIES: usize = 64;
 /// A series older than this is fetched whole again rather than patched.

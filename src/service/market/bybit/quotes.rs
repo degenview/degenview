@@ -6,7 +6,7 @@ use super::{BASE_URL, Bybit};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::market::quote::{SourceQuote, VolumeKind};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::{Request, Retry};
 use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{DOLLAR_QUOTES, number};

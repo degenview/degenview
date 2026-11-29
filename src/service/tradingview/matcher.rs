@@ -5,7 +5,8 @@ use crate::model::DataSource;
 use crate::model::tradingview::TvSymbol;
 use crate::model::tradingview::plan::{Market, Match, Unmatched};
 use crate::model::tradingview::symbol;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::error::ProviderError;
+use crate::service::market::venue::search::SearchResult;
 use std::collections::VecDeque;
 
 pub fn market_of(result: &SearchResult) -> Market {

@@ -19,7 +19,7 @@ use crate::model::watchlist::quote::{
     Freshness, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
 };
 use crate::model::{DataSource, InstrumentId, Listing, VenueSymbol};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::error::{ErrorKind, Scope};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::market::venue::streams::StreamTick;

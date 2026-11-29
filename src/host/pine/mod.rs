@@ -21,7 +21,7 @@ use crate::pine::runtime::support::{
 };
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 use crate::pine::time::bucket::timeframe_of;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::retry::while_transient;
 use crate::store::scripts::registry::LibraryRegistry;
 use std::collections::HashMap;
@@ -81,13 +81,15 @@ impl KlineSecurityDataProvider {
         let start = intrabar_start(plan.grid(), target, start);
         let venue_symbol = crate::model::VenueSymbol::new(source, &symbol);
         let candles = while_transient(&INTRABAR_RETRY_DELAYS, || {
-            crate::service::fetch_candles(&crate::service::CandleRequest::between(
-                &venue_symbol,
-                plan.base(),
-                start,
-                chart.end_ms,
-                MAX_INTRABAR_CANDLES,
-            ))
+            crate::service::fetch_candles(
+                &crate::service::market::venue::candles::CandleRequest::between(
+                    &venue_symbol,
+                    plan.base(),
+                    start,
+                    chart.end_ms,
+                    MAX_INTRABAR_CANDLES,
+                ),
+            )
         })?;
         if candles.is_empty() {
             return Ok(None);

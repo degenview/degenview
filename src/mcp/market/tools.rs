@@ -445,7 +445,10 @@ fn search_all(
     query: &str,
     alpaca_ready: bool,
     oanda_ready: bool,
-) -> Vec<(McpSource, Result<Vec<crate::service::SearchResult>, String>)> {
+) -> Vec<(
+    McpSource,
+    Result<Vec<crate::service::market::venue::search::SearchResult>, String>,
+)> {
     std::thread::scope(|scope| {
         let handles: Vec<_> = sources
             .iter()

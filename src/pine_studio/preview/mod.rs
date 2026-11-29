@@ -9,7 +9,7 @@ use super::inputs::{InputValues, InputsStore};
 use crate::model::pine::script::ScriptType;
 use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use crate::pine::compiler::program::{InputSchema, InputValue};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::ui::ChartCard;

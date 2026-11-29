@@ -4,7 +4,7 @@
 use super::Oanda;
 use crate::model::DataSource;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::error::{ErrorKind, Statuses};
 use crate::service::market::ports::http::Retry;
 use crate::service::market::ports::http::{Http, Request};

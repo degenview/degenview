@@ -2,7 +2,7 @@
 //! together as the lines of one chart.
 
 use crate::model::PmSeries;
-use crate::service::{EventInfo, SearchResult};
+use crate::service::market::venue::search::{EventInfo, SearchResult};
 use std::collections::HashSet;
 
 /// The choices of one event, likeliest first.

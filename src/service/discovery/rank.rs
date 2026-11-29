@@ -20,7 +20,7 @@
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::market::search_text::normalize;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::market::venue::search::{Cut, Found, Order};
 
 /// Quotes that read as US dollars, in the order they sort.

@@ -5,7 +5,7 @@ use crate::model::Timeframe;
 use crate::model::tradingview::fixtures;
 use crate::model::tradingview::parse::{self, Document};
 use crate::model::tradingview::plan::{LeftOut, Unmatched};
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::tradingview::cache::testing::{self, Fake, Scratch};
 use crate::store::scripts::ScriptStore;
 use crate::store::watchlist::WatchlistStore;

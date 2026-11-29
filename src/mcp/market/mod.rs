@@ -13,7 +13,7 @@ use crate::model::market::quote::VolumeKind;
 use crate::model::watchlist::quote::{ChangeBasis, Freshness, WatchlistQuote};
 use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
 use crate::model::{DataSource, InstrumentId};
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::store::watchlist::ListChanges;
 use schemars::JsonSchema;
 use serde::Serialize;

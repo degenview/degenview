@@ -2,10 +2,11 @@
 //! substitute a recorder for the live provider, or run the real venues on fake ports.
 
 use crate::model::{DataSource, Listing};
+use crate::service::market::error::ProviderError;
 use crate::service::market::venue::Venue;
 use crate::service::market::venue::quotes::{Background, Outcome, QuoteRequest};
 use crate::service::market::venues::Venues;
-use crate::service::{ProviderError, wiring, work_queue};
+use crate::service::{wiring, work_queue};
 
 /// How a source's prices reach the engine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

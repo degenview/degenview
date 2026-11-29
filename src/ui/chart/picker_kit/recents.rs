@@ -2,7 +2,7 @@
 
 use crate::model::DataSource;
 use crate::model::market::asset_name::AssetNames;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use serde::{Deserialize, Serialize};
 
 /// Markets remembered as recent: the pickers and the new-tab page both list them, and both scroll.

@@ -17,8 +17,10 @@ use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::{self, Listed};
 use crate::service::discovery::rank::{self, is_dollar_quote};
 use crate::service::discovery::trend::Fetch;
+use crate::service::market::error::ProviderError;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::work_queue::{self, Pending};
-use crate::service::{self, ProviderError, SearchResult};
+use crate::service::{self};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -462,7 +464,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::ErrorKind;
+    use crate::service::market::error::ErrorKind;
 
     #[test]
     fn the_scopes_cover_their_own_markets() {

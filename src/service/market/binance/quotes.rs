@@ -6,7 +6,7 @@ use crate::model::exchange::Market;
 use crate::model::market::grammar::binance::split_market;
 use crate::model::market::quote::{SourceQuote, VolumeKind};
 use crate::model::{DataSource, Listing, VenueSymbol};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::error::{Scope, Statuses};
 use crate::service::market::ports::http::{Request, Retry};
 use crate::service::market::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};

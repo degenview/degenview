@@ -8,7 +8,7 @@ use super::paging::Paging;
 use super::venue::candles::{CandleRequest, Span};
 use crate::model::market::bucket::FoldPlan;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 
 /// One exchange's REST kline endpoint.
 pub(in crate::service) trait KlineEndpoint {

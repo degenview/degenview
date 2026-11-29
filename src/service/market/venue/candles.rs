@@ -1,8 +1,13 @@
 //! A venue's candles: one call, for the newest ones or for a span of time.
 
 use crate::model::{Kline, Timeframe, VenueSymbol};
-use crate::service::ProviderError;
 use crate::service::market::error::ErrorKind;
+use crate::service::market::error::ProviderError;
+
+/// Candles a refresh asks for when it only needs the end of a held series. Four is at least two
+/// whole buckets of a folded interval, so the oldest (cut by the request) can be dropped. A venue
+/// answers them in one request, whatever the interval it folds from (its tests hold it to that).
+pub const TAIL_LIMIT: u32 = 4;
 
 /// Which candles of a market are asked for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

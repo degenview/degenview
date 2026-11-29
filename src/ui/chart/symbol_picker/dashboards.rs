@@ -12,7 +12,7 @@ use crate::model::market::cmc::CHART_TYPES;
 use crate::model::market::search_text::normalize;
 use crate::model::portfolio::Portfolio;
 use crate::model::portfolio::card::{CardKind, PortfolioCard};
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use eframe::egui::{Rect, Response, Sense, Ui, Vec2, pos2, vec2};

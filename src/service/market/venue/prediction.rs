@@ -26,6 +26,29 @@ fn day_before(series: &[Kline]) -> Option<f64> {
         .map(|point| point.close)
 }
 
+/// A provider's number (a JSON number or a numeric string) as whole dollars; `None` for anything
+/// that is not a finite, non-negative figure.
+pub(crate) fn whole_dollars(raw: &serde_json::Value) -> Option<u64> {
+    let value = raw
+        .as_f64()
+        .or_else(|| raw.as_str().and_then(|text| text.parse().ok()))?;
+    (value.is_finite() && value >= 0.0).then(|| value.round() as u64)
+}
+
+/// Overlay the executable YES ask on the final sample so the chart's endpoint,
+/// current-price line, and headline match the provider's market page.
+pub(crate) fn replace_last_price(mut candles: Vec<Kline>, price: f64) -> Vec<Kline> {
+    if price.is_finite()
+        && (0.0..=1.0).contains(&price)
+        && let Some(last) = candles.last_mut()
+    {
+        last.close = price;
+        last.high = price;
+        last.low = price;
+    }
+    candles
+}
+
 /// Last price of a prediction market's hourly series, and its price a day earlier as the
 /// comparison.
 pub(in crate::service) fn quotes(
@@ -75,8 +98,8 @@ pub(in crate::service) fn quotes(
 mod tests {
     use super::*;
     use crate::model::{DataSource, VenueSymbol};
-    use crate::service::ProviderError;
     use crate::service::market::error::ErrorKind;
+    use crate::service::market::error::ProviderError;
     use std::sync::Mutex;
 
     fn point(hours: i64, price: f64) -> Kline {

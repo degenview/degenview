@@ -7,9 +7,10 @@ use crate::model::market::grammar::binance::join_market;
 use crate::model::market::search_text::normalize;
 use crate::model::{DataSource, InstrumentId, Listing};
 use crate::service::market::catalog::search::HITS;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::market::venue::search::{Cut, Found};
-use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

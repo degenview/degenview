@@ -132,15 +132,21 @@ pub(crate) fn daily_candles(
     let wanted = days(now_ms - first);
     let symbol = crate::model::VenueSymbol::new(asset.source, &market_symbol(asset));
     let mut daily = fetch_daily(&daily_ask(asset.source, wanted), |ask| match *ask {
-        DailyAsk::Range => crate::service::fetch_candles(&crate::service::CandleRequest::between(
-            &symbol,
-            Timeframe::DAY_1,
-            first - DAY_MS,
-            now_ms + DAY_MS,
-            wanted as usize,
-        )),
+        DailyAsk::Range => crate::service::fetch_candles(
+            &crate::service::market::venue::candles::CandleRequest::between(
+                &symbol,
+                Timeframe::DAY_1,
+                first - DAY_MS,
+                now_ms + DAY_MS,
+                wanted as usize,
+            ),
+        ),
         DailyAsk::Newest(limit) => crate::service::fetch_candles(
-            &crate::service::CandleRequest::latest(&symbol, Timeframe::DAY_1, limit as usize),
+            &crate::service::market::venue::candles::CandleRequest::latest(
+                &symbol,
+                Timeframe::DAY_1,
+                limit as usize,
+            ),
         ),
     })?;
     daily.bars.sort_by_key(|bar| bar.open_time);

@@ -11,8 +11,10 @@ use crate::model::market::cmc::{
     FEAR_GREED_LATEST, LatestReading,
 };
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::service::market::candles::downsample;
+use crate::service::market::error::ProviderError;
 use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::{ProviderError, SearchResult, downsample};
+use crate::service::market::venue::search::SearchResult;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

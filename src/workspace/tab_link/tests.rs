@@ -3,7 +3,7 @@ use crate::model::ReplayStatus;
 use crate::model::tab::link::{LinkColor, LinkSignal};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{DataSource, InstrumentId, Timeframe};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use eframe::egui;
 
 fn row(symbol: &str) -> WatchlistInstrument {

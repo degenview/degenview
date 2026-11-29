@@ -4,7 +4,7 @@
 
 use super::Gate;
 use crate::model::DataSource;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::error::{ErrorKind, Statuses};
 use crate::service::market::ports::http::Request;
 

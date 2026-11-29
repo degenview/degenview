@@ -7,9 +7,9 @@ use super::{BASE_URL, Kraken};
 use crate::model::market::bucket::{FoldPlan, bucket_start_ms, next_bucket_start_ms};
 use crate::model::market::natives::KRAKEN_BARS;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
-use crate::service::ProviderError;
 use crate::service::market::candles::plan;
 use crate::service::market::error::Asked;
+use crate::service::market::error::ProviderError;
 use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
 use serde_json::Value;
 
@@ -194,7 +194,10 @@ mod tests {
         let plan = plan(DataSource::Kraken, Timeframe::parse("1W").unwrap()).unwrap();
         assert!(plan.base_count(500).min(KRAKEN_BARS) == KRAKEN_BARS);
         // A tail refresh stays small.
-        assert!(plan.base_count(crate::service::cache::TAIL_LIMIT as usize) < KRAKEN_BARS);
+        assert!(
+            plan.base_count(crate::service::market::venue::candles::TAIL_LIMIT as usize)
+                < KRAKEN_BARS
+        );
     }
 
     const OHLC: &str = r#"{"error":[],"result":{"BTC/USD":[

@@ -3,7 +3,7 @@
 
 use super::DexScreener;
 use crate::model::Kline;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::venue::candles::{CandleRequest, CandleSource};
 
 impl CandleSource for DexScreener {

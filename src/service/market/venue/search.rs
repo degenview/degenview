@@ -1,6 +1,144 @@
 //! What a venue says about the markets it lists, apart from their candles and prices.
 
-use crate::service::{ProviderError, SearchResult};
+use crate::model::exchange::Market;
+use crate::model::market::asset_name::AssetNames;
+use crate::model::{DataSource, InstrumentId, PmSeries};
+use crate::service::market::error::ProviderError;
+
+/// A search hit on one provider: a display label, the provider's own id, and the
+/// source it came from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SearchResult {
+    /// The market as its exchange names it (`BTCUSDT`, `BTC-USD`, `PEPE/WETH`), or an equity's
+    /// ticker and company (`AAPL — Apple Inc.`), or a prediction market's question.
+    pub symbol: String,
+    pub full_symbol: String,
+    pub source: DataSource,
+    pub price: Option<f64>,
+    /// Prediction markets only: the event this choice belongs to and its artwork.
+    pub event: Option<EventInfo>,
+    /// The asset a pair trades, as the provider lists it, when the provider says. Binance's
+    /// `BTCUSDT` and Coinbase's `BTC-USD` carry no separator, so a pair is never split by guessing.
+    pub base: Option<String>,
+    /// What the pair is priced in (`USDT`, `USD`).
+    pub quote: Option<String>,
+    /// What the provider calls the two sides (`Bitcoin`, `Tether`), when it says. Boxed, like an
+    /// event's figures, to keep a hit small enough to be an enum's variant.
+    pub names: Box<AssetNames>,
+}
+
+/// What separates an equity's ticker from its company name in [`SearchResult::symbol`].
+pub const NAME_SEPARATOR: &str = " — ";
+
+impl SearchResult {
+    /// A hit with only its names; chain [`Self::pair`] for a market with a base and a quote.
+    pub fn new(
+        source: DataSource,
+        symbol: impl Into<String>,
+        full_symbol: impl Into<String>,
+    ) -> Self {
+        Self {
+            symbol: symbol.into(),
+            full_symbol: full_symbol.into(),
+            source,
+            price: None,
+            event: None,
+            base: None,
+            quote: None,
+            names: Box::default(),
+        }
+    }
+
+    /// The provider's own names for the market's two sides.
+    pub fn named(mut self, base: Option<&str>, quote: Option<&str>) -> Self {
+        self.names = Box::new(AssetNames::new(base, quote));
+        self
+    }
+
+    pub fn pair(mut self, base: impl Into<String>, quote: impl Into<String>) -> Self {
+        self.base = Some(base.into());
+        self.quote = Some(quote.into());
+        self
+    }
+
+    /// Which of the source's markets the hit is.
+    pub fn market(&self) -> Market {
+        InstrumentId::new(self.source, self.full_symbol.as_str()).market()
+    }
+
+    /// The market's own name, without a company: `AAPL` for `AAPL — Apple Inc.`.
+    pub fn ticker(&self) -> &str {
+        self.symbol
+            .split(NAME_SEPARATOR)
+            .next()
+            .unwrap_or(&self.symbol)
+            .trim()
+    }
+
+    /// The company an equity belongs to, when the label carries one.
+    pub fn company(&self) -> Option<&str> {
+        let name = self.symbol.split_once(NAME_SEPARATOR)?.1.trim();
+        (!name.is_empty()).then_some(name)
+    }
+
+    /// The asset the market trades: the provider's own base, else read out of the symbol.
+    pub fn base_asset(&self) -> String {
+        self.base.as_ref().map_or_else(
+            || self.source.base_asset(&self.symbol),
+            |base| base.to_uppercase(),
+        )
+    }
+
+    /// What the market is priced in: the provider's own quote, else read out of the symbol.
+    pub fn quote_asset(&self) -> Option<String> {
+        self.quote
+            .clone()
+            .or_else(|| self.source.quote_asset(&self.symbol))
+    }
+
+    /// `BASE/QUOTE` for a pair, else the symbol: the label portfolios keep for a market.
+    pub fn pair_label(&self) -> String {
+        match (&self.base, &self.quote) {
+            (Some(base), Some(quote)) => format!("{base}/{quote}"),
+            _ => self.symbol.clone(),
+        }
+    }
+}
+
+/// The parent event of a prediction-market choice.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EventInfo {
+    pub title: String,
+    pub image_url: Option<String>,
+    /// The choices ticked to chart together, set on the pick the symbol picker builds from
+    /// them; empty on a search hit.
+    pub series: Vec<PmSeries>,
+    /// Boxed: most hits are not events, and a hit is passed around by value.
+    pub stats: Box<EventStats>,
+}
+
+/// What a provider says about an event beyond its choices, as far as it says it. Money is in whole
+/// dollars (Kalshi's contracts settle at $1, so its counts stand for dollars).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EventStats {
+    /// Traded since the event opened.
+    pub volume: Option<u64>,
+    pub volume_24h: Option<u64>,
+    pub liquidity: Option<u64>,
+    pub open_interest: Option<u64>,
+    /// When the event closes, in epoch milliseconds.
+    pub ends_at_ms: Option<i64>,
+    pub category: Option<String>,
+    /// The provider's own description, usually how the event resolves.
+    pub about: Option<String>,
+}
+
+impl EventStats {
+    /// Whether the provider said anything at all.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
 
 pub trait SymbolSearch: Send + Sync {
     /// The venue's markets matching `query`.

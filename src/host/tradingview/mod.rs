@@ -19,11 +19,12 @@ use crate::model::tradingview::plan::{
 use crate::model::tradingview::{Library, TvSymbol};
 use crate::model::watchlist::new_id;
 use crate::model::{ChartAppearance, DataSource, Timeframe};
+use crate::service::market::error::ProviderError;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::system::file_dialog;
 use crate::service::tradingview::matcher::{self, Resolution, Search};
 use crate::service::tradingview::{self, Candles, Scan, ScanError};
 use crate::service::work_queue::{self, Pending, PendingMap};
-use crate::service::{ProviderError, SearchResult};
 use crate::ui::portfolio::asset_picker::{self, AssetPickerOutcome, AssetPickerState, PickerTab};
 use crate::ui::tradingview::{self as sheets, Action, Content, Group, Step, View, Work};
 use eframe::egui;

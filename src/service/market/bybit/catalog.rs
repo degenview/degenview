@@ -3,8 +3,8 @@
 use super::wire::result_of;
 use super::{BASE_URL, Bybit};
 use crate::model::DataSource;
-use crate::service::ProviderError;
 use crate::service::market::catalog::search::{self, ListedMarket};
+use crate::service::market::error::ProviderError;
 use crate::service::market::venue::search::{Found, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

@@ -3,7 +3,7 @@
 
 use crate::model::market::bucket::FoldPlan;
 use crate::model::{Kline, Listing, Timeframe};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 
 /// How a source's market makes `timeframe` from the candles it has, or the error that it cannot.
 pub(crate) fn plan(
@@ -40,6 +40,23 @@ pub(crate) fn normalize(mut candles: Vec<Kline>) -> Vec<Kline> {
         }
     }
     candles
+}
+
+/// Thin to at most `count` points by uniform stride, always keeping the newest one.
+pub(crate) fn downsample(candles: &[Kline], count: usize) -> Vec<Kline> {
+    if count == 0 || candles.len() <= count {
+        return candles.to_vec();
+    }
+    if count == 1 {
+        return candles.last().cloned().into_iter().collect();
+    }
+    let stride = (candles.len() - 1) as f64 / (count - 1) as f64;
+    (0..count)
+        .map(|i| {
+            let index = (i as f64 * stride).round() as usize;
+            candles[index.min(candles.len() - 1)].clone()
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -135,11 +152,13 @@ mod tests {
             }
             let error = crate::service::for_source(DataSource::CoinGecko)
                 .candles()
-                .fetch(&crate::service::CandleRequest::latest(
-                    &crate::model::VenueSymbol::new(DataSource::CoinGecko, "bitcoin"),
-                    timeframe,
-                    10,
-                ))
+                .fetch(
+                    &crate::service::market::venue::candles::CandleRequest::latest(
+                        &crate::model::VenueSymbol::new(DataSource::CoinGecko, "bitcoin"),
+                        timeframe,
+                        10,
+                    ),
+                )
                 .unwrap_err();
             assert!(error.is_unsupported_interval(), "{text}: {error:?}");
         }

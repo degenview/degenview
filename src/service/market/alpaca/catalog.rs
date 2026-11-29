@@ -4,9 +4,10 @@ use super::Alpaca;
 use super::wire::ACCOUNT_STATUSES;
 use crate::model::DataSource;
 use crate::service::market::catalog::search::WIDE_HITS;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::market::venue::search::{Cut, Found, SymbolSearch};
-use crate::service::{ProviderError, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -29,7 +30,7 @@ impl SymbolSearch for Alpaca {
                     format!(
                         "{}{}{}",
                         asset.symbol,
-                        crate::service::NAME_SEPARATOR,
+                        crate::service::market::venue::search::NAME_SEPARATOR,
                         asset.name
                     ),
                     asset.symbol.clone(),

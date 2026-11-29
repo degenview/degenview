@@ -206,7 +206,8 @@ mod tests {
     use crate::model::overlay::feed::OverlayStatus;
     use crate::model::overlay::{OverlayScale, ScaleChoice};
     use crate::model::{DataSource, Kline, Timeframe};
-    use crate::service::{LiveCandles, ProviderError};
+    use crate::service::LiveCandles;
+    use crate::service::market::error::ProviderError;
     use crate::workspace::test_support::{candle, chart_with_drawings, empty_workspace};
     use crate::workspace::undo::RESTYLE_WINDOW;
     use eframe::egui;

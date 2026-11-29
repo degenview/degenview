@@ -2,7 +2,7 @@
 
 use super::artwork::result_icon;
 use crate::model::DataSource;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};

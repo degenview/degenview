@@ -6,11 +6,12 @@ use crate::mcp::state::QuoteAccess;
 use crate::model::market::quote::SourceQuote;
 use crate::model::mcp::Permission;
 use crate::model::{DataSource, Listing};
+use crate::service::market::error::ProviderError;
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
+use crate::service::market::venue::search::SearchResult;
 use crate::service::watchlist_quotes::{
     Config, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
-use crate::service::{ProviderError, SearchResult};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;

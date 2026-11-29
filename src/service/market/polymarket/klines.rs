@@ -4,10 +4,12 @@ use super::wire::probability;
 use super::{CLOB_BASE, Polymarket};
 use crate::model::market::line;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
+use crate::service::market::candles::downsample;
 use crate::service::market::error::ErrorKind;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
 use crate::service::market::venue::candles::NewestCandles;
-use crate::service::{ProviderError, downsample, replace_last_price};
+use crate::service::market::venue::prediction::replace_last_price;
 use serde_json::Value;
 
 /// The history windows the CLOB `/prices-history` endpoint takes, shortest first: its token, the

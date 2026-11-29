@@ -29,7 +29,7 @@ use super::venue::streams::CandleStream;
 use crate::model::exchange::Market;
 use crate::model::market::search_text::normalize;
 use crate::model::{DataSource, Listing};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::error::{ErrorKind, Statuses};
 use catalog::Pair;
 use std::sync::Arc;

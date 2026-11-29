@@ -9,7 +9,7 @@ use super::Oanda;
 use super::wire::{Api, MARKET_STATUSES, api_request};
 use crate::model::market::oanda::OandaCredentials;
 use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
 use crate::service::market::paging::Paging;
 use crate::service::market::ports::http::Retry;
@@ -459,7 +459,7 @@ mod tests {
         assert!(base_of("22m").1 > MAX_PER_REQUEST);
         let tail = plan(DataSource::Oanda, Timeframe::parse("22m").unwrap())
             .unwrap()
-            .base_count(crate::service::cache::TAIL_LIMIT as usize);
+            .base_count(crate::service::market::venue::candles::TAIL_LIMIT as usize);
         assert!(tail <= MAX_PER_REQUEST);
     }
 }

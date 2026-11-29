@@ -1,7 +1,7 @@
 //! How a venue asks the network: one GET, and what to do when it fails.
 
 use crate::model::Listing;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::error::Statuses;
 
 /// Whether a failed request is asked once more.

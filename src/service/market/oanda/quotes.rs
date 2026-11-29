@@ -12,8 +12,8 @@ use crate::model::exchange::Market;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::model::market::quote::SourceQuote;
 use crate::model::{Kline, Timeframe, VenueSymbol};
-use crate::service::ProviderError;
 use crate::service::market::candles::normalize;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Retry;
 use crate::service::market::venue::candles::{CandleRequest, Span};
 use crate::service::market::venue::quotes::{

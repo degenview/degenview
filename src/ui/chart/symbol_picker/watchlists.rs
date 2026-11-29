@@ -5,7 +5,7 @@ use super::search::PROVIDERS;
 use crate::model::DataSource;
 use crate::model::market::search_text::normalize;
 use crate::model::watchlist::{Watchlist, WatchlistInstrument};
-use crate::service::{NAME_SEPARATOR, SearchResult};
+use crate::service::market::venue::search::{NAME_SEPARATOR, SearchResult};
 
 /// One watchlist and the markets of it the picker can open.
 #[derive(Clone, Debug, PartialEq)]

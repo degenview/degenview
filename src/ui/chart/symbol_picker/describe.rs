@@ -3,7 +3,7 @@
 
 use crate::model::DataSource;
 use crate::model::market::asset_name::AssetNames;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 
 /// The Description column: what the market trades. A pool or a forex pair is named on both
 /// sides, since neither side is a given; a prediction market says which event it belongs to.

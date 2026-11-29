@@ -3,8 +3,8 @@
 use crate::model::VenueSymbol;
 use crate::model::exchange::Market;
 use crate::model::market::quote::SourceQuote;
-use crate::service::ProviderError;
 use crate::service::market::error::ErrorKind;
+use crate::service::market::error::ProviderError;
 use std::collections::{HashMap, HashSet};
 
 /// One market to price. `symbol` is the id the venue's quote call takes.
