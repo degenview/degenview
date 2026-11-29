@@ -16,8 +16,8 @@
 //! [`search`] is how a venue answers a query from its list, and [`registry`] lists every venue's
 //! catalog, so the lists held in memory are forgotten together when the cache is cleared.
 
-pub(in crate::service) mod registry;
-pub(in crate::service) mod search;
+pub mod registry;
+pub(in crate::service::market) mod search;
 
 use crate::lock::lock;
 use crate::model::Listing;

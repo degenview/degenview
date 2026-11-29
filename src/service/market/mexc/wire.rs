@@ -20,12 +20,12 @@ impl Mexc {
 
 /// What the statuses of a request that names a market mean at MEXC (klines): a 400 names a market
 /// it does not list, a 403 refuses a country it does not serve.
-pub(in crate::service) const MARKET_STATUSES: Statuses =
+pub(in crate::service::market) const MARKET_STATUSES: Statuses =
     &[(400, ErrorKind::UnknownSymbol), (403, ErrorKind::Blocked)];
 
 /// The same for a request that names none (the market list, every ticker): a 400 there says
 /// nothing about any market.
-pub(in crate::service) const LIST_STATUSES: Statuses = &[(403, ErrorKind::Blocked)];
+pub(in crate::service::market) const LIST_STATUSES: Statuses = &[(403, ErrorKind::Blocked)];
 
 /// The rows of an answer that is a list (klines, tickers) to a request that `asked` about markets
 /// or a list, or what MEXC's envelope says when it is not: `{"code": -1121, "msg": "Invalid

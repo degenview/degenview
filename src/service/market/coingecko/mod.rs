@@ -22,7 +22,7 @@ use crate::model::DataSource;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub(in crate::service) const BASE_URL: &str = "https://api.coingecko.com/api/v3";
+pub(in crate::service::market) const BASE_URL: &str = "https://api.coingecko.com/api/v3";
 
 pub struct CoinGecko {
     http: Arc<dyn Http>,

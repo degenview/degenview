@@ -9,7 +9,7 @@ use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::market::venue::ticker::{CONSECUTIVE_FAILURES, symbols_of};
 
 /// How many prediction markets one round prices.
-pub(in crate::service) const BATCH: usize = 100;
+pub(in crate::service::market) const BATCH: usize = 100;
 
 /// The hourly points a prediction market's quote reads: a month of them, from which the price a
 /// day before the last one is picked.
@@ -51,7 +51,7 @@ pub(crate) fn replace_last_price(mut candles: Vec<Kline>, price: f64) -> Vec<Kli
 
 /// Last price of a prediction market's hourly series, and its price a day earlier as the
 /// comparison.
-pub(in crate::service) fn quotes(
+pub(in crate::service::market) fn quotes(
     candles: &dyn NewestCandles,
     requests: &[QuoteRequest],
 ) -> Outcome {

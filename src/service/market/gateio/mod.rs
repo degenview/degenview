@@ -10,7 +10,7 @@ mod catalog;
 mod klines;
 mod quote_stream;
 mod quotes;
-pub(in crate::service) mod wire;
+pub(in crate::service::market) mod wire;
 
 use self::catalog::Pair;
 use super::catalog::Catalog;

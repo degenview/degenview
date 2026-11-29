@@ -10,20 +10,20 @@ use serde_json::Value;
 
 /// How many answers in a row may fail before a venue stops asking: the endpoint is down, and the
 /// rest of the batch would only add requests.
-pub(in crate::service) const CONSECUTIVE_FAILURES: usize = 3;
+pub(in crate::service::market) const CONSECUTIVE_FAILURES: usize = 3;
 
-pub(in crate::service) const DOLLAR_QUOTES: [&str; 8] = [
+pub(in crate::service::market) const DOLLAR_QUOTES: [&str; 8] = [
     "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USD",
 ];
 
-pub(in crate::service) fn json(
+pub(in crate::service::market) fn json(
     venue: impl Into<Listing>,
     body: &str,
 ) -> Result<Value, ProviderError> {
     serde_json::from_str(body).map_err(|error| ProviderError::malformed(venue, error))
 }
 
-pub(in crate::service) fn number(value: Option<&Value>) -> Option<f64> {
+pub(in crate::service::market) fn number(value: Option<&Value>) -> Option<f64> {
     match value? {
         Value::Number(number) => number.as_f64(),
         Value::String(text) => text.trim().parse().ok(),
@@ -31,7 +31,7 @@ pub(in crate::service) fn number(value: Option<&Value>) -> Option<f64> {
     }
 }
 
-pub(in crate::service) fn symbols_of(requests: &[QuoteRequest]) -> Vec<String> {
+pub(in crate::service::market) fn symbols_of(requests: &[QuoteRequest]) -> Vec<String> {
     requests
         .iter()
         .map(|request| request.symbol.as_str().to_owned())
@@ -40,7 +40,7 @@ pub(in crate::service) fn symbols_of(requests: &[QuoteRequest]) -> Vec<String> {
 
 /// Sources that report a 24h percent change rather than a price:
 /// `previous = price / (1 + pct / 100)`.
-pub(in crate::service) fn from_change_percent(
+pub(in crate::service::market) fn from_change_percent(
     price: f64,
     change_percent_24h: Option<f64>,
 ) -> SourceQuote {

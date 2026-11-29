@@ -26,7 +26,7 @@ mod okx;
 #[cfg(test)]
 mod pinned;
 mod polymarket;
-pub(in crate::model) mod symbol;
+pub mod symbol;
 #[cfg(test)]
 mod tests;
 

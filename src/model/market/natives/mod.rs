@@ -52,7 +52,7 @@ const BINANCE: [Timeframe; 15] = [
 ];
 
 /// Binance's USDⓈ-M futures kline intervals: the spot ones without `1s`, which it refuses.
-pub(in crate::model) const BINANCE_PERPETUAL: [Timeframe; 14] = {
+pub(super) const BINANCE_PERPETUAL: [Timeframe; 14] = {
     let mut natives = [Timeframe::MINUTE_1; 14];
     let mut index = 0;
     while index < natives.len() {

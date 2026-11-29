@@ -126,10 +126,7 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
         "service",
         &["app", "host", "mcp", "sync", "ui", "workspace"],
     ),
-    // The venues report what failed as a kind of failure; the words are written at the edge
-    // (`service::provider_message`), so the market code can move out of the app. They ask the time
-    // of their `Clock` port (`venues_reach_the_world_only_through_their_ports` holds the rest).
-    ("service/market", &["clock", "i18n"]),
+    // What `service/market` may import is `MARKET_MAY_IMPORT`, below.
     (
         "store",
         &["app", "host", "pine_studio", "service", "ui", "workspace"],
@@ -310,6 +307,15 @@ fn every_module_names_each_module_of_the_crate() {
 /// Every non-test `.rs` file of `module` (`src/<module>/` or the single file `src/<module>.rs`),
 /// relative to `src/`.
 fn module_sources(module: &str) -> Vec<(String, String)> {
+    sources(module, false)
+}
+
+/// Every `.rs` file of `module`, its tests included.
+fn module_sources_with_tests(module: &str) -> Vec<(String, String)> {
+    sources(module, true)
+}
+
+fn sources(module: &str, with_tests: bool) -> Vec<(String, String)> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let single = src.join(format!("{module}.rs"));
     if single.is_file() {
@@ -325,11 +331,12 @@ fn module_sources(module: &str) -> Vec<(String, String)> {
         {
             let path = entry.path();
             let name = entry.file_name().to_string_lossy().into_owned();
+            let is_test_file = name == "tests.rs" || name.ends_with("_tests.rs");
             if path.is_dir() {
-                if name != "tests" {
+                if with_tests || name != "tests" {
                     pending.push(path);
                 }
-            } else if name.ends_with(".rs") && name != "tests.rs" && !name.ends_with("_tests.rs") {
+            } else if name.ends_with(".rs") && (with_tests || !is_test_file) {
                 let relative = path
                     .strip_prefix(&src)
                     .expect("under src")
@@ -438,9 +445,18 @@ struct Survey {
     named: Vec<Vec<String>>,
 }
 
-/// Reads `source` the way the compiler does. `module` is where the file sits
-/// (`["crate", "service", "market", "okx"]`).
+/// Reads `source` the way the compiler does, leaving out its test-only code. `module` is where the
+/// file sits (`["crate", "service", "market", "okx"]`).
 fn survey(source: &str, module: &[String]) -> Survey {
+    survey_code(source, module, false)
+}
+
+/// [`survey`], with the test-only code read as well: what a module's tests name moves with it.
+fn survey_with_tests(source: &str, module: &[String]) -> Survey {
+    survey_code(source, module, true)
+}
+
+fn survey_code(source: &str, module: &[String], with_tests: bool) -> Survey {
     let file = syn::parse_file(source).expect("source is Rust");
     let mut lines = vec![0];
     let mut total = 0;
@@ -453,11 +469,12 @@ fn survey(source: &str, module: &[String]) -> Survey {
     let mut reader = Reader {
         module: module.to_vec(),
         lines,
+        with_tests,
         test_only: Vec::new(),
         imports: Vec::new(),
         written: Vec::new(),
     };
-    if file.attrs.iter().any(is_cfg_test) {
+    if !with_tests && file.attrs.iter().any(is_cfg_test) {
         reader.test_only.push((0, total));
     } else {
         reader.visit_file(&file);
@@ -583,6 +600,8 @@ struct Reader {
     module: Vec<String>,
     /// The index of the first character of each line, to turn a span into characters.
     lines: Vec<usize>,
+    /// Whether test-only code is read like the rest.
+    with_tests: bool,
     test_only: Vec<(usize, usize)>,
     imports: Vec<Import>,
     /// The paths the code writes, as written (after `self::` and `super::`).
@@ -592,7 +611,7 @@ struct Reader {
 impl Reader {
     /// Leaves `node` out when `attrs` make it test-only, and says so.
     fn is_test_only(&mut self, attrs: &[Attribute], node: &impl Spanned) -> bool {
-        if !attrs.iter().any(is_cfg_test) {
+        if self.with_tests || !attrs.iter().any(is_cfg_test) {
             return false;
         }
         let span = node.span();
@@ -1028,6 +1047,155 @@ fn venues_reach_the_world_only_through_their_ports() {
         "these are behind a port now; remove them from KNOWN_UNPORTED:\n{}",
         settled.join("\n")
     );
+}
+
+/// What the market code is built from and may name of the rest of the app, as module paths: the
+/// pure types (`model::market`: sources, timeframes, candles and their buckets, symbols, quotes;
+/// `model::exchange`; the order book, liquidation and taker-flow models) and the two leaves they
+/// stand on (`calendar`, `lock`). The root re-exports of `model` are the types of `model::market`
+/// under a shorter name. Nothing here knows I/O, i18n, a view or another layer.
+///
+/// This is the set that moves into the crate of pure market types, and `service::market` is what
+/// moves into the crate of venues, which depends on it and on nothing else of the app. The app
+/// depends on both: it asks the venues through their ports and capabilities and answers them with
+/// its wiring (`service::wiring`).
+const MARKET_CORE: &[&[&str]] = &[
+    &["crate", "calendar"],
+    &["crate", "lock"],
+    &["crate", "model", "market"],
+    &["crate", "model", "exchange"],
+    &["crate", "model", "depth"],
+    &["crate", "model", "liquidation"],
+    &["crate", "model", "taker_flow"],
+    &["crate", "model", "DataSource"],
+    &["crate", "model", "InstrumentId"],
+    &["crate", "model", "Kline"],
+    &["crate", "model", "Listing"],
+    &["crate", "model", "PmSeries"],
+    &["crate", "model", "TimeUnit"],
+    &["crate", "model", "Timeframe"],
+    &["crate", "model", "VenueSymbol"],
+];
+
+/// The directories and files under `src/` that [`MARKET_CORE`] is made of.
+const MARKET_CORE_FILES: &[&str] = &[
+    "calendar",
+    "lock",
+    "model/market",
+    "model/exchange",
+    "model/depth",
+    "model/liquidation",
+    "model/taker_flow",
+];
+
+/// What neither the core nor the venues may name, whichever crate it is in: drawing, the network
+/// and the file system are the app's, reached through a port.
+const MARKET_NEVER_NAMES: &[&[&str]] = &[
+    &["egui"],
+    &["eframe"],
+    &["tungstenite"],
+    &["ureq"],
+    &["std", "fs"],
+    &["std", "net"],
+    &["std", "process"],
+];
+
+/// Whether `path` is `allowed` or something inside it (a glob counts only when it is inside).
+fn is_within(path: &[String], allowed: &[&str]) -> bool {
+    let glob = path.last().is_some_and(|last| last == "*");
+    let head = if glob { &path[..path.len() - 1] } else { path };
+    head.len() >= allowed.len() && head[..allowed.len()] == *allowed
+}
+
+/// What `source`, at `module`, names of the crate outside `inside` (the module it belongs to) and
+/// outside [`MARKET_CORE`], and of [`MARKET_NEVER_NAMES`], tests included.
+fn names_beyond_the_market(source: &str, module: &[String], inside: &[&str]) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    for path in survey_with_tests(source, module).named {
+        let never = MARKET_NEVER_NAMES.iter().any(|name| reaches(&path, name));
+        let crate_path = path.first().is_some_and(|first| first == "crate");
+        // `pub(crate)` names the crate and nothing in it.
+        let only_visibility = path.len() == 1;
+        let allowed =
+            is_within(&path, inside) || MARKET_CORE.iter().any(|core| is_within(&path, core));
+        if never || (crate_path && !only_visibility && !allowed) {
+            found.insert(path.join("::"));
+        }
+    }
+    found
+}
+
+#[test]
+fn the_market_code_names_only_itself_and_the_core() {
+    let mut offenders = Vec::new();
+    for (file, text) in module_sources_with_tests("service/market") {
+        for name in
+            names_beyond_the_market(&text, &module_of(&file), &["crate", "service", "market"])
+        {
+            offenders.push(format!("{file} names `{name}`"));
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "service::market is built from MARKET_CORE and itself, so it can move into a crate of its \
+         own (docs/agent-guides/market-data.md): what it needs of the app is a port, a capability \
+         or a type it defines; a test of the app's wiring is the app's:\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
+fn the_core_names_only_itself() {
+    let mut offenders = Vec::new();
+    for module in MARKET_CORE_FILES {
+        let inside: Vec<&str> = ["crate"].into_iter().chain(module.split('/')).collect();
+        for (file, text) in module_sources_with_tests(module) {
+            for name in names_beyond_the_market(&text, &module_of(&file), &inside) {
+                offenders.push(format!("{file} names `{name}`"));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "the core is pure: it imports no i18n, format, service, host, view or other model, only \
+         MARKET_CORE (docs/agent-guides/market-data.md). Words for its types are in \
+         `model::labels`:\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
+fn what_the_market_may_not_name_is_found_however_it_is_written() {
+    let at = module_of("service/market/okx/quotes.rs");
+    let beyond = |source: &str| {
+        names_beyond_the_market(source, &at, &["crate", "service", "market"])
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    assert!(beyond("use crate::model::market::bucket::FoldPlan;").is_empty());
+    assert!(beyond("use crate::model::{DataSource, Kline, Timeframe};").is_empty());
+    assert!(beyond("use crate::service::market::error::ProviderError;").is_empty());
+    assert!(beyond("use super::wire::result_of;\nfn f() { crate::lock::lock(&m); }").is_empty());
+    assert!(beyond("pub(crate) fn f() {}").is_empty());
+    assert_eq!(
+        beyond("use crate::service::net::ws::Session;"),
+        ["crate::service::net::ws::Session"]
+    );
+    assert_eq!(
+        beyond("use crate::{model::PriceFormat, i18n::tr};"),
+        ["crate::i18n::tr", "crate::model::PriceFormat"]
+    );
+    assert_eq!(
+        beyond("use crate::service as app;\nfn f() { app::fetch_klines(); }"),
+        ["crate::service", "crate::service::fetch_klines"]
+    );
+    assert_eq!(beyond("use crate::model::*;"), ["crate::model::*"]);
+    assert_eq!(
+        beyond("#[cfg(test)]\nmod tests { use crate::service::wiring::venues; }"),
+        ["crate::service::wiring::venues"]
+    );
+    assert_eq!(beyond("fn f() { egui::Ui::new(); }"), ["egui::Ui::new"]);
+    assert_eq!(beyond("use std::fs;"), ["std::fs"]);
 }
 
 /// The app's engines that run on the venues: the quote engine, the candle feed, the depth,

@@ -34,7 +34,7 @@ use crate::service::market::error::{ErrorKind, Statuses};
 use catalog::Pair;
 use std::sync::Arc;
 
-pub(in crate::service) use endpoints::{Endpoints, endpoints};
+pub(in crate::service::market) use endpoints::{Endpoints, endpoints};
 
 pub struct Binance {
     http: Arc<dyn Http>,
@@ -80,7 +80,7 @@ impl Binance {
 /// What the statuses of a request that names a market mean at Binance (klines, a ticker asked for
 /// by name): a 400 names a market it does not list. A request that names none (the exchange's
 /// market list, the whole ticker) has no table: a 400 there says nothing about any market.
-pub(in crate::service) const MARKET_STATUSES: Statuses = &[(400, ErrorKind::UnknownSymbol)];
+pub(in crate::service::market) const MARKET_STATUSES: Statuses = &[(400, ErrorKind::UnknownSymbol)];
 
 impl SymbolSearch for Binance {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {

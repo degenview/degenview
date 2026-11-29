@@ -25,4 +25,4 @@ pub mod credentials;
 pub mod http;
 
 #[cfg(test)]
-pub(in crate::service) mod fakes;
+pub mod fakes;

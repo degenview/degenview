@@ -13,14 +13,14 @@ use std::sync::Arc;
 
 /// How many hits one venue keeps once they are ranked, so the dollar markets are never cut off by
 /// the odd quotes.
-pub(in crate::service) const HITS: usize = 20;
+pub(in crate::service::market) const HITS: usize = 20;
 
 /// How many hits Alpaca and Oanda keep. Kept from before the venues shared a search; no reason for
 /// the difference from `HITS` was recorded.
-pub(in crate::service) const WIDE_HITS: usize = 30;
+pub(in crate::service::market) const WIDE_HITS: usize = 30;
 
 /// A market in a venue's list, as far as search needs it.
-pub(in crate::service) trait ListedMarket {
+pub(in crate::service::market) trait ListedMarket {
     /// The venue the list is of, which every hit names.
     const SOURCE: DataSource;
 
@@ -45,7 +45,7 @@ pub(in crate::service) trait ListedMarket {
 /// `BTC-USDT`, `btc/usdt` and `BTCUSDT` are one query, and an empty one finds nothing without
 /// asking for the list. What the hits are ranked by is the query as the venue's list spells it
 /// (Kraken's `XBTUSD` is looked for as `BTCUSD`).
-pub(in crate::service) fn find<M: ListedMarket>(
+pub(in crate::service::market) fn find<M: ListedMarket>(
     query: &str,
     list: impl FnOnce() -> Result<Arc<Vec<M>>, ProviderError>,
 ) -> Result<Found, ProviderError> {
@@ -65,7 +65,7 @@ pub(in crate::service) fn find<M: ListedMarket>(
 
 /// The names the venue gives the assets it lists, as `(upper-case ticker, name)`, from the list
 /// `list` brings: none when it cannot be had.
-pub(in crate::service) fn asset_names<M: ListedMarket>(
+pub(in crate::service::market) fn asset_names<M: ListedMarket>(
     list: impl FnOnce() -> Result<Arc<Vec<M>>, ProviderError>,
 ) -> Vec<(String, String)> {
     let Ok(markets) = list() else {

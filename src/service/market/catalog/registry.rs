@@ -34,7 +34,7 @@ impl Registry {
 
     /// Forgets every list held in memory (after the disk cache was cleared), so the next search
     /// downloads it again.
-    pub(in crate::service) fn clear_memory(&self) {
+    pub fn clear_memory(&self) {
         for entry in lock(&self.held).iter() {
             if let Some(memory) = entry.upgrade() {
                 memory.clear_memory();

@@ -21,7 +21,7 @@ impl Alpaca {
 
 /// What the statuses of a request that names symbols mean at Alpaca (IEX bars, snapshots): a 400
 /// names a symbol it does not know, a 401 or 403 refuses the keys.
-pub(in crate::service) const MARKET_STATUSES: Statuses = &[
+pub(in crate::service::market) const MARKET_STATUSES: Statuses = &[
     (400, ErrorKind::UnknownSymbol),
     (401, ErrorKind::Unauthorized),
     (403, ErrorKind::Unauthorized),

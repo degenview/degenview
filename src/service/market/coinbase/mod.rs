@@ -78,4 +78,5 @@ impl Venue for Coinbase {
 
 /// What the statuses of a request for one product mean at Coinbase (candles, stats): a 404 names a
 /// product it does not list. The product list has no table: a 404 there is a changed endpoint.
-pub(in crate::service) const PRODUCT_STATUSES: Statuses = &[(404, ErrorKind::UnknownSymbol)];
+pub(in crate::service::market) const PRODUCT_STATUSES: Statuses =
+    &[(404, ErrorKind::UnknownSymbol)];

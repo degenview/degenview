@@ -15,12 +15,12 @@ pub mod depth;
 pub mod exchange;
 pub mod flows;
 pub mod info;
-pub(in crate::service) mod prediction;
+pub(in crate::service::market) mod prediction;
 pub mod quotes;
 pub mod search;
 pub mod socket;
 pub mod streams;
-pub(in crate::service) mod ticker;
+pub(in crate::service::market) mod ticker;
 
 #[cfg(test)]
 mod tests;

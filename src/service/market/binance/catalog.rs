@@ -32,7 +32,7 @@ impl Binance {
     /// The price step of `pair` on `market`, from its list of markets; `None` for a pair the list
     /// does not hold, though it was looked at anew where it could have missed a listing. A list
     /// that could not be brought up to date is an error for such a pair.
-    pub(in crate::service) fn tick_size(
+    pub(in crate::service::market) fn tick_size(
         &self,
         market: Market,
         pair: &str,
@@ -85,7 +85,7 @@ fn matching_pairs(pairs: &[Pair], needle: &str, market: Market) -> Vec<SearchRes
 
 /// One tradable market from `exchangeInfo`: all the search needs of it.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub(in crate::service) struct Pair {
+pub(in crate::service::market) struct Pair {
     symbol: String,
     base: String,
     quote: String,
