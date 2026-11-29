@@ -80,29 +80,18 @@ fn a_venue_without_a_time_range_refuses_one_asked_of_it_directly_and_makes_no_re
 }
 
 #[test]
-fn the_service_gives_the_same_answer_to_a_time_range() {
-    for source in [CoinGecko, Polymarket, Kalshi, CoinMarketCap] {
-        let symbol = crate::model::VenueSymbol::new(source, "x");
-        let error = crate::service::fetch_candles(&CandleRequest::between(
-            &symbol,
-            Timeframe::HOUR_1,
-            0,
-            1,
-            1,
-        ))
-        .expect_err("no range");
-        assert_eq!(error.kind, ErrorKind::NoTimeRange, "{source:?}");
-    }
-}
-
-#[test]
 fn a_chart_takes_its_forming_candle_from_a_socket_on_six_venues_and_seven_listings() {
     assert_eq!(
         having(|venue| venue.candle_stream().is_some()),
         [Binance, Okx, Kraken, Bybit, Gate, Mexc]
     );
+    let listings: Vec<Listing> = venues()
+        .all()
+        .filter_map(Venue::candle_stream)
+        .flat_map(|stream| stream.listings().iter().copied())
+        .collect();
     assert_eq!(
-        crate::service::candle_stream_listings().collect::<Vec<_>>(),
+        listings,
         [
             Listing::spot(Binance),
             Listing::BINANCE_PERPETUAL,
@@ -113,51 +102,6 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_six_venues_and_seven_listin
             Listing::spot(Mexc),
         ]
     );
-}
-
-#[test]
-fn a_listing_streams_its_candles_only_where_its_venue_follows_that_market() {
-    for listing in crate::service::candle_stream_listings() {
-        assert!(crate::service::streams_candles(listing), "{listing:?}");
-    }
-    assert!(!crate::service::streams_candles(Listing::new(
-        Okx,
-        Market::Perpetual
-    )));
-    assert!(!crate::service::streams_candles(Listing::spot(Alpaca)));
-}
-
-#[test]
-fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_hand() {
-    // The hand list: every exchange, Kraken once (it holds 720 candles), and GeckoTerminal's
-    // pools while a page of the base candles is short of its 180 days (from 1m up to the 8h
-    // folded from 4h; no seconds, and 12h and longer are first-fetch cap); no line chart.
-    let exchanges = [
-        Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc, Alpaca, Oanda,
-    ];
-    let pools = [
-        Timeframe::MINUTE_1,
-        Timeframe::MINUTE_5,
-        Timeframe::MINUTE_15,
-        Timeframe::MINUTE_30,
-        Timeframe::HOUR_1,
-        Timeframe::HOUR_4,
-        Timeframe::HOUR_8,
-    ];
-    for source in DataSource::ALL {
-        for timeframe in Timeframe::PRESETS {
-            let expected = match source {
-                source if exchanges.contains(&source) => true,
-                DexScreener => pools.contains(&timeframe),
-                _ => false,
-            };
-            assert_eq!(
-                crate::service::pages_back(source, timeframe),
-                expected,
-                "{source:?} {timeframe}"
-            );
-        }
-    }
 }
 
 #[test]
@@ -214,9 +158,6 @@ fn every_venue_has_prices_for_a_watchlist_but_coinmarketcap() {
 #[test]
 fn only_polymarket_ranks_its_busiest_markets() {
     assert_eq!(having(|venue| venue.trending().is_some()), [Polymarket]);
-    assert!(crate::service::supports_trending(Polymarket));
-    assert!(!crate::service::supports_trending(Kalshi));
-    assert_eq!(crate::service::trending(Kalshi, 5).unwrap(), []);
 }
 
 #[test]

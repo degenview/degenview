@@ -171,7 +171,7 @@ mod tests {
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::Error;
     use crate::service::market::venue::search::SymbolSearch;
-    use crate::service::market::venue::search::{Cut, Order, shown};
+    use crate::service::market::venue::search::{Cut, Order};
 
     #[test]
     fn a_pair_is_found_however_it_is_separated() {
@@ -392,7 +392,7 @@ mod tests {
     }
 
     #[test]
-    fn the_hits_of_both_markets_are_ranked_together_and_each_market_is_cut_to_twenty() {
+    fn the_hits_of_both_markets_are_for_the_app_to_rank_together_and_cut_to_twenty_each() {
         let rig = Rig::new();
         rig.http.on(
             "api.binance.com/api/v3/exchangeInfo",
@@ -412,16 +412,6 @@ mod tests {
         let found = binance.search_tickers("btc-usdt").expect("hits");
         assert_eq!(found.order, Order::ranked("BTCUSDT"));
         assert_eq!(found.cut, Cut::OfEachMarket(HITS));
-        assert_eq!(
-            shown(&binance, "btc"),
-            [
-                "BTCUSDT",
-                "BTCUSDT.P",
-                "BTCUSDC.P",
-                "BTCEUR",
-                "WBTCUSDT",
-                "ETHBTC"
-            ]
-        );
+        assert!(!found.hits.is_empty());
     }
 }

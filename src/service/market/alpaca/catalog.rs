@@ -124,7 +124,7 @@ mod tests {
     }
 
     #[test]
-    fn its_hits_are_ranked_by_the_company_and_cut_to_thirty() {
+    fn its_hits_are_for_the_app_to_rank_by_the_company_and_cut_to_thirty() {
         let rig = Rig::new();
         rig.http.on(
             "/v2/assets?",
@@ -135,11 +135,6 @@ mod tests {
         let found = alpaca.search_tickers("  apple ").expect("hits");
         assert_eq!(found.order, Order::ranked("APPLE"));
         assert_eq!(found.cut, Cut::First(WIDE_HITS));
-        let shown: Vec<String> = crate::service::search_in(&alpaca, "apple")
-            .expect("hits")
-            .into_iter()
-            .map(|hit| hit.full_symbol)
-            .collect();
-        assert_eq!(shown, ["AAPL", "PAPL"]);
+        assert_eq!(found.hits.len(), 2);
     }
 }

@@ -36,7 +36,7 @@ use market::error::ProviderError;
 use market::venue::Venue;
 use market::venue::candles::{CandleRequest, Span};
 use market::venue::exchange::ExchangeVenue;
-use market::venue::search::{SearchResult, SymbolSearch};
+use market::venue::search::SearchResult;
 
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {
@@ -243,14 +243,12 @@ pub fn fetch_choices(
     histories
 }
 
-/// Search one provider: its hits best first, as many as it keeps.
+/// Search one provider: its hits best first, as many as it keeps. The venue lists its markets and
+/// says what it looked for; which comes first is the app's to say (`discovery::rank`).
 pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-    search_in(for_source(source).search(), query)
-}
-
-/// What `venue` finds for `query`, in the order and as many as it says.
-fn search_in(venue: &dyn SymbolSearch, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-    Ok(discovery::rank::settle(venue.search_tickers(query)?))
+    Ok(discovery::rank::settle(
+        for_source(source).search().search_tickers(query)?,
+    ))
 }
 
 /// Whether a provider can say which markets are busiest right now (Kalshi cannot).
@@ -264,3 +262,6 @@ pub fn trending(source: DataSource, limit: usize) -> Result<Vec<SearchResult>, P
         .trending()
         .map_or(Ok(Vec::new()), |venue| venue.fetch_trending(limit))
 }
+
+#[cfg(test)]
+mod tests;

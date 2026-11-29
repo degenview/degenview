@@ -100,7 +100,7 @@ mod tests {
     use super::*;
     use crate::service::market::oanda::tests::{practice_login, venue};
     use crate::service::market::ports::fakes::Rig;
-    use crate::service::market::venue::search::{Cut, Order, shown};
+    use crate::service::market::venue::search::{Cut, Order};
     use std::sync::Arc;
 
     #[test]
@@ -176,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    fn its_hits_are_ranked_with_the_dollar_first_and_cut_to_thirty() {
+    fn its_hits_are_for_the_app_to_rank_with_the_dollar_first_and_cut_to_thirty() {
         let rig = Rig::new();
         rig.credentials.save_oanda(practice_login());
         rig.http.on(
@@ -187,6 +187,6 @@ mod tests {
         let found = oanda.search_tickers("eur").expect("hits");
         assert_eq!(found.order, Order::ranked("EUR"));
         assert_eq!(found.cut, Cut::First(WIDE_HITS));
-        assert_eq!(shown(&oanda, "eur"), ["EUR_USD", "EUR_GBP", "GBP_EUR"]);
+        assert_eq!(found.hits.len(), 3);
     }
 }

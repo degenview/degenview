@@ -62,7 +62,7 @@ mod tests {
     use super::*;
     use crate::service::market::catalog::search::HITS;
     use crate::service::market::ports::fakes::Rig;
-    use crate::service::market::venue::search::{Cut, Order, shown};
+    use crate::service::market::venue::search::{Cut, Order};
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Okx {
@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn its_hits_are_ranked_with_usdt_as_the_main_quote_and_cut_to_twenty() {
+    fn its_hits_are_for_the_app_to_rank_with_usdt_as_the_main_quote_and_cut_to_twenty() {
         let rig = Rig::new();
         rig.http.on(
             "/public/instruments?instType=SPOT",
@@ -159,9 +159,6 @@ mod tests {
         let found = search.search_tickers("btc").expect("hits");
         assert_eq!(found.order, Order::ranked("BTC"));
         assert_eq!(found.cut, Cut::First(HITS));
-        assert_eq!(
-            shown(&search, "btc"),
-            ["BTC-USDT", "BTC-EUR", "WBTC-USDT", "ETH-BTC"]
-        );
+        assert_eq!(found.hits.len(), 4);
     }
 }

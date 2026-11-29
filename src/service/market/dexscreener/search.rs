@@ -97,7 +97,7 @@ mod tests {
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http;
-    use crate::service::market::venue::search::{Order, shown};
+    use crate::service::market::venue::search::Order;
 
     #[test]
     fn a_query_outside_ascii_is_escaped_in_the_search_address() {
@@ -143,7 +143,7 @@ mod tests {
     }
 
     #[test]
-    fn its_pairs_are_ranked_by_what_was_asked_and_cut_to_twenty() {
+    fn its_pairs_are_for_the_app_to_rank_by_what_was_asked_and_cut_to_twenty() {
         let pair = |base: &str, quote: &str, liquidity: u32| {
             format!(
                 r#"{{"baseToken":{{"symbol":"{base}"}},"quoteToken":{{"symbol":"{quote}"}},"pairAddress":"{base}{quote}","liquidity":{{"usd":{liquidity}}}}}"#
@@ -160,9 +160,6 @@ mod tests {
         let found = dexscreener.search_tickers(" WIF ").expect("hits");
         assert_eq!(found.order, Order::ranked("wif"));
         assert_eq!(found.cut, Cut::First(HITS));
-        let shown = shown(&dexscreener, "wif");
-        assert_eq!(shown.len(), 20);
-        // The deepest pool leads only among the pairs that rank alike.
-        assert_eq!(shown[..3], ["WIF/USDC", "WIF/SOL", "ZZ23/SOL"]);
+        assert_eq!(found.hits.len(), 26);
     }
 }

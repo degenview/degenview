@@ -73,7 +73,7 @@ mod tests {
     use crate::service::market::error::ErrorKind;
     use crate::service::market::kraken::INFO;
     use crate::service::market::ports::fakes::Rig;
-    use crate::service::market::venue::search::shown;
+    use crate::service::market::venue::search::Order;
     use std::sync::Arc;
 
     fn venue(rig: &Rig) -> Kraken {
@@ -100,7 +100,7 @@ mod tests {
     }
 
     #[test]
-    fn a_search_by_the_legacy_name_ranks_as_the_common_name_does() {
+    fn a_search_by_the_legacy_name_looks_for_the_common_name() {
         let rig = Rig::new();
         rig.http.on(
             "/AssetPairs",
@@ -112,14 +112,10 @@ mod tests {
                 "XXBTZUSD":{"wsname":"XBT/USD","status":"online"}}}"#,
         );
         let kraken = venue(&rig);
-        let ranked = |query| shown(&kraken, query);
-        assert_eq!(
-            ranked("xbt"),
-            ["BTC/USD", "BTC/EUR", "TBTC/USD", "WBTC/USD", "SNX/BTC"]
-        );
-        assert_eq!(ranked("btc"), ranked("xbt"));
-        assert_eq!(ranked("xbt/usd"), ["BTC/USD", "TBTC/USD", "WBTC/USD"]);
-        assert_eq!(ranked("xbtusd"), ranked("btc/usd"));
+        let looked_for = |query| kraken.search_tickers(query).expect("hits").order;
+        assert_eq!(looked_for("xbt"), Order::ranked("BTC"));
+        assert_eq!(looked_for("btc"), looked_for("xbt"));
+        assert_eq!(looked_for("xbtusd"), looked_for("btc/usd"));
     }
 
     #[test]

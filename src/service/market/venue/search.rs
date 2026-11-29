@@ -223,13 +223,3 @@ pub trait Trending: Send + Sync {
     /// The venue's busiest markets, flattened like search results.
     fn fetch_trending(&self, limit: usize) -> Result<Vec<SearchResult>, ProviderError>;
 }
-
-/// The symbols a person is shown, in order, when the app searches `venue` for `query`.
-#[cfg(test)]
-pub(in crate::service) fn shown(venue: &dyn SymbolSearch, query: &str) -> Vec<String> {
-    crate::service::search_in(venue, query)
-        .expect("hits")
-        .into_iter()
-        .map(|hit| hit.symbol)
-        .collect()
-}
