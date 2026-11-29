@@ -7,6 +7,7 @@
 
 use crate::i18n::{join_list, tr, tr_n};
 use crate::model::portfolio::gaps::{HistoryGap, UnpricedAsset};
+use crate::ui::kit::time_text::date_text;
 use crate::ui::kit::{self, Tone};
 use eframe::egui::{Align, Rect, Sense, Ui, Vec2, pos2};
 
@@ -20,24 +21,35 @@ fn names_the_venue(gap: HistoryGap) -> bool {
     !matches!(gap, HistoryGap::Unreachable | HistoryGap::CutShort)
 }
 
-/// One sentence per reason (and per venue, where the sentence names it), the most actionable
-/// first. Empty when nothing is left out.
+/// Whether the person can remap the asset: only the Holdings page offers it, and it lists what is
+/// held now.
+fn can_remap(item: &UnpricedAsset) -> bool {
+    item.gap == HistoryGap::NotListed && item.is_held
+}
+
+/// Whether two assets are told in one sentence: the same reason, and the same venue, day and
+/// remedy where the sentence says them.
+fn share_a_sentence(a: &UnpricedAsset, b: &UnpricedAsset) -> bool {
+    a.gap == b.gap
+        && (!names_the_venue(a.gap) || a.asset.source == b.asset.source)
+        && a.since == b.since
+        && can_remap(a) == can_remap(b)
+}
+
+/// One sentence per reason (and per venue, day and remedy, where the sentence says them), the most
+/// actionable first. Empty when nothing is left out.
 pub(super) fn lines(unpriced: &[UnpricedAsset]) -> Vec<String> {
-    let mut groups: Vec<(HistoryGap, Vec<&UnpricedAsset>)> = Vec::new();
+    let mut groups: Vec<Vec<&UnpricedAsset>> = Vec::new();
     for item in unpriced {
-        let same = |(gap, members): &(HistoryGap, Vec<&UnpricedAsset>)| {
-            *gap == item.gap
-                && (!names_the_venue(*gap) || members[0].asset.source == item.asset.source)
-        };
-        match groups.iter_mut().find(|group| same(group)) {
-            Some((_, members)) => members.push(item),
-            None => groups.push((item.gap, vec![item])),
+        match groups
+            .iter_mut()
+            .find(|members| share_a_sentence(members[0], item))
+        {
+            Some(members) => members.push(item),
+            None => groups.push(vec![item]),
         }
     }
-    groups
-        .iter()
-        .map(|(gap, members)| sentence(*gap, members))
-        .collect()
+    groups.iter().map(|members| sentence(members)).collect()
 }
 
 /// The tickers of `members`; where two share one, the market, and its venue when the sentence
@@ -66,10 +78,13 @@ fn names(members: &[&UnpricedAsset], gap: HistoryGap) -> Vec<String> {
         .collect()
 }
 
-fn sentence(gap: HistoryGap, members: &[&UnpricedAsset]) -> String {
+fn sentence(members: &[&UnpricedAsset]) -> String {
+    let first = members[0];
+    let gap = first.gap;
     let count = members.len();
     let assets = join_list(&names(members, gap));
-    let venue = members[0].asset.source.display_name();
+    let venue = first.asset.source.display_name();
+    let date = first.since.map(date_text).unwrap_or_default();
     match gap {
         HistoryGap::NoKey => tr!(
             "Add your {venue} key in Settings to price {assets}.",
@@ -78,6 +93,11 @@ fn sentence(gap: HistoryGap, members: &[&UnpricedAsset]) -> String {
         ),
         HistoryGap::Denied => tr!(
             "{venue} refused the request for {assets}. Check your key and plan in Settings.",
+            venue = venue,
+            assets = assets
+        ),
+        HistoryGap::Blocked => tr!(
+            "{venue} refused the request for {assets}: it is not available in every country, and it refuses a client that asks too often. DegenView tries again later.",
             venue = venue,
             assets = assets
         ),
@@ -92,21 +112,34 @@ fn sentence(gap: HistoryGap, members: &[&UnpricedAsset]) -> String {
             venue = venue,
             assets = assets
         ),
-        HistoryGap::CutShort => tr!(
-            "Only the newest prices of {assets} could be loaded, so this history starts after the first purchase. DegenView tries again later.",
-            assets = assets
+        HistoryGap::CutShort => tr_n!(
+            count,
+            "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held it before then. DegenView tries again later.",
+            "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held them before then. DegenView tries again later.",
+            assets = assets,
+            date = date
         ),
-        HistoryGap::NotListed => tr_n!(
+        HistoryGap::NotListed if can_remap(first) => tr_n!(
             count,
             "{venue} has no daily prices for {assets}. Remap it in Holdings.",
             "{venue} has no daily prices for {assets}. Remap them in Holdings.",
             venue = venue,
             assets = assets
         ),
-        HistoryGap::StartsLate => tr!(
-            "{venue} has no older prices for {assets}, so this history starts after the first purchase.",
+        HistoryGap::NotListed => tr_n!(
+            count,
+            "{venue} has no daily prices for {assets}, so this history leaves out the days you held it.",
+            "{venue} has no daily prices for {assets}, so this history leaves out the days you held them.",
             venue = venue,
             assets = assets
+        ),
+        HistoryGap::StartsLate => tr_n!(
+            count,
+            "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held it before then.",
+            "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held them before then.",
+            venue = venue,
+            assets = assets,
+            date = date
         ),
     }
 }
@@ -117,33 +150,58 @@ pub(super) fn why_empty(unpriced: &[UnpricedAsset]) -> Option<String> {
     lines(unpriced).into_iter().next()
 }
 
-/// The "Incomplete" badge, in `room`, its tooltip naming what is left out. The whole badge when
-/// it fits, a dot when only that does, nothing when not even that does. `side` is the end of
-/// `room` it sits at. Nothing when every asset is priced.
-pub(super) fn badge(ui: &Ui, room: Rect, side: Align, unpriced: &[UnpricedAsset]) {
-    if unpriced.is_empty() {
-        return;
-    }
-    let label = tr!("Incomplete");
-    let full = kit::status_badge_size(ui, label);
-    let size = if full.x <= room.width() {
-        full
+/// What the badge is drawn as in the room it is given.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Fit {
+    /// The whole badge, with its label.
+    Badge(Rect),
+    /// Only a dot: the label does not fit.
+    Dot(Rect),
+}
+
+/// How a badge `full` wide fits in `room`, at the `side` end of it: whole when it fits, a dot when
+/// only that does, and not at all when not even that does, so it never covers what is beside it.
+fn fit(full: Vec2, room: Rect, side: Align) -> Option<Fit> {
+    let (size, dot) = if full.x <= room.width() {
+        (full, false)
     } else if DOT_BOX <= room.width() {
-        Vec2::splat(DOT_BOX)
+        (Vec2::splat(DOT_BOX), true)
     } else {
-        return;
+        return None;
     };
     let left = match side {
         Align::Min => room.left(),
         _ => room.right() - size.x,
     };
     let rect = Rect::from_min_size(pos2(left, room.center().y - size.y / 2.0), size);
-    if size == full {
-        kit::paint_status_badge(ui, rect.right(), rect.center().y, label, Tone::Warning);
+    Some(if dot {
+        Fit::Dot(rect)
     } else {
-        ui.painter()
-            .circle_filled(rect.center(), DOT_RADIUS, Tone::Warning.dot());
+        Fit::Badge(rect)
+    })
+}
+
+/// The "Incomplete" badge, in `room`, its tooltip naming what is left out. `side` is the end of
+/// `room` it sits at (see [`fit`]). Nothing when every asset is priced.
+pub(super) fn badge(ui: &Ui, room: Rect, side: Align, unpriced: &[UnpricedAsset]) {
+    if unpriced.is_empty() {
+        return;
     }
+    let label = tr!("Incomplete");
+    let Some(fit) = fit(kit::status_badge_size(ui, label), room, side) else {
+        return;
+    };
+    let rect = match fit {
+        Fit::Badge(rect) => {
+            kit::paint_status_badge(ui, rect.right(), rect.center().y, label, Tone::Warning);
+            rect
+        }
+        Fit::Dot(rect) => {
+            ui.painter()
+                .circle_filled(rect.center(), DOT_RADIUS, Tone::Warning.dot());
+            rect
+        }
+    };
     ui.interact(rect, ui.id().with("unpriced-history"), Sense::hover())
         .on_hover_text(lines(unpriced).join("\n"));
 }
@@ -153,7 +211,7 @@ mod tests {
     use super::*;
     use crate::model::DataSource;
     use crate::model::portfolio::{PortfolioAsset, PortfolioCurrency};
-    use HistoryGap::{CutShort, NoKey, NotListed, Unreachable};
+    use HistoryGap::{Blocked, CutShort, NoKey, NotListed, StartsLate, Unreachable};
 
     fn item(key: &str, symbol: &str, source: DataSource, gap: HistoryGap) -> UnpricedAsset {
         UnpricedAsset {
@@ -166,8 +224,13 @@ mod tests {
                 metadata: Default::default(),
             },
             gap,
+            is_held: true,
+            since: gap.begins_late().then_some(DAY),
         }
     }
+
+    /// 2025-03-05, which the dated sentences name.
+    const DAY: i64 = 1_741_132_800_000;
 
     #[test]
     fn each_reason_is_one_sentence_that_says_what_to_do() {
@@ -200,6 +263,42 @@ mod tests {
                 "Binance has no daily prices for OLD. Remap it in Holdings.",
             ]
         );
+    }
+
+    #[test]
+    fn a_blocked_venue_is_told_apart_from_a_refused_key() {
+        let found = [item("gate:XUSDT", "X/USDT", DataSource::Gate, Blocked)];
+        let text = lines(&found).remove(0);
+        assert_eq!(
+            text,
+            "Gate.io refused the request for X: it is not available in every country, and it refuses a client that asks too often. DegenView tries again later."
+        );
+        assert!(!text.contains("key"), "{text}");
+    }
+
+    #[test]
+    fn an_asset_that_is_not_held_any_more_is_not_sent_to_holdings() {
+        let mut sold = item(
+            "binance:OLDUSDT",
+            "OLD/USDT",
+            DataSource::Binance,
+            NotListed,
+        );
+        sold.is_held = false;
+        let text = lines(&[sold.clone()]).remove(0);
+        assert_eq!(
+            text,
+            "Binance has no daily prices for OLD, so this history leaves out the days you held it."
+        );
+        assert!(!text.contains("Holdings"), "{text}");
+        // Held and not held are different advice, so two sentences.
+        let held = item(
+            "binance:NEWUSDT",
+            "NEW/USDT",
+            DataSource::Binance,
+            NotListed,
+        );
+        assert_eq!(lines(&[held, sold]).len(), 2);
     }
 
     #[test]
@@ -267,17 +366,63 @@ mod tests {
     }
 
     #[test]
-    fn a_history_cut_short_says_it_starts_late_and_will_be_asked_again() {
-        let found = [item(
+    fn a_history_that_begins_late_names_the_day_and_what_it_leaves_out() {
+        let cut = [item(
             "binance:BTCUSDT",
             "BTC/USDT",
             DataSource::Binance,
             CutShort,
         )];
-        let text = lines(&found).remove(0);
-        assert!(text.contains("starts after the first purchase"), "{text}");
-        assert!(text.contains("tries again later"), "{text}");
-        assert_eq!(why_empty(&found), Some(text));
+        let text = lines(&cut).remove(0);
+        assert_eq!(
+            text,
+            "Prices for BTC could only be loaded from Mar 5, 2025 on, so this history leaves out the days you held it before then. DegenView tries again later."
+        );
+        assert_eq!(why_empty(&cut), Some(text));
         assert_eq!(why_empty(&[]), None);
+
+        let late = [
+            item("mexc:NEWUSDT", "NEW/USDT", DataSource::Mexc, StartsLate),
+            item("mexc:ALSOUSDT", "ALSO/USDT", DataSource::Mexc, StartsLate),
+        ];
+        assert_eq!(
+            lines(&late),
+            [
+                "MEXC has no prices for NEW and ALSO before Mar 5, 2025, so this history leaves out the days you held them before then."
+            ]
+        );
+        // Another day is another sentence.
+        let mut earlier = late[1].clone();
+        earlier.since = Some(DAY - 86_400_000);
+        assert_eq!(lines(&[late[0].clone(), earlier]).len(), 2);
+    }
+
+    fn room(width: f32) -> Rect {
+        Rect::from_min_size(pos2(100.0, 10.0), Vec2::new(width, 20.0))
+    }
+
+    #[test]
+    fn the_badge_is_whole_when_it_fits_a_dot_when_only_that_does_and_nothing_otherwise() {
+        let full = Vec2::new(74.0, 18.0);
+        let Some(Fit::Badge(whole)) = fit(full, room(200.0), Align::Max) else {
+            panic!("fits whole")
+        };
+        assert_eq!(whole.size(), full);
+        assert_eq!(whole.right(), 300.0, "at the end it was given");
+        assert_eq!(whole.center().y, 20.0);
+
+        let Some(Fit::Badge(left)) = fit(full, room(74.0), Align::Min) else {
+            panic!("exactly its width fits")
+        };
+        assert_eq!(left.left(), 100.0);
+
+        let Some(Fit::Dot(dot)) = fit(full, room(73.9), Align::Max) else {
+            panic!("a dot fits")
+        };
+        assert_eq!(dot.size(), Vec2::splat(DOT_BOX));
+        assert!(room(73.9).contains_rect(dot), "never outside the room");
+
+        assert_eq!(fit(full, room(DOT_BOX - 0.1), Align::Max), None);
+        assert_eq!(fit(full, room(0.0), Align::Min), None);
     }
 }

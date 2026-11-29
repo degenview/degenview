@@ -51,51 +51,76 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   editor still shows a past time with today's offset.
 - A rebuild carries `transactions_fingerprint` of the transactions it was computed from and is
   stored only while the portfolio still has exactly those (an edit made while it ran drops it).
-- A rebuild that could not get an asset's daily candles for the stretch, or got only some of them,
-  stores what it could price (so the chart has something) together with an `UnpricedHistory` mark
-  (`model/portfolio/gaps.rs`): where the stretch begins (`from`), a `HistoryGap` per asset saying
-  why, when to try again (`retry_at`) and how many tries in a row have left a gap (`attempts`). The
-  mark lives in the ledger snapshot (`unpriced_history`) and the local `portfolio.unpricedHistory`
-  setting, written in the same transaction as the stretch, so a restart keeps it. An asset sold
-  before the stretch is not counted.
+- A rebuild fetches only the assets the stretch holds at its start or buys within it: one sold
+  before it costs no request and says nothing about it, and a portfolio that holds none gets its
+  points with value zero (what it realized stays). A rebuild that could not get such an asset's
+  daily candles for the stretch, or got only some of them, stores what it could price (so the chart
+  has something) together with an `UnpricedHistory` mark (`model/portfolio/gaps.rs`): where the
+  stretch begins (`from`), a `HistoryGap` per asset saying why, the day the candles of an asset that
+  begins late do begin (`priced_from`), the fingerprint of the transactions it was built from
+  (`basis`) and the moment it reached (`through`), when to try again (`retry_at`) and how many tries
+  in a row have left a gap that waits for the clock (`attempts`). The mark lives in the ledger
+  snapshot (`unpriced_history`) and the local `portfolio.unpricedHistory` setting, written in the
+  same transaction as the stretch, so a restart keeps it. A mark an older version wrote decodes with
+  no `basis`, which never says its stretch was tried, and loses the gaps that need a day it does
+  not have; the next rebuild writes it whole.
 - **Why, and whether to ask again** (`service/portfolio/daily.rs::gap_of`, from the provider's own
-  `ErrorKind`, never its text). Asked again: `Unreachable` (rate limited, transport failure by
-  `is_transient`, interrupted, or no exchange rate), `NoKey` (no key saved), `Denied` (unauthorized,
-  not in plan, blocked), `Refused` (the venue refused or sent something unreadable) and `CutShort`.
-  Only recorded: `NotListed` (unknown symbol, no data, not on the feed, no such timeframe or time
-  range) and `StartsLate`. A recorded gap is cleared by a rebuild that prices the asset, by
-  a ledger change that takes the asset out of the portfolio (a remap, a delete: `UnpricedHistory::settle`
-  keeps earlier gaps only for assets still held), and by deleting the portfolio.
-- **Backoff.** Each rebuild that leaves a gap worth asking about again waits longer than the one
-  before: 10 minutes, doubling to 2 hours (`UnpricedHistory::wait_after`), counted in `attempts`, which
-  a restart keeps. `rebuild_start` returns the mark's `from` once `retry_at` is due; a mark with none
-  (only recorded gaps) never makes a rebuild, though the daily rebuild of new days carries it on. A
-  rebuild that prices nothing stores no point, so the history still looks like missing days: the host
-  holds the portfolio (`HistoryRebuilder::hold`) until the mark's time, or until the ledger changes
-  when asking cannot help (`release`), and a restart makes one attempt at once. A later stretch keeps
-  the earlier gap and its `from`; one that starts at or before it replaces it.
-- **Cut short.** A time range that fails for a passing reason is followed by the newest 1,000
-  candles, which price the recent days: those assets are `CutShort`, and the whole range is asked
-  again with the backoff. A range that answers nothing, or a source that never pages back
+  `ErrorKind`, never its text; `HistoryGap::retry`). Asked again after a pause: `Unreachable` (rate
+  limited, transport failure by `is_transient`, interrupted, or no exchange rate), `Refused` (the
+  venue refused or sent something unreadable), `Blocked` (Bybit, Gate.io and MEXC's open endpoints
+  answered 403: not available in the person's country, or a client that asks too often, which
+  passes) and `CutShort`. Asked again when a key is saved: `NoKey` (no key saved) and `Denied`
+  (unauthorized, not in plan). Only recorded: `NotListed` (unknown symbol, no data, not on the feed,
+  no such timeframe or time range) and `StartsLate`. A recorded gap is cleared by a rebuild that
+  prices the asset, by a ledger change that takes the asset out of the portfolio (a remap, a delete:
+  `UnpricedHistory::settle` keeps earlier gaps only for assets still held), and by deleting the
+  portfolio. A later stretch that prices an asset an earlier one found `NotListed` makes the mark due
+  once (the verdict may have been one empty answer); `StartsLate` is not doubted this way, since new
+  days are always covered.
+- **Rebuilding is decided by the mark, not by a timer in memory.** `rebuild_start` returns the
+  earliest of the day an edit invalidated, the first day missing after the newest stored point and
+  the mark's `from` once `retry_at` is due. An invalidated or missing day the mark `has_tried`
+  (same `basis`, between `from` and `through`, mark not due) is not asked for again: a rebuild that
+  stores no points (nothing could be priced, or every day was one a late asset is held on) leaves
+  the history looking like missing days, and that is what lets the wait survive restarts, reorders,
+  syncs and edits to other portfolios. A change to the portfolio's own transactions changes the
+  `basis`, so it asks again at once. A day after `through` is new and is rebuilt as it comes.
+- **Backoff.** Each rebuild that leaves a gap that waits for the clock waits longer than the one
+  before: 10 minutes, doubling to 2 hours (`UnpricedHistory::wait_after`), counted in `attempts`,
+  which a restart keeps. A mark with no `retry_at` (only recorded gaps, or gaps that wait for a
+  key) never makes a rebuild by itself, though the daily rebuild of new days carries it on. A key
+  saved or removed (`api_keys::keys_revision`, counted by the key stores themselves) makes the
+  marks with a `NoKey` or `Denied` gap due (`PortfolioHost::follow_keys`), and so does the first
+  look after the app starts. A later stretch keeps the earlier gap and its `from`; one that starts
+  at or before it replaces it. A result that could not be stored waits a minute
+  (`HistoryRebuilder::defer`), as does a ledger that could not be replayed.
+- **Edits.** A rebuild that priced nothing keeps the points no edit invalidated and drops the ones
+  from the edit on, so the chart never shows a value that includes a deleted buy.
+- **Cut short and late.** A time range that fails for a passing reason is followed by the newest
+  1,000 candles, which price the recent days: those assets are `CutShort`, and the whole range is
+  asked again with the backoff. A range that answers nothing, or a source that never pages back
   (CoinGecko, Polymarket, DexScreener get the newest 1,000 for a longer span), gives `StartsLate`:
-  asking again cannot help. Whatever the reason, no point is made for the days before an asset's
-  candles begin (`covered_from`, also for the portfolio's other assets), so the chart starts where
-  every asset is priced and the badge says the history is cut.
+  asking again cannot help. Whatever the reason, a day the late asset is held on before its
+  candles begin has no point, since a value without it would be understated; days it is not held
+  on (before its purchase, after its sale) and every other priced day stay.
 - While a mark covers the portfolios in view, the Overview's Portfolio Value header (beside the
   range control, not over the 1D intraday replay) and the Statistics Value Range strip show an
   orange "Incomplete" badge (`ui/portfolio/history_notice.rs`); hovering it gives one sentence per
-  reason and venue, naming the assets, what to do (add a key in Settings, remap in Holdings) and
-  that DegenView tries again later (the interval is not in the text: it grows). Two markets with one
-  ticker are told apart by their pair and venue. The badge is laid out in the room between the
-  title and the control beside it (the whole badge, else a dot, else nothing), never over either.
+  reason (and per venue, day and remedy where the sentence says them), naming the assets and what
+  to do: add a key in Settings, remap in Holdings (only for an asset held now, since Holdings lists
+  only open positions and has the only remap menu), or that DegenView tries again later (the
+  interval is not in the text: it grows). Late assets are told as "no prices before {date}, so this
+  history leaves out the days you held it before then". Two markets with one ticker are told apart
+  by their pair and venue. The badge is laid out in the room between the title and the control
+  beside it (the whole badge, else a dot, else nothing; `history_notice::fit`), never over either.
   When nothing could be priced at all the Portfolio Value chart says so with the first reason
   ("History Unavailable") instead of "No History Yet".
 - Candles quoted in another currency than the portfolio's are converted at each day's rate
   (`in_currency`, the same FX service as the live valuation); a day with no rate has no candle.
   A span over 1,000 days asks the provider for a time range where its venue pages back
   (`service::pages_back`); the rest give their newest 1,000. Where an asset's candles really begin
-  after the stretch needs them, no point is made for the days before and the asset is marked (see
-  "Cut short"). The 1D chart is still dollar-quoted markets only.
+  after the stretch needs them, no point is made for the days it is held on before then and the
+  asset is marked (see "Cut short and late"). The 1D chart is still dollar-quoted markets only.
 - A ledger that cannot be replayed (a sale of more than is held) is shown as an error, not as an
   empty portfolio, and its history is not rebuilt into zeros.
 - Realized profit counts positions closed completely (`holdings_and_closed`), not only the open

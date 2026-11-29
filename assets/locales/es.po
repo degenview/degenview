@@ -20987,9 +20987,6 @@ msgstr "Añade tu clave de {venue} en Ajustes para obtener los precios de {asset
 msgid "History Unavailable"
 msgstr "Historial no disponible"
 
-msgid "Only the newest prices of {assets} could be loaded, so this history starts after the first purchase. DegenView tries again later."
-msgstr "Solo se han podido cargar los precios más recientes de {assets}, así que este historial empieza después de la primera compra. DegenView volverá a intentarlo más tarde."
-
 msgid "Prices for {assets} could not be loaded, so this history leaves it out. DegenView tries again later."
 msgid_plural "Prices for {assets} could not be loaded, so this history leaves them out. DegenView tries again later."
 msgstr[0] "No se han podido cargar los precios de {assets}, así que este historial no lo incluye. DegenView vuelve a intentarlo más tarde."
@@ -21006,8 +21003,23 @@ msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
 msgstr[0] "{venue} no tiene precios diarios de {assets}. Reasígnalo en Tenencias."
 msgstr[1] "{venue} no tiene precios diarios de {assets}. Reasígnalos en Tenencias."
 
-msgid "{venue} has no older prices for {assets}, so this history starts after the first purchase."
-msgstr "{venue} no tiene precios anteriores de {assets}, así que este historial empieza después de la primera compra."
-
 msgid "{venue} refused the request for {assets}. Check your key and plan in Settings."
 msgstr "{venue} ha rechazado la solicitud de {assets}. Revisa tu clave y tu plan en Ajustes."
+
+msgid "{venue} refused the request for {assets}: it is not available in every country, and it refuses a client that asks too often. DegenView tries again later."
+msgstr "{venue} ha rechazado la solicitud de {assets}: no está disponible en todos los países y rechaza a los clientes que consultan con demasiada frecuencia. DegenView vuelve a intentarlo más tarde."
+
+msgid "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held it before then. DegenView tries again later."
+msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held them before then. DegenView tries again later."
+msgstr[0] "Los precios de {assets} solo se han podido cargar desde el {date}, así que este historial no incluye los días anteriores en los que lo tenías. DegenView vuelve a intentarlo más tarde."
+msgstr[1] "Los precios de {assets} solo se han podido cargar desde el {date}, así que este historial no incluye los días anteriores en los que los tenías. DegenView vuelve a intentarlo más tarde."
+
+msgid "{venue} has no daily prices for {assets}, so this history leaves out the days you held it."
+msgid_plural "{venue} has no daily prices for {assets}, so this history leaves out the days you held them."
+msgstr[0] "{venue} no tiene precios diarios de {assets}, así que este historial no incluye los días en los que lo tenías."
+msgstr[1] "{venue} no tiene precios diarios de {assets}, así que este historial no incluye los días en los que los tenías."
+
+msgid "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held it before then."
+msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held them before then."
+msgstr[0] "{venue} no tiene precios de {assets} anteriores al {date}, así que este historial no incluye los días anteriores en los que lo tenías."
+msgstr[1] "{venue} no tiene precios de {assets} anteriores al {date}, así que este historial no incluye los días anteriores en los que los tenías."

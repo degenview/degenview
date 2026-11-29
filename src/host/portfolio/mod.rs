@@ -15,6 +15,7 @@ use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioLedgerSnapshot,
     PortfolioSnapshot, PortfolioTransaction,
 };
+use crate::service::keychain::api_keys;
 use crate::service::portfolio::history::{HistoryRebuilder, HistoryResult};
 use crate::service::portfolio::quotes::PortfolioFxRates;
 use crate::service::system::timezone::local_utc_offset_secs;
@@ -41,6 +42,8 @@ pub struct PortfolioHost {
     load_error: Option<PortfolioHostError>,
     last_error: Option<PortfolioHostError>,
     history: HistoryRebuilder,
+    /// [`api_keys::keys_revision`] at the last look, none before the first.
+    keys_seen: Option<u64>,
 }
 
 impl PortfolioHost {
@@ -65,6 +68,7 @@ impl PortfolioHost {
                 load_error: None,
                 last_error: None,
                 history: HistoryRebuilder::default(),
+                keys_seen: None,
             },
             Err(error) => Self {
                 store,
@@ -72,6 +76,7 @@ impl PortfolioHost {
                 load_error: Some(error.clone()),
                 last_error: Some(error),
                 history: HistoryRebuilder::default(),
+                keys_seen: None,
             },
         }
     }
@@ -102,7 +107,6 @@ impl PortfolioHost {
                     snapshot.selected_portfolio_id = snapshot.portfolios.first().map(|p| p.id);
                 }
                 self.ledger = PortfolioLedger::new(snapshot);
-                self.history.release();
                 self.load_error = None;
             }
             Err(error) => self.last_error = Some(error),
@@ -123,6 +127,7 @@ impl PortfolioHost {
         if self.load_error.is_some() {
             return;
         }
+        self.follow_keys(api_keys::keys_revision(), now_ms);
         for result in self.history.poll(now_ms) {
             self.accept_rebuilt(result, now_ms);
         }
@@ -337,34 +342,16 @@ impl PortfolioHost {
             return;
         };
         let basis = transactions_fingerprint(
-            &self
-                .ledger
+            self.ledger
                 .snapshot()
                 .transactions
                 .iter()
-                .filter(|transaction| transaction.portfolio_id == result.portfolio_id)
-                .cloned()
-                .collect::<Vec<_>>(),
+                .filter(|transaction| transaction.portfolio_id == result.portfolio_id),
         );
-        if basis != result.basis {
-            return;
-        }
-        let priced_nothing = rebuilt.snapshots.is_none();
-        if self.store_history(rebuilt, now_ms).is_err() {
+        if basis == result.basis && self.store_history(rebuilt, now_ms).is_err() {
             // `store_history` has told the error sheet. Without a pause the next frame
             // would rebuild the same days and fail the same way.
             self.history.defer(result.portfolio_id, now_ms);
-        } else if priced_nothing {
-            // No point was stored, so the history still looks like missing days: wait for the
-            // mark's time, or for the ledger to change when asking again cannot help.
-            let retry_at = self
-                .ledger
-                .snapshot()
-                .unpriced_history
-                .get(&result.portfolio_id)
-                .and_then(|unpriced| unpriced.retry_at);
-            self.history
-                .hold(result.portfolio_id, retry_at.unwrap_or(i64::MAX));
         }
     }
 
@@ -377,22 +364,17 @@ impl PortfolioHost {
         now_ms: i64,
     ) -> Result<(), PortfolioHostError> {
         self.ensure_loaded()?;
-        let (portfolio_id, from) = (rebuilt.portfolio_id, rebuilt.from);
-        let has_points = rebuilt.snapshots.is_some();
+        let portfolio_id = rebuilt.portfolio_id;
         let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
-        candidate.store_history(rebuilt, now_ms);
+        let from = candidate.store_history(rebuilt, now_ms);
         let stored = candidate.snapshot();
+        let stretch: Vec<PortfolioSnapshot> = stored
+            .historical_snapshots
+            .iter()
+            .filter(|point| point.portfolio_id == portfolio_id && point.timestamp >= from)
+            .cloned()
+            .collect();
         let saved = self.save_setting(|store| {
-            if !has_points {
-                // Nothing was priced: only what it could not price is new.
-                return store.set_unpriced_history(&stored.unpriced_history);
-            }
-            let stretch: Vec<PortfolioSnapshot> = stored
-                .historical_snapshots
-                .iter()
-                .filter(|point| point.portfolio_id == portfolio_id && point.timestamp >= from)
-                .cloned()
-                .collect();
             store.replace_portfolio_history(
                 portfolio_id,
                 from,
@@ -406,6 +388,27 @@ impl PortfolioHost {
         }
         self.ledger = candidate;
         Ok(())
+    }
+
+    /// Starts over what waits for an API key once one is saved or removed: `revision` is
+    /// [`api_keys::keys_revision`], which changes with each. The first look after the app starts
+    /// counts as a change, so a key that arrived while it was closed is tried once.
+    fn follow_keys(&mut self, revision: u64, now_ms: i64) {
+        if self.keys_seen == Some(revision) {
+            return;
+        }
+        self.keys_seen = Some(revision);
+        let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
+        if !candidate.retry_for_keys(now_ms) {
+            return;
+        }
+        let marks = &candidate.snapshot().unpriced_history;
+        let saved = self.save_setting(|store| store.set_unpriced_history(marks));
+        if saved.is_ok() {
+            self.ledger = candidate;
+        } else {
+            self.report(saved);
+        }
     }
 
     fn ensure_loaded(&mut self) -> Result<(), PortfolioHostError> {
@@ -441,7 +444,6 @@ impl PortfolioHost {
         }
 
         self.ledger = candidate;
-        self.history.release();
         self.last_error = None;
         Ok(value)
     }

@@ -76,7 +76,8 @@ impl Daily {
 pub(super) fn gap_of(error: &ProviderError) -> HistoryGap {
     match &error.kind {
         ErrorKind::MissingKey => HistoryGap::NoKey,
-        ErrorKind::Unauthorized | ErrorKind::NotInPlan | ErrorKind::Blocked => HistoryGap::Denied,
+        ErrorKind::Unauthorized | ErrorKind::NotInPlan => HistoryGap::Denied,
+        ErrorKind::Blocked => HistoryGap::Blocked,
         ErrorKind::UnknownSymbol
         | ErrorKind::NoData
         | ErrorKind::NoOlderData
@@ -224,7 +225,7 @@ mod tests {
             (ErrorKind::MissingKey, HistoryGap::NoKey),
             (ErrorKind::Unauthorized, HistoryGap::Denied),
             (ErrorKind::NotInPlan, HistoryGap::Denied),
-            (ErrorKind::Blocked, HistoryGap::Denied),
+            (ErrorKind::Blocked, HistoryGap::Blocked),
             (ErrorKind::UnknownSymbol, HistoryGap::NotListed),
             (ErrorKind::NoData, HistoryGap::NotListed),
             (ErrorKind::NoOlderData, HistoryGap::NotListed),

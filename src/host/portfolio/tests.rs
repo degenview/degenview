@@ -174,7 +174,7 @@ fn stretch(portfolio_id: u64, from: i64, snapshots: Vec<PortfolioSnapshot>) -> R
         portfolio_id,
         from,
         snapshots: Some(snapshots),
-        gaps: Default::default(),
+        ..Default::default()
     }
 }
 
@@ -406,11 +406,12 @@ fn privacy_and_reporting_currency_are_remembered_per_selection() {
     );
 }
 
-/// A rebuild result of `portfolio` that left `gaps` out of `snapshots`, or priced nothing when
-/// there are none.
+/// A rebuild result of `portfolio` at `through` that left `gaps` out of `snapshots`, or priced
+/// nothing when there are none.
 fn with_gaps(
     portfolio: u64,
     from: i64,
+    through: i64,
     snapshots: Option<Vec<PortfolioSnapshot>>,
     gaps: &[(&str, HistoryGap)],
     basis: u64,
@@ -420,14 +421,32 @@ fn with_gaps(
         history: Some(RebuiltHistory {
             portfolio_id: portfolio,
             from,
+            through,
             snapshots,
             gaps: gaps
                 .iter()
                 .map(|(key, gap)| ((*key).to_owned(), *gap))
                 .collect(),
+            ..Default::default()
         }),
         basis,
     }
+}
+
+/// A portfolio with one purchase on day 10, and the fingerprint of its transactions.
+fn bought_on_day_10(host: &mut PortfolioHost, name: &str, id: u64) -> (u64, u64) {
+    use crate::model::portfolio::history::DAY_MS;
+    let portfolio = host.create_portfolio(name, PortfolioCurrency::Usd).unwrap();
+    let mut bought = transaction(id, portfolio, 1.0);
+    bought.timestamp = 10 * DAY_MS + 5_000;
+    host.add_transaction(bought).unwrap();
+    let basis = transactions_fingerprint(
+        host.snapshot()
+            .transactions
+            .iter()
+            .filter(|tx| tx.portfolio_id == portfolio),
+    );
+    (portfolio, basis)
 }
 
 #[test]
@@ -436,23 +455,18 @@ fn an_asset_a_rebuild_could_not_price_is_tried_again_after_a_restart_until_it_is
     let day = |n: i64| n * DAY_MS;
     let store = store();
     let mut host = PortfolioHost::load(store.clone());
-    let portfolio = host
-        .create_portfolio("Main", PortfolioCurrency::Usd)
-        .unwrap();
-    let mut bought = transaction(1, portfolio, 1.0);
-    bought.timestamp = day(10) + 5_000;
-    host.add_transaction(bought).unwrap();
+    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
     let now = day(20) + 7 * 3_600_000;
     let days = |value: f64| -> Vec<PortfolioSnapshot> {
         (10..=20).map(|n| point(portfolio, day(n), value)).collect()
     };
-    let basis = transactions_fingerprint(&host.snapshot().transactions);
 
     // The range request for BTC failed: the stretch is stored without it.
     host.accept_rebuilt(
         with_gaps(
             portfolio,
             day(10),
+            now,
             Some(days(0.0)),
             &[("binance:BTCUSDT", HistoryGap::Unreachable)],
             basis,
@@ -463,7 +477,7 @@ fn an_asset_a_rebuild_could_not_price_is_tried_again_after_a_restart_until_it_is
     // A restart still knows, says so, and tries again once it is due, from where it was.
     let restarted = PortfolioHost::load(store.clone());
     let scope = HashSet::from([portfolio]);
-    let unpriced = unpriced_assets(restarted.snapshot(), &scope);
+    let unpriced = unpriced_assets(restarted.snapshot(), &scope, &[]);
     assert_eq!(
         unpriced
             .iter()
@@ -508,25 +522,32 @@ fn an_asset_a_rebuild_could_not_price_is_tried_again_after_a_restart_until_it_is
 }
 
 #[test]
-fn a_rebuild_that_priced_nothing_keeps_the_history_and_waits_for_the_marks_time() {
+fn a_rebuild_that_priced_nothing_keeps_the_history_and_is_not_asked_for_before_the_marks_time() {
     use crate::model::portfolio::history::DAY_MS;
     let store = store();
     let mut host = PortfolioHost::load(store.clone());
-    let portfolio = host
-        .create_portfolio("Main", PortfolioCurrency::Usd)
-        .unwrap();
-    host.add_transaction(transaction(1, portfolio, 1.0))
-        .unwrap();
-    let basis = transactions_fingerprint(&host.snapshot().transactions);
-    host.accept_rebuilt(rebuilt(portfolio, basis), 0);
+    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
+    let day = |n: i64| n * DAY_MS;
+    host.accept_rebuilt(
+        HistoryResult {
+            portfolio_id: portfolio,
+            history: Some(stretch(
+                portfolio,
+                day(10),
+                (10..=19).map(|n| point(portfolio, day(n), 1.0)).collect(),
+            )),
+            basis,
+        },
+        day(19),
+    );
     let kept = host.snapshot().historical_snapshots.clone();
-    assert_eq!(kept.len(), 1);
 
-    let now = 20 * DAY_MS;
+    let now = day(20) + 3_600_000;
     host.accept_rebuilt(
         with_gaps(
             portfolio,
-            0,
+            day(20),
+            now,
             None,
             &[("binance:BTCUSDT", HistoryGap::Unreachable)],
             basis,
@@ -543,27 +564,161 @@ fn a_rebuild_that_priced_nothing_keeps_the_history_and_waits_for_the_marks_time(
         saved.unpriced_history[&portfolio].retry_at,
         Some(now + RETRY_FIRST_MS)
     );
-    assert!(!host.history.can_start(portfolio, now + RETRY_FIRST_MS - 1));
-    assert!(host.history.can_start(portfolio, now + RETRY_FIRST_MS));
+    // Day 20 is missing and unpriced, which the mark says was tried: not asked again each frame.
+    for later in [now, now + 60_000, now + RETRY_FIRST_MS - 1] {
+        assert_eq!(rebuild_start(portfolio, host.snapshot(), later, 0), None);
+    }
+    assert_eq!(
+        rebuild_start(portfolio, host.snapshot(), now + RETRY_FIRST_MS, 0),
+        Some(day(20))
+    );
+}
 
-    // A failure asking cannot mend waits for the ledger, not for the clock.
+#[test]
+fn a_failure_asking_cannot_mend_waits_for_the_ledger_not_for_the_clock() {
+    use crate::model::portfolio::history::DAY_MS;
+    let mut host = PortfolioHost::load(store());
+    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
+    let now = 20 * DAY_MS;
     host.accept_rebuilt(
         with_gaps(
             portfolio,
-            0,
+            10 * DAY_MS,
+            now,
             None,
             &[("binance:BTCUSDT", HistoryGap::NotListed)],
             basis,
         ),
         now,
     );
-    assert!(!host.history.can_start(portfolio, now + 365 * DAY_MS));
-    host.add_transaction(transaction(2, portfolio, 1.0))
-        .unwrap();
-    assert!(
-        host.history.can_start(portfolio, now),
-        "a change to the ledger ends the wait"
+    assert_eq!(
+        rebuild_start(portfolio, host.snapshot(), now + 365 * DAY_MS, 0),
+        None
     );
+    let mut more = transaction(2, portfolio, 1.0);
+    more.timestamp = 12 * DAY_MS;
+    host.add_transaction(more).unwrap();
+    assert!(
+        rebuild_start(portfolio, host.snapshot(), now + 1, 0).is_some(),
+        "a change to the ledger asks again"
+    );
+}
+
+#[test]
+fn an_edit_to_one_portfolio_does_not_ask_again_about_anothers_unpriced_stretch() {
+    use crate::model::portfolio::history::DAY_MS;
+    let mut host = PortfolioHost::load(store());
+    let (first, first_basis) = bought_on_day_10(&mut host, "A", 1);
+    let (second, _) = bought_on_day_10(&mut host, "B", 2);
+    let now = 20 * DAY_MS;
+    host.accept_rebuilt(
+        with_gaps(
+            first,
+            10 * DAY_MS,
+            now,
+            None,
+            &[("binance:BTCUSDT", HistoryGap::Unreachable)],
+            first_basis,
+        ),
+        now,
+    );
+    let mut edit = transaction(3, second, 2.0);
+    edit.timestamp = 12 * DAY_MS;
+    host.add_transaction(edit).unwrap();
+    assert_eq!(rebuild_start(first, host.snapshot(), now + 1, 0), None);
+    assert!(rebuild_start(second, host.snapshot(), now + 1, 0).is_some());
+}
+
+#[test]
+fn an_unlisted_market_that_a_later_day_priced_is_asked_for_once_more() {
+    use crate::model::portfolio::history::DAY_MS;
+    let day = |n: i64| n * DAY_MS;
+    let mut host = PortfolioHost::load(store());
+    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
+    host.accept_rebuilt(
+        with_gaps(
+            portfolio,
+            day(10),
+            day(20),
+            Some((10..=20).map(|n| point(portfolio, day(n), 1.0)).collect()),
+            &[("binance:BTCUSDT", HistoryGap::NotListed)],
+            basis,
+        ),
+        day(20),
+    );
+    assert_eq!(
+        rebuild_start(portfolio, host.snapshot(), day(21), 0),
+        Some(day(21)),
+        "only the new day, however late: nothing of the old stretch is due"
+    );
+    // The new day priced the market it was said not to list.
+    let mut next = with_gaps(portfolio, day(21), day(21), None, &[], basis);
+    let Some(rebuilt) = next.history.as_mut() else {
+        unreachable!()
+    };
+    rebuilt.snapshots = Some(vec![point(portfolio, day(21), 1.0)]);
+    rebuilt.priced = ["binance:BTCUSDT".to_owned()].into();
+    host.accept_rebuilt(next, day(21));
+    assert_eq!(
+        rebuild_start(portfolio, host.snapshot(), day(21) + 1_000, 0),
+        Some(day(10)),
+        "the old verdict is asked again, from where it began"
+    );
+}
+
+#[test]
+fn a_saved_key_ends_the_wait_of_what_needs_one_and_only_then() {
+    use crate::model::portfolio::history::DAY_MS;
+    let store = store();
+    let mut host = PortfolioHost::load(store.clone());
+    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
+    let now = 20 * DAY_MS;
+    host.accept_rebuilt(
+        with_gaps(
+            portfolio,
+            10 * DAY_MS,
+            now,
+            None,
+            &[("binance:BTCUSDT", HistoryGap::NoKey)],
+            basis,
+        ),
+        now,
+    );
+    let far = now + 365 * DAY_MS;
+    assert_eq!(
+        rebuild_start(portfolio, host.snapshot(), far, 0),
+        None,
+        "no timer asks again"
+    );
+
+    // The first look after the start counts: a key may have arrived while the app was closed.
+    host.follow_keys(0, far);
+    assert_eq!(
+        rebuild_start(portfolio, host.snapshot(), far, 0),
+        Some(10 * DAY_MS)
+    );
+    // Asked and still without one: waiting for the next change, and nothing else wakes it.
+    host.accept_rebuilt(
+        with_gaps(
+            portfolio,
+            10 * DAY_MS,
+            far,
+            None,
+            &[("binance:BTCUSDT", HistoryGap::NoKey)],
+            basis,
+        ),
+        far,
+    );
+    host.follow_keys(0, far + 1);
+    assert_eq!(
+        rebuild_start(portfolio, host.snapshot(), far + DAY_MS, 0),
+        None
+    );
+    // A key saved ends the wait, and it is saved, so a restart still knows.
+    host.follow_keys(1, far + 2);
+    assert!(rebuild_start(portfolio, host.snapshot(), far + 2, 0).is_some());
+    let restarted = PortfolioHost::load(store);
+    assert!(rebuild_start(portfolio, restarted.snapshot(), far + 2, 0).is_some());
 }
 
 #[test]
@@ -590,6 +745,7 @@ fn a_history_write_that_fails_leaves_the_ledger_and_the_mark_as_they_were() {
         with_gaps(
             portfolio,
             0,
+            DAY_MS,
             Some(vec![point(portfolio, 0, 7.0)]),
             &[("binance:BTCUSDT", HistoryGap::Unreachable)],
             basis,
@@ -618,18 +774,16 @@ fn deleting_a_portfolio_forgets_what_its_history_could_not_price() {
         host.add_transaction(transaction(id, portfolio, 1.0))
             .unwrap();
         let basis = transactions_fingerprint(
-            &host
-                .snapshot()
+            host.snapshot()
                 .transactions
                 .iter()
-                .filter(|tx| tx.portfolio_id == portfolio)
-                .cloned()
-                .collect::<Vec<_>>(),
+                .filter(|tx| tx.portfolio_id == portfolio),
         );
         host.accept_rebuilt(
             with_gaps(
                 portfolio,
                 0,
+                10,
                 Some(vec![point(portfolio, 0, 1.0)]),
                 &[("binance:BTCUSDT", HistoryGap::NotListed)],
                 basis,

@@ -12,6 +12,7 @@ use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::service::keychain::webhook_secrets::{Scope, is_disabled, platform};
 use crate::service::webhook::delivery::SecretStoreError;
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 const ALPACA_SERVICE: &str = "es.nico.degenview.alpaca";
@@ -254,6 +255,8 @@ pub struct CredentialsStore<C> {
     account: &'static str,
     legacy: Option<Scope>,
     cache: Mutex<CredentialsCache<C>>,
+    /// Counts the saves and removals, so a part of the app that waits for a key can tell it came.
+    revision: AtomicU64,
 }
 
 impl<C: CredentialPair> CredentialsStore<C> {
@@ -269,7 +272,13 @@ impl<C: CredentialPair> CredentialsStore<C> {
             account,
             legacy,
             cache: Mutex::default(),
+            revision: AtomicU64::new(0),
         }
+    }
+
+    /// How many times the credentials were saved or removed in this run.
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Relaxed)
     }
 
     /// Reads the saved credentials once. The first read may prompt for Keychain access.
@@ -330,6 +339,7 @@ impl<C: CredentialPair> CredentialsStore<C> {
         }
         cache.credentials = Some(normalized);
         cache.exists = None;
+        self.revision.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
 }
@@ -351,6 +361,8 @@ struct CmcCache {
 pub struct CoinMarketCapKeyStore {
     backend: Box<dyn KeyBackend>,
     cache: Mutex<CmcCache>,
+    /// Counts the saves and removals, like [`CredentialsStore::revision`].
+    revision: AtomicU64,
 }
 
 impl CoinMarketCapKeyStore {
@@ -358,7 +370,13 @@ impl CoinMarketCapKeyStore {
         Self {
             backend,
             cache: Mutex::new(CmcCache::default()),
+            revision: AtomicU64::new(0),
         }
+    }
+
+    /// How many times the key was saved or removed in this run.
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Relaxed)
     }
 
     pub fn shared() -> &'static Self {
@@ -407,6 +425,7 @@ impl CoinMarketCapKeyStore {
             exists: None,
         };
         drop(cache);
+        self.revision.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
 
@@ -419,6 +438,7 @@ impl CoinMarketCapKeyStore {
             exists: None,
         };
         drop(cache);
+        self.revision.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
 }
@@ -438,6 +458,14 @@ fn non_empty(value: Option<String>) -> Option<String> {
     value
         .map(|text| text.trim().to_owned())
         .filter(|text| !text.is_empty())
+}
+
+/// Changes whenever a key of any provider is saved or removed in this run, so what waits for a key
+/// (a history that could not be priced) can try again once one comes.
+pub fn keys_revision() -> u64 {
+    AlpacaCredentialsStore::shared().revision()
+        + OandaCredentialsStore::shared().revision()
+        + CoinMarketCapKeyStore::shared().revision()
 }
 
 /// Whether Alpaca credentials are saved, for anything that only needs to know (a chart picker,

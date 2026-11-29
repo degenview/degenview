@@ -61,6 +61,7 @@ fn ledger_round_trips() {
                 gaps: [("binance:BTCUSDT".to_owned(), HistoryGap::Unreachable)].into(),
                 retry_at: Some(9_000),
                 attempts: 2,
+                ..Default::default()
             },
         )]),
     };
@@ -326,8 +327,7 @@ fn unpriced(from: i64) -> UnpricedHistory {
     UnpricedHistory {
         from,
         gaps: [("binance:BTCUSDT".to_owned(), HistoryGap::NotListed)].into(),
-        retry_at: None,
-        attempts: 0,
+        ..Default::default()
     }
 }
 

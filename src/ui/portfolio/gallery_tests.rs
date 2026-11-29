@@ -112,21 +112,33 @@ fn unpriced(incomplete: bool) -> Vec<UnpricedAsset> {
         .map(|holding| UnpricedAsset {
             asset: holding.asset,
             gap: HistoryGap::Unreachable,
+            is_held: true,
+            since: None,
         })
         .collect()
 }
 
+/// The first holding's asset, left out for `gap` (dated when it begins late), held now or not.
+fn left_out(gap: HistoryGap, is_held: bool) -> Vec<UnpricedAsset> {
+    let mut left_out = unpriced(true);
+    for item in &mut left_out {
+        item.gap = gap;
+        item.is_held = is_held;
+        item.since = gap.begins_late().then_some(NOW - 90 * 86_400_000);
+    }
+    left_out
+}
+
 /// The Overview with its holdings and history, or `empty`, or its holdings and no history at all
-/// (`no_history`: nothing could be priced).
+/// (`no_history`: nothing could be priced), and what the history leaves out.
 fn overview(
     ui: &mut egui::Ui,
     state: &mut OverviewState,
     empty: bool,
     no_history: bool,
-    incomplete: bool,
+    unpriced: &[UnpricedAsset],
 ) {
     let holdings = if empty { Vec::new() } else { holdings() };
-    let unpriced = unpriced(incomplete);
     let history = if empty || no_history {
         Vec::new()
     } else {
@@ -141,7 +153,7 @@ fn overview(
             portfolio_name: Some("Main"),
             holdings: &holdings,
             history: &history,
-            unpriced: &unpriced,
+            unpriced,
             total_value: total,
             net_contributions: 0.0,
             formatter: PortfolioValueFormatter::new(PortfolioCurrency::Usd, false),
@@ -183,7 +195,7 @@ fn portfolio_gallery_overview() {
     ] {
         both_themes(name, size, move |ui| {
             let mut state = OverviewState::default();
-            overview(ui, &mut state, false, false, incomplete);
+            overview(ui, &mut state, false, false, &unpriced(incomplete));
         });
     }
     // The first frames, before any price: the holdings exist, the valuation does not.
@@ -227,12 +239,45 @@ fn portfolio_gallery_overview() {
         ("portfolio-overview-unavailable-420", vec2(420.0, 1700.0)),
     ] {
         both_themes(name, size, |ui| {
-            overview(ui, &mut OverviewState::default(), false, true, true);
+            overview(
+                ui,
+                &mut OverviewState::default(),
+                false,
+                true,
+                &unpriced(true),
+            );
         });
+    }
+    // Each reason's sentence, as the empty chart reads it.
+    for (name, gap, is_held) in [
+        ("no-key", HistoryGap::NoKey, true),
+        ("denied", HistoryGap::Denied, true),
+        ("blocked", HistoryGap::Blocked, true),
+        ("refused", HistoryGap::Refused, true),
+        ("cut-short", HistoryGap::CutShort, true),
+        ("not-listed", HistoryGap::NotListed, true),
+        ("sold", HistoryGap::NotListed, false),
+        ("starts-late", HistoryGap::StartsLate, true),
+    ] {
+        for (width, size) in [("", vec2(1100.0, 1000.0)), ("-420", vec2(420.0, 1700.0))] {
+            both_themes(
+                &format!("portfolio-overview-unavailable-{name}{width}"),
+                size,
+                move |ui| {
+                    overview(
+                        ui,
+                        &mut OverviewState::default(),
+                        false,
+                        true,
+                        &left_out(gap, is_held),
+                    );
+                },
+            );
+        }
     }
     both_themes("portfolio-overview-empty", vec2(1100.0, 1000.0), |ui| {
         let mut state = OverviewState::default();
-        overview(ui, &mut state, true, false, false);
+        overview(ui, &mut state, true, false, &[]);
     });
 }
 
@@ -1143,7 +1188,7 @@ fn the_pages_draw_in_the_pseudo_locale() {
         });
     }
     in_pseudo_locale("portfolio-overview", vec2(1100.0, 1000.0), &data, |ui| {
-        overview(ui, &mut OverviewState::default(), false, false, false);
+        overview(ui, &mut OverviewState::default(), false, false, &[]);
     });
     // The badge, in a header the translation has made too narrow for it, and the empty chart's reason.
     in_pseudo_locale(
@@ -1151,7 +1196,13 @@ fn the_pages_draw_in_the_pseudo_locale() {
         vec2(1100.0, 1000.0),
         &data,
         |ui| {
-            overview(ui, &mut OverviewState::default(), false, false, true);
+            overview(
+                ui,
+                &mut OverviewState::default(),
+                false,
+                false,
+                &unpriced(true),
+            );
         },
     );
     in_pseudo_locale(
@@ -1159,7 +1210,13 @@ fn the_pages_draw_in_the_pseudo_locale() {
         vec2(420.0, 1700.0),
         &data,
         |ui| {
-            overview(ui, &mut OverviewState::default(), false, false, true);
+            overview(
+                ui,
+                &mut OverviewState::default(),
+                false,
+                false,
+                &unpriced(true),
+            );
         },
     );
     in_pseudo_locale(
@@ -1167,7 +1224,13 @@ fn the_pages_draw_in_the_pseudo_locale() {
         vec2(900.0, 1000.0),
         &data,
         |ui| {
-            overview(ui, &mut OverviewState::default(), false, true, true);
+            overview(
+                ui,
+                &mut OverviewState::default(),
+                false,
+                true,
+                &unpriced(true),
+            );
         },
     );
     in_pseudo_locale(

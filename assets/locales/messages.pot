@@ -10979,12 +10979,6 @@ msgstr ""
 msgid "Only open orders can be edited."
 msgstr ""
 
-#: src/ui/portfolio/history_notice.rs
-msgid ""
-"Only the newest prices of {assets} could be loaded, so this history starts "
-"after the first purchase. DegenView tries again later."
-msgstr ""
-
 #: src/ui/portfolio/cmc_import.rs
 msgid ""
 "Only transactions for matched tickers are imported. Skip a ticker to leave all"
@@ -12237,6 +12231,16 @@ msgid ""
 msgid_plural ""
 "Prices for {assets} could not be loaded, so this history leaves them out. "
 "DegenView tries again later."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/portfolio/history_notice.rs
+msgid ""
+"Prices for {assets} could only be loaded from {date} on, so this history "
+"leaves out the days you held it before then. DegenView tries again later."
+msgid_plural ""
+"Prices for {assets} could only be loaded from {date} on, so this history "
+"leaves out the days you held them before then. DegenView tries again later."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -21602,6 +21606,16 @@ msgid "{venue} could not give prices for {assets}. DegenView tries again later."
 msgstr ""
 
 #: src/ui/portfolio/history_notice.rs
+msgid ""
+"{venue} has no daily prices for {assets}, so this history leaves out the days "
+"you held it."
+msgid_plural ""
+"{venue} has no daily prices for {assets}, so this history leaves out the days "
+"you held them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/portfolio/history_notice.rs
 msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
 msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
 msgstr[0] ""
@@ -21613,13 +21627,24 @@ msgstr ""
 
 #: src/ui/portfolio/history_notice.rs
 msgid ""
-"{venue} has no older prices for {assets}, so this history starts after the "
-"first purchase."
-msgstr ""
+"{venue} has no prices for {assets} before {date}, so this history leaves out "
+"the days you held it before then."
+msgid_plural ""
+"{venue} has no prices for {assets} before {date}, so this history leaves out "
+"the days you held them before then."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/portfolio/history_notice.rs
 msgid ""
 "{venue} refused the request for {assets}. Check your key and plan in Settings."
+msgstr ""
+
+#: src/ui/portfolio/history_notice.rs
+msgid ""
+"{venue} refused the request for {assets}: it is not available in every "
+"country, and it refuses a client that asks too often. DegenView tries again "
+"later."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs

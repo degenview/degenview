@@ -326,6 +326,7 @@ mod tests {
                         gaps: [("binance:BTCUSDT".to_owned(), HistoryGap::Unreachable)].into(),
                         retry_at: Some(99),
                         attempts: 1,
+                        ..Default::default()
                     },
                 )]),
             })

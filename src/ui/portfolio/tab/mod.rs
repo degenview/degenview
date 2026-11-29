@@ -374,7 +374,7 @@ impl PortfolioTab {
             &intraday
         };
         let history = &daily_history;
-        let unpriced = unpriced_assets(snapshot, &portfolio_ids);
+        let unpriced = unpriced_assets(snapshot, &portfolio_ids, &holding_values);
         if let Some(export) = self.pending_export.take() {
             let (text, name) = match export {
                 PendingExport::Holdings => (

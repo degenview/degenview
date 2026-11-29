@@ -20,7 +20,7 @@ use crate::model::{DataSource, Timeframe};
 use crate::service::notify::Notify;
 use crate::service::portfolio::daily::{Daily, daily_candles, market_symbol};
 use crate::service::portfolio::quotes::PortfolioFxRates;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
@@ -76,11 +76,11 @@ pub(crate) fn fetch_all<T: Send>(
 
 // MARK: Daily rebuild
 
-/// A finished rebuild. `history` is `None` only when the ledger could not be replayed or holds
-/// nothing to price, so the caller keeps the history as it is and tries again later instead of
-/// storing a column of zeros. A rebuild that could not price any asset says so in `history`
-/// (no snapshots, and why), and what it could not price is in `gaps`, which the ledger keeps so the
-/// stretch is asked for again, after a restart too.
+/// A finished rebuild. `history` is `None` only when the ledger could not be replayed, so the
+/// caller keeps the history as it is and tries again later instead of storing a column of zeros. A
+/// rebuild that could not price any asset says so in `history` (no snapshots, and why), and what it
+/// could not price is in its gaps, which the ledger keeps so the stretch is asked for again when
+/// that may help, after a restart too.
 pub struct HistoryResult {
     pub portfolio_id: u64,
     pub history: Option<RebuiltHistory>,
@@ -126,19 +126,7 @@ impl HistoryRebuilder {
     /// Holds back the next rebuild of `portfolio_id` for a while, after its result could not be
     /// stored.
     pub fn defer(&mut self, portfolio_id: u64, now_ms: i64) {
-        self.hold(portfolio_id, now_ms + RETRY_MS);
-    }
-
-    /// Holds back the next rebuild of `portfolio_id` until `until_ms`: a rebuild that priced
-    /// nothing stores no points, so the history still looks missing days and would be rebuilt on
-    /// the next frame. `i64::MAX` waits for [`Self::release`].
-    pub fn hold(&mut self, portfolio_id: u64, until_ms: i64) {
-        self.retry_after.insert(portfolio_id, until_ms);
-    }
-
-    /// Ends every wait: the ledger changed, so what could not be priced may be priced now.
-    pub fn release(&mut self) {
-        self.retry_after.clear();
+        self.retry_after.insert(portfolio_id, now_ms + RETRY_MS);
     }
 
     /// Finished rebuilds, with their bookkeeping settled.
@@ -147,7 +135,7 @@ impl HistoryRebuilder {
         for result in &finished {
             self.in_flight.remove(&result.portfolio_id);
             if result.history.is_none() {
-                self.hold(result.portfolio_id, now_ms + RETRY_MS);
+                self.defer(result.portfolio_id, now_ms);
             } else {
                 self.retry_after.remove(&result.portfolio_id);
             }
@@ -221,17 +209,21 @@ fn rebuild(
     let Ok(held_at_start) = holdings(transactions, &own_ids, Some(from), &HashMap::new(), 0) else {
         return nothing;
     };
-    let assets = unique_assets(transactions);
+    // Only an asset held at some point of the stretch, at its start or bought later, has days to
+    // price: what was sold before it costs a request for nothing and says nothing about the
+    // stretch if it cannot be had.
+    let assets: Vec<PortfolioAsset> = unique_assets(transactions)
+        .into_iter()
+        .filter(|asset| {
+            held_at_start.iter().any(|held| held.asset.key == asset.key)
+                || transactions
+                    .iter()
+                    .any(|tx| tx.asset.key == asset.key && tx.timestamp > from)
+        })
+        .collect();
     let mut fetched = fetch_all(&assets, |asset| {
         Some(candles(asset, from, now_ms).and_then(|daily| in_base(daily, asset, base, fx)))
     });
-    // An asset held at some point of the stretch, at its start or bought later.
-    let relevant = |asset: &PortfolioAsset| {
-        held_at_start.iter().any(|held| held.asset.key == asset.key)
-            || transactions
-                .iter()
-                .any(|tx| tx.asset.key == asset.key && tx.timestamp > from)
-    };
     let first_held = |asset: &PortfolioAsset| {
         transactions
             .iter()
@@ -241,9 +233,10 @@ fn rebuild(
     };
     let mut bars: HashMap<String, Vec<Kline>> = HashMap::new();
     let mut gaps: BTreeMap<String, HistoryGap> = BTreeMap::new();
-    // Where an asset's candles begin, when that is later than the stretch needs: the days before
-    // are unpriced, not worth nothing, so no point is made for them, and the asset's gap says so.
-    let mut covered_from = None;
+    let mut priced_from: BTreeMap<String, i64> = BTreeMap::new();
+    // The assets whose candles begin after the days they are needed: the days they are held on
+    // before are unpriced, not worth nothing, so no point is made for them.
+    let mut late: HashSet<String> = HashSet::new();
     for asset in &assets {
         let outcome = fetched
             .remove(&asset.key)
@@ -251,9 +244,7 @@ fn rebuild(
         let daily = match outcome {
             Ok(daily) => daily,
             Err(gap) => {
-                if relevant(asset) {
-                    gaps.insert(asset.key.clone(), gap);
-                }
+                gaps.insert(asset.key.clone(), gap);
                 continue;
             }
         };
@@ -262,52 +253,40 @@ fn rebuild(
         if let (Some(first_bar), Some(needed)) = (first_bar, needed)
             && first_bar > needed + LOOKBACK_MS + DAY_MS
         {
-            covered_from = covered_from.max(Some(first_bar + DAY_MS));
-            if relevant(asset) {
-                gaps.insert(
-                    asset.key.clone(),
-                    daily.shortened.unwrap_or(HistoryGap::StartsLate),
-                );
-            }
+            gaps.insert(
+                asset.key.clone(),
+                daily.shortened.unwrap_or(HistoryGap::StartsLate),
+            );
+            priced_from.insert(asset.key.clone(), first_bar);
+            late.insert(asset.key.clone());
         }
         bars.insert(asset.key.clone(), daily.bars);
     }
-    if bars.is_empty() {
-        // Nothing could be priced: with no gap to report either, there is nothing to rebuild.
-        return if gaps.is_empty() {
-            nothing
-        } else {
-            HistoryResult {
-                portfolio_id,
-                history: Some(RebuiltHistory {
-                    portfolio_id,
-                    from,
-                    snapshots: None,
-                    gaps,
-                }),
-                basis,
-            }
-        };
-    }
-    let mut snapshots = build_snapshots(
-        portfolio_id,
-        transactions,
-        &assets,
-        &bars,
-        from,
-        now_ms,
-        zone,
-    );
-    if let Some(covered_from) = covered_from {
-        snapshots.retain(|point| point.timestamp >= covered_from);
-    }
+    let priced: BTreeSet<String> = bars.keys().cloned().collect();
+    // Nothing of what the stretch holds could be priced: the stored points stay, and the gaps are
+    // all there is to say. With nothing held in it, the value really is zero.
+    let snapshots = (assets.is_empty() || !bars.is_empty()).then(|| {
+        build_snapshots(
+            portfolio_id,
+            transactions,
+            &assets,
+            &bars,
+            &late,
+            from,
+            now_ms,
+            zone,
+        )
+    });
     HistoryResult {
         portfolio_id,
         history: Some(RebuiltHistory {
             portfolio_id,
             from,
-            snapshots: Some(snapshots),
+            through: now_ms,
+            snapshots,
             gaps,
+            priced_from,
+            priced,
         }),
         basis,
     }
@@ -513,6 +492,7 @@ fn refresh(
 mod tests {
     use super::*;
     use crate::model::portfolio::gaps::{RETRY_FIRST_MS, UnpricedHistory};
+    use crate::model::portfolio::history::rebuild_start;
     use crate::model::portfolio::ledger::PortfolioLedger;
     use crate::model::portfolio::{
         PortfolioLedgerSnapshot, PortfolioSource, PortfolioTransactionType,
@@ -678,9 +658,47 @@ mod tests {
     }
 
     #[test]
-    fn a_ledger_with_nothing_held_has_nothing_to_rebuild() {
-        let result = usd(&[], 0, &|_, _, _| panic!("no candles are asked for"));
-        assert!(result.history.is_none());
+    fn a_ledger_that_holds_nothing_in_the_stretch_is_worth_nothing_without_a_request() {
+        // Everything was sold before the stretch: its value really is zero, and what it realized
+        // stays. No candles are asked for, so a venue that delisted the market cannot matter.
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        let sold = trade(
+            2,
+            btc.clone(),
+            PortfolioTransactionType::Sell,
+            1.0,
+            3 * DAY_MS,
+        );
+        let result = usd(&[buy(1, btc, 2 * DAY_MS), sold], 5 * DAY_MS, &|_, _, _| {
+            panic!("no candles are asked for")
+        });
+        let rebuilt = result.history.expect("a value, not a retry");
+        assert!(rebuilt.gaps.is_empty());
+        let points = rebuilt.snapshots.expect("points");
+        assert_eq!(points.first().map(|p| p.timestamp), Some(5 * DAY_MS));
+        assert!(points.iter().all(|p| p.value == 0.0 && p.is_complete));
+    }
+
+    #[test]
+    fn a_portfolio_that_only_held_a_delisted_asset_is_asked_once_and_not_rebuilt_in_a_loop() {
+        let old = asset("old", PortfolioCurrency::Usd);
+        let txs = [
+            buy(1, old.clone(), 2 * DAY_MS),
+            trade(2, old, PortfolioTransactionType::Sell, 1.0, 3 * DAY_MS),
+        ];
+        let mut ledger = ledger_of(&txs);
+        // Held within the stretch, and unlisted since: nothing can be priced, which is recorded.
+        let result = usd(&txs, 2 * DAY_MS, &|_, _, _| Err(NotListed));
+        let rebuilt = result.history.as_ref().unwrap();
+        assert_eq!(
+            rebuilt.gaps,
+            BTreeMap::from([("old".to_owned(), NotListed)])
+        );
+        stored(&mut ledger, result, 10 * DAY_MS);
+        // Nothing more is due now or later: the verdict stands until the ledger changes.
+        for now in [10 * DAY_MS, 11 * DAY_MS, 400 * DAY_MS] {
+            assert_eq!(rebuild_start(1, ledger.snapshot(), now, 0), None, "{now}");
+        }
     }
 
     #[test]
@@ -954,14 +972,14 @@ mod tests {
     }
 
     #[test]
-    fn an_asset_without_a_key_is_named_so_and_asked_again() {
+    fn an_asset_without_a_key_is_named_so_and_waits_for_one() {
         let aapl = asset("aapl", PortfolioCurrency::Usd);
         let txs = [buy(1, aapl, 2 * DAY_MS)];
         let mut ledger = ledger_of(&txs);
         let result = usd(&txs, 2 * DAY_MS, &|_, _, _| Err(NoKey));
         let mark = stored(&mut ledger, result, 20 * DAY_MS).unwrap();
         assert_eq!(mark.gaps, BTreeMap::from([("aapl".to_owned(), NoKey)]));
-        assert!(mark.retry_at.is_some());
+        assert_eq!(mark.retry_at, None, "a saved key asks again, not the clock");
     }
 
     #[test]
@@ -1003,7 +1021,7 @@ mod tests {
     }
 
     #[test]
-    fn an_asset_sold_before_the_stretch_is_not_called_unpriced() {
+    fn an_asset_sold_before_the_stretch_is_not_asked_for_and_never_cuts_it() {
         let btc = asset("btc", PortfolioCurrency::Usd);
         let eth = asset("eth", PortfolioCurrency::Usd);
         let sold = trade(
@@ -1016,23 +1034,94 @@ mod tests {
         let result = usd(
             &[buy(1, btc, 2 * DAY_MS), buy(2, eth, 2 * DAY_MS), sold],
             5 * DAY_MS,
-            &|asset, _, _| {
-                if asset.key == "btc" {
-                    whole(0, 10)
-                } else {
-                    Err(Unreachable)
-                }
+            &|asset, _, _| match asset.key.as_str() {
+                "btc" => whole(0, 10),
+                // Its candles begin long after it was sold: nothing to say about the stretch.
+                _ => panic!("{} is not held in the stretch", asset.key),
             },
         );
         let rebuilt = result.history.unwrap();
         assert!(rebuilt.gaps.is_empty(), "{:?}", rebuilt.gaps);
-        assert!(
-            rebuilt
-                .snapshots
-                .unwrap()
-                .iter()
-                .all(|point| point.is_complete)
+        let points = rebuilt.snapshots.unwrap();
+        assert_eq!(points.first().map(|p| p.timestamp), Some(5 * DAY_MS));
+        assert!(points.iter().all(|point| point.is_complete));
+    }
+
+    #[test]
+    fn days_before_a_late_assets_candles_are_left_out_only_where_it_is_held() {
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        let late = asset("late", PortfolioCurrency::Usd);
+        // BTC since day 0 is priced throughout; the other, bought on day 500, has candles that
+        // begin on day 600.
+        let now = 700 * DAY_MS;
+        let txs = [buy(1, btc, 0), buy(2, late, 500 * DAY_MS)];
+        let result = run(
+            PortfolioCurrency::Usd,
+            &txs,
+            0,
+            now,
+            &Fx { no_rate_on: None },
+            &|asset, _, _| {
+                if asset.key == "btc" {
+                    whole(0, 700)
+                } else {
+                    whole(600, 700)
+                }
+            },
         );
+        let rebuilt = result.history.unwrap();
+        assert_eq!(
+            rebuilt.gaps,
+            BTreeMap::from([("late".to_owned(), StartsLate)])
+        );
+        assert_eq!(
+            rebuilt.priced_from,
+            BTreeMap::from([("late".to_owned(), 600 * DAY_MS)])
+        );
+        let days: Vec<i64> = rebuilt
+            .snapshots
+            .unwrap()
+            .iter()
+            .map(|point| point.timestamp / DAY_MS)
+            .collect();
+        assert!(
+            days.contains(&0) && days.contains(&499),
+            "BTC alone is priced"
+        );
+        assert!(
+            (500..=600).all(|day| !days.contains(&day)),
+            "held, and unpriced: left out"
+        );
+        assert!(days.contains(&601) && days.contains(&700));
+    }
+
+    #[test]
+    fn a_market_listed_within_the_last_day_leaves_no_point_and_is_not_rebuilt_in_a_loop() {
+        let new = asset("new", PortfolioCurrency::Usd);
+        let txs = [buy(1, new, 2 * DAY_MS)];
+        let mut ledger = ledger_of(&txs);
+        // The market's first candle is today's, still forming: no day of the stretch can be
+        // priced, and none is made up.
+        let now = 10 * DAY_MS + 3_600_000;
+        let result = run(
+            PortfolioCurrency::Usd,
+            &txs,
+            2 * DAY_MS,
+            now,
+            &Fx { no_rate_on: None },
+            &|_, _, _| whole(10, 10),
+        );
+        let rebuilt = result.history.as_ref().unwrap();
+        assert_eq!(rebuilt.snapshots, Some(Vec::new()));
+        stored(&mut ledger, result, now);
+        assert!(ledger.snapshot().historical_snapshots.is_empty());
+        for later in [now, now + 60_000, now + DAY_MS / 2] {
+            assert_eq!(
+                rebuild_start(1, ledger.snapshot(), later, 0),
+                None,
+                "{later}: the stretch was tried and cannot be priced yet"
+            );
+        }
     }
 
     fn finished(portfolio_id: u64, history: bool) -> HistoryResult {
@@ -1042,7 +1131,7 @@ mod tests {
                 portfolio_id,
                 from: 5_000,
                 snapshots: Some(Vec::new()),
-                gaps: BTreeMap::new(),
+                ..Default::default()
             }),
             basis: 0,
         }
@@ -1064,13 +1153,11 @@ mod tests {
     }
 
     #[test]
-    fn a_held_portfolio_waits_until_it_is_released_by_a_ledger_change() {
+    fn a_result_that_could_not_be_stored_waits_before_the_next_one() {
         let mut history = HistoryRebuilder::default();
-        history.hold(1, 9_000);
-        history.hold(2, i64::MAX);
-        assert!(!history.can_start(1, 8_999) && history.can_start(1, 9_000));
-        assert!(!history.can_start(2, i64::MAX - 1));
-        history.release();
-        assert!(history.can_start(1, 0) && history.can_start(2, 0));
+        history.defer(1, 1_000);
+        assert!(!history.can_start(1, 1_000 + RETRY_MS - 1));
+        assert!(history.can_start(1, 1_000 + RETRY_MS));
+        assert!(history.can_start(2, 1_000), "only that portfolio");
     }
 }

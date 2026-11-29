@@ -22731,9 +22731,6 @@ msgstr "Добавьте ключ {venue} в Настройках, чтобы п
 msgid "History Unavailable"
 msgstr "История недоступна"
 
-msgid "Only the newest prices of {assets} could be loaded, so this history starts after the first purchase. DegenView tries again later."
-msgstr "Удалось загрузить только самые свежие цены для {assets}, поэтому эта история начинается после первой покупки. DegenView повторит попытку позже."
-
 msgid "Prices for {assets} could not be loaded, so this history leaves it out. DegenView tries again later."
 msgid_plural "Prices for {assets} could not be loaded, so this history leaves them out. DegenView tries again later."
 msgstr[0] "Не удалось загрузить цены для {assets}, поэтому эта история неполная. DegenView повторит попытку позже."
@@ -22748,12 +22745,30 @@ msgstr "Не удалось получить цены для {assets} от {venu
 
 msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
 msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
-msgstr[0] "На {venue} нет дневных цен для {assets}. Перепривяжите его в разделе «Активы»."
-msgstr[1] "На {venue} нет дневных цен для {assets}. Перепривяжите их в разделе «Активы»."
-msgstr[2] "На {venue} нет дневных цен для {assets}. Перепривяжите их в разделе «Активы»."
-
-msgid "{venue} has no older prices for {assets}, so this history starts after the first purchase."
-msgstr "На {venue} нет более ранних цен для {assets}, поэтому эта история начинается после первой покупки."
+msgstr[0] "На {venue} нет дневных цен для {assets}. Перепривязать актив можно в разделе «Активы»."
+msgstr[1] "На {venue} нет дневных цен для {assets}. Перепривязать актив можно в разделе «Активы»."
+msgstr[2] "На {venue} нет дневных цен для {assets}. Перепривязать актив можно в разделе «Активы»."
 
 msgid "{venue} refused the request for {assets}. Check your key and plan in Settings."
 msgstr "Запрос к {venue} для {assets} отклонён. Проверьте ключ и тариф в Настройках."
+
+msgid "{venue} refused the request for {assets}: it is not available in every country, and it refuses a client that asks too often. DegenView tries again later."
+msgstr "Запрос к {venue} для {assets} отклонён: сервис доступен не во всех странах и отказывает клиентам, которые обращаются слишком часто. DegenView повторит попытку позже."
+
+msgid "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held it before then. DegenView tries again later."
+msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held them before then. DegenView tries again later."
+msgstr[0] "Цены для {assets} удалось загрузить только с {date}, поэтому в этой истории не учтены более ранние дни владения. DegenView повторит попытку позже."
+msgstr[1] "Цены для {assets} удалось загрузить только с {date}, поэтому в этой истории не учтены более ранние дни владения. DegenView повторит попытку позже."
+msgstr[2] "Цены для {assets} удалось загрузить только с {date}, поэтому в этой истории не учтены более ранние дни владения. DegenView повторит попытку позже."
+
+msgid "{venue} has no daily prices for {assets}, so this history leaves out the days you held it."
+msgid_plural "{venue} has no daily prices for {assets}, so this history leaves out the days you held them."
+msgstr[0] "На {venue} нет дневных цен для {assets}, поэтому в этой истории не учтены дни владения."
+msgstr[1] "На {venue} нет дневных цен для {assets}, поэтому в этой истории не учтены дни владения."
+msgstr[2] "На {venue} нет дневных цен для {assets}, поэтому в этой истории не учтены дни владения."
+
+msgid "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held it before then."
+msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held them before then."
+msgstr[0] "На {venue} нет цен для {assets} до {date}, поэтому в этой истории не учтены дни владения до этой даты."
+msgstr[1] "На {venue} нет цен для {assets} до {date}, поэтому в этой истории не учтены дни владения до этой даты."
+msgstr[2] "На {venue} нет цен для {assets} до {date}, поэтому в этой истории не учтены дни владения до этой даты."
