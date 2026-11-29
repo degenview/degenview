@@ -20817,9 +20817,9 @@ msgid "Prices for {assets} could only be loaded from {date} on, so this history 
 msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held them before then. DegenView tries again later."
 msgstr[0] "只能加载 {assets} 从 {date} 起的价格，因此这段历史缺少此前持有期间的数据。DegenView 稍后会重试。"
 
-msgid "{venue} has no daily prices for {assets}, so this history leaves out the days you held it."
-msgid_plural "{venue} has no daily prices for {assets}, so this history leaves out the days you held them."
-msgstr[0] "{venue} 没有 {assets} 的日线价格，因此这段历史缺少持有期间的数据。"
+msgid "{venue} has no daily prices for {assets}, so the days you held it are valued without it."
+msgid_plural "{venue} has no daily prices for {assets}, so the days you held them are valued without them."
+msgstr[0] "{venue} 没有 {assets} 的日线价格，因此持有期间的估值不含 {assets}。"
 
 msgid "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held it before then."
 msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held them before then."

@@ -4,8 +4,9 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::clock::now_ms;
+use crate::model::DataSource;
 use crate::model::portfolio::accounting::{holdings, validate};
-use crate::model::portfolio::gaps::{UnpricedHistory, held_keys};
+use crate::model::portfolio::gaps::{KeyState, UnpricedHistory, held_keys};
 use crate::model::portfolio::history::{RebuiltHistory, transactions_fingerprint};
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioHoldingsSort,
@@ -386,12 +387,29 @@ impl PortfolioLedger {
         replaced_from
     }
 
-    /// Makes every stretch that waits for an API key due at `now_ms`: a key was saved or removed.
-    /// Whether any mark changed.
-    pub fn retry_for_keys(&mut self, now_ms: i64) -> bool {
+    /// Whether a key some stretch waits for was saved, removed or replaced, as `state` finds the
+    /// keys now.
+    pub fn wakes_for_keys(
+        &self,
+        now_ms: i64,
+        state: &dyn Fn(DataSource) -> Option<KeyState>,
+    ) -> bool {
+        self.snapshot
+            .unpriced_history
+            .values()
+            .any(|mark| mark.wakes_for_keys(now_ms, state))
+    }
+
+    /// Makes every stretch that waits for a key that is not as it was due at `now_ms`. Whether any
+    /// mark changed.
+    pub fn retry_for_keys(
+        &mut self,
+        now_ms: i64,
+        state: &dyn Fn(DataSource) -> Option<KeyState>,
+    ) -> bool {
         let mut changed = false;
         for mark in self.snapshot.unpriced_history.values_mut() {
-            changed |= mark.retry_for_keys(now_ms);
+            changed |= mark.retry_for_keys(now_ms, state);
         }
         changed
     }
@@ -830,19 +848,38 @@ mod tests {
     }
 
     #[test]
-    fn saving_a_key_makes_only_the_marks_waiting_for_one_due() {
+    fn a_key_that_changed_makes_only_the_marks_waiting_for_it_due() {
         let (mut ledger, a, b) = ledger_with_two_portfolios();
+        let before = KeyState {
+            configured: false,
+            revision: Some(0),
+        };
         ledger.snapshot.unpriced_history.insert(
             a,
             UnpricedHistory {
                 gaps: [("aapl".to_owned(), HistoryGap::NoKey)].into(),
+                keys: [(DataSource::Alpaca, before)].into(),
                 ..Default::default()
             },
         );
         ledger.snapshot.unpriced_history.insert(b, unpriced_btc(0));
-        assert!(ledger.retry_for_keys(50));
+        let unchanged = |_: DataSource| Some(before);
+        let saved = |_: DataSource| {
+            Some(KeyState {
+                configured: true,
+                revision: Some(1),
+            })
+        };
+        assert!(!ledger.wakes_for_keys(50, &unchanged));
+        assert!(!ledger.retry_for_keys(50, &unchanged));
+        assert!(ledger.wakes_for_keys(50, &saved));
+        assert!(ledger.retry_for_keys(50, &saved));
         assert_eq!(ledger.snapshot().unpriced_history[&a].retry_at, Some(50));
         assert_eq!(ledger.snapshot().unpriced_history[&b].retry_at, None);
-        assert!(!ledger.retry_for_keys(60), "nothing left to bring forward");
+        assert!(!ledger.wakes_for_keys(60, &saved), "already due");
+        assert!(
+            !ledger.retry_for_keys(60, &saved),
+            "nothing left to bring forward"
+        );
     }
 }

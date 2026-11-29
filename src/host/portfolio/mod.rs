@@ -9,7 +9,11 @@ pub mod card;
 pub mod import_flow;
 
 use crate::clock::now_ms;
-use crate::model::portfolio::history::{RebuiltHistory, rebuild_start, transactions_fingerprint};
+use crate::model::DataSource;
+use crate::model::portfolio::gaps::KeyState;
+use crate::model::portfolio::history::{
+    Bases, RebuiltHistory, rebuild_start, transactions_fingerprint,
+};
 use crate::model::portfolio::ledger::PortfolioLedger;
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioLedgerSnapshot,
@@ -42,8 +46,23 @@ pub struct PortfolioHost {
     load_error: Option<PortfolioHostError>,
     last_error: Option<PortfolioHostError>,
     history: HistoryRebuilder,
-    /// [`api_keys::keys_revision`] at the last look, none before the first.
-    keys_seen: Option<u64>,
+    /// The fingerprints of the portfolios' transactions in `ledger`.
+    bases: Bases,
+    /// Until when a wake-up for a saved key that could not be stored is not tried again.
+    keys_paused_until: i64,
+}
+
+/// How long a mark that could not be saved is left alone before the next try.
+const SAVE_RETRY_MS: i64 = 60_000;
+
+/// How the key `source` needs stands in the app: whether it is saved, and how many times it was
+/// saved or removed in this run.
+fn key_state(source: DataSource) -> Option<KeyState> {
+    let stamp = api_keys::key_stamp(source)?;
+    Some(KeyState {
+        configured: stamp.configured,
+        revision: Some(stamp.revision),
+    })
 }
 
 impl PortfolioHost {
@@ -68,7 +87,8 @@ impl PortfolioHost {
                 load_error: None,
                 last_error: None,
                 history: HistoryRebuilder::default(),
-                keys_seen: None,
+                bases: Bases::default(),
+                keys_paused_until: 0,
             },
             Err(error) => Self {
                 store,
@@ -76,7 +96,8 @@ impl PortfolioHost {
                 load_error: Some(error.clone()),
                 last_error: Some(error),
                 history: HistoryRebuilder::default(),
-                keys_seen: None,
+                bases: Bases::default(),
+                keys_paused_until: 0,
             },
         }
     }
@@ -106,7 +127,7 @@ impl PortfolioHost {
                 if !selected_exists {
                     snapshot.selected_portfolio_id = snapshot.portfolios.first().map(|p| p.id);
                 }
-                self.ledger = PortfolioLedger::new(snapshot);
+                self.replace_ledger(PortfolioLedger::new(snapshot));
                 self.load_error = None;
             }
             Err(error) => self.last_error = Some(error),
@@ -124,10 +145,22 @@ impl PortfolioHost {
         now_ms: i64,
         fx: &Arc<dyn PortfolioFxRates>,
     ) {
+        self.drive_history_with(ctx, scope, now_ms, fx, key_state);
+    }
+
+    /// [`Self::drive_history`] with `keys` saying how the key a source needs stands.
+    fn drive_history_with(
+        &mut self,
+        ctx: &egui::Context,
+        scope: &HashSet<u64>,
+        now_ms: i64,
+        fx: &Arc<dyn PortfolioFxRates>,
+        keys: fn(DataSource) -> Option<KeyState>,
+    ) {
         if self.load_error.is_some() {
             return;
         }
-        self.follow_keys(api_keys::keys_revision(), now_ms);
+        self.follow_keys(now_ms, keys);
         for result in self.history.poll(now_ms) {
             self.accept_rebuilt(result, now_ms);
         }
@@ -141,25 +174,33 @@ impl PortfolioHost {
             if !self.history.can_start(portfolio.id, now_ms) {
                 continue;
             }
-            if let Some(from) = rebuild_start(portfolio.id, snapshot, now_ms, local_utc_offset_secs)
-            {
+            if let Some(from) = rebuild_start(
+                portfolio.id,
+                snapshot,
+                now_ms,
+                local_utc_offset_secs,
+                &mut self.bases,
+            ) {
                 let transactions: Vec<PortfolioTransaction> = snapshot
                     .transactions
                     .iter()
                     .filter(|transaction| transaction.portfolio_id == portfolio.id)
                     .cloned()
                     .collect();
-                starts.push((portfolio.clone(), transactions, from));
+                let mark = snapshot.unpriced_history.get(&portfolio.id).cloned();
+                starts.push((portfolio.clone(), transactions, mark, from));
             }
         }
-        for (portfolio, transactions, from) in starts {
+        for (portfolio, transactions, mark, from) in starts {
             self.history.start(
                 ctx,
                 &portfolio,
                 transactions,
+                mark,
                 from,
                 now_ms,
                 local_utc_offset_secs,
+                keys,
                 Arc::clone(fx),
             );
         }
@@ -386,29 +427,36 @@ impl PortfolioHost {
         if let Err(error) = saved {
             return self.fail(error);
         }
-        self.ledger = candidate;
+        self.replace_ledger(candidate);
         Ok(())
     }
 
-    /// Starts over what waits for an API key once one is saved or removed: `revision` is
-    /// [`api_keys::keys_revision`], which changes with each. The first look after the app starts
-    /// counts as a change, so a key that arrived while it was closed is tried once.
-    fn follow_keys(&mut self, revision: u64, now_ms: i64) {
-        if self.keys_seen == Some(revision) {
+    /// Makes due what waits for an API key once the key it waits for is saved, removed or
+    /// replaced (`state` says how the keys stand). The marks themselves remember what they wait
+    /// for, so the app starting, or a key of another provider, changes nothing; a mark that could
+    /// not be saved is found again, after a pause.
+    fn follow_keys(&mut self, now_ms: i64, state: fn(DataSource) -> Option<KeyState>) {
+        if now_ms < self.keys_paused_until || !self.ledger.wakes_for_keys(now_ms, &state) {
             return;
         }
-        self.keys_seen = Some(revision);
         let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
-        if !candidate.retry_for_keys(now_ms) {
-            return;
+        candidate.retry_for_keys(now_ms, &state);
+        let saved = self.save_setting(|store| {
+            store.set_unpriced_history(&candidate.snapshot().unpriced_history)
+        });
+        match saved {
+            Ok(()) => self.replace_ledger(candidate),
+            Err(error) => {
+                self.keys_paused_until = now_ms + SAVE_RETRY_MS;
+                self.report(Err(error));
+            }
         }
-        let marks = &candidate.snapshot().unpriced_history;
-        let saved = self.save_setting(|store| store.set_unpriced_history(marks));
-        if saved.is_ok() {
-            self.ledger = candidate;
-        } else {
-            self.report(saved);
-        }
+    }
+
+    /// Publishes `ledger` in place of the one in memory, which the fingerprints were read from.
+    fn replace_ledger(&mut self, ledger: PortfolioLedger) {
+        self.ledger = ledger;
+        self.bases.clear();
     }
 
     fn ensure_loaded(&mut self) -> Result<(), PortfolioHostError> {
@@ -443,7 +491,7 @@ impl PortfolioHost {
             return self.fail(error);
         }
 
-        self.ledger = candidate;
+        self.replace_ledger(candidate);
         self.last_error = None;
         Ok(value)
     }

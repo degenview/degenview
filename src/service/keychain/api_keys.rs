@@ -8,6 +8,7 @@
 //! the Keychain: keys live in memory for the session.
 
 use crate::lock::lock;
+use crate::model::DataSource;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::service::keychain::webhook_secrets::{Scope, is_disabled, platform};
 use crate::service::webhook::delivery::SecretStoreError;
@@ -460,12 +461,42 @@ fn non_empty(value: Option<String>) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
-/// Changes whenever a key of any provider is saved or removed in this run, so what waits for a key
-/// (a history that could not be priced) can try again once one comes.
-pub fn keys_revision() -> u64 {
-    AlpacaCredentialsStore::shared().revision()
-        + OandaCredentialsStore::shared().revision()
-        + CoinMarketCapKeyStore::shared().revision()
+/// How the key a source needs stands: whether it is saved, and how many times it was saved or
+/// removed in this run, so what waits for a key (a history that could not be priced) can tell a key
+/// that came, went or was replaced from the app starting.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct KeyStamp {
+    pub configured: bool,
+    pub revision: u64,
+}
+
+/// The state of the key `source` needs, or `None` for a source that needs none. Reads attributes
+/// only, never the secret, so it never prompts.
+pub fn key_stamp(source: DataSource) -> Option<KeyStamp> {
+    match source {
+        DataSource::Alpaca => {
+            let store = AlpacaCredentialsStore::shared();
+            Some(KeyStamp {
+                configured: store.is_configured(),
+                revision: store.revision(),
+            })
+        }
+        DataSource::Oanda => {
+            let store = OandaCredentialsStore::shared();
+            Some(KeyStamp {
+                configured: store.is_configured(),
+                revision: store.revision(),
+            })
+        }
+        DataSource::CoinMarketCap => {
+            let store = CoinMarketCapKeyStore::shared();
+            Some(KeyStamp {
+                configured: store.is_configured(),
+                revision: store.revision(),
+            })
+        }
+        _ => None,
+    }
 }
 
 /// Whether Alpaca credentials are saved, for anything that only needs to know (a chart picker,
@@ -862,5 +893,91 @@ mod tests {
         cmc.remove().unwrap();
         assert_eq!(cmc_api_key_with(&cmc, &|_| None), None);
         assert_eq!(cmc_api_key_with(&cmc, &|_| Some("  ".to_owned())), None);
+    }
+
+    #[test]
+    fn a_credentials_store_counts_every_save_and_removal() {
+        let (alpaca, _, _) = alpaca();
+        assert_eq!(alpaca.revision(), 0);
+        alpaca.save(&credentials("PK", "S")).unwrap();
+        assert_eq!(alpaca.revision(), 1, "saved");
+        alpaca.save(&credentials("PK2", "S2")).unwrap();
+        assert_eq!(alpaca.revision(), 2, "replaced");
+        alpaca.save(&credentials("PK", "")).unwrap();
+        assert_eq!(
+            alpaca.revision(),
+            3,
+            "incomplete credentials remove the item"
+        );
+        alpaca.save(&AlpacaCredentials::default()).unwrap();
+        assert_eq!(alpaca.revision(), 4, "nothing to remove is still a save");
+        // Looking at it changes nothing.
+        let _ = (alpaca.is_configured(), alpaca.credentials());
+        assert_eq!(alpaca.revision(), 4);
+
+        let (oanda, _) = oanda();
+        oanda.save(&oanda_credentials("001-001", "tok")).unwrap();
+        oanda.save(&oanda_credentials("", "")).unwrap();
+        assert_eq!(oanda.revision(), 2);
+    }
+
+    #[test]
+    fn the_coinmarketcap_store_counts_every_save_and_removal() {
+        let store = CoinMarketCapKeyStore::with_backend(Box::new(MemoryBackend::default()));
+        assert_eq!(store.revision(), 0);
+        store.save("abc").unwrap();
+        assert_eq!(store.revision(), 1, "saved");
+        store.save("def").unwrap();
+        assert_eq!(store.revision(), 2, "replaced");
+        store.save("   ").unwrap();
+        assert_eq!(store.revision(), 3, "an empty key removes it");
+        store.remove().unwrap();
+        assert_eq!(store.revision(), 4, "removed");
+        let _ = (store.is_configured(), store.api_key());
+        assert_eq!(store.revision(), 4, "looking changes nothing");
+    }
+
+    #[test]
+    fn a_failed_save_is_not_counted() {
+        struct Refusing;
+        impl KeyBackend for Refusing {
+            fn read(&self, _: Scope, _: &str) -> Option<String> {
+                None
+            }
+            fn exists(&self, _: Scope, _: &str) -> bool {
+                false
+            }
+            fn write(&self, _: Scope, _: &str, _: &str) -> Result<(), SecretStoreError> {
+                Err(SecretStoreError("locked".into()))
+            }
+            fn delete(&self, _: Scope, _: &str) -> Result<(), SecretStoreError> {
+                Err(SecretStoreError("locked".into()))
+            }
+        }
+        let store = CoinMarketCapKeyStore::with_backend(Box::new(Refusing));
+        assert!(store.save("abc").is_err());
+        assert!(store.remove().is_err());
+        assert_eq!(store.revision(), 0);
+        let alpaca = AlpacaCredentialsStore::with_backend(Box::new(Refusing));
+        assert!(alpaca.save(&credentials("PK", "S")).is_err());
+        assert_eq!(alpaca.revision(), 0);
+    }
+
+    #[test]
+    fn only_the_providers_that_need_a_key_have_one_to_wait_for() {
+        for source in [
+            DataSource::Alpaca,
+            DataSource::Oanda,
+            DataSource::CoinMarketCap,
+        ] {
+            assert!(key_stamp(source).is_some(), "{source:?}");
+        }
+        for source in DataSource::ALL {
+            let needs = matches!(
+                source,
+                DataSource::Alpaca | DataSource::Oanda | DataSource::CoinMarketCap
+            );
+            assert_eq!(key_stamp(source).is_some(), needs, "{source:?}");
+        }
     }
 }

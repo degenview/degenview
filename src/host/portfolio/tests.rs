@@ -1,8 +1,11 @@
 use super::*;
 use crate::model::DataSource;
+use crate::model::portfolio::gaps::KeyState;
 use crate::model::portfolio::gaps::{HistoryGap, RETRY_FIRST_MS, unpriced_assets};
+use crate::model::portfolio::history::rebuild_start_fresh;
 use crate::model::portfolio::{PortfolioAsset, PortfolioSource, PortfolioTransactionType};
 use crate::store::Store;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -486,12 +489,12 @@ fn an_asset_a_rebuild_could_not_price_is_tried_again_after_a_restart_until_it_is
         [("binance:BTCUSDT", HistoryGap::Unreachable)]
     );
     assert_eq!(
-        rebuild_start(portfolio, restarted.snapshot(), now + 1_000, 0),
+        rebuild_start_fresh(portfolio, restarted.snapshot(), now + 1_000, 0),
         None,
         "not before it is due"
     );
     assert_eq!(
-        rebuild_start(portfolio, restarted.snapshot(), now + RETRY_FIRST_MS, 0),
+        rebuild_start_fresh(portfolio, restarted.snapshot(), now + RETRY_FIRST_MS, 0),
         Some(day(10))
     );
 
@@ -509,7 +512,7 @@ fn an_asset_a_rebuild_could_not_price_is_tried_again_after_a_restart_until_it_is
     let restarted = PortfolioHost::load(store);
     assert!(restarted.snapshot().unpriced_history.is_empty());
     assert_eq!(
-        rebuild_start(portfolio, restarted.snapshot(), later + DAY_MS / 4, 0),
+        rebuild_start_fresh(portfolio, restarted.snapshot(), later + DAY_MS / 4, 0),
         None
     );
     assert!(
@@ -566,16 +569,19 @@ fn a_rebuild_that_priced_nothing_keeps_the_history_and_is_not_asked_for_before_t
     );
     // Day 20 is missing and unpriced, which the mark says was tried: not asked again each frame.
     for later in [now, now + 60_000, now + RETRY_FIRST_MS - 1] {
-        assert_eq!(rebuild_start(portfolio, host.snapshot(), later, 0), None);
+        assert_eq!(
+            rebuild_start_fresh(portfolio, host.snapshot(), later, 0),
+            None
+        );
     }
     assert_eq!(
-        rebuild_start(portfolio, host.snapshot(), now + RETRY_FIRST_MS, 0),
+        rebuild_start_fresh(portfolio, host.snapshot(), now + RETRY_FIRST_MS, 0),
         Some(day(20))
     );
 }
 
 #[test]
-fn a_failure_asking_cannot_mend_waits_for_the_ledger_not_for_the_clock() {
+fn a_failure_asking_cannot_mend_waits_for_the_ledger_and_the_next_day_not_for_the_clock() {
     use crate::model::portfolio::history::DAY_MS;
     let mut host = PortfolioHost::load(store());
     let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
@@ -592,14 +598,14 @@ fn a_failure_asking_cannot_mend_waits_for_the_ledger_not_for_the_clock() {
         now,
     );
     assert_eq!(
-        rebuild_start(portfolio, host.snapshot(), now + 365 * DAY_MS, 0),
+        rebuild_start_fresh(portfolio, host.snapshot(), now + DAY_MS - 1, 0),
         None
     );
     let mut more = transaction(2, portfolio, 1.0);
     more.timestamp = 12 * DAY_MS;
     host.add_transaction(more).unwrap();
     assert!(
-        rebuild_start(portfolio, host.snapshot(), now + 1, 0).is_some(),
+        rebuild_start_fresh(portfolio, host.snapshot(), now + 1, 0).is_some(),
         "a change to the ledger asks again"
     );
 }
@@ -625,8 +631,11 @@ fn an_edit_to_one_portfolio_does_not_ask_again_about_anothers_unpriced_stretch()
     let mut edit = transaction(3, second, 2.0);
     edit.timestamp = 12 * DAY_MS;
     host.add_transaction(edit).unwrap();
-    assert_eq!(rebuild_start(first, host.snapshot(), now + 1, 0), None);
-    assert!(rebuild_start(second, host.snapshot(), now + 1, 0).is_some());
+    assert_eq!(
+        rebuild_start_fresh(first, host.snapshot(), now + 1, 0),
+        None
+    );
+    assert!(rebuild_start_fresh(second, host.snapshot(), now + 1, 0).is_some());
 }
 
 #[test]
@@ -647,7 +656,7 @@ fn an_unlisted_market_that_a_later_day_priced_is_asked_for_once_more() {
         day(20),
     );
     assert_eq!(
-        rebuild_start(portfolio, host.snapshot(), day(21), 0),
+        rebuild_start_fresh(portfolio, host.snapshot(), day(21), 0),
         Some(day(21)),
         "only the new day, however late: nothing of the old stretch is due"
     );
@@ -660,10 +669,56 @@ fn an_unlisted_market_that_a_later_day_priced_is_asked_for_once_more() {
     rebuilt.priced = ["binance:BTCUSDT".to_owned()].into();
     host.accept_rebuilt(next, day(21));
     assert_eq!(
-        rebuild_start(portfolio, host.snapshot(), day(21) + 1_000, 0),
+        rebuild_start_fresh(portfolio, host.snapshot(), day(21) + 1_000, 0),
         Some(day(10)),
         "the old verdict is asked again, from where it began"
     );
+}
+
+thread_local! {
+    /// How the keys stand for the test on this thread, by provider.
+    static ALPACA_KEY: Cell<KeyState> = const { Cell::new(KeyState { configured: false, revision: Some(0) }) };
+    static OANDA_KEY: Cell<KeyState> = const { Cell::new(KeyState { configured: false, revision: Some(0) }) };
+}
+
+fn set_keys(source: DataSource, configured: bool, revision: u64) {
+    let state = KeyState {
+        configured,
+        revision: Some(revision),
+    };
+    match source {
+        DataSource::Alpaca => ALPACA_KEY.set(state),
+        _ => OANDA_KEY.set(state),
+    }
+}
+
+fn keys(source: DataSource) -> Option<KeyState> {
+    match source {
+        DataSource::Alpaca => Some(ALPACA_KEY.get()),
+        DataSource::Oanda => Some(OANDA_KEY.get()),
+        _ => None,
+    }
+}
+
+/// A portfolio bought on day 10 whose rebuild at day 20 could not price an asset for want of
+/// Alpaca's key, which is as `keys` finds it now.
+fn waiting_for_alpaca(host: &mut PortfolioHost, gap: HistoryGap) -> (u64, u64, i64) {
+    use crate::model::portfolio::history::DAY_MS;
+    let (portfolio, basis) = bought_on_day_10(host, "Main", 1);
+    let now = 20 * DAY_MS;
+    let mut result = with_gaps(
+        portfolio,
+        10 * DAY_MS,
+        now,
+        None,
+        &[("alpaca:AAPL", gap)],
+        basis,
+    );
+    if let Some(rebuilt) = result.history.as_mut() {
+        rebuilt.keys = HashMap::from([(DataSource::Alpaca, keys(DataSource::Alpaca).unwrap())]);
+    }
+    host.accept_rebuilt(result, now);
+    (portfolio, basis, now)
 }
 
 #[test]
@@ -671,54 +726,145 @@ fn a_saved_key_ends_the_wait_of_what_needs_one_and_only_then() {
     use crate::model::portfolio::history::DAY_MS;
     let store = store();
     let mut host = PortfolioHost::load(store.clone());
-    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
-    let now = 20 * DAY_MS;
-    host.accept_rebuilt(
-        with_gaps(
-            portfolio,
-            10 * DAY_MS,
-            now,
-            None,
-            &[("binance:BTCUSDT", HistoryGap::NoKey)],
-            basis,
-        ),
-        now,
-    );
+    set_keys(DataSource::Alpaca, false, 0);
+    let (portfolio, _, now) = waiting_for_alpaca(&mut host, HistoryGap::NoKey);
     let far = now + 365 * DAY_MS;
-    assert_eq!(
-        rebuild_start(portfolio, host.snapshot(), far, 0),
-        None,
-        "no timer asks again"
-    );
+    let waiting =
+        |host: &PortfolioHost, at: i64| rebuild_start_fresh(portfolio, host.snapshot(), at, 0);
 
-    // The first look after the start counts: a key may have arrived while the app was closed.
-    host.follow_keys(0, far);
+    // The same keys, however often it is looked at, and the app starting again, change nothing.
+    host.follow_keys(far, keys);
+    host.follow_keys(far + 1_000, keys);
     assert_eq!(
-        rebuild_start(portfolio, host.snapshot(), far, 0),
-        Some(10 * DAY_MS)
+        waiting(&host, far),
+        Some(10 * DAY_MS),
+        "a new day asks again, but the keys did not wake the mark"
     );
-    // Asked and still without one: waiting for the next change, and nothing else wakes it.
-    host.accept_rebuilt(
-        with_gaps(
-            portfolio,
-            10 * DAY_MS,
-            far,
-            None,
-            &[("binance:BTCUSDT", HistoryGap::NoKey)],
-            basis,
-        ),
-        far,
-    );
-    host.follow_keys(0, far + 1);
+    assert_eq!(host.snapshot().unpriced_history[&portfolio].retry_at, None);
+    let mut restarted = PortfolioHost::load(store.clone());
+    restarted.follow_keys(far, keys);
     assert_eq!(
-        rebuild_start(portfolio, host.snapshot(), far + DAY_MS, 0),
+        restarted.snapshot().unpriced_history[&portfolio].retry_at,
         None
     );
-    // A key saved ends the wait, and it is saved, so a restart still knows.
-    host.follow_keys(1, far + 2);
-    assert!(rebuild_start(portfolio, host.snapshot(), far + 2, 0).is_some());
+
+    // Another provider's key, saved or removed, is not this one's.
+    set_keys(DataSource::Oanda, true, 1);
+    host.follow_keys(far + 2_000, keys);
+    assert_eq!(host.snapshot().unpriced_history[&portfolio].retry_at, None);
+
+    // The key it waits for, saved: due at once, and saved so that a restart still knows.
+    set_keys(DataSource::Alpaca, true, 1);
+    host.follow_keys(far + 3_000, keys);
+    assert_eq!(
+        host.snapshot().unpriced_history[&portfolio].retry_at,
+        Some(far + 3_000)
+    );
+    assert_eq!(waiting(&host, far + 3_000), Some(10 * DAY_MS));
     let restarted = PortfolioHost::load(store);
-    assert!(rebuild_start(portfolio, restarted.snapshot(), far + 2, 0).is_some());
+    assert_eq!(
+        restarted.snapshot().unpriced_history[&portfolio].retry_at,
+        Some(far + 3_000)
+    );
+}
+
+#[test]
+fn a_key_that_was_refused_and_is_saved_again_wakes_what_waited_for_it() {
+    let mut host = PortfolioHost::load(store());
+    set_keys(DataSource::Alpaca, true, 4);
+    let (portfolio, _, now) = waiting_for_alpaca(&mut host, HistoryGap::Denied);
+    host.follow_keys(now + 1, keys);
+    assert_eq!(host.snapshot().unpriced_history[&portfolio].retry_at, None);
+    // Replaced by another: still saved, but saved again.
+    set_keys(DataSource::Alpaca, true, 5);
+    host.follow_keys(now + 2, keys);
+    assert_eq!(
+        host.snapshot().unpriced_history[&portfolio].retry_at,
+        Some(now + 2)
+    );
+}
+
+#[test]
+fn a_wake_up_that_could_not_be_saved_is_not_lost_and_is_tried_again_after_a_pause() {
+    let store = store();
+    let mut host = PortfolioHost::load(store.clone());
+    set_keys(DataSource::Alpaca, false, 0);
+    let (portfolio, _, now) = waiting_for_alpaca(&mut host, HistoryGap::NoKey);
+    let before = host.snapshot().clone();
+    let rename = |from: &str, to: &str| {
+        store
+            .lock()
+            .unwrap()
+            .raw_connection()
+            .execute_batch(&format!("ALTER TABLE {from} RENAME TO {to}"))
+            .unwrap();
+    };
+
+    set_keys(DataSource::Alpaca, true, 1);
+    rename("setting", "setting_away");
+    host.follow_keys(now + 1_000, keys);
+    assert!(matches!(
+        host.last_error(),
+        Some(PortfolioHostError::Persistence(_))
+    ));
+    assert_eq!(
+        host.snapshot(),
+        &before,
+        "nothing was stored, so nothing changed"
+    );
+
+    // Not tried again at once, and not forgotten: the key is still found new after the pause.
+    host.follow_keys(now + 2_000, keys);
+    assert_eq!(host.snapshot(), &before);
+    rename("setting_away", "setting");
+    host.follow_keys(now + 1_000 + SAVE_RETRY_MS, keys);
+    assert_eq!(
+        host.snapshot().unpriced_history[&portfolio].retry_at,
+        Some(now + 1_000 + SAVE_RETRY_MS)
+    );
+}
+
+struct FlatFx;
+
+impl PortfolioFxRates for FlatFx {
+    fn conversion(
+        &self,
+        _: PortfolioCurrency,
+        _: PortfolioCurrency,
+        _: Option<i64>,
+    ) -> Result<crate::service::fx::Conversion, String> {
+        Err("no rates".to_owned())
+    }
+
+    fn conversions(
+        &self,
+        _: PortfolioCurrency,
+        _: PortfolioCurrency,
+        _: &[i64],
+    ) -> HashMap<i64, Result<crate::service::fx::Conversion, String>> {
+        HashMap::new()
+    }
+}
+
+#[test]
+fn the_frame_reads_the_keys_it_is_given_and_nothing_else_wakes_a_mark() {
+    let mut host = PortfolioHost::load(store());
+    set_keys(DataSource::Alpaca, false, 0);
+    let (portfolio, _, now) = waiting_for_alpaca(&mut host, HistoryGap::NoKey);
+    let fx: Arc<dyn PortfolioFxRates> = Arc::new(FlatFx);
+    let ctx = egui::Context::default();
+    // No portfolio is in view, so no rebuild is started: only the keys are followed.
+    let nothing = HashSet::new();
+    for frame in 1..4 {
+        host.drive_history_with(&ctx, &nothing, now + frame, &fx, keys);
+    }
+    assert_eq!(host.snapshot().unpriced_history[&portfolio].retry_at, None);
+    set_keys(DataSource::Alpaca, true, 1);
+    host.drive_history_with(&ctx, &nothing, now + 10, &fx, keys);
+    assert_eq!(
+        host.snapshot().unpriced_history[&portfolio].retry_at,
+        Some(now + 10)
+    );
 }
 
 #[test]

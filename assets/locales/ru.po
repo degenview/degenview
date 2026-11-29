@@ -22761,11 +22761,11 @@ msgstr[0] "Цены для {assets} удалось загрузить тольк
 msgstr[1] "Цены для {assets} удалось загрузить только с {date}, поэтому в этой истории не учтены более ранние дни владения. DegenView повторит попытку позже."
 msgstr[2] "Цены для {assets} удалось загрузить только с {date}, поэтому в этой истории не учтены более ранние дни владения. DegenView повторит попытку позже."
 
-msgid "{venue} has no daily prices for {assets}, so this history leaves out the days you held it."
-msgid_plural "{venue} has no daily prices for {assets}, so this history leaves out the days you held them."
-msgstr[0] "На {venue} нет дневных цен для {assets}, поэтому в этой истории не учтены дни владения."
-msgstr[1] "На {venue} нет дневных цен для {assets}, поэтому в этой истории не учтены дни владения."
-msgstr[2] "На {venue} нет дневных цен для {assets}, поэтому в этой истории не учтены дни владения."
+msgid "{venue} has no daily prices for {assets}, so the days you held it are valued without it."
+msgid_plural "{venue} has no daily prices for {assets}, so the days you held them are valued without them."
+msgstr[0] "На {venue} нет дневных цен для {assets}, поэтому дни владения оцениваются без {assets}."
+msgstr[1] "На {venue} нет дневных цен для {assets}, поэтому дни владения оцениваются без {assets}."
+msgstr[2] "На {venue} нет дневных цен для {assets}, поэтому дни владения оцениваются без {assets}."
 
 msgid "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held it before then."
 msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held them before then."

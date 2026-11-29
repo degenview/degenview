@@ -2,14 +2,17 @@
 //!
 //! A rebuild that could not price an asset stores the stretch without it and keeps an
 //! [`UnpricedHistory`] mark, so the gap is shown, and filled in once the prices come, after a
-//! restart too. The mark says why each asset is missing ([`HistoryGap`]) and which transactions
-//! the stretch was built from, so `history::rebuild_start` does not ask for it again before there
-//! is a reason to: a pause that passed, a key that was saved, or a change to the ledger.
+//! restart too. The mark says why each asset is missing ([`HistoryGap`]), which transactions the
+//! stretch was built from and what it waits for, so `history::rebuild_start` does not ask for it
+//! again before there is a reason to: a pause that passed, a key that was saved, a change to the
+//! ledger or a new day.
 
-use super::history::RebuiltHistory;
+use super::history::{RebuiltHistory, ZoneOffset, start_of_day};
 use super::{PortfolioAsset, PortfolioHolding, PortfolioLedgerSnapshot};
+use crate::model::DataSource;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// The first wait before a gap is asked for again.
 pub const RETRY_FIRST_MS: i64 = 10 * 60_000;
@@ -72,13 +75,46 @@ impl HistoryGap {
     }
 }
 
+/// Whether the key a source needs is saved, and, within one run of the app, how many times it was
+/// saved or removed. A gap that waits for a key is woken by a key that is not as it was when the
+/// stretch was built, not by the app starting or by the key of another source.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct KeyState {
+    pub configured: bool,
+    /// The count of saves and removals of the run that read it. It means nothing in another run, so
+    /// a mark read back after a restart has none, and only `configured` can tell.
+    #[serde(skip)]
+    pub revision: Option<u64>,
+}
+
+impl KeyState {
+    /// Whether `now` is a key saved, removed or, in the run that read `self`, saved again.
+    pub fn differs_from(self, now: Self) -> bool {
+        self.configured != now.configured
+            || self
+                .revision
+                .zip(now.revision)
+                .is_some_and(|(then, now)| then != now)
+    }
+}
+
+/// Whether an asset's "not listed" verdict is to be asked about again, or was.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Doubt {
+    /// A later stretch priced the asset: the earlier one is asked for again.
+    Pending,
+    /// It was asked for again, once, and the answer stands.
+    Spent,
+}
+
 /// A stretch of stored history that leaves out assets (see [`HistoryGap`]). The stretch is rebuilt
 /// again from `from` when `retry_at` comes, until a rebuild prices every asset; see
 /// `history::rebuild_start`.
 ///
-/// A mark an older version wrote has no `basis` and no `through`, so it never says its stretch was
-/// tried, and a gap of an asset that begins late has no day to name: it is dropped when read, and
-/// the next rebuild of the stretch writes it again.
+/// A mark an older version wrote has no `basis`, `through`, `keys` or `doubts`, so it never says
+/// its stretch was tried or what it waits for, and a gap of an asset that begins late has no day to
+/// name: it is dropped when read, and the next rebuild of the stretch writes it again.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(from = "StoredMark")]
 pub struct UnpricedHistory {
@@ -99,6 +135,11 @@ pub struct UnpricedHistory {
     pub basis: u64,
     /// When the stretch was last built: it reached this moment, no later.
     pub through: i64,
+    /// The keys the gaps that wait for one (`NoKey`, `Denied`) wait for, by source, as they were
+    /// when the stretch was built.
+    pub keys: HashMap<DataSource, KeyState>,
+    /// The assets of a `NotListed` gap whose verdict is doubted or was, by key.
+    pub doubts: BTreeMap<String, Doubt>,
 }
 
 /// [`UnpricedHistory`] as stored, every field after the first optional.
@@ -117,6 +158,10 @@ struct StoredMark {
     basis: u64,
     #[serde(default)]
     through: i64,
+    #[serde(default)]
+    keys: HashMap<DataSource, KeyState>,
+    #[serde(default)]
+    doubts: BTreeMap<String, Doubt>,
 }
 
 impl From<StoredMark> for UnpricedHistory {
@@ -131,6 +176,8 @@ impl From<StoredMark> for UnpricedHistory {
             attempts: stored.attempts,
             basis: stored.basis,
             through: stored.through,
+            keys: stored.keys,
+            doubts: stored.doubts,
         }
     }
 }
@@ -155,7 +202,7 @@ impl UnpricedHistory {
     /// deleted one leaves nothing to price. Each rebuild that leaves a gap that waits for the
     /// clock waits longer than the one before. A later stretch that priced an asset an earlier one
     /// found unlisted is evidence the verdict was wrong, so the earlier stretch is asked for once
-    /// more.
+    /// more; the answer to that stands, and the doubt is not raised again for the asset.
     pub fn settle(
         previous: Option<&Self>,
         rebuilt: &RebuiltHistory,
@@ -174,11 +221,32 @@ impl UnpricedHistory {
                     .collect()
             })
             .unwrap_or_default();
-        let doubted = gaps
+        // Asked again by this very rebuild, or kept for the one that will: a doubt is spent once
+        // its stretch has been asked for.
+        let mut doubts: BTreeMap<String, Doubt> = match (earlier, previous) {
+            (Some(earlier), _) => earlier.doubts.clone(),
+            (None, Some(previous)) => previous
+                .doubts
+                .keys()
+                .map(|key| (key.clone(), Doubt::Spent))
+                .collect(),
+            (None, None) => BTreeMap::new(),
+        };
+        let doubted: Vec<String> = gaps
             .iter()
-            .any(|(key, gap)| *gap == HistoryGap::NotListed && rebuilt.priced.contains(key));
+            .filter(|(key, gap)| {
+                **gap == HistoryGap::NotListed
+                    && rebuilt.priced.contains(*key)
+                    && !doubts.contains_key(*key)
+            })
+            .map(|(key, _)| key.clone())
+            .collect();
+        doubts.extend(doubted.iter().map(|key| (key.clone(), Doubt::Pending)));
         let mut priced_from: BTreeMap<String, i64> = earlier
             .map(|earlier| earlier.priced_from.clone())
+            .unwrap_or_default();
+        let mut keys: HashMap<DataSource, KeyState> = earlier
+            .map(|earlier| earlier.keys.clone())
             .unwrap_or_default();
         gaps.extend(rebuilt.gaps.iter().map(|(key, gap)| (key.clone(), *gap)));
         priced_from.extend(
@@ -188,6 +256,14 @@ impl UnpricedHistory {
                 .map(|(key, day)| (key.clone(), *day)),
         );
         priced_from.retain(|key, _| gaps.get(key).is_some_and(|gap| gap.begins_late()));
+        doubts.retain(|key, _| gaps.get(key) == Some(&HistoryGap::NotListed));
+        keys.extend(rebuilt.keys.iter().map(|(source, state)| (*source, *state)));
+        if !gaps
+            .values()
+            .any(|gap| gap.retry() == Retry::WhenKeysChange)
+        {
+            keys.clear();
+        }
         if gaps.is_empty() {
             return None;
         }
@@ -199,7 +275,7 @@ impl UnpricedHistory {
         } else {
             (0, None)
         };
-        let retry_at = if doubted {
+        let retry_at = if doubts.values().any(|doubt| *doubt == Doubt::Pending) {
             Some(retry_at.map_or(now_ms, |at| at.min(now_ms)))
         } else {
             retry_at
@@ -212,6 +288,8 @@ impl UnpricedHistory {
             attempts,
             basis,
             through: rebuilt.through,
+            keys,
+            doubts,
         })
     }
 
@@ -221,25 +299,66 @@ impl UnpricedHistory {
     }
 
     /// Whether a rebuild from `start` was already made from the transactions `basis` identifies,
-    /// and nothing since gives a reason to make it again: it reached `start`, and the mark is not
-    /// due. What it could not price is waiting, not missing.
-    pub fn has_tried(&self, start: i64, basis: u64, now_ms: i64) -> bool {
-        !self.is_due(now_ms) && self.basis == basis && (self.from..=self.through).contains(&start)
+    /// and nothing since gives a reason to make it again: it reached today and covers `start`, and
+    /// the mark is not due. What it could not price is waiting, not missing; a day after it is
+    /// new, and may be one the market can be priced on, so the next day asks again.
+    pub fn has_tried(
+        &self,
+        start: i64,
+        basis: u64,
+        now_ms: i64,
+        zone: impl ZoneOffset + Copy,
+    ) -> bool {
+        !self.is_due(now_ms)
+            && self.basis == basis
+            && self.from <= start
+            && start_of_day(self.through, zone) >= start_of_day(now_ms, zone)
     }
 
-    /// Makes the gaps only a saved key can mend due now: the person saved or removed one.
-    /// Whether anything changed.
-    pub fn retry_for_keys(&mut self, now_ms: i64) -> bool {
-        let waiting = self
-            .gaps
-            .values()
-            .any(|gap| gap.retry() == Retry::WhenKeysChange);
-        let due = Some(self.retry_at.map_or(now_ms, |at| at.min(now_ms)));
-        let changed = waiting && self.retry_at != due;
-        if changed {
-            self.retry_at = due;
+    /// The assets a rebuild of this very stretch (from `from`, for the transactions `basis`
+    /// identifies) need not ask about: the venue does not list them, and it was just asked, for
+    /// the same days. Not those whose verdict is doubted: asking again is the point.
+    pub fn standing_unlisted(&self, from: i64, basis: u64) -> BTreeSet<String> {
+        if self.from != from || self.basis != basis {
+            return BTreeSet::new();
         }
-        changed
+        self.gaps
+            .iter()
+            .filter(|(key, gap)| {
+                **gap == HistoryGap::NotListed && self.doubts.get(*key) != Some(&Doubt::Pending)
+            })
+            .map(|(key, _)| key.clone())
+            .collect()
+    }
+
+    /// Whether a key a gap waits for was saved, removed or replaced since the stretch was built,
+    /// as `state` finds the keys now, and the mark is not already due.
+    pub fn wakes_for_keys(
+        &self,
+        now_ms: i64,
+        state: &dyn Fn(DataSource) -> Option<KeyState>,
+    ) -> bool {
+        !self.is_due(now_ms)
+            && self
+                .gaps
+                .values()
+                .any(|gap| gap.retry() == Retry::WhenKeysChange)
+            && self.keys.iter().any(|(source, recorded)| {
+                state(*source).is_some_and(|now| recorded.differs_from(now))
+            })
+    }
+
+    /// Makes the stretch due now if [`Self::wakes_for_keys`]. Whether anything changed.
+    pub fn retry_for_keys(
+        &mut self,
+        now_ms: i64,
+        state: &dyn Fn(DataSource) -> Option<KeyState>,
+    ) -> bool {
+        let wakes = self.wakes_for_keys(now_ms, state);
+        if wakes {
+            self.retry_at = Some(now_ms);
+        }
+        wakes
     }
 }
 
@@ -256,8 +375,8 @@ pub struct UnpricedAsset {
 
 /// The assets of `portfolio_ids` whose stored history leaves them out somewhere, by reason and then
 /// ticker, given what those portfolios hold now (`open`). An asset that two portfolios leave out
-/// for different reasons is listed once, by the reason that comes first; one that begins late for
-/// both is dated by the later day.
+/// for different reasons is listed once, by the reason that comes first, and dated by that
+/// portfolio's day; one that begins late for both is dated by the later day.
 pub fn unpriced_assets(
     snapshot: &PortfolioLedgerSnapshot,
     portfolio_ids: &HashSet<u64>,
@@ -272,11 +391,10 @@ pub fn unpriced_assets(
         for (key, gap) in &unpriced.gaps {
             let since = unpriced.priced_from.get(key).copied();
             gaps.entry(key.as_str())
-                .and_modify(|(known, known_since)| {
-                    if *gap < *known {
-                        *known = *gap;
-                    }
-                    *known_since = (*known_since).max(since);
+                .and_modify(|(known, known_since)| match gap.cmp(known) {
+                    Ordering::Less => (*known, *known_since) = (*gap, since),
+                    Ordering::Equal => *known_since = (*known_since).max(since),
+                    Ordering::Greater => {}
                 })
                 .or_insert((*gap, since));
         }
@@ -431,42 +549,121 @@ mod tests {
         assert_eq!(again, kept);
     }
 
+    /// The keys as they stand now: Alpaca's is saved or not, and counted `revision` saves.
+    fn keys_now(alpaca: bool, revision: u64) -> impl Fn(DataSource) -> Option<KeyState> {
+        move |source| {
+            (source == DataSource::Alpaca).then_some(KeyState {
+                configured: alpaca,
+                revision: Some(revision),
+            })
+        }
+    }
+
+    fn key_state(configured: bool, revision: Option<u64>) -> KeyState {
+        KeyState {
+            configured,
+            revision,
+        }
+    }
+
+    /// A mark whose gap waits for Alpaca's key, which was `configured` when it was built, in a run
+    /// that had counted `revision` saves.
+    fn waiting_for_alpaca(configured: bool, revision: Option<u64>) -> UnpricedHistory {
+        UnpricedHistory {
+            gaps: gaps(&[("aapl", if configured { Denied } else { NoKey })]),
+            keys: HashMap::from([(DataSource::Alpaca, key_state(configured, revision))]),
+            ..Default::default()
+        }
+    }
+
     #[test]
     fn a_key_or_a_plan_is_waited_for_not_asked_about_on_a_timer() {
-        let mut mark = settle(
-            None,
-            &stretch(100, 150, &[("aapl", NoKey), ("msft", Denied)]),
-            &["aapl", "msft"],
-            1_000,
-        )
-        .unwrap();
+        let mut rebuilt = stretch(100, 150, &[("aapl", NoKey), ("msft", Denied)]);
+        rebuilt.keys = HashMap::from([(DataSource::Alpaca, key_state(false, Some(0)))]);
+        let mut mark = settle(None, &rebuilt, &["aapl", "msft"], 1_000).unwrap();
         assert_eq!((mark.retry_at, mark.attempts), (None, 0));
         assert!(!mark.is_due(i64::MAX));
+        // Nothing changed about the key, however often it is looked at: nothing is due.
+        assert!(!mark.retry_for_keys(5_000, &keys_now(false, 0)));
+        assert!(!mark.is_due(5_000));
         // A key saved makes it due at once, once.
-        assert!(mark.retry_for_keys(5_000));
+        assert!(mark.retry_for_keys(5_000, &keys_now(true, 1)));
         assert!(mark.is_due(5_000));
-        assert!(!mark.retry_for_keys(6_000), "already due");
+        assert!(
+            !mark.retry_for_keys(6_000, &keys_now(true, 2)),
+            "already due"
+        );
         // Asked and still without: waiting again.
-        let again = settle(
-            Some(&mark),
-            &stretch(100, 160, &[("aapl", NoKey)]),
-            &["aapl"],
-            6_000,
-        )
-        .unwrap();
+        let mut again = stretch(100, 160, &[("aapl", NoKey)]);
+        again.keys = HashMap::from([(DataSource::Alpaca, key_state(false, Some(2)))]);
+        let again = settle(Some(&mark), &again, &["aapl"], 6_000).unwrap();
         assert_eq!(again.retry_at, None);
     }
 
     #[test]
+    fn a_key_is_found_changed_by_being_saved_removed_or_saved_again() {
+        let then = key_state(true, Some(3));
+        assert!(!then.differs_from(key_state(true, Some(3))));
+        assert!(then.differs_from(key_state(false, Some(4))), "removed");
+        assert!(then.differs_from(key_state(true, Some(4))), "replaced");
+        assert!(key_state(false, Some(0)).differs_from(key_state(true, Some(1))));
+        // A mark read back after a restart has no count to compare: only whether it is saved.
+        let restarted = key_state(true, None);
+        assert!(!restarted.differs_from(key_state(true, Some(0))));
+        assert!(restarted.differs_from(key_state(false, Some(0))));
+    }
+
+    #[test]
+    fn the_app_starting_or_the_key_of_another_provider_does_not_wake_a_mark() {
+        let denied = waiting_for_alpaca(true, None);
+        assert!(!denied.wakes_for_keys(9, &keys_now(true, 0)), "a launch");
+        let other = |source| (source == DataSource::Oanda).then(|| key_state(true, Some(5)));
+        assert!(!denied.wakes_for_keys(9, &other), "another provider's key");
+        assert!(!denied.wakes_for_keys(9, &|_| None), "a source with no key");
+        assert!(
+            denied.wakes_for_keys(9, &keys_now(false, 0)),
+            "removed since"
+        );
+        // Not waiting for a key at all: a key changes nothing.
+        let mut unlisted = waiting_for_alpaca(false, Some(0));
+        unlisted.gaps = gaps(&[("old", NotListed)]);
+        assert!(!unlisted.wakes_for_keys(9, &keys_now(true, 1)));
+    }
+
+    #[test]
     fn a_saved_key_brings_forward_a_wait_for_the_clock_and_leaves_other_marks_alone() {
-        let mut waiting = mark(1, &[("a", NoKey), ("b", Unreachable)], Some(9_000), 1);
-        assert!(waiting.retry_for_keys(5_000));
+        let saved = keys_now(true, 1);
+        let mut waiting = waiting_for_alpaca(false, Some(0));
+        waiting.gaps.insert("b".to_owned(), Unreachable);
+        waiting.retry_at = Some(9_000);
+        assert!(waiting.retry_for_keys(5_000, &saved));
         assert_eq!(waiting.retry_at, Some(5_000));
         let mut only_clock = mark(1, &[("b", Unreachable)], Some(9_000), 1);
-        assert!(!only_clock.retry_for_keys(5_000));
+        assert!(!only_clock.retry_for_keys(5_000, &saved));
         assert_eq!(only_clock.retry_at, Some(9_000));
         let mut only_listing = mark(1, &[("c", NotListed)], None, 0);
-        assert!(!only_listing.retry_for_keys(5_000));
+        assert!(!only_listing.retry_for_keys(5_000, &saved));
+    }
+
+    #[test]
+    fn the_keys_a_mark_waits_for_are_those_of_the_gaps_that_wait_for_one() {
+        let mut rebuilt = stretch(100, 150, &[("aapl", NoKey)]);
+        rebuilt.keys = HashMap::from([(DataSource::Alpaca, key_state(false, Some(0)))]);
+        let first = settle(None, &rebuilt, &["aapl"], 0).unwrap();
+        // A later stretch with a gap of its own for another provider keeps both.
+        let mut later = stretch(200, 250, &[("eur", Denied)]);
+        later.keys = HashMap::from([(DataSource::Oanda, key_state(true, Some(0)))]);
+        let both = settle(Some(&first), &later, &["aapl", "eur"], 0).unwrap();
+        assert_eq!(both.keys.len(), 2);
+        // Priced, nothing waits for a key any more.
+        let healed = settle(
+            Some(&both),
+            &stretch(100, 300, &[("eur", Unreachable)]),
+            &["aapl", "eur"],
+            0,
+        )
+        .unwrap();
+        assert!(healed.keys.is_empty());
     }
 
     #[test]
@@ -565,6 +762,10 @@ mod tests {
         );
         assert_eq!(doubted.attempts, 2, "a doubt is not a failed attempt");
         assert_eq!(doubted.gaps, previous.gaps, "until it is asked, it stands");
+        assert_eq!(
+            doubted.doubts,
+            BTreeMap::from([("old".to_owned(), Doubt::Pending)])
+        );
         assert!(doubted.is_due(500));
         // A market that begins late says nothing about its older days by pricing the new ones.
         let late = mark(100, &[("new", StartsLate)], None, 0);
@@ -581,25 +782,111 @@ mod tests {
     }
 
     #[test]
+    fn a_doubt_that_was_asked_once_is_not_raised_again_for_the_same_market() {
+        let previous = mark(100, &[("old", NotListed)], None, 0);
+        let mut later = stretch(200, 250, &[]);
+        later.priced = ["old".to_owned()].into();
+        let doubted = settle(Some(&previous), &later, &["old"], 500).unwrap();
+        assert_eq!(doubted.retry_at, Some(500));
+        // Asked again from where it began, the venue still does not list it: the answer stands.
+        let spent = settle(
+            Some(&doubted),
+            &stretch(100, 600, &[("old", NotListed)]),
+            &["old"],
+            600,
+        )
+        .unwrap();
+        assert_eq!(
+            spent.doubts,
+            BTreeMap::from([("old".to_owned(), Doubt::Spent)])
+        );
+        assert_eq!(spent.retry_at, None, "waiting for nothing");
+        // However many later days price it, it is not asked about again.
+        let mut next_day = stretch(700, 750, &[]);
+        next_day.priced = ["old".to_owned()].into();
+        let after = settle(Some(&spent), &next_day, &["old"], 800).unwrap();
+        assert_eq!(after.retry_at, None);
+        assert_eq!(after.doubts, spent.doubts, "spent, still");
+        // A market that is listed after all is forgotten, and a doubt may be raised anew.
+        assert_eq!(
+            settle(Some(&spent), &stretch(100, 900, &[]), &["old"], 900),
+            None
+        );
+    }
+
+    #[test]
+    fn a_pending_doubt_stays_due_until_the_stretch_it_doubts_is_asked_for() {
+        let previous = mark(100, &[("old", NotListed)], None, 0);
+        let mut later = stretch(200, 250, &[]);
+        later.priced = ["old".to_owned()].into();
+        let doubted = settle(Some(&previous), &later, &["old"], 500).unwrap();
+        // The new day's own rebuild comes before the old stretch is asked for.
+        let day_after = settle(Some(&doubted), &stretch(300, 350, &[]), &["old"], 520).unwrap();
+        assert_eq!(day_after.retry_at, Some(520), "still due");
+        assert_eq!(day_after.doubts, doubted.doubts);
+    }
+
+    #[test]
+    fn a_rebuild_of_the_very_stretch_need_not_ask_again_about_an_unlisted_market() {
+        let mut previous = mark(
+            100,
+            &[
+                ("old", NotListed),
+                ("doubted", NotListed),
+                ("btc", Unreachable),
+            ],
+            Some(900),
+            1,
+        );
+        previous.basis = 7;
+        previous.doubts = BTreeMap::from([("doubted".to_owned(), Doubt::Pending)]);
+        let standing = |from, basis| previous.standing_unlisted(from, basis);
+        assert_eq!(standing(100, 7), BTreeSet::from(["old".to_owned()]));
+        assert!(standing(100, 8).is_empty(), "other transactions");
+        assert!(
+            standing(200, 7).is_empty(),
+            "a later stretch asks, so a listing is noticed"
+        );
+        assert!(standing(50, 7).is_empty(), "days it did not ask about");
+        previous.doubts.insert("doubted".to_owned(), Doubt::Spent);
+        assert_eq!(
+            previous.standing_unlisted(100, 7),
+            BTreeSet::from(["old".to_owned(), "doubted".to_owned()])
+        );
+    }
+
+    #[test]
     fn a_stretch_was_tried_for_the_transactions_it_was_built_from_until_the_mark_is_due() {
+        let through = 3 * crate::model::portfolio::history::DAY_MS + 5_000;
         let mark = UnpricedHistory {
             from: 100,
-            through: 300,
+            through,
             basis: 7,
-            retry_at: Some(1_000),
+            retry_at: Some(through + 1_000),
             gaps: gaps(&[("btc", Unreachable)]),
             ..Default::default()
         };
-        assert!(mark.has_tried(100, 7, 999) && mark.has_tried(300, 7, 999));
-        assert!(!mark.has_tried(99, 7, 999), "before the stretch");
-        assert!(!mark.has_tried(301, 7, 999), "a day it did not reach");
-        assert!(!mark.has_tried(150, 8, 999), "other transactions");
-        assert!(!mark.has_tried(150, 7, 1_000), "due");
+        let now = through + 999;
+        assert!(mark.has_tried(100, 7, now, 0) && mark.has_tried(through, 7, now, 0));
+        assert!(!mark.has_tried(99, 7, now, 0), "before the stretch");
+        assert!(!mark.has_tried(150, 8, now, 0), "other transactions");
+        assert!(!mark.has_tried(150, 7, through + 1_000, 0), "due");
         let waiting_for_a_change = UnpricedHistory {
             retry_at: None,
-            ..mark
+            ..mark.clone()
         };
-        assert!(waiting_for_a_change.has_tried(150, 7, i64::MAX));
+        assert!(waiting_for_a_change.has_tried(150, 7, now, 0));
+        // Not on the day after: the stretch did not reach it, and the market may be priced on it.
+        let next_day = through + crate::model::portfolio::history::DAY_MS;
+        assert!(!waiting_for_a_change.has_tried(150, 7, next_day, 0));
+        // The day is the person's own: 21:00 UTC is already the next day in UTC+3.
+        let midnight = 4 * crate::model::portfolio::history::DAY_MS - 3 * 3_600_000;
+        let before_midnight = UnpricedHistory {
+            through: midnight - 1_000,
+            ..waiting_for_a_change
+        };
+        assert!(before_midnight.has_tried(150, 7, midnight, 0));
+        assert!(!before_midnight.has_tried(150, 7, midnight, 3 * 3_600));
     }
 
     #[test]
@@ -610,7 +897,10 @@ mod tests {
         assert_eq!(read.from, 86_400_000);
         assert!(read.gaps.is_empty() && read.attempts == 0);
         assert!(read.is_due(600_000) && !read.is_due(599_999));
-        assert!(!read.has_tried(86_400_000, 0, 0), "never says it was tried");
+        assert!(
+            !read.has_tried(86_400_000, 7, 0, 0),
+            "built from no transactions it can name"
+        );
         // The second: reasons without the day a late market begins, or the transactions.
         let older = r#"{"from":5,"gaps":{"a":"starts_late","b":"cut_short","c":"unreachable"},
             "retry_at":9,"attempts":1}"#;
@@ -621,6 +911,7 @@ mod tests {
             "no day to name for a and b"
         );
         assert_eq!((read.retry_at, read.attempts, read.basis), (Some(9), 1, 0));
+        assert!(read.keys.is_empty() && read.doubts.is_empty());
         // The current one round-trips.
         let current = UnpricedHistory {
             from: 1,
@@ -630,12 +921,22 @@ mod tests {
             attempts: 0,
             basis: 9,
             through: 3,
+            keys: HashMap::from([(DataSource::Alpaca, key_state(true, None))]),
+            doubts: BTreeMap::from([("b".to_owned(), Doubt::Spent)]),
         };
         let written = serde_json::to_string(&current).unwrap();
         assert_eq!(
             serde_json::from_str::<UnpricedHistory>(&written).unwrap(),
             current
         );
+        // What a key was counted at means nothing to the next run, so it is not written.
+        let counted = UnpricedHistory {
+            keys: HashMap::from([(DataSource::Alpaca, key_state(true, Some(4)))]),
+            ..current.clone()
+        };
+        let read: UnpricedHistory =
+            serde_json::from_str(&serde_json::to_string(&counted).unwrap()).unwrap();
+        assert_eq!(read, current);
     }
 
     fn asset(key: &str, symbol: &str, source: DataSource) -> PortfolioAsset {
@@ -754,6 +1055,26 @@ mod tests {
         let found = unpriced_assets(&ledger, &HashSet::from([1, 2]), &[]);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].gap, NoKey);
+    }
+
+    #[test]
+    fn an_asset_is_dated_by_the_portfolio_whose_reason_comes_first() {
+        let btc = asset("binance:BTCUSDT", "BTC/USDT", DataSource::Binance);
+        let mut ledger = PortfolioLedgerSnapshot {
+            transactions: vec![buy(1, 1, btc.clone()), buy(2, 2, btc)],
+            ..Default::default()
+        };
+        ledger
+            .unpriced_history
+            .insert(1, mark(0, &[("binance:BTCUSDT", Unreachable)], Some(1), 1));
+        let mut late = mark(0, &[("binance:BTCUSDT", StartsLate)], None, 0);
+        late.priced_from.insert("binance:BTCUSDT".to_owned(), 30);
+        ledger.unpriced_history.insert(2, late);
+        let found = unpriced_assets(&ledger, &HashSet::from([1, 2]), &[]);
+        assert_eq!((found[0].gap, found[0].since), (Unreachable, None));
+        // The same, whichever portfolio is met first.
+        let found = unpriced_assets(&ledger, &HashSet::from([2, 1]), &[]);
+        assert_eq!((found[0].gap, found[0].since), (Unreachable, None));
     }
 
     #[test]

@@ -8,7 +8,7 @@
 use crate::lock::lock;
 use crate::model::Kline;
 use crate::model::portfolio::accounting::{holdings, unique_assets};
-use crate::model::portfolio::gaps::HistoryGap;
+use crate::model::portfolio::gaps::{HistoryGap, KeyState, Retry, UnpricedHistory};
 use crate::model::portfolio::history::{
     DAY_MS, IntradayBars, LOOKBACK_MS, RebuiltHistory, build_snapshots, intraday_snapshots,
     sum_intraday, transactions_fingerprint,
@@ -143,16 +143,20 @@ impl HistoryRebuilder {
         finished
     }
 
-    /// Starts rebuilding `portfolio`'s history from `from`. `transactions` are its own.
+    /// Starts rebuilding `portfolio`'s history from `from`. `transactions` are its own, and
+    /// `previous` is the mark its stored history has; `keys` says how the key a source needs
+    /// stands.
     #[allow(clippy::too_many_arguments)]
     pub fn start(
         &mut self,
         notify: impl Into<Notify>,
         portfolio: &Portfolio,
         transactions: Vec<PortfolioTransaction>,
+        previous: Option<UnpricedHistory>,
         from: i64,
         now_ms: i64,
         zone: fn(i64) -> i64,
+        keys: fn(DataSource) -> Option<KeyState>,
         fx: Arc<dyn PortfolioFxRates>,
     ) {
         self.in_flight.insert(portfolio.id);
@@ -165,9 +169,11 @@ impl HistoryRebuilder {
                 portfolio_id,
                 base,
                 &transactions,
+                previous.as_ref(),
                 from,
                 now_ms,
                 zone,
+                keys,
                 &*fx,
                 &daily_candles,
             );
@@ -183,14 +189,21 @@ type Candles<'a> = &'a (dyn Fn(&PortfolioAsset, i64, i64) -> Result<Daily, Histo
 /// Rebuilds one portfolio's daily history. `candles` fetches an asset's daily candles from
 /// `from` (a function, so a test can serve its own). Candles quoted in another currency than
 /// the portfolio's are converted at each day's rate, as the live valuation converts.
+///
+/// Asking again for the stretch `previous` describes does not ask the venue again about an asset
+/// it was just found not to list (see [`UnpricedHistory::standing_unlisted`]): its days are valued
+/// without it, as before. `keys` says how the key a source needs stands, read before any candle is
+/// asked for so a key saved meanwhile is still found to be new.
 #[allow(clippy::too_many_arguments)]
 fn rebuild(
     portfolio_id: u64,
     base: PortfolioCurrency,
     transactions: &[PortfolioTransaction],
+    previous: Option<&UnpricedHistory>,
     from: i64,
     now_ms: i64,
     zone: fn(i64) -> i64,
+    keys: fn(DataSource) -> Option<KeyState>,
     fx: &dyn PortfolioFxRates,
     candles: Candles<'_>,
 ) -> HistoryResult {
@@ -221,7 +234,19 @@ fn rebuild(
                     .any(|tx| tx.asset.key == asset.key && tx.timestamp > from)
         })
         .collect();
-    let mut fetched = fetch_all(&assets, |asset| {
+    let standing = previous
+        .map(|mark| mark.standing_unlisted(from, basis))
+        .unwrap_or_default();
+    let key_states: HashMap<DataSource, KeyState> = assets
+        .iter()
+        .filter_map(|asset| Some((asset.source, keys(asset.source)?)))
+        .collect();
+    let to_ask: Vec<PortfolioAsset> = assets
+        .iter()
+        .filter(|asset| !standing.contains(&asset.key))
+        .cloned()
+        .collect();
+    let mut fetched = fetch_all(&to_ask, |asset| {
         Some(candles(asset, from, now_ms).and_then(|daily| in_base(daily, asset, base, fx)))
     });
     let first_held = |asset: &PortfolioAsset| {
@@ -238,6 +263,10 @@ fn rebuild(
     // before are unpriced, not worth nothing, so no point is made for them.
     let mut late: HashSet<String> = HashSet::new();
     for asset in &assets {
+        if standing.contains(&asset.key) {
+            gaps.insert(asset.key.clone(), HistoryGap::NotListed);
+            continue;
+        }
         let outcome = fetched
             .remove(&asset.key)
             .unwrap_or(Err(HistoryGap::Unreachable));
@@ -263,6 +292,14 @@ fn rebuild(
         bars.insert(asset.key.clone(), daily.bars);
     }
     let priced: BTreeSet<String> = bars.keys().cloned().collect();
+    let waiting_for_keys = assets
+        .iter()
+        .filter(|asset| {
+            gaps.get(&asset.key)
+                .is_some_and(|gap| gap.retry() == Retry::WhenKeysChange)
+        })
+        .filter_map(|asset| Some((asset.source, *key_states.get(&asset.source)?)))
+        .collect();
     // Nothing of what the stretch holds could be priced: the stored points stay, and the gaps are
     // all there is to say. With nothing held in it, the value really is zero.
     let snapshots = (assets.is_empty() || !bars.is_empty()).then(|| {
@@ -287,6 +324,7 @@ fn rebuild(
             gaps,
             priced_from,
             priced,
+            keys: waiting_for_keys,
         }),
         basis,
     }
@@ -491,8 +529,8 @@ fn refresh(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::portfolio::gaps::{RETRY_FIRST_MS, UnpricedHistory};
-    use crate::model::portfolio::history::rebuild_start;
+    use crate::model::portfolio::gaps::{Doubt, RETRY_FIRST_MS};
+    use crate::model::portfolio::history::rebuild_start_fresh;
     use crate::model::portfolio::ledger::PortfolioLedger;
     use crate::model::portfolio::{
         PortfolioLedgerSnapshot, PortfolioSource, PortfolioTransactionType,
@@ -607,7 +645,23 @@ mod tests {
         fx: &Fx,
         candles: Candles<'_>,
     ) -> HistoryResult {
-        rebuild(1, base, transactions, from, now, |_| 0, fx, candles)
+        rebuild(
+            1,
+            base,
+            transactions,
+            None,
+            from,
+            now,
+            |_| 0,
+            no_keys,
+            fx,
+            candles,
+        )
+    }
+
+    /// No source needs a key.
+    fn no_keys(_: DataSource) -> Option<KeyState> {
+        None
     }
 
     /// Rebuilds `transactions` in dollars from `from` through day 10 with `candles`.
@@ -680,7 +734,7 @@ mod tests {
     }
 
     #[test]
-    fn a_portfolio_that_only_held_a_delisted_asset_is_asked_once_and_not_rebuilt_in_a_loop() {
+    fn a_portfolio_that_only_held_a_delisted_asset_asks_the_venue_once_and_not_in_a_loop() {
         let old = asset("old", PortfolioCurrency::Usd);
         let txs = [
             buy(1, old.clone(), 2 * DAY_MS),
@@ -694,11 +748,24 @@ mod tests {
             rebuilt.gaps,
             BTreeMap::from([("old".to_owned(), NotListed)])
         );
-        stored(&mut ledger, result, 10 * DAY_MS);
-        // Nothing more is due now or later: the verdict stands until the ledger changes.
-        for now in [10 * DAY_MS, 11 * DAY_MS, 400 * DAY_MS] {
-            assert_eq!(rebuild_start(1, ledger.snapshot(), now, 0), None, "{now}");
+        let mark = stored(&mut ledger, result, 10 * DAY_MS).unwrap();
+        // Not asked again during the day, however often the frame looks.
+        for now in [10 * DAY_MS, 10 * DAY_MS + 60_000, 11 * DAY_MS - 1] {
+            assert_eq!(
+                rebuild_start_fresh(1, ledger.snapshot(), now, 0),
+                None,
+                "{now}"
+            );
         }
+        // The next day asks for the stretch again, as it may be priced on a new day, but the venue
+        // is not asked about what it just said it does not list.
+        assert_eq!(
+            rebuild_start_fresh(1, ledger.snapshot(), 11 * DAY_MS, 0),
+            Some(2 * DAY_MS)
+        );
+        let (asked, again) = asked_again(&mark, &txs, 2 * DAY_MS);
+        assert!(asked.is_empty(), "{asked:?}");
+        assert_eq!(again.history.unwrap().gaps, mark.gaps);
     }
 
     #[test]
@@ -772,9 +839,11 @@ mod tests {
             1,
             PortfolioCurrency::Eur,
             &[buy(1, btc, 2 * DAY_MS)],
+            None,
             2 * DAY_MS,
             10 * DAY_MS,
             |_| 0,
+            no_keys,
             &NoRates,
             &|_, _, _| whole(0, 10),
         );
@@ -961,7 +1030,7 @@ mod tests {
         // However late it is, the ledger asks for nothing more.
         let far = now + 365 * DAY_MS;
         assert_eq!(
-            crate::model::portfolio::history::rebuild_start(1, ledger.snapshot(), far, 0)
+            crate::model::portfolio::history::rebuild_start_fresh(1, ledger.snapshot(), far, 0)
                 .map(|from| from > 2 * DAY_MS),
             Some(true),
             "only the days after the stored ones, never the gap's stretch"
@@ -1117,11 +1186,334 @@ mod tests {
         assert!(ledger.snapshot().historical_snapshots.is_empty());
         for later in [now, now + 60_000, now + DAY_MS / 2] {
             assert_eq!(
-                rebuild_start(1, ledger.snapshot(), later, 0),
+                rebuild_start_fresh(1, ledger.snapshot(), later, 0),
                 None,
                 "{later}: the stretch was tried and cannot be priced yet"
             );
         }
+    }
+
+    /// Asks again for the stretch `previous` describes, for `transactions`, through day 10, and
+    /// names the assets whose candles were asked for.
+    fn asked_again(
+        previous: &UnpricedHistory,
+        transactions: &[PortfolioTransaction],
+        from: i64,
+    ) -> (Vec<String>, HistoryResult) {
+        let asked = Mutex::new(Vec::new());
+        let result = rebuild(
+            1,
+            PortfolioCurrency::Usd,
+            transactions,
+            Some(previous),
+            from,
+            10 * DAY_MS,
+            |_| 0,
+            no_keys,
+            &Fx { no_rate_on: None },
+            &|asset, _, _| {
+                lock(&asked).push(asset.key.clone());
+                whole(0, 10)
+            },
+        );
+        let mut asked = asked.into_inner().unwrap_or_default();
+        asked.sort();
+        (asked, result)
+    }
+
+    #[test]
+    fn asking_again_for_a_stretch_does_not_ask_about_a_market_the_venue_does_not_list() {
+        let (old, eth, btc) = (
+            asset("old", PortfolioCurrency::Usd),
+            asset("eth", PortfolioCurrency::Usd),
+            asset("btc", PortfolioCurrency::Usd),
+        );
+        let txs = [
+            buy(1, old, 2 * DAY_MS),
+            buy(2, eth, 2 * DAY_MS),
+            buy(3, btc, 2 * DAY_MS),
+        ];
+        let mut ledger = ledger_of(&txs);
+        let first = usd(&txs, 2 * DAY_MS, &|asset, _, _| match asset.key.as_str() {
+            "old" => Err(NotListed),
+            "eth" => Err(Unreachable),
+            _ => whole(0, 10),
+        });
+        let mark = stored(&mut ledger, first, 10 * DAY_MS).unwrap();
+
+        // The retry is for ETH, which may be mended; BTC is priced again; OLD's verdict stands,
+        // and its days are valued without it as before.
+        let (asked, retry) = asked_again(&mark, &txs, mark.from);
+        assert_eq!(asked, ["btc", "eth"]);
+        let rebuilt = retry.history.unwrap();
+        assert_eq!(
+            rebuilt.gaps,
+            BTreeMap::from([("old".to_owned(), NotListed)])
+        );
+        assert!(
+            rebuilt
+                .snapshots
+                .unwrap()
+                .iter()
+                .all(|point| !point.is_complete),
+            "valued without it, and said so"
+        );
+
+        // A later stretch asks about everything: that is how a market that is listed again is
+        // noticed. So does a retry for other transactions.
+        assert_eq!(asked_again(&mark, &txs, mark.from + DAY_MS).0.len(), 3);
+        let mut edited = txs.to_vec();
+        edited[2].quantity = 2.0;
+        assert_eq!(asked_again(&mark, &edited, mark.from).0.len(), 3);
+        // And one whose doubt is raised, so it is asked for the once.
+        let mut doubted = mark.clone();
+        doubted.doubts.insert("old".to_owned(), Doubt::Pending);
+        assert_eq!(asked_again(&doubted, &txs, mark.from).0.len(), 3);
+        doubted.doubts.insert("old".to_owned(), Doubt::Spent);
+        assert_eq!(asked_again(&doubted, &txs, mark.from).0, ["btc", "eth"]);
+    }
+
+    /// Alpaca's key is not saved, and was never saved or removed.
+    fn alpaca_unset(source: DataSource) -> Option<KeyState> {
+        (source == DataSource::Alpaca).then_some(KeyState {
+            configured: false,
+            revision: Some(0),
+        })
+    }
+
+    #[test]
+    fn the_key_a_gap_waits_for_is_recorded_as_it_was_before_the_candles_were_asked_for() {
+        let aapl = PortfolioAsset {
+            source: DataSource::Alpaca,
+            ..asset("aapl", PortfolioCurrency::Usd)
+        };
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        let txs = [buy(1, aapl, 2 * DAY_MS), buy(2, btc, 2 * DAY_MS)];
+        let rebuilt = |candles: Candles<'_>| {
+            rebuild(
+                1,
+                PortfolioCurrency::Usd,
+                &txs,
+                None,
+                2 * DAY_MS,
+                10 * DAY_MS,
+                |_| 0,
+                alpaca_unset,
+                &Fx { no_rate_on: None },
+                candles,
+            )
+            .history
+            .unwrap()
+        };
+        let without = rebuilt(&|asset, _, _| match asset.key.as_str() {
+            "aapl" => Err(NoKey),
+            _ => whole(0, 10),
+        });
+        assert_eq!(
+            without.keys,
+            HashMap::from([(
+                DataSource::Alpaca,
+                KeyState {
+                    configured: false,
+                    revision: Some(0)
+                }
+            )])
+        );
+        // A source whose gap is not about a key waits for none; nor does one that was priced.
+        assert!(rebuilt(&|_, _, _| whole(0, 10)).keys.is_empty());
+        let down = rebuilt(&|asset, _, _| match asset.key.as_str() {
+            "aapl" => Err(Unreachable),
+            _ => whole(0, 10),
+        });
+        assert!(down.keys.is_empty());
+    }
+
+    #[test]
+    fn a_market_whose_first_candle_is_todays_is_priced_the_next_day_by_a_portfolio_that_holds_only_it()
+     {
+        let new = asset("new", PortfolioCurrency::Usd);
+        let txs = [buy(1, new, 2 * DAY_MS)];
+        let mut ledger = ledger_of(&txs);
+        let now = 10 * DAY_MS + 3_600_000;
+        let candles = |_: &PortfolioAsset, _: i64, _: i64| whole(10, 11);
+        let result = run(
+            PortfolioCurrency::Usd,
+            &txs,
+            2 * DAY_MS,
+            now,
+            &Fx { no_rate_on: None },
+            &candles,
+        );
+        stored(&mut ledger, result, now);
+        assert!(ledger.snapshot().historical_snapshots.is_empty());
+        assert_eq!(
+            rebuild_start_fresh(1, ledger.snapshot(), now + DAY_MS / 2, 0),
+            None
+        );
+
+        // The market has a finished candle tomorrow: the history is asked for then, whole.
+        let tomorrow = 11 * DAY_MS + 3_600_000;
+        assert_eq!(
+            rebuild_start_fresh(1, ledger.snapshot(), tomorrow, 0),
+            Some(2 * DAY_MS)
+        );
+        let result = run(
+            PortfolioCurrency::Usd,
+            &txs,
+            2 * DAY_MS,
+            tomorrow,
+            &Fx { no_rate_on: None },
+            &candles,
+        );
+        stored(&mut ledger, result, tomorrow);
+        let days: Vec<i64> = ledger
+            .snapshot()
+            .historical_snapshots
+            .iter()
+            .map(|point| point.timestamp / DAY_MS)
+            .collect();
+        assert_eq!(days, [11]);
+        assert_eq!(rebuild_start_fresh(1, ledger.snapshot(), tomorrow, 0), None);
+    }
+
+    #[test]
+    fn a_late_asset_first_priced_today_is_priced_the_next_day_beside_assets_that_were_not_late() {
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        let new = asset("new", PortfolioCurrency::Usd);
+        let txs = [buy(1, btc, 0), buy(2, new, 4 * DAY_MS + 1_000)];
+        let mut ledger = ledger_of(&txs);
+        let now = 10 * DAY_MS + 3_600_000;
+        let candles = |asset: &PortfolioAsset, _: i64, _: i64| {
+            if asset.key == "btc" {
+                whole(0, 11)
+            } else {
+                whole(10, 11)
+            }
+        };
+        let fx = Fx { no_rate_on: None };
+        let result = run(PortfolioCurrency::Usd, &txs, 0, now, &fx, &candles);
+        stored(&mut ledger, result, now);
+        let held_days = |ledger: &PortfolioLedger| -> Vec<i64> {
+            ledger
+                .snapshot()
+                .historical_snapshots
+                .iter()
+                .map(|point| point.timestamp / DAY_MS)
+                .collect()
+        };
+        assert_eq!(
+            held_days(&ledger),
+            [0, 1, 2, 3, 4],
+            "until the late asset is held"
+        );
+        assert_eq!(
+            rebuild_start_fresh(1, ledger.snapshot(), now + 60_000, 0),
+            None
+        );
+
+        let tomorrow = 11 * DAY_MS + 3_600_000;
+        let from = rebuild_start_fresh(1, ledger.snapshot(), tomorrow, 0).expect("asked again");
+        let result = run(PortfolioCurrency::Usd, &txs, from, tomorrow, &fx, &candles);
+        stored(&mut ledger, result, tomorrow);
+        assert_eq!(held_days(&ledger), [0, 1, 2, 3, 4, 11]);
+        let latest = ledger.snapshot().historical_snapshots.last().unwrap();
+        assert!(latest.is_complete, "both are priced on that day");
+        assert_eq!(rebuild_start_fresh(1, ledger.snapshot(), tomorrow, 0), None);
+    }
+
+    #[test]
+    fn a_late_asset_that_was_sold_leaves_out_only_the_days_it_was_held() {
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        let late = asset("late", PortfolioCurrency::Usd);
+        let txs = [
+            buy(1, btc, 0),
+            buy(2, late.clone(), 2 * DAY_MS + 1_000),
+            trade(
+                3,
+                late,
+                PortfolioTransactionType::Sell,
+                1.0,
+                4 * DAY_MS + 1_000,
+            ),
+        ];
+        let result = run(
+            PortfolioCurrency::Usd,
+            &txs,
+            0,
+            10 * DAY_MS,
+            &Fx { no_rate_on: None },
+            &|asset, _, _| {
+                if asset.key == "btc" {
+                    whole(0, 10)
+                } else {
+                    whole(8, 10)
+                }
+            },
+        );
+        let rebuilt = result.history.unwrap();
+        assert_eq!(
+            rebuilt.gaps,
+            BTreeMap::from([("late".to_owned(), StartsLate)])
+        );
+        let days: Vec<i64> = rebuilt
+            .snapshots
+            .unwrap()
+            .iter()
+            .map(|point| point.timestamp / DAY_MS)
+            .collect();
+        // Held at the midnights of days 3 and 4 and priced by nothing: those are left out. Before
+        // the purchase and after the sale the portfolio is whole.
+        assert_eq!(days, [0, 1, 2, 5, 6, 7, 8, 9, 10]);
+    }
+
+    #[test]
+    fn two_late_assets_each_say_when_their_candles_begin_and_leave_out_the_days_either_is_held() {
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        let (one, two) = (
+            asset("one", PortfolioCurrency::Usd),
+            asset("two", PortfolioCurrency::Usd),
+        );
+        let txs = [
+            buy(1, btc, 0),
+            buy(2, one, 2 * DAY_MS + 1_000),
+            buy(3, two, 3 * DAY_MS + 1_000),
+        ];
+        let result = run(
+            PortfolioCurrency::Usd,
+            &txs,
+            0,
+            14 * DAY_MS,
+            &Fx { no_rate_on: None },
+            &|asset, _, _| match asset.key.as_str() {
+                "btc" => whole(0, 14),
+                "one" => whole(8, 14),
+                _ => whole(11, 14),
+            },
+        );
+        let rebuilt = result.history.unwrap();
+        assert_eq!(
+            rebuilt.gaps,
+            BTreeMap::from([
+                ("one".to_owned(), StartsLate),
+                ("two".to_owned(), StartsLate)
+            ])
+        );
+        assert_eq!(
+            rebuilt.priced_from,
+            BTreeMap::from([
+                ("one".to_owned(), 8 * DAY_MS),
+                ("two".to_owned(), 11 * DAY_MS)
+            ])
+        );
+        let days: Vec<i64> = rebuilt
+            .snapshots
+            .unwrap()
+            .iter()
+            .map(|point| point.timestamp / DAY_MS)
+            .collect();
+        // Day 2 is whole (ONE is bought after its midnight). From day 3 an asset is held with no
+        // candle; ONE's first finished one prices day 9, but TWO is still unpriced until day 12.
+        assert_eq!(days, [0, 1, 2, 12, 13, 14]);
     }
 
     fn finished(portfolio_id: u64, history: bool) -> HistoryResult {
