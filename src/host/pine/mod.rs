@@ -9,10 +9,7 @@ pub mod chart;
 pub mod subscription;
 
 use crate::clock::now_ms;
-use crate::lock::lock;
 use crate::model::chart::synthetic::ticker;
-use crate::model::market::bucket::{FoldPlan, Grid};
-use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
 use crate::pine::compiler;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
 use crate::pine::runtime::session::{RunError, Session};
@@ -21,9 +18,12 @@ use crate::pine::runtime::support::{
 };
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 use crate::pine::time::bucket::timeframe_of;
-use crate::service::market::error::ProviderError;
-use crate::service::market::retry::while_transient;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_market::error::ProviderError;
+use degenview_market::retry::while_transient;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::bucket::{FoldPlan, Grid};
+use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
@@ -79,10 +79,10 @@ impl KlineSecurityDataProvider {
             start = start.max(chart.end_ms - chart.spacing_ms * key.recent_bars as i64);
         }
         let start = intrabar_start(plan.grid(), target, start);
-        let venue_symbol = crate::model::VenueSymbol::new(source, &symbol);
+        let venue_symbol = degenview_market_core::VenueSymbol::new(source, &symbol);
         let candles = while_transient(&INTRABAR_RETRY_DELAYS, || {
             crate::service::fetch_candles(
-                &crate::service::market::venue::candles::CandleRequest::between(
+                &degenview_market::venue::candles::CandleRequest::between(
                     &venue_symbol,
                     plan.base(),
                     start,
@@ -298,7 +298,7 @@ mod tests {
 
     #[test]
     fn the_fetch_starts_where_the_target_bucket_that_holds_the_window_opens() {
-        let fifty_nine = Timeframe::new(59, crate::model::TimeUnit::Second).unwrap();
+        let fifty_nine = Timeframe::new(59, degenview_market_core::TimeUnit::Second).unwrap();
         // 7,200 s is 2 s into a bucket that opened at 7,198 s.
         assert_eq!(intrabar_start(Grid::Utc, fifty_nine, TWO_AM), 7_198_000);
         assert_eq!(intrabar_start(Grid::Utc, fifty_nine, 7_198_000), 7_198_000);
@@ -306,7 +306,7 @@ mod tests {
 
     #[test]
     fn a_history_that_starts_inside_a_bucket_loses_that_fragment_not_its_first_seconds() {
-        let fifty_nine = Timeframe::new(59, crate::model::TimeUnit::Second).unwrap();
+        let fifty_nine = Timeframe::new(59, degenview_market_core::TimeUnit::Second).unwrap();
         let plan = DataSource::Okx.plan(fifty_nine).unwrap();
         // OKX's 1 s history begins at 02:00:00, 2 s after the bucket that holds it opened.
         let folded = fold_intrabars(plan, seconds(TWO_AM, 200));
@@ -341,8 +341,8 @@ mod tests {
     #[test]
     fn a_source_that_did_not_answer_gives_nothing_not_its_newest_candles() {
         let failed = ProviderError::http(
-            crate::model::DataSource::Binance,
-            crate::service::market::ports::http::Error::Status(503),
+            degenview_market_core::DataSource::Binance,
+            degenview_market::ports::http::Error::Status(503),
         );
         let got = intrabars_or_series(Err(failed), || panic!("the series is not asked for"));
         assert_eq!(got, None);

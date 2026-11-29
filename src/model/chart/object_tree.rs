@@ -370,7 +370,7 @@ mod tests {
     #[test]
     fn compared_markets_are_listed_after_the_symbol_in_the_order_the_list_holds_them() {
         use crate::model::overlay::OverlayCommand;
-        use crate::model::{DataSource, InstrumentId};
+        use degenview_market_core::{DataSource, InstrumentId};
         let config = IndicatorConfig::default();
         let main = InstrumentId::new(DataSource::Binance, "BTCUSDT");
         let mut overlays = OverlayList::new();

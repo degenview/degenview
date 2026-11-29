@@ -4,13 +4,13 @@
 
 use crate::host::paper::PaperHost;
 use crate::host::trading::TradingHub;
-use crate::lock::lock;
 use crate::model::broker::venue::TradingVenue;
 use crate::ui;
 use crate::ui::broker::panel::BrokerPanelState;
 use crate::ui::paper::panel::PaperPanel;
 use crate::ui::trade::order_sheet::SheetState;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 

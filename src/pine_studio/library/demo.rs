@@ -75,8 +75,8 @@ mod tests {
 #[cfg(test)]
 mod run_tests {
     use super::*;
-    use crate::model::Kline;
     use crate::pine::compiler::program::SymbolInfo;
+    use degenview_market_core::Kline;
 
     fn bars(count: usize) -> Vec<Kline> {
         (0..count)

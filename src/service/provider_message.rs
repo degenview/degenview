@@ -1,12 +1,12 @@
 //! What a person reads when a market provider failed: the chart's error slot, the symbol picker,
-//! the watchlist, Settings and MCP. `service::market` reports a kind of failure and who failed;
+//! the watchlist, Settings and MCP. `degenview_market` reports a kind of failure and who failed;
 //! the words are written here, in the language in use, so the venues stay free of the interface.
 
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::model::labels;
-use crate::service::market::error::{ErrorKind, ProviderError};
-use crate::service::market::ports::http;
+use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::ports::http;
+use degenview_market_core::DataSource;
 
 /// Who failed, as a message names it: the service that answered in the venue's place, or the
 /// venue (`Binance perp` for its perpetuals).
@@ -134,8 +134,8 @@ pub fn quote_message(error: &ProviderError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, Timeframe};
-    use crate::service::market::ports::http;
+    use degenview_market::ports::http;
+    use degenview_market_core::{DataSource, Timeframe};
 
     fn said(source: DataSource, kind: ErrorKind) -> String {
         message(&ProviderError::new(source, kind))
@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn a_perpetual_is_named_as_one() {
         let error = ProviderError::unsupported(
-            crate::model::Listing::BINANCE_PERPETUAL,
+            degenview_market_core::Listing::BINANCE_PERPETUAL,
             Timeframe::MONTH_1,
         );
         assert!(message(&error).starts_with("Binance perp has no "));

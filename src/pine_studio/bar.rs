@@ -8,13 +8,13 @@ use super::PineStudio;
 use super::library;
 use super::preview;
 use crate::i18n::tr;
-use crate::model::Timeframe;
 use crate::model::labels;
 use crate::ui::icons::Icon;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::kit::timeframe_picker::{self, TimeframePick};
 use crate::ui::kit::{BOLD, SEMIBOLD};
 use crate::ui::shortcut;
+use degenview_market_core::Timeframe;
 use eframe::egui::Ui;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -155,8 +155,8 @@ impl PineStudio {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::ui::kit::bar::{EDGE, HEIGHT};
+    use degenview_market_core::DataSource;
     use eframe::egui::{self, Rect, pos2, vec2};
 
     /// Longer than the bar lets a label be: it is cut, and nothing else gives way.

@@ -1,5 +1,5 @@
 use super::*;
-use crate::lock::lock;
+use degenview_market_core::lock::lock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 const NOW: i64 = 5_000_000_000;

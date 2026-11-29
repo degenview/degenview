@@ -1,4 +1,4 @@
-use crate::service::market::ports::clock::Clock;
+use degenview_market::ports::clock::Clock;
 
 pub struct SystemClock;
 

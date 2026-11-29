@@ -1,7 +1,7 @@
 use super::*;
-use crate::model::DataSource;
 use crate::model::watchlist::WatchlistEntry;
 use crate::store::Store;
+use degenview_market_core::DataSource;
 
 fn item(symbol: &str) -> WatchlistInstrument {
     WatchlistInstrument::from_market(DataSource::Binance, symbol, symbol)

@@ -6,7 +6,7 @@
 //! A drawing that names none is dropped on reading.
 
 use super::{DRAWING_FORMAT, Drawing, lenient};
-use crate::model::InstrumentId;
+use degenview_market_core::InstrumentId;
 use serde::ser::SerializeSeq;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;

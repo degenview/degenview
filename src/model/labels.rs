@@ -1,13 +1,13 @@
 //! The words for the market types, in the language in use. The types themselves
-//! (`model::market`, `model::exchange`, `model::liquidation`) carry no text and import no `i18n`,
-//! so the code that owns them can move out of the app; what a person reads about them is written
+//! (`degenview_market_core::market`, `::exchange`, `::liquidation`) carry no text and import no `i18n`,
+//! as the crate that owns them has no interface language; what a person reads about them is written
 //! here, and every caller asks for it by function.
 
 use crate::i18n::{tr, tr_c};
-use crate::model::exchange::{ExchangeMarket, Market};
-use crate::model::liquidation::MinSize;
-use crate::model::market::oanda::OandaEnvironment;
-use crate::model::{Listing, TimeUnit, Timeframe};
+use degenview_market_core::exchange::{ExchangeMarket, Market};
+use degenview_market_core::liquidation::MinSize;
+use degenview_market_core::market::oanda::OandaEnvironment;
+use degenview_market_core::{Listing, TimeUnit, Timeframe};
 
 /// How a message names a listing: `Binance`, `Binance perp`.
 pub fn listing(listing: Listing) -> String {
@@ -69,8 +69,8 @@ pub fn min_size(size: MinSize) -> &'static str {
 mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
-    use crate::model::exchange::Exchange;
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::exchange::Exchange;
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn tf(count: u16, unit: TimeUnit) -> Timeframe {
         Timeframe::new(count, unit).expect("a timeframe")

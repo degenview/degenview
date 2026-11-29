@@ -1,8 +1,8 @@
 //! Market artwork: a coin, company or prediction-market picture in a circle.
 
-use crate::model::DataSource;
-use crate::service::market::venue::search::SearchResult;
 use crate::ui::kit::{self, BOLD};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, CornerRadius, Rect, Ui};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the

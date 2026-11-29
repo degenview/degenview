@@ -3,12 +3,12 @@
 
 use std::collections::HashMap;
 
-use crate::model::Kline;
 use crate::pine::compiler::NoLibraries;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::logs::{HISTORICAL_LIMIT, LogEvent, LogHistory, LogLevel};
 use crate::pine::runtime::execution::{ExecutionController, ExecutionUpdate};
 use crate::pine::syntax::token::Limits;
+use degenview_market_core::Kline;
 
 const MINUTE: i64 = 60_000;
 

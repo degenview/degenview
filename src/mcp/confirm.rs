@@ -819,7 +819,7 @@ mod tests {
         vec![
             McpCommand::Chart(ChartCommand::SetTimeframe {
                 workspace_id: 1,
-                timeframe: crate::model::Timeframe::DAY_1,
+                timeframe: degenview_market_core::Timeframe::DAY_1,
             }),
             McpCommand::Pine(PineCommand::EditScript {
                 script_id: "s".into(),

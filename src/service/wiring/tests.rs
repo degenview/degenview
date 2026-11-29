@@ -1,5 +1,5 @@
 use super::*;
-use crate::service::market::ports::cache::CacheStore;
+use degenview_market::ports::cache::CacheStore;
 use std::time::Duration;
 
 #[test]
@@ -31,9 +31,9 @@ fn the_apps_lookup_cache_keeps_what_a_venue_puts_in_it() {
 
 mod transport {
     use super::super::http::{limiter, send};
-    use crate::service::market::ports::http::{Error, Pace, Request, Retry};
     use crate::service::net::http::{self, MAX_BODY_BYTES};
     use crate::service::net::rate_limit;
+    use degenview_market::ports::http::{Error, Pace, Request, Retry};
     use std::cell::RefCell;
 
     #[test]
@@ -180,12 +180,12 @@ mod transport {
 
 mod credentials {
     use super::super::credentials::KeychainCredentials;
-    use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
     use crate::service::keychain::api_keys::{
         AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, MemoryBackend,
         OandaCredentialsStore,
     };
-    use crate::service::market::ports::credentials::Credentials;
+    use degenview_market::ports::credentials::Credentials;
+    use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 
     struct Stores {
         alpaca: AlpacaCredentialsStore,

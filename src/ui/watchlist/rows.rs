@@ -4,7 +4,6 @@
 //! sidebar uses for clicks, drags and menus.
 
 use crate::i18n::{tr, tr_c, tr_n};
-use crate::model::market::trend::Trend;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::{Direction, WatchlistQuote};
@@ -12,7 +11,6 @@ use crate::model::watchlist::{
     WatchlistColumn, WatchlistDisplaySettings, WatchlistInstrument, WatchlistSection,
     WatchlistSortKey,
 };
-use crate::model::{DataSource, InstrumentId};
 use crate::ui::accessibility;
 use crate::ui::kit::{self, size, sparkline};
 use crate::ui::theme;
@@ -20,6 +18,8 @@ use crate::ui::watchlist::style::{
     self as style, CHART_GAP, CHART_WIDTH, COLUMN_GAP, LEADING_INSET, LOGO_GAP, ROW_HEIGHT_COMPACT,
     ROW_HEIGHT_WITH_SUBTITLE, TRAILING_INSET,
 };
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{
     self, Align2, Color32, FontId, Id, Pos2, Rect, Response, Sense, Stroke, Vec2, text::LayoutJob,
 };
@@ -655,7 +655,7 @@ pub fn empty_section_row(ui: &mut egui::Ui) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn item(source: DataSource, symbol: &str, name: &str, label: &str) -> WatchlistInstrument {
         WatchlistInstrument::new(InstrumentId::new(source, symbol), name, label)

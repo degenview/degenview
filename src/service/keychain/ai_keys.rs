@@ -4,12 +4,12 @@
 //! with no Keychain a save reports the failure, but the key is still kept for the session so the
 //! assistant works until the app quits.
 
-use crate::lock::lock;
 use crate::service::keychain::api_keys::{KeyBackend, default_backend};
 use crate::service::keychain::cached_secret::CachedSecret;
 use crate::service::keychain::webhook_secrets::Scope;
 use crate::service::llm::ProviderKind;
 use crate::service::webhook::delivery::SecretStoreError;
+use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 

@@ -10,7 +10,6 @@ use std::collections::HashSet;
 
 use super::number_format;
 use crate::clock::now_ms;
-use crate::model::Kline;
 use crate::model::alert::message::{AlertMessageContext, render};
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::outputs::drawings::{Arg, bind};
@@ -18,6 +17,7 @@ use crate::pine::runtime::state::{AlertEvent, RuntimeState};
 use crate::pine::runtime::types::BarFlags;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::Kline;
 use frequency::AlertFrequency;
 
 const ALERT_LIMIT: usize = 200;

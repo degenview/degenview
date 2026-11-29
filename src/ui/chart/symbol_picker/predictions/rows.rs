@@ -4,7 +4,6 @@
 use super::super::search::market_kind;
 use super::{EventHead, Tick};
 use crate::i18n::{tr, tr_n};
-use crate::service::market::venue::search::SearchResult;
 use crate::ui::chart::picker_kit::artwork::prediction_icon;
 use crate::ui::chart::picker_kit::suggestions::prediction_topics;
 use crate::ui::chart::symbol_picker::columns::{Columns, PAD};
@@ -14,6 +13,7 @@ use crate::ui::chart::symbol_picker::list::{
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM};
 use crate::ui::theme;
+use degenview_market::venue::search::SearchResult;
 use eframe::egui::{
     self, Color32, Galley, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };

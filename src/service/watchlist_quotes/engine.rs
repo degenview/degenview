@@ -11,18 +11,18 @@
 use super::book::WatchlistQuoteBook;
 use super::provider::{QuoteProvider, Supply};
 use crate::i18n::tr;
-use crate::lock::lock;
 use crate::model::alert::AlertProviderHealth;
-use crate::model::exchange::Market;
-use crate::model::market::quote::SourceQuote;
 use crate::model::watchlist::quote::{
     Freshness, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
 };
-use crate::model::{DataSource, InstrumentId, Listing, VenueSymbol};
-use crate::service::market::error::{ErrorKind, ProviderError, Scope};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
-use crate::service::market::venue::streams::StreamTick;
 use crate::service::provider_message::quote_message;
+use degenview_market::error::{ErrorKind, ProviderError, Scope};
+use degenview_market::venue::quotes::{Outcome, QuoteRequest};
+use degenview_market::venue::streams::StreamTick;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::quote::SourceQuote;
+use degenview_market_core::{DataSource, InstrumentId, Listing, VenueSymbol};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 
@@ -917,9 +917,9 @@ mod tests {
     use super::super::provider::LiveProvider;
     use super::*;
     use crate::model::watchlist::quote::Freshness;
-    use crate::service::market::ports::fakes::Rig;
-    use crate::service::market::ports::http;
-    use crate::service::market::venues::Venues;
+    use degenview_market::ports::fakes::Rig;
+    use degenview_market::ports::http;
+    use degenview_market::venues::Venues;
     use std::sync::Arc;
 
     /// Answers from a table and records every call. What a source can do, and how many markets
@@ -1535,7 +1535,7 @@ mod tests {
 
     #[test]
     fn only_an_unknown_symbol_is_searched_for_every_other_failure_backs_the_source_off() {
-        use crate::service::market::ports::http;
+        use degenview_market::ports::http;
         for kind in [
             ErrorKind::Unauthorized,
             ErrorKind::Blocked,

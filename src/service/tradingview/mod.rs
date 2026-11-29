@@ -61,20 +61,18 @@ fn unreadable(error: &std::io::Error) -> String {
 }
 
 /// How the candles around a spot are got; `None` when they could not be.
-pub type Candles = dyn Fn(&Spot) -> Option<Vec<crate::model::Kline>> + Send + Sync;
+pub type Candles = dyn Fn(&Spot) -> Option<Vec<degenview_market_core::Kline>> + Send + Sync;
 
 /// The candles around `spot`, from its market's own provider.
-pub fn candles_around(spot: &Spot) -> Option<Vec<crate::model::Kline>> {
+pub fn candles_around(spot: &Spot) -> Option<Vec<degenview_market_core::Kline>> {
     let (start_ms, end_ms) = spot.range_ms();
-    crate::service::fetch_candles(
-        &crate::service::market::venue::candles::CandleRequest::between(
-            &crate::model::VenueSymbol::new(spot.source, &spot.symbol),
-            spot.timeframe,
-            start_ms,
-            end_ms,
-            2 * WINDOW as usize + 1,
-        ),
-    )
+    crate::service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
+        &degenview_market_core::VenueSymbol::new(spot.source, &spot.symbol),
+        spot.timeframe,
+        start_ms,
+        end_ms,
+        2 * WINDOW as usize + 1,
+    ))
     .ok()
 }
 

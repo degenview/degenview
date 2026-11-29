@@ -18,7 +18,6 @@ use crate::host::tab::window::TabWindowHost;
 use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
-use crate::lock::lock;
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
 use crate::model::tab::windows::WindowId;
 use crate::native_bridge;
@@ -32,6 +31,7 @@ use crate::ui::shortcut;
 use crate::ui::theme;
 use crate::ui::window::tab_bar::{self, TabBar, TabView, WindowChoice};
 use crate::ui::window::update_sheet;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 

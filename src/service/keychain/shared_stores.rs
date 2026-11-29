@@ -8,8 +8,8 @@
 use super::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, OandaCredentialsStore,
 };
-use crate::lock::lock;
-use crate::model::market::oanda::OandaCredentials;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::oanda::OandaCredentials;
 use std::sync::{Mutex, MutexGuard};
 
 static SHARED_STORES: Mutex<()> = Mutex::new(());

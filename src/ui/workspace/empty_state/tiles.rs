@@ -3,12 +3,12 @@
 
 use super::{EmptyStateAction, LayoutSummary};
 use crate::i18n::{tr, tr_n};
-use crate::model::market::trend::Trend;
-use crate::model::{DataSource, InstrumentId};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::sparkline::{self, ChangeText};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{self, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use std::collections::HashMap;
 

@@ -2,7 +2,6 @@
 //! (with its legend) and the portfolio-value line. The geometry and data preparation are
 //! pure functions with tests; the `show_*` functions only paint them.
 
-use crate::calendar::civil_from_days;
 use crate::i18n::datetime;
 use crate::i18n::tr;
 use crate::model::portfolio::format::PortfolioValueFormatter;
@@ -19,6 +18,7 @@ use crate::ui::kit::{
 use crate::ui::portfolio::empty;
 use crate::ui::portfolio::history_notice;
 use crate::ui::theme;
+use degenview_market_core::calendar::civil_from_days;
 use eframe::egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use std::f32::consts::{PI, TAU};
 
@@ -746,8 +746,8 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::PortfolioAsset;
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
     fn holding(ticker: &str, allocation: f64, value: Option<f64>) -> PortfolioHolding {

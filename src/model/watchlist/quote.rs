@@ -2,9 +2,10 @@
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
 use crate::i18n::tr;
-use crate::model::market::quote::{SourceQuote, VolumeKind};
-use crate::model::market::session;
-use crate::model::{DataSource, PriceFormat};
+use crate::model::PriceFormat;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
+use degenview_market_core::market::session;
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";

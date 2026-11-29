@@ -18,12 +18,12 @@ use super::{MARGIN, footnote, footnote_height, usd};
 use crate::i18n::tr;
 use crate::model::PriceFormat;
 use crate::model::SmallPrices;
-use crate::model::depth::{DepthSnapshot, Link, Price};
-use crate::model::exchange::ExchangeMarket;
 use crate::model::labels;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::kit::time_text::clock_time_seconds;
+use degenview_market_core::depth::{DepthSnapshot, Link, Price};
+use degenview_market_core::exchange::ExchangeMarket;
 use eframe::egui::Ui;
 
 /// `price` written with exactly `decimals` places and thousands grouped, as a chart prints a price.

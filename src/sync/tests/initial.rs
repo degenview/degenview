@@ -542,7 +542,7 @@ fn alerts_arriving_in_the_join_are_not_deleted_before_the_alert_owner_runs() {
     use crate::model::alert::{
         AlertAsset, AlertCondition, AlertRuntimeCommand, AlertRuntimeCommandPayload, PriceAlert,
     };
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
     let cloud = MockCloud::new();
     let mut a = new_mac(&cloud, "A");
     a.core.start();

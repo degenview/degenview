@@ -4,7 +4,6 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::clock::now_ms;
-use crate::model::DataSource;
 use crate::model::portfolio::accounting::{holdings, validate};
 use crate::model::portfolio::gaps::{KeyState, UnpricedHistory, held_assets};
 use crate::model::portfolio::history::{
@@ -15,6 +14,7 @@ use crate::model::portfolio::{
     PortfolioLedgerSnapshot, PortfolioSource, PortfolioTransaction, normalize_name,
     unique_copy_name,
 };
+use degenview_market_core::DataSource;
 
 pub struct PortfolioLedger {
     snapshot: PortfolioLedgerSnapshot,
@@ -475,12 +475,12 @@ impl PortfolioLedger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::gaps::{Doubt, HistoryGap};
     use crate::model::portfolio::{
         PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioLedgerSnapshot,
         PortfolioSnapshot, PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
     };
+    use degenview_market_core::DataSource;
     use std::collections::{BTreeMap, HashMap};
 
     #[test]

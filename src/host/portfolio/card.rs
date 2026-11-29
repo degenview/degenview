@@ -301,10 +301,10 @@ fn unavailable(card: &PortfolioCard, now_ms: i64, utc_offset_secs: i64) -> CardD
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::{
         PortfolioCurrency, PortfolioHolding, PortfolioTransaction, PortfolioTransactionType,
     };
+    use degenview_market_core::DataSource;
 
     const DAY: i64 = 86_400_000;
 

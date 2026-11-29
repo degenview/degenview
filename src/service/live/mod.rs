@@ -1,12 +1,12 @@
 //! The forming candle of a chart's markets, from the sockets of a venue that streams candles
-//! (`service::market::venue::streams`): an engine on the venues, which keeps one feed per workspace
+//! (`degenview_market::venue::streams`): an engine on the venues, which keeps one feed per workspace
 //! and source and leaves what it receives in an inbox for the workspace to apply.
 
-use crate::lock::lock;
-use crate::model::{Kline, Listing, Timeframe, VenueSymbol};
-use crate::service::market::venue::streams::{CandleSockets, CandleStream};
 use crate::service::net::ws;
 use crate::service::notify::Notify;
+use degenview_market::venue::streams::{CandleSockets, CandleStream};
+use degenview_market_core::lock::lock;
+use degenview_market_core::{Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -104,7 +104,7 @@ impl Drop for LiveFeed {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     /// The feed the app opens for `listing`; `None` when its venue has no candle stream.
     fn connect(

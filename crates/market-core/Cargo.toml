@@ -1,0 +1,20 @@
+[package]
+name = "degenview-market-core"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "The pure types of a market: sources, timeframes, candles and their buckets, symbols, quotes, the order book, liquidations and taker flow"
+license.workspace = true
+publish = false
+
+# No I/O, no drawing, no words for a person and no network: what the venues are built from.
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+# Only its tests read and write the saved JSON of the types.
+[dev-dependencies]
+serde_json.workspace = true
+
+[lib]
+doctest = false

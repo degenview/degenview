@@ -2327,7 +2327,7 @@ fn a_failed_load_with_no_candles_shows_only_the_message() {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.candles.clear();
     harness.error = Some(ProviderError::refused(
-        crate::model::DataSource::Binance,
+        degenview_market_core::DataSource::Binance,
         "down",
     ));
     let (drawn, pointer) = harness.draw();
@@ -2359,7 +2359,7 @@ fn no_candles_and_no_error_draws_an_empty_chart_without_panicking() {
 fn a_failed_refresh_keeps_the_last_candles_and_adds_a_warning() {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.error = Some(ProviderError::refused(
-        crate::model::DataSource::Binance,
+        degenview_market_core::DataSource::Binance,
         "timeout",
     ));
     let (drawn, pointer) = harness.draw();

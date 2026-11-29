@@ -1,5 +1,5 @@
-use crate::model::InstrumentId;
 use crate::model::watchlist::quote::WatchlistQuote;
+use degenview_market_core::InstrumentId;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -70,8 +70,8 @@ impl WatchlistQuoteBook {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::watchlist::quote::Freshness;
+    use degenview_market_core::DataSource;
 
     fn quote(last: f64) -> WatchlistQuote {
         WatchlistQuote {

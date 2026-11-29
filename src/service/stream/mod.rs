@@ -8,9 +8,9 @@
 //! Dropping the stream closes them at once.
 
 use crate::clock::now_ms;
-use crate::service::market::venue::socket::{Frame, Session};
 use crate::service::net::ws;
 use crate::service::notify::Notify;
+use degenview_market::venue::socket::{Frame, Session};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::time::Duration;

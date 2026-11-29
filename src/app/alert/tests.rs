@@ -1,6 +1,6 @@
 use super::*;
-use crate::model::DataSource;
 use crate::model::alert::AlertServiceState;
+use degenview_market_core::DataSource;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 
@@ -36,7 +36,7 @@ fn an_alert_whose_save_never_reached_the_queue_is_an_error_with_no_side_effects(
     );
     let alert = Box::new(crate::model::alert::PriceAlert::new(
         crate::model::alert::AlertAsset::new(
-            crate::model::InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT"),
             "BTC",
             "Bitcoin",
         ),

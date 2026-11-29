@@ -4,11 +4,11 @@
 
 use super::{BookViewState, price_text, size_text, usd};
 use crate::i18n::{tr, tr_c};
-use crate::model::depth::{DepthSnapshot, Ladder, Price, Row, Scale};
-use crate::model::taker_flow::Taker;
 use crate::ui::accessibility;
 use crate::ui::kit::{self, size};
 use crate::ui::theme;
+use degenview_market_core::depth::{DepthSnapshot, Ladder, Price, Row, Scale};
+use degenview_market_core::taker_flow::Taker;
 use eframe::egui::{
     self, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };

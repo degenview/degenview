@@ -3,12 +3,12 @@
 
 use std::collections::HashMap;
 
-use crate::model::Kline;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::Limits;
+use degenview_market_core::Kline;
 
 fn bars(count: usize) -> Vec<Kline> {
     (0..count)
@@ -4286,7 +4286,7 @@ fn run_over_sessions(open: i64, days: &[i64], body: &str) -> Session {
     assert!(program.is_valid(), "{:?}", program.diagnostics);
     let symbol = SymbolInfo {
         kind: "stock".to_owned(),
-        grid: crate::model::market::bucket::Grid::UsEquities,
+        grid: degenview_market_core::market::bucket::Grid::UsEquities,
         ..SymbolInfo::default()
     };
     let mut session = Session::new(

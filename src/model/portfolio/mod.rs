@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
 use gaps::UnpricedHistory;
 
 /// The currency a portfolio or transaction is denominated in.

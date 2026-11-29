@@ -18,11 +18,11 @@
 //! monogram, never a plausible but wrong crypto match. Polymarket artwork is looked up by
 //! token; the other prediction markets have none. Callers draw a monogram until `get_url` has an answer.
 
-use crate::lock::lock;
-use crate::model::DataSource;
 use crate::service::cache::lookup::{self, Hit, LookupCache};
 use crate::service::discovery::coin_index;
-use crate::service::market::venue::coins::CoinDirectory;
+use degenview_market::venue::coins::CoinDirectory;
+use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};

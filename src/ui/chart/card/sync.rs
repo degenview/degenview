@@ -6,7 +6,7 @@
 
 use super::ChartCard;
 use crate::model::chart::sync::{ChartSyncSettings, HorizontalChange, SyncHub, TimeAxis};
-use crate::model::{DataSource, Kline};
+use degenview_market_core::{DataSource, Kline};
 
 impl ChartCard {
     /// Whether this chart takes part in linked navigation.

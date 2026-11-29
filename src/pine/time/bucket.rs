@@ -1,10 +1,10 @@
 //! Where a higher-timeframe bar opens and closes, for a bar length in seconds (as Pine states
-//! timeframes, a month being 30 days). The cutting is `model::market::bucket`'s, on the market's
+//! timeframes, a month being 30 days). The cutting is `degenview_market_core::market::bucket`'s, on the market's
 //! [`Grid`]: a length that is a whole timeframe (`30S`, `5` minutes, `1D`, `2W`, `3M`, `12M`) gets
 //! its buckets, quarters and years included. Any other length (90.5 seconds) floors onto the epoch.
 
-use crate::model::market::bucket::Grid;
-use crate::model::{TimeUnit, Timeframe};
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::{TimeUnit, Timeframe};
 
 const MINUTE: i64 = 60;
 const DAY: i64 = 86_400;

@@ -1,7 +1,7 @@
 //! A data source's logo, the same artwork the Swift app ships in its asset catalog, bundled into
 //! the binary so it draws without a network round trip.
 
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, ImageSource, Rect, Ui, Vec2};
 
 fn source(source: DataSource) -> ImageSource<'static> {

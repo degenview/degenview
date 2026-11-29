@@ -4,7 +4,6 @@
 //! gets back a result to serialize or the drawing commands to apply. Nothing here touches the
 //! workspace, egui or the store, so each rule is tested without the app.
 
-use crate::calendar::civil_from_days;
 use crate::mcp::bridge::McpError;
 use crate::mcp::chart::drawings::{
     AnchorSpec, DrawingEdit, MAX_DRAWINGS_PER_CHART, McpDash, McpDrawingTool, NewDrawing,
@@ -16,7 +15,9 @@ use crate::mcp::types::{
 };
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::DrawingStyle;
-use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, InstrumentId, Kline, Tool};
+use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, Tool};
+use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::{InstrumentId, Kline};
 
 /// Bars returned when the caller does not say.
 pub const DEFAULT_CANDLES: usize = 200;
@@ -539,7 +540,7 @@ pub fn plan_remove(existing: &[Drawing], ids: &[u64]) -> Result<Vec<DrawingComma
 mod tests {
     use super::*;
     use crate::mcp::chart::drawings::StylePatch;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     const DAY: i64 = 86_400_000;
     /// 2025-10-20T00:00:00Z.

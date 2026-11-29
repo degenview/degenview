@@ -4,15 +4,15 @@
 //! renews each frame it draws.
 
 use crate::clock::now_ms;
-use crate::lock::lock;
-use crate::model::liquidation::{Liquidation, Tape};
-use crate::service::market::venue::Venue;
-use crate::service::market::venue::flows::LiquidationParser;
-use crate::service::market::venue::socket::Session;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use crate::service::venues;
+use degenview_market::venue::Venue;
+use degenview_market::venue::flows::LiquidationParser;
+use degenview_market::venue::socket::Session;
+use degenview_market_core::liquidation::{Liquidation, Tape};
+use degenview_market_core::lock::lock;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -75,8 +75,8 @@ fn add(tape: &Mutex<Tape>, liquidations: Vec<Liquidation>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::exchange::Exchange;
-    use crate::model::liquidation::{MinSize, Side};
+    use degenview_market_core::exchange::Exchange;
+    use degenview_market_core::liquidation::{MinSize, Side};
     use std::time::Duration;
 
     fn liquidation() -> Liquidation {

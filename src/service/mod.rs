@@ -10,7 +10,6 @@ pub mod keychain;
 pub mod liquidation;
 pub mod live;
 pub mod llm;
-pub mod market;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
@@ -27,16 +26,16 @@ pub mod webhook;
 pub(in crate::service) mod wiring;
 pub mod work_queue;
 
-use crate::model::exchange::Exchange;
-use crate::model::market::cmc::LatestReading;
-use crate::model::market::oanda::OandaCredentials;
-use crate::model::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
-use market::candles::normalize;
-use market::error::ProviderError;
-use market::venue::Venue;
-use market::venue::candles::{CandleRequest, Span};
-use market::venue::exchange::ExchangeVenue;
-use market::venue::search::SearchResult;
+use degenview_market::candles::normalize;
+use degenview_market::error::ProviderError;
+use degenview_market::venue::Venue;
+use degenview_market::venue::candles::{CandleRequest, Span};
+use degenview_market::venue::exchange::ExchangeVenue;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::exchange::Exchange;
+use degenview_market_core::market::cmc::LatestReading;
+use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
 
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {

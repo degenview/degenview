@@ -14,12 +14,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Instant;
 
-use crate::model::Kline;
 use crate::pine::compiler::LibraryResolver;
 use crate::pine::compiler::program::{ChartTheme, InputValue, SymbolInfo};
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::support::SecurityDataProvider;
 use crate::pine::{Diagnostic, DiagnosticCategory, Limits, SourceRange};
+use degenview_market_core::Kline;
 
 use super::report::{Completeness, Interruption, ProfileReport};
 use super::wait::WaitMeter;

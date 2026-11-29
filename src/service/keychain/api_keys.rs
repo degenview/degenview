@@ -7,12 +7,12 @@
 //! `keychain::webhook_secrets::is_disabled` (tests, `DEGENVIEW_NO_KEYCHAIN=1`) nothing touches
 //! the Keychain: keys live in memory for the session.
 
-use crate::lock::lock;
-use crate::model::DataSource;
-use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
 use crate::service::keychain::key_standing::{KeyStamp, KeyStanding};
 use crate::service::keychain::webhook_secrets::{Scope, is_disabled, platform};
 use crate::service::webhook::delivery::SecretStoreError;
+use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, OnceLock};
 

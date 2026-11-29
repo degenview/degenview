@@ -3,10 +3,10 @@
 use super::artwork::ticker_icon;
 use super::widgets::{caption_label, card};
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{MEDIUM, galley_words, size};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 /// Starting points for the Predictions section; each searches the selected provider for its query,

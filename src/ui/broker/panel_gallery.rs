@@ -724,8 +724,9 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
 /// header and can be pressed, and the star stays at the right edge with the pills to its left.
 #[test]
 fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
-    use crate::model::{DataSource, IndicatorConfig};
+    use crate::model::IndicatorConfig;
     use crate::ui::chart::card::{ChartCard, ChartCardAction};
+    use degenview_market_core::DataSource;
 
     let _restore = theme::RestoreDefaultTheme;
     let width = 520.0;

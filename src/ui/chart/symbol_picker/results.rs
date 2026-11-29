@@ -9,14 +9,14 @@ use super::offer::{self, Offer, Primary};
 use super::search::{Listing, Scope};
 use super::{Env, Item, PADDING, Pick, PickKind, PickMode, SymbolPicker, predictions};
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::service::market::venue::search::SearchResult;
 use crate::service::provider_message;
 use crate::ui::chart::picker_kit::widgets;
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::scroll::Beyond;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::theme;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Rect, Sense, Ui, Vec2, pos2, vec2};
 
 impl SymbolPicker {

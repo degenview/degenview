@@ -1,7 +1,6 @@
 //! Portfolios and their transactions across two Macs, through the real core and apply layer.
 
 use super::core::{Mac, mac};
-use crate::model::DataSource;
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioLedgerSnapshot, PortfolioSource,
     PortfolioTransaction, PortfolioTransactionType,
@@ -12,6 +11,7 @@ use crate::sync::engine::core::{RemoteBatch, RemoteRecord};
 use crate::sync::record::policy::EntityKind;
 use crate::sync::record::{RecordName, SCHEMA_VERSION, SyncRecord};
 use crate::sync::transport::mock::MockCloud;
+use degenview_market_core::DataSource;
 use std::collections::HashMap;
 
 fn pair() -> (MockCloud, Mac, Mac) {
@@ -744,9 +744,9 @@ fn the_portfolios_switch_holds_records_until_it_is_back_on() {
 
 #[test]
 fn a_portfolio_card_in_a_watchlist_follows_the_portfolio_to_the_other_mac() {
-    use crate::model::InstrumentId;
     use crate::model::portfolio::card::{CardKind, PortfolioCard};
     use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
+    use degenview_market_core::InstrumentId;
 
     let (_cloud, mut a, mut b) = pair();
     // B already has its own portfolio 1, which a naive id would collide with.

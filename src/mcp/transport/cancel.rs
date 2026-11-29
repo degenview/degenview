@@ -9,7 +9,6 @@
 //! What cancelling a call means is the same as for a hang-up: the call's future is dropped, so
 //! work still queued never runs. Work the app has already started keeps its real outcome.
 
-use crate::lock::lock;
 use crate::mcp::state::{ClientIdentity, McpShared};
 use crate::mcp::transport::{MAX_BODY_BYTES, REQUEST_DEADLINE};
 use axum::body::Body;
@@ -17,6 +16,7 @@ use axum::extract::{Request, State};
 use axum::http::{Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use degenview_market_core::lock::lock;
 use rmcp::model::NumberOrString;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -220,9 +220,9 @@ pub(super) fn badge(ui: &Ui, room: Rect, side: Align, unpriced: &[UnpricedAsset]
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::{PortfolioAsset, PortfolioCurrency};
     use HistoryGap::{Blocked, CutShort, NoKey, NotListed, StartsLate, Unreachable};
+    use degenview_market_core::DataSource;
 
     fn item(key: &str, symbol: &str, source: DataSource, gap: HistoryGap) -> UnpricedAsset {
         UnpricedAsset {

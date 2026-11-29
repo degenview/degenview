@@ -1120,6 +1120,8 @@ dependencies = [
  "brotli-decompressor",
  "degenview-brokers",
  "degenview-eframe",
+ "degenview-market",
+ "degenview-market-core",
  "egui_extras",
  "ferrocat-po",
  "flate2",
@@ -1225,6 +1227,25 @@ dependencies = [
  "wgpu",
  "windows-sys 0.61.2",
  "winit",
+]
+
+[[package]]
+name = "degenview-market"
+version = "0.0.0"
+dependencies = [
+ "degenview-market-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "degenview-market-core"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

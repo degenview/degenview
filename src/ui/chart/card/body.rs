@@ -99,7 +99,7 @@ impl ChartCard {
             return true;
         }
         if args.source == DataSource::CoinMarketCap
-            && crate::model::market::cmc::is_latest(args.symbol)
+            && degenview_market_core::market::cmc::is_latest(args.symbol)
         {
             if let Some(reading) = crate::service::cmc_latest_reading(args.symbol) {
                 let description =
@@ -709,7 +709,7 @@ mod tests {
     fn constructed_bars_read_the_charts_timeframe_not_a_candle_cut_short_by_midnight() {
         // A 59 s chart's last candle of the day is 24 s long.
         let candles = [candle(0, 58_999), candle(86_376_000, 86_376_000 + 23_999)];
-        let timeframe = Timeframe::new(59, crate::model::TimeUnit::Second).unwrap();
+        let timeframe = Timeframe::new(59, degenview_market_core::TimeUnit::Second).unwrap();
         assert_eq!(
             source_bar_seconds(&candles, Some(timeframe), true),
             Some(59.0)
@@ -725,7 +725,7 @@ mod tests {
 
     #[test]
     fn a_stock_chart_hands_scripts_the_session_grid_and_every_other_market_the_utc_one() {
-        use crate::model::market::bucket::Grid;
+        use degenview_market_core::market::bucket::Grid;
         let grid = |source| symbol_info("X", source, ChartType::Candles).grid;
         assert_eq!(grid(DataSource::Alpaca), Grid::UsEquities);
         for source in [

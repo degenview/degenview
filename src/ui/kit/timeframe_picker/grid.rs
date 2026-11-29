@@ -1,7 +1,7 @@
 //! The chips the picker lists, and how the arrow keys move between them. Pure: no drawing.
 
 use crate::i18n::tr;
-use crate::model::{Section, Timeframe};
+use degenview_market_core::{Section, Timeframe};
 
 /// Chips in one row.
 pub(super) const COLUMNS: usize = 4;

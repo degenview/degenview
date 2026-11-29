@@ -10,7 +10,6 @@
 //! * The status is never `UpToDate` while anything is waiting to upload.
 
 use super::outbox::{Disposition, classify, is_transient};
-use crate::lock::lock;
 use crate::model::encoding::sha256_hex;
 use crate::store::SharedStore;
 use crate::store::sync::{InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SyncState};
@@ -21,6 +20,7 @@ use crate::sync::transport::{
     AccountChange, AccountStatus, ErrorKind, RawRecord, SendFailure, StagedChange, StagedOp,
     SyncTransport, TransportCommand, TransportEvent, ZoneEvent,
 };
+use degenview_market_core::lock::lock;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 

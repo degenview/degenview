@@ -9,10 +9,10 @@
 
 use super::Store;
 use super::chart::template::default_look::DefaultTemplate;
-use crate::model::Timeframe;
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::drawings::favorites::{BarPrefs, Favorite};
 use crate::model::webhook::WebhookEndpoint;
+use degenview_market_core::Timeframe;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -242,7 +242,8 @@ mod tests {
     /// change through `write_raw_rows`, and the cached read sees it.
     #[test]
     fn a_remote_change_applied_by_sync_is_seen() {
-        use crate::model::{SavedView, Timeframe};
+        use crate::model::SavedView;
+        use degenview_market_core::Timeframe;
         let store = Store::open_in_memory().expect("open");
         assert!(store.layout_index().layouts.is_empty());
         let view = SavedView {

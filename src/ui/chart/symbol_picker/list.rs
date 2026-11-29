@@ -7,13 +7,13 @@ use super::describe;
 use super::offer::{Offer, Overlay, Primary};
 use super::search::hit_kind;
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::model::market::asset_name::AssetNames;
-use crate::service::market::venue::search::SearchResult;
 use crate::ui::chart::picker_kit::artwork::result_icon;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::{kit::source_logo, theme};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::AssetNames;
 use eframe::egui::{self, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 pub const ROW_HEIGHT: f32 = 56.0;

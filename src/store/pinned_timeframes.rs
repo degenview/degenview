@@ -3,7 +3,7 @@
 //! presets are always listed and are never pinned.
 
 use super::Store;
-use crate::model::Timeframe;
+use degenview_market_core::Timeframe;
 
 /// Where the list is kept (`sync::record::policy` lists it as a portable setting).
 pub const KEY: &str = "timeframePicker.pinned";
@@ -55,7 +55,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::TimeUnit;
+    use degenview_market_core::TimeUnit;
 
     fn custom(count: u16, unit: TimeUnit) -> Timeframe {
         Timeframe::new(count, unit).expect("in range")

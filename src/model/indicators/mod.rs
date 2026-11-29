@@ -1,7 +1,7 @@
 pub mod catalog;
 
 use crate::i18n::{tr, tr_c};
-use crate::model::Kline;
+use degenview_market_core::Kline;
 use serde::{Deserialize, Serialize};
 
 pub const RSI_PERIOD: usize = 14;

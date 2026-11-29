@@ -206,7 +206,6 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::ids::GLOBAL_BASE;
     use crate::model::paper::engine::PaperTradingEngine;
     use crate::model::paper::{
@@ -219,6 +218,7 @@ mod tests {
         PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
     };
     use crate::store::sync::Load;
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
     fn syncing_store() -> Store {

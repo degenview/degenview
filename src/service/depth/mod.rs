@@ -3,7 +3,7 @@
 //! One thread (`service::stream`) on the lease the viewer renews each frame it draws. It asks the
 //! exchange for the market's tick size, opens the socket, and gives everything the socket says to
 //! the record, which knows what it means. What differs between exchanges is behind
-//! [`DepthVenue`], which the exchange's venue gives (`service::market::venue::depth`); nothing
+//! [`DepthVenue`], which the exchange's venue gives (`degenview_market::venue::depth`); nothing
 //! here knows which one it is.
 
 #[cfg(test)]
@@ -13,13 +13,15 @@ use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 
 use crate::clock::now_ms;
-use crate::lock::lock;
-use crate::model::depth::{BookEvent, DepthMarket, DepthRecord, Event, Price, SyncOutcome};
-use crate::model::exchange::ExchangeMarket;
 use crate::service::for_exchange;
-use crate::service::market::venue::depth::{DepthError, DepthVenue};
-use crate::service::market::venue::socket::Session;
 use crate::service::stream::{Stream, Worker};
+use degenview_market::venue::depth::{DepthError, DepthVenue};
+use degenview_market::venue::socket::Session;
+use degenview_market_core::depth::{
+    BookEvent, DepthMarket, DepthRecord, Event, Price, SyncOutcome,
+};
+use degenview_market_core::exchange::ExchangeMarket;
+use degenview_market_core::lock::lock;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

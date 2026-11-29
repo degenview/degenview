@@ -3,15 +3,16 @@
 
 use super::{PreviewState, REFRESH_INTERVAL};
 use crate::i18n::tr;
+use crate::model::IndicatorConfig;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::script::ScriptType;
-use crate::model::{DataSource, IndicatorConfig};
 use crate::pine_studio::commands::Cmd;
 use crate::pine_studio::workspace::PreviewInput;
 use crate::service::keychain::api_keys::alpaca_configured;
 use crate::service::provider_message;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{DrawingFrame, ReplayChartFrame, theme};
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Id, Layout, Rect, RichText, Sense, Stroke, Ui, Vec2,
     pos2, vec2,

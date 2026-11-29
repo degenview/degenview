@@ -4,6 +4,7 @@
 //! `tr!`.
 
 use crate::i18n::{Locale, with_locale};
+use crate::model::ChartType;
 use crate::model::alert::AlertCurrency;
 use crate::model::alert::draft::Direction;
 use crate::model::alert::pine::{ArmingFacts, blocker, frequency_name};
@@ -17,7 +18,6 @@ use crate::model::drawings::tool::Tool;
 use crate::model::editor_theme::SyntaxRole;
 use crate::model::indicators::BuiltIn;
 use crate::model::labels;
-use crate::model::market::timeframe::Timeframe;
 use crate::model::mcp::activity::{McpActivityRange, McpActivityStatus};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::portfolio::card::CardKind;
@@ -26,8 +26,9 @@ use crate::model::tab::link::LinkColor;
 use crate::model::watchlist::WatchlistError;
 use crate::model::webhook::WebhookDeliveryError;
 use crate::model::webhook::policy::url_message;
-use crate::model::{ChartType, DataSource};
 use degenview_brokers::OrderStatus;
+use degenview_market_core::DataSource;
+use degenview_market_core::Timeframe;
 
 fn pseudo<R>(body: impl FnOnce() -> R) -> R {
     with_locale(Locale::PSEUDO, body)

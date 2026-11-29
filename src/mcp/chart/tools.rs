@@ -16,9 +16,10 @@ use crate::mcp::types::{
     AddChartResult, AddIndicatorResult, CandlesResult, ChartsResult, DrawingsChangeResult,
     DrawingsResult, IndicatorsResult, WorkspacesResult, indicator_catalog,
 };
+use crate::model::EMA_PERIODS;
 use crate::model::mcp::Permission;
 use crate::model::watchlist::text::validate_market;
-use crate::model::{DataSource, EMA_PERIODS};
+use degenview_market_core::DataSource;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};

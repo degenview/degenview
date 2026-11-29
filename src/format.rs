@@ -1,4 +1,4 @@
-use crate::calendar::civil_from_days;
+use degenview_market_core::calendar::civil_from_days;
 
 pub fn price(value: f64) -> String {
     let magnitude = value.abs();
@@ -116,7 +116,7 @@ mod tests {
             // Seconds are not written, so compare at minute precision.
             let minute = ms - ms.rem_euclid(60_000);
             assert_eq!(
-                crate::calendar::parse_timestamp(&super::timestamp(ms)),
+                degenview_market_core::calendar::parse_timestamp(&super::timestamp(ms)),
                 Some(minute),
                 "{ms}"
             );
@@ -129,7 +129,7 @@ mod tests {
         assert_eq!(super::timestamp(ms), "2023-11-14 22:13");
         assert_eq!(super::timestamp_seconds(ms), "2023-11-14 22:13:42");
         assert_eq!(
-            crate::calendar::parse_timestamp("2023-11-14 22:13:42"),
+            degenview_market_core::calendar::parse_timestamp("2023-11-14 22:13:42"),
             Some(ms)
         );
     }

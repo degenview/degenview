@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, atomic::AtomicBool};
 
-use crate::model::Kline;
+use degenview_market_core::Kline;
 
 use super::session::{RunError, Session};
 use super::state::AlertEvent;
@@ -114,7 +114,7 @@ impl ExecutionController {
     }
 
     /// Says how long the feed may still be changing a bar after its close, see
-    /// [`DataSource::settle_delay_ms`](crate::model::DataSource::settle_delay_ms). Without it a bar
+    /// [`DataSource::settle_delay_ms`](degenview_market_core::DataSource::settle_delay_ms). Without it a bar
     /// closes by the clock, on the values it has then.
     pub fn with_settle_delay(mut self, delay_ms: Option<i64>) -> Self {
         self.settle_delay_ms = delay_ms;

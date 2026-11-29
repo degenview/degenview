@@ -3,14 +3,15 @@
 //! compared.
 
 use super::capture::{Capture, ChartCapture, ChartParts};
+use crate::model::ChartCanvas;
 use crate::model::chart::canvas::BackgroundMode;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::snapshot::studio::{Area, AspectRatio, Background, StudioConfig, Style};
-use crate::model::{ChartCanvas, DataSource, Timeframe};
 use crate::service::snapshot::raster;
 use crate::ui::chart::card::studio_fixture::Fixture;
 use crate::ui::chart::snapshot_scene::Images;
 use crate::ui::theme;
+use degenview_market_core::{DataSource, Timeframe};
 use eframe::egui::epaint::ClippedShape;
 use eframe::egui::{self, Color32, ColorImage, Painter, Pos2, Rect, Shape, Vec2};
 

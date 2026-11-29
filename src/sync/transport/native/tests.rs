@@ -1,7 +1,7 @@
 use super::*;
-use crate::lock::lock;
 use crate::model::encoding::{base64_decode, base64_encode};
 use crate::sync::record::policy::EntityKind;
+use degenview_market_core::lock::lock;
 use std::sync::Mutex;
 
 #[test]

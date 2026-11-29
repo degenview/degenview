@@ -1,15 +1,15 @@
 //! What only the exchanges can say, through the app's own wiring (the real network, proxy and
 //! cache): the venues serve their candles, find their markets and name an unknown one. Each is
 //! `#[ignore]`d; run them with
-//! `cargo test --lib service::wiring::live_tests -- --ignored --nocapture`.
+//! `cargo test -p degenview --lib service::wiring::live_tests -- --ignored --nocapture`.
 
 use super::venues;
-use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
 use crate::service::discovery::rank::settle;
 use crate::service::fetch_klines;
-use crate::service::market::error::{ErrorKind, ProviderError};
-use crate::service::market::venue::candles::{CandleRequest, CandleSource};
-use crate::service::market::venue::search::{SearchResult, SymbolSearch};
+use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::venue::candles::{CandleRequest, CandleSource};
+use degenview_market::venue::search::{SearchResult, SymbolSearch};
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 
 fn symbol(source: DataSource, text: &str) -> VenueSymbol {
     VenueSymbol::new(source, text)
@@ -370,7 +370,7 @@ fn live_gate_serves_candles_pairs_and_every_native() {
 #[test]
 #[ignore = "needs the network"]
 fn live_sources_cut_the_same_buckets() {
-    use crate::model::DataSource::{
+    use degenview_market_core::DataSource::{
         Binance, Bybit, Coinbase, DexScreener, Gate, Kraken, Mexc, Okx,
     };
     let pool = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";

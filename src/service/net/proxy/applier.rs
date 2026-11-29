@@ -4,10 +4,10 @@
 //! window is open, and a change saved just before closing it must still take effect.
 
 use super::{ProxyConfig, apply};
-use crate::lock::lock;
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
 use crate::service::webhook::delivery::SecretStoreError;
 use crate::service::work_queue;
+use degenview_market_core::lock::lock;
 use std::sync::{Arc, LazyLock, Mutex};
 
 /// What the proxy's password is to become.

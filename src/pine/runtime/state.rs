@@ -5,7 +5,6 @@ use super::fast_hash::FastMap;
 
 use super::containers::{Map, Matrix, Object};
 use super::value::RuntimeValue;
-use crate::model::Kline;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::builtins::ta;
 use crate::pine::outputs::{
@@ -13,6 +12,7 @@ use crate::pine::outputs::{
     LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput, TableOutput,
 };
 use crate::pine::strategy::broker::Broker;
+use degenview_market_core::Kline;
 
 /// An `alert()` / `alertcondition()` that fired.
 #[derive(Clone, Debug, PartialEq)]

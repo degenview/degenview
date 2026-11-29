@@ -5,10 +5,10 @@
 use std::collections::HashMap;
 
 use super::bench::{limits, symbol};
-use crate::model::Kline;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
+use degenview_market_core::Kline;
 
 const FIVE_MINUTES: i64 = 300_000;
 const FIFTEEN_MINUTES: i64 = 900_000;

@@ -2,11 +2,12 @@
 
 use super::capture::cached_logo_image;
 use super::fixtures::{CHART_ID, chart_capture, parts, single};
+use crate::model::ChartCanvas;
 use crate::model::chart::snapshot::framing::Framing;
-use crate::model::{ChartCanvas, DataSource};
 use crate::ui::chart::card::studio_fixture::Fixture;
 use crate::ui::chart::card::{ChartCard, SnapshotFrame};
 use crate::ui::snapshot_studio::capture::ChartCapture;
+use degenview_market_core::DataSource;
 use eframe::egui::{Pos2, Rect, pos2};
 
 fn geometry_of(

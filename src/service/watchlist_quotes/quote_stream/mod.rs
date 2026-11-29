@@ -1,9 +1,9 @@
 //! One shared ticker socket per streamed source, for every market a visible watchlist shows of
 //! it. The ticker carries the last trade plus the 24h open and volume, which is all a row needs.
 
-use crate::model::VenueSymbol;
-use crate::service::market::venue::streams::{QuoteStream, StreamTick};
 use crate::service::net::ws;
+use degenview_market::venue::streams::{QuoteStream, StreamTick};
+use degenview_market_core::VenueSymbol;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
@@ -46,7 +46,7 @@ impl Drop for QuoteSocket {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn connect(source: DataSource, products: &[&str], sender: Sender<StreamTick>) -> QuoteSocket {
         let stream = crate::service::for_source(source)

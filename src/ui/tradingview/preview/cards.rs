@@ -4,11 +4,11 @@
 use super::window;
 use crate::i18n::tr;
 use crate::model::tradingview::plan::{LeftOut, PlannedLayout, PlannedScript, PlannedWatchlist};
-use crate::model::{InstrumentId, Timeframe};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, ticker_icon};
 use crate::ui::theme;
 use crate::ui::tradingview::{Action, pictures, words};
+use degenview_market_core::{InstrumentId, Timeframe};
 use eframe::egui::{self, Align, Color32, Id, Layout, Sense, Stroke, Ui, Vec2, vec2};
 use std::collections::HashSet;
 

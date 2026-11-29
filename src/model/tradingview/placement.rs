@@ -4,7 +4,7 @@
 
 use super::drawing::RawDrawing;
 use super::{interval, plan::Market};
-use crate::model::{DataSource, Kline, Timeframe};
+use degenview_market_core::{DataSource, Kline, Timeframe};
 
 /// How many bars either side of the drawing's stand for the chart in view.
 pub const WINDOW: i64 = 75;

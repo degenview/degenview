@@ -9,7 +9,6 @@ pub mod card;
 pub mod import_flow;
 
 use crate::clock::now_ms;
-use crate::model::DataSource;
 use crate::model::portfolio::gaps::KeyState;
 use crate::model::portfolio::history::{
     Bases, RebuiltHistory, rebuild_start, transactions_fingerprint,
@@ -27,6 +26,7 @@ use crate::service::portfolio::quotes::PortfolioFxRates;
 use crate::service::system::timezone::local_utc_offset_secs;
 use crate::service::work_queue::{self, Pending};
 use crate::store::{SharedStore, Store};
+use degenview_market_core::DataSource;
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

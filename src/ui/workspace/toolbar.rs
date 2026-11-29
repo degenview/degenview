@@ -6,8 +6,8 @@
 //! chart settings act on the focused chart.
 
 use crate::i18n::tr;
+use crate::model::ChartType;
 use crate::model::labels;
-use crate::model::{ChartType, DataSource, Listing, Timeframe};
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::bar::{self, Glyph};
@@ -15,6 +15,7 @@ use crate::ui::kit::timeframe_picker::{self, TimeframePick};
 use crate::ui::kit::{self, BOLD, REGULAR, SEMIBOLD, size};
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_market_core::{DataSource, Listing, Timeframe};
 use eframe::egui::{self, Color32, Id, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
 
@@ -612,8 +613,8 @@ fn layout_row(ui: &mut Ui, id: u64, name: &str, current: bool) -> Option<LayoutR
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::exchange::Market;
     use crate::ui::kit::bar::{EDGE, HEIGHT};
+    use degenview_market_core::exchange::Market;
 
     const BINANCE_SPOT: [Listing; 1] = [Listing::new(DataSource::Binance, Market::Spot)];
 
@@ -994,7 +995,7 @@ mod tests {
     fn a_timeframe_typed_in_the_picker_asks_to_chart_it() {
         let layouts = Vec::new();
         let input = input(&layouts, true);
-        let custom = Timeframe::new(22, crate::model::TimeUnit::Minute).unwrap();
+        let custom = Timeframe::new(22, degenview_market_core::TimeUnit::Minute).unwrap();
         assert_eq!(
             through_the_picker(&input, "22m", egui::Modifiers::NONE),
             vec![ToolbarAction::SetTimeframe(custom)]
@@ -1005,7 +1006,7 @@ mod tests {
     fn shift_return_in_the_picker_asks_to_chart_and_pin_it() {
         let layouts = Vec::new();
         let input = input(&layouts, true);
-        let custom = Timeframe::new(3, crate::model::TimeUnit::Hour).unwrap();
+        let custom = Timeframe::new(3, degenview_market_core::TimeUnit::Hour).unwrap();
         assert_eq!(
             through_the_picker(&input, "3h", egui::Modifiers::SHIFT),
             vec![ToolbarAction::PinTimeframe(custom)]
@@ -1247,8 +1248,8 @@ mod tests {
     #[test]
     #[ignore = "writes images for a person to look at"]
     fn gallery_of_the_timeframe_picker() {
-        use crate::model::TimeUnit;
         use crate::ui::render_tests::{Screen, gallery_dir};
+        use degenview_market_core::TimeUnit;
         if gallery_dir().is_none() {
             return;
         }

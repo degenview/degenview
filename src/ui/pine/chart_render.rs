@@ -12,7 +12,6 @@
 //! fills and areas, and a fan from the centroid for closed polylines, which is exact for convex and
 //! star-shaped outlines.
 
-use crate::model::Kline;
 use crate::model::chart::look::drawn_extremes;
 use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{
@@ -30,6 +29,7 @@ use crate::ui::pine::geometry::{
     extended_line, faded, is_visible, label_font_size, label_layout, polyline_points, rgba,
     series_index, shape_radius,
 };
+use degenview_market_core::Kline;
 use eframe::egui::{
     self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
     epaint::{Mesh, Vertex, WHITE_UV},

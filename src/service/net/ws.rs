@@ -3,7 +3,7 @@
 //! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
 use super::proxy;
-use crate::service::market::venue::socket::{Frame, Keepalive, Session};
+use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use std::io;
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};

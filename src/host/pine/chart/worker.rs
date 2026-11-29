@@ -2,12 +2,12 @@
 //! bars on the work queue, latest request first.
 
 use super::super::KlineSecurityDataProvider;
-use crate::model::Kline;
 use crate::pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
 use crate::pine::logs::LogBatch;
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::syntax::token::{Diagnostic, Limits};
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_market_core::Kline;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{

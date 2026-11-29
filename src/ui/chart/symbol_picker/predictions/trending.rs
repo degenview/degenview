@@ -1,9 +1,9 @@
 //! The busiest prediction markets, shown while the Predictions tab's box is empty.
 
-use crate::model::DataSource;
-use crate::service::market::error::ProviderError;
-use crate::service::market::venue::search::SearchResult;
 use crate::service::work_queue::{self, Pending};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui;
 use std::time::{Duration, Instant};
 
