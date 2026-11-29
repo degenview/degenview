@@ -42,12 +42,13 @@ click / shortcut ─► ChartWorkspace::begin_snapshot(chart_id, action)        
 - **Read-only.** `paint_snapshot` takes `&self`: it reads each script's last run (never reruns
   Pine), builds constructed bars without caching them, and moves no viewport, pane or replay state.
 - **Overrides are the snapshot's alone.** `SnapshotInput.frame` (`SnapshotFrame`) lets a caller draw
-  other bars and prices (`viewport`, which may show fewer bars than a chart ever does), script
+  other bars and prices (`viewport`, which may show fewer bars than a chart ever does), keep a
+  given number of free slots past the newest bar (`reserved`), script
   outputs frozen earlier (`ChartCard::snapshot_outputs`), no indicators or script outputs at all
   (`include_indicators: false`, panes included), and a `Restyle` of the canvas (no grid or
   watermark, larger axis text). `Default` is the live frame. They are drawn instead of the card's
-  own state, which is never written: the live viewport, panes and script extent stay as they were,
-  and the scripts' reach past the last bar is recomputed for the viewport drawn.
+  own state, which is never written: the live viewport, panes and script extent stay as they were.
+  Without `reserved` the scripts' reach past the last bar is recomputed for what is drawn.
   `snapshot_geometry` returns the bars, prices and plot rectangle `paint_snapshot` would lay out
   for a given size and scale (the same code path), and `ViewGeometry::viewport_for` turns a
   rectangle on that plot into the viewport that shows it, as Zoom In does but without the chart's
@@ -272,11 +273,14 @@ Capture (frozen once)  +  StudioConfig  ─►  compose::paint ─► Scene ─�
   preview and the export are the same shapes at another `pixels_per_point` (a test compares the shape
   dumps of one painting at 1× and 2×; labels may differ by a fraction of a point).
 - **Order:** backdrop (only with a frame, `Background::has_frame`), soft shadow, the chart(s)
-  through `paint_snapshot` with `SnapshotFrame { viewport: framing, outputs: frozen,
-  include_indicators, restyle }` and `hide_all_drawings` for Include, the rounded corners, the
+  through `paint_snapshot` with `SnapshotFrame::exactly(framing)` plus `outputs: frozen,
+  include_indicators, restyle` and `hide_all_drawings` for Include, the rounded corners, the
   Styled title block, the DegenView mark. The chart is painted into `Composition::body()` (below the
   title strip). Its view is `Framing::viewport(base, plot)`, refitted (at most three rounds) to the
   plot the card really lays out there, since the axis width and pane heights are the card's to decide.
+  A framing's viewport and Select portion's (`zoom::portion`) count every slot of the picture as
+  `visible` and reserve none (`SnapshotFrame::exactly`). So Include ▸ Indicators moves nothing,
+  whatever the scripts reach, and a picture can be narrower than the chart's free slots.
 - **Backdrops** (`compose/background.rs`) are pure functions of position, `color_at(background, uv)`:
   DegenView's own palettes (Luminous deep teal with a cyan glow, Radiant pink to orange, Spectrum purple
   through magenta to teal, Illuminated deep blue with a bright glow, Dots charcoal with dots every

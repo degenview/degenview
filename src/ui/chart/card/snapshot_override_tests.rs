@@ -195,7 +195,7 @@ fn a_rectangle_on_the_plot_round_trips_through_a_viewport() {
         );
         let viewport = base.viewport_for(&selection).expect("a viewport");
         assert!(viewport.vertical.manual.is_some());
-        input.frame.viewport = Some(viewport);
+        input.frame = SnapshotFrame::exactly(viewport);
         let framed = geometry(&harness, &input).view;
 
         let slot_at = |view: &ViewGeometry, x: f32| {
@@ -266,6 +266,7 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
             },
             Some((120.0, 180.0)),
         )),
+        reserved: Some(30),
         outputs: Some(&frozen),
         include_indicators: false,
         restyle: Restyle {

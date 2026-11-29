@@ -45,7 +45,7 @@ pub const KEY_PRICE: f64 = 0.02;
 const GRID: f64 = 1_000.0;
 /// The fewest bars an image may show; the plot of a narrow, zoomed-in capture is allowed to hold
 /// fewer than the chart's own 20.
-const MIN_BARS: usize = 2;
+const MIN_SLOTS: usize = 2;
 
 /// Which dial.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -275,19 +275,16 @@ impl Framing {
         *self = Self::default();
     }
 
-    /// The bars the image shows: whole, as a [`HorizontalViewport`] counts them, and the free
-    /// slots on top. Rounding to whole bars moves a slot's width by at most half a slot over the
-    /// plot's width.
-    fn slots(&self, base: &Base, plot: Vec2) -> (usize, f64) {
+    /// The slots the image shows, bars and free ones alike, whole as a [`HorizontalViewport`]
+    /// counts them. Rounding moves a slot's width by at most half a slot over the plot's width.
+    fn slots(&self, base: &Base, plot: Vec2) -> usize {
         let across = base.room_across(plot);
         let wanted = base.bars_in_view * across / self.width.clamp(MIN, MAX);
-        let free = base.reserved as f64;
-        let visible = if (wanted - free).is_finite() {
-            ((wanted - free).round().max(MIN_BARS as f64)) as usize
+        if wanted.is_finite() {
+            wanted.round().max(MIN_SLOTS as f64) as usize
         } else {
-            MIN_BARS
-        };
-        (visible, visible as f64 + free)
+            MIN_SLOTS
+        }
     }
 
     /// How far the view may go with these dials, for a composition whose plot is `plot` points.
@@ -298,7 +295,7 @@ impl Framing {
     /// what it shows, so the centre is always inside the bounds. Down: a quarter of the starting
     /// price range.
     pub fn bounds(&self, base: &Base, plot: Vec2) -> Bounds {
-        let (_, slots) = self.slots(base, plot);
+        let slots = self.slots(base, plot) as f64;
         let reach = POSITION_LIMIT * base.bars_in_view;
         let started_left = base.start_bar_center - base.bars_in_view / 2.0;
         let started_right = base.start_bar_center + base.bars_in_view / 2.0;
@@ -375,8 +372,8 @@ impl Framing {
         }
     }
 
-    /// The view to draw the chart with in a composition whose plot is `plot` points across: the
-    /// capture's bar width, divided by the Width dial, and the capture's price range, divided by
+    /// The view to draw the chart with, reserving no slots past the newest bar, in a composition
+    /// whose plot is `plot` points across: the capture's bar width, divided by the Width dial, and the capture's price range, divided by
     /// the Height dial, centred on the capture's centre moved by the offsets. The price range
     /// fills the plot's height at any `plot`, so only its width matters here. The range is manual,
     /// so autoscale does not undo it.
@@ -391,11 +388,12 @@ impl Framing {
         let dy =
             finite_or(self.dy, 0.0).clamp(bounds.dy.0 - RUBBER_REACH, bounds.dy.1 + RUBBER_REACH);
 
-        let (visible, slots) = self.slots(base, plot);
+        let slots = self.slots(base, plot);
         let centre = base.start_bar_center + dx;
+        // The image's own slots, none reserved: see [`zoom::portion`].
         let horizontal = HorizontalViewport {
-            visible,
-            right_offset: (base.total_bars + base.reserved) as f64 - centre - slots / 2.0,
+            visible: slots,
+            right_offset: base.total_bars as f64 - centre - slots as f64 / 2.0,
         };
 
         let log = base.logarithmic;

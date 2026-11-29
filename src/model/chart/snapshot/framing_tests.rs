@@ -39,7 +39,7 @@ fn window_of(view: &ChartViewport, base: &Base) -> (f64, usize) {
         base.total_bars,
         view.horizontal.visible,
         view.horizontal.right_offset,
-        base.reserved,
+        0,
     );
     (window.start as f64 - f64::from(window.lead), window.slots)
 }
@@ -68,8 +68,9 @@ fn framed(width: f64, height: f64, dx: f64, dy: f64) -> Framing {
 fn the_default_framing_is_the_view_the_capture_started_with() {
     let base = base();
     let view = Framing::default().viewport(&base, PLOT);
-    assert_eq!(view.horizontal.visible, 100);
-    assert!(near(view.horizontal.right_offset, 20.0));
+    // All 110 slots, the 10 free ones among them: the picture reserves none.
+    assert_eq!(view.horizontal.visible, 110);
+    assert!(near(view.horizontal.right_offset, 10.0));
     assert!(near(centre_of(&view, &base), base.start_bar_center));
     let range = range_of(&view);
     assert!(
@@ -94,9 +95,9 @@ fn the_base_is_read_from_the_view_the_chart_draws() {
 fn twice_the_width_shows_half_the_bars_and_half_the_width_twice() {
     let base = base();
     let double = framed(2.0, 1.0, 0.0, 0.0).viewport(&base, PLOT);
-    assert_eq!(double.horizontal.visible, 45, "(110 / 2) - 10 free slots");
+    assert_eq!(double.horizontal.visible, 55, "110 / 2");
     let half = framed(0.5, 1.0, 0.0, 0.0).viewport(&base, PLOT);
-    assert_eq!(half.horizontal.visible, 210, "(110 * 2) - 10 free slots");
+    assert_eq!(half.horizontal.visible, 220, "110 * 2");
 }
 
 #[test]
@@ -117,11 +118,11 @@ fn a_wider_composition_shows_more_bars_of_the_same_width() {
     let base = base();
     let wide = Framing::default().viewport(&base, vec2(1_600.0, 400.0));
     assert_eq!(
-        wide.horizontal.visible, 210,
-        "twice the room, twice the bars"
+        wide.horizontal.visible, 220,
+        "twice the room, twice the slots"
     );
     let narrow = Framing::default().viewport(&base, vec2(400.0, 400.0));
-    assert_eq!(narrow.horizontal.visible, 45);
+    assert_eq!(narrow.horizontal.visible, 55);
 }
 
 #[test]
@@ -132,7 +133,7 @@ fn a_slot_keeps_the_captures_width_times_the_dial_to_within_a_half_slot() {
         for across in [500.0_f32, 800.0, 1_333.0] {
             let plot = vec2(across, 400.0);
             let view = framed(width, 1.0, 0.0, 0.0).viewport(&base, plot);
-            let slots = view.horizontal.visible as f64 + 10.0;
+            let slots = view.horizontal.visible as f64;
             let slot = f64::from(plot.x) / slots;
             let wanted = capture_slot * width;
             // The bar count is whole: the error is at most half a slot over the plot.
@@ -617,7 +618,7 @@ fn a_base_with_no_plot_is_drawn_unscaled_instead_of_failing() {
     let mut base = base();
     base.plot = vec2(0.0, 0.0);
     let view = Framing::default().viewport(&base, PLOT);
-    assert_eq!(view.horizontal.visible, 100);
+    assert_eq!(view.horizontal.visible, 110);
     let range = range_of(&view);
     assert!(near(range.minimum, 100.0) && near(range.maximum, 200.0));
 }

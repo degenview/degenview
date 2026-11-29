@@ -132,23 +132,19 @@ pub fn horizontal(
     Some(view)
 }
 
-/// The bar count and offset of a picture of `selection`: as many bars as the rectangle spans,
-/// however few, and the offset where the rectangle puts it, empty space past the newest bar
-/// included. A chart may not show fewer than [`MIN_VISIBLE`](super::MIN_VISIBLE) bars, a picture
-/// of a part of it may. At least one bar stays in view. `None` as for [`horizontal`], and for no
-/// bars.
-pub fn portion(
-    selection: &Selection,
-    slots: Slots,
-    total: usize,
-    reserved: usize,
-) -> Option<HorizontalViewport> {
+/// The viewport of a picture of `selection`: exactly the slots the rectangle spans, however few,
+/// where it puts them, empty space past the newest bar included. It reserves nothing, so `visible`
+/// counts every slot of the picture, bar or free; a chart's reserved slots could not express a
+/// rectangle narrower than they are. A chart may not show fewer than
+/// [`MIN_VISIBLE`](super::MIN_VISIBLE) bars, a picture of a part of it may. At least one bar stays
+/// in view. `None` as for [`horizontal`], and for no bars.
+pub fn portion(selection: &Selection, slots: Slots, total: usize) -> Option<HorizontalViewport> {
     let across = slots_across(selection, slots)?;
     if total == 0 {
         return None;
     }
-    let visible = bars_between(across, reserved).max(1);
-    let offset = centred_offset(across, visible, total, reserved);
+    let visible = bars_between(across, 0).max(1);
+    let offset = centred_offset(across, visible, total, 0);
     Some(HorizontalViewport {
         visible,
         right_offset: offset.clamp(1.0 - visible as f64, total as f64 - 1.0),
