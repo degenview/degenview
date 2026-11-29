@@ -20813,14 +20813,14 @@ msgstr "{venue} 拒绝了 {assets} 的请求。请到设置中检查密钥和套
 msgid "{venue} refused the request for {assets}: it is not available in every country, and it refuses a client that asks too often. DegenView tries again later."
 msgstr "{venue} 拒绝了 {assets} 的请求：该服务并非在所有国家和地区可用，并会拒绝请求过于频繁的客户端。DegenView 稍后会重试。"
 
-msgid "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held it before then. DegenView tries again later."
-msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held them before then. DegenView tries again later."
-msgstr[0] "只能加载 {assets} 从 {date} 起的价格，因此这段历史缺少此前持有期间的数据。DegenView 稍后会重试。"
+msgid "Prices for {assets} could only be loaded from {date} on, so this history leaves it out before then. DegenView tries again later."
+msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves them out before then. DegenView tries again later."
+msgstr[0] "只能加载 {assets} 从 {date} 起的价格，因此这段历史在此之前缺少相应数据。DegenView 稍后会重试。"
 
 msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
 msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
 msgstr[0] "{venue} 没有 {assets} 的日线价格，因此这段历史无法对 {assets} 估值。"
 
-msgid "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held it before then."
-msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held them before then."
-msgstr[0] "{venue} 没有 {assets} 在 {date} 之前的价格，因此这段历史缺少此前持有期间的数据。"
+msgid "{venue} has no prices for {assets} before {date}, so this history leaves it out before then."
+msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves them out before then."
+msgstr[0] "{venue} 没有 {assets} 在 {date} 之前的价格，因此这段历史在此之前缺少相应数据。"

@@ -161,9 +161,10 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   1,000 candles, which price the recent days: those assets are `CutShort`, and the whole range is
   asked again with the backoff. A range that answers nothing, or a source that never pages back
   (CoinGecko, Polymarket, DexScreener get the newest 1,000 for a longer span), gives `StartsLate`:
-  asking again cannot help. Whatever the reason, a day the late asset is held on before its
-  candles begin has no point, since a value without it would be understated; days it is not held
-  on (before its purchase, after its sale) and every other priced day stay.
+  asking again cannot help. One rule for every reason (`build_snapshots`): a day with a held asset
+  that has no price is a point, flagged incomplete, whose value leaves that asset out, so the same
+  days are points whether the asset's candles could not be had (`Unreachable`) or begin late
+  (`StartsLate`), and a retry that finds more candles never makes fewer points.
 - While a mark covers the portfolios in view, the Overview's Portfolio Value header (beside the
   range control, not over the 1D intraday replay) and the Statistics Value Range strip show an
   orange "Incomplete" badge (`ui/portfolio/history_notice.rs`); hovering it gives one sentence per
@@ -171,10 +172,10 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   to do: add a key in Settings, remap in Holdings (only for an asset held now, since Holdings lists
   only open positions and has the only remap menu), or that DegenView tries again later (the
   interval is not in the text: it grows). Each sentence says what `build_snapshots` does for that
-  reason: a late asset's held days have no point ("no prices before {date}, so this history leaves
-  out the days you held it before then"), while a market that is not listed leaves every day in
-  place, valued without it; its sentence says only what is true when it is the only asset held (no
-  value at all) as well as beside others: "so this history cannot value it". A gap's day is the
+  reason: every day is a point valued without the asset, and a late asset's says from when its
+  prices begin ("no prices before {date}, so this history leaves it out before then"); a market
+  that is not listed says only what is true when it is the only asset held (no value at all) as
+  well as beside others: "so this history cannot value it". A gap's day is the
   one of the portfolio whose reason is listed, not the latest of any. Two markets with one ticker are told apart
   by their pair and venue. The badge is laid out in the room between the title and the control
   beside it (the whole badge, else a dot, else nothing; `history_notice::fit`), never over either.
@@ -184,8 +185,8 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   (`in_currency`, the same FX service as the live valuation); a day with no rate has no candle.
   A span over 1,000 days asks the provider for a time range where its venue pages back
   (`service::pages_back`); the rest give their newest 1,000. Where an asset's candles really begin
-  after the stretch needs them, no point is made for the days it is held on before then and the
-  asset is marked (see "Cut short and late"). The 1D chart is still dollar-quoted markets only.
+  after the stretch needs them, the days it is held on before then are points flagged incomplete and
+  the asset is marked (see "Cut short and late"). The 1D chart is still dollar-quoted markets only.
 - A ledger that cannot be replayed (a sale of more than is held) is shown as an error, not as an
   empty portfolio, and its history is not rebuilt into zeros.
 - Realized profit counts positions closed completely (`holdings_and_closed`), not only the open

@@ -107,8 +107,8 @@ impl HistoryGap {
         self.retry() != Retry::Never
     }
 
-    /// Whether the asset has prices, but only from a day on: the days it was held before are
-    /// left out.
+    /// Whether the asset has prices, but only from a day on: the values of the days it was held
+    /// before leave it out.
     pub fn begins_late(self) -> bool {
         matches!(self, Self::CutShort | Self::StartsLate)
     }

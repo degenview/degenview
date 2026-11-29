@@ -226,16 +226,14 @@ fn last_finished_bar_at(bars: &[Kline], ms: i64) -> Option<&Kline> {
 /// One snapshot per day from `start` through `end`, each at that day's local midnight: the
 /// holdings after every transaction before it, priced at the close of the last daily candle
 /// that had finished by then. `transactions` are the portfolio's own; `bars` are daily candles
-/// by asset key. A day with an unpriced holding is flagged incomplete, unless the holding is of
-/// an asset in `late`, whose candles begin after the days the stretch needs them: that day is not
-/// a value shown understated but one left out, and the days it is not held on stay.
-#[allow(clippy::too_many_arguments)]
+/// by asset key. A day with a holding that has no price, whatever the reason (the candles could
+/// not be had, or begin after the day), is a point all the same, flagged incomplete: its value
+/// leaves that holding out.
 pub fn build_snapshots(
     portfolio_id: u64,
     transactions: &[PortfolioTransaction],
     assets: &[PortfolioAsset],
     bars: &HashMap<String, Vec<Kline>>,
-    late: &HashSet<String>,
     start: i64,
     end: i64,
     zone: impl ZoneOffset + Copy,
@@ -268,24 +266,27 @@ pub fn build_snapshots(
                 })
             })
             .collect();
-        let (point, unpriced) = snapshot_at(portfolio_id, &ids, transactions, &quotes, cursor);
-        if !unpriced.iter().any(|key| late.contains(key)) {
-            points.push(point);
-        }
+        points.push(snapshot_at(
+            portfolio_id,
+            &ids,
+            transactions,
+            &quotes,
+            cursor,
+        ));
         // Midnight to midnight: recomputed so a daylight-saving day is 23 or 25 hours long.
         cursor = start_of_day(cursor + DAY_MS + DAY_MS / 2, zone);
     }
     points
 }
 
-/// The portfolio at `at`, and the keys of the holdings `quotes` leave unpriced.
+/// The portfolio at `at`, flagged incomplete when `quotes` leave a holding unpriced.
 fn snapshot_at(
     portfolio_id: u64,
     ids: &HashSet<u64>,
     transactions: &[PortfolioTransaction],
     quotes: &HashMap<String, PortfolioQuote>,
     at: i64,
-) -> (PortfolioSnapshot, Vec<String>) {
+) -> PortfolioSnapshot {
     let (held, closed) = match holdings_and_closed(transactions, ids, Some(at), quotes, at) {
         Ok((held, closed)) => (Some(held), closed),
         Err(_) => (None, Vec::new()),
@@ -313,13 +314,7 @@ fn snapshot_at(
             .iter()
             .map(|position| position.realized_pnl)
             .sum::<f64>();
-    let unpriced = held
-        .iter()
-        .flatten()
-        .filter(|holding| holding.current_price.is_none())
-        .map(|holding| holding.asset.key.clone())
-        .collect();
-    let snapshot = PortfolioSnapshot {
+    PortfolioSnapshot {
         portfolio_id,
         timestamp: at,
         value,
@@ -327,8 +322,7 @@ fn snapshot_at(
         realized_pnl: realized,
         unrealized_pnl: value - cost,
         is_complete,
-    };
-    (snapshot, unpriced)
+    }
 }
 
 /// Recent fine-grained candles of one asset, for the 1D chart.
@@ -385,7 +379,7 @@ pub fn intraday_snapshots(
                     })
                 })
                 .collect();
-            points.push(snapshot_at(portfolio_id, &ids, &own, &quotes, slot).0);
+            points.push(snapshot_at(portfolio_id, &ids, &own, &quotes, slot));
         }
         slot += INTRADAY_STEP_MS;
     }
@@ -712,7 +706,7 @@ mod tests {
     }
 
     #[test]
-    fn a_day_an_asset_that_begins_late_is_held_on_is_left_out_and_the_others_stay() {
+    fn a_day_an_asset_with_no_candle_yet_is_held_on_is_a_point_flagged_incomplete() {
         let day = |n: i64| n * DAY_MS;
         let mut transactions = vec![buy(1, day(2) + 1_000, 1.0, 10.0)];
         let mut late = buy(2, day(4) + 1_000, 1.0, 10.0);
@@ -728,36 +722,23 @@ mod tests {
                 (7..=9).map(|n| bar(day(n), 10.0)).collect(),
             ),
         ]);
-        let late_keys = HashSet::from(["late".to_owned()]);
         let assets = [asset(), late.asset];
-        let points = build_snapshots(
-            1,
-            &transactions,
-            &assets,
-            &bars,
-            &late_keys,
-            day(1),
-            day(9),
-            0,
-        );
+        let points = build_snapshots(1, &transactions, &assets, &bars, day(1), day(9), 0);
+        // Every day is there, whether the other asset's candles are missing or the late asset's
+        // begin after it: the days it is held on before its first candle has finished are
+        // flagged, and the others are whole.
         let days: Vec<i64> = points.iter().map(|p| p.timestamp / DAY_MS).collect();
-        // Before the purchase of the late asset the portfolio is whole; while it is held and
-        // unpriced, no point; once its first candle has finished, whole again.
-        assert_eq!(days, [1, 2, 3, 4, 8, 9]);
-        assert!(points.iter().all(|point| point.is_complete));
-        // Not named late, the same day is a point flagged incomplete instead.
-        let flagged = build_snapshots(
-            1,
-            &transactions,
-            &assets,
-            &bars,
-            &HashSet::new(),
-            day(1),
-            day(9),
-            0,
+        assert_eq!(days, (1..=9).collect::<Vec<_>>());
+        let flagged: Vec<i64> = points
+            .iter()
+            .filter(|point| !point.is_complete)
+            .map(|point| point.timestamp / DAY_MS)
+            .collect();
+        assert_eq!(flagged, [5, 6, 7]);
+        assert_eq!(
+            points[4].value, 10.0,
+            "what is priced of it is still counted"
         );
-        assert_eq!(flagged.len(), 9);
-        assert!(!flagged[5].is_complete);
     }
 
     #[test]
@@ -770,16 +751,7 @@ mod tests {
             "binance:BTCUSDT".to_owned(),
             (1..=6).map(|n| bar(day(n), 15.0)).collect(),
         )]);
-        let points = build_snapshots(
-            1,
-            &transactions,
-            &[asset()],
-            &bars,
-            &HashSet::new(),
-            day(1),
-            day(6),
-            0,
-        );
+        let points = build_snapshots(1, &transactions, &[asset()], &bars, day(1), day(6), 0);
         // Closed on day 3: nothing held, but the 5 earned stays in every later point.
         assert_eq!(points[3].value, 0.0);
         assert_eq!(points[3].realized_pnl, 5.0);
@@ -795,16 +767,7 @@ mod tests {
             "binance:BTCUSDT".to_owned(),
             vec![bar(day(1), 10.0), bar(day(3), 12.0), bar(day(4), 15.0)],
         )]);
-        let points = build_snapshots(
-            1,
-            &transactions,
-            &[asset()],
-            &bars,
-            &HashSet::new(),
-            day(1),
-            day(9),
-            0,
-        );
+        let points = build_snapshots(1, &transactions, &[asset()], &bars, day(1), day(9), 0);
         assert_eq!(points.len(), 9);
 
         // Day 1: not bought yet, and no bar has finished.
@@ -835,16 +798,7 @@ mod tests {
             "binance:BTCUSDT".to_owned(),
             vec![bar(day(2), 10.0), bar(day(3), 50.0)],
         )]);
-        let points = build_snapshots(
-            1,
-            &transactions,
-            &[asset()],
-            &bars,
-            &HashSet::new(),
-            day(3),
-            day(5),
-            0,
-        );
+        let points = build_snapshots(1, &transactions, &[asset()], &bars, day(3), day(5), 0);
         // Midnight of day 3: nothing held yet, however the day ended.
         assert_eq!(points[0].value, 0.0);
         // Midnight of day 4 holds it, priced at day 3's finished close, and counts its cost.
@@ -870,7 +824,6 @@ mod tests {
             &[],
             &[],
             &HashMap::new(),
-            &HashSet::new(),
             day(8),
             day(13),
             spring_forward,

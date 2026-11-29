@@ -122,8 +122,8 @@ fn sentence(members: &[&UnpricedAsset]) -> String {
         ),
         HistoryGap::CutShort => tr_n!(
             count,
-            "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held it before then. DegenView tries again later.",
-            "Prices for {assets} could only be loaded from {date} on, so this history leaves out the days you held them before then. DegenView tries again later.",
+            "Prices for {assets} could only be loaded from {date} on, so this history leaves it out before then. DegenView tries again later.",
+            "Prices for {assets} could only be loaded from {date} on, so this history leaves them out before then. DegenView tries again later.",
             assets = assets,
             date = date
         ),
@@ -143,8 +143,8 @@ fn sentence(members: &[&UnpricedAsset]) -> String {
         ),
         HistoryGap::StartsLate => tr_n!(
             count,
-            "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held it before then.",
-            "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held them before then.",
+            "{venue} has no prices for {assets} before {date}, so this history leaves it out before then.",
+            "{venue} has no prices for {assets} before {date}, so this history leaves them out before then.",
             venue = venue,
             assets = assets,
             date = date
@@ -387,7 +387,7 @@ mod tests {
         let text = lines(&cut).remove(0);
         assert_eq!(
             text,
-            "Prices for BTC could only be loaded from Mar 5, 2025 on, so this history leaves out the days you held it before then. DegenView tries again later."
+            "Prices for BTC could only be loaded from Mar 5, 2025 on, so this history leaves it out before then. DegenView tries again later."
         );
         assert_eq!(why_empty(&cut), Some(text));
         assert_eq!(why_empty(&[]), None);
@@ -399,7 +399,7 @@ mod tests {
         assert_eq!(
             lines(&late),
             [
-                "MEXC has no prices for NEW and ALSO before Mar 5, 2025, so this history leaves out the days you held them before then."
+                "MEXC has no prices for NEW and ALSO before Mar 5, 2025, so this history leaves them out before then."
             ]
         );
         // Another day is another sentence.

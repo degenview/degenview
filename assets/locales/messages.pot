@@ -12237,10 +12237,10 @@ msgstr[1] ""
 #: src/ui/portfolio/history_notice.rs
 msgid ""
 "Prices for {assets} could only be loaded from {date} on, so this history "
-"leaves out the days you held it before then. DegenView tries again later."
+"leaves it out before then. DegenView tries again later."
 msgid_plural ""
 "Prices for {assets} could only be loaded from {date} on, so this history "
-"leaves out the days you held them before then. DegenView tries again later."
+"leaves them out before then. DegenView tries again later."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -21625,11 +21625,11 @@ msgstr ""
 
 #: src/ui/portfolio/history_notice.rs
 msgid ""
-"{venue} has no prices for {assets} before {date}, so this history leaves out "
-"the days you held it before then."
+"{venue} has no prices for {assets} before {date}, so this history leaves it "
+"out before then."
 msgid_plural ""
-"{venue} has no prices for {assets} before {date}, so this history leaves out "
-"the days you held them before then."
+"{venue} has no prices for {assets} before {date}, so this history leaves them "
+"out before then."
 msgstr[0] ""
 msgstr[1] ""
 

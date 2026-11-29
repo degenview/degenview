@@ -259,9 +259,8 @@ fn rebuild(
     let mut bars: HashMap<String, Vec<Kline>> = HashMap::new();
     let mut gaps: BTreeMap<String, HistoryGap> = BTreeMap::new();
     let mut priced_from: BTreeMap<String, i64> = BTreeMap::new();
-    // The assets whose candles begin after the days they are needed: the days they are held on
-    // before are unpriced, not worth nothing, so no point is made for them.
-    let mut late: HashSet<String> = HashSet::new();
+    // An asset whose candles begin after the days it is needed leaves those days' values without
+    // it: they are points flagged incomplete, and the gap says the day its candles begin.
     for asset in &assets {
         if standing.contains(&asset.key) {
             gaps.insert(asset.key.clone(), HistoryGap::NotListed);
@@ -287,7 +286,6 @@ fn rebuild(
                 daily.shortened.unwrap_or(HistoryGap::StartsLate),
             );
             priced_from.insert(asset.key.clone(), first_bar);
-            late.insert(asset.key.clone());
         }
         bars.insert(asset.key.clone(), daily.bars);
     }
@@ -308,7 +306,6 @@ fn rebuild(
             transactions,
             &assets,
             &bars,
-            &late,
             from,
             now_ms,
             zone,
@@ -871,7 +868,7 @@ mod tests {
     }
 
     #[test]
-    fn history_older_than_the_candles_begins_where_they_do_and_says_so() {
+    fn history_older_than_the_candles_is_flagged_until_they_begin_and_says_so() {
         let btc = asset("btc", PortfolioCurrency::Usd);
         // Bought on day 500, but the provider's newest 1,000 days begin on day 1000.
         let now = 2_000 * DAY_MS;
@@ -890,12 +887,20 @@ mod tests {
             "a source that never pages back: asking again cannot help"
         );
         let points = rebuilt.snapshots.unwrap();
-        let first = points.first().unwrap();
-        assert_eq!(first.timestamp, 1_001 * DAY_MS, "first finished candle");
-        assert!(
-            points.iter().all(|p| p.is_complete && p.value > 0.0),
-            "no leading run of zeros"
+        assert_eq!(
+            points.first().map(|p| p.timestamp),
+            Some(500 * DAY_MS),
+            "from the first purchase"
         );
+        let (unpriced, priced): (Vec<_>, Vec<_>) = points.iter().partition(|p| p.value == 0.0);
+        assert!(
+            unpriced
+                .iter()
+                .all(|p| !p.is_complete && p.timestamp <= 1_000 * DAY_MS),
+            "the days before the first finished candle are flagged, not left out"
+        );
+        assert_eq!(priced.first().map(|p| p.timestamp), Some(1_001 * DAY_MS));
+        assert!(priced.iter().all(|p| p.is_complete));
     }
 
     #[test]
@@ -943,9 +948,12 @@ mod tests {
                 .snapshot()
                 .historical_snapshots
                 .iter()
+                .filter(|point| point.is_complete)
                 .all(|point| point.timestamp >= 1_001 * DAY_MS),
-            "the newest candles are priced meanwhile"
+            "the newest candles are priced meanwhile, the days before them are flagged"
         );
+        let first = ledger.snapshot().historical_snapshots[0].clone();
+        assert_eq!((first.timestamp, first.is_complete), (500 * DAY_MS, false));
 
         // Asked again and failing again: a longer wait; asked and answered: nothing is left.
         let again = run(
@@ -1132,7 +1140,7 @@ mod tests {
     }
 
     #[test]
-    fn days_before_a_late_assets_candles_are_left_out_only_where_it_is_held() {
+    fn days_before_a_late_assets_candles_are_flagged_only_where_it_is_held() {
         let btc = asset("btc", PortfolioCurrency::Usd);
         let late = asset("late", PortfolioCurrency::Usd);
         // BTC since day 0 is priced throughout; the other, bought on day 500, has candles that
@@ -1162,30 +1170,31 @@ mod tests {
             rebuilt.priced_from,
             BTreeMap::from([("late".to_owned(), 600 * DAY_MS)])
         );
-        let days: Vec<i64> = rebuilt
-            .snapshots
-            .unwrap()
+        let points = rebuilt.snapshots.unwrap();
+        let days: Vec<i64> = points
             .iter()
             .map(|point| point.timestamp / DAY_MS)
             .collect();
-        assert!(
-            days.contains(&0) && days.contains(&499),
-            "BTC alone is priced"
+        assert_eq!(days, (0..=700).collect::<Vec<_>>(), "every day is a point");
+        let flagged: Vec<i64> = points
+            .iter()
+            .filter(|point| !point.is_complete)
+            .map(|point| point.timestamp / DAY_MS)
+            .collect();
+        let held_unpriced = std::iter::once(0).chain(500..=600).collect::<Vec<_>>();
+        assert_eq!(
+            flagged, held_unpriced,
+            "held and unpriced: BTC on day 0, whose first candle has not finished, then the other from its purchase to its first candle"
         );
-        assert!(
-            (500..=600).all(|day| !days.contains(&day)),
-            "held, and unpriced: left out"
-        );
-        assert!(days.contains(&601) && days.contains(&700));
     }
 
     #[test]
-    fn a_market_listed_within_the_last_day_leaves_no_point_and_is_not_rebuilt_in_a_loop() {
+    fn a_market_listed_within_the_last_day_is_flagged_and_not_rebuilt_in_a_loop() {
         let new = asset("new", PortfolioCurrency::Usd);
         let txs = [buy(1, new, 2 * DAY_MS)];
         let mut ledger = ledger_of(&txs);
         // The market's first candle is today's, still forming: no day of the stretch can be
-        // priced, and none is made up.
+        // priced, so each is a point worth nothing, flagged.
         let now = 10 * DAY_MS + 3_600_000;
         let result = run(
             PortfolioCurrency::Usd,
@@ -1196,9 +1205,11 @@ mod tests {
             &|_, _, _| whole(10, 10),
         );
         let rebuilt = result.history.as_ref().unwrap();
-        assert_eq!(rebuilt.snapshots, Some(Vec::new()));
+        let points = rebuilt.snapshots.clone().unwrap();
+        assert_eq!(points.len(), 9, "days 2 through 10");
+        assert!(points.iter().all(|p| p.value == 0.0 && !p.is_complete));
         stored(&mut ledger, result, now);
-        assert!(ledger.snapshot().historical_snapshots.is_empty());
+        assert_eq!(ledger.snapshot().historical_snapshots, points);
         for later in [now, now + 60_000, now + DAY_MS / 2] {
             assert_eq!(
                 rebuild_start_fresh(1, ledger.snapshot(), later, 0),
@@ -1383,7 +1394,7 @@ mod tests {
     }
 
     #[test]
-    fn a_market_whose_first_candle_is_todays_is_priced_the_next_day_by_a_portfolio_that_holds_only_it()
+    fn a_market_whose_first_candle_is_todays_is_flagged_until_the_next_day_by_a_portfolio_that_holds_only_it()
      {
         let new = asset("new", PortfolioCurrency::Usd);
         let txs = [buy(1, new, 2 * DAY_MS)];
@@ -1399,34 +1410,40 @@ mod tests {
             &candles,
         );
         stored(&mut ledger, result, now);
-        assert!(ledger.snapshot().historical_snapshots.is_empty());
+        let held = |ledger: &PortfolioLedger| -> Vec<(i64, bool)> {
+            ledger
+                .snapshot()
+                .historical_snapshots
+                .iter()
+                .map(|point| (point.timestamp / DAY_MS, point.is_complete))
+                .collect()
+        };
+        assert_eq!(
+            held(&ledger),
+            (2..=10).map(|day| (day, false)).collect::<Vec<_>>(),
+            "worth nothing yet, and said so"
+        );
         assert_eq!(
             rebuild_start_fresh(1, ledger.snapshot(), now + DAY_MS / 2, 0),
             None
         );
 
-        // The market has a finished candle tomorrow: the history is asked for then, whole.
+        // The market has a finished candle tomorrow: the next day is priced.
         let tomorrow = 11 * DAY_MS + 3_600_000;
         assert_eq!(
             rebuild_start_fresh(1, ledger.snapshot(), tomorrow, 0),
-            Some(2 * DAY_MS)
+            Some(11 * DAY_MS)
         );
         let result = run(
             PortfolioCurrency::Usd,
             &txs,
-            2 * DAY_MS,
+            11 * DAY_MS,
             tomorrow,
             &Fx { no_rate_on: None },
             &candles,
         );
         stored(&mut ledger, result, tomorrow);
-        let days: Vec<i64> = ledger
-            .snapshot()
-            .historical_snapshots
-            .iter()
-            .map(|point| point.timestamp / DAY_MS)
-            .collect();
-        assert_eq!(days, [11]);
+        assert_eq!(held(&ledger).last(), Some(&(11, true)));
         assert_eq!(rebuild_start_fresh(1, ledger.snapshot(), tomorrow, 0), None);
     }
 
@@ -1457,8 +1474,8 @@ mod tests {
         };
         assert_eq!(
             held_days(&ledger),
-            [0, 1, 2, 3, 4],
-            "until the late asset is held"
+            (0..=10).collect::<Vec<_>>(),
+            "flagged while the late asset is held and has no finished candle"
         );
         assert_eq!(
             rebuild_start_fresh(1, ledger.snapshot(), now + 60_000, 0),
@@ -1469,14 +1486,14 @@ mod tests {
         let from = rebuild_start_fresh(1, ledger.snapshot(), tomorrow, 0).expect("asked again");
         let result = run(PortfolioCurrency::Usd, &txs, from, tomorrow, &fx, &candles);
         stored(&mut ledger, result, tomorrow);
-        assert_eq!(held_days(&ledger), [0, 1, 2, 3, 4, 11]);
+        assert_eq!(held_days(&ledger), (0..=11).collect::<Vec<_>>());
         let latest = ledger.snapshot().historical_snapshots.last().unwrap();
         assert!(latest.is_complete, "both are priced on that day");
         assert_eq!(rebuild_start_fresh(1, ledger.snapshot(), tomorrow, 0), None);
     }
 
     #[test]
-    fn a_late_asset_that_was_sold_leaves_out_only_the_days_it_was_held() {
+    fn a_late_asset_that_was_sold_flags_only_the_days_it_was_held() {
         let btc = asset("btc", PortfolioCurrency::Usd);
         let late = asset("late", PortfolioCurrency::Usd);
         let txs = [
@@ -1509,19 +1526,20 @@ mod tests {
             rebuilt.gaps,
             BTreeMap::from([("late".to_owned(), StartsLate)])
         );
-        let days: Vec<i64> = rebuilt
-            .snapshots
-            .unwrap()
+        let points = rebuilt.snapshots.unwrap();
+        assert_eq!(points.len(), 11, "every day is a point");
+        let flagged: Vec<i64> = points
             .iter()
+            .filter(|point| !point.is_complete)
             .map(|point| point.timestamp / DAY_MS)
             .collect();
-        // Held at the midnights of days 3 and 4 and priced by nothing: those are left out. Before
-        // the purchase and after the sale the portfolio is whole.
-        assert_eq!(days, [0, 1, 2, 5, 6, 7, 8, 9, 10]);
+        // Day 0 has no finished candle yet. The other asset is held at the midnights of days 3 and
+        // 4 and priced by nothing; before its purchase and after its sale the portfolio is whole.
+        assert_eq!(flagged, [0, 3, 4]);
     }
 
     #[test]
-    fn two_late_assets_each_say_when_their_candles_begin_and_leave_out_the_days_either_is_held() {
+    fn two_late_assets_each_say_when_their_candles_begin_and_flag_the_days_either_is_held() {
         let btc = asset("btc", PortfolioCurrency::Usd);
         let (one, two) = (
             asset("one", PortfolioCurrency::Usd),
@@ -1559,15 +1577,58 @@ mod tests {
                 ("two".to_owned(), 11 * DAY_MS)
             ])
         );
-        let days: Vec<i64> = rebuilt
-            .snapshots
-            .unwrap()
+        let points = rebuilt.snapshots.unwrap();
+        assert_eq!(points.len(), 15, "every day is a point");
+        let flagged: Vec<i64> = points
             .iter()
+            .filter(|point| !point.is_complete)
             .map(|point| point.timestamp / DAY_MS)
             .collect();
         // Day 2 is whole (ONE is bought after its midnight). From day 3 an asset is held with no
         // candle; ONE's first finished one prices day 9, but TWO is still unpriced until day 12.
-        assert_eq!(days, [0, 1, 2, 12, 13, 14]);
+        assert_eq!(
+            flagged,
+            std::iter::once(0).chain(3..=11).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn an_asset_that_cannot_be_priced_makes_the_same_days_whatever_the_reason() {
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        let other = asset("other", PortfolioCurrency::Usd);
+        let txs = [buy(1, btc, 0), buy(2, other, 2 * DAY_MS + 1_000)];
+        let days_when = |other_answer: fn() -> Result<Daily, HistoryGap>| {
+            let result = run(
+                PortfolioCurrency::Usd,
+                &txs,
+                0,
+                20 * DAY_MS,
+                &Fx { no_rate_on: None },
+                &|asset, _, _| {
+                    if asset.key == "btc" {
+                        whole(0, 20)
+                    } else {
+                        other_answer()
+                    }
+                },
+            );
+            let rebuilt = result.history.unwrap();
+            let points = rebuilt.snapshots.unwrap();
+            (rebuilt.gaps, points)
+        };
+        let (down_gaps, down) = days_when(|| Err(Unreachable));
+        let (late_gaps, late) = days_when(|| whole(12, 20));
+        assert_eq!(down_gaps["other"], Unreachable);
+        assert_eq!(late_gaps["other"], StartsLate);
+        let days = |points: &[PortfolioSnapshot]| -> Vec<i64> {
+            points.iter().map(|point| point.timestamp).collect()
+        };
+        assert_eq!(days(&down), days(&late));
+        assert_eq!(down.len(), 21);
+        assert!(
+            late.last().unwrap().is_complete && !down.last().unwrap().is_complete,
+            "the asset that has candles is priced once they begin"
+        );
     }
 
     fn finished(portfolio_id: u64, history: bool) -> HistoryResult {
