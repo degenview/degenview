@@ -30,7 +30,7 @@ use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
 use crate::model::{DataSource, Listing};
-use crate::service::net::ws::Keepalive;
+use crate::service::market::venue::socket::Keepalive;
 use std::sync::Arc;
 
 pub(crate) const BASE_URL: &str = "https://api.bybit.com/v5/market";

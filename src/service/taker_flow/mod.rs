@@ -8,7 +8,7 @@ use crate::model::exchange::ExchangeMarket;
 use crate::model::taker_flow::{Flow, Trade};
 use crate::service::for_exchange;
 use crate::service::market::venue::flows::TradeParser;
-use crate::service::net::ws::Session;
+use crate::service::market::venue::socket::Session;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};

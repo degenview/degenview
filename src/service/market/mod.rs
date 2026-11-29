@@ -20,5 +20,6 @@ pub(in crate::service) mod paging;
 pub(in crate::service) mod polymarket;
 pub mod ports;
 pub mod retry;
+pub mod url;
 pub mod venue;
 pub(in crate::service) mod venues;

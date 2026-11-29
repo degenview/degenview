@@ -7,8 +7,8 @@ use crate::model::market::grammar::binance::split_market;
 use crate::model::{DataSource, Kline, Listing, VenueSymbol};
 use crate::service::market::candles::plan;
 use crate::service::market::error::ProviderError;
+use crate::service::market::url::encode_component;
 use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
-use crate::service::net::url::encode_component;
 use serde_json::Value;
 
 /// The most klines one Binance request returns.

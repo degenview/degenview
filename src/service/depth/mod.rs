@@ -18,7 +18,7 @@ use crate::model::depth::{BookEvent, DepthMarket, DepthRecord, Event, Price, Syn
 use crate::model::exchange::ExchangeMarket;
 use crate::service::for_exchange;
 use crate::service::market::venue::depth::{DepthError, DepthVenue};
-use crate::service::net::ws::Session;
+use crate::service::market::venue::socket::Session;
 use crate::service::stream::{Stream, Worker};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

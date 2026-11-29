@@ -7,6 +7,7 @@
 mod candle_stream;
 mod catalog;
 mod klines;
+mod protobuf;
 mod quotes;
 mod wire;
 

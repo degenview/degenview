@@ -8,7 +8,7 @@ use crate::lock::lock;
 use crate::model::liquidation::{Liquidation, Tape};
 use crate::service::market::venue::Venue;
 use crate::service::market::venue::flows::LiquidationParser;
-use crate::service::net::ws::Session;
+use crate::service::market::venue::socket::Session;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};

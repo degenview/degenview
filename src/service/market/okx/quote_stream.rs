@@ -5,8 +5,8 @@
 use super::Okx;
 use super::quotes::ticker;
 use crate::model::{DataSource, VenueSymbol};
+use crate::service::market::venue::socket::{Keepalive, Session};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
-use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
 use std::time::Duration;
 

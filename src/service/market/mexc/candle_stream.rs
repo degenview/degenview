@@ -8,9 +8,9 @@ use super::Mexc;
 use super::klines::socket_interval;
 use crate::model::market::bucket::next_bucket_start_ms;
 use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
+use crate::service::market::mexc::protobuf::field;
+use crate::service::market::venue::socket::{Frame, Keepalive, Session};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
-use crate::service::net::protobuf::field;
-use crate::service::net::ws::{Frame, Keepalive, Session};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
@@ -116,7 +116,7 @@ mod tests {
             .map(|text| VenueSymbol::new(DataSource::Mexc, text))
             .collect()
     }
-    use crate::service::net::protobuf::encode::{nested, text, varint};
+    use crate::service::market::mexc::protobuf::encode::{nested, text, varint};
 
     /// A kline push as MEXC sends it (captured from the live socket, one minute of BTCUSDT).
     fn kline_frame(channel: &str, symbol: &str) -> Vec<u8> {

@@ -9,9 +9,9 @@ use crate::model::{DataSource, Listing, VenueSymbol};
 use crate::service::market::error::ProviderError;
 use crate::service::market::error::{Scope, Statuses};
 use crate::service::market::ports::http::{Request, Retry};
+use crate::service::market::url::encode_component;
 use crate::service::market::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{DOLLAR_QUOTES, json, number};
-use crate::service::net::url::encode_component;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 

@@ -18,6 +18,7 @@ pub mod info;
 pub(in crate::service) mod prediction;
 pub mod quotes;
 pub mod search;
+pub mod socket;
 pub mod streams;
 pub(in crate::service) mod ticker;
 

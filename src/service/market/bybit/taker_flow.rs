@@ -6,7 +6,7 @@ use super::{Bybit, KEEPALIVE};
 use crate::model::exchange::{ExchangeMarket, Market};
 use crate::model::taker_flow::{Taker, Trade};
 use crate::service::market::venue::flows::{TakerFlowStream, TradeParser};
-use crate::service::net::ws::Session;
+use crate::service::market::venue::socket::Session;
 use serde_json::{Value, json};
 use std::time::Duration;
 

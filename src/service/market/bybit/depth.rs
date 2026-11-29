@@ -12,7 +12,7 @@ use crate::service::market::ports::http::{Http, Request};
 use crate::service::market::venue::depth::{
     DepthError, DepthSource, DepthVenue, Sessions, parse_levels,
 };
-use crate::service::net::ws::Session;
+use crate::service::market::venue::socket::Session;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;

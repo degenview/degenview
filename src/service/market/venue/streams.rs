@@ -2,7 +2,7 @@
 
 use crate::model::market::quote::SourceQuote;
 use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
-use crate::service::net::ws::{Frame, Session};
+use crate::service::market::venue::socket::{Frame, Session};
 use std::sync::Arc;
 
 /// Turns one message of a venue's candle stream into `(symbol, kline)`.

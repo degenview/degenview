@@ -1221,7 +1221,7 @@ fn an_engine_is_found_through_braces_aliases_and_relative_names() {
              use super::depth::Book;\n\
              use crate::service::market::venue::depth::DepthVenue;\n\
              use crate::service::market::venue::streams::CandleStream;\n\
-             use crate::service::net::ws::Session;"
+             use crate::service::market::venue::socket::Session;"
         )
         .is_empty()
     );
@@ -1383,7 +1383,7 @@ fn the_detection_follows_a_path_through_braces_aliases_and_relative_names() {
     assert!(
         found(
             "use super::ports::http::{Http, Request};\n\
-             use crate::service::net::url::encode_component;\n\
+             use crate::service::market::url::encode_component;\n\
              // use crate::service::net::http;\n\
              /* crate::service::keychain */\n\
              const WHY: &str = \"crate::service::net::http::get_text\";\n\

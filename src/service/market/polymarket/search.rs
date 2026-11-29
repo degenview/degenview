@@ -5,10 +5,10 @@ use super::{GAMMA_BASE, Polymarket};
 use crate::model::DataSource;
 use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
+use crate::service::market::url::encode_component;
 use crate::service::market::venue::prediction::whole_dollars;
 use crate::service::market::venue::search::{EventInfo, EventStats, SearchResult};
 use crate::service::market::venue::search::{Found, SymbolSearch, Trending};
-use crate::service::net::url::encode_component;
 use serde_json::Value;
 
 /// The search address for a trimmed query.

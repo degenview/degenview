@@ -4,7 +4,7 @@ use crate::model::depth::{
 };
 use crate::model::exchange::{Exchange, ExchangeMarket, Market};
 use crate::service::market::venue::depth::Sessions;
-use crate::service::net::ws::{Keepalive, Session};
+use crate::service::market::venue::socket::{Keepalive, Session};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn price(text: &str) -> Price {
