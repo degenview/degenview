@@ -2,121 +2,69 @@
 
 ## Adding a provider
 
-1. `degenview_market_core::DataSource` metadata: display name, watchlist slug, prediction-market flag,
-   volume support, line/candle mode.
-2. Give the venue one directory, `crates/market/src/<venue>/`: `mod.rs` holds the value, its
-   `Venue` impl and its `static INFO`, and each concern it has is a file named for it: `klines`,
-   `catalog` (its market list and the search over it; `search` where the venue searches remotely), `quotes`, `candle_stream`, `quote_stream`, `depth`,
-   `liquidations`, `taker_flow`, `wire` for an envelope or a shape shared by two of them. Nothing
-   is left outside the directory (not in `service::watchlist_quotes`, `live`, `depth`, `liquidation`,
-   `taker_flow`, the engines that run on the venues), and no empty file is made for a capability the venue lacks.
-   Implement the venue's capabilities (`degenview_market::venue`: candles, as `CandleSource` or `NewestCandles`, and `SymbolSearch`
-   always; `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`,
-   `NamedAssets`, `CoinDirectory` (CoinGecko's ranking by market cap and its coins' artwork, which `service::discovery::coin_index` and the icon resolver ask through `Venue::coins`) and, for an exchange the app follows, `ExchangeVenue` (its `DepthSource`,
-   `LiquidationStream` and `TakerFlowStream` together) only where the venue has them) on a value built with its ports: `new(&MarketContext)` keeps
-   the ones it uses (`Http` for every request, `Clock` for the time it plans by, `Credentials` for
-   a key, `CacheStore` for a `Catalog`'s lookups; `degenview_market::ports`) and nothing under
-   `degenview_market` can name a global: it depends on no network, clock, credential or cache crate
-   (`service::net::http`, `ureq`, the app's clock and keychain, `cache::lookup`, `service::for_source`
-   are the app's), and `layout_tests.rs` fails for `std::fs`, `std::net`, `std::process` or
-   `SystemTime` in it, whatever the `use` or alias. The sockets are no port: a venue describes one in its own words
-   (`degenview_market::venue::socket`: a `Session` says where to connect, what to subscribe to and
-   how a quiet connection is probed with a `Keepalive`, a `Frame` is a message) and parses the
-   messages, and the app's feeds (`service::stream`, `watchlist_quotes`, `live`) run it through
-   the transport (`service::net::ws::run`, which dials through the proxy in force and
-   reconnects with backoff), so a venue never opens one. A venue imports nothing of the app:
-   `degenview-market` depends on `degenview-market-core` and plain data crates only (see
-   [The market crates](../architecture.md#the-market-crates)), so a venue can name neither an engine
-   nor the app's wiring, and the compiler enforces it. What an engine asks of a venue (a `DepthVenue`, the types of a
-   `QuoteSource`, a `StreamTick`) is defined with the capability in `degenview_market::venue`. A
-   capability is one attempt: a look-up a socket needs before it can start (Bybit's list of
-   markets for its liquidations) answers `None` and the feed asks again (`Worker::retry`), so a
-   venue never waits and never knows about a shutdown. The ports have their own `http::Error`, `http::Retry` and
-   `cache::Cached`; import those, never the transport's. A request is
-   `Request::get(url)` and, where the venue needs it, `.headers(..)`, `.retry(Retry::Never)`,
-   `.max_body_bytes(..)`, `.paced(PACE)` (the schedule its host keeps, which the venue names once as a
-   constant that its `INFO.pace` and its requests both read: the lane and the limiter cannot
-   disagree, and a request that is not given the constant is not paced) or `.statuses(..)` (what its
-   HTTP statuses mean, below), sent through
-   `http.fetch(venue, &request)`, which turns a failure into the venue's `ProviderError`. State a
-   venue keeps (a catalog, a response cache) is a field, so each test has its own. A parser for a
-   new kline shape.
-   Declare its candle lengths in `degenview_market_core::market::natives` and plan every request through
-   `DataSource::plan` (see Timeframes), so `serves` and the fetch agree. A REST venue whose kline
-   request answers a fixed number of rows older than a cursor (OKX, Bybit, MEXC, Gate.io, Oanda)
-   implements `KlineEndpoint` (`crates/market/src/kline_endpoint.rs`) and answers
-   `CandleSource::fetch_candles` with `kline_endpoint::candles`, which reads the request's `Span`
-   (`Latest` or `Between` two instants; a page of older history is `Between` from 0): it declares its `Paging`, how one page is asked for (`before` `None` is the newest, `Some(ms)` the candles opening
-   before it) and, if its history is limited, `reach`. The plan, the cap before the fold, the
-   pages and the shape of the answer are written once there.
-   Its failures are kinds of `degenview_market::error::ErrorKind`, never text. A request that fails
-   goes through `http.fetch(venue, &request)`, which reads 429 as a rate limit and any other status
-   from the request's own `.statuses(table)` (none: it stays a `Transport` failure). **A status
-   means what the endpoint makes of it**, so a venue declares one `Statuses` table per kind of request it makes, never one per venue:
-   a 400 from a request that names a market (candles, a ticker asked for by name) says that market
-   is unknown (`UnknownSymbol`), from one that names none (the market list, a whole-ticker answer, an
-   account request) it says nothing about any market, and `UnknownSymbol` is what makes the
-   watchlist bisect for a bad symbol. So Gate.io and MEXC have `MARKET_STATUSES` (400, 403) and
-   `LIST_STATUSES` (403), Alpaca separates its SIP bars (a 403 there is `NotInPlan`, the Basic
-   plan refusing recent data with a valid key) from IEX bars, snapshots and the account (a 403
-   is `Unauthorized`), Oanda has `MARKET_STATUSES` and `ACCOUNT_STATUSES`, CoinMarketCap reads a
-   keyless 401/403 as `MissingKey` and a keyed one as `Unauthorized` or `NotInPlan`; a 403 that is
-   a country or an address banned for asking too often is `Blocked`. A body's own envelope (Bybit
-   `retCode`, Kraken `error`, OKX `code`, MEXC `code`) is read in one function of the venue
-   (`bybit::wire::result_of`, `kraken::wire::result_of`, `okx::wire::data_rows`, `mexc::wire::rows_of`) into `RateLimited`,
-   `UnknownSymbol` or `Refused` (with the provider's message when it gave one); what it cannot read
-   is `Malformed`. An envelope code means what the request asked, like a status: the readers that
-   know an "unknown market" code (Kraken `EQuery:`, OKX `51001`, MEXC `-1121`) take
-   `error::Asked::{Markets, List}` and read it as `UnknownSymbol` only for a request that named
-   markets; for the market list or a whole ticker it is the venue's `Refused`, which backs the
-   source off instead of making the watchlist bisect a list that names no market. A venue's
-   quote requests use the same tables and envelope readers (its `quotes` file picks the table of
-   each, as Binance does for a futures ticker asked for by name or as a whole list), through
-   `http.fetch` with `Retry::Never`, since the engine owns the backoff. A quote that wants a look-up
-   of its own after the round (Oanda's price a day ago) hands it back beside the prices, as
-   `Fetched::background` (a `fetch_quotes` answer is a `Fetched { outcome, background }`, so the
-   engine's merging of pages never sees it), which `watchlist_quotes::provider::LiveProvider` runs on
-   the venue's lane; a venue never touches `service::work_queue`. A claim that keeps rounds from
-   stacking that job is held by the job itself (a guard released when it is dropped, run or not).
-   The engine asks its `QuoteProvider` for a page's size (`batch_size`) and for a pool's network by
-   source (`resolve_chain`), so a test gives it a provider of its own or the real venues on a `Rig`
-   (`LiveProvider::over`). A service
-   that answers in a venue's place (GeckoTerminal draws DEXScreener pools' candles) is named by
-   `ProviderError::through`, so the message blames the one that failed.
-3. Implement `degenview_market::venue::Venue` for it: a `static INFO: VenueInfo` (its id, which of
-   its candle series the cache holds (`Caching`) and its `pace`, the schedule its host keeps, if it keeps one) and one accessor per capability it has (`candles` answers `Candles::Ranged` for a venue that serves
-   any span and `Candles::Newest` for one that takes a count and no time range). A capability it lacks stays `None`: nothing
-   else lists it. Then add the venue to `degenview_market::venues::Venues` (its field and its arm of
-   `venue`), which `service::for_source` answers from. What the app lists about its venues is read
-   from the venues, never written beside them: the sources that stream candles
-   (`service::candle_stream_listings`) or prices (`quote_stream`), the pool network of a DEX pair (`pool_chains`), `supports_trending`, how many
-   markets a quote request carries (`QuoteSource::batch_size`), how long candles are cached
-   (`cache::policy`), which lane a request runs on (`work_queue`), which sources a chart asks
-   for less often (`service::is_paced`), which listings stream their candles
-   (`service::streams_candles`) and whether older candles can be had (`service::pages_back`). `Candles::fetch` (what
-   `service::fetch_candles` calls) answers `ErrorKind::NoTimeRange` to any span but the newest for a venue
-   that serves `Candles::Newest`, which implements `NewestCandles::fetch_newest(symbol, timeframe, count)` and so
-   cannot read a range. `crates/market/src/venue/tests.rs`
-   writes each capability's venues out: add the new venue to the lists it belongs in.
-   Test it offline with `ports::fakes::Rig`: record the bodies (`rig.http.on(url fragment, body)`,
-   `.fail(fragment, error)`), build the venue from `rig.context()` and assert the exact URLs, headers
-   and retry policy it asked (`rig.http.sent()`), the candles it made and the kind of each failure;
-   `rig.clock` stands still and `rig.credentials` holds the keys the test saves. A live test
-   (`#[ignore]`, for what only the exchange can say) needs the app's real network, which the market
-   crate does not have, and goes in the app's `service::wiring::live_tests`, which is run with
-   `cargo test -p degenview --lib service::wiring::live_tests -- --ignored`. The venues' own tests
-   (`cargo test -p degenview-market`) run offline on the fake ports. A venue's `search_tickers` answers
-   its hits unordered, so the venue's own test asserts which hits are there and what it says about
-   their `order` and `cut`; what comes first is the app's ranking (`service::discovery::rank`),
-   tested over the venue in `service::discovery::tests`.
-   `service::fx` (currency conversion) is no venue and keeps its own transport and retry schedule.
-4. Add to the symbol picker (`ui::chart::symbol_picker`, Predictions tab) via `is_prediction_market()`, not provider matching.
-   Pass the provider's asset names with `SearchResult::named` when its search lists them, return
-   them from `NamedAssets::fetch_asset_names` when they describe assets other venues leave unnamed, and decide
-   in `service::discovery::names::Directory` what describes its markets otherwise
-   ([Asset names](../symbol-picker.md#asset-names)).
-5. `SourceLogo` under `assets/source_logos/`, the `ui::kit::source_logo::source` arm, attribution in
-   `docs/source-logos.md`.
+1. Add `DataSource` metadata in `degenview_market_core` (display name, watchlist slug,
+   prediction flag, volume and line/candle mode).
+2. Keep venue code in `crates/market/src/<venue>/`. `mod.rs` holds the venue, its `Venue` impl and
+   static `VenueInfo` (id, `Caching`, optional pace). Split implemented capabilities into files such
+   as `klines`, `catalog`, `search` (remote search), `quotes`, `candle_stream`, `quote_stream`,
+   `depth`, `liquidations`, `taker_flow` and `wire` for shared response shapes.
+   - Implement candles (`CandleSource` or `NewestCandles`) and `SymbolSearch`. Implement optional
+     `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`, `NamedAssets`,
+     `CoinDirectory` (CoinGecko rank and artwork), and `ExchangeVenue` (depth, liquidations and
+     taker flow) where supported. Unsupported accessors return `None`. Capability types live in
+     `degenview_market::venue`.
+   - Build the venue with `new(&MarketContext)` and keep its state (catalogs, response caches) and
+     needed `Http`, `Clock`, `Credentials` and `CacheStore` ports as fields. Use port types
+     (`http::Error`, `http::Retry`, `cache::Cached`). The crates exclude app and infrastructure
+     dependencies, and `layout_tests.rs` bans `std::fs`, `std::net`, `std::process` and
+     `SystemTime`. See [The market crates](../architecture.md#the-market-crates).
+   - Use `Request::get(url)` with any needed `headers`, `retry`, `max_body_bytes`, `paced` and
+     `statuses` settings, then `http.fetch(venue, &request)`. A single pace constant feeds
+     `INFO.pace` (worker lane) and each paced request (limiter). Requests without it are unpaced.
+   - For sockets, supply `venue::socket::Session` (URL, subscriptions and `Keepalive`) and parse
+     `Frame`s. App feeds open sockets via `service::net::ws::run` (proxy and reconnect). Each venue
+     capability attempts once. A prerequisite lookup that fails (e.g. Bybit's liquidation
+     market list) returns `None`; the feed owns `Worker::retry` and shutdown.
+   - Declare native intervals and use `DataSource::plan` for all candles. For fixed-size backward
+     pages implement `KlineEndpoint` with `Paging`, a page reader (`before: None` for newest,
+     `Some(ms)` for older opens), and any history `reach`. `kline_endpoint::candles` owns spans
+     (`Latest`, `Between`, older history starting at 0), caps, paging and folding. Return
+     `Candles::Ranged` or `Candles::Newest`; the latter reports `NoTimeRange` for range requests.
+3. Classify failures with `degenview_market::error::ErrorKind` at the response boundary.
+   - `http.fetch` treats 429 as `RateLimited` and uses each request's `Statuses` table for other
+     codes (default `Transport`). Tables belong to request kinds. Only a request naming a market
+     can classify its 400 as `UnknownSymbol` (watchlist bisection). Gate.io/MEXC separate market
+     and list requests; Oanda separates market and account. Alpaca's SIP 403 may be `NotInPlan`,
+     while IEX, snapshots and account use `Unauthorized`. CoinMarketCap distinguishes keyless
+     `MissingKey` from keyed `Unauthorized` or `NotInPlan`; region or address bans are `Blocked`.
+   - Decode venue envelopes once in `wire` (Bybit `retCode`, Kraken `error`, OKX/MEXC `code`).
+     Return `RateLimited`, `UnknownSymbol`, `Refused` with any provider message, or `Malformed`.
+     Readers that recognize unknown-market codes (Kraken `EQuery:`, OKX `51001`, MEXC `-1121`)
+     take `error::Asked::{Markets, List}`; a list refusal backs off the source.
+   - Quotes reuse the endpoint tables and readers with `Retry::Never` because the engine owns
+     backoff. Return follow-up lookups (e.g. Oanda's 24h reference) in `Fetched::background`;
+     `watchlist_quotes::provider::LiveProvider` schedules them on the lane. A job owns its
+     deduplication guard until dropped, including if it never runs. The engine takes
+     `batch_size` and `resolve_chain` from `QuoteProvider`; test with a fake or
+     `LiveProvider::over` a port rig. Use `ProviderError::through` for failures from another
+     service acting for the venue (GeckoTerminal for DEXScreener).
+4. Register the field and lookup arm in `degenview_market::venues::Venues`. Derive stream
+   listings, pool networks, trending, quote batch size, caching, worker lanes, chart pacing and
+   paging from venue metadata or capabilities. Update the capability lists in
+   `crates/market/src/venue/tests.rs`.
+   - Test offline with `ports::fakes::Rig`, `rig.context()`, `rig.http.on` / `.fail` and
+     `rig.http.sent()`. Assert requests (URLs, headers, retry policy), parsed candles and errors.
+     The rig supplies a fixed clock and test credentials. Assert search hit membership, order
+     policy and cut; the app's ranking belongs in `service::discovery::tests`.
+   - Run `cargo test -p degenview-market` offline. Put live-only tests in the app's
+     `service::wiring::live_tests` with `#[ignore]` and run
+     `cargo test -p degenview --lib service::wiring::live_tests -- --ignored`.
+     Currency conversion (`service::fx`) is outside the venues and owns its transport and retries.
+5. Route picker predictions through `is_prediction_market()`. Use `SearchResult::named` for
+   search names and `NamedAssets::fetch_asset_names` for names other venues lack. Set the
+   fallback in `service::discovery::names::Directory`. See [Asset names](../symbol-picker.md#asset-names).
+6. Add the `SourceLogo` asset in `assets/source_logos/`, its `ui::kit::source_logo::source` arm
+   and attribution in [source logos](../source-logos.md).
 
 Prediction markets: lines under Predictions, REST refresh. Kalshi ids are `"SERIES/MARKET"`; cache
 its series index in memory, rank locally.
@@ -385,35 +333,30 @@ watchlists.
   disabled in tests.
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
-- One `service::live::LiveFeed` per workspace and streamed source (the venues with a `CandleStream`;
-  each protocol is a module under `live/` that builds a `Session` and parses its messages): updates the forming candle, reconnects with backoff. MEXC is the sixth: its spot socket speaks Protocol Buffers only (the JSON topics are refused), read by `crates/market/src/mexc/protobuf.rs` (a field iterator, no dependency; `Frame::Binary` carries the frames), with `spot@public.kline.v3.api.pb@<SYMBOL>@Min1` topics, at most 30 per connection (so `LiveFeed` runs one connection per 30 markets), one topic per subscribe request and `{"method":"PING"}` as keepalive. Gate.io is the fifth (`spot.candlesticks` and `spot.tickers` on `wss://api.gateio.ws/ws/v4/`: one subscribe request per market, since a request that names a market it does not know is refused whole; protocol pings keep it alive). Bybit is the fourth (`kline.<interval>.<SYMBOL>` on `wss://stream.bybit.com/v5/public/spot`: one subscribe request per topic, because a request takes at most 10 and one unknown symbol refuses all of it; `{"op":"ping"}` keepalive, whose answer `Keepalive::Text` recognises by its start). Kraken is the third (websocket v2 `ohlc` with `snapshot:false`, one subscribe naming every market, kept alive by the server's one-a-second `heartbeat` and protocol pings; its `ticker` channel carries the rolling 24h `change`, which gives the price a day ago). OKX is the second stream (`candle<bar>` channels on `wss://ws.okx.com/ws/v5/business`, one subscribe message naming every market, kept alive with the text `ping`/`pong` through `Keepalive::Text`; its `public` endpoint refuses candles). Binance's streams
-  the *base* candle the timeframe is served from (`DataSource::Binance.plan(timeframe).base()`:
-  `@kline_1m` for a 22-minute chart, `@kline_1M` for `3M` and `1Y`; none for a timeframe Binance cannot
-  reach). Charts and compared markets fold a live kline with `degenview_market_core::market::live::LiveFold::apply`
-  only, and every chart of the symbol takes it. For the timeframe's own length that is
-  `apply_live` (replace the newest bar or append; a kline older than the newest is dropped, so candles
-  stay ascending). For a folded one the forming bucket is rebuilt from the latest state of each base
-  bar it holds (a kline is a running total, resent until its bar closes, so adding would double
-  count), and the bucket cuts where `bucket` does (a `22m` day's last bucket closes at midnight).
-  What the socket did not see of the bucket (the bars before it connected, or while it was quiet)
-  comes from REST: `service::fetch_klines_live` asks, after the folded answer, for the base candles
-  of the newest bucket (one extra small request per refresh, only for a folded timeframe on a
-  streamed source; `FoldPlan::newest_bucket`), and `LiveFold::merge_fetched` merges them with the
-  socket's bars per bar. One rule takes a bar's state from either side: it replaces the stored one
-  unless it has less volume (a running total only grows; on a tie the arriving state wins), so
-  nothing is counted twice and neither side rolls the other back. A bucket the socket has not
-  reached starts from the bars; one newer than them is left alone. The merged series takes the
-  forming candle in place of its newest candle only, so REST's finished copy of an earlier bucket
-  stays. If that request fails, or the answer has no bars, the held-candle rule is the fallback:
-  the bucket's open, range and volume are what the chart held when the socket's first kline
-  arrived, and that kline's volume is not counted twice (`first_volume`). The feed connects as
-  soon as the chart exists, so a kline can arrive before the first REST answer. A chart and an
-  overlay series each keep their own `LiveFold` and merge every REST answer through it; it resets
-  when an answer replaces the forming bucket (no socket bar newer than the request) or the market
-  or timeframe changes. A current-or-newer WebSocket bar beats an older REST snapshot
-  (`live::merge_fetched`) only if the socket delivered after that request began
-  (`LiveMark::guard_for`, carrying the bucket's open time): when it goes quiet, REST refreshes update
-  the forming bar again.
+- Use one `service::live::LiveFeed` per workspace and streamed source. Protocols live with the
+  venues and return sessions to the shared transport.
+  - MEXC spot uses binary protobuf (`mexc/protobuf.rs`, no dependency), with
+    `spot@public.kline.v3.api.pb@<SYMBOL>@Min1`, 30 markets per connection, one topic per
+    subscription and JSON `PING`. Gate.io `spot.candlesticks` and `spot.tickers` subscribe per
+    market, using protocol pings. Bybit `kline.<interval>.<SYMBOL>` subscribes per topic and uses
+    JSON `ping` via `Keepalive::Text`. A bad market can reject an entire Gate.io/Bybit request.
+  - Kraken v2 `ohlc` subscribes with `snapshot:false` for all markets and uses server heartbeats
+    and protocol pings. OKX `candle<bar>` uses the `/ws/v5/business` endpoint, one subscription for
+    all markets and text `ping`/ `pong`. Binance streams the candle plan's base interval
+    (e.g. `1m` for `22m`, `1M` for quarters and years).
+  - Charts and overlays keep their own `LiveFold` but share ticks. `LiveFold::apply` replaces or
+    appends native bars and drops older ticks. For a fold it rebuilds the forming bucket from
+    each base bar's latest running total using the common grid.
+  - `service::fetch_klines_live` makes one extra request on a folded streamed series for
+    `FoldPlan::newest_bucket`. `LiveFold::merge_fetched` merges those base bars with held ticks:
+    higher volume wins, ties take the arrival, and a newer held bucket stays. Replace only the
+    forming candle, preserving finished REST candles. With no base answer, use the held
+    candle's open, range and volume and subtract the first tick's volume via `first_volume`.
+  - Merge every REST answer through the fold, including when a tick arrived before the initial
+    fetch. Reset when REST replaces the forming bucket or the series changes. A current-or-newer
+    socket candle wins over REST only if delivered after the fetch began (`LiveMark::guard_for`);
+    REST can update the forming bar once the socket goes quiet.
+
 - A chart whose last answer was `ErrorKind::Unsupported` shows it in the usual error slot and is not
   refreshed again (`Chart::refresh_due`) until its market or the timeframe changes, which fetch at
   once. An overlay market becomes `OverlayStatus::Blocked(text)` and is not retried either.

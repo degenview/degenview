@@ -35,11 +35,11 @@
   `/ layout name` (from `Detail::LAYOUT_WIDTH`, 260) is cut at the tab's end with a fade into its
   fill, no ellipsis; the price block keeps its widest width (egui temp memory). At `MIN_TAB_WIDTH`
   a tab is its logo.
-- Overflow at the narrowest scrolls the row (`tab_bar::max_scroll`): wheel/trackpad over the strip;
-  the active tab eases into view when it or the count changes; dragging near either end scrolls;
-  `+` stays pinned at the end. The offset (egui temp memory) is published per frame with the
-  geometry (`TabBarOutput::scroll`, `publish_geometry`); host reorder/drop math reads slots at
-  `pointer.x - strip.left() + scroll`, the strip draws the dragged tab at `left - scroll`.
+- At minimum width, overflow scrolls the strip (`tab_bar::max_scroll`), including wheel and
+  edge drag. Ease the active tab into view when it or the count changes and keep `+` pinned.
+  Publish the temporary offset with `TabBarOutput::scroll` / `publish_geometry`. Reorder/drop
+  uses `pointer.x - strip.left() + scroll`; paint the dragged tab at `left - scroll`.
+
 - Custom title (`PersistedWorkspace::custom_title`, context menu Rename Tab…) replaces symbol and
   price; symbol/layout changes never touch it. App-wide style (symbol+price+layout, symbol only,
   layout name only): `tab.title_style` (`host::tab::title`, Settings ▸ Appearance ▸ Tabs). Both
@@ -105,14 +105,13 @@
   centered (`Placement::for_work_area`). Windows/Linux lack screen lookup: fixed
   `Placement::DEFAULT_SIZE`. Torn-off windows keep the source's size. Share and limits are taste,
   not measured. Frames are not saved across restarts.
-- Sleep/display changes: macOS moves/clamps windows when displays drop out and does not restore
-  them all. `model::tab::window_frames::FrameMemory` saves each window's frame per display
-  arrangement (`native_bridge::screen_layout`, macOS only; empty elsewhere = off), only once the
-  arrangement is steady, so OS-forced frames are never saved. When a saved arrangement returns, or a
-  gap in the 250 ms root tick shows the Mac slept, `TabWindowHost::restore_frames` (from
-  `DegenViewApp::logic`) sends `OuterPosition`/`InnerSize` to windows off by more than 1 pt, for up
-  to 6 s; skips minimized/maximized/fullscreen windows and ticks during a tab drag. Settle times
-  inferred, not measured; never run on real multi-display sleep.
+- macOS `FrameMemory` saves frames per stable `native_bridge::screen_layout`, excluding
+  OS-forced placement during a change (empty layout disables this elsewhere). On restoring a
+  layout or detecting sleep via the 250 ms root tick, `TabWindowHost::restore_frames` sends
+  `OuterPosition`/ `InnerSize` for differences over 1 pt, up to 6 s. Skip during drag and for
+  minimized, maximized and fullscreen windows. Timing is inferred and multi-display sleep
+  remains unverified.
+
 - Window grouping is not persisted: restore puts all tabs in one window, sorted by old window and
   strip position. `PersistedTab` is untagged so old chart rows stay compatible; special tabs need
   `kind`. A row with a numeric `id` that this version cannot read (a kind a newer build added, e.g.
