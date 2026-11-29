@@ -963,16 +963,29 @@ const MARKET_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
     (&["std", "time", "SystemTime"], "the Clock port"),
 ];
 
-/// What a market crate may depend on, by name, whatever the section of its `Cargo.toml`: plain
-/// data formats and error derives, and for the venues the pure types. A network, async, drawing
+/// What each crate under `crates/` may depend on, by name, whatever the section of its
+/// `Cargo.toml`: plain data formats and error derives, and for the venues the pure types. A network, async, drawing
 /// or i18n crate is added to the app, behind a port, never here.
 const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
-    ("market-core", &["serde", "serde_json", "thiserror"]),
     (
         "market",
         &["degenview-market-core", "serde", "serde_json", "thiserror"],
     ),
+    ("market-core", &["serde", "serde_json", "thiserror"]),
 ];
+
+/// The directories under `crates/`, each a crate of the workspace, so a crate added there is
+/// checked by the guards below without being listed.
+fn workspace_crates() -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("crates"))
+        .expect("crates directory readable")
+        .flatten()
+        .filter(|entry| entry.path().join("Cargo.toml").is_file())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
 
 /// The `.rs` files of a market crate under `crates/<name>/src`, tests included, relative to it.
 fn crate_sources(name: &str) -> Vec<(String, String)> {
@@ -1024,8 +1037,8 @@ fn world_named(source: &str, module: &[String]) -> BTreeMap<String, &'static str
 #[test]
 fn the_market_crates_reach_the_world_only_through_ports() {
     let mut offenders = Vec::new();
-    for name in ["market-core", "market"] {
-        for (file, text) in crate_sources(name) {
+    for name in workspace_crates() {
+        for (file, text) in crate_sources(&name) {
             for (global, instead) in world_named(&text, &module_of(&file)) {
                 offenders.push(format!(
                     "crates/{name}/src/{file} names `{global}`: ask {instead}"
@@ -1071,19 +1084,81 @@ fn the_world_is_found_however_it_is_written() {
     );
 }
 
-/// The names of the dependencies a `Cargo.toml` declares, in any section whose name ends in
-/// `dependencies` (`[dependencies]`, `[dev-dependencies]`, `[target.'cfg(..)'.dependencies]`).
+/// `line` up to the first `#` that is not inside a quoted string.
+fn without_comment(line: &str) -> &str {
+    let mut quote = None;
+    for (at, ch) in line.char_indices() {
+        match (quote, ch) {
+            (None, '"' | '\'') => quote = Some(ch),
+            (Some(open), _) if ch == open => quote = None,
+            (None, '#') => return &line[..at],
+            _ => {}
+        }
+    }
+    line
+}
+
+/// The parts of a dotted TOML key (`target.'cfg(unix)'.dependencies.foo`), quotes removed.
+fn key_parts(key: &str) -> Vec<String> {
+    let mut parts = vec![String::new()];
+    let mut quote = None;
+    for ch in key.chars() {
+        match (quote, ch) {
+            (None, '"' | '\'') => quote = Some(ch),
+            (Some(open), _) if ch == open => quote = None,
+            (None, '.') => parts.push(String::new()),
+            (None, ch) if ch.is_whitespace() => {}
+            _ => parts.last_mut().expect("one part").push(ch),
+        }
+    }
+    parts
+}
+
+/// The names of the dependencies a `Cargo.toml` declares, in `dependencies`, `dev-dependencies`
+/// and `build-dependencies` tables however they are written: the table of them
+/// (`[dependencies]`, `[target.'cfg(..)'.dev-dependencies]`), a table of one (`[dependencies.ureq]`),
+/// and a key in either (`ureq = ..`, `ureq.workspace = true`, a value over several lines).
 fn declared_dependencies(manifest: &str) -> BTreeSet<String> {
+    const TABLES: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
     let mut found = BTreeSet::new();
-    let mut in_dependencies = false;
-    for line in manifest.lines().map(str::trim) {
-        if let Some(header) = line.strip_prefix('[') {
-            in_dependencies = header.trim_end_matches(']').ends_with("dependencies");
-        } else if in_dependencies
-            && !line.starts_with('#')
-            && let Some((name, _)) = line.split_once('=')
+    let mut in_table_of_dependencies = false;
+    // How many brackets and braces the value being read has open.
+    let mut open = 0i32;
+    for line in manifest.lines().map(|line| without_comment(line).trim()) {
+        if open == 0
+            && let Some(header) = line.strip_prefix('[')
         {
-            found.insert(name.trim().trim_end_matches(".workspace").to_owned());
+            let header = header.trim_start_matches('[').trim_end_matches(']');
+            let parts = key_parts(header);
+            in_table_of_dependencies = false;
+            if let Some(at) = parts
+                .iter()
+                .position(|part| TABLES.contains(&part.as_str()))
+            {
+                match &parts[at + 1..] {
+                    [] => in_table_of_dependencies = true,
+                    [name, ..] => {
+                        found.insert(name.clone());
+                    }
+                }
+            }
+            continue;
+        }
+        if open == 0
+            && in_table_of_dependencies
+            && let Some((key, _)) = line.split_once('=')
+        {
+            found.insert(key_parts(key).swap_remove(0));
+        }
+        let mut quote = None;
+        for ch in line.chars() {
+            match (quote, ch) {
+                (None, '"' | '\'') => quote = Some(ch),
+                (Some(open_quote), _) if ch == open_quote => quote = None,
+                (None, '[' | '{') => open += 1,
+                (None, ']' | '}') => open -= 1,
+                _ => {}
+            }
         }
     }
     found
@@ -1092,10 +1167,19 @@ fn declared_dependencies(manifest: &str) -> BTreeSet<String> {
 #[test]
 fn the_market_crates_depend_on_no_io_crate() {
     let mut offenders = Vec::new();
-    for (name, allowed) in MARKET_CRATE_DEPENDENCIES {
+    for name in workspace_crates() {
+        let Some((_, allowed)) = MARKET_CRATE_DEPENDENCIES
+            .iter()
+            .find(|(listed, _)| *listed == name)
+        else {
+            offenders.push(format!(
+                "crates/{name} is not in MARKET_CRATE_DEPENDENCIES: say what it may depend on"
+            ));
+            continue;
+        };
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("crates")
-            .join(name)
+            .join(&name)
             .join("Cargo.toml");
         let manifest = fs::read_to_string(&path).expect("manifest readable");
         for dependency in declared_dependencies(&manifest) {
@@ -1111,19 +1195,53 @@ fn the_market_crates_depend_on_no_io_crate() {
          (MARKET_CRATE_DEPENDENCIES, docs/agent-guides/market-data.md):\n{}",
         offenders.join("\n")
     );
+    let listed: Vec<&str> = MARKET_CRATE_DEPENDENCIES
+        .iter()
+        .map(|(name, _)| *name)
+        .collect();
+    assert_eq!(
+        listed,
+        workspace_crates(),
+        "MARKET_CRATE_DEPENDENCIES names every crate under crates/, and only those"
+    );
 }
 
 #[test]
-fn the_dependencies_a_manifest_declares_are_read_from_every_section() {
-    let manifest = "[package]\nname = \"x\"\n\n[dependencies]\nserde.workspace = true\n\
-        # a comment = 1\nureq = { version = \"3\" }\n\n[features]\nfake = []\n\n\
-        [target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\n\n[dev-dependencies]\nsyn = \"2\"\n";
-    assert_eq!(
+fn the_dependencies_a_manifest_declares_are_read_however_they_are_written() {
+    let names = |manifest: &str| {
         declared_dependencies(manifest)
             .into_iter()
-            .collect::<Vec<_>>(),
-        ["libc", "serde", "syn", "ureq"]
+            .collect::<Vec<_>>()
+    };
+    // Every table, a key with `.workspace`, a comment on a line and on a header.
+    assert_eq!(
+        names(
+            "[package]\nname = \"x\"\n\n[dependencies] # the ones that ship\nserde.workspace = true\n\
+             # a comment = 1\nureq = { version = \"3\" } # ureq = 2\n\n[features]\nfake = []\n\n\
+             [target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\n\n[dev-dependencies]\nsyn = \"2\"\n\n\
+             [build-dependencies]\ncc = \"1\"\n"
+        ),
+        ["cc", "libc", "serde", "syn", "ureq"]
     );
+    // A table of its own for one dependency, plain or for a target, and its keys are no dependencies.
+    assert_eq!(
+        names(
+            "[dependencies.ureq]\nversion = \"3\"\nfeatures = [\"socks-proxy\"]\n\n\
+             [target.'cfg(unix)'.dependencies.foo]\nversion = \"1\"\n\n\
+             [dev-dependencies.syn]\nworkspace = true\n"
+        ),
+        ["foo", "syn", "ureq"]
+    );
+    // A value over several lines: what is inside it is no key. A dotted key names its first part.
+    assert_eq!(
+        names(
+            "[dependencies]\nobjc2 = { version = \"0.6\", features = [\n    \"NSView\",\n] }\n\
+             features = { workspace = true }\nrmcp.version = \"3\"\n\
+             [lib]\ndoctest = false\n"
+        ),
+        ["features", "objc2", "rmcp"]
+    );
+    assert!(names("[package]\nname = \"x\"\n[features]\nureq = []\n").is_empty());
 }
 
 #[test]

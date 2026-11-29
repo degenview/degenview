@@ -167,12 +167,14 @@ unit-test wall-clock, so it sits behind the `corpus` cargo feature, off by defau
 - Live market tests need the app's network and are the app's: `cargo test -p degenview --lib
   service::wiring::live_tests -- --ignored` ([Market data](docs/agent-guides/market-data.md)).
 
-Iterating on one change: the library is a single crate, so with incremental compilation off (the
-default here, for disk) every edit recompiles all of it: 5+ min on a loaded machine. In the one
-worktree you are iterating in, run `CARGO_INCREMENTAL=1 cargo test --lib <filter>`: the same edit
-rebuilt in about 2 min (measured on a loaded machine; the first build is slower). Use `cargo check`
-while you only need the compiler's answer, and trim the caches when done
-(`tools/clean-worktrees.sh --trim-incremental`).
+Iterating on one change: the app's library (`degenview`) is a single crate, so with incremental
+compilation off (the default here, for disk) every edit to it recompiles all of it: 5+ min on a
+loaded machine. In the one worktree you are iterating in, run
+`CARGO_INCREMENTAL=1 cargo test -p degenview --lib <filter>`: the same edit rebuilt in about 2 min
+(measured on a loaded machine; the first build is slower). The market crates are small and build
+alone in seconds (`cargo test -p degenview-market`); an edit to them recompiles the app too, since
+it depends on them. Use `cargo check` while you only need the compiler's answer, and trim the
+caches when done (`tools/clean-worktrees.sh --trim-incremental`).
 
 ## Worktrees and build space
 

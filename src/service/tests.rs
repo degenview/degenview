@@ -1,5 +1,5 @@
 //! The functions of `service` that answer from the app's venues. What each venue can do is written
-//! out in `degenview_market::venue::tests`; these check that what the app lists and asks follows it.
+//! out in `crates/market/src/venue/tests.rs`; these check that what the app lists and asks follows it.
 
 use crate::service::{
     candle_stream_listings, fetch_candles, for_source, pages_back, streams_candles,
