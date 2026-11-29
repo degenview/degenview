@@ -12,11 +12,11 @@
 //! `service::fetch_*`, which answer from the wiring; its debt list is empty and only
 //! shrinks.
 //!
-//! The websocket transport (`service::net::ws`: a `Session` to connect, subscribe to and read, and
-//! its `Keepalive`) is no port. A venue only describes a connection and parses its messages; the
-//! feeds that run it (`service::stream`, the quote engine, `live`) own the thread and the
-//! reconnect backoff, which a test of the venue never needs, and the wait before a look-up a socket
-//! needs is tried again.
+//! The websocket transport is no port. A venue only describes a connection (`venue::socket`: a
+//! `Session` and its `Keepalive`) and parses its messages; the app's transport (`service::net::ws`,
+//! through the proxy in force) and the feeds that run it (`service::stream`, the quote engine,
+//! `live`) own the thread and the reconnect backoff, which a test of the venue never needs, and the
+//! wait before a look-up a socket needs is tried again.
 
 pub mod cache;
 pub mod clock;
@@ -25,4 +25,4 @@ pub mod credentials;
 pub mod http;
 
 #[cfg(test)]
-pub(in crate::service) mod fakes;
+pub mod fakes;

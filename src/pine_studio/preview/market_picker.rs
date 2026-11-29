@@ -5,8 +5,9 @@ use super::{PreviewMarket, PreviewState};
 use crate::i18n::tr;
 use crate::model::DataSource;
 use crate::service::keychain::api_keys::alpaca_configured;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::work_queue::{self, PendingAll};
-use crate::service::{self, SearchResult};
+use crate::service::{self};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::{

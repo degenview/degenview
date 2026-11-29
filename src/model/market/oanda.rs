@@ -1,6 +1,5 @@
 //! Oanda's two environments and the login that belongs to one.
 
-use crate::i18n::tr_c;
 use serde::{Deserialize, Serialize};
 
 /// Which of Oanda's two systems an account and its access token belong to. Each has its own API
@@ -17,13 +16,6 @@ pub enum OandaEnvironment {
 
 impl OandaEnvironment {
     pub const ALL: [Self; 2] = [Self::Live, Self::Practice];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Live => tr_c!("Oanda environment", "Live"),
-            Self::Practice => tr_c!("Oanda environment", "Practice"),
-        }
-    }
 
     /// The environment written as `live` or `practice`, in any case.
     pub fn parse(text: &str) -> Option<Self> {

@@ -4,8 +4,8 @@
 use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
 use crate::model::market::bucket::FoldPlan;
 use crate::model::{DataSource, Kline};
-use crate::service::ProviderError;
 use crate::service::market::candles::plan;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
 use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
 use serde_json::Value;
@@ -160,10 +160,10 @@ fn page_url(id: &str, granularity: i64, window: Option<(i64, i64)>, now_ms: i64)
     match window {
         Some((start, end)) => format!(
             "{url}&start={}&end={}",
-            crate::format::iso8601(start),
-            crate::format::iso8601(end)
+            crate::calendar::iso8601(start),
+            crate::calendar::iso8601(end)
         ),
-        None => format!("{url}&end={}", crate::format::iso8601(now_ms)),
+        None => format!("{url}&end={}", crate::calendar::iso8601(now_ms)),
     }
 }
 
@@ -268,7 +268,7 @@ mod tests {
             sent[0].url,
             format!(
                 "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&end={}",
-                crate::format::iso8601(NOON)
+                crate::calendar::iso8601(NOON)
             )
         );
         assert_eq!(sent[0].retry, Retry::Transient);
@@ -296,11 +296,11 @@ mod tests {
         assert_eq!(
             urls,
             [
-                format!("{base}&end={}", crate::format::iso8601(NOON)),
+                format!("{base}&end={}", crate::calendar::iso8601(NOON)),
                 format!(
                     "{base}&start={}&end={}",
-                    crate::format::iso8601(oldest - PAGE_BUCKETS * HOUR),
-                    crate::format::iso8601(oldest)
+                    crate::calendar::iso8601(oldest - PAGE_BUCKETS * HOUR),
+                    crate::calendar::iso8601(oldest)
                 ),
             ]
         );
@@ -326,8 +326,8 @@ mod tests {
             rig.http.urls(),
             [format!(
                 "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start={}&end={}",
-                crate::format::iso8601(start),
-                crate::format::iso8601(end)
+                crate::calendar::iso8601(start),
+                crate::calendar::iso8601(end)
             )]
         );
         assert_eq!(candles.len(), 3);
@@ -347,7 +347,7 @@ mod tests {
             .expect("candles");
         let url = rig.http.urls().remove(0);
         assert!(
-            url.ends_with(&format!("&end={}", crate::format::iso8601(NOON + HOUR))),
+            url.ends_with(&format!("&end={}", crate::calendar::iso8601(NOON + HOUR))),
             "{url}"
         );
     }
@@ -435,7 +435,7 @@ mod tests {
 
     #[test]
     fn hourly_candles_fold_into_four_hour_candles_on_utc_boundaries() {
-        let midnight = crate::format::days_from_civil(2026, 10, 5) * 86_400_000;
+        let midnight = crate::calendar::days_from_civil(2026, 10, 5) * 86_400_000;
         let hour = 3_600_000;
         // 01:00 to 08:00: the 00:00 bar is partial, 04:00 is whole, 08:00 is partial.
         let hourly: Vec<Kline> = (1..=8)
@@ -459,7 +459,7 @@ mod tests {
 
     #[test]
     fn quarter_hours_fold_into_half_hours() {
-        let midnight = crate::format::days_from_civil(2026, 10, 5) * 86_400_000;
+        let midnight = crate::calendar::days_from_civil(2026, 10, 5) * 86_400_000;
         let quarter = 900_000;
         let candles: Vec<Kline> = (0..4)
             .map(|index| candle(midnight + index * quarter, quarter, 10.0 + index as f64))
@@ -474,8 +474,8 @@ mod tests {
     #[test]
     fn folds_daily_into_weekly_on_monday_boundaries() {
         // 2026-10-05 is a Monday; 2026-10-06 is Tuesday.
-        let monday = crate::format::days_from_civil(2026, 10, 5) * 86_400_000;
-        let tuesday = crate::format::days_from_civil(2026, 10, 6) * 86_400_000;
+        let monday = crate::calendar::days_from_civil(2026, 10, 5) * 86_400_000;
+        let tuesday = crate::calendar::days_from_civil(2026, 10, 6) * 86_400_000;
         let daily = vec![
             Kline {
                 open_time: monday,

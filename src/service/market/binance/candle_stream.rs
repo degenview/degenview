@@ -5,9 +5,9 @@ use super::{Binance, endpoints};
 use crate::model::exchange::Market;
 use crate::model::market::grammar::binance::{join_market, split_market};
 use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
+use crate::service::market::url::encode_component;
+use crate::service::market::venue::socket::{Keepalive, Session};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
-use crate::service::net::url::encode_component;
-use crate::service::net::ws::{Keepalive, Session};
 use serde_json::Value;
 use std::time::Duration;
 

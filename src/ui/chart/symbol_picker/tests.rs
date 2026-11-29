@@ -2,11 +2,11 @@ use super::*;
 use crate::model::portfolio::card::CardKind;
 use crate::model::watchlist::quote::Freshness;
 use crate::model::{Kline, Timeframe};
-use crate::service::ErrorKind;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::Listed;
+use crate::service::market::error::{ErrorKind, ProviderError};
 use crate::service::market::ports::http;
-use crate::service::{EventInfo, ProviderError};
+use crate::service::market::venue::search::EventInfo;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -77,7 +77,7 @@ fn chance(source: DataSource, event: &str, label: &str, chance: Option<f64>) -> 
         event: Some(EventInfo {
             title: event.into(),
             stats: Box::new(if event == "Fed decision" {
-                crate::service::EventStats {
+                crate::service::market::venue::search::EventStats {
                     volume: Some(31_625_167),
                     volume_24h: Some(4_615_988),
                     liquidity: Some(1_834_558),
@@ -90,7 +90,7 @@ fn chance(source: DataSource, event: &str, label: &str, chance: Option<f64>) -> 
                     ),
                 }
             } else {
-                crate::service::EventStats::default()
+                crate::service::market::venue::search::EventStats::default()
             }),
             ..EventInfo::default()
         }),

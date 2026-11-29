@@ -30,7 +30,7 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
 - **Errors.** Each layer has its own error enums, and code decides on the variant (the kind), never
   on the text: no `message.contains("429")`. Most are `thiserror` enums whose `#[error(...)]` is the
   message a user sees (the sync engine's `sync::engine::SyncError`, the updater's `DownloadError`).
-  Market providers are the exception: `service::ProviderError` is `{ venue, via, kind }`, a venue
+  Market providers are the exception: `service::market::error::ProviderError` is `{ venue, via, kind }`, a venue
   (and the service that answered for it, when it is not the venue's own API) and an `ErrorKind`
   (`RateLimited`, `Blocked`, `Unauthorized`, `NotInPlan`, `MissingKey`, `UnknownSymbol`, …) with
   `is_rate_limited()`, `is_transient()` and `ErrorKind::scope()` (what a quote round does about it).
@@ -58,9 +58,17 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   feed that wants a frame calls a `Notify` (`service::notify`), which `host` builds from the
   `Context` (`ctx.into()`). The modules that hand egui its pictures (decoded images, textures,
   loaders, the snapshot rasteriser) are listed as debt in `layout_tests.rs` and are to move into
-  `ui/`. `ui/` and `pine_studio/` import no `service::market`: a view asks `service::` (`search`,
-  `fetch_*`, `cmc_latest_reading`), `service::discovery` (ranking, asset names, trends) or a host,
-  and the data a view draws is in `model/`.
+  `ui/`. `ui/` and `pine_studio/` name of `service::market` only the types it defines for what a view
+  shows (`SearchResult`, `EventInfo`, `ProviderError`, `ErrorKind`, `CandleRequest`: a list in
+  `layout_tests.rs`): a view asks `service::` (`search`, `fetch_*`, `cmc_latest_reading`),
+  `service::discovery` (ranking, asset names, trends) or a host, and the data a view draws is in
+  `model/`.
+- **The market code moves out whole.** `service::market` imports nothing of the app but the pure
+  market types (`MARKET_CORE` in `layout_tests.rs`: `model::{market, exchange, depth, liquidation,
+  taker_flow}`, the types they re-export from `model`, and the leaves `calendar` and `lock`), and
+  those import only each other: no `i18n`, `format`, service or view. The words for them are in
+  `model::labels`; `ProviderError`, `SearchResult` and the other types a venue produces are defined
+  in `service::market`, not `service`. [Architecture](../architecture.md#the-market-crate-boundary).
 - **Locks.** Take a `Mutex`/`RwLock` through `crate::lock::{lock, read, write}`, which recover from a
   poisoning panic; no `.expect("… poisoned")` and no hand-rolled `unwrap_or_else(PoisonError::into_inner)`.
   Code that treats a poisoned store as unavailable (`if let Ok(store) = store.lock()`) does so on

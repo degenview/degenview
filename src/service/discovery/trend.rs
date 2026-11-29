@@ -5,7 +5,8 @@
 use crate::model::market::trend::{self, Trend};
 use crate::model::session_stats::MarketHours;
 use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
-use crate::service::{self, ProviderError};
+use crate::service::market::error::ProviderError;
+use crate::service::{self};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

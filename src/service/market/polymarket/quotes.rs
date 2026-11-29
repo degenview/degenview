@@ -2,7 +2,7 @@
 
 use super::Polymarket;
 use crate::model::exchange::Market;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::venue::prediction::{self, BATCH};
 use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 

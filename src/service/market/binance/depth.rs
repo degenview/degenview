@@ -13,11 +13,11 @@ use crate::model::depth::{
 use crate::model::exchange::Market;
 use crate::model::taker_flow::Taker;
 use crate::service::market::ports::http::{Error, Request};
+use crate::service::market::url::encode_component;
 use crate::service::market::venue::depth::{
     DepthError, DepthSource, DepthVenue, Sessions, parse_levels,
 };
-use crate::service::net::url::encode_component;
-use crate::service::net::ws::{Keepalive, Session};
+use crate::service::market::venue::socket::{Keepalive, Session};
 use serde_json::Value;
 use std::time::Duration;
 

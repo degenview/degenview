@@ -4,9 +4,9 @@ use super::Alpaca;
 use super::wire::ACCOUNT_STATUSES;
 use crate::model::DataSource;
 use crate::service::market::catalog::search::WIDE_HITS;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::{Cut, Found, SymbolSearch};
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Cut, Found, SearchResult, SymbolSearch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -29,7 +29,7 @@ impl SymbolSearch for Alpaca {
                     format!(
                         "{}{}{}",
                         asset.symbol,
-                        crate::service::NAME_SEPARATOR,
+                        crate::service::market::venue::search::NAME_SEPARATOR,
                         asset.name
                     ),
                     asset.symbol.clone(),
@@ -123,7 +123,7 @@ mod tests {
     }
 
     #[test]
-    fn its_hits_are_ranked_by_the_company_and_cut_to_thirty() {
+    fn its_hits_are_for_the_app_to_rank_by_the_company_and_cut_to_thirty() {
         let rig = Rig::new();
         rig.http.on(
             "/v2/assets?",
@@ -134,11 +134,6 @@ mod tests {
         let found = alpaca.search_tickers("  apple ").expect("hits");
         assert_eq!(found.order, Order::ranked("APPLE"));
         assert_eq!(found.cut, Cut::First(WIDE_HITS));
-        let shown: Vec<String> = crate::service::search_in(&alpaca, "apple")
-            .expect("hits")
-            .into_iter()
-            .map(|hit| hit.full_symbol)
-            .collect();
-        assert_eq!(shown, ["AAPL", "PAPL"]);
+        assert_eq!(found.hits.len(), 2);
     }
 }

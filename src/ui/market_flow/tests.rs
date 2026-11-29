@@ -422,13 +422,20 @@ fn every_word_of_the_panel_is_translated_and_fits_in_the_pseudo_locale() {
 fn the_labels_of_the_panel_follow_the_language() {
     use crate::i18n::{Locale, with_locale};
     use crate::model::exchange::ExchangeMarket;
+    use crate::model::labels;
     assert_eq!(side_name(Side::Long), "Long");
-    assert_eq!(MinSize::HundredThousand.label(), "$100K and up");
-    assert_eq!(ExchangeMarket::ALL[1].label(), "Binance perp");
+    assert_eq!(labels::min_size(MinSize::HundredThousand), "$100K and up");
+    assert_eq!(
+        labels::exchange_market(ExchangeMarket::ALL[1]),
+        "Binance perp"
+    );
     with_locale(Locale::PSEUDO, || {
         assert_ne!(side_name(Side::Short), "Short");
-        assert_ne!(MinSize::Any.label(), "Any size");
-        assert_ne!(ExchangeMarket::ALL[2].label(), "Bybit spot");
+        assert_ne!(labels::min_size(MinSize::Any), "Any size");
+        assert_ne!(
+            labels::exchange_market(ExchangeMarket::ALL[2]),
+            "Bybit spot"
+        );
     });
 }
 

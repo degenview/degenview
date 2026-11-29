@@ -3,7 +3,6 @@
 //! `Timeframe` is a value, not a closed list: `22m`, `3h` and `2D` are as real as `1D`.
 //! [`Timeframe::PRESETS`] are the chips the timeframe picker lists. Where a candle opens and closes is `model::market::bucket`'s business.
 
-use crate::i18n::tr;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::cmp::Ordering;
 use std::fmt;
@@ -235,27 +234,6 @@ impl Timeframe {
     /// The text shown for the timeframe: `30s`, `22m`, `3h`, `2D`, `1W`, `3M`, `1Y`.
     pub fn label(self) -> String {
         self.to_string()
-    }
-
-    /// A sentence-case name for tooltips: "Daily candles", "22-minute candles".
-    pub fn description(self) -> String {
-        let count = self.count;
-        match (self.unit, count) {
-            (TimeUnit::Second, 1) => tr!("One-second candles").to_owned(),
-            (TimeUnit::Minute, 1) => tr!("One-minute candles").to_owned(),
-            (TimeUnit::Hour, 1) => tr!("One-hour candles").to_owned(),
-            (TimeUnit::Day, 1) => tr!("Daily candles").to_owned(),
-            (TimeUnit::Week, 1) => tr!("Weekly candles").to_owned(),
-            (TimeUnit::Month, 1) => tr!("Monthly candles").to_owned(),
-            (TimeUnit::Month, 3) => tr!("Quarterly candles").to_owned(),
-            (TimeUnit::Month, 12) => tr!("Yearly candles").to_owned(),
-            (TimeUnit::Second, _) => tr!("{count}-second candles", count = count),
-            (TimeUnit::Minute, _) => tr!("{count}-minute candles", count = count),
-            (TimeUnit::Hour, _) => tr!("{count}-hour candles", count = count),
-            (TimeUnit::Day, _) => tr!("{count}-day candles", count = count),
-            (TimeUnit::Week, _) => tr!("{count}-week candles", count = count),
-            (TimeUnit::Month, _) => tr!("{count}-month candles", count = count),
-        }
     }
 
     /// The interval token every provider is asked for: `30s`, `22m`, `3h`, `2d`, `1w`, `3M`, `1Y`. A

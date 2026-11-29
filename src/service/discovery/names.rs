@@ -6,7 +6,7 @@ use super::coin_index::{self, CoinIndex};
 use crate::model::DataSource;
 use crate::model::market::asset_name::{AssetNames, company_name, currency_name, sanitize};
 use crate::model::market::well_known;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use std::collections::HashMap;
 use std::sync::Arc;
 

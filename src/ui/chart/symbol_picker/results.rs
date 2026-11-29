@@ -10,7 +10,7 @@ use super::search::{Listing, Scope};
 use super::{Env, Item, PADDING, Pick, PickKind, PickMode, SymbolPicker, predictions};
 use crate::i18n::tr;
 use crate::model::DataSource;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::provider_message;
 use crate::ui::chart::picker_kit::widgets;
 use crate::ui::kit::loading::LoadingIndicator;

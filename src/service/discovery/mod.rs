@@ -8,3 +8,6 @@ pub mod coin_index;
 pub mod names;
 pub mod rank;
 pub mod trend;
+
+#[cfg(test)]
+mod tests;

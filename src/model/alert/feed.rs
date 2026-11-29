@@ -1,7 +1,7 @@
 //! What the Alerts window and the sidebar bell show about alerts that already fired:
 //! how many are unseen, and the history bucketed under day headings.
 
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use crate::i18n::datetime::weekday_month_day;
 use crate::i18n::tr;
 use crate::model::alert::AlertDomainEvent;

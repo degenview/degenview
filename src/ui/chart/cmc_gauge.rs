@@ -496,7 +496,7 @@ fn sparkline(ui: &Ui, painter: &Painter, rect: Rect, history: &[(i64, f64)]) {
 
 /// Epoch milliseconds → "Sep 27".
 fn date_label(epoch_ms: i64) -> String {
-    let (year, month, day) = crate::format::civil_from_days(epoch_ms.div_euclid(86_400_000));
+    let (year, month, day) = crate::calendar::civil_from_days(epoch_ms.div_euclid(86_400_000));
     crate::i18n::datetime::month_day(year, month, day)
 }
 

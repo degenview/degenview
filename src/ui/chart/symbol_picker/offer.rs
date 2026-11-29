@@ -6,7 +6,7 @@ use super::dashboards::{Tile, TilePick};
 use super::{Env, Item, PickKind, PickMode, search};
 use crate::model::InstrumentId;
 use crate::model::portfolio::card::PortfolioCard;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 
 /// What Return does on a row.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

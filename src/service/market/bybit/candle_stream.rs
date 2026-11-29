@@ -6,8 +6,8 @@
 use super::klines::interval;
 use super::{Bybit, KEEPALIVE};
 use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
+use crate::service::market::venue::socket::Session;
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
-use crate::service::net::ws::Session;
 use serde_json::{Value, json};
 use std::time::Duration;
 

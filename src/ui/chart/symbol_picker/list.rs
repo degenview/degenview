@@ -9,7 +9,7 @@ use super::search::hit_kind;
 use crate::i18n::tr;
 use crate::model::DataSource;
 use crate::model::market::asset_name::AssetNames;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::chart::picker_kit::artwork::result_icon;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};

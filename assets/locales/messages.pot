@@ -32,19 +32,19 @@ msgstr ""
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr ""
 
-#: src/model/liquidation/mod.rs
+#: src/model/labels.rs
 msgid "$100K and up"
 msgstr ""
 
-#: src/model/liquidation/mod.rs
+#: src/model/labels.rs
 msgid "$10K and up"
 msgstr ""
 
-#: src/model/liquidation/mod.rs
+#: src/model/labels.rs
 msgid "$1K and up"
 msgstr ""
 
-#: src/model/liquidation/mod.rs
+#: src/model/labels.rs
 msgid "$1M and up"
 msgstr ""
 
@@ -1507,7 +1507,7 @@ msgstr ""
 msgid "Any address that has the token."
 msgstr ""
 
-#: src/model/liquidation/mod.rs
+#: src/model/labels.rs
 msgid "Any size"
 msgstr ""
 
@@ -4762,7 +4762,7 @@ msgid "DRAWINGS"
 msgstr ""
 
 #: src/model/drawings/style.rs
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "Daily candles"
 msgstr ""
 
@@ -9549,7 +9549,7 @@ msgid "Money Flow Index"
 msgstr ""
 
 #: src/model/drawings/style.rs
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "Monthly candles"
 msgstr ""
 
@@ -11007,15 +11007,15 @@ msgid ""
 "provider for are skipped."
 msgstr ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "One-hour candles"
 msgstr ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "One-minute candles"
 msgstr ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "One-second candles"
 msgstr ""
 
@@ -12503,7 +12503,7 @@ msgid "Quantity precision"
 msgstr ""
 
 #: src/model/drawings/style.rs
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "Quarterly candles"
 msgstr ""
 
@@ -18825,7 +18825,7 @@ msgid "Webhooks…"
 msgstr ""
 
 #: src/model/drawings/style.rs
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "Weekly candles"
 msgstr ""
 
@@ -19113,7 +19113,7 @@ msgid "Yearly Low"
 msgstr ""
 
 #: src/model/drawings/style.rs
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "Yearly candles"
 msgstr ""
 
@@ -20675,27 +20675,27 @@ msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "{count}-day candles"
 msgstr ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "{count}-hour candles"
 msgstr ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "{count}-minute candles"
 msgstr ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "{count}-month candles"
 msgstr ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "{count}-second candles"
 msgstr ""
 
-#: src/model/market/timeframe/mod.rs
+#: src/model/labels.rs
 msgid "{count}-week candles"
 msgstr ""
 
@@ -20764,12 +20764,11 @@ msgstr ""
 msgid "{exchange} does not list {symbol}."
 msgstr ""
 
-#: src/model/exchange/mod.rs
-#: src/model/market/listing.rs
+#: src/model/labels.rs
 msgid "{exchange} perp"
 msgstr ""
 
-#: src/model/exchange/mod.rs
+#: src/model/labels.rs
 msgid "{exchange} spot"
 msgstr ""
 
@@ -21887,12 +21886,12 @@ msgctxt "MCP call"
 msgid "Done"
 msgstr ""
 
-#: src/model/market/oanda.rs
+#: src/model/labels.rs
 msgctxt "Oanda environment"
 msgid "Live"
 msgstr ""
 
-#: src/model/market/oanda.rs
+#: src/model/labels.rs
 msgctxt "Oanda environment"
 msgid "Practice"
 msgstr ""

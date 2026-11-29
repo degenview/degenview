@@ -11,7 +11,7 @@ use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{
     ChartType, DataSource, Drawing, IndicatorConfig, InstrumentId, Kline, Timeframe,
 };
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::provider_message;
 use crate::workspace::ChartWorkspace;
 use eframe::egui;

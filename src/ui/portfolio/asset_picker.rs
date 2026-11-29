@@ -7,9 +7,10 @@ use crate::i18n::tr;
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::market::well_known;
+use crate::service::market::error::ProviderError;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::provider_message;
 use crate::service::work_queue::{self, PendingAll};
-use crate::service::{ProviderError, SearchResult};
 use crate::store::SharedStore;
 use crate::ui::chart::picker_kit::recents::{self, RecentMarket};
 use crate::ui::chart::picker_kit::suggestions::{self, Chip, prediction_topics};
@@ -625,7 +626,7 @@ impl AssetPickerState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::ErrorKind;
+    use crate::service::market::error::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
 

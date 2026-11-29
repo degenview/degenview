@@ -4,7 +4,7 @@
 
 use crate::model::Kline;
 use crate::model::market::bucket::FoldPlan;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use std::time::Duration;
 
 /// How an exchange's history is paged.

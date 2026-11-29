@@ -3,10 +3,12 @@
 use super::wire::{decode_string_array, probability};
 use super::{GAMMA_BASE, Polymarket};
 use crate::model::DataSource;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::{Found, SymbolSearch, Trending};
-use crate::service::net::url::encode_component;
-use crate::service::{EventInfo, EventStats, ProviderError, SearchResult, whole_dollars};
+use crate::service::market::url::encode_component;
+use crate::service::market::venue::search::{
+    EventInfo, EventStats, Found, SearchResult, SymbolSearch, Trending, whole_dollars,
+};
 use serde_json::Value;
 
 /// The search address for a trimmed query.
@@ -137,7 +139,7 @@ fn event_stats(event: &Value) -> EventStats {
         volume_24h: whole_dollars(&event["volume24hr"]),
         liquidity: whole_dollars(&event["liquidity"]),
         open_interest: whole_dollars(&event["openInterest"]),
-        ends_at_ms: text("endDate").and_then(|date| crate::format::parse_timestamp(&date)),
+        ends_at_ms: text("endDate").and_then(|date| crate::calendar::parse_timestamp(&date)),
         category: None,
         about: text("description"),
     }
@@ -269,7 +271,7 @@ mod tests {
         assert_eq!(stats.about.as_deref(), Some("How the FED decides."));
         assert_eq!(
             stats.ends_at_ms,
-            crate::format::parse_timestamp("2026-12-10 04:59")
+            crate::calendar::parse_timestamp("2026-12-10 04:59")
         );
         // An event that says nothing has nothing.
         let bare = super::event_results(&serde_json::json!({"markets": [

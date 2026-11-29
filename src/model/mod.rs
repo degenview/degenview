@@ -13,6 +13,7 @@ pub mod fib;
 pub mod forecast;
 pub mod ids;
 pub mod indicators;
+pub mod labels;
 pub mod liquidation;
 pub mod market;
 pub mod mcp;

@@ -6,6 +6,7 @@
 //! chart settings act on the focused chart.
 
 use crate::i18n::tr;
+use crate::model::labels;
 use crate::model::{ChartType, DataSource, Listing, Timeframe};
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
@@ -226,7 +227,7 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
     timeframe.weight = SEMIBOLD;
     timeframe.access = Some(tr!(
         "Timeframe: {timeframe}. Choose another",
-        timeframe = input.timeframe.description()
+        timeframe = labels::timeframe_description(input.timeframe)
     ));
     items.push(Item::Button(timeframe));
     items.push(Item::Separator);

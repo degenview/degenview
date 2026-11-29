@@ -11,8 +11,9 @@ use crate::model::market::cmc::{
     FEAR_GREED_LATEST, LatestReading,
 };
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
-use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::{ProviderError, SearchResult, downsample};
+use crate::service::market::candles::downsample;
+use crate::service::market::error::{ErrorKind, ProviderError, Statuses};
+use crate::service::market::venue::search::SearchResult;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -429,7 +430,7 @@ fn parse_date(text: &str) -> Option<i64> {
         .next()?
         .parse()
         .ok()?;
-    let days = crate::format::days_from_civil(year, month, day);
+    let days = crate::calendar::days_from_civil(year, month, day);
     Some((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000)
 }
 

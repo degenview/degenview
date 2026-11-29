@@ -1,7 +1,7 @@
 //! Presentation of paper-trading values: labels for the enums, the number formats, and the
 //! colour rules. The engine keeps full precision; only what the screens show is rounded here.
 
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use crate::i18n::{tr, tr_c};
 use crate::model::paper::{
     PaperCurrency, PaperInstrument, PaperOrderEventKind, PaperOrderRole, PaperOrderSide,

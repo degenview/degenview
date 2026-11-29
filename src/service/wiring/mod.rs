@@ -58,3 +58,6 @@ pub fn catalogs() -> &'static Registry {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod live_tests;

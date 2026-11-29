@@ -6,7 +6,7 @@
 //! exact instant it opened with. The calendar arithmetic is pure and
 //! tested; only `show` paints.
 
-use crate::format::{civil_from_days, days_from_civil};
+use crate::calendar::{civil_from_days, days_from_civil};
 use crate::i18n::tr;
 use crate::model::portfolio::editor::{date_text, parse_date_text};
 use crate::ui::accessibility;

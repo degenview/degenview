@@ -4,7 +4,7 @@
 use crate::model::exchange::{ExchangeMarket, Market};
 use crate::model::liquidation::Liquidation;
 use crate::model::taker_flow::Trade;
-use crate::service::net::ws::Session;
+use crate::service::market::venue::socket::Session;
 
 /// Turns one message of a liquidation socket into liquidations.
 pub type LiquidationParser = fn(&str) -> Vec<Liquidation>;

@@ -13,8 +13,9 @@ use crate::mcp::transport::limits::{RateLimiter, RateLimits};
 use crate::model::DataSource;
 use crate::model::InstrumentId;
 use crate::model::mcp::{McpClient, Peer, Permission, PermissionSet};
+use crate::service::market::error::ProviderError;
+use crate::service::market::venue::search::SearchResult;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
-use crate::service::{ProviderError, SearchResult};
 use crate::store::scripts::ScriptStore;
 #[cfg(test)]
 use std::net::IpAddr;

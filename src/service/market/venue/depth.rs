@@ -4,7 +4,7 @@
 use crate::model::depth::{BookSync, Event, Price, Snapshot};
 use crate::model::exchange::Market;
 use crate::service::market::ports::http;
-use crate::service::net::ws::Session;
+use crate::service::market::venue::socket::Session;
 use serde_json::Value;
 
 /// An exchange whose order book the depth panel follows.

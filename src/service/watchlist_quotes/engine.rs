@@ -14,12 +14,12 @@ use crate::i18n::tr;
 use crate::lock::lock;
 use crate::model::alert::AlertProviderHealth;
 use crate::model::exchange::Market;
+use crate::model::market::quote::SourceQuote;
 use crate::model::watchlist::quote::{
-    Freshness, SourceQuote, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
+    Freshness, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
 };
 use crate::model::{DataSource, InstrumentId, Listing, VenueSymbol};
-use crate::service::ProviderError;
-use crate::service::market::error::{ErrorKind, Scope};
+use crate::service::market::error::{ErrorKind, ProviderError, Scope};
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::market::venue::streams::StreamTick;
 use crate::service::provider_message::quote_message;

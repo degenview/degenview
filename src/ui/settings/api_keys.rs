@@ -6,12 +6,13 @@
 
 use crate::i18n::tr;
 use crate::model::DataSource;
+use crate::model::labels;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::service::ProviderError;
 use crate::service::keychain::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, CredentialPair,
     CredentialsStore, OandaCredentialsStore,
 };
+use crate::service::market::error::ProviderError;
 use crate::service::provider_message;
 use crate::service::work_queue;
 use crate::ui::icons::{self, Icon};
@@ -413,7 +414,8 @@ pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCred
                 kit::segmented(
                     ui,
                     egui::Id::new("oanda-environment"),
-                    &OandaEnvironment::ALL.map(|environment| (environment, environment.label())),
+                    &OandaEnvironment::ALL
+                        .map(|environment| (environment, labels::oanda_environment(environment))),
                     &mut form.credentials.environment,
                 );
                 if form.credentials.environment != chosen {
@@ -746,7 +748,7 @@ mod tests {
         form.start_test(None, || {
             Err(ProviderError::new(
                 crate::model::DataSource::CoinMarketCap,
-                crate::service::ErrorKind::Unauthorized,
+                crate::service::market::error::ErrorKind::Unauthorized,
             ))
         });
         wait_for_test(&mut form);

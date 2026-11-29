@@ -16,6 +16,7 @@ use crate::model::chart::template::{ApplyPlan, ApplyScope, TemplateError};
 use crate::model::drawings::tool::Tool;
 use crate::model::editor_theme::SyntaxRole;
 use crate::model::indicators::BuiltIn;
+use crate::model::labels;
 use crate::model::market::timeframe::Timeframe;
 use crate::model::mcp::activity::{McpActivityRange, McpActivityStatus};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
@@ -167,8 +168,8 @@ fn session_statistics_split_what_is_shown_from_what_tools_are_told() {
 #[test]
 fn timeframes_are_described_in_words_but_named_by_their_code() {
     let timeframe = Timeframe::parse("22m").unwrap();
-    follows_the_language(|| timeframe.description());
-    follows_the_language(|| Timeframe::DAY_1.description());
+    follows_the_language(|| labels::timeframe_description(timeframe));
+    follows_the_language(|| labels::timeframe_description(Timeframe::DAY_1));
     stays_english(|| timeframe.label());
     stays_english(|| timeframe.interval());
 }

@@ -5,7 +5,7 @@
 
 use crate::model::DataSource;
 use crate::model::portfolio::{PortfolioAsset, PortfolioCurrency};
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use std::collections::HashMap;
 
 /// A portfolio asset for a search hit: `"<source>:<full symbol>"`, priced in the pair's quote

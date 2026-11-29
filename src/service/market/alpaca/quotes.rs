@@ -5,8 +5,8 @@ use super::wire::MARKET_STATUSES;
 use super::{Alpaca, BARS_URL};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
-use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
-use crate::service::ProviderError;
+use crate::model::market::quote::{SourceQuote, VolumeKind};
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::{Request, Retry};
 use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{json, number};
@@ -70,7 +70,7 @@ fn parse(
                 timestamp_ms: snapshot
                     .pointer("/latestTrade/t")
                     .and_then(Value::as_str)
-                    .and_then(crate::format::parse_iso8601),
+                    .and_then(crate::calendar::parse_iso8601),
             },
         );
     }

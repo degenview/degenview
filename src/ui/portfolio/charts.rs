@@ -2,7 +2,7 @@
 //! (with its legend) and the portfolio-value line. The geometry and data preparation are
 //! pure functions with tests; the `show_*` functions only paint them.
 
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use crate::i18n::datetime;
 use crate::i18n::tr;
 use crate::model::portfolio::format::PortfolioValueFormatter;

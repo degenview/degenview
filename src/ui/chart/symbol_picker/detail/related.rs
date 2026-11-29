@@ -5,7 +5,7 @@ use super::super::list::result_label;
 use super::super::search::trading_kind;
 use super::layout::{RELATED_CAPTION, RELATED_CAPTION_GAP, RELATED_ROW, RELATED_RULE};
 use crate::i18n::tr;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::chart::picker_kit::artwork::result_icon;
 use crate::ui::kit::scroll::Beyond;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};

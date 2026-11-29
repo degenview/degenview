@@ -6,8 +6,8 @@ use super::Gate;
 use super::klines::interval;
 use crate::model::market::bucket::next_bucket_start_ms;
 use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
+use crate::service::market::venue::socket::{Keepalive, Session};
 use crate::service::market::venue::streams::{CandleSockets, CandleStream};
-use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
 use std::time::Duration;
 

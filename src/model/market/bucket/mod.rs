@@ -19,7 +19,7 @@
 //! 09:30 New York, restarted by every session, cut at the 16:00 close, nothing outside it). A
 //! source says which grid its markets use (`DataSource::grid`) and plans with it ([`FoldPlan`]).
 
-use crate::format::{civil_from_days, days_from_civil};
+use crate::calendar::{civil_from_days, days_from_civil};
 use crate::model::{Kline, TimeUnit, Timeframe};
 
 mod grid;

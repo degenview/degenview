@@ -4,10 +4,8 @@
 use super::{Alpaca, BARS_URL};
 use crate::model::DataSource;
 use crate::model::market::feed::AlpacaFeed;
-use crate::service::ProviderError;
-use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::market::ports::http::Request;
-use crate::service::market::ports::http::Retry;
+use crate::service::market::error::{ErrorKind, ProviderError, Statuses};
+use crate::service::market::ports::http::{Request, Retry};
 
 impl Alpaca {
     /// The saved key id and secret.
@@ -21,7 +19,7 @@ impl Alpaca {
 
 /// What the statuses of a request that names symbols mean at Alpaca (IEX bars, snapshots): a 400
 /// names a symbol it does not know, a 401 or 403 refuses the keys.
-pub(in crate::service) const MARKET_STATUSES: Statuses = &[
+pub(in crate::service::market) const MARKET_STATUSES: Statuses = &[
     (400, ErrorKind::UnknownSymbol),
     (401, ErrorKind::Unauthorized),
     (403, ErrorKind::Unauthorized),

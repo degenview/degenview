@@ -7,7 +7,7 @@
 //! export writes them, so a file exported here imports here). Error line numbers still count
 //! non-empty records, header = line 1, as before.
 
-use crate::format::{civil_from_days, days_from_civil};
+use crate::calendar::{civil_from_days, days_from_civil};
 use crate::i18n::{tr, tr_n};
 use crate::model::DataSource;
 use crate::model::portfolio::{

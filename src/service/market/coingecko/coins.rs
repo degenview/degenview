@@ -5,11 +5,11 @@
 use super::{BASE_URL, CoinGecko, PACE};
 use crate::model::DataSource;
 use crate::model::market::coin::Coin;
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
+use crate::service::market::url::encode_component;
 use crate::service::market::venue::coins::CoinDirectory;
 use crate::service::market::venue::ticker::json;
-use crate::service::net::url::encode_component;
 use serde_json::Value;
 
 impl CoinDirectory for CoinGecko {

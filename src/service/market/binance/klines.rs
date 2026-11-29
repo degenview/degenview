@@ -5,10 +5,10 @@ use super::{Binance, Endpoints, endpoints};
 use crate::model::market::bucket::FoldPlan;
 use crate::model::market::grammar::binance::split_market;
 use crate::model::{DataSource, Kline, Listing, VenueSymbol};
-use crate::service::ProviderError;
 use crate::service::market::candles::plan;
+use crate::service::market::error::ProviderError;
+use crate::service::market::url::encode_component;
 use crate::service::market::venue::candles::{CandleRequest, CandleSource, Span};
-use crate::service::net::url::encode_component;
 use serde_json::Value;
 
 /// The most klines one Binance request returns.
@@ -399,7 +399,7 @@ mod tests {
         assert!(base_of("22m").1 > MAX_PER_REQUEST);
         let tail = plan(DataSource::Binance, Timeframe::parse("22m").unwrap())
             .unwrap()
-            .base_count(crate::service::cache::TAIL_LIMIT as usize);
+            .base_count(crate::service::market::venue::candles::TAIL_LIMIT as usize);
         assert!(tail <= MAX_PER_REQUEST);
     }
 

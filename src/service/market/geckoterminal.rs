@@ -7,8 +7,7 @@ use super::venue::candles::{CandleRequest, Span};
 use crate::model::market::bucket::{self, FoldPlan};
 use crate::model::market::natives::{GECKOTERMINAL_HISTORY_DAYS, GECKOTERMINAL_PAGE};
 use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
-use crate::service::ProviderError;
-use crate::service::market::error::ErrorKind;
+use crate::service::market::error::{ErrorKind, ProviderError};
 use crate::service::market::ports::http::{Error, Retry};
 use serde_json::Value;
 use std::sync::Arc;
@@ -639,7 +638,7 @@ mod tests {
     fn weeks_are_folded_on_the_calendar_not_in_equal_runs() {
         // 2024-01-01 is a Monday. Days 2 and 3 never traded, and the pool has far fewer days than
         // the 500 bars asked for, which used to come back as mislabelled daily bars.
-        let monday = crate::format::days_from_civil(2024, 1, 1) * 86_400_000;
+        let monday = crate::calendar::days_from_civil(2024, 1, 1) * 86_400_000;
         let raw = daily(monday, &[0, 1, 4, 5, 6, 7, 8, 9, 10]);
         let now = monday + 10 * 86_400_000 + 1_000;
         let weeks = shape(raw, &window("1w", 500), monday, now);
@@ -656,7 +655,7 @@ mod tests {
     /// shown, it would change under a chart that already holds it whole.
     #[test]
     fn a_week_the_free_api_cannot_serve_whole_is_left_out() {
-        let monday = crate::format::days_from_civil(2024, 1, 1) * 86_400_000;
+        let monday = crate::calendar::days_from_civil(2024, 1, 1) * 86_400_000;
         let wednesday = monday + 2 * 86_400_000;
         let raw = daily(wednesday, &[0, 1, 2, 3, 4, 5, 6, 7]);
         let now = wednesday + 7 * 86_400_000 + 1_000;
@@ -671,7 +670,7 @@ mod tests {
 
     #[test]
     fn empty_days_are_filled_up_to_today() {
-        let start = crate::format::days_from_civil(2024, 1, 1) * 86_400_000;
+        let start = crate::calendar::days_from_civil(2024, 1, 1) * 86_400_000;
         let now = start + 6 * 86_400_000 + 5;
         let days = shape(daily(start, &[0, 1, 4]), &window("1d", 500), start, now);
         assert_eq!(days.len(), 7);

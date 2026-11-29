@@ -2,7 +2,7 @@
 //! market after the ladder was scrolled away from it.
 
 use super::state::BigTrade;
-use super::{BookViewState, MARGIN};
+use super::{BookViewState, MARGIN, price_text};
 use crate::i18n::tr;
 use crate::model::depth::Ladder;
 use crate::ui::icons::{self, Icon};
@@ -54,7 +54,7 @@ fn group_picker(ui: &mut Ui, state: &mut BookViewState, ladder: &Ladder) {
     let choices = &ladder.group_choices;
     let labels: Vec<String> = choices
         .iter()
-        .map(|group| group.format(group.decimals()))
+        .map(|group| price_text(*group, group.decimals()))
         .collect();
     let selected = choices
         .iter()

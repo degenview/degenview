@@ -3,10 +3,10 @@
 
 use super::Coinbase;
 use super::quotes::volume;
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::model::{DataSource, VenueSymbol};
+use crate::service::market::venue::socket::{Keepalive, Session};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
-use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -48,7 +48,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
         timestamp_ms: value
             .get("time")
             .and_then(Value::as_str)
-            .and_then(crate::format::parse_iso8601),
+            .and_then(crate::calendar::parse_iso8601),
         ..SourceQuote::default()
     };
     if let Some(base) = number("volume_24h") {
@@ -79,7 +79,7 @@ mod tests {
             .map(|text| VenueSymbol::new(DataSource::Coinbase, text))
             .collect()
     }
-    use crate::model::watchlist::quote::VolumeKind;
+    use crate::model::market::quote::VolumeKind;
 
     #[test]
     fn parses_a_ticker_message_and_ignores_the_rest() {

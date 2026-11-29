@@ -3,14 +3,15 @@
 
 use super::{Harness, call, error_code, rpc, tool_names};
 use crate::mcp::state::QuoteAccess;
+use crate::model::market::quote::SourceQuote;
 use crate::model::mcp::Permission;
-use crate::model::watchlist::quote::SourceQuote;
 use crate::model::{DataSource, Listing};
+use crate::service::market::error::ProviderError;
 use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
+use crate::service::market::venue::search::SearchResult;
 use crate::service::watchlist_quotes::{
     Config, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
-use crate::service::{ProviderError, SearchResult};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -41,9 +42,7 @@ impl QuoteProvider for OneMarket {
                         price: 64_250.5,
                         previous_day_price: Some(63_000.0),
                         volume_24h: Some(1.5e9),
-                        volume_kind: Some(
-                            crate::model::watchlist::quote::VolumeKind::QuoteCurrency,
-                        ),
+                        volume_kind: Some(crate::model::market::quote::VolumeKind::QuoteCurrency),
                         timestamp_ms: None,
                     },
                 )

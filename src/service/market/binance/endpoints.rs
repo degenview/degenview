@@ -5,7 +5,7 @@ use crate::model::exchange::Market;
 use crate::model::{DataSource, Listing};
 use serde_json::Value;
 
-pub(in crate::service) struct Endpoints {
+pub(in crate::service::market) struct Endpoints {
     /// The market list these are the endpoints of: whose failures they report.
     pub listing: Listing,
     pub klines_url: &'static str,
@@ -48,7 +48,7 @@ static PERPETUAL: Endpoints = Endpoints {
     ticker_batch: None,
 };
 
-pub(in crate::service) fn endpoints(market: Market) -> &'static Endpoints {
+pub(in crate::service::market) fn endpoints(market: Market) -> &'static Endpoints {
     match market {
         Market::Spot => &SPOT,
         Market::Perpetual => &PERPETUAL,

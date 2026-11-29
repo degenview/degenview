@@ -4,15 +4,13 @@
 use super::Oanda;
 use crate::model::DataSource;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::service::ProviderError;
-use crate::service::market::error::{ErrorKind, Statuses};
-use crate::service::market::ports::http::Retry;
-use crate::service::market::ports::http::{Http, Request};
+use crate::service::market::error::{ErrorKind, ProviderError, Statuses};
+use crate::service::market::ports::http::{Http, Request, Retry};
 use std::sync::Arc;
 
 /// What the statuses of a request that names instruments mean at Oanda (candles, pricing): a 400
 /// names an instrument it does not know, a 401 or 403 refuses the access token.
-pub(in crate::service) const MARKET_STATUSES: Statuses = &[
+pub(in crate::service::market) const MARKET_STATUSES: Statuses = &[
     (400, ErrorKind::UnknownSymbol),
     (401, ErrorKind::Unauthorized),
     (403, ErrorKind::Unauthorized),
@@ -45,12 +43,12 @@ fn base_url(environment: OandaEnvironment) -> &'static str {
 /// A v3 request of a login: the URL on its environment's host and the `Authorization` header
 /// that signs it in. The two are only ever built together, since a token is refused anywhere
 /// but on its own environment's host.
-pub(in crate::service) struct ApiRequest {
+pub(in crate::service::market) struct ApiRequest {
     pub url: String,
     pub authorization: String,
 }
 
-pub(in crate::service) fn api_request(login: &OandaCredentials, path: &str) -> ApiRequest {
+pub(in crate::service::market) fn api_request(login: &OandaCredentials, path: &str) -> ApiRequest {
     ApiRequest {
         url: format!("{}{path}", base_url(login.environment)),
         authorization: format!("Bearer {}", login.access_token),

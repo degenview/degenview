@@ -6,7 +6,7 @@ use super::wire::MARKET_STATUSES;
 use super::{BASE_URL, Gate};
 use crate::model::market::bucket::next_bucket_start_ms;
 use crate::model::{DataSource, Kline, Timeframe};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 use crate::service::market::kline_endpoint::{self, KlineEndpoint};
 use crate::service::market::paging::Paging;
 use crate::service::market::venue::candles::{CandleRequest, CandleSource};

@@ -7,9 +7,9 @@ use crate::model::market::grammar::binance::join_market;
 use crate::model::market::search_text::normalize;
 use crate::model::{DataSource, InstrumentId, Listing};
 use crate::service::market::catalog::search::HITS;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Request;
-use crate::service::market::venue::search::{Cut, Found};
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::venue::search::{Cut, Found, SearchResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,7 +31,7 @@ impl Binance {
     /// The price step of `pair` on `market`, from its list of markets; `None` for a pair the list
     /// does not hold, though it was looked at anew where it could have missed a listing. A list
     /// that could not be brought up to date is an error for such a pair.
-    pub(in crate::service) fn tick_size(
+    pub(in crate::service::market) fn tick_size(
         &self,
         market: Market,
         pair: &str,
@@ -84,7 +84,7 @@ fn matching_pairs(pairs: &[Pair], needle: &str, market: Market) -> Vec<SearchRes
 
 /// One tradable market from `exchangeInfo`: all the search needs of it.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub(in crate::service) struct Pair {
+pub(in crate::service::market) struct Pair {
     symbol: String,
     base: String,
     quote: String,
@@ -169,8 +169,7 @@ mod tests {
     use crate::service::market::error::ErrorKind;
     use crate::service::market::ports::fakes::Rig;
     use crate::service::market::ports::http::Error;
-    use crate::service::market::venue::search::SymbolSearch;
-    use crate::service::market::venue::search::{Cut, Order, shown};
+    use crate::service::market::venue::search::{Cut, Order, SymbolSearch};
 
     #[test]
     fn a_pair_is_found_however_it_is_separated() {
@@ -391,7 +390,7 @@ mod tests {
     }
 
     #[test]
-    fn the_hits_of_both_markets_are_ranked_together_and_each_market_is_cut_to_twenty() {
+    fn the_hits_of_both_markets_are_for_the_app_to_rank_together_and_cut_to_twenty_each() {
         let rig = Rig::new();
         rig.http.on(
             "api.binance.com/api/v3/exchangeInfo",
@@ -411,16 +410,6 @@ mod tests {
         let found = binance.search_tickers("btc-usdt").expect("hits");
         assert_eq!(found.order, Order::ranked("BTCUSDT"));
         assert_eq!(found.cut, Cut::OfEachMarket(HITS));
-        assert_eq!(
-            shown(&binance, "btc"),
-            [
-                "BTCUSDT",
-                "BTCUSDT.P",
-                "BTCUSDC.P",
-                "BTCEUR",
-                "WBTCUSDT",
-                "ETHBTC"
-            ]
-        );
+        assert!(!found.hits.is_empty());
     }
 }

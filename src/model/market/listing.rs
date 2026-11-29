@@ -1,7 +1,6 @@
 //! A source and which of its markets: what decides the candle lengths, the stream and the request
 //! a market is served by. Only Binance lists perpetuals; every other source is spot.
 
-use crate::i18n::tr;
 use crate::model::exchange::Market;
 use crate::model::market::bucket::FoldPlan;
 use crate::model::market::natives::BINANCE_PERPETUAL;
@@ -30,15 +29,6 @@ impl Listing {
     /// The source's spot markets, as a constant.
     pub const fn spot(source: DataSource) -> Self {
         Self::new(source, Market::Spot)
-    }
-
-    /// How a message names it: `Binance`, `Binance perp`.
-    pub fn label(self) -> String {
-        let source = self.source.display_name();
-        match self.market {
-            Market::Spot => source.to_owned(),
-            Market::Perpetual => tr!("{exchange} perp", exchange = source),
-        }
     }
 
     /// As [`DataSource::natives`].
@@ -78,8 +68,6 @@ mod tests {
         assert!(!perp.serves(Timeframe::parse("45s").unwrap()));
         let folded = Timeframe::parse("22m").unwrap();
         assert_eq!(perp.plan(folded), spot.plan(folded));
-        assert_eq!(perp.label(), "Binance perp");
-        assert_eq!(spot.label(), "Binance");
     }
 
     #[test]

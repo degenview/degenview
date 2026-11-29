@@ -4,11 +4,11 @@
 
 use super::Kraken;
 use super::quotes::volume;
-use crate::format::parse_iso8601;
-use crate::model::watchlist::quote::SourceQuote;
+use crate::calendar::parse_iso8601;
+use crate::model::market::quote::SourceQuote;
 use crate::model::{DataSource, VenueSymbol};
+use crate::service::market::venue::socket::{Keepalive, Session};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
-use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -80,7 +80,7 @@ mod tests {
             .map(|text| VenueSymbol::new(DataSource::Kraken, text))
             .collect()
     }
-    use crate::model::watchlist::quote::VolumeKind;
+    use crate::model::market::quote::VolumeKind;
 
     #[test]
     fn one_message_subscribes_every_product() {

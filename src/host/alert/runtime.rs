@@ -283,7 +283,7 @@ mod tests {
             &self,
             _: Listing,
             _: &[QuoteRequest],
-        ) -> Result<Outcome, crate::service::ProviderError> {
+        ) -> Result<Outcome, crate::service::market::error::ProviderError> {
             Ok(Outcome::default())
         }
 

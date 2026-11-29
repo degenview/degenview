@@ -4,8 +4,7 @@
 
 use super::Bybit;
 use crate::model::DataSource;
-use crate::service::ProviderError;
-use crate::service::market::error::{ErrorKind, Statuses};
+use crate::service::market::error::{ErrorKind, ProviderError, Statuses};
 use crate::service::market::ports::http::Request;
 use serde_json::Value;
 
@@ -19,7 +18,7 @@ impl Bybit {
 
 /// What Bybit's HTTP statuses mean beyond a rate limit, at every endpoint (none of them names a
 /// market by status): some regions are refused with a 403, as is a client that asks too often.
-pub(in crate::service) const STATUSES: Statuses = &[(403, ErrorKind::Blocked)];
+pub(in crate::service::market) const STATUSES: Statuses = &[(403, ErrorKind::Blocked)];
 
 /// Whether a `retCode` says to slow down: 10006 (too many visits) and 10018 (the IP limit).
 fn is_rate_limit(code: i64) -> bool {

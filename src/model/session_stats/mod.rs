@@ -33,7 +33,7 @@
 //! Pure: no egui types, nothing read but the slice of bars it is given. Replay works because the
 //! chart hands over the bars it draws.
 
-use crate::format::days_from_civil;
+use crate::calendar::days_from_civil;
 use crate::i18n::tr;
 use crate::model::market::kline::Kline;
 use crate::model::market::session;

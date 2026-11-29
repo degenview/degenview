@@ -6,7 +6,7 @@ use crate::lock::lock;
 use crate::model::InstrumentId;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::chart::symbol_picker::{self, Env, Output};
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
 use eframe::egui;
@@ -219,7 +219,7 @@ mod tests {
     use crate::model::DataSource;
     use crate::model::portfolio::card::PortfolioCard;
     use crate::model::watchlist::WatchlistInstrument;
-    use crate::service::SearchResult;
+    use crate::service::market::venue::search::SearchResult;
     use crate::workspace::ChartWorkspace;
     use crate::workspace::test_support::{chart_with_drawings, empty_workspace};
     use eframe::egui;
@@ -295,10 +295,10 @@ mod tests {
     fn choice(event: &str, label: &str, chance: f64) -> SearchResult {
         SearchResult {
             price: Some(chance),
-            event: Some(crate::service::EventInfo {
+            event: Some(crate::service::market::venue::search::EventInfo {
                 title: event.into(),
                 image_url: Some("https://example.com/fed.png".into()),
-                ..crate::service::EventInfo::default()
+                ..crate::service::market::venue::search::EventInfo::default()
             }),
             ..SearchResult::new(DataSource::Polymarket, label, format!("{event}/{label}"))
         }

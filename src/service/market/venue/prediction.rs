@@ -1,7 +1,7 @@
 //! A prediction market's price for a watchlist: the last point of its hourly line, compared with
 //! the price a day before. A market is a line and has no ticker, so each is a request of its own.
 
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::model::{Kline, Timeframe};
 use crate::service::market::candles::normalize;
 use crate::service::market::venue::candles::NewestCandles;
@@ -9,7 +9,7 @@ use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::market::venue::ticker::{CONSECUTIVE_FAILURES, symbols_of};
 
 /// How many prediction markets one round prices.
-pub(in crate::service) const BATCH: usize = 100;
+pub(in crate::service::market) const BATCH: usize = 100;
 
 /// The hourly points a prediction market's quote reads: a month of them, from which the price a
 /// day before the last one is picked.
@@ -26,9 +26,26 @@ fn day_before(series: &[Kline]) -> Option<f64> {
         .map(|point| point.close)
 }
 
+/// Overlay the executable YES ask on the final sample so the chart's endpoint,
+/// current-price line, and headline match the provider's market page.
+pub(in crate::service::market) fn replace_last_price(
+    mut candles: Vec<Kline>,
+    price: f64,
+) -> Vec<Kline> {
+    if price.is_finite()
+        && (0.0..=1.0).contains(&price)
+        && let Some(last) = candles.last_mut()
+    {
+        last.close = price;
+        last.high = price;
+        last.low = price;
+    }
+    candles
+}
+
 /// Last price of a prediction market's hourly series, and its price a day earlier as the
 /// comparison.
-pub(in crate::service) fn quotes(
+pub(in crate::service::market) fn quotes(
     candles: &dyn NewestCandles,
     requests: &[QuoteRequest],
 ) -> Outcome {
@@ -75,8 +92,7 @@ pub(in crate::service) fn quotes(
 mod tests {
     use super::*;
     use crate::model::{DataSource, VenueSymbol};
-    use crate::service::ProviderError;
-    use crate::service::market::error::ErrorKind;
+    use crate::service::market::error::{ErrorKind, ProviderError};
     use std::sync::Mutex;
 
     fn point(hours: i64, price: f64) -> Kline {
@@ -98,6 +114,22 @@ mod tests {
         // A market younger than a day compares with its first price.
         assert_eq!(day_before(&[point(0, 0.4), point(5, 0.5)]), Some(0.4));
         assert_eq!(day_before(&[]), None);
+    }
+
+    #[test]
+    fn the_ask_replaces_the_last_point_only_when_it_is_a_probability() {
+        let line = || vec![point(0, 0.2), point(1, 0.3)];
+        let replaced = replace_last_price(line(), 0.55);
+        assert_eq!(replaced[0], point(0, 0.2));
+        assert_eq!(
+            (replaced[1].close, replaced[1].high, replaced[1].low),
+            (0.55, 0.55, 0.55)
+        );
+        assert_eq!(replaced[1].open, 0.3, "the open stays");
+        for rejected in [1.2, -0.1, f64::NAN, f64::INFINITY] {
+            assert_eq!(replace_last_price(line(), rejected), line(), "{rejected}");
+        }
+        assert!(replace_last_price(Vec::new(), 0.5).is_empty());
     }
 
     /// Answers each symbol with its line, or the failure it is given, and notes what was asked.

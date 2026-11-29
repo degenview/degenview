@@ -2,9 +2,8 @@
 
 use crate::model::VenueSymbol;
 use crate::model::exchange::Market;
-use crate::model::watchlist::quote::SourceQuote;
-use crate::service::ProviderError;
-use crate::service::market::error::ErrorKind;
+use crate::model::market::quote::SourceQuote;
+use crate::service::market::error::{ErrorKind, ProviderError};
 use std::collections::{HashMap, HashSet};
 
 /// One market to price. `symbol` is the id the venue's quote call takes.
@@ -77,7 +76,7 @@ impl From<Outcome> for Fetched {
 #[cfg(test)]
 impl QuoteRequest {
     /// A request for the market `symbol` names on `source`, on no chain.
-    pub(in crate::service) fn plain(source: crate::model::DataSource, symbol: &str) -> Self {
+    pub fn plain(source: crate::model::DataSource, symbol: &str) -> Self {
         Self {
             symbol: VenueSymbol::new(source, symbol),
             chain: None,
@@ -100,7 +99,7 @@ impl Outcome {
         }
     }
 
-    pub(in crate::service) fn absorb(&mut self, part: Outcome) {
+    pub fn absorb(&mut self, part: Outcome) {
         for (symbol, quote) in part.quotes {
             self.quotes.entry(symbol).or_insert(quote);
         }
@@ -111,7 +110,7 @@ impl Outcome {
 
     /// The failure that decides the venue's backoff: a rate limit outranks a plain failure, which
     /// outranks a missing key.
-    pub(in crate::service) fn worst_failure(&self) -> Option<&ProviderError> {
+    pub fn worst_failure(&self) -> Option<&ProviderError> {
         self.failed
             .iter()
             .map(|(_, failure)| failure)

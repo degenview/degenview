@@ -2,7 +2,7 @@
 //! update channel and a copyable build summary, the project links, and the copyright line.
 
 use crate::build_info::{BUILD_ID, VERSION};
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::service::update::check::Channel;

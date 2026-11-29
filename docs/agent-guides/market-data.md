@@ -18,10 +18,14 @@
    a key, `CacheStore` for a `Catalog`'s lookups; `service::market::ports`) and nothing under
    `service::market` names a global (`service::net::http`, `ureq`, `crate::clock`, `SystemTime`,
    `service::keychain`, `cache::lookup`, `service::for_source`: `layout_tests.rs` fails for it,
-   whatever the `use` or alias). The sockets (`service::net::ws::Session`, a `Keepalive`) are
-   no port: a venue only says what to connect to, subscribe and read, and the app's feeds
-   (`service::stream`, `watchlist_quotes`, `live`) run the connection with backoff, so a venue
-   never opens one. The same rule keeps the engines out of the venues: nothing under
+   whatever the `use` or alias). The sockets are no port: a venue describes one in its own words
+   (`service::market::venue::socket`: a `Session` says where to connect, what to subscribe to and
+   how a quiet connection is probed with a `Keepalive`, a `Frame` is a message) and parses the
+   messages, and the app's feeds (`service::stream`, `watchlist_quotes`, `live`) run it through
+   the transport (`service::net::ws::run`, which dials through the proxy in force and
+   reconnects with backoff), so a venue never opens one. A venue imports nothing of the app
+   but the core types: `layout_tests.rs` lists them (`MARKET_CORE`) and fails for anything else
+   in `service::market`, tests included (see [The market crate boundary](../architecture.md#the-market-crate-boundary)). The same rule keeps the engines out of the venues: nothing under
    `service::market` names `service::watchlist_quotes`, `live`, `depth`, `liquidation`, `taker_flow` or `stream`
    (`layout_tests.rs`). What an engine asks of a venue (a `DepthVenue`, the types of a
    `QuoteSource`, a `StreamTick`) is defined with the capability in `service::market::venue`. A
@@ -97,12 +101,13 @@
    Test it offline with `ports::fakes::Rig`: record the bodies (`rig.http.on(url fragment, body)`,
    `.fail(fragment, error)`), build the venue from `rig.context()` and assert the exact URLs, headers
    and retry policy it asked (`rig.http.sent()`), the candles it made and the kind of each failure;
-   `rig.clock` stands still and `rig.credentials` holds the keys the test saves. Keep a live test
-   (`#[ignore]`, through `service::wiring::venues()`) for what only the exchange can say.
-   A venue's `search_tickers` answers its hits unordered, so a test of what comes first goes
-   through `service::search_in` (what `service::search` runs: `shown(&venue, query)` in
-   `venue::search` gives the symbols in order), and one that reads `search_tickers` itself asserts
-   which hits are there and what the venue says about their `order` and `cut`.
+   `rig.clock` stands still and `rig.credentials` holds the keys the test saves. A live test
+   (`#[ignore]`, for what only the exchange can say) needs the app's real network and goes in
+   `service::wiring::live_tests`, which is run with
+   `cargo test --lib service::wiring::live_tests -- --ignored`. A venue's `search_tickers` answers
+   its hits unordered, so the venue's own test asserts which hits are there and what it says about
+   their `order` and `cut`; what comes first is the app's ranking (`service::discovery::rank`),
+   tested over the venue in `service::discovery::tests`.
    `service::fx` (currency conversion) is no venue and keeps its own transport and retry schedule.
 4. Add to the symbol picker (`ui::chart::symbol_picker`, Predictions tab) via `is_prediction_market()`, not provider matching.
    Pass the provider's asset names with `SearchResult::named` when its search lists them, return
@@ -380,7 +385,7 @@ watchlists.
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
 - One `service::live::LiveFeed` per workspace and streamed source (the venues with a `CandleStream`;
-  each protocol is a module under `live/` that builds a `net::ws::Session` and parses its messages): updates the forming candle, reconnects with backoff. MEXC is the sixth: its spot socket speaks Protocol Buffers only (the JSON topics are refused), read by `service::net::protobuf` (a field iterator, no dependency; `ws::Frame::Binary` carries the frames), with `spot@public.kline.v3.api.pb@<SYMBOL>@Min1` topics, at most 30 per connection (so `LiveFeed` runs one connection per 30 markets), one topic per subscribe request and `{"method":"PING"}` as keepalive. Gate.io is the fifth (`spot.candlesticks` and `spot.tickers` on `wss://api.gateio.ws/ws/v4/`: one subscribe request per market, since a request that names a market it does not know is refused whole; protocol pings keep it alive). Bybit is the fourth (`kline.<interval>.<SYMBOL>` on `wss://stream.bybit.com/v5/public/spot`: one subscribe request per topic, because a request takes at most 10 and one unknown symbol refuses all of it; `{"op":"ping"}` keepalive, whose answer `ws::Keepalive::Text` recognises by its start). Kraken is the third (websocket v2 `ohlc` with `snapshot:false`, one subscribe naming every market, kept alive by the server's one-a-second `heartbeat` and protocol pings; its `ticker` channel carries the rolling 24h `change`, which gives the price a day ago). OKX is the second stream (`candle<bar>` channels on `wss://ws.okx.com/ws/v5/business`, one subscribe message naming every market, kept alive with the text `ping`/`pong` through `ws::Keepalive::Text`; its `public` endpoint refuses candles). Binance's streams
+  each protocol is a module under `live/` that builds a `Session` and parses its messages): updates the forming candle, reconnects with backoff. MEXC is the sixth: its spot socket speaks Protocol Buffers only (the JSON topics are refused), read by `service::market::mexc::protobuf` (a field iterator, no dependency; `Frame::Binary` carries the frames), with `spot@public.kline.v3.api.pb@<SYMBOL>@Min1` topics, at most 30 per connection (so `LiveFeed` runs one connection per 30 markets), one topic per subscribe request and `{"method":"PING"}` as keepalive. Gate.io is the fifth (`spot.candlesticks` and `spot.tickers` on `wss://api.gateio.ws/ws/v4/`: one subscribe request per market, since a request that names a market it does not know is refused whole; protocol pings keep it alive). Bybit is the fourth (`kline.<interval>.<SYMBOL>` on `wss://stream.bybit.com/v5/public/spot`: one subscribe request per topic, because a request takes at most 10 and one unknown symbol refuses all of it; `{"op":"ping"}` keepalive, whose answer `Keepalive::Text` recognises by its start). Kraken is the third (websocket v2 `ohlc` with `snapshot:false`, one subscribe naming every market, kept alive by the server's one-a-second `heartbeat` and protocol pings; its `ticker` channel carries the rolling 24h `change`, which gives the price a day ago). OKX is the second stream (`candle<bar>` channels on `wss://ws.okx.com/ws/v5/business`, one subscribe message naming every market, kept alive with the text `ping`/`pong` through `Keepalive::Text`; its `public` endpoint refuses candles). Binance's streams
   the *base* candle the timeframe is served from (`DataSource::Binance.plan(timeframe).base()`:
   `@kline_1m` for a 22-minute chart, `@kline_1M` for `3M` and `1Y`; none for a timeframe Binance cannot
   reach). Charts and compared markets fold a live kline with `model::market::live::LiveFold::apply`

@@ -10,7 +10,7 @@ mod catalog;
 mod klines;
 mod quote_stream;
 mod quotes;
-pub(in crate::service) mod wire;
+pub(in crate::service::market) mod wire;
 
 use self::catalog::Pair;
 use super::catalog::Catalog;
@@ -82,94 +82,5 @@ impl Venue for Gate {
 
     fn asset_names(&self) -> Option<&dyn NamedAssets> {
         Some(self)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::{Timeframe, VenueSymbol};
-    use crate::service::market::error::ErrorKind;
-    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
-
-    fn symbol(text: &str) -> VenueSymbol {
-        VenueSymbol::new(DataSource::Gate, text)
-    }
-
-    /// Run with `cargo test --lib gateio::tests::live -- --ignored --nocapture`.
-    #[test]
-    #[ignore = "needs the network"]
-    fn live_gate_serves_candles_pairs_and_every_native() {
-        let gate = &crate::service::wiring::venues().gate;
-        let hits = crate::service::search_in(gate, "btc-usdt").expect("search");
-        assert_eq!(hits[0].symbol, "BTC_USDT");
-        assert_eq!(hits[0].quote.as_deref(), Some("USDT"));
-        for native in DataSource::Gate.natives() {
-            // More than one page of the shortest bars, so paging is exercised.
-            let wanted = if *native == Timeframe::MINUTE_1 {
-                1_500
-            } else {
-                350
-            };
-            let candles = gate
-                .fetch_candles(&CandleRequest::latest(&symbol("BTC_USDT"), *native, wanted))
-                .expect("candles");
-            // Months reach back only to the market's listing.
-            if *native == Timeframe::MONTH_1 {
-                assert!(candles.len() > 30, "{native}");
-            } else {
-                assert_eq!(candles.len(), wanted, "{native}");
-            }
-            assert!(
-                candles
-                    .windows(2)
-                    .all(|pair| pair[0].open_time < pair[1].open_time),
-                "{native}"
-            );
-        }
-        // A 22-minute chart wants eleven thousand one-minute candles and Gate.io reaches back to
-        // 8,900 of them: about 408 candles (days restart the buckets), none of them a fragment.
-        let folded = gate
-            .fetch_candles(&CandleRequest::latest(
-                &symbol("BTC_USDT"),
-                Timeframe::parse("22m").unwrap(),
-                500,
-            ))
-            .expect("folded candles");
-        assert!((395..=420).contains(&folded.len()), "{}", folded.len());
-        // Paging back from the first 500 reaches the end of what Gate.io holds without an error,
-        // and the page after it is empty.
-        let hour = gate
-            .fetch_candles(&CandleRequest::latest(
-                &symbol("BTC_USDT"),
-                Timeframe::MINUTE_1,
-                500,
-            ))
-            .expect("minutes");
-        let mut end = hour[0].open_time;
-        let mut total = hour.len();
-        loop {
-            let page = gate
-                .fetch_candles(&CandleRequest::between(
-                    &symbol("BTC_USDT"),
-                    Timeframe::MINUTE_1,
-                    0,
-                    end,
-                    1_000,
-                ))
-                .expect("an older page, or an empty one at the end");
-            let Some(first) = page.first() else { break };
-            total += page.len();
-            end = first.open_time;
-        }
-        assert!((8_800..=8_900).contains(&total), "{total}");
-        let error = gate
-            .fetch_candles(&CandleRequest::latest(
-                &symbol("NOPE_USDT"),
-                Timeframe::HOUR_1,
-                5,
-            ))
-            .unwrap_err();
-        assert_eq!(error.kind, ErrorKind::UnknownSymbol);
     }
 }

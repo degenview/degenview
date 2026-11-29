@@ -2,11 +2,10 @@
 
 use super::{BASE_URL, CoinGecko};
 use crate::model::DataSource;
-use crate::service::market::ports::http::Request;
-use crate::service::market::ports::http::Retry;
-use crate::service::market::venue::search::{Cut, Found, Order, SymbolSearch};
-use crate::service::net::url::encode_component;
-use crate::service::{ProviderError, SearchResult};
+use crate::service::market::error::ProviderError;
+use crate::service::market::ports::http::{Request, Retry};
+use crate::service::market::url::encode_component;
+use crate::service::market::venue::search::{Cut, Found, Order, SearchResult, SymbolSearch};
 use serde_json::Value;
 
 /// How many coins a search keeps, in the order CoinGecko answered.
@@ -60,7 +59,7 @@ fn search_url(query: &str) -> String {
 mod tests {
     use super::*;
     use crate::service::market::ports::fakes::Rig;
-    use crate::service::market::venue::search::{Cut, Order, shown};
+    use crate::service::market::venue::search::{Cut, Order};
 
     fn venue(rig: &Rig) -> CoinGecko {
         CoinGecko::new(&rig.context())
@@ -90,7 +89,7 @@ mod tests {
     }
 
     #[test]
-    fn its_own_order_stands_and_the_first_twenty_coins_are_kept() {
+    fn its_own_order_stands_and_the_app_keeps_the_first_twenty_coins() {
         let coins: Vec<String> = (0..25)
             .map(|n| format!(r#"{{"id":"coin-{n}","symbol":"c{n}","name":"Coin {n}"}}"#))
             .collect();
@@ -105,9 +104,6 @@ mod tests {
             (found.order, found.cut),
             (Order::Answered, Cut::First(HITS))
         );
-        let shown = shown(&coingecko, "coin");
-        assert_eq!(shown.len(), 20);
-        assert_eq!(shown[..2], ["C0", "C1"]);
-        assert_eq!(shown[19], "C19");
+        assert_eq!(found.hits.len(), 25);
     }
 }

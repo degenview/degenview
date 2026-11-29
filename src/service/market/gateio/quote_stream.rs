@@ -6,8 +6,8 @@
 use super::Gate;
 use super::quotes::ticker;
 use crate::model::{DataSource, VenueSymbol};
+use crate::service::market::venue::socket::{Keepalive, Session};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
-use crate::service::net::ws::{Keepalive, Session};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -67,7 +67,7 @@ mod tests {
             .map(|text| VenueSymbol::new(DataSource::Gate, text))
             .collect()
     }
-    use crate::model::watchlist::quote::VolumeKind;
+    use crate::model::market::quote::VolumeKind;
 
     #[test]
     fn every_product_is_its_own_subscribe_request() {

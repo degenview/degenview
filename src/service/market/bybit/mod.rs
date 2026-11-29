@@ -30,7 +30,7 @@ use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
 use crate::model::{DataSource, Listing};
-use crate::service::net::ws::Keepalive;
+use crate::service::market::venue::socket::Keepalive;
 use std::sync::Arc;
 
 pub(crate) const BASE_URL: &str = "https://api.bybit.com/v5/market";
@@ -106,73 +106,5 @@ impl ExchangeVenue for Bybit {
 
     fn taker_flow(&self) -> &dyn TakerFlowStream {
         self
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::{Timeframe, VenueSymbol};
-    use crate::service::ProviderError;
-    use crate::service::market::venue::candles::{CandleRequest, CandleSource};
-
-    fn symbol(text: &str) -> VenueSymbol {
-        VenueSymbol::new(DataSource::Bybit, text)
-    }
-
-    /// Run with `cargo test --lib bybit::tests::live -- --ignored --nocapture`.
-    #[test]
-    #[ignore = "needs the network"]
-    fn live_bybit_serves_candles_pairs_and_every_native() {
-        let hits = crate::service::search_in(&crate::service::wiring::venues().bybit, "btc-usdt")
-            .expect("search");
-        assert_eq!(hits[0].symbol, "BTCUSDT");
-        assert_eq!(hits[0].quote.as_deref(), Some("USDT"));
-        for native in DataSource::Bybit.natives() {
-            // More than one page of the shortest bars, so paging is exercised.
-            let wanted = if *native == Timeframe::MINUTE_1 {
-                1_500
-            } else {
-                350
-            };
-            let candles = crate::service::wiring::venues()
-                .bybit
-                .fetch_candles(&CandleRequest::latest(&symbol("BTCUSDT"), *native, wanted))
-                .expect("candles");
-            // Weeks and months reach back only to the market's listing.
-            if *native >= Timeframe::WEEK_1 {
-                assert!(candles.len() > 30, "{native}");
-            } else {
-                assert_eq!(candles.len(), wanted, "{native}");
-            }
-            assert!(
-                candles
-                    .windows(2)
-                    .all(|pair| pair[0].open_time < pair[1].open_time),
-                "{native}"
-            );
-        }
-        // A 22-minute chart of 500 candles is eleven thousand one-minute ones: 12 pages.
-        let folded = crate::service::wiring::venues()
-            .bybit
-            .fetch_candles(&CandleRequest::latest(
-                &symbol("BTCUSDT"),
-                Timeframe::parse("22m").unwrap(),
-                500,
-            ))
-            .expect("folded candles");
-        assert_eq!(folded.len(), 500);
-        let error = crate::service::wiring::venues()
-            .bybit
-            .fetch_candles(&CandleRequest::latest(
-                &symbol("NOPEUSDT"),
-                Timeframe::HOUR_1,
-                5,
-            ))
-            .unwrap_err();
-        assert_eq!(
-            error,
-            ProviderError::refused(DataSource::Bybit, "Not supported symbols")
-        );
     }
 }

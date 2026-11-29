@@ -4,7 +4,7 @@
 use super::super::search::market_kind;
 use super::{EventHead, Tick};
 use crate::i18n::{tr, tr_n};
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::chart::picker_kit::artwork::prediction_icon;
 use crate::ui::chart::picker_kit::suggestions::prediction_topics;
 use crate::ui::chart::symbol_picker::columns::{Columns, PAD};

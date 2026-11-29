@@ -4,8 +4,7 @@
 
 use super::Gate;
 use crate::model::DataSource;
-use crate::service::ProviderError;
-use crate::service::market::error::{ErrorKind, Statuses};
+use crate::service::market::error::{ErrorKind, ProviderError, Statuses};
 use crate::service::market::ports::http::Request;
 
 impl Gate {
@@ -20,12 +19,12 @@ impl Gate {
 /// What the statuses of a request that names a market mean at Gate.io (candles): a 400 names a
 /// market it does not list, a 403 refuses a country it does not serve or a client that asks too
 /// often.
-pub(in crate::service) const MARKET_STATUSES: Statuses =
+pub(in crate::service::market) const MARKET_STATUSES: Statuses =
     &[(400, ErrorKind::UnknownSymbol), (403, ErrorKind::Blocked)];
 
 /// The same for a request that names none (the market list, every ticker): a 400 there says
 /// nothing about any market.
-pub(in crate::service) const LIST_STATUSES: Statuses = &[(403, ErrorKind::Blocked)];
+pub(in crate::service::market) const LIST_STATUSES: Statuses = &[(403, ErrorKind::Blocked)];
 
 #[cfg(test)]
 mod tests {

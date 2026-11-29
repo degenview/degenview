@@ -8,10 +8,10 @@ use super::paging::Paging;
 use super::venue::candles::{CandleRequest, Span};
 use crate::model::market::bucket::FoldPlan;
 use crate::model::{DataSource, Kline, Timeframe, VenueSymbol};
-use crate::service::ProviderError;
+use crate::service::market::error::ProviderError;
 
 /// One exchange's REST kline endpoint.
-pub(in crate::service) trait KlineEndpoint {
+pub(in crate::service::market) trait KlineEndpoint {
     /// The source whose natives and grid plan the requests.
     const SOURCE: DataSource;
     /// How the endpoint's history is paged.
@@ -38,7 +38,7 @@ pub(in crate::service) trait KlineEndpoint {
 }
 
 /// The candles `request` names, as of `now_ms`.
-pub(in crate::service) fn candles<E: KlineEndpoint>(
+pub(in crate::service::market) fn candles<E: KlineEndpoint>(
     endpoint: &E,
     now_ms: i64,
     request: &CandleRequest<'_>,

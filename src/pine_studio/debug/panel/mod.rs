@@ -30,7 +30,7 @@ use crate::ui::theme;
 
 pub use toolbar::panel_button;
 
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use widgets::{ROW, flat_filter, icon_button, mono, placeholder, section_header};
 
 const CONTROLS_HEIGHT: f32 = 36.0;

@@ -1,7 +1,7 @@
 //! Market artwork: a coin, company or prediction-market picture in a circle.
 
 use crate::model::DataSource;
-use crate::service::SearchResult;
+use crate::service::market::venue::search::SearchResult;
 use crate::ui::kit::{self, BOLD};
 use eframe::egui::{self, Color32, CornerRadius, Rect, Ui};
 

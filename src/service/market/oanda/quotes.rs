@@ -10,10 +10,10 @@ use crate::lock::lock;
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::model::{Kline, Timeframe, VenueSymbol};
-use crate::service::ProviderError;
 use crate::service::market::candles::normalize;
+use crate::service::market::error::ProviderError;
 use crate::service::market::ports::http::Retry;
 use crate::service::market::venue::candles::{CandleRequest, Span};
 use crate::service::market::venue::quotes::{
@@ -149,7 +149,7 @@ fn parse(
                     timestamp_ms: price
                         .pointer("/time")
                         .and_then(Value::as_str)
-                        .and_then(crate::format::parse_iso8601),
+                        .and_then(crate::calendar::parse_iso8601),
                 },
             );
         }
@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(quotes["EUR_USD"].price, 1.08511);
         assert_eq!(
             quotes["EUR_USD"].timestamp_ms,
-            Some(crate::format::days_from_civil(2026, 10, 9) * 86_400_000 + 13 * 3_600_000)
+            Some(crate::calendar::days_from_civil(2026, 10, 9) * 86_400_000 + 13 * 3_600_000)
         );
         assert_eq!(quotes["XAU_USD"].price, 2650.2);
         // A halted market still has a price, from its closeout levels.
@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn the_day_ago_reference_requests_the_hour_covering_the_cutoff() {
-        let hour = crate::format::parse_iso8601("2026-11-25T17:00:00Z").unwrap();
+        let hour = crate::calendar::parse_iso8601("2026-11-25T17:00:00Z").unwrap();
         let now = hour + 24 * HOUR_MS + 123_456;
         let reference = day_ago_reference(now, |start, end| {
             assert_eq!((start, end), (hour, hour + HOUR_MS));
@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn a_closed_hour_has_no_reference_and_is_not_fetched_again() {
-        let now = crate::format::parse_iso8601("2026-11-29T23:00:00Z").unwrap();
+        let now = crate::calendar::parse_iso8601("2026-11-29T23:00:00Z").unwrap();
         let reference = day_ago_reference(now, |_, _| Ok(Vec::new())).unwrap();
         assert_eq!(reference.price, None);
         let mut references = DayAgoReferences::default();
@@ -543,7 +543,7 @@ mod tests {
             "/instruments/EUR_USD/candles?",
             &format!(
                 r#"{{"candles":[{{"time":"{}","volume":1,"complete":true,"mid":{{"o":"1.05","h":"1.06","l":"1.04","c":"1.05"}}}}]}}"#,
-                crate::format::iso8601(cutoff)
+                crate::calendar::iso8601(cutoff)
             ),
         );
         first.background.take().expect("a refresh").run();

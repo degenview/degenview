@@ -31,7 +31,7 @@ numbers undercount a busy moment (below).
   3 s `Lease`, starts the feed if there is none (with an empty tape: a record with a gap in it adds
   up wrongly) and returns an `Arc<Snapshot>`, rebuilt only when the tape's revision, the size filter
   or the second changed. Two tabs share one feed.
-- `service::stream::Stream` runs each exchange's `net::ws::Session` on its own thread, with a
+- `service::stream::Stream` runs each exchange's `Session` (`market::venue::socket`) on its own thread, with a
   watchdog on the lease: when it lapses the watchdog sets the shutdown flag, which every thread
   honours while reading, waiting to reconnect or (Bybit) waiting to ask for its market list again,
   so nothing keeps retrying for a viewer that left. `is_running` is true only while **every** thread started still
@@ -86,7 +86,7 @@ markets on four venues are followed: Binance spot and USDⓈ-M perpetual, Bybit 
   the mode on show keeps its sockets: the other lapses within 3 s.
 - **What was observed.** A quiet market and a socket that was not there look alike in the trades,
   so the record also keeps when each venue's socket was connected (`Flow::link`, fed by
-  `Session::run_linked` on every connect and drop). A span is whole when all of it was observed
+  `ws::run_linked` on every connect and drop). A span is whole when all of it was observed
   (2 s of slack): otherwise its total reads "partial" under the bar, its figures in the venue
   table are muted, and the minute bars it touches are faded (not drawn, on a dark cell, for a
   minute no socket was connected). Totals are partial when any venue's is, so a panel just opened

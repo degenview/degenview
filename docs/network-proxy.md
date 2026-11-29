@@ -92,7 +92,7 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   segments removed, fragment dropped; `agent::resolve_location`), and send the caller's headers only
   to the host the request started at. The webhook, snapshot, AI, link-preview and update agents refuse redirects
   (update's own checked chain stays on its allow-list).
-- **WebSockets** (`net::ws::connect`) open their TCP stream with `proxy::dial`, which tunnels
+- **WebSockets** (a venue describes one as a `Session`, `market::venue::socket`; `net::ws::run` and `connect` run it) open their TCP stream with `proxy::dial`, which tunnels
   through the proxy unless it skips the host, and then speak TLS over the tunnel
   (`tunnel/mod.rs`): HTTP `CONNECT` with Basic auth, SOCKS5 no-auth and user/password (the host
   name goes to the proxy, not an address, unless it is one). SOCKS4 and `https://` proxies work for

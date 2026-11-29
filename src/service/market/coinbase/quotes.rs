@@ -4,9 +4,8 @@
 use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
-use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
-use crate::service::ProviderError;
-use crate::service::market::error::Scope;
+use crate::model::market::quote::{SourceQuote, VolumeKind};
+use crate::service::market::error::{ProviderError, Scope};
 use crate::service::market::ports::http::{Request, Retry};
 use crate::service::market::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::service::market::venue::ticker::{CONSECUTIVE_FAILURES, number, symbols_of};

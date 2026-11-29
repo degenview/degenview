@@ -21,8 +21,8 @@ use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{DataSource, Drawing, IndicatorConfig, Kline, PmSeries, Timeframe};
-use crate::service::ErrorKind;
-use crate::service::{self, ProviderError};
+use crate::service::market::error::{ErrorKind, ProviderError};
+use crate::service::{self};
 use crate::ui::{ChartCard, SeriesLine};
 use eframe::egui;
 use std::sync::Arc;
@@ -497,13 +497,15 @@ impl Chart {
         let repaint = ctx.clone();
         let asked = symbol.clone();
         service::work_queue::submit_for(source, move || {
-            let page = service::fetch_candles(&service::CandleRequest::between(
-                &crate::model::VenueSymbol::new(source, &asked),
-                timeframe,
-                0,
-                end,
-                market::history::PAGE,
-            ));
+            let page = service::fetch_candles(
+                &crate::service::market::venue::candles::CandleRequest::between(
+                    &crate::model::VenueSymbol::new(source, &asked),
+                    timeframe,
+                    0,
+                    end,
+                    market::history::PAGE,
+                ),
+            );
             let _ = sender.send(page);
             repaint.request_repaint();
         });

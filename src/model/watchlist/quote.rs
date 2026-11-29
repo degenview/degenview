@@ -2,6 +2,7 @@
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
 use crate::i18n::tr;
+use crate::model::market::quote::{SourceQuote, VolumeKind};
 use crate::model::market::session;
 use crate::model::{DataSource, PriceFormat};
 
@@ -66,24 +67,6 @@ impl Freshness {
     pub fn is_current(self) -> bool {
         matches!(self, Self::Live | Self::MarketClosed)
     }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum VolumeKind {
-    QuoteCurrency,
-    Shares,
-    Base,
-}
-
-/// A provider's answer for one market, before it becomes a row value. Mirrors the
-/// Swift `SourceQuote`: only what the quote endpoints really return.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct SourceQuote {
-    pub price: f64,
-    pub previous_day_price: Option<f64>,
-    pub volume_24h: Option<f64>,
-    pub volume_kind: Option<VolumeKind>,
-    pub timestamp_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -8,7 +8,7 @@ use super::Binance;
 use crate::model::exchange::Exchange;
 use crate::model::liquidation::{Liquidation, Side};
 use crate::service::market::venue::flows::{LiquidationParser, LiquidationStream};
-use crate::service::net::ws::{Keepalive, Session};
+use crate::service::market::venue::socket::{Keepalive, Session};
 use serde_json::Value;
 use std::time::Duration;
 

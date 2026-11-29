@@ -7,8 +7,9 @@ use super::{
 };
 use crate::format;
 use crate::model::Timeframe;
+use crate::service::market::error::ProviderError;
 use crate::service::work_queue;
-use crate::service::{self, ProviderError};
+use crate::service::{self};
 use eframe::egui;
 use std::time::Instant;
 

@@ -198,31 +198,20 @@ fn parse_explains_what_is_wrong() {
 }
 
 #[test]
-fn legacy_values_keep_their_tokens_descriptions_and_lengths() {
+fn legacy_values_keep_their_tokens_and_lengths() {
     const DAY: i64 = 86_400_000;
     let expected = [
-        (Timeframe::HOUR_1, "1h", "One-hour candles", 3_600_000),
-        (Timeframe::DAY_1, "1d", "Daily candles", DAY),
-        (Timeframe::WEEK_1, "1w", "Weekly candles", 7 * DAY),
-        (Timeframe::MONTH_1, "1M", "Monthly candles", 30 * DAY),
-        (Timeframe::MONTH_3, "3M", "Quarterly candles", 91 * DAY),
-        (Timeframe::YEAR_1, "1Y", "Yearly candles", 365 * DAY),
+        (Timeframe::HOUR_1, "1h", 3_600_000),
+        (Timeframe::DAY_1, "1d", DAY),
+        (Timeframe::WEEK_1, "1w", 7 * DAY),
+        (Timeframe::MONTH_1, "1M", 30 * DAY),
+        (Timeframe::MONTH_3, "3M", 91 * DAY),
+        (Timeframe::YEAR_1, "1Y", 365 * DAY),
     ];
-    for (timeframe, token, description, length) in expected {
+    for (timeframe, token, length) in expected {
         assert_eq!(timeframe.interval(), token);
-        assert_eq!(timeframe.description(), description);
         assert_eq!(timeframe.nominal_ms(), length);
     }
-}
-
-#[test]
-fn other_lengths_are_described_generically() {
-    assert_eq!(tf(22, TimeUnit::Minute).description(), "22-minute candles");
-    assert_eq!(Timeframe::MINUTE_1.description(), "One-minute candles");
-    assert_eq!(tf(2, TimeUnit::Day).description(), "2-day candles");
-    assert_eq!(tf(3, TimeUnit::Hour).description(), "3-hour candles");
-    assert_eq!(tf(2, TimeUnit::Week).description(), "2-week candles");
-    assert_eq!(tf(6, TimeUnit::Month).description(), "6-month candles");
 }
 
 #[test]
@@ -311,8 +300,6 @@ fn seconds_parse_print_and_sort_before_minutes() {
     assert_eq!(half_minute.label(), "30s");
     assert_eq!(half_minute.interval(), "30s");
     assert_eq!(half_minute.nominal_ms(), 30_000);
-    assert_eq!(half_minute.description(), "30-second candles");
-    assert_eq!(Timeframe::SECOND_1.description(), "One-second candles");
     assert_eq!(half_minute.section(), Section::Seconds);
     assert!(half_minute.is_intraday() && half_minute.is_subminute());
     assert!(!Timeframe::MINUTE_1.is_subminute());

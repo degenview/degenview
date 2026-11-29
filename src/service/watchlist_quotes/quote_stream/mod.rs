@@ -3,6 +3,7 @@
 
 use crate::model::VenueSymbol;
 use crate::service::market::venue::streams::{QuoteStream, StreamTick};
+use crate::service::net::ws;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
@@ -24,7 +25,7 @@ impl QuoteSocket {
         let shutdown = Arc::new(AtomicBool::new(false));
         let thread_shutdown = Arc::clone(&shutdown);
         std::thread::spawn(move || {
-            session.run(&thread_shutdown, |text| {
+            ws::run(&session, &thread_shutdown, |text| {
                 parse(text).is_none_or(|tick| sender.send(tick).is_ok())
             });
         });
