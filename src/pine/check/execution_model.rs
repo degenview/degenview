@@ -1,91 +1,55 @@
 //! Warnings about calls that skip bars, with TradingView's three codes and texts.
 //!
-//! A function that keeps state from the bars it ran on (`ta.sma`, `math.sum`, `fixnan`, and a script
-//! function or method that calls one, however indirectly) has holes in that state when a bar skips
-//! the call. `ta.tr` only reads the previous bar and keeps nothing.
+//! A function that keeps state from the bars it ran on has holes in that state when a bar skips the
+//! call: `ta.*` (but `ta.tr`, which only reads the previous bar), `math.sum`, `fixnan`, and a script
+//! function or method that calls one, however indirectly, or reads the history of a series of its
+//! own (`source[1]` of a typed parameter, a local or a global; not `close[1]`).
 //!
 //! TradingView runs three separate checks, so one call can get two warnings. Measured on
 //! TradingView (Pine v6, 2026-11-29):
 //!
-//! - `CW10002`: anywhere in the right operand of `and`/`or`, at any depth.
-//! - `CW10003`: anywhere in a local block (an `if`, `else`, `switch` arm, loop or `once` body), at
-//!   any depth. The condition of an `if` or `while`, the bounds of a `for`, a `switch` subject and
-//!   the first test of a chain belong to the scope they are written in.
-//! - `CW10004`: the value of a ternary arm, or the condition of an `else if` or of a `switch` arm
-//!   after the first. Only a call that *is* that value counts: it is followed through operators,
-//!   nested ternaries and a method's receiver, not into a call's arguments or a history reference
-//!   (`c ? math.abs(ta.sma(close, 3)) : na` and `c ? ta.sma(close, 3)[1] : na` do not warn).
+//! - `CW10002`: anywhere in the right operand of `and`/`or`, at any depth, whatever the left side
+//!   is. Not in the condition of a ternary written there (`c or (ta.change(close) > 0 ? a : b)`),
+//!   nor in the receiver of a method or field (`c and make().total()` warns for `total` only).
+//! - `CW10003`: anywhere in a local block that a bar can skip, at any depth: the body of a loop, or
+//!   of an `if`, `switch` arm, `while` or `once` decided by a series. The condition of an `if` or
+//!   `while`, the bounds of a `for`, a `switch` subject and the first test of a chain belong to the
+//!   scope they are written in.
+//! - `CW10004`: the value of a ternary arm whose condition is a series, or the condition of an `else
+//!   if` or `switch` arm that follows a series one. Only a call that *is* that value counts: it is
+//!   followed through operators, nested ternaries and a method's receiver, not into a call's
+//!   arguments or a history reference (`c ? math.abs(ta.sma(close, 3)) : na` and
+//!   `c ? ta.sma(close, 3)[1] : na` do not warn).
 //!
-//! The body of a user function is not a conditional place by itself; the places inside it are, and a
-//! call of the function is judged where it is written.
+//! A branch decided by an input, a constant or `syminfo` takes the same path on every bar, so only
+//! `CW10002` is raised there (`series`). An `else` block and a `switch` default follow the first
+//! condition of their chain.
 //!
-//! Not measured: functions of imported libraries (never warned about here) and the field read of a
-//! call's result (treated like a method's receiver).
+//! Two measured corners are not copied: a function reading a `var float x = 0.0` global in
+//! `if x > 0` is silent on TradingView even after `x := close`, and in a `for` body TradingView
+//! also warns when the condition's variable is only assigned a series further down the loop.
+//!
+//! Not measured: functions of imported libraries, which are never warned about here.
 
 use std::collections::HashMap;
 
-use crate::pine::runtime::call_binding::route_of;
-use crate::pine::syntax::ast::{BinaryOperator, Expression, Route, Statement};
-use crate::pine::syntax::traversal::{children, expressions, for_each_call_site};
+use super::series::{Summary, Values, builtin_keeps_state};
+use crate::pine::syntax::ast::{BinaryOperator, Expression, Qualifier, Statement, SwitchArm};
+use crate::pine::syntax::traversal::{children, expressions};
 use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange};
 
 /// The warnings for `statements`, a script's top level. `resolutions` is the type checker's: the
 /// definition each call site picked, by its position among the top-level functions.
 pub fn validate(statements: &[Statement], resolutions: &HashMap<usize, usize>) -> Vec<Diagnostic> {
-    let functions: Vec<(&str, &[Statement])> = statements
-        .iter()
-        .filter_map(|statement| match statement {
-            Statement::Function { name, body, .. } => Some((name.as_str(), body.as_slice())),
-            _ => None,
-        })
-        .collect();
     let mut walker = Walker {
-        resolutions,
-        stateful: stateful_functions(&functions, resolutions),
-        functions,
+        values: Values::new(resolutions),
+        keeps_state: false,
         warnings: Vec::new(),
     };
-    walker.block(statements, Place::default());
-    walker.warnings
-}
-
-/// Whether each of `functions` keeps state: it calls a builtin that does, or a function that does.
-fn stateful_functions(
-    functions: &[(&str, &[Statement])],
-    resolutions: &HashMap<usize, usize>,
-) -> Vec<bool> {
-    let mut stateful = vec![false; functions.len()];
-    loop {
-        let mut changed = false;
-        for (id, (_, body)) in functions.iter().enumerate() {
-            if stateful[id] {
-                continue;
-            }
-            for_each_call_site(body, &mut |call| {
-                let keeps = match resolutions.get(&call.site) {
-                    Some(&callee) => stateful[callee],
-                    None => !call.method && builtin_keeps_state(call.name),
-                };
-                if keeps && !stateful[id] {
-                    stateful[id] = true;
-                    changed = true;
-                }
-            });
-        }
-        if !changed {
-            return stateful;
-        }
+    for statement in statements {
+        walker.statement(statement, Place::default());
     }
-}
-
-/// Whether the builtin `name` keeps state from the bars it ran on: the `ta` families (`math.sum`
-/// and `fixnan` are evaluated by them), but for `ta.tr` and `runtime.error`.
-fn builtin_keeps_state(name: &str) -> bool {
-    !matches!(name, "ta.tr" | "runtime.error")
-        && matches!(
-            route_of(name),
-            Some(Route::TaTable | Route::TaExtra | Route::TaInline)
-        )
+    walker.warnings
 }
 
 /// Where an expression is written, as far as it decides which warnings a call there gets.
@@ -100,10 +64,10 @@ struct Place {
 }
 
 impl Place {
-    /// The place of a local block written here.
-    fn block(self) -> Self {
+    /// The place of a local block written here, which a bar can skip if `skippable`.
+    fn block(self, skippable: bool) -> Self {
         Self {
-            local_block: true,
+            local_block: self.local_block || skippable,
             branch_value: false,
             ..self
         }
@@ -113,6 +77,23 @@ impl Place {
     fn branch(self) -> Self {
         Self {
             branch_value: true,
+            ..self
+        }
+    }
+
+    /// A ternary's condition, which an `and`/`or` around the ternary does not reach.
+    fn condition(self) -> Self {
+        Self {
+            lazy_operand: false,
+            ..self
+        }
+    }
+
+    /// What a method is called on or a field is read from, which an `and`/`or` around it does not
+    /// reach either.
+    fn receiver(self) -> Self {
+        Self {
+            lazy_operand: false,
             ..self
         }
     }
@@ -127,23 +108,65 @@ impl Place {
 }
 
 struct Walker<'a> {
-    resolutions: &'a HashMap<usize, usize>,
-    functions: Vec<(&'a str, &'a [Statement])>,
-    stateful: Vec<bool>,
+    values: Values<'a>,
+    /// Whether the function being walked has done something that keeps state.
+    keeps_state: bool,
     warnings: Vec<Diagnostic>,
 }
 
-impl Walker<'_> {
-    fn block(&mut self, statements: &[Statement], place: Place) {
+/// Walking a statement or a block also answers whether the value it gives can change.
+impl<'a> Walker<'a> {
+    /// A local block, which a bar can skip if `skippable`.
+    fn block(&mut self, statements: &'a [Statement], place: Place, skippable: bool) -> bool {
+        let place = place.block(skippable);
+        self.values.enter();
+        let mut varies = false;
         for statement in statements {
-            self.statement(statement, place);
+            varies = self.statement(statement, place);
         }
+        self.values.leave();
+        varies
     }
 
-    fn statement(&mut self, statement: &Statement, place: Place) {
+    fn statement(&mut self, statement: &'a Statement, place: Place) -> bool {
         match statement {
-            Statement::Conditional { .. } => self.conditional(statement, place, place),
+            Statement::Declaration {
+                name,
+                annotation,
+                value,
+                ..
+            } => {
+                self.expression(value, place);
+                let varies =
+                    annotation.qualifier == Some(Qualifier::Series) || self.values.varies(value);
+                self.values.declare(name, varies);
+                varies
+            }
+            Statement::TupleDeclaration { names, value, .. } => {
+                self.expression(value, place);
+                let varies = self.values.varies(value);
+                for name in names {
+                    self.values.declare(name, varies);
+                }
+                varies
+            }
+            Statement::Assignment { name, value, .. } => {
+                self.expression(value, place);
+                // Assigned only on some bars, the variable differs from bar to bar.
+                let varies = place.local_block || self.values.varies(value);
+                self.values.assign(name, varies);
+                varies
+            }
+            Statement::Expression(expression) => {
+                self.expression(expression, place);
+                self.values.varies(expression)
+            }
+            Statement::Conditional { condition, .. } => {
+                let first = self.values.varies(condition);
+                self.conditional(statement, place, place, false, first)
+            }
             Statement::ForRange {
+                variable,
                 from,
                 to,
                 step,
@@ -153,19 +176,35 @@ impl Walker<'_> {
                 for bound in [from, to].into_iter().chain(step) {
                     self.expression(bound, place);
                 }
-                self.block(body, place.block());
+                self.values.enter();
+                self.values.declare(variable, true);
+                self.block(body, place, true);
+                self.values.leave();
+                true
             }
             Statement::ForIn {
-                collection, body, ..
+                index,
+                value,
+                collection,
+                body,
+                ..
             } => {
                 self.expression(collection, place);
-                self.block(body, place.block());
+                self.values.enter();
+                for name in index.iter().chain([value]) {
+                    self.values.declare(name, true);
+                }
+                self.block(body, place, true);
+                self.values.leave();
+                true
             }
             Statement::WhileLoop {
                 condition, body, ..
             } => {
                 self.expression(condition, place);
-                self.block(body, place.block());
+                let skippable = self.values.varies(condition);
+                self.block(body, place, skippable);
+                true
             }
             Statement::Once {
                 condition, body, ..
@@ -173,32 +212,55 @@ impl Walker<'_> {
                 if let Some(condition) = condition {
                     self.expression(condition, place);
                 }
-                self.block(body, place.block());
+                let skippable = condition.as_ref().is_some_and(|c| self.values.varies(c));
+                self.block(body, place, skippable);
+                true
             }
-            Statement::Switch { subject, arms, .. } => {
-                if let Some(subject) = subject {
-                    self.expression(subject, place);
+            Statement::Switch { subject, arms, .. } => self.switch(subject.as_ref(), arms, place),
+            Statement::Function {
+                name,
+                parameters,
+                body,
+                ..
+            } => {
+                self.values.enter();
+                for parameter in parameters {
+                    self.values.declare_parameter(parameter);
                 }
-                for (index, arm) in arms.iter().enumerate() {
-                    if let Some(condition) = &arm.condition {
-                        let test = if index == 0 { place } else { place.branch() };
-                        self.expression(condition, test);
-                    }
-                    self.block(&arm.body, place.block());
+                self.keeps_state = false;
+                let mut varies = false;
+                // The body is not a conditional place by itself.
+                for statement in body {
+                    varies = self.statement(statement, Place::default());
                 }
+                self.values.leave();
+                self.values.define(Summary {
+                    name,
+                    varies,
+                    keeps_state: std::mem::take(&mut self.keeps_state),
+                });
+                false
             }
-            Statement::Function { body, .. } => self.block(body, Place::default()),
             other => {
                 for expression in expressions(other) {
                     self.expression(expression, place);
                 }
+                false
             }
         }
     }
 
     /// An `if` whose condition is written at `test`. The `else if`s chained to it are tests of the
-    /// same chain at `place`, not an `if` inside an `else` block.
-    fn conditional(&mut self, statement: &Statement, place: Place, test: Place) {
+    /// same chain at `place`, not an `if` inside an `else` block. `chain` says whether an earlier
+    /// condition of the chain varies, `first` whether its first one does.
+    fn conditional(
+        &mut self,
+        statement: &'a Statement,
+        place: Place,
+        test: Place,
+        chain: bool,
+        first: bool,
+    ) -> bool {
         let Statement::Conditional {
             condition,
             when_true,
@@ -210,17 +272,52 @@ impl Walker<'_> {
             return self.statement(statement, place);
         };
         self.expression(condition, test);
-        self.block(when_true, place.block());
+        let chain = chain || self.values.varies(condition);
+        let mut varies = self.block(when_true, place, chain) || chain;
         if *else_if {
+            let later = if chain { place.branch() } else { place };
             for chained in when_false {
-                self.conditional(chained, place, place.branch());
+                varies |= self.conditional(chained, place, later, chain, first);
             }
         } else {
-            self.block(when_false, place.block());
+            varies |= self.block(when_false, place, first);
         }
+        varies
     }
 
-    fn expression(&mut self, expression: &Expression, place: Place) {
+    fn switch(
+        &mut self,
+        subject: Option<&'a Expression>,
+        arms: &'a [SwitchArm],
+        place: Place,
+    ) -> bool {
+        if let Some(subject) = subject {
+            self.expression(subject, place);
+        }
+        let subject = subject.is_some_and(|s| self.values.varies(s));
+        let first = subject
+            || arms
+                .first()
+                .and_then(|arm| arm.condition.as_ref())
+                .is_some_and(|c| self.values.varies(c));
+        let mut chain = subject;
+        let mut varies = false;
+        for (index, arm) in arms.iter().enumerate() {
+            let skippable = match &arm.condition {
+                Some(condition) => {
+                    let later = index > 0 && chain;
+                    self.expression(condition, if later { place.branch() } else { place });
+                    chain |= self.values.varies(condition);
+                    chain
+                }
+                None => first,
+            };
+            varies |= self.block(&arm.body, place, skippable) || skippable;
+        }
+        varies
+    }
+
+    fn expression(&mut self, expression: &'a Expression, place: Place) {
         match expression {
             Expression::Ternary {
                 condition,
@@ -228,9 +325,14 @@ impl Walker<'_> {
                 when_false,
                 ..
             } => {
-                self.expression(condition, place);
-                self.expression(when_true, place.branch());
-                self.expression(when_false, place.branch());
+                self.expression(condition, place.condition());
+                let arm = if self.values.varies(condition) {
+                    place.branch()
+                } else {
+                    place
+                };
+                self.expression(when_true, arm);
+                self.expression(when_false, arm);
             }
             Expression::Binary {
                 lhs,
@@ -266,16 +368,20 @@ impl Walker<'_> {
                 ..
             } => {
                 self.call(name, *site, *range, place);
-                self.expression(receiver, place);
+                self.expression(receiver, place.receiver());
                 for argument in arguments {
                     self.expression(&argument.value, place.consumed());
                 }
             }
             Expression::History { base, offset, .. } => {
+                self.keeps_state |= self.values.is_own_series(base);
                 self.expression(base, place.consumed());
                 self.expression(offset, place.consumed());
             }
-            Expression::Statement(statement, _) => self.statement(statement, place),
+            Expression::Member { base, .. } => self.expression(base, place.receiver()),
+            Expression::Statement(statement, _) => {
+                self.statement(statement, place);
+            }
             other => {
                 for child in children(other) {
                     self.expression(child, place);
@@ -287,11 +393,12 @@ impl Walker<'_> {
     /// The warnings for one call written at `place`.
     fn call(&mut self, written: &str, site: usize, range: SourceRange, place: Place) {
         // A script's function or method goes by its own name (`close.mm()` is `mm`).
-        let name = match self.resolutions.get(&site) {
-            Some(&id) if self.stateful[id] => self.functions[id].0,
+        let name = match self.values.callee(site) {
+            Some(function) if function.keeps_state => function.name,
             None if builtin_keeps_state(written) => written,
             _ => return,
         };
+        self.keeps_state = true;
         let consistency = |from: &str| {
             format!(
                 "The function \"{name}\" should be called on each calculation for consistency. It is recommended to extract the call from {from}"
@@ -337,7 +444,8 @@ mod tests {
     use crate::pine::syntax::token::{DiagnosticSeverity, Limits};
 
     /// The definitions the cases below may call, after `c = close > open`.
-    const PRELUDE: &str = "c = close > open
+    const PRELUDE: &str = "fixed = input.bool(true)
+c = close > open
 d = close > 1
 x = 0.0
 sma3() => ta.sma(close, 3)
@@ -356,6 +464,19 @@ counter() =>
     n
 identity(float s) => s
 method average(float s) => ta.sma(s, 3)
+glob = close * 2
+back_of_parameter(float s) => s[1]
+back_of_untyped(s) => s[1]
+back_of_local() =>
+    y = close * 2
+    y[1]
+back_of_global() => glob[1]
+trend() => close > open
+setting() => fixed
+method doubled(float s) => s * 2
+type Holder
+    float v
+made() => Holder.new(ta.sma(close, 3))
 over(float s) => ta.sma(s, 3)
 over(string s) => s
 ";
@@ -423,6 +544,16 @@ over(string s) => s
             ("a = c and sma3() > 0", &["2:sma3"]),
             ("a = c and close.average() > 0", &["2:average"]),
             ("a = ta.falling(close, 2) and c", &[]),
+            ("a = c or (ta.crossover(close, open) ? c : d)", &[]),
+            ("a = c and math.abs(ta.sma(close, 3) > 0 ? 1 : 2) > 0", &[]),
+            (
+                "a = c or (c ? ta.crossover(close, open) : d)",
+                &["2:ta.crossover", "4:ta.crossover"],
+            ),
+            (
+                "a = c and ((c and ta.rising(close, 2)) ? c : d)",
+                &["2:ta.rising"],
+            ),
             (
                 "x := c ? (d and ta.sma(close, 3)[1] > 0 ? 1 : 2) : 3",
                 &["2:ta.sma"],
@@ -431,6 +562,20 @@ over(string s) => s
                 "x := c ? (d and ta.sma(close, 3) > 0 ? 1 : 2) : 3",
                 &["2:ta.sma", "4:ta.sma"],
             ),
+        ]);
+    }
+
+    #[test]
+    fn the_right_side_of_and_or_does_not_reach_a_receiver() {
+        check(&[
+            ("a = c and sma3().average() > 0", &["2:average"]),
+            ("a = c and sma3().doubled() > 0", &[]),
+            ("a = c and made().v > 0", &[]),
+            ("a = c and (sma3() + 1).doubled() > 0", &[]),
+            // A local block and a ternary arm do reach it.
+            ("if c\n    x := sma3().average()", &["3:average", "3:sma3"]),
+            ("x := c ? made().v : na", &["4:made"]),
+            ("x := c ? sma3().doubled() : na", &["4:sma3"]),
         ]);
     }
 
@@ -467,7 +612,7 @@ over(string s) => s
                 "for v in array.from(1.0)\n    x += ta.sma(close, 3)",
                 &["3:ta.sma"],
             ),
-            ("while x < 0\n    x += ta.sma(close, 3)", &["3:ta.sma"]),
+            ("while c\n    x += ta.sma(close, 3)", &["3:ta.sma"]),
             ("once c\n    x += ta.sma(close, 3)", &["3:ta.sma"]),
             (
                 "f() =>\n    if d\n        x + ta.sma(close, 3)\n    else\n        0.0\nx := f()",
@@ -551,6 +696,118 @@ over(string s) => s
                 &[],
             ),
             ("var float first = ta.rsi(close, 3)", &[]),
+        ]);
+    }
+
+    #[test]
+    fn a_branch_that_cannot_change_does_not_warn() {
+        check(&[
+            ("x := fixed ? ta.sma(close, 3) : na", &[]),
+            ("x := true ? ta.sma(close, 3) : na", &[]),
+            ("x := syminfo.mintick > 0 ? ta.sma(close, 3) : na", &[]),
+            ("x := timeframe.isintraday ? ta.sma(close, 3) : na", &[]),
+            ("x := setting() ? ta.sma(close, 3) : na", &[]),
+            ("n = 1\nn := 2\nx := n > 0 ? ta.sma(close, 3) : na", &[]),
+            (
+                "n = 1\nif fixed\n    n := 2\nx := n > 0 ? ta.sma(close, 3) : na",
+                &[],
+            ),
+            (
+                "n = 1\nx := n > 0 ? ta.sma(close, 3) : na\nn := bar_index",
+                &[],
+            ),
+            (
+                "var float never = 1.0\nx := never > 0 ? ta.sma(close, 3) : na",
+                &[],
+            ),
+            (
+                "if fixed\n    x := ta.sma(close, 3)\nelse\n    x := ta.ema(close, 3)",
+                &[],
+            ),
+            ("while fixed\n    x := ta.sma(close, 3)", &[]),
+            ("once fixed\n    x := ta.sma(close, 3)", &[]),
+            ("once\n    x := ta.sma(close, 3)", &[]),
+            (
+                "x := switch\n    fixed => ta.sma(close, 3)\n    => 0.0",
+                &[],
+            ),
+            (
+                "x := switch syminfo.type\n    \"stock\" => ta.sma(close, 3)\n    => ta.ema(close, 3)",
+                &[],
+            ),
+            ("g(kind) => kind ? ta.sma(close, 3) : 0.0\nx := g(c)", &[]),
+            (
+                "g(simple bool kind) => kind ? ta.sma(close, 3) : 0.0\nx := g(fixed)",
+                &[],
+            ),
+            // `and`/`or` warn whatever the left side is.
+            ("a = fixed and ta.sma(close, 3) > 0", &["2:ta.sma"]),
+        ]);
+    }
+
+    #[test]
+    fn a_branch_that_can_change_warns() {
+        check(&[
+            (
+                "x := barstate.isfirst ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
+            ),
+            ("x := trend() ? ta.sma(close, 3) : na", &["4:ta.sma"]),
+            (
+                "n = 1\nif c\n    n := 2\nx := n > 0 ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
+            ),
+            (
+                "n = 0\nfor i = 0 to 1\n    n += 1\nx := n > 0 ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
+            ),
+            (
+                "var bool seen = false\nseen := c\nx := seen ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
+            ),
+            (
+                "g(bool kind) => kind ? ta.sma(close, 3) : 0.0\nx := g(fixed)",
+                &["4:ta.sma"],
+            ),
+            (
+                "x := c ? (fixed ? ta.sma(close, 3) : 1.0) : 2.0",
+                &["4:ta.sma"],
+            ),
+            (
+                "if fixed\n    if c\n        x := ta.sma(close, 3)",
+                &["3:ta.sma"],
+            ),
+            (
+                "if c\n    if fixed\n        x := ta.sma(close, 3)",
+                &["3:ta.sma"],
+            ),
+            (
+                "if fixed\n    x := c ? ta.sma(close, 3) : 0.0",
+                &["4:ta.sma"],
+            ),
+            ("for i = 0 to 1\n    x += ta.sma(close, 3)", &["3:ta.sma"]),
+            (
+                "if c\n    x := 1\nelse if fixed\n    x := ta.sma(close, 3)",
+                &["3:ta.sma"],
+            ),
+            (
+                "if fixed\n    x := 1\nelse if c\n    x := ta.sma(close, 3)\nelse\n    x := ta.ema(close, 3)",
+                &["3:ta.sma"],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_function_that_reads_its_own_history_keeps_state() {
+        check(&[
+            (
+                "x := c ? back_of_parameter(close) : 0.0",
+                &["4:back_of_parameter"],
+            ),
+            ("x := c ? back_of_local() : 0.0", &["4:back_of_local"]),
+            ("x := c ? back_of_global() : 0.0", &["4:back_of_global"]),
+            ("x := c ? back_of_untyped(close) : 0.0", &[]),
+            ("x := c ? back() : 0.0", &[]),
         ]);
     }
 

@@ -362,15 +362,19 @@
   (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). Parameters may reuse the name with a warning. TradingView's
   message text is undocumented.
 - Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
-  separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`;
-  `CW10003` anywhere in a local block (`if`/`else`/`switch` arm, loop or `once` body); `CW10004` a
-  call that is itself the value of a ternary arm, `else if` condition or later `switch` test
-  (followed through operators and method receivers, not into call arguments or `[]`). Stateful:
-  `ta.*` except `ta.tr`, `math.sum`, `fixnan`, and every script function or method that calls one.
-  `if`/`while` conditions, `for` bounds and `once` conditions do not warn. Not measured: library
-  functions (not warned) and a field read of a call's result. Bundled indicators, demos and the
-  committed corpus scripts compile with zero diagnostics, so a new hit there is fixed in the script,
-  never silenced in the pass.
+  separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
+  (but not in the condition of a ternary written there, nor in a method's or field's receiver);
+  `CW10003` anywhere in a local block a bar can skip (loop bodies, and `if`/`switch`/`while`/`once`
+  decided by a series); `CW10004` a call that is itself the value of a series ternary arm, or of the
+  `else if` condition or `switch` test after a series one (followed through operators and method
+  receivers, not into call arguments or `[]`). Only `CW10002` ignores what decides: a branch on an
+  input, constant or `syminfo` value is silent. What is series is decided in `check/series.rs`.
+  Stateful: `ta.*` except `ta.tr`, `math.sum`, `fixnan`, and every script function or method that
+  calls one or reads the history of its own series. Change a rule only with a TradingView
+  measurement. Not copied: a function reading a `var float x = 0.0` global in `if x > 0`, and a
+  `for` body whose condition variable turns series further down. Not measured: library functions
+  (not warned). Bundled indicators, demos and the committed corpus scripts compile with zero
+  diagnostics.
 - Keep execution linear in bars: continue historical bars in working state
   (`Session::working_is_committed`), move `request.security` site state in/out, share function bodies
   with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000 PINE_CORPUS_REPORT=1`.
