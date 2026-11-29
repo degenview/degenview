@@ -861,6 +861,7 @@ mod tests {
         let (mut ledger, a, b) = ledger_with_two_portfolios();
         let before = KeyState {
             configured: false,
+            run: 1,
             revision: 0,
         };
         ledger.snapshot.unpriced_history.insert(
@@ -876,6 +877,7 @@ mod tests {
         let saved = |_: DataSource| {
             Some(KeyState {
                 configured: true,
+                run: 1,
                 revision: 1,
             })
         };

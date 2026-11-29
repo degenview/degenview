@@ -20,7 +20,8 @@ impl Document for Portfolio {
 
 impl Store {
     /// Unlike the document list, a transaction or snapshot that no longer decodes fails the
-    /// read: dropping one would silently change every balance after it.
+    /// read: dropping one would silently change every balance after it. The unpriced marks are
+    /// not the person's data but what the app worked out about it: see [`Self::unpriced_history`].
     pub fn portfolio_ledger(&self) -> rusqlite::Result<PortfolioLedgerSnapshot> {
         Ok(PortfolioLedgerSnapshot {
             portfolios: self.documents_strict("portfolio")?,
@@ -32,10 +33,27 @@ impl Store {
             invalidated_after: self
                 .setting_strict(KEY_INVALIDATED_AFTER)?
                 .unwrap_or_default(),
-            unpriced_history: self
-                .setting_strict(KEY_UNPRICED_HISTORY)?
-                .unwrap_or_default(),
+            unpriced_history: self.unpriced_history()?,
         })
+    }
+
+    /// The marks of what each portfolio's history leaves out, read one portfolio at a time: a mark
+    /// this version cannot decode (one a newer build wrote, with a reason this one does not know)
+    /// is not the person's data and must not stop the ledger from loading. It says only where its
+    /// stretch began and that it is to be rebuilt, which writes a mark this version reads; one
+    /// that does not even say that is left out.
+    fn unpriced_history(&self) -> rusqlite::Result<HashMap<u64, UnpricedHistory>> {
+        Ok(self
+            .setting_entries(KEY_UNPRICED_HISTORY)?
+            .into_iter()
+            .filter_map(|(id, entry)| {
+                let mark = serde_json::from_value(entry.clone()).ok().or_else(|| {
+                    let from = entry.get("from")?.as_i64()?;
+                    Some(UnpricedHistory::to_rebuild_from(from))
+                })?;
+                Some((id, mark))
+            })
+            .collect())
     }
 
     /// Remembers which portfolio is selected, without rewriting the ledger.
@@ -227,9 +245,7 @@ impl Store {
         let mut stale: std::collections::HashMap<u64, i64> = self
             .setting_strict(KEY_INVALIDATED_AFTER)?
             .unwrap_or_default();
-        let mut unpriced: HashMap<u64, UnpricedHistory> = self
-            .setting_strict(KEY_UNPRICED_HISTORY)?
-            .unwrap_or_default();
+        let mut unpriced = self.unpriced_history()?;
         let selected: Option<u64> = self.setting_strict(KEY_SELECTED)?;
         for portfolio in portfolios {
             stale.remove(portfolio);

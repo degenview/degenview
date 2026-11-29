@@ -8,7 +8,7 @@
 use crate::lock::lock;
 use crate::model::Kline;
 use crate::model::portfolio::accounting::{holdings, unique_assets};
-use crate::model::portfolio::gaps::{HistoryGap, KeyState, Retry, UnpricedHistory};
+use crate::model::portfolio::gaps::{HistoryGap, KeyState, UnpricedHistory};
 use crate::model::portfolio::history::{
     DAY_MS, IntradayBars, LOOKBACK_MS, RebuiltHistory, build_snapshots, intraday_snapshots,
     sum_intraday, transactions_fingerprint,
@@ -296,7 +296,7 @@ fn rebuild(
         .iter()
         .filter(|asset| {
             gaps.get(&asset.key)
-                .is_some_and(|gap| gap.retry() == Retry::WhenKeysChange)
+                .is_some_and(|gap| gap.retry().waits_for_keys())
         })
         .filter_map(|asset| Some((asset.source, *key_states.get(&asset.source)?)))
         .collect();
@@ -537,6 +537,7 @@ mod tests {
     };
     use crate::service::fx::Conversion;
     use HistoryGap::{CutShort, NoKey, NotListed, StartsLate, Unreachable};
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     /// Dollars are worth 0.9 euros, except on `no_rate_on`.
     struct Fx {
@@ -1314,10 +1315,14 @@ mod tests {
         );
     }
 
-    /// Alpaca's key is not saved, and was never saved or removed.
-    fn alpaca_unset(source: DataSource) -> Option<KeyState> {
-        (source == DataSource::Alpaca).then_some(KeyState {
-            configured: false,
+    /// Whether the test below has asked for any candles: Alpaca's key is saved by then.
+    static CANDLES_ASKED: AtomicBool = AtomicBool::new(false);
+
+    /// Alpaca's key, which is not saved until the first candles are asked for, and never changed.
+    fn alpaca_saved_meanwhile(source: DataSource) -> Option<KeyState> {
+        (source == DataSource::Alpaca).then(|| KeyState {
+            configured: CANDLES_ASKED.load(Ordering::SeqCst),
+            run: 1,
             revision: 0,
         })
     }
@@ -1339,23 +1344,31 @@ mod tests {
                 2 * DAY_MS,
                 10 * DAY_MS,
                 |_| 0,
-                alpaca_unset,
+                alpaca_saved_meanwhile,
                 &Fx { no_rate_on: None },
                 candles,
             )
             .history
             .unwrap()
         };
-        let without = rebuilt(&|asset, _, _| match asset.key.as_str() {
-            "aapl" => Err(NoKey),
-            _ => whole(0, 10),
+        // The key is saved while the candles are being asked for: the gap says why the venue
+        // refused, so the wait it records is the key as it was when it did.
+        CANDLES_ASKED.store(false, Ordering::SeqCst);
+        let without = rebuilt(&|asset, _, _| {
+            CANDLES_ASKED.store(true, Ordering::SeqCst);
+            match asset.key.as_str() {
+                "aapl" => Err(NoKey),
+                _ => whole(0, 10),
+            }
         });
+        assert!(CANDLES_ASKED.load(Ordering::SeqCst));
         assert_eq!(
             without.keys,
             HashMap::from([(
                 DataSource::Alpaca,
                 KeyState {
                     configured: false,
+                    run: 1,
                     revision: 0
                 }
             )])

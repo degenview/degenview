@@ -383,6 +383,30 @@ impl Store {
             .transpose()
     }
 
+    /// Reads a setting that maps ids to entries as they are stored, for what the app derives again
+    /// (a retry state, not anything the person entered) and decodes entry by entry: one that this
+    /// version cannot read then costs only itself. A value that is no map has no entries. Only
+    /// the database failing fails the read; what is edited and written back, which a bad entry
+    /// must stop, is read with [`Self::setting_strict`].
+    pub fn setting_entries(
+        &self,
+        key: &str,
+    ) -> rusqlite::Result<std::collections::HashMap<u64, serde_json::Value>> {
+        let value: Option<String> = self
+            .connection
+            .query_row("SELECT value FROM setting WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        let entries: serde_json::Map<String, serde_json::Value> = value
+            .and_then(|value| serde_json::from_str(&value).ok())
+            .unwrap_or_default();
+        Ok(entries
+            .into_iter()
+            .filter_map(|(id, entry)| Some((id.parse().ok()?, entry)))
+            .collect())
+    }
+
     pub fn set_setting<T: Serialize>(&self, key: &str, value: &T) -> rusqlite::Result<()> {
         let payload = serde_json::to_string(value)
             .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;

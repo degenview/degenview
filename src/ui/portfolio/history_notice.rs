@@ -36,9 +36,8 @@ fn share_a_sentence(a: &UnpricedAsset, b: &UnpricedAsset) -> bool {
         && can_remap(a) == can_remap(b)
 }
 
-/// One sentence per reason (and per venue, day and remedy, where the sentence says them), the most
-/// actionable first. Empty when nothing is left out.
-pub(super) fn lines(unpriced: &[UnpricedAsset]) -> Vec<String> {
+/// The assets told in one sentence each, the most actionable reason first.
+fn groups(unpriced: &[UnpricedAsset]) -> Vec<Vec<&UnpricedAsset>> {
     let mut groups: Vec<Vec<&UnpricedAsset>> = Vec::new();
     for item in unpriced {
         match groups
@@ -49,7 +48,16 @@ pub(super) fn lines(unpriced: &[UnpricedAsset]) -> Vec<String> {
             None => groups.push(vec![item]),
         }
     }
-    groups.iter().map(|members| sentence(members)).collect()
+    groups
+}
+
+/// One sentence per reason (and per venue, day and remedy, where the sentence says them), the most
+/// actionable first. Empty when nothing is left out.
+pub(super) fn lines(unpriced: &[UnpricedAsset]) -> Vec<String> {
+    groups(unpriced)
+        .iter()
+        .map(|members| sentence(members))
+        .collect()
 }
 
 /// The tickers of `members`; where two share one, the market, and its venue when the sentence
@@ -147,7 +155,7 @@ fn sentence(members: &[&UnpricedAsset]) -> String {
 /// The reason an empty history is empty: the first sentence, for the picture's one line. The
 /// badge beside the chart holds the rest.
 pub(super) fn why_empty(unpriced: &[UnpricedAsset]) -> Option<String> {
-    lines(unpriced).into_iter().next()
+    groups(unpriced).first().map(|members| sentence(members))
 }
 
 /// What the badge is drawn as in the room it is given.
@@ -181,8 +189,9 @@ fn fit(full: Vec2, room: Rect, side: Align) -> Option<Fit> {
     })
 }
 
-/// The "Incomplete" badge, in `room`, its tooltip naming what is left out. `side` is the end of
-/// `room` it sits at (see [`fit`]). Nothing when every asset is priced.
+/// The "Incomplete" badge, in `room`, its tooltip naming what is left out (written only while it
+/// is shown: the badge is drawn every frame). `side` is the end of `room` it sits at (see [`fit`]).
+/// Nothing when every asset is priced.
 pub(super) fn badge(ui: &Ui, room: Rect, side: Align, unpriced: &[UnpricedAsset]) {
     if unpriced.is_empty() {
         return;
@@ -203,7 +212,9 @@ pub(super) fn badge(ui: &Ui, room: Rect, side: Align, unpriced: &[UnpricedAsset]
         }
     };
     ui.interact(rect, ui.id().with("unpriced-history"), Sense::hover())
-        .on_hover_text(lines(unpriced).join("\n"));
+        .on_hover_ui(|ui| {
+            ui.label(lines(unpriced).join("\n"));
+        });
 }
 
 #[cfg(test)]

@@ -81,6 +81,7 @@ impl Keys {
 fn state_of(stamp: KeyStamp) -> Option<KeyState> {
     Some(KeyState {
         configured: stamp.configured?,
+        run: stamp.run,
         revision: stamp.revision,
     })
 }

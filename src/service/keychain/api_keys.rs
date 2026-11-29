@@ -612,9 +612,15 @@ pub fn cmc_api_key_with(
     non_empty(env(CMC_API_KEY_ENV))
 }
 
+/// Held by a test that saves into the process-wide stores ([`AlpacaCredentialsStore::shared`] and
+/// the like), which every test shares, so that one's saves do not change what another reads.
+#[cfg(test)]
+pub(crate) static SHARED_STORES: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::keychain::key_standing;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -877,6 +883,7 @@ mod tests {
 
     #[test]
     fn under_test_the_shared_stores_never_touch_the_keychain() {
+        let _shared = lock(&SHARED_STORES);
         assert!(is_disabled());
         let store = CoinMarketCapKeyStore::shared();
         store.save("session-only").unwrap();
@@ -1082,6 +1089,7 @@ mod tests {
         let calls = Arc::new(AtomicU64::new(0));
         let unknown = KeyStamp {
             configured: None,
+            run: key_standing::run(),
             revision: 0,
         };
         let alpaca = AlpacaCredentialsStore::with_backend(Box::new(Counting(calls.clone())));
@@ -1108,6 +1116,7 @@ mod tests {
             stamp_while_locked(&alpaca, &alpaca.cache, |store| store.stamp()),
             Some(KeyStamp {
                 configured: Some(true),
+                run: key_standing::run(),
                 revision: 0
             })
         );
@@ -1129,6 +1138,7 @@ mod tests {
             KeyHolder::sample(&store),
             KeyStamp {
                 configured: Some(true),
+                run: key_standing::run(),
                 revision: 0
             },
             "found saved, which is no change"

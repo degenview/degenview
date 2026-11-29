@@ -7,6 +7,7 @@
 //! Keychain. Until the store has looked, the answer is unknown; looking is for a worker (see
 //! [`api_keys::sample_key`](super::api_keys::sample_key)).
 
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// How the key a source needs stands: whether it is saved, once the store has looked, and how many
@@ -16,7 +17,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub struct KeyStamp {
     /// `None` until the store has looked at the Keychain or been written to.
     pub configured: Option<bool>,
+    /// The run of the app that counted `revision`, see [`run`].
+    pub run: u64,
     pub revision: u64,
+}
+
+/// Which run of the app this is, so what is written down about a key can say which run's count of
+/// changes it holds: a count of one run is not one of another. The moment the app started.
+pub fn run() -> u64 {
+    static RUN: LazyLock<u64> = LazyLock::new(|| {
+        u64::try_from(crate::clock::now_ms())
+            .unwrap_or_default()
+            .max(1)
+    });
+    *RUN
 }
 
 /// The state bits: 0 is unknown.
@@ -42,6 +56,7 @@ impl KeyStanding {
                 PRESENT => Some(true),
                 _ => None,
             },
+            run: run(),
             revision: packed >> CONFIGURED_BITS,
         }
     }
@@ -72,6 +87,7 @@ mod tests {
             standing.stamp(),
             KeyStamp {
                 configured: None,
+                run: run(),
                 revision: 0
             }
         );
@@ -90,6 +106,7 @@ mod tests {
             standing.stamp(),
             KeyStamp {
                 configured: Some(false),
+                run: run(),
                 revision: 2
             }
         );

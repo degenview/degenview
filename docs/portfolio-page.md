@@ -65,21 +65,33 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   begins late do begin (`priced_from`), the fingerprint of the transactions it was built from
   (`basis`) and the moment it reached (`through`), when to try again (`retry_at`), how many tries
   in a row have left a gap that waits for the clock (`attempts`), the state of the key each
-  `NoKey`/`Denied` gap waits for, by source (`keys`: whether it was saved, and in that run how many
-  times it had been replaced or removed), and which `NotListed` verdicts were doubted (`doubts`:
-  `pending` or `spent`). The mark lives in the ledger
+  `NoKey`/`Denied` gap waits for, by source (`keys`: whether it was saved, the run of the app that
+  counted, and in that run how many times it had been replaced or removed), and which `NotListed`
+  verdicts were doubted (`doubts`: `pending` or `spent`). The mark lives in the ledger
   snapshot (`unpriced_history`) and the local `portfolio.unpricedHistory` setting, written in the
-  same transaction as the stretch, so a restart keeps it (the change count of a key is of one run, so it
-  is not written: read back it is 0, where a run starts). A mark an older version wrote decodes with no `basis`, `keys` or `doubts`, which
+  same transaction as the stretch, so a restart keeps it. The change count of a key means something
+  only within the run that counted it (`key_standing::run`, the moment the app started), so a key
+  state is stored with both and `KeyState::differs_from` reads the count of another run as 0, where
+  a run starts: a reload within the run keeps what the mark counted, a restart does not carry it
+  over. A mark an older version wrote decodes with no `basis`, `keys` or `doubts`, which
   never says its stretch was tried or what it waits for, and loses the gaps that need a day it does
   not have; the next rebuild writes it whole.
+- **A mark that cannot be read is not the person's data.** The marks are read one portfolio at a
+  time and leniently (`Store::setting_entries`; the transactions and snapshots stay strict): a mark
+  this version cannot decode, such as one a newer build wrote with a reason this one has no name
+  for, becomes a mark that only says where its stretch began and that it is due
+  (`UnpricedHistory::to_rebuild_from`), so that portfolio's history is rebuilt and the mark written
+  again, and one that does not even say where it began is left out. The other portfolios keep
+  theirs, and the ledger loads and stays editable. A setting that is no map has no marks.
 - **Why, and whether to ask again** (`service/portfolio/daily.rs::gap_of`, from the provider's own
   `ErrorKind`, never its text; `HistoryGap::retry`). Asked again after a pause: `Unreachable` (rate
   limited, transport failure by `is_transient`, interrupted, or no exchange rate), `Refused` (the
   venue refused or sent something unreadable), `Blocked` (Bybit, Gate.io and MEXC's open endpoints
   answered 403: not available in the person's country, or a client that asks too often, which
-  passes) and `CutShort`. Asked again when a key is saved: `NoKey` (no key saved) and `Denied`
-  (unauthorized, not in plan). Only recorded: `NotListed` (unknown symbol, no data, not on the feed,
+  passes) and `CutShort`. Asked again when a key is saved: `NoKey` (no key saved), which nothing but
+  a saved key mends, and `Denied` (unauthorized, not in plan), which is also asked once a day
+  (`Retry::WhenKeysChangeOrDaily`), since a plan upgraded at the venue leaves the key as it is.
+  Only recorded: `NotListed` (unknown symbol, no data, not on the feed,
   no such timeframe or time range) and `StartsLate`. A recorded gap is cleared by a rebuild that
   prices the asset, by a ledger change that takes the asset out of the portfolio (a remap, a delete:
   `UnpricedHistory::settle` keeps earlier gaps only for assets still held), and by deleting the
@@ -105,15 +117,17 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   `through` is new: a market whose first candle was today's may be priced tomorrow, so a portfolio
   that stored nothing is rebuilt at most once a day, and one that stored points is rebuilt from the
   first day after them.
-- **Backoff.** Each rebuild that leaves a gap that waits for the clock waits longer than the one
-  before: 10 minutes, doubling to 2 hours (`UnpricedHistory::wait_after`), counted in `attempts`,
-  which a restart keeps. A mark with no `retry_at` (only recorded gaps, or gaps that wait for a
-  key) never makes a rebuild by itself, though the daily rebuild of new days carries it on. A mark
+- **Backoff.** Each rebuild that leaves a gap that backs off (`Retry::After`) waits longer than the
+  one before: 10 minutes, doubling to 2 hours (`UnpricedHistory::wait_after`), counted in `attempts`,
+  which a restart keeps. A `Denied` gap waits a day (`Retry::pause`), and does not count: a rebuild
+  that leaves both waits the shorter, and one that leaves only the refusal starts `attempts` over.
+  A mark with no `retry_at` (only recorded gaps, or `NoKey` gaps) never makes a rebuild by itself,
+  though the daily rebuild of new days carries it on. A mark
   with a `NoKey` or `Denied` gap becomes due when a key it waits for is not as it was when the
   stretch was built (`PortfolioHost::follow_keys`, every frame): saved or removed, or replaced in
   the same run (counted by the key stores themselves, only for a save that changes the key: Settings
-  autosaving what it already holds changes nothing; a mark read back after a restart counts from 0,
-  so it wakes when the key is replaced in that run, not when the app starts). The app starting, the
+  autosaving what it already holds changes nothing; a state of another run counts from 0, so a mark
+  read back after a restart wakes when the key is replaced in that run, not when the app starts). The app starting, the
   key of another provider, or any other key saved changes nothing, and a wake-up that could not be
   stored is found again after a minute (`keys_paused_until`). **The frame does no I/O and takes no
   lock for this:** it reads `api_keys::key_stamp`, which is the key stores' atomics
