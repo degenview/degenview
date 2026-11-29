@@ -70,7 +70,7 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   verdicts were doubted (`doubts`: `pending` or `spent`). The mark lives in the ledger
   snapshot (`unpriced_history`) and the local `portfolio.unpricedHistory` setting, written in the
   same transaction as the stretch, so a restart keeps it. The change count of a key means something
-  only within the run that counted it (`key_standing::run`, the moment the app started), so a key
+  only within the run that counted it (`key_standing::run`, a random number chosen when the app starts, never a clock's reading), so a key
   state is stored with both and `KeyState::differs_from` reads the count of another run as 0, where
   a run starts: a reload within the run keeps what the mark counted, a restart does not carry it
   over. A mark an older version wrote decodes with no `basis`, `keys` or `doubts`, which
@@ -81,8 +81,12 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   this version cannot decode, such as one a newer build wrote with a reason this one has no name
   for, becomes a mark that only says where its stretch began and that it is due
   (`UnpricedHistory::to_rebuild_from`), so that portfolio's history is rebuilt and the mark written
-  again, and one that does not even say where it began is left out. The other portfolios keep
-  theirs, and the ledger loads and stays editable. A setting that is no map has no marks.
+  again. A mark that does not even say where it began, or a setting that is no map, would leave
+  stored points understated with no badge and no retry, so it stands in as a due mark from the
+  portfolio's first transaction: for the portfolio whose entry cannot be read, and, with the whole
+  setting unreadable, for every portfolio with stored points. The other portfolios keep theirs, and
+  the ledger loads and stays editable. Deleting a portfolio removes its entry from the stored
+  setting without reading the others.
 - **Why, and whether to ask again** (`service/portfolio/daily.rs::gap_of`, from the provider's own
   `ErrorKind`, never its text; `HistoryGap::retry`). Asked again after a pause: `Unreachable` (rate
   limited, transport failure by `is_transient`, interrupted, or no exchange rate), `Refused` (the
@@ -108,8 +112,10 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   assets are asked for again, since their candles are what prices the days that follow.
 - **Rebuilding is decided by the mark, not by a timer in memory.** `rebuild_start` returns the
   earliest of the day an edit invalidated, the first day missing after the newest stored point and
-  the mark's `from` once `retry_at` is due. An invalidated or missing day the mark `has_tried`
-  (same `basis`, not before `from`, the rebuild reached today in the person's time zone, mark not
+  the mark's `from` once `retry_at` is due, but never before the portfolio's first transaction day
+  or after today, whatever the mark says. An invalidated or missing day the mark `has_tried`
+  (same `basis`, not before `from`, the rebuild reached today in the person's time zone, which a
+  rebuild that claims a moment still to come, from a clock that was ahead, did not, mark not
   due) is not asked for again today: a rebuild that stores no points (nothing could be priced, or
   every day was one a late asset is held on) leaves the history looking like missing days, and that
   is what lets the wait survive restarts, reorders, syncs and edits to other portfolios. A change to
@@ -118,9 +124,16 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   that stored nothing is rebuilt at most once a day, and one that stored points is rebuilt from the
   first day after them.
 - **Backoff.** Each rebuild that leaves a gap that backs off (`Retry::After`) waits longer than the
-  one before: 10 minutes, doubling to 2 hours (`UnpricedHistory::wait_after`), counted in `attempts`,
-  which a restart keeps. A `Denied` gap waits a day (`Retry::pause`), and does not count: a rebuild
+  one before (`UnpricedHistory::wait_after`, counted in `attempts`, which a restart keeps): 10, 20,
+  40, 80 minutes, then 2 hours for twelve failures in a row (a day), and after that a day, so what
+  keeps failing (a blocked country, a venue that is gone) costs one rebuild a day and not twelve.
+  A `Denied` gap waits a day (`Retry::pause`), and does not count: a rebuild
   that leaves both waits the shorter, and one that leaves only the refusal starts `attempts` over.
+  The schedule is worked out from the gaps that wait for the clock (`UnpricedHistory::schedule`),
+  each with its own wait: a stretch rebuilt for a new day waits from now for the gaps it found,
+  and an earlier stretch's gaps it did not find again keep their `retry_at` and `attempts`, so
+  that a day's rebuild never pushes back, or starts over, what is already waiting. The mark is due
+  at the first of them.
   A mark with no `retry_at` (only recorded gaps, or `NoKey` gaps) never makes a rebuild by itself,
   though the daily rebuild of new days carries it on. A mark
   with a `NoKey` or `Denied` gap becomes due when a key it waits for is not as it was when the

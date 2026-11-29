@@ -612,15 +612,11 @@ pub fn cmc_api_key_with(
     non_empty(env(CMC_API_KEY_ENV))
 }
 
-/// Held by a test that saves into the process-wide stores ([`AlpacaCredentialsStore::shared`] and
-/// the like), which every test shares, so that one's saves do not change what another reads.
-#[cfg(test)]
-pub(crate) static SHARED_STORES: Mutex<()> = Mutex::new(());
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::service::keychain::key_standing;
+    use crate::service::keychain::shared_stores::SharedStores;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -883,17 +879,17 @@ mod tests {
 
     #[test]
     fn under_test_the_shared_stores_never_touch_the_keychain() {
-        let _shared = lock(&SHARED_STORES);
+        let shared = SharedStores::take();
         assert!(is_disabled());
-        let store = CoinMarketCapKeyStore::shared();
+        let store = shared.coinmarketcap();
         store.save("session-only").unwrap();
         assert_eq!(store.api_key().as_deref(), Some("session-only"));
         store.remove().unwrap();
-        let alpaca = AlpacaCredentialsStore::shared();
+        let alpaca = shared.alpaca();
         alpaca.save(&credentials("PK", "S")).unwrap();
         assert!(alpaca.is_configured());
         alpaca.save(&AlpacaCredentials::default()).unwrap();
-        let oanda = OandaCredentialsStore::shared();
+        let oanda = shared.oanda();
         oanda.save(&oanda_credentials("A", "T")).unwrap();
         assert!(oanda.is_configured());
         oanda.save(&OandaCredentials::default()).unwrap();

@@ -16,14 +16,26 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// The first wait before a gap is asked for again.
 pub const RETRY_FIRST_MS: i64 = 10 * 60_000;
-/// The longest wait: a long outage is asked about this often.
+/// The longest wait while an outage may still pass: it is asked about this often.
 pub const RETRY_LONGEST_MS: i64 = 2 * 60 * 60_000;
+/// The failure whose doubled wait first reaches [`RETRY_LONGEST_MS`].
+const CAPPED_FROM: u32 = {
+    let mut attempts = 1;
+    while RETRY_FIRST_MS << (attempts - 1) < RETRY_LONGEST_MS {
+        attempts += 1;
+    }
+    attempts
+};
+/// The failure from which the wait is a day: it has been asked about at the longest wait for a
+/// day, so what keeps failing looks permanent and is not worth more requests than that.
+const DAILY_FROM: u32 = CAPPED_FROM + (DAY_MS / RETRY_LONGEST_MS) as u32;
 
 /// What makes asking for a gap again worthwhile.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Retry {
     /// A pause that grows with each failure ([`UnpricedHistory::wait_after`]): the venue may
-    /// recover, or stop refusing a client that asked too often.
+    /// recover, or stop refusing a client that asked too often. It reaches a day for what keeps
+    /// failing.
     After,
     /// The person saving an API key; no pause mends it.
     WhenKeysChange,
@@ -226,14 +238,13 @@ impl UnpricedHistory {
         }
     }
 
-    /// The wait after the `attempts`-th failed rebuild: ten minutes, doubling up to two hours.
+    /// The wait after the `attempts`-th failed rebuild in a row: ten minutes, doubling up to two
+    /// hours, which it stays at for a day, and then a day.
     pub fn wait_after(attempts: u32) -> i64 {
-        let doublings = attempts.saturating_sub(1).min(16);
-        (RETRY_FIRST_MS << doublings).min(RETRY_LONGEST_MS)
-    }
-
-    fn waits_for_the_clock(gaps: &BTreeMap<String, HistoryGap>) -> bool {
-        gaps.values().any(|gap| gap.retry().waits_for_the_clock())
+        if attempts >= DAILY_FROM {
+            return DAY_MS;
+        }
+        (RETRY_FIRST_MS << attempts.saturating_sub(1)).min(RETRY_LONGEST_MS)
     }
 
     /// What is left unpriced once `rebuilt` replaces the stored stretch, given the mark before
@@ -244,8 +255,8 @@ impl UnpricedHistory {
     /// keeps the earlier days' gaps, but only for assets still in the ledger: a remapped or
     /// deleted one leaves nothing to price. The keys it waits for are those of the sources of the
     /// gaps that wait for one, each as it was when the wait began: the earlier stretch's, where it
-    /// had one. Each rebuild that leaves a gap that waits for the
-    /// clock waits longer than the one before. A later stretch that priced an asset an earlier one
+    /// had one. Each rebuild that leaves a gap that backs off waits longer than the one before
+    /// ([`Self::schedule`]). A later stretch that priced an asset an earlier one
     /// found unlisted is evidence the verdict was wrong, so the earlier stretch is asked for once
     /// more; the answer to that stands, and the doubt is not raised again for the asset.
     pub fn settle(
@@ -322,26 +333,7 @@ impl UnpricedHistory {
         if gaps.is_empty() {
             return None;
         }
-        // Only gaps that back off count their rebuilds: a gap that waits a day does not lengthen
-        // the pause of one that waits a few minutes.
-        let backs_off = rebuilt.gaps.values().any(|gap| gap.retry() == Retry::After);
-        let tries = if backs_off {
-            previous.map_or(0, |previous| previous.attempts) + 1
-        } else {
-            0
-        };
-        let pause = rebuilt
-            .gaps
-            .values()
-            .filter_map(|gap| gap.retry().pause(tries))
-            .min();
-        let (attempts, retry_at) = match pause {
-            Some(pause) => (tries, Some(now_ms + pause)),
-            None if Self::waits_for_the_clock(&gaps) => {
-                earlier.map_or((0, None), |earlier| (earlier.attempts, earlier.retry_at))
-            }
-            None => (0, None),
-        };
+        let (attempts, retry_at) = Self::schedule(earlier, previous, rebuilt, &gaps, now_ms);
         let retry_at = if doubts.values().any(|doubt| *doubt == Doubt::Pending) {
             Some(retry_at.map_or(now_ms, |at| at.min(now_ms)))
         } else {
@@ -358,6 +350,46 @@ impl UnpricedHistory {
             keys,
             doubts,
         })
+    }
+
+    /// How many failed rebuilds in a row the stretch has had and when it is asked again, from the
+    /// gaps that wait for the clock (`gaps`, those of `earlier` and `rebuilt` together). Each has
+    /// its own wait, and the stretch is due at the first of them: this rebuild's gaps wait from
+    /// `now_ms`; the earlier stretch's that it did not find again keep what they had, so a rebuild of
+    /// a new day neither pushes them back nor starts their backoff over. Only gaps that back
+    /// off count their rebuilds: a gap that waits a day does not lengthen the pause of one that
+    /// waits a few minutes.
+    fn schedule(
+        earlier: Option<&Self>,
+        previous: Option<&Self>,
+        rebuilt: &RebuiltHistory,
+        gaps: &BTreeMap<String, HistoryGap>,
+        now_ms: i64,
+    ) -> (u32, Option<i64>) {
+        let kept = earlier.filter(|_| {
+            gaps.iter().any(|(key, gap)| {
+                gap.retry().waits_for_the_clock() && !rebuilt.gaps.contains_key(key)
+            })
+        });
+        let backs_off = rebuilt.gaps.values().any(|gap| gap.retry() == Retry::After);
+        let attempts = if backs_off {
+            previous
+                .map_or(0, |previous| previous.attempts)
+                .saturating_add(1)
+        } else {
+            kept.map_or(0, |kept| kept.attempts)
+        };
+        let fresh = rebuilt
+            .gaps
+            .values()
+            .filter_map(|gap| gap.retry().pause(attempts))
+            .min()
+            .map(|pause| now_ms + pause);
+        let retry_at = [fresh, kept.and_then(|kept| kept.retry_at)]
+            .into_iter()
+            .flatten()
+            .min();
+        (attempts, retry_at)
     }
 
     /// Whether the stretch is due to be rebuilt again.
@@ -382,9 +414,11 @@ impl UnpricedHistory {
             && self.reached_today(now_ms, zone)
     }
 
-    /// Whether the stretch was last built on the day `now_ms` is in, the person's own.
+    /// Whether the stretch was last built on the day `now_ms` is in, the person's own. A build
+    /// that claims to reach a moment still to come was made by a clock that was ahead: it reached
+    /// nothing yet.
     fn reached_today(&self, now_ms: i64, zone: impl ZoneOffset + Copy) -> bool {
-        start_of_day(self.through, zone) >= start_of_day(now_ms, zone)
+        self.through <= now_ms && start_of_day(self.through, zone) >= start_of_day(now_ms, zone)
     }
 
     /// The assets a rebuild at `now_ms` of this very stretch (from `from`, for the transactions
@@ -592,12 +626,22 @@ mod tests {
     }
 
     #[test]
-    fn the_wait_doubles_from_ten_minutes_to_two_hours() {
-        let minutes: Vec<i64> = (1..=8)
-            .map(|attempts| UnpricedHistory::wait_after(attempts) / 60_000)
+    fn the_wait_doubles_to_two_hours_stays_there_for_a_day_and_then_is_a_day() {
+        let minutes = |attempts| UnpricedHistory::wait_after(attempts) / 60_000;
+        assert_eq!(
+            (1..=5).map(minutes).collect::<Vec<_>>(),
+            [10, 20, 40, 80, 120]
+        );
+        // Twelve waits of two hours are a day.
+        let at_the_longest: Vec<u32> = (1..=40)
+            .filter(|attempts| UnpricedHistory::wait_after(*attempts) == RETRY_LONGEST_MS)
             .collect();
-        assert_eq!(minutes, [10, 20, 40, 80, 120, 120, 120, 120]);
-        assert_eq!(UnpricedHistory::wait_after(u32::MAX), RETRY_LONGEST_MS);
+        assert_eq!(at_the_longest, (5..=16).collect::<Vec<_>>());
+        let waited: i64 = (1..=16).map(UnpricedHistory::wait_after).sum();
+        assert_eq!(waited, 10 * 60_000 * (1 + 2 + 4 + 8) + DAY_MS);
+        for attempts in [17, 18, 1_000, u32::MAX] {
+            assert_eq!(UnpricedHistory::wait_after(attempts), DAY_MS, "{attempts}");
+        }
     }
 
     #[test]
@@ -937,6 +981,72 @@ mod tests {
             gaps(&[("btc", Unreachable), ("eth", NotListed)])
         );
         assert_eq!((merged.retry_at, merged.attempts), (Some(5), 3));
+    }
+
+    #[test]
+    fn a_later_stretch_does_not_postpone_what_an_earlier_one_waits_to_ask_again() {
+        // BTC has failed four times, and is asked again in an hour.
+        let hour = 60 * 60_000;
+        let previous = mark(100, &[("btc", Unreachable)], Some(1_000 + hour), 4);
+        // A rebuild of the new day finds only a refused key: its own wait is a day, and the
+        // earlier gap keeps the wait and the backoff it had, however many days do this.
+        let mut next = previous.clone();
+        for day in 1..=3 {
+            let now = 1_000 + day * 1_000;
+            next = settle(
+                Some(&next),
+                &stretch(200 + day, now, &[("msft", Denied)]),
+                &["btc", "msft"],
+                now,
+            )
+            .unwrap();
+            assert_eq!(
+                (next.attempts, next.retry_at),
+                (4, Some(1_000 + hour)),
+                "day {day}"
+            );
+        }
+        // A rebuild of the new day that finds the same gap again has just asked about it: one
+        // more failure, and the wait starts from now.
+        let again = settle(
+            Some(&previous),
+            &stretch(200, 5_000, &[("btc", Unreachable)]),
+            &["btc"],
+            5_000,
+        )
+        .unwrap();
+        assert_eq!(
+            (again.attempts, again.retry_at),
+            (5, Some(5_000 + RETRY_LONGEST_MS))
+        );
+        // What waits a day and is not found again keeps its day, not another one.
+        let denied = mark(100, &[("msft", Denied)], Some(10_000 + DAY_MS), 0);
+        let later = settle(
+            Some(&denied),
+            &stretch(200, 20_000, &[("eur", Denied)]),
+            &["msft", "eur"],
+            20_000,
+        )
+        .unwrap();
+        assert_eq!(later.retry_at, Some(10_000 + DAY_MS));
+    }
+
+    #[test]
+    fn a_stretch_that_reaches_a_moment_to_come_has_reached_nothing_yet() {
+        let day = crate::model::portfolio::history::DAY_MS;
+        let ahead = UnpricedHistory {
+            from: 100,
+            through: 10 * day + 5_000,
+            basis: 7,
+            gaps: gaps(&[("old", NotListed)]),
+            ..Default::default()
+        };
+        // A clock set ahead built it, and was put right: the same day, but not yet.
+        let now = 10 * day + 1_000;
+        assert!(!ahead.has_tried(150, 7, now, 0));
+        assert!(ahead.standing_unlisted(100, 7, now, 0).is_empty());
+        assert!(ahead.has_tried(150, 7, ahead.through, 0), "from then on");
+        assert_eq!(ahead.standing_unlisted(100, 7, ahead.through, 0).len(), 1);
     }
 
     #[test]

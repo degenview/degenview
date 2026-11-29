@@ -2,8 +2,10 @@
 //! the ledger tables in one transaction. Ported from `AppDatabase+Portfolio.swift`.
 
 use crate::model::portfolio::gaps::UnpricedHistory;
-use crate::model::portfolio::{Portfolio, PortfolioLedgerSnapshot, PortfolioSnapshot};
-use crate::store::{Document, Store};
+use crate::model::portfolio::{
+    Portfolio, PortfolioLedgerSnapshot, PortfolioSnapshot, PortfolioTransaction,
+};
+use crate::store::{Document, SettingEntries, Store};
 use rusqlite::params;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -23,37 +25,66 @@ impl Store {
     /// read: dropping one would silently change every balance after it. The unpriced marks are
     /// not the person's data but what the app worked out about it: see [`Self::unpriced_history`].
     pub fn portfolio_ledger(&self) -> rusqlite::Result<PortfolioLedgerSnapshot> {
+        let transactions: Vec<PortfolioTransaction> =
+            self.payloads_strict("SELECT payload FROM portfolio_transaction ORDER BY position")?;
+        let historical_snapshots: Vec<PortfolioSnapshot> =
+            self.payloads_strict("SELECT payload FROM portfolio_snapshot ORDER BY rowid")?;
+        let unpriced_history = self.unpriced_history(&transactions, &historical_snapshots)?;
         Ok(PortfolioLedgerSnapshot {
             portfolios: self.documents_strict("portfolio")?,
-            transactions: self
-                .payloads_strict("SELECT payload FROM portfolio_transaction ORDER BY position")?,
-            historical_snapshots: self
-                .payloads_strict("SELECT payload FROM portfolio_snapshot ORDER BY rowid")?,
+            transactions,
+            historical_snapshots,
             selected_portfolio_id: self.setting_strict(KEY_SELECTED)?,
             invalidated_after: self
                 .setting_strict(KEY_INVALIDATED_AFTER)?
                 .unwrap_or_default(),
-            unpriced_history: self.unpriced_history()?,
+            unpriced_history,
         })
     }
 
     /// The marks of what each portfolio's history leaves out, read one portfolio at a time: a mark
     /// this version cannot decode (one a newer build wrote, with a reason this one does not know)
     /// is not the person's data and must not stop the ledger from loading. It says only where its
-    /// stretch began and that it is to be rebuilt, which writes a mark this version reads; one
-    /// that does not even say that is left out.
-    fn unpriced_history(&self) -> rusqlite::Result<HashMap<u64, UnpricedHistory>> {
-        Ok(self
-            .setting_entries(KEY_UNPRICED_HISTORY)?
-            .into_iter()
-            .filter_map(|(id, entry)| {
-                let mark = serde_json::from_value(entry.clone()).ok().or_else(|| {
-                    let from = entry.get("from")?.as_i64()?;
-                    Some(UnpricedHistory::to_rebuild_from(from))
-                })?;
-                Some((id, mark))
-            })
-            .collect())
+    /// stretch began and that it is to be rebuilt, which writes a mark this version reads.
+    ///
+    /// A mark that cannot be read that far, or a setting that holds none at all, would leave stored
+    /// points understated with nothing to say so or to mend them. It stands in as a mark that is
+    /// due from the portfolio's first transaction: the mark of the portfolio it is for, or, with
+    /// the whole setting unreadable, every portfolio with stored points.
+    fn unpriced_history(
+        &self,
+        transactions: &[PortfolioTransaction],
+        historical_snapshots: &[PortfolioSnapshot],
+    ) -> rusqlite::Result<HashMap<u64, UnpricedHistory>> {
+        let mut first: HashMap<u64, i64> = HashMap::new();
+        for transaction in transactions {
+            first
+                .entry(transaction.portfolio_id)
+                .and_modify(|first| *first = (*first).min(transaction.timestamp))
+                .or_insert(transaction.timestamp);
+        }
+        let from_the_start =
+            |id: u64| Some((id, UnpricedHistory::to_rebuild_from(*first.get(&id)?)));
+        Ok(match self.setting_entries(KEY_UNPRICED_HISTORY)? {
+            SettingEntries::Missing => HashMap::new(),
+            SettingEntries::Unreadable => historical_snapshots
+                .iter()
+                .filter_map(|point| from_the_start(point.portfolio_id))
+                .collect(),
+            SettingEntries::Entries(entries) => entries
+                .into_iter()
+                .filter_map(|(id, entry)| {
+                    let readable = serde_json::from_value(entry.clone()).ok().or_else(|| {
+                        let from = entry.get("from")?.as_i64()?;
+                        Some(UnpricedHistory::to_rebuild_from(from))
+                    });
+                    match readable {
+                        Some(mark) => Some((id, mark)),
+                        None => from_the_start(id),
+                    }
+                })
+                .collect(),
+        })
     }
 
     /// Remembers which portfolio is selected, without rewriting the ledger.
@@ -245,11 +276,9 @@ impl Store {
         let mut stale: std::collections::HashMap<u64, i64> = self
             .setting_strict(KEY_INVALIDATED_AFTER)?
             .unwrap_or_default();
-        let mut unpriced = self.unpriced_history()?;
         let selected: Option<u64> = self.setting_strict(KEY_SELECTED)?;
         for portfolio in portfolios {
             stale.remove(portfolio);
-            unpriced.remove(portfolio);
             self.connection.execute(
                 "DELETE FROM portfolio_snapshot WHERE portfolio_id = ?1",
                 [portfolio.to_string()],
@@ -259,7 +288,13 @@ impl Store {
             }
         }
         self.set_marks(KEY_INVALIDATED_AFTER, &stale)?;
-        self.set_marks(KEY_UNPRICED_HISTORY, &unpriced)
+        // The marks are left as they are stored: deleting a portfolio needs none of them read, and
+        // an unreadable setting keeps saying so for the portfolios that remain.
+        if let SettingEntries::Entries(mut unpriced) = self.setting_entries(KEY_UNPRICED_HISTORY)? {
+            unpriced.retain(|id, _| !portfolios.contains(id));
+            self.set_marks(KEY_UNPRICED_HISTORY, &unpriced)?;
+        }
+        Ok(())
     }
 
     /// Stores a map of per-portfolio marks, or removes the key when there are none.

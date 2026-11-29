@@ -153,9 +153,18 @@ pub fn rebuild_start(
         .invalidated_after
         .get(&portfolio_id)
         .map(|invalidated| start_of_day(*invalidated, zone).min(today));
+    let own = || {
+        snapshot
+            .transactions
+            .iter()
+            .filter(move |transaction| transaction.portfolio_id == portfolio_id)
+    };
+    // Whatever day a mark names, nothing is rebuilt before the portfolio's first transaction or
+    // after today.
     let due = mark
         .filter(|mark| mark.is_due(now_ms))
-        .map(|mark| start_of_day(mark.from, zone).min(today));
+        .zip(own().map(|transaction| transaction.timestamp).min())
+        .map(|(mark, first)| start_of_day(mark.from.max(first).min(now_ms), zone));
     let latest = snapshot
         .historical_snapshots
         .iter()
@@ -169,10 +178,7 @@ pub fn rebuild_start(
             zone,
         ))
         .filter(|next| *next <= today),
-        None => snapshot
-            .transactions
-            .iter()
-            .filter(|transaction| transaction.portfolio_id == portfolio_id)
+        None => own()
             .map(|transaction| start_of_day(transaction.timestamp, zone))
             .min(),
     };
@@ -542,6 +548,26 @@ mod tests {
         ledger.historical_snapshots = vec![snapshot_point(day(15))];
         assert_eq!(rebuild_start_fresh(1, &ledger, now + 1, 0), Some(day(12)));
         assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), Some(day(16)));
+    }
+
+    #[test]
+    fn a_mark_never_rebuilds_from_before_the_first_transaction_or_after_today() {
+        let day = |n: i64| n * DAY_MS;
+        let mut ledger = PortfolioLedgerSnapshot::default();
+        ledger.transactions.push(buy(1, day(10) + 5_000, 1.0, 10.0));
+        ledger.historical_snapshots.push(snapshot_point(day(20)));
+        let now = day(20) + 7 * 3_600_000;
+        for (from, start) in [
+            (0, Some(day(10))),
+            (i64::MIN, Some(day(10))),
+            (day(15), Some(day(15))),
+            (i64::MAX, Some(day(20))),
+        ] {
+            ledger
+                .unpriced_history
+                .insert(1, UnpricedHistory::to_rebuild_from(from));
+            assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), start, "{from}");
+        }
     }
 
     /// A ledger of portfolio `id` with one purchase on day 10, nothing stored, and a mark of

@@ -4,7 +4,7 @@ use crate::model::portfolio::gaps::KeyState;
 use crate::model::portfolio::gaps::{HistoryGap, RETRY_FIRST_MS, unpriced_assets};
 use crate::model::portfolio::history::rebuild_start_fresh;
 use crate::model::portfolio::{PortfolioAsset, PortfolioSource, PortfolioTransactionType};
-use crate::service::keychain::api_keys::{AlpacaCredentials, AlpacaCredentialsStore};
+use crate::service::keychain::api_keys::AlpacaCredentials;
 use crate::service::keychain::key_standing::KeyStamp;
 use crate::store::Store;
 use std::cell::Cell;
@@ -860,8 +860,8 @@ fn a_reload_keeps_what_a_wait_counted_in_this_run() {
 #[test]
 fn the_apps_own_key_stores_wake_a_mark_when_a_key_is_saved_through_them() {
     use crate::model::portfolio::history::DAY_MS;
-    let _shared = crate::lock::lock(&crate::service::keychain::api_keys::SHARED_STORES);
-    let credentials = AlpacaCredentialsStore::shared();
+    let shared = crate::service::keychain::shared_stores::SharedStores::take();
+    let credentials = shared.alpaca();
     let saved = |key: &str| AlpacaCredentials {
         key_id: key.to_owned(),
         secret_key: "secret".to_owned(),

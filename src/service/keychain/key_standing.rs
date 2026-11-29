@@ -23,12 +23,20 @@ pub struct KeyStamp {
 }
 
 /// Which run of the app this is, so what is written down about a key can say which run's count of
-/// changes it holds: a count of one run is not one of another. The moment the app started.
+/// changes it holds: a count of one run is not one of another. A random number, chosen on first
+/// use and never zero: a clock can repeat itself or be set back, and then two runs would count
+/// as one.
 pub fn run() -> u64 {
     static RUN: LazyLock<u64> = LazyLock::new(|| {
-        u64::try_from(crate::clock::now_ms())
-            .unwrap_or_default()
-            .max(1)
+        let mut bytes = [0u8; 8];
+        if getrandom::fill(&mut bytes).is_err() {
+            // No OS randomness: the clock, rather than fail.
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_nanos() as u64);
+            bytes = nanos.to_le_bytes();
+        }
+        u64::from_le_bytes(bytes).max(1)
     });
     *RUN
 }

@@ -451,20 +451,91 @@ fn a_mark_with_a_reason_this_version_does_not_know_costs_only_its_portfolio() {
     );
 }
 
-#[test]
-fn marks_that_cannot_be_read_at_all_are_not_marks() {
-    let store = Store::open_in_memory().expect("open");
-    for value in [
-        "not json",
-        "[1, 2]",
-        r#"{"x":{"from":1},"5":"nothing","6":{"gaps":{}}}"#,
-    ] {
-        seed_marks(&store, value);
-        let loaded = store
-            .portfolio_ledger()
-            .expect("a derived setting never blocks the load");
-        assert!(loaded.unpriced_history.is_empty(), "{value}");
+fn point(portfolio_id: u64) -> PortfolioSnapshot {
+    PortfolioSnapshot {
+        portfolio_id,
+        timestamp: 5_000,
+        value: 1.0,
+        net_contributions: 1.0,
+        realized_pnl: 0.0,
+        unrealized_pnl: 0.0,
+        is_complete: true,
     }
+}
+
+/// Portfolios 5 and 6 hold a transaction from timestamp 1,000 and 2,000, and have stored points;
+/// 7 has a transaction and no points.
+fn store_with_history() -> Store {
+    let store = Store::open_in_memory().expect("open");
+    let mut early = transaction(1, 5);
+    early.timestamp = 1_000;
+    store
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+            portfolios: vec![portfolio(5), portfolio(6), portfolio(7)],
+            transactions: vec![
+                transaction(2, 5),
+                early,
+                transaction(3, 6),
+                transaction(4, 7),
+            ],
+            historical_snapshots: vec![point(5), point(6)],
+            ..Default::default()
+        })
+        .unwrap();
+    store
+}
+
+#[test]
+fn a_mark_that_cannot_be_read_at_all_is_rebuilt_from_its_portfolios_first_transaction() {
+    let store = store_with_history();
+    // 5's entry has no numeric "from", 7's is no object, 8 has no transactions and "x" is no
+    // portfolio; 6 has no entry.
+    seed_marks(
+        &store,
+        r#"{"x":{"from":1},"5":{"from":"later"},"7":"nothing","8":{"gaps":{}}}"#,
+    );
+    let marks = store
+        .portfolio_ledger()
+        .expect("never blocks the load")
+        .unpriced_history;
+    assert_eq!(
+        marks,
+        HashMap::from([
+            (5, UnpricedHistory::to_rebuild_from(1_000)),
+            (7, UnpricedHistory::to_rebuild_from(2_000)),
+        ]),
+        "the entry of a portfolio with transactions stands in, nothing else does"
+    );
+    assert!(marks[&5].is_due(0));
+}
+
+#[test]
+fn a_setting_that_cannot_be_read_at_all_marks_every_portfolio_with_stored_points() {
+    let store = store_with_history();
+    for value in ["not json", "[1, 2]", "7"] {
+        seed_marks(&store, value);
+        let marks = store
+            .portfolio_ledger()
+            .expect("never blocks the load")
+            .unpriced_history;
+        assert_eq!(
+            marks,
+            HashMap::from([
+                (5, UnpricedHistory::to_rebuild_from(1_000)),
+                (6, UnpricedHistory::to_rebuild_from(2_000)),
+            ]),
+            "{value}"
+        );
+    }
+    // Nothing stored is not unreadable: complete history has no mark.
+    store.remove_setting(KEY_UNPRICED_HISTORY).unwrap();
+    assert!(
+        store
+            .portfolio_ledger()
+            .unwrap()
+            .unpriced_history
+            .is_empty()
+    );
 }
 
 #[test]
@@ -486,6 +557,20 @@ fn a_portfolio_can_be_deleted_whose_mark_cannot_be_read() {
     assert_eq!(
         store.portfolio_ledger().unwrap().unpriced_history,
         HashMap::from([(4, unpriced(200))])
+    );
+}
+
+#[test]
+fn deleting_a_portfolio_leaves_an_unreadable_setting_saying_so() {
+    let store = store_with_history();
+    seed_marks(&store, "not json");
+    store
+        .forget_portfolio_history(&std::collections::BTreeSet::from([5]))
+        .unwrap();
+    assert_eq!(
+        store.portfolio_ledger().unwrap().unpriced_history,
+        HashMap::from([(6, UnpricedHistory::to_rebuild_from(2_000))]),
+        "the portfolio that remains with points is still marked"
     );
 }
 
