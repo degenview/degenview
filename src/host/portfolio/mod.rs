@@ -20,9 +20,12 @@ use crate::model::portfolio::{
     PortfolioSnapshot, PortfolioTransaction,
 };
 use crate::service::keychain::api_keys;
+use crate::service::keychain::key_standing::KeyStamp;
+use crate::service::notify::Notify;
 use crate::service::portfolio::history::{HistoryRebuilder, HistoryResult};
 use crate::service::portfolio::quotes::PortfolioFxRates;
 use crate::service::system::timezone::local_utc_offset_secs;
+use crate::service::work_queue::{self, Pending};
 use crate::store::{SharedStore, Store};
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
@@ -50,18 +53,35 @@ pub struct PortfolioHost {
     bases: Bases,
     /// Until when a wake-up for a saved key that could not be stored is not tried again.
     keys_paused_until: i64,
+    /// A worker finding out whether the keys marks wait for are saved, which a frame cannot.
+    sampling: Option<Pending<()>>,
 }
 
 /// How long a mark that could not be saved is left alone before the next try.
 const SAVE_RETRY_MS: i64 = 60_000;
 
-/// How the key `source` needs stands in the app: whether it is saved, and how many times it was
-/// saved or removed in this run.
-fn key_state(source: DataSource) -> Option<KeyState> {
-    let stamp = api_keys::key_stamp(source)?;
+/// How the host asks after the key a source needs.
+#[derive(Clone, Copy)]
+struct Keys {
+    /// What is known without asking anyone, so a frame may call it: lock-free, no Keychain.
+    known: fn(DataSource) -> Option<KeyStamp>,
+    /// Finds out, which can block on the Keychain: for a worker only.
+    sample: fn(DataSource) -> Option<KeyState>,
+}
+
+impl Keys {
+    /// The app's key stores.
+    const APP: Self = Self {
+        known: api_keys::key_stamp,
+        sample: |source| state_of(api_keys::sample_key(source)?),
+    };
+}
+
+/// The state of a key, once it is known whether it is saved.
+fn state_of(stamp: KeyStamp) -> Option<KeyState> {
     Some(KeyState {
-        configured: stamp.configured,
-        revision: Some(stamp.revision),
+        configured: stamp.configured?,
+        revision: stamp.revision,
     })
 }
 
@@ -89,6 +109,7 @@ impl PortfolioHost {
                 history: HistoryRebuilder::default(),
                 bases: Bases::default(),
                 keys_paused_until: 0,
+                sampling: None,
             },
             Err(error) => Self {
                 store,
@@ -98,6 +119,7 @@ impl PortfolioHost {
                 history: HistoryRebuilder::default(),
                 bases: Bases::default(),
                 keys_paused_until: 0,
+                sampling: None,
             },
         }
     }
@@ -145,22 +167,22 @@ impl PortfolioHost {
         now_ms: i64,
         fx: &Arc<dyn PortfolioFxRates>,
     ) {
-        self.drive_history_with(ctx, scope, now_ms, fx, key_state);
+        self.drive_history_with(ctx, scope, now_ms, fx, Keys::APP);
     }
 
-    /// [`Self::drive_history`] with `keys` saying how the key a source needs stands.
+    /// [`Self::drive_history`] with `keys` asking after the key a source needs.
     fn drive_history_with(
         &mut self,
         ctx: &egui::Context,
         scope: &HashSet<u64>,
         now_ms: i64,
         fx: &Arc<dyn PortfolioFxRates>,
-        keys: fn(DataSource) -> Option<KeyState>,
+        keys: Keys,
     ) {
         if self.load_error.is_some() {
             return;
         }
-        self.follow_keys(now_ms, keys);
+        self.follow_keys(ctx, now_ms, keys);
         for result in self.history.poll(now_ms) {
             self.accept_rebuilt(result, now_ms);
         }
@@ -200,7 +222,7 @@ impl PortfolioHost {
                 from,
                 now_ms,
                 local_utc_offset_secs,
-                keys,
+                keys.sample,
                 Arc::clone(fx),
             );
         }
@@ -432,15 +454,25 @@ impl PortfolioHost {
     }
 
     /// Makes due what waits for an API key once the key it waits for is saved, removed or
-    /// replaced (`state` says how the keys stand). The marks themselves remember what they wait
+    /// replaced (`keys` says how the keys stand). The marks themselves remember what they wait
     /// for, so the app starting, or a key of another provider, changes nothing; a mark that could
     /// not be saved is found again, after a pause.
-    fn follow_keys(&mut self, now_ms: i64, state: fn(DataSource) -> Option<KeyState>) {
-        if now_ms < self.keys_paused_until || !self.ledger.wakes_for_keys(now_ms, &state) {
+    ///
+    /// Runs every frame, so it reads only what the key stores keep in atomics. A key whose state
+    /// is not known yet (the first sight after launch) is looked up by a worker, and ignored until
+    /// that has answered.
+    fn follow_keys(&mut self, notify: impl Into<Notify>, now_ms: i64, keys: Keys) {
+        let waited = self.ledger.keys_waited_for();
+        if waited.is_empty() {
+            return;
+        }
+        self.sample_unknown_keys(notify.into(), &waited, keys);
+        let known = |source| (keys.known)(source).and_then(state_of);
+        if now_ms < self.keys_paused_until || !self.ledger.wakes_for_keys(now_ms, &known) {
             return;
         }
         let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
-        candidate.retry_for_keys(now_ms, &state);
+        candidate.retry_for_keys(now_ms, &known);
         let saved = self.save_setting(|store| {
             store.set_unpriced_history(&candidate.snapshot().unpriced_history)
         });
@@ -451,6 +483,30 @@ impl PortfolioHost {
                 self.report(Err(error));
             }
         }
+    }
+
+    /// Has a worker find out whether the keys of `sources` are saved, for those a frame does not
+    /// know yet, one lookup at a time.
+    fn sample_unknown_keys(&mut self, notify: Notify, sources: &HashSet<DataSource>, keys: Keys) {
+        if let Some(sampling) = &mut self.sampling {
+            if sampling.poll_or(|| ()).is_none() {
+                return;
+            }
+            self.sampling = None;
+        }
+        let unknown: Vec<DataSource> = sources
+            .iter()
+            .copied()
+            .filter(|source| (keys.known)(*source).is_some_and(|stamp| stamp.configured.is_none()))
+            .collect();
+        if unknown.is_empty() {
+            return;
+        }
+        self.sampling = Some(work_queue::start(Some(notify), move || {
+            for source in unknown {
+                (keys.sample)(source);
+            }
+        }));
     }
 
     /// Publishes `ledger` in place of the one in memory, which the fingerprints were read from.

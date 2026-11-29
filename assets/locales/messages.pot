@@ -21607,11 +21607,9 @@ msgstr ""
 
 #: src/ui/portfolio/history_notice.rs
 msgid ""
-"{venue} has no daily prices for {assets}, so the days you held it are valued "
-"without it."
+"{venue} has no daily prices for {assets}, so this history cannot value it."
 msgid_plural ""
-"{venue} has no daily prices for {assets}, so the days you held them are valued"
-" without them."
+"{venue} has no daily prices for {assets}, so this history cannot value them."
 msgstr[0] ""
 msgstr[1] ""
 

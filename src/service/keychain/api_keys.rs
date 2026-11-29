@@ -10,10 +10,10 @@
 use crate::lock::lock;
 use crate::model::DataSource;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
+use crate::service::keychain::key_standing::{KeyStamp, KeyStanding};
 use crate::service::keychain::webhook_secrets::{Scope, is_disabled, platform};
 use crate::service::webhook::delivery::SecretStoreError;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 const ALPACA_SERVICE: &str = "es.nico.degenview.alpaca";
@@ -228,7 +228,7 @@ impl OandaCredentialsStore {
 }
 
 /// Two fields saved together as one Keychain item.
-pub trait CredentialPair: Clone + Default {
+pub trait CredentialPair: Clone + Default + PartialEq {
     /// The item as stored, JSON in the Keychain: its shape belongs to the keychain, not to the
     /// type the rest of the app holds.
     type Record: Serialize + serde::de::DeserializeOwned;
@@ -256,8 +256,8 @@ pub struct CredentialsStore<C> {
     account: &'static str,
     legacy: Option<Scope>,
     cache: Mutex<CredentialsCache<C>>,
-    /// Counts the saves and removals, so a part of the app that waits for a key can tell it came.
-    revision: AtomicU64,
+    /// Whether a key is saved and how often it changed, for a frame to read without the lock.
+    standing: KeyStanding,
 }
 
 impl<C: CredentialPair> CredentialsStore<C> {
@@ -273,13 +273,15 @@ impl<C: CredentialPair> CredentialsStore<C> {
             account,
             legacy,
             cache: Mutex::default(),
-            revision: AtomicU64::new(0),
+            standing: KeyStanding::default(),
         }
     }
 
-    /// How many times the credentials were saved or removed in this run.
-    pub fn revision(&self) -> u64 {
-        self.revision.load(Ordering::Relaxed)
+    /// Whether credentials are saved, if known, and how many times they changed in this run.
+    /// Takes no lock and calls no backend, so a frame may ask; [`Self::is_configured`] is what
+    /// finds out.
+    pub fn stamp(&self) -> KeyStamp {
+        self.standing.stamp()
     }
 
     /// Reads the saved credentials once. The first read may prompt for Keychain access.
@@ -298,6 +300,7 @@ impl<C: CredentialPair> CredentialsStore<C> {
             })
             .unwrap_or_else(|| self.read_legacy())
             .unwrap_or_default();
+        self.standing.observed(credentials.is_configured());
         cache.credentials = Some(credentials.clone());
         credentials
     }
@@ -315,18 +318,30 @@ impl<C: CredentialPair> CredentialsStore<C> {
         if let Some(credentials) = &cache.credentials {
             return credentials.is_configured();
         }
-        *cache.exists.get_or_insert_with(|| {
-            self.backend.exists(self.scope, self.account)
-                || self
-                    .legacy
-                    .is_some_and(|scope| self.backend.exists(scope, self.account))
-        })
+        if let Some(exists) = cache.exists {
+            return exists;
+        }
+        let exists = self.backend.exists(self.scope, self.account)
+            || self
+                .legacy
+                .is_some_and(|scope| self.backend.exists(scope, self.account));
+        cache.exists = Some(exists);
+        self.standing.observed(exists);
+        exists
     }
 
-    /// Saves trimmed credentials. Incomplete credentials remove the saved item.
+    /// Saves trimmed credentials. Incomplete credentials remove the saved item. Saving what is
+    /// saved already is not a change to the key.
     pub fn save(&self, credentials: &C) -> Result<(), SecretStoreError> {
         let normalized = credentials.trimmed();
         let mut cache = lock(&self.cache);
+        let saved = normalized.is_configured().then_some(&normalized);
+        let before = match (&cache.credentials, cache.exists) {
+            (Some(known), _) => Some(known.is_configured().then_some(known)),
+            (None, Some(false)) => Some(None),
+            (None, Some(true) | None) => None,
+        };
+        let changed = before != Some(saved);
         if normalized.is_configured() {
             let text = serde_json::to_string(&normalized.record())
                 .map_err(|error| SecretStoreError(error.to_string()))?;
@@ -338,9 +353,9 @@ impl<C: CredentialPair> CredentialsStore<C> {
                 .map_or(Ok(()), |scope| self.backend.delete(scope, self.account));
             current.and(legacy)?;
         }
+        self.standing.written(normalized.is_configured(), changed);
         cache.credentials = Some(normalized);
         cache.exists = None;
-        self.revision.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
 }
@@ -362,8 +377,8 @@ struct CmcCache {
 pub struct CoinMarketCapKeyStore {
     backend: Box<dyn KeyBackend>,
     cache: Mutex<CmcCache>,
-    /// Counts the saves and removals, like [`CredentialsStore::revision`].
-    revision: AtomicU64,
+    /// Whether a key is saved and how often it changed, like [`CredentialsStore::stamp`].
+    standing: KeyStanding,
 }
 
 impl CoinMarketCapKeyStore {
@@ -371,13 +386,14 @@ impl CoinMarketCapKeyStore {
         Self {
             backend,
             cache: Mutex::new(CmcCache::default()),
-            revision: AtomicU64::new(0),
+            standing: KeyStanding::default(),
         }
     }
 
-    /// How many times the key was saved or removed in this run.
-    pub fn revision(&self) -> u64 {
-        self.revision.load(Ordering::Relaxed)
+    /// Whether the key is saved, if known, and how many times it changed in this run. Takes no
+    /// lock and calls no backend, so a frame may ask; [`Self::is_configured`] is what finds out.
+    pub fn stamp(&self) -> KeyStamp {
+        self.standing.stamp()
     }
 
     pub fn shared() -> &'static Self {
@@ -394,6 +410,7 @@ impl CoinMarketCapKeyStore {
                 .backend
                 .read(CMC, CMC_ACCOUNT)
                 .filter(|key| !key.is_empty());
+            self.standing.observed(cache.key.is_some());
         }
         cache.key.clone()
     }
@@ -409,37 +426,40 @@ impl CoinMarketCapKeyStore {
         }
         let found = self.backend.exists(CMC, CMC_ACCOUNT);
         cache.exists = Some(found);
+        self.standing.observed(found);
         found
     }
 
     /// Saves the trimmed key; an empty one removes it.
     pub fn save(&self, key: &str) -> Result<(), SecretStoreError> {
         let value = key.trim();
-        if value.is_empty() {
-            return self.remove();
-        }
-        self.backend.write(CMC, CMC_ACCOUNT, value)?;
-        let mut cache = lock(&self.cache);
-        *cache = CmcCache {
-            loaded: true,
-            key: Some(value.to_owned()),
-            exists: None,
-        };
-        drop(cache);
-        self.revision.fetch_add(1, Ordering::Relaxed);
-        Ok(())
+        self.replace((!value.is_empty()).then_some(value))
     }
 
     pub fn remove(&self) -> Result<(), SecretStoreError> {
-        self.backend.delete(CMC, CMC_ACCOUNT)?;
+        self.replace(None)
+    }
+
+    /// Makes `key` the saved one (none removes it). Saving what is saved already is not a change
+    /// to the key.
+    fn replace(&self, key: Option<&str>) -> Result<(), SecretStoreError> {
         let mut cache = lock(&self.cache);
+        let before = match (cache.loaded, cache.exists) {
+            (true, _) => Some(cache.key.as_deref()),
+            (false, Some(false)) => Some(None),
+            (false, Some(true) | None) => None,
+        };
+        let changed = before != Some(key);
+        match key {
+            Some(key) => self.backend.write(CMC, CMC_ACCOUNT, key)?,
+            None => self.backend.delete(CMC, CMC_ACCOUNT)?,
+        }
         *cache = CmcCache {
             loaded: true,
-            key: None,
+            key: key.map(str::to_owned),
             exists: None,
         };
-        drop(cache);
-        self.revision.fetch_add(1, Ordering::Relaxed);
+        self.standing.written(key.is_some(), changed);
         Ok(())
     }
 }
@@ -461,42 +481,58 @@ fn non_empty(value: Option<String>) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
-/// How the key a source needs stands: whether it is saved, and how many times it was saved or
-/// removed in this run, so what waits for a key (a history that could not be priced) can tell a key
-/// that came, went or was replaced from the app starting.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct KeyStamp {
-    pub configured: bool,
-    pub revision: u64,
+/// A store of the key a source needs, as the portfolio's history asks after it.
+trait KeyHolder {
+    /// What is known without asking anyone: see [`CredentialsStore::stamp`].
+    fn stamp(&self) -> KeyStamp;
+    /// Finds out whether a key is saved (the item's attributes, never the secret, so no prompt)
+    /// and says how it stands. May block on the Keychain.
+    fn sample(&self) -> KeyStamp;
 }
 
-/// The state of the key `source` needs, or `None` for a source that needs none. Reads attributes
-/// only, never the secret, so it never prompts.
-pub fn key_stamp(source: DataSource) -> Option<KeyStamp> {
+impl<C: CredentialPair> KeyHolder for CredentialsStore<C> {
+    fn stamp(&self) -> KeyStamp {
+        CredentialsStore::stamp(self)
+    }
+
+    fn sample(&self) -> KeyStamp {
+        self.is_configured();
+        CredentialsStore::stamp(self)
+    }
+}
+
+impl KeyHolder for CoinMarketCapKeyStore {
+    fn stamp(&self) -> KeyStamp {
+        CoinMarketCapKeyStore::stamp(self)
+    }
+
+    fn sample(&self) -> KeyStamp {
+        self.is_configured();
+        CoinMarketCapKeyStore::stamp(self)
+    }
+}
+
+/// The store of the key `source` needs, or `None` for a source that needs none.
+fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
     match source {
-        DataSource::Alpaca => {
-            let store = AlpacaCredentialsStore::shared();
-            Some(KeyStamp {
-                configured: store.is_configured(),
-                revision: store.revision(),
-            })
-        }
-        DataSource::Oanda => {
-            let store = OandaCredentialsStore::shared();
-            Some(KeyStamp {
-                configured: store.is_configured(),
-                revision: store.revision(),
-            })
-        }
-        DataSource::CoinMarketCap => {
-            let store = CoinMarketCapKeyStore::shared();
-            Some(KeyStamp {
-                configured: store.is_configured(),
-                revision: store.revision(),
-            })
-        }
+        DataSource::Alpaca => Some(AlpacaCredentialsStore::shared()),
+        DataSource::Oanda => Some(OandaCredentialsStore::shared()),
+        DataSource::CoinMarketCap => Some(CoinMarketCapKeyStore::shared()),
         _ => None,
     }
+}
+
+/// How the key `source` needs stands as far as the app knows, or `None` for a source that needs
+/// none. Reads atomics only: no lock, no Keychain, so a frame may call it. `configured` is unknown
+/// until a worker has [`sample_key`]d it or the key was used or saved.
+pub fn key_stamp(source: DataSource) -> Option<KeyStamp> {
+    Some(holder(source)?.stamp())
+}
+
+/// Like [`key_stamp`], but finds out whether the key is saved first. Reads the item's attributes,
+/// never the secret, so it never prompts; it can block on the Keychain, so never from a frame.
+pub fn sample_key(source: DataSource) -> Option<KeyStamp> {
+    Some(holder(source)?.sample())
 }
 
 /// Whether Alpaca credentials are saved, for anything that only needs to know (a chart picker,
@@ -896,45 +932,79 @@ mod tests {
     }
 
     #[test]
-    fn a_credentials_store_counts_every_save_and_removal() {
+    fn a_credentials_store_counts_the_saves_that_change_the_key() {
         let (alpaca, _, _) = alpaca();
-        assert_eq!(alpaca.revision(), 0);
+        let revision = |store: &AlpacaCredentialsStore| store.stamp().revision;
+        assert_eq!(revision(&alpaca), 0);
         alpaca.save(&credentials("PK", "S")).unwrap();
-        assert_eq!(alpaca.revision(), 1, "saved");
+        assert_eq!(revision(&alpaca), 1, "saved");
+        // Settings autosaves what the form holds, whether or not it was edited.
+        alpaca.save(&credentials("PK", "S")).unwrap();
+        alpaca.save(&credentials(" PK ", "S\n")).unwrap();
+        assert_eq!(revision(&alpaca), 1, "the same key, however it is typed");
         alpaca.save(&credentials("PK2", "S2")).unwrap();
-        assert_eq!(alpaca.revision(), 2, "replaced");
+        assert_eq!(revision(&alpaca), 2, "replaced");
         alpaca.save(&credentials("PK", "")).unwrap();
         assert_eq!(
-            alpaca.revision(),
+            revision(&alpaca),
             3,
             "incomplete credentials remove the item"
         );
         alpaca.save(&AlpacaCredentials::default()).unwrap();
-        assert_eq!(alpaca.revision(), 4, "nothing to remove is still a save");
+        assert_eq!(revision(&alpaca), 3, "nothing to remove changes nothing");
         // Looking at it changes nothing.
         let _ = (alpaca.is_configured(), alpaca.credentials());
-        assert_eq!(alpaca.revision(), 4);
+        assert_eq!(revision(&alpaca), 3);
 
         let (oanda, _) = oanda();
         oanda.save(&oanda_credentials("001-001", "tok")).unwrap();
         oanda.save(&oanda_credentials("", "")).unwrap();
-        assert_eq!(oanda.revision(), 2);
+        assert_eq!(oanda.stamp().revision, 2);
+        let practice = OandaCredentials {
+            environment: OandaEnvironment::Practice,
+            ..oanda_credentials("001-001", "tok")
+        };
+        oanda.save(&oanda_credentials("001-001", "tok")).unwrap();
+        oanda.save(&practice).unwrap();
+        assert_eq!(oanda.stamp().revision, 4, "the environment is part of it");
     }
 
     #[test]
-    fn the_coinmarketcap_store_counts_every_save_and_removal() {
+    fn a_save_that_cannot_be_compared_with_what_was_saved_counts() {
+        let (alpaca, memory, _) = alpaca();
+        memory
+            .write(
+                ALPACA_SHARED,
+                ALPACA_ACCOUNT,
+                r#"{"keyID":"PK","secretKey":"S"}"#,
+            )
+            .unwrap();
+        // Nothing was read, so nothing says this is the key that is saved: it may be another.
+        alpaca.save(&credentials("PK", "S")).unwrap();
+        assert_eq!(alpaca.stamp().revision, 1);
+        // Found absent, and removed: nothing changed.
+        let (empty, _, _) = self::alpaca();
+        assert!(!empty.is_configured());
+        empty.save(&AlpacaCredentials::default()).unwrap();
+        assert_eq!(empty.stamp().revision, 0);
+    }
+
+    #[test]
+    fn the_coinmarketcap_store_counts_the_saves_that_change_the_key() {
         let store = CoinMarketCapKeyStore::with_backend(Box::new(MemoryBackend::default()));
-        assert_eq!(store.revision(), 0);
+        assert_eq!(store.stamp().revision, 0);
         store.save("abc").unwrap();
-        assert_eq!(store.revision(), 1, "saved");
+        assert_eq!(store.stamp().revision, 1, "saved");
+        store.save(" abc\n").unwrap();
+        assert_eq!(store.stamp().revision, 1, "the same key");
         store.save("def").unwrap();
-        assert_eq!(store.revision(), 2, "replaced");
+        assert_eq!(store.stamp().revision, 2, "replaced");
         store.save("   ").unwrap();
-        assert_eq!(store.revision(), 3, "an empty key removes it");
+        assert_eq!(store.stamp().revision, 3, "an empty key removes it");
         store.remove().unwrap();
-        assert_eq!(store.revision(), 4, "removed");
+        assert_eq!(store.stamp().revision, 3, "nothing to remove");
         let _ = (store.is_configured(), store.api_key());
-        assert_eq!(store.revision(), 4, "looking changes nothing");
+        assert_eq!(store.stamp().revision, 3, "looking changes nothing");
     }
 
     #[test]
@@ -957,10 +1027,132 @@ mod tests {
         let store = CoinMarketCapKeyStore::with_backend(Box::new(Refusing));
         assert!(store.save("abc").is_err());
         assert!(store.remove().is_err());
-        assert_eq!(store.revision(), 0);
+        assert_eq!(store.stamp().revision, 0);
         let alpaca = AlpacaCredentialsStore::with_backend(Box::new(Refusing));
         assert!(alpaca.save(&credentials("PK", "S")).is_err());
-        assert_eq!(alpaca.revision(), 0);
+        assert_eq!(alpaca.stamp().revision, 0);
+    }
+
+    /// Counts every call, whatever it is.
+    struct Counting(Arc<AtomicU64>);
+
+    impl KeyBackend for Counting {
+        fn read(&self, _: Scope, _: &str) -> Option<String> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            None
+        }
+        fn exists(&self, _: Scope, _: &str) -> bool {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+        fn write(&self, _: Scope, _: &str, _: &str) -> Result<(), SecretStoreError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+        fn delete(&self, _: Scope, _: &str) -> Result<(), SecretStoreError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    /// What `stamp` answers while the store's lock is held, as a save or a prompting read holds it,
+    /// from a thread of its own: it must answer, and without a call to the backend.
+    fn stamp_while_locked<S: Sync>(
+        store: &S,
+        cache: &Mutex<impl Send>,
+        stamp: impl Fn(&S) -> KeyStamp + Sync,
+    ) -> Option<KeyStamp> {
+        std::thread::scope(|scope| {
+            let held = lock(cache);
+            let (sender, receiver) = std::sync::mpsc::channel();
+            let stamp = &stamp;
+            scope.spawn(move || {
+                let _ = sender.send(stamp(store));
+            });
+            let answer = receiver
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .ok();
+            drop(held);
+            answer
+        })
+    }
+
+    #[test]
+    fn a_frame_reads_a_key_stamp_without_the_lock_or_the_keychain() {
+        let calls = Arc::new(AtomicU64::new(0));
+        let unknown = KeyStamp {
+            configured: None,
+            revision: 0,
+        };
+        let alpaca = AlpacaCredentialsStore::with_backend(Box::new(Counting(calls.clone())));
+        assert_eq!(
+            stamp_while_locked(&alpaca, &alpaca.cache, |store| store.stamp()),
+            Some(unknown),
+            "the credentials store waits for no one"
+        );
+        let cmc = CoinMarketCapKeyStore::with_backend(Box::new(Counting(calls.clone())));
+        assert_eq!(
+            stamp_while_locked(&cmc, &cmc.cache, |store| store.stamp()),
+            Some(unknown),
+            "nor does the CoinMarketCap one"
+        );
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            0,
+            "and neither asks the backend"
+        );
+        // Not even once the store has found out: the stamp is the same read.
+        alpaca.is_configured();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            stamp_while_locked(&alpaca, &alpaca.cache, |store| store.stamp()),
+            Some(KeyStamp {
+                configured: Some(true),
+                revision: 0
+            })
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_key_is_unknown_until_a_worker_looks_and_saving_it_makes_it_known() {
+        let (store, memory, _) = alpaca();
+        memory
+            .write(
+                ALPACA_SHARED,
+                ALPACA_ACCOUNT,
+                r#"{"keyID":"PK","secretKey":"S"}"#,
+            )
+            .unwrap();
+        assert_eq!(store.stamp().configured, None);
+        assert_eq!(
+            KeyHolder::sample(&store),
+            KeyStamp {
+                configured: Some(true),
+                revision: 0
+            },
+            "found saved, which is no change"
+        );
+        let (fresh, _, _) = self::alpaca();
+        fresh.save(&credentials("PK", "S")).unwrap();
+        assert_eq!(fresh.stamp().configured, Some(true), "no look needed");
+        let cmc = CoinMarketCapKeyStore::with_backend(Box::new(MemoryBackend::default()));
+        assert_eq!(cmc.stamp().configured, None);
+        assert_eq!(KeyHolder::sample(&cmc).configured, Some(false));
+        assert_eq!(cmc.stamp().configured, Some(false));
+    }
+
+    #[test]
+    fn a_credentials_item_that_cannot_be_read_is_not_configured() {
+        let (store, memory, _) = alpaca();
+        memory
+            .write(ALPACA_SHARED, ALPACA_ACCOUNT, "not json")
+            .unwrap();
+        assert_eq!(KeyHolder::sample(&store).configured, Some(true));
+        // Reading it finds out it is not a login, and the stamp says so too.
+        let _ = store.credentials();
+        assert_eq!(store.stamp().configured, Some(false));
+        assert_eq!(store.stamp().revision, 0);
     }
 
     #[test]
@@ -971,6 +1163,10 @@ mod tests {
             DataSource::CoinMarketCap,
         ] {
             assert!(key_stamp(source).is_some(), "{source:?}");
+            assert!(
+                sample_key(source).is_some_and(|stamp| stamp.configured.is_some()),
+                "{source:?}: sampling says whether it is saved"
+            );
         }
         for source in DataSource::ALL {
             let needs = matches!(

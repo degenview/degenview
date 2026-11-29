@@ -128,8 +128,8 @@ fn sentence(members: &[&UnpricedAsset]) -> String {
         ),
         HistoryGap::NotListed => tr_n!(
             count,
-            "{venue} has no daily prices for {assets}, so the days you held it are valued without it.",
-            "{venue} has no daily prices for {assets}, so the days you held them are valued without them.",
+            "{venue} has no daily prices for {assets}, so this history cannot value it.",
+            "{venue} has no daily prices for {assets}, so this history cannot value them.",
             venue = venue,
             assets = assets
         ),
@@ -288,7 +288,7 @@ mod tests {
         let text = lines(&[sold.clone()]).remove(0);
         assert_eq!(
             text,
-            "Binance has no daily prices for OLD, so the days you held it are valued without it."
+            "Binance has no daily prices for OLD, so this history cannot value it."
         );
         assert!(!text.contains("Holdings"), "{text}");
         // Held and not held are different advice, so two sentences.

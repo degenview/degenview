@@ -21014,10 +21014,10 @@ msgid_plural "Prices for {assets} could only be loaded from {date} on, so this h
 msgstr[0] "Los precios de {assets} solo se han podido cargar desde el {date}, así que este historial no incluye los días anteriores en los que lo tenías. DegenView vuelve a intentarlo más tarde."
 msgstr[1] "Los precios de {assets} solo se han podido cargar desde el {date}, así que este historial no incluye los días anteriores en los que los tenías. DegenView vuelve a intentarlo más tarde."
 
-msgid "{venue} has no daily prices for {assets}, so the days you held it are valued without it."
-msgid_plural "{venue} has no daily prices for {assets}, so the days you held them are valued without them."
-msgstr[0] "{venue} no tiene precios diarios de {assets}, así que los días en los que lo tenías se valoran sin él."
-msgstr[1] "{venue} no tiene precios diarios de {assets}, así que los días en los que los tenías se valoran sin ellos."
+msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
+msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
+msgstr[0] "{venue} no tiene precios diarios de {assets}, así que este historial no puede valorarlo."
+msgstr[1] "{venue} no tiene precios diarios de {assets}, así que este historial no puede valorarlos."
 
 msgid "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held it before then."
 msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves out the days you held them before then."

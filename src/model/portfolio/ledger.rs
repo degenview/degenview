@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use crate::clock::now_ms;
 use crate::model::DataSource;
 use crate::model::portfolio::accounting::{holdings, validate};
-use crate::model::portfolio::gaps::{KeyState, UnpricedHistory, held_keys};
+use crate::model::portfolio::gaps::{KeyState, UnpricedHistory, held_assets};
 use crate::model::portfolio::history::{RebuiltHistory, transactions_fingerprint};
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioHoldingsSort,
@@ -352,7 +352,7 @@ impl PortfolioLedger {
         let unpriced = UnpricedHistory::settle(
             self.snapshot.unpriced_history.get(&portfolio_id),
             &rebuilt,
-            &held_keys(&self.snapshot, portfolio_id),
+            &held_assets(&self.snapshot, portfolio_id),
             transactions_fingerprint(
                 self.snapshot
                     .transactions
@@ -398,6 +398,15 @@ impl PortfolioLedger {
             .unpriced_history
             .values()
             .any(|mark| mark.wakes_for_keys(now_ms, state))
+    }
+
+    /// The sources whose keys some stretch waits for.
+    pub fn keys_waited_for(&self) -> HashSet<DataSource> {
+        self.snapshot
+            .unpriced_history
+            .values()
+            .flat_map(UnpricedHistory::keys_waited_for)
+            .collect()
     }
 
     /// Makes every stretch that waits for a key that is not as it was due at `now_ms`. Whether any
@@ -852,7 +861,7 @@ mod tests {
         let (mut ledger, a, b) = ledger_with_two_portfolios();
         let before = KeyState {
             configured: false,
-            revision: Some(0),
+            revision: 0,
         };
         ledger.snapshot.unpriced_history.insert(
             a,
@@ -867,9 +876,13 @@ mod tests {
         let saved = |_: DataSource| {
             Some(KeyState {
                 configured: true,
-                revision: Some(1),
+                revision: 1,
             })
         };
+        assert_eq!(
+            ledger.keys_waited_for(),
+            HashSet::from([DataSource::Alpaca])
+        );
         assert!(!ledger.wakes_for_keys(50, &unchanged));
         assert!(!ledger.retry_for_keys(50, &unchanged));
         assert!(ledger.wakes_for_keys(50, &saved));

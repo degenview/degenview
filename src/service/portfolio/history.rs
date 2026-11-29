@@ -190,10 +190,10 @@ type Candles<'a> = &'a (dyn Fn(&PortfolioAsset, i64, i64) -> Result<Daily, Histo
 /// `from` (a function, so a test can serve its own). Candles quoted in another currency than
 /// the portfolio's are converted at each day's rate, as the live valuation converts.
 ///
-/// Asking again for the stretch `previous` describes does not ask the venue again about an asset
-/// it was just found not to list (see [`UnpricedHistory::standing_unlisted`]): its days are valued
-/// without it, as before. `keys` says how the key a source needs stands, read before any candle is
-/// asked for so a key saved meanwhile is still found to be new.
+/// Asking again for the stretch `previous` describes, the day it was built, does not ask the venue
+/// again about an asset it was found not to list (see [`UnpricedHistory::standing_unlisted`]): its
+/// days are valued without it, as before. A new day asks. `keys` says how the key a source needs
+/// stands, read before any candle is asked for so a key saved meanwhile is still found to be new.
 #[allow(clippy::too_many_arguments)]
 fn rebuild(
     portfolio_id: u64,
@@ -235,7 +235,7 @@ fn rebuild(
         })
         .collect();
     let standing = previous
-        .map(|mark| mark.standing_unlisted(from, basis))
+        .map(|mark| mark.standing_unlisted(from, basis, now_ms, zone))
         .unwrap_or_default();
     let key_states: HashMap<DataSource, KeyState> = assets
         .iter()
@@ -757,15 +757,29 @@ mod tests {
                 "{now}"
             );
         }
-        // The next day asks for the stretch again, as it may be priced on a new day, but the venue
-        // is not asked about what it just said it does not list.
+        // The next day asks for the stretch again, as it may be priced on a new day, and asks the
+        // venue about what it said the day before it does not list: a market that is listed again
+        // is noticed. Once, since the day's answer is recorded.
+        let next_day = 11 * DAY_MS;
         assert_eq!(
-            rebuild_start_fresh(1, ledger.snapshot(), 11 * DAY_MS, 0),
+            rebuild_start_fresh(1, ledger.snapshot(), next_day, 0),
             Some(2 * DAY_MS)
         );
-        let (asked, again) = asked_again(&mark, &txs, 2 * DAY_MS);
+        let unlisted = |_: &PortfolioAsset| Err(NotListed);
+        let (asked, again) = asked_again_to_hear(&mark, &txs, 2 * DAY_MS, next_day, unlisted);
+        assert_eq!(asked, ["old"]);
+        assert_eq!(again.history.as_ref().unwrap().gaps, mark.gaps);
+        let mark = stored(&mut ledger, again, next_day).unwrap();
+        assert_eq!(
+            rebuild_start_fresh(1, ledger.snapshot(), next_day + 60_000, 0),
+            None
+        );
+        // A retry the same day for another reason, as a clock's, does not ask again.
+        let (asked, _) = asked_again(&mark, &txs, 2 * DAY_MS, next_day + 60_000);
         assert!(asked.is_empty(), "{asked:?}");
-        assert_eq!(again.history.unwrap().gaps, mark.gaps);
+        // The venue lists it again: the new day finds it, and the mark goes.
+        let (_, relisted) = asked_again(&mark, &txs, 2 * DAY_MS, 12 * DAY_MS);
+        assert!(relisted.history.unwrap().gaps.is_empty());
     }
 
     #[test]
@@ -1193,12 +1207,24 @@ mod tests {
         }
     }
 
-    /// Asks again for the stretch `previous` describes, for `transactions`, through day 10, and
-    /// names the assets whose candles were asked for.
+    /// Asks again for the stretch `previous` describes, for `transactions`, at `now`, and names the
+    /// assets whose candles were asked for.
     fn asked_again(
         previous: &UnpricedHistory,
         transactions: &[PortfolioTransaction],
         from: i64,
+        now: i64,
+    ) -> (Vec<String>, HistoryResult) {
+        asked_again_to_hear(previous, transactions, from, now, |_| whole(0, 10))
+    }
+
+    /// [`asked_again`], with the venue answering `answer` for each asset asked about.
+    fn asked_again_to_hear(
+        previous: &UnpricedHistory,
+        transactions: &[PortfolioTransaction],
+        from: i64,
+        now: i64,
+        answer: impl Fn(&PortfolioAsset) -> Result<Daily, HistoryGap> + Sync,
     ) -> (Vec<String>, HistoryResult) {
         let asked = Mutex::new(Vec::new());
         let result = rebuild(
@@ -1207,13 +1233,13 @@ mod tests {
             transactions,
             Some(previous),
             from,
-            10 * DAY_MS,
+            now,
             |_| 0,
             no_keys,
             &Fx { no_rate_on: None },
             &|asset, _, _| {
                 lock(&asked).push(asset.key.clone());
-                whole(0, 10)
+                answer(asset)
             },
         );
         let mut asked = asked.into_inner().unwrap_or_default();
@@ -1241,9 +1267,9 @@ mod tests {
         });
         let mark = stored(&mut ledger, first, 10 * DAY_MS).unwrap();
 
-        // The retry is for ETH, which may be mended; BTC is priced again; OLD's verdict stands,
-        // and its days are valued without it as before.
-        let (asked, retry) = asked_again(&mark, &txs, mark.from);
+        // The clock's retry the same day is for ETH, which may be mended; BTC is priced again;
+        // OLD's verdict of the day stands, and its days are valued without it as before.
+        let (asked, retry) = asked_again(&mark, &txs, mark.from, 10 * DAY_MS);
         assert_eq!(asked, ["btc", "eth"]);
         let rebuilt = retry.history.unwrap();
         assert_eq!(
@@ -1260,24 +1286,39 @@ mod tests {
         );
 
         // A later stretch asks about everything: that is how a market that is listed again is
-        // noticed. So does a retry for other transactions.
-        assert_eq!(asked_again(&mark, &txs, mark.from + DAY_MS).0.len(), 3);
+        // noticed. So does a retry on another day, or for other transactions.
+        assert_eq!(asked_again(&mark, &txs, mark.from, 11 * DAY_MS).0.len(), 3);
+        assert_eq!(
+            asked_again(&mark, &txs, mark.from + DAY_MS, 10 * DAY_MS)
+                .0
+                .len(),
+            3
+        );
         let mut edited = txs.to_vec();
         edited[2].quantity = 2.0;
-        assert_eq!(asked_again(&mark, &edited, mark.from).0.len(), 3);
+        assert_eq!(
+            asked_again(&mark, &edited, mark.from, 10 * DAY_MS).0.len(),
+            3
+        );
         // And one whose doubt is raised, so it is asked for the once.
         let mut doubted = mark.clone();
         doubted.doubts.insert("old".to_owned(), Doubt::Pending);
-        assert_eq!(asked_again(&doubted, &txs, mark.from).0.len(), 3);
+        assert_eq!(
+            asked_again(&doubted, &txs, mark.from, 10 * DAY_MS).0.len(),
+            3
+        );
         doubted.doubts.insert("old".to_owned(), Doubt::Spent);
-        assert_eq!(asked_again(&doubted, &txs, mark.from).0, ["btc", "eth"]);
+        assert_eq!(
+            asked_again(&doubted, &txs, mark.from, 10 * DAY_MS).0,
+            ["btc", "eth"]
+        );
     }
 
     /// Alpaca's key is not saved, and was never saved or removed.
     fn alpaca_unset(source: DataSource) -> Option<KeyState> {
         (source == DataSource::Alpaca).then_some(KeyState {
             configured: false,
-            revision: Some(0),
+            revision: 0,
         })
     }
 
@@ -1315,7 +1356,7 @@ mod tests {
                 DataSource::Alpaca,
                 KeyState {
                     configured: false,
-                    revision: Some(0)
+                    revision: 0
                 }
             )])
         );

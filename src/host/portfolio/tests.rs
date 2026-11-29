@@ -4,9 +4,11 @@ use crate::model::portfolio::gaps::KeyState;
 use crate::model::portfolio::gaps::{HistoryGap, RETRY_FIRST_MS, unpriced_assets};
 use crate::model::portfolio::history::rebuild_start_fresh;
 use crate::model::portfolio::{PortfolioAsset, PortfolioSource, PortfolioTransactionType};
+use crate::service::keychain::key_standing::KeyStamp;
 use crate::store::Store;
 use std::cell::Cell;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 fn store() -> SharedStore {
@@ -677,22 +679,22 @@ fn an_unlisted_market_that_a_later_day_priced_is_asked_for_once_more() {
 
 thread_local! {
     /// How the keys stand for the test on this thread, by provider.
-    static ALPACA_KEY: Cell<KeyState> = const { Cell::new(KeyState { configured: false, revision: Some(0) }) };
-    static OANDA_KEY: Cell<KeyState> = const { Cell::new(KeyState { configured: false, revision: Some(0) }) };
+    static ALPACA_KEY: Cell<KeyStamp> = const { Cell::new(KeyStamp { configured: Some(false), revision: 0 }) };
+    static OANDA_KEY: Cell<KeyStamp> = const { Cell::new(KeyStamp { configured: Some(false), revision: 0 }) };
 }
 
 fn set_keys(source: DataSource, configured: bool, revision: u64) {
-    let state = KeyState {
-        configured,
-        revision: Some(revision),
+    let stamp = KeyStamp {
+        configured: Some(configured),
+        revision,
     };
     match source {
-        DataSource::Alpaca => ALPACA_KEY.set(state),
-        _ => OANDA_KEY.set(state),
+        DataSource::Alpaca => ALPACA_KEY.set(stamp),
+        _ => OANDA_KEY.set(stamp),
     }
 }
 
-fn keys(source: DataSource) -> Option<KeyState> {
+fn known(source: DataSource) -> Option<KeyStamp> {
     match source {
         DataSource::Alpaca => Some(ALPACA_KEY.get()),
         DataSource::Oanda => Some(OANDA_KEY.get()),
@@ -700,8 +702,31 @@ fn keys(source: DataSource) -> Option<KeyState> {
     }
 }
 
+/// How often a lookup was asked for by a frame whose keys were all known: never.
+static UNEXPECTED_LOOKUPS: AtomicUsize = AtomicUsize::new(0);
+
+fn never_looked_up(_: DataSource) -> Option<KeyState> {
+    UNEXPECTED_LOOKUPS.fetch_add(1, Ordering::SeqCst);
+    None
+}
+
+/// Keys whose state the test on this thread sets, and which nobody has to look up.
+const KEYS: Keys = Keys {
+    known,
+    sample: never_looked_up,
+};
+
+/// Follows the keys as a frame does, with no way to draw.
+fn follow(host: &mut PortfolioHost, now: i64, keys: Keys) {
+    host.follow_keys(&egui::Context::default(), now, keys);
+}
+
+fn alpaca_state() -> KeyState {
+    state_of(known(DataSource::Alpaca).unwrap()).unwrap()
+}
+
 /// A portfolio bought on day 10 whose rebuild at day 20 could not price an asset for want of
-/// Alpaca's key, which is as `keys` finds it now.
+/// Alpaca's key, which is as `known` finds it now.
 fn waiting_for_alpaca(host: &mut PortfolioHost, gap: HistoryGap) -> (u64, u64, i64) {
     use crate::model::portfolio::history::DAY_MS;
     let (portfolio, basis) = bought_on_day_10(host, "Main", 1);
@@ -715,7 +740,7 @@ fn waiting_for_alpaca(host: &mut PortfolioHost, gap: HistoryGap) -> (u64, u64, i
         basis,
     );
     if let Some(rebuilt) = result.history.as_mut() {
-        rebuilt.keys = HashMap::from([(DataSource::Alpaca, keys(DataSource::Alpaca).unwrap())]);
+        rebuilt.keys = HashMap::from([(DataSource::Alpaca, alpaca_state())]);
     }
     host.accept_rebuilt(result, now);
     (portfolio, basis, now)
@@ -733,8 +758,8 @@ fn a_saved_key_ends_the_wait_of_what_needs_one_and_only_then() {
         |host: &PortfolioHost, at: i64| rebuild_start_fresh(portfolio, host.snapshot(), at, 0);
 
     // The same keys, however often it is looked at, and the app starting again, change nothing.
-    host.follow_keys(far, keys);
-    host.follow_keys(far + 1_000, keys);
+    follow(&mut host, far, KEYS);
+    follow(&mut host, far + 1_000, KEYS);
     assert_eq!(
         waiting(&host, far),
         Some(10 * DAY_MS),
@@ -742,7 +767,7 @@ fn a_saved_key_ends_the_wait_of_what_needs_one_and_only_then() {
     );
     assert_eq!(host.snapshot().unpriced_history[&portfolio].retry_at, None);
     let mut restarted = PortfolioHost::load(store.clone());
-    restarted.follow_keys(far, keys);
+    follow(&mut restarted, far, KEYS);
     assert_eq!(
         restarted.snapshot().unpriced_history[&portfolio].retry_at,
         None
@@ -750,12 +775,12 @@ fn a_saved_key_ends_the_wait_of_what_needs_one_and_only_then() {
 
     // Another provider's key, saved or removed, is not this one's.
     set_keys(DataSource::Oanda, true, 1);
-    host.follow_keys(far + 2_000, keys);
+    follow(&mut host, far + 2_000, KEYS);
     assert_eq!(host.snapshot().unpriced_history[&portfolio].retry_at, None);
 
     // The key it waits for, saved: due at once, and saved so that a restart still knows.
     set_keys(DataSource::Alpaca, true, 1);
-    host.follow_keys(far + 3_000, keys);
+    follow(&mut host, far + 3_000, KEYS);
     assert_eq!(
         host.snapshot().unpriced_history[&portfolio].retry_at,
         Some(far + 3_000)
@@ -773,11 +798,11 @@ fn a_key_that_was_refused_and_is_saved_again_wakes_what_waited_for_it() {
     let mut host = PortfolioHost::load(store());
     set_keys(DataSource::Alpaca, true, 4);
     let (portfolio, _, now) = waiting_for_alpaca(&mut host, HistoryGap::Denied);
-    host.follow_keys(now + 1, keys);
+    follow(&mut host, now + 1, KEYS);
     assert_eq!(host.snapshot().unpriced_history[&portfolio].retry_at, None);
     // Replaced by another: still saved, but saved again.
     set_keys(DataSource::Alpaca, true, 5);
-    host.follow_keys(now + 2, keys);
+    follow(&mut host, now + 2, KEYS);
     assert_eq!(
         host.snapshot().unpriced_history[&portfolio].retry_at,
         Some(now + 2)
@@ -802,7 +827,7 @@ fn a_wake_up_that_could_not_be_saved_is_not_lost_and_is_tried_again_after_a_paus
 
     set_keys(DataSource::Alpaca, true, 1);
     rename("setting", "setting_away");
-    host.follow_keys(now + 1_000, keys);
+    follow(&mut host, now + 1_000, KEYS);
     assert!(matches!(
         host.last_error(),
         Some(PortfolioHostError::Persistence(_))
@@ -813,15 +838,121 @@ fn a_wake_up_that_could_not_be_saved_is_not_lost_and_is_tried_again_after_a_paus
         "nothing was stored, so nothing changed"
     );
 
-    // Not tried again at once, and not forgotten: the key is still found new after the pause.
-    host.follow_keys(now + 2_000, keys);
-    assert_eq!(host.snapshot(), &before);
+    // The store is back, so only the pause keeps the mark from waking now: it is not tried again
+    // before the pause is over, and not forgotten, since the key is still found new after it.
     rename("setting_away", "setting");
-    host.follow_keys(now + 1_000 + SAVE_RETRY_MS, keys);
+    let failed_at = now + 1_000;
+    follow(&mut host, failed_at + 1_000, KEYS);
+    follow(&mut host, failed_at + SAVE_RETRY_MS - 1, KEYS);
+    assert_eq!(host.snapshot(), &before, "paused");
+    follow(&mut host, failed_at + SAVE_RETRY_MS, KEYS);
     assert_eq!(
         host.snapshot().unpriced_history[&portfolio].retry_at,
-        Some(now + 1_000 + SAVE_RETRY_MS)
+        Some(failed_at + SAVE_RETRY_MS)
     );
+}
+
+#[test]
+fn a_key_saved_while_the_app_was_closed_wakes_what_waited_for_it() {
+    let store = store();
+    let mut host = PortfolioHost::load(store.clone());
+    set_keys(DataSource::Alpaca, false, 0);
+    let (portfolio, _, now) = waiting_for_alpaca(&mut host, HistoryGap::NoKey);
+    // The next run finds the key saved, having counted nothing yet.
+    set_keys(DataSource::Alpaca, true, 0);
+    let mut restarted = PortfolioHost::load(store);
+    follow(&mut restarted, now + 1, KEYS);
+    assert_eq!(
+        restarted.snapshot().unpriced_history[&portfolio].retry_at,
+        Some(now + 1)
+    );
+}
+
+#[test]
+fn a_refused_key_replaced_after_a_restart_wakes_what_waited_for_it() {
+    let store = store();
+    let mut host = PortfolioHost::load(store.clone());
+    set_keys(DataSource::Alpaca, true, 4);
+    let (portfolio, _, now) = waiting_for_alpaca(&mut host, HistoryGap::Denied);
+    // A new run counts from 0, and the mark it reads back knows no count.
+    let mut restarted = PortfolioHost::load(store);
+    set_keys(DataSource::Alpaca, true, 0);
+    follow(&mut restarted, now + 1, KEYS);
+    let retry_at = |host: &PortfolioHost| host.snapshot().unpriced_history[&portfolio].retry_at;
+    assert_eq!(
+        retry_at(&restarted),
+        None,
+        "the app starting changes nothing"
+    );
+    set_keys(DataSource::Alpaca, true, 1);
+    follow(&mut restarted, now + 2, KEYS);
+    assert_eq!(retry_at(&restarted), Some(now + 2));
+}
+
+/// Whether the lookup of the test below has been made, and the thread that made it.
+static LOOKED_UP: AtomicBool = AtomicBool::new(false);
+static LOOKED_UP_BY: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
+
+fn known_once_looked_up(source: DataSource) -> Option<KeyStamp> {
+    (source == DataSource::Alpaca).then(|| KeyStamp {
+        configured: LOOKED_UP.load(Ordering::SeqCst).then_some(true),
+        revision: 0,
+    })
+}
+
+fn look_up(_: DataSource) -> Option<KeyState> {
+    *crate::lock::lock(&LOOKED_UP_BY) = Some(std::thread::current().id());
+    LOOKED_UP.store(true, Ordering::SeqCst);
+    Some(KeyState {
+        configured: true,
+        revision: 0,
+    })
+}
+
+#[test]
+fn a_key_nobody_has_looked_at_is_looked_up_off_the_frame_and_wakes_nothing_before() {
+    let mut host = PortfolioHost::load(store());
+    set_keys(DataSource::Alpaca, false, 0);
+    let (portfolio, _, now) = waiting_for_alpaca(&mut host, HistoryGap::NoKey);
+    let keys = Keys {
+        known: known_once_looked_up,
+        sample: look_up,
+    };
+    follow(&mut host, now + 1, keys);
+    assert_eq!(
+        host.snapshot().unpriced_history[&portfolio].retry_at,
+        None,
+        "not known yet, so nothing is decided"
+    );
+    let lookup = host.sampling.take().expect("a worker was asked");
+    assert!(lookup.wait().is_some());
+    assert_ne!(
+        *crate::lock::lock(&LOOKED_UP_BY),
+        Some(std::thread::current().id()),
+        "the frame's thread never reached for the Keychain"
+    );
+    follow(&mut host, now + 2, keys);
+    assert_eq!(
+        host.snapshot().unpriced_history[&portfolio].retry_at,
+        Some(now + 2),
+        "found saved: it was not when the stretch was built"
+    );
+    assert!(host.sampling.is_none(), "known now: no more lookups");
+}
+
+#[test]
+fn a_frame_that_knows_every_key_looks_nothing_up() {
+    let mut host = PortfolioHost::load(store());
+    set_keys(DataSource::Alpaca, false, 0);
+    waiting_for_alpaca(&mut host, HistoryGap::NoKey);
+    let before = UNEXPECTED_LOOKUPS.load(Ordering::SeqCst);
+    follow(
+        &mut host,
+        21 * crate::model::portfolio::history::DAY_MS,
+        KEYS,
+    );
+    assert!(host.sampling.is_none());
+    assert_eq!(UNEXPECTED_LOOKUPS.load(Ordering::SeqCst), before);
 }
 
 struct FlatFx;
@@ -856,11 +987,11 @@ fn the_frame_reads_the_keys_it_is_given_and_nothing_else_wakes_a_mark() {
     // No portfolio is in view, so no rebuild is started: only the keys are followed.
     let nothing = HashSet::new();
     for frame in 1..4 {
-        host.drive_history_with(&ctx, &nothing, now + frame, &fx, keys);
+        host.drive_history_with(&ctx, &nothing, now + frame, &fx, KEYS);
     }
     assert_eq!(host.snapshot().unpriced_history[&portfolio].retry_at, None);
     set_keys(DataSource::Alpaca, true, 1);
-    host.drive_history_with(&ctx, &nothing, now + 10, &fx, keys);
+    host.drive_history_with(&ctx, &nothing, now + 10, &fx, KEYS);
     assert_eq!(
         host.snapshot().unpriced_history[&portfolio].retry_at,
         Some(now + 10)
