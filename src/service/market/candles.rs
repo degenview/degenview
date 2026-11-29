@@ -50,7 +50,7 @@ mod tests {
     const DAY_MS: i64 = 86_400_000;
 
     fn day(year: i64, month: i64, date: i64) -> i64 {
-        crate::format::days_from_civil(year, month, date) * DAY_MS
+        crate::calendar::days_from_civil(year, month, date) * DAY_MS
     }
 
     fn daily(start: i64, count: usize) -> Vec<Kline> {

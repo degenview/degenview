@@ -143,8 +143,10 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
     ("ui", &["app"]),
     // Leaves every layer may use: they import nothing of the app's own.
     ("build_info", EVERY_MODULE),
+    ("calendar", EVERY_MODULE),
     ("clock", EVERY_MODULE),
-    ("format", EVERY_MODULE),
+    // Writes dates with the calendar's arithmetic and imports nothing else.
+    ("format", EVERY_MODULE_BUT_CALENDAR),
     ("i18n", EVERY_MODULE),
     ("lock", EVERY_MODULE),
     ("paths", EVERY_MODULE),
@@ -190,10 +192,37 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// Every top-level module but the calendar, for the leaf that writes dates with it.
+const EVERY_MODULE_BUT_CALENDAR: &[&str] = &[
+    "app",
+    "build_info",
+    "clock",
+    "crash_report",
+    "format",
+    "graphics",
+    "host",
+    "i18n",
+    "lock",
+    "mcp",
+    "model",
+    "native_bridge",
+    "paths",
+    "pine",
+    "pine_studio",
+    "platform",
+    "service",
+    "store",
+    "sync",
+    "trading",
+    "ui",
+    "workspace",
+];
+
 /// Every top-level module, for the leaves that may import none of them.
 const EVERY_MODULE: &[&str] = &[
     "app",
     "build_info",
+    "calendar",
     "clock",
     "crash_report",
     "format",

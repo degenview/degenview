@@ -5,7 +5,7 @@
 //! an early close (13:00) holds none after it, and its last bucket closes where the full session
 //! would, 16:00.
 
-use crate::format::{civil_from_days, days_from_civil};
+use crate::calendar::{civil_from_days, days_from_civil};
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;

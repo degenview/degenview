@@ -4,7 +4,7 @@
 
 use super::Kraken;
 use super::quotes::volume;
-use crate::format::parse_iso8601;
+use crate::calendar::parse_iso8601;
 use crate::model::watchlist::quote::SourceQuote;
 use crate::model::{DataSource, VenueSymbol};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};

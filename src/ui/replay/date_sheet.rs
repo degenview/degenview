@@ -6,7 +6,7 @@ use crate::i18n::{datetime, tr};
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, Vec2};
 
 use crate::clock::now_ms;
-use crate::format::{civil_from_days, days_from_civil};
+use crate::calendar::{civil_from_days, days_from_civil};
 use crate::service::system::timezone::local_utc_offset_secs;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, time_text::date_text};

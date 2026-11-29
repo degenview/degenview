@@ -463,7 +463,7 @@ impl RowHeights {
 /// An instant as ISO 8601 in UTC, to the millisecond: `2026-10-24T12:00:00.000Z`.
 pub fn iso_utc(epoch_ms: i64) -> String {
     let seconds = epoch_ms.div_euclid(1_000);
-    let (year, month, day) = crate::format::civil_from_days(seconds.div_euclid(86_400));
+    let (year, month, day) = crate::calendar::civil_from_days(seconds.div_euclid(86_400));
     let rest = seconds.rem_euclid(86_400);
     format!(
         "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z",

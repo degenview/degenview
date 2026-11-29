@@ -429,7 +429,7 @@ fn parse_date(text: &str) -> Option<i64> {
         .next()?
         .parse()
         .ok()?;
-    let days = crate::format::days_from_civil(year, month, day);
+    let days = crate::calendar::days_from_civil(year, month, day);
     Some((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000)
 }
 

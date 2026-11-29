@@ -137,7 +137,7 @@ fn event_stats(event: &Value) -> EventStats {
         volume_24h: whole_dollars(&event["volume24hr"]),
         liquidity: whole_dollars(&event["liquidity"]),
         open_interest: whole_dollars(&event["openInterest"]),
-        ends_at_ms: text("endDate").and_then(|date| crate::format::parse_timestamp(&date)),
+        ends_at_ms: text("endDate").and_then(|date| crate::calendar::parse_timestamp(&date)),
         category: None,
         about: text("description"),
     }
@@ -269,7 +269,7 @@ mod tests {
         assert_eq!(stats.about.as_deref(), Some("How the FED decides."));
         assert_eq!(
             stats.ends_at_ms,
-            crate::format::parse_timestamp("2026-12-10 04:59")
+            crate::calendar::parse_timestamp("2026-12-10 04:59")
         );
         // An event that says nothing has nothing.
         let bare = super::event_results(&serde_json::json!({"markets": [

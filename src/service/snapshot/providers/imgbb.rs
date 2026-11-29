@@ -201,7 +201,7 @@ fn seconds(value: &serde_json::Value) -> Option<u64> {
 /// `2026-12-11T12:00:00Z` for `epoch_seconds`.
 fn utc_timestamp(epoch_seconds: u64) -> String {
     let seconds = i64::try_from(epoch_seconds).unwrap_or(i64::MAX / 2);
-    let (year, month, day) = crate::format::civil_from_days(seconds.div_euclid(86_400));
+    let (year, month, day) = crate::calendar::civil_from_days(seconds.div_euclid(86_400));
     let in_day = seconds.rem_euclid(86_400);
     format!(
         "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",

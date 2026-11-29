@@ -48,7 +48,7 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
         timestamp_ms: value
             .get("time")
             .and_then(Value::as_str)
-            .and_then(crate::format::parse_iso8601),
+            .and_then(crate::calendar::parse_iso8601),
         ..SourceQuote::default()
     };
     if let Some(base) = number("volume_24h") {

@@ -5,7 +5,7 @@
 //! candles (snapping a time to its bar, reading a bar's high or low) is left as a spec and
 //! resolved on the app thread by `mcp::chart::data`.
 
-use crate::format::parse_timestamp;
+use crate::calendar::parse_timestamp;
 use crate::mcp::bridge::McpError;
 use crate::mcp::types::parse_color;
 use crate::model::chart::kind::{LineDash, Rgba};

@@ -4,7 +4,7 @@
 use super::{
     MAX_SOURCE_CHARS, Target, Version, compile_source, count, real_draft, store_error, text_of,
 };
-use crate::format::iso8601;
+use crate::calendar::iso8601;
 use crate::mcp::bridge::McpError;
 use crate::mcp::types::{
     CompileState, DiagnosticKind, PineCompileResult, PineCompileSummary, PineDiagnosticInfo,

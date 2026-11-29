@@ -7,7 +7,7 @@
 //! ledger (`portfolio::accounting::validate`) stays the authority on what it accepts; this only
 //! warns before saving.
 
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use crate::i18n::tr;
 use crate::model::paper::ticket::parse_decimal;
 use crate::model::portfolio::csv::parse_iso8601;

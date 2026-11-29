@@ -296,7 +296,7 @@ fn time_row(ui: &mut Ui, id: Id, state: &mut CoordinateText) -> Option<i64> {
                 date_picker::Look::Compact,
                 false,
             )
-            .then(|| format::parse_timestamp(&state.time))
+            .then(|| crate::calendar::parse_timestamp(&state.time))
             .flatten()
         },
     )

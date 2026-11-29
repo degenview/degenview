@@ -70,7 +70,7 @@ fn parse(
                 timestamp_ms: snapshot
                     .pointer("/latestTrade/t")
                     .and_then(Value::as_str)
-                    .and_then(crate::format::parse_iso8601),
+                    .and_then(crate::calendar::parse_iso8601),
             },
         );
     }

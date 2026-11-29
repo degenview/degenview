@@ -3,7 +3,7 @@
 //! Pure functions of a timestamp (and the viewer's UTC offset where a zone applies), shared by every
 //! screen that prints one.
 
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use crate::i18n::datetime;
 use crate::i18n::{tr, tr_n};
 use crate::service::system::timezone::local_utc_offset_secs;

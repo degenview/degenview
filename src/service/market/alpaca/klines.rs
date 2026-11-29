@@ -167,12 +167,12 @@ impl Alpaca {
             "{BARS_URL}/{}/bars?timeframe={}&start={}&limit={}&adjustment=all&feed={}&sort=desc",
             symbol,
             token(bar),
-            crate::format::iso8601(start),
+            crate::calendar::iso8601(start),
             limit.clamp(1, MAX_BARS),
             feed.query()
         );
         if let Some(end) = end {
-            url.push_str(&format!("&end={}", crate::format::iso8601(end)));
+            url.push_str(&format!("&end={}", crate::calendar::iso8601(end)));
         }
         let body = self.http.fetch(
             DataSource::Alpaca,
@@ -243,7 +243,7 @@ fn parse_iso8601(text: &str) -> Option<i64> {
     let hour: i64 = t.next()?.parse().ok()?;
     let minute: i64 = t.next()?.parse().ok()?;
     let second: i64 = t.next()?.split('.').next()?.parse().ok()?;
-    let days = crate::format::days_from_civil(year, month, day);
+    let days = crate::calendar::days_from_civil(year, month, day);
     Some((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000)
 }
 
@@ -304,11 +304,11 @@ mod tests {
             .expect("bars");
         let url = rig.http.urls().remove(0);
         assert!(
-            url.contains(&format!("&start={}", crate::format::iso8601(start))),
+            url.contains(&format!("&start={}", crate::calendar::iso8601(start))),
             "{url}"
         );
         assert!(
-            url.ends_with(&format!("&end={}", crate::format::iso8601(end))),
+            url.ends_with(&format!("&end={}", crate::calendar::iso8601(end))),
             "{url}"
         );
         // The bar that opens at 05:00 on the 13th is after the range's end.
@@ -375,9 +375,9 @@ mod tests {
 
     #[test]
     fn folds_monthly_into_quarterly() {
-        let jan = crate::format::days_from_civil(2026, 1, 1) * 86_400_000;
-        let feb = crate::format::days_from_civil(2026, 2, 1) * 86_400_000;
-        let apr = crate::format::days_from_civil(2026, 4, 1) * 86_400_000;
+        let jan = crate::calendar::days_from_civil(2026, 1, 1) * 86_400_000;
+        let feb = crate::calendar::days_from_civil(2026, 2, 1) * 86_400_000;
+        let apr = crate::calendar::days_from_civil(2026, 4, 1) * 86_400_000;
         let bars = vec![
             Kline {
                 open_time: jan,
@@ -416,7 +416,7 @@ mod tests {
     }
 
     fn day_ms(year: i64, month: i64, day: i64) -> i64 {
-        crate::format::days_from_civil(year, month, day) * DAY_MS
+        crate::calendar::days_from_civil(year, month, day) * DAY_MS
     }
 
     fn one_bar(time: &str) -> String {

@@ -2,7 +2,7 @@
 //! tried in the preview. Ported from `PineInputsView`, `SettingsCardRow` and
 //! `ScriptPreviewInputsStore`.
 
-use crate::format::{civil_from_days, days_from_civil};
+use crate::calendar::{civil_from_days, days_from_civil};
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::pine::instance::StoredInput as Stored;
 use crate::pine::compiler::program::{InputControl, InputDefinition, InputSchema, InputValue};

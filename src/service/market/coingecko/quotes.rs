@@ -63,7 +63,7 @@ fn parse(
         quote.timestamp_ms = coin
             .get("last_updated")
             .and_then(Value::as_str)
-            .and_then(crate::format::parse_iso8601);
+            .and_then(crate::calendar::parse_iso8601);
         quotes.insert(request.symbol.as_str().to_owned(), quote);
     }
     Ok(quotes)

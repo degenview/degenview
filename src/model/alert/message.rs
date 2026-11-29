@@ -5,7 +5,7 @@
 //! token is untouched. Rendering finishes before the Content-Type is decided, so a
 //! template that only becomes JSON once its values are in still goes out as JSON.
 
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use crate::model::alert::AlertTriggerEvent;
 
 /// What a price alert with a webhook but no message of its own posts.

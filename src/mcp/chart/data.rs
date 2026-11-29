@@ -4,7 +4,7 @@
 //! gets back a result to serialize or the drawing commands to apply. Nothing here touches the
 //! workspace, egui or the store, so each rule is tested without the app.
 
-use crate::format::civil_from_days;
+use crate::calendar::civil_from_days;
 use crate::mcp::bridge::McpError;
 use crate::mcp::chart::drawings::{
     AnchorSpec, DrawingEdit, MAX_DRAWINGS_PER_CHART, McpDash, McpDrawingTool, NewDrawing,

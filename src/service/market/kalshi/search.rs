@@ -240,7 +240,7 @@ fn event_stats(event: &Value, markets: &[&Value]) -> EventStats {
         ends_at_ms: markets
             .iter()
             .filter_map(|market| market.get("close_time").and_then(Value::as_str))
-            .filter_map(crate::format::parse_timestamp)
+            .filter_map(crate::calendar::parse_timestamp)
             .min(),
         category: event
             .get("category")
@@ -329,7 +329,7 @@ mod tests {
         assert_eq!(stats.category.as_deref(), Some("Economics"));
         assert_eq!(
             stats.ends_at_ms,
-            crate::format::parse_timestamp("2026-11-30 00:00")
+            crate::calendar::parse_timestamp("2026-11-30 00:00")
         );
     }
 }
