@@ -1088,3 +1088,66 @@ plotshape(close * 0.5, style = shape.circle, location = location.absolute, color
     assert!(markers.len() >= 50, "{}", markers.len());
     assert!(markers.iter().all(|at| plot.contains(*at)), "{markers:?}");
 }
+
+/// A script that stops with an error at bar 200 of 300: its output ends there.
+fn stopping(declaration: &str) -> String {
+    format!(
+        "//@version=6
+{declaration}
+plot(close * 20)
+if bar_index == 200
+    runtime.error(\"stop\")
+"
+    )
+}
+
+#[test]
+fn a_script_that_stopped_partway_is_ranged_over_the_bars_it_drew() {
+    for declaration in [
+        "indicator(\"Stops\")",
+        "indicator(\"Stops\", overlay = true)",
+        "indicator(\"Stops\", overlay = true, scale = scale.none)",
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let id = harness
+            .card
+            .add_pine_instance(None, "Stops", &stopping(declaration));
+        wait_for_run(&mut harness, id);
+        settled(&mut harness);
+        let at = |right_offset| {
+            let mut shot = input(&harness, false);
+            shot.frame.viewport = Some(showing(
+                HorizontalViewport {
+                    visible: 60,
+                    right_offset,
+                },
+                None,
+            ));
+            let view = geometry(&harness, &shot).view;
+            (view, gather(&painted(&harness, &shot)))
+        };
+        // Past where it stopped there is nothing of it, so the candles have the axis.
+        let (newest, _) = at(0.0);
+        assert!(newest.maximum < 500.0, "{declaration}: {}", newest.maximum);
+        // Over the bars it ran, its values are fitted wherever they are drawn.
+        let (back, drawn) = at(150.0);
+        let on_axis = !declaration.contains("scale.none") && declaration.contains("overlay");
+        assert_eq!(
+            back.maximum > 1_000.0,
+            on_axis,
+            "{declaration}: {}",
+            back.maximum
+        );
+        let line = drawn
+            .paths
+            .iter()
+            .max_by_key(|points| points.len())
+            .expect("a path");
+        let height = harness.card.snapshot_size().y;
+        assert!(
+            line.len() >= 40 && line.iter().all(|p| p.y >= 0.0 && p.y <= height),
+            "{declaration}: {} points {line:?}",
+            line.len()
+        );
+    }
+}

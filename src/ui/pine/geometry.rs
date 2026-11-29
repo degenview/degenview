@@ -1082,10 +1082,12 @@ fn series_values_in_pane(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pine::outputs::rebase::BarMap;
     use crate::pine::outputs::{
         BoxOutput, CandleBar, CandleOutput, FillOutput, HorizontalLine, LabelOutput, MISSING_INDEX,
         MarkerKind, MarkerOutput, PlotOutput, PolylineOutput, PolylinePoint,
     };
+    use degenview_market_core::Kline;
 
     fn plot(values: Vec<Option<f64>>, style: PlotStyle) -> PlotOutput {
         PlotOutput {
@@ -2226,6 +2228,54 @@ mod tests {
         // The forced plot's price stays out of the pane's scale.
         pane.plots[1] = hidden(2, 60_000.0, true);
         assert_eq!(range(&pane), (29.7, 30.3));
+    }
+
+    #[test]
+    fn a_run_that_stopped_short_of_the_chart_ranges_by_the_charts_bars() {
+        // Ten bars run, chart bars 5..15 of 30: the run starts later and stops early.
+        let bars = |times: std::ops::Range<i64>| -> Vec<Kline> {
+            times
+                .map(|open_time| Kline {
+                    open_time,
+                    close_time: open_time + 1,
+                    open: 1.0,
+                    high: 1.0,
+                    low: 1.0,
+                    close: 1.0,
+                    volume: 1.0,
+                })
+                .collect()
+        };
+        let map = BarMap::new(&bars(5..15), &bars(0..30)).expect("shared bars");
+        let mut run = visual(10);
+        run.plots.push(plot(
+            (0..10).map(|value| Some(f64::from(value))).collect(),
+            PlotStyle::Line,
+        ));
+        // A level from the run's last bar, 3 bars on.
+        run.lines.push(line(9, 50.0, 12, 50.0));
+        let output = run.on_bars(&map);
+        assert_eq!(output.bar_count, 30);
+        assert_eq!(
+            pane_value_range(&output, scrolled(5, 20), 0.0),
+            (0.0, 4.0),
+            "chart bars 5..10 hold the run's first five values"
+        );
+        assert_eq!(
+            pane_value_range(&output, newest(10), 0.0),
+            (0.0, 1.0),
+            "nothing was computed for the newest bars"
+        );
+        assert_eq!(
+            drawing_values(&output, scrolled(5, 13)),
+            [50.0, 50.0],
+            "the level lies where it was drawn, bars 14..17"
+        );
+        assert_eq!(
+            future_bars(&output),
+            0,
+            "a drawing behind the newest bar keeps no slots past it"
+        );
     }
 
     #[test]
