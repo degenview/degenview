@@ -331,7 +331,12 @@ fn the_same_series_keeps_its_output_through_new_bars() {
         &frame_in(&more, &symbol, Timeframe::HOUR_1),
         &instances,
     );
-    assert_eq!(shown[0].0.bar_count, 30);
+    assert_eq!(shown[0].0.bar_count, 31);
+    assert_eq!(
+        plotted(&shown[0].0),
+        (0..30).collect::<Vec<_>>(),
+        "the new bar has nothing on it until the script runs"
+    );
     assert!(runs.has_valid_output(1));
 }
 
@@ -381,7 +386,7 @@ fn stored_output_is_only_handed_out_for_the_series_it_was_drawn_on() {
     let hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
     wait_for_plots(&mut runs, &hours, &instances);
     assert!(
-        !runs.last_outputs(&instances, &hours.series)[0]
+        !runs.last_outputs(&instances, &hours.series, &bars)[0]
             .0
             .plots
             .is_empty()
@@ -389,7 +394,114 @@ fn stored_output_is_only_handed_out_for_the_series_it_was_drawn_on() {
 
     // A snapshot of a chart that changed timeframe and was not drawn since.
     let days = frame_in(&bars, &symbol, Timeframe::DAY_1);
-    let stored = runs.last_outputs(&instances, &days.series);
+    let stored = runs.last_outputs(&instances, &days.series, &bars);
     assert_eq!(stored.len(), 1);
     assert!(stored[0].0.plots.is_empty() && stored[0].0.overlay);
+}
+
+/// Fails on the sixth bar, after drawing a label on the third.
+const HALTS: &str = "//@version=6\nindicator(\"Halts\", overlay = true)\n\
+    if bar_index == 2\n    label.new(bar_index, high, \"here\")\n\
+    if bar_index == 5\n    runtime.error(\"stop\")\n\
+    plot(close)\n";
+
+/// What the chart draws of the instance, once its run has answered.
+fn drawn_after_run(
+    runs: &mut ChartRuns,
+    chart: &ChartFrame<'_>,
+    instances: &[PineInstance],
+) -> Arc<VisualOutput> {
+    wait(runs, chart, instances, 1);
+    runs.update(&egui::Context::default(), chart, instances)
+        .pop()
+        .expect("the script keeps its place on the chart")
+        .0
+}
+
+/// The chart bars a plot has a value on.
+fn plotted(output: &VisualOutput) -> Vec<usize> {
+    output.plots[0]
+        .values
+        .iter()
+        .enumerate()
+        .filter_map(|(bar, value)| value.map(|_| bar))
+        .collect()
+}
+
+#[test]
+fn what_a_stopped_run_drew_stays_on_the_bars_it_ran_over() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let instances = vec![PineInstance::new(1, None, "Halts", HALTS)];
+    let bars = hourly(30);
+    let chart = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let drawn = drawn_after_run(&mut runs, &chart, &instances);
+
+    assert_eq!(runs.status(1).unwrap().output.bar_count, 5, "five bars ran");
+    assert_eq!(drawn.bar_count, 30, "laid on all the chart's bars");
+    assert_eq!(plotted(&drawn), [0, 1, 2, 3, 4]);
+    assert_eq!(drawn.labels[0].x, 2);
+    assert_eq!(
+        runs.last_outputs(&instances, &chart.series, &bars)[0].0,
+        drawn,
+        "and so in a snapshot"
+    );
+}
+
+#[test]
+fn output_follows_its_bars_while_the_next_run_is_pending() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    let bars = hourly(40);
+    let recent = &bars[10..39];
+    wait_for_plots(
+        &mut runs,
+        &frame_in(recent, &symbol, Timeframe::HOUR_1),
+        &instances,
+    );
+    // Older history is paged in and a new bar opens before the script has run again. The run's
+    // output is still the 29 bars it saw, now in the middle of the chart's.
+    let stored = runs.last_outputs(
+        &instances,
+        &frame_in(&bars, &symbol, Timeframe::HOUR_1).series,
+        &bars,
+    );
+    assert_eq!(stored[0].0.bar_count, 40);
+    assert_eq!(plotted(&stored[0].0), (10..39).collect::<Vec<_>>());
+
+    // The oldest bars leave the chart: what was drawn on them goes with them.
+    let trimmed = runs.last_outputs(
+        &instances,
+        &frame_in(&bars[20..], &symbol, Timeframe::HOUR_1).series,
+        &bars[20..],
+    );
+    assert_eq!(plotted(&trimmed[0].0), (0..19).collect::<Vec<_>>());
+}
+
+#[test]
+fn output_stays_on_its_candles_when_others_appear_among_them() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    let bars = hourly(20);
+    let gapped: Vec<Kline> = bars[..8].iter().chain(&bars[12..]).cloned().collect();
+    let chart = frame_in(&gapped, &symbol, Timeframe::HOUR_1);
+    wait_for_plots(&mut runs, &chart, &instances);
+
+    // The gap is filled before the script has run again.
+    let filled = runs.last_outputs(&instances, &chart.series, &bars);
+    let expected: Vec<usize> = (0..8).chain(12..20).collect();
+    assert_eq!(plotted(&filled[0].0), expected);
+
+    // Every candle replaced by others: nothing of the output is of these.
+    let other: Vec<Kline> = bars
+        .iter()
+        .map(|bar| Kline {
+            open_time: bar.open_time + 1,
+            ..bar.clone()
+        })
+        .collect();
+    let replaced = runs.last_outputs(&instances, &chart.series, &other);
+    assert!(replaced[0].0.plots.is_empty());
 }

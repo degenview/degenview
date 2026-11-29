@@ -74,6 +74,15 @@
   run that changes what its bars are goes into `Series`, not into a second check. Whoever hands a
   card its candles keeps its timeframe theirs, drawn or not (`Chart::note_arrival`, the Studio
   preview, which drops a fetch in flight when its market or timeframe changes).
+- An output numbers bars from the first one its run saw, and a stopped script's ends early. The
+  host keeps each result with the bars it was computed over (`Computed`) and hands the chart a copy
+  laid on the chart's bars, matched bar by bar by open time (`BarMap`, `VisualOutput::on_bars`),
+  so what draws it takes output bar `i` for chart bar `i`. That covers a stopped run, a kept last
+  valid output after older history was paged in or a gap was filled, and the frames before a new
+  bar's run answers. `status`/`output` stay on the run's own bar numbers (the report, MCP).
+- A stopped script's state ends on a whole bar: `halt` restores the state before the failing one,
+  and where a history replay kept none, `settle_failed_replay` runs the earlier bars again, off the
+  evaluation deadline (cut short, it would leave another half-run bar).
 - Execution-model gaps: [the audit](../reviews/pine-execution-model-audit.md); read it before relying
   on rollback exceptions. Still open: broker orders do not survive a rolled-back tick; runtime errors
   do not halt the script.

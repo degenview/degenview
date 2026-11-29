@@ -198,16 +198,20 @@ impl ChartCard {
         self.body_rect = Rect::from_min_size(egui::Pos2::ZERO, size);
     }
 
-    /// The scripts' last runs over the chart `input` pictures, in the order it draws them. Unlike
-    /// [`Self::pine_outputs`] it starts and requests nothing.
-    pub(super) fn last_pine_outputs(&self, input: &SnapshotInput) -> Vec<Placed> {
+    /// The scripts' last runs over the chart `input` pictures, in the order it draws them, laid on
+    /// its `bars`. Unlike [`Self::pine_outputs`] it starts and requests nothing.
+    fn last_pine_outputs(&self, input: &SnapshotInput, bars: &[Kline]) -> Vec<Placed> {
         let series = self.pine_series(input.symbol, input.source, self.timeframe, input.candles);
-        self.pine.last_outputs(&self.instances, &series)
+        self.pine.last_outputs(&self.instances, &series, bars)
     }
 
     /// The scripts' last runs, frozen for a snapshot to draw whatever happens to them next.
     pub fn snapshot_outputs(&self, input: &SnapshotInput) -> FrozenOutputs {
-        FrozenOutputs(self.last_pine_outputs(input))
+        let constructed = self.constructed_for(input.candles, self.plotted_type(input.source));
+        let bars = constructed
+            .as_ref()
+            .map_or(input.candles, |built| built.klines.as_slice());
+        FrozenOutputs(self.last_pine_outputs(input, bars))
     }
 
     /// Lays the snapshot out in `rect` of `painter` and hands what it finds to `then`, the one
@@ -240,7 +244,7 @@ impl ChartCard {
         let outputs = match (frame.include_indicators, frame.outputs) {
             (false, _) => Vec::new(),
             (true, Some(frozen)) => split_forced_overlays(frozen.0.clone(), line),
-            (true, None) => split_forced_overlays(self.last_pine_outputs(input), line),
+            (true, None) => split_forced_overlays(self.last_pine_outputs(input, bars), line),
         };
         let indicators = if frame.include_indicators {
             *input.indicators
