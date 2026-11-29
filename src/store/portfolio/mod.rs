@@ -8,7 +8,7 @@ use crate::model::portfolio::{
 use crate::store::{Document, SettingEntries, Store};
 use rusqlite::params;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const KEY_SELECTED: &str = "portfolio.selectedPortfolioID";
 const KEY_INVALIDATED_AFTER: &str = "portfolio.invalidatedAfter";
@@ -114,7 +114,9 @@ impl Store {
             let mut insert = self.connection.prepare(
                 "INSERT INTO portfolio_snapshot (portfolio_id, timestamp, payload) VALUES (?1, ?2, ?3)",
             )?;
-            for value in snapshots {
+            // A portfolio a sync deleted meanwhile is not given points again.
+            let held = self.portfolio_ids()?.contains(&portfolio_id);
+            for value in snapshots.iter().filter(|_| held) {
                 insert.execute(params![
                     value.portfolio_id.to_string(),
                     value.timestamp,
@@ -297,12 +299,25 @@ impl Store {
         Ok(())
     }
 
-    /// Stores a map of per-portfolio marks, or removes the key when there are none.
+    /// The ids of the portfolios the store holds.
+    fn portfolio_ids(&self) -> rusqlite::Result<HashSet<u64>> {
+        let mut statement = self.connection.prepare("SELECT id FROM portfolio")?;
+        let ids = statement
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(ids.iter().filter_map(|id| id.parse().ok()).collect())
+    }
+
+    /// Stores a map of per-portfolio marks, or removes the key when there are none. A mark is of
+    /// a portfolio the store holds: the ledger that is written from may be older than a sync that
+    /// deleted one, and must not bring it back in what it leaves behind.
     fn set_marks<V: Serialize>(&self, key: &str, marks: &HashMap<u64, V>) -> rusqlite::Result<()> {
+        let held = self.portfolio_ids()?;
+        let marks: HashMap<&u64, &V> = marks.iter().filter(|(id, _)| held.contains(id)).collect();
         if marks.is_empty() {
             self.remove_setting(key)
         } else {
-            self.set_setting(key, marks)
+            self.set_setting(key, &marks)
         }
     }
 }

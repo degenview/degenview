@@ -107,28 +107,47 @@ pub fn transactions_fingerprint<'a>(
         .fold(0u64, u64::wrapping_add)
 }
 
-/// The fingerprints of the portfolios' own transactions, kept for as long as the ledger they were
-/// computed from stands: `rebuild_start` needs one every frame for a portfolio whose history is
+/// What `rebuild_start` needs to know of a portfolio's own transactions every frame, and a pass
+/// over them gives: the fingerprint, and the moment of the first.
+#[derive(Debug)]
+struct Own {
+    basis: u64,
+    first_transaction: Option<i64>,
+}
+
+/// What is known of the portfolios' own transactions, kept for as long as the ledger they were
+/// computed from stands: `rebuild_start` needs it every frame for a portfolio whose history is
 /// marked and missing days, and a fingerprint reads every transaction. Whoever replaces the ledger
 /// [`clear`](Self::clear)s it.
 #[derive(Debug, Default)]
-pub struct Bases(HashMap<u64, u64>);
+pub struct Bases(HashMap<u64, Own>);
 
 impl Bases {
-    fn of(&mut self, snapshot: &PortfolioLedgerSnapshot, portfolio_id: u64) -> u64 {
-        *self.0.entry(portfolio_id).or_insert_with(|| {
-            transactions_fingerprint(
+    fn of(&mut self, snapshot: &PortfolioLedgerSnapshot, portfolio_id: u64) -> &Own {
+        self.0.entry(portfolio_id).or_insert_with(|| Own {
+            basis: transactions_fingerprint(
                 snapshot
                     .transactions
                     .iter()
                     .filter(|transaction| transaction.portfolio_id == portfolio_id),
-            )
+            ),
+            first_transaction: first_transaction(snapshot, portfolio_id),
         })
     }
 
     pub fn clear(&mut self) {
         self.0.clear();
     }
+}
+
+/// The moment of the portfolio's first transaction: no stretch of its history begins before it.
+pub fn first_transaction(snapshot: &PortfolioLedgerSnapshot, portfolio_id: u64) -> Option<i64> {
+    snapshot
+        .transactions
+        .iter()
+        .filter(|transaction| transaction.portfolio_id == portfolio_id)
+        .map(|transaction| transaction.timestamp)
+        .min()
 }
 
 /// Where a portfolio's daily history must be (re)built from, or `None` when it is up to date:
@@ -149,22 +168,22 @@ pub fn rebuild_start(
 ) -> Option<i64> {
     let today = start_of_day(now_ms, zone);
     let mark = snapshot.unpriced_history.get(&portfolio_id);
+    let own = bases.of(snapshot, portfolio_id);
+    let (basis, first) = (own.basis, own.first_transaction);
+    // One definition of where a stretch may begin, for every reason to rebuild: not before the
+    // portfolio's first transaction, which `UnpricedHistory::settle` reads the same way, and not
+    // after today.
+    let stretch_start = |ms: i64| {
+        let ms = first.map_or(ms, |first| ms.max(first));
+        start_of_day(ms.min(now_ms), zone)
+    };
     let invalidated = snapshot
         .invalidated_after
         .get(&portfolio_id)
-        .map(|invalidated| start_of_day(*invalidated, zone).min(today));
-    let own = || {
-        snapshot
-            .transactions
-            .iter()
-            .filter(move |transaction| transaction.portfolio_id == portfolio_id)
-    };
-    // Whatever day a mark names, nothing is rebuilt before the portfolio's first transaction or
-    // after today.
+        .map(|invalidated| stretch_start(*invalidated));
     let due = mark
         .filter(|mark| mark.is_due(now_ms))
-        .zip(own().map(|transaction| transaction.timestamp).min())
-        .map(|(mark, first)| start_of_day(mark.from.max(first).min(now_ms), zone));
+        .map(|mark| stretch_start(mark.from));
     let latest = snapshot
         .historical_snapshots
         .iter()
@@ -178,18 +197,12 @@ pub fn rebuild_start(
             zone,
         ))
         .filter(|next| *next <= today),
-        None => own()
-            .map(|transaction| start_of_day(transaction.timestamp, zone))
-            .min(),
+        None => first.map(|first| start_of_day(first, zone)),
     };
     let untried = [invalidated, missing]
         .into_iter()
         .flatten()
-        .filter(|start| {
-            !mark.is_some_and(|mark| {
-                mark.has_tried(*start, bases.of(snapshot, portfolio_id), now_ms, zone)
-            })
-        });
+        .filter(|start| !mark.is_some_and(|mark| mark.has_tried(*start, basis, now_ms, zone)));
     untried.chain(due).min()
 }
 
@@ -201,6 +214,8 @@ pub struct RebuiltHistory {
     pub from: i64,
     /// The moment the rebuild priced up to.
     pub through: i64,
+    /// The run of the app that made it ([`UnpricedHistory::run`]).
+    pub run: u64,
     /// The stretch's points; none when no asset could be priced at all, so the stored points
     /// before the edits that invalidated the rest stay as they are and only what could not be
     /// priced is kept.

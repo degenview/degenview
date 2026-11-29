@@ -323,6 +323,18 @@ fn unreadable_ledger_setting_fails_the_load() {
     assert!(store.portfolio_ledger().is_err());
 }
 
+/// A store that holds these portfolios, with no transactions.
+fn store_of_portfolios(ids: &[u64]) -> Store {
+    let store = Store::open_in_memory().expect("open");
+    store
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+            portfolios: ids.iter().map(|id| portfolio(*id)).collect(),
+            ..Default::default()
+        })
+        .unwrap();
+    store
+}
+
 fn unpriced(from: i64) -> UnpricedHistory {
     UnpricedHistory {
         from,
@@ -333,7 +345,7 @@ fn unpriced(from: i64) -> UnpricedHistory {
 
 #[test]
 fn a_deleted_portfolios_unpriced_mark_goes_with_its_history() {
-    let store = Store::open_in_memory().expect("open");
+    let store = store_of_portfolios(&[1, 2]);
     store
         .set_unpriced_history(&HashMap::from([(1, unpriced(5)), (2, unpriced(6))]))
         .unwrap();
@@ -356,7 +368,7 @@ fn a_deleted_portfolios_unpriced_mark_goes_with_its_history() {
 
 #[test]
 fn recording_what_could_not_be_priced_touches_no_point() {
-    let store = Store::open_in_memory().expect("open");
+    let store = store_of_portfolios(&[1]);
     let point = PortfolioSnapshot {
         portfolio_id: 1,
         timestamp: 10,
@@ -584,5 +596,52 @@ fn what_the_person_entered_is_still_read_strictly() {
     assert!(
         store.portfolio_ledger().is_err(),
         "a transaction that does not decode blocks the load"
+    );
+}
+
+#[test]
+fn a_ledger_older_than_a_sync_that_deleted_a_portfolio_does_not_bring_its_marks_back() {
+    let store = store_of_portfolios(&[1, 2]);
+    // The host loaded both, and then a sync deleted portfolio 2.
+    store
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+            portfolios: vec![portfolio(1)],
+            ..Default::default()
+        })
+        .unwrap();
+    // A rebuild of portfolio 1 is stored from what the host holds, which still has 2's.
+    store
+        .replace_portfolio_history(
+            1,
+            0,
+            &[point(1)],
+            &HashMap::from([(1, 3), (2, 4)]),
+            &HashMap::from([(1, unpriced(0)), (2, unpriced(0))]),
+        )
+        .unwrap();
+    // And one of 2, which is gone.
+    store
+        .replace_portfolio_history(
+            2,
+            0,
+            &[point(2)],
+            &HashMap::from([(1, 3), (2, 4)]),
+            &HashMap::from([(1, unpriced(0)), (2, unpriced(0))]),
+        )
+        .unwrap();
+    let loaded = store.portfolio_ledger().unwrap();
+    assert_eq!(loaded.unpriced_history, HashMap::from([(1, unpriced(0))]));
+    assert_eq!(loaded.invalidated_after, HashMap::from([(1, 3)]));
+    assert_eq!(loaded.historical_snapshots, vec![point(1)]);
+    // The same for a mark stored on its own.
+    store
+        .set_unpriced_history(&HashMap::from([(2, unpriced(0))]))
+        .unwrap();
+    assert!(
+        store
+            .portfolio_ledger()
+            .unwrap()
+            .unpriced_history
+            .is_empty()
     );
 }

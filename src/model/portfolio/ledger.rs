@@ -7,7 +7,9 @@ use crate::clock::now_ms;
 use crate::model::DataSource;
 use crate::model::portfolio::accounting::{holdings, validate};
 use crate::model::portfolio::gaps::{KeyState, UnpricedHistory, held_assets};
-use crate::model::portfolio::history::{RebuiltHistory, transactions_fingerprint};
+use crate::model::portfolio::history::{
+    RebuiltHistory, ZoneOffset, first_transaction, transactions_fingerprint,
+};
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioHoldingsSort,
     PortfolioLedgerSnapshot, PortfolioSource, PortfolioTransaction, normalize_name,
@@ -359,6 +361,7 @@ impl PortfolioLedger {
                     .iter()
                     .filter(|transaction| transaction.portfolio_id == portfolio_id),
             ),
+            first_transaction(&self.snapshot, portfolio_id),
             now_ms,
         );
         match unpriced {
@@ -423,6 +426,40 @@ impl PortfolioLedger {
         changed
     }
 
+    /// Whether some stretch has gaps that back off that no rebuild of the run `run` has asked
+    /// about (see [`UnpricedHistory::wakes_for_run`]).
+    pub fn wakes_for_run(&self, now_ms: i64, run: u64) -> bool {
+        self.snapshot
+            .unpriced_history
+            .values()
+            .any(|mark| mark.wakes_for_run(now_ms, run))
+    }
+
+    /// Makes those stretches due now. Whether any mark changed.
+    pub fn retry_for_run(&mut self, now_ms: i64, run: u64) -> bool {
+        let mut changed = false;
+        for mark in self.snapshot.unpriced_history.values_mut() {
+            changed |= mark.retry_for_run(now_ms, run);
+        }
+        changed
+    }
+
+    /// The next moment after `now_ms` at which a stretch of one of `portfolios` asks to be looked
+    /// at: when nothing else is drawn by then, a frame is wanted at that moment.
+    pub fn next_wake(
+        &self,
+        portfolios: &HashSet<u64>,
+        now_ms: i64,
+        zone: impl ZoneOffset + Copy,
+    ) -> Option<i64> {
+        self.snapshot
+            .unpriced_history
+            .iter()
+            .filter(|(id, _)| portfolios.contains(id))
+            .filter_map(|(_, mark)| mark.next_wake(now_ms, zone))
+            .min()
+    }
+
     fn mint(&mut self) -> u64 {
         let id = self.next_id;
         self.next_id += 1;
@@ -451,12 +488,12 @@ impl PortfolioLedger {
 mod tests {
     use super::*;
     use crate::model::DataSource;
-    use crate::model::portfolio::gaps::HistoryGap;
+    use crate::model::portfolio::gaps::{Doubt, HistoryGap};
     use crate::model::portfolio::{
         PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioLedgerSnapshot,
         PortfolioSnapshot, PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
     };
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
 
     #[test]
     fn counter_ignores_ids_that_arrived_from_another_mac() {
@@ -774,7 +811,9 @@ mod tests {
         ledger.snapshot.unpriced_history.insert(a, unpriced_btc(0));
         ledger.store_history(rebuilt(a, 2_000), 10);
         let kept = &ledger.snapshot().unpriced_history[&a];
-        assert_eq!((kept.from, &kept.gaps), (0, &unpriced_btc(0).gaps));
+        // The stretch it was built for began before the first transaction, which is where it begins.
+        let first = ledger.snapshot().transactions[0].timestamp;
+        assert_eq!((kept.from, &kept.gaps), (first, &unpriced_btc(0).gaps));
     }
 
     fn point(portfolio_id: u64, timestamp: i64) -> PortfolioSnapshot {
@@ -896,5 +935,85 @@ mod tests {
             !ledger.retry_for_keys(60, &saved),
             "nothing left to bring forward"
         );
+    }
+
+    /// Portfolio `a` bought BTC on day 10 and ETH on day 15, and a mark of a stretch from day 10
+    /// whose ETH could not be priced, due now.
+    fn marked_from_the_first_purchase() -> (PortfolioLedger, u64, i64) {
+        use crate::model::portfolio::history::DAY_MS;
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        let mut btc = transaction(1, a, "btc", 1.0, 50.0);
+        btc.timestamp = 10 * DAY_MS;
+        let mut eth = transaction(2, a, "eth", 1.0, 5.0);
+        eth.timestamp = 15 * DAY_MS;
+        ledger.add_transaction(btc).unwrap();
+        ledger.add_transaction(eth).unwrap();
+        let now = 20 * DAY_MS;
+        ledger.snapshot.unpriced_history.insert(
+            a,
+            UnpricedHistory {
+                from: 10 * DAY_MS,
+                gaps: [("eth".to_owned(), HistoryGap::Unreachable)].into(),
+                retry_at: Some(now - 1),
+                attempts: 2,
+                through: now - DAY_MS,
+                ..Default::default()
+            },
+        );
+        (ledger, a, now)
+    }
+
+    /// A rebuild of `a` from `from` that priced everything.
+    fn priced_everything(a: u64, from: i64, now: i64) -> RebuiltHistory {
+        RebuiltHistory {
+            portfolio_id: a,
+            from,
+            through: now,
+            snapshots: Some(Vec::new()),
+            priced: ["btc".to_owned(), "eth".to_owned()].into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_due_mark_from_before_the_first_transaction_is_cleared_by_the_rebuild_it_asks_for() {
+        use crate::model::portfolio::history::{DAY_MS, rebuild_start_fresh};
+        let (mut ledger, a, now) = marked_from_the_first_purchase();
+        // The first purchase is deleted: the stretch the mark describes began before what is left.
+        ledger.delete_transaction(1).unwrap();
+        let from = rebuild_start_fresh(a, ledger.snapshot(), now, 0).expect("due");
+        assert_eq!(from, 15 * DAY_MS, "from the first transaction left");
+        ledger.store_history(priced_everything(a, from, now), now);
+        assert!(
+            ledger.snapshot().unpriced_history.is_empty(),
+            "a rebuild of everything there is replaces the mark"
+        );
+    }
+
+    #[test]
+    fn a_pending_doubt_before_the_first_transaction_is_spent_by_the_rebuild_it_asks_for() {
+        use crate::model::portfolio::history::{DAY_MS, rebuild_start_fresh};
+        let (mut ledger, a, now) = marked_from_the_first_purchase();
+        let mark = ledger.snapshot.unpriced_history.get_mut(&a).unwrap();
+        mark.gaps = [("eth".to_owned(), HistoryGap::NotListed)].into();
+        mark.doubts = [("eth".to_owned(), Doubt::Pending)].into();
+        mark.retry_at = Some(now - 1);
+        ledger.delete_transaction(1).unwrap();
+        let from = rebuild_start_fresh(a, ledger.snapshot(), now, 0).expect("due");
+        assert_eq!(from, 15 * DAY_MS);
+        let mut still_unlisted = priced_everything(a, from, now);
+        still_unlisted
+            .gaps
+            .insert("eth".to_owned(), HistoryGap::NotListed);
+        still_unlisted.priced.remove("eth");
+        ledger.store_history(still_unlisted, now);
+        let mark = &ledger.snapshot().unpriced_history[&a];
+        assert_eq!(
+            mark.doubts,
+            BTreeMap::from([("eth".to_owned(), Doubt::Spent)]),
+            "asked, and the answer stands"
+        );
+        assert!(!mark.is_due(now), "nothing is due again at once");
+        assert_eq!(rebuild_start_fresh(a, ledger.snapshot(), now, 0), None);
     }
 }

@@ -728,11 +728,18 @@ fn never_looked_up(_: DataSource) -> Option<KeyState> {
 const KEYS: Keys = Keys {
     known,
     sample: never_looked_up,
+    run: the_run_that_built_the_marks,
 };
+
+/// The run the marks of these tests were built in (a rebuild that sets none), so a mark is never
+/// woken for the run unless a test says so.
+fn the_run_that_built_the_marks() -> u64 {
+    0
+}
 
 /// Follows the keys as a frame does, with no way to draw.
 fn follow(host: &mut PortfolioHost, now: i64, keys: Keys) {
-    host.follow_keys(&egui::Context::default(), now, keys);
+    host.follow_marks(&egui::Context::default(), now, keys);
 }
 
 fn alpaca_state() -> KeyState {
@@ -1083,6 +1090,7 @@ fn a_key_nobody_has_looked_at_is_looked_up_off_the_frame_and_wakes_nothing_befor
     let keys = Keys {
         known: known_once_looked_up,
         sample: look_up,
+        run: the_run_that_built_the_marks,
     };
     follow(&mut host, now + 1, keys);
     assert_eq!(
@@ -1240,4 +1248,113 @@ fn deleting_a_portfolio_forgets_what_its_history_could_not_price() {
     );
     let saved = store.lock().unwrap().portfolio_ledger().unwrap();
     assert_eq!(saved.unpriced_history.keys().collect::<Vec<_>>(), [&kept]);
+}
+
+fn run_5() -> u64 {
+    5
+}
+
+fn run_6() -> u64 {
+    6
+}
+
+#[test]
+fn a_new_run_asks_once_more_for_a_venue_that_failed_before_it() {
+    use crate::model::portfolio::history::DAY_MS;
+    let store = store();
+    let mut host = PortfolioHost::load(store.clone());
+    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
+    let now = 20 * DAY_MS;
+    let mut failed = with_gaps(
+        portfolio,
+        10 * DAY_MS,
+        now,
+        None,
+        &[("binance:BTCUSDT", HistoryGap::Unreachable)],
+        basis,
+    );
+    failed.history.as_mut().unwrap().run = 5;
+    host.accept_rebuilt(failed, now);
+    let retry_at = |host: &PortfolioHost| host.snapshot().unpriced_history[&portfolio].retry_at;
+    assert_eq!(retry_at(&host), Some(now + RETRY_FIRST_MS));
+    let in_run = |run| Keys { run, ..KEYS };
+
+    // The run that asked waits for its backoff.
+    follow(&mut host, now + 1, in_run(run_5));
+    assert_eq!(retry_at(&host), Some(now + RETRY_FIRST_MS));
+
+    // The app restarted online: the same mark, in another run, is asked about now.
+    let mut restarted = PortfolioHost::load(store.clone());
+    follow(&mut restarted, now + 2, in_run(run_6));
+    assert_eq!(retry_at(&restarted), Some(now + 2));
+    let mark = &restarted.snapshot().unpriced_history[&portfolio];
+    assert_eq!(mark.attempts, 1, "the backoff goes on counting");
+    follow(&mut restarted, now + 3, in_run(run_6));
+    assert_eq!(
+        retry_at(&restarted),
+        Some(now + 2),
+        "once, not on every frame"
+    );
+    assert_eq!(
+        rebuild_start_fresh(portfolio, restarted.snapshot(), now + 3, 0),
+        Some(10 * DAY_MS)
+    );
+
+    // It failed again in this run: the wait is the next of the backoff, and the run stays asked.
+    let mut again = with_gaps(
+        portfolio,
+        10 * DAY_MS,
+        now + 4,
+        None,
+        &[("binance:BTCUSDT", HistoryGap::Unreachable)],
+        basis,
+    );
+    again.history.as_mut().unwrap().run = 6;
+    restarted.accept_rebuilt(again, now + 4);
+    let mark = restarted.snapshot().unpriced_history[&portfolio].clone();
+    assert_eq!(
+        (mark.attempts, mark.retry_at),
+        (2, Some(now + 4 + 2 * RETRY_FIRST_MS))
+    );
+    follow(&mut restarted, now + 5, in_run(run_6));
+    assert_eq!(restarted.snapshot().unpriced_history[&portfolio], mark);
+}
+
+#[test]
+fn an_idle_window_is_woken_when_a_stretch_is_due_again() {
+    use crate::model::portfolio::history::DAY_MS;
+    let mut host = PortfolioHost::load(store());
+    let (portfolio, basis) = bought_on_day_10(&mut host, "Main", 1);
+    let scope = HashSet::from([portfolio]);
+    // Built at day 0 of the clock these tests use, long before `now`: no new day to wait for.
+    let now = 20 * DAY_MS;
+    host.accept_rebuilt(
+        with_gaps(
+            portfolio,
+            10 * DAY_MS,
+            0,
+            None,
+            &[
+                ("binance:BTCUSDT", HistoryGap::Unreachable),
+                ("alpaca:AAPL", HistoryGap::Denied),
+            ],
+            basis,
+        ),
+        now,
+    );
+    assert_eq!(
+        host.next_history_wake(&scope, now),
+        Some(now + RETRY_FIRST_MS),
+        "the shorter of a venue's wait and a refused key's day"
+    );
+    assert_eq!(host.next_history_wake(&scope, now + RETRY_FIRST_MS), None);
+    assert_eq!(
+        host.next_history_wake(&HashSet::new(), now),
+        None,
+        "a portfolio nobody is looking at is not waited for"
+    );
+    // A rebuild held back after its result could not be stored is allowed again at a known time.
+    host.history.defer(portfolio, now + RETRY_FIRST_MS);
+    let held_until = host.next_history_wake(&scope, now + RETRY_FIRST_MS);
+    assert!(held_until.is_some_and(|at| at > now + RETRY_FIRST_MS));
 }

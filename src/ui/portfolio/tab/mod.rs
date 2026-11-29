@@ -4,6 +4,7 @@
 
 mod bar;
 mod import;
+mod unpriced_memo;
 
 use crate::clock::now_ms;
 use crate::host::portfolio::import_flow::{self, PortfolioImportFlow};
@@ -116,6 +117,7 @@ pub struct PortfolioTab {
     loaded_selection: Option<Option<u64>>,
     overview: OverviewState,
     intraday: IntradayFeed,
+    unpriced: unpriced_memo::UnpricedMemo,
     holdings: HoldingsState,
     transactions: TransactionsState,
     create: Option<CreateState>,
@@ -149,6 +151,7 @@ impl PortfolioTab {
             loaded_selection: None,
             overview: OverviewState::default(),
             intraday: IntradayFeed::default(),
+            unpriced: unpriced_memo::UnpricedMemo::default(),
             holdings: HoldingsState::default(),
             transactions: TransactionsState::default(),
             create: None,
@@ -374,7 +377,9 @@ impl PortfolioTab {
             &intraday
         };
         let history = &daily_history;
-        let unpriced = unpriced_assets(snapshot, &portfolio_ids, &holding_values);
+        let unpriced = self.unpriced.assets(host.revision(), &portfolio_ids, || {
+            unpriced_assets(snapshot, &portfolio_ids, &holding_values)
+        });
         if let Some(export) = self.pending_export.take() {
             let (text, name) = match export {
                 PendingExport::Holdings => (
@@ -437,7 +442,7 @@ impl PortfolioTab {
                                 .map(|portfolio| portfolio.name.as_str()),
                             holdings: &holding_values,
                             history: overview_history,
-                            unpriced: if intraday.is_empty() { &unpriced } else { &[] },
+                            unpriced: if intraday.is_empty() { unpriced } else { &[] },
                             total_value,
                             net_contributions,
                             formatter,
@@ -546,7 +551,7 @@ impl PortfolioTab {
                         holdings: &holding_values,
                         closed: &closed_positions,
                         history,
-                        unpriced: &unpriced,
+                        unpriced,
                         transactions: &transactions,
                         formatter,
                         now_ms,

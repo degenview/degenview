@@ -180,10 +180,13 @@ impl Store {
         Ok(())
     }
 
-    /// A setting that is a JSON object keyed by ids.
+    /// A setting that is a JSON object keyed by ids. One the app works out again (the portfolio's
+    /// marks) may be unreadable, and then stays as it is: that never stops the move.
     fn retag_id_keys(&self, key: &str, map: Map) -> Result<(), RawDataError> {
-        let Some(Value::Object(object)) = self.raw_setting(key)? else {
-            return Ok(());
+        let object = match self.raw_setting(key) {
+            Ok(Some(Value::Object(object))) => object,
+            Ok(_) | Err(RawDataError::NotJson(_)) => return Ok(()),
+            Err(error) => return Err(error),
         };
         let moved: serde_json::Map<String, Value> = object
             .into_iter()
@@ -468,5 +471,32 @@ mod tests {
         let moved = store.sync_state().unwrap().unwrap();
         assert_ne!(moved.device_id, state.device_id);
         assert_ne!(moved.id_tag, state.id_tag);
+    }
+
+    #[test]
+    fn a_derived_setting_that_cannot_be_read_never_stops_a_move_to_new_hardware() {
+        let (store, portfolio, _) = populated();
+        let old = store.id_space();
+        for key in ["portfolio.unpricedHistory", "portfolio.invalidatedAfter"] {
+            store
+                .execute_raw(&format!(
+                    "UPDATE setting SET value = 'not json' WHERE key = '{key}'"
+                ))
+                .unwrap();
+        }
+        store
+            .move_to_new_device("hw-b")
+            .expect("derived data never blocks");
+        // The ledger itself still reads `invalidatedAfter` strictly.
+        store
+            .execute_raw("DELETE FROM setting WHERE key = 'portfolio.invalidatedAfter'")
+            .unwrap();
+        let ledger = store.portfolio_ledger().unwrap();
+        assert_eq!(ledger.portfolios[0].id, old.to_global(portfolio));
+        assert_eq!(
+            ledger.unpriced_history.keys().collect::<Vec<_>>(),
+            [&old.to_global(portfolio)],
+            "what could not be read stands in for the portfolio, under its new id"
+        );
     }
 }

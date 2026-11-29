@@ -17,6 +17,7 @@ use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioSnapshot, PortfolioTransaction,
 };
 use crate::model::{DataSource, Timeframe};
+use crate::service::keychain::key_standing;
 use crate::service::notify::Notify;
 use crate::service::portfolio::daily::{Daily, daily_candles, market_symbol};
 use crate::service::portfolio::quotes::PortfolioFxRates;
@@ -121,6 +122,17 @@ impl HistoryRebuilder {
                 .retry_after
                 .get(&portfolio_id)
                 .is_none_or(|after| now_ms >= *after)
+    }
+
+    /// The moment after `now_ms` at which the first of `portfolios` that is held back may start a
+    /// rebuild again.
+    pub fn next_start(&self, portfolios: &HashSet<u64>, now_ms: i64) -> Option<i64> {
+        self.retry_after
+            .iter()
+            .filter(|(id, _)| portfolios.contains(id))
+            .map(|(_, after)| *after)
+            .filter(|after| *after > now_ms)
+            .min()
     }
 
     /// Holds back the next rebuild of `portfolio_id` for a while, after its result could not be
@@ -317,6 +329,7 @@ fn rebuild(
             portfolio_id,
             from,
             through: now_ms,
+            run: key_standing::run(),
             snapshots,
             gaps,
             priced_from,

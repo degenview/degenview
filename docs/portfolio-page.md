@@ -112,8 +112,13 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   assets are asked for again, since their candles are what prices the days that follow.
 - **Rebuilding is decided by the mark, not by a timer in memory.** `rebuild_start` returns the
   earliest of the day an edit invalidated, the first day missing after the newest stored point and
-  the mark's `from` once `retry_at` is due, but never before the portfolio's first transaction day
-  or after today, whatever the mark says. An invalidated or missing day the mark `has_tried`
+  the mark's `from` once `retry_at` is due. Where a stretch may begin is defined once, for all
+  three: not before the portfolio's first transaction (`Bases` keeps its moment beside the
+  fingerprint) and not after today, whatever an edit's date or the mark says; `UnpricedHistory::settle`
+  reads a previous stretch that says it began earlier as beginning at the first transaction, so a
+  rebuild from there replaces the mark and does not keep its old gaps and wait as an earlier stretch
+  (which would leave the mark due at once, for ever). A mark's times are also bounded when it is read
+  (the years 1 to 9999), so a corrupt number never reaches the calendar sums. An invalidated or missing day the mark `has_tried`
   (same `basis`, not before `from`, the rebuild reached today in the person's time zone, which a
   rebuild that claims a moment still to come, from a clock that was ahead, did not, mark not
   due) is not asked for again today: a rebuild that stores no points (nothing could be priced, or
@@ -129,7 +134,16 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   keeps failing (a blocked country, a venue that is gone) costs one rebuild a day and not twelve.
   A `Denied` gap waits a day (`Retry::pause`), and does not count: a rebuild
   that leaves both waits the shorter, and one that leaves only the refusal starts `attempts` over.
-  The schedule is worked out from the gaps that wait for the clock (`UnpricedHistory::schedule`),
+  A new run of the app asks once more for the gaps that back off, whatever their wait: the venue may
+  be well again after the app was closed. The mark remembers the run that last asked about them
+  (`run`, set from `key_standing::run` by the rebuild; a mark an older version wrote has none and is
+  asked once), `PortfolioHost::follow_marks` makes it due when that is not this run, and the rebuild
+  records this run, so it is once per run, and the backoff goes on counting. The gaps that wait for a key,
+  a day (`Denied`) or nothing (`NotListed`, `StartsLate`) are not asked this way.
+  The host asks egui for a frame at the next moment a stretch is due (`next_history_wake`: its
+  `retry_at`, which holds the daily wait of a refused key, the start of the day after the one it
+  reached, and the end of a pause after a result that could not be stored), since nothing else
+  draws an idle window. The schedule is worked out from the gaps that wait for the clock (`UnpricedHistory::schedule`),
   each with its own wait: a stretch rebuilt for a new day waits from now for the gaps it found,
   and an earlier stretch's gaps it did not find again keep their `retry_at` and `attempts`, so
   that a day's rebuild never pushes back, or starts over, what is already waiting. The mark is due
@@ -167,7 +181,9 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   (`StartsLate`), and a retry that finds more candles never makes fewer points.
 - While a mark covers the portfolios in view, the Overview's Portfolio Value header (beside the
   range control, not over the 1D intraday replay) and the Statistics Value Range strip show an
-  orange "Incomplete" badge (`ui/portfolio/history_notice.rs`); hovering it gives one sentence per
+  orange "Incomplete" badge (`ui/portfolio/history_notice.rs`; the assets it names are found from the
+  ledger by `UnpricedMemo`, which reads every transaction, only when `PortfolioHost::revision` or the
+  portfolios in view change, not every frame); hovering it gives one sentence per
   reason (and per venue, day and remedy where the sentence says them), naming the assets and what
   to do: add a key in Settings, remap in Holdings (only for an asset held now, since Holdings lists
   only open positions and has the only remap menu), or that DegenView tries again later (the

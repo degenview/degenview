@@ -180,11 +180,21 @@ pub struct UnpricedHistory {
     pub basis: u64,
     /// When the stretch was last built: it reached this moment, no later.
     pub through: i64,
+    /// The run of the app ([`key_standing::run`](crate::service::keychain::key_standing::run))
+    /// that last asked the venues about the gaps that back off; none of an older version's.
+    pub run: u64,
     /// The keys the gaps that wait for one (`NoKey`, `Denied`) wait for, by source, as they were
     /// when the stretch was built.
     pub keys: HashMap<DataSource, KeyState>,
     /// The assets of a `NotListed` gap whose verdict is doubted or was, by key.
     pub doubts: BTreeMap<String, Doubt>,
+}
+
+/// What [`UnpricedHistory::schedule`] works out.
+struct Schedule {
+    attempts: u32,
+    retry_at: Option<i64>,
+    run: u64,
 }
 
 /// [`UnpricedHistory`] as stored, every field after the first optional.
@@ -204,23 +214,40 @@ struct StoredMark {
     #[serde(default)]
     through: i64,
     #[serde(default)]
+    run: u64,
+    #[serde(default)]
     keys: HashMap<DataSource, KeyState>,
     #[serde(default)]
     doubts: BTreeMap<String, Doubt>,
 }
 
+/// The last moment a stored time may name, the end of the year 9999: what lies beyond is not a
+/// time but a corrupt number, and doing sums with it overflows.
+const LAST_MOMENT_MS: i64 = 253_402_300_799_000;
+
+/// A stored time, kept within the years every calendar calculation can do sums on.
+fn within_the_calendar(ms: i64) -> i64 {
+    ms.clamp(-LAST_MOMENT_MS, LAST_MOMENT_MS)
+}
+
 impl From<StoredMark> for UnpricedHistory {
+    /// Reads the mark as stored, with its times bounded by [`within_the_calendar`].
     fn from(stored: StoredMark) -> Self {
         let mut gaps = stored.gaps;
         gaps.retain(|key, gap| !gap.begins_late() || stored.priced_from.contains_key(key));
         Self {
-            from: stored.from,
+            from: within_the_calendar(stored.from),
             gaps,
-            priced_from: stored.priced_from,
-            retry_at: stored.retry_at,
+            priced_from: stored
+                .priced_from
+                .into_iter()
+                .map(|(key, day)| (key, within_the_calendar(day)))
+                .collect(),
+            retry_at: stored.retry_at.map(within_the_calendar),
             attempts: stored.attempts,
             basis: stored.basis,
-            through: stored.through,
+            through: within_the_calendar(stored.through),
+            run: stored.run,
             keys: stored.keys,
             doubts: stored.doubts,
         }
@@ -249,10 +276,13 @@ impl UnpricedHistory {
 
     /// What is left unpriced once `rebuilt` replaces the stored stretch, given the mark before
     /// (`previous`), the assets the portfolio still has transactions of (`held`: their keys and
-    /// sources) and the fingerprint of its transactions (`basis`).
+    /// sources), the fingerprint of its transactions (`basis`) and the moment of the first of them
+    /// (`first_transaction`).
     ///
-    /// A stretch that starts at or before the previous one replaces it; one that starts later
-    /// keeps the earlier days' gaps, but only for assets still in the ledger: a remapped or
+    /// A stretch never begins before the first transaction, so a previous stretch is taken to begin
+    /// there when it says it began earlier (the transactions it began with are gone): one rebuilt
+    /// from the first transaction replaces it. A stretch that starts at or before the previous
+    /// one replaces it; one that starts later keeps the earlier days' gaps, but only for assets still in the ledger: a remapped or
     /// deleted one leaves nothing to price. The keys it waits for are those of the sources of the
     /// gaps that wait for one, each as it was when the wait began: the earlier stretch's, where it
     /// had one. Each rebuild that leaves a gap that backs off waits longer than the one before
@@ -264,9 +294,12 @@ impl UnpricedHistory {
         rebuilt: &RebuiltHistory,
         held: &HashMap<&str, DataSource>,
         basis: u64,
+        first_transaction: Option<i64>,
         now_ms: i64,
     ) -> Option<Self> {
-        let earlier = previous.filter(|previous| previous.from < rebuilt.from);
+        let begins =
+            |mark: &Self| first_transaction.map_or(mark.from, |first| mark.from.max(first));
+        let earlier = previous.filter(|previous| begins(previous) < rebuilt.from);
         let mut gaps: BTreeMap<String, HistoryGap> = earlier
             .map(|earlier| {
                 earlier
@@ -333,39 +366,45 @@ impl UnpricedHistory {
         if gaps.is_empty() {
             return None;
         }
-        let (attempts, retry_at) = Self::schedule(earlier, previous, rebuilt, &gaps, now_ms);
+        let Schedule {
+            attempts,
+            retry_at,
+            run,
+        } = Self::schedule(earlier, previous, rebuilt, &gaps, now_ms);
         let retry_at = if doubts.values().any(|doubt| *doubt == Doubt::Pending) {
             Some(retry_at.map_or(now_ms, |at| at.min(now_ms)))
         } else {
             retry_at
         };
         Some(Self {
-            from: earlier.map_or(rebuilt.from, |earlier| earlier.from),
+            from: earlier.map_or(rebuilt.from, begins),
             gaps,
             priced_from,
             retry_at,
             attempts,
             basis,
             through: rebuilt.through,
+            run,
             keys,
             doubts,
         })
     }
 
-    /// How many failed rebuilds in a row the stretch has had and when it is asked again, from the
-    /// gaps that wait for the clock (`gaps`, those of `earlier` and `rebuilt` together). Each has
+    /// How many failed rebuilds in a row the stretch has had, when it is asked again and which run
+    /// of the app asked last, from the gaps that wait for the clock (`gaps`, those of `earlier` and `rebuilt` together). Each has
     /// its own wait, and the stretch is due at the first of them: this rebuild's gaps wait from
     /// `now_ms`; the earlier stretch's that it did not find again keep what they had, so a rebuild of
     /// a new day neither pushes them back nor starts their backoff over. Only gaps that back
     /// off count their rebuilds: a gap that waits a day does not lengthen the pause of one that
-    /// waits a few minutes.
+    /// waits a few minutes. The run is that of the rebuild that asked about the gaps that back off:
+    /// this one's, or the earlier stretch's for those it kept.
     fn schedule(
         earlier: Option<&Self>,
         previous: Option<&Self>,
         rebuilt: &RebuiltHistory,
         gaps: &BTreeMap<String, HistoryGap>,
         now_ms: i64,
-    ) -> (u32, Option<i64>) {
+    ) -> Schedule {
         let kept = earlier.filter(|_| {
             gaps.iter().any(|(key, gap)| {
                 gap.retry().waits_for_the_clock() && !rebuilt.gaps.contains_key(key)
@@ -389,7 +428,28 @@ impl UnpricedHistory {
             .into_iter()
             .flatten()
             .min();
-        (attempts, retry_at)
+        let run = match kept {
+            Some(kept) if !backs_off => kept.run,
+            _ => rebuilt.run,
+        };
+        Schedule {
+            attempts,
+            retry_at,
+            run,
+        }
+    }
+
+    /// The next moment after `now_ms` at which this stretch asks to be looked at, whether or not
+    /// anything else is drawn by then: its retry, and the start of the day after the one it was
+    /// built on, when the stretch is asked again for the new day.
+    pub fn next_wake(&self, now_ms: i64, zone: impl ZoneOffset + Copy) -> Option<i64> {
+        let next_day = (self.through <= now_ms)
+            .then(|| start_of_day(start_of_day(self.through, zone) + DAY_MS + DAY_MS / 2, zone));
+        [self.retry_at, next_day]
+            .into_iter()
+            .flatten()
+            .filter(|at| *at > now_ms)
+            .min()
     }
 
     /// Whether the stretch is due to be rebuilt again.
@@ -457,6 +517,25 @@ impl UnpricedHistory {
             && self.keys.iter().any(|(source, recorded)| {
                 state(*source).is_some_and(|now| recorded.differs_from(now))
             })
+    }
+
+    /// Whether the stretch has gaps that back off ([`Retry::After`]) that no rebuild of the app's
+    /// run `run` has asked about, and is not already due: a venue that failed before the app
+    /// started may be well now, whatever the wait says. Once per run, since the rebuild this wakes
+    /// records the run it was made in; the wait it keeps counting.
+    pub fn wakes_for_run(&self, now_ms: i64, run: u64) -> bool {
+        !self.is_due(now_ms)
+            && self.run != run
+            && self.gaps.values().any(|gap| gap.retry() == Retry::After)
+    }
+
+    /// Makes the stretch due now if [`Self::wakes_for_run`]. Whether anything changed.
+    pub fn retry_for_run(&mut self, now_ms: i64, run: u64) -> bool {
+        let wakes = self.wakes_for_run(now_ms, run);
+        if wakes {
+            self.retry_at = Some(now_ms);
+        }
+        wakes
     }
 
     /// The sources whose keys the gaps that wait for one wait for.
@@ -622,7 +701,7 @@ mod tests {
         keys: &[&str],
         now: i64,
     ) -> Option<UnpricedHistory> {
-        UnpricedHistory::settle(previous, rebuilt, &held(keys), 7, now)
+        UnpricedHistory::settle(previous, rebuilt, &held(keys), 7, None, now)
     }
 
     #[test]
@@ -1050,6 +1129,117 @@ mod tests {
     }
 
     #[test]
+    fn a_venue_that_failed_is_asked_once_more_by_each_new_run_whatever_the_wait() {
+        let list = [("btc", Unreachable)];
+        let mut rebuilt = stretch(100, 150, &list);
+        rebuilt.run = 7;
+        let mut mark = settle(None, &rebuilt, &["btc"], 1_000).unwrap();
+        assert_eq!((mark.run, mark.attempts), (7, 1));
+        let waiting = mark.retry_at;
+        assert!(!mark.wakes_for_run(2_000, 7), "the run that asked");
+        assert!(!mark.retry_for_run(2_000, 7));
+        assert_eq!(mark.retry_at, waiting);
+        // The app starts again: the venue may be well, so ask now, and keep counting.
+        assert!(mark.wakes_for_run(2_000, 8));
+        assert!(mark.retry_for_run(2_000, 8));
+        assert!(mark.is_due(2_000));
+        assert!(!mark.wakes_for_run(2_000, 8), "already due");
+        let mut again = stretch(100, 3_000, &list);
+        again.run = 8;
+        let again = settle(Some(&mark), &again, &["btc"], 3_000).unwrap();
+        assert_eq!((again.run, again.attempts), (8, 2), "the backoff goes on");
+        assert!(!again.wakes_for_run(4_000, 8), "once per run");
+        // A mark an older version wrote did not know its run, and is asked once too.
+        assert!(mark_without_a_run().wakes_for_run(0, 8));
+    }
+
+    fn mark_without_a_run() -> UnpricedHistory {
+        mark(1, &[("btc", Refused)], Some(i64::MAX), 3)
+    }
+
+    #[test]
+    fn only_gaps_the_clock_can_mend_are_asked_by_a_new_run() {
+        for gap in [Blocked, Unreachable, Refused, CutShort] {
+            assert!(
+                mark(1, &[("a", gap)], Some(9_000), 1).wakes_for_run(0, 5),
+                "{gap:?}"
+            );
+        }
+        for gap in [NoKey, Denied, NotListed, StartsLate] {
+            assert!(
+                !mark(1, &[("a", gap)], Some(9_000), 1).wakes_for_run(0, 5),
+                "{gap:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_later_stretch_that_did_not_ask_about_a_gap_leaves_its_run_alone() {
+        let mut first = stretch(100, 150, &[("btc", Unreachable)]);
+        first.run = 7;
+        let first = settle(None, &first, &["btc"], 1_000).unwrap();
+        // A new day's rebuild in another run finds only a refused key.
+        let mut later = stretch(200, 250, &[("msft", Denied)]);
+        later.run = 8;
+        let kept = settle(Some(&first), &later, &["btc", "msft"], 2_000).unwrap();
+        assert_eq!(kept.run, 7, "BTC was not asked about in run 8");
+        assert!(kept.wakes_for_run(3_000, 8));
+    }
+
+    #[test]
+    fn a_stretch_asks_to_be_looked_at_when_it_is_due_and_when_the_day_is_new() {
+        let through = 3 * DAY_MS + 5_000;
+        let mut waiting = mark(1, &[("btc", Unreachable)], Some(through + 600_000), 1);
+        waiting.through = through;
+        let now = through + 1_000;
+        assert_eq!(waiting.next_wake(now, 0), Some(through + 600_000));
+        // Not before the day's end, if that comes first.
+        waiting.retry_at = Some(through + 2 * DAY_MS);
+        assert_eq!(waiting.next_wake(now, 0), Some(4 * DAY_MS));
+        // What is past is not waited for.
+        assert_eq!(waiting.next_wake(5 * DAY_MS, 0), Some(through + 2 * DAY_MS));
+        assert_eq!(waiting.next_wake(through + 3 * DAY_MS, 0), None);
+        // A stretch with nothing to wait for on the clock still ends with its day.
+        let recorded = UnpricedHistory {
+            through,
+            ..mark(1, &[("old", NotListed)], None, 0)
+        };
+        assert_eq!(recorded.next_wake(now, 0), Some(4 * DAY_MS));
+    }
+
+    #[test]
+    fn a_stretch_that_began_before_the_first_transaction_begins_there() {
+        let previous = mark(100, &[("btc", Unreachable)], Some(5), 3);
+        let first = Some(300);
+        let settle_with = |from| {
+            UnpricedHistory::settle(
+                Some(&previous),
+                &stretch(from, 400, &[("btc", Unreachable)]),
+                &held(&["btc"]),
+                7,
+                first,
+                9,
+            )
+            .unwrap()
+        };
+        // Rebuilt from the first transaction, it is not a later stretch: it replaces the mark.
+        let replaced = settle_with(300);
+        assert_eq!((replaced.from, replaced.attempts), (300, 4));
+        // A later one still is, and begins at the first transaction.
+        let later = settle_with(500);
+        assert_eq!((later.from, later.attempts), (300, 4));
+        // The mark, read as it was stored, never names a moment past what calendars can do sums on.
+        let corrupt: UnpricedHistory = serde_json::from_str(
+            r#"{"from":9223372036854775807,"through":-9223372036854775808,"retry_at":9223372036854775807}"#,
+        )
+        .unwrap();
+        assert_eq!(corrupt.from, LAST_MOMENT_MS);
+        assert_eq!(corrupt.through, -LAST_MOMENT_MS);
+        assert_eq!(corrupt.retry_at, Some(LAST_MOMENT_MS));
+        assert!(!corrupt.has_tried(0, 0, 0, 3_600));
+    }
+
+    #[test]
     fn a_gap_of_an_asset_that_left_the_ledger_is_dropped() {
         let previous = mark(100, &[("btc", NotListed), ("eth", Unreachable)], Some(5), 2);
         let none = stretch(200, 250, &[]);
@@ -1279,6 +1469,7 @@ mod tests {
             attempts: 0,
             basis: 9,
             through: 3,
+            run: 4,
             keys: HashMap::from([(DataSource::Alpaca, key_state(true, 0))]),
             doubts: BTreeMap::from([("b".to_owned(), Doubt::Spent)]),
         };
