@@ -7,7 +7,6 @@
 
 use crate::i18n::tr;
 use crate::model::ChartType;
-use crate::model::labels;
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::bar::{self, Glyph};
@@ -23,7 +22,7 @@ pub struct ToolbarInput<'a> {
     pub timeframe: Timeframe,
     /// The custom timeframes pinned in the timeframe picker.
     pub pinned: &'a [Timeframe],
-    /// The favorite timeframes starred for quick access on the toolbar.
+    /// The favorite timeframes, shown as buttons after the timeframe button.
     pub favorites: &'a [Timeframe],
     /// The market sources of the tab's charts: the picker warns of one that cannot draw a
     /// timeframe.
@@ -82,7 +81,7 @@ pub enum ToolbarAction {
     /// Chart this timeframe and keep it among the picker's chips.
     PinTimeframe(Timeframe),
     UnpinTimeframe(Timeframe),
-    /// Star or unstar a timeframe for quick access on the toolbar.
+    /// Star or unstar a timeframe.
     ToggleFavoriteTimeframe(Timeframe),
     /// Open the symbol picker, to change the focused chart's market.
     OpenSymbolSearch,
@@ -227,46 +226,18 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
             .on_click(ToolbarAction::CompareSymbol),
     ));
     items.push(Item::Separator);
-    for tf in input.favorites {
-        let active = *tf == input.timeframe;
-        let mut btn = Button::new(
-            format!("tf_fav_{}", tf.label()),
-            labels::timeframe_description(*tf),
+    // The timeframe button, whose popover lists the presets and the pinned ones, and the
+    // favorites.
+    items.extend(
+        timeframe_picker::bar_buttons(
+            input.timeframe,
+            input.favorites,
+            Menu::Timeframe,
+            ToolbarAction::SetTimeframe,
         )
-        .label(tf.label())
-        .compact()
-        .keep_label(true)
-        .active(active)
-        .quiet(!active)
-        .on_click(ToolbarAction::SetTimeframe(*tf));
-        btn.weight = if active { SEMIBOLD } else { REGULAR };
-        btn.access = Some(labels::timeframe_description(*tf));
-        items.push(Item::Button(btn));
-    }
-    if input.favorites.is_empty() {
-        let mut timeframe = Button::new("timeframe", tr!("Timeframe"))
-            .label(input.timeframe.label())
-            .chevron()
-            .with_menu(Menu::Timeframe);
-        timeframe.keep_label = true;
-        timeframe.weight = SEMIBOLD;
-        timeframe.access = Some(tr!(
-            "Timeframe: {timeframe}. Choose another",
-            timeframe = labels::timeframe_description(input.timeframe)
-        ));
-        items.push(Item::Button(timeframe));
-    } else {
-        let mut menu_btn = Button::new("timeframe_menu", tr!("All timeframes"))
-            .chevron()
-            .compact()
-            .with_menu(Menu::Timeframe);
-        if !input.favorites.contains(&input.timeframe) {
-            menu_btn = menu_btn.label(input.timeframe.label()).active(true);
-            menu_btn.keep_label = true;
-            menu_btn.weight = SEMIBOLD;
-        }
-        items.push(Item::Button(menu_btn));
-    }
+        .into_iter()
+        .map(Item::Button),
+    );
     items.push(Item::Separator);
     let indicators_tip = if input.chart.is_some_and(|chart| !chart.indicators) {
         tr!("Indicators: this chart takes none")
@@ -888,6 +859,95 @@ mod tests {
         });
     }
 
+    /// The timeframes the bar has a button for at `width`, and everything else it asks for.
+    fn favorites_and_the_rest(
+        favorites: &[Timeframe],
+        width: f32,
+    ) -> (Vec<Timeframe>, Vec<ToolbarAction>) {
+        let mut data = input(&[], true);
+        data.favorites = favorites;
+        let mut shown = Vec::new();
+        let mut rest = Vec::new();
+        for action in layout_at(&data, width).1.into_iter().filter_map(|b| b.2) {
+            match action {
+                ToolbarAction::SetTimeframe(timeframe) => shown.push(timeframe),
+                other => rest.push(other),
+            }
+        }
+        (shown, rest)
+    }
+
+    #[test]
+    fn favorites_give_way_before_any_other_button() {
+        for width in [960.0_f32, 1100.0, 1300.0, 1600.0] {
+            let (shown, rest) = favorites_and_the_rest(&Timeframe::PRESETS, width);
+            let (_, without) = favorites_and_the_rest(&[], width);
+            assert_eq!(rest, without, "a favorite cost a button at {width}");
+            assert_eq!(
+                shown,
+                Timeframe::PRESETS[..shown.len()],
+                "the first favorites stay at {width}"
+            );
+        }
+        let few = [Timeframe::MINUTE_15, Timeframe::HOUR_4, Timeframe::DAY_1];
+        assert_eq!(favorites_and_the_rest(&few, 1600.0).0, few);
+    }
+
+    /// The popover hangs from the timeframe button: it has to stay that button, in that place,
+    /// while stars come and go.
+    #[test]
+    fn the_timeframe_picker_stays_open_and_put_while_favorites_change() {
+        let ctx = egui::Context::default();
+        let mut time = 0.0;
+        let mut frame = |favorites: &[Timeframe], events: Vec<egui::Event>| {
+            time += 0.1;
+            let mut data = input(&[], true);
+            data.favorites = favorites;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1600.0, 900.0))),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(1600.0, HEIGHT));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
+                    show(ui, &data);
+                });
+            });
+            output.textures_delta.clear();
+            // Where the popover's own "45s" chip is drawn: no favorite below is "45s".
+            let chip = output
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(text) if text.galley.text() == "45s" => Some(text.pos),
+                    _ => None,
+                });
+            (egui::Popup::is_any_open(&ctx), chip)
+        };
+        let (at, _) = timeframe_button(&input(&[], true), 1600.0);
+        let click = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        frame(&[], vec![]);
+        frame(&[], vec![egui::Event::PointerMoved(at)]);
+        frame(&[], vec![click(true)]);
+        frame(&[], vec![click(false)]);
+        frame(&[], vec![]);
+        let (open, start) = frame(&[], vec![]);
+        assert!(open && start.is_some(), "the picker opened");
+        let both = [Timeframe::MINUTE_15, Timeframe::HOUR_4];
+        for favorites in [&both[..1], &both[..], &[]] {
+            frame(favorites, vec![]);
+            frame(favorites, vec![]);
+            assert_eq!(frame(favorites, vec![]), (true, start), "{favorites:?}");
+        }
+    }
+
     /// Clicks the centre of the button that asks for `target` and returns what the bar asked for.
     fn click_on(input: &ToolbarInput, width: f32, target: ToolbarAction) -> Vec<ToolbarAction> {
         let (_, buttons) = layout_at(input, width);
@@ -1171,8 +1231,19 @@ mod tests {
             pos2((from + to) / 2.0, HEIGHT / 2.0)
         };
         type Tweak = fn(&mut ToolbarInput);
-        let cases: [(&str, f32, Tweak, Option<ToolbarAction>); 8] = [
+        let favorites: Tweak = |input| {
+            input.favorites = &[
+                Timeframe::MINUTE_15,
+                Timeframe::HOUR_1,
+                Timeframe::HOUR_4,
+                Timeframe::DAY_1,
+                Timeframe::WEEK_1,
+            ];
+        };
+        let cases: [(&str, f32, Tweak, Option<ToolbarAction>); 10] = [
             ("toolbar-wide", 1400.0, |_| {}, None),
+            ("toolbar-favorites", 1400.0, favorites, None),
+            ("toolbar-favorites-narrow", 960.0, favorites, None),
             (
                 "toolbar-hover",
                 1400.0,
@@ -1297,8 +1368,10 @@ mod tests {
         // (name, pinned, sources, text typed into the field; `None` leaves the popover closed)
         let warned: [Listing; 2] = [DataSource::Binance, DataSource::CoinGecko].map(Listing::from);
         type Case<'a> = (&'a str, &'a [Timeframe], &'a [Listing], Option<&'a str>);
-        let cases: [Case; 6] = [
+        let starred = [Timeframe::MINUTE_15, Timeframe::HOUR_1, Timeframe::DAY_1];
+        let cases: [Case; 7] = [
             ("closed", &[], &BINANCE_SPOT[..], None),
+            ("starred", &[], &BINANCE_SPOT[..], Some("")),
             ("open", &[], &BINANCE_SPOT[..], Some("")),
             ("typed", &[], &BINANCE_SPOT[..], Some("22m")),
             ("error", &[], &BINANCE_SPOT[..], Some("30s")),
@@ -1313,6 +1386,9 @@ mod tests {
                 let mut input = input(&layouts, true);
                 input.timeframe = Timeframe::HOUR_1;
                 input.pinned = pinned;
+                if name == "starred" {
+                    input.favorites = &starred;
+                }
                 input.sources = sources;
                 let height = if typed.is_some() { 520.0 } else { HEIGHT };
                 let mut screen = Screen::new(vec2(width, height));

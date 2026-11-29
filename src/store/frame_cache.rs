@@ -105,8 +105,7 @@ pub(crate) struct FrameCaches {
     webhook_summaries: ChangeCachedMap<u64, Option<(usize, usize)>>,
     /// The timeframe picker's pinned list, which every chart toolbar and Pine Studio bar shows.
     pinned_timeframes: ChangeCached<Vec<Timeframe>>,
-    /// The timeframe picker's favorites list, shown directly on the toolbar and starred in the
-    /// picker.
+    /// The favorite timeframes, which every chart toolbar and Pine Studio bar shows as buttons.
     favorite_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The starred drawing tools and cursors, which every flyout row, the cursor menu and the
     /// favorites bar show.

@@ -45,15 +45,15 @@ impl ChartWorkspace {
         };
         let snapshot_shortcut =
             |action| crate::ui::shortcut::snapshot(action).map(|shortcut| shortcut.label());
-        let pinned = self
+        let (pinned, favorites) = self
             .store
             .lock()
-            .map(|store| store.pinned_timeframes_cached())
-            .unwrap_or_default();
-        let favorites = self
-            .store
-            .lock()
-            .map(|store| store.favorite_timeframes_cached())
+            .map(|store| {
+                (
+                    store.pinned_timeframes_cached(),
+                    store.favorite_timeframes_cached(),
+                )
+            })
             .unwrap_or_default();
         let sources: Vec<Listing> = self
             .charts
@@ -274,6 +274,19 @@ mod tests {
         assert_eq!(*pinned(&workspace), [custom]);
         workspace.unpin_timeframe(custom);
         assert!(pinned(&workspace).is_empty());
+    }
+
+    #[test]
+    fn starring_changes_the_shared_favorites() {
+        use degenview_market_core::Timeframe;
+        let workspace = empty_workspace(1);
+        let favorites = |workspace: &super::ChartWorkspace| {
+            workspace.store.lock().unwrap().favorite_timeframes_cached()
+        };
+        workspace.toggle_favorite_timeframe(Timeframe::HOUR_4);
+        assert_eq!(*favorites(&workspace), [Timeframe::HOUR_4]);
+        workspace.toggle_favorite_timeframe(Timeframe::HOUR_4);
+        assert!(favorites(&workspace).is_empty());
     }
 
     #[test]
