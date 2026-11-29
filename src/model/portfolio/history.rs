@@ -882,12 +882,12 @@ mod tests {
         // to every stored basis.
         let a = buy(1, 100, 1.0, 10.0);
         assert_eq!(
-            transactions_fingerprint(&[a.clone()]),
+            transactions_fingerprint(std::slice::from_ref(&a)),
             0xc76d_70cb_55e4_f46d
         );
         let b = buy(2, 200, 2.0, 11.0);
         assert_eq!(
-            transactions_fingerprint(&[b.clone()]),
+            transactions_fingerprint(std::slice::from_ref(&b)),
             0xa758_1747_d61a_b879
         );
         assert_eq!(transactions_fingerprint(&[a, b]), 0x6ec5_8813_2bff_ace6);
