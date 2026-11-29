@@ -133,3 +133,23 @@ fn a_script_that_repaints_candles_does_not_draw_them_over_another_market() {
     assert_eq!(repainted_candles(&mut h), 0);
     wait_for_repaint(&mut h);
 }
+
+#[test]
+fn an_undrawn_chart_answers_a_script_status_only_for_what_it_still_shows() {
+    let mut h = harness(DataSource::Binance, series(120));
+    h.card.set_pine_source(Some(REPAINT.to_owned()));
+    wait_for_repaint(&mut h);
+    let instance = h.card.pine_instances()[0].clone();
+    let answers = |h: &Harness, symbol: &str, timeframe| {
+        h.card
+            .current_pine_status(&instance, symbol, h.source, timeframe, &h.candles)
+            .is_some()
+    };
+
+    assert!(answers(&h, "BTCUSDT", Timeframe::DAY_1));
+    // The workspace moved on and no frame has drawn the chart since.
+    assert!(!answers(&h, "BTCUSDT", Timeframe::HOUR_4));
+    assert!(!answers(&h, "ETHUSDT", Timeframe::DAY_1));
+    h.card.set_chart_type(ChartType::HeikinAshi);
+    assert!(!answers(&h, "BTCUSDT", Timeframe::DAY_1));
+}

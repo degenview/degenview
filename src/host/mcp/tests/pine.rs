@@ -68,6 +68,15 @@ fn report(trades: Vec<Trade>, equity: Vec<f64>) -> StrategyReport {
 }
 
 fn view(run: Option<PineRunView>) -> PineInstanceView {
+    let style_rows = run.is_some().then(|| {
+        vec![StyleRow {
+            kind: StyleKind::Plot,
+            output_id: 0,
+            title: "SMA".into(),
+            default_color: Some(0x2962_FFFF),
+            default_width: Some(2),
+        }]
+    });
     let mut instance = PineInstance::new(4, Some("script-1".into()), "Strat", STRATEGY_SOURCE);
     instance.inputs.insert("len".into(), StoredInput::Int(30));
     instance
@@ -85,6 +94,7 @@ fn view(run: Option<PineRunView>) -> PineInstanceView {
         timeframe: crate::model::Timeframe::DAY_1,
         instance,
         run,
+        style_rows,
     }
 }
 
@@ -92,13 +102,6 @@ fn run(strategy: Option<StrategyReport>, error: Option<Diagnostic>) -> PineRunVi
     PineRunView {
         error,
         bar_count: 500,
-        style_rows: vec![StyleRow {
-            kind: StyleKind::Plot,
-            output_id: 0,
-            title: "SMA".into(),
-            default_color: Some(0x2962_FFFF),
-            default_width: Some(2),
-        }],
         is_strategy: strategy.is_some(),
         strategy,
     }

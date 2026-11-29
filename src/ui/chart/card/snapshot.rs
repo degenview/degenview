@@ -201,8 +201,7 @@ impl ChartCard {
     /// The scripts' last runs over the chart `input` pictures, in the order it draws them. Unlike
     /// [`Self::pine_outputs`] it starts and requests nothing.
     pub(super) fn last_pine_outputs(&self, input: &SnapshotInput) -> Vec<Placed> {
-        let chart_type = self.plotted_type(input.source);
-        let series = self.pine_series(input.symbol, input.source, chart_type, input.candles);
+        let series = self.pine_series(input.symbol, input.source, self.timeframe, input.candles);
         self.pine.last_outputs(&self.instances, &series)
     }
 

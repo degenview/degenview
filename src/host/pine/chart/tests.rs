@@ -232,9 +232,44 @@ fn output_of_another_timeframe_is_never_shown_over_the_new_bars() {
     assert!(shown[0].0.plots.is_empty() && shown[0].0.bar_count == 0);
     assert!(shown[0].0.overlay, "and where it draws");
     assert!(!runs.has_valid_output(1));
+    assert!(
+        runs.status(1).is_none() && runs.output(1).is_none(),
+        "what stands in for the output is not a result"
+    );
+    assert_eq!(
+        runs.style_rows(1).map(|rows| rows.len()),
+        Some(1),
+        "what the script lets one restyle does not depend on the bars"
+    );
 
     let redrawn = wait_for_plots(&mut runs, &in_days, &instances);
     assert_eq!(redrawn.bar_count, 8);
+    assert_eq!(
+        runs.status(1).map(|status| status.output.bar_count),
+        Some(8)
+    );
+}
+
+#[test]
+fn a_status_is_only_given_for_the_script_inputs_and_bars_it_was_computed_from() {
+    let symbol = symbol();
+    let bars = hourly(30);
+    let mut runs = ChartRuns::default();
+    let instance = PineInstance::new(1, None, "Plain", PLAIN);
+    let hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    wait_for_plots(&mut runs, &hours, std::slice::from_ref(&instance));
+    assert!(runs.status_of(&instance, &hours.series).is_some());
+
+    // The chart or the instance changed and no frame has drawn it since.
+    let days = frame_in(&bars, &symbol, Timeframe::DAY_1);
+    assert!(runs.status_of(&instance, &days.series).is_none());
+    let edited = PineInstance::new(1, None, "Plain", &format!("{PLAIN}\n"));
+    assert!(runs.status_of(&edited, &hours.series).is_none());
+    let mut reconfigured = instance.clone();
+    reconfigured
+        .inputs
+        .insert("len".into(), StoredInput::Int(2));
+    assert!(runs.status_of(&reconfigured, &hours.series).is_none());
 }
 
 #[test]

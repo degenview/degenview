@@ -67,9 +67,9 @@ impl ChartCard {
         }
     }
 
-    /// What the user can restyle in an instance's output, as the script itself draws it. Empty
+    /// What the user can restyle in an instance's output, as the script itself draws it. `None`
     /// until the script has run.
-    pub fn pine_style_rows(&self, id: u64) -> Vec<StyleRow> {
+    pub fn pine_style_rows(&self, id: u64) -> Option<Vec<StyleRow>> {
         self.pine.style_rows(id)
     }
 
@@ -108,6 +108,21 @@ impl ChartCard {
 
     pub fn pine_status(&self, id: u64) -> Option<InstanceStatus<'_>> {
         self.pine.status(id)
+    }
+
+    /// [`Self::pine_status`] of `instance` as it is applied now, on the chart of `symbol` from
+    /// `candles` on `timeframe`: `None` where the last run is of something else, as on a chart no
+    /// frame has drawn since it changed.
+    pub fn current_pine_status(
+        &self,
+        instance: &PineInstance,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) -> Option<InstanceStatus<'_>> {
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        self.pine.status_of(instance, &series)
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
@@ -160,20 +175,21 @@ impl ChartCard {
         self.pine.output(PREVIEW_INSTANCE)
     }
 
-    /// What the scripts run over when the chart draws `chart_type` of `symbol` from `candles`.
+    /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.
     pub(super) fn pine_series(
         &self,
         symbol: &str,
         source: DataSource,
-        chart_type: ChartType,
+        timeframe: Option<Timeframe>,
         candles: &[Kline],
     ) -> Series {
+        let chart_type = self.plotted_type(source);
         let construction = self.construction_of(chart_type);
         Series {
             symbol: body::symbol_info(symbol, source, chart_type),
-            timeframe: self.timeframe,
+            timeframe,
             construction,
-            bar_seconds: body::source_bar_seconds(candles, self.timeframe, construction.is_some()),
+            bar_seconds: body::source_bar_seconds(candles, timeframe, construction.is_some()),
         }
     }
 
