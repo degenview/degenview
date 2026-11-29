@@ -65,6 +65,16 @@ pub(crate) const DOCUMENT_TABLES: [&str; 14] = [
     "drawing_asset",
 ];
 
+/// A setting that maps ids to entries, as [`Store::setting_entries`] finds it.
+pub enum SettingEntries {
+    /// Nothing is stored.
+    Missing,
+    /// What is stored is no map, or no JSON at all, so which ids it holds entries for is lost.
+    Unreadable,
+    /// The entries, still as JSON; the ids that are no numbers are left out.
+    Entries(std::collections::HashMap<u64, serde_json::Value>),
+}
+
 pub struct Store {
     connection: Connection,
     /// What the UI reads every frame (the saved-layout index, script alerts, webhook endpoints),
@@ -382,6 +392,34 @@ impl Store {
                 })
             })
             .transpose()
+    }
+
+    /// Reads a setting that maps ids to entries as they are stored, for what the app derives again
+    /// (a retry state, not anything the person entered) and leaves each entry to be decoded by
+    /// the reader: one that this version cannot read then costs only itself. Only the database
+    /// failing fails the read; what is edited and written back, which a bad entry must stop, is
+    /// read with [`Self::setting_strict`].
+    pub fn setting_entries(&self, key: &str) -> rusqlite::Result<SettingEntries> {
+        let value: Option<String> = self
+            .connection
+            .query_row("SELECT value FROM setting WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        let Some(value) = value else {
+            return Ok(SettingEntries::Missing);
+        };
+        Ok(
+            match serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&value) {
+                Ok(entries) => SettingEntries::Entries(
+                    entries
+                        .into_iter()
+                        .filter_map(|(id, entry)| Some((id.parse().ok()?, entry)))
+                        .collect(),
+                ),
+                Err(_) => SettingEntries::Unreadable,
+            },
+        )
     }
 
     pub fn set_setting<T: Serialize>(&self, key: &str, value: &T) -> rusqlite::Result<()> {

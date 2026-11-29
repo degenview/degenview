@@ -6,6 +6,7 @@ use crate::format::civil_from_days;
 use crate::i18n::datetime;
 use crate::i18n::tr;
 use crate::model::portfolio::format::PortfolioValueFormatter;
+use crate::model::portfolio::gaps::UnpricedAsset;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::model::portfolio::{PortfolioCurrency, PortfolioHolding, PortfolioSnapshot};
 use crate::ui::accessibility;
@@ -16,6 +17,7 @@ use crate::ui::kit::{
     time_text::{clock_time, date_time_text},
 };
 use crate::ui::portfolio::empty;
+use crate::ui::portfolio::history_notice;
 use crate::ui::theme;
 use eframe::egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use std::f32::consts::{PI, TAU};
@@ -509,6 +511,9 @@ pub struct HistoryInput<'a> {
     pub loading_message: &'a str,
     pub now_ms: i64,
     pub utc_offset_secs: i64,
+    /// What the history leaves out and why: when it is empty, this says so instead of calling the
+    /// portfolio new.
+    pub unpriced: &'a [UnpricedAsset],
 }
 
 pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
@@ -544,13 +549,22 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
         return;
     }
     let Some((minimum, maximum)) = value_bounds(&points) else {
-        empty::compact(
-            ui,
-            rect,
-            empty::Scene::History,
-            tr!("No History Yet"),
-            tr!("History builds from transaction dates and available market candles."),
-        );
+        match history_notice::why_empty(input.unpriced) {
+            Some(reason) => empty::compact(
+                ui,
+                rect,
+                empty::Scene::History,
+                tr!("History Unavailable"),
+                &reason,
+            ),
+            None => empty::compact(
+                ui,
+                rect,
+                empty::Scene::History,
+                tr!("No History Yet"),
+                tr!("History builds from transaction dates and available market candles."),
+            ),
+        }
         return;
     };
 

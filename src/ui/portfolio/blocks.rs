@@ -31,6 +31,8 @@ pub(super) const SIDE_WIDTH: f32 = 400.0;
 const PANEL_PADDING: f32 = 16.0;
 const PANEL_HEADER: f32 = 27.0;
 const PANEL_GAP: f32 = 12.0;
+/// The least space between a panel's title and what its header holds.
+const PANEL_HEADER_GAP: f32 = 12.0;
 
 /// One line of text at an SF weight, laid out so it can be measured before it is placed.
 pub(super) fn line(ui: &Ui, text: &str, size: f32, weight: f32, color: Color32) -> Arc<Galley> {
@@ -157,7 +159,7 @@ pub(super) fn panel(
         icon,
         theme::SYSTEM_ACCENT,
     );
-    text_at(
+    let title = text_at(
         ui,
         pos2(chip.right() + 9.0, header.center().y),
         Align2::LEFT_CENTER,
@@ -166,9 +168,13 @@ pub(super) fn panel(
         SEMIBOLD,
         theme::text_primary(),
     );
+    // What the header holds sits right of the title and never over it: its room is what is left.
     let mut header_ui = ui.new_child(
         UiBuilder::new()
-            .max_rect(header)
+            .max_rect(Rect::from_min_max(
+                pos2(title.right() + PANEL_HEADER_GAP, header.top()),
+                header.right_bottom(),
+            ))
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
     let body = Rect::from_min_size(

@@ -4,6 +4,7 @@
 use crate::i18n::{tr, tr_n};
 use crate::model::portfolio::accounting::ClosedPosition;
 use crate::model::portfolio::format::PortfolioValueFormatter;
+use crate::model::portfolio::gaps::UnpricedAsset;
 use crate::model::portfolio::statistics::PortfolioStatistics;
 use crate::model::portfolio::{PortfolioHolding, PortfolioSnapshot, PortfolioTransaction};
 use crate::ui::icons::Icon;
@@ -28,6 +29,8 @@ pub struct StatisticsInput<'a> {
     /// Positions closed completely; their realized profit still counts.
     pub closed: &'a [ClosedPosition],
     pub history: &'a [PortfolioSnapshot],
+    /// Assets `history` leaves out somewhere, or starts late for, and why.
+    pub unpriced: &'a [UnpricedAsset],
     /// The converted transactions, for fees and activity.
     pub transactions: &'a [PortfolioTransaction],
     pub formatter: PortfolioValueFormatter,

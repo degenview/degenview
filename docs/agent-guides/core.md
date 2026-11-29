@@ -69,7 +69,7 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   `pine/` import no I/O, coordinator or view; `service/`, `store/`, `sync/` no `host/`, `ui/`, `app/` or
   `workspace/`) or when anything outside the view layers draws (`egui::Ui`, a window or a panel). Its
   debt lists only shrink: fix the import instead of adding to them.
-- **Frame performance.** Code reached from `update`/`ui` must never parse JSON, make blocking system calls (XPC, `SMAppService`), or query SQLite beyond cheap change checks. Cache by change signal (e.g. `Store::layout_index` and the other `store::frame_cache` reads, see [Storage](storage.md)) or run it on a worker and poll (`work_queue::Pending`, see Background work).
+- **Frame performance.** Code reached from `update`/`ui` must never parse JSON, make blocking system calls (XPC, `SMAppService`), or query SQLite beyond cheap change checks. Whether an API key is saved is read on a frame only through `api_keys::key_stamp` (atomics, no lock, no Keychain); a store's `is_configured` can block on the Keychain and belongs on a worker (`api_keys::sample_key`). Cache by change signal (e.g. `Store::layout_index` and the other `store::frame_cache` reads, see [Storage](storage.md)) or run it on a worker and poll (`work_queue::Pending`, see Background work).
 
 ## Build and Test
 

@@ -21040,6 +21040,51 @@ msgstr "Dieses Flatpak kann die Daten von TradingView nicht selbst suchen."
 msgid "Choose TradingView’s data folder: usually snap/tradingview/current/.config/TradingView or .config/TradingView in your home folder. Press Ctrl+H to see hidden folders."
 msgstr "Wähle den Datenordner von TradingView: meist snap/tradingview/current/.config/TradingView oder .config/TradingView in deinem persönlichen Ordner. Drücke Strg+H, um versteckte Ordner zu sehen."
 
+msgid "Incomplete"
+msgstr "Unvollständig"
+
+msgid "Add your {venue} key in Settings to price {assets}."
+msgstr "Füge deinen {venue}-Schlüssel in den Einstellungen hinzu, um Kurse für {assets} zu laden."
+
+msgid "History Unavailable"
+msgstr "Verlauf nicht verfügbar"
+
+msgid "Prices for {assets} could not be loaded, so this history leaves it out. DegenView tries again later."
+msgid_plural "Prices for {assets} could not be loaded, so this history leaves them out. DegenView tries again later."
+msgstr[0] "Die Kurse für {assets} konnten nicht geladen werden, daher fehlt es in diesem Verlauf. DegenView versucht es später erneut."
+msgstr[1] "Die Kurse für {assets} konnten nicht geladen werden, daher fehlen sie in diesem Verlauf. DegenView versucht es später erneut."
+
+msgid "{market} on {venue}"
+msgstr "{market} auf {venue}"
+
+msgid "{venue} could not give prices for {assets}. DegenView tries again later."
+msgstr "{venue} konnte keine Kurse für {assets} liefern. DegenView versucht es später erneut."
+
+msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
+msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
+msgstr[0] "{venue} hat keine Tageskurse für {assets}. Ordne es in den Beständen neu zu."
+msgstr[1] "{venue} hat keine Tageskurse für {assets}. Ordne sie in den Beständen neu zu."
+
+msgid "{venue} refused the request for {assets}. Check your key and plan in Settings."
+msgstr "{venue} hat die Anfrage für {assets} abgelehnt. Prüfe in den Einstellungen deinen Schlüssel und Tarif."
+
+msgid "{venue} refused the request for {assets}: it is not available in every country, and it refuses a client that asks too often. DegenView tries again later."
+msgstr "{venue} hat die Anfrage für {assets} abgelehnt: Der Dienst ist nicht in jedem Land verfügbar und weist Clients ab, die zu oft anfragen. DegenView versucht es später erneut."
+
+msgid "Prices for {assets} could only be loaded from {date} on, so this history leaves it out before then. DegenView tries again later."
+msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves them out before then. DegenView tries again later."
+msgstr[0] "Die Kurse für {assets} konnten nur ab {date} geladen werden, daher fehlt es in diesem Verlauf davor. DegenView versucht es später erneut."
+msgstr[1] "Die Kurse für {assets} konnten nur ab {date} geladen werden, daher fehlen sie in diesem Verlauf davor. DegenView versucht es später erneut."
+
+msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
+msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
+msgstr[0] "{venue} hat keine Tageskurse für {assets}, daher kann dieser Verlauf es nicht bewerten."
+msgstr[1] "{venue} hat keine Tageskurse für {assets}, daher kann dieser Verlauf sie nicht bewerten."
+
+msgid "{venue} has no prices for {assets} before {date}, so this history leaves it out before then."
+msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves them out before then."
+msgstr[0] "{venue} hat keine Kurse für {assets} vor dem {date}, daher fehlt es in diesem Verlauf davor."
+msgstr[1] "{venue} hat keine Kurse für {assets} vor dem {date}, daher fehlen sie in diesem Verlauf davor."
 
 msgid "Time zone"
 msgstr "Zeitzone"

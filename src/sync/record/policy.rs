@@ -365,6 +365,8 @@ mod tests {
             "trading.enabled",
             "trading.venue",
             "portfolio.privacyMode",
+            // Which days of this Mac's value history (itself local) could not be priced here.
+            "portfolio.unpricedHistory",
             // A channel is chosen per Mac: syncing it would move every other Mac onto it.
             "update.channel",
             // Open tabs are device-local, and so is how they name themselves.
