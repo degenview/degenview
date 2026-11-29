@@ -16061,10 +16061,6 @@ msgstr "已超时"
 msgid "Timeframe"
 msgstr "周期"
 
-#: src/pine_studio/bar.rs
-msgid "Timeframe: {description}. Choose another"
-msgstr "周期：{description}。选择其他周期"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "周期：{timeframe}。选择其他周期"

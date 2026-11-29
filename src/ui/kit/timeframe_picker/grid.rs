@@ -15,13 +15,15 @@ pub(super) enum Step {
     Right,
 }
 
-/// The presets and the pinned timeframes, grouped by section and sorted by duration within one.
+/// The presets, the pinned timeframes and the favorites, grouped by section and sorted by
+/// duration within one. A favorite is listed whether or not it is still pinned (the two lists sync
+/// apart), so its star is always there to take back.
 pub(super) struct Grid {
     sections: Vec<(Section, Vec<Timeframe>)>,
 }
 
 impl Grid {
-    pub(super) fn new(pinned: &[Timeframe]) -> Self {
+    pub(super) fn new(pinned: &[Timeframe], favorites: &[Timeframe]) -> Self {
         let sections = [
             Section::Seconds,
             Section::Minutes,
@@ -31,7 +33,7 @@ impl Grid {
         .into_iter()
         .map(|section| {
             let mut shown: Vec<Timeframe> = Vec::new();
-            for timeframe in Timeframe::PRESETS.iter().chain(pinned) {
+            for timeframe in Timeframe::PRESETS.iter().chain(pinned).chain(favorites) {
                 if timeframe.section() == section && !shown.contains(timeframe) {
                     shown.push(*timeframe);
                 }

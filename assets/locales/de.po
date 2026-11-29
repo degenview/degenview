@@ -16111,10 +16111,6 @@ msgstr "Zeitüberschreitung"
 msgid "Timeframe"
 msgstr "Zeiteinheit"
 
-#: src/pine_studio/bar.rs
-msgid "Timeframe: {description}. Choose another"
-msgstr "Zeiteinheit: {description}. Andere wählen"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "Zeiteinheit: {timeframe}. Eine andere wählen"

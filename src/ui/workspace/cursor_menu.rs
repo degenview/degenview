@@ -5,7 +5,7 @@
 //! Rows are as wide as their longest label (`width`), the picked one is a light plate with dark
 //! text (the menu's own fill, so it reads in both themes), never an accent colour.
 
-use super::tool_sidebar::{STAR_TARGET, paint_star, star_button};
+use super::tool_sidebar::{ROW_STAR, STAR_TARGET, row_star_target};
 use crate::i18n::tr;
 use crate::model::CursorMode;
 use crate::model::drawings::favorites::Favorite;
@@ -132,9 +132,9 @@ fn row(
         mode.label(),
         selected,
     );
-    let star = star_button(
+    let star = kit::star_button(
         ui,
-        rect,
+        row_star_target(rect),
         Id::new(("cursor-menu-star", mode.label())),
         mode.label(),
         favorite,
@@ -176,7 +176,14 @@ fn row(
         ink,
     );
     let highlighted = response.hovered() || star.hovered() || response.has_focus();
-    paint_star(ui, &star, favorite, highlighted, selected.then_some(ink));
+    kit::paint_star(
+        ui,
+        &star,
+        favorite,
+        highlighted,
+        selected.then_some(ink),
+        ROW_STAR,
+    );
     (response, star)
 }
 

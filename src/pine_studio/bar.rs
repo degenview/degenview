@@ -1,18 +1,17 @@
 //! The Pine Studio's bar, on the shared flat bar (`ui::kit::bar`) so it is as tall and looks like
-//! the chart's toolbar. Left to right: the market and timeframe the script is tried on (the
-//! preview chart's own controls, which used to sit over it) and the script button, which opens
-//! the script picker. Its right end is empty: the panels and the preview chart's place are on
-//! the editor's rail (`rail`).
+//! the chart's toolbar. Left to right: the market and timeframe (with the favorite timeframes)
+//! the script is tried on (the preview chart's own controls, which used to sit over it) and the
+//! script button, which opens the script picker. Its right end is empty: the panels and the
+//! preview chart's place are on the editor's rail (`rail`).
 
 use super::PineStudio;
 use super::library;
 use super::preview;
 use crate::i18n::tr;
-use crate::model::labels;
 use crate::ui::icons::Icon;
+use crate::ui::kit::BOLD;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::kit::timeframe_picker::{self, TimeframePick};
-use crate::ui::kit::{BOLD, SEMIBOLD};
 use crate::ui::shortcut;
 use degenview_market_core::Timeframe;
 use eframe::egui::Ui;
@@ -41,6 +40,8 @@ struct BarState {
     market: preview::Summary,
     /// The custom timeframes pinned in the picker.
     pinned: Vec<Timeframe>,
+    /// The favorite timeframes, shown as buttons.
+    favorites: Vec<Timeframe>,
 }
 
 fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
@@ -58,18 +59,17 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
     market.suffix = state.market.price.clone();
 
     let mut left = vec![Item::Button(market), Item::Separator];
-    let mut timeframe = BarButton::new("timeframe", tr!("Timeframe"))
-        .label(state.market.timeframe.label())
-        .chevron()
-        .enabled(preview_shown)
-        .with_menu(BarMenu::Timeframe);
-    timeframe.keep_label = true;
-    timeframe.weight = SEMIBOLD;
-    timeframe.access = Some(tr!(
-        "Timeframe: {description}. Choose another",
-        description = labels::timeframe_description(state.market.timeframe)
-    ));
-    left.push(Item::Button(timeframe));
+    let timeframes = timeframe_picker::bar_buttons(
+        state.market.timeframe,
+        &state.favorites,
+        BarMenu::Timeframe,
+        |timeframe| BarAction::Timeframe(TimeframePick::Chart(timeframe)),
+    );
+    left.extend(
+        timeframes
+            .into_iter()
+            .map(|button| Item::Button(button.enabled(preview_shown))),
+    );
     left.push(Item::Separator);
     let mut scripts = BarButton::new(
         "scripts",
@@ -87,16 +87,23 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
 
 impl PineStudio {
     pub(super) fn show_bar(&mut self, ui: &mut Ui) {
+        let (pinned, favorites) = self
+            .shared
+            .lock()
+            .map(|store| {
+                (
+                    store.pinned_timeframes_cached().to_vec(),
+                    store.favorite_timeframes_cached().to_vec(),
+                )
+            })
+            .unwrap_or_default();
         let state = BarState {
             script_name: self.open.as_ref().map(|open| open.name.clone()),
             picker_open: self.picker.is_open(),
             chart_visible: self.prefs.chart_visible,
             market: self.preview.summary(),
-            pinned: self
-                .shared
-                .lock()
-                .map(|store| store.pinned_timeframes_cached().to_vec())
-                .unwrap_or_default(),
+            pinned,
+            favorites,
         };
         let (left, right) = items(&state);
         let preview = &mut self.preview;
@@ -117,6 +124,7 @@ impl PineStudio {
                     let input = timeframe_picker::TimeframePickerInput {
                         current: state.market.timeframe,
                         pinned: &state.pinned,
+                        favorites: &state.favorites,
                         sources: &[state.market.listing],
                     };
                     if let Some(pick) = timeframe_picker::show(ui, response, &input) {
@@ -131,11 +139,14 @@ impl PineStudio {
                     self.preview.select_timeframe(timeframe);
                 }
                 BarAction::Timeframe(TimeframePick::ChartAndPin(timeframe)) => {
-                    self.with_pins(|store| store.pin_timeframe(timeframe));
+                    self.change_timeframe_lists(|store| store.pin_timeframe(timeframe));
                     self.preview.select_timeframe(timeframe);
                 }
                 BarAction::Timeframe(TimeframePick::Unpin(timeframe)) => {
-                    self.with_pins(|store| store.unpin_timeframe(timeframe));
+                    self.change_timeframe_lists(|store| store.unpin_timeframe(timeframe));
+                }
+                BarAction::Timeframe(TimeframePick::ToggleFavorite(timeframe)) => {
+                    self.change_timeframe_lists(|store| store.toggle_favorite_timeframe(timeframe));
                 }
             }
         }
@@ -143,9 +154,12 @@ impl PineStudio {
 }
 
 impl PineStudio {
-    /// Changes the pinned timeframes, shared with the chart tabs. A preference: a write that
-    /// fails leaves the list as it was.
-    fn with_pins(&self, change: impl FnOnce(&crate::store::Store) -> rusqlite::Result<()>) {
+    /// Changes the timeframe picker's lists, shared with the chart tabs. A preference: a write
+    /// that fails leaves them as they were.
+    fn change_timeframe_lists(
+        &self,
+        change: impl FnOnce(&crate::store::Store) -> rusqlite::Result<()>,
+    ) {
         if let Ok(store) = self.shared.lock() {
             let _ = change(&store);
         }
@@ -174,6 +188,7 @@ mod tests {
                 listing: DataSource::Binance.into(),
             },
             pinned: Vec::new(),
+            favorites: Vec::new(),
         }
     }
 
@@ -258,6 +273,26 @@ mod tests {
         assert_eq!(button.label.as_deref(), Some("1D"));
         assert!(button.chevron && button.keep_label);
         assert!(button.action.is_none(), "the picker asks, not the button");
+    }
+
+    #[test]
+    fn favorites_follow_the_timeframe_button_and_need_a_preview_chart() {
+        for (visible, enabled) in [(true, true), (false, false)] {
+            let mut bar_state = state(true, visible);
+            bar_state.favorites = vec![Timeframe::HOUR_4];
+            let (left, _) = items(&bar_state);
+            let favorite = buttons(&left)
+                .into_iter()
+                .find(|button| button.label.as_deref() == Some("4h"))
+                .expect("a button for the favorite");
+            assert_eq!(favorite.enabled, enabled);
+            assert_eq!(
+                favorite.action,
+                Some(BarAction::Timeframe(TimeframePick::Chart(
+                    Timeframe::HOUR_4
+                )))
+            );
+        }
     }
 
     #[test]

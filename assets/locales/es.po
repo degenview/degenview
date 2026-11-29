@@ -16111,10 +16111,6 @@ msgstr "Tiempo agotado"
 msgid "Timeframe"
 msgstr "Marco temporal"
 
-#: src/pine_studio/bar.rs
-msgid "Timeframe: {description}. Choose another"
-msgstr "Marco temporal: {description}. Elegir otro"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "Marco temporal: {timeframe}. Elegir otro"
