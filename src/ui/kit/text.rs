@@ -153,6 +153,30 @@ pub fn paragraph(
     color: Color32,
     width: f32,
 ) -> Arc<Galley> {
+    aligned_paragraph(ui, value, size, weight, color, width, egui::Align::Min)
+}
+
+/// [`paragraph`] with every line centred on the point the galley is painted at.
+pub fn centered_paragraph(
+    ui: &Ui,
+    value: &str,
+    size: f32,
+    weight: f32,
+    color: Color32,
+    width: f32,
+) -> Arc<Galley> {
+    aligned_paragraph(ui, value, size, weight, color, width, egui::Align::Center)
+}
+
+fn aligned_paragraph(
+    ui: &Ui,
+    value: &str,
+    size: f32,
+    weight: f32,
+    color: Color32,
+    width: f32,
+    align: egui::Align,
+) -> Arc<Galley> {
     let mut job = LayoutJob::default();
     job.append(
         value,
@@ -165,6 +189,7 @@ pub fn paragraph(
         },
     );
     job.wrap.max_width = width.max(1.0);
+    job.halign = align;
     ui.painter().layout_job(job)
 }
 

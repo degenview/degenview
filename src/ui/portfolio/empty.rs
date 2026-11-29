@@ -285,7 +285,7 @@ impl Art<'_> {
     }
 }
 
-/// A picture, a title and one line of explanation in the middle of `area`: what a panel says
+/// A picture, a title and a few words of explanation in the middle of `area`: what a panel says
 /// while it waits for data.
 pub fn compact(ui: &Ui, area: Rect, scene: Scene, title: &str, detail: &str) {
     let heading = kit::galley(
@@ -297,19 +297,14 @@ pub fn compact(ui: &Ui, area: Rect, scene: Scene, title: &str, detail: &str) {
         area.width() - 24.0,
     );
     // Wrapped and centred: what a panel says can be a sentence, in a language longer than English.
-    let mut job = egui::text::LayoutJob::default();
-    job.append(
+    let body = kit::centered_paragraph(
+        ui,
         detail,
-        0.0,
-        egui::TextFormat {
-            font_id: egui::FontId::proportional(kit::size::SUBHEADLINE),
-            color: theme::text_secondary(),
-            ..Default::default()
-        },
+        kit::size::SUBHEADLINE,
+        kit::REGULAR,
+        theme::text_secondary(),
+        (area.width() - 32.0).min(320.0),
     );
-    job.wrap.max_width = (area.width() - 32.0).clamp(1.0, 320.0);
-    job.halign = egui::Align::Center;
-    let body = ui.painter().layout_job(job);
     let picture = crate::ui::kit::art::SIZE;
     let total = picture.y + 8.0 + heading.size().y + 4.0 + body.size().y;
     let top = area.center().y - total / 2.0;
