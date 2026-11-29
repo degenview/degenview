@@ -55,7 +55,9 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   documented byte encoding of each transaction's fields, added up so the order does not matter
   (the standard hasher may change between Rust releases and would void every stored basis). The
   frame reads it through `Bases`, kept by the host and cleared whenever it publishes a new ledger,
-  so a marked portfolio with missing days costs no pass over its transactions per frame.
+  so a marked portfolio with missing days costs no pass over its transactions per frame. The
+  fingerprint covers the transactions' ids, which a move to new hardware retags, so each marked
+  portfolio's `basis` no longer matches afterwards: it is rebuilt once, and the new mark converges.
 - A rebuild fetches only the assets the stretch holds at its start or buys within it (a purchase dated
   after now is not within it): one sold
   before it costs no request and says nothing about it, and a portfolio that holds none gets its
@@ -153,7 +155,7 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   A mark with no `retry_at` (only recorded gaps, or `NoKey` gaps) never makes a rebuild by itself,
   though the daily rebuild of new days carries it on. A mark
   with a `NoKey` or `Denied` gap becomes due when a key it waits for is not as it was when the
-  stretch was built (`PortfolioHost::follow_keys`, every frame): saved or removed, or replaced in
+  stretch was built (`PortfolioHost::follow_marks`, every frame): saved or removed, or replaced in
   the same run (counted by the key stores themselves, only for a save that changes the key: Settings
   autosaving what it already holds changes nothing; a state of another run counts from 0, so a mark
   read back after a restart wakes when the key is replaced in that run, not when the app starts). The app starting, the

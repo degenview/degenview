@@ -487,16 +487,17 @@ mod tests {
         store
             .move_to_new_device("hw-b")
             .expect("derived data never blocks");
-        // The ledger itself still reads `invalidatedAfter` strictly.
-        store
-            .execute_raw("DELETE FROM setting WHERE key = 'portfolio.invalidatedAfter'")
-            .unwrap();
         let ledger = store.portfolio_ledger().unwrap();
         assert_eq!(ledger.portfolios[0].id, old.to_global(portfolio));
         assert_eq!(
             ledger.unpriced_history.keys().collect::<Vec<_>>(),
             [&old.to_global(portfolio)],
             "what could not be read stands in for the portfolio, under its new id"
+        );
+        assert_eq!(
+            ledger.invalidated_after.keys().collect::<Vec<_>>(),
+            [&old.to_global(portfolio)],
+            "and so does a stale day, which asks for the history again"
         );
     }
 }

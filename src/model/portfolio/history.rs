@@ -540,6 +540,22 @@ mod tests {
     }
 
     #[test]
+    fn points_that_end_before_the_first_transaction_do_not_start_a_stretch_before_it() {
+        let day = |n: i64| n * DAY_MS;
+        // The points are an earlier ledger's: what was bought on day 2 is gone, and the first
+        // transaction left is on day 10.
+        let mut ledger = PortfolioLedgerSnapshot::default();
+        ledger.transactions.push(buy(1, day(10) + 5_000, 1.0, 10.0));
+        ledger.historical_snapshots.push(snapshot_point(day(5)));
+        let now = day(20) + 7 * 3_600_000;
+        assert_eq!(
+            rebuild_start_fresh(1, &ledger, now, 0),
+            Some(day(10)),
+            "not the day after the points, which is before anything was held"
+        );
+    }
+
+    #[test]
     fn a_stretch_that_left_out_an_asset_is_rebuilt_once_it_is_due() {
         let day = |n: i64| n * DAY_MS;
         let mut ledger = PortfolioLedgerSnapshot::default();
