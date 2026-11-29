@@ -125,13 +125,11 @@ fn prices_parse_exactly_and_reject_what_is_not_a_decimal() {
 }
 
 #[test]
-fn a_price_knows_its_places_and_how_to_write_them() {
+fn a_price_knows_its_places() {
     assert_eq!(price("0.01").decimals(), 2);
     assert_eq!(price("0.00001").decimals(), 5);
     assert_eq!(price("10").decimals(), 0);
     assert_eq!(price("0.5").decimals(), 1);
-    assert_eq!(price("58884.1").format(2), "58,884.10");
-    assert_eq!(price("0.00001234").format(8), "0.00001234");
 }
 
 #[test]

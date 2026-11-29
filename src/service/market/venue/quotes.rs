@@ -2,7 +2,7 @@
 
 use crate::model::VenueSymbol;
 use crate::model::exchange::Market;
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::service::ProviderError;
 use crate::service::market::error::ErrorKind;
 use std::collections::{HashMap, HashSet};

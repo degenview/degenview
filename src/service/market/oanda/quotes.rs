@@ -10,7 +10,7 @@ use crate::lock::lock;
 use crate::model::DataSource;
 use crate::model::exchange::Market;
 use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::model::{Kline, Timeframe, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::candles::normalize;

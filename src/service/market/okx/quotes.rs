@@ -5,7 +5,7 @@ use super::wire::data_rows;
 use super::{BASE_URL, Okx};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
-use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
+use crate::model::market::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::error::Asked;
 use crate::service::market::ports::http::{Request, Retry};

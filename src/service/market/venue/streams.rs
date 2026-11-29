@@ -1,6 +1,6 @@
 //! A venue's sockets: the forming candle of a chart's market, and the prices of a watchlist's.
 
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::model::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service::net::ws::{Frame, Session};
 use std::sync::Arc;

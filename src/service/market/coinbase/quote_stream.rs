@@ -3,7 +3,7 @@
 
 use super::Coinbase;
 use super::quotes::volume;
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::model::{DataSource, VenueSymbol};
 use crate::service::market::venue::streams::{QuoteStream, StreamTick, TickParser};
 use crate::service::net::ws::{Keepalive, Session};
@@ -79,7 +79,7 @@ mod tests {
             .map(|text| VenueSymbol::new(DataSource::Coinbase, text))
             .collect()
     }
-    use crate::model::watchlist::quote::VolumeKind;
+    use crate::model::market::quote::VolumeKind;
 
     #[test]
     fn parses_a_ticker_message_and_ignores_the_rest() {

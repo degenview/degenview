@@ -975,7 +975,7 @@ impl DegenViewMcp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::watchlist::quote::SourceQuote;
+    use crate::model::market::quote::SourceQuote;
 
     fn market(source: McpSource, symbol: &str) -> MarketRef {
         MarketRef {

@@ -1,6 +1,5 @@
 //! A price as an exact integer, so a book can be keyed and folded by price without float rounding.
 
-use crate::model::{PriceFormat, SmallPrices};
 use std::ops::{Add, Sub};
 
 /// Prices are kept in units of 1e-8: the finest an exchange quotes (Binance spot has 8 decimals).
@@ -85,15 +84,6 @@ impl Price {
     /// How many whole `step`s fit between zero and this price.
     pub fn steps_of(self, step: Self) -> i64 {
         self.0.div_euclid(step.0)
-    }
-
-    /// Written with exactly `decimals` places and thousands grouped, as a chart prints a price.
-    pub fn format(self, decimals: u8) -> String {
-        PriceFormat {
-            decimals: Some(decimals),
-            small: SmallPrices::Decimals,
-        }
-        .format(self.as_f64())
     }
 }
 

@@ -60,7 +60,7 @@ mod tests {
             .map(|text| VenueSymbol::new(DataSource::Okx, text))
             .collect()
     }
-    use crate::model::watchlist::quote::VolumeKind;
+    use crate::model::market::quote::VolumeKind;
 
     #[test]
     fn one_message_subscribes_every_product() {

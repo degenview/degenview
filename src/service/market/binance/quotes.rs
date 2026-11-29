@@ -4,7 +4,7 @@
 use super::{Binance, MARKET_STATUSES, endpoints};
 use crate::model::exchange::Market;
 use crate::model::market::grammar::binance::split_market;
-use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
+use crate::model::market::quote::{SourceQuote, VolumeKind};
 use crate::model::{DataSource, Listing, VenueSymbol};
 use crate::service::ProviderError;
 use crate::service::market::error::{Scope, Statuses};

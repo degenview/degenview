@@ -4,7 +4,7 @@ use super::wire::result_of;
 use super::{BASE_URL, Kraken};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
-use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
+use crate::model::market::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::error::Asked;
 use crate::service::market::ports::http::{Request, Retry};

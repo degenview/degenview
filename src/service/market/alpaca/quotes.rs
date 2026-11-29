@@ -5,7 +5,7 @@ use super::wire::MARKET_STATUSES;
 use super::{Alpaca, BARS_URL};
 use crate::model::DataSource;
 use crate::model::exchange::Market;
-use crate::model::watchlist::quote::{SourceQuote, VolumeKind};
+use crate::model::market::quote::{SourceQuote, VolumeKind};
 use crate::service::ProviderError;
 use crate::service::market::ports::http::{Request, Retry};
 use crate::service::market::venue::quotes::{Fetched, QuoteRequest, QuoteSource};

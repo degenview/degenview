@@ -1,7 +1,7 @@
 //! A prediction market's price for a watchlist: the last point of its hourly line, compared with
 //! the price a day before. A market is a line and has no ticker, so each is a request of its own.
 
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::model::{Kline, Timeframe};
 use crate::service::market::candles::normalize;
 use crate::service::market::venue::candles::NewestCandles;

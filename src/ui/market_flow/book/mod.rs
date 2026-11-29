@@ -16,12 +16,23 @@ pub use state::BookViewState;
 
 use super::{MARGIN, footnote, footnote_height, usd};
 use crate::i18n::tr;
-use crate::model::depth::{DepthSnapshot, Link};
+use crate::model::PriceFormat;
+use crate::model::SmallPrices;
+use crate::model::depth::{DepthSnapshot, Link, Price};
 use crate::model::exchange::ExchangeMarket;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::kit::time_text::clock_time_seconds;
 use eframe::egui::Ui;
+
+/// `price` written with exactly `decimals` places and thousands grouped, as a chart prints a price.
+fn price_text(price: Price, decimals: u8) -> String {
+    PriceFormat {
+        decimals: Some(decimals),
+        small: SmallPrices::Decimals,
+    }
+    .format(price.as_f64())
+}
 
 /// The share of the free height the ladder takes; the tape has the rest.
 const LADDER_SHARE: f32 = 0.6;

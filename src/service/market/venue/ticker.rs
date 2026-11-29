@@ -3,7 +3,7 @@
 //! a percent, and how a round of quote requests gives up on a venue that keeps failing.
 
 use crate::model::Listing;
-use crate::model::watchlist::quote::SourceQuote;
+use crate::model::market::quote::SourceQuote;
 use crate::service::ProviderError;
 use crate::service::market::venue::quotes::QuoteRequest;
 use serde_json::Value;

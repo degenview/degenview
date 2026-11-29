@@ -14,8 +14,9 @@ use crate::i18n::tr;
 use crate::lock::lock;
 use crate::model::alert::AlertProviderHealth;
 use crate::model::exchange::Market;
+use crate::model::market::quote::SourceQuote;
 use crate::model::watchlist::quote::{
-    Freshness, SourceQuote, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
+    Freshness, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
 };
 use crate::model::{DataSource, InstrumentId, Listing, VenueSymbol};
 use crate::service::ProviderError;

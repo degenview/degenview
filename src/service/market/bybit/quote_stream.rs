@@ -62,7 +62,7 @@ mod tests {
             .map(|text| VenueSymbol::new(DataSource::Bybit, text))
             .collect()
     }
-    use crate::model::watchlist::quote::VolumeKind;
+    use crate::model::market::quote::VolumeKind;
 
     #[test]
     fn every_product_is_its_own_subscribe_request() {
