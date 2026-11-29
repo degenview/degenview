@@ -80,50 +80,61 @@ pub fn paint_ring(painter: &Painter, rect: Rect, radius: f32) {
 pub mod testing {
     use eframe::egui::{self, Event, Id, Key, Modifiers, Ui};
 
-    /// Focuses the field `edit` that `draw` draws, types `typed` over its text if given, then
-    /// presses `key`. Returns what `draw` handed back on the way, and whether the key was still
-    /// there for what lies around the field.
-    pub fn type_then_press<T>(
-        edit: Id,
-        typed: Option<&str>,
-        key: Key,
-        mut draw: impl FnMut(&mut Ui) -> Option<T>,
-    ) -> (Vec<T>, bool) {
-        let ctx = egui::Context::default();
-        let mut made = Vec::new();
-        let mut left_over = false;
-        let mut frame = |events: Vec<Event>, focus: bool| {
-            let raw = egui::RawInput {
-                events,
-                ..Default::default()
-            };
-            let mut output = ctx.run_ui(raw, |ui| {
-                if focus {
-                    ui.memory_mut(|memory| memory.request_focus(edit));
-                }
-                made.extend(draw(ui));
-                left_over |= ui.input(|input| input.key_pressed(Key::Escape));
-            });
-            output.textures_delta.clear();
-        };
-        let press = |key, modifiers| Event::Key {
+    pub fn key(key: Key, modifiers: Modifiers) -> Event {
+        Event::Key {
             key,
             physical_key: None,
             pressed: true,
             repeat: false,
             modifiers,
-        };
-        frame(Vec::new(), false);
-        frame(Vec::new(), true);
-        frame(Vec::new(), false);
+        }
+    }
+
+    /// Focuses the field `edit` and types `typed` over its text, if given. `frame` runs one frame
+    /// of `ctx` with the events it is handed.
+    pub fn type_into(
+        ctx: &egui::Context,
+        edit: Id,
+        typed: Option<&str>,
+        mut frame: impl FnMut(Vec<Event>),
+    ) {
+        frame(Vec::new());
+        ctx.memory_mut(|memory| memory.request_focus(edit));
+        frame(Vec::new());
+        frame(Vec::new());
         if let Some(typed) = typed {
-            frame(vec![press(Key::A, Modifiers::COMMAND)], false);
-            frame(vec![Event::Text(typed.into())], false);
+            frame(vec![key(Key::A, Modifiers::COMMAND)]);
+            frame(vec![Event::Text(typed.into())]);
         }
         assert!(ctx.memory(|memory| memory.has_focus(edit)), "in the field");
-        frame(vec![press(key, Modifiers::NONE)], false);
+    }
+
+    /// Types into the field `edit` that `draw` draws, then presses `pressed`. Returns what `draw`
+    /// handed back on the way, and whether Esc was still there for what lies around the field.
+    pub fn type_then_press<T>(
+        edit: Id,
+        typed: Option<&str>,
+        pressed: Key,
+        mut draw: impl FnMut(&mut Ui) -> Option<T>,
+    ) -> (Vec<T>, bool) {
+        let ctx = egui::Context::default();
+        let mut made = Vec::new();
+        let mut left_over = false;
+        let mut frame = |events: Vec<Event>| {
+            let raw = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                made.extend(draw(ui));
+                left_over |= ui.input(|input| input.key_pressed(Key::Escape));
+            });
+            output.textures_delta.clear();
+        };
+        type_into(&ctx, edit, typed, &mut frame);
+        frame(vec![key(pressed, Modifiers::NONE)]);
         // egui reports the focus as lost on this frame too.
-        frame(Vec::new(), false);
+        frame(Vec::new());
         (made, left_over)
     }
 }

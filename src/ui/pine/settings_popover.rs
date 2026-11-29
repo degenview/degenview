@@ -370,4 +370,33 @@ mod tests {
             screen.save(name, last.expect("a frame"));
         }
     }
+
+    #[test]
+    fn escape_in_an_input_leaves_the_field_before_the_popover() {
+        use crate::ui::kit::focus::testing::{key, type_into};
+        use eframe::egui::{Event, Id, Key, Modifiers};
+        let source = "//@version=5\nindicator(\"X\")\nlen = input.int(14, \"Length\")\nplot(close)";
+        let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
+        let input = popover.schema.inputs[0].id.clone();
+        let edit = Id::new(("input-int", &input)).with("edit");
+        let ctx = Context::default();
+        let mut frame = |events: Vec<Event>| {
+            let raw = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut outcome = Outcome::Open;
+            let mut output = ctx.run_ui(raw, |ui| outcome = popover.show(ui.ctx()));
+            output.textures_delta.clear();
+            (outcome, popover.inputs.len())
+        };
+        let escape = || vec![key(Key::Escape, Modifiers::NONE)];
+
+        type_into(&ctx, edit, Some("30"), |events| {
+            frame(events);
+        });
+        assert_eq!(frame(escape()), (Outcome::Open, 0));
+        assert_eq!(frame(Vec::new()), (Outcome::Open, 0), "nothing was set");
+        assert_ne!(frame(escape()).0, Outcome::Open, "the next Esc closes it");
+    }
 }

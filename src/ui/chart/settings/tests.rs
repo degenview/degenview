@@ -626,3 +626,72 @@ fn every_page_draws_in_the_pseudo_locale() {
         }
     }
 }
+
+/// The first Esc in a number field leaves the field and the sheet stays; the next one closes it.
+#[test]
+fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
+    use crate::ui::kit::focus::testing::{key, type_into};
+    let ctx = egui::Context::default();
+    let store = test_store();
+    let mut state = ChartSettingsState {
+        tab: Tab::Canvas,
+        ..Default::default()
+    };
+    let mut card = ChartCard::default();
+    let mut indicators = IndicatorConfig::default();
+    let before = card.appearance().canvas.margins.right;
+    let mut actions = Vec::new();
+    let mut frame = |events: Vec<egui::Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1200.0, 900.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            actions.extend(show(
+                ui.ctx(),
+                &mut state,
+                ChartSettingsContext {
+                    title: "BTC/USDT",
+                    symbol: "BTCUSDT",
+                    source: DataSource::Binance,
+                    indicators: &mut indicators,
+                    card: &mut card,
+                    scale_mode: PriceScaleMode::Regular,
+                    store: &store,
+                },
+            ));
+        });
+        output.textures_delta.clear();
+        (actions.len(), card.appearance().canvas.margins.right)
+    };
+    let edit = egui::Id::new(("chart-canvas", "BTCUSDT"))
+        .with("margin-right")
+        .with("edit");
+    let escape = || vec![key(egui::Key::Escape, egui::Modifiers::NONE)];
+
+    type_into(&ctx, edit, Some("33"), |events| {
+        frame(events);
+    });
+    frame(escape());
+    let after = frame(Vec::new());
+    assert_eq!(
+        after,
+        (0, before),
+        "the sheet stays and the margin is as it was"
+    );
+    assert_eq!(
+        frame(escape()),
+        (1, before),
+        "the next Esc closes the sheet"
+    );
+
+    type_into(&ctx, edit, Some("33"), |events| {
+        frame(events);
+    });
+    frame(vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
+    assert_eq!(frame(Vec::new()).1, 33, "Return keeps it");
+}
