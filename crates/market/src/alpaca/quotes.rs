@@ -132,13 +132,17 @@ mod tests {
         assert_eq!(quotes["TSLA"].previous_day_price, None);
     }
 
-    /// The day-change reference of one symbol, with the daily bars of Wednesday 25 and Friday
-    /// 27 November 2026 (Thursday is a holiday) and a trade at `at`.
-    fn reference_at(at: &str) -> Option<f64> {
+    /// The daily bars of Friday 27 and Wednesday 25 November 2026 (Thursday is a holiday), as
+    /// New York midnight, which Alpaca writes in UTC; RFC 3339 allows the offset form too.
+    const UTC_DAYS: [&str; 2] = ["2026-11-27T05:00:00Z", "2026-11-25T05:00:00Z"];
+    const OFFSET_DAYS: [&str; 2] = ["2026-11-27T00:00:00-05:00", "2026-11-25T00:00:00-05:00"];
+
+    /// The day-change reference of one symbol with those daily bars and a trade at `at`.
+    fn reference(at: &str, [daily, previous]: [&str; 2]) -> Option<f64> {
         let body = format!(
             r#"{{"AAPL":{{"latestTrade":{{"p":358,"t":"{at}"}},
-                "dailyBar":{{"c":358.68,"t":"2026-11-27T05:00:00Z"}},
-                "prevDailyBar":{{"c":355.58,"t":"2026-11-25T05:00:00Z"}}}}}}"#
+                "dailyBar":{{"c":358.68,"t":"{daily}"}},
+                "prevDailyBar":{{"c":355.58,"t":"{previous}"}}}}}}"#
         );
         let request = QuoteRequest::plain(degenview_market_core::DataSource::Alpaca, "AAPL");
         parse(&body, &[request]).unwrap()["AAPL"].previous_day_price
@@ -147,14 +151,27 @@ mod tests {
     #[test]
     fn before_the_open_the_change_is_from_the_daily_bar() {
         // Monday 08:09 New York: the daily bar is still Friday's.
-        assert_eq!(reference_at("2026-11-30T13:09:44.123456789Z"), Some(358.68));
+        for days in [UTC_DAYS, OFFSET_DAYS] {
+            assert_eq!(
+                reference("2026-11-30T13:09:44.123456789Z", days),
+                Some(358.68)
+            );
+        }
     }
 
     #[test]
     fn in_and_after_the_daily_bars_session_the_change_is_from_the_one_before() {
         // Friday in the session, and Friday 19:59 New York, which is Saturday in UTC.
-        assert_eq!(reference_at("2026-11-27T17:00:00Z"), Some(355.58));
-        assert_eq!(reference_at("2026-11-28T00:59:00Z"), Some(355.58));
+        for days in [UTC_DAYS, OFFSET_DAYS] {
+            for at in [
+                "2026-11-27T17:00:00Z",
+                "2026-11-27T12:00:00-05:00",
+                "2026-11-28T00:59:00Z",
+                "2026-11-27T19:59:00-05:00",
+            ] {
+                assert_eq!(reference(at, days), Some(355.58), "{at} {days:?}");
+            }
+        }
     }
 
     #[test]
