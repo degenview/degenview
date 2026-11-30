@@ -29,6 +29,8 @@ pub struct State {
     pub closes: Vec<f64>,
     /// The second series of a two-source call (`ta.correlation`), one entry per evaluation.
     pub seconds: Vec<RuntimeValue>,
+    /// Whether `seconds` holds a handle, which `ta.valuewhen` can be given as its source.
+    pub holds_references: bool,
     /// `ta.sar` state: `[sar, extreme point, acceleration, 1 when the SAR is below price]`.
     pub sar: Option<[f64; 4]>,
     /// `ta.supertrend` state.

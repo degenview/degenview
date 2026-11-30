@@ -106,7 +106,8 @@ pub struct RuntimeState {
     pub bar_colors: FastMap<usize, ColorOutput>,
     pub fills: FastMap<usize, FillOutput>,
     // Reference-typed objects live in the state so realtime rollback restores them
-    // together with the variables that point at them.
+    // together with the variables that point at them. The collections and objects among them are
+    // freed once nothing reaches them (`runtime::reclaim`).
     pub arrays: FastMap<usize, Vec<RuntimeValue>>,
     pub maps: FastMap<usize, Map>,
     pub matrices: FastMap<usize, Matrix>,
@@ -124,6 +125,9 @@ pub struct RuntimeState {
     pub alerts: Vec<AlertEvent>,
     pub broker: Broker,
     pub next_reference: usize,
+    /// The `next_reference` from which the unreachable collections are looked for again
+    /// (`runtime::reclaim`).
+    pub collect_at: usize,
     pub bar_index: i64,
     pub instructions: usize,
 }

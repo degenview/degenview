@@ -1262,6 +1262,7 @@ impl Session {
         let request_frame = self.leave_series(chart);
         if commit {
             *site.state = request_frame.working;
+            self.reclaim.collect(&mut site.state);
         }
         site.bars = request_frame.bars;
         if commit && value.is_ok() {

@@ -345,6 +345,7 @@ impl Session {
             }
             let builtins = self.read_history_builtins(&mut context);
             self.commit_histories(candle, true, builtins);
+            self.reclaim.collect(&mut self.working);
             if replaying {
                 self.working_is_committed = true;
             } else {
