@@ -69,20 +69,17 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 
 ## Compared markets (overlays)
 
-Read [chart overlays](../chart-overlays.md) first. Short rules:
+Read [chart overlays](../chart-overlays.md) first.
 
-- Config: `Chart::overlays` (`OverlayList`); data: workspace's `OverlayHub`. Card gets both via
-  `ChartCard::set_overlays`, fetches nothing. Scripts, alerts, drawings, orders, MCP tools read only
-  `Chart::symbol`/`source`/`candles`; a test pins it.
-- Candles map to chart bars via `model::overlay::align::align` (span midpoint, bars in view only),
-  never by index or open time. Missing bar is `None`: no forward fill.
-- Rebasing/fitting: `model::overlay::scale`; painters never repeat it. Lines painted in
-  `paint_frame` (so snapshots get them), not in `Overlays`.
-- Edits: `OverlayCommand`s via `apply_overlay_command` (one undo step, none if unchanged).
-- No header-strip chips: controls are the overlay card's (`chart_card/overlay_card.rs`), settings
-  `overlay_settings::body`, shared by Compare page and popover. Edit that one body, not copies.
-- Nothing caps the count; bound the *work* (in-flight requests, refresh rate, bars in view), never
-  the list.
+- Give the card `Chart::overlays` config and the workspace's `OverlayHub` data via
+  `ChartCard::set_overlays`. The card never fetches. Scripts, alerts, drawings, orders and MCP
+  use only the main market's `Chart::symbol`/ `source`/ `candles`.
+- Align visible bars by span midpoint with `model::overlay::align::align` and leave missing
+  values `None`. Rebase and fit in `model::overlay::scale`. Paint lines in `paint_frame` for
+  snapshots too.
+- Use `apply_overlay_command` for one undo step when changed. Put controls in the overlay
+  card without header chips. Share `overlay_settings::body` between Compare and popover.
+  Bound requests, refresh and visible-bar work while allowing any overlay count.
 
 ## Types, canvas, and templates
 
@@ -223,22 +220,15 @@ Read [chart overlays](../chart-overlays.md) first. Short rules:
 
 ## Snapshots
 
-- A snapshot is the live frame: `ChartCard::paint_snapshot` uses the same
-  `frame_layout`/`paint_frame` as `body_inner` (`ui/chart/card/frame.rs`). Never a second chart
-  painter: add to `paint_frame`, or the `Overlays` hook if live-only (anything pointer-reachable).
-  `snapshot_tests.rs` compares both frames shape for shape and fails on drift.
-- `paint_snapshot` is `&self`, read-only: no Pine run, cache write, viewport/pane/replay change. New
-  chart state it reads must be cloneable or `Arc`.
-- A snapshot that must differ from the live frame (other bars, frozen outputs, no indicators, a
-  restyled canvas) says so in `SnapshotInput.frame`; the live viewport is never moved to take one.
-  `view()` and `frame_layout()` read a `Framing` (viewport and script extent), never `self.viewport`
-  directly.
-- The Screenshot Studio's composer (`ui/snapshot_studio/compose/`) is the only presentation layer
-  around `paint_snapshot`: backdrop, shadow, title block, mark and layout positions. It never draws
-  a chart itself; a preview and an export are one `compose::paint` at two scales. The Studio's
-  look (style, size, backdrop, include) is remembered in `snapshot.prefs.studio`; the area, framing
-  and selection belong to one capture and are never stored.
-  [Chart snapshots](../snapshots.md).
+- Share `frame_layout` and `paint_frame` between `ChartCard::paint_snapshot` and `body_inner`.
+  Put pointer-only additions in `Overlays`. `snapshot_tests.rs` checks frame parity.
+- Keep `paint_snapshot` read-only, with cloneable or `Arc` state. Use `SnapshotInput.frame`
+  for overrides (bars, frozen outputs, indicators or canvas). `view()` and `frame_layout()`
+  use `Framing` for viewport and script extent. Capturing never moves the live viewport.
+- `ui/snapshot_studio/compose/` adds backdrop, shadow, title, mark and layout around
+  `paint_snapshot`. Preview and export share `compose::paint` at different scales. Persist the
+  look in `snapshot.prefs.studio` and keep area, framing and selection in the capture.
+
 - Frame frozen on the UI thread in one pass; saving, rasterizing, PNG, upload run on
   `work_queue::SNAPSHOTS`, handing clipboard/browser work back as an `Outcome`. Never report a copy,
   save or open before it happened.
