@@ -262,3 +262,27 @@ fn a_release_during_the_session_is_marked_on_the_bar_it_happened_in() {
         Some(1)
     );
 }
+
+/// Candles may lag a session behind a release; its marker must still wait for the release.
+#[test]
+fn a_release_past_lagging_candles_waits_for_its_own_slot() {
+    let hours = calendar(Timeframe::HOUR_1);
+    // Thursday 8 August 2024, the newest bar opening 14:30 New York.
+    let bars = [
+        candle((2024, 8, 8), 13 * HOUR_MS + HOUR_MS / 2),
+        candle((2024, 8, 8), 14 * HOUR_MS + HOUR_MS / 2),
+    ];
+    // Friday 12:30 New York.
+    let public = days_from_civil(2024, 8, 9) * DAY_MS + (16 * HOUR_MS + HOUR_MS / 2);
+    let event = EventRef {
+        kind: EventKind::Earnings,
+        day: day("2024-08-09"),
+        public_ms: Some(public),
+        index: 0,
+    };
+    // Past the newest: 15:30, then Friday's 9:30, 10:30, 11:30 and 12:30.
+    assert_eq!(
+        bar_of_event(&event, &bars, hours, true),
+        Some(bars.len() + 4)
+    );
+}

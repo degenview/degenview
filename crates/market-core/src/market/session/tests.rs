@@ -131,3 +131,77 @@ fn the_half_days_are_the_exchanges() {
         assert_eq!(found, dates, "{year}");
     }
 }
+
+#[test]
+fn a_week_cut_short_by_a_holiday_stops_trading_the_day_before_it() {
+    // Good Friday, 3 April 2026: the week's bar ends on Monday's stamp, its trades on Thursday.
+    let weekly_end = days_from_civil(2026, 4, 6) * DAY_MS + 4 * HOUR_MS - 1;
+    assert_eq!(
+        traded_until(weekly_end),
+        close_ms(days_from_civil(2026, 4, 2))
+    );
+}
+
+#[test]
+fn the_holidays_are_the_exchanges() {
+    // 2026 to 2028 as nyse.com/trade/hours-calendars lists them, read 2026-11-30.
+    let expected = [
+        (
+            2026,
+            vec![
+                (1, 1),
+                (1, 19),
+                (2, 16),
+                (4, 3),
+                (5, 25),
+                (6, 19),
+                (7, 3),
+                (9, 7),
+                (11, 26),
+                (12, 25),
+            ],
+        ),
+        (
+            2027,
+            vec![
+                (1, 1),
+                (1, 18),
+                (2, 15),
+                (3, 26),
+                (5, 31),
+                (6, 18),
+                (7, 5),
+                (9, 6),
+                (11, 25),
+                (12, 24),
+            ],
+        ),
+        // New Year's Day 2028 falls on a Saturday and is not taken.
+        (
+            2028,
+            vec![
+                (1, 17),
+                (2, 21),
+                (4, 14),
+                (5, 29),
+                (6, 19),
+                (7, 4),
+                (9, 4),
+                (11, 23),
+                (12, 25),
+            ],
+        ),
+    ];
+    for (year, dates) in expected {
+        let found: Vec<(i64, i64)> = (days_from_civil(year, 1, 1)..days_from_civil(year + 1, 1, 1))
+            .filter(|day| is_holiday(*day))
+            .map(|day| {
+                let (_, month, date) = civil_from_days(day);
+                (month, date)
+            })
+            .collect();
+        assert_eq!(found, dates, "{year}");
+    }
+    // Juneteenth was not yet a holiday in 2021.
+    assert!(!is_holiday(days_from_civil(2021, 6, 18)));
+}

@@ -195,3 +195,43 @@ fn figures_waiting_for_the_corporate_actions_say_so() {
         );
     }
 }
+
+/// The row names a release and links its report: its figures are the ones that report stated, not
+/// what a later filing says of the same period.
+#[test]
+fn an_earnings_row_shows_what_its_report_stated_not_a_later_restatement() {
+    use crate::ui::fundamentals::figures;
+    use degenview_fundamentals::{CompanyFacts, MetricId, testing};
+
+    let mut snapshot = snapshot();
+    let filings = snapshot
+        .filings
+        .data
+        .as_ref()
+        .expect("filings")
+        .value
+        .clone();
+    let report = filings.results()[0].report.clone().expect("a report");
+    let facts = testing::annual_facts(&[("Revenues", &[(2025, 100e9)])]);
+    let mut stored = serde_json::to_value(&facts).expect("facts");
+    let stated = &mut stored["concepts"][0]["facts"];
+    stated[0]["accession"] = report.accession.clone().into();
+    stated[0]["public_ms"] = report.accepted_ms.into();
+    let mut restated = stated[0].clone();
+    restated["accession"] = "next-year".into();
+    restated["public_ms"] = (report.accepted_ms + 365 * 86_400_000).into();
+    restated["value"] = 103e9.into();
+    stated.as_array_mut().expect("statements").push(restated);
+    let facts: CompanyFacts = serde_json::from_value(stored).expect("facts");
+    snapshot.facts.data.as_mut().expect("facts").value = std::sync::Arc::new(facts);
+
+    let mut screen = Screen::new(vec2(920.0, 700.0));
+    let mut state = FinancialsState {
+        page: Page::Earnings,
+        ..FinancialsState::default()
+    };
+    let words = Screen::words(&draw_of(&mut screen, &mut state, &snapshot));
+    let shows = |value: f64| words.contains(&figures::metric(MetricId::Revenue, value));
+    assert!(shows(100e9), "{words:?}");
+    assert!(!shows(103e9), "{words:?}");
+}

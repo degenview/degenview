@@ -141,17 +141,17 @@ pub fn bar_of_event(
     let Some(at) = event.public_ms.filter(|_| is_intraday(calendar)) else {
         return Some(first);
     };
-    // A slot past the newest bar is already the session the date opens.
-    let Some(from_date) = candles.get(first..) else {
-        return Some(first);
-    };
+    // Empty where the date's own slot lies past the newest bar: candles may lag the release by
+    // a session or more.
+    let from_date = candles.get(first..).unwrap_or_default();
     let passed = from_date.partition_point(|candle| session::traded_until(candle.close_time) <= at);
     if passed < from_date.len() {
         return Some(first + passed);
     }
     let last = candles.last()?;
     let steps = calendar.steps(last.open_time, at).floor().max(1.0);
-    future.then(|| candles.len() - 1 + steps as usize)
+    // Never before the slot its date opens in: a release made before that open waits for it.
+    future.then(|| (candles.len() - 1 + steps as usize).max(first))
 }
 
 /// The bar, counted from the first of `candles`, that an event dated `day` (a New York date)

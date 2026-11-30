@@ -38,6 +38,15 @@ impl FundamentalsHost {
         })
     }
 
+    /// A host over a service built on fakes.
+    #[cfg(test)]
+    pub(crate) fn over(service: Fundamentals) -> Self {
+        Self {
+            service,
+            viewers: Viewers::default(),
+        }
+    }
+
     /// What is known about `instrument`, asking for `parts` to be refreshed if stale. `None` for
     /// a market that is not a security.
     pub fn view(
@@ -48,10 +57,17 @@ impl FundamentalsHost {
         priority: Priority,
     ) -> Option<Snapshot> {
         let symbol = security(instrument)?;
-        lock(&self.viewers).insert(ctx.viewport_id());
         for &part in parts {
             self.service.request(&symbol, part, priority);
         }
+        self.known(ctx, instrument)
+    }
+
+    /// What is known about `instrument`, asking for nothing: for a view that only reports on
+    /// what others asked for.
+    pub fn known(&self, ctx: &egui::Context, instrument: &InstrumentId) -> Option<Snapshot> {
+        let symbol = security(instrument)?;
+        lock(&self.viewers).insert(ctx.viewport_id());
         Some(self.service.snapshot(&symbol))
     }
 }

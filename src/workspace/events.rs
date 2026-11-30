@@ -70,16 +70,13 @@ pub(super) fn feed(
 }
 
 /// Why `instrument`'s events could not be loaded, for the page that explains it: each reason
-/// once.
+/// once. Only what the charts asked for can have failed, so this asks for nothing.
 pub(super) fn load_errors(
     host: Option<&FundamentalsHost>,
     ctx: &egui::Context,
     instrument: &InstrumentId,
 ) -> Vec<Error> {
-    let parts = [Part::Actions, Part::Filings];
-    let Some(snapshot) =
-        host.and_then(|host| host.view(ctx, instrument, &parts, Priority::Interactive))
-    else {
+    let Some(snapshot) = host.and_then(|host| host.known(ctx, instrument)) else {
         return Vec::new();
     };
     let mut errors: Vec<Error> = Vec::new();
@@ -92,4 +89,38 @@ pub(super) fn load_errors(
         }
     }
     errors
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use degenview_fundamentals::testing::{
+        FakeAlpaca, FakeContact, FakeTransport, ManualClock, TempDir,
+    };
+    use degenview_fundamentals::{Config, Fundamentals, Symbol};
+    use degenview_market_core::DataSource;
+    use std::sync::Arc;
+
+    /// The settings sheet says why events are missing. Opening it, whatever for, asks nobody:
+    /// what a chart marks is all that is ever asked for.
+    #[test]
+    fn saying_why_events_are_missing_asks_for_nothing() {
+        let cache = TempDir::new();
+        let transport = Arc::new(FakeTransport::new());
+        let service = Fundamentals::new(Config {
+            cache_dir: cache.path().to_path_buf(),
+            transport: transport.clone(),
+            alpaca: Arc::new(FakeAlpaca::new(true)),
+            sec: Arc::new(FakeContact::new(true)),
+            product: "DegenView/test".into(),
+            clock: Arc::new(ManualClock::at(1_800_000_000_000)),
+            on_change: Arc::new(|| {}),
+        });
+        let host = FundamentalsHost::over(service.clone());
+        let stock = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        assert!(load_errors(Some(&host), &egui::Context::default(), &stock).is_empty());
+        let known = service.snapshot(&Symbol::new("AAPL").expect("a symbol"));
+        assert!(!known.actions.loading && !known.filings.loading);
+        assert!(transport.sent().is_empty());
+    }
 }

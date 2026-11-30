@@ -25,7 +25,7 @@ For US stocks:
 | `ui/settings/sec_edgar.rs` | The SEC contact page |
 | `ui/chart/card/events.rs` | The markers: placed and painted with the frame; hover, click and the dashed date line on the live chart only |
 | `ui/fundamentals/event_popover.rs` | What a marker says |
-| `ui/chart/settings/events.rs` | The Events page; the choice is `ChartCanvas::events` |
+| `ui/chart/settings/events.rs` | The Events page; the choice is `ChartCanvas::events`. Its errors are read from what the chart already asked for (`FundamentalsHost::known`): opening the sheet asks nothing |
 
 ## Financials window
 
@@ -56,6 +56,11 @@ reported is a dash, never zero.
 
 The releases are the filings' own: the Earnings page and the watchlist panel's last report show
 them when the figures could not be loaded.
+
+An earnings row names one release and links its report, so its figures are the ones that report
+first stated (`as_released`). A later restatement, or a figure the report left out and a later
+filing filled in, is not shown there: the row says a dash. The statements and the page's EPS chart
+show each period as most recently stated.
 
 A price is set against stated figures only once the splits are known: while the corporate actions
 are loading or could not be had, valuations say so (`Unavailable::ActionsUnknown`) and are never
@@ -106,7 +111,8 @@ seasonals, technicals, analyst ratings, bonds and options.
 - **Dates are New York calendar dates.** A candle's date is its stamp's UTC date
   (`session::bar_day`): a folded bar opens at UTC midnight, which read as an instant is the
   evening before. "Upcoming" is measured from today, a replay's from when its newest bar stopped
-  trading (`session::traded_until`, not the bar's `close_time`).
+  trading (`session::traded_until`, not the bar's `close_time`), which knows half days and the
+  exchange's scheduled holidays (`session::is_holiday`); closures called once are not in it.
   A bar of a day or less takes the first bar trading on or after the date; a longer bar takes the
   one whose period holds it. Past the newest bar, the slot comes from
   `degenview_market_core::market::bucket::Calendar` (weekends skipped, holidays not known).
@@ -116,8 +122,8 @@ seasonals, technicals, analyst ratings, bonds and options.
   periodic report and then called "Results filed", never an announcement. The square is grey:
   there are no analyst estimates, so no surprise to colour it by, and there are no upcoming dates.
   Before/after market is read from the SEC's acceptance time. On bars shorter than a day, a
-  release marks the bar it was made in, or after the close the next session
-  (`events::bar_of_event`); a replay shows a release only once its newest bar's last session
+  release marks the bar it was made in, or after the close the next session, also while the
+  candles lag behind it (`events::bar_of_event`); a replay shows a release only once its newest bar's last session
   closed after it, and of that release only the filings public by then (`ChartCard::releases`).
 - Chart types that close bars by price movement (`!ChartType::is_time_based`) place a marker on
   the constructed bar its candle went into, and show none for a date still to come. Heikin Ashi

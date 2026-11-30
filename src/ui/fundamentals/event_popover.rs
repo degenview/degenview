@@ -171,7 +171,7 @@ fn results_title(release: &ResultsRelease) -> &'static str {
 /// When in the trading day the SEC accepted it.
 fn session_part(ms: i64) -> &'static str {
     let day = session::local_day(ms);
-    if !session::is_weekday(day) {
+    if !session::is_trading_day(day) {
         tr!("Market closed")
     } else if ms < session::open_ms(day) {
         tr!("Before market open")
@@ -239,4 +239,17 @@ fn split(ui: &mut Ui, split: &Split) {
     row(ui, tr!("Type"), kind);
     row(ui, tr!("Effective date"), &date(split.ex_date));
     row(ui, tr!("Announcement date"), &not_provided());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_release_on_a_holiday_found_the_market_closed() {
+        // Good Friday, 3 April 2026, at noon in New York.
+        let noon = degenview_market_core::calendar::days_from_civil(2026, 4, 3) * 86_400_000
+            + 16 * 3_600_000;
+        assert_eq!(session_part(noon), "Market closed");
+    }
 }

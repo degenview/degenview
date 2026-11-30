@@ -2,13 +2,15 @@
 //! the exchanges' half days ([`is_early_close`]), with the clock changes of the United States
 //! (second Sunday of March to first Sunday of November).
 //!
-//! Holidays are not modelled: a holiday holds no bar, so nothing is built for it. A half day does
-//! need its close, since trades go on being reported after it.
+//! A half day needs its close, since trades go on being reported after it. A holiday holds no
+//! bar, so the bar grid, [`is_open`] and Pine's `session.*` count it as a weekday; what must know
+//! when trading really stopped asks [`is_trading_day`].
 
 use crate::calendar::{civil_from_days, days_from_civil};
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
+const MONDAY: i64 = 0;
 const THURSDAY: i64 = 3;
 const FRIDAY: i64 = 4;
 const SATURDAY: i64 = 5;
@@ -71,7 +73,7 @@ pub fn bar_day(open_time: i64) -> i64 {
 pub fn traded_until(close_time: i64) -> i64 {
     let mut day = local_day(close_time);
     // Across the spring clock change a stock's week ends just after midnight on Monday.
-    while !is_weekday(day) || open_ms(day) > close_time {
+    while !is_trading_day(day) || open_ms(day) > close_time {
         day -= 1;
     }
     close_time.min(close_ms(day))
@@ -80,6 +82,63 @@ pub fn traded_until(close_time: i64) -> i64 {
 /// Whether the New York day `day` is a weekday.
 pub fn is_weekday(day: i64) -> bool {
     weekday(day) < SATURDAY
+}
+
+/// Whether the exchange trades on New York day `day`: a weekday that is no [`is_holiday`].
+pub fn is_trading_day(day: i64) -> bool {
+    is_weekday(day) && !is_holiday(day)
+}
+
+/// Whether the exchange is shut all day for a holiday on `day`, by the rules of the NYSE
+/// calendar. A holiday on a weekend is taken on the nearest weekday, except that New Year's Day
+/// on a Saturday is not taken at all. Closures the exchanges call once are not in it.
+pub fn is_holiday(day: i64) -> bool {
+    let (year, _, _) = civil_from_days(day);
+    // A date's day off: the Friday before a Saturday, the Monday after a Sunday.
+    let taken = |month, date| {
+        let day = days_from_civil(year, month, date);
+        match weekday(day) {
+            SATURDAY => day - 1,
+            SUNDAY => day + 1,
+            _ => day,
+        }
+    };
+    let new_year = days_from_civil(year, 1, 1);
+    let new_year = match weekday(new_year) {
+        SATURDAY => None,
+        _ => Some(taken(1, 1)),
+    };
+    [
+        new_year,
+        // Martin Luther King Jr. Day and Washington's Birthday.
+        Some(nth_weekday(year, 1, MONDAY, 3)),
+        Some(nth_weekday(year, 2, MONDAY, 3)),
+        // Good Friday.
+        Some(easter(year) - 2),
+        // Memorial Day, the last Monday of May.
+        Some(nth_weekday(year, 6, MONDAY, 1) - 7),
+        // Juneteenth, since 2022.
+        (year >= 2022).then(|| taken(6, 19)),
+        Some(taken(7, 4)),
+        // Labor Day and Thanksgiving.
+        Some(nth_weekday(year, 9, MONDAY, 1)),
+        Some(nth_weekday(year, 11, THURSDAY, 4)),
+        Some(taken(12, 25)),
+    ]
+    .contains(&Some(day))
+}
+
+/// Easter Sunday of `year` in the Gregorian calendar, as days since the epoch.
+fn easter(year: i64) -> i64 {
+    let golden = year % 19;
+    let (century, of_century) = (year / 100, year % 100);
+    let solar = century - century / 4;
+    let lunar = (century - (century + 8) / 25 + 1) / 3;
+    // Days from 21 March to the full moon, then on to the Sunday after it.
+    let moon = (19 * golden + solar - lunar + 15) % 30;
+    let sunday = (32 + 2 * (century % 4) + 2 * (of_century / 4) - moon - of_century % 4) % 7;
+    let late = (golden + 11 * moon + 22 * sunday) / 451;
+    days_from_civil(year, 3, 22) + moon + sunday - 7 * late
 }
 
 /// Whether the session of New York day `day` closes at 13:00: the day after Thanksgiving, and
