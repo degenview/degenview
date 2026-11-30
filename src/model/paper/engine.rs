@@ -1403,7 +1403,7 @@ mod tests {
     use super::*;
 
     fn instrument(symbol: &str) -> PaperInstrument {
-        PaperInstrument::chart(symbol, symbol, crate::model::DataSource::Binance)
+        PaperInstrument::chart(symbol, symbol, degenview_market_core::DataSource::Binance)
     }
 
     fn quote(key: &str, last: f64) -> PaperQuote {

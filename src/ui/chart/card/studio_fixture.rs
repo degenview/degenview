@@ -33,6 +33,23 @@ impl Fixture {
         Self { harness }
     }
 
+    /// A chart of `bars` candles with an overlay script that draws `ahead` bars past the last.
+    pub(in crate::ui) fn reaching(bars: usize, ahead: usize) -> Self {
+        let mut harness = Harness::new(ChartCanvas::default());
+        harness.candles = series(bars);
+        let source = format!(
+            "//@version=6
+indicator(\"Reaching\", overlay = true)
+if barstate.islast
+    line.new(bar_index, close, bar_index + {ahead}, close)
+"
+        );
+        let id = harness.card.add_pine_instance(None, "Reaching", &source);
+        super::canvas_tests::wait_for_run(&mut harness, id);
+        settled(&mut harness);
+        Self { harness }
+    }
+
     /// Puts a trend line over the last bars.
     pub(in crate::ui) fn with_a_drawing(mut self) -> Self {
         self.harness.drawings = vec![trend_line_near_the_end(&self.harness.candles)];

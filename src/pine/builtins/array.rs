@@ -6,6 +6,7 @@
 use std::cmp::Ordering;
 
 use super::number_format;
+use crate::pine::runtime::rewind::Lent;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -204,13 +205,13 @@ pub fn call(
         ));
     };
     let id = *id;
-    // The array leaves the map while one operation runs on it, so an `array.get` in a loop does not
+    // The array leaves the table while one operation runs on it, so an `array.get` in a loop does not
     // copy the array. The two operations that read a second array (possibly this one) work on a copy.
     let reads_another = matches!(name, "array.concat" | "array.covariance");
     let taken = if reads_another {
-        state.arrays.get(&id).cloned()
+        state.arrays.get(&id).cloned().map(Lent::copy)
     } else {
-        state.arrays.remove(&id)
+        state.arrays.lend(&id)
     };
     let Some(mut items) = taken else {
         return Err(runtime_error(
@@ -238,7 +239,11 @@ pub fn call(
             ))
         }
     })();
-    state.arrays.insert(id, items);
+    if reads_another {
+        state.arrays.insert(id, items.into_inner());
+    } else {
+        state.arrays.give_back(id, items);
+    }
     outcome
 }
 
@@ -308,7 +313,7 @@ impl Context<'_> {
         &self,
         state: &RuntimeState,
         id: usize,
-        items: &mut Vec<RuntimeValue>,
+        items: &mut Lent<Vec<RuntimeValue>>,
     ) -> Result<Option<RuntimeValue>, Diagnostic> {
         let value = self.value();
         match self.name {

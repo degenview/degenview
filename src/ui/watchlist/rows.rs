@@ -4,7 +4,6 @@
 //! sidebar uses for clicks, drags and menus.
 
 use crate::i18n::{tr, tr_c, tr_n};
-use crate::model::market::trend::Trend;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::{Direction, WatchlistQuote};
@@ -12,14 +11,15 @@ use crate::model::watchlist::{
     WatchlistColumn, WatchlistDisplaySettings, WatchlistInstrument, WatchlistSection,
     WatchlistSortKey,
 };
-use crate::model::{DataSource, InstrumentId};
 use crate::ui::accessibility;
 use crate::ui::kit::{self, size, sparkline};
 use crate::ui::theme;
 use crate::ui::watchlist::style::{
     self as style, CHART_GAP, CHART_WIDTH, COLUMN_GAP, LEADING_INSET, LOGO_GAP, ROW_HEIGHT_COMPACT,
-    ROW_HEIGHT_WITH_SUBTITLE, TRAILING_INSET,
+    ROW_HEIGHT_WITH_SUBTITLE, SCROLL_BAR, TRAILING_INSET,
 };
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{
     self, Align2, Color32, FontId, Id, Pos2, Rect, Response, Sense, Stroke, Vec2, text::LayoutJob,
 };
@@ -113,7 +113,9 @@ pub fn column_header(
     display: &WatchlistDisplaySettings,
 ) -> Option<WatchlistSortKey> {
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::hover());
+    let (mut rect, _) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::hover());
+    // The rows under it give up this much to their scroll bar; the titles stay over them.
+    rect.max.x -= SCROLL_BAR;
     let weak = ui.visuals().weak_text_color();
     let strong = ui.visuals().strong_text_color();
     let font = FontId::proportional(10.5);
@@ -467,7 +469,7 @@ fn chart_rect(display: &WatchlistDisplaySettings, row: Rect, values_left: f32) -
 }
 
 /// The coin artwork, or a monogram while it resolves (or when there is none).
-fn paint_logo(
+pub(super) fn paint_logo(
     ui: &egui::Ui,
     painter: &egui::Painter,
     logo: Rect,
@@ -655,7 +657,7 @@ pub fn empty_section_row(ui: &mut egui::Ui) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn item(source: DataSource, symbol: &str, name: &str, label: &str) -> WatchlistInstrument {
         WatchlistInstrument::new(InstrumentId::new(source, symbol), name, label)

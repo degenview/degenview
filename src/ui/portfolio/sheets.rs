@@ -541,10 +541,10 @@ pub fn show_manage(
         }
     });
     delete_dialog(ctx, state, input, &mut actions);
+    // A name being edited has spent its own Esc by now.
     if actions.is_empty()
         && state.pending_delete.is_none()
         && ctx.input(|input| input.key_pressed(egui::Key::Escape))
-        && ctx.memory(|memory| memory.focused().is_none())
     {
         actions.push(ManageAction::Done);
     }
@@ -749,10 +749,8 @@ fn manage_row(
     if draft.chars().count() > MAX_NAME_LENGTH {
         *draft = draft.chars().take(MAX_NAME_LENGTH).collect();
     }
-    let escaped = response.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Escape));
-    if escaped {
+    if kit::focus::left_by_escape(&response) {
         *draft = portfolio.name.clone();
-        ui.memory_mut(|memory| memory.surrender_focus(name_id));
     } else if response.lost_focus() {
         match rename_commit(draft, &portfolio.name) {
             Some(_) if rename_clashes(draft, portfolio.id, input.rows) => {
@@ -988,5 +986,65 @@ mod tests {
         assert!(state.outcome_unless(false).is_some());
         assert_eq!(state.outcome_unless(true), None);
         assert!(state.is_duplicate(&["main".to_owned()]));
+    }
+
+    #[test]
+    fn escape_in_a_name_drops_the_rename_before_the_sheet_closes() {
+        use crate::ui::kit::focus::testing::{key, type_into};
+        use egui::{Event, Key, Modifiers};
+        let portfolio = Portfolio::new(1, "Main".to_owned(), 0);
+        let rows = [ManageRow {
+            portfolio: &portfolio,
+            transactions: 0,
+            assets: 0,
+        }];
+        let input = ManageInput {
+            rows: &rows,
+            current: Some(1),
+        };
+        let ctx = egui::Context::default();
+        let mut state = ManageState::default();
+        let mut frame = |events: Vec<Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 780.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let mut actions = Vec::new();
+            let mut output = ctx.run_ui(raw, |ui| {
+                actions = show_manage(ui.ctx(), &mut state, &input)
+            });
+            output.textures_delta.clear();
+            actions
+        };
+        let edit = Id::new(("portfolio-manage-name", 1_u64));
+        let press = |pressed| vec![key(pressed, Modifiers::NONE)];
+
+        type_into(&ctx, edit, Some("Other"), |events| {
+            frame(events);
+        });
+        assert!(
+            frame(press(Key::Escape)).is_empty(),
+            "no rename, and the sheet stays"
+        );
+        assert!(
+            frame(Vec::new()).is_empty(),
+            "nothing on the second frame either"
+        );
+        assert!(matches!(
+            frame(press(Key::Escape)).as_slice(),
+            [ManageAction::Done]
+        ));
+
+        type_into(&ctx, edit, Some("Other"), |events| {
+            frame(events);
+        });
+        let kept = frame(press(Key::Enter));
+        assert!(
+            matches!(kept.as_slice(), [ManageAction::Rename { id: 1, name }] if name == "Other")
+        );
     }
 }

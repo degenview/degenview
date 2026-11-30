@@ -14,7 +14,6 @@ pub mod template;
 pub mod tool;
 
 use crate::i18n::tr;
-use crate::model::Timeframe;
 use crate::model::annotation::image_content::{Content, ImageData};
 use crate::model::annotation::link_card::LinkCard;
 use crate::model::annotation::table::TableData;
@@ -28,6 +27,7 @@ use crate::model::pattern::PatternKind;
 use crate::model::pattern::bars::BarsPattern;
 use crate::model::pattern::cycle::CycleKind;
 use crate::model::pattern::elliott::WaveKind;
+use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
 
 /// The most vertices one drawing may hold: a safety limit on memory and rendering, far above

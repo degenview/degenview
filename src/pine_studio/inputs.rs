@@ -2,28 +2,19 @@
 //! tried in the preview. Ported from `PineInputsView`, `SettingsCardRow` and
 //! `ScriptPreviewInputsStore`.
 
-use crate::format::{civil_from_days, days_from_civil};
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::pine::instance::StoredInput as Stored;
 use crate::pine::compiler::program::{InputControl, InputDefinition, InputSchema, InputValue};
+use crate::pine::inputs::values::{InputEdit, InputValues};
 use crate::pine::syntax::token::ValueType;
 use crate::ui::icons::Icon;
 use crate::ui::kit::StepDirection as Direction;
 use crate::ui::settings::card;
 use crate::ui::theme;
+use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use eframe::egui::{self, Align, Color32, FontId, Id, Layout, Margin, Ui, vec2};
 use std::collections::HashMap;
 use std::path::PathBuf;
-
-/// Override map by input id; an input with no entry shows its default.
-pub type InputValues = HashMap<String, InputValue>;
-
-/// What a card changed.
-#[derive(Clone, Debug, PartialEq)]
-pub enum InputEdit {
-    Set(String, InputValue),
-    Reset,
-}
 
 // MARK: Persistence
 
@@ -100,39 +91,6 @@ impl InputsStore {
                 let _ = std::fs::create_dir_all(dir);
             }
             let _ = std::fs::write(path, bytes);
-        }
-    }
-}
-
-/// Keeps only the overrides whose input still exists with the same kind of value.
-pub fn prune_values(values: &InputValues, schema: &InputSchema) -> InputValues {
-    values
-        .iter()
-        .filter(|(id, value)| {
-            schema.inputs.iter().any(|input| {
-                input.id == **id
-                    && std::mem::discriminant(&input.default_value) == std::mem::discriminant(value)
-            })
-        })
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect()
-}
-
-/// Applies a card's change: a value equal to the default is no override at all.
-pub fn apply_edit(values: &mut InputValues, schema: &InputSchema, edit: InputEdit) {
-    match edit {
-        InputEdit::Reset => values.clear(),
-        InputEdit::Set(id, value) => {
-            let default = schema
-                .inputs
-                .iter()
-                .find(|input| input.id == id)
-                .map(|input| input.default_value.clone());
-            if default.as_ref() == Some(&value) {
-                values.remove(&id);
-            } else {
-                values.insert(id, value);
-            }
         }
     }
 }
@@ -242,7 +200,7 @@ pub fn show(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<Inpu
             egui::Frame::new()
                 .inner_margin(Margin::same(12))
                 .show(ui, |ui| {
-                    edits = cards(ui, schema, values);
+                    edits = cards(ui, schema, values, |_| true);
                     ui.add_space(12.0);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
@@ -262,10 +220,20 @@ pub fn show(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<Inpu
 
 /// `PineInputsView`: one card per input, sectioned by group. Stateless and unscrolled, so a
 /// popover and the Pine Studio can each frame it their own way.
-pub fn cards(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<InputEdit> {
+pub fn cards(
+    ui: &mut Ui,
+    schema: &InputSchema,
+    values: &InputValues,
+    shown: impl Fn(&InputDefinition) -> bool,
+) -> Vec<InputEdit> {
     let mut edits = Vec::new();
     ui.spacing_mut().item_spacing.y = 12.0;
     for (title, inputs) in groups(schema) {
+        let inputs: Vec<&InputDefinition> =
+            inputs.into_iter().filter(|input| shown(input)).collect();
+        if inputs.is_empty() {
+            continue;
+        }
         if let Some(title) = title {
             ui.add_space(6.0);
             ui.label(crate::ui::kit::text(
@@ -292,7 +260,7 @@ fn card(
     override_value: Option<&InputValue>,
     active: bool,
 ) -> Option<InputValue> {
-    let title = input.title.clone().unwrap_or_else(|| input.id.clone());
+    let title = input.label().to_owned();
     let current = override_value.unwrap_or(&input.default_value).clone();
     let icon = match (&input.kind, &current) {
         (_, InputValue::Bool(_)) => Icon::Switch,
@@ -357,6 +325,8 @@ fn control(
                     .desired_width(220.0)
                     .margin(Margin::symmetric(6, 4)),
             );
+            // What is typed here is taken as typed: Esc only leaves the field, and is spent.
+            crate::ui::kit::focus::left_by_escape(&response);
             response.changed().then_some(InputValue::String(text))
         }
         (_, InputValue::String(value)) => {
@@ -376,6 +346,7 @@ fn control(
                 edit = edit.text_color(theme::LOSS);
             }
             let response = ui.add(edit);
+            crate::ui::kit::focus::left_by_escape(&response);
             if invalid {
                 response.clone().on_hover_text(
                     tr!("Not a session. Write it as 0930-1600, with days after a colon (0930-1600:23456) or 24x7."),
@@ -711,10 +682,20 @@ fn arrow_key(ui: &Ui) -> Option<(Direction, Stride)> {
 /// `invalid`.
 fn number_well(ui: &mut Ui, edit_id: Id, text: &mut String, invalid: bool) -> egui::Response {
     let well = ui.painter().add(egui::Shape::Noop);
-    let (rect, area) = ui.allocate_exact_size(
-        vec2(NUMBER_WELL_WIDTH, NUMBER_WELL_HEIGHT),
-        egui::Sense::click(),
+    // A long number (a price picked off a chart) widens the well rather than being cut, as far
+    // as the row has room; past that the field scrolls within it.
+    let number = crate::ui::kit::galley(
+        ui,
+        text,
+        crate::ui::kit::size::BODY,
+        crate::ui::kit::REGULAR,
+        theme::text_primary(),
+        f32::INFINITY,
     );
+    let wanted = NUMBER_WELL_WIDTH.max(number.size().x.ceil() + 2.0 * NUMBER_WELL_INSET + 2.0);
+    let width = wanted.min(ui.available_width().max(NUMBER_WELL_WIDTH));
+    let (rect, area) =
+        ui.allocate_exact_size(vec2(width, NUMBER_WELL_HEIGHT), egui::Sense::click());
     // The text is inset by hand: egui does not apply a margin to right-aligned text.
     let inner = rect.shrink2(vec2(NUMBER_WELL_INSET, 0.0));
     let response = ui.put(
@@ -756,7 +737,8 @@ fn number_well(ui: &mut Ui, edit_id: Id, text: &mut String, invalid: bool) -> eg
     response
 }
 
-/// The stepper's height, so the field and its arrows line up; wide enough for six digits.
+/// The stepper's height, so the field and its arrows line up; wide enough for six digits, and
+/// the least width of the well.
 const NUMBER_WELL_HEIGHT: f32 = 22.0;
 const NUMBER_WELL_WIDTH: f32 = 68.0;
 const NUMBER_WELL_INSET: f32 = 9.0;
@@ -789,17 +771,11 @@ fn number_field<K: NumberKind>(
     let mut text = ui
         .data_mut(|data| data.get_temp::<String>(id))
         .unwrap_or_else(|| kind.format(value));
-    let mut cancelled = false;
-    if editing {
-        if ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            cancelled = true;
-            ui.memory_mut(|memory| memory.surrender_focus(edit_id));
-        } else if let Some((direction, stride)) = arrow_key(ui) {
-            let next = kind.nudge(kind.parse(&text).unwrap_or(value), direction, stride);
-            text = kind.format(next);
-            if next != value {
-                result = Some(next);
-            }
+    if editing && let Some((direction, stride)) = arrow_key(ui) {
+        let next = kind.nudge(kind.parse(&text).unwrap_or(value), direction, stride);
+        text = kind.format(next);
+        if next != value {
+            result = Some(next);
         }
     }
     let invalid = editing
@@ -826,6 +802,7 @@ fn number_field<K: NumberKind>(
             state.store(ui.ctx(), edit_id);
         }
     }
+    let cancelled = crate::ui::kit::focus::left_by_escape(&response);
     if response.lost_focus()
         && !cancelled
         && result.is_none()
@@ -866,10 +843,9 @@ fn trim_float(value: f64) -> String {
 
 // MARK: Time input
 
-/// `2024-03-09 14:30` in the system time zone, like the date picker it stands in for.
+/// `2024-03-09 14:30` in the chart's time zone: what the time axis and a point's tag read.
 pub fn format_time(ms: i64) -> String {
-    let secs =
-        (ms + crate::service::system::timezone::local_utc_offset_secs(ms) * 1000).div_euclid(1000);
+    let secs = (ms + crate::model::timezone::effective_offset_secs(ms) * 1000).div_euclid(1000);
     let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
     let rem = secs.rem_euclid(86_400);
     format!(
@@ -903,7 +879,10 @@ pub fn parse_time(text: &str) -> Option<i64> {
         return None;
     }
     let local_ms = (days_from_civil(y, m, day) * 86_400 + h * 3600 + min * 60) * 1000;
-    Some(local_ms - crate::service::system::timezone::local_utc_offset_secs(local_ms) * 1000)
+    let offset = |at: i64| crate::model::timezone::effective_offset_secs(at) * 1000;
+    // The offset in force at the instant meant, not at the wall time read as UTC: they differ
+    // within hours of a daylight saving change.
+    Some(local_ms - offset(local_ms - offset(local_ms)))
 }
 
 fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValue> {
@@ -918,6 +897,7 @@ fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValu
             .hint_text("YYYY-MM-DD HH:MM")
             .margin(Margin::symmetric(6, 4)),
     );
+    crate::ui::kit::focus::left_by_escape(&response);
     let mut result = None;
     if response.changed()
         && let Some(parsed) = parse_time(&text)
@@ -935,6 +915,42 @@ fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_very_long_number_stays_within_its_row() {
+        use crate::ui::render_tests::Screen;
+        let mut screen = Screen::new(egui::vec2(240.0, 80.0));
+        let mut text = "1234567890".repeat(12);
+        let mut past = 0.0;
+        for _ in 0..3 {
+            screen.run(Vec::new(), |ui| {
+                // As a card lays its control out: from the right, after what is already there.
+                let room = ui.max_rect();
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    let response = number_well(ui, Id::new("long"), &mut text, false);
+                    past = (room.left() - response.rect.left())
+                        .max(response.rect.right() - room.right());
+                });
+            });
+        }
+        assert!(past <= 0.5, "{past} past the row");
+    }
+
+    #[test]
+    fn a_time_field_reads_and_writes_the_charts_time_zone() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        with_timezone(ChartTimezone::Tokyo, || {
+            assert_eq!(format_time(0), "1970-01-01 09:00");
+            assert_eq!(parse_time("1970-01-01 09:00"), Some(0));
+        });
+        with_timezone(ChartTimezone::NewYork, || {
+            // Either side of the change to daylight saving time.
+            for text in ["2026-03-08 01:30", "2026-03-08 03:30", "2026-07-01 12:00"] {
+                let ms = parse_time(text).expect(text);
+                assert_eq!(format_time(ms), text);
+            }
+        });
+    }
 
     fn def(id: &str, kind: ValueType, default: InputValue, group: Option<&str>) -> InputDefinition {
         InputDefinition {
@@ -1023,20 +1039,6 @@ mod tests {
         assert_eq!(added, 1);
         assert_eq!(store.inputs("B"), own, "an existing entry stays");
         assert_eq!(store.inputs("A").len(), 6);
-    }
-
-    #[test]
-    fn values_for_removed_or_retyped_inputs_are_pruned() {
-        let schema = InputSchema {
-            inputs: vec![def("len", ValueType::Int, InputValue::Int(1), None)],
-        };
-        let mut values = InputValues::new();
-        values.insert("len".into(), InputValue::Int(9));
-        values.insert("gone".into(), InputValue::Int(1));
-        let kept = prune_values(&values, &schema);
-        assert_eq!(kept.len(), 1);
-        values.insert("len".into(), InputValue::Float(1.0));
-        assert!(prune_values(&values, &schema).is_empty(), "type changed");
     }
 
     #[test]
@@ -1208,33 +1210,6 @@ mod tests {
     }
 
     #[test]
-    fn a_value_equal_to_the_default_is_no_override() {
-        let schema = InputSchema {
-            inputs: vec![def("len", ValueType::Int, InputValue::Int(14), None)],
-        };
-        let mut values = InputValues::new();
-        apply_edit(
-            &mut values,
-            &schema,
-            InputEdit::Set("len".into(), InputValue::Int(30)),
-        );
-        assert_eq!(values.get("len"), Some(&InputValue::Int(30)));
-        apply_edit(
-            &mut values,
-            &schema,
-            InputEdit::Set("len".into(), InputValue::Int(14)),
-        );
-        assert!(values.is_empty(), "back at the default");
-        apply_edit(
-            &mut values,
-            &schema,
-            InputEdit::Set("len".into(), InputValue::Int(5)),
-        );
-        apply_edit(&mut values, &schema, InputEdit::Reset);
-        assert!(values.is_empty());
-    }
-
-    #[test]
     fn a_session_input_is_valid_when_pine_can_read_it() {
         for text in ["", "0930-1600", "0930-1600:23456", "24x7", "1800-0600"] {
             assert!(session_is_valid(text), "{text}");
@@ -1333,7 +1308,7 @@ mod tests {
                 ..Default::default()
             };
             let mut output = ctx.run_ui(input, |ui| {
-                *edits = cards(ui, schema, values);
+                *edits = cards(ui, schema, values, |_| true);
                 used = ui.min_rect();
             });
             output.textures_delta.clear();
@@ -1377,6 +1352,59 @@ mod tests {
             clicked_switch(&switch(Some(locked)), &values),
             Vec::<InputEdit>::new(),
             "the same click on a greyed-out input changes nothing"
+        );
+    }
+
+    /// A field that takes what is typed as it is typed still keeps Esc from the popover around
+    /// it, which would otherwise close and drop every edit in it.
+    #[test]
+    fn escape_out_of_a_text_or_time_field_goes_no_further() {
+        for (kind, control, value) in [
+            (
+                ValueType::String,
+                InputControl::Standard,
+                InputValue::String("a".into()),
+            ),
+            (
+                ValueType::String,
+                InputControl::Symbol,
+                InputValue::String("A:B".into()),
+            ),
+            (
+                ValueType::String,
+                InputControl::TextArea,
+                InputValue::String("a".into()),
+            ),
+            (ValueType::Time, InputControl::Standard, InputValue::Int(0)),
+        ] {
+            let input = InputDefinition {
+                control,
+                ..def("field", kind, value.clone(), None)
+            };
+            let left_over = crate::ui::kit::focus::testing::tab_then_escape(|ui| {
+                super::control(ui, &input, "Field", &value);
+            });
+            assert!(!left_over, "{control:?} {kind:?}");
+        }
+    }
+
+    fn type_then_press(typed: &str, key: egui::Key) -> (Vec<InputValue>, bool) {
+        let input = def("len", ValueType::Int, InputValue::Int(14), None);
+        let edit = Id::new(("input-int", "len")).with("edit");
+        crate::ui::kit::focus::testing::type_then_press(edit, Some(typed), key, |ui| {
+            int_field(ui, &input, "Length", 14)
+        })
+    }
+
+    #[test]
+    fn return_keeps_a_typed_number_and_escape_drops_it() {
+        let kept = type_then_press("30", egui::Key::Enter);
+        assert_eq!(kept, (vec![InputValue::Int(30)], false));
+        let dropped = type_then_press("30", egui::Key::Escape);
+        assert_eq!(
+            dropped,
+            (Vec::new(), false),
+            "and the field spends the press"
         );
     }
 }

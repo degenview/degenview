@@ -4,12 +4,13 @@
 
 use super::{FlowBody, MARGIN, footnote, footnote_height, usd};
 use crate::i18n::{tr, tr_c};
-use crate::model::taker_flow::{
-    HOUR_MS, MINUTE_MS, MINUTES, Observed, Snapshot, Spans, VENUES, Volumes, full,
-};
+use crate::model::labels;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::taker_flow::{
+    HOUR_MS, MINUTE_MS, MINUTES, Observed, Snapshot, Spans, VENUES, Volumes, full,
+};
 use eframe::egui::{self, Align, Color32, Layout, Rect, Sense, Ui, pos2, vec2};
 
 const BAR_HEIGHT: f32 = 4.0;
@@ -453,7 +454,7 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
         }
         let label = kit::galley(
             ui,
-            &venue.label(),
+            &labels::exchange_market(*venue),
             12.0,
             MEDIUM,
             theme::text_primary(),
@@ -492,7 +493,7 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
         }
         let mut text = tr!(
             "{venue}: in the last hour takers bought {bought} and sold {sold}",
-            venue = venue.label(),
+            venue = labels::exchange_market(*venue),
             bought = usd(spans.hour.buy),
             sold = usd(spans.hour.sell)
         );

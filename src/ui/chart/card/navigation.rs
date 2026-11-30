@@ -7,11 +7,11 @@
 //! pans through time with the main chart.
 
 use super::ChartCard;
-use crate::model::Kline;
 use crate::model::chart::viewport::{
     ChartViewport, MIN_VISIBLE, PanGesture, PriceRange, VerticalViewport,
 };
 use crate::ui::chart::buttons::NavAction;
+use degenview_market_core::Kline;
 use eframe::egui::{self, CursorIcon, Pos2, Rect, Response};
 
 /// How the price axis drag maps points to a stretch: this many points double or halve the range.
@@ -104,6 +104,8 @@ pub(super) struct Navigation<'a> {
     pub logarithmic: bool,
     /// Whether a drawing gesture owns the drag.
     pub drawing_claims: bool,
+    /// A click on the chart answers a script's point.
+    pub picking: bool,
     pub response: &'a Response,
 }
 
@@ -349,6 +351,8 @@ impl ChartCard {
                 .hover_pos()
                 .map(|point| nav.regions.of(point))
                 .and_then(|region| match region {
+                    // A click here answers the point being asked: the hand, as TradingView shows.
+                    Region::Plot | Region::Pane if nav.picking => Some(CursorIcon::PointingHand),
                     // A drawing or its tool chose a cursor already: it keeps it.
                     Region::Plot
                         if ui.ctx().output(|output| output.cursor_icon) == CursorIcon::Default =>

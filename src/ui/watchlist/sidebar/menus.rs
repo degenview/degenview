@@ -257,7 +257,7 @@ pub(super) fn instrument_menu(
     });
 
     if !item.instrument.source.is_prediction_market()
-        && item.instrument.source != crate::model::DataSource::CoinMarketCap
+        && item.instrument.source != degenview_market_core::DataSource::CoinMarketCap
         && kit::menu_item(ui, Icon::Bell, tr!("Create Price Alert…"), true, false)
     {
         actions.push(WatchlistAction::CreateAlert(item.clone()));

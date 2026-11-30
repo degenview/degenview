@@ -15,6 +15,7 @@ use crate::mcp::types::{
     ScriptAlertState, ScriptStatus, TradeDirection,
 };
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription, ScriptFailure};
+use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::store::SharedStore;
 use crate::workspace::{ChartWorkspace, PineInstanceView};
 use std::sync::Mutex;
@@ -345,6 +346,7 @@ fn instance_change(
     Ok(PineInstanceChangeResult {
         status,
         instance_id: instance_id.to_string(),
+        confirm_inputs_at_default: Vec::new(),
         chart: list_chart_pine(workspace, chart_id)?,
     })
 }
@@ -356,22 +358,22 @@ pub fn add_pine_instance(
     script: &ScriptToApply,
     visible: bool,
 ) -> Result<PineInstanceChangeResult, McpError> {
-    let id = workspace
-        .add_pine_instance_to(
-            chart_id,
-            script.script_id.clone(),
-            &script.name,
-            &script.source,
-            &script.inputs,
-            visible,
-        )
-        .ok_or_else(|| {
-            McpError::NotFound(format!(
-                "No chart {chart_id} in workspace {}",
-                workspace.id()
-            ))
-        })?;
-    instance_change(workspace, chart_id, id, InstanceStatus::Added)
+    let new = NewScript {
+        script_id: Some(script.script_id.clone()),
+        name: script.name.clone(),
+        source: script.source.clone(),
+        inputs: script.inputs.clone(),
+        visible,
+    };
+    let id = workspace.insert_script(chart_id, new).ok_or_else(|| {
+        McpError::NotFound(format!(
+            "No chart {chart_id} in workspace {}",
+            workspace.id()
+        ))
+    })?;
+    let mut result = instance_change(workspace, chart_id, id, InstanceStatus::Added)?;
+    result.confirm_inputs_at_default = script.unconfirmed.clone();
+    Ok(result)
 }
 
 /// Refuses a change that would retarget or silence a live script alert. The alert host copies an
@@ -435,8 +437,13 @@ pub fn update_pine_instance(
             "changing its inputs",
         )?;
     }
+    let change = ScriptChange {
+        inputs,
+        visible,
+        ..ScriptChange::default()
+    };
     let changed = workspace
-        .change_pine_instance(chart_id, instance_id, inputs.as_ref(), visible)
+        .edit_script(chart_id, &ScriptCommand::Change(instance_id, change))
         .ok_or_else(|| {
             McpError::NotFound(format!(
                 "No script instance {instance_id} on chart {chart_id}"
@@ -467,7 +474,7 @@ pub fn remove_pine_instance(
         instance_id,
         "removing it",
     )?;
-    workspace.remove_pine_instance_from(chart_id, instance_id);
+    workspace.edit_script(chart_id, &ScriptCommand::Remove(instance_id));
     instance_change(workspace, chart_id, instance_id, InstanceStatus::Removed)
 }
 
@@ -512,7 +519,7 @@ pub(super) fn styles_of(workspace_id: u64, view: &PineInstanceView) -> PineStyle
         reason: None,
         rows: Vec::new(),
     };
-    let Some(run) = &view.run else {
+    let Some(style_rows) = &view.style_rows else {
         return PineStylesResult {
             reason: Some(
                 "The script has not run yet: its style options exist once its chart has drawn it"
@@ -522,8 +529,7 @@ pub(super) fn styles_of(workspace_id: u64, view: &PineInstanceView) -> PineStyle
         };
     };
     let overrides = &view.instance.style_overrides;
-    let rows = run
-        .style_rows
+    let rows = style_rows
         .iter()
         .map(|row| {
             let key = |attribute: &str| format!("{}.{attribute}", row.id());
@@ -608,7 +614,8 @@ pub(super) fn report_of(
     };
     let Some(run) = &view.run else {
         return unavailable(
-            "No report yet: the chart has not run this script (its window has not drawn it)",
+            "No report yet: the chart has not run this script, as applied, on its current bars \
+             (scripts run only while their chart is drawn)",
         );
     };
     let Some(report) = &run.strategy else {
@@ -705,10 +712,10 @@ pub(super) fn report_of(
                 direction: direction(trade.is_long),
                 quantity: trade.quantity,
                 entry_bar: trade.entry_bar,
-                entry_time: crate::format::iso8601(trade.entry_time),
+                entry_time: degenview_market_core::calendar::iso8601(trade.entry_time),
                 entry_price: trade.entry_price,
                 exit_bar: trade.exit_bar,
-                exit_time: crate::format::iso8601(trade.exit_time),
+                exit_time: degenview_market_core::calendar::iso8601(trade.exit_time),
                 exit_price: trade.exit_price,
                 commission: trade.commission,
                 profit: trade.profit,
@@ -730,7 +737,7 @@ pub(super) fn report_of(
                 direction: direction(trade.is_long),
                 quantity: trade.quantity,
                 entry_bar: trade.entry_bar,
-                entry_time: crate::format::iso8601(trade.entry_time),
+                entry_time: degenview_market_core::calendar::iso8601(trade.entry_time),
                 entry_price: trade.entry_price,
             })
             .collect(),
@@ -775,7 +782,7 @@ pub fn pine_alerts(
                 instance_id: subscription.instance_id.map(|id| id.to_string()),
                 source_hash: subscription.source_hash.clone(),
                 sends_to_webhooks: !subscription.webhook_endpoint_ids.is_empty(),
-                created_at: crate::format::iso8601(subscription.created_at_ms),
+                created_at: degenview_market_core::calendar::iso8601(subscription.created_at_ms),
             })
             .collect(),
         event_history_available: false,

@@ -13,13 +13,10 @@
   `every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run` fails the build), and
   `the_tool_list_and_its_permissions_are_pinned` holds the whole list.
 
-- Timeframes: a tool's `timeframe` is a string read by `Timeframe::parse` through
-  `chart::control::parse_timeframe`: a count and a unit (`m` minutes, `h` hours, `D` days, `W` weeks,
-  `M` months, `s` seconds, or `1Y`; `30s`, `15m`, `4h`, `1D`, `2W`, `3M`), and the old `1H` still reads. A refused one is
-  an `INVALID_ARGUMENT` with the parse message (`Seconds go from 1 to 59`, `Minutes go from 1 to
-  1440`) and the grammar (`TIMEFRAME_GRAMMAR`, which the tool descriptions repeat). Results write the
-  app's label (`Timeframe::label`: `1h`, `22m`, `2D`). A source with no such candle builds it from
-  finer ones or the chart shows why it cannot (see [Market data](market-data.md#timeframes)).
+- Parse tool timeframes through `chart::control::parse_timeframe` / `Timeframe::parse`.
+  Keep the legacy `1H` spelling readable. Return `INVALID_ARGUMENT` with the parse message
+  and `TIMEFRAME_GRAMMAR` (also in descriptions), and write result labels with
+  `Timeframe::label`. See [Market data](market-data.md#timeframes).
 
 ## Adding a tool
 
@@ -115,21 +112,17 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   matches the planned base) checked by `AlertEngine::apply`. Refusals land in `rejected_commands`
   and surface as `CONFLICT` via `AlertCommand::CommandOutcome`. Never use snapshot `revision` as
   a precondition (moves on every quote and delivery). An unqueueable save is an error, never "queued".
-- Read-only script tools: `mcp/pine/tools.rs` and `mcp/pine/scripts.rs` with `ScriptStore` and compiler
-  on a worker; chart-private Pine state via `ChartWorkspace::pine_instance_views` on the app
-  thread. Never invent reports or alert history.
-- `degenview_list_pine_alerts` reports `state` as stored and, beside it, `cannot_run` from
-  `PineSubscriptionHost::failure` for an active alert whose script does not compile or stopped with
-  a runtime error. Absent also means the app has not run it yet (its chart not open since launch).
-- Scripts on charts: `ChartWorkspace::{add_pine_instance_to,
-  change_pine_instance,remove_pine_instance_from}` (take the undo step); validate scripts and inputs
-  with `mcp::pine` before queuing; apply only saved text, never the draft.
-- Pine edits: revision-checked `mcp::pine::{update_draft,save_script}` on the app thread
-  (`host::mcp::pine`, reaching the Pine Studio through `McpTabs::find_in_pine_studios`), then
-  `PineStudio::adopt_external_text`. Never bypass the live editor revision or write script files
-  from a worker. Saves compare the file with what the editor last read
-  (`PineStudio::open_disk_state`, `ScriptStore::save_if_unchanged`) and are refused during an
-  unresolved external-change conflict; never `ScriptStore::save` from MCP.
+- Read saved scripts through `mcp::pine` with `ScriptStore` and compiler on a worker. Read
+  chart-private state via `ChartWorkspace::pine_instance_views` on the app thread.
+  `degenview_list_pine_alerts` shows stored `state` and runtime `cannot_run` when an active
+  script failed. Absence can mean it hasn't run. Reports and alert history require real results.
+- Apply validated saved scripts and inputs via `ChartWorkspace::{insert_script,
+  edit_script}` for undo, never `add_script` (it asks a person for `confirm` inputs). Drafts stay in the editor.
+- Run revision-checked `mcp::pine::{update_draft, save_script}` on the app thread via
+  `McpTabs::find_in_pine_studios`, then `PineStudio::adopt_external_text`. Saves compare
+  `open_disk_state` with disk via `ScriptStore::save_if_unchanged` and refuse unresolved
+  external conflicts. Keep live revision checks and script file writes on the app thread.
+
 - Drawings: a chart's drawings are the set of the market it shows (each market has its own, see
   `docs/drawing-tools.md`), so the tools list, add, edit and remove on that market. Plan from `ChartWorkspace::chart_data` with `mcp::chart::data`, commit via
   `apply_planned_drawings` (pointer's path, one undo step); tool threads never read `Chart.drawings`

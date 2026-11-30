@@ -3,12 +3,12 @@
 use super::offer::{Offer, Primary};
 use super::{Item, PADDING, PickKind, pick_name};
 use crate::i18n::tr;
-use crate::service::SearchResult;
 use crate::ui::chart::picker_kit::widgets;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::hints::{Hint, WIDE_HINT_GAP, spaced_hint_row};
 use crate::ui::kit::{self, MEDIUM, REGULAR};
 use crate::ui::theme;
+use degenview_market::venue::search::SearchResult;
 use eframe::egui::{self, Color32, Rect, Ui, Vec2, pos2, vec2};
 
 /// What the footer shows this frame.

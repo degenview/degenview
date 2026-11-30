@@ -10,14 +10,15 @@ mod sections;
 
 use super::indicator_strip::Action;
 use crate::i18n::{tr, tr_n};
+use crate::model::IndicatorConfig;
 use crate::model::indicators::catalog::{self, CatalogEntry, EntryKey, Family, Origin};
 use crate::model::pine::bundled;
-use crate::model::{DataSource, IndicatorConfig};
 use crate::store::SharedStore;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, SEMIBOLD, size};
 use crate::ui::pine::script_catalog;
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Color32, Id, Key, Modifiers, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
@@ -172,6 +173,10 @@ impl IndicatorPicker {
 
     pub fn is_open(&self) -> bool {
         self.open
+    }
+
+    pub fn close(&mut self) {
+        self.open = false;
     }
 
     pub fn open(&mut self) {

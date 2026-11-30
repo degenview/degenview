@@ -9,10 +9,10 @@
 use super::ChartWorkspace;
 use crate::host::tab::link::TabLinkHost;
 use crate::i18n::tr;
-use crate::model::InstrumentId;
 use crate::model::chart::sync::{ChartSyncSettings, SyncHub};
 use crate::model::tab::link::{LinkKind, LinkOutbox, LinkSignal, Member};
 use crate::model::watchlist::WatchlistInstrument;
+use degenview_market_core::InstrumentId;
 use eframe::egui;
 
 /// A symbol a group asked this tab to show, until it has proved it can load. If the first fetch
@@ -134,8 +134,8 @@ impl ChartWorkspace {
         }
     }
 
-    /// Shows `item` on a chart as a link does, which is no undo step of its own: the drawing steps
-    /// taken on the market the chart leaves would otherwise be undone onto the new one.
+    /// Shows `item` on a chart as a link does, which is no undo step of its own: steps taken on
+    /// the market the chart leaves that do not fit the new one are forgotten.
     fn switch_chart_outside_undo(
         &mut self,
         chart_id: u64,
@@ -143,7 +143,12 @@ impl ChartWorkspace {
         ctx: &egui::Context,
     ) {
         if self.switch_chart(chart_id, item, ctx) {
-            self.history.forget_drawings(chart_id);
+            let takes_indicators = self
+                .charts
+                .iter()
+                .any(|chart| chart.id == chart_id && chart.takes_indicators());
+            self.history
+                .forget_for_new_market(chart_id, takes_indicators);
         }
     }
 
@@ -172,7 +177,7 @@ impl ChartWorkspace {
                 let chart_id = chart.id;
                 let previous = self.favorite_item(chart);
                 let shows_it = chart.source == item.instrument.source
-                    && crate::model::InstrumentId::new(chart.source, &chart.symbol)
+                    && degenview_market_core::InstrumentId::new(chart.source, &chart.symbol)
                         .is_same_market(&item.instrument);
                 if shows_it {
                     false

@@ -5,7 +5,7 @@
 use super::*;
 use crate::model::ChartCanvas;
 use crate::model::chart::snapshot::composition::summary;
-use crate::model::chart::snapshot::framing::Framing;
+use crate::model::chart::snapshot::framing::{Framing, MAX, MIN};
 use crate::model::chart::snapshot::studio::{Area, AspectRatio, Background, Style};
 use crate::model::chart::snapshot::{MAX_PIXELS, MAX_SIDE_PX};
 use crate::ui::chart::card::studio_fixture::Fixture;
@@ -252,6 +252,47 @@ fn the_chart_is_rounded_and_the_corner_joins_the_margin_without_a_seam() {
 }
 
 // MARK: Include and Styled
+
+#[test]
+fn switching_indicators_off_leaves_the_bars_where_they_were() {
+    // A script drawing past the last bar keeps slots free there; the picture is framed with them.
+    let fixture = Fixture::reaching(300, 15);
+    let capture = chart_capture(&fixture, CHART_ID, None);
+    // The default framing is the chart as it was captured, free slots and all.
+    let captured = fixture
+        .card()
+        .snapshot_geometry(
+            &capture.input(SnapshotFrame::default()),
+            capture.size(),
+            1.0,
+        )
+        .expect("measured")
+        .view;
+    assert_eq!(captured.reserved, 15);
+    for width in [MIN, 0.8, 1.0, 1.3, MAX] {
+        for dx in [0.0, -6.0] {
+            let framing = Framing {
+                width,
+                dx,
+                ..Framing::default()
+            };
+            let drawn = |indicators: bool| {
+                let mut config = plain();
+                config.include.indicators = indicators;
+                let mut geometry = None;
+                paint_shapes(capture.size(), 1.0, |painter, rect| {
+                    geometry = Some(
+                        chart::paint(painter, rect, &capture, fixture.card(), &config, &framing)
+                            .expect("painted"),
+                    );
+                });
+                let view = geometry.expect("measured").view;
+                (view.start, view.end, view.lead, view.slot_width)
+            };
+            assert_eq!(drawn(true), drawn(false), "width {width}, moved {dx}");
+        }
+    }
+}
 
 #[test]
 fn indicators_drawings_and_branding_are_each_left_out_when_switched_off() {

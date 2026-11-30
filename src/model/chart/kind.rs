@@ -11,7 +11,7 @@
 //! palette (and, for borders and wicks, the body colour).
 
 use crate::i18n::{tr, tr_c};
-use crate::model::{DataSource, Kline};
+use degenview_market_core::{DataSource, Kline};
 use serde::{Deserialize, Serialize};
 
 /// A straight (unpremultiplied) RGBA colour.

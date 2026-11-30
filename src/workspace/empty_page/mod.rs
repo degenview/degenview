@@ -2,12 +2,12 @@
 
 use super::ChartWorkspace;
 use crate::host::tradingview::Start;
-use crate::model::DataSource;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::service::SearchResult;
 use crate::service::discovery::trend::TrendLoader;
 use crate::ui::chart::picker_kit::recents;
 use crate::ui::workspace::empty_state::{self, EmptyStateAction, EmptyStateState};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui;
 use std::sync::Arc;
 use std::time::Duration;

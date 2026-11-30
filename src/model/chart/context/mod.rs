@@ -8,13 +8,14 @@
 //! the click are captured once, so moving the pointer to an entry never changes them.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::PriceFormat;
 use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
-use crate::model::{DataSource, PriceFormat};
 use degenview_brokers::model::ticket::TicketKind;
+use degenview_market_core::DataSource;
 
 /// What the right-click landed on. Drawings keep their own menu (`drawing_layer`), which opens
 /// first when a drawing is under the pointer.
@@ -117,6 +118,8 @@ pub struct TemplateRow {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaneFacts {
     pub name: String,
+    /// The script names chart points that "Reset points" can ask for again.
+    pub has_points: bool,
     pub visible: bool,
     pub order: VisualOrder,
 }
@@ -143,6 +146,8 @@ pub struct Facts {
     pub live: Option<LiveFacts>,
     /// The ticket's default quantity text, empty when it has none (never assumed to be 1).
     pub quantity: String,
+    /// The chart's market is a stock with financials to show.
+    pub financials: bool,
     /// Drawings a Remove would delete (the user's, not the ruler).
     pub drawings: usize,
     /// Applied built-in indicators plus script instances.
@@ -177,6 +182,7 @@ impl Default for Facts {
             paper: PaperAccess::Available,
             live: None,
             quantity: String::new(),
+            financials: false,
             drawings: 0,
             indicators: 0,
             clipboard: false,
@@ -226,8 +232,12 @@ pub enum Command {
     ResetPriceScale,
     SetScaleMode(PriceScaleMode),
     ToggleBarCountdown,
+    /// Show the stock's financials window.
+    OpenFinancials,
     ResetChartView,
     PaneSettings(u64),
+    /// Ask for every point of a pane's script again.
+    PaneResetPoints(u64),
     PaneToggle(u64),
     PaneRemove(u64),
     PaneOrder(u64, VisualOrder),
@@ -762,12 +772,16 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         .disabled_unless(facts.time_locked || context.time_ms.is_some(), no_price()),
     ];
 
-    let utilities = vec![
+    let financials = facts
+        .financials
+        .then(|| Item::new(Command::OpenFinancials, tr!("Financials…")));
+    let mut utilities = vec![
         Item::new(Command::ToggleTable, tr!("Table view")).checked(facts.table_open),
         Item::new(Command::ToggleObjectTree, tr!("Object tree")).checked(facts.tree_open),
         Item::new(Command::ToggleSessionStats, tr!("Session statistics")).checked(facts.stats_open),
         template_submenu(facts),
     ];
+    utilities.extend(financials);
 
     let cleanup = vec![
         Item::new(
@@ -874,32 +888,39 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
             Item::new(Command::PaneOrder(instance, order), label).checked(pane.order == order),
         )
     };
+    let reset = pane
+        .has_points
+        .then(|| Item::new(Command::PaneResetPoints(instance), tr!("Reset points…")));
+    let mut script = vec![
+        Item::new(
+            Command::PaneSettings(instance),
+            tr!("{name} settings…", name = pane.name),
+        ),
+        Item::new(
+            Command::PaneToggle(instance),
+            if pane.visible {
+                tr!("Hide")
+            } else {
+                tr!("Show")
+            },
+        ),
+        Item::submenu(
+            tr!("Visual order"),
+            vec![
+                order(tr!("As the script declares"), VisualOrder::Script),
+                order(tr!("Bring to front"), VisualOrder::Front),
+                order(tr!("Send behind chart"), VisualOrder::Behind),
+            ],
+        )
+        .glyph(Glyph::Layers),
+        Item::new(Command::PineLogs(instance), tr!("Pine logs")),
+        Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")),
+    ];
+    if let Some(reset) = reset {
+        script.insert(1, reset);
+    }
     grouped(vec![
-        vec![
-            Item::new(
-                Command::PaneSettings(instance),
-                tr!("{name} settings…", name = pane.name),
-            ),
-            Item::new(
-                Command::PaneToggle(instance),
-                if pane.visible {
-                    tr!("Hide")
-                } else {
-                    tr!("Show")
-                },
-            ),
-            Item::submenu(
-                tr!("Visual order"),
-                vec![
-                    order(tr!("As the script declares"), VisualOrder::Script),
-                    order(tr!("Bring to front"), VisualOrder::Front),
-                    order(tr!("Send behind chart"), VisualOrder::Behind),
-                ],
-            )
-            .glyph(Glyph::Layers),
-            Item::new(Command::PineLogs(instance), tr!("Pine logs")),
-            Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")),
-        ],
+        script,
         vec![Item::new(Command::PaneRemove(instance), tr!("Remove from chart")).destructive()],
     ])
 }

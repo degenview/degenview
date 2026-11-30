@@ -11,18 +11,20 @@ mod engine;
 pub(in crate::service) mod provider;
 mod quote_stream;
 
-use crate::lock::lock;
 pub use book::WatchlistQuoteBook;
+use degenview_market_core::lock::lock;
 pub use engine::Config;
+#[cfg(test)]
+pub use engine::SIDEBAR_LEASE_MS;
 pub use provider::QuoteProvider;
 #[cfg(test)]
 pub use provider::Supply;
 
 use crate::clock::now_ms;
 use crate::model::alert::AlertProviderHealth;
-use crate::model::{DataSource, InstrumentId};
-use crate::service::market::venue::streams::{QuoteStream, StreamTick};
 use crate::service::venues;
+use degenview_market::venue::streams::{QuoteStream, StreamTick};
+use degenview_market_core::{DataSource, InstrumentId};
 use engine::Engine;
 use provider::LiveProvider;
 use quote_stream::QuoteSocket;

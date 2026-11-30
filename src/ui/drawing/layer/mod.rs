@@ -43,9 +43,10 @@ use super::render::{
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
-    PriceFormat, Timeframe, Tool,
+    PriceFormat, Tool,
 };
 use crate::ui::chart::card::PriceScale;
+use degenview_market_core::Timeframe;
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
@@ -353,6 +354,19 @@ impl Projection<'_> {
             time_ms: self.time(point.x),
             price: self.scale.price(point.y),
         }
+    }
+
+    /// The anchor on the bar whose slot holds `point`, at that bar's open (also before the first
+    /// bar and after the last), and whether the magnet took the price from the bar.
+    pub(in crate::ui) fn bar_anchor(&self, point: Pos2, magnet: MagnetMode) -> (Anchor, bool) {
+        if let Some(snapped) = snap::snap(point, self, magnet) {
+            return (snapped, true);
+        }
+        let anchor = Anchor {
+            time_ms: self.times.time_at(self.index_at(point.x).round()),
+            price: self.scale.price(point.y),
+        };
+        (anchor, false)
     }
 
     fn key(&self) -> ProjectionKey {

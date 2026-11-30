@@ -803,7 +803,7 @@ plot(plus)
 /// decimals; `None` is `na`).
 #[test]
 fn the_true_range_family_matches_tradingview_on_its_first_bars() {
-    use crate::model::Kline;
+    use degenview_market_core::Kline;
     let ohlc: [(f64, f64, f64, f64); 9] = [
         (78354.01, 78523.0, 78354.01, 78454.97),
         (78454.98, 78472.58, 78266.0, 78279.93),
@@ -1040,7 +1040,7 @@ plot(adx)
 /// pins); nothing in the documentation says what it is, so it is left as it was.
 #[test]
 fn the_true_range_family_matches_tradingview_over_eighty_bars() {
-    use crate::model::Kline;
+    use degenview_market_core::Kline;
     let text = include_str!("data/tradingview-true-range-family.log");
     let parse = |t: &str| -> f64 {
         if t == "NaN" {
@@ -1213,7 +1213,7 @@ plot(wantedDirection)
 /// `ta.kc(close, 20, 1.5, true)`, `ta.dmi(7, 20)`, `ta.dmi(14, 9)` and `ta.supertrend(3, 10)`.
 #[test]
 fn the_true_range_family_matches_tradingview_with_other_inputs_and_deeper_history() {
-    use crate::model::Kline;
+    use degenview_market_core::Kline;
     let text = include_str!("data/tradingview-true-range-inputs.log");
     let parse = |t: &str| -> f64 {
         if t == "NaN" {
@@ -1588,13 +1588,13 @@ fn logged_number(text: &str) -> f64 {
 }
 
 /// The `A` lines of a TradingView log as bars (open, high, low, close, volume), five minutes apart.
-fn logged_bars(text: &str) -> Vec<crate::model::Kline> {
+fn logged_bars(text: &str) -> Vec<degenview_market_core::Kline> {
     text.lines()
         .filter(|line| line.starts_with('A'))
         .enumerate()
         .map(|(index, line)| {
             let parts: Vec<f64> = line.split_whitespace().skip(1).map(logged_number).collect();
-            crate::model::Kline {
+            degenview_market_core::Kline {
                 open_time: 1_000_000 + index as i64 * 300_000,
                 close_time: 1_000_000 + (index as i64 + 1) * 300_000,
                 open: parts[0],

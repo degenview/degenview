@@ -1,9 +1,9 @@
 //! What the picker says about a market in words: the Description column, the pair under the
 //! symbol and the line under the preview's ticker.
 
-use crate::model::DataSource;
-use crate::model::market::asset_name::AssetNames;
-use crate::service::SearchResult;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::AssetNames;
 
 /// The Description column: what the market trades. A pool or a forex pair is named on both
 /// sides, since neither side is a given; a prediction market says which event it belongs to.

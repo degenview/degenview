@@ -12,8 +12,9 @@ panel's `ui.id()`. Do not draw a tab's top controls with anything else.
 
 **Pine Studio bar.** Left: market button (name,
 then the last price and change as quiet text; opens the market picker, `preview::market_picker`) |
-timeframe dropdown (the same [picker](#timeframe-picker) as the chart
-toolbar's; its warning line looks at the preview chart's source) | script button (a document glyph, the open script's name or
+timeframe dropdown and favorite timeframes (the same
+[picker](#timeframe-picker) and buttons as the chart toolbar's; the warning line looks at the
+preview chart's source) | script button (a document glyph, the open script's name or
 "Scripts", a chevron; `keep_label`, so the name stays when the bar narrows). The script button
 opens the script picker (`library::picker`, ⌃⌘S / Ctrl+B), the only way to list, open, rename or
 delete scripts: the sidebar that held them is gone. The picker is not egui's popup slot
@@ -59,7 +60,7 @@ Left to right: symbol (the focused chart's market, opens the [symbol picker](sym
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
 timeframe dropdown (one button, the current timeframe and a chevron that
-turns up while the picker is open) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Market flow toggle | Pine Studio, Portfolio |
+turns up while the picker is open) and one button per favorite timeframe | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Market flow toggle | Pine Studio, Portfolio |
 snapshot menu, chart settings | layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the
@@ -67,7 +68,8 @@ snapshot menu, chart settings | layout menu.
   geometry they check is the one drawn.
 - Width: when both runs with labels do not fit, the Indicators label drops and the
   icons stay (Replay and Alert are icon only at every width, their tooltips name them); a button without an icon (the timeframe, the layout name) keeps its text. If the runs still
-  collide, the right run drops buttons from its left end (the layout menu first). Never overlap. The
+  collide, the left run's `optional` buttons (the favorite timeframes) are left out, the last first,
+  so a favorite never costs another button. If they still collide, the right run drops buttons from its left end (the layout menu first). Never overlap. The
   narrowest window is 960 wide and keeps everything but possibly the layout name (the icon-only
   bar with the layout menu measures 975 points, 910 before the separators and the compare button; at 960 the layout menu is the one that drops, and every other button is tested there).
 - The colours are neutral (`kit::primary` tints, `text_primary` / `text_secondary` /
@@ -78,7 +80,11 @@ snapshot menu, chart settings | layout menu.
 
 ## Timeframe picker
 
-`ui/kit/timeframe_picker/`, shared by this bar and Pine Studio's: the button opens a popover under it
+`ui/kit/timeframe_picker/`, shared by this bar and Pine Studio's. `bar_buttons` (`buttons.rs`) makes
+the controls both bars show: the picker button, then a compact `optional` button per favorite (the
+current one lit; a click charts it). The picker button is first and stays the same widget whatever is
+starred, because its popover hangs from it (while there are favorites it has a minimum width, so
+they hold still when the current timeframe's name changes). The button opens a popover under it
 (`kit::menu_frame`, as wide as four chips: chip width comes from the widest label or what the footer
 hints need, never a literal) and reports a `TimeframePick`; the caller applies it. The timeframe stays
 one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, then Tab Linking's
@@ -89,6 +95,11 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   any refusal shows its message in one caption line and Return does nothing. A valid timeframe no chip
   shows gets a row above the sections, "Chart 22m" with its description. An empty field points at the
   current timeframe.
+- **Favorites**: every chip carries a star (`kit::star_button` / `kit::paint_star`, the drawing tool
+  and cursor menus' too), a target of its own: it stars or unstars without charting or closing the
+  picker, and keyboard focus and screen readers reach it on its own. Favorites are the
+  `timeframePicker.favorites` setting, kept beside the pins. Unpinning also unstars; a favorite that
+  arrives without its pin (the two sync apart) still gets a chip.
 - **Chips** by section (`Timeframe::section`): SECONDS `1s 15s 30s 45s` (`5s`, `10s` and any other are typed or pinned; a chip a chart's source cannot serve only warns), MINUTES `1m 5m 15m 30m`, HOURS `1h 4h 8h 12h`, DAYS AND
   UP `1D 1W 1M 1Y` (`Timeframe::PRESETS`), four to a row (a fifth wraps). `3M` is typed or pinned. Pinned timeframes join their section; each
   section is sorted by duration. The current one is lit and semibold.
@@ -104,13 +115,13 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   the tab's market charts (overlays are not looked at) or the preview chart's. It warns; it does not
   stop the pick, and the chart then shows why it cannot load.
 - **Where pins are stored**: the `timeframePicker.pinned` setting, a JSON list of labels
-  (`store::pinned_timeframes`), read through `Store::pinned_timeframes_cached` (`frame_cache`, so no
+  (`store::timeframe_picker`), read through `Store::pinned_timeframes_cached` (`frame_cache`, so no
   parse per frame), one list for every tab and Pine Studio. Portable, last writer wins
-  (`sync::record::policy`). A label that does not parse is dropped on read.
+  (`sync::record::policy`), as are the favorites. A label that does not parse is dropped on read.
 - The footer is `kit::hints::hint_row`, also the symbol picker's; the field is `kit::search_box`.
   `Icon::Shift` draws ⇧ because its glyph is missing from some Linux fonts.
 - `gallery_of_the_timeframe_picker` (in the toolbar tests; ignored, set `DEGENVIEW_GALLERY_DIR`) writes
-  the picker in both themes: closed, open, typed, error, pinned, warning.
+  the picker in both themes: closed, open, starred, typed, error, pinned, warning.
 
 ## What acts on what
 

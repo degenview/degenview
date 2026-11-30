@@ -136,7 +136,7 @@ mod tests {
         AlertAsset, AlertCondition, AlertCurrency, AlertEventOrigin, AlertRuntimeCommandPayload,
         AlertTriggerEvent,
     };
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn asset() -> AlertAsset {
         AlertAsset::new(

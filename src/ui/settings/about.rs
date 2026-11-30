@@ -2,7 +2,6 @@
 //! update channel and a copyable build summary, the project links, and the copyright line.
 
 use crate::build_info::{BUILD_ID, VERSION};
-use crate::format::civil_from_days;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::service::update::check::Channel;
@@ -10,6 +9,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::window::{update_indicator, update_sheet};
 use crate::ui::{kit, theme};
+use degenview_market_core::calendar::civil_from_days;
 use eframe::egui::{self, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use std::time::{Duration, UNIX_EPOCH};
 

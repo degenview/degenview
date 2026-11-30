@@ -18,9 +18,9 @@ use std::sync::{Mutex, OnceLock};
 
 use degenview_brokers::{BrokerId, Credentials, SecretStore, SecretStoreError};
 
-use crate::lock::lock;
 use crate::service::keychain::api_keys::{KeyBackend, default_backend};
 use crate::service::keychain::webhook_secrets::Scope;
+use degenview_market_core::lock::lock;
 
 const SERVICE: &str = "es.nico.degenview.broker";
 const SCOPE: Scope = Scope {

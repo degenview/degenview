@@ -5,7 +5,10 @@
 //! Pine scripts on the chart (`scripts`).
 
 use crate::format;
-use crate::host::pine::chart::{ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision};
+use crate::host::pine::chart::{
+    ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
+};
+use crate::host::pine::declaration::Declarations;
 use crate::i18n::tr;
 use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
@@ -18,14 +21,12 @@ use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
-    Anchor, BollingerSeries, ChartAppearance, DataSource, IndicatorConfig, IndicatorSeries, Kline,
-    PmSeries, PriceFormat, Timeframe,
+    Anchor, BollingerSeries, ChartAppearance, IndicatorConfig, IndicatorSeries, PriceFormat,
 };
 use crate::pine::compiler::program::ChartTheme;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
 use crate::pine::outputs::style_overrides::StyleRow;
 use crate::pine::syntax::token::Diagnostic;
-use crate::service::ProviderError;
 use crate::service::provider_message;
 use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};
@@ -39,9 +40,11 @@ use crate::ui::drawing::render::TimeIndex;
 use crate::ui::icons::{self, Icon};
 use crate::ui::paper::chart_trading::{self, PaperCardState};
 use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
-use crate::ui::pine::geometry::{OverlayExtent, overlay_extent};
+use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, overlay_future_bars};
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
+use degenview_market::error::ProviderError;
+use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Vec2,
 };
@@ -125,16 +128,20 @@ pub struct CrosshairInfo {
     /// The time (ms) under the pointer, when the owner's slots have one. A price-based chart's
     /// do not, and then no other chart has a column to draw.
     pub time: Option<f64>,
-    pub price: f64,
+    /// The price under the pointer on the owner's plot; `None` over a script pane, which shares
+    /// the time axis but not the price scale.
+    pub price: Option<f64>,
 }
 
+use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
+pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{draw_script_pane, pane_labels};
+use scripts::{draw_script_pane, own_scale, pane_labels};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 #[cfg(test)]
 use view::Probe;
@@ -147,11 +154,13 @@ pub struct ChartPointer {
     /// A right-click the chart's menu should answer (a drawing's own menu answers its clicks).
     pub context: Option<ContextRequest>,
     pub clicked: bool,
+    /// Where the pointer is across the plot's width: on the price plot or a script pane under it.
     pub hover_x_fraction: Option<f64>,
     /// The time (ms) under the pointer, on a chart whose slots are time.
     pub hover_time: Option<f64>,
+    /// The price under the pointer, on the price plot only.
     pub hover_price: Option<f64>,
-    /// The time and price under the pointer, through the chart's own projection.
+    /// The time and price under the pointer on the price plot, through the chart's own projection.
     pub hover_anchor: Option<Anchor>,
     /// The chart's plot area, once allocated.
     pub rect: Option<Rect>,
@@ -283,6 +292,21 @@ pub struct ChartCard {
     series: Vec<SeriesLine>,
     /// During replay, the last time the lines may reach.
     series_cutoff: Option<i64>,
+    /// The dividends and splits of the stock shown, handed in by the workspace.
+    actions: Option<Arc<degenview_fundamentals::CorporateActions>>,
+    /// The stock's company and filings, and the results releases worked out from them once.
+    company: Option<Arc<degenview_fundamentals::CompanyFilings>>,
+    results: Vec<degenview_fundamentals::ResultsRelease>,
+    /// The event marker a click pinned open. View state, not saved.
+    event_pin: Option<crate::model::chart::events::MarkerKey>,
+    /// Where the event markers were at the last frame: a press there is a marker's, not the
+    /// chart's.
+    event_hits: Vec<Rect>,
+    /// Whether the press being held was made on an event marker.
+    marker_press: Option<bool>,
+    /// What an event popover's button asked the Financials window for, until the workspace takes
+    /// it.
+    financials_requested: Option<crate::ui::fundamentals::financials::Place>,
     /// The markets compared on this chart: their configuration and candles, handed in by the
     /// workspace. Drawn under the main series on the chart's own time axis.
     overlay: overlays::OverlayState,
@@ -324,9 +348,6 @@ pub struct ChartCard {
     /// The bars a price-based chart type constructed from the candles, kept until the candles or
     /// the construction change. Restyling never rebuilds it.
     constructed: Option<Arc<ConstructedSeries>>,
-    /// The type drawn at the last frame (the selected one, or candles where the source cannot show
-    /// it): what the shared up/down colours belong to.
-    drawn_type: ChartType,
     /// The workspace's timeframe, for the watermark.
     timeframe: Option<Timeframe>,
     /// The time the forming bar has left, which the workspace works out each frame from the
@@ -388,6 +409,21 @@ pub struct ChartCard {
     /// workspace last took them.
     alert_market: lines::Market,
     alert_moves: Vec<lines::AlertMove>,
+    /// Pane buttons that change the chart's scripts, until the workspace takes them.
+    script_commands: Vec<crate::model::pine::command::ScriptCommand>,
+    /// What the workspace shows of scripts being set up from the chart.
+    setup: SetupView,
+    setup_events: Vec<SetupEvent>,
+    declarations: Declarations,
+    /// The highest instance id this card has given out.
+    last_instance_id: u64,
+    selected_indicator: Option<indicator_strip::Kind>,
+    /// The script whose points show.
+    marked: Option<u64>,
+    marker_drag: Option<points::MarkerDrag>,
+    /// The pointer's shape over a marked point this frame.
+    marker_cursor: Option<egui::CursorIcon>,
+    point_moves: Vec<PointMove>,
     /// The alerts whose pill is open (the rest show only their arrow), and the ones deleted from
     /// their pill since the workspace last took them. Never saved.
     alert_open: std::collections::HashSet<crate::model::alert::AlertId>,
@@ -396,11 +432,6 @@ pub struct ChartCard {
     /// picked from it since the workspace last took it.
     scale_menu: bool,
     scale_request: Option<PriceScaleMode>,
-}
-
-/// A saved bullish/bearish colour as an opaque `Rgba`.
-fn opaque_rgba([r, g, b]: [u8; 3]) -> crate::model::chart::kind::Rgba {
-    [r, g, b, 255]
 }
 
 /// The bars a price-based type built, with what they were built from.
@@ -425,6 +456,13 @@ impl Default for ChartCard {
             title: None,
             series: Vec::new(),
             series_cutoff: None,
+            actions: None,
+            company: None,
+            results: Vec::new(),
+            event_pin: None,
+            event_hits: Vec::new(),
+            marker_press: None,
+            financials_requested: None,
             overlay: overlays::OverlayState::default(),
             viewport: ChartViewport::default(),
             gesture: None,
@@ -443,7 +481,6 @@ impl Default for ChartCard {
             pine: ChartRuns::default(),
             pick_kind: overlay::PickKind::default(),
             constructed: None,
-            drawn_type: ChartType::Candles,
             timeframe: None,
             countdown: None,
             maximized_pane: None,
@@ -471,6 +508,16 @@ impl Default for ChartCard {
             alert_menu: None,
             alert_market: lines::Market::default(),
             alert_moves: Vec::new(),
+            script_commands: Vec::new(),
+            setup: SetupView::default(),
+            setup_events: Vec::new(),
+            declarations: Declarations::default(),
+            last_instance_id: 0,
+            selected_indicator: None,
+            marked: None,
+            marker_drag: None,
+            marker_cursor: None,
+            point_moves: Vec::new(),
             alert_open: std::collections::HashSet::new(),
             alert_deletes: Vec::new(),
             scale_menu: true,
@@ -585,6 +632,15 @@ impl ChartCard {
         self.appearance.style.effective_type(source)
     }
 
+    /// The type the plot is drawn as for `source`: a line chart offers no choice of one.
+    fn plotted_type(&self, source: DataSource) -> ChartType {
+        if source.is_line_chart() {
+            ChartType::Candles
+        } else {
+            self.effective_chart_type(source)
+        }
+    }
+
     /// Says what the next click on a candle is for, while the chart is picking one.
     pub fn set_pick_kind(&mut self, kind: overlay::PickKind) {
         self.pick_kind = kind;
@@ -601,8 +657,13 @@ impl ChartCard {
     /// How the chart builds its bars for `source`: the construction of a price-based type, `None`
     /// for one that draws the market's candles. What a script alert on this chart runs over.
     pub fn construction(&self, source: DataSource) -> Option<Construction> {
+        self.construction_of(self.effective_chart_type(source))
+    }
+
+    /// How `chart_type` builds its bars with this card's settings.
+    fn construction_of(&self, chart_type: ChartType) -> Option<Construction> {
         let mut style = self.appearance.style;
-        style.chart_type = self.effective_chart_type(source);
+        style.chart_type = chart_type;
         Construction::of(&style)
     }
 
@@ -636,9 +697,7 @@ impl ChartCard {
         candles: &[Kline],
         chart_type: ChartType,
     ) -> Option<Arc<ConstructedSeries>> {
-        let mut style = self.appearance.style;
-        style.chart_type = chart_type;
-        let construction = Construction::of(&style)?;
+        let construction = self.construction_of(chart_type)?;
         let now_ms = current_time_ms();
         let revision = RunRevision::of(candles, None, now_ms);
         if let Some(built) = &self.constructed
@@ -700,45 +759,6 @@ impl ChartCard {
             .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
-    /// The up and down colours of what the chart is drawing: the selected type's own where it has
-    /// them, else the saved bullish/bearish palette. Volume bars, the last-price tag and the
-    /// trend flips use them, so recolouring the bars recolours those too.
-    fn up_down_colors(&self) -> (Color32, Color32) {
-        let base = (
-            opaque_rgba(self.appearance.bullish),
-            opaque_rgba(self.appearance.bearish),
-        );
-        let (up, down) = self.drawn_style().up_down(base);
-        (series::color(up), series::color(down))
-    }
-
-    /// The appearance's style with the type the chart is drawing.
-    fn drawn_style(&self) -> ChartStyle {
-        let mut style = self.appearance.style;
-        style.chart_type = self.drawn_type;
-        style
-    }
-
-    /// The colour the drawn type gives `bar`: the up or down colour by the reference it colours
-    /// from (the previous close, or the open), the same call the candle itself is painted by.
-    fn bar_color(&self, bar: &Kline, previous_close: Option<f64>) -> Color32 {
-        let (up, down) = self.up_down_colors();
-        let by_previous_close = self.drawn_style().colors_by_previous_close();
-        if chart::look::is_rising(bar, previous_close, by_previous_close) {
-            up
-        } else {
-            down
-        }
-    }
-
-    fn bullish_color(&self) -> Color32 {
-        self.up_down_colors().0
-    }
-
-    fn bearish_color(&self) -> Color32 {
-        self.up_down_colors().1
-    }
-
     pub fn set_y_zoom(&mut self, y_zoom: f64) {
         self.viewport.vertical.zoom = y_zoom;
     }
@@ -798,12 +818,16 @@ impl ChartCard {
     }
 }
 
+mod bar_colors;
 mod bar_marker;
 mod body;
 mod context;
 mod crosshair;
 mod cursor;
 mod demonstration;
+mod events;
+#[cfg(test)]
+mod events_tests;
 mod frame;
 mod header;
 mod live_overlays;
@@ -812,6 +836,7 @@ mod overlay_card;
 mod overlays;
 mod paint;
 mod pane_divider;
+mod points;
 mod price_scale;
 mod scripts;
 mod snapshot;

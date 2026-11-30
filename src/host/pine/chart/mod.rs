@@ -8,12 +8,15 @@
 mod tests;
 mod worker;
 
-use crate::model::Kline;
+use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
 use crate::pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
 use crate::pine::logs::LogHistory;
+use crate::pine::outputs::rebase::BarMap;
 use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
 use crate::pine::syntax::token::Diagnostic;
+use crate::pine::time::bucket::seconds_of;
+use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -93,17 +96,30 @@ fn is_slow(since: Option<Instant>, now: Instant) -> bool {
     since.is_some_and(|since| now.saturating_duration_since(since) >= PINE_BUSY_AFTER)
 }
 
+/// What the bars a run goes over are: the market, and how the chart draws it. Two runs of one
+/// script over equal series differ only by what the script, its inputs or the colours changed, so
+/// what the earlier drew still describes the bars and can stay up while the next runs. Another
+/// series (a new market, timeframe, chart type or construction) is drawn on other bars: what was
+/// computed for the old ones means nothing on them and is never shown.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Series {
+    /// The market and the kind of chart: what `syminfo.*` and `chart.is_*` read.
+    pub symbol: SymbolInfo,
+    /// The timeframe of the market's candles, when the chart knows it.
+    pub timeframe: Option<Timeframe>,
+    /// How a price-based type builds its bars out of those candles; `None` for a chart drawing
+    /// them as they are.
+    pub construction: Option<Construction>,
+    /// The length of the chart's bars, when their times cannot say (price-based charts).
+    pub bar_seconds: Option<f64>,
+}
+
 /// What the chart drawing this frame hands its scripts.
 pub struct ChartFrame<'a> {
     /// The bars the chart is: the market's candles, or the bars a price-based type built.
     pub bars: &'a [Kline],
-    pub symbol: &'a SymbolInfo,
-    /// The length of the chart's bars, when their times cannot say (price-based charts).
-    pub bar_seconds: Option<f64>,
-    /// The length of the timeframe the chart is set to, in Pine's seconds (a month is 30 days):
-    /// what `timeframe.in_seconds()` reads, which the gap between two bars would misstate where a
-    /// bucket is cut short.
-    pub timeframe_seconds: Option<f64>,
+    /// What those bars are.
+    pub series: Series,
     /// The colours the chart is drawn on: what `chart.bg_color` and `chart.fg_color` read.
     pub theme: ChartTheme,
     /// The open times of the first and last bar on screen, for a script that reads them.
@@ -117,44 +133,152 @@ pub struct PineLogs<'a> {
     pub history: &'a LogHistory,
 }
 
-/// How one instance is doing, for the chart settings' Scripts tab.
+/// How one instance's run went: what it computed and whether it failed.
 pub struct InstanceStatus<'a> {
     pub output: &'a VisualOutput,
     pub error: Option<&'a Diagnostic>,
+}
+
+/// An output with the bars it was computed over. Its bar 0 is the first of them, and a script that
+/// stopped covers only as many as it got through.
+#[derive(Clone)]
+struct Computed {
+    output: Arc<VisualOutput>,
+    bars: Arc<Vec<Kline>>,
+}
+
+/// How an output was last made ready to draw: the style choices, and where the run's bars lie
+/// among the chart's.
+struct Styling {
+    overrides: HashMap<String, String>,
+    /// The chart's bars `map` was read from: while they are these, it holds.
+    bars: Arc<Vec<Kline>>,
+    map: Option<BarMap>,
+}
+
+/// What a script has shown of itself, which holds whatever bars it runs over: where it draws and
+/// what can be restyled. The output these are read from may be of other bars than the run holding
+/// this, so nothing else of it is handed out.
+struct Declared(Arc<VisualOutput>);
+
+impl Declared {
+    /// An output with nothing drawn that says where the script draws.
+    fn placement(&self) -> Arc<VisualOutput> {
+        Arc::new(self.0.placement())
+    }
+
+    fn style_rows(&self) -> Vec<StyleRow> {
+        style_rows(&self.0)
+    }
 }
 
 /// One instance's last run, cached so the chart does not recompile every frame.
 struct Run {
     source: String,
     inputs: HashMap<String, StoredInput>,
-    symbol: SymbolInfo,
-    bar_seconds: Option<u64>,
-    timeframe_seconds: Option<u64>,
+    /// The series the run was started for: its output is of these bars.
+    series: Series,
     /// The chart colours the script ran against; a change of app theme runs it again.
     theme: ChartTheme,
     worker: PineWorker,
     requested: Option<RunRevision>,
+    /// The bars of that request: what the next result is computed over.
+    requested_bars: Arc<Vec<Kline>>,
     generation: u64,
     /// Which run of this chart this is; a restart (new source, inputs, symbol) is a new epoch.
     epoch: u64,
     /// The `log.*()` messages the run wrote. They belong to the run, not to an output generation:
     /// a result whose output went stale still carries messages nothing else will deliver.
     logs: LogHistory,
-    /// Whether `output.overlay` came from a compiled script (or from a previous valid run). Until
-    /// then the default output must not claim a pane: `VisualOutput::default()` is non-overlay.
-    placement_known: bool,
-    output: Arc<VisualOutput>,
+    /// From the last run that compiled, this one or one it replaced. `None` until one is in: a
+    /// script claims no pane before its declaration says which.
+    declared: Option<Declared>,
+    /// What was computed over `series`: this run's latest result, or until it has one what the run
+    /// it replaced last drew cleanly over the same series. `None` while there is neither, and the
+    /// run is still to be answered.
+    output: Option<Computed>,
     /// The runtime failure that stopped this run early.
     error: Option<Diagnostic>,
     /// The last run that finished without a runtime failure: what stays on screen while a newer
     /// source fails to run.
-    last_valid: Option<Arc<VisualOutput>>,
-    /// `output` with the instance's style choices applied, and the choices it was made with
-    /// (`None` until the first styling).
+    last_valid: Option<Computed>,
+    /// What the chart draws: [`Self::drawing`] as last made, and what for (`None` until the first
+    /// styling and after a new result).
     styled: Arc<VisualOutput>,
-    styled_with: Option<HashMap<String, String>>,
+    styled_with: Option<Styling>,
     /// When the run in flight was first requested; `None` while its latest result is in.
     busy_since: Option<Instant>,
+}
+
+impl Run {
+    /// Whether this run is of `instance` as it is applied now, over the bars of `series`: what it
+    /// computed describes them.
+    fn is_of(&self, instance: &PineInstance, series: &Series) -> bool {
+        self.source == instance.source && self.inputs == instance.inputs && self.series == *series
+    }
+
+    fn status(&self) -> Option<InstanceStatus<'_>> {
+        self.output.as_ref().map(|computed| InstanceStatus {
+            output: &computed.output,
+            error: self.error.as_ref(),
+        })
+    }
+
+    /// Where the output's bars lie among `bars`; `None` while there is no output, or none that
+    /// is of these bars.
+    fn bar_map(&self, bars: &[Kline]) -> Option<BarMap> {
+        BarMap::new(&self.output.as_ref()?.bars, bars)
+    }
+
+    /// `output` with the style choices applied and laid on the chart's bars as `map` says, or
+    /// only where the script draws without one.
+    fn drawing(
+        &self,
+        overrides: &HashMap<String, String>,
+        map: Option<&BarMap>,
+    ) -> Arc<VisualOutput> {
+        match (&self.output, map) {
+            (Some(computed), Some(map)) => Arc::new(
+                StyleOverrides::new(overrides.clone())
+                    .apply(&computed.output)
+                    .on_bars(map),
+            ),
+            _ => self
+                .declared
+                .as_ref()
+                .map_or_else(Arc::default, Declared::placement),
+        }
+    }
+
+    /// The last drawing made, if it is the one `overrides` and `map` ask for.
+    fn styled_as(
+        &self,
+        overrides: &HashMap<String, String>,
+        map: Option<&BarMap>,
+    ) -> Option<&Arc<VisualOutput>> {
+        let made = self.styled_with.as_ref()?;
+        (made.overrides == *overrides && made.map.as_ref() == map).then_some(&self.styled)
+    }
+
+    /// Makes `styled` again if the style choices, the output or where its bars lie changed.
+    fn restyle(&mut self, overrides: &HashMap<String, String>, bars: &Arc<Vec<Kline>>) {
+        if self
+            .styled_with
+            .as_ref()
+            .is_some_and(|made| Arc::ptr_eq(&made.bars, bars) && made.overrides == *overrides)
+        {
+            return;
+        }
+        let map = self.bar_map(bars);
+        if self.styled_as(overrides, map.as_ref()).is_none() {
+            self.styled = self.drawing(overrides, map.as_ref());
+        }
+        self.styled_with = Some(Styling {
+            overrides: overrides.clone(),
+            bars: Arc::clone(bars),
+            map,
+        });
+    }
 }
 
 /// The bars the runs were last handed, shared by every request made from them, with their
@@ -183,27 +307,17 @@ impl ChartRuns {
         self.runs.clear();
     }
 
-    /// Stops every run and forgets every instance's logging choice (the chart's scripts were
-    /// replaced).
-    pub fn reset(&mut self) {
-        self.runs.clear();
-        self.logging_paused.clear();
-    }
-
     /// Stops instance `id`'s run and forgets its logging choice (the script was removed).
     pub fn remove(&mut self, id: u64) {
         self.runs.remove(&id);
         self.logging_paused.remove(&id);
     }
 
-    /// What the user can restyle in an instance's output, as the script itself draws it. Empty
-    /// until the script has run.
-    pub fn style_rows(&self, id: u64) -> Vec<StyleRow> {
-        self.runs
-            .get(&id)
-            .filter(|run| run.placement_known)
-            .map(|run| style_rows(&run.output))
-            .unwrap_or_default()
+    /// What the user can restyle in an instance's output, as the script itself draws it: a matter
+    /// of the script, so it stays known while it runs again over other bars. `None` until the
+    /// script has run.
+    pub fn style_rows(&self, id: u64) -> Option<Vec<StyleRow>> {
+        Some(self.runs.get(&id)?.declared.as_ref()?.style_rows())
     }
 
     /// The messages an instance's script wrote with `log.*()` in its current run.
@@ -235,15 +349,23 @@ impl ChartRuns {
         }
     }
 
-    /// The instance's output and failure, once its run has either.
+    /// The instance's output and failure over the series of the run it has, once there is a
+    /// result. For a view of the chart that run was started by; see [`Self::status_of`].
     pub fn status(&self, id: u64) -> Option<InstanceStatus<'_>> {
+        self.runs.get(&id)?.status()
+    }
+
+    /// [`Self::status`] of `instance` as it is applied now over `series`, `None` where the run is
+    /// of something else: what to answer when no frame may have brought the runs up to date.
+    pub fn status_of(
+        &self,
+        instance: &PineInstance,
+        series: &Series,
+    ) -> Option<InstanceStatus<'_>> {
         self.runs
-            .get(&id)
-            .filter(|run| run.placement_known || run.error.is_some())
-            .map(|run| InstanceStatus {
-                output: &run.output,
-                error: run.error.as_ref(),
-            })
+            .get(&instance.id)
+            .filter(|run| run.is_of(instance, series))?
+            .status()
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
@@ -267,36 +389,45 @@ impl ChartRuns {
             .is_some_and(|run| run.last_valid.is_some())
     }
 
-    /// The instance's output as the script made it (strategy report, alerts), once its placement
-    /// is known.
+    /// The instance's output as the script made it (strategy report, alerts), on the run's own bar
+    /// numbers, once a script that compiled has computed one.
     pub fn output(&self, id: u64) -> Option<&VisualOutput> {
-        self.runs
-            .get(&id)
-            .filter(|run| run.placement_known)
-            .map(|run| &*run.output)
+        let run = self.runs.get(&id)?;
+        run.declared.as_ref()?;
+        Some(&run.output.as_ref()?.output)
     }
 
-    /// The visible instances' last styled outputs, in order. Unlike [`Self::update`] it starts and
-    /// requests nothing.
+    /// The visible instances' last styled outputs for a chart of `bars` of `series`, in order and
+    /// laid on those bars: of a run over another series, only where its script draws. Unlike
+    /// [`Self::update`] it starts and requests nothing.
     pub fn last_outputs(
         &self,
         instances: &[PineInstance],
+        series: &Series,
+        bars: &[Kline],
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
         instances
             .iter()
             .filter(|instance| instance.visible)
             .filter_map(|instance| {
-                let run = self
-                    .runs
-                    .get(&instance.id)
-                    .filter(|run| run.placement_known)?;
-                Some((Arc::clone(&run.styled), instance.visual_order, instance.id))
+                let run = self.runs.get(&instance.id)?;
+                let declared = run.declared.as_ref()?;
+                let output = if run.series != *series {
+                    declared.placement()
+                } else {
+                    let overrides = &instance.style_overrides;
+                    let map = run.bar_map(bars);
+                    run.styled_as(overrides, map.as_ref())
+                        .map_or_else(|| run.drawing(overrides, map.as_ref()), Arc::clone)
+                };
+                Some((output, instance.visual_order, instance.id))
             })
             .collect()
     }
 
-    /// The visible instances' styled outputs in order, after taking in what their workers
-    /// finished and asking for a run of each whose script, inputs, market, look or bars changed.
+    /// The visible instances' styled outputs in order, laid on the chart's bars, after taking in
+    /// what their workers finished and asking for a run of each whose script, inputs, market, look
+    /// or bars changed.
     pub fn update(
         &mut self,
         repaint: &egui::Context,
@@ -316,8 +447,6 @@ impl ChartRuns {
             last_is_closed: last_candle_is_closed(chart.bars, now_ms),
         };
         let bars = Arc::clone(&bars.bars);
-        let bar_seconds = chart.bar_seconds.map(f64::to_bits);
-        let timeframe_seconds = chart.timeframe_seconds.map(f64::to_bits);
         let visible_ids: HashSet<u64> = instances
             .iter()
             .filter(|instance| instance.visible)
@@ -326,14 +455,10 @@ impl ChartRuns {
         self.runs.retain(|id, _| visible_ids.contains(id));
         let mut outputs = Vec::new();
         for instance in instances.iter().filter(|i| i.visible) {
-            let configured = self.runs.get(&instance.id).is_some_and(|run| {
-                run.source == instance.source
-                    && run.inputs == instance.inputs
-                    && run.symbol == *chart.symbol
-                    && run.bar_seconds == bar_seconds
-                    && run.timeframe_seconds == timeframe_seconds
-                    && run.theme == chart.theme
-            });
+            let configured = self
+                .runs
+                .get(&instance.id)
+                .is_some_and(|run| run.is_of(instance, &chart.series) && run.theme == chart.theme);
             if !configured {
                 self.start(repaint, chart, instance);
             }
@@ -350,18 +475,22 @@ impl ChartRuns {
                     continue;
                 }
                 run.busy_since = None;
-                let output = Arc::new(result.output);
+                let computed = Computed {
+                    output: Arc::new(result.output),
+                    bars: Arc::clone(&run.requested_bars),
+                };
                 let shown = match (&result.error, run.last_valid.clone()) {
                     (None, _) => {
-                        run.last_valid = Some(Arc::clone(&output));
-                        Arc::clone(&output)
+                        run.last_valid = Some(computed.clone());
+                        computed
                     }
                     (Some(_), Some(valid)) => valid,
-                    (Some(_), None) => Arc::clone(&output),
+                    (Some(_), None) => computed,
                 };
-                run.output = shown;
+                let compiled = result.placement_known || run.last_valid.is_some();
+                run.declared = compiled.then(|| Declared(Arc::clone(&shown.output)));
+                run.output = Some(shown);
                 run.error = result.error;
-                run.placement_known = result.placement_known || run.last_valid.is_some();
                 run.styled_with = None;
             }
             // Only a script that reads the visible range depends on where the chart is scrolled:
@@ -380,6 +509,7 @@ impl ChartRuns {
             if run.requested != Some(revision) {
                 run.generation = run.generation.wrapping_add(1);
                 run.requested = Some(revision);
+                run.requested_bars = Arc::clone(&bars);
                 run.worker.request(WorkerRequest {
                     generation: run.generation,
                     bars: Arc::clone(&bars),
@@ -394,39 +524,34 @@ impl ChartRuns {
                     repaint.request_repaint_after(left);
                 }
             }
-            if run.styled_with.as_ref() != Some(&instance.style_overrides) {
-                run.styled = Arc::new(
-                    StyleOverrides::new(instance.style_overrides.clone()).apply(&run.output),
-                );
-                run.styled_with = Some(instance.style_overrides.clone());
-            }
-            if run.placement_known {
+            run.restyle(&instance.style_overrides, &bars);
+            if run.declared.is_some() {
                 outputs.push((Arc::clone(&run.styled), instance.visual_order, instance.id));
             }
         }
         outputs
     }
 
-    /// Starts a new run of `instance`, in a new epoch, keeping the last valid output of the run it
-    /// replaces on screen until the new one has its own.
+    /// Starts a new run of `instance` over the chart's series, in a new epoch. Until it has its
+    /// own output, what the run it replaces last drew cleanly stays up if it was of the same
+    /// series. What the script declared stays known whatever the bars are, and however many runs
+    /// are replaced before one answers, so the chart does not lose and regain panes.
     fn start(&mut self, repaint: &egui::Context, chart: &ChartFrame<'_>, instance: &PineInstance) {
         self.epochs += 1;
-        let previous_valid = self
-            .runs
-            .remove(&instance.id)
+        let previous = self.runs.remove(&instance.id);
+        let last_valid = previous
+            .as_ref()
+            .filter(|run| run.series == chart.series)
             .and_then(|run| run.last_valid.clone());
-        let placement_known = previous_valid.is_some();
-        let shown = previous_valid
-            .clone()
-            .unwrap_or_else(|| Arc::new(VisualOutput::default()));
+        let declared = previous.and_then(|run| run.declared);
         let worker = PineWorker::new(
             WorkerConfig {
                 theme: chart.theme,
                 source: instance.source.clone(),
                 inputs: instance.input_values(),
-                symbol: chart.symbol.clone(),
-                bar_seconds: chart.bar_seconds,
-                timeframe_seconds: chart.timeframe_seconds,
+                symbol: chart.series.symbol.clone(),
+                bar_seconds: chart.series.bar_seconds,
+                timeframe_seconds: chart.series.timeframe.map(seconds_of),
             },
             repaint.clone(),
         );
@@ -435,21 +560,20 @@ impl ChartRuns {
             Run {
                 source: instance.source.clone(),
                 inputs: instance.inputs.clone(),
-                symbol: chart.symbol.clone(),
-                bar_seconds: chart.bar_seconds.map(f64::to_bits),
-                timeframe_seconds: chart.timeframe_seconds.map(f64::to_bits),
+                series: chart.series.clone(),
                 theme: chart.theme,
                 worker,
                 requested: None,
+                requested_bars: Arc::default(),
                 generation: 0,
                 epoch: self.epochs,
                 logs: LogHistory::default(),
-                placement_known,
-                styled: Arc::clone(&shown),
+                declared,
+                styled: Arc::default(),
                 styled_with: None,
-                output: shown,
+                output: last_valid.clone(),
                 error: None,
-                last_valid: previous_valid,
+                last_valid,
                 busy_since: None,
             },
         );

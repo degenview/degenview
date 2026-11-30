@@ -1,7 +1,9 @@
 //! Capsules: status badges, icon chips, counts and quick-value pills; and the rounded-rectangle
 //! chips of a grid of choices.
 
-use super::{MEDIUM, REGULAR, SEMIBOLD, Tone, digits, galley, primary, size};
+use super::{
+    MEDIUM, REGULAR, SEMIBOLD, Tone, digits, galley, paint_star, primary, size, star_button,
+};
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use eframe::egui::{self, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
@@ -165,8 +167,8 @@ pub fn value_chip(ui: &mut Ui, label: &str, selected: bool) -> egui::Response {
 
 const TILE_RADIUS: f32 = 6.0;
 
-/// How wide `label` is inside a [`tile_chip`], at its widest weight; a grid sizes its chips from
-/// the widest of its labels.
+/// How wide `label` is inside a [`tile_chip_starred`], at its widest weight; a grid sizes its
+/// chips from the widest of its labels.
 pub fn tile_chip_text_width(ui: &Ui, label: &str) -> f32 {
     galley(
         ui,
@@ -180,22 +182,41 @@ pub fn tile_chip_text_width(ui: &Ui, label: &str) -> f32 {
     .x
 }
 
-/// One choice of a grid: a rounded rectangle of exactly `extent` with a hairline border, the label
-/// centred. `selected` is the choice made (lit, semibold); `highlighted` is the keyboard's place,
-/// drawn like a hover.
-pub fn tile_chip(
+/// The star's target at the right end of a chip, its centre this far in from the edge.
+const CHIP_STAR_TARGET: f32 = 20.0;
+const CHIP_STAR_CENTRE: f32 = 12.0;
+const CHIP_STAR: f32 = 12.0;
+/// How far left of centre the label sits, to balance the star.
+const CHIP_STAR_SHIFT: f32 = 5.0;
+
+/// A chip's two targets.
+pub struct StarredChip {
+    pub chip: egui::Response,
+    pub star: egui::Response,
+}
+
+/// One choice of a grid with a favorite star at its right end: a rounded rectangle of exactly
+/// `extent` with a hairline border. `selected` is the choice made (lit, semibold); `highlighted`
+/// is the keyboard's place, drawn like a hover.
+pub fn tile_chip_starred(
     ui: &mut Ui,
     extent: Vec2,
     label: &str,
     selected: bool,
     highlighted: bool,
-) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(extent, Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| {
+    favorite: bool,
+) -> StarredChip {
+    let (rect, chip) = ui.allocate_exact_size(extent, Sense::click());
+    let chip = chip.on_hover_cursor(egui::CursorIcon::PointingHand);
+    chip.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, label)
     });
-    let lit = response.hovered() || highlighted;
+    let target = Rect::from_center_size(
+        pos2(rect.right() - CHIP_STAR_CENTRE, rect.center().y),
+        Vec2::splat(CHIP_STAR_TARGET),
+    );
+    let star = star_button(ui, target, chip.id.with("star"), label, favorite);
+    let lit = chip.hovered() || star.hovered() || highlighted;
     let fill = if selected {
         theme::selected_tint(lit)
     } else {
@@ -218,9 +239,10 @@ pub fn tile_chip(
         f32::INFINITY,
     );
     ui.painter().galley(
-        rect.center() - text.size() / 2.0,
+        rect.center() - text.size() / 2.0 - vec2(CHIP_STAR_SHIFT, 0.0),
         text,
         theme::text_primary(),
     );
-    response
+    paint_star(ui, &star, favorite, lit, None, CHIP_STAR);
+    StarredChip { chip, star }
 }

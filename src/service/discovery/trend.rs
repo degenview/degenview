@@ -2,10 +2,11 @@
 //! row or the symbol picker can draw them. One loader reads one span (a week, a month, the last
 //! day).
 
-use crate::model::market::trend::{self, Trend};
 use crate::model::session_stats::MarketHours;
-use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
-use crate::service::{self, ProviderError};
+use crate::service::{self};
+use degenview_market::error::ProviderError;
+use degenview_market_core::market::trend::{self, DayVolume, Trend};
+use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -25,6 +26,8 @@ pub const MONTH_DAYS: u32 = 30;
 struct Slot {
     /// What the last read found; `None` until the first one ends.
     trend: Option<Trend>,
+    /// The volume the last daily read gave; a market may report none.
+    volume: Option<DayVolume>,
     /// When that read ended (or began, before it has).
     at: Instant,
     reading: bool,
@@ -34,6 +37,13 @@ struct Slot {
 pub type Fetch = fn(DataSource, &str, Timeframe, u32) -> Result<Vec<Kline>, ProviderError>;
 
 /// What a loader reads of each market.
+/// What one read of a market gave.
+struct Read {
+    closes: Vec<f32>,
+    /// Only daily candles tell a day's volume.
+    volume: Option<DayVolume>,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Span {
     /// Daily closes of this many calendar days.
@@ -72,6 +82,12 @@ impl TrendLoader {
     /// What is known of one market.
     pub fn get(&self, key: &str) -> Option<Trend> {
         self.slots.lock().ok()?.get(key)?.trend.clone()
+    }
+
+    /// The market's newest daily volume and its average; `None` until read, from a loader of the
+    /// last day, or for a market that reports no volume.
+    pub fn volume(&self, key: &str) -> Option<DayVolume> {
+        self.slots.lock().ok()?.get(key)?.volume
     }
 
     /// Like [`Self::request`] for one market whose read is only worth making while `wanted` says
@@ -158,6 +174,7 @@ impl TrendLoader {
         for instrument in wanted {
             let slot = slots.entry(instrument.key()).or_insert_with(|| Slot {
                 trend: None,
+                volume: None,
                 at: now,
                 reading: false,
             });
@@ -182,7 +199,7 @@ impl TrendLoader {
     }
 
     /// Records what a read found. A failed refresh keeps the closes already shown.
-    fn finish(&self, key: &str, result: Result<Vec<f32>, ProviderError>, now: Instant) {
+    fn finish(&self, key: &str, result: Result<Read, ProviderError>, now: Instant) {
         let Ok(mut slots) = self.slots.lock() else {
             return;
         };
@@ -191,26 +208,34 @@ impl TrendLoader {
         };
         slot.reading = false;
         slot.at = now;
+        if let Ok(read) = &result {
+            slot.volume = read.volume;
+        }
         match result {
-            Ok(closes) if closes.len() >= 2 => slot.trend = Some(Trend::Ready(closes)),
+            Ok(Read { closes, .. }) if closes.len() >= 2 => slot.trend = Some(Trend::Ready(closes)),
             _ if matches!(slot.trend, Some(Trend::Ready(_))) => {}
             _ => slot.trend = Some(Trend::Unavailable),
         }
     }
 
-    fn read(&self, instrument: &InstrumentId) -> Result<Vec<f32>, ProviderError> {
+    fn read(&self, instrument: &InstrumentId) -> Result<Read, ProviderError> {
         let symbol = instrument.canonical_symbol();
         let fetch = |timeframe, limit| (self.fetch)(instrument.source, &symbol, timeframe, limit);
         match self.span {
             // One more candle than the span has days, so a market that trades every day fills it.
-            Span::Days(days) => {
-                fetch(Timeframe::DAY_1, days + 1).map(|bars| trend::closes_within(&bars, days))
-            }
+            Span::Days(days) => fetch(Timeframe::DAY_1, days + 1).map(|bars| Read {
+                closes: trend::closes_within(&bars, days),
+                volume: trend::day_volume(&bars),
+            }),
             Span::LastDay => fetch(DAY_CANDLE, DAY_CANDLES).map(|bars| {
-                if MarketHours::for_source(instrument.source) == MarketHours::UsStock {
+                let closes = if MarketHours::for_source(instrument.source) == MarketHours::UsStock {
                     trend::last_session_closes(&bars)
                 } else {
                     trend::last_day_closes(&bars)
+                };
+                Read {
+                    closes,
+                    volume: None,
                 }
             }),
         }
@@ -220,7 +245,7 @@ impl TrendLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn market(symbol: &str) -> InstrumentId {
         InstrumentId::new(DataSource::Binance, symbol)
@@ -256,7 +281,11 @@ mod tests {
         let btc = market("BTCUSDT");
         let now = Instant::now();
         loader.claim(std::slice::from_ref(&btc), now);
-        loader.finish(&btc.key(), Ok(vec![1.0, 2.0, 3.0]), now);
+        let read = Read {
+            closes: vec![1.0, 2.0, 3.0],
+            volume: None,
+        };
+        loader.finish(&btc.key(), Ok(read), now);
         assert_eq!(
             loader.snapshot().get(&btc.key()),
             Some(&Trend::Ready(vec![1.0, 2.0, 3.0]))
@@ -269,7 +298,7 @@ mod tests {
         loader.finish(
             &btc.key(),
             Err(ProviderError::refused(
-                crate::model::DataSource::Binance,
+                degenview_market_core::DataSource::Binance,
                 "offline",
             )),
             later,
@@ -289,7 +318,7 @@ mod tests {
         loader.finish(
             &market.key(),
             Err(ProviderError::refused(
-                crate::model::DataSource::Binance,
+                degenview_market_core::DataSource::Binance,
                 "unknown market",
             )),
             now,
@@ -318,7 +347,7 @@ mod tests {
         loader.finish(
             &btc.key(),
             Err(ProviderError::refused(
-                crate::model::DataSource::Binance,
+                degenview_market_core::DataSource::Binance,
                 "no key",
             )),
             now,
@@ -335,7 +364,11 @@ mod tests {
         let market = market("BTCUSDT");
         let now = Instant::now();
         loader.claim(std::slice::from_ref(&market), now);
-        loader.finish(&market.key(), Ok(vec![5.0]), now);
+        let read = Read {
+            closes: vec![5.0],
+            volume: None,
+        };
+        loader.finish(&market.key(), Ok(read), now);
         assert_eq!(
             loader.snapshot().get(&market.key()),
             Some(&Trend::Unavailable)

@@ -1,8 +1,7 @@
 # UI style
 
-Default look and controls of every window, sheet, panel and card. Reference: the Settings window
-(`src/ui/settings/window.rs`) beside the main window. New UI follows it. Existing UI is not audited:
-do not restyle screens you were not asked to touch, and do not copy their older habits.
+Use the Settings window (`src/ui/settings/window.rs`) as the reference for new UI.
+Limit restyling to the requested screens.
 
 ## Rules
 
@@ -29,20 +28,16 @@ do not restyle screens you were not asked to touch, and do not copy their older 
   close / minimise / zoom. Only tab windows draw their own strip (`ui::window::chrome`). Never draw an
   in-window title bar, gear-and-title header or close button in a window that has one.
 - **Finished.** Design ships complete: every state (empty, loading, error, hover, disabled, long text) is designed, spacing and alignment are exact, and you have looked at it in a picture before pushing.
-- **Busy states use the candle indicator.** `kit::loading::LoadingIndicator` (a scrolling mini
-  candle chart), never `egui::Spinner`, for any work-in-progress UI. `.size(n)` is the side of a
-  square: below 20 it is 3 candles, from 20 it has wicks, from 28 it takes `theme::UP`/`DOWN`;
-  smaller it is `theme::text_secondary()`. `.color(c)` forces one colour at any size (a button's
-  text colour). `.paint_at(ui, rect)` mirrors `Spinner::paint_at`. It repaints itself while shown.
-  A pane with nothing to show yet uses `kit::loading::message(ui, area, text)` (a 40 indicator over
-  its text, centred); a progress toast puts a 48 one above its text, as the snapshot notice does.
-  Every busy state in the app uses it: the large ones above, and the small inline ones (Test
-  buttons, busy buttons, field adornments, import rows) at 10-16.
+- **Busy states.** Use `kit::loading::LoadingIndicator` throughout. Square size below 20 gives
+  three candles, 20 adds wicks, 28 adds `theme::UP`/ `DOWN`; smaller sizes use
+  `text_secondary()`. Use `.color(c)` for a single colour and `.paint_at(ui, rect)` for a
+  given rect. It repaints itself. Use 10–16 pt inline, `kit::loading::message` (40 pt) for
+  an empty pane and 48 pt above progress-toast text.
+
 - **Lists that scroll say so.** A scrolling list in a sheet keeps its bar in view (`kit::scroll::keep_bars_visible` around the `ScrollArea`) and fades the edge that has more past it (`kit::scroll::Beyond::of` from the area's offset, content and viewport, then `fade_edges`), so a cut list never looks finished. The update sheet is the reference.
-- **Words go through `tr!`.** A label, hint, tooltip or message is `tr!("…")`, and a widget's `egui::Id`
-  is never made from it. Text grows in other languages (German by a third): let labels fall back to
-  icons or wrap, and look at the screen in the pseudo-locale (`DEGENVIEW_LOCALE=en-XA`). Details:
-  [Localization](../localization.md).
+- **Localization.** Use `tr!` for text and stable `egui::Id`s independent of labels. Allow
+  wrapping or icon fallback and check `DEGENVIEW_LOCALE=en-XA`. See [Localization](../localization.md).
+
 - **One scale of text.** Page title `kit::size::TITLE2 + 3`, section heading `HEADLINE` bold, body
   `BODY`, hints `CAPTION` in `text_secondary`. Sizes only from `kit::size`.
 
@@ -88,7 +83,8 @@ content they act on.
 | --- | --- |
 | Text (`text`) | `text`, `galley` (one line, cut mid-word), `galley_words` (cut at a word), `galley_rows` (wrapped, up to n lines), `digits`, `paragraph`, `size::*`, `REGULAR`…`BOLD` |
 | Palette (`palette`) | `Tone`, `primary`, `hairline`, `window`, `control`, `GREEN`/`ORANGE`/`RED`; byte alphas with `theme::with_alpha_byte`, opacities with `theme::with_alpha` |
-| Pills (`pill`) | `status_badge`, `paint_status_badge`, `paint_chip`, `paint_count`, `value_chip` |
+| Favorite star (`star`) | `star_button` (a target of its own on a menu row or chip, made after it), `paint_star` |
+| Pills (`pill`) | `status_badge`, `paint_status_badge`, `paint_chip`, `paint_count`, `value_chip`, `tile_chip_starred` |
 | Market logos (`ticker_icon`) | `ticker_icon`, `chart_icon`, `cached_logo` (the icon cache's logo in a circle, asking for it when missing), `round_image`, `monogram_with`, `source_badge` |
 | Outlined look (`outline`) | the one look of segmented controls, tab bars and pickers: `paint_track`, `paint_plate`, `paint_divider`, `HEIGHT`, `RADIUS` |
 | Tabs (`tab_bar`) | `tab_bar`, `tab_bar_slim`, `tab_bar_regular` |

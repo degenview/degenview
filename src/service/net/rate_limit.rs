@@ -1,4 +1,4 @@
-use crate::lock::lock;
+use degenview_market_core::lock::lock;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 

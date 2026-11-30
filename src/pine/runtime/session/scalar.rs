@@ -4,11 +4,11 @@
 use std::collections::HashMap;
 
 use super::Session;
-use crate::model::market::bucket::Grid;
 use crate::pine::builtins::{number_format, ta};
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::market::bucket::Grid;
 
 impl Session {
     /// The market grid of the series now running: a request's, else the chart's.

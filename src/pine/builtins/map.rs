@@ -4,6 +4,7 @@
 
 use super::array::{Bound, new_array};
 use crate::pine::runtime::containers::{Map, MapKey, Rejected};
+use crate::pine::runtime::rewind::Lent;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange, ValueType};
@@ -178,7 +179,7 @@ fn run(
     };
     let id = *id;
     // The map leaves the table while one operation runs on it, so `map.get` in a loop does not copy it.
-    let Some(mut map) = state.maps.remove(&id) else {
+    let Some(mut map) = state.maps.lend(&id) else {
         return Err(runtime_error(
             "PINE4026",
             format!("{name} requires a map; got na."),
@@ -186,7 +187,7 @@ fn run(
         ));
     };
     let outcome = apply(member, name, operands, &mut map, id, state, range);
-    state.maps.insert(id, map);
+    state.maps.give_back(id, map);
     outcome
 }
 
@@ -194,7 +195,7 @@ fn apply(
     member: &str,
     name: &str,
     operands: Operands,
-    map: &mut Map,
+    map: &mut Lent<Map>,
     id: usize,
     state: &mut RuntimeState,
     range: SourceRange,
@@ -212,9 +213,10 @@ fn apply(
             .cloned()
             .unwrap_or(RuntimeValue::Na),
         "contains" => RuntimeValue::Bool(map.contains(&key_of(map, operands.key, name, range)?)),
-        "remove" => map
-            .remove(&key_of(map, operands.key, name, range)?)
-            .unwrap_or(RuntimeValue::Na),
+        "remove" => {
+            let key = key_of(map, operands.key, name, range)?;
+            map.remove(&key).unwrap_or(RuntimeValue::Na)
+        }
         "size" => RuntimeValue::Int(map.count() as i64),
         "clear" => {
             map.clear();
@@ -222,7 +224,7 @@ fn apply(
         }
         "keys" => new_array(state, map.keys()),
         "values" => new_array(state, map.values()),
-        "copy" => new_map(state, map.clone()),
+        "copy" => new_map(state, Map::clone(map)),
         "put_all" => {
             let Some(RuntimeValue::Ref(RefKind::Map, other_id)) = operands.third else {
                 return Err(runtime_error(
@@ -233,7 +235,7 @@ fn apply(
             };
             // `m.put_all(m)` reads the map that is out of the table right now.
             let other = if *other_id == id {
-                Some(map.clone())
+                Some(Map::clone(map))
             } else {
                 state.maps.get(other_id).cloned()
             }

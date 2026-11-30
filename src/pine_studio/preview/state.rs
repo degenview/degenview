@@ -8,19 +8,20 @@ use super::{
 };
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::ScriptType;
-use crate::model::{Kline, Timeframe};
 use crate::pine::compiler::program::InputSchema;
-use crate::pine_studio::inputs::{InputValues, InputsStore};
+use crate::pine::inputs::values::InputValues;
+use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
+use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
 use serde::Serialize;
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
-use crate::model::DataSource;
-#[cfg(test)]
 use crate::pine::compiler::program::InputValue;
+#[cfg(test)]
+use degenview_market_core::DataSource;
 
 impl PreviewState {
     pub fn load(shared: &SharedStore) -> Self {

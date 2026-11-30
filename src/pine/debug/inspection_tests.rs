@@ -541,6 +541,33 @@ plot(length + konst + close)
 }
 
 #[test]
+fn a_series_keeps_its_history_when_a_blocks_input_shares_its_name() {
+    let expandable: Arc<Mutex<Marks>> = Arc::default();
+    let sink = Arc::clone(&expandable);
+    let probe: Probe = Box::new(move |_, view| {
+        *sink.lock().unwrap() = view
+            .variables(0)
+            .iter()
+            .flat_map(|group| group.variables.iter())
+            .map(|variable| (variable.name.clone(), variable.expand.is_some()))
+            .collect();
+    });
+    at_lines(
+        "level = close\n\
+         if close > 0\n    level = input.int(3, \"Level\")\n    plot(level)\n\
+         plot(level[1])\n",
+        8,
+        &[7],
+        probe,
+    );
+    let expandable = expandable.lock().unwrap();
+    assert!(
+        expandable.contains(&("level".to_owned(), true)),
+        "{expandable:?}"
+    );
+}
+
+#[test]
 fn a_reference_from_an_earlier_stop_is_stale_once_the_script_has_moved_on() {
     let body = "var arr = array.new_float(0)
 array.push(arr, close)
@@ -987,4 +1014,64 @@ fn evaluating_a_watch_leaves_the_interpreters_state_exactly_as_it_was() {
         );
     }
     assert_eq!(format!("{:?}", session.working), before);
+}
+
+#[test]
+fn a_call_s_result_has_a_series_to_open_and_an_input_has_none() {
+    let expandable: Arc<Mutex<Marks>> = Arc::default();
+    let sink = Arc::clone(&expandable);
+    let probe: Probe = Box::new(move |_, view| {
+        *sink.lock().unwrap() = view
+            .variables(0)
+            .iter()
+            .flat_map(|group| group.variables.iter())
+            .map(|variable| (variable.name.clone(), variable.expand.is_some()))
+            .collect();
+    });
+    at_lines(
+        "length = input.int(3, \"Length\")\n\
+         average = ta.sma(close, length)\n\
+         plot(average[1] + length[1])\n",
+        8,
+        &[5],
+        probe,
+    );
+    let expandable = expandable.lock().unwrap();
+    assert!(
+        expandable.contains(&("average".to_owned(), true)),
+        "{expandable:?}"
+    );
+    assert!(
+        expandable.contains(&("length".to_owned(), false)),
+        "{expandable:?}"
+    );
+}
+
+#[test]
+fn a_source_input_is_a_series_and_keeps_its_history() {
+    let expandable: Arc<Mutex<Marks>> = Arc::default();
+    let sink = Arc::clone(&expandable);
+    let probe: Probe = Box::new(move |_, view| {
+        *sink.lock().unwrap() = view
+            .variables(0)
+            .iter()
+            .flat_map(|group| group.variables.iter())
+            .map(|variable| (variable.name.clone(), variable.expand.is_some()))
+            .collect();
+    });
+    at_lines(
+        "outer = input.source(close, \"Outer\")\n\
+         if close > 0\n    price = input.source(close, \"Price\")\n    plot(price[1])\n\
+         plot(outer[1])\n",
+        8,
+        &[6],
+        probe,
+    );
+    let expandable = expandable.lock().unwrap();
+    for name in ["outer", "price"] {
+        assert!(
+            expandable.contains(&(name.to_owned(), true)),
+            "{name}: {expandable:?}"
+        );
+    }
 }

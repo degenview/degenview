@@ -7,10 +7,11 @@
 //! site's [`State`], so a realtime tick that is rolled back rolls these back with it.
 
 use super::State;
-use crate::model::Kline;
 use crate::pine::builtins::ta;
+use crate::pine::runtime::rewind::Log;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
+use degenview_market_core::Kline;
 
 /// The `ta.*` functions this module computes (parameters in `builtins::ta::call::parameters`).
 pub const FUNCTIONS: [&str; 16] = [
@@ -539,6 +540,7 @@ pub fn valuewhen(
     state: &mut State,
 ) -> RuntimeValue {
     if condition.bool() == Some(true) {
+        state.holds_references |= source.holds_reference();
         state.seconds.push(source.clone());
     }
     let Ok(back) = usize::try_from(occurrence) else {
@@ -795,7 +797,7 @@ pub fn cumulative(
         Fold::PerBar(of) => return out(Some(of(current))),
         Fold::Running(step) => step,
     };
-    let series = |key: &str| runtime.histories.get(key).map_or(&[][..], Vec::as_slice);
+    let series = |key: &str| runtime.histories.get(key).map_or(&[][..], Log::as_slice);
     let (open, high, low) = (series("open"), series("high"), series("low"));
     let (close, volume) = (series("close"), series("volume"));
     let bars = close.len();

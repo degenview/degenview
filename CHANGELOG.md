@@ -4,6 +4,23 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.39 (2026-11-29)
+
+### New
+
+- Choose the time zone charts show their times in, under Settings > Appearance.
+
+### Fixed
+
+- Candles and volume bars fill their space at every zoom instead of drifting far apart when you zoom in.
+- Coinbase charts no longer run up to five minutes behind, and their script alerts no longer miss new bars.
+- Script alerts no longer miss new bars on charts whose data arrives late, such as CoinGecko.
+- CoinGecko candles show their own period; each one showed the price move of the period before it.
+- Stock and forex symbols typed in lower case, such as aapl or eur_usd, now load, and alerts and webhooks name those markets the way the venue does (AAPL, EUR_USD).
+- Pine scripts with a for [i, x] in loop whose names are also used outside the loop now give the same values as on TradingView.
+- Pine scripts that use one variable name in several places, such as inside a block or function, no longer mix up their values or histories.
+- Pine variables declared with var inside an if or other block of a function now get their starting value, instead of staying empty when the block did not run at first.
+
 ## 0.6.0-rc.38 (2026-11-27)
 
 ### New

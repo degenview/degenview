@@ -1,9 +1,10 @@
 use super::session::PersistedSession;
 use super::window::set_window_title;
 use super::*;
-use crate::model::{ChartColumn, DataSource};
+use crate::model::ChartColumn;
 use crate::workspace::PersistedChart;
 use crate::workspace::PersistedWorkspace;
+use degenview_market_core::DataSource;
 
 fn title_commands(ctx: &egui::Context, title: &str) -> usize {
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {

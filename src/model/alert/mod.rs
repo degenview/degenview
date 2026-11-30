@@ -11,9 +11,9 @@ pub mod message;
 pub mod notification;
 pub mod pine;
 
-use crate::model::exchange::Market;
 use crate::model::watchlist::new_id;
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::exchange::Market;
+use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub type AlertId = u64;

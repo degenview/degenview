@@ -3,16 +3,19 @@
 use super::ChartWorkspace;
 use super::alerts::AlertRequest;
 use crate::i18n::tr;
-use crate::lock::lock;
-use crate::model::InstrumentId;
 use crate::model::alert::AlertAsset;
+use crate::model::chart::events::new_york;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{EntryId, WatchlistError, WatchlistInstrument, WatchlistNotice};
 use crate::service::system::file_dialog;
 use crate::service::work_queue::{self, Pending};
+use crate::ui::fundamentals::financials::Place;
 use crate::ui::watchlist::sidebar::{
     self, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState,
 };
+use degenview_fundamentals::{Part, Priority};
+use degenview_market_core::InstrumentId;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::Arc;
 
@@ -68,6 +71,10 @@ pub(super) struct WatchlistPane {
     picker_target: Option<EntryId>,
     /// A row asked to open in a new tab; the app opens it after the frame.
     open_in_new_tab: Option<WatchlistInstrument>,
+    /// A button under the detail card asked for the Financials window.
+    open_financials: Option<(InstrumentId, Place)>,
+    /// The detail card asked for the SEC settings.
+    open_sec_settings: bool,
 }
 
 impl WatchlistPane {
@@ -101,6 +108,16 @@ impl WatchlistPane {
     #[cfg(test)]
     pub(super) fn set_picker_target(&mut self, list: Option<EntryId>) {
         self.picker_target = list;
+    }
+
+    /// The stock and place the detail card asked the Financials window for, once.
+    pub(super) fn take_financials_request(&mut self) -> Option<(InstrumentId, Place)> {
+        self.open_financials.take()
+    }
+
+    /// Whether the detail card asked for the SEC settings, once.
+    pub(super) fn take_sec_settings_request(&mut self) -> bool {
+        std::mem::take(&mut self.open_sec_settings)
     }
 
     /// The market a row asked to open in a new tab, once.
@@ -157,7 +174,16 @@ impl ChartWorkspace {
             let store_notice = store
                 .last_error()
                 .map(|message| WatchlistNotice::new(tr!("Couldn\u{2019}t Save"), message));
+            let host = self.fundamentals.as_ref();
+            let fundamentals = |id: &InstrumentId| {
+                let parts = [Part::Actions, Part::Filings, Part::Facts];
+                host.and_then(|host| host.view(ctx, id, &parts, Priority::Interactive))
+            };
+            let volume = |id: &InstrumentId| crate::service::month_trends().volume(&id.key());
             let input = WatchlistSidebarInput {
+                volume: &volume,
+                fundamentals: &fundamentals,
+                today: new_york(crate::clock::now_ms()).0,
                 lists,
                 flags,
                 quote: &quote,
@@ -180,10 +206,15 @@ impl ChartWorkspace {
             true,
         );
         let repaint = ctx.clone();
+        let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
         crate::service::month_trends().request(
             self.watchlist_pane.sidebar.trend_demand(),
-            Arc::new(move || repaint.request_repaint()),
+            Arc::clone(&arrived),
         );
+        // The card's volume comes from the same daily candles as a row's chart.
+        if let Some(market) = self.watchlist_pane.sidebar.detail_demand() {
+            crate::service::month_trends().request(std::slice::from_ref(market), arrived);
+        }
         self.apply_watchlist_actions(actions, ctx);
     }
 
@@ -217,6 +248,12 @@ impl ChartWorkspace {
                             self.watchlist_pane.picker_target = Some(list_id);
                             self.symbol_picker.open_for_watchlist(&name);
                         }
+                    }
+                    WatchlistAction::OpenFinancials { instrument, place } => {
+                        self.watchlist_pane.open_financials = Some((instrument, place));
+                    }
+                    WatchlistAction::OpenSecSettings => {
+                        self.watchlist_pane.open_sec_settings = true;
                     }
                     WatchlistAction::CreateAlert(item) => {
                         self.alerts.request(AlertRequest::market(AlertAsset::new(
@@ -422,11 +459,11 @@ mod tests {
     use crate::host::paper::PaperHost;
     use crate::host::tradingview::{Providers, Start, Targets, TradingViewImport};
     use crate::model::watchlist::WatchlistInstrument;
-    use crate::model::{DataSource, InstrumentId};
     use crate::service::tradingview::cache::testing::Scratch;
     use crate::store::{SharedStore, Store};
     use crate::workspace::ChartWorkspace;
     use crate::workspace::test_support::empty_workspace;
+    use degenview_market_core::{DataSource, InstrumentId};
     use eframe::egui;
     use std::sync::{Arc, Mutex};
 
@@ -475,15 +512,15 @@ mod tests {
         );
         let (entry, list) = (
             item.id,
-            crate::lock::lock(&workspace.watchlist).lists()[0].id,
+            degenview_market_core::lock::lock(&workspace.watchlist).lists()[0].id,
         );
         let add = |workspace: &ChartWorkspace| {
-            crate::lock::lock(&workspace.watchlist)
+            degenview_market_core::lock::lock(&workspace.watchlist)
                 .add_to_list(list, item.clone())
                 .unwrap();
         };
         let entries = |workspace: &ChartWorkspace| {
-            crate::lock::lock(&workspace.watchlist).lists()[0]
+            degenview_market_core::lock::lock(&workspace.watchlist).lists()[0]
                 .instruments()
                 .count()
         };

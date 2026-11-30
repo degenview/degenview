@@ -1,6 +1,7 @@
 use super::*;
+use crate::model::BuiltIn;
 use crate::model::tradingview::{fixtures, parse};
-use crate::model::{BuiltIn, DataSource, InstrumentId};
+use degenview_market_core::{DataSource, InstrumentId};
 
 fn library() -> Library {
     parse::library(fixtures::documents())

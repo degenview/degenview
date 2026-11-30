@@ -490,8 +490,8 @@ pub struct PaperChangeResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::paper::PaperInstrument;
+    use degenview_market_core::DataSource;
 
     fn instrument() -> PaperInstrument {
         PaperInstrument {

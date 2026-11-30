@@ -5,12 +5,13 @@
 
 use super::ta;
 use crate::clock::now_ms;
-use crate::model::{ChartKind, Kline};
+use crate::model::ChartKind;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::time;
 use crate::pine::time::trading_session::MarketSessions;
+use degenview_market_core::Kline;
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
@@ -233,7 +234,7 @@ mod tests {
         fixture
             .state
             .histories
-            .insert("close".to_owned(), vec![RuntimeValue::Float(9.0)]);
+            .insert("close".to_owned(), vec![RuntimeValue::Float(9.0)].into());
         // max(high, prev_close) - min(low, prev_close) = 15 - 8 = 7.
         assert_eq!(fixture.read("ta.tr"), Some(RuntimeValue::Float(7.0)));
     }

@@ -12,10 +12,10 @@ use super::state::{AlertEvent, RuntimeState};
 use super::support::{LibraryLinkage, SecurityDataProvider};
 use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
-use crate::model::Kline;
 use crate::pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::pine::outputs::drawings;
 use crate::pine::{Diagnostic, Limits};
+use degenview_market_core::Kline;
 
 mod bookkeeping;
 mod build;
@@ -71,7 +71,10 @@ pub struct Session {
     pub overloads: FastMap<String, Vec<RuntimeFunction>>,
     pub types: FastMap<String, Vec<crate::pine::syntax::ast::TypeField>>,
     pub enums: FastMap<String, Vec<crate::pine::syntax::ast::EnumMember>>,
-    pub input_variables: HashMap<usize, String>,
+    /// Call site of each `input.*` call to the id of its input, which values are kept under.
+    pub input_ids: HashMap<usize, String>,
+    /// The variables those calls declare: the same on every bar.
+    pub input_variables: HashSet<String>,
     pub linkage: LibraryLinkage,
     pub security_data: Option<Box<dyn SecurityDataProvider>>,
     pub security_series: HashMap<super::support::SecurityKey, SeriesAnswer>,
@@ -82,12 +85,13 @@ pub struct Session {
     pub security_live_refresh: Duration,
     pub library_constants: FastMap<String, RuntimeValue>,
     pub constants_in_progress: HashSet<String>,
-    pub committed: RuntimeState,
-    /// While a history is replayed, `working` already is the committed state: cloning it into
-    /// `committed` after every bar would make a run quadratic in its length. `committed` is
-    /// refreshed (see `sync_committed`) when something other than a historical bar needs it.
-    working_is_committed: bool,
+    /// Whether `working` is marked: it holds a bar that is not confirmed on top of the confirmed
+    /// ones, which `discard_uncommitted` takes back (`runtime::rewind`). A history replay runs
+    /// unmarked, as it settles a failure by running again.
+    uncommitted: bool,
     pub working: RuntimeState,
+    /// Frees the collections and objects a state can no longer reach.
+    pub(crate) reclaim: super::reclaim::Reclaimer,
     pub intrabar: FastMap<String, RuntimeValue>,
     /// What a `varip` variable or `varip` field holds beyond a handle, taken at the end of each
     /// unconfirmed tick and put back at the start of the next, because the objects live in the
@@ -96,7 +100,7 @@ pub struct Session {
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
     /// Set when the script fails at run time: it stays stopped, as in TradingView, until `reset`.
-    halted: Option<Halted>,
+    halted: Option<Diagnostic>,
     /// True while `load_history` replays bars: a failed bar is then settled once, afterwards, instead
     /// of keeping a copy of the state before every bar.
     bulk_replay: bool,
@@ -150,15 +154,29 @@ pub struct Session {
     /// (`replay_skipped_bars`). The chart's own bars, or, while a request's expression runs, the
     /// candles that request has completed. Not part of the rolled-back state, as only confirmed
     /// bars are in it.
-    pub(crate) series_bars: Vec<super::state::LoggedBar>,
+    pub(crate) series_bars: super::rewind::Log<super::state::LoggedBar>,
     /// The chart variables as of a skipped bar, for the one replayed evaluation that reads them
     /// instead of the current bar's.
     pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,
     /// The market grid of the series a request runs on; None on the chart, whose own is
     /// `symbol.grid`.
-    pub(crate) request_grid: Option<crate::model::market::bucket::Grid>,
+    pub(crate) request_grid: Option<degenview_market_core::market::bucket::Grid>,
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
+    /// When each bar of the chart opens, past and (from `load_history`) future, kept with
+    /// `series_bars`: `calc_bars_count` counts buckets in it.
+    pub(crate) bar_opens: Vec<i64>,
+    /// Every candle of the series now running, known before the run reached them: the chart's bars
+    /// as `load_history` was given them, the live one that follows included as it stood then, or,
+    /// while a request's expression runs, the candles of that request. A request with `lookahead_on`
+    /// on a historical bar reads its higher-timeframe bar as it ended from these, and one still
+    /// forming as it stood at the load (TradingView, BTCUSDT 4h with a `"D"` request: every bar of
+    /// today reads the day's price at the moment the script was added, not the last closed bar's). None when the program asks for no lookahead (nothing is copied) or the
+    /// bars did not come through `load_history`.
+    pub(crate) known_bars: Option<Arc<Vec<Kline>>>,
+    /// Whether the program has a `request.security` whose `lookahead` is not literally off, which is
+    /// when `known_bars` is kept.
+    pub(crate) keeps_known_bars: bool,
     /// The chart's bar length in Pine's seconds (a month is 30 days): what `timeframe.in_seconds()`
     /// answers and what other timeframes are compared with. It is a length, not an extent: where a
     /// bar ends is [`Session::bar_end`].
@@ -247,6 +265,8 @@ impl Session {
         self.last_bar_index = -1;
         self.last_bar_time = None;
         self.first_bar_time = None;
+        self.known_bars = None;
+        self.bar_opens.clear();
         self.history_end = None;
         self.mintick = self.supplied_mintick.unwrap_or(DEFAULT_MINTICK);
         self.deadline_at = None;
@@ -255,9 +275,8 @@ impl Session {
     /// Back to before the first bar: the script's state, and the bookkeeping that belongs to it.
     /// Leaves the chart's own facts (bar length, mintick, the logs) as they are.
     fn restart_state(&mut self) {
-        self.committed = self.fresh_state();
-        self.working = self.committed.clone();
-        self.working_is_committed = false;
+        self.working = self.fresh_state();
+        self.uncommitted = false;
         self.intrabar.clear();
         self.intrabar_objects.clear();
         self.halted = None;
@@ -297,13 +316,6 @@ pub(super) const SECURITY_LIVE_REFRESH: Duration = Duration::from_secs(30);
 /// How long the provider is left alone after it gave no series: one ask a window bounds what a
 /// failing provider costs a live chart (each ask spends the host's retries).
 pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
-
-/// A script that stopped on a runtime error.
-struct Halted {
-    error: Diagnostic,
-    /// How many bars ran before the failing one.
-    completed_bars: usize,
-}
 
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).

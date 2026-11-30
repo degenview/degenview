@@ -959,6 +959,8 @@ const ROW_HINT_ROOM: f32 = 56.0;
 /// The star's target at the right end of a row: a little larger than the glyph, so it is easy to
 /// hit and cannot be mistaken for the row.
 pub(super) const STAR_TARGET: f32 = 24.0;
+/// How wide a menu row draws its star.
+pub(super) const ROW_STAR: f32 = 14.0;
 
 /// One row of a menu: glyph, name, the shortcut that arms the tool (if it has one), a check on the
 /// armed tool and the star that marks it a favorite. Returns the row's response and the star's:
@@ -973,9 +975,9 @@ fn menu_row(
     let (rect, response) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::click());
     let response = crate::ui::accessibility::label(response, tool.label());
     // Made after the row, so it is the one the pointer lands on where the two overlap.
-    let star = star_button(
+    let star = kit::star_button(
         ui,
-        rect,
+        row_star_target(rect),
         Id::new(("tool-sidebar-star", tool)),
         tool.label(),
         favorite,
@@ -1042,72 +1044,16 @@ fn menu_row(
             color,
         );
     }
-    paint_star(ui, &star, favorite, highlighted, None);
+    kit::paint_star(ui, &star, favorite, highlighted, None, ROW_STAR);
     (response, star)
 }
 
-/// The star at the right end of the row in `rect`: a target of its own, made after the row so a
-/// click on it never picks what the row is. `name` is what it is a favorite of, for the hover text
-/// and screen readers.
-pub(super) fn star_button(
-    ui: &mut Ui,
-    rect: Rect,
-    id: Id,
-    name: &str,
-    favorite: bool,
-) -> egui::Response {
-    let star_rect = Rect::from_center_size(
+/// Where the star of the menu row in `rect` takes clicks: its right end.
+pub(super) fn row_star_target(rect: Rect) -> Rect {
+    Rect::from_center_size(
         pos2(rect.right() - 16.0, rect.center().y),
         Vec2::splat(STAR_TARGET),
-    );
-    let star = ui
-        .interact(star_rect, id, Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(if favorite {
-            tr!("Remove from favorites")
-        } else {
-            tr!("Add to favorites")
-        });
-    crate::ui::accessibility::selected_as(
-        star,
-        egui::WidgetType::Checkbox,
-        tr!("Favorite {name}", name = name),
-        favorite,
     )
-}
-
-/// The star: filled when the tool is a favorite, an outline that brightens with the row and again
-/// under the pointer when it is not.
-pub(super) fn paint_star(
-    ui: &Ui,
-    star: &egui::Response,
-    favorite: bool,
-    row_highlighted: bool,
-    ink: Option<Color32>,
-) {
-    let tint = if let Some(ink) = ink {
-        ink
-    } else if favorite || star.hovered() {
-        theme::text_primary()
-    } else if row_highlighted {
-        theme::text_secondary()
-    } else {
-        theme::text_tertiary()
-    };
-    if star.has_focus() {
-        ui.painter().rect_stroke(
-            star.rect.shrink(1.0),
-            6.0,
-            Stroke::new(1.0, theme::text_secondary()),
-            StrokeKind::Inside,
-        );
-    }
-    icons::paint(
-        ui.painter(),
-        Rect::from_center_size(star.rect.center(), Vec2::splat(14.0)),
-        if favorite { Icon::StarFill } else { Icon::Star },
-        tint,
-    );
 }
 
 /// The tile every strip control shares: glyph, hover wash, press feedback, active styles, the

@@ -4,13 +4,13 @@ pub mod cache;
 pub mod depth;
 pub mod discovery;
 pub mod editor_theme;
+pub mod fundamentals;
 pub mod fx;
 pub mod image;
 pub mod keychain;
 pub mod liquidation;
 pub mod live;
 pub mod llm;
-pub mod market;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
@@ -27,162 +27,16 @@ pub mod webhook;
 pub(in crate::service) mod wiring;
 pub mod work_queue;
 
-pub use market::error::{ErrorKind, ProviderError};
-pub use market::venue::candles::{CandleRequest, Span};
-
-use crate::model::exchange::{Exchange, Market};
-use crate::model::market::asset_name::AssetNames;
-use crate::model::market::cmc::LatestReading;
-use crate::model::market::oanda::OandaCredentials;
-use crate::model::{DataSource, InstrumentId, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
-pub(crate) use market::candles::normalize;
-use market::venue::Venue;
-use market::venue::exchange::ExchangeVenue;
-use market::venue::search::SymbolSearch;
-
-/// A search hit on one provider: a display label, the provider's own id, and the
-/// source it came from.
-#[derive(Clone, Debug, PartialEq)]
-pub struct SearchResult {
-    /// The market as its exchange names it (`BTCUSDT`, `BTC-USD`, `PEPE/WETH`), or an equity's
-    /// ticker and company (`AAPL — Apple Inc.`), or a prediction market's question.
-    pub symbol: String,
-    pub full_symbol: String,
-    pub source: DataSource,
-    pub price: Option<f64>,
-    /// Prediction markets only: the event this choice belongs to and its artwork.
-    pub event: Option<EventInfo>,
-    /// The asset a pair trades, as the provider lists it, when the provider says. Binance's
-    /// `BTCUSDT` and Coinbase's `BTC-USD` carry no separator, so a pair is never split by guessing.
-    pub base: Option<String>,
-    /// What the pair is priced in (`USDT`, `USD`).
-    pub quote: Option<String>,
-    /// What the provider calls the two sides (`Bitcoin`, `Tether`), when it says. Boxed, like an
-    /// event's figures, to keep a hit small enough to be an enum's variant.
-    pub names: Box<AssetNames>,
-}
-
-/// What separates an equity's ticker from its company name in [`SearchResult::symbol`].
-pub const NAME_SEPARATOR: &str = " — ";
-
-impl SearchResult {
-    /// A hit with only its names; chain [`Self::pair`] for a market with a base and a quote.
-    pub fn new(
-        source: DataSource,
-        symbol: impl Into<String>,
-        full_symbol: impl Into<String>,
-    ) -> Self {
-        Self {
-            symbol: symbol.into(),
-            full_symbol: full_symbol.into(),
-            source,
-            price: None,
-            event: None,
-            base: None,
-            quote: None,
-            names: Box::default(),
-        }
-    }
-
-    /// The provider's own names for the market's two sides.
-    pub fn named(mut self, base: Option<&str>, quote: Option<&str>) -> Self {
-        self.names = Box::new(AssetNames::new(base, quote));
-        self
-    }
-
-    pub fn pair(mut self, base: impl Into<String>, quote: impl Into<String>) -> Self {
-        self.base = Some(base.into());
-        self.quote = Some(quote.into());
-        self
-    }
-
-    /// Which of the source's markets the hit is.
-    pub fn market(&self) -> Market {
-        InstrumentId::new(self.source, self.full_symbol.as_str()).market()
-    }
-
-    /// The market's own name, without a company: `AAPL` for `AAPL — Apple Inc.`.
-    pub fn ticker(&self) -> &str {
-        self.symbol
-            .split(NAME_SEPARATOR)
-            .next()
-            .unwrap_or(&self.symbol)
-            .trim()
-    }
-
-    /// The company an equity belongs to, when the label carries one.
-    pub fn company(&self) -> Option<&str> {
-        let name = self.symbol.split_once(NAME_SEPARATOR)?.1.trim();
-        (!name.is_empty()).then_some(name)
-    }
-
-    /// The asset the market trades: the provider's own base, else read out of the symbol.
-    pub fn base_asset(&self) -> String {
-        self.base.as_ref().map_or_else(
-            || self.source.base_asset(&self.symbol),
-            |base| base.to_uppercase(),
-        )
-    }
-
-    /// What the market is priced in: the provider's own quote, else read out of the symbol.
-    pub fn quote_asset(&self) -> Option<String> {
-        self.quote
-            .clone()
-            .or_else(|| self.source.quote_asset(&self.symbol))
-    }
-
-    /// `BASE/QUOTE` for a pair, else the symbol: the label portfolios keep for a market.
-    pub fn pair_label(&self) -> String {
-        match (&self.base, &self.quote) {
-            (Some(base), Some(quote)) => format!("{base}/{quote}"),
-            _ => self.symbol.clone(),
-        }
-    }
-}
-
-/// The parent event of a prediction-market choice.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct EventInfo {
-    pub title: String,
-    pub image_url: Option<String>,
-    /// The choices ticked to chart together, set on the pick the symbol picker builds from
-    /// them; empty on a search hit.
-    pub series: Vec<PmSeries>,
-    /// Boxed: most hits are not events, and a hit is passed around by value.
-    pub stats: Box<EventStats>,
-}
-
-/// What a provider says about an event beyond its choices, as far as it says it. Money is in whole
-/// dollars (Kalshi's contracts settle at $1, so its counts stand for dollars).
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct EventStats {
-    /// Traded since the event opened.
-    pub volume: Option<u64>,
-    pub volume_24h: Option<u64>,
-    pub liquidity: Option<u64>,
-    pub open_interest: Option<u64>,
-    /// When the event closes, in epoch milliseconds.
-    pub ends_at_ms: Option<i64>,
-    pub category: Option<String>,
-    /// The provider's own description, usually how the event resolves.
-    pub about: Option<String>,
-}
-
-impl EventStats {
-    /// Whether the provider said anything at all.
-    pub fn is_empty(&self) -> bool {
-        *self == Self::default()
-    }
-}
-
-/// A provider's number (a JSON number or a numeric string) as whole dollars; `None` for anything
-/// that is not a finite, non-negative figure.
-pub(crate) fn whole_dollars(raw: &serde_json::Value) -> Option<u64> {
-    let value = raw
-        .as_f64()
-        .or_else(|| raw.as_str().and_then(|text| text.parse().ok()))?;
-    (value.is_finite() && value >= 0.0).then(|| value.round() as u64)
-}
+use degenview_market::candles::normalize;
+use degenview_market::error::ProviderError;
+use degenview_market::venue::Venue;
+use degenview_market::venue::candles::{CandleRequest, Span};
+use degenview_market::venue::exchange::ExchangeVenue;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::exchange::Exchange;
+use degenview_market_core::market::cmc::LatestReading;
+use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
 
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {
@@ -389,14 +243,12 @@ pub fn fetch_choices(
     histories
 }
 
-/// Search one provider: its hits best first, as many as it keeps.
+/// Search one provider: its hits best first, as many as it keeps. The venue lists its markets and
+/// says what it looked for; which comes first is the app's to say (`discovery::rank`).
 pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-    search_in(for_source(source).search(), query)
-}
-
-/// What `venue` finds for `query`, in the order and as many as it says.
-fn search_in(venue: &dyn SymbolSearch, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-    Ok(discovery::rank::settle(venue.search_tickers(query)?))
+    Ok(discovery::rank::settle(
+        for_source(source).search().search_tickers(query)?,
+    ))
 }
 
 /// Whether a provider can say which markets are busiest right now (Kalshi cannot).
@@ -411,33 +263,5 @@ pub fn trending(source: DataSource, limit: usize) -> Result<Vec<SearchResult>, P
         .map_or(Ok(Vec::new()), |venue| venue.fetch_trending(limit))
 }
 
-/// Thin to at most `count` points by uniform stride, always keeping the newest one.
-pub(crate) fn downsample(candles: &[Kline], count: usize) -> Vec<Kline> {
-    if count == 0 || candles.len() <= count {
-        return candles.to_vec();
-    }
-    if count == 1 {
-        return candles.last().cloned().into_iter().collect();
-    }
-    let stride = (candles.len() - 1) as f64 / (count - 1) as f64;
-    (0..count)
-        .map(|i| {
-            let index = (i as f64 * stride).round() as usize;
-            candles[index.min(candles.len() - 1)].clone()
-        })
-        .collect()
-}
-
-/// Overlay the executable YES ask on the final sample so the chart's endpoint,
-/// current-price line, and headline match the provider's market page.
-pub(crate) fn replace_last_price(mut candles: Vec<Kline>, price: f64) -> Vec<Kline> {
-    if price.is_finite()
-        && (0.0..=1.0).contains(&price)
-        && let Some(last) = candles.last_mut()
-    {
-        last.close = price;
-        last.high = price;
-        last.low = price;
-    }
-    candles
-}
+#[cfg(test)]
+mod tests;

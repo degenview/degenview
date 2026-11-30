@@ -4,10 +4,11 @@
 
 use super::canvas_tests::{HOUR, Harness, SIZE, axis_texts, series};
 use super::*;
+use crate::model::ChartCanvas;
 use crate::model::chart::kind::{ChartType, PriceSource};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList, OverlayScale, ScaleChoice};
-use crate::model::{ChartCanvas, InstrumentId};
+use degenview_market_core::InstrumentId;
 use eframe::egui::epaint::{ClippedShape, PathShape};
 
 /// The colour of the first overlay added.
@@ -267,7 +268,7 @@ fn crosshair_at(_chart: &Harness, x_fraction: f64) -> CrosshairInfo {
         frozen: false,
         x_fraction,
         time: None,
-        price: 120.0,
+        price: Some(120.0),
         owner_id: 1,
     }
 }
@@ -292,13 +293,13 @@ fn grid_frame(chart: &mut Harness) -> (bool, ChartPointer) {
             ..crosshair
         });
     }
-    if let (Some(x_fraction), Some(price)) = (pointer.hover_x_fraction, pointer.hover_price) {
+    if let Some(x_fraction) = pointer.hover_x_fraction {
         next = Some(CrosshairInfo {
             frozen: false,
             owner_id: 1,
             x_fraction,
             time: pointer.hover_time,
-            price,
+            price: pointer.hover_price,
         });
     }
     chart.crosshair = next;
@@ -752,7 +753,7 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
         ]);
         chart.replay_active = true;
         chart.error = Some(ProviderError::refused(
-            crate::model::DataSource::Binance,
+            degenview_market_core::DataSource::Binance,
             "down",
         ));
         chart.crosshair = Some(crosshair_at(&chart, 0.85));

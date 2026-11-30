@@ -9,8 +9,8 @@ use crate::model::paper::{
     PaperOrderSide, PaperPosition, PaperPositionSide,
 };
 use crate::ui::icons::{self, Icon};
+use crate::ui::kit::table::{self as grid, Col, col};
 use crate::ui::kit::{self, Confirm, ConfirmOutcome};
-use crate::ui::paper::grid::{self as grid, Col, col};
 use crate::ui::theme;
 use eframe::egui::{self, Color32};
 
@@ -767,8 +767,8 @@ pub fn footer_note(tab: PaperTab, facts: &FooterFacts) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::paper::{PaperOrder, PaperOrderEventKind, PaperOrderRole, PaperOrderStatus};
+    use degenview_market_core::DataSource;
 
     #[test]
     fn the_side_column_holds_its_tags_in_every_language() {

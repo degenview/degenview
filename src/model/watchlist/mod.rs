@@ -8,7 +8,7 @@ pub mod text;
 
 use crate::clock::now_ms;
 use crate::i18n::{tr, tr_c};
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -944,7 +944,7 @@ mod tests {
     }
 
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn item(symbol: &str) -> WatchlistInstrument {
         WatchlistInstrument::new(

@@ -1,8 +1,6 @@
 //! Persistence and mutation for the tab's watchlists. Lists live in the `watchlist`
 //! document table; per-market flags live in the `watchlist.flags` setting.
 
-use crate::lock::lock;
-use crate::model::InstrumentId;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
@@ -10,6 +8,8 @@ use crate::model::watchlist::{
     WatchlistInstrument, WatchlistSort,
 };
 use crate::store::{Document, SharedStore};
+use degenview_market_core::InstrumentId;
+use degenview_market_core::lock::lock;
 
 impl Document for Watchlist {
     fn document_id(&self) -> String {

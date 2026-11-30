@@ -10,13 +10,13 @@ mod tiles;
 pub use tabs::Tab;
 
 use crate::i18n::tr;
-use crate::model::market::trend::Trend;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{DataSource, InstrumentId, Timeframe};
 use crate::ui::chart::picker_kit::recents::RecentMarket;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui::{self, Color32, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::collections::HashMap;
 
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn suggestions_always_include_stocks() {
-        use crate::model::market::well_known;
+        use degenview_market_core::market::well_known;
         let trends = HashMap::new();
         let input = EmptyStateInput {
             favorites: &[],
@@ -406,9 +406,9 @@ mod tests {
     #[test]
     #[ignore = "writes images for a person to look at"]
     fn gallery_of_the_page() {
-        use crate::model::market::well_known;
         use crate::ui::render_tests::{Screen, gallery_dir};
         use crate::ui::theme::AppTheme;
+        use degenview_market_core::market::well_known;
         if gallery_dir().is_none() {
             return;
         }

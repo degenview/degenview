@@ -540,7 +540,7 @@ fn a_time_zone_counts_bars_not_calendar_time() {
     // A weekend between the fourth bar and the fifth: bar 1 to the bar after the gap is three
     // bars, however many hours that is.
     let times = [0, 1, 2, 3, 1000, 1001, 1002, 1003, 1004, 1005];
-    let data: Vec<crate::model::Kline> = bars(&[100.0; 10])
+    let data: Vec<degenview_market_core::Kline> = bars(&[100.0; 10])
         .into_iter()
         .zip(times)
         .map(|(mut bar, minute)| {

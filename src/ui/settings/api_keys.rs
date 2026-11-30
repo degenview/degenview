@@ -5,9 +5,7 @@
 //! tested against in-memory stores.
 
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::service::ProviderError;
+use crate::model::labels;
 use crate::service::keychain::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, CredentialPair,
     CredentialsStore, OandaCredentialsStore,
@@ -22,6 +20,9 @@ use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::connection_test::ConnectionTest;
 use crate::ui::settings::window::{card, section, status_message};
 use crate::ui::{kit, theme};
+use degenview_market::error::ProviderError;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use eframe::egui;
 
 pub type AlpacaForm = CredentialForm<AlpacaCredentials>;
@@ -63,6 +64,8 @@ pub trait CredentialFormCopy: CredentialPair + PartialEq + Send + 'static {
     fn saved_label() -> &'static str;
     fn removed_message() -> &'static str;
     fn remove_error(error: String) -> String;
+    /// The stored credentials were saved or removed.
+    fn stored_changed() {}
 }
 
 impl CredentialFormCopy for AlpacaCredentials {
@@ -78,6 +81,10 @@ impl CredentialFormCopy for AlpacaCredentials {
 
     fn remove_error(error: String) -> String {
         tr!("Could not remove the keys: {error}", error = error)
+    }
+
+    fn stored_changed() {
+        crate::service::fundamentals::keys_changed();
     }
 }
 
@@ -125,6 +132,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
         self.status = Some(match store.save(&self.credentials) {
             Ok(()) => {
                 self.is_saved = self.can_save();
+                C::stored_changed();
                 StatusMessage::saved_securely()
             }
             Err(error) => StatusMessage::error(tr!("Could not save: {error}", error = error.0)),
@@ -174,6 +182,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
             Ok(()) => {
                 self.credentials = C::default();
                 self.is_saved = false;
+                C::stored_changed();
                 StatusMessage::ok(C::removed_message())
             }
             Err(error) => StatusMessage::error(C::remove_error(error.0)),
@@ -413,7 +422,8 @@ pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCred
                 kit::segmented(
                     ui,
                     egui::Id::new("oanda-environment"),
-                    &OandaEnvironment::ALL.map(|environment| (environment, environment.label())),
+                    &OandaEnvironment::ALL
+                        .map(|environment| (environment, labels::oanda_environment(environment))),
                     &mut form.credentials.environment,
                 );
                 if form.credentials.environment != chosen {
@@ -732,7 +742,7 @@ mod tests {
         );
         form.start_test(None, || {
             Err(ProviderError::refused(
-                crate::model::DataSource::CoinMarketCap,
+                degenview_market_core::DataSource::CoinMarketCap,
                 "ignored: one test at a time",
             ))
         });
@@ -745,8 +755,8 @@ mod tests {
 
         form.start_test(None, || {
             Err(ProviderError::new(
-                crate::model::DataSource::CoinMarketCap,
-                crate::service::ErrorKind::Unauthorized,
+                degenview_market_core::DataSource::CoinMarketCap,
+                degenview_market::error::ErrorKind::Unauthorized,
             ))
         });
         wait_for_test(&mut form);

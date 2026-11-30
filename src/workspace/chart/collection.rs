@@ -8,12 +8,11 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{
-    ChartType, DataSource, Drawing, IndicatorConfig, InstrumentId, Kline, Timeframe,
-};
-use crate::service::SearchResult;
+use crate::model::{ChartType, Drawing, IndicatorConfig};
 use crate::service::provider_message;
 use crate::workspace::ChartWorkspace;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use eframe::egui;
 use std::sync::Arc;
 
@@ -238,7 +237,7 @@ impl ChartWorkspace {
         ctx: &egui::Context,
     ) -> Chart {
         let mut chart = Chart::new(id, symbol, source, self.timeframe, ctx);
-        let chosen = crate::lock::lock(&self.store).default_chart_template_cached();
+        let chosen = degenview_market_core::lock::lock(&self.store).default_chart_template_cached();
         if let Some(look) = &chosen.look {
             let scope = crate::model::chart::template::scope_for_new_chart(look, source);
             chart.chart.apply_template(look, scope);
@@ -413,7 +412,10 @@ impl ChartWorkspace {
     pub(in crate::workspace) fn remove_chart(&mut self, chart_id: u64) {
         self.sync_hub.forget(chart_id);
         self.overlay_hub.forget_chart(chart_id);
+        self.script_setups.forget_chart(chart_id);
         self.charts.retain(|chart| chart.id != chart_id);
+        self.reconcile_selection();
+        self.history.forget_chart(chart_id);
         if self.focused == Some(chart_id) {
             self.focused = None;
         }
@@ -540,7 +542,7 @@ mod tests {
         );
 
         let preset = &crate::model::chart::template::BUILT_INS[3];
-        crate::lock::lock(&workspace.store)
+        degenview_market_core::lock::lock(&workspace.store)
             .set_default_chart_template(Some(preset.id))
             .expect("chosen");
         let after =
@@ -557,7 +559,7 @@ mod tests {
         );
 
         // Choosing none again puts the app's look back for the next chart.
-        crate::lock::lock(&workspace.store)
+        degenview_market_core::lock::lock(&workspace.store)
             .set_default_chart_template(None)
             .expect("cleared");
         let last =
@@ -579,7 +581,7 @@ mod tests {
             ..Default::default()
         };
         {
-            let store = crate::lock::lock(&workspace.store);
+            let store = degenview_market_core::lock::lock(&workspace.store);
             store
                 .replace_chart_templates(&[ChartAppearanceTemplate {
                     id: 2_000,

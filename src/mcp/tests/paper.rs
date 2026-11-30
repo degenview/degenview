@@ -3,12 +3,12 @@
 
 use super::{Harness, call, error_code, rpc, tool_names};
 use crate::clock::now_ms;
-use crate::model::DataSource;
 use crate::model::mcp::Permission;
 use crate::model::paper::{
     PaperAccountSettings, PaperCurrency, PaperInstrument, PaperOrderRequest, PaperOrderSide,
     PaperOrderType, PaperQuote, PaperTimeInForce,
 };
+use degenview_market_core::DataSource;
 use serde_json::{Value, json};
 
 const PAPER: &[Permission] = &[Permission::PaperRead];

@@ -3,10 +3,9 @@
 
 use super::{PreviewMarket, PreviewState};
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::service::keychain::api_keys::alpaca_configured;
 use crate::service::work_queue::{self, PendingAll};
-use crate::service::{self, SearchResult};
+use crate::service::{self};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::{
@@ -14,6 +13,8 @@ use crate::ui::{
     kit::{self, source_logo},
     theme,
 };
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Align, Color32, CursorIcon, Id, Layout, Margin, Rect, Response, RichText, Sense, Stroke,
     Ui, Vec2, pos2, vec2,

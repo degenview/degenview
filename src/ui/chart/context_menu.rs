@@ -171,6 +171,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::ToggleTable => Icon::List,
         Command::ToggleObjectTree => Icon::Layers,
         Command::ToggleSessionStats => Icon::ChartUptrend,
+        Command::OpenFinancials => Icon::BarChart,
         Command::ApplyTemplate(_) => Icon::Palette,
         Command::SaveTemplate => Icon::Plus,
         Command::ManageTemplates => Icon::Sliders,
@@ -840,5 +841,21 @@ mod tests {
         // A heading is never a focus stop.
         assert_eq!(step_focus(&entries, None, 1), Some(1));
         assert_eq!(step_focus(&entries, Some(1), 1), Some(1));
+    }
+
+    #[test]
+    fn the_financials_row_has_an_icon_like_the_utilities_around_it() {
+        let row = Item {
+            command: Some(Command::OpenFinancials),
+            label: "Financials…".to_owned(),
+            hint: None,
+            disabled: None,
+            checked: false,
+            current: false,
+            glyph: None,
+            destructive: false,
+            children: Vec::new(),
+        };
+        assert!(icon_for(&row).is_some());
     }
 }

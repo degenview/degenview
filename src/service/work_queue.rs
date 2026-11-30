@@ -5,10 +5,10 @@
 //! [`WorkQueue::start`], [`start`] or [`start_for`] and is polled each frame through the
 //! [`Pending`] it returns; the job calls its [`Notify`] when it ends, so the answer is drawn at once.
 
-use crate::lock::lock;
-use crate::model::DataSource;
-use crate::service::market::ports::http::Pace;
 use crate::service::notify::Notify;
+use degenview_market::ports::http::Pace;
+use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, OnceLock, mpsc};

@@ -1,0 +1,41 @@
+//! How a venue describes a socket it wants listened to. The venue says where to connect, what to
+//! send once connected, how a quiet connection is probed and what a message means; running it (the
+//! proxy, TLS, the read deadlines, reconnecting with a backoff) is the transport's
+//! (`service::net::ws`), so a venue and its tests never need a network.
+
+use std::time::Duration;
+
+/// One feed's connection: where it connects, what it subscribes to and how it is kept alive.
+pub struct Session {
+    pub url: String,
+    pub host: String,
+    pub port: u16,
+    /// Sent in order, one message each, after every (re)connect; empty for a feed that subscribes
+    /// through its URL.
+    pub subscribe: Vec<String>,
+    pub max_data_silence: Duration,
+    pub keepalive: Keepalive,
+}
+
+/// One data message of a feed (a heartbeat answer or a close is not one).
+#[derive(Clone, Copy, Debug)]
+pub enum Frame<'a> {
+    Text(&'a str),
+    /// A binary message: Protocol Buffers for MEXC.
+    Binary(&'a [u8]),
+}
+
+/// How a quiet socket is probed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Keepalive {
+    /// A WebSocket ping frame, answered by a pong frame.
+    Frame,
+    /// A text message answered by a text message, for servers that define their own heartbeat
+    /// (OKX: `"ping"` and `"pong"`; Bybit: `{"op":"ping"}` and a JSON answer that starts
+    /// `{"success":true,"ret_msg":"pong"`). An answer is a message that begins with `pong`, and is
+    /// not data.
+    Text {
+        ping: &'static str,
+        pong: &'static str,
+    },
+}

@@ -10,8 +10,6 @@ use degenview_brokers::{Decimal, MarketRef, Side};
 
 use crate::host::paper::PaperHost;
 use crate::i18n::{tr, tr_c};
-use crate::lock::lock;
-use crate::model::DataSource;
 use crate::model::broker::ticket::display;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::ticket::{TicketDraft as PaperTicket, TicketField};
@@ -30,6 +28,8 @@ use crate::trading::model::{
     UnavailableKind, VenueInfo, VenueKind,
 };
 use crate::trading::task::Task;
+use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
 
 pub struct PaperBackend {
     host: Arc<Mutex<PaperHost>>,

@@ -4,12 +4,8 @@
 //! chosen `SearchResult`; the host turns it into a `PortfolioAsset`.
 
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::model::exchange::Market;
-use crate::model::market::well_known;
 use crate::service::provider_message;
 use crate::service::work_queue::{self, PendingAll};
-use crate::service::{ProviderError, SearchResult};
 use crate::store::SharedStore;
 use crate::ui::chart::picker_kit::recents::{self, RecentMarket};
 use crate::ui::chart::picker_kit::suggestions::{self, Chip, prediction_topics};
@@ -17,6 +13,11 @@ use crate::ui::chart::picker_kit::{self, art, results, widgets};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::well_known;
 use eframe::egui::{self, Color32, Id, Rect, Stroke, Ui, pos2, vec2};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -625,7 +626,7 @@ impl AssetPickerState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::ErrorKind;
+    use degenview_market::error::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
 

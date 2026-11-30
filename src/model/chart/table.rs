@@ -8,8 +8,9 @@
 
 use crate::format;
 use crate::i18n::{tr, tr_c};
+use crate::model::PriceFormat;
 use crate::model::watchlist::quote::compact_number;
-use crate::model::{Kline, PriceFormat, Timeframe};
+use degenview_market_core::{Kline, Timeframe};
 
 /// How a column's numbers read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -161,7 +162,7 @@ impl TableFeed {
                     None => "—".to_owned(),
                     Some(value) => match extra.kind {
                         ValueKind::Price => price.format(value),
-                        ValueKind::Plain => format!("{value:.2}"),
+                        ValueKind::Plain => plain_reading(value),
                         ValueKind::Flip if value > 0.0 => tr!("Bullish").to_owned(),
                         ValueKind::Flip => tr!("Bearish").to_owned(),
                     },
@@ -169,6 +170,18 @@ impl TableFeed {
             }
         }
     }
+}
+
+/// A value that is not a price: two decimals, and for one too small to show in them, enough for
+/// three digits of it.
+fn plain_reading(value: f64) -> String {
+    let magnitude = value.abs();
+    let decimals = if magnitude == 0.0 || magnitude >= 0.1 {
+        2
+    } else {
+        (2.0 - magnitude.log10().floor()).min(12.0) as usize
+    };
+    format!("{value:.decimals$}")
 }
 
 /// A script's per-bar values, which end on the newest bar, laid onto `bars` bars (oldest
@@ -340,5 +353,18 @@ mod tests {
             feed.timeframe = Some(Timeframe::DAY_1);
             assert_eq!(feed.cell(0, Column::Time, price), "2026-07-01 00:00");
         });
+    }
+
+    #[test]
+    fn a_small_plain_reading_does_not_round_away() {
+        for (value, written) in [
+            (54.321, "54.32"),
+            (-0.5, "-0.50"),
+            (0.0, "0.00"),
+            (0.05, "0.0500"),
+            (-0.000_012_34, "-0.0000123"),
+        ] {
+            assert_eq!(plain_reading(value), written, "{value}");
+        }
     }
 }

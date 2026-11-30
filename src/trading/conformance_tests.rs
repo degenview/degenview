@@ -6,13 +6,13 @@ use std::time::{Duration, Instant};
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
-use degenview_brokers::{BrokerId, Decimal, Env, MarketRef, MemorySecretStore, Side, Status};
+use degenview_brokers::{BrokerId, Decimal, MarketRef, MemorySecretStore, Side, Status};
 
 use super::backend::TradingBackend;
 use super::draft::{DraftField, TradeDraft};
 use super::model::{BackendState, MarketAccess, OrderClass, UnavailableKind, VenueKind};
 use super::task::Task;
-use crate::host::broker::{BrokerHost, store_journal};
+use crate::host::broker::{BrokerHost, store_journal, test_support};
 use crate::host::paper::PaperHost;
 use crate::host::trading::TradingHub;
 use crate::model::broker::venue::TradingVenue;
@@ -206,17 +206,13 @@ fn the_paper_account_answers_as_a_venue() {
 fn a_connected_broker_answers_as_a_venue() {
     let exchange = CoinbaseExchange::start();
     let store = store();
-    let env = Env::default()
-        .with_loopback_base_url(exchange.rest.url())
-        .with_loopback_ws_url(exchange.stream.url.clone())
-        .with_stream_timing(degenview_brokers::StreamTiming::fast())
-        .with_request_gap(Duration::from_millis(2));
+    let env = test_support::env(&exchange);
     let brokers = BrokerHost::new(
         Arc::new(MemorySecretStore::new()),
         Arc::new(store_journal(store.clone())),
         Some(store.clone()),
         env,
-        |config| config.fast(),
+        test_support::runtime,
     );
     brokers
         .adopt(COINBASE, credentials(&generate_key_pem()))

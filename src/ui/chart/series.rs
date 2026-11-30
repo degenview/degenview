@@ -11,6 +11,7 @@
 //! `pine_chart_render` as their own layer and are unaffected by the chart type.
 
 use super::card::PriceScale;
+use crate::model::PriceFormat;
 use crate::model::chart;
 use crate::model::chart::kind::{
     ChartStyle, ChartType, LineDash, LineSettings, PriceSource, RangeLook, Rgba,
@@ -19,8 +20,9 @@ use crate::model::chart::look::{
     CandleLook, Fill, Palette, drawn_extremes, split_at_level, step_points, volume_width_fraction,
 };
 use crate::model::chart::synthetic::{BarShape, SyntheticBar};
-use crate::model::{Kline, PriceFormat};
+use crate::ui::chart::canvas;
 use crate::ui::theme;
+use degenview_market_core::Kline;
 use eframe::egui::{
     Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
     epaint::{Mesh, Vertex, WHITE_UV},
@@ -538,10 +540,10 @@ pub(crate) fn stroke_line(painter: &Painter, points: &[Pos2], stroke: Stroke, da
             painter.add(Shape::line(points.to_vec(), stroke));
         }
         LineDash::Dashed => {
-            painter.extend(Shape::dashed_line(points, stroke, 7.0, 4.0));
+            painter.extend(canvas::dashed(points, stroke, 7.0, 4.0));
         }
         LineDash::Dotted => {
-            painter.extend(Shape::dashed_line(points, stroke, stroke.width, 3.0));
+            painter.extend(canvas::dashed(points, stroke, stroke.width, 3.0));
         }
     }
 }

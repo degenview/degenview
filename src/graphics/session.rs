@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::lock::lock;
+use degenview_market_core::lock::lock;
 
 use super::ladder::Rung;
 use super::persist;

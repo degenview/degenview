@@ -14,7 +14,7 @@ fn contained_center_keeps_an_item_inside_the_bounds() {
 #[test]
 fn the_refresh_warning_names_rate_limits() {
     use super::{DataSource, ProviderError, refresh_warning_text};
-    use crate::service::market::ports::http;
+    use degenview_market::ports::http;
     let source = DataSource::CoinMarketCap;
     let limited = ProviderError::http(source, http::Error::Status(429));
     assert_eq!(
@@ -405,27 +405,27 @@ fn a_source_that_cannot_show_a_type_falls_back_to_candles() {
 }
 
 #[test]
-fn shared_colours_follow_the_drawn_types_colours_or_the_saved_palette() {
+fn shared_colours_follow_the_painted_types_colours_or_the_saved_palette() {
     let mut card = ChartCard::default();
-    let saved = (card.bullish_color(), card.bearish_color());
-    assert_eq!(saved.0, Color32::from_rgb(48, 209, 88));
-    card.set_chart_type(ChartType::Kagi);
+    let saved = card.bar_colors(ChartType::Candles);
+    assert_eq!(saved.up, Color32::from_rgb(48, 209, 88));
     card.chart_style_mut().kagi.up = Some([10, 20, 30, 255]);
-    // Not drawn as Kagi yet: the colours follow what was last drawn.
-    assert_eq!(card.bullish_color(), saved.0);
-    card.drawn_type = ChartType::Kagi;
-    assert_eq!(card.bullish_color(), Color32::from_rgb(10, 20, 30));
+    assert_eq!(card.bar_colors(ChartType::Candles).up, saved.up);
+    let kagi = card.bar_colors(ChartType::Kagi);
+    assert_eq!(kagi.up, Color32::from_rgb(10, 20, 30));
     assert_eq!(
-        card.bearish_color(),
-        saved.1,
+        kagi.down, saved.down,
         "an unset side keeps the saved palette"
     );
     card.appearance_mut().bearish = [1, 2, 3];
-    assert_eq!(card.bearish_color(), Color32::from_rgb(1, 2, 3));
+    assert_eq!(
+        card.bar_colors(ChartType::Kagi).down,
+        Color32::from_rgb(1, 2, 3)
+    );
 }
 
 #[test]
-fn a_bars_colour_follows_the_reference_the_drawn_type_colours_from() {
+fn a_bars_colour_follows_the_reference_the_painted_type_colours_from() {
     let bar = |open, close| Kline {
         open_time: 0,
         close_time: 1,
@@ -436,14 +436,15 @@ fn a_bars_colour_follows_the_reference_the_drawn_type_colours_from() {
         volume: 1.0,
     };
     let mut card = ChartCard::default();
-    let (up, down) = (card.bullish_color(), card.bearish_color());
+    let colors = |card: &ChartCard| card.bar_colors(ChartType::Candles);
+    let (up, down) = (colors(&card).up, colors(&card).down);
     // Closes above its open, below the previous close.
     let (rising_bar, previous) = (bar(95.0, 98.0), Some(100.0));
-    assert_eq!(card.bar_color(&rising_bar, previous), up);
+    assert_eq!(colors(&card).of(&rising_bar, previous), up);
     card.chart_style_mut().candles.color_by_previous_close = true;
-    assert_eq!(card.bar_color(&rising_bar, previous), down);
+    assert_eq!(colors(&card).of(&rising_bar, previous), down);
     assert_eq!(
-        card.bar_color(&rising_bar, None),
+        colors(&card).of(&rising_bar, None),
         up,
         "no previous bar: against its own open"
     );
@@ -543,4 +544,19 @@ fn the_trade_pills_stay_left_of_the_price_axis() {
             "the pills stay clear of the handle and the title: {left}"
         );
     }
+}
+
+#[test]
+fn a_card_with_no_workspace_does_what_its_pane_buttons_ask() {
+    use crate::ui::chart::buttons::PaneAction;
+    let mut card = ChartCard::default();
+    card.add_pine_instance(
+        None,
+        "Preview",
+        "//@version=6\nindicator(\"x\")\nplot(close)",
+    );
+    let id = card.pine_instances()[0].id;
+    card.apply_pane_action(id, PaneAction::Remove);
+    card.run_script_commands();
+    assert!(card.pine_instances().is_empty());
 }

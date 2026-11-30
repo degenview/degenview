@@ -15,12 +15,12 @@ mod result;
 mod text;
 
 use crate::i18n::tr;
-use crate::model::Kline;
 use crate::model::session_stats::{
     self, Filter, MarketHours, Outcome, Side, Stats, Unavailable, WeekdaySet,
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::{accessibility, kit, theme};
+use degenview_market_core::Kline;
 use eframe::egui::{
     self, Align, Layout, Rect, Sense, Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2,
 };

@@ -5,12 +5,12 @@
 //! section headers stay where the user put them, and filtering hides sections left
 //! empty.
 
-use crate::model::InstrumentId;
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::{
     EntryId, Watchlist, WatchlistEntry, WatchlistFlag, WatchlistInstrument, WatchlistSection,
     WatchlistSort, WatchlistSortKey,
 };
+use degenview_market_core::InstrumentId;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -371,8 +371,8 @@ pub fn resolve_section_move(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::watchlist::quote::Freshness;
+    use degenview_market_core::DataSource;
 
     fn item(symbol: &str) -> WatchlistInstrument {
         WatchlistInstrument::new(

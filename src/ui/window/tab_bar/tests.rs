@@ -140,7 +140,7 @@ fn gallery_of_the_tab_menu() {
                     title: "BTCUSDT".to_owned(),
                     icon: Icon::Plus,
                     chart: Some(TabChart {
-                        source: crate::model::DataSource::Binance,
+                        source: degenview_market_core::DataSource::Binance,
                         symbol: "BTCUSDT".to_owned(),
                         title: "BTC/USDT".to_owned(),
                         layout: None,
@@ -217,7 +217,7 @@ fn the_tab_strip_and_its_menu_draw_in_the_pseudo_locale() {
             title: "BTCUSDT".to_owned(),
             icon: Icon::Plus,
             chart: Some(TabChart {
-                source: crate::model::DataSource::Binance,
+                source: degenview_market_core::DataSource::Binance,
                 symbol: "BTCUSDT".to_owned(),
                 title: "BTC/USDT".to_owned(),
                 layout: None,
@@ -436,7 +436,7 @@ fn paint_strip_linked(
             title: format!("Tab {index}"),
             icon: Icon::Plus,
             chart: (index % 2 == 0).then(|| TabChart {
-                source: crate::model::DataSource::CoinMarketCap,
+                source: degenview_market_core::DataSource::CoinMarketCap,
                 symbol: "A-VERY-LONG-SYMBOL-NAME/USDT".to_owned(),
                 title: "A-VERY-LONG-SYMBOL-NAME/USDT".to_owned(),
                 layout: Some("A layout with a rather long name".to_owned()),

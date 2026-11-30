@@ -398,8 +398,8 @@ impl PortfolioImportFlow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::service::fx::Conversion;
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
 

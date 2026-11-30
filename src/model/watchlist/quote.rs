@@ -2,8 +2,10 @@
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
 use crate::i18n::tr;
-use crate::model::market::session;
-use crate::model::{DataSource, PriceFormat};
+use crate::model::PriceFormat;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
+use degenview_market_core::market::session;
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -66,24 +68,6 @@ impl Freshness {
     pub fn is_current(self) -> bool {
         matches!(self, Self::Live | Self::MarketClosed)
     }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum VolumeKind {
-    QuoteCurrency,
-    Shares,
-    Base,
-}
-
-/// A provider's answer for one market, before it becomes a row value. Mirrors the
-/// Swift `SourceQuote`: only what the quote endpoints really return.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct SourceQuote {
-    pub price: f64,
-    pub previous_day_price: Option<f64>,
-    pub volume_24h: Option<f64>,
-    pub volume_kind: Option<VolumeKind>,
-    pub timestamp_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -220,22 +204,12 @@ pub fn evaluate_freshness(source: DataSource, received_at_ms: i64, now_ms: i64) 
 
 // MARK: Formatting
 
-/// Direction as a glyph, so it never rests on red and green alone.
+/// Which way a quote moved. Its figures carry a sign too, so it never rests on colour alone.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Direction {
     Up,
     Down,
     Flat,
-}
-
-impl Direction {
-    pub fn glyph(self) -> &'static str {
-        match self {
-            Self::Up => "▲",
-            Self::Down => "▼",
-            Self::Flat => "",
-        }
-    }
 }
 
 pub fn direction(quote: Option<&WatchlistQuote>) -> Direction {
@@ -316,17 +290,28 @@ pub fn volume_text(quote: Option<&WatchlistQuote>) -> String {
     }
 }
 
+const UNITS: [(f64, &str); 4] = [
+    (1_000_000_000_000.0, "T"),
+    (1_000_000_000.0, "B"),
+    (1_000_000.0, "M"),
+    (1_000.0, "K"),
+];
+
 /// 1,234 → "1.23K", 5,600,000 → "5.6M".
 pub fn compact_number(value: f64) -> String {
-    const UNITS: [(f64, &str); 4] = [
-        (1_000_000_000_000.0, "T"),
-        (1_000_000_000.0, "B"),
-        (1_000_000.0, "M"),
-        (1_000.0, "K"),
-    ];
     for (divisor, suffix) in UNITS {
         if value.abs() >= divisor {
             return format!("{}{suffix}", trimmed(value / divisor));
+        }
+    }
+    trimmed(value)
+}
+
+/// A count as a detail panel writes it: always two decimals, the unit apart: "22.68 M".
+pub fn spaced_number(value: f64) -> String {
+    for (divisor, suffix) in UNITS {
+        if value.abs() >= divisor {
+            return format!("{:.2} {suffix}", value / divisor);
         }
     }
     trimmed(value)
@@ -500,5 +485,8 @@ mod tests {
         assert_eq!(compact_number(2_000_000_000_000.0), "2T");
         assert_eq!(compact_number(999.0), "999");
         assert_eq!(compact_number(0.5), "0.5");
+        assert_eq!(spaced_number(22_680_000.0), "22.68 M");
+        assert_eq!(spaced_number(250_200_000_000.0), "250.20 B");
+        assert_eq!(spaced_number(12.5), "12.5");
     }
 }

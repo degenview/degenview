@@ -3,7 +3,8 @@
 //! counting undo steps) played by a small rig.
 
 use super::*;
-use crate::model::{CursorMode, DrawingStyle, Kline, Visibility, VisibilityRow};
+use crate::model::{CursorMode, DrawingStyle, Visibility, VisibilityRow};
+use degenview_market_core::Kline;
 use eframe::egui::{Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
 use menu::Action;
 
@@ -43,7 +44,7 @@ fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
         pixels_per_point: 2.0,
         format: PriceFormat::AUTO,
         scale,
-        times: TimeIndex::new(data),
+        times: TimeIndex::new(data, None),
         start: 0,
         slot_width: 100.0,
         lead: 0.0,

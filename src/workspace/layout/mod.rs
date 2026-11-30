@@ -413,6 +413,9 @@ impl ChartWorkspace {
         self.set_sync(view.sync);
         self.drop_rulers();
         self.history.clear();
+        // Chart ids start over, so a setup would land on another chart.
+        self.script_setups.clear();
+        self.selected_indicator = None;
         self.layout.active_view_id = Some(view.id);
         self.layout.active_view_name = Some(view.name.clone());
         self.set_baseline();
@@ -494,10 +497,11 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, Drawing, DrawingCommand, InstrumentId};
+    use crate::model::{Drawing, DrawingCommand};
     use crate::workspace::test_support::{
         chart_with_drawings, drawing_ids, empty_workspace, rectangle, unreadable,
     };
+    use degenview_market_core::{DataSource, InstrumentId};
 
     /// What another Mac's edit looks like once iCloud Sync has stored it: the saved layout's
     /// drawings for one chart replaced.

@@ -1,8 +1,8 @@
 //! Prediction events: search hits grouped under their event, and the choices ticked to chart
 //! together as the lines of one chart.
 
-use crate::model::PmSeries;
-use crate::service::{EventInfo, SearchResult};
+use degenview_market::venue::search::{EventInfo, SearchResult};
+use degenview_market_core::PmSeries;
 use std::collections::HashSet;
 
 /// The choices of one event, likeliest first.
@@ -199,7 +199,7 @@ pub fn toggle_group(picked: Option<&SearchResult>, group: &EventGroup) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn result(symbol: &str, source: DataSource) -> SearchResult {
         SearchResult::new(source, symbol, symbol)

@@ -1,10 +1,17 @@
 use super::ladder::{lines, rows_in, stack_figure};
 use super::*;
-use crate::model::DataSource;
-use crate::model::depth::{DepthMarket, Price, Row, View, market_of};
 use crate::ui::market_flow::tests::{feed, first_view, live_depth, waiting_depth};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
+use degenview_market_core::depth::{DepthMarket, Price, Row, View, market_of};
 use eframe::egui;
+
+#[test]
+fn a_price_is_written_with_its_places_and_grouped() {
+    let price = |text: &str| Price::parse(text).unwrap();
+    assert_eq!(price_text(price("58884.1"), 2), "58,884.10");
+    assert_eq!(price_text(price("0.00001234"), 8), "0.00001234");
+}
 
 #[test]
 fn sizes_are_short_and_keep_their_magnitude() {
@@ -181,7 +188,9 @@ fn the_mode_says_what_is_missing_instead_of_an_empty_ladder() {
     for body in [
         BookBody { feed: None },
         BookBody {
-            feed: Some(feed(&waiting_depth(crate::model::depth::Link::Connecting))),
+            feed: Some(feed(&waiting_depth(
+                degenview_market_core::depth::Link::Connecting,
+            ))),
         },
     ] {
         egui::__run_test_ui(|ui| show(ui, &mut state, &body));
@@ -199,7 +208,7 @@ fn the_footnote_says_where_the_book_is_from_and_since_when_it_traded() {
     let note = footnote_text(feed(&depth));
     assert!(note.starts_with("BTCUSDT, Binance spot."), "{note}");
     assert!(note.contains("Traded since "), "{note}");
-    let quiet = waiting_depth(crate::model::depth::Link::Live);
+    let quiet = waiting_depth(degenview_market_core::depth::Link::Live);
     assert!(footnote_text(feed(&quiet)).contains("No trades yet."));
 }
 
@@ -283,4 +292,11 @@ fn a_ladder_asks_for_a_row_for_each_line_and_never_for_none() {
     assert_eq!(rows_in(20), 20);
     assert_eq!(rows_in(1), 1);
     assert_eq!(rows_in(0), 1);
+}
+
+#[test]
+fn a_price_is_written_with_the_places_asked_for() {
+    let price = |text: &str| Price::parse(text).expect("a price");
+    assert_eq!(price_text(price("58884.1"), 2), "58,884.10");
+    assert_eq!(price_text(price("0.00001234"), 8), "0.00001234");
 }

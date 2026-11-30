@@ -1,15 +1,15 @@
 //! Running bars: a history replay, one bar or tick at a time, a script that fails on one, and
 //! the output the run leaves.
 
-use super::{Halted, Hooks, RunError, Session};
-use crate::model::Kline;
+use super::{Hooks, RunError, Session};
 use crate::pine::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
 use crate::pine::runtime::fast_hash::FastMap;
-use crate::pine::runtime::state::{AlertEvent, RuntimeState};
+use crate::pine::runtime::state::AlertEvent;
 #[cfg(test)]
 use crate::pine::runtime::support::RuntimeResult;
 use crate::pine::runtime::types::{BarFlags, RuntimeContext};
 use crate::pine::{Diagnostic, DiagnosticCategory};
+use degenview_market_core::Kline;
 
 impl Session {
     /// Runs `bars` as history and returns the output. Tests read a whole run through this; the
@@ -23,16 +23,18 @@ impl Session {
         })
     }
 
-    /// Loads `bars` as the chart's history. `live_open` is the open of the live bar that follows the
-    /// history, when there is one: its real time, never `last open + the chart's length` (a calendar
-    /// bar is not a fixed number of seconds long). `seed` is the chart's bar length, as the app
+    /// Loads `bars` as the chart's history. `live` is the live bar that follows the history, when
+    /// there is one, as it stands now: it is not run here, but a request that looks ahead reads the
+    /// period it is in with it, and its open is its real time, never `last open + the chart's length`
+    /// (a calendar bar is not a fixed number of seconds long). `seed` is the chart's bar length, as the app
     /// measures it on its newest bar.
     pub fn load_history(
         &mut self,
         bars: &[Kline],
-        live_open: Option<i64>,
+        live: Option<&Kline>,
         seed: Option<f64>,
     ) -> Result<Vec<BarFlags>, RunError> {
+        let live_open = live.map(|bar| bar.open_time);
         let precedes_live_bar = live_open.is_some();
         self.reset(None);
         self.start_deadline();
@@ -56,6 +58,16 @@ impl Session {
         self.last_bar_index = bars.len() as i64 - 1 + (precedes_live_bar as i64);
         self.last_bar_time = live_open.or_else(|| bars.last().map(|bar| bar.open_time));
         self.first_bar_time = bars.first().map(|bar| bar.open_time).or(live_open);
+        if self.keeps_series_bars {
+            self.bar_opens = bars.iter().map(|bar| bar.open_time).collect();
+            // The live bar that follows the history is the chart's newest, though it has not run.
+            if precedes_live_bar && let Some(live) = self.last_bar_time {
+                self.bar_opens.push(live);
+            }
+        }
+        self.known_bars = self
+            .keeps_known_bars
+            .then(|| std::sync::Arc::new(bars.iter().chain(live).cloned().collect()));
         let seconds = self.bar_seconds;
         self.history_end = bars.last().map(|bar| {
             let grid = self.symbol.grid;
@@ -73,6 +85,9 @@ impl Session {
         let mut failed_bar = 0;
         let result = self.replay_history(bars, bars.len(), precedes_live_bar, &mut failed_bar);
         self.bulk_replay = false;
+        if result.is_ok() {
+            self.reclaim.collect_all(&mut self.working);
+        }
         if matches!(result, Err(RunError::Script(_))) && self.halted.is_some() {
             self.settle_failed_replay(bars, failed_bar, precedes_live_bar);
         }
@@ -112,26 +127,40 @@ impl Session {
     /// every bar would slow every run). Run the bars before it again to get that state back. Nothing
     /// watches this second run: no breakpoint stops in it and the logs, which already hold what the
     /// failing bar wrote, are left alone.
-    fn settle_failed_replay(&mut self, bars: &[Kline], failed_bar: usize, precedes_live_bar: bool) {
-        let Some(halted) = self.halted.take() else {
+    ///
+    /// Those bars already ran within the evaluation's deadline, so running them again is not held to
+    /// it (each bar still has a deadline of its own): cut short, it would leave another half-run
+    /// bar. Should one of them fail all the same (the script may read the clock, or the provider
+    /// answer differently), the history ends before that one instead.
+    pub(super) fn settle_failed_replay(
+        &mut self,
+        bars: &[Kline],
+        failed_bar: usize,
+        precedes_live_bar: bool,
+    ) {
+        // The error to report is the first run's, whatever the later ones do.
+        let Some(error) = self.halted.take() else {
             return;
         };
         let hooks = self.hooks.take();
         let logs = std::mem::take(&mut self.logs);
-        self.restart_state();
-        self.start_deadline();
+        self.deadline_at = None;
         self.bulk_replay = true;
-        let mut ignored = 0;
-        // Should this run fail or be cancelled, the state is what it reached; the error to report
-        // is the first run's either way.
-        let _ = self.replay_history(bars, failed_bar, precedes_live_bar, &mut ignored);
+        let mut upto = failed_bar;
+        loop {
+            self.restart_state();
+            let mut reached = 0;
+            // A cancelled run leaves no state, and nothing is waiting for what it made.
+            let _ = self.replay_history(bars, upto, precedes_live_bar, &mut reached);
+            if self.halted.is_none() {
+                break;
+            }
+            upto = reached;
+        }
         self.bulk_replay = false;
         self.hooks = hooks;
         self.logs = logs;
-        self.halted = Some(Halted {
-            error: halted.error,
-            completed_bars: failed_bar,
-        });
+        self.halted = Some(error);
     }
 
     pub fn inferred_mintick(bars: &[Kline]) -> f64 {
@@ -175,8 +204,8 @@ impl Session {
         is_last_history: Option<bool>,
     ) -> Result<BarFlags, RunError> {
         // A script that failed stays stopped: later bars do not run it (TradingView halts it too).
-        if let Some(halted) = &self.halted {
-            return Err(RunError::Script(halted.error.clone()));
+        if let Some(error) = &self.halted {
+            return Err(RunError::Script(error.clone()));
         }
         let owns_deadline = self.deadline_at.is_none();
         if owns_deadline {
@@ -246,22 +275,22 @@ impl Session {
         }
         let confirmed = event.phase.is_confirmed();
         let realtime = event.phase.is_realtime();
-        // A historical bar continues from the state the previous one left; anything else starts from
-        // the committed state, so an unconfirmed tick can be thrown away.
+        // Every bar starts from the confirmed ones: what an unconfirmed tick did is taken back.
         let replaying = matches!(event.phase, BarPhase::Historical);
-        // A bar run on its own (not inside `load_history`) that continues from the replayed state would
-        // leave that state half run if it failed; keep it to go back to. A replay settles itself.
-        let before_bar = (replaying && self.working_is_committed && !self.bulk_replay)
-            .then(|| self.working.clone());
-        if replaying && self.working_is_committed {
-            self.working.bar_index += 1;
-        } else {
-            self.sync_committed();
-            self.working = self.committed.clone();
-            self.working.bar_index = self.committed.bar_index + 1;
+        self.discard_uncommitted();
+        // Marked so it can be taken back in turn: a tick, which the next one replaces, and a bar
+        // run on its own, whose failure must leave the bars before it. `load_history` settles a
+        // failed replay by running it again instead.
+        if !(replaying && self.bulk_replay) {
+            self.working.checkpoint();
+            self.uncommitted = true;
         }
+        self.working.bar_index += 1;
         for name in &self.shadowing_builtins {
             self.working.variables.remove(name);
+        }
+        if self.keeps_series_bars && self.bar_opens.last().is_none_or(|last| open_time > *last) {
+            self.bar_opens.push(open_time);
         }
         if self.working.bar_index >= self.last_bar_index {
             self.last_bar_index = self.working.bar_index;
@@ -306,12 +335,11 @@ impl Session {
                 // A run somebody stopped is not a failure of the script. Its state is a partial bar,
                 // so a replay starts over; anything else just drops it with the next tick.
                 if replaying {
-                    self.committed = self.fresh_state();
-                    self.working = self.committed.clone();
-                    self.working_is_committed = false;
+                    self.working = self.fresh_state();
+                    self.uncommitted = false;
                 }
             } else {
-                self.halt(&error, before_bar);
+                self.halt(&error);
             }
             return Err(RunError::Script(error));
         }
@@ -330,13 +358,13 @@ impl Session {
                     });
             }
             let builtins = self.read_history_builtins(&mut context);
-            self.commit_histories(candle, true, builtins);
-            if replaying {
-                self.working_is_committed = true;
-            } else {
-                self.committed = self.working.clone();
-                self.working_is_committed = false;
+            self.commit_histories(candle, builtins);
+            if self.uncommitted {
+                self.working.release();
+                self.uncommitted = false;
             }
+            // After the release: a checkpointed state is never swept.
+            self.reclaim.collect(&mut self.working);
             self.intrabar.clear();
             self.intrabar_objects.clear();
             self.last_committed_open_time = Some(open_time);
@@ -345,28 +373,18 @@ impl Session {
         Ok(flags)
     }
 
-    /// Stops the script on `error`. The output keeps the bars before the failing one, in every
-    /// category: `before_bar` is the state a bar run on its own continued from, `committed` is the
-    /// state before any other, and a bar of a history replay (which has neither) is settled by
-    /// `settle_failed_replay` once the replay is over.
-    fn halt(&mut self, error: &Diagnostic, before_bar: Option<RuntimeState>) {
-        let completed_bars = self.working.bar_index.max(0) as usize;
-        if let Some(state) = before_bar {
-            self.working = state;
-        } else if !self.working_is_committed {
-            self.working = self.committed.clone();
-        }
-        self.halted = Some(Halted {
-            error: error.clone(),
-            completed_bars,
-        });
+    /// Stops the script on `error` and goes back to the state before the failing bar, so the output
+    /// keeps the bars before it in every category. A bar of a history replay is not marked and
+    /// stays half run until `settle_failed_replay` runs the history again.
+    fn halt(&mut self, error: &Diagnostic) {
+        self.discard_uncommitted();
+        self.halted = Some(error.clone());
     }
 
-    /// Makes `committed` current when the last historical bars left their state only in `working`.
-    fn sync_committed(&mut self) {
-        if self.working_is_committed {
-            self.committed = self.working.clone();
-            self.working_is_committed = false;
+    /// Takes back the bar that was not confirmed, if there is one.
+    fn discard_uncommitted(&mut self) {
+        if std::mem::take(&mut self.uncommitted) {
+            self.working.rewind();
         }
     }
 
@@ -409,23 +427,13 @@ impl Session {
             .filter(|lf| w.lines.contains_key(&lf.line1) && w.lines.contains_key(&lf.line2))
             .cloned()
             .collect();
-        // A halted script shows the bars before the one it failed on.
-        let bar_count = match &self.halted {
-            Some(halted) => halted.completed_bars.min((w.bar_index + 1) as usize),
-            None => (w.bar_index + 1) as usize,
-        };
+        let bar_count = (w.bar_index + 1) as usize;
         VisualOutput {
             overlay: self.program.declaration.overlay,
             bar_count,
             plots: sorted_by_id(&w.plots)
                 .into_iter()
-                .map(|mut plot| {
-                    if self.halted.is_some() {
-                        plot.values.truncate(bar_count);
-                        plot.colors.truncate(bar_count);
-                    }
-                    plot.shifted()
-                })
+                .map(crate::pine::outputs::PlotOutput::shifted)
                 .collect(),
             hlines: sorted_by_id(&w.hlines),
             markers: sorted_by_id(&w.markers)
@@ -472,6 +480,7 @@ impl Session {
             // script's visuals to the back or the front from the chart's Scripts settings.
             behind_chart: self.program.declaration.overlay
                 && self.program.declaration.behind_chart.unwrap_or(false),
+            scale_none: self.program.declaration.scale_none,
         }
     }
 }

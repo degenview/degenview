@@ -584,7 +584,8 @@ const ALERT_LIMIT: usize = 100;
 pub fn alert_time(ms: i64) -> String {
     let local = ms + crate::service::system::timezone::local_utc_offset_secs(ms) * 1000;
     let secs = local.div_euclid(1000);
-    let (year, month, day) = crate::format::civil_from_days(secs.div_euclid(86_400));
+    let (year, month, day) =
+        degenview_market_core::calendar::civil_from_days(secs.div_euclid(86_400));
     let rem = secs.rem_euclid(86_400);
     crate::i18n::datetime::month_day_clock((year, month, day), (rem / 3600, rem % 3600 / 60))
 }

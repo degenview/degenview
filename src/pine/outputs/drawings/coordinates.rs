@@ -4,11 +4,11 @@
 use std::collections::HashMap;
 
 use super::{Arg, CHART_POINT_TYPE, bind_slots, parameters, runtime_error};
-use crate::model::Kline;
 use crate::pine::outputs::{MISSING_INDEX, index_is_known, price_is_known};
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
+use degenview_market_core::Kline;
 
 /// `value` as a bar index when the drawing is anchored to time, else unchanged.
 pub(super) fn x_index(
@@ -59,7 +59,7 @@ pub(super) fn bar_index_for_time(
         }
         return current + (((millis - current_time) as f64 / step as f64).round() as i64);
     }
-    let times = state.histories.get("time").cloned().unwrap_or_default();
+    let times = state.histories.get("time").map_or(&[][..], |times| times);
     let mut low = 0usize;
     let mut high = times.len();
     while low < high {

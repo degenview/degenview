@@ -2,11 +2,11 @@
 //! `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib tradingview_gallery -- --ignored`.
 
 use super::*;
-use crate::model::DataSource;
 use crate::model::tradingview::plan::{self, Market, Match, Taken, Unmatched};
 use crate::model::tradingview::{fixtures, parse};
 use crate::ui::render_tests::Screen;
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 
 fn market(source: DataSource, symbol: &str) -> Market {
     Market {

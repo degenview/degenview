@@ -5762,10 +5762,6 @@ msgstr "Редактировать тему"
 msgid "Edit {name} settings"
 msgstr "Изменить настройки {name}"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Edit {title}"
-msgstr "Изменить {title}"
-
 #: src/pine_studio/ai/tools.rs
 msgid "Edited line {line} · {summary}"
 msgstr "Изменена строка {line} · {summary}"
@@ -7799,10 +7795,6 @@ msgstr "В Pine Studio"
 msgid ""
 "In Account Management, open Personal Access Tokens and generate a token."
 msgstr "В разделе Account Management откройте Personal Access Tokens и создайте токен."
-
-#: src/ui/watchlist/sidebar/detail.rs
-msgid "In lists"
-msgstr "В списках"
 
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
@@ -17386,10 +17378,6 @@ msgstr "Превышено время ожидания"
 msgid "Timeframe"
 msgstr "Таймфрейм"
 
-#: src/pine_studio/bar.rs
-msgid "Timeframe: {description}. Choose another"
-msgstr "Таймфрейм: {description}. Выбрать другой"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "Таймфрейм: {timeframe}. Выбрать другой"
@@ -17950,10 +17938,6 @@ msgstr "Обновить до DegenView {version}"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Update “{name}”?"
 msgstr "Обновить «{name}»?"
-
-#: src/ui/watchlist/sidebar/detail.rs
-msgid "Updated"
-msgstr "Обновлено"
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Updated {time}"
@@ -21507,10 +21491,6 @@ msgstr[0] "Раздел {title}, {count} символ"
 msgstr[1] "Раздел {title}, {count} символа"
 msgstr[2] "Раздел {title}, {count} символов"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{title} settings"
-msgstr "Настройки {title}"
-
 #: src/ui/chart/card/body.rs
 msgid "{title} {source} chart"
 msgstr "{title}, график {source}"
@@ -22722,6 +22702,82 @@ msgstr "Будет сохранён как «{name}»."
 msgid "The script’s file would land outside the library."
 msgstr "Файл скрипта оказался бы вне библиотеки."
 
+#: src/ui/pine/setup/dialog.rs
+msgid "Confirm Inputs"
+msgstr "Подтверждение входных параметров"
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/indicator_strip.rs
+msgid "Reset points…"
+msgstr "Задать точки заново…"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” time for “{script}”"
+msgstr "Укажите время «{name}» для «{script}»"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” price for “{script}”"
+msgstr "Укажите цену «{name}» для «{script}»"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” time and price for “{script}”"
+msgstr "Укажите время и цену «{name}» для «{script}»"
+
+#: src/ui/chart/card/points/pick.rs
+msgid "Click the price chart above"
+msgstr "Щёлкните по графику цены выше"
+
+msgid "Incomplete"
+msgstr "Неполные данные"
+
+msgid "Add your {venue} key in Settings to price {assets}."
+msgstr "Добавьте ключ {venue} в Настройках, чтобы получить цены для {assets}."
+
+msgid "History Unavailable"
+msgstr "История недоступна"
+
+msgid "Prices for {assets} could not be loaded, so this history leaves it out. DegenView tries again later."
+msgid_plural "Prices for {assets} could not be loaded, so this history leaves them out. DegenView tries again later."
+msgstr[0] "Не удалось загрузить цены для {assets}, поэтому эта история неполная. DegenView повторит попытку позже."
+msgstr[1] "Не удалось загрузить цены для {assets}, поэтому эта история неполная. DegenView повторит попытку позже."
+msgstr[2] "Не удалось загрузить цены для {assets}, поэтому эта история неполная. DegenView повторит попытку позже."
+
+msgid "{market} on {venue}"
+msgstr "{market} на {venue}"
+
+msgid "{venue} could not give prices for {assets}. DegenView tries again later."
+msgstr "Не удалось получить цены для {assets} от {venue}. DegenView повторит попытку позже."
+
+msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
+msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
+msgstr[0] "На {venue} нет дневных цен для {assets}. Перепривязать актив можно в разделе «Активы»."
+msgstr[1] "На {venue} нет дневных цен для {assets}. Перепривязать актив можно в разделе «Активы»."
+msgstr[2] "На {venue} нет дневных цен для {assets}. Перепривязать актив можно в разделе «Активы»."
+
+msgid "{venue} refused the request for {assets}. Check your key and plan in Settings."
+msgstr "Запрос к {venue} для {assets} отклонён. Проверьте ключ и тариф в Настройках."
+
+msgid "{venue} refused the request for {assets}: it is not available in every country, and it refuses a client that asks too often. DegenView tries again later."
+msgstr "Запрос к {venue} для {assets} отклонён: сервис доступен не во всех странах и отказывает клиентам, которые обращаются слишком часто. DegenView повторит попытку позже."
+
+msgid "Prices for {assets} could only be loaded from {date} on, so this history leaves it out before then. DegenView tries again later."
+msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves them out before then. DegenView tries again later."
+msgstr[0] "Цены для {assets} удалось загрузить только с {date}, поэтому до этой даты эта история неполная. DegenView повторит попытку позже."
+msgstr[1] "Цены для {assets} удалось загрузить только с {date}, поэтому до этой даты эта история неполная. DegenView повторит попытку позже."
+msgstr[2] "Цены для {assets} удалось загрузить только с {date}, поэтому до этой даты эта история неполная. DegenView повторит попытку позже."
+
+msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
+msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
+msgstr[0] "На {venue} нет дневных цен для {assets}, поэтому эта история не может оценить {assets}."
+msgstr[1] "На {venue} нет дневных цен для {assets}, поэтому эта история не может оценить {assets}."
+msgstr[2] "На {venue} нет дневных цен для {assets}, поэтому эта история не может оценить {assets}."
+
+msgid "{venue} has no prices for {assets} before {date}, so this history leaves it out before then."
+msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves them out before then."
+msgstr[0] "На {venue} нет цен для {assets} до {date}, поэтому до этой даты эта история неполная."
+msgstr[1] "На {venue} нет цен для {assets} до {date}, поэтому до этой даты эта история неполная."
+msgstr[2] "На {venue} нет цен для {assets} до {date}, поэтому до этой даты эта история неполная."
+
 msgid "Time zone"
 msgstr "Часовой пояс"
 
@@ -22779,3 +22835,811 @@ msgstr "(UTC+9) Токио"
 msgid "(UTC+10) Sydney"
 msgstr "(UTC+10) Сидней"
 
+#: src/ui/chart/settings/events.rs
+msgid "A D on each day the shares first trade without a dividend."
+msgstr "Буква D в каждый день, когда акции впервые торгуются без дивиденда."
+
+#: src/ui/chart/settings/events.rs
+msgid "An S on each day the shares first trade split."
+msgstr "Буква S в каждый день, когда акции впервые торгуются после сплита."
+
+#: src/ui/fundamentals/message.rs
+msgid "Could not use the local cache: {detail}"
+msgstr "Не удалось использовать локальный кэш: {detail}"
+
+#: src/ui/chart/settings/events.rs
+msgid "Dividends"
+msgstr "Дивиденды"
+
+#: src/ui/chart/settings/events.rs
+#: src/ui/chart/settings/mod.rs
+msgid "Events"
+msgstr "События"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
+msgstr "Отмечать корпоративные события внизу графика. Цены не меняются."
+
+#: src/ui/chart/settings/events.rs
+msgid "Splits"
+msgstr "Сплиты"
+
+#: src/ui/fundamentals/message.rs
+msgid "Your {provider} plan does not include this data."
+msgstr "Ваш тариф {provider} не включает эти данные."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} answered with an error ({status}). Trying again shortly."
+msgstr "{provider} вернул ошибку ({status}). Скоро будет повторная попытка."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} could not be reached. Trying again shortly."
+msgstr "Не удалось связаться с {provider}. Скоро будет повторная попытка."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved keys."
+msgstr "{provider} не принял сохранённые ключи."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} is limiting requests. Trying again shortly."
+msgstr "{provider} ограничивает запросы. Скоро будет повторная попытка."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} sent an answer DegenView cannot read."
+msgstr "{provider} прислал ответ, который DegenView не может прочитать."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Announcement date"
+msgstr "Дата объявления"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Cash dividend"
+msgstr "Денежный дивиденд"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Declaration date"
+msgstr "Дата объявления дивиденда"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Dividend"
+msgstr "Дивиденд"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Effective date"
+msgstr "Дата вступления в силу"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Ex-dividend date"
+msgstr "Экс-дивидендная дата"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Forward split"
+msgstr "Прямой сплит"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Not provided"
+msgstr "Не указано"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "One earlier event. Zoom in to see it on its own."
+msgid_plural "{count} earlier events. Zoom in to separate them."
+msgstr[0] "{count} более раннее событие. Увеличьте масштаб, чтобы разделить их."
+msgstr[1] "{count} более ранних события. Увеличьте масштаб, чтобы разделить их."
+msgstr[2] "{count} более ранних событий. Увеличьте масштаб, чтобы разделить их."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Payment date"
+msgstr "Дата выплаты"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Record date"
+msgstr "Дата фиксации реестра"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Return of capital"
+msgstr "Возврат капитала"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Reverse split"
+msgstr "Обратный сплит"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Special cash dividend"
+msgstr "Специальный денежный дивиденд"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Split"
+msgstr "Сплит"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Stock dividend"
+msgstr "Дивиденд акциями"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Upcoming"
+msgstr "Предстоящее"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "{shares} shares per share"
+msgstr "{shares} акций на акцию"
+
+#: src/ui/fundamentals/message.rs
+msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+msgstr "Укажите свой email в разделе Настройки ▸ SEC EDGAR, чтобы загружать отчётности и документы."
+
+#: src/ui/fundamentals/message.rs
+msgid "Add your {provider} keys in Settings to load corporate events."
+msgstr "Добавьте ключи {provider} в настройках, чтобы загружать корпоративные события."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Address saved"
+msgstr "Адрес сохранён"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "After market close"
+msgstr "После закрытия рынка"
+
+#: src/ui/chart/settings/events.rs
+msgid "An E on each day a company's results became public."
+msgstr "Буква E в каждый день, когда результаты компании стали публичными."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Annual report"
+msgstr "Годовой отчёт"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Before market open"
+msgstr "До открытия рынка"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "During market hours"
+msgstr "Во время торгов"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/chart/settings/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Earnings"
+msgstr "Отчётности"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed."
+msgstr "Даты отчётностей и документы компаний берутся из открытой системы SEC EDGAR. Учётная запись и ключ не нужны."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Email"
+msgstr "Эл. почта"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Enter an email address, such as name@example.com."
+msgstr "Введите адрес эл. почты, например name@example.com."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Filing date"
+msgstr "Дата подачи"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Interim report"
+msgstr "Промежуточный отчёт"
+
+#: src/ui/settings/window.rs
+msgid "Load earnings dates and company filings from the SEC."
+msgstr "Загружать даты отчётностей и документы компаний из SEC."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Not yet reported"
+msgstr "Ещё не опубликован"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Open SEC filing ({form})"
+msgstr "Открыть документ SEC ({form})"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Period ending"
+msgstr "Конец периода"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Report date"
+msgstr "Дата отчёта"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Results filed"
+msgstr "Результаты поданы"
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC lists no company under this ticker."
+msgstr "SEC не указывает компанию под этим тикером."
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC lists this ticker under another company's name, so no filings are shown."
+msgstr "В SEC этот тикер записан за компанией с другим названием, поэтому документы не показываются."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "The SEC requires automated requests to say who to write to. DegenView sends this to sec.gov with each request, and nowhere else."
+msgstr "SEC требует, чтобы автоматические запросы указывали контакт. DegenView отправляет его на sec.gov с каждым запросом и больше никуда."
+
+#: src/ui/fundamentals/message.rs
+msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
+msgstr "Компания из списка SEC больше не заявляет этот тикер, поэтому документы не показываются."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Your contact address"
+msgstr "Ваш контактный адрес"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Accession {number}"
+msgstr "Номер подачи {number}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Annual"
+msgstr "Годовые"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Approximate: share counts differ between periods"
+msgstr "Приблизительно: число акций различается по периодам"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Balance sheet"
+msgstr "Баланс"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Basic EPS"
+msgstr "Базовая прибыль на акцию"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Capital expenditures"
+msgstr "Капитальные затраты"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash & equivalents"
+msgstr "Денежные средства и эквиваленты"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash flow"
+msgstr "Денежные потоки"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from financing activities"
+msgstr "Денежный поток от финансовой деятельности"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from investing activities"
+msgstr "Денежный поток от инвестиционной деятельности"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from operating activities"
+msgstr "Денежный поток от операционной деятельности"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Claims & benefits"
+msgstr "Выплаты по страховым случаям"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cost of goods sold"
+msgstr "Себестоимость продаж"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current assets"
+msgstr "Оборотные активы"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current liabilities"
+msgstr "Краткосрочные обязательства"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Deposits"
+msgstr "Депозиты"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Depreciation & amortization"
+msgstr "Амортизация"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Derived from year-to-date figures"
+msgstr "Рассчитано из данных нарастающим итогом"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Diluted EPS"
+msgstr "Разводнённая прибыль на акцию"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Diluted shares"
+msgstr "Разводнённое число акций"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends paid"
+msgstr "Выплаченные дивиденды"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Document"
+msgstr "Документ"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EBITDA"
+msgstr "EBITDA"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Exhibits"
+msgstr "Приложения"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Figures in {currency}"
+msgstr "Суммы в {currency}"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Filings"
+msgstr "Документы"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Financials unavailable"
+msgstr "Финансовые данные недоступны"
+
+#: src/model/chart/context/mod.rs
+msgid "Financials…"
+msgstr "Финансовые данные…"
+
+#: src/ui/fundamentals/financials.rs
+msgid "First reported as {value}"
+msgstr "Первоначально заявлено: {value}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow"
+msgstr "Свободный денежный поток"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Gross profit"
+msgstr "Валовая прибыль"
+
+#: src/ui/fundamentals/labels.rs
+msgid "H{part} '{year}"
+msgstr "{part} пг. '{year}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Income statement"
+msgstr "Отчёт о прибылях и убытках"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Income taxes"
+msgstr "Налог на прибыль"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Inventory"
+msgstr "Запасы"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Loading filings…"
+msgstr "Загрузка документов…"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Long-term debt"
+msgstr "Долгосрочный долг"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "More financials"
+msgstr "Подробнее о финансах"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net change in cash"
+msgstr "Чистое изменение денежных средств"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net income"
+msgstr "Чистая прибыль"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net interest income"
+msgstr "Чистый процентный доход"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net investment income"
+msgstr "Чистый инвестиционный доход"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net loans"
+msgstr "Кредиты, нетто"
+
+#: src/ui/fundamentals/financials.rs
+msgid "No figures to show"
+msgstr "Нет данных для показа"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-current assets"
+msgstr "Внеоборотные активы"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-interest expense"
+msgstr "Непроцентные расходы"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-interest income"
+msgstr "Непроцентные доходы"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating expenses"
+msgstr "Операционные расходы"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating income"
+msgstr "Операционная прибыль"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Period {start} to {end}"
+msgstr "Период с {start} по {end}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Premiums earned"
+msgstr "Заработанные премии"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Pretax income"
+msgstr "Прибыль до налогов"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Provision for credit losses"
+msgstr "Резервы на потери по кредитам"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Quarterly"
+msgstr "Квартальные"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Q{part} '{year}"
+msgstr "{part} кв. '{year}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Receivables"
+msgstr "Дебиторская задолженность"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Research & development"
+msgstr "Исследования и разработки"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Retained earnings"
+msgstr "Нераспределённая прибыль"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Selling, general & admin"
+msgstr "Коммерческие и управленческие расходы"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Semiannual"
+msgstr "Полугодовые"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Share repurchases"
+msgstr "Выкуп акций"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Shareholders' equity"
+msgstr "Собственный капитал"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Shares outstanding"
+msgstr "Акции в обращении"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Short-term debt"
+msgstr "Краткосрочный долг"
+
+#: src/ui/fundamentals/labels.rs
+msgid "TTM"
+msgstr "За 12 месяцев"
+
+#: src/ui/fundamentals/financials.rs
+msgid "The company's filings hold none of this statement's figures."
+msgstr "В документах компании нет данных этого отчёта."
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total assets"
+msgstr "Всего активов"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total debt"
+msgstr "Общий долг"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total liabilities"
+msgstr "Всего обязательств"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total revenue"
+msgstr "Общая выручка"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Worked out from other figures"
+msgstr "Рассчитано из других показателей"
+
+#: src/ui/fundamentals/financials.rs
+msgid "{form} filed {date}"
+msgstr "{form} подан {date}"
+
+#: src/app/financials/mod.rs
+msgid "{symbol} financials"
+msgstr "Финансы {symbol}"
+
+#: src/ui/fundamentals/financials.rs
+msgid "{symbol} · {industry}"
+msgstr "{symbol} · {industry}"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Alpaca lists no dividend for this security."
+msgstr "Alpaca не указывает дивидендов по этой бумаге."
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Announced"
+msgstr "Объявлено"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Announcement"
+msgstr "Объявление"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Asset turnover"
+msgstr "Оборачиваемость активов"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Book value per share"
+msgstr "Балансовая стоимость на акцию"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Currency differs"
+msgstr "Другая валюта"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current ratio"
+msgstr "Коэффициент текущей ликвидности"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Debt to assets"
+msgstr "Долг к активам"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Debt to equity"
+msgstr "Долг к капиталу"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividend payout ratio"
+msgstr "Коэффициент выплат"
+
+#: src/ui/fundamentals/financials/dividends.rs
+#: src/ui/fundamentals/labels.rs
+msgid "Dividend yield"
+msgstr "Дивидендная доходность"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends per share"
+msgstr "Дивиденд на акцию"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EBITDA margin"
+msgstr "Маржа EBITDA"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EV to EBITDA"
+msgstr "EV/EBITDA"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Earnings yield"
+msgstr "Доходность по прибыли"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Enterprise value"
+msgstr "Стоимость предприятия"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Filing only"
+msgstr "Только подача"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow margin"
+msgstr "Маржа свободного денежного потока"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow yield"
+msgstr "Доходность свободного денежного потока"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Frequency"
+msgstr "Периодичность"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Gross margin"
+msgstr "Валовая маржа"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Growth, last full year"
+msgstr "Рост за последний полный год"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Last 12 months, per share"
+msgstr "За 12 месяцев, на акцию"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Latest results"
+msgstr "Последние результаты"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Market capitalization"
+msgstr "Рыночная капитализация"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Monthly"
+msgstr "Ежемесячно"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net margin"
+msgstr "Чистая маржа"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Next dividend"
+msgstr "Следующий дивиденд"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Next ex-dividend date"
+msgstr "Следующая экс-дивидендная дата"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "No dividends"
+msgstr "Дивидендов нет"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not meaningful"
+msgstr "Не имеет смысла"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not reported"
+msgstr "Не раскрыто"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not used for this industry"
+msgstr "Не применяется в этой отрасли"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Splits not loaded"
+msgstr "Сплиты не загружены"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends not loaded"
+msgstr "Дивиденды не загружены"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating margin"
+msgstr "Операционная маржа"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Per share"
+msgstr "На акцию"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to book"
+msgstr "Цена к балансовой стоимости"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to earnings"
+msgstr "Цена к прибыли"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to sales"
+msgstr "Цена к выручке"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Quick ratio"
+msgstr "Коэффициент быстрой ликвидности"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Receipt ratio unknown"
+msgstr "Коэффициент расписки неизвестен"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Regular dividends per share by year"
+msgstr "Регулярные дивиденды на акцию по годам"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Released as"
+msgstr "Опубликовано как"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Reported"
+msgstr "Дата отчёта"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Return on assets"
+msgstr "Рентабельность активов"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Return on equity"
+msgstr "Рентабельность капитала"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Returns and debt"
+msgstr "Рентабельность и долг"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Share count unknown"
+msgstr "Число акций неизвестно"
+
+#: src/ui/fundamentals/financials/mod.rs
+msgid "Statements"
+msgstr "Отчётность"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Valuation"
+msgstr "Оценка"
+
+#: src/ui/fundamentals/financials/filings.rs
+msgid "Filed"
+msgstr "Подано"
+
+#: src/ui/fundamentals/financials/filings.rs
+msgid "Form"
+msgstr "Форма"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Key stats"
+msgstr "Ключевые показатели"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last dividend amount"
+msgstr "Размер последнего дивиденда"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last earnings report"
+msgstr "Последний отчёт о прибыли"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last ex-dividend date"
+msgstr "Последняя экс-дивидендная дата"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last payment date"
+msgstr "Последняя дата выплаты"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Liabilities to assets"
+msgstr "Обязательства к активам"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "More info"
+msgstr "Подробнее"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Payout ratio (TTM)"
+msgstr "Коэффициент выплат (TTM)"
+
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Avg. volume (30D)"
+msgstr "Ср. объём (30 дн.)"
+
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Last update at {time}"
+msgstr "Обновлено: {time}"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Company filings come from the SEC, which asks for your email address first."
+msgstr "Отчёты компаний приходят из SEC, которая сначала требует ваш адрес эл. почты."
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Earnings and financials"
+msgstr "Отчётность и финансы"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "More {symbol} dividends"
+msgstr "Все дивиденды {symbol}"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "See all {symbol} earnings"
+msgstr "Все отчёты {symbol}"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Set up SEC EDGAR"
+msgstr "Настроить SEC EDGAR"
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC's figures do not include the {form} filed {date} yet."
+msgstr "В данных SEC пока нет отчёта {form}, поданного {date}."
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC's figures reach {reached}. The {form} filed {date} is not in them yet."
+msgstr "Данные SEC доходят до {reached}. Отчёта {form}, поданного {date}, в них пока нет."

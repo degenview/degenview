@@ -39,10 +39,10 @@ pub fn paint(
     let restyle = restyle(config.style);
     let input = |viewport| {
         let mut input = chart.input(SnapshotFrame {
-            viewport: Some(viewport),
             outputs: Some(chart.outputs()),
             include_indicators: config.include.indicators,
             restyle,
+            ..SnapshotFrame::exactly(viewport)
         });
         input.hide_all_drawings = !config.include.drawings;
         input

@@ -10,8 +10,9 @@ use crate::i18n::tr;
 use crate::model::chart::kind::ChartType;
 use crate::model::chart::table::{Extra, TableFeed, ValueKind, align_right};
 use crate::model::pine::instance::VisualOrder;
-use crate::model::{IndicatorConfig, IndicatorSeries, Kline};
+use crate::model::{IndicatorConfig, IndicatorSeries};
 use crate::pine::compiler::program::VisualOutput;
+use degenview_market_core::Kline;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -100,7 +101,7 @@ impl ChartCard {
                 };
                 extras.push(Extra {
                     title,
-                    kind: if output.overlay || line {
+                    kind: if output.on_price_scale() || line {
                         ValueKind::Price
                     } else {
                         ValueKind::Plain

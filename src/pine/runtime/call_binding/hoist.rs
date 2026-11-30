@@ -56,6 +56,7 @@ use super::total::is_total;
 use super::{Targets, collect_captured, route_for};
 use crate::pine::SourceRange;
 use crate::pine::compiler::program::CompiledProgram;
+use crate::pine::compiler::registry;
 use crate::pine::syntax::ast::{
     BinaryOperator, DeclarationMode, Expression, FunctionKind, Literal, Parameter, SYNTHETIC,
     Statement, TypeAnnotation, UnaryOperator,
@@ -145,6 +146,8 @@ struct Calls<'c> {
     pure: Vec<bool>,
     /// For each of them: what a call costs, as `Work` counts it.
     work: Vec<u64>,
+    /// The enums declared, whose members are dotted names that read no field.
+    enums: HashSet<String>,
 }
 
 impl<'c> Calls<'c> {
@@ -172,6 +175,13 @@ impl<'c> Calls<'c> {
             by_name,
             pure: vec![true; bodies.len()],
             work: Vec::new(),
+            enums: statements
+                .iter()
+                .filter_map(|statement| match statement {
+                    Statement::EnumDeclaration { name, .. } => Some(name.clone()),
+                    _ => None,
+                })
+                .collect(),
         };
         // What a call of each function costs, which no other function's purity changes.
         calls.work = Work::new(&calls, &bodies).of_each();
@@ -265,7 +275,8 @@ impl<'c> Calls<'c> {
     fn expression(&self, expression: &Expression, locals: &HashSet<String>) -> bool {
         let total = |operand: &Expression| self.expression(operand, locals);
         match expression {
-            Expression::Literal(..) | Expression::Identifier(..) => true,
+            Expression::Literal(..) => true,
+            Expression::Identifier(name, _) => !self.may_read_field(name),
             Expression::Unary { operand, .. } => total(operand),
             Expression::Binary { lhs, rhs, .. } => total(lhs) && total(rhs),
             Expression::Ternary {
@@ -290,6 +301,14 @@ impl<'c> Calls<'c> {
             Expression::Member { .. } | Expression::MethodCall { .. } => false,
             Expression::Statement(statement, _) => self.statement(statement, locals),
         }
+    }
+
+    /// Whether the name may be a field read (`zone.top`: the parser folds the dots of a variable's
+    /// field into one name), which fails when the object is `na`. A plain name, a builtin and an
+    /// enum member read none.
+    fn may_read_field(&self, name: &str) -> bool {
+        name.split_once('.')
+            .is_some_and(|(head, _)| !registry::is_value(name) && !self.enums.contains(head))
     }
 
     /// Whether running the call on a bar its branch skips is harmless.

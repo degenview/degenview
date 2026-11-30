@@ -1,6 +1,7 @@
 mod alert;
 mod background;
 mod commands;
+mod financials;
 mod mcp;
 mod pine;
 mod session;
@@ -32,8 +33,6 @@ use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
 use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::UpdateHost;
-use crate::lock::lock;
-use crate::model::Timeframe;
 use crate::model::alert::AlertState;
 use crate::model::alert::pine::ChartKey;
 use crate::model::watchlist::WatchlistInstrument;
@@ -47,6 +46,8 @@ use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::portfolio::tab::PortfolioTab;
 use crate::workspace::ChartWorkspace;
+use degenview_market_core::Timeframe;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -78,6 +79,7 @@ enum AppAction {
     AcceptImportOffer,
     /// Open Settings on the Alpaca page.
     OpenAlpacaSettings,
+    OpenSecSettings,
     /// Open Settings on the Oanda page.
     OpenOandaSettings,
     OpenBrokerSettings,
@@ -88,6 +90,11 @@ enum AppAction {
     /// Open Settings on the Pine Studio page, where the editor's themes are.
     OpenEditorThemeSettings,
     OpenAlerts,
+    /// Show a stock's financials.
+    OpenFinancials(
+        degenview_market_core::InstrumentId,
+        Option<crate::ui::fundamentals::financials::Place>,
+    ),
     /// The price-alert sheet in a chart window saved an alert.
     SavePriceAlert {
         alert: Box<crate::model::alert::PriceAlert>,
@@ -150,6 +157,10 @@ pub struct DegenViewApp {
     snapshots: SnapshotHost,
     /// The forced-liquidation feed every window's panel reads.
     liquidations: crate::host::liquidation::LiquidationHost,
+    /// The Financials window.
+    financials: financials::FinancialsWindow,
+    /// Corporate events for every window's stock charts; absent without a cache folder.
+    fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     /// The taker-flow feed every window's panel reads.
     taker_flow: crate::host::taker_flow::TakerFlowHost,
     /// The order-book feeds, one per market a panel is looking at.
@@ -391,6 +402,11 @@ impl DegenViewApp {
             },
         ));
         let tabs = TabState::restore(slots, next_id, first_window, tab_title_host, tab_link_host);
+        let sec_contact = lock(&store)
+            .setting::<String>(crate::service::fundamentals::CONTACT_KEY)
+            .unwrap_or_default();
+        let fundamentals =
+            crate::host::fundamentals::FundamentalsHost::start(&creation.egui_ctx, &sec_contact);
         Self {
             tabs,
             store,
@@ -406,6 +422,8 @@ impl DegenViewApp {
             settings_host,
             snapshots,
             liquidations: crate::host::liquidation::LiquidationHost::default(),
+            fundamentals,
+            financials: Default::default(),
             taker_flow: crate::host::taker_flow::TakerFlowHost::default(),
             depth: crate::host::depth::DepthHost::default(),
             editor_themes,
@@ -441,6 +459,16 @@ impl eframe::App for DegenViewApp {
         self.sync_viewports(ctx);
         self.sync_settings_viewport(ctx);
         self.sync_alerts_viewport(ctx);
+        self.financials.sync_viewport(
+            ctx,
+            self.fundamentals
+                .clone()
+                .map(|fundamentals| financials::Sources {
+                    fundamentals,
+                    quotes: self.quote_book.clone(),
+                    coordinator: self.quote_coordinator.clone(),
+                }),
+        );
         self.tick_alerts();
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         self.tick_pine(ctx);
