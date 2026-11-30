@@ -159,6 +159,9 @@ pub struct Session {
     pub(crate) request_grid: Option<degenview_market_core::market::bucket::Grid>,
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
+    /// When each bar of the chart opens, past and (from `load_history`) future, kept with
+    /// `series_bars`: `calc_bars_count` counts buckets in it.
+    pub(crate) bar_opens: Vec<i64>,
     /// Every candle of the series now running, known before the run reached them: the chart's bars
     /// as `load_history` was given them, the live one that follows included as it stood then, or,
     /// while a request's expression runs, the candles of that request. A request with `lookahead_on`
@@ -258,8 +261,9 @@ impl Session {
         self.last_bar_index = -1;
         self.last_bar_time = None;
         self.first_bar_time = None;
-        self.history_end = None;
         self.known_bars = None;
+        self.bar_opens.clear();
+        self.history_end = None;
         self.mintick = self.supplied_mintick.unwrap_or(DEFAULT_MINTICK);
         self.deadline_at = None;
     }
