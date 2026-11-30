@@ -9,12 +9,12 @@
 
 use super::Projection;
 use super::shape::{
-    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Tag, vertex_handles,
-    with_heads,
+    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Styled, Tag,
+    vertex_handles, with_heads,
 };
 use crate::format::group_thousands;
 use crate::i18n::tr;
-use crate::model::chart::kind::Rgba;
+use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::{DrawingStyle, LineEnd};
 use crate::model::forecast;
 use crate::model::forecast::measure::MeasureKind;
@@ -280,14 +280,50 @@ fn position(
     let tick = proj.format.tick_size(entry.price);
     let ticks = |distance: f64| forecast::measure::ticks_between(0.0, distance, tick);
     let bars = proj.times.bars();
-    let outcome = forecast::position::outcome(
+    let evaluation = forecast::position::evaluate(
         side,
-        stop.price,
-        target.price,
+        [entry.price, stop.price, target.price],
         bars,
         bar_at(proj, entry.time_ms),
         bar_at(proj, target.time_ms),
     );
+    let outcome = evaluation.map(|evaluation| evaluation.outcome);
+    let end = match outcome {
+        Some(Outcome::Target { bar }) => Some((bar, target.price)),
+        Some(Outcome::Stop { bar }) => Some((bar, stop.price)),
+        Some(Outcome::Open { last }) => bars
+            .len()
+            .checked_sub(1)
+            .map(|bar| (bar.min(bar_at(proj, target.time_ms)), last)),
+        None => None,
+    };
+    if let (Some(evaluation), Some((bar, price))) = (evaluation, end) {
+        let start = proj.point(Anchor {
+            time_ms: bars[evaluation.entry_bar].open_time,
+            price: entry.price,
+        });
+        let end = proj.point(Anchor {
+            time_ms: bars[bar].open_time,
+            price,
+        });
+        let color = if side.sign() * (price - entry.price) >= 0.0 {
+            options.profit
+        } else {
+            options.stop
+        };
+        if end.x > start.x && end.y != start.y {
+            screen.boxes.push(ColorBox {
+                rect: Rect::from_two_pos(start, end),
+                color,
+            });
+            screen.styled.push(Styled {
+                path: vec![start, end],
+                color: style.stroke.color,
+                width: style.stroke.width,
+                dash: LineDash::Dashed,
+            });
+        }
+    }
     let when_selected = !options.always_stats;
     let away = |y: f32| if y < at_entry.y { -1.0 } else { 1.0 };
     let mut tag =

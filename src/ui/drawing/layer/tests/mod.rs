@@ -135,6 +135,84 @@ fn trend_line(id: u64, locked: bool) -> Drawing {
 }
 
 #[test]
+fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
+    for tool in [
+        Tool::LongPosition,
+        Tool::ShortPosition,
+        Tool::Rectangle,
+        Tool::TrendLine,
+    ] {
+        let data = candles();
+        let scale = scale(false);
+        let proj = projection(&data, &scale);
+        let anchors = [
+            anchor(120_000, 100.0),
+            anchor(300_000, 110.0),
+            anchor(300_000, 95.0),
+        ];
+        let count = if matches!(tool, Tool::LongPosition | Tool::ShortPosition) {
+            3
+        } else {
+            2
+        };
+        let original = Drawing::build(tool, 7, &anchors[..count], tool.default_style()).unwrap();
+        let moved = edit::edited(
+            &original,
+            Part::Body,
+            pos2(300.0, 220.0),
+            pos2(360.0, 240.0),
+            anchor(0, 0.0),
+            &proj,
+        );
+        let stored = vec![original.clone()];
+        let mut frame = DrawingFrame::new(&stored, Tool::Cursor, None, 8);
+        let mut layer = DrawingLayer::default();
+        layer.gesture = Some(Gesture::Edit(Edit {
+            originals: vec![original],
+            currents: vec![moved.clone()],
+            part: Part::Body,
+            press: pos2(300.0, 220.0),
+        }));
+        layer.finish_drag(None, Modifiers::NONE, &mut frame, &proj);
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            layer.paint(ui.painter(), &proj, &frame);
+        });
+        output.textures_delta.clear();
+        assert_eq!(
+            layer.cache[&7].drawing, moved,
+            "{tool:?} must not flash back to the original"
+        );
+        let commands = std::mem::take(&mut frame.commands);
+        drop(frame);
+        let mut committed = stored;
+        crate::model::drawings::apply_commands(&mut committed, commands);
+        assert_eq!(committed, vec![moved]);
+    }
+}
+
+#[test]
+fn dragging_a_body_uses_the_pointer_position_on_release() {
+    let mut rig = Rig::new();
+    rig.drawings = vec![trend_line(7, false)];
+    rig.selected = vec![7];
+    rig.settle();
+    let from = rig.body(7);
+    let original = rig.drawings[0].clone();
+    let to = from + vec2(80.0, 35.0);
+    rig.move_to(from);
+    rig.press(from);
+    rig.move_to(from + vec2(30.0, 10.0));
+    rig.frame(vec![
+        Event::PointerMoved(to),
+        rig.button(to, false, PointerButton::Primary),
+    ]);
+    let expected = edit::edited(&original, Part::Body, from, to, anchor(0, 0.0), &rig.proj());
+    assert_eq!(rig.drawings[0], expected);
+    assert_eq!(rig.undo_steps, 1);
+}
+
+#[test]
 fn dragging_the_body_moves_every_anchor_and_keeps_the_id() {
     let data = candles();
     let scale = scale(false);
