@@ -2440,3 +2440,55 @@ fn a_card_narrower_than_its_price_axis_takes_the_pointer_without_panicking() {
         }
     }
 }
+
+/// A card can be any size, with anything on it: every drawing tool, a highlighted log range, a
+/// chart of several lines. Nothing placed or kept inside the plot may count on there being room.
+#[test]
+fn every_drawing_and_label_survives_a_card_of_any_size() {
+    use crate::model::drawings::tool::Placement;
+    use crate::model::{Anchor, Drawing, Tool};
+
+    let bars = series(300);
+    let anchors: Vec<Anchor> = (0..7)
+        .map(|i| Anchor {
+            time_ms: bars[230 + i * 11].open_time,
+            price: bars[230 + i * 11].close,
+        })
+        .collect();
+    let drawings: Vec<Drawing> = Tool::GROUPED
+        .into_iter()
+        .enumerate()
+        .map(|(id, tool)| {
+            let count = match tool.spec().placement {
+                Placement::Points(count) => count as usize,
+                Placement::Single => 1,
+                _ => 3,
+            };
+            let mut style = tool.default_style();
+            style.extend_left = true;
+            style.extend_right = true;
+            Drawing::sample(tool, id as u64 + 1, &anchors[..count], style).expect("builds")
+        })
+        .collect();
+    for source in [DataSource::Binance, DataSource::Polymarket] {
+        for width in [1.0, 30.0, 55.0, 70.0, 90.0, 120.0, 160.0, 240.0] {
+            for height in [1.0, 20.0, 26.0, 30.0, 34.0, 40.0, 55.0, 75.0, 120.0, SIZE.y] {
+                let mut harness = Harness::new(ChartCanvas::default());
+                harness.source = source;
+                harness.size = Vec2::new(width, height);
+                harness.drawings = drawings.clone();
+                harness.card.set_series(vec![SeriesLine {
+                    label: "Yes".into(),
+                    color: Color32::GREEN,
+                    candles: bars.clone(),
+                }]);
+                harness
+                    .card
+                    .set_logs_range(Some((bars[280].open_time, bars[290].open_time)));
+                harness.draw();
+                harness.pointer = Some(Pos2::new(width * 0.3, height * 0.5));
+                harness.draw();
+            }
+        }
+    }
+}

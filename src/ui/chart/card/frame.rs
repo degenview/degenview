@@ -536,7 +536,10 @@ impl ChartCard {
         }
 
         let projection = view.projection(plot, bars, self.appearance.price_format(), painter.ctx());
-        layer.paint(&clipped, &projection, drawing);
+        // A plot with no room can be inside out, which the drawings' geometry is not made for.
+        if main_visible {
+            layer.paint(&clipped, &projection, drawing);
+        }
         overlays.after_drawings(layer, &projection, drawing, layout);
         for (pine_layer, _) in &pine_layers {
             pine_layer.draw_tables(&clipped);
@@ -574,7 +577,9 @@ impl ChartCard {
         self.draw_time_axis(painter, rect, shown, &ticks, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
-        layer.paint_tags(&main_painter, rect, plot, &projection, style);
+        if main_visible {
+            layer.paint_tags(&main_painter, rect, plot, &projection, style);
+        }
         for (index, (pane_rect, (id, pine))) in layout
             .pane_rects
             .iter()

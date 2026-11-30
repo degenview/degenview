@@ -118,9 +118,11 @@ impl ChartCard {
         ends.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut top = f32::MIN;
         for (y, line) in ends {
-            let y = y
-                .max(top + SERIES_LABEL_GAP)
-                .clamp(plot.top() + 6.0, plot.bottom() - 6.0);
+            let y = crate::ui::kit::fit::keep_within(
+                y.max(top + SERIES_LABEL_GAP),
+                plot.top() + 6.0,
+                plot.bottom() - 6.0,
+            );
             top = y;
             let label = painter.layout_no_wrap(
                 truncated(&line.label, SERIES_LABEL_CHARS),

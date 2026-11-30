@@ -384,7 +384,7 @@ pub(in crate::ui) fn paint(
 
 /// Keeps a dragged tag's centre where the whole tag stays on the plot.
 fn clamped_y(plot: Rect, y: f32) -> f32 {
-    y.clamp(plot.top() + HEIGHT / 2.0, plot.bottom() - HEIGHT / 2.0)
+    crate::ui::kit::fit::keep_within(y, plot.top() + HEIGHT / 2.0, plot.bottom() - HEIGHT / 2.0)
 }
 
 /// The line as it is when dropped at `y`: the level under the tag, on the tick, and the side that

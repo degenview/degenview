@@ -15,6 +15,7 @@ pub mod date_picker;
 pub mod dialog;
 pub mod error_notice;
 mod field;
+pub mod fit;
 pub mod focus;
 mod form;
 pub mod header_controls;

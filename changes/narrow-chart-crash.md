@@ -1,1 +1,1 @@
-fixed: The app no longer crashes when the pointer is over a chart too narrow to show anything beside its price axis
+fixed: The app no longer crashes when a chart is squeezed too small for what is on it, such as many charts in a narrow window
