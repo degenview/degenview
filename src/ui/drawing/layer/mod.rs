@@ -809,9 +809,9 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
-        let (escape, enter, delete, backspace) = ui.input(|input| {
+        let escape = crate::ui::kit::focus::escape_below_popups(ui.ctx());
+        let (enter, delete, backspace) = ui.input(|input| {
             (
-                input.key_pressed(egui::Key::Escape),
                 input.key_pressed(egui::Key::Enter),
                 input.key_pressed(egui::Key::Delete),
                 input.key_pressed(egui::Key::Backspace),

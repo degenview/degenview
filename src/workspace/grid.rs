@@ -991,7 +991,7 @@ impl ChartWorkspace {
         if let Some((chart_id, drawing_id)) = drawing_properties_request {
             self.open_drawing_properties(chart_id, drawing_id);
         }
-        let esc_pressed = ui.input(|input| input.key_pressed(egui::Key::Escape));
+        let esc_pressed = ui::kit::focus::escape_below_popups(ui.ctx());
         if esc_pressed
             && !drawing_escape
             && !self.replay.is_choosing_date()

@@ -888,6 +888,62 @@ mod tests {
     }
 
     #[test]
+    fn escape_for_a_popup_in_drawing_properties_leaves_the_chart_alone() {
+        use egui::{Event, Key, Modifiers, PointerButton};
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let chart = workspace.charts[0].id;
+        let drawing = crate::workspace::test_support::rectangle(7, 0);
+        workspace.apply_drawing_commands(chart, vec![crate::model::DrawingCommand::Add(drawing)]);
+        workspace.select_drawings(chart, vec![7]);
+        workspace.arm_tool(crate::model::Tool::TrendLine);
+        workspace.open_drawing_properties(chart, 7);
+        let mut time = 0.0;
+        let mut labels = Default::default();
+        for _ in 0..4 {
+            labels = workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let swatch = labels[crate::i18n::tr!("Fill color")];
+        let button = |pressed| Event::PointerButton {
+            pos: swatch,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [
+            vec![Event::PointerMoved(swatch)],
+            vec![button(true)],
+            vec![button(false)],
+            Vec::new(),
+            Vec::new(),
+        ] {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, events);
+        }
+        assert!(egui::Popup::is_any_open(&ctx), "the picker is open");
+        assert_eq!(workspace.tools.active_tool(), crate::model::Tool::TrendLine);
+        let selected = workspace.tools.selection().cloned();
+
+        let escape = Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, vec![escape]);
+        assert!(!egui::Popup::is_any_open(&ctx), "Esc shuts the picker");
+        assert!(workspace.tools.properties_open(), "the dialog stays");
+        assert_eq!(workspace.tools.active_tool(), crate::model::Tool::TrendLine);
+        assert_eq!(workspace.tools.selection().cloned(), selected);
+    }
+
+    #[test]
     fn watchlist_tab_is_titled_by_the_row_not_the_opaque_symbol() {
         let ctx = egui::Context::default();
         let store: SharedStore = Arc::new(Mutex::new(
