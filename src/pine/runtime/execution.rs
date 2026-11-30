@@ -284,23 +284,19 @@ impl ExecutionController {
             .last()
             .is_some_and(|bar| !self.has_settled(bar, now_ms));
         let history_len = bars.len().saturating_sub(usize::from(last_is_live));
-        // The live bar's own open, not an estimate from the history: a calendar bar has no fixed length.
-        let live_open = bars
-            .last()
-            .filter(|_| last_is_live)
-            .map(|bar| bar.open_time);
+        let live = bars.last().filter(|_| last_is_live);
         let history = &bars[..history_len];
         let seed = bars
             .last()
             .map(|bar| (bar.close_time - bar.open_time).max(0) as f64 / 1000.0);
-        let replayed = self.session.load_history(history, live_open, seed);
+        let replayed = self.session.load_history(history, live, seed);
         // A replay interrupted between bars leaves a partial state that only another replay can
         // continue from; one that finished, or stopped the script, takes ticks.
         let takes_ticks = replayed.is_ok() || self.session.is_halted();
         match replayed {
             Err(run_error) => error = script_error(run_error),
             Ok(_) => {
-                if let Some(live) = bars.last().filter(|_| last_is_live) {
+                if let Some(live) = live {
                     self.execute_event(
                         live.clone(),
                         BarPhase::RealtimeTick { is_new: true },
@@ -310,7 +306,7 @@ impl ExecutionController {
                 }
             }
         }
-        self.live_open_time = live_open.filter(|_| takes_ticks);
+        self.live_open_time = live.map(|bar| bar.open_time).filter(|_| takes_ticks);
         self.bars = bars.to_vec();
         self.last_error = error.clone();
         self.result(alerts, error, true)
