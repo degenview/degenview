@@ -1,85 +1,191 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 set "update_exit=1"
+set "no_pause=0"
+set "run_tests=0"
+set "auto_push=0"
+
+:parse_args
+if "%~1"=="" goto args_done
+if /i "%~1"=="--no-pause" set "no_pause=1"
+if /i "%~1"=="--test" set "run_tests=1"
+if /i "%~1"=="--push" set "auto_push=1"
+shift
+goto parse_args
+
+:args_done
 pushd "%~dp0"
 if errorlevel 1 exit /b 1
 
-echo === Update DegenView dari repo asli ===
+echo ========================================================
+echo   Update DegenView: upstream/main -^> main -^> custom
+echo ========================================================
 echo.
+
+:: 1. Cek Git dan repository
 where git >nul 2>&1
 if errorlevel 1 (
-    echo Git tidak ditemukan. Instal Git for Windows terlebih dahulu.
+    echo [ERROR] Git tidak ditemukan. Instal Git for Windows terlebih dahulu.
     goto finish
 )
+
 git rev-parse --show-toplevel >nul 2>&1
 if errorlevel 1 (
-    echo Folder ini bukan repository Git.
+    echo [ERROR] Folder ini bukan repository Git.
     goto finish
 )
-set "update_branch="
-for /f "delims=" %%B in ('git symbolic-ref --quiet --short HEAD') do set "update_branch=%%B"
-if not "%update_branch%"=="custom" (
-    echo Update hanya dijalankan di branch custom.
-    echo Jalankan git switch custom terlebih dahulu.
-    goto finish
-)
+
+:: 2. Cek proses merge yang masih menggantung
 git rev-parse --quiet --verify MERGE_HEAD >nul 2>&1
 if not errorlevel 1 (
-    echo Masih ada proses merge. Selesaikan atau batalkan terlebih dahulu.
-    echo Untuk membatalkan: git merge --abort
+    echo [ERROR] Masih ada proses merge yang belum selesai.
+    echo Selesaikan atau batalkan dengan: git merge --abort
     goto finish
 )
-git status --porcelain >nul
-if errorlevel 1 goto finish
+
+:: 3. Cek working tree bersih (termasuk file baru / untracked)
 set "update_dirty="
 for /f "delims=" %%S in ('git status --porcelain -uall') do set "update_dirty=1"
 if defined update_dirty (
-    echo Ada perubahan lokal yang belum di-commit, termasuk file baru.
+    echo [ERROR] Ada perubahan lokal yang belum di-commit, termasuk file baru:
     git status --short
     echo.
-    echo Commit perubahan yang ingin disimpan, lalu jalankan file ini lagi.
+    echo Commit atau stash perubahan terlebih dahulu sebelum menjalankan skrip.
     goto finish
 )
+
+:: 4. Validasi remote upstream (HTTPS atau SSH)
 set "update_remote="
 for /f "delims=" %%U in ('git remote get-url upstream 2^>nul') do set "update_remote=%%U"
 if not defined update_remote (
-    echo Remote upstream belum tersedia. Jalankan:
-    echo git remote add upstream https://github.com/degenview/degenview.git
+    echo [ERROR] Remote "upstream" belum tersedia. Tambahkan dengan:
+    echo   git remote add upstream https://github.com/degenview/degenview.git
     goto finish
 )
-if "%update_remote%"=="https://github.com/degenview/degenview.git" goto fetch
-if "%update_remote%"=="git@github.com:degenview/degenview.git" goto fetch
-echo Remote upstream tidak menunjuk ke URL repo asli yang diharapkan.
+
+if /i "%update_remote%"=="https://github.com/degenview/degenview.git" goto remote_ok
+if /i "%update_remote%"=="https://github.com/degenview/degenview" goto remote_ok
+if /i "%update_remote%"=="git@github.com:degenview/degenview.git" goto remote_ok
+
+echo [ERROR] Remote "upstream" tidak sesuai repo asli: %update_remote%
 echo Periksa dengan: git remote -v
 goto finish
 
-:fetch
-echo Mengambil upstream/main...
-git fetch upstream refs/heads/main:refs/remotes/upstream/main
+:remote_ok
+:: 5. Pastikan branch main ada secara lokal
+git show-ref --verify --quiet refs/heads/main
 if errorlevel 1 (
-    echo Gagal mengambil pembaruan. Periksa koneksi dan akses GitHub.
+    echo [ERROR] Branch lokal "main" tidak ditemukan.
     goto finish
 )
+
+:: 6. Fetch upstream/main
+echo [1/4] Mengambil pembaruan dari upstream/main...
+git fetch upstream refs/heads/main:refs/remotes/upstream/main
+if errorlevel 1 (
+    echo [ERROR] Gagal fetch dari upstream. Periksa koneksi dan akses GitHub.
+    goto finish
+)
+
+:: 7. Merge upstream/main ke main
 echo.
-echo Menggabungkan pembaruan ke custom...
+echo [2/4] Menggabungkan upstream/main ke branch main...
+git switch main >nul 2>&1
+if errorlevel 1 git checkout main
+if errorlevel 1 (
+    echo [ERROR] Gagal berpindah ke branch main.
+    goto finish
+)
+
 git merge --no-edit upstream/main
 if errorlevel 1 (
     echo.
-    echo Merge belum selesai. Periksa output di atas dan jalankan git status.
-    echo Jika ada konflik, selesaikan file terkait, lalu git add dan git commit --no-edit.
-    echo Untuk membatalkan merge: git merge --abort
+    echo [ERROR] Merge ke "main" belum selesai atau mengalami konflik.
+    echo Selesaikan konflik, lalu jalankan: git add . ^&^& git commit --no-edit
+    echo Untuk membatalkan: git merge --abort
     goto finish
 )
+
+:: 8. Switch/buat branch custom lalu merge main ke custom
+echo.
+echo [3/4] Menyiapkan branch custom dan menggabungkan perubahan dari main...
+git show-ref --verify --quiet refs/heads/custom
+if errorlevel 1 (
+    echo [INFO] Branch "custom" belum ada, membuat branch baru dari main...
+    git switch -c custom >nul 2>&1
+    if errorlevel 1 git checkout -b custom main
+    if errorlevel 1 (
+        echo [ERROR] Gagal membuat branch "custom".
+        goto finish
+    )
+) else (
+    git switch custom >nul 2>&1
+    if errorlevel 1 git checkout custom
+    if errorlevel 1 (
+        echo [ERROR] Gagal berpindah ke branch "custom".
+        goto finish
+    )
+
+    git merge --no-edit main
+    if errorlevel 1 (
+        echo.
+        echo [ERROR] Merge "main" ke "custom" belum selesai atau mengalami konflik.
+        echo Selesaikan konflik, lalu jalankan: git add . ^&^& git commit --no-edit
+        echo Untuk membatalkan: git merge --abort
+        goto finish
+    )
+)
+
+:: 9. Opsional: jalankan cargo test --locked jika flag --test dipakai
+if "%run_tests%"=="1" (
+    echo.
+    echo [4/4] Menjalankan cargo test --locked...
+    where cargo >nul 2>&1
+    if errorlevel 1 (
+        echo [ERROR] "cargo" tidak ditemukan di PATH.
+        goto finish
+    )
+    cargo test --locked
+    if errorlevel 1 (
+        echo [ERROR] "cargo test --locked" gagal. Push dibatalkan.
+        goto finish
+    )
+) else (
+    echo.
+    echo [4/4] Melewati tes otomatis ^(gunakan --test untuk menjalankan cargo test --locked^).
+)
+
+:: 10. Opsional: push ke origin jika flag --push dipakai
+if "%auto_push%"=="1" (
+    echo.
+    echo Mengirim branch main dan custom ke origin...
+    git push origin main
+    if errorlevel 1 (
+        echo [ERROR] Gagal push branch "main" ke origin.
+        goto finish
+    )
+    git push -u origin custom
+    if errorlevel 1 (
+        echo [ERROR] Gagal push branch "custom" ke origin.
+        goto finish
+    )
+    set "update_exit=0"
+    echo.
+    echo [SUKSES] Sinkronisasi, validasi, dan push ke origin selesai.
+    goto finish
+)
+
 set "update_exit=0"
 echo.
-echo Sinkronisasi selesai. Langkah berikutnya:
+echo [SUKSES] Sinkronisasi upstream/main -^> main -^> custom selesai.
+echo Langkah berikutnya yang disarankan:
 echo   cargo test --locked
-echo Setelah tes lolos, simpan ke fork dengan:
+echo   git push origin main
 echo   git push -u origin custom
-echo Untuk menjalankan aplikasi: cargo run --locked
+echo   cargo run --locked
 
 :finish
 echo.
 popd
-if /i not "%~1"=="--no-pause" pause
+if "%no_pause%"=="0" pause
 exit /b %update_exit%
