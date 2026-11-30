@@ -58,3 +58,45 @@ fn the_new_york_day_is_not_the_utc_day() {
         days_from_civil(2026, 11, 25)
     );
 }
+
+#[test]
+fn a_half_day_closes_at_one_new_york_time() {
+    // The day after Thanksgiving 2026, in standard time: 13:00 is 18:00 UTC.
+    let day = days_from_civil(2026, 11, 27);
+    assert_eq!(close_ms(day), utc(2026, 11, 27, 18, 0));
+    assert!(is_open(utc(2026, 11, 27, 17, 59)));
+    assert!(!is_open(utc(2026, 11, 27, 18, 0)));
+    // 3 July 2025, in daylight time.
+    assert_eq!(
+        close_ms(days_from_civil(2025, 7, 3)),
+        utc(2025, 7, 3, 17, 0)
+    );
+}
+
+#[test]
+fn the_half_days_are_the_exchanges() {
+    // 2019 to 2028: NYSE's calendar, and TradingView's corrections for NASDAQ:AAPL (read
+    // 2026-11-30), which leave out the two of 2020 and add 23 December 2027, which NYSE does not.
+    let expected = [
+        (2019, vec![(7, 3), (11, 29), (12, 24)]),
+        (2020, vec![(11, 27), (12, 24)]),
+        (2021, vec![(11, 26)]),
+        (2022, vec![(11, 25)]),
+        (2023, vec![(7, 3), (11, 24)]),
+        (2024, vec![(7, 3), (11, 29), (12, 24)]),
+        (2025, vec![(7, 3), (11, 28), (12, 24)]),
+        (2026, vec![(11, 27), (12, 24)]),
+        (2027, vec![(11, 26)]),
+        (2028, vec![(7, 3), (11, 24)]),
+    ];
+    for (year, dates) in expected {
+        let found: Vec<(i64, i64)> = (days_from_civil(year, 1, 1)..days_from_civil(year + 1, 1, 1))
+            .filter(|day| is_early_close(*day))
+            .map(|day| {
+                let (_, month, date) = civil_from_days(day);
+                (month, date)
+            })
+            .collect();
+        assert_eq!(found, dates, "{year}");
+    }
+}
