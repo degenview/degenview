@@ -38,11 +38,11 @@ pub struct State {
     pub derived: Vec<extra::Derived>,
     /// `ta.pivot_point_levels` state: the period since the last anchor and the levels it last set.
     pub pivot: Option<extra::PivotPeriod>,
-    /// `ta.dmi`'s four smoothed series, each the state of its own `ta.rma`. Boxed: `State` is cloned on every realtime tick, and
+    /// `ta.dmi`'s four smoothed series, each the state of its own `ta.rma`. Boxed to keep `State` small:
     /// only a `ta.dmi` site has smoothers.
     pub dmi: Option<Box<[State; 4]>>,
     /// `timeframe.change`: the periods found by the bar the site last ran on and by the one before.
-    /// Boxed: `State` is cloned on every realtime tick, and only a `timeframe.change` site has them.
+    /// Boxed to keep `State` small: only a `timeframe.change` site has them.
     pub periods: Option<Box<Periods>>,
     /// Checkpoints not yet rewound (`runtime::rewind`).
     marks: Vec<Mark>,
@@ -92,6 +92,22 @@ impl State {
             pivot: pivot.clone(),
             periods: periods.clone(),
         });
+    }
+
+    /// Keeps what changed since the newest checkpoint and forgets it.
+    pub fn release(&mut self) {
+        if self.marks.pop().is_none() {
+            return;
+        }
+        for values in [&mut self.results, &mut self.inputs, &mut self.seconds] {
+            values.release();
+        }
+        for values in [&mut self.highs, &mut self.lows, &mut self.closes] {
+            values.release();
+        }
+        if let Some(smoothers) = &mut self.dmi {
+            smoothers.iter_mut().for_each(Self::release);
+        }
     }
 
     /// Goes back to the newest checkpoint; false when there is none.

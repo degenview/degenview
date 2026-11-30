@@ -176,8 +176,7 @@ impl Session {
             security_live_refresh: super::SECURITY_LIVE_REFRESH,
             library_constants: FastMap::default(),
             constants_in_progress: HashSet::new(),
-            committed: RuntimeState::default(),
-            working_is_committed: false,
+            uncommitted: false,
             working: RuntimeState::default(),
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),
@@ -224,8 +223,7 @@ impl Session {
             cancellation: None,
             hooks: None,
         };
-        session.committed = session.fresh_state();
-        session.working = session.committed.clone();
+        session.working = session.fresh_state();
         session
     }
 

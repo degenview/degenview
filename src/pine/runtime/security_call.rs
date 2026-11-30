@@ -1529,7 +1529,7 @@ impl Session {
         if commit && value.is_ok() {
             // Inside the request's frame: the builtins are read for the requested series' bar.
             let builtins = self.read_history_builtins(&mut security_context);
-            self.commit_histories(candle.clone(), false, builtins);
+            self.commit_histories(candle.clone(), builtins);
         }
         let mut request_frame = self.leave_series(chart);
         if !commit {

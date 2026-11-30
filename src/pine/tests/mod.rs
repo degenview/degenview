@@ -21,4 +21,6 @@ pub(in crate::pine) mod stock_session;
 #[cfg(test)]
 pub(in crate::pine) mod ta_reference;
 #[cfg(test)]
+pub(in crate::pine) mod tick_rollback;
+#[cfg(test)]
 pub(in crate::pine) mod varip;

@@ -4,7 +4,7 @@
 use super::{Hooks, RunError, Session};
 use crate::pine::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
 use crate::pine::runtime::fast_hash::FastMap;
-use crate::pine::runtime::state::{AlertEvent, RuntimeState};
+use crate::pine::runtime::state::AlertEvent;
 #[cfg(test)]
 use crate::pine::runtime::support::RuntimeResult;
 use crate::pine::runtime::types::{BarFlags, RuntimeContext};
@@ -272,20 +272,17 @@ impl Session {
         }
         let confirmed = event.phase.is_confirmed();
         let realtime = event.phase.is_realtime();
-        // A historical bar continues from the state the previous one left; anything else starts from
-        // the committed state, so an unconfirmed tick can be thrown away.
+        // Every bar starts from the confirmed ones: what an unconfirmed tick did is taken back.
         let replaying = matches!(event.phase, BarPhase::Historical);
-        // A bar run on its own (not inside `load_history`) that continues from the replayed state would
-        // leave that state half run if it failed; keep it to go back to. A replay settles itself.
-        let before_bar = (replaying && self.working_is_committed && !self.bulk_replay)
-            .then(|| self.working.clone());
-        if replaying && self.working_is_committed {
-            self.working.bar_index += 1;
-        } else {
-            self.sync_committed();
-            self.working = self.committed.clone();
-            self.working.bar_index = self.committed.bar_index + 1;
+        self.discard_uncommitted();
+        // Marked so it can be taken back in turn: a tick, which the next one replaces, and a bar
+        // run on its own, whose failure must leave the bars before it. `load_history` settles a
+        // failed replay by running it again instead.
+        if !(replaying && self.bulk_replay) {
+            self.working.checkpoint();
+            self.uncommitted = true;
         }
+        self.working.bar_index += 1;
         for name in &self.shadowing_builtins {
             self.working.variables.remove(name);
         }
@@ -335,12 +332,11 @@ impl Session {
                 // A run somebody stopped is not a failure of the script. Its state is a partial bar,
                 // so a replay starts over; anything else just drops it with the next tick.
                 if replaying {
-                    self.committed = self.fresh_state();
-                    self.working = self.committed.clone();
-                    self.working_is_committed = false;
+                    self.working = self.fresh_state();
+                    self.uncommitted = false;
                 }
             } else {
-                self.halt(&error, before_bar);
+                self.halt(&error);
             }
             return Err(RunError::Script(error));
         }
@@ -359,12 +355,10 @@ impl Session {
                     });
             }
             let builtins = self.read_history_builtins(&mut context);
-            self.commit_histories(candle, true, builtins);
-            if replaying {
-                self.working_is_committed = true;
-            } else {
-                self.committed = self.working.clone();
-                self.working_is_committed = false;
+            self.commit_histories(candle, builtins);
+            if self.uncommitted {
+                self.working.release();
+                self.uncommitted = false;
             }
             self.intrabar.clear();
             self.intrabar_objects.clear();
@@ -375,23 +369,17 @@ impl Session {
     }
 
     /// Stops the script on `error` and goes back to the state before the failing bar, so the output
-    /// keeps the bars before it in every category: `before_bar` is the state a bar run on its own continued from, `committed` is the
-    /// state before any other, and a bar of a history replay (which has neither) is settled by
-    /// `settle_failed_replay` once the replay is over.
-    fn halt(&mut self, error: &Diagnostic, before_bar: Option<RuntimeState>) {
-        if let Some(state) = before_bar {
-            self.working = state;
-        } else if !self.working_is_committed {
-            self.working = self.committed.clone();
-        }
+    /// keeps the bars before it in every category. A bar of a history replay is not marked and
+    /// stays half run until `settle_failed_replay` runs the history again.
+    fn halt(&mut self, error: &Diagnostic) {
+        self.discard_uncommitted();
         self.halted = Some(error.clone());
     }
 
-    /// Makes `committed` current when the last historical bars left their state only in `working`.
-    fn sync_committed(&mut self) {
-        if self.working_is_committed {
-            self.committed = self.working.clone();
-            self.working_is_committed = false;
+    /// Takes back the bar that was not confirmed, if there is one.
+    fn discard_uncommitted(&mut self) {
+        if std::mem::take(&mut self.uncommitted) {
+            self.working.rewind();
         }
     }
 
