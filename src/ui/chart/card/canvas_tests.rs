@@ -2419,3 +2419,21 @@ fn a_failed_refresh_keeps_the_last_candles_and_adds_a_warning() {
     );
     assert!(pointer.rect.is_some());
 }
+
+/// A prediction market's points are not one timeframe apart, and a currency market shuts at
+/// weekends: past their data nothing is counted by the timeframe.
+#[test]
+fn only_a_series_that_follows_a_clock_is_counted_on_one_past_its_data() {
+    let harness = Harness::new(ChartCanvas::default());
+    for (source, counted) in [
+        (DataSource::Binance, true),
+        (DataSource::Alpaca, true),
+        (DataSource::Polymarket, false),
+        (DataSource::Kalshi, false),
+        (DataSource::CoinMarketCap, false),
+        (DataSource::Oanda, false),
+    ] {
+        let calendar = harness.card.bar_calendar(ChartType::Candles, source);
+        assert_eq!(calendar.is_some(), counted, "{source:?}");
+    }
+}

@@ -543,7 +543,9 @@ impl ChartCard {
             }
         }
 
-        let projection = view.projection(plot, bars, self.appearance.price_format(), painter.ctx());
+        let format = self.appearance.price_format();
+        let calendar = self.bar_calendar(data.chart_type, data.source);
+        let projection = view.projection(plot, bars, format, calendar, painter.ctx());
         layer.paint(&clipped, &projection, drawing);
         overlays.after_drawings(layer, &projection, drawing, layout);
         for (pine_layer, _) in &pine_layers {
