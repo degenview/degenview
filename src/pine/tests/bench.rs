@@ -14,11 +14,12 @@
 //! `PINE_BENCH_REPS` (default 15) sets the timed repetitions per workload, `PINE_BENCH_ONLY` is a
 //! comma-separated list of workload names to run.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::alloc_count;
-use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
+use crate::pine::compiler::program::{BarEvent, BarPhase, SymbolInfo, VisualOutput};
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::session::Session;
@@ -654,6 +655,45 @@ fn realtime_script(script: &str, history: usize, steps: usize) -> u64 {
     checksum(&last.output)
 }
 
+/// Ticks of one live bar after a long history, the session already loaded: what a tick costs must
+/// not depend on how much history there is. The two lengths of each pair should take the same time.
+fn ticks_after(script: &'static str, history: usize, ticks: usize) -> Box<dyn Fn() -> u64> {
+    let mut candles = bars(history + 1, MINUTE_MS);
+    let live = candles.pop().expect("live bar");
+    let session = RefCell::new(run_script(script, &candles, false, |_| {}));
+    Box::new(move || {
+        let mut session = session.borrow_mut();
+        for tick in 0..ticks {
+            let mut candle = live.clone();
+            candle.close *= 1.0 + (tick % 7) as f64 * 0.001;
+            session
+                .execute(
+                    BarEvent {
+                        candle,
+                        phase: BarPhase::RealtimeTick { is_new: tick == 0 },
+                    },
+                    true,
+                    None,
+                )
+                .expect("tick");
+        }
+        // The newest values only: building the whole output grows with the history by design.
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for plot in session.working.plots.values() {
+            mix(&mut hash, plot.values.len() as u64);
+            mix(
+                &mut hash,
+                plot.values
+                    .last()
+                    .copied()
+                    .flatten()
+                    .map_or(u64::MAX, f64::to_bits),
+            );
+        }
+        hash
+    })
+}
+
 /// A script that fails part-way through the history while the controller keeps being fed closed
 /// bars: what a chart does after a runtime error.
 fn halted(history: usize, steps: usize) -> u64 {
@@ -934,6 +974,15 @@ fn workloads() -> Vec<Workload> {
         "realtime_strategy_ticks",
         Box::new(|| realtime_script(STRATEGY_TICKS, 2_000, 300)),
     );
+    for (name, script, history) in [
+        ("ticks_after_5000", SIMPLE, 5_000),
+        ("ticks_after_20000", SIMPLE, 20_000),
+        ("strategy_ticks_after_5000", STRATEGY_TICKS, 5_000),
+        ("strategy_ticks_after_20000", STRATEGY_TICKS, 20_000),
+        ("drawing_ticks_after_20000", PLOTS_AND_DRAWINGS, 20_000),
+    ] {
+        add(name, ticks_after(script, history, 200));
+    }
     add("error_halt", Box::new(|| halted(2_000, 300)));
     {
         let data = minute.clone();
