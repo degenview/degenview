@@ -38,7 +38,8 @@ pub enum Outcome {
     Apply {
         /// None when no input was changed.
         inputs: Option<InputValues>,
-        style: HashMap<String, String>,
+        /// None when no style was changed.
+        style: Option<HashMap<String, String>>,
     },
 }
 
@@ -54,6 +55,8 @@ pub struct PineSettingsPopover {
     /// `inputs` as the popover opened: the saved values, each with its declared type.
     opened: InputValues,
     style: HashMap<String, String>,
+    /// `style` as the popover opened.
+    opened_style: HashMap<String, String>,
     page: Page,
 }
 
@@ -80,8 +83,22 @@ impl PineSettingsPopover {
             opened: values.clone(),
             inputs: values,
             style: instance.style_overrides.clone(),
+            opened_style: instance.style_overrides.clone(),
             page: Page::Inputs,
         }
+    }
+
+    /// Takes in a change made to the script while the popover is up (an undo, MCP, sync): what
+    /// was not edited here follows it, so Apply does not write the old values back.
+    pub fn follow(&mut self, instance: &PineInstance) {
+        let mut saved = instance.input_values();
+        self.schema.type_values(&mut saved);
+        rebase(&mut self.inputs, &mut self.opened, saved);
+        rebase(
+            &mut self.style,
+            &mut self.opened_style,
+            instance.style_overrides.clone(),
+        );
     }
 
     pub fn is_for(&self, chart_id: u64, instance_id: u64) -> bool {
@@ -222,7 +239,7 @@ impl PineSettingsPopover {
     fn applied(&self) -> Outcome {
         Outcome::Apply {
             inputs: (self.inputs != self.opened).then(|| self.inputs.clone()),
-            style: self.applied_style(),
+            style: (self.style != self.opened_style).then(|| self.applied_style()),
         }
     }
 
@@ -234,6 +251,29 @@ impl PineSettingsPopover {
             StyleOverrides::pruned(self.style.clone(), &self.rows)
         }
     }
+}
+
+/// Moves `draft`, edited from `opened`, onto `now`: the entries edited keep their edit, every
+/// other one is `now`'s.
+fn rebase<V: Clone + PartialEq>(
+    draft: &mut HashMap<String, V>,
+    opened: &mut HashMap<String, V>,
+    now: HashMap<String, V>,
+) {
+    if *opened == now {
+        return;
+    }
+    let mut next = now.clone();
+    for key in draft.keys().chain(opened.keys()) {
+        if draft.get(key) != opened.get(key) {
+            match draft.get(key) {
+                Some(value) => next.insert(key.clone(), value.clone()),
+                None => next.remove(key),
+            };
+        }
+    }
+    *draft = next;
+    *opened = now;
 }
 
 #[cfg(test)]
@@ -320,6 +360,39 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// An undo while the popover is up: Apply must not put the undone values back.
+    #[test]
+    fn what_was_not_edited_follows_the_script_as_it_changes_underneath() {
+        let source = "//@version=6\nindicator(\"X\")\na = input.int(1, \"A\")\n\
+            b = input.int(2, \"B\")\nplot(close)";
+        let mut changed = instance(source);
+        changed.set_input_values(&InputValues::from([("a".to_owned(), InputValue::Int(5))]));
+        changed
+            .style_overrides
+            .insert("plot.0.visible".into(), "false".into());
+        let mut popover = PineSettingsPopover::open(1, &changed, Vec::new(), anchor());
+        let undone = instance(source);
+        popover.follow(&undone);
+        assert_eq!(
+            popover.applied(),
+            Outcome::Apply {
+                inputs: None,
+                style: None
+            }
+        );
+
+        let mut popover = PineSettingsPopover::open(1, &changed, Vec::new(), anchor());
+        popover.inputs.insert("b".to_owned(), InputValue::Int(7));
+        popover.follow(&undone);
+        assert_eq!(
+            popover.applied(),
+            Outcome::Apply {
+                inputs: Some(InputValues::from([("b".to_owned(), InputValue::Int(7))])),
+                style: None
+            }
+        );
     }
 
     #[test]

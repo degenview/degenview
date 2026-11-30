@@ -18,6 +18,7 @@ use super::settings::templates::{TemplateAction, TemplateState};
 use crate::i18n::tr;
 use crate::model::IndicatorConfig;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::store::SharedStore;
 use crate::ui::icons::Icon;
 use crate::ui::kit::sheet;
@@ -63,10 +64,17 @@ impl Tab {
     ];
 
     /// The pages a chart from `source` offers: CoinMarketCap's indices take no indicators or
-    /// scripts.
+    /// compared markets, and a line chart takes no scripts.
     fn for_source(source: DataSource) -> &'static [Self] {
         if source == DataSource::CoinMarketCap {
             &[Self::Appearance, Self::Canvas]
+        } else if !source.takes_indicators() {
+            &[
+                Self::Indicators,
+                Self::Overlays,
+                Self::Appearance,
+                Self::Canvas,
+            ]
         } else {
             &Self::ALL
         }
@@ -124,13 +132,17 @@ pub struct ChartSettingsContext<'a> {
 }
 
 /// What the sheet asks the workspace to do.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ChartSettingsAction {
     Done,
     RemoveChart,
     OpenPineStudio,
     /// Open (or put away) the Inputs and Style popover of an applied script, pointing at `Rect`.
     ConfigureScript(u64, Rect),
+    /// Put a script on the chart.
+    AddScript(NewScript),
+    /// Change a script on the chart.
+    Script(ScriptCommand),
     /// Give every chart of the workspace this look.
     ApplyToAll(crate::model::chart::template::ApplyScope),
     /// Read the price axis in this mode.
