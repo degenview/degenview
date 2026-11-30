@@ -1,9 +1,10 @@
 //! Where a market cuts its buckets: the UTC grid every crypto source shares, or the regular US
 //! equity session. A stock's day is not a UTC day: its intraday candles open at the session open
-//! (09:30 New York), every session restarts them, the last one is cut at the close (16:00), and
-//! the hours around the session hold none (TradingView, `NASDAQ:AAPL`: 4h is `09:30` and `13:30`,
-//! 1h is `09:30 10:30 … 15:30`). Days, weeks and months are the same on both grids; only the
-//! instant a bucket stops trading (`session_end_ms`) differs, a stock's day ending at the close.
+//! (09:30 New York), every session restarts them, the last one is cut at the close (16:00, or
+//! 13:00 on a half day), and the hours around the session hold none (TradingView, `NASDAQ:AAPL`:
+//! 4h is `09:30` and `13:30`, 1h is `09:30 10:30 … 15:30`). Days, weeks and months are the same
+//! on both grids; only the instant a bucket stops trading (`session_end_ms`) differs, a stock's
+//! day ending at the close.
 
 use super::{
     DAY_MS, bucket_start_ms as utc_bucket_start_ms, nests_in,

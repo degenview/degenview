@@ -3,6 +3,7 @@
 //! always open. A port of `Builtins/PineSession.swift`.
 
 use super::calendar::Components;
+use degenview_market_core::market::session;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -96,15 +97,24 @@ fn minute_of_day(text: &str) -> Option<u32> {
     (minute < 60 && hour <= 24 && (hour < 24 || minute == 0)).then_some(hour * 60 + minute)
 }
 
+/// The hours of a US half day that differ from a full one's.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct HalfDay {
+    regular: TradingSession,
+    postmarket: TradingSession,
+}
+
 /// When a market trades, which is what `session.*` reads: the regular session, the extended hours
 /// around it and the zone they are kept in. Known for the two kinds of symbol the app lists:
-/// crypto trades round the clock on UTC, and US stocks keep New York's hours.
+/// crypto trades round the clock on UTC, and US stocks keep New York's hours, shorter on the
+/// exchanges' half days.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MarketSessions {
     zone: &'static str,
     regular: TradingSession,
     premarket: Option<TradingSession>,
     postmarket: Option<TradingSession>,
+    half_day: Option<HalfDay>,
 }
 
 impl MarketSessions {
@@ -118,6 +128,10 @@ impl MarketSessions {
                 regular: parse("0930-1600:23456"),
                 premarket: Some(parse("0400-0930:23456")),
                 postmarket: Some(parse("1600-2000:23456")),
+                half_day: Some(HalfDay {
+                    regular: parse("0930-1300:23456"),
+                    postmarket: parse("1300-1700:23456"),
+                }),
             }
         } else {
             Self {
@@ -125,6 +139,7 @@ impl MarketSessions {
                 regular: parse("24x7"),
                 premarket: None,
                 postmarket: None,
+                half_day: None,
             }
         }
     }
@@ -138,9 +153,18 @@ impl MarketSessions {
         super::components(millis, super::zone_offset_secs(Some(self.zone), millis))
     }
 
+    /// The half day's hours, when `millis` falls on one.
+    fn half_day(&self, millis: i64) -> Option<&HalfDay> {
+        self.half_day
+            .as_ref()
+            .filter(|_| session::is_early_close(session::local_day(millis)))
+    }
+
     /// Whether the bar that opens at `millis` is part of the regular session.
     pub fn is_regular(&self, millis: i64) -> bool {
-        self.regular.contains(&self.local(millis))
+        self.half_day(millis)
+            .map_or(&self.regular, |half| &half.regular)
+            .contains(&self.local(millis))
     }
 
     pub fn is_premarket(&self, millis: i64) -> bool {
@@ -150,8 +174,9 @@ impl MarketSessions {
     }
 
     pub fn is_postmarket(&self, millis: i64) -> bool {
-        self.postmarket
-            .as_ref()
+        self.half_day(millis)
+            .map(|half| &half.postmarket)
+            .or(self.postmarket.as_ref())
             .is_some_and(|session| session.contains(&self.local(millis)))
     }
 
@@ -338,6 +363,21 @@ mod tests {
             !stock.ends_regular_session(new_york(17, 0), HOUR),
             "after hours is not regular"
         );
+    }
+
+    #[test]
+    fn a_us_half_day_ends_its_session_at_one() {
+        let stock = MarketSessions::for_kind("stock");
+        // 2024-11-29, the day after Thanksgiving, UTC-5.
+        let at = |hour: i64, minute: i64| {
+            crate::pine::time::calendar::make(2024, 11, 29, hour + 5, minute, 0, 0).unwrap()
+        };
+        assert!(stock.is_regular(at(12, 59)) && !stock.is_regular(at(13, 0)));
+        assert!(stock.is_postmarket(at(13, 0)) && stock.is_postmarket(at(16, 59)));
+        assert!(!stock.is_postmarket(at(17, 0)));
+        assert!(stock.ends_regular_session(at(12, 45), 15 * MINUTE));
+        assert!(!stock.ends_regular_session(at(12, 30), 15 * MINUTE));
+        assert!(stock.is_premarket(at(4, 0)));
     }
 
     #[test]
