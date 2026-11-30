@@ -114,6 +114,59 @@ last bar leaves the margin. Changing it fetches nothing and does not touch Pine'
 (the run's visible range is margin-independent), and a price-based chart uses its own bars as
 slots.
 
+What an overlay script reserves is the farthest slot its bar-anchored drawings reach past the last
+bar, capped at 20 slots (`ui::pine::geometry::MAXIMUM_FUTURE_BARS`, the fewest candles a chart
+shows), so one line drawn hundreds of bars ahead never leaves the candles less than half the plot.
+The cap is one number at every zoom: the zoom gestures count on the reserved slots staying put while
+the number of candles changes. (A Screenshot Studio picture reserves none: see [Screenshot
+snapshots](snapshots.md).) Pan right to see the rest: the pan goes on until two bars are left (see
+[Chart navigation](chart-navigation.md)); what lies farther than that needs a zoom out.
+
+### Script ranges follow the bars on screen
+
+The price axis and every script pane fit their range to the script bars the plot shows, wherever
+the chart is scrolled (`ui::pine::geometry::VisibleBars`: count, `tail` newer bars off the right
+edge, and the empty slots on screen past the newest bar). Series values and drawings (boxes, lines,
+labels, polylines) outside those bars add nothing. A pane is drawn across the whole plot, margin
+included, so a drawing in the empty slots on screen counts for the pane as for the main chart. A
+box that extends, or a horizontal line that does, runs the plot's width: it counts when it crosses
+the bars shown (a line's `extend.left` runs past its first point and `extend.right` past its
+second, so one written right to left swaps sides) (measured on TradingView, which widens its axis for both). A sloped line counts by
+its anchors alone, extended or not: TradingView does not widen the axis for the price it reaches
+far from them, at any slope, and a vertical line never extends. The live chart, the
+Screenshot Studio, Select portion and the MCP snapshot all read this through
+`ChartCard::extent_of`, which sizes the reserved slots first and then lays the bars out again in
+the plot they make. Not counted: the quad of a linefill, which is drawn but adds no price of its
+own.
+
+### Overlays on `scale.none`
+
+An overlay declared `indicator(..., overlay = true, scale = scale.none)` leaves the price axis
+alone: `overlay_extent` takes none of its values, hlines or drawings (it still asks for its
+`future_bars`). What it sends to the chart with `force_overlay = true` is split off as for a pane
+script (`split_forced_overlays`) and is on the price scale, which reaches it (as on TradingView). The renderer maps it on a hidden scale of its own, `own_scale` in
+`ui/chart/card/scripts.rs`: `pane_value_range` over the same `VisibleBars` the panes use (so it
+reaches `location.absolute` markers and the plots a `fill()` spans, hidden ones included), widened by
+the chart's own top and bottom margins and laid across the band the price scale uses (below the
+header). It is linear whatever the price axis is (Percent, Log), ignores a manual price range, and
+nothing on screen reads it: no axis labels, no last-value tag. Each overlay's `PineLayer` gets its
+own `y_for` for the values the script wrote (plots, drawings, `yloc.price`, `location.absolute`),
+and keeps `price_y`, the chart's price transform, for what hangs off a candle (`yloc.abovebar` /
+`belowbar`, `location.abovebar` / `belowbar`, `plotarrow`) and for strategy trades, so a 0-100
+oscillator's markers still sit at a 60,000 candle's high. The two are the same closure everywhere
+but on `scale.none`. Labels, boxes, lines and their hover targets agree. The values tooltip and the Table
+view list the values as they are (`ValueKind::Plain` in the table). `scale.left` and `scale.right`
+are still warned about (`PINE7001`: one value axis), and so is `scale.none` on a script with its
+own pane, which TradingView only allows with `overlay = true`.
+
+Measured on TradingView: the hidden scale leaves the chart's margins and stays linear under a
+logarithmic price axis, and a pane reaches `location.absolute` markers and hidden-plot fills.
+
+Measured on TradingView: its price axis stretches to an overlay's `location.absolute` markers and
+to the plots a `fill()` spans even when they are `display.none`, and even when the fill's colour
+is `na` and nothing is painted; hidden plots without a fill leave it alone. The price axis here does the same, and so do panes and the hidden scale (the hidden scale
+is inferred).
+
 ### Panes
 
 Pane order is the order of the scripts on the chart (`PineInstance` list), so moving a pane
@@ -187,8 +240,8 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the source has no clock-cut bars (`DataSource::counts_down_bars`: not line charts,
-  CoinGecko, nor Alpaca, whose bars follow a US session with holidays and early closes that nothing
-  models: a countdown would run through a closed market); a replay cuts the chart (`cut_ms`);
+  CoinGecko, nor Alpaca, whose bars follow a US session with holidays that nothing models: a
+  countdown would run through a closed market); a replay cuts the chart (`cut_ms`);
   nothing is loaded for the timeframe (`Chart::data_timeframe`); or data has not arrived for three
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a
   quiet market is not a dead one; a failed refresh alone does not hide it). Both are recorded by

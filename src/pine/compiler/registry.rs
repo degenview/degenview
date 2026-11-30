@@ -181,6 +181,18 @@ pub fn is_value(name: &str) -> bool {
         || extra::variable(name).is_some()
 }
 
+/// The builtin types whose functions can be called as methods of a value.
+const METHOD_NAMESPACES: [&str; 10] = [
+    "array", "map", "matrix", "line", "label", "box", "table", "linefill", "polyline", "str",
+];
+
+/// Whether some builtin type has a method called `member`.
+pub fn is_builtin_method(member: &str) -> bool {
+    METHOD_NAMESPACES
+        .iter()
+        .any(|namespace| is_function(&format!("{namespace}.{member}")))
+}
+
 /// The registered functions of `namespace`, for suggesting the name that was meant.
 pub fn members(namespace: &str) -> &'static [String] {
     registry()

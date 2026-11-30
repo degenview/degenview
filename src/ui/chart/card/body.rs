@@ -2,6 +2,7 @@
 //! what `body_inner` sets up before the layout and settles after the paint. The pure pieces are
 //! plain functions so they can be tested without a UI.
 
+use super::events;
 use super::frame::FrameLayout;
 use super::*;
 use crate::i18n::tr;
@@ -33,6 +34,7 @@ pub(super) struct OverlayResults {
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
     pub scale_mode: Option<PriceScaleMode>,
+    pub events: events::PointerOutcome,
 }
 
 /// What a script's `syminfo.*` and `chart.is_*` read for this market and chart type.
@@ -115,30 +117,38 @@ impl ChartCard {
 
     /// How far the overlay scripts in `outputs` reach for `viewport` over `bars` bars: overlay
     /// scripts may draw past the last bar (a stack to the right of the chart) and above or below
-    /// the candles; the line chart draws none of that.
+    /// the candles; the line chart draws none of that. The prices are those of the bars on
+    /// screen, wherever the chart is scrolled to.
     pub(super) fn extent_of(
         &self,
         viewport: &ChartViewport,
         outputs: &[frame::Placed],
         line: bool,
         bars: usize,
+        reserved: Option<usize>,
     ) -> OverlayExtent {
         if line {
             return OverlayExtent::default();
         }
-        let shown_count = chart::canvas::visible_window(
-            bars,
-            viewport.horizontal.visible,
-            viewport.horizontal.right_offset,
-            usize::from(self.appearance.canvas.margins.right),
-        )
-        .count();
-        overlay_extent(
+        let overlays = || {
             outputs
                 .iter()
                 .filter(|(output, _, _)| output.overlay)
-                .map(|(output, _, _)| &**output),
-            shown_count,
+                .map(|(output, _, _)| &**output)
+        };
+        let horizontal = &viewport.horizontal;
+        let margin = usize::from(self.appearance.canvas.margins.sanitized().right);
+        let future_bars = overlay_future_bars(overlays());
+        let window = chart::canvas::visible_window(
+            bars,
+            horizontal.visible,
+            horizontal.right_offset,
+            reserved.unwrap_or(margin.max(future_bars)),
+        );
+        overlay_extent(
+            overlays(),
+            VisibleBars::from_window(window, bars),
+            future_bars,
         )
     }
 
@@ -148,7 +158,7 @@ impl ChartCard {
         line: bool,
         bars: usize,
     ) {
-        self.script_extent = self.extent_of(&self.viewport, outputs, line, bars);
+        self.script_extent = self.extent_of(&self.viewport, outputs, line, bars, None);
     }
 
     /// The panes the layout drew are the card's panes; a maximized one that is gone is dropped.
@@ -195,18 +205,52 @@ impl ChartCard {
         drawing.long_press_values = self.values_hold_claims_drag();
         // The Zoom In tool and Select portion own the pointer while they are on: nothing is drawn
         // or picked.
-        let held = self.pointer_is_held(layout.main_visible, replay.selecting);
+        // A press on an event marker is the marker's: it neither pans nor picks what lies
+        // under it. An armed tool comes first, as it does over everything else on the plot.
+        let on_marker = self.marker_has_pointer(ui.ctx())
+            && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
+        let held = on_marker || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
+        // A script's point being picked takes the clicks: nothing is drawn or selected.
+        let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
+        // A press on a marked script's point is taken before anything else on the plot.
+        if let Some(view) = &view {
+            let format = self.appearance.price_format();
+            let calendar = self.bar_calendar(data.chart_type, data.source);
+            let projection = view.projection(plot, bars, format, calendar, ui.ctx());
+            let allowed = !picking
+                && !replay.selecting
+                && !held
+                && !zooming
+                && drawing.tool == crate::model::Tool::Cursor
+                && self.cursor.caps().edits_drawings;
+            drawing.escape_consumed |= self.handle_markers(
+                ui,
+                response,
+                layout,
+                view,
+                &projection,
+                drawing.magnet,
+                allowed,
+            );
+        }
+        let moving = self.marker_claims_drag();
         if layout.main_visible
             && let Some(view) = &view
         {
-            if replay.selecting || held {
+            if replay.selecting || held || picking || moving {
                 self.layer.clear_hover();
             } else {
                 self.layer.update(
                     ui,
                     response,
-                    &view.projection(plot, bars, self.appearance.price_format(), ui.ctx()),
+                    &view.projection(
+                        plot,
+                        bars,
+                        self.appearance.price_format(),
+                        self.bar_calendar(data.chart_type, data.source),
+                        ui.ctx(),
+                    ),
                     drawing,
                 );
             }
@@ -215,7 +259,8 @@ impl ChartCard {
             self.handle_zoom(ui, response, view.as_ref(), &regions, bars.len(), zooming);
         // A range being picked (replay start, Pine Logs) has the drag to itself: no stroke over the
         // bars it selects, and one begun before the pick started is let go.
-        let marks_allowed = layout.main_visible && !held && !replay.selecting;
+        let marks_allowed =
+            layout.main_visible && !held && !replay.selecting && !picking && !moving;
         if !marks_allowed {
             let now = ui.input(|input| input.time);
             self.demo.end(now);
@@ -224,15 +269,23 @@ impl ChartCard {
             self.handle_demonstration(
                 ui,
                 response,
-                &view.projection(plot, bars, self.appearance.price_format(), ui.ctx()),
+                &view.projection(
+                    plot,
+                    bars,
+                    self.appearance.price_format(),
+                    self.bar_calendar(data.chart_type, data.source),
+                    ui.ctx(),
+                ),
                 plot,
             );
         }
         // Not while a drawing tool is armed: its press places anchors and drags out shapes, which
         // the drawing layer (run above, before this) has already begun by the time a hold shows.
-        if layout.main_visible && !held && drawing.tool == crate::model::Tool::Cursor {
-            let blocked =
-                replay.selecting || self.layer.claims_drag() || self.demonstration_claims_drag();
+        if layout.main_visible && !held && !picking && drawing.tool == crate::model::Tool::Cursor {
+            let blocked = replay.selecting
+                || moving
+                || self.layer.claims_drag()
+                || self.demonstration_claims_drag();
             self.handle_hold(ui, response, plot, blocked);
         } else {
             self.hold = Default::default();
@@ -244,21 +297,25 @@ impl ChartCard {
                 .map(|view| PriceRange::new(view.scale.minimum, view.scale.maximum)),
             total: bars.len(),
             slot_width: self.slot_width(self.framing(), plot),
-            reserved: self.reserved_slots_with(self.framing().extent),
+            reserved: self.framing().reserved,
             scale_height: view
                 .as_ref()
                 .map_or_else(|| plot.height(), |view| view.scale.height),
             logarithmic: view.as_ref().is_some_and(|view| view.scale.logarithmic),
             // Dragging over bars for the logs pane is not a pan.
-            drawing_claims: self.layer.claims_drag()
+            drawing_claims: moving
+                || on_marker
+                || self.layer.claims_drag()
                 || self.demonstration_claims_drag()
                 || self.values_hold_claims_drag()
                 || self.zoom_claims_drag()
                 || self.snapshot_select
                 || (replay.selecting && self.pick_kind == overlay::PickKind::LogsRange),
+            picking,
             response,
         };
         drawing.escape_consumed |= self.handle_input(ui, &navigation);
+        self.set_marker_cursor(ui.ctx());
         self.handle_axis_double_click(response, &regions);
         regions
     }
@@ -275,7 +332,11 @@ impl ChartCard {
             live,
             navigation,
             scale_mode,
+            events,
         } = results;
+        self.event_pin = events.pinned;
+        self.event_hits = events.hits;
+        self.financials_requested = events.financials.or(self.financials_requested);
         for (id, action) in pane_actions {
             self.apply_pane_action(id, action);
         }
@@ -301,23 +362,34 @@ impl ChartCard {
     }
 }
 
-/// Where the pointer is on the plot, for the workspace's crosshair and the other charts'. `time`
-/// is the chart's time scale, given only when its slots are time (see
-/// [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
+/// Where the pointer is on the chart, for the workspace's crosshair and the other charts'. The
+/// price plot and the script `panes` under it share the time axis, so either gives a column; only
+/// the price plot gives a price. `time` is the chart's time scale, given only when its slots are
+/// time (see [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
 pub(super) fn report_hover(
     pointer: &mut ChartPointer,
     response: &Response,
     plot: Rect,
+    panes: &[Rect],
     view: &View,
     projection: &Projection,
     time: Option<TimeAxis>,
 ) {
-    if let Some(position) = response.hover_pos().filter(|point| plot.contains(*point)) {
-        pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
-        pointer.hover_time = time.and_then(|axis| {
-            let slots = view.geometry(plot, axis.len()).slots();
-            axis.time_at(slots.at(position.x))
-        });
+    let Some(position) = response.hover_pos() else {
+        return;
+    };
+    let on_plot = plot.contains(position);
+    let on_pane =
+        plot.x_range().contains(position.x) && panes.iter().any(|pane| pane.contains(position));
+    if !on_plot && !on_pane {
+        return;
+    }
+    pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
+    pointer.hover_time = time.and_then(|axis| {
+        let slots = view.geometry(plot, axis.len()).slots();
+        axis.time_at(slots.at(position.x))
+    });
+    if on_plot {
         pointer.hover_price = Some(view.scale.price(position.y));
         pointer.hover_anchor = Some(projection.anchor(position));
     }
@@ -419,7 +491,6 @@ impl ChartCard {
         // and indicators on it read those same bars; every other type draws the candles as they
         // are. Either way `bars` is what the chart is, and `candles` stays the market.
         let chart_type = self.plotted_type(source);
-        self.drawn_type = chart_type;
         let constructed = self.constructed_series(candles, chart_type);
         // Editing a price-based type's construction (box size, reversal) rebuilds its bars, which
         // is a different series for a stored view as much as another type is.
@@ -495,7 +566,9 @@ impl ChartCard {
                 maximum: view.scale.maximum,
             });
         }
-        let projection = view.projection(plot, bars, self.appearance.price_format(), ui.ctx());
+        let format = self.appearance.price_format();
+        let calendar = self.bar_calendar(chart_type, source);
+        let projection = view.projection(plot, bars, format, calendar, ui.ctx());
         pointer.context = self.context_request(
             &response,
             &regions,
@@ -505,6 +578,8 @@ impl ChartCard {
             drawing,
         );
         let mut layer = std::mem::take(&mut self.layer);
+        let markers_enabled =
+            self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
         let mut overlays = LiveOverlays {
             ui,
             response: &response,
@@ -523,6 +598,8 @@ impl ChartCard {
             scale_mode: None,
             overlay_action: None,
             on_overlay_card: false,
+            events: Default::default(),
+            markers_enabled,
         };
         self.paint_frame(
             &painter,
@@ -551,6 +628,7 @@ impl ChartCard {
             scale_mode,
             overlay_action,
             on_overlay_card,
+            events,
             ..
         } = overlays;
         pointer.overlay_action = overlay_action;
@@ -571,13 +649,38 @@ impl ChartCard {
                 live,
                 navigation,
                 scale_mode,
+                events,
             },
             bars.len(),
         );
+        let taken = replay.selecting
+            || self.pointer_is_held(layout.main_visible, replay.selecting)
+            || self.zoom_is_live(layout.main_visible, replay.selecting);
+        if self.picking_point(drawing.tool, taken) {
+            self.handle_point_pick(
+                ui,
+                &response,
+                &painter,
+                &layout,
+                &view,
+                &projection,
+                drawing.magnet,
+                chart_id,
+            );
+        }
+        self.paint_markers(&painter, &layout, &view, &projection);
         let time = self.takes_part_in_sync(source).then(|| TimeAxis::new(bars));
-        body::report_hover(&mut pointer, &response, plot, &view, &projection, time);
+        body::report_hover(
+            &mut pointer,
+            &response,
+            plot,
+            pane_rects,
+            &view,
+            &projection,
+            time,
+        );
 
-        pointer.clicked = response.clicked();
+        pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer
     }
 

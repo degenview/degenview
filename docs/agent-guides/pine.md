@@ -7,6 +7,39 @@
 - Unsupported behavior is never silent: stand-ins emit `ignored_features` warnings
   (`PINE7001`–`PINE7006`) and live in `misc_builtins`; object results or feeds without one stay
   `PINE9003` errors.
+- Arrays, maps, matrices and objects live in `RuntimeState` by handle and are freed by
+  `runtime::reclaim` (mark and sweep) once nothing reaches them. A chart state is looked at after
+  each confirmed bar, a request's state after each candle it commits, never during a bar (handles
+  are on the interpreter's stack then). Handle numbers repeat only after a rewind, which takes back
+  everything that could name the old ones; `RuntimeState::sweep` is rewound with `next_reference`.
+  - A checkpointed state (`runtime::rewind`) is never weighed or swept: its checkpoint holds values
+    aside that name collections the state no longer reaches, and the evaluation is thrown away,
+    garbage and all. A nested request does commit on such a state. Whatever releases a checkpoint
+    and keeps the state must call `collect` after the release; it looks at the requests' states
+    too, whose own commits were skipped while they were marked.
+  - A sweep is due (`Schedule`, part of the state) when the collections made since the last one,
+    weighed as they are at the end of the bar that made them, add up to what that sweep walked (at
+    least 32k elements), or after `max(128, walked / 128)` bars, since dropping a reference makes
+    nothing. A loaded history is swept whole, requests' states included. Keep both bounds tied to
+    what a sweep walks: a fixed interval makes long histories quadratic.
+  - A session-level cache must not hold a handle (`library_constants` skips any value that holds
+    one).
+  - Roots: variables (`var`/`varip` stashes among them), `expression_values`, histories, what
+    `ta.valuewhen` kept. A request's results hold nothing of the state (`SiteValue` has a heap of
+    its own). `sweep` names every `RuntimeState` field, so a new one does not compile until it is
+    traced or marked as holding no handle. A handle kept anywhere else (a `Session` field that
+    outlives a bar, a `SecuritySite` field, a new vector in `ta::State`) must be added there.
+  - A history is a root as far back as the program can read it, read off the syntax
+    (`reclaim::history_reads`): `a[3]` keeps three bars, a computed offset keeps all. Each
+    `expression[n]` has its own depth. Older
+    entries keep their now dangling handle, so a new reader of a history by name has to be counted
+    there. The replay of a skipped request bar (`variables_as_of`) does not count: a request
+    looks handles up in its own state, never in the chart's.
+  - Only series that have held a handle are walked: a new place that appends to a history calls
+    `Reclaimer::note`.
+  - A debugging session frees nothing (`keep_everything`). Garbage made inside one bar (a loop
+    allocating a million arrays) lives until the bar ends.
+  - Check changes with the differential tests in `reclaim/tests.rs` (`collect_every_time`).
 - `log.*()` goes to `Session.logs`, never `RuntimeState` (rollback would discard it). Opt-in
   (`ExecutionController::with_logs`); readers apply `LogBatch`es in order via `LogHistory`. Limits in
   `pine::logs`; read [Pine Logs](../pine-logs.md) before changing them.
@@ -37,7 +70,7 @@
   - Bench: `tools/pine-bench.sh <base-rev> <head-rev>` (head must be a commit; `profiled_*`
     workloads = recorder cost).
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
-  row); data in `Session::footprints`, outside `RuntimeState` so rollback does not copy it. Read
+  row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
 - `ta.*` and a missing (`na`) source bar, as measured on TradingView (Binance bars, probes P03/P09, and the 120-bar comparison in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar)):
   `ta.ema`, `ta.rma`, `ta.macd` and the legs of `ta.kc`, `ta.tsi` and `ta.rsi` are `extra::Derived`
@@ -51,8 +84,8 @@
   `ta.correlation`, `ta.hma`, `ta.mode`, `ta.vwma`, `ta.mfi`, `ta.percentrank`, `ta.highest`,
   `ta.lowest`, `ta.highestbars`, `ta.lowestbars`, `ta.rising`, `ta.falling`, `ta.cum`: what each does is
   in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Every other `ta.*`
-  function is unmeasured here. Never add a per-bar growing field to
-  `ta::State` for this (cloned on every realtime tick).
+  function is unmeasured here. A per-bar growing field of
+  `ta::State` is a `rewind::Log`, never a `Vec` (a checkpoint would copy it).
 - `ta.*` edge rules measured on TradingView (probes P09-P11): `ta.cmo` is `na` on a window where
   nothing moved (0/0); `ta.cci` repeats its previous value when the window is flat; `ta.mfi` is 100
   whenever the down flow is 0 (up flow or not) and, because a missing change counts the source on both
@@ -138,8 +171,8 @@
   `capture_intrabar_objects` keeps what each `varip` variable and `varip` UDT field points at plus
   every reachable array, map, matrix and object (they live in the rolled-back `RuntimeState`;
   imported types' `varip` fields indexed too); the bar's next tick gets them back. `intrabar`
-  cleared at a new bar and at the close. Never add `RuntimeState` fields for this: cloned per tick,
-  one extra set measured 11% slower with four sessions.
+  cleared at a new bar and at the close. Keep these out of `RuntimeState`: it is rolled back, and
+  one extra set there once measured 11% slower with four sessions (`simultaneous_x4`).
 - Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed
@@ -280,7 +313,8 @@
     Ordinary `ta.*` still pushes history per loop iteration (audit items 20/21).
 
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
-  UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00. Charts show the
+  UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
+  `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the
   regular session, so `isfirstbar`/`islastbar` equal their `_regular` forms; a bar of a day or more
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
@@ -333,6 +367,12 @@
   `symbol`/`session`/`text_area` and `timeframe` without `options` are strings with own controls
   (`pine_studio::inputs`). Stored values stay plain `InputValue`, so saved inputs are unchanged.
   `display` is warned.
+  A value holds its input's declared type (`InputValue::typed`: a whole number for a float input
+  is a float), in defaults, `options` and stored overrides alike. `CompiledProgram::input_sites`
+  maps each `input.*` call to its variable, from the same walk that builds the schema; never find
+  inputs a second way. Value overrides and edits: `pine::inputs::values`.
+  `pine::inputs::points` pairs `input.time` / `input.price` into chart points; `confirm = true`
+  and "Reset points" are in [Interactive inputs](../interactive-inputs.md).
 - `active`: compiled by `pine::inputs::activity` into `InputDefinition::active`, an expression over
   inputs declared above (by name) and script constants (folded to literals), evaluated by
   `InputSchema::is_active` on edited values with `compiler::constant_value` (also folds comparisons,
@@ -345,9 +385,44 @@
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
   (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). Parameters may reuse the name with a warning. TradingView's
   message text is undocumented.
-- Keep execution linear in bars: continue historical bars in working state
-  (`Session::working_is_committed`), move `request.security` site state in/out, share function bodies
-  with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000 PINE_CORPUS_REPORT=1`.
+- Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
+  separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
+  (but not in the condition of a ternary written there, nor in a method's or field's receiver);
+  `CW10003` anywhere in a local block a bar can skip (loop bodies, and `if`/`switch`/`while`/`once`
+  decided by a series); `CW10004` a call that is itself the value of a series ternary arm, or of a
+  later `else if` condition or `switch` test of a chain whose first condition is series (followed
+  through operators and method receivers, not into call arguments or `[]`). In a chain only the first
+  condition (with the `switch` subject) and an arm's own decide that arm; `else` follows the first. Only `CW10002` ignores what decides: a branch on an
+  input, constant or `syminfo` value is silent. What is series is decided in `check/series.rs`.
+  A typed parameter is series, and so is what the function makes of it, even from constant arguments.
+  Stateful: `ta.*` except `ta.tr`, `math.sum`, `fixnan`, and every script function or method that
+  calls one or reads the history of its own series (a variable's; not of a call or expression, nor of an object or enum value). Change a rule only with a TradingView
+  measurement. Not copied: a function reading a `var float x = 0.0` global in `if x > 0`, and a
+  `for` body whose condition variable turns series further down. Not measured: library functions
+  (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
+  diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
+- Keep execution linear in bars and a tick independent of them: move `request.security` site state
+  in and out, share function bodies with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000
+  PINE_CORPUS_REPORT=1`; ticks: the `ticks_after_*` workloads, whose two lengths should take the same
+  time.
+- **Never copy a state.** What may be undone (a realtime tick, a bar run on its own that can fail, a
+  request's developing or read-ahead candle) runs on the state itself under `runtime::rewind`:
+  `checkpoint`, then `rewind` or `release`. There is one chart state, `Session::working`;
+  `uncommitted` says it holds an unconfirmed bar. A history replay (`bulk_replay`) runs unmarked and
+  settles a failure by running again.
+  - A value per bar is a `Log`; objects by handle are a `Table` (arrays, maps, matrices, instances,
+    tables). Both copy only what changes. A builtin that takes an entry out to work on it uses
+    `Table::lend`/`give_back`: `Lent` copies on the first mutable borrow, so reads are free.
+  - A plot-like output's per-bar vectors are only appended to while the script runs, and are listed
+    in `rewind/outputs.rs`; shifts and `show_last` apply to the copy handed out.
+  - Everything else is bounded by the script and copied by `checkpoint`. A new `RuntimeState`,
+    `SecuritySite` or `ta::State` field is placed there (they are destructured, so it does not
+    compile until it is).
+  - Never replace a `Log`, `Table`, history, `ta.*` state or request site wholesale: its marks go
+    with it, and a rewind keeps only the entries it finds. Take a request site out of `securities`
+    through `Session::through_site`.
+  - Not covered: `Session::output` still builds the whole output after every update, and a
+    collection the script grows with the chart is copied by the first tick write to it.
 
 ### request.security slices
 
@@ -457,11 +532,35 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     are `[start, end)`, through the later of the last bar's calendar end and its open plus
     chart length (for off-grid stock bars). `Session::reset` clears `security_series`.
 
-- **Returned references.** `ReferenceExport` copies arrays, maps, matrices and user-defined objects
-  from the request's state to the chart's. It remaps nested references as part of the same copy
-  (including inside tuples), so repeated references still point to one object and cycles survive.
-  Missing or unsupported handles, such as drawings, become `na` rather than being read in the
-  chart's state.
+- **Lookahead.** Without an offset, `lookahead_on` on a historical chart bar returns the requested
+  bar as it ended, from the period's first chart bar (probe P04). `load_history` keeps the given
+  bars, and the following live bar as it then stood, in `Session::known_bars` (an `Arc`, copied
+  only when `looks_ahead` finds a `lookahead` not literally off; chart replay passes truncated
+  bars). `advance_site` evaluates the known bucket once with `commit = false`
+  (`SecuritySite::ahead`) and reuses it. Another symbol needs none of this. A period still forming
+  at load keeps its load-time value, live price included, on historical bars until rebuild. Bars
+  past the known ones and realtime bars read the developing candle; `expr[1]` + `lookahead_on` is
+  the previous completed bar. Nested requests read ahead through `SecuritySite::known`.
+- **Spans the chart's bars do not fold.** When `time::bucket::nests(requested, chart)` is false
+  (45m on 30m, month on weekly), `security_request` serves the chart's own symbol from the
+  provider (`straddles`), or fails with `PINE4021`.
+- **`calc_bars_count`.** A candle count of the requested timeframe up to the chart's last bar, the
+  forming one included, never elapsed time. Clamped once to `MAX_SERIES_CANDLES`, carried as
+  `SeriesDepth::Newest(n)` in `SecurityKey`. Evaluation starts at `newest_first_index` (provider
+  candles) or `window_start` over `Session::bar_opens` (folded); older chart bars read `na` or an
+  empty array, with no warm-up. On the chart's timeframe it counts chart bars; nested requests have
+  no window (probes D, E). **Known divergence:** TradingView shares one window per timeframe (the
+  largest count wins); here each request has its own.
+- **First candle and warm-up.** A chart opening inside a candle reads it whole from the provider
+  (`SecuritySite::first_candle`, set by `warm_up`) when it completes, and in `ahead_value` only
+  when the run has its last bar. The own-symbol warm-up (`WARM_UP_CANDLES` = 300 in `host::pine`,
+  at least 500 candles in all) deliberately differs from TradingView, which has none. Fetch depth:
+  [Market data](market-data.md).
+- **Returned references.** A result is a `SiteValue` (`runtime/site_value.rs`): arrays, maps,
+  matrices and objects are copied into the value's own heap (`ReferenceExport` remaps nested
+  references in one copy, so repeats stay one object and cycles survive) and copied into the
+  chart's state on every handover, so a push never shows on a later bar or a second call. Missing
+  or unsupported handles, such as drawings, become `na`.
 - **Adding a read-only member.** Add a new array/map/matrix query to `READ_ONLY_MEMBERS`, or a
   slice will treat it as a write and replay more than needed.
 

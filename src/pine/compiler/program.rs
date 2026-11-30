@@ -33,6 +33,17 @@ pub enum InputValue {
     Source(String),
 }
 
+impl InputValue {
+    /// The value as an input of type `kind` holds it: a whole number written for a float input
+    /// (`input.price(100)`) is a float.
+    pub fn typed(self, kind: ValueType) -> Self {
+        match (self, kind) {
+            (Self::Int(value), ValueType::Float) => Self::Float(value as f64),
+            (value, _) => value,
+        }
+    }
+}
+
 /// What an input is edited with, beyond what its value says: the string inputs of `input.symbol`,
 /// `input.timeframe`, `input.session` and `input.text_area` and the float of `input.price` hold the
 /// same kinds of value as `input.string` and `input.float` but are not typed the same way.
@@ -69,12 +80,39 @@ pub struct InputDefinition {
     pub active: Option<Expression>,
 }
 
+impl InputDefinition {
+    /// What the settings call the input: its title, or the variable it is declared as.
+    pub fn label(&self) -> &str {
+        self.title
+            .as_deref()
+            .unwrap_or_else(|| crate::pine::syntax::rename::display_name(&self.id))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InputSchema {
     pub inputs: Vec<InputDefinition>,
 }
 
 impl InputSchema {
+    /// Gives every value the type its input declares. Values for no input of the schema are kept
+    /// as they are.
+    pub fn type_values(&self, values: &mut HashMap<String, InputValue>) {
+        for input in &self.inputs {
+            if let Some(value) = values.get_mut(&input.id) {
+                *value = value.clone().typed(input.kind);
+            }
+        }
+    }
+
+    /// What input `id` holds while the inputs hold `values`: the override, else the declared
+    /// default, in the type the input declares (a stored override may predate that type).
+    pub fn held(&self, id: &str, values: &HashMap<String, InputValue>) -> Option<InputValue> {
+        let input = self.inputs.iter().find(|input| input.id == id)?;
+        let value = values.get(id).unwrap_or(&input.default_value);
+        Some(value.clone().typed(input.kind))
+    }
+
     /// Whether the user can change `input` while the inputs hold `values` (an input with no entry
     /// holds its default). A greyed-out input still holds its value, and the script reads it.
     pub fn is_active(&self, input: &InputDefinition, values: &HashMap<String, InputValue>) -> bool {
@@ -100,6 +138,9 @@ pub struct DeclarationMetadata {
     pub max_polylines_count: Option<i64>,
     /// `behind_chart`: an overlay script's plots and drawings sit behind the candles.
     pub behind_chart: Option<bool>,
+    /// `scale = scale.none`: the script's values are fitted to a hidden scale of their own and
+    /// leave the price axis alone. Only an overlay has a price axis to leave alone.
+    pub scale_none: bool,
     /// Present for `strategy()` scripts.
     pub strategy: Option<StrategySettings>,
 }
@@ -120,6 +161,7 @@ impl Default for DeclarationMetadata {
             max_boxes_count: None,
             max_polylines_count: None,
             behind_chart: None,
+            scale_none: false,
             strategy: None,
         }
     }
@@ -228,6 +270,9 @@ pub struct VisualOutput {
     pub strategy: Option<StrategyReport>,
     /// `behind_chart` of an overlay script.
     pub behind_chart: bool,
+    /// `scale = scale.none` of an overlay script: its values have a hidden scale of their own and
+    /// are no part of the price axis.
+    pub scale_none: bool,
 }
 
 impl VisualOutput {
@@ -237,12 +282,20 @@ impl VisualOutput {
         Self {
             overlay: self.overlay,
             behind_chart: self.behind_chart,
+            scale_none: self.scale_none,
             ..Self::default()
         }
     }
 
-    /// Whether a script with its own pane asked (`force_overlay`) for some of its plots, markers,
-    /// candles or drawings to be drawn on the main chart.
+    /// Whether the script's values are prices on the chart's own scale: an overlay, and not one
+    /// on a hidden scale (`scale.none`). `force_overlay` sends values there from anywhere else.
+    pub fn on_price_scale(&self) -> bool {
+        self.overlay && !self.scale_none
+    }
+
+    /// Whether a script with a scale of its own (its pane, or `scale.none`) asked
+    /// (`force_overlay`) for some of its plots, markers, candles or drawings to be drawn on the
+    /// main chart's price scale.
     pub fn has_forced_overlay(&self) -> bool {
         self.plots.iter().any(|plot| plot.force_overlay)
             || self.markers.iter().any(|marker| marker.force_overlay)
@@ -256,7 +309,7 @@ impl VisualOutput {
     }
 
     /// Splits a pane script's output in two: what stays in its pane, and what it forced onto the
-    /// main chart. A forced plot stays in the pane output with its pane display cleared, so a
+    /// main chart. A forced plot stays in the pane output with its display cleared, so a
     /// `fill()` between a forced plot and a pane plot still finds it; a `fill()` between two
     /// forced plots goes to the main chart with them, where their prices are on scale. Forced
     /// lines, labels, boxes, tables and polylines move to the main chart and leave the pane (a
@@ -269,13 +322,14 @@ impl VisualOutput {
         let mut forced = Self {
             overlay: true,
             bar_count: self.bar_count,
-            behind_chart: false,
+            behind_chart: self.behind_chart,
             ..Self::default()
         };
         for plot in &mut pane.plots {
             if plot.force_overlay {
                 forced.plots.push(plot.clone());
-                plot.display &= !DISPLAY_PANE;
+                // Left only as a `fill()` anchor: shown nowhere, the data window included.
+                plot.display = 0;
             }
         }
         for marker in &mut pane.markers {
@@ -350,6 +404,8 @@ pub struct CompiledProgram {
     pub statements: Vec<Statement>,
     pub declaration: DeclarationMetadata,
     pub input_schema: InputSchema,
+    /// The `input.*` calls of the schema: call-site number to the id of the input each declares.
+    pub input_sites: HashMap<usize, String>,
     pub diagnostics: Vec<Diagnostic>,
     /// Names declared with `method`, which `value.name(…)` resolves ahead of builtins.
     pub method_names: HashSet<String>,

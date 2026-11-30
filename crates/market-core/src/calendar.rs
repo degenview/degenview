@@ -19,13 +19,7 @@ pub fn parse_timestamp(text: &str) -> Option<i64> {
     if parts.next().is_some() || !(1..=9999).contains(&year) || !(1..=12).contains(&month) {
         return None;
     }
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let days_in_month = match month {
-        2 => 28 + i64::from(leap),
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    if !(1..=days_in_month).contains(&day) {
+    if !(1..=days_in_month(year, month)).contains(&day) {
         return None;
     }
     let (mut hours, mut minutes, mut seconds) = (0i64, 0i64, 0i64);
@@ -78,33 +72,80 @@ pub fn civil_from_days(days_since_epoch: i64) -> (i64, i64, i64) {
     (year_of_era + era * 400 + i64::from(month <= 2), month, day)
 }
 
-/// ISO-8601 UTC instant (`2024-01-15T15:00:00Z`, optional fractional seconds) in epoch ms.
+/// An RFC 3339 instant (`2024-01-15T15:00:00Z`, `2024-01-15T10:00:00.250-05:00`, the offset with
+/// or without its colon) in epoch milliseconds, finer fractions cut off. `None` for a time that
+/// names no zone, or is not a real calendar moment: an instant is never guessed.
 pub fn parse_iso8601(text: &str) -> Option<i64> {
-    let text = text.trim().strip_suffix('Z').unwrap_or(text.trim());
-    let (date, time) = text.split_once('T')?;
-    let mut date_parts = date.split('-');
+    let text = text.trim();
+    let (date, rest) = text.split_once(['T', 't'])?;
+    let mut parts = date.split('-');
     let (year, month, day) = (
-        date_parts.next()?.parse::<i64>().ok()?,
-        date_parts.next()?.parse::<i64>().ok()?,
-        date_parts.next()?.parse::<i64>().ok()?,
+        parts.next()?.parse::<i64>().ok()?,
+        parts.next()?.parse::<i64>().ok()?,
+        parts.next()?.parse::<i64>().ok()?,
     );
-    let time = time.split(['+', '-']).next()?;
-    let (clock, fraction) = time.split_once('.').unwrap_or((time, ""));
-    let mut clock_parts = clock.split(':');
-    let hour = clock_parts.next()?.parse::<i64>().ok()?;
-    let minute = clock_parts.next()?.parse::<i64>().ok()?;
-    let second = clock_parts
-        .next()
-        .map_or(Some(0), |s| s.parse::<i64>().ok())?;
-    let millis = fraction
-        .chars()
-        .chain("000".chars())
-        .take(3)
-        .collect::<String>()
-        .parse::<i64>()
-        .ok()?;
-    let days = days_from_civil(year, month, day);
-    Some(((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000) + millis)
+    if parts.next().is_some() || date.len() != 10 {
+        return None;
+    }
+    let (clock, offset_secs) = split_offset(rest)?;
+    let (clock, fraction) = match clock.split_once('.') {
+        Some((clock, fraction)) => (clock, Some(fraction)),
+        None => (clock, None),
+    };
+    let mut hms = clock.split(':');
+    let (hour, minute, second) = (
+        hms.next()?.parse::<i64>().ok()?,
+        hms.next()?.parse::<i64>().ok()?,
+        hms.next()?.parse::<i64>().ok()?,
+    );
+    if hms.next().is_some() || clock.len() != 8 {
+        return None;
+    }
+    let millis = match fraction {
+        None => 0,
+        Some(digits) if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) => {
+            let padded = format!("{digits:0<3}");
+            padded[..3].parse::<i64>().ok()?
+        }
+        Some(_) => return None,
+    };
+    if !(1..=12).contains(&month)
+        || !(1..=days_in_month(year, month)).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return None;
+    }
+    let seconds = days_from_civil(year, month, day) * 86_400 + hour * 3_600 + minute * 60 + second
+        - offset_secs;
+    Some(seconds * 1_000 + millis)
+}
+
+/// Splits the clock from its `Z` / `±hh:mm` / `±hhmm` suffix; the offset is in seconds.
+fn split_offset(rest: &str) -> Option<(&str, i64)> {
+    if let Some(clock) = rest.strip_suffix(['Z', 'z']) {
+        return Some((clock, 0));
+    }
+    let index = rest.rfind(['+', '-'])?;
+    let (clock, suffix) = rest.split_at(index);
+    let sign = if suffix.starts_with('-') { -1 } else { 1 };
+    let digits: String = suffix[1..].chars().filter(|c| *c != ':').collect();
+    if digits.len() != 4 || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let hours: i64 = digits[..2].parse().ok()?;
+    let minutes: i64 = digits[2..].parse().ok()?;
+    Some((clock, sign * (hours * 3_600 + minutes * 60)))
+}
+
+fn days_in_month(year: i64, month: i64) -> i64 {
+    match month {
+        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
 }
 
 /// Inverse of [`civil_from_days`]: the days since 1970-01-01 of a proleptic Gregorian date.
@@ -173,6 +214,37 @@ mod tests {
             parse_iso8601("2026-11-17T10:04:00.000000000Z"),
             Some(1_794_909_840_000)
         );
-        assert_eq!(parse_iso8601("yesterday"), None);
+        assert_eq!(
+            parse_iso8601("2024-02-29T00:00:00Z"),
+            Some(1_709_164_800_000),
+            "leap day"
+        );
+        for bad in [
+            "",
+            "yesterday",
+            "2024-03-05",
+            "2024-13-05T00:00:00Z",
+            "2024-02-30T00:00:00Z",
+            "2024-03-05T25:00:00Z",
+            "2024-03-05T14:30Z",
+            "2024-03-05T14:30:00",
+            "2024-03-05T14:30:00+02",
+        ] {
+            assert_eq!(parse_iso8601(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn an_offset_names_the_same_instant_as_its_utc_spelling() {
+        for (spelled, utc) in [
+            ("2026-11-27T00:00:00-05:00", "2026-11-27T05:00:00Z"),
+            ("2024-03-05T16:30:00+02:00", "2024-03-05T14:30:00Z"),
+            ("2024-03-05T09:00:00-0530", "2024-03-05T14:30:00Z"),
+            ("2026-11-30T19:59:00.250-05:00", "2026-12-01T00:59:00.250Z"),
+        ] {
+            let instant = parse_iso8601(utc);
+            assert!(instant.is_some(), "{utc}");
+            assert_eq!(parse_iso8601(spelled), instant, "{spelled}");
+        }
     }
 }

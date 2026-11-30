@@ -109,6 +109,8 @@ impl ChartCapture {
             },
             size,
         )?;
+        // The chart's own free slots, which bound how far the view may be moved.
+        let reserved = geometry.view.reserved;
         if let Some(portion) = portion {
             let rect = portion.intersect(Rect::from_min_size(egui::Pos2::ZERO, full));
             let plot = geometry.view.plot;
@@ -124,14 +126,16 @@ impl ChartCapture {
             size = rect.size();
             geometry = measure(
                 SnapshotFrame {
-                    viewport: Some(viewport),
                     outputs: Some(&outputs),
-                    ..SnapshotFrame::default()
+                    ..SnapshotFrame::exactly(viewport)
                 },
                 size,
             )?;
         }
-        let base = geometry.view.framing_base();
+        let base = Base {
+            reserved,
+            ..geometry.view.framing_base()
+        };
         Ok(Self {
             parts: Box::new(parts),
             outputs,

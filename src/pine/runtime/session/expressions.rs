@@ -488,6 +488,7 @@ impl Session {
                     self.site_key(range.start.offset, context)
                 );
                 let value = self.eval(base, context)?;
+                self.reclaim.name_expression(&key, range.start.offset);
                 self.working.expression_values.insert(key.clone(), value);
                 key
             }

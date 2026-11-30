@@ -68,8 +68,11 @@ pub(super) fn range_strip(ui: &mut Ui, input: &StatisticsInput, stats: &Portfoli
     if let Some(position) = position {
         let colour = tone_option(f.tone(Some(stats.total_pnl()))).unwrap_or(theme::SYSTEM_ACCENT);
         // The marker keeps its whole width on the card at either end.
-        let x = (track.left() + track.width() * position)
-            .clamp(track.left() + 8.0, track.right() - 8.0);
+        let x = crate::ui::kit::fit::keep_within(
+            track.left() + track.width() * position,
+            track.left() + 8.0,
+            track.right() - 8.0,
+        );
         ui.painter().rect_filled(
             Rect::from_min_max(track.min, pos2(x.max(track.left() + 8.0), track.bottom())),
             4.0,

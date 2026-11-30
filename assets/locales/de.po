@@ -5340,10 +5340,6 @@ msgstr "Dieses Theme bearbeiten"
 msgid "Edit {name} settings"
 msgstr "Einstellungen von {name} bearbeiten"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Edit {title}"
-msgstr "{title} bearbeiten"
-
 #: src/pine_studio/ai/tools.rs
 msgid "Edited line {line} · {summary}"
 msgstr "Zeile {line} bearbeitet · {summary}"
@@ -7230,10 +7226,6 @@ msgstr "Im Pine Studio"
 msgid ""
 "In Account Management, open Personal Access Tokens and generate a token."
 msgstr "Öffne in der Kontoverwaltung den Bereich für persönliche Zugriffstoken und erstelle ein Token."
-
-#: src/ui/watchlist/sidebar/detail.rs
-msgid "In lists"
-msgstr "In Listen"
 
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
@@ -16111,10 +16103,6 @@ msgstr "Zeitüberschreitung"
 msgid "Timeframe"
 msgstr "Zeiteinheit"
 
-#: src/pine_studio/bar.rs
-msgid "Timeframe: {description}. Choose another"
-msgstr "Zeiteinheit: {description}. Andere wählen"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "Zeiteinheit: {timeframe}. Eine andere wählen"
@@ -16656,10 +16644,6 @@ msgstr "Update auf DegenView {version}"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Update “{name}”?"
 msgstr "„{name}“ aktualisieren?"
-
-#: src/ui/watchlist/sidebar/detail.rs
-msgid "Updated"
-msgstr "Aktualisiert"
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Updated {time}"
@@ -19864,10 +19848,6 @@ msgid_plural "{title} section, {count} symbols"
 msgstr[0] "Abschnitt {title}, {count} Symbol"
 msgstr[1] "Abschnitt {title}, {count} Symbole"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{title} settings"
-msgstr "Einstellungen von {title}"
-
 #: src/ui/chart/card/body.rs
 msgid "{title} {source} chart"
 msgstr "{title} {source}-Chart"
@@ -21040,6 +21020,31 @@ msgstr "Dieses Flatpak kann die Daten von TradingView nicht selbst suchen."
 msgid "Choose TradingView’s data folder: usually snap/tradingview/current/.config/TradingView or .config/TradingView in your home folder. Press Ctrl+H to see hidden folders."
 msgstr "Wähle den Datenordner von TradingView: meist snap/tradingview/current/.config/TradingView oder .config/TradingView in deinem persönlichen Ordner. Drücke Strg+H, um versteckte Ordner zu sehen."
 
+#: src/ui/pine/setup/dialog.rs
+msgid "Confirm Inputs"
+msgstr "Eingaben bestätigen"
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/indicator_strip.rs
+msgid "Reset points…"
+msgstr "Punkte neu setzen…"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” time for “{script}”"
+msgstr "Zeit „{name}“ für „{script}“ festlegen"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” price for “{script}”"
+msgstr "Preis „{name}“ für „{script}“ festlegen"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” time and price for “{script}”"
+msgstr "Zeit und Preis „{name}“ für „{script}“ festlegen"
+
+#: src/ui/chart/card/points/pick.rs
+msgid "Click the price chart above"
+msgstr "Oben in den Preischart klicken"
+
 msgid "Incomplete"
 msgstr "Unvollständig"
 
@@ -21142,3 +21147,811 @@ msgstr "(UTC+9) Tokio"
 
 msgid "(UTC+10) Sydney"
 msgstr "(UTC+10) Sydney"
+
+#: src/ui/chart/settings/events.rs
+msgid "A D on each day the shares first trade without a dividend."
+msgstr "Ein D an jedem Tag, an dem die Aktie erstmals ohne Dividende gehandelt wird."
+
+#: src/ui/chart/settings/events.rs
+msgid "An S on each day the shares first trade split."
+msgstr "Ein S an jedem Tag, an dem die Aktie erstmals nach dem Split gehandelt wird."
+
+#: src/ui/fundamentals/message.rs
+msgid "Could not use the local cache: {detail}"
+msgstr "Der lokale Zwischenspeicher konnte nicht verwendet werden: {detail}"
+
+#: src/ui/chart/settings/events.rs
+msgid "Dividends"
+msgstr "Dividenden"
+
+#: src/ui/chart/settings/events.rs
+#: src/ui/chart/settings/mod.rs
+msgid "Events"
+msgstr "Ereignisse"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
+msgstr "Unternehmensereignisse am unteren Chartrand markieren. Kurse werden nicht verändert."
+
+#: src/ui/chart/settings/events.rs
+msgid "Splits"
+msgstr "Aktiensplits"
+
+#: src/ui/fundamentals/message.rs
+msgid "Your {provider} plan does not include this data."
+msgstr "Ihr {provider}-Tarif enthält diese Daten nicht."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} answered with an error ({status}). Trying again shortly."
+msgstr "{provider} hat mit einem Fehler geantwortet ({status}). Neuer Versuch in Kürze."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} could not be reached. Trying again shortly."
+msgstr "{provider} ist nicht erreichbar. Neuer Versuch in Kürze."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved keys."
+msgstr "{provider} hat die gespeicherten Schlüssel nicht akzeptiert."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} is limiting requests. Trying again shortly."
+msgstr "{provider} begrenzt die Anfragen. Neuer Versuch in Kürze."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} sent an answer DegenView cannot read."
+msgstr "{provider} hat eine Antwort gesendet, die DegenView nicht lesen kann."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Announcement date"
+msgstr "Ankündigungsdatum"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Cash dividend"
+msgstr "Bardividende"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Declaration date"
+msgstr "Beschlussdatum"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Dividend"
+msgstr "Dividende"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Effective date"
+msgstr "Stichtag"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Ex-dividend date"
+msgstr "Ex-Dividendentag"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Forward split"
+msgstr "Aktiensplit"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Not provided"
+msgstr "Nicht angegeben"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "One earlier event. Zoom in to see it on its own."
+msgid_plural "{count} earlier events. Zoom in to separate them."
+msgstr[0] "Ein früheres Ereignis. Hineinzoomen, um es einzeln zu sehen."
+msgstr[1] "{count} frühere Ereignisse. Zum Trennen hineinzoomen."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Payment date"
+msgstr "Zahltag"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Record date"
+msgstr "Nachweisstichtag"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Return of capital"
+msgstr "Kapitalrückzahlung"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Reverse split"
+msgstr "Aktienzusammenlegung"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Special cash dividend"
+msgstr "Sonderdividende in bar"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Split"
+msgstr "Split"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Stock dividend"
+msgstr "Aktiendividende"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Upcoming"
+msgstr "Bevorstehend"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "{shares} shares per share"
+msgstr "{shares} Aktien je Aktie"
+
+#: src/ui/fundamentals/message.rs
+msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+msgstr "Geben Sie unter Einstellungen ▸ SEC EDGAR Ihre E-Mail-Adresse an, um Quartalszahlen und Meldungen zu laden."
+
+#: src/ui/fundamentals/message.rs
+msgid "Add your {provider} keys in Settings to load corporate events."
+msgstr "Hinterlegen Sie Ihre {provider}-Schlüssel in den Einstellungen, um Unternehmensereignisse zu laden."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Address saved"
+msgstr "Adresse gespeichert"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "After market close"
+msgstr "Nach Börsenschluss"
+
+#: src/ui/chart/settings/events.rs
+msgid "An E on each day a company's results became public."
+msgstr "Ein E an jedem Tag, an dem die Geschäftszahlen eines Unternehmens veröffentlicht wurden."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Annual report"
+msgstr "Jahresbericht"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Before market open"
+msgstr "Vor Börseneröffnung"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "During market hours"
+msgstr "Während der Handelszeit"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/chart/settings/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Earnings"
+msgstr "Quartalszahlen"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed."
+msgstr "Veröffentlichungstermine und Unternehmensmeldungen stammen aus dem öffentlichen EDGAR-System der SEC. Es ist weder ein Konto noch ein Schlüssel nötig."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Email"
+msgstr "E-Mail"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Enter an email address, such as name@example.com."
+msgstr "Geben Sie eine E-Mail-Adresse ein, etwa name@example.com."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Filing date"
+msgstr "Meldedatum"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Interim report"
+msgstr "Zwischenbericht"
+
+#: src/ui/settings/window.rs
+msgid "Load earnings dates and company filings from the SEC."
+msgstr "Veröffentlichungstermine und Unternehmensmeldungen von der SEC laden."
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Not yet reported"
+msgstr "Noch nicht berichtet"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Open SEC filing ({form})"
+msgstr "SEC-Meldung öffnen ({form})"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Period ending"
+msgstr "Periodenende"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Report date"
+msgstr "Veröffentlichungsdatum"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Results filed"
+msgstr "Zahlen eingereicht"
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC lists no company under this ticker."
+msgstr "Die SEC führt unter diesem Kürzel kein Unternehmen."
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC lists this ticker under another company's name, so no filings are shown."
+msgstr "Die SEC führt dieses Kürzel unter dem Namen eines anderen Unternehmens, daher werden keine Meldungen angezeigt."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "The SEC requires automated requests to say who to write to. DegenView sends this to sec.gov with each request, and nowhere else."
+msgstr "Die SEC verlangt, dass automatisierte Anfragen eine Kontaktadresse angeben. DegenView sendet sie mit jeder Anfrage an sec.gov und nirgendwo sonst hin."
+
+#: src/ui/fundamentals/message.rs
+msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
+msgstr "Das von der SEC geführte Unternehmen nennt dieses Kürzel nicht mehr, daher werden keine Meldungen angezeigt."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Your contact address"
+msgstr "Ihre Kontaktadresse"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Accession {number}"
+msgstr "Aktenzeichen {number}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Annual"
+msgstr "Jährlich"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Approximate: share counts differ between periods"
+msgstr "Näherungswert: Die Aktienzahl ist je Zeitraum verschieden"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Balance sheet"
+msgstr "Bilanz"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Basic EPS"
+msgstr "Unverwässertes EPS"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Capital expenditures"
+msgstr "Investitionen in Sachanlagen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash & equivalents"
+msgstr "Zahlungsmittel und Äquivalente"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash flow"
+msgstr "Kapitalfluss"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from financing activities"
+msgstr "Cashflow aus Finanzierungstätigkeit"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from investing activities"
+msgstr "Cashflow aus Investitionstätigkeit"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from operating activities"
+msgstr "Cashflow aus laufender Geschäftstätigkeit"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Claims & benefits"
+msgstr "Schäden und Leistungen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cost of goods sold"
+msgstr "Herstellungskosten"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current assets"
+msgstr "Umlaufvermögen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current liabilities"
+msgstr "Kurzfristige Verbindlichkeiten"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Deposits"
+msgstr "Einlagen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Depreciation & amortization"
+msgstr "Abschreibungen"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Derived from year-to-date figures"
+msgstr "Aus kumulierten Jahreszahlen berechnet"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Diluted EPS"
+msgstr "Verwässertes EPS"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Diluted shares"
+msgstr "Verwässerte Aktienzahl"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends paid"
+msgstr "Gezahlte Dividenden"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Document"
+msgstr "Dokument"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EBITDA"
+msgstr "EBITDA"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Exhibits"
+msgstr "Anlagen"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Figures in {currency}"
+msgstr "Angaben in {currency}"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Filings"
+msgstr "Meldungen"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Financials unavailable"
+msgstr "Finanzdaten nicht verfügbar"
+
+#: src/model/chart/context/mod.rs
+msgid "Financials…"
+msgstr "Finanzdaten…"
+
+#: src/ui/fundamentals/financials.rs
+msgid "First reported as {value}"
+msgstr "Zuerst gemeldet als {value}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow"
+msgstr "Freier Cashflow"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Gross profit"
+msgstr "Bruttogewinn"
+
+#: src/ui/fundamentals/labels.rs
+msgid "H{part} '{year}"
+msgstr "H{part} '{year}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Income statement"
+msgstr "Gewinn- und Verlustrechnung"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Income taxes"
+msgstr "Ertragsteuern"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Inventory"
+msgstr "Vorräte"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Loading filings…"
+msgstr "Meldungen werden geladen…"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Long-term debt"
+msgstr "Langfristige Schulden"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "More financials"
+msgstr "Mehr Finanzdaten"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net change in cash"
+msgstr "Nettoveränderung der Zahlungsmittel"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net income"
+msgstr "Nettogewinn"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net interest income"
+msgstr "Nettozinsertrag"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net investment income"
+msgstr "Nettokapitalerträge"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net loans"
+msgstr "Nettokredite"
+
+#: src/ui/fundamentals/financials.rs
+msgid "No figures to show"
+msgstr "Keine Zahlen vorhanden"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-current assets"
+msgstr "Anlagevermögen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-interest expense"
+msgstr "Zinsunabhängiger Aufwand"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-interest income"
+msgstr "Zinsunabhängiger Ertrag"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating expenses"
+msgstr "Betriebsaufwand"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating income"
+msgstr "Betriebsergebnis"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Period {start} to {end}"
+msgstr "Zeitraum {start} bis {end}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Premiums earned"
+msgstr "Verdiente Prämien"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Pretax income"
+msgstr "Ergebnis vor Steuern"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Provision for credit losses"
+msgstr "Risikovorsorge für Kredite"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Quarterly"
+msgstr "Quartalsweise"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Q{part} '{year}"
+msgstr "Q{part} '{year}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Receivables"
+msgstr "Forderungen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Research & development"
+msgstr "Forschung und Entwicklung"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Retained earnings"
+msgstr "Gewinnrücklagen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Selling, general & admin"
+msgstr "Vertrieb und Verwaltung"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Semiannual"
+msgstr "Halbjährlich"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Share repurchases"
+msgstr "Aktienrückkäufe"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Shareholders' equity"
+msgstr "Eigenkapital"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Shares outstanding"
+msgstr "Ausstehende Aktien"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Short-term debt"
+msgstr "Kurzfristige Schulden"
+
+#: src/ui/fundamentals/labels.rs
+msgid "TTM"
+msgstr "Letzte 12 Monate"
+
+#: src/ui/fundamentals/financials.rs
+msgid "The company's filings hold none of this statement's figures."
+msgstr "Die Meldungen des Unternehmens enthalten keine Zahlen dieser Aufstellung."
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total assets"
+msgstr "Bilanzsumme"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total debt"
+msgstr "Gesamtverschuldung"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total liabilities"
+msgstr "Gesamtverbindlichkeiten"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total revenue"
+msgstr "Gesamtumsatz"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Worked out from other figures"
+msgstr "Aus anderen Zahlen berechnet"
+
+#: src/ui/fundamentals/financials.rs
+msgid "{form} filed {date}"
+msgstr "{form}, eingereicht am {date}"
+
+#: src/app/financials/mod.rs
+msgid "{symbol} financials"
+msgstr "{symbol} – Finanzdaten"
+
+#: src/ui/fundamentals/financials.rs
+msgid "{symbol} · {industry}"
+msgstr "{symbol} · {industry}"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Alpaca lists no dividend for this security."
+msgstr "Alpaca führt für dieses Wertpapier keine Dividende."
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Announced"
+msgstr "Bekannt gegeben"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Announcement"
+msgstr "Mitteilung"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Asset turnover"
+msgstr "Kapitalumschlag"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Book value per share"
+msgstr "Buchwert je Aktie"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Currency differs"
+msgstr "Andere Währung"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current ratio"
+msgstr "Liquidität 3. Grades"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Debt to assets"
+msgstr "Schulden zu Vermögen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Debt to equity"
+msgstr "Verschuldungsgrad"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividend payout ratio"
+msgstr "Ausschüttungsquote"
+
+#: src/ui/fundamentals/financials/dividends.rs
+#: src/ui/fundamentals/labels.rs
+msgid "Dividend yield"
+msgstr "Dividendenrendite"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends per share"
+msgstr "Dividende je Aktie"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EBITDA margin"
+msgstr "EBITDA-Marge"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EV to EBITDA"
+msgstr "EV/EBITDA"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Earnings yield"
+msgstr "Gewinnrendite"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Enterprise value"
+msgstr "Unternehmenswert"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Filing only"
+msgstr "Nur Meldung"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow margin"
+msgstr "Freie-Cashflow-Marge"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow yield"
+msgstr "Freie-Cashflow-Rendite"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Frequency"
+msgstr "Häufigkeit"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Gross margin"
+msgstr "Bruttomarge"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Growth, last full year"
+msgstr "Wachstum im letzten vollen Jahr"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Last 12 months, per share"
+msgstr "Letzte 12 Monate, je Aktie"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Latest results"
+msgstr "Letzte Zahlen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Market capitalization"
+msgstr "Marktkapitalisierung"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Monthly"
+msgstr "Monatlich"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net margin"
+msgstr "Nettomarge"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Next dividend"
+msgstr "Nächste Dividende"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Next ex-dividend date"
+msgstr "Nächster Ex-Tag"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "No dividends"
+msgstr "Keine Dividenden"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not meaningful"
+msgstr "Nicht aussagekräftig"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not reported"
+msgstr "Nicht gemeldet"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not used for this industry"
+msgstr "Für diese Branche unüblich"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Splits not loaded"
+msgstr "Splits nicht geladen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends not loaded"
+msgstr "Dividenden nicht geladen"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating margin"
+msgstr "Operative Marge"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Per share"
+msgstr "Je Aktie"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to book"
+msgstr "Kurs-Buchwert-Verhältnis"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to earnings"
+msgstr "Kurs-Gewinn-Verhältnis"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to sales"
+msgstr "Kurs-Umsatz-Verhältnis"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Quick ratio"
+msgstr "Liquidität 2. Grades"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Receipt ratio unknown"
+msgstr "ADR-Verhältnis unbekannt"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Regular dividends per share by year"
+msgstr "Reguläre Dividenden je Aktie nach Jahr"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Released as"
+msgstr "Veröffentlicht als"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Reported"
+msgstr "Gemeldet"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Return on assets"
+msgstr "Gesamtkapitalrendite"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Return on equity"
+msgstr "Eigenkapitalrendite"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Returns and debt"
+msgstr "Renditen und Schulden"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Share count unknown"
+msgstr "Aktienzahl unbekannt"
+
+#: src/ui/fundamentals/financials/mod.rs
+msgid "Statements"
+msgstr "Abschlüsse"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Valuation"
+msgstr "Bewertung"
+
+#: src/ui/fundamentals/financials/filings.rs
+msgid "Filed"
+msgstr "Eingereicht"
+
+#: src/ui/fundamentals/financials/filings.rs
+msgid "Form"
+msgstr "Formular"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Key stats"
+msgstr "Kennzahlen"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last dividend amount"
+msgstr "Letzte Dividende"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last earnings report"
+msgstr "Letzter Quartalsbericht"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last ex-dividend date"
+msgstr "Letzter Ex-Dividendentag"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last payment date"
+msgstr "Letzter Zahltag"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Liabilities to assets"
+msgstr "Verbindlichkeiten zu Vermögen"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "More info"
+msgstr "Mehr Infos"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Payout ratio (TTM)"
+msgstr "Ausschüttungsquote (TTM)"
+
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Avg. volume (30D)"
+msgstr "Ø Volumen (30 T.)"
+
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Last update at {time}"
+msgstr "Zuletzt aktualisiert: {time}"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Company filings come from the SEC, which asks for your email address first."
+msgstr "Unternehmensberichte kommen von der SEC, die zuerst deine E-Mail-Adresse verlangt."
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Earnings and financials"
+msgstr "Quartalszahlen und Finanzdaten"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "More {symbol} dividends"
+msgstr "Mehr {symbol}-Dividenden"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "See all {symbol} earnings"
+msgstr "Alle {symbol}-Quartalszahlen"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Set up SEC EDGAR"
+msgstr "SEC EDGAR einrichten"
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC's figures do not include the {form} filed {date} yet."
+msgstr "Die Zahlen der SEC enthalten den am {date} eingereichten {form} noch nicht."
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC's figures reach {reached}. The {form} filed {date} is not in them yet."
+msgstr "Die Zahlen der SEC reichen bis {reached}. Der am {date} eingereichte {form} fehlt noch darin."

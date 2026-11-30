@@ -10,11 +10,13 @@ pub mod bar;
 mod button;
 mod card;
 pub mod color_picker;
+pub mod column_chart;
 mod confirm;
 pub mod date_picker;
 pub mod dialog;
 pub mod error_notice;
 mod field;
+pub mod fit;
 pub mod focus;
 mod form;
 pub mod header_controls;
@@ -33,12 +35,15 @@ pub mod popover;
 pub mod ruler;
 pub mod scroll;
 pub mod search_box;
+pub mod series_chart;
 pub mod sheet;
 pub mod sheet_parts;
 pub mod source_logo;
 pub mod sparkline;
 pub mod split;
+mod star;
 mod tab_bar;
+pub mod table;
 mod text;
 mod ticker_icon;
 pub mod time_text;
@@ -70,9 +75,10 @@ pub(crate) use menu::{MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, menu_width_for, menu_w
 pub use page::{empty_state, footer_bar, footer_bar_with, notice_card};
 pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
-    chip_size, paint_chip, paint_count, paint_status_badge, status_badge, status_badge_size,
-    tile_chip, tile_chip_text_width, value_chip,
+    StarredChip, chip_size, paint_chip, paint_count, paint_status_badge, status_badge,
+    status_badge_size, tile_chip_starred, tile_chip_text_width, value_chip,
 };
+pub use star::{paint_star, star_button};
 pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,

@@ -8,10 +8,15 @@ use crate::candles::plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::http::Request;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
+use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::bucket;
 use degenview_market_core::market::feed::AlpacaFeed;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
+
+/// Prices are adjusted for splits only, as TradingView shows a stock unless told otherwise.
+/// `all` also takes dividends out, which moves every bar before an ex-date.
+const ADJUSTMENT: &str = "split";
 
 const DAY_MS: i64 = 86_400_000;
 /// How far behind real time the free plan serves SIP data. A SIP request ending later than this
@@ -163,7 +168,7 @@ impl Alpaca {
             return Ok(Vec::new());
         };
         let mut url = format!(
-            "{BARS_URL}/{}/bars?timeframe={}&start={}&limit={}&adjustment=all&feed={}&sort=desc",
+            "{BARS_URL}/{}/bars?timeframe={}&start={}&limit={}&adjustment={ADJUSTMENT}&feed={}&sort=desc",
             symbol,
             token(bar),
             degenview_market_core::calendar::iso8601(start),
@@ -233,22 +238,6 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
     Ok(out)
 }
 
-/// Alpaca stamps ISO-8601 with optional fractional seconds; milliseconds are plenty.
-fn parse_iso8601(text: &str) -> Option<i64> {
-    let text = text.trim_end_matches('Z');
-    let (date, time) = text.split_once('T')?;
-    let mut d = date.split('-');
-    let year: i64 = d.next()?.parse().ok()?;
-    let month: i64 = d.next()?.parse().ok()?;
-    let day: i64 = d.next()?.parse().ok()?;
-    let mut t = time.split(':');
-    let hour: i64 = t.next()?.parse().ok()?;
-    let minute: i64 = t.next()?.parse().ok()?;
-    let second: i64 = t.next()?.split('.').next()?.parse().ok()?;
-    let days = degenview_market_core::calendar::days_from_civil(year, month, day);
-    Some((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,7 +267,7 @@ mod tests {
         assert_eq!(
             sent[0].url,
             "https://data.alpaca.markets/v2/stocks/AAPL/bars?timeframe=1Day\
-             &start=2026-11-10T12:00:00.000Z&limit=3&adjustment=all&feed=sip&sort=desc"
+             &start=2026-11-10T12:00:00.000Z&limit=3&adjustment=split&feed=sip&sort=desc"
         );
         assert_eq!(headers_of(&sent[0]), KEY_HEADERS);
         assert_eq!(sent[0].retry, http::Retry::Transient);
@@ -370,14 +359,14 @@ mod tests {
     }
 
     #[test]
-    fn parses_iso_timestamps() {
+    fn a_bar_stamped_with_an_offset_opens_at_the_same_instant() {
+        let open_time = |t: &str| {
+            let body = format!(r#"{{"bars":[{{"t":"{t}","o":1,"h":2,"l":1,"c":2}}]}}"#);
+            parse_bars(&body, Timeframe::DAY_1).unwrap()[0].open_time
+        };
         assert_eq!(
-            parse_iso8601("2026-10-09T00:00:00Z"),
-            Some(1_791_504_000_000)
-        );
-        assert_eq!(
-            parse_iso8601("2026-10-09T00:00:00.123456Z"),
-            Some(1_791_504_000_000)
+            open_time("2026-11-27T00:00:00-05:00"),
+            open_time("2026-11-27T05:00:00Z")
         );
     }
 
@@ -596,32 +585,26 @@ mod tests {
     }
 
     #[test]
-    fn an_early_close_is_not_modelled_so_its_last_bucket_still_ends_at_the_full_close() {
-        // 28 Nov 2025 closed at 13:00. Candles stop there; a bucket still closes at 16:00.
-        let thirty = 30 * 60_000;
-        let open = day_ms(2025, 11, 28) + 14 * 3_600_000 + 30 * 60_000;
-        let bars: Vec<Kline> = (0..7)
-            .map(|index| Kline {
-                open_time: open + index * thirty,
-                close_time: open + (index + 1) * thirty - 1,
-                open: 1.0,
-                high: 2.0,
-                low: 0.5,
-                close: 1.5,
-                volume: 10.0,
-            })
-            .collect();
-        let four = plan(
-            DataSource::Alpaca,
-            Timeframe::new(4, TimeUnit::Hour).unwrap(),
-        )
-        .unwrap();
-        let shown = four.shape_since(bars, 1_000, day_ms(2025, 11, 28), 10);
-        assert_eq!(shown.len(), 1);
-        assert_eq!(shown[0].open_time, open);
-        assert_eq!(shown[0].volume, 70.0);
-        // TradingView closes this candle at 13:00; here it is the 09:30 to 13:30 candle's end.
-        assert_eq!(shown[0].close_time, open + 4 * 3_600_000 - 1);
+    fn a_half_day_ends_at_one_and_leaves_out_what_is_reported_after_it() {
+        // MU on 27 Nov 2026, as Alpaca answered it: the last quarter hour of the session, then
+        // trades reported after the 13:00 close (18:00 UTC).
+        let body = r#"{"bars":[
+            {"t":"2026-11-27T17:45:00Z","o":638.05,"h":654.02,"l":635.25,"c":644.56,"v":104804},
+            {"t":"2026-11-27T18:00:00Z","o":648.72,"h":650.21,"l":648.22,"c":648.22,"v":258},
+            {"t":"2026-11-27T18:45:00Z","o":644.74,"h":645.16,"l":644.74,"c":645.16,"v":50}
+        ]}"#;
+        let quarter = Timeframe::new(15, TimeUnit::Minute).unwrap();
+        let bars = parse_bars(body, quarter).unwrap();
+        let close = day_ms(2026, 11, 27) + 18 * 3_600_000;
+        for timeframe in ["15m", "45m", "1h", "4h"] {
+            let timeframe = Timeframe::parse(timeframe).unwrap();
+            let plan = plan(DataSource::Alpaca, timeframe).unwrap();
+            let shown = plan.shape_since(bars.clone(), 1_000, day_ms(2026, 11, 27), 10);
+            assert_eq!(shown.len(), 1, "{timeframe}");
+            assert_eq!(shown[0].close, 644.56, "{timeframe}");
+            assert_eq!(shown[0].volume, 104_804.0, "{timeframe}");
+            assert_eq!(shown[0].close_time, close - 1, "{timeframe}");
+        }
     }
 
     #[test]

@@ -168,12 +168,13 @@ watchlists.
   filling do not yet follow.
   `Grid::UsEquities` is a US stock (Alpaca): its **intraday** buckets anchor at the session open,
   09:30 New York (`degenview_market_core::market::session`, which holds the clock changes), every session restarts
-  them, the last one is cut at the 16:00 close (1h is `09:30 10:30 … 15:30`, 4h `09:30 13:30`, as
+  them, the last one is cut at the close (1h is `09:30 10:30 … 15:30`, 4h `09:30 13:30`, as
   TradingView cuts `NASDAQ:AAPL`; measured 2026-11-25), and a candle that opens outside the session
   (pre and post market) is left out, in native series too. Days, weeks and months are as on the UTC
-  grid. Holidays are not modelled (they hold no bar) and neither are early closes: the last bucket
-  of a 13:00 session still closes at 16:00 (`time_close` of that day's last candle is later than
-  TradingView's).
+  grid. The close is 16:00, and 13:00 on a half day (`session::is_early_close`: the day after
+  Thanksgiving, 3 July and 24 December when Monday to Thursday). A half day's close must be known,
+  not left to the data: trades go on being reported after it, and they would draw candles and set
+  the last bar's close. Holidays are not modelled (they hold no bar).
 - Missing interval: fold finer bars with `Grid::fold(candles, timeframe, truncated)` (a plan does,
   `FoldPlan::fold`). Never substitute a nearby interval. `Grid::fold_base(target, natives)` is the
   coarsest native whose buckets nest exactly in the target's (an intraday base must divide the day,
@@ -258,10 +259,8 @@ watchlists.
     TradingView's own "extended trading hours" setting is not supported, and its candle structure in
     that mode has not been measured (it probably anchors and cuts differently, so do not build
     pre and post market buckets on a guess: measure it first).
-  - *Early closes are not modelled* (13:00 on the day after Thanksgiving, 24 December, …): candles
-    stop where the data does, but the last bucket still closes at 16:00 (`time_close` of that
-    candle is later than TradingView's 13:00). Pinned by
-    `an_early_close_is_not_modelled…` in `crates/market/src/alpaca/`.
+  - *Half days are a rule, not a calendar*: a close the exchanges call once (and 23 December 2027,
+    which TradingView lists as one and NYSE does not) is not in it.
   - *Holidays are not modelled.* They hold no bar, so nothing is built for them; a week or month
     whose last weekday is a holiday closes one bar later than TradingView's (the next bucket's first
     bar completes it).
@@ -270,8 +269,11 @@ watchlists.
     stock chart `time_close("D")` is 16:00 as on TradingView, but `time("D")` is the UTC midnight
     (the evening before in New York): TradingView's value from an intraday chart was not measured.
     Scripts that only compare it between bars (`time("D") != time("D")[1]`) are not affected.
-  - *The feed.* Alpaca's intraday bars are IEX (2 to 4% of the volume), TradingView's are
-    consolidated: candle times and structure agree, prices and volumes do not.
+  - *The feed.* Alpaca's intraday bars are IEX (2 to 4% of the consolidated volume), TradingView
+    without an exchange subscription shows Cboe One: candle times and structure agree, prices differ
+    by cents and volumes by about 1.5 to 4 times (AAPL and MU 15m, 2026-11-30). Daily bars agree.
+- Alpaca bars are asked for with `adjustment=split`, as TradingView shows a stock by default
+  (dividends not taken out; compared on AAPL and MU daily bars, 2026-11-30). Never `all`.
 - Alpaca bars close 1 ms before the next opens (days, weeks and months keep the New York midnight
   offset, so an hour off across a clock change). Intraday fetches look back at least 7 days, so a
   tail refresh (4 bars) finds the last session over a weekend; every start is clamped to
@@ -305,6 +307,28 @@ watchlists.
   gives no intrabars (`request.security_lower_tf` returns empty arrays, `request.security` to a finer
   timeframe raises PINE4021) and the session asks again after 15 s or at the next rebuild, rather than
   answering with the newest candles of that length, which would leave older bars empty without a word.
+- A `request.security` series (another symbol, or the chart's own symbol at a timeframe the chart's
+  bars do not fold into) is asked of the source by **count**, never by elapsed time (a month, a
+  weekend or a holiday makes time a poor measure of candles): `host::pine::newest_before` takes the
+  newest `count` candles that open before the chart's end as a range from 0
+  (`CandleRequest::between(.., 0, end, count)`). Only a source that has no time range
+  (`ErrorKind::NoTimeRange`), or that holds nothing in it, is asked for its newest `count`; a fetch
+  that failed gives no series (transient errors are retried first), so a script is never silently
+  short of its older bars. `series_count` is `calc_bars_count` (`SeriesDepth::Newest`, clamped to
+  `MAX_SERIES_CANDLES` where the script's count is read), or the chart's span divided by
+  `Timeframe::shortest_ms` (a month counts as 28 days, so the count is an upper bound), plus one and
+  `WARM_UP_CANDLES` (300), and at least `DEFAULT_SERIES_CANDLES` (500). A short answer is the start
+  of the market's history or a source's cap; older chart bars then read `na`. Intrabars with
+  `calc_bars_count` are counted the same way, in base candles. Not changed here: Binance's range
+  request still turns the count into a start time.
+- A series is fetched whole **once**. `host::pine::security_cache::SeriesCache` holds it per series,
+  chart start and chart bar length, and every later ask (the 30 s live refresh, a new chart bar, a
+  rebuilt session) fetches from the newest held candle on and splices that in, so the older candles
+  keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
+  candles of OKX: 25 s), and the script waits for every one of them. The whole series is fetched again
+  only when the newer candles leave a hole, the chart's start moves, or the app restarts; a source's
+  later correction of an older candle is not picked up until then. Candles opening at or after the
+  chart's end are never given, so a bar replay does not read ahead.
 - `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
   open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,

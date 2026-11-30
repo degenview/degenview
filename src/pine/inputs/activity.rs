@@ -11,16 +11,29 @@ use crate::pine::compiler::constant_value;
 use crate::pine::compiler::program::{InputDefinition, InputValue};
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::ast::{Argument, Expression, Literal};
+use crate::pine::syntax::scopes::{Binding, Bindings};
+
+/// The inputs declared so far: each one's variable, as the scope resolver knows it, to the id of
+/// the input.
+pub type Declared<'a> = HashMap<Binding<'a>, String>;
+
+/// What a condition's names refer to.
+#[derive(Clone, Copy)]
+pub struct Names<'a, 'b> {
+    pub bindings: &'b Bindings<'a>,
+    pub inputs: &'b Declared<'a>,
+}
 
 /// The condition `argument` sets, with every constant it names replaced by its value and every
-/// input it names kept by name. None when it reads anything else (a series, a call) or does not
+/// input it names (found among `names`) replaced by the input's id. None when it reads anything else (a series, a call) or does not
 /// come out as a bool, so it cannot be known before the script runs.
 pub fn compile(
     argument: &Argument,
     constants: &HashMap<String, RuntimeValue>,
     declared: &[InputDefinition],
+    names: Names,
 ) -> Option<Expression> {
-    let condition = bind(&argument.value, constants, declared)?;
+    let condition = bind(&argument.value, constants, names)?;
     let defaults: HashMap<String, RuntimeValue> = declared
         .iter()
         .map(|input| (input.id.clone(), runtime_value(&input.default_value)))
@@ -57,15 +70,24 @@ fn evaluate(condition: &Expression, environment: &HashMap<String, RuntimeValue>)
 fn bind(
     expression: &Expression,
     constants: &HashMap<String, RuntimeValue>,
-    declared: &[InputDefinition],
+    names: Names,
 ) -> Option<Expression> {
-    let again = |inner: &Expression| bind(inner, constants, declared).map(Box::new);
+    let again = |inner: &Expression| bind(inner, constants, names).map(Box::new);
     Some(match expression {
         Expression::Literal(Literal::Na, _) => return None,
         Expression::Literal(..) => expression.clone(),
         Expression::Identifier(name, range) => {
-            if declared.iter().any(|input| input.id == *name) {
-                expression.clone()
+            // A dotted name (`size.small`, `Mode.fast`) is a constant or a member, not the
+            // variable its first part may happen to be called.
+            let binding = (!name.contains('.'))
+                .then(|| names.bindings.occurrence(expression))
+                .flatten();
+            if let Some(id) = binding.and_then(|binding| names.inputs.get(&binding)) {
+                Expression::Identifier(id.clone(), *range)
+            } else if matches!(binding, Some(Binding::Local(_) | Binding::Parameter { .. })) {
+                // A block's own variable that is no input: its value is not known before a run,
+                // and a constant of the same name outside is another variable.
+                return None;
             } else {
                 Expression::Literal(literal(constant_value(expression, constants)?)?, *range)
             }

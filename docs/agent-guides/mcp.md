@@ -116,8 +116,8 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   chart-private state via `ChartWorkspace::pine_instance_views` on the app thread.
   `degenview_list_pine_alerts` shows stored `state` and runtime `cannot_run` when an active
   script failed. Absence can mean it hasn't run. Reports and alert history require real results.
-- Apply validated saved scripts and inputs via `ChartWorkspace::{add_pine_instance_to,
-  change_pine_instance, remove_pine_instance_from}` for undo. Drafts stay in the editor.
+- Apply validated saved scripts and inputs via `ChartWorkspace::{insert_script,
+  edit_script}` for undo, never `add_script` (it asks a person for `confirm` inputs). Drafts stay in the editor.
 - Run revision-checked `mcp::pine::{update_draft, save_script}` on the app thread via
   `McpTabs::find_in_pine_studios`, then `PineStudio::adopt_external_text`. Saves compare
   `open_disk_state` with disk via `ScriptStore::save_if_unchanged` and refuse unresolved

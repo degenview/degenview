@@ -1,8 +1,10 @@
 //! The timeframe picker behind the toolbar's timeframe button (and Pine Studio's): a field that
 //! reads any timeframe ("22m", "3h", "2D"), the presets and the pinned custom timeframes as chips
-//! by section, a line that warns when a chart's source cannot draw the highlighted one, and the
-//! keys that work. It only reports what was picked; the caller applies it.
+//! by section, each with its favorite star, a line that warns when a chart's source cannot draw
+//! the highlighted one, and the keys that work. It only reports what was picked; the caller
+//! applies it. [`bar_buttons`] are the buttons a bar shows for it.
 
+mod buttons;
 mod grid;
 mod keys;
 mod state;
@@ -14,13 +16,14 @@ mod warning;
 use super::hints::{Hint, hint_row, hints_width};
 use super::search_box::compact_search_box;
 use super::{
-    HEADING_INSET, MEDIUM, MENU_FRAME_MARGIN, REGULAR, galley, menu_frame, menu_heading,
-    menu_scope, menu_separator, size, tile_chip, tile_chip_text_width,
+    HEADING_INSET, MEDIUM, MENU_FRAME_MARGIN, REGULAR, StarredChip, galley, menu_frame,
+    menu_heading, menu_scope, menu_separator, size, tile_chip_starred, tile_chip_text_width,
 };
 use crate::i18n::tr;
 use crate::model::labels;
 use crate::ui::icons::Icon;
 use crate::ui::theme;
+pub use buttons::bar_buttons;
 use degenview_market_core::{Listing, Timeframe};
 use eframe::egui::{self, Id, Response, Sense, Ui, Vec2, vec2};
 use grid::{COLUMNS, Grid, title};
@@ -45,6 +48,8 @@ pub struct TimeframePickerInput<'a> {
     pub current: Timeframe,
     /// The custom timeframes the person pinned, in any order.
     pub pinned: &'a [Timeframe],
+    /// The starred timeframes, which the bar shows as buttons.
+    pub favorites: &'a [Timeframe],
     /// The market sources of the charts the pick would reach, for the line that warns of one that
     /// cannot draw it.
     pub sources: &'a [Listing],
@@ -57,6 +62,8 @@ pub enum TimeframePick {
     /// Chart it and keep it among the chips.
     ChartAndPin(Timeframe),
     Unpin(Timeframe),
+    /// Star or unstar it.
+    ToggleFavorite(Timeframe),
 }
 
 /// The popover under `button`, open while the button's popup is. Returns what was picked this
@@ -75,7 +82,7 @@ pub fn show(ui: &Ui, button: &Response, input: &TimeframePickerInput) -> Option<
     let mut state = ui
         .data(|data| data.get_temp::<State>(state_id))
         .unwrap_or_default();
-    let grid = Grid::new(input.pinned);
+    let grid = Grid::new(input.pinned, input.favorites);
     let chip = chip_size(ui, &grid);
     let content = chip.x * COLUMNS as f32 + CHIP_GAP * (COLUMNS - 1) as f32 + 2.0 * HEADING_INSET;
     let width = content + MENU_FRAME_MARGIN;
@@ -183,7 +190,7 @@ impl Body<'_> {
                 pick = Some(TimeframePick::Chart(timeframe));
             }
         }
-        // Unpinning leaves the picker open: the chip is simply gone.
+        // Unpinning and starring leave the picker open.
         if matches!(
             pick,
             Some(TimeframePick::Chart(_) | TimeframePick::ChartAndPin(_))
@@ -212,16 +219,21 @@ impl Body<'_> {
                     ui.add_space(HEADING_INSET);
                     for timeframe in row {
                         let label = timeframe.label();
-                        let response = tile_chip(
+                        let StarredChip { chip, star } = tile_chip_starred(
                             ui,
                             self.chip,
                             &label,
                             *timeframe == self.input.current,
                             highlighted == Some(*timeframe),
-                        )
-                        .on_hover_text(labels::timeframe_description(*timeframe));
+                            self.input.favorites.contains(timeframe),
+                        );
+                        let response =
+                            chip.on_hover_text(labels::timeframe_description(*timeframe));
                         if response.clicked() {
                             pick = Some(TimeframePick::Chart(*timeframe));
+                        }
+                        if star.clicked() {
+                            pick = Some(TimeframePick::ToggleFavorite(*timeframe));
                         }
                         if !Timeframe::PRESETS.contains(timeframe) {
                             let mut at = menu_at

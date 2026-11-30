@@ -59,7 +59,7 @@ pub(super) fn bar_index_for_time(
         }
         return current + (((millis - current_time) as f64 / step as f64).round() as i64);
     }
-    let times = state.histories.get("time").cloned().unwrap_or_default();
+    let times = state.histories.get("time").map_or(&[][..], |times| times);
     let mut low = 0usize;
     let mut high = times.len();
     while low < high {

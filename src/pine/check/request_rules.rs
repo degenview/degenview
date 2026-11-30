@@ -107,18 +107,6 @@ pub fn validate(
 /// The members that give back an element of the collection itself, not a new value.
 const ELEMENT_ACCESSORS: [&str; 6] = ["get", "first", "last", "pop", "shift", "remove"];
 
-/// The builtin types whose functions can be called as methods of a value.
-const METHOD_NAMESPACES: [&str; 10] = [
-    "array", "map", "matrix", "line", "label", "box", "table", "linefill", "polyline", "str",
-];
-
-/// Whether some builtin type has a method called `member`.
-fn is_builtin_method(member: &str) -> bool {
-    METHOD_NAMESPACES
-        .iter()
-        .any(|namespace| registry::is_function(&format!("{namespace}.{member}")))
-}
-
 /// Whether any name in the script, read or called, is in the `strategy` namespace.
 fn names_the_strategy(statements: &[Statement]) -> bool {
     let mut found = false;
@@ -550,7 +538,8 @@ impl<'a> Script<'a> {
             return vec![*id];
         }
         // A builtin method, or on a receiver of unknown type possibly one.
-        if self.builtin_methods.contains_key(site) || (method && is_builtin_method(name)) {
+        if self.builtin_methods.contains_key(site) || (method && registry::is_builtin_method(name))
+        {
             return Vec::new();
         }
         self.named

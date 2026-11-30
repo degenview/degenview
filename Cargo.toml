@@ -126,10 +126,14 @@ degenview-brokers = { version = "=0.4.0", features = ["coinbase"] }
 # implements (the network, the clock, the credentials, the cache).
 degenview-market-core.workspace = true
 degenview-market.workspace = true
+# Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
+# published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
+# follows the proxy setting.
+degenview-fundamentals = { version = "=0.1.1", default-features = false }
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
 [target.'cfg(target_os = "linux")'.dependencies]
-oo7 = "0.6"
+oo7 = "0.7"
 # The XDG file chooser portal, which a Flatpak has no other way to reach a file through. No GTK:
 # `rfd` talks to the portal itself and loads libdbus when a dialog opens.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
@@ -220,8 +224,9 @@ degenview-market = { workspace = true, features = ["test-support"] }
 # `i18n` tests: read the `tr!` calls out of the source (both already in the tree) and check the
 # gettext plural formulas of the catalogs against CLDR (`icu_plurals`). The layout tests read the
 # source as Rust with the same two (`visit`).
-syn = { version = "2", features = ["full", "visit"] }
+syn = { version = "3", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
 degenview-brokers = { version = "=0.4.0", features = ["testing"] }
+degenview-fundamentals = { version = "=0.1.1", default-features = false, features = ["testing"] }

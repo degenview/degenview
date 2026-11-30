@@ -78,6 +78,15 @@ impl RuntimeValue {
         }
     }
 
+    /// Whether this is, or in a tuple holds, a handle.
+    pub(crate) fn holds_reference(&self) -> bool {
+        match self {
+            Self::Ref(..) => true,
+            Self::Tuple(items) => items.iter().any(Self::holds_reference),
+            _ => false,
+        }
+    }
+
     pub fn is_int(&self) -> bool {
         matches!(self, Self::Int(_))
     }

@@ -199,15 +199,21 @@ Read [chart overlays](../chart-overlays.md) first.
   by name, re-read at most every 2 s, only while a menu or the Scripts page is open; never call
   `ScriptStore::all_scripts` per frame):
   - Toolbar Indicators picker (card header has no "+") reports `Action::AddScript`; workspace
-    applies it with `add_pine_instance_to`, one undo step.
+    applies it with `add_script`, one undo step.
   - Chart settings Scripts page: a switch per saved script. First switch-on adds an instance; after
     that the switch is only `PineInstance::visible`, so inputs, style, order survive switching off.
-    Removal is the row's separate x. No workspace handle, so edits aren't undoable.
+    Removal is the row's separate x. The page reports `ChartSettingsAction::AddScript` / `Script`.
 - Session statistics (`model::session_stats`, `ui::chart::session_stats_view`): read the market's own held
   candles cut at the replay position, never a constructed type's bars; answer once per change of
   bars or question (cached, never per frame). Panel state is card state, unsaved, in no template.
   Every answer carries sample size and a 95% interval and is a historical frequency, never a
   forecast. [Session statistics](../session-stats.md).
+- Scripts are added and changed only through `ChartWorkspace::{add_script, insert_script,
+  edit_script}`, one undo step per real change. `add_script` is a person's add and may first ask
+  for inputs on the chart ([Interactive inputs](../interactive-inputs.md)); `insert_script` asks
+  nothing (MCP). A view, the card's pane buttons
+  included, reports a `model::pine::command::ScriptCommand`; it never writes the card's list.
+  Restoring a saved chart (`set_pine_instances`) is not a change.
 - Undo: one typed stack (`Snapshot`) of drawings, or indicators and scripts. Bulk changes = one
   `apply_drawing_commands` batch or one `remember_indicators` entry.
   [Chart context menus](../chart-context-menu.md).

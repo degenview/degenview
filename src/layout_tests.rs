@@ -637,7 +637,7 @@ impl<'ast> Visit<'ast> for Reader {
         visit_field_pat: syn::FieldPat,
         visit_local: syn::Local,
         visit_stmt_macro: syn::StmtMacro,
-        visit_bare_fn_arg: syn::BareFnArg,
+        visit_named_arg: syn::NamedArg,
         visit_pat_type: syn::PatType,
         visit_receiver: syn::Receiver,
         visit_type_param: syn::TypeParam,
