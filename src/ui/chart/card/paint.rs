@@ -56,14 +56,11 @@ impl ChartCard {
         candles: &[Kline],
         x_for: &dyn Fn(usize) -> f32,
         scale: &PriceScale,
+        colors: BarColors,
     ) {
         if candles.len() < 2 {
             if let Some(candle) = candles.first() {
-                painter.circle_filled(
-                    Pos2::new(x_for(0), scale.y(candle.close)),
-                    2.0,
-                    self.bullish_color(),
-                );
+                painter.circle_filled(Pos2::new(x_for(0), scale.y(candle.close)), 2.0, colors.up);
             }
             return;
         }
@@ -73,11 +70,7 @@ impl ChartCard {
             .map(|(index, candle)| Pos2::new(x_for(index), scale.y(candle.close)))
             .collect();
         for pair in points.windows(2) {
-            let color = if pair[1].y <= pair[0].y {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+            let color = colors.side(pair[1].y <= pair[0].y);
             painter.line_segment([pair[0], pair[1]], Stroke::new(1.5, color));
         }
     }
@@ -152,6 +145,7 @@ impl ChartCard {
         x_for: &dyn Fn(usize) -> f32,
         slot_width: f32,
         candles: &[Kline],
+        colors: BarColors,
     ) {
         let peak = candles
             .iter()
@@ -175,11 +169,7 @@ impl ChartCard {
             }
             let height = (pane_height * (candle.volume / peak) as f32).max(1.0);
             let (left, right) = snap_column(x_for(index), slot_width, ppp);
-            let color = if candle.is_up() {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+            let color = colors.side(candle.is_up());
             let bar = Rect::from_min_max(
                 Pos2::new(left, pane_bottom - height),
                 Pos2::new(right, pane_bottom),
@@ -284,6 +274,7 @@ impl ChartCard {
     /// Labelled up/down triangles at confirmed Supertrend regime changes. Each marker (triangle
     /// plus "Bullish"/"Bearish" pill) is clamped inside the plot so a flip at a price extreme
     /// stays readable.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_trend_flips(
         &self,
         painter: &egui::Painter,
@@ -292,6 +283,7 @@ impl ChartCard {
         scale: &PriceScale,
         candles: &[Kline],
         flips: &[Option<bool>],
+        colors: BarColors,
     ) {
         let half = TREND_FLIP_MARKER_SIZE / 2.0;
         for (index, flip) in flips.iter().enumerate() {
@@ -300,11 +292,7 @@ impl ChartCard {
                 continue;
             };
             let x = x_for(index);
-            let color = if bullish {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+            let color = colors.side(bullish);
             let galley = painter.layout_no_wrap(
                 if bullish {
                     tr!("Bullish")
@@ -368,6 +356,7 @@ impl ChartCard {
         constructed_last: Option<&Kline>,
         countdown: Option<Countdown>,
         style: &CanvasStyle,
+        colors: BarColors,
     ) -> Option<TagBand> {
         let half = style.tag_half_height();
         // A price-based chart's own last close is not what the market last traded at: it gets its
@@ -406,7 +395,7 @@ impl ChartCard {
             .len()
             .checked_sub(2)
             .map(|before| candles[before].close);
-        let color = self.bar_color(last, previous_close);
+        let color = colors.of(last, previous_close);
         // Dotted, so the line that follows the price reads apart from the grid and the drawings.
         canvas::horizontal(
             painter,

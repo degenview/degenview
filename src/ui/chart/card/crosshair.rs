@@ -186,7 +186,7 @@ impl ChartCard {
         bar: (usize, &Kline, Option<f64>),
         show_volume: bool,
     ) -> f32 {
-        let color = self.bar_color(bar.1, bar.2);
+        let color = self.bar_colors(info.chart_type).of(bar.1, bar.2);
         let items = self.readout_rows(info, bar.0, bar.1, show_volume);
         paint_ohlc_readout(painter, plot, &items, color)
     }
