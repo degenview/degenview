@@ -153,6 +153,34 @@ fn evaluate(source: &str, bars: &[Kline], security: bool) -> u64 {
     checksum(&run_script(source, bars, security, |_| {}).output())
 }
 
+/// A big array made and dropped on every bar: memory that nothing can reach any more.
+const DROPPED_ARRAYS: &str = "//@version=6
+indicator(\"Dropped arrays\")
+a = array.new_float(500, close)
+plot(array.get(a, 0))
+";
+
+/// Many small objects, maps and nested arrays made and dropped on every bar, the previous bar's
+/// read through `[1]`.
+const DROPPED_OBJECTS: &str = "//@version=6
+indicator(\"Dropped objects\")
+type Level
+    float price
+    array<float> samples
+level = Level.new(close, array.from(open, high, low))
+seen = map.new<string, Level>()
+map.put(seen, \"now\", level)
+before = seen[1]
+plot(na(before) ? close : map.get(before, \"now\").price + array.sum(level.samples))
+";
+
+/// A request that returns a collection, made anew for every candle of the requested series.
+const SECURITY_ARRAY: &str = "//@version=6
+indicator(\"Security array\")
+a = request.security(syminfo.tickerid, \"60\", array.new_float(500, close))
+plot(na(a) ? na : array.get(a, 0))
+";
+
 pub(crate) const SIMPLE: &str = "//@version=6
 indicator(\"Simple\")
 fast = ta.ema(close, 9)
@@ -877,6 +905,14 @@ fn workloads() -> Vec<Workload> {
             "security",
             Box::new(move || evaluate(SECURITY, &data, true)),
         );
+    }
+    for (name, script, security) in [
+        ("dropped_arrays", DROPPED_ARRAYS, false),
+        ("dropped_objects", DROPPED_OBJECTS, false),
+        ("security_array", SECURITY_ARRAY, true),
+    ] {
+        let data = long.clone();
+        add(name, Box::new(move || evaluate(script, &data, security)));
     }
     {
         let data = minute.clone();
