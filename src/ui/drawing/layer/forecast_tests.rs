@@ -47,6 +47,60 @@ fn long() -> [Anchor; 3] {
 // MARK: Positions
 
 #[test]
+fn position_progress_ends_at_the_first_hit_for_both_sides() {
+    for (tool, target, stop, hit, price) in [
+        (Tool::LongPosition, 110.0, 95.0, 111.0, 110.0),
+        (Tool::ShortPosition, 90.0, 105.0, 89.0, 90.0),
+    ] {
+        let mut data = flat();
+        data[3].high = 111.0_f64.max(hit);
+        data[3].low = 89.0_f64.min(hit);
+        // Both levels reached: the existing conservative rule chooses the stop.
+        let anchors = [at(2, 100.0), at(5, target), at(5, stop)];
+        let stopped = built_on(tool, &anchors, tool.default_style(), &data, false);
+        assert_eq!(stopped.boxes.len(), 3);
+        assert!(near(
+            stopped.styled[0].path[1],
+            pos2(350.0, (120.0 - stop) as f32 * 10.0)
+        ));
+        data[3].high = 100.0_f64.max(hit);
+        data[3].low = 100.0_f64.min(hit);
+        for logarithmic in [false, true] {
+            let screen = built_on(tool, &anchors, tool.default_style(), &data, logarithmic);
+            let scale = scale(logarithmic);
+            assert_eq!(screen.boxes.len(), 3);
+            assert_eq!(screen.boxes[2].color, tool.default_style().position.profit);
+            assert!(near(screen.styled[0].path[1], pos2(350.0, scale.y(price))));
+            assert_eq!(screen.styled[0].dash, LineDash::Dashed);
+        }
+    }
+}
+
+#[test]
+fn open_position_progress_uses_the_close_at_its_right_edge() {
+    let mut data = flat();
+    data[5].close = 104.0;
+    data[11].close = 99.0;
+    let screen = built_on(
+        Tool::LongPosition,
+        &long(),
+        Tool::LongPosition.default_style(),
+        &data,
+        false,
+    );
+    assert!(near(screen.styled[0].path[1], pos2(550.0, 160.0)));
+    assert!(screen.labels[2].text.contains("Open P&L: +40.00"));
+    let replay = built_on(
+        Tool::LongPosition,
+        &long(),
+        Tool::LongPosition.default_style(),
+        &data[..5],
+        false,
+    );
+    assert!(replay.styled.is_empty());
+}
+
+#[test]
 fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
     let screen = built(Tool::LongPosition, &long());
     // The entry (250, 200), the target (550, 100) and the stop (550, 250).
