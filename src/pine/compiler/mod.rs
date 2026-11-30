@@ -115,21 +115,25 @@ fn compile_internal(
     });
     let mut resolutions = HashMap::new();
     if !has_early_error {
-        let checked = super::check::type_checker::TypeChecker::check_program(
+        let mut checked = super::check::type_checker::TypeChecker::check_program(
             &statements,
             !import_aliases.is_empty(),
         );
-        diagnostics.extend(checked.diagnostics);
-        resolutions = checked.resolutions;
+        diagnostics.append(&mut checked.diagnostics);
         diagnostics.extend(super::check::request_rules::validate(
             &statements,
-            &resolutions,
+            &checked.resolutions,
             &checked.builtin_methods,
         ));
         diagnostics.extend(super::check::ignored_features::validate(
             &statements,
             &checked.builtin_methods,
         ));
+        diagnostics.extend(super::check::execution_model::validate(
+            &statements,
+            &checked,
+        ));
+        resolutions = checked.resolutions;
         diagnostics.extend(super::check::name_check::validate(
             &statements,
             &import_aliases,

@@ -95,6 +95,22 @@ mod run_tests {
             .collect()
     }
 
+    /// A demo is read as an example, so it shows no problems, warnings included.
+    #[test]
+    fn every_bundled_demo_compiles_with_no_diagnostics() {
+        use crate::pine::compiler::{self, NoLibraries};
+        use crate::pine::syntax::token::Limits;
+        for demo in &BUNDLED {
+            let program = compiler::compile(demo.source, Limits::default(), &NoLibraries);
+            assert!(
+                program.diagnostics.is_empty(),
+                "{}: {:?}",
+                demo.name,
+                program.diagnostics
+            );
+        }
+    }
+
     #[test]
     fn every_bundled_demo_runs_to_the_end() {
         let symbol = SymbolInfo {
