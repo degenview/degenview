@@ -4498,3 +4498,38 @@ fn a_method_of_an_object_declared_na_runs_only_behind_its_guard() {
     );
     assert_eq!(value(&session, "x"), RuntimeValue::Float(208.0));
 }
+
+/// A history of a call is run ahead of its guard only if running it there cannot fail. Reading a
+/// field of an object that is `na` fails, whether the function reads it or an argument does.
+#[test]
+fn a_guarded_history_reading_a_field_is_not_run_ahead_of_its_guard() {
+    const ZONE: &str = "type Zone\n    float v\n\
+        method doubled(Zone this) => this.v * 2\n\
+        twice(Zone this) => this.v * 2\n\
+        var Zone z = na\n\
+        if bar_index == 3\n    z := Zone.new(close)\n";
+    for body in [
+        "x = not na(z) ? twice(z)[1] : -1.0",
+        "x = not na(z) ? ta.sma(z.v * 2, 1)[1] : -1.0",
+        "x = not na(z) and twice(z)[1] > 0 ? 208.0 : -1.0",
+    ] {
+        let session = run(&format!("{ZONE}{body}\n"), 8);
+        assert_eq!(value(&session, "x"), RuntimeValue::Float(208.0), "{body}");
+    }
+}
+
+/// Builtin names and enum members are dotted too, and read no field: such a call still runs ahead,
+/// so its history is the one it would have run on every bar.
+#[test]
+fn a_dotted_name_that_reads_no_field_does_not_keep_a_call_behind_its_guard() {
+    let session = run(
+        "enum Side\n    long\n    short\n\
+         pick(Side side) => side == Side.long ? bar_index : -bar_index\n\
+         last(float s) => s + math.pi - math.pi\n\
+         x = bar_index % 2 == 1 ? pick(Side.long)[1] : -1\n\
+         y = bar_index % 2 == 1 ? last(timeframe.multiplier + bar_index)[1] : -1.0\n",
+        8,
+    );
+    assert_eq!(value(&session, "x"), RuntimeValue::Int(6));
+    assert!(matches!(value(&session, "y"), RuntimeValue::Float(v) if v > 0.0));
+}
