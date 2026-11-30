@@ -287,6 +287,29 @@ impl Framing {
         }
     }
 
+    /// The least and most the centre of a picture of `slots` slots may be for one of the chart's
+    /// bars to stay in view: the same limits its offset keeps
+    /// ([`HorizontalViewport::keeping_a_bar`]).
+    fn centres_with_a_bar(base: &Base, slots: usize) -> (f64, f64) {
+        let centre_at = |right_offset: f64| {
+            let kept = HorizontalViewport {
+                visible: slots,
+                right_offset,
+            }
+            .keeping_a_bar(base.total_bars);
+            base.total_bars as f64 - kept.right_offset - slots as f64 / 2.0
+        };
+        (centre_at(f64::MAX), centre_at(f64::MIN))
+    }
+
+    /// The centre before any move: the capture's, brought no further than needed to keep a bar
+    /// in view. Narrowed about its centre, a picture that is mostly free space could lose them
+    /// all.
+    fn resting_centre(base: &Base, slots: usize) -> f64 {
+        let (least, most) = Self::centres_with_a_bar(base, slots);
+        base.start_bar_center.max(least).min(most)
+    }
+
     /// How far the view may go with these dials, for a composition whose plot is `plot` points.
     ///
     /// Across: not more than a quarter of the starting view either way, the first slot shown not
@@ -295,14 +318,21 @@ impl Framing {
     /// what it shows, so the centre is always inside the bounds. Down: a quarter of the starting
     /// price range.
     pub fn bounds(&self, base: &Base, plot: Vec2) -> Bounds {
-        let slots = self.slots(base, plot) as f64;
+        let slots = self.slots(base, plot);
+        let centre = Self::resting_centre(base, slots);
+        let (least, most) = Self::centres_with_a_bar(base, slots);
+        let slots = slots as f64;
         let reach = POSITION_LIMIT * base.bars_in_view;
         let started_left = base.start_bar_center - base.bars_in_view / 2.0;
         let started_right = base.start_bar_center + base.bars_in_view / 2.0;
         let oldest = started_left.min(0.0);
         let newest = started_right.max((base.total_bars + base.reserved) as f64);
-        let low = (oldest - base.start_bar_center + slots / 2.0).clamp(-reach, 0.0);
-        let high = (newest - base.start_bar_center - slots / 2.0).clamp(0.0, reach);
+        let low = (oldest - centre + slots / 2.0)
+            .max(least - centre)
+            .clamp(-reach, 0.0);
+        let high = (newest - centre - slots / 2.0)
+            .min(most - centre)
+            .clamp(0.0, reach);
         Bounds {
             dx: (low, high),
             dy: (-POSITION_LIMIT, POSITION_LIMIT),
@@ -389,12 +419,14 @@ impl Framing {
             finite_or(self.dy, 0.0).clamp(bounds.dy.0 - RUBBER_REACH, bounds.dy.1 + RUBBER_REACH);
 
         let slots = self.slots(base, plot);
-        let centre = base.start_bar_center + dx;
-        // The image's own slots, none reserved: see [`zoom::portion`].
+        let centre = Self::resting_centre(base, slots) + dx;
+        // The image's own slots, none reserved: see [`zoom::portion`]. The rubber band may pull
+        // past the limits, never past the last bar leaving the view.
         let horizontal = HorizontalViewport {
             visible: slots,
             right_offset: base.total_bars as f64 - centre - slots as f64 / 2.0,
-        };
+        }
+        .keeping_a_bar(base.total_bars);
 
         let log = base.logarithmic;
         let shown = base

@@ -163,6 +163,45 @@ fn a_chart_may_show_fewer_than_twenty_bars() {
 }
 
 #[test]
+fn a_picture_that_is_mostly_free_space_keeps_a_bar_however_it_is_framed() {
+    let base = |visible, right_offset, reserved| {
+        Base::from_view(
+            &HorizontalViewport {
+                visible,
+                right_offset,
+            },
+            PriceRange::new(1.0, 2.0),
+            false,
+            300,
+            reserved,
+            PLOT,
+        )
+    };
+    let bases = [
+        // A selection of the last two bars and the free slots after them.
+        base(2, 0.0, 8),
+        // A chart whose free slots outnumber the bars of a narrowed picture.
+        base(120, 0.0, 200),
+        // Panned into empty space.
+        base(120, -100.0, 10),
+    ];
+    for base in bases {
+        for width in [MIN, 1.0, 1.4, MAX] {
+            for dx in [-1e6, -20.0, 0.0, 20.0, 1e6] {
+                let framing = framed(width, 1.0, dx, 0.0);
+                for framing in [framing, framing.settle(&base, PLOT)] {
+                    let view = framing.viewport(&base, PLOT).horizontal;
+                    let window = visible_window(300, view.visible, view.right_offset, 0);
+                    assert!(window.count() >= 1, "{width} {dx}: {view:?} of {base:?}");
+                }
+            }
+        }
+        let bounds = framed(MAX, 1.0, 0.0, 0.0).bounds(&base, PLOT);
+        assert!(bounds.dx.0 <= 0.0 && bounds.dx.1 >= 0.0, "{bounds:?}");
+    }
+}
+
+#[test]
 fn at_least_two_bars_are_always_shown() {
     let tiny = Base::from_view(
         &HorizontalViewport {

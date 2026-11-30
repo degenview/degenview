@@ -279,7 +279,8 @@ Capture (frozen once)  +  StudioConfig  ─►  compose::paint ─► Scene ─�
   title strip). Its view is `Framing::viewport(base, plot)`, refitted (at most three rounds) to the
   plot the card really lays out there, since the axis width and pane heights are the card's to decide.
   A framing's viewport and Select portion's (`zoom::portion`) count every slot of the picture as
-  `visible` and reserve none (`SnapshotFrame::exactly`). So Include ▸ Indicators moves nothing,
+  `visible` and reserve none (`SnapshotFrame::exactly`). Either keeps at least one bar in view
+  (`HorizontalViewport::keeping_a_bar`), the framing's drag limits included. So Include ▸ Indicators moves nothing,
   whatever the scripts reach, and a picture can be narrower than the chart's free slots.
 - **Backdrops** (`compose/background.rs`) are pure functions of position, `color_at(background, uv)`:
   DegenView's own palettes (Luminous deep teal with a cyan glow, Radiant pink to orange, Spectrum purple
