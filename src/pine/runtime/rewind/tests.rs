@@ -115,6 +115,46 @@ fn what_retain_drops_under_a_checkpoint_comes_back() {
     assert_eq!((table.get(&1), table.get(&2)), (Some(&10), Some(&20)));
 }
 
+#[test]
+fn releasing_keeps_the_changes_and_leaves_older_checkpoints_working() {
+    let mut log: Log<i32> = vec![1, 2].into();
+    let mut table = Table::<i32>::default();
+    table.insert(1, 10);
+    log.checkpoint();
+    table.checkpoint();
+    log.checkpoint();
+    table.checkpoint();
+    log.truncate(1);
+    log.push(5);
+    *table.get_mut(&1).expect("entry") = 11;
+    log.release();
+    table.release();
+    assert_eq!((read(&log), table[&1]), (vec![1, 5], 11));
+    assert!(log.rewind() && table.rewind());
+    assert_eq!((read(&log), table[&1]), (vec![1, 2], 10));
+}
+
+#[test]
+fn a_lent_entry_is_copied_once_and_only_if_it_is_written() {
+    let copies = Rc::new(Cell::new(0));
+    let mut table = Table::<Counted>::default();
+    table.insert(1, Counted(7, copies.clone()));
+    table.checkpoint();
+    let lent = table.lend(&1).expect("entry");
+    assert_eq!(lent.0, 7);
+    table.give_back(1, lent);
+    assert_eq!(copies.get(), 0, "reading copies nothing");
+    for value in [8, 9] {
+        let mut lent = table.lend(&1).expect("entry");
+        lent.0 = value;
+        lent.0 += 1;
+        table.give_back(1, lent);
+    }
+    assert_eq!(copies.get(), 1, "one copy to go back to");
+    assert!(table.rewind());
+    assert_eq!(table[&1].0, 7);
+}
+
 fn number(value: f64) -> RuntimeValue {
     RuntimeValue::Float(value)
 }

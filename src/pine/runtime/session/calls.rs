@@ -188,17 +188,17 @@ impl Session {
     }
 
     /// The value an `input.*` call stands for: the user's override, or the declared default, of
-    /// the variable it is assigned to. A call that isn't a plain declaration reads `na`.
+    /// its input. A call that isn't a plain declaration reads `na`.
     pub(crate) fn input_value(
         &mut self,
         site: usize,
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let Some(variable) = self.input_variables.get(&site) else {
+        let Some(id) = self.input_ids.get(&site) else {
             return Ok(RuntimeValue::Na);
         };
-        Ok(match self.inputs.get(variable).cloned() {
+        Ok(match self.inputs.get(id).cloned() {
             Some(InputValue::Int(value)) => RuntimeValue::Int(value),
             Some(InputValue::Float(value)) => RuntimeValue::Float(value),
             Some(InputValue::Bool(value)) => RuntimeValue::Bool(value),

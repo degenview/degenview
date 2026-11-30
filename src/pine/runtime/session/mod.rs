@@ -71,7 +71,10 @@ pub struct Session {
     pub overloads: FastMap<String, Vec<RuntimeFunction>>,
     pub types: FastMap<String, Vec<crate::pine::syntax::ast::TypeField>>,
     pub enums: FastMap<String, Vec<crate::pine::syntax::ast::EnumMember>>,
-    pub input_variables: HashMap<usize, String>,
+    /// Call site of each `input.*` call to the id of its input, which values are kept under.
+    pub input_ids: HashMap<usize, String>,
+    /// The variables those calls declare: the same on every bar.
+    pub input_variables: HashSet<String>,
     pub linkage: LibraryLinkage,
     pub security_data: Option<Box<dyn SecurityDataProvider>>,
     pub security_series: HashMap<super::support::SecurityKey, SeriesAnswer>,
@@ -82,11 +85,10 @@ pub struct Session {
     pub security_live_refresh: Duration,
     pub library_constants: FastMap<String, RuntimeValue>,
     pub constants_in_progress: HashSet<String>,
-    pub committed: RuntimeState,
-    /// While a history is replayed, `working` already is the committed state: cloning it into
-    /// `committed` after every bar would make a run quadratic in its length. `committed` is
-    /// refreshed (see `sync_committed`) when something other than a historical bar needs it.
-    working_is_committed: bool,
+    /// Whether `working` is marked: it holds a bar that is not confirmed on top of the confirmed
+    /// ones, which `discard_uncommitted` takes back (`runtime::rewind`). A history replay runs
+    /// unmarked, as it settles a failure by running again.
+    uncommitted: bool,
     pub working: RuntimeState,
     /// Frees the collections and objects a state can no longer reach.
     pub(crate) reclaim: super::reclaim::Reclaimer,
@@ -273,9 +275,8 @@ impl Session {
     /// Back to before the first bar: the script's state, and the bookkeeping that belongs to it.
     /// Leaves the chart's own facts (bar length, mintick, the logs) as they are.
     fn restart_state(&mut self) {
-        self.committed = self.fresh_state();
-        self.working = self.committed.clone();
-        self.working_is_committed = false;
+        self.working = self.fresh_state();
+        self.uncommitted = false;
         self.intrabar.clear();
         self.intrabar_objects.clear();
         self.halted = None;

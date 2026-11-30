@@ -53,6 +53,11 @@ impl<T: Clone> Log<T> {
         });
     }
 
+    /// Keeps what changed since the newest checkpoint and forgets it.
+    pub fn release(&mut self) {
+        self.marks.pop();
+    }
+
     /// Goes back to the newest checkpoint; false when there is none.
     pub fn rewind(&mut self) -> bool {
         let Some(mark) = self.marks.pop() else {

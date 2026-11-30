@@ -6,6 +6,7 @@
 
 pub mod batch;
 pub mod chart;
+pub mod declaration;
 mod security_cache;
 pub mod subscription;
 

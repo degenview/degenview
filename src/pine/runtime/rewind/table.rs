@@ -1,8 +1,49 @@
 //! Objects by handle, whose changes since a checkpoint can be taken back.
 
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 
 use crate::pine::runtime::fast_hash::FastMap;
+
+/// An entry out of its table (`Table::lend`), or a value that stands in for one (`Lent::copy`).
+#[derive(Debug)]
+pub struct Lent<V> {
+    value: V,
+    /// The value as it was lent, kept from the first mutable borrow on.
+    before: Option<V>,
+    wanted: bool,
+}
+
+impl<V> Lent<V> {
+    /// A copy to work on while the entry stays in the table; put it back with `Table::insert`.
+    pub fn copy(value: V) -> Self {
+        Self {
+            value,
+            before: None,
+            wanted: false,
+        }
+    }
+
+    pub fn into_inner(self) -> V {
+        self.value
+    }
+}
+
+impl<V> Deref for Lent<V> {
+    type Target = V;
+
+    fn deref(&self) -> &V {
+        &self.value
+    }
+}
+
+impl<V: Clone> DerefMut for Lent<V> {
+    fn deref_mut(&mut self) -> &mut V {
+        if self.wanted && self.before.is_none() {
+            self.before = Some(self.value.clone());
+        }
+        &mut self.value
+    }
+}
 
 /// A map read as a `FastMap` and changed through its own methods. A checkpoint costs nothing
 /// however many entries there are: an entry is copied the first time it changes after one.
@@ -29,6 +70,36 @@ impl<V: Clone> Table<V> {
         self.entries.get_mut(key)
     }
 
+    /// Takes `key`'s entry out, to work on while the rest of the state is borrowed. It copies
+    /// itself the first time it is borrowed mutably, if a checkpoint still needs it as it was, so
+    /// reading it costs nothing. `give_back` returns it.
+    pub fn lend(&mut self, key: &usize) -> Option<Lent<V>> {
+        let wanted = self.marks.iter().any(|mark| !mark.contains_key(key));
+        self.entries.remove(key).map(|value| Lent {
+            value,
+            before: None,
+            wanted,
+        })
+    }
+
+    /// Returns an entry `lend` took out.
+    pub fn give_back(&mut self, key: usize, lent: Lent<V>) {
+        if let Some(before) = lent.before {
+            let mut needing = self
+                .marks
+                .iter_mut()
+                .filter(|mark| !mark.contains_key(&key));
+            // The newest mark takes the copy itself; older ones, if any, copies of it.
+            if let Some(newest) = needing.next_back() {
+                for mark in needing {
+                    mark.insert(key, Some(before.clone()));
+                }
+                newest.insert(key, Some(before));
+            }
+        }
+        self.entries.insert(key, lent.value);
+    }
+
     /// Drops the entries `keep` refuses.
     pub fn retain(&mut self, keep: impl Fn(&usize, &V) -> bool) {
         if self.marks.is_empty() {
@@ -48,6 +119,11 @@ impl<V: Clone> Table<V> {
 
     pub fn checkpoint(&mut self) {
         self.marks.push(FastMap::default());
+    }
+
+    /// Keeps what changed since the newest checkpoint and forgets it.
+    pub fn release(&mut self) {
+        self.marks.pop();
     }
 
     /// Goes back to the newest checkpoint; false when there is none.

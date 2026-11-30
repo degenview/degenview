@@ -253,6 +253,13 @@ impl DataSource {
         }
     }
 
+    /// The grid the opening times of a source's bars can be counted on past the data held. None
+    /// where they follow no clock known here: a line's points are as far apart as the provider
+    /// spaces them, and a currency market shuts at weekends, which no grid says.
+    pub fn bar_clock(self) -> Option<Grid> {
+        (!self.is_line_chart() && self != Self::Oanda).then(|| self.grid())
+    }
+
     /// Whether the source's bars close on the UTC clock, which a countdown to a bar's close needs.
     /// Not a source without candles of its own (CoinGecko's are cut from price samples that come
     /// minutes late, the rest draw lines), and not a stock's: its bars follow a session with

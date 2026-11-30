@@ -70,7 +70,7 @@
   - Bench: `tools/pine-bench.sh <base-rev> <head-rev>` (head must be a commit; `profiled_*`
     workloads = recorder cost).
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
-  row); data in `Session::footprints`, outside `RuntimeState` so rollback does not copy it. Read
+  row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
 - `ta.*` and a missing (`na`) source bar, as measured on TradingView (Binance bars, probes P03/P09, and the 120-bar comparison in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar)):
   `ta.ema`, `ta.rma`, `ta.macd` and the legs of `ta.kc`, `ta.tsi` and `ta.rsi` are `extra::Derived`
@@ -84,8 +84,8 @@
   `ta.correlation`, `ta.hma`, `ta.mode`, `ta.vwma`, `ta.mfi`, `ta.percentrank`, `ta.highest`,
   `ta.lowest`, `ta.highestbars`, `ta.lowestbars`, `ta.rising`, `ta.falling`, `ta.cum`: what each does is
   in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Every other `ta.*`
-  function is unmeasured here. Never add a per-bar growing field to
-  `ta::State` for this (cloned on every realtime tick).
+  function is unmeasured here. A per-bar growing field of
+  `ta::State` is a `rewind::Log`, never a `Vec` (a checkpoint would copy it).
 - `ta.*` edge rules measured on TradingView (probes P09-P11): `ta.cmo` is `na` on a window where
   nothing moved (0/0); `ta.cci` repeats its previous value when the window is flat; `ta.mfi` is 100
   whenever the down flow is 0 (up flow or not) and, because a missing change counts the source on both
@@ -171,8 +171,8 @@
   `capture_intrabar_objects` keeps what each `varip` variable and `varip` UDT field points at plus
   every reachable array, map, matrix and object (they live in the rolled-back `RuntimeState`;
   imported types' `varip` fields indexed too); the bar's next tick gets them back. `intrabar`
-  cleared at a new bar and at the close. Never add `RuntimeState` fields for this: cloned per tick,
-  one extra set measured 11% slower with four sessions.
+  cleared at a new bar and at the close. Keep these out of `RuntimeState`: it is rolled back, and
+  one extra set there once measured 11% slower with four sessions (`simultaneous_x4`).
 - Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed
@@ -383,6 +383,12 @@
   `symbol`/`session`/`text_area` and `timeframe` without `options` are strings with own controls
   (`pine_studio::inputs`). Stored values stay plain `InputValue`, so saved inputs are unchanged.
   `display` is warned.
+  A value holds its input's declared type (`InputValue::typed`: a whole number for a float input
+  is a float), in defaults, `options` and stored overrides alike. `CompiledProgram::input_sites`
+  maps each `input.*` call to its variable, from the same walk that builds the schema; never find
+  inputs a second way. Value overrides and edits: `pine::inputs::values`.
+  `pine::inputs::points` pairs `input.time` / `input.price` into chart points; `confirm = true`
+  and "Reset points" are in [Interactive inputs](../interactive-inputs.md).
 - `active`: compiled by `pine::inputs::activity` into `InputDefinition::active`, an expression over
   inputs declared above (by name) and script constants (folded to literals), evaluated by
   `InputSchema::is_active` on edited values with `compiler::constant_value` (also folds comparisons,
@@ -411,17 +417,28 @@
   `for` body whose condition variable turns series further down. Not measured: library functions
   (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
   diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
-- Keep execution linear in bars: continue historical bars in working state
-  (`Session::working_is_committed`), move `request.security` site state in/out, share function bodies
-  with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000 PINE_CORPUS_REPORT=1`.
-- **Never copy a request site's state.** A throw-away evaluation (developing candle, `lookahead_on`
-  read-ahead) marks it and rewinds (`runtime::rewind`: `checkpoint`, `rewind`). A value per bar goes
-  in a `Log` and objects by handle in a `Table`, which copy only what changes; anything else is
-  bounded by the script and copied by `checkpoint`. A new `RuntimeState`, `SecuritySite` or
-  `ta::State` field is placed there (they are destructured, so it does not compile until it is).
-  Take a site out of `securities` only through `Session::through_site`: a rewind keeps only the
-  entries it finds. The chart's own realtime tick still starts from `committed.clone()`, whose cost
-  grows with the history (once per tick, not once per bar).
+- Keep execution linear in bars and a tick independent of them: move `request.security` site state
+  in and out, share function bodies with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000
+  PINE_CORPUS_REPORT=1`; ticks: the `ticks_after_*` workloads, whose two lengths should take the same
+  time.
+- **Never copy a state.** What may be undone (a realtime tick, a bar run on its own that can fail, a
+  request's developing or read-ahead candle) runs on the state itself under `runtime::rewind`:
+  `checkpoint`, then `rewind` or `release`. There is one chart state, `Session::working`;
+  `uncommitted` says it holds an unconfirmed bar. A history replay (`bulk_replay`) runs unmarked and
+  settles a failure by running again.
+  - A value per bar is a `Log`; objects by handle are a `Table` (arrays, maps, matrices, instances,
+    tables). Both copy only what changes. A builtin that takes an entry out to work on it uses
+    `Table::lend`/`give_back`: `Lent` copies on the first mutable borrow, so reads are free.
+  - A plot-like output's per-bar vectors are only appended to while the script runs, and are listed
+    in `rewind/outputs.rs`; shifts and `show_last` apply to the copy handed out.
+  - Everything else is bounded by the script and copied by `checkpoint`. A new `RuntimeState`,
+    `SecuritySite` or `ta::State` field is placed there (they are destructured, so it does not
+    compile until it is).
+  - Never replace a `Log`, `Table`, history, `ta.*` state or request site wholesale: its marks go
+    with it, and a rewind keeps only the entries it finds. Take a request site out of `securities`
+    through `Session::through_site`.
+  - Not covered: `Session::output` still builds the whole output after every update, and a
+    collection the script grows with the chart is copied by the first tick write to it.
 
 ### request.security slices
 

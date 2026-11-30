@@ -691,3 +691,98 @@ mod inline_picker {
         assert_eq!(picker.hsv, Hsv::new(0.3, 0.4, 0.5, 0.6));
     }
 }
+
+/// The hex and opacity fields hand text back only when it was changed and kept.
+#[test]
+fn a_text_field_hands_back_only_a_kept_change() {
+    let leave = |typed, key| {
+        let id = Id::new("hex");
+        crate::ui::kit::focus::testing::type_then_press(id, typed, key, |ui| {
+            text_field(ui, id, "#FF0000", 86.0, "Hex color")
+        })
+    };
+    let kept = leave(Some("#00FF00"), egui::Key::Enter);
+    assert_eq!(kept, (vec!["#00FF00".to_owned()], false));
+    assert_eq!(
+        leave(Some("#00FF00"), egui::Key::Escape),
+        (Vec::new(), false)
+    );
+    // The shown text is rounded: leaving it as it was must not round the value to it.
+    assert_eq!(leave(None, egui::Key::Enter), (Vec::new(), false));
+}
+
+/// The picker in its popover, as a colour swatch opens it.
+struct InPopover {
+    ctx: egui::Context,
+    color: Color32,
+    /// Where the picker starts, and the id it is drawn under.
+    origin: Pos2,
+    hex: Id,
+}
+
+impl InPopover {
+    fn new(color: Color32) -> Self {
+        let mut picker = Self {
+            ctx: egui::Context::default(),
+            color,
+            origin: Pos2::ZERO,
+            hex: Id::NULL,
+        };
+        picker.frame(Vec::new());
+        picker.frame(Vec::new());
+        picker
+    }
+
+    /// Runs a frame. Returns whether the popover asked to be closed.
+    fn frame(&mut self, events: Vec<egui::Event>) -> bool {
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 900.0))),
+            events,
+            ..Default::default()
+        };
+        let Self {
+            ctx,
+            color,
+            origin,
+            hex,
+        } = self;
+        let mut dismissed = false;
+        let mut output = ctx.run_ui(raw, |ui| {
+            let anchor = Rect::from_min_size(pos2(300.0, 40.0), vec2(20.0, 20.0));
+            dismissed = crate::ui::kit::popover::show(
+                ui.ctx(),
+                Id::new("picker-popover"),
+                anchor,
+                300.0,
+                8,
+                true,
+                |ui| {
+                    *origin = ui.cursor().min;
+                    *hex = ui.id().with("degenview-color-picker").with("hex");
+                    show(ui, color, Alpha::Opaque);
+                },
+            );
+        });
+        output.textures_delta.clear();
+        dismissed
+    }
+
+    fn type_hex(&mut self, typed: Option<&str>) {
+        let (ctx, hex) = (self.ctx.clone(), self.hex);
+        crate::ui::kit::focus::testing::type_into(&ctx, hex, typed, |events| {
+            self.frame(events);
+        });
+    }
+}
+
+#[test]
+fn escape_in_the_hex_field_leaves_the_field_before_the_popover() {
+    use crate::ui::kit::focus::testing::key;
+    let mut picker = InPopover::new(Color32::from_rgb(255, 0, 0));
+    picker.type_hex(Some("#00FF00"));
+    let escape = || vec![key(egui::Key::Escape, Modifiers::NONE)];
+    assert!(!picker.frame(escape()), "the popover stays");
+    assert!(!picker.frame(Vec::new()));
+    assert_eq!(picker.color, Color32::from_rgb(255, 0, 0));
+    assert!(picker.frame(escape()), "the next Esc closes it");
+}

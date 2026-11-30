@@ -707,9 +707,11 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
             value_galley.size().x.max(when_galley.size().x) + 20.0,
             value_galley.size().y + when_galley.size().y + 14.0,
         );
-        let x = spot
-            .x
-            .clamp(plot.left() + size.x / 2.0, plot.right() - size.x / 2.0);
+        let x = crate::ui::kit::fit::keep_within(
+            spot.x,
+            plot.left() + size.x / 2.0,
+            plot.right() - size.x / 2.0,
+        );
         let above = spot.y - size.y - 12.0;
         let y = if above >= plot.top() - 4.0 {
             above

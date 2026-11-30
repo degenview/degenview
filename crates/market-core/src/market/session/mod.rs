@@ -73,6 +73,24 @@ pub fn is_early_close(day: i64) -> bool {
     }
 }
 
+/// The instant New York day `day` begins, in UTC milliseconds: what a provider may stamp a daily,
+/// weekly or monthly bar with. A day the clocks change on still begins at the old offset.
+pub fn midnight_ms(day: i64) -> i64 {
+    // 04:00 UTC is at or just before New York midnight, and before the hour of either change.
+    day * DAY_MS - eastern_offset_ms(day * DAY_MS + 4 * HOUR_MS)
+}
+
+/// The half days of `year`, in order, as days since the epoch.
+pub fn early_closes(year: i64) -> impl Iterator<Item = i64> {
+    [
+        days_from_civil(year, 7, 3),
+        nth_weekday(year, 11, THURSDAY, 4) + 1,
+        days_from_civil(year, 12, 24),
+    ]
+    .into_iter()
+    .filter(|&day| is_early_close(day))
+}
+
 /// The instant the session of New York day `day` opens (09:30), in UTC milliseconds. A weekend
 /// has no session, but the instant is as defined for any day.
 pub fn open_ms(day: i64) -> i64 {

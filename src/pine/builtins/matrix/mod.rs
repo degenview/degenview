@@ -12,6 +12,7 @@ pub mod linalg;
 use super::array::{self, Bound, new_array};
 use crate::pine::runtime::containers::Matrix;
 use crate::pine::runtime::operators;
+use crate::pine::runtime::rewind::Lent;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::BinaryOperator;
@@ -277,7 +278,7 @@ pub fn call(
     };
     // The matrix leaves the table while one operation runs on it, so `m.get(r, c)` in a loop does not
     // copy the whole matrix.
-    let mut matrix = state.matrices.remove(&id).ok_or_else(not_a_matrix)?;
+    let mut matrix = state.matrices.lend(&id).ok_or_else(not_a_matrix)?;
     let call = Call {
         member,
         name,
@@ -288,13 +289,13 @@ pub fn call(
         operand,
     };
     let outcome = apply(&call, &mut matrix, state);
-    state.matrices.insert(id, matrix);
+    state.matrices.give_back(id, matrix);
     outcome
 }
 
 fn apply(
     call: &Call,
-    matrix: &mut Matrix,
+    matrix: &mut Lent<Matrix>,
     state: &mut RuntimeState,
 ) -> Result<RuntimeValue, Diagnostic> {
     let Call {
@@ -401,7 +402,7 @@ fn apply(
             matrix.fill_range(rows, columns, &value);
             RuntimeValue::Void
         }
-        "copy" => return Ok(new_matrix(state, matrix.clone())),
+        "copy" => return Ok(new_matrix(state, Matrix::clone(matrix))),
         "transpose" => {
             let transposed = matrix.transposed();
             return Ok(new_matrix(state, transposed));
@@ -493,7 +494,7 @@ fn apply(
                         .filter_map(RuntimeValue::int_value)
                         .map(|row| row as usize)
                         .collect();
-                *matrix = matrix.with_rows_ordered(&order);
+                **matrix = matrix.with_rows_ordered(&order);
             }
             RuntimeValue::Void
         }
@@ -786,7 +787,7 @@ fn has_shape(member: &str, matrix: &Matrix) -> bool {
 /// operands are ints, like the `+`, `-` and `*` operators it reuses.
 fn binary(
     call: &Call,
-    matrix: &mut Matrix,
+    matrix: &mut Lent<Matrix>,
     state: &mut RuntimeState,
 ) -> Result<RuntimeValue, Diagnostic> {
     let Some(operand) = &call.operand else {
@@ -885,7 +886,7 @@ fn binary(
         ("kron", Operand::Matrix(other)) => matrix_of(&dense(matrix).kronecker(&dense(other))),
         ("concat", Operand::Matrix(other)) => {
             if matrix.is_empty() {
-                *matrix = other.clone();
+                **matrix = other.clone();
             } else if matrix.columns() == other.columns() {
                 matrix.append_rows(other);
             } else {
