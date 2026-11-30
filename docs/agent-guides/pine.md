@@ -188,6 +188,36 @@
   and `strategy.long`/`strategy.short` are fine. Do not "fix" a quirk without compiling the case on
   TradingView first; a stricter rule breaks working scripts. When probing, compile every case with a
   fresh message timestamp: an earlier rule here was measured from stale ones and was wrong.
+- Comparisons (`runtime/operators.rs`, one `apply` for the interpreter, switch arms and constant
+  folding): floats are equal when they are at most 1e-10 apart (`floats_equal`, absolute, whatever
+  the magnitude) and every operator goes through it: `<` and `>` are false for equal floats, `<=` and
+  `>=` true, `==` and `!=` are false when either is not finite while `inf > 1` and `-inf < inf`
+  hold; `<=` and `>=` mean strictly ordered or equal, so `inf <= inf` is false. Two ints compare exactly. TradingView-measured (probes P10, P11, P13-P16), which is not the
+  manual's "round to nine fractional digits" (`1 + 4e-10` and `1` differ, `1e-10 == 2e-10` holds).
+- Division by zero, infinities and NaN (`RuntimeValue`, `runtime/operators.rs`; one rule, measured on
+  TradingView, probes P09 S5, P10 A, P11 S3). `x / 0` is an IEEE infinity (`0 / 0`, `inf - inf`,
+  `0 * inf` are NaN, stored as `Na`: `RuntimeValue::ieee` maps NaN to `Na`). `RuntimeValue::number()`
+  returns None for a float that is not finite, so every builtin, plot, drawing, order, loop bound and
+  `ta.*` input sees it as na; `RuntimeValue::is_na()` (`na()`, `nz()`) agrees. Only the arithmetic and
+  ordering operators, unary minus, `math.max`/`math.min` and the `float()` cast read
+  `RuntimeValue::raw_number()`, the IEEE value: `1 / (close / 0)` is 0, `close / 0 > 1e300` is true,
+  `math.max(close / 0, 5)` stays +inf, `100 - 100 / (1 + up / down)` with `down` = 0 is 100. `==` and `!=`
+  keep their non-finite rule in `float_relation`. Never read a plot, drawing or order quantity with
+  `raw_number`: the renderer does not check for infinities.
+  - Probe `V7_infinity_corners.pine` (TradingView BTCUSDT 4h, 2026-11-21): every `math.*` function
+    reads the IEEE value and keeps an infinity (`abs`, `sqrt`, `exp`, `floor`, `ceil`, `log`,
+    `pow(inf, 2)`, `pow(2, inf)`, `avg(inf, 1)` are +inf, `sign` is 1 / -1, `exp(-inf)` is 0,
+    `pow(inf, 0)` is 1); NaN results (`sin(inf)`, `avg(inf, -inf)`, `sqrt(-1)`) are na; `math.round` of an
+    infinity is na (`math.round_to_mintick` too). `math.min(inf, 5)` is 5. `>=` and `<=` between two
+    infinities of one sign are false (`x > y || floats_equal`), `-inf < inf` is true. `x % 3` and
+    `5 % 0` are NaN, `5 % inf` is 5. A divisor that folds to zero from literals (`1 / 0`,
+    `close / (1 - 1)`, `x /= 0`) is the compile error CE10224 "Division by zero"
+    (`check/constant_division.rs`, probes V7 U1 and P18); `%`, `%=`, a function parameter, an input
+    and a series are fine. TradingView also refuses a zero it follows through variables and calls
+    (`z = 0` or `z := 0` then `close / z`, `math.abs(0)`); that is not checked here.
+  - Still unmeasured, chosen conservatively: `ta.*` inputs, `int()`, `fixnan` see an infinity as na and
+    `float()` keeps it; a `for` bound that is not finite runs no iteration; an `input.*` default that
+    folds to an infinity is `PINE3010`.
 - Breakpoints and watches: local `scriptDebug.state` setting (never synced; in `sync::record::policy`'s local
   keys).
 - `once` finished flag: `RuntimeState::once_finished` (by site key), deliberately in working state:

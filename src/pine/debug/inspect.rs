@@ -360,7 +360,7 @@ fn row(
         value: shortened(&full),
         full: truncate(&full, FULL_LIMIT),
         type_name,
-        is_na: matches!(value, RuntimeValue::Na),
+        is_na: value.is_na(),
         assigned: true,
         changed: false,
         declaration: None,
@@ -941,5 +941,19 @@ pub(crate) fn plain_text(env: &Env<'_>, value: &RuntimeValue) -> String {
         RuntimeValue::String(text) => text.clone(),
         RuntimeValue::Na => "na".to_owned(),
         other => summarize(env, other).0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_is_na_when_na_would_say_so() {
+        let is_na =
+            |value: RuntimeValue| row("x".into(), String::new(), String::new(), &value, None).is_na;
+        assert!(is_na(RuntimeValue::Na));
+        assert!(is_na(RuntimeValue::Float(f64::INFINITY)));
+        assert!(!is_na(RuntimeValue::Float(1.0)));
     }
 }
