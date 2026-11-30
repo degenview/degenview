@@ -354,6 +354,7 @@ impl ChartCard {
         let (style, plot, rect, full_rect) =
             (&layout.style, layout.plot, layout.rect, layout.full_rect);
         let main_visible = layout.main_visible;
+        let colors = self.bar_colors(chart_type);
         let main_painter = if main_visible {
             painter.clone()
         } else {
@@ -480,7 +481,7 @@ impl ChartCard {
         );
         self.paint_overlay_lines(&clipped, &overlay_frame, view, &x_for);
         if line && self.series.is_empty() {
-            self.draw_line(&clipped, shown, &x_for, scale);
+            self.draw_line(&clipped, shown, &x_for, scale, colors);
         } else if line {
             self.draw_series(&clipped, plot, shown, &x_for, scale);
         } else {
@@ -515,7 +516,7 @@ impl ChartCard {
         let drawn_indicators = data.indicators.drawn();
         let series = IndicatorSeries::compute(bars, view.start, shown.len(), &drawn_indicators);
         if !line && drawn_indicators.show_volume {
-            self.draw_volume(&clipped, plot, &x_for, slot_width, shown);
+            self.draw_volume(&clipped, plot, &x_for, slot_width, shown, colors);
         }
         if drawn_indicators.show_ema {
             self.draw_ema(&clipped, &x_for, scale, &series.ema);
@@ -524,7 +525,15 @@ impl ChartCard {
             self.draw_bollinger(&clipped, &x_for, scale, bands);
         }
         if !series.trend_flips.is_empty() {
-            self.draw_trend_flips(&clipped, plot, &x_for, scale, shown, &series.trend_flips);
+            self.draw_trend_flips(
+                &clipped,
+                plot,
+                &x_for,
+                scale,
+                shown,
+                &series.trend_flips,
+                colors,
+            );
         }
         for (pine_layer, behind) in &pine_layers {
             if *behind {
@@ -559,6 +568,7 @@ impl ChartCard {
             shown_synthetic.and_then(|_| bars.last()),
             data.countdown.filter(|_| style.bar_countdown),
             style,
+            colors,
         );
         self.paint_overlay_tags(
             &main_painter,
