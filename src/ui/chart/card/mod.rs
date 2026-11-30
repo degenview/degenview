@@ -130,6 +130,7 @@ pub struct CrosshairInfo {
     pub price: f64,
 }
 
+use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 use live_overlays::LiveOverlays;
@@ -326,9 +327,6 @@ pub struct ChartCard {
     /// The bars a price-based chart type constructed from the candles, kept until the candles or
     /// the construction change. Restyling never rebuilds it.
     constructed: Option<Arc<ConstructedSeries>>,
-    /// The type drawn at the last frame (the selected one, or candles where the source cannot show
-    /// it): what the shared up/down colours belong to.
-    drawn_type: ChartType,
     /// The workspace's timeframe, for the watermark.
     timeframe: Option<Timeframe>,
     /// The time the forming bar has left, which the workspace works out each frame from the
@@ -400,11 +398,6 @@ pub struct ChartCard {
     scale_request: Option<PriceScaleMode>,
 }
 
-/// A saved bullish/bearish colour as an opaque `Rgba`.
-fn opaque_rgba([r, g, b]: [u8; 3]) -> crate::model::chart::kind::Rgba {
-    [r, g, b, 255]
-}
-
 /// The bars a price-based type built, with what they were built from.
 struct ConstructedSeries {
     construction: Construction,
@@ -445,7 +438,6 @@ impl Default for ChartCard {
             pine: ChartRuns::default(),
             pick_kind: overlay::PickKind::default(),
             constructed: None,
-            drawn_type: ChartType::Candles,
             timeframe: None,
             countdown: None,
             maximized_pane: None,
@@ -714,45 +706,6 @@ impl ChartCard {
             .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
-    /// The up and down colours of what the chart is drawing: the selected type's own where it has
-    /// them, else the saved bullish/bearish palette. Volume bars, the last-price tag and the
-    /// trend flips use them, so recolouring the bars recolours those too.
-    fn up_down_colors(&self) -> (Color32, Color32) {
-        let base = (
-            opaque_rgba(self.appearance.bullish),
-            opaque_rgba(self.appearance.bearish),
-        );
-        let (up, down) = self.drawn_style().up_down(base);
-        (series::color(up), series::color(down))
-    }
-
-    /// The appearance's style with the type the chart is drawing.
-    fn drawn_style(&self) -> ChartStyle {
-        let mut style = self.appearance.style;
-        style.chart_type = self.drawn_type;
-        style
-    }
-
-    /// The colour the drawn type gives `bar`: the up or down colour by the reference it colours
-    /// from (the previous close, or the open), the same call the candle itself is painted by.
-    fn bar_color(&self, bar: &Kline, previous_close: Option<f64>) -> Color32 {
-        let (up, down) = self.up_down_colors();
-        let by_previous_close = self.drawn_style().colors_by_previous_close();
-        if chart::look::is_rising(bar, previous_close, by_previous_close) {
-            up
-        } else {
-            down
-        }
-    }
-
-    fn bullish_color(&self) -> Color32 {
-        self.up_down_colors().0
-    }
-
-    fn bearish_color(&self) -> Color32 {
-        self.up_down_colors().1
-    }
-
     pub fn set_y_zoom(&mut self, y_zoom: f64) {
         self.viewport.vertical.zoom = y_zoom;
     }
@@ -812,6 +765,7 @@ impl ChartCard {
     }
 }
 
+mod bar_colors;
 mod bar_marker;
 mod body;
 mod context;

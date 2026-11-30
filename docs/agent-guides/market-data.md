@@ -220,12 +220,13 @@ watchlists.
   filling do not yet follow.
   `Grid::UsEquities` is a US stock (Alpaca): its **intraday** buckets anchor at the session open,
   09:30 New York (`degenview_market_core::market::session`, which holds the clock changes), every session restarts
-  them, the last one is cut at the 16:00 close (1h is `09:30 10:30 … 15:30`, 4h `09:30 13:30`, as
+  them, the last one is cut at the close (1h is `09:30 10:30 … 15:30`, 4h `09:30 13:30`, as
   TradingView cuts `NASDAQ:AAPL`; measured 2026-11-25), and a candle that opens outside the session
   (pre and post market) is left out, in native series too. Days, weeks and months are as on the UTC
-  grid. Holidays are not modelled (they hold no bar) and neither are early closes: the last bucket
-  of a 13:00 session still closes at 16:00 (`time_close` of that day's last candle is later than
-  TradingView's).
+  grid. The close is 16:00, and 13:00 on a half day (`session::is_early_close`: the day after
+  Thanksgiving, 3 July and 24 December when Monday to Thursday). A half day's close must be known,
+  not left to the data: trades go on being reported after it, and they would draw candles and set
+  the last bar's close. Holidays are not modelled (they hold no bar).
 - Missing interval: fold finer bars with `Grid::fold(candles, timeframe, truncated)` (a plan does,
   `FoldPlan::fold`). Never substitute a nearby interval. `Grid::fold_base(target, natives)` is the
   coarsest native whose buckets nest exactly in the target's (an intraday base must divide the day,
@@ -310,10 +311,8 @@ watchlists.
     TradingView's own "extended trading hours" setting is not supported, and its candle structure in
     that mode has not been measured (it probably anchors and cuts differently, so do not build
     pre and post market buckets on a guess: measure it first).
-  - *Early closes are not modelled* (13:00 on the day after Thanksgiving, 24 December, …): candles
-    stop where the data does, but the last bucket still closes at 16:00 (`time_close` of that
-    candle is later than TradingView's 13:00). Pinned by
-    `an_early_close_is_not_modelled…` in `crates/market/src/alpaca/`.
+  - *Half days are a rule, not a calendar*: a close the exchanges call once (and 23 December 2027,
+    which TradingView lists as one and NYSE does not) is not in it.
   - *Holidays are not modelled.* They hold no bar, so nothing is built for them; a week or month
     whose last weekday is a holiday closes one bar later than TradingView's (the next bucket's first
     bar completes it).
@@ -322,8 +321,11 @@ watchlists.
     stock chart `time_close("D")` is 16:00 as on TradingView, but `time("D")` is the UTC midnight
     (the evening before in New York): TradingView's value from an intraday chart was not measured.
     Scripts that only compare it between bars (`time("D") != time("D")[1]`) are not affected.
-  - *The feed.* Alpaca's intraday bars are IEX (2 to 4% of the volume), TradingView's are
-    consolidated: candle times and structure agree, prices and volumes do not.
+  - *The feed.* Alpaca's intraday bars are IEX (2 to 4% of the consolidated volume), TradingView
+    without an exchange subscription shows Cboe One: candle times and structure agree, prices differ
+    by cents and volumes by about 1.5 to 4 times (AAPL and MU 15m, 2026-11-30). Daily bars agree.
+- Alpaca bars are asked for with `adjustment=split`, as TradingView shows a stock by default
+  (dividends not taken out; compared on AAPL and MU daily bars, 2026-11-30). Never `all`.
 - Alpaca bars close 1 ms before the next opens (days, weeks and months keep the New York midnight
   offset, so an hour off across a clock change). Intraday fetches look back at least 7 days, so a
   tail refresh (4 bars) finds the last session over a weekend; every start is clamped to

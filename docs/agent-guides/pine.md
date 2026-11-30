@@ -296,7 +296,8 @@
     stock's `""`. `ta.*` in a `for` loop still pushes one history entry per run (audit items 20/21),
     which `timeframe.change` does not.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
-  UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00. Charts show the
+  UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
+  `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the
   regular session, so `isfirstbar`/`islastbar` equal their `_regular` forms; a bar of a day or more
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
@@ -515,7 +516,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `islastconfirmedhistory` does for a folded series. Asking for the bucket at the candle's own end
   answers with the same week again, and no stock week or month was ever the last confirmed one
   (AAPL 1D, 2026-11-26: the completed week and month read it). The differences that remain
-  (extended hours, early closes, holidays, the `time("D")` of a day) are listed in
+  (extended hours, holidays, the `time("D")` of a day) are listed in
   [Market data](market-data.md#timeframes).
   `gaps_on` puts the value on the chart bar that closes the candle (`SecurityRequest::gaps_on`,
   `Session::owns_value`), and on the live bar that closes it the developing candle's value; with
