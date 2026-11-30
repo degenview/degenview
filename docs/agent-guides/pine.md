@@ -590,9 +590,11 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   script share one window and the largest `calc_bars_count` wins for all of them (daily with 1, 2
   and 3 in one script all see 3 days); here each request is windowed by its own count. A chart that opens inside a candle reads that first candle whole from the provider
   (`SecuritySite::first_candle`, set by `warm_up`) when it completes, and in `ahead_value` only
-  when the run has the candle's last bar. The own-symbol warm-up (about 300 candles before the
-  chart, `host::pine::series`) stays, a known divergence from TradingView, whose request has no
-  candle before the chart's first bar.
+  when the run has the candle's last bar. The own-symbol warm-up (`WARM_UP_CANDLES` = 300 candles before the chart,
+  and never fewer than 500 candles in all) stays, a deliberate and known divergence from
+  TradingView, whose request has no candle before the chart's first bar (probe P04: `bar_index`
+  requested from 4h is `na` on the chart's first bar). `WARM_UP_CANDLES` is in `host::pine`; how
+  many candles a series is asked for, and how, is in `market-data.md`.
 - **Returned references.** A request's result is a `SiteValue` (`runtime/site_value.rs`): arrays,
   maps, matrices and user-defined objects are copied into a heap of the value's own
   (`ReferenceExport`, which remaps nested references as part of one copy, so repeated references stay
