@@ -13,7 +13,7 @@ use crate::model::portfolio::{
     PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
 };
 use degenview_market_core::DataSource;
-use degenview_market_core::calendar::{civil_from_days, days_from_civil};
+use degenview_market_core::calendar::{civil_from_days, parse_iso8601};
 use std::collections::{HashMap, HashSet};
 
 pub const HEADER: &str = "portfolio,asset_id,symbol,name,source,type,quantity,price,currency,fee,fee_currency,date,notes,external_id";
@@ -177,80 +177,6 @@ fn number(value: f64) -> String {
 }
 
 // MARK: Dates
-
-/// "2024-03-05T14:30:00Z", "…:00.250Z" or "…:00+02:00" → epoch milliseconds.
-pub fn parse_iso8601(text: &str) -> Option<i64> {
-    let text = text.trim();
-    let (date, rest) = text.split_once(['T', 't'])?;
-    let mut parts = date.split('-');
-    let (year, month, day) = (
-        parts.next()?.parse::<i64>().ok()?,
-        parts.next()?.parse::<i64>().ok()?,
-        parts.next()?.parse::<i64>().ok()?,
-    );
-    if parts.next().is_some() || date.len() != 10 {
-        return None;
-    }
-    let (clock, offset_secs) = split_offset(rest)?;
-    let (clock, fraction) = match clock.split_once('.') {
-        Some((clock, fraction)) => (clock, Some(fraction)),
-        None => (clock, None),
-    };
-    let mut hms = clock.split(':');
-    let (hour, minute, second) = (
-        hms.next()?.parse::<i64>().ok()?,
-        hms.next()?.parse::<i64>().ok()?,
-        hms.next()?.parse::<i64>().ok()?,
-    );
-    if hms.next().is_some() || clock.len() != 8 {
-        return None;
-    }
-    let millis = match fraction {
-        None => 0,
-        Some(digits) if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) => {
-            let padded = format!("{digits:0<3}");
-            padded[..3].parse::<i64>().ok()?
-        }
-        Some(_) => return None,
-    };
-    if !(1..=12).contains(&month)
-        || !(1..=days_in_month(year, month)).contains(&day)
-        || hour > 23
-        || minute > 59
-        || second > 59
-    {
-        return None;
-    }
-    let seconds = days_from_civil(year, month, day) * 86_400 + hour * 3_600 + minute * 60 + second
-        - offset_secs;
-    Some(seconds * 1_000 + millis)
-}
-
-/// Splits the clock from its `Z` / `±hh:mm` / `±hhmm` suffix; the offset is in seconds.
-fn split_offset(rest: &str) -> Option<(&str, i64)> {
-    if let Some(clock) = rest.strip_suffix(['Z', 'z']) {
-        return Some((clock, 0));
-    }
-    let index = rest.rfind(['+', '-'])?;
-    let (clock, suffix) = rest.split_at(index);
-    let sign = if suffix.starts_with('-') { -1 } else { 1 };
-    let digits: String = suffix[1..].chars().filter(|c| *c != ':').collect();
-    if digits.len() != 4 || !digits.chars().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    let hours: i64 = digits[..2].parse().ok()?;
-    let minutes: i64 = digits[2..].parse().ok()?;
-    Some((clock, sign * (hours * 3_600 + minutes * 60)))
-}
-
-fn days_in_month(year: i64, month: i64) -> i64 {
-    match month {
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
 
 /// Epoch milliseconds → "2024-03-05T14:30:00.250Z".
 pub fn format_iso8601(epoch_ms: i64) -> String {
@@ -828,44 +754,7 @@ mod tests {
     }
 
     #[test]
-    fn timestamps_read_every_iso_form_and_write_milliseconds() {
-        assert_eq!(parse_iso8601("1970-01-01T00:00:00Z"), Some(0));
-        assert_eq!(
-            parse_iso8601("2024-03-05T14:30:00Z"),
-            Some(1_709_649_000_000)
-        );
-        assert_eq!(
-            parse_iso8601("2024-03-05T14:30:00.250Z"),
-            Some(1_709_649_000_250)
-        );
-        assert_eq!(
-            parse_iso8601("2024-03-05T16:30:00+02:00"),
-            Some(1_709_649_000_000)
-        );
-        assert_eq!(
-            parse_iso8601("2024-03-05T09:00:00-0530"),
-            Some(1_709_649_000_000)
-        );
-        assert_eq!(
-            parse_iso8601("2024-03-05T14:30:00.5Z"),
-            Some(1_709_649_000_500)
-        );
-        for bad in [
-            "",
-            "2024-03-05",
-            "2024-13-05T00:00:00Z",
-            "2024-02-30T00:00:00Z",
-            "2024-03-05T25:00:00Z",
-            "2024-03-05T14:30:00",
-            "yesterday",
-        ] {
-            assert_eq!(parse_iso8601(bad), None, "{bad}");
-        }
-        assert_eq!(
-            parse_iso8601("2024-02-29T00:00:00Z"),
-            Some(1_709_164_800_000),
-            "leap day"
-        );
+    fn timestamps_write_milliseconds_and_read_back() {
         assert_eq!(
             format_iso8601(1_709_649_000_250),
             "2024-03-05T14:30:00.250Z"
