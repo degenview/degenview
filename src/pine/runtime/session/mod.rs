@@ -160,9 +160,11 @@ pub struct Session {
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
     /// Every candle of the series now running, known before the run reached them: the chart's bars
-    /// as `load_history` was given them, or, while a request's expression runs, the candles of that
-    /// request. A request with `lookahead_on` on a historical bar reads its higher-timeframe bar as
-    /// it ended from these. None when the program asks for no lookahead (nothing is copied) or the
+    /// as `load_history` was given them, the live one that follows included as it stood then, or,
+    /// while a request's expression runs, the candles of that request. A request with `lookahead_on`
+    /// on a historical bar reads its higher-timeframe bar as it ended from these, and one still
+    /// forming as it stood at the load (TradingView, BTCUSDT 4h with a `"D"` request: every bar of
+    /// today reads the day's price at the moment the script was added, not the last closed bar's). None when the program asks for no lookahead (nothing is copied) or the
     /// bars did not come through `load_history`.
     pub(crate) known_bars: Option<Arc<Vec<Kline>>>,
     /// Whether the program has a `request.security` whose `lookahead` is not literally off, which is

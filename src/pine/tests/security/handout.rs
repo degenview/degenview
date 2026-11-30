@@ -101,7 +101,7 @@ fn an_array_survives_a_live_bars_ticks_unchanged() {
     let source = "//@version=6\nindicator(\"T\")\na = request.security(syminfo.tickerid, \"240\", array.from(close), lookahead = barmerge.lookahead_on)\nif not na(a)\n    array.push(a, 1.0)\nplot(na(a) ? na : array.size(a), \"size\")";
     let mut session = session_with(source, None);
     session
-        .load_history(&chart[..5], Some(chart[5].open_time), None)
+        .load_history(&chart[..5], Some(&chart[5]), None)
         .expect("history runs");
     for is_new in [true, false, false] {
         session

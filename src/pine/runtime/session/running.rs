@@ -23,16 +23,18 @@ impl Session {
         })
     }
 
-    /// Loads `bars` as the chart's history. `live_open` is the open of the live bar that follows the
-    /// history, when there is one: its real time, never `last open + the chart's length` (a calendar
-    /// bar is not a fixed number of seconds long). `seed` is the chart's bar length, as the app
+    /// Loads `bars` as the chart's history. `live` is the live bar that follows the history, when
+    /// there is one, as it stands now: it is not run here, but a request that looks ahead reads the
+    /// period it is in with it, and its open is its real time, never `last open + the chart's length`
+    /// (a calendar bar is not a fixed number of seconds long). `seed` is the chart's bar length, as the app
     /// measures it on its newest bar.
     pub fn load_history(
         &mut self,
         bars: &[Kline],
-        live_open: Option<i64>,
+        live: Option<&Kline>,
         seed: Option<f64>,
     ) -> Result<Vec<BarFlags>, RunError> {
+        let live_open = live.map(|bar| bar.open_time);
         let precedes_live_bar = live_open.is_some();
         self.reset(None);
         self.start_deadline();
@@ -58,7 +60,7 @@ impl Session {
         self.first_bar_time = bars.first().map(|bar| bar.open_time).or(live_open);
         self.known_bars = self
             .keeps_known_bars
-            .then(|| std::sync::Arc::new(bars.to_vec()));
+            .then(|| std::sync::Arc::new(bars.iter().chain(live).cloned().collect()));
         let seconds = self.bar_seconds;
         self.history_end = bars.last().map(|bar| {
             let grid = self.symbol.grid;

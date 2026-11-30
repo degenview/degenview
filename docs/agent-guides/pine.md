@@ -552,13 +552,16 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   month is 30 days (2,592,000); both sides of every comparison use the same nominal month.
 - **Lookahead.** `lookahead_on` without an offset on a historical chart bar returns the requested
   bar as it ended, from the period's first chart bar on (TradingView probe P04: 0 mismatches over
-  16,497 bars), because the chart's later bars exist. `load_history` keeps the bars it was given as
-  `Session::known_bars` (an `Arc`, copied only when `looks_ahead` finds a `request.security` whose
+  16,497 bars), because the chart's later bars exist. `load_history` keeps the bars it was given, and the
+  live bar that follows them as it stood then, as `Session::known_bars` (an `Arc`, copied only when `looks_ahead` finds a `request.security` whose
   `lookahead` is not literally off; the chart bar replay passes truncated bars, so nothing past the
   replay point is read). `advance_site` evaluates the known bucket once, `commit = false`, on the
   first call in the bucket (`SecuritySite::ahead`) and reuses it. Another symbol needs none of this:
-  the provider's candle of a historical bar is already the finished one. A bar past the known bars or a
-  realtime bar reads the developing candle as before, and `expr[1]` + `lookahead_on` is the previous
+  the provider's candle of a historical bar is already the finished one. So the historical bars of a period still forming read it as it
+  stood at the load, live price included (TradingView, BTCUSDT 4h, `"D"` request: all of today's
+  bars read the price at the moment the script was added, while the live bar went on), and keep that
+  until the next rebuild. A bar past the known bars or a realtime bar reads the developing candle as
+  before, and `expr[1]` + `lookahead_on` is the previous
   completed bar, unchanged. A request's expression runs on the series of its candles, so a nested
   request reads ahead in those: `SecuritySite::known` holds the candles (the provider's, or the
   outer series' known bars folded).
