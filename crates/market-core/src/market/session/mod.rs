@@ -56,6 +56,27 @@ pub fn local_day(t_ms: i64) -> i64 {
     (t_ms + eastern_offset_ms(t_ms)).div_euclid(DAY_MS)
 }
 
+/// The trading date (days since the epoch) of the bar stamped `open_time`. A US stock's bar is
+/// stamped at New York midnight (Alpaca's day, week and month), at UTC midnight (a length folded
+/// from them, like `3M`) or inside its session, and all three fall on the bar's date in UTC. Not
+/// [`local_day`]: a UTC midnight is still the evening before in New York.
+pub fn bar_day(open_time: i64) -> i64 {
+    open_time.div_euclid(DAY_MS)
+}
+
+/// When the bar ending at `close_time` stopped trading: the close of the last session that had
+/// opened by then, or the bar's own end where that is earlier. A bar of a day or longer ends with
+/// its calendar period (the next bar's stamp), hours or a weekend after its last trade, so its
+/// `close_time` is not what was known when it closed.
+pub fn traded_until(close_time: i64) -> i64 {
+    let mut day = local_day(close_time);
+    // Across the spring clock change a stock's week ends just after midnight on Monday.
+    while !is_weekday(day) || open_ms(day) > close_time {
+        day -= 1;
+    }
+    close_time.min(close_ms(day))
+}
+
 /// Whether the New York day `day` is a weekday.
 pub fn is_weekday(day: i64) -> bool {
     weekday(day) < SATURDAY

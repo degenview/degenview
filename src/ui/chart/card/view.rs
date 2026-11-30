@@ -377,6 +377,8 @@ impl ChartCard {
     pub fn abort_drawing(&mut self) {
         self.layer.abandon();
         self.demo.clear();
+        self.event_pin = None;
+        self.event_hits.clear();
     }
 
     /// Whether the price axis follows the bars on screen (no range placed by dragging).

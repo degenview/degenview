@@ -7191,10 +7191,6 @@ msgid ""
 "In Account Management, open Personal Access Tokens and generate a token."
 msgstr "在账户管理中打开个人访问令牌页面，然后生成令牌。"
 
-#: src/ui/watchlist/sidebar/detail.rs
-msgid "In lists"
-msgstr "所在列表"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
 msgstr "盈利"
@@ -16603,10 +16599,6 @@ msgstr "更新到 DegenView {version}"
 msgid "Update “{name}”?"
 msgstr "更新“{name}”？"
 
-#: src/ui/watchlist/sidebar/detail.rs
-msgid "Updated"
-msgstr "更新时间"
-
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Updated {time}"
 msgstr "更新于 {time}"
@@ -20894,3 +20886,810 @@ msgstr "(UTC+9) 东京"
 
 msgid "(UTC+10) Sydney"
 msgstr "(UTC+10) 悉尼"
+
+#: src/ui/chart/settings/events.rs
+msgid "A D on each day the shares first trade without a dividend."
+msgstr "在股票首个除息交易日标注 D。"
+
+#: src/ui/chart/settings/events.rs
+msgid "An S on each day the shares first trade split."
+msgstr "在拆股后的首个交易日标注 S。"
+
+#: src/ui/fundamentals/message.rs
+msgid "Could not use the local cache: {detail}"
+msgstr "无法使用本地缓存：{detail}"
+
+#: src/ui/chart/settings/events.rs
+msgid "Dividends"
+msgstr "股息"
+
+#: src/ui/chart/settings/events.rs
+#: src/ui/chart/settings/mod.rs
+msgid "Events"
+msgstr "事件"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
+msgstr "在图表底部标记公司事件。价格不会改变。"
+
+#: src/ui/chart/settings/events.rs
+msgid "Splits"
+msgstr "拆股"
+
+#: src/ui/fundamentals/message.rs
+msgid "Your {provider} plan does not include this data."
+msgstr "您的 {provider} 套餐不包含此数据。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} answered with an error ({status}). Trying again shortly."
+msgstr "{provider} 返回错误（{status}）。稍后重试。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} could not be reached. Trying again shortly."
+msgstr "无法连接 {provider}。稍后重试。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved keys."
+msgstr "{provider} 不接受已保存的密钥。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} is limiting requests. Trying again shortly."
+msgstr "{provider} 正在限制请求频率。稍后重试。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} sent an answer DegenView cannot read."
+msgstr "{provider} 返回了 DegenView 无法读取的内容。"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Announcement date"
+msgstr "公告日期"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Cash dividend"
+msgstr "现金股息"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Declaration date"
+msgstr "宣布日期"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Dividend"
+msgstr "股息"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Effective date"
+msgstr "生效日期"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Ex-dividend date"
+msgstr "除息日"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Forward split"
+msgstr "正向拆股"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Not provided"
+msgstr "未提供"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "One earlier event. Zoom in to see it on its own."
+msgid_plural "{count} earlier events. Zoom in to separate them."
+msgstr[0] "还有 {count} 个更早的事件。放大图表可分开查看。"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Payment date"
+msgstr "派息日"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Record date"
+msgstr "股权登记日"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Return of capital"
+msgstr "资本返还"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Reverse split"
+msgstr "反向拆股"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Special cash dividend"
+msgstr "特别现金股息"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Split"
+msgstr "拆股"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Stock dividend"
+msgstr "股票股息"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Upcoming"
+msgstr "即将发生"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "{shares} shares per share"
+msgstr "每股送 {shares} 股"
+
+#: src/ui/fundamentals/message.rs
+msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+msgstr "请在设置 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
+
+#: src/ui/fundamentals/message.rs
+msgid "Add your {provider} keys in Settings to load corporate events."
+msgstr "请在设置中添加 {provider} 密钥以加载公司事件。"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Address saved"
+msgstr "已保存邮箱"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "After market close"
+msgstr "盘后"
+
+#: src/ui/chart/settings/events.rs
+msgid "An E on each day a company's results became public."
+msgstr "在公司业绩公开当日标注 E。"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Annual report"
+msgstr "年报"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Before market open"
+msgstr "盘前"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "During market hours"
+msgstr "盘中"
+
+#: src/ui/chart/card/events.rs
+#: src/ui/chart/settings/events.rs
+#: src/ui/fundamentals/event_popover.rs
+msgid "Earnings"
+msgstr "财报"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed."
+msgstr "财报日期和公司申报文件来自美国证监会公开的 EDGAR 系统，无需账户或密钥。"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Email"
+msgstr "邮箱"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Enter an email address, such as name@example.com."
+msgstr "请输入邮箱地址，例如 name@example.com。"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Filing date"
+msgstr "申报日期"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Interim report"
+msgstr "中期报告"
+
+#: src/ui/settings/window.rs
+msgid "Load earnings dates and company filings from the SEC."
+msgstr "从美国证监会加载财报日期和公司申报文件。"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Not yet reported"
+msgstr "尚未披露"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Open SEC filing ({form})"
+msgstr "打开 SEC 申报文件（{form}）"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Period ending"
+msgstr "报告期末"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Report date"
+msgstr "公布日期"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "Results filed"
+msgstr "业绩已申报"
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC lists no company under this ticker."
+msgstr "美国证监会没有以此代码登记的公司。"
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC lists this ticker under another company's name, so no filings are shown."
+msgstr "美国证监会将此代码登记在另一家公司名下，因此不显示申报文件。"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "The SEC requires automated requests to say who to write to. DegenView sends this to sec.gov with each request, and nowhere else."
+msgstr "美国证监会要求自动请求注明联系人。DegenView 仅在向 sec.gov 发送请求时附带此邮箱，不发往别处。"
+
+#: src/ui/fundamentals/message.rs
+msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
+msgstr "美国证监会登记的公司已不再声明此代码，因此不显示申报文件。"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Your contact address"
+msgstr "您的联系邮箱"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Accession {number}"
+msgstr "文件编号 {number}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Annual"
+msgstr "年度"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Approximate: share counts differ between periods"
+msgstr "近似值：各期股数不同"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Balance sheet"
+msgstr "资产负债表"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Basic EPS"
+msgstr "基本每股收益"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Capital expenditures"
+msgstr "资本支出"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash & equivalents"
+msgstr "现金及现金等价物"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash flow"
+msgstr "现金流量"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from financing activities"
+msgstr "筹资活动现金流量"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from investing activities"
+msgstr "投资活动现金流量"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cash from operating activities"
+msgstr "经营活动现金流量"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Claims & benefits"
+msgstr "赔付及给付"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Cost of goods sold"
+msgstr "销售成本"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current assets"
+msgstr "流动资产"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current liabilities"
+msgstr "流动负债"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Deposits"
+msgstr "存款"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Depreciation & amortization"
+msgstr "折旧与摊销"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Derived from year-to-date figures"
+msgstr "由年初至今数据推算"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Diluted EPS"
+msgstr "稀释每股收益"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Diluted shares"
+msgstr "稀释股数"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends paid"
+msgstr "支付股息"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Document"
+msgstr "文件"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EBITDA"
+msgstr "EBITDA"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Exhibits"
+msgstr "附件"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Figures in {currency}"
+msgstr "单位：{currency}"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Filings"
+msgstr "申报文件"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Financials unavailable"
+msgstr "无法获取财务数据"
+
+#: src/model/chart/context/mod.rs
+msgid "Financials…"
+msgstr "财务数据…"
+
+#: src/ui/fundamentals/financials.rs
+msgid "First reported as {value}"
+msgstr "首次披露值：{value}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow"
+msgstr "自由现金流"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Gross profit"
+msgstr "毛利润"
+
+#: src/ui/fundamentals/labels.rs
+msgid "H{part} '{year}"
+msgstr "'{year} H{part}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Income statement"
+msgstr "利润表"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Income taxes"
+msgstr "所得税"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Inventory"
+msgstr "存货"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Loading filings…"
+msgstr "正在加载申报文件…"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Long-term debt"
+msgstr "长期债务"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "More financials"
+msgstr "更多财务数据"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net change in cash"
+msgstr "现金净变动"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net income"
+msgstr "净利润"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net interest income"
+msgstr "净利息收入"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net investment income"
+msgstr "投资净收益"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net loans"
+msgstr "贷款净额"
+
+#: src/ui/fundamentals/financials.rs
+msgid "No figures to show"
+msgstr "暂无数据"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-current assets"
+msgstr "非流动资产"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-interest expense"
+msgstr "非利息支出"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Non-interest income"
+msgstr "非利息收入"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating expenses"
+msgstr "营业费用"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating income"
+msgstr "营业利润"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Period {start} to {end}"
+msgstr "期间：{start} 至 {end}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Premiums earned"
+msgstr "已赚保费"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Pretax income"
+msgstr "税前利润"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Provision for credit losses"
+msgstr "信用损失准备"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Quarterly"
+msgstr "季度"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Q{part} '{year}"
+msgstr "{year}年Q{part}"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Receivables"
+msgstr "应收账款"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Research & development"
+msgstr "研发费用"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Retained earnings"
+msgstr "留存收益"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Selling, general & admin"
+msgstr "销售及管理费用"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Semiannual"
+msgstr "半年度"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Share repurchases"
+msgstr "股票回购"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Shareholders' equity"
+msgstr "股东权益"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Shares outstanding"
+msgstr "流通股数"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Short-term debt"
+msgstr "短期债务"
+
+#: src/ui/fundamentals/labels.rs
+msgid "TTM"
+msgstr "近十二个月"
+
+#: src/ui/fundamentals/financials.rs
+msgid "The company's filings hold none of this statement's figures."
+msgstr "该公司的申报文件中没有此报表的数据。"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total assets"
+msgstr "资产总计"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total debt"
+msgstr "总债务"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total liabilities"
+msgstr "负债合计"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Total revenue"
+msgstr "营业总收入"
+
+#: src/ui/fundamentals/financials.rs
+msgid "Worked out from other figures"
+msgstr "由其他数据计算"
+
+#: src/ui/fundamentals/financials.rs
+msgid "{form} filed {date}"
+msgstr "{form} 申报于 {date}"
+
+#: src/app/financials/mod.rs
+msgid "{symbol} financials"
+msgstr "{symbol} 财务数据"
+
+#: src/ui/fundamentals/financials.rs
+msgid "{symbol} · {industry}"
+msgstr "{symbol} · {industry}"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Alpaca lists no dividend for this security."
+msgstr "Alpaca 未列出该证券的任何股息。"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Announced"
+msgstr "公布日期"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Announcement"
+msgstr "公告"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Asset turnover"
+msgstr "资产周转率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Book value per share"
+msgstr "每股账面价值"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Currency differs"
+msgstr "币种不一致"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Current ratio"
+msgstr "流动比率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Debt to assets"
+msgstr "资产负债比"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Debt to equity"
+msgstr "债务权益比"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividend payout ratio"
+msgstr "股息支付率"
+
+#: src/ui/fundamentals/financials/dividends.rs
+#: src/ui/fundamentals/labels.rs
+msgid "Dividend yield"
+msgstr "股息率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends per share"
+msgstr "每股股息"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EBITDA margin"
+msgstr "EBITDA 利润率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "EV to EBITDA"
+msgstr "企业价值/EBITDA"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Earnings yield"
+msgstr "盈利收益率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Enterprise value"
+msgstr "企业价值"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Filing only"
+msgstr "仅申报"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow margin"
+msgstr "自由现金流利润率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Free cash flow yield"
+msgstr "自由现金流收益率"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Frequency"
+msgstr "派息频率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Gross margin"
+msgstr "毛利率"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Growth, last full year"
+msgstr "上一完整年度增长"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Last 12 months, per share"
+msgstr "近 12 个月每股"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Latest results"
+msgstr "最新业绩"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Market capitalization"
+msgstr "市值"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Monthly"
+msgstr "每月"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Net margin"
+msgstr "净利率"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Next dividend"
+msgstr "下次股息"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Next ex-dividend date"
+msgstr "下一除息日"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "No dividends"
+msgstr "无股息"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not meaningful"
+msgstr "无意义"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not reported"
+msgstr "未披露"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Not used for this industry"
+msgstr "该行业不适用"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Splits not loaded"
+msgstr "拆股数据未加载"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Dividends not loaded"
+msgstr "股息数据未加载"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Operating margin"
+msgstr "营业利润率"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Per share"
+msgstr "每股指标"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to book"
+msgstr "市净率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to earnings"
+msgstr "市盈率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Price to sales"
+msgstr "市销率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Quick ratio"
+msgstr "速动比率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Receipt ratio unknown"
+msgstr "存托凭证比率未知"
+
+#: src/ui/fundamentals/financials/dividends.rs
+msgid "Regular dividends per share by year"
+msgstr "各年每股常规股息"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Released as"
+msgstr "发布形式"
+
+#: src/ui/fundamentals/financials/earnings.rs
+msgid "Reported"
+msgstr "公布日"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Return on assets"
+msgstr "资产收益率"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Return on equity"
+msgstr "净资产收益率"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Returns and debt"
+msgstr "回报与债务"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Share count unknown"
+msgstr "股数未知"
+
+#: src/ui/fundamentals/financials/mod.rs
+msgid "Statements"
+msgstr "财务报表"
+
+#: src/ui/fundamentals/financials/overview.rs
+msgid "Valuation"
+msgstr "估值"
+
+#: src/ui/fundamentals/financials/filings.rs
+msgid "Filed"
+msgstr "提交日期"
+
+#: src/ui/fundamentals/financials/filings.rs
+msgid "Form"
+msgstr "表格类型"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Key stats"
+msgstr "关键数据"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last dividend amount"
+msgstr "最近股息金额"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last earnings report"
+msgstr "最近财报"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last ex-dividend date"
+msgstr "最近除息日"
+
+#: src/ui/fundamentals/summary/model.rs
+msgid "Last payment date"
+msgstr "最近派息日"
+
+#: src/ui/fundamentals/labels.rs
+msgid "Liabilities to assets"
+msgstr "资产负债率"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "More info"
+msgstr "更多信息"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Payout ratio (TTM)"
+msgstr "派息率 (TTM)"
+
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Avg. volume (30D)"
+msgstr "平均成交量(30日)"
+
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Last update at {time}"
+msgstr "最后更新:{time}"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Company filings come from the SEC, which asks for your email address first."
+msgstr "公司文件来自 SEC,需要先填写您的电子邮箱。"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Earnings and financials"
+msgstr "财报与财务数据"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "More {symbol} dividends"
+msgstr "{symbol} 更多股息"
+
+#: src/ui/fundamentals/event_popover.rs
+msgid "See all {symbol} earnings"
+msgstr "查看 {symbol} 全部财报"
+
+#: src/ui/fundamentals/summary/mod.rs
+msgid "Set up SEC EDGAR"
+msgstr "设置 SEC EDGAR"
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC's figures do not include the {form} filed {date} yet."
+msgstr "SEC 的数据尚未包含 {date} 提交的 {form}。"
+
+#: src/ui/fundamentals/message.rs
+msgid "The SEC's figures reach {reached}. The {form} filed {date} is not in them yet."
+msgstr "SEC 的数据截至 {reached}。{date} 提交的 {form} 尚未包含在内。"

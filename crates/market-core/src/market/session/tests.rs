@@ -60,6 +60,37 @@ fn the_new_york_day_is_not_the_utc_day() {
 }
 
 #[test]
+fn a_bar_stamped_at_either_midnight_or_in_its_session_keeps_its_date() {
+    let april = days_from_civil(2026, 4, 1);
+    // Folded (UTC midnight), Alpaca's own (New York midnight), and the session's open.
+    for stamp in [april * DAY_MS, april * DAY_MS + 4 * HOUR_MS, open_ms(april)] {
+        assert_eq!(bar_day(stamp), april);
+    }
+    assert_eq!(local_day(april * DAY_MS), april - 1);
+}
+
+#[test]
+fn a_bar_stops_trading_with_its_last_session_whatever_its_stamp_says() {
+    let day = |month, date| days_from_civil(2026, month, date);
+    // Friday 6 March 2026: a daily bar stamped at New York midnight ends at the next one.
+    let friday = day(3, 6);
+    let daily_end = (friday + 1) * DAY_MS + 5 * HOUR_MS - 1;
+    assert_eq!(traded_until(daily_end), close_ms(friday));
+    // The week of the 2nd, stamped 05:00 UTC, ends 04:59 UTC on Monday the 9th: past New York
+    // midnight, as the clocks went forward in between.
+    let weekly_end = day(3, 9) * DAY_MS + 5 * HOUR_MS - 1;
+    assert_eq!(local_day(weekly_end), day(3, 9));
+    assert_eq!(traded_until(weekly_end), close_ms(friday));
+    // Within a session, the bar's own end.
+    let noon = open_ms(friday) + 2 * HOUR_MS;
+    assert_eq!(traded_until(noon), noon);
+    // A half day, the day after Thanksgiving: its bar stopped at 13:00, 18:00 UTC.
+    let half = day(11, 27);
+    let half_end = (half + 1) * DAY_MS + 5 * HOUR_MS - 1;
+    assert_eq!(traded_until(half_end), utc(2026, 11, 27, 18, 0));
+}
+
+#[test]
 fn a_half_day_closes_at_one_new_york_time() {
     // The day after Thanksgiving 2026, in standard time: 13:00 is 18:00 UTC.
     let day = days_from_civil(2026, 11, 27);

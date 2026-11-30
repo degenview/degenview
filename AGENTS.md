@@ -24,6 +24,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Position, forecast, volume profile, VWAP or measurement drawings | [Forecasting, volume and measurement tools](docs/forecast-tools.md) |
 | Fibonacci or Gann drawings, level lists, fans, circles, arcs, spirals or Gann angles | [Fibonacci and Gann tools](docs/fibonacci-gann-tools.md) |
 | Session statistics: gap fills, prior-day breaks, weekday effects, `degenview_get_session_stats` | [Session statistics](docs/session-stats.md) |
+| Company fundamentals and corporate events: dividends, splits, event markers, `degenview-fundamentals` | [Fundamentals](docs/fundamentals.md) |
 | The market flow panel (Liquidations, Taker flow, Order book / DOM), the exchanges' liquidation, trade or order-book sockets, or adding an exchange to them | [Liquidations, taker flow and order book](docs/market-flow.md) |
 | Pine language/runtime, Pine Studio, editor behavior, or example scripts | [Pine and scripts](docs/agent-guides/pine.md) |
 | Recording a tutorial or demo video: screen capture, voice-over, subtitles | [Tutorial videos](tools/tutorial-video/README.md) |
@@ -237,4 +238,4 @@ old output). Finished worktrees are where the disk goes.
   [Editor themes](docs/editor-themes.md), [User-defined methods](docs/pine-user-methods.md),
   [Pine volume footprints](docs/pine-footprint.md), [AI assistant](docs/ai-assistant.md),
   [Portfolio page](docs/portfolio-page.md), [Network proxy](docs/network-proxy.md),
-  [TradingView import](docs/tradingview-import.md).
+  [TradingView import](docs/tradingview-import.md), [Fundamentals](docs/fundamentals.md).

@@ -133,6 +133,9 @@ impl DegenViewApp {
                 AppAction::OpenAlpacaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_alpaca);
                 }
+                AppAction::OpenSecSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_sec_edgar);
+                }
                 AppAction::OpenOandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_oanda);
                 }
@@ -149,6 +152,9 @@ impl DegenViewApp {
                     self.open_settings_page(ctx, SettingsHost::open_editor_themes);
                 }
                 AppAction::OpenAlerts => self.alerts.open_window(ctx),
+                AppAction::OpenFinancials(instrument, place) => {
+                    self.financials.open(ctx, instrument, place);
+                }
                 AppAction::SavePriceAlert { alert, baseline } => {
                     if let Ok(store) = self.store.lock() {
                         self.alerts

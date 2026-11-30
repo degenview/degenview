@@ -122,6 +122,10 @@ pub(super) struct Harness {
     pub(super) size: Vec2,
     /// The pointer's shape the last frame asked for.
     pub(super) cursor: egui::CursorIcon,
+    /// The drawing tool the workspace has armed.
+    pub(super) tool: crate::model::Tool,
+    /// What the drawing layer asked of the store, over all frames.
+    pub(super) commands: Vec<crate::model::drawings::DrawingCommand>,
 }
 
 impl Harness {
@@ -150,6 +154,8 @@ impl Harness {
             held_button: egui::PointerButton::Primary,
             size: SIZE,
             cursor: egui::CursorIcon::Default,
+            tool: crate::model::Tool::Cursor,
+            commands: Vec::new(),
         }
     }
 
@@ -217,9 +223,11 @@ impl Harness {
             self.scale_mode,
         );
         let (indicators, drawings) = (&self.indicators, &self.drawings);
+        let tool = self.tool;
+        let commands = &mut self.commands;
         let mut output = self.ctx.run_ui(input, |ui| {
-            let mut drawing = DrawingFrame::new(drawings, crate::model::Tool::Cursor, None, 1)
-                .with_view(Timeframe::HOUR_1, false);
+            let mut drawing =
+                DrawingFrame::new(drawings, tool, None, 1).with_view(Timeframe::HOUR_1, false);
             let mut replay = ReplayChartFrame {
                 selecting: picking,
                 active: replay_active,
@@ -240,6 +248,7 @@ impl Harness {
                 &mut drawing,
                 &mut replay,
             );
+            commands.append(&mut drawing.commands);
         });
         output.textures_delta.clear();
         self.cursor = output.platform_output.cursor_icon;

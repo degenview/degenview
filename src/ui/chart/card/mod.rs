@@ -292,6 +292,21 @@ pub struct ChartCard {
     series: Vec<SeriesLine>,
     /// During replay, the last time the lines may reach.
     series_cutoff: Option<i64>,
+    /// The dividends and splits of the stock shown, handed in by the workspace.
+    actions: Option<Arc<degenview_fundamentals::CorporateActions>>,
+    /// The stock's company and filings, and the results releases worked out from them once.
+    company: Option<Arc<degenview_fundamentals::CompanyFilings>>,
+    results: Vec<degenview_fundamentals::ResultsRelease>,
+    /// The event marker a click pinned open. View state, not saved.
+    event_pin: Option<crate::model::chart::events::MarkerKey>,
+    /// Where the event markers were at the last frame: a press there is a marker's, not the
+    /// chart's.
+    event_hits: Vec<Rect>,
+    /// Whether the press being held was made on an event marker.
+    marker_press: Option<bool>,
+    /// What an event popover's button asked the Financials window for, until the workspace takes
+    /// it.
+    financials_requested: Option<crate::ui::fundamentals::financials::Place>,
     /// The markets compared on this chart: their configuration and candles, handed in by the
     /// workspace. Drawn under the main series on the chart's own time axis.
     overlay: overlays::OverlayState,
@@ -441,6 +456,13 @@ impl Default for ChartCard {
             title: None,
             series: Vec::new(),
             series_cutoff: None,
+            actions: None,
+            company: None,
+            results: Vec::new(),
+            event_pin: None,
+            event_hits: Vec::new(),
+            marker_press: None,
+            financials_requested: None,
             overlay: overlays::OverlayState::default(),
             viewport: ChartViewport::default(),
             gesture: None,
@@ -803,6 +825,9 @@ mod context;
 mod crosshair;
 mod cursor;
 mod demonstration;
+mod events;
+#[cfg(test)]
+mod events_tests;
 mod frame;
 mod header;
 mod live_overlays;

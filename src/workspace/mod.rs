@@ -1,4 +1,5 @@
 use crate::clock::now_ms;
+use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::model::alert::PriceAlert;
@@ -45,6 +46,7 @@ mod alerts;
 mod chart;
 mod drawing;
 mod empty_page;
+mod events;
 mod grid;
 mod input;
 mod layout;
@@ -78,6 +80,12 @@ pub enum WorkspaceAction {
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
     OpenAlerts,
+    /// Show a stock's financials, in their window.
+    /// Show a stock's financials, at `place` when the asker meant a particular page.
+    OpenFinancials(
+        InstrumentId,
+        Option<crate::ui::fundamentals::financials::Place>,
+    ),
     /// The price-alert sheet's Save: queue the alert for the runtime. `baseline` is the price
     /// the sheet last showed.
     SavePriceAlert {
@@ -86,6 +94,8 @@ pub enum WorkspaceAction {
     },
     /// The price-alert sheet's "Add in Settings".
     OpenWebhookSettings,
+    /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
+    OpenSecSettings,
     /// Open Settings on the Alpaca page (the symbol picker's "Stocks need an Alpaca key" notice).
     OpenAlpacaSettings,
     /// Open Settings on the Oanda page (the symbol picker's "Set up Oanda to search forex" notice).
@@ -199,6 +209,8 @@ pub struct ChartWorkspace {
     watchlist_pane: WatchlistPane,
     /// The market-flow panel: shown or not, its mode and filters. A tab starts without it.
     market_flow: market_flow::MarketFlowPane,
+    /// Where stock charts read their corporate events; set by the window that draws this tab.
+    fundamentals: Option<FundamentalsHost>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -334,6 +346,7 @@ impl ChartWorkspace {
             quote_coordinator,
             watchlist_pane: WatchlistPane::default(),
             market_flow: market_flow::MarketFlowPane::default(),
+            fundamentals: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
@@ -728,6 +741,10 @@ impl ChartWorkspace {
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
+        actions.extend(self.take_financials_requests());
+        if self.watchlist_pane.take_sec_settings_request() {
+            actions.push(WorkspaceAction::OpenSecSettings);
+        }
         self.show_replay_date_sheet(&ctx);
         ui::kit::focus::note_typing(&ctx, self.typing_id());
         self.note_over_charts(&ctx);

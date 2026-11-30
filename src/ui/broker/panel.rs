@@ -25,7 +25,7 @@ use crate::trading::edit::{
 use crate::trading::model::{AccountStats, BackendState, FillRow, OrderRow, Page};
 use crate::ui::broker::chart_trading::side_tag;
 use crate::ui::icons::Icon;
-use crate::ui::paper::grid::{self as grid, Col, col};
+use crate::ui::kit::table::{self as grid, Col, col};
 use crate::ui::paper::tables::empty;
 use crate::ui::trade::panel_header::{self, Chip, Header, HeaderEvent, PanelEvent, VenueBar};
 use crate::ui::trade::tables::{self, OrderAction, badge_tone};

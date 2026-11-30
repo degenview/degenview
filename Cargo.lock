@@ -1143,6 +1143,7 @@ dependencies = [
  "brotli-decompressor",
  "degenview-brokers",
  "degenview-eframe",
+ "degenview-fundamentals",
  "degenview-market",
  "degenview-market-core",
  "egui_extras",
@@ -1250,6 +1251,18 @@ dependencies = [
  "wgpu",
  "windows-sys 0.61.2",
  "winit",
+]
+
+[[package]]
+name = "degenview-fundamentals"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f71bf983ed032e061dae0f35d67fbffc5b71d8fe5e84cec5ff68fc2891de7cc"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

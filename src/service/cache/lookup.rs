@@ -391,7 +391,7 @@ mod tests {
         cache.put("ns", "a", &1_u32);
         cache.flush("ns");
         cache.put("ns", "b", &2_u32);
-        cache.disk.clear();
+        cache.disk.clear(None);
         cache.clear_memory();
         assert_eq!(cache.get::<u32>("ns", "a", ttl(1)), None);
         // A flush that raced the clear finds no table, and the disk is empty either way.
