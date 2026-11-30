@@ -1159,7 +1159,7 @@ dependencies = [
  "sha2 0.10.9",
  "similar",
  "subtle",
- "syn 2.0.119",
+ "syn 3.0.6",
  "sys-locale",
  "tar",
  "thiserror 2.0.21",
