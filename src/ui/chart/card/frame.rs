@@ -7,6 +7,7 @@
 //! navigation pill, a replay pick) comes in through [`Overlays`] at the exact points the live
 //! chart draws it, so the live layering is unchanged.
 
+use super::events::Placed as PlacedEvent;
 use super::overlays::OverlayFrame;
 use super::*;
 use crate::i18n::tr;
@@ -141,6 +142,7 @@ pub(super) trait Overlays {
         _layout: &FrameLayout,
         _view: &View,
         _overlays: &OverlayFrame,
+        _events: &[PlacedEvent],
     ) {
     }
 }
@@ -548,9 +550,14 @@ impl ChartCard {
         let calendar = self.bar_calendar(data.chart_type, data.source);
         let projection = view.projection(plot, bars, format, calendar, painter.ctx());
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
-        if main_visible {
+        let event_markers = if main_visible {
             layer.paint(&clipped, &projection, drawing);
-        }
+            let event_markers = self.event_markers(data, view, plot);
+            Self::paint_event_markers(&clipped, &event_markers, style.fill.foot());
+            event_markers
+        } else {
+            Vec::new()
+        };
         overlays.after_drawings(layer, &projection, drawing, layout);
         for (pine_layer, _) in &pine_layers {
             pine_layer.draw_tables(&clipped);
@@ -738,7 +745,7 @@ impl ChartCard {
         }
 
         if main_visible {
-            overlays.finish(data, layout, view, &overlay_frame);
+            overlays.finish(data, layout, view, &overlay_frame, &event_markers);
         }
     }
 }

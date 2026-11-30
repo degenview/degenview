@@ -30,6 +30,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::Oanda => art.oanda(),
         SettingsSection::Brokers => art.brokers(),
         SettingsSection::CoinMarketCap => art.coinmarketcap(),
+        SettingsSection::SecEdgar => art.sec_edgar(),
         SettingsSection::Ai => art.ai(),
         SettingsSection::Notifications => art.notifications(),
         SettingsSection::Webhooks => art.webhooks(),
@@ -595,6 +596,23 @@ impl Art<'_> {
             Rect::from_min_max(pos2(used.right() - 8.0, used.top()), used.max),
             2.25,
             kit::ORANGE,
+        );
+    }
+
+    /// A filed report, its lines of figures, and a date chip over its corner.
+    fn sec_edgar(&self) {
+        let card = self.scene();
+        for (index, length) in [34.0, 42.0, 28.0, 38.0].into_iter().enumerate() {
+            let from = card.left_top() + vec2(10.0, 11.0 + index as f32 * 8.5);
+            let color = if index == 0 { self.tint } else { ghost() };
+            self.line(from, length, color);
+        }
+        let chip = Rect::from_center_size(card.right_bottom() - vec2(6.0, 4.0), vec2(26.0, 14.0));
+        self.chip(chip);
+        self.line(
+            chip.left_center() + vec2(6.0, 0.0),
+            14.0,
+            Color32::WHITE.gamma_multiply(0.85),
         );
     }
 

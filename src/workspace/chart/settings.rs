@@ -1,8 +1,8 @@
 //! The chart settings window and applying one chart's appearance to the others.
 
 use crate::ui::chart::settings::{self, ChartSettingsAction, ChartSettingsContext};
-use crate::workspace::{ChartWorkspace, WorkspaceAction};
-use degenview_market_core::DataSource;
+use crate::workspace::{ChartWorkspace, WorkspaceAction, events};
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -20,6 +20,11 @@ impl ChartWorkspace {
             return Vec::new();
         };
         let title = chart.display_title();
+        let events_errors = events::load_errors(
+            self.fundamentals.as_ref(),
+            ctx,
+            &InstrumentId::new(chart.source, &chart.symbol),
+        );
         let outcome = settings::show(
             ctx,
             &mut self.settings_state,
@@ -31,6 +36,7 @@ impl ChartWorkspace {
                 card: &mut chart.chart,
                 scale_mode: chart.scale_mode,
                 store: &self.store,
+                events_errors: &events_errors,
             },
         );
         let mut actions = Vec::new();

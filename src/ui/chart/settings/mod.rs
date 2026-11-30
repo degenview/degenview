@@ -4,6 +4,7 @@
 mod appearance;
 pub(in crate::ui) mod canvas;
 pub(in crate::ui) mod compare;
+mod events;
 mod indicators;
 pub(in crate::ui) mod overlay;
 pub mod overlay_popover;
@@ -52,19 +53,22 @@ pub enum Tab {
     Canvas,
     /// The markets compared on the chart.
     Overlays,
+    /// The corporate events marked on a stock's chart.
+    Events,
 }
 
 impl Tab {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Indicators,
         Self::Scripts,
         Self::Overlays,
         Self::Appearance,
         Self::Canvas,
+        Self::Events,
     ];
 
     /// The pages a chart from `source` offers: CoinMarketCap's indices take no indicators or
-    /// compared markets, and a line chart takes no scripts.
+    /// compared markets, a line chart takes no scripts, and only a stock has corporate events.
     fn for_source(source: DataSource) -> &'static [Self] {
         if source == DataSource::CoinMarketCap {
             &[Self::Appearance, Self::Canvas]
@@ -75,8 +79,16 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else {
+        } else if source == DataSource::Alpaca {
             &Self::ALL
+        } else {
+            &[
+                Self::Indicators,
+                Self::Scripts,
+                Self::Overlays,
+                Self::Appearance,
+                Self::Canvas,
+            ]
         }
     }
 
@@ -87,6 +99,7 @@ impl Tab {
             Self::Appearance => tr!("Appearance"),
             Self::Canvas => tr!("Canvas"),
             Self::Overlays => tr!("Compare"),
+            Self::Events => tr!("Events"),
         }
     }
 
@@ -97,6 +110,7 @@ impl Tab {
             Self::Appearance => Icon::Palette,
             Self::Canvas => Icon::MacWindow,
             Self::Overlays => Icon::Compare,
+            Self::Events => Icon::Calendar,
         }
     }
 }
@@ -129,6 +143,8 @@ pub struct ChartSettingsContext<'a> {
     pub scale_mode: PriceScaleMode,
     /// Where chart templates are kept.
     pub store: &'a SharedStore,
+    /// Why some of the stock's corporate events could not be loaded.
+    pub events_errors: &'a [degenview_fundamentals::Error],
 }
 
 /// What the sheet asks the workspace to do.
@@ -187,6 +203,7 @@ pub fn show(
                             ui.set_width(WIDTH - 2.0 * f32::from(sheet::INSET));
                             match state.tab {
                                 Tab::Indicators => indicators_page(ui, &mut c),
+                                Tab::Events => events::events_page(ui, &mut c),
                                 Tab::Scripts => {
                                     if let Some(next) = scripts_page(ui, state, &mut c) {
                                         action = Some(next);

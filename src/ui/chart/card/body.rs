@@ -2,6 +2,7 @@
 //! what `body_inner` sets up before the layout and settles after the paint. The pure pieces are
 //! plain functions so they can be tested without a UI.
 
+use super::events;
 use super::frame::FrameLayout;
 use super::*;
 use crate::i18n::tr;
@@ -33,6 +34,7 @@ pub(super) struct OverlayResults {
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
     pub scale_mode: Option<PriceScaleMode>,
+    pub events: events::PointerOutcome,
 }
 
 /// What a script's `syminfo.*` and `chart.is_*` read for this market and chart type.
@@ -203,7 +205,11 @@ impl ChartCard {
         drawing.long_press_values = self.values_hold_claims_drag();
         // The Zoom In tool and Select portion own the pointer while they are on: nothing is drawn
         // or picked.
-        let held = self.pointer_is_held(layout.main_visible, replay.selecting);
+        // A press on an event marker is the marker's: it neither pans nor picks what lies
+        // under it. An armed tool comes first, as it does over everything else on the plot.
+        let on_marker = self.marker_has_pointer(ui.ctx())
+            && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
+        let held = on_marker || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
         let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
@@ -298,6 +304,7 @@ impl ChartCard {
             logarithmic: view.as_ref().is_some_and(|view| view.scale.logarithmic),
             // Dragging over bars for the logs pane is not a pan.
             drawing_claims: moving
+                || on_marker
                 || self.layer.claims_drag()
                 || self.demonstration_claims_drag()
                 || self.values_hold_claims_drag()
@@ -325,7 +332,11 @@ impl ChartCard {
             live,
             navigation,
             scale_mode,
+            events,
         } = results;
+        self.event_pin = events.pinned;
+        self.event_hits = events.hits;
+        self.financials_requested = events.financials.or(self.financials_requested);
         for (id, action) in pane_actions {
             self.apply_pane_action(id, action);
         }
@@ -567,6 +578,8 @@ impl ChartCard {
             drawing,
         );
         let mut layer = std::mem::take(&mut self.layer);
+        let markers_enabled =
+            self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
         let mut overlays = LiveOverlays {
             ui,
             response: &response,
@@ -585,6 +598,8 @@ impl ChartCard {
             scale_mode: None,
             overlay_action: None,
             on_overlay_card: false,
+            events: Default::default(),
+            markers_enabled,
         };
         self.paint_frame(
             &painter,
@@ -613,6 +628,7 @@ impl ChartCard {
             scale_mode,
             overlay_action,
             on_overlay_card,
+            events,
             ..
         } = overlays;
         pointer.overlay_action = overlay_action;
@@ -633,6 +649,7 @@ impl ChartCard {
                 live,
                 navigation,
                 scale_mode,
+                events,
             },
             bars.len(),
         );

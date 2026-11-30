@@ -27,7 +27,11 @@ pub(super) fn input(harness: &Harness, include_trading: bool) -> SnapshotInput<'
 }
 
 /// What the snapshot paints into `rect` of a plain context the size of the live one.
-fn snapshot_shapes(harness: &Harness, rect: Rect, include_trading: bool) -> Vec<ClippedShape> {
+pub(super) fn snapshot_shapes(
+    harness: &Harness,
+    rect: Rect,
+    include_trading: bool,
+) -> Vec<ClippedShape> {
     let ctx = egui::Context::default();
     let raw = egui::RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
