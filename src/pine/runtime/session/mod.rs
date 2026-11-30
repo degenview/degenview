@@ -71,7 +71,10 @@ pub struct Session {
     pub overloads: FastMap<String, Vec<RuntimeFunction>>,
     pub types: FastMap<String, Vec<crate::pine::syntax::ast::TypeField>>,
     pub enums: FastMap<String, Vec<crate::pine::syntax::ast::EnumMember>>,
-    pub input_variables: HashMap<usize, String>,
+    /// Call site of each `input.*` call to the id of its input, which values are kept under.
+    pub input_ids: HashMap<usize, String>,
+    /// The variables those calls declare: the same on every bar.
+    pub input_variables: HashSet<String>,
     pub linkage: LibraryLinkage,
     pub security_data: Option<Box<dyn SecurityDataProvider>>,
     pub security_series: HashMap<super::support::SecurityKey, SeriesAnswer>,
