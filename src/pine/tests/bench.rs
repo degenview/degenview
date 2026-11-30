@@ -181,6 +181,17 @@ a = request.security(syminfo.tickerid, \"60\", array.new_float(500, close))
 plot(na(a) ? na : array.get(a, 0))
 ";
 
+/// One array named on every bar by series that are read any number of bars back, beside one made
+/// and dropped on every bar: what a sweep walks grows with the history.
+fn aliased_history() -> String {
+    let mut source =
+        "//@version=6\nindicator(\"Aliased history\")\nvar held = array.from(1.0)\n".to_owned();
+    for i in 0..16 {
+        source += &format!("alias{i} = held\nfirst{i} = alias{i}[bar_index]\n");
+    }
+    source + "made = array.new_float(100, close)\nplot(array.get(made, 0))\n"
+}
+
 pub(crate) const SIMPLE: &str = "//@version=6
 indicator(\"Simple\")
 fast = ta.ema(close, 9)
@@ -904,6 +915,14 @@ fn workloads() -> Vec<Workload> {
         add(
             "security",
             Box::new(move || evaluate(SECURITY, &data, true)),
+        );
+    }
+    {
+        let data = long.clone();
+        let source = aliased_history();
+        add(
+            "aliased_history",
+            Box::new(move || evaluate(&source, &data, false)),
         );
     }
     for (name, script, security) in [
