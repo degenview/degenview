@@ -44,7 +44,6 @@ impl Session {
         let mut callables = Vec::new();
         let mut methods: FastMap<String, Vec<RuntimeFunction>> = FastMap::default();
         let mut script_overloads: FastMap<String, Vec<RuntimeFunction>> = FastMap::default();
-        let mut input_variables = HashMap::new();
         let mut types = FastMap::default();
         let mut enums = FastMap::default();
         let linkage = LibraryLinkage::new(&program);
@@ -83,13 +82,6 @@ impl Session {
                         methods.entry(name.clone()).or_default().push(function);
                     }
                 }
-                Statement::Declaration {
-                    name,
-                    value: Expression::Call { site, .. },
-                    ..
-                } => {
-                    input_variables.insert(*site, name.clone());
-                }
                 _ => {}
             }
         }
@@ -117,6 +109,19 @@ impl Session {
             || (symbol.grid != Grid::Utc && calls(&program, "timeframe.change"));
         let keeps_known_bars = looks_ahead(&program);
         let mut inputs = inputs;
+        program.input_schema.type_values(&mut inputs);
+        let input_ids = program.input_sites.clone();
+        // A source input reads another series on every bar; every other input is one value.
+        let constant: HashSet<usize> = input_ids
+            .iter()
+            .filter(|(_, id)| {
+                program.input_schema.inputs.iter().any(|input| {
+                    input.id == **id && !matches!(input.default_value, InputValue::Source(_))
+                })
+            })
+            .map(|(site, _)| *site)
+            .collect();
+        let input_variables = input_variables(&program.statements, &constant);
         for input in &program.input_schema.inputs {
             inputs
                 .entry(input.id.clone())
@@ -162,6 +167,7 @@ impl Session {
                 }
                 merged
             },
+            input_ids,
             input_variables,
             linkage,
             security_data,
@@ -259,6 +265,27 @@ fn rename_locals(program: &mut CompiledProgram, kind: rename::Program, libraries
             rename_locals(library, rename::Program::Library(*libraries), libraries);
         }
     }
+}
+
+/// The variables the input calls at `sites` declare in `statements`, by the names the renamed
+/// tree gives them: a local that shares an input's written name has one of its own.
+fn input_variables(statements: &[Statement], sites: &HashSet<usize>) -> HashSet<String> {
+    let mut variables = HashSet::new();
+    for statement in statements {
+        if let Statement::Declaration {
+            name,
+            value: Expression::Call { site, .. },
+            ..
+        } = statement
+            && sites.contains(site)
+        {
+            variables.insert(name.clone());
+        }
+        for block in crate::pine::syntax::traversal::blocks_within(statement) {
+            variables.extend(input_variables(block, sites));
+        }
+    }
+    variables
 }
 
 /// The builtin variable names (`low`, `time`) that `statements` declare anew anywhere: a global, a

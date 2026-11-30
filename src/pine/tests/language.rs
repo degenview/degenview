@@ -3972,8 +3972,166 @@ fn the_input_arguments_that_change_nothing_are_warned_about() {
     );
 }
 
+/// TradingView keeps a block's input apart from the global of the same name: the probe
+/// `len = input.int(1)` / `if … len = input.int(2)` reads 1 outside the block and 2 inside.
+#[test]
+fn inputs_declared_under_one_name_keep_their_own_values() {
+    use crate::pine::compiler::program::InputValue;
+    let body = "len = input.int(1, \"Global\")\n\
+                inner = 0\n\
+                if close > 0\n    len = input.int(2, \"Block\")\n    inner := len\n\
+                other = 0\n\
+                if close > 0\n    len = input.int(3, \"Sibling\")\n    other := len";
+    let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(1)");
+    let schema = input_schema(&format!("{body}\nplot(1)"));
+    let ids: Vec<&str> = schema
+        .inputs
+        .iter()
+        .map(|input| input.id.as_str())
+        .collect();
+    assert_eq!(ids, ["len", "len#1", "len#2"]);
+
+    let session = run(body, 3);
+    assert_eq!(value(&session, "len"), RuntimeValue::Int(1));
+    assert_eq!(value(&session, "inner"), RuntimeValue::Int(2));
+    assert_eq!(value(&session, "other"), RuntimeValue::Int(3));
+
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    let edited = HashMap::from([("len#1".to_owned(), InputValue::Int(20))]);
+    let mut session = Session::new(
+        program,
+        edited,
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(3)).unwrap();
+    assert_eq!(value(&session, "len"), RuntimeValue::Int(1));
+    assert_eq!(value(&session, "inner"), RuntimeValue::Int(20));
+    assert_eq!(value(&session, "other"), RuntimeValue::Int(3));
+}
+
+/// A global's saved value is found by its name, and a block's input is always numbered.
+#[test]
+fn a_global_input_keeps_its_name_when_a_block_declares_it_first() {
+    let body = "if close > 0\n    len = input.int(2, \"Block\")\n\
+                len = input.int(1, \"Global\")\n\
+                plot(len)";
+    let schema = input_schema(body);
+    let ids: Vec<(&str, Option<&str>)> = schema
+        .inputs
+        .iter()
+        .map(|input| (input.id.as_str(), input.title.as_deref()))
+        .collect();
+    assert_eq!(ids, [("len#1", Some("Block")), ("len", Some("Global"))]);
+}
+
 fn active_inputs(body: &str) -> crate::pine::compiler::program::InputSchema {
     input_schema(&format!("{body}\nplot(1)"))
+}
+
+#[test]
+fn active_follows_the_input_its_block_sees_when_names_repeat() {
+    use crate::pine::compiler::program::InputValue;
+    let schema = active_inputs(
+        "use = input.bool(false, \"Global\")\n\
+         if close > 0\n    use = input.bool(true, \"Block\")\n    \
+         n = input.int(5, \"N\", active = use)\n\
+         m = input.int(6, \"M\", active = use)",
+    );
+    let active = |title: &str, values: &HashMap<String, InputValue>| {
+        let input = schema
+            .inputs
+            .iter()
+            .find(|i| i.title.as_deref() == Some(title))
+            .unwrap();
+        schema.is_active(input, values)
+    };
+    let none = HashMap::new();
+    assert!(active("N", &none), "the block's checkbox is on");
+    assert!(!active("M", &none), "the global one is off");
+    let block_off = HashMap::from([("use#1".to_owned(), InputValue::Bool(false))]);
+    assert!(!active("N", &block_off));
+}
+
+/// A value saved for a block's input must not turn into a global's when one of its name is
+/// declared later.
+#[test]
+fn declaring_a_global_moves_no_saved_value_of_a_blocks_input() {
+    let block = "if close > 0\n    len = input.int(2, \"Block\")\n    plot(len)";
+    let id_of = |body: &str| {
+        input_schema(body)
+            .inputs
+            .into_iter()
+            .find(|input| input.title.as_deref() == Some("Block"))
+            .expect("the block's input")
+            .id
+    };
+    let with_global = format!("len = input.int(1, \"Global\")\n{block}\nplot(len)");
+    assert_eq!(id_of(block), id_of(&with_global));
+}
+
+#[test]
+fn active_does_not_follow_an_input_a_tuple_or_a_local_hides() {
+    for hidden in ["[on, other] = [false, 0]", "on = close > 0"] {
+        let schema = active_inputs(&format!(
+            "const bool off = false\n\
+             on = input.bool(true, \"On\")\n\
+             if close > 0\n    {hidden}\n    n = input.int(5, \"N\", active = on)"
+        ));
+        let n = schema.inputs.iter().find(|i| i.label() == "N").expect("N");
+        assert_eq!(n.active, None, "{hidden}");
+    }
+}
+
+/// An `if` or `switch` used for its value holds inputs like any other.
+#[test]
+fn an_input_in_a_block_used_for_its_value_has_its_value() {
+    let body = "picked = if true\n    n = input.int(7, \"If\")\n    n\n\
+                chosen = switch\n    true =>\n        m = input.int(8, \"Switch\")\n        m\n\
+                enum Kind\n    a\n    b\n\
+                word = if true\n    k = input.enum(Kind.b, \"Enum\")\n    str.tostring(k)";
+    let source = format!(
+        "//@version=6\nindicator(\"T\")\nenum Kind\n    a\n    b\n{}\nplot(1)",
+        body.replace("enum Kind\n    a\n    b\n", "")
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let labels: Vec<&str> = program
+        .input_schema
+        .inputs
+        .iter()
+        .map(|i| i.label())
+        .collect();
+    assert_eq!(labels, ["If", "Switch", "Enum"]);
+    let mut session = Session::new(
+        program,
+        std::collections::HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(3)).unwrap();
+    assert_eq!(value(&session, "picked"), RuntimeValue::Int(7));
+    assert_eq!(value(&session, "chosen"), RuntimeValue::Int(8));
+}
+
+/// An input named like a namespace takes nothing from the namespace's constants.
+#[test]
+fn active_reads_a_namespaces_constant_though_an_input_has_the_namespaces_name() {
+    use crate::pine::compiler::program::InputValue;
+    let schema = active_inputs(
+        "size = input.string(size.small, \"Size\", options = [size.small, size.normal])\n\
+         n = input.int(5, \"N\", active = size == size.small)",
+    );
+    let n = schema.inputs.iter().find(|i| i.id == "n").expect("n");
+    assert!(schema.is_active(n, &HashMap::new()));
+    let other = HashMap::from([("size".to_owned(), InputValue::String("normal".into()))]);
+    assert!(!schema.is_active(n, &other));
 }
 
 #[test]
@@ -4416,6 +4574,46 @@ fn after_a_holiday_a_stocks_week_begins_with_the_first_day_that_trades() {
     );
     // The open of the 8th, the open of the 9th and noon of the 9th.
     assert_eq!(value(&session, "n"), RuntimeValue::Int(3));
+}
+
+#[test]
+fn an_inputs_default_and_options_hold_the_type_its_function_declares() {
+    use crate::pine::compiler::program::InputValue;
+    let schema = input_schema(
+        "level = input.price(100, \"Level\")\n\
+         ratio = input.float(2, \"Ratio\", options = [1, 2, 3])\n\
+         plot(level + ratio)",
+    );
+    assert_eq!(schema.inputs[0].default_value, InputValue::Float(100.0));
+    assert_eq!(schema.inputs[1].default_value, InputValue::Float(2.0));
+    assert_eq!(
+        schema.inputs[1].options,
+        Some(vec![
+            InputValue::Float(1.0),
+            InputValue::Float(2.0),
+            InputValue::Float(3.0)
+        ])
+    );
+}
+
+#[test]
+fn confirm_takes_any_constant_that_is_true() {
+    let schema = input_schema(
+        "const bool ask = true\n\
+         from = input.time(0, \"From\", confirm = ask)\n\
+         plot(from)",
+    );
+    assert!(schema.inputs[0].confirm);
+}
+
+#[test]
+fn an_input_declared_in_a_block_reads_its_value() {
+    let session = run(
+        "seen = 0\n\
+         if bar_index >= 0\n    from = input.int(7, \"From\")\n    seen := from",
+        2,
+    );
+    assert_eq!(value(&session, "seen"), RuntimeValue::Int(7));
 }
 
 #[test]

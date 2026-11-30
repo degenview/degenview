@@ -7,9 +7,10 @@ use crate::i18n::tr;
 use crate::model::pine::instance::PineInstance;
 use crate::pine::compiler;
 use crate::pine::compiler::program::InputSchema;
+use crate::pine::inputs::values::{self, InputValues};
 use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow};
 use crate::pine::syntax::token::Limits;
-use crate::pine_studio::inputs::{self, InputValues};
+use crate::pine_studio::inputs;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::icons::Icon;
 use crate::ui::kit::popover;
@@ -35,7 +36,8 @@ pub enum Outcome {
     Open,
     Cancel,
     Apply {
-        inputs: InputValues,
+        /// None when no input was changed.
+        inputs: Option<InputValues>,
         style: HashMap<String, String>,
     },
 }
@@ -49,6 +51,8 @@ pub struct PineSettingsPopover {
     rows: Vec<StyleRow>,
     /// The edits so far; nothing reaches the chart until Apply.
     inputs: InputValues,
+    /// `inputs` as the popover opened: the saved values, each with its declared type.
+    opened: InputValues,
     style: HashMap<String, String>,
     page: Page,
 }
@@ -64,6 +68,8 @@ impl PineSettingsPopover {
         } else {
             declared.to_owned()
         };
+        let mut values = instance.input_values();
+        program.input_schema.type_values(&mut values);
         Self {
             chart_id,
             instance_id: instance.id,
@@ -71,7 +77,8 @@ impl PineSettingsPopover {
             title,
             schema: program.input_schema,
             rows,
-            inputs: instance.input_values(),
+            opened: values.clone(),
+            inputs: values,
             style: instance.style_overrides.clone(),
             page: Page::Inputs,
         }
@@ -182,7 +189,7 @@ impl PineSettingsPopover {
             }
             Page::Inputs => {
                 for edit in inputs::cards(ui, &self.schema, &self.inputs) {
-                    inputs::apply_edit(&mut self.inputs, &self.schema, edit);
+                    values::apply_edit(&mut self.inputs, &self.schema, edit);
                 }
             }
         }
@@ -200,10 +207,7 @@ impl PineSettingsPopover {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if kit::sheet_button(ui, tr!("Apply"), true, true).clicked() {
-                    outcome = Outcome::Apply {
-                        inputs: self.inputs.clone(),
-                        style: self.applied_style(),
-                    };
+                    outcome = self.applied();
                 }
                 if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
                     outcome = Outcome::Cancel;
@@ -211,6 +215,15 @@ impl PineSettingsPopover {
             });
         });
         outcome
+    }
+
+    /// What Apply asks for. Values nobody touched stay as they were saved: handing them back
+    /// retyped would count as a change to the script.
+    fn applied(&self) -> Outcome {
+        Outcome::Apply {
+            inputs: (self.inputs != self.opened).then(|| self.inputs.clone()),
+            style: self.applied_style(),
+        }
     }
 
     /// The style choices that still belong to an output the script draws.
@@ -226,6 +239,7 @@ impl PineSettingsPopover {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pine::compiler::program::InputValue;
     use crate::pine::outputs::style_overrides::StyleKind;
     use eframe::egui::{self, pos2, vec2};
 
@@ -279,6 +293,33 @@ mod tests {
             .style
             .insert("plot.0.visible".into(), "false".into());
         assert_eq!(draw(&mut popover), Outcome::Open);
+    }
+
+    #[test]
+    fn apply_hands_back_inputs_only_when_one_changed() {
+        let source =
+            "//@version=6\nindicator(\"X\")\nlevel = input.price(100, \"Level\")\nplot(close)";
+        let mut saved = instance(source);
+        // Saved before decimal inputs were typed: a whole number for a price.
+        saved.set_input_values(&InputValues::from([(
+            "level".to_owned(),
+            InputValue::Int(100),
+        )]));
+        let mut popover = PineSettingsPopover::open(1, &saved, Vec::new(), anchor());
+        assert!(matches!(
+            popover.applied(),
+            Outcome::Apply { inputs: None, .. }
+        ));
+        popover
+            .inputs
+            .insert("level".to_owned(), InputValue::Float(101.5));
+        assert!(matches!(
+            popover.applied(),
+            Outcome::Apply {
+                inputs: Some(_),
+                ..
+            }
+        ));
     }
 
     #[test]
