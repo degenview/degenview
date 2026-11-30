@@ -106,9 +106,9 @@ impl Default for SecuritySite {
     }
 }
 
-/// Everything a script run accumulates. The session keeps a `committed` and a `working` copy:
-/// a realtime tick runs on `working` and is thrown away unless the bar confirms. A request throws
-/// its own site's evaluations away with `checkpoint` and `rewind` instead of a copy.
+/// Everything a script run accumulates. There is one for the chart and one per request site; what
+/// may have to be undone (a realtime tick, a request's developing candle) runs on it between
+/// `checkpoint` and `rewind` (see `runtime::rewind`), never on a copy.
 #[derive(Clone, Debug, Default)]
 pub struct RuntimeState {
     pub variables: FastMap<String, RuntimeValue>,
@@ -123,7 +123,7 @@ pub struct RuntimeState {
     pub ta_states: FastMap<usize, ta::State>,
     /// The `once` structures (by site key) whose block has run; they never run it again. A scan of a
     /// short list: a script has a handful of them, and a set here made `RuntimeState` large enough to
-    /// slow four sessions running at once by 11% (`simultaneous_x4`).
+    /// slow four sessions running at once by 11% (`simultaneous_x4`, when each tick copied it).
     pub once_finished: Vec<usize>,
     pub plots: FastMap<usize, PlotOutput>,
     pub hlines: FastMap<usize, HorizontalLine>,
@@ -146,7 +146,7 @@ pub struct RuntimeState {
     pub boxes: FastMap<usize, BoxOutput>,
     pub linefills: FastMap<usize, LinefillOutput>,
     pub polylines: FastMap<usize, PolylineOutput>,
-    pub tables: FastMap<usize, TableOutput>,
+    pub tables: Table<TableOutput>,
     pub candles: FastMap<usize, CandleOutput>,
     pub alerts: Vec<AlertEvent>,
     pub broker: Broker,

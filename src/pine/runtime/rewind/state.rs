@@ -1,14 +1,15 @@
-//! `checkpoint` and `rewind` for a whole `RuntimeState` and the request sites inside it. Both
-//! destructure their struct completely, so a new field does not compile until it is placed: marked
-//! in place when it grows with the chart, copied when it does not.
+//! `checkpoint`, `rewind` and `release` for a whole `RuntimeState` and the request sites inside it.
+//! They destructure their struct completely, so a new field does not compile until it is placed:
+//! marked in place when it grows with the chart, copied when it does not.
 
 use std::sync::Arc;
 
 use super::Log;
+use super::outputs::{Marked, mark_all, restore_all};
 use crate::pine::builtins::ta;
 use crate::pine::outputs::{
     ArrowOutput, BoxOutput, CandleOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput,
-    LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput, TableOutput,
+    LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput,
 };
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::site_value::SiteValue;
@@ -18,28 +19,27 @@ use crate::pine::strategy::broker::Broker;
 use degenview_market_core::Kline;
 
 /// What a checkpoint copies of a `RuntimeState`: what the script bounds (its names, its drawing
-/// limits, the alert cap) and what a request's state does not have at all (plots, a broker's
-/// trades), never anything with an entry per bar of the request's series.
+/// limits, the alert cap) and, of what grows with the chart, only the part that does not (an
+/// output's settings, the broker without its trade list), with the series' lengths.
 #[derive(Clone, Debug)]
 pub struct StateMark {
     variables: FastMap<String, RuntimeValue>,
     local_history_bar: FastMap<String, i64>,
     expression_values: FastMap<String, RuntimeValue>,
     once_finished: Vec<usize>,
-    plots: FastMap<usize, PlotOutput>,
+    plots: Marked<PlotOutput>,
     hlines: FastMap<usize, HorizontalLine>,
-    markers: FastMap<usize, MarkerOutput>,
-    arrows: FastMap<usize, ArrowOutput>,
-    backgrounds: FastMap<usize, ColorOutput>,
-    bar_colors: FastMap<usize, ColorOutput>,
-    fills: FastMap<usize, FillOutput>,
+    markers: Marked<MarkerOutput>,
+    arrows: Marked<ArrowOutput>,
+    backgrounds: Marked<ColorOutput>,
+    bar_colors: Marked<ColorOutput>,
+    fills: Marked<FillOutput>,
     lines: FastMap<usize, LineOutput>,
     labels: FastMap<usize, LabelOutput>,
     boxes: FastMap<usize, BoxOutput>,
     linefills: FastMap<usize, LinefillOutput>,
     polylines: FastMap<usize, PolylineOutput>,
-    tables: FastMap<usize, TableOutput>,
-    candles: FastMap<usize, CandleOutput>,
+    candles: Marked<CandleOutput>,
     alerts: Vec<AlertEvent>,
     broker: Broker,
     next_reference: usize,
@@ -90,31 +90,47 @@ impl RuntimeState {
         maps.checkpoint();
         matrices.checkpoint();
         instances.checkpoint();
+        tables.checkpoint();
         marks.push(StateMark {
             variables: variables.clone(),
             local_history_bar: local_history_bar.clone(),
             expression_values: expression_values.clone(),
             once_finished: once_finished.clone(),
-            plots: plots.clone(),
+            plots: mark_all(plots),
             hlines: hlines.clone(),
-            markers: markers.clone(),
-            arrows: arrows.clone(),
-            backgrounds: backgrounds.clone(),
-            bar_colors: bar_colors.clone(),
-            fills: fills.clone(),
+            markers: mark_all(markers),
+            arrows: mark_all(arrows),
+            backgrounds: mark_all(backgrounds),
+            bar_colors: mark_all(bar_colors),
+            fills: mark_all(fills),
             lines: lines.clone(),
             labels: labels.clone(),
             boxes: boxes.clone(),
             linefills: linefills.clone(),
             polylines: polylines.clone(),
-            tables: tables.clone(),
-            candles: candles.clone(),
+            candles: mark_all(candles),
             alerts: alerts.clone(),
-            broker: broker.clone(),
+            broker: broker.checkpoint(),
             next_reference: *next_reference,
             bar_index: *bar_index,
             instructions: *instructions,
         });
+    }
+
+    /// Keeps what happened since the newest `checkpoint` and drops its mark.
+    pub fn release(&mut self) {
+        if self.marks.pop().is_none() {
+            return;
+        }
+        self.histories.values_mut().for_each(Log::release);
+        self.ta_states.values_mut().for_each(ta::State::release);
+        self.securities.values_mut().for_each(SecuritySite::release);
+        self.arrays.release();
+        self.maps.release();
+        self.matrices.release();
+        self.instances.release();
+        self.tables.release();
+        self.broker.release();
     }
 
     /// Puts the state back as the newest `checkpoint` found it; false when there is none.
@@ -139,7 +155,6 @@ impl RuntimeState {
             boxes,
             linefills,
             polylines,
-            tables,
             candles,
             alerts,
             broker,
@@ -154,26 +169,26 @@ impl RuntimeState {
         self.maps.rewind();
         self.matrices.rewind();
         self.instances.rewind();
+        self.tables.rewind();
         self.variables = variables;
         self.local_history_bar = local_history_bar;
         self.expression_values = expression_values;
         self.once_finished = once_finished;
-        self.plots = plots;
+        restore_all(&mut self.plots, plots);
         self.hlines = hlines;
-        self.markers = markers;
-        self.arrows = arrows;
-        self.backgrounds = backgrounds;
-        self.bar_colors = bar_colors;
-        self.fills = fills;
+        restore_all(&mut self.markers, markers);
+        restore_all(&mut self.arrows, arrows);
+        restore_all(&mut self.backgrounds, backgrounds);
+        restore_all(&mut self.bar_colors, bar_colors);
+        restore_all(&mut self.fills, fills);
         self.lines = lines;
         self.labels = labels;
         self.boxes = boxes;
         self.linefills = linefills;
         self.polylines = polylines;
-        self.tables = tables;
-        self.candles = candles;
+        restore_all(&mut self.candles, candles);
         self.alerts = alerts;
-        self.broker = broker;
+        self.broker.rewind(broker);
         self.next_reference = next_reference;
         self.bar_index = bar_index;
         self.instructions = instructions;
@@ -234,6 +249,14 @@ impl SecuritySite {
             processed_bar: *processed_bar,
             bar_result: bar_result.clone(),
         });
+    }
+
+    fn release(&mut self) {
+        if self.marks.pop().is_none() {
+            return;
+        }
+        self.state.release();
+        self.bars.release();
     }
 
     fn rewind(&mut self) -> bool {
