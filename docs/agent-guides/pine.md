@@ -372,7 +372,7 @@
   input, constant or `syminfo` value is silent. What is series is decided in `check/series.rs`.
   A typed parameter is series, and so is what the function makes of it, even from constant arguments.
   Stateful: `ta.*` except `ta.tr`, `math.sum`, `fixnan`, and every script function or method that
-  calls one or reads the history of its own series (not of a user type's object). Change a rule only with a TradingView
+  calls one or reads the history of its own series (not of an object or enum value). Change a rule only with a TradingView
   measurement. Not copied: a function reading a `var float x = 0.0` global in `if x > 0`, and a
   `for` body whose condition variable turns series further down. Not measured: library functions
   (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of

@@ -3,7 +3,8 @@
 //! A function that keeps state from the bars it ran on has holes in that state when a bar skips the
 //! call: `ta.*` (but `ta.tr`, which only reads the previous bar), `math.sum`, `fixnan`, and a script
 //! function or method that calls one, however indirectly, or reads the history of a series of its
-//! own (`source[1]` of a typed parameter, a local or a global; not `close[1]`).
+//! own (`source[1]` of a typed parameter, a local or a global; not `close[1]`, nor the history of an
+//! object or enum value).
 //!
 //! TradingView runs three separate checks, so one call can get two warnings. Measured on
 //! TradingView (Pine v6, 2026-11-29):
@@ -36,23 +37,16 @@
 //! warns only if every candidate would. A function called before it is declared, which
 //! TradingView refuses to compile, is not warned about either.
 
-use std::collections::HashMap;
-
 use super::series::{Summary, Values, builtin_keeps_state};
+use super::type_checker::Checked;
 use crate::pine::syntax::ast::{BinaryOperator, Expression, Qualifier, Statement, SwitchArm};
 use crate::pine::syntax::traversal::{children, expressions};
-use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange, ValueType};
+use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange};
 
-/// The warnings for `statements`, a script's top level. `resolutions` and `builtin_methods` are the
-/// type checker's: the definition (by its position among the top-level functions) or the builtin
-/// each call site picked.
-pub fn validate(
-    statements: &[Statement],
-    resolutions: &HashMap<usize, usize>,
-    builtin_methods: &HashMap<usize, String>,
-) -> Vec<Diagnostic> {
+/// The warnings for `statements`, a script's top level, which the type checker made `checked` of.
+pub fn validate(statements: &[Statement], checked: &Checked) -> Vec<Diagnostic> {
     let mut walker = Walker {
-        values: Values::new(resolutions, builtin_methods),
+        values: Values::new(checked),
         keeps_state: false,
         warnings: Vec::new(),
     };
@@ -158,14 +152,13 @@ impl<'a> Walker<'a> {
             } => {
                 let series = annotation.qualifier == Some(Qualifier::Series);
                 let varies = self.value(value, place) || series;
-                let object = annotation.kind == Some(ValueType::Object);
-                self.values.declare(name, varies, object);
+                self.values.declare(name, varies, annotation.kind);
                 varies
             }
             Statement::TupleDeclaration { names, value, .. } => {
                 let varies = self.value(value, place);
                 for name in names {
-                    self.values.declare(name, varies, false);
+                    self.values.declare(name, varies, None);
                 }
                 varies
             }
@@ -174,6 +167,10 @@ impl<'a> Walker<'a> {
                 self.values.assign(name, varies)
             }
             Statement::Expression(expression) => self.value(expression, place),
+            Statement::FieldAssignment { target, value, .. } => {
+                self.expression(target, place);
+                self.value(value, place)
+            }
             Statement::Conditional { condition, .. } => {
                 let first = self.values.varies(condition);
                 self.conditional(statement, place, place, first)
@@ -190,7 +187,7 @@ impl<'a> Walker<'a> {
                     self.expression(bound, place);
                 }
                 self.values.enter(false);
-                self.values.declare(variable, true, false);
+                self.values.declare(variable, true, None);
                 self.block(body, place, true);
                 self.values.leave();
                 true
@@ -205,7 +202,7 @@ impl<'a> Walker<'a> {
                 self.expression(collection, place);
                 self.values.enter(false);
                 for name in index.iter().chain([value]) {
-                    self.values.declare(name, true, false);
+                    self.values.declare(name, true, None);
                 }
                 self.block(body, place, true);
                 self.values.leave();
@@ -353,7 +350,7 @@ impl<'a> Walker<'a> {
                 range,
                 ..
             } => {
-                self.call(name, *site, false, *range, place);
+                self.call(name, *site, *range, place);
                 for argument in arguments {
                     self.expression(&argument.value, place.consumed());
                 }
@@ -366,7 +363,7 @@ impl<'a> Walker<'a> {
                 range,
                 ..
             } => {
-                self.call(name, *site, true, *range, place);
+                self.call(name, *site, *range, place);
                 self.expression(receiver, place.receiver());
                 for argument in arguments {
                     self.expression(&argument.value, place.consumed());
@@ -390,9 +387,9 @@ impl<'a> Walker<'a> {
     }
 
     /// The warnings for one call written at `place`.
-    fn call(&mut self, written: &str, site: usize, method: bool, range: SourceRange, place: Place) {
+    fn call(&mut self, written: &str, site: usize, range: SourceRange, place: Place) {
         // A script's function or method goes by its own name (`close.mm()` is `mm`).
-        let name = match self.values.callee(written, site, method) {
+        let name = match self.values.callee(site) {
             Some(function) if function.keeps_state => function.name,
             None if builtin_keeps_state(written) => written,
             _ => return,
@@ -840,6 +837,102 @@ over(string s) => s
     }
 
     #[test]
+    fn an_unsettled_call_is_not_matched_by_name() {
+        check(&[
+            // `get` of an unknown receiver may be the array's, which keeps no state.
+            (
+                "get(i) => ta.sma(close, i)\nfirst(a) => a.get(0)\nx := c ? first(array.from(1.0)) : na",
+                &[],
+            ),
+            // A plain function is not a method.
+            (
+                "plainly(float s) => ta.sma(s, 3)\ng(s) => s.plainly()\nx := c ? g(close) : na",
+                &[],
+            ),
+            (
+                "method smooth(float s) => ta.sma(s, 3)\nsmooth(string a, string b) => a + b\ng(s) => s.smooth()\nx := c ? g(close) : na",
+                &["4:g"],
+            ),
+            // `copy` of an object is the builtin's.
+            (
+                "copy(float s) => ta.sma(s, 3)\nheld = Holder.new(1.0)\nx := c ? held.copy().v : na",
+                &[],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn the_history_of_a_user_types_value_is_left_out() {
+        const MODE: &str = "enum Mode\n    up\n    down\n";
+        for body in [
+            "inferred() =>\n    var held = Holder.new(close)\n    held[1]\ny = c ? inferred() : na"
+                .to_owned(),
+            format!(
+                "{MODE}moded() =>\n    Mode m = c ? Mode.up : Mode.down\n    m[1]\ny = c ? moded() : na"
+            ),
+            format!("{MODE}moded() =>\n    m = Mode.up\n    m[1]\ny = c ? moded() : na"),
+            format!("{MODE}moded() =>\n    var Mode m = Mode.down\n    m[1]\ny = c ? moded() : na"),
+            format!("{MODE}moded(Mode m) => m[1]\ny = c ? moded(Mode.up) : na"),
+            "pointed() =>\n    chart.point p = chart.point.now(close)\n    p[1]\ny = c ? pointed() : na".to_owned(),
+            "nothing() =>\n    var Holder held = na\n    held[1]\ny = c ? nothing() : na".to_owned(),
+        ] {
+            assert!(found(&body).is_empty(), "{body}: {:?}", found(&body));
+        }
+    }
+
+    #[test]
+    fn collections_and_drawings_are_series_by_their_type() {
+        check(&[
+            (
+                "var line edge = na\nif line.get_y1(edge) > 0\n    x := ta.sma(close, 3)",
+                &["3:ta.sma"],
+            ),
+            (
+                "var array<float> held = na\nx := array.size(held) > 0 ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
+            ),
+            (
+                "var label tag = na\nx := na(tag) ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
+            ),
+            (
+                "parts = str.split(\"a,b\", \",\")\nif parts.size() > 1\n    x := ta.sma(close, 3)",
+                &["3:ta.sma"],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_call_no_definition_fits_still_keeps_its_state() {
+        check(&[(
+            "g(simple int len) => ta.ema(close, len)\nvar int n = 3\nx := c ? g(n) : na",
+            &["4:g"],
+        )]);
+    }
+
+    #[test]
+    fn reading_a_collection_gives_what_it_was_read_from() {
+        check(&[
+            (
+                "g(a) => a.size() > 0 ? ta.sma(close, 3) : na\nx := g(array.from(1.0))",
+                &[],
+            ),
+            (
+                "g(a) => array.size(a) > 0 ? ta.sma(close, 3) : na\nx := g(array.from(1.0))",
+                &[],
+            ),
+            (
+                "g(array<float> a) => a.size() > 0 ? ta.sma(close, 3) : na\nx := g(array.from(1.0))",
+                &["4:ta.sma"],
+            ),
+            (
+                "held = array.from(1.0)\nx := held.size() > 0 ? ta.sma(close, 3) : na",
+                &["4:ta.sma"],
+            ),
+        ]);
+    }
+
+    #[test]
     fn a_builtin_wins_over_a_variable_named_like_its_namespace() {
         check(&[(
             "session = input.session(\"0930-1600\")\nx := session.isfirstbar ? ta.sma(close, 3) : na",
@@ -865,6 +958,20 @@ over(string s) => s
             (
                 "made_here = Holder.new(1.0)\nx := made_here.v > 0 ? ta.sma(close, 3) : na",
                 &["4:ta.sma"],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_variable_is_not_a_builtin_for_sharing_a_prefix() {
+        check(&[
+            (
+                "ticker = array.new<float>()\nif c\n    ticker.push(close)\nwhile ticker.size() > 0\n    x := ta.sma(close, 3)\n    ticker.pop()",
+                &["3:ta.sma"],
+            ),
+            (
+                "session = close\nx := syminfo.session == session.regular ? ta.sma(close, 3) : na",
+                &[],
             ),
         ]);
     }

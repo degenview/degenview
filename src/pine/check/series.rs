@@ -14,8 +14,9 @@
 use std::collections::HashMap;
 
 use crate::pine::ValueType;
+use crate::pine::check::type_checker::Checked;
 use crate::pine::compiler::{registry, symbol_catalog};
-use crate::pine::runtime::call_binding::{is_builtin_call, route_of};
+use crate::pine::runtime::call_binding::route_of;
 use crate::pine::syntax::ast::{Expression, Parameter, Qualifier, Route};
 
 /// What a call of one of the script's functions does, as seen from its definition.
@@ -41,8 +42,8 @@ pub fn builtin_keeps_state(name: &str) -> bool {
 #[derive(Clone, Copy)]
 struct Variable {
     varies: bool,
-    /// Declared with a user type: reading its history does not make a function keep state.
-    object: bool,
+    /// Declared with a user type (`Zone z`, `Mode m`, `chart.point p`).
+    user_type: bool,
 }
 
 /// A block's variables, and whether what decides that a bar runs it can change.
@@ -54,25 +55,20 @@ struct Scope<'a> {
 
 /// The names in scope and the functions defined so far.
 pub struct Values<'a> {
-    /// The type checker's: the definition each call site picked, and the builtin each method-style
-    /// call site means.
-    resolutions: &'a HashMap<usize, usize>,
-    builtin_methods: &'a HashMap<usize, String>,
+    /// What the type checker found: the callables each call site picks or could pick, and the
+    /// history references that read an object.
+    checked: &'a Checked,
     /// Innermost last.
     scopes: Vec<Scope<'a>>,
-    /// The top-level functions walked so far, in source order, which is how `resolutions` numbers
+    /// The top-level functions walked so far, in source order, which is how the checker numbers
     /// them. A call of one declared further down (which TradingView refuses) is not in here.
     functions: Vec<Summary<'a>>,
 }
 
 impl<'a> Values<'a> {
-    pub fn new(
-        resolutions: &'a HashMap<usize, usize>,
-        builtin_methods: &'a HashMap<usize, String>,
-    ) -> Self {
+    pub fn new(checked: &'a Checked) -> Self {
         Self {
-            resolutions,
-            builtin_methods,
+            checked,
             scopes: vec![Scope::default()],
             functions: Vec::new(),
         }
@@ -90,9 +86,27 @@ impl<'a> Values<'a> {
         self.scopes.pop();
     }
 
-    pub fn declare(&mut self, name: &'a str, varies: bool, object: bool) {
+    /// Declares a variable with a value that does or does not vary, written with the type `kind`.
+    /// A collection or drawing is series by its type, whatever it holds.
+    pub fn declare(&mut self, name: &'a str, varies: bool, kind: Option<ValueType>) {
+        let varies = varies
+            || matches!(
+                kind,
+                Some(
+                    ValueType::Line
+                        | ValueType::Label
+                        | ValueType::Box
+                        | ValueType::Table
+                        | ValueType::Linefill
+                        | ValueType::Polyline
+                        | ValueType::Array
+                        | ValueType::Matrix
+                        | ValueType::Map
+                )
+            );
+        let user_type = kind == Some(ValueType::Object);
         if let Some(scope) = self.scopes.last_mut() {
-            scope.variables.insert(name, Variable { varies, object });
+            scope.variables.insert(name, Variable { varies, user_type });
         }
     }
 
@@ -101,11 +115,8 @@ impl<'a> Values<'a> {
             Some(qualifier) => qualifier == Qualifier::Series,
             None => parameter.type_ref.is_some(),
         };
-        let object = parameter
-            .type_ref
-            .as_ref()
-            .is_some_and(|written| written.kind == ValueType::Object);
-        self.declare(&parameter.name, series, object);
+        let kind = parameter.type_ref.as_ref().map(|written| written.kind);
+        self.declare(&parameter.name, series, kind);
     }
 
     /// An assignment to a declared variable of a value that does or does not vary, answering
@@ -126,31 +137,17 @@ impl<'a> Values<'a> {
         self.functions.push(summary);
     }
 
-    /// The script's function the call written as `name` at `site` runs. `method` says it is written
-    /// on a value (`x.f()`).
-    ///
-    /// Where the type checker could not pick one (a receiver or argument of unknown type), the call
-    /// does what every definition of that name does, and nothing that only some do.
-    pub fn callee(&self, name: &str, site: usize, method: bool) -> Option<Summary<'a>> {
-        if let Some(&id) = self.resolutions.get(&site) {
-            return self.functions.get(id).copied();
-        }
-        if self.builtin_methods.contains_key(&site) || is_builtin(name) {
-            return None;
-        }
-        let name = match name.rsplit_once('.') {
-            Some((receiver, member))
-                if self.variable(receiver).is_some() || symbol_catalog::is_variable(receiver) =>
-            {
-                member
-            }
-            Some(_) if !method => return None,
-            _ => name,
+    /// The script's function the call at `site` runs. Where the type checker could not pick one,
+    /// the call does what every candidate does, and nothing that only some do.
+    pub fn callee(&self, site: usize) -> Option<Summary<'a>> {
+        let ids = match self.checked.resolutions.get(&site) {
+            Some(id) => std::slice::from_ref(id),
+            None => self.checked.candidates.get(&site)?,
         };
-        self.functions
-            .iter()
-            .filter(|function| function.name == name)
-            .copied()
+        ids.iter()
+            .map(|&id| self.functions.get(id).copied())
+            .collect::<Option<Vec<_>>>()?
+            .into_iter()
             .reduce(|a, b| Summary {
                 name: a.name,
                 returns_series: a.returns_series && b.returns_series,
@@ -203,40 +200,48 @@ impl<'a> Values<'a> {
                 site,
                 ..
             } => {
+                // `zone.f()` hands the variable `zone` to the method, like an argument.
+                let receiver = !is_builtin(name)
+                    && name.rsplit_once('.').is_some_and(|(receiver, _)| {
+                        self.variable(receiver).is_some_and(|v| v.varies)
+                    });
                 let given = self.any(arguments.iter().map(|a| &a.value));
-                match self.callee(name, *site, false) {
+                match self.callee(*site) {
                     // A method's receiver is typed, so what it makes of it is in `returns_series`.
                     Some(function) => given || function.returns_series,
-                    // A builtin, or a method of one of the script's collections or objects.
-                    None => {
-                        let of_variable = !is_builtin(name)
-                            && name
-                                .rsplit_once('.')
-                                .is_some_and(|(receiver, _)| self.variable(receiver).is_some());
-                        given || of_variable || builtin_call_varies(name)
-                    }
+                    None => given || receiver || builtin_call_varies(name),
                 }
             }
             Expression::MethodCall {
-                name,
+                receiver,
                 arguments,
                 site,
                 ..
-            } => self.callee(name, *site, true).is_none_or(|function| {
-                function.returns_series || self.any(arguments.iter().map(|a| &a.value))
-            }),
-            Expression::Member { .. } | Expression::Statement(..) => true,
+            } => {
+                let given = self.any(arguments.iter().map(|a| &a.value));
+                match self.callee(*site) {
+                    Some(function) => given || function.returns_series,
+                    None => given || self.varies(receiver),
+                }
+            }
+            Expression::Member { base, .. } => self.varies(base),
+            Expression::Statement(..) => true,
         }
     }
 
     /// Whether `base[n]` in a function reads a series of the script's own, which only has the bars
-    /// the function ran on. A builtin's history (`close[1]`) is the chart's, and a user type's
-    /// object does not count.
+    /// the function ran on. A builtin's history (`close[1]`) is the chart's, and a value of a user
+    /// type (an object or an enum) does not count.
     pub fn is_own_series(&self, base: &Expression) -> bool {
         match base {
-            Expression::Identifier(name, _) => self
-                .variable(name)
-                .is_some_and(|variable| variable.varies && !variable.object),
+            Expression::Identifier(name, range) => self.variable(name).is_some_and(|variable| {
+                variable.varies
+                    && !variable.user_type
+                    && !self
+                        .checked
+                        .user_type_histories
+                        .contains(&range.start.offset)
+            }),
             other => self.varies(other),
         }
     }
@@ -252,34 +257,35 @@ fn builtin_variable_varies(name: &str) -> bool {
         )
 }
 
-/// Whether `name` is one of Pine's own variables or functions.
+/// Whether `name` is one of Pine's own variables, constants or functions.
 fn is_builtin(name: &str) -> bool {
-    symbol_catalog::is_variable(name) || is_builtin_call(name) || registry::is_function(name)
+    registry::is_function(name) || registry::is_value(name)
 }
 
+/// Whether a builtin call gives something that changes whatever it is given. A collection, drawing
+/// or object is series from where it is made; reading one gives what it was read from.
 fn builtin_call_varies(name: &str) -> bool {
-    const SERIES: [&str; 14] = [
+    const SERIES: [&str; 6] = [
         "request.",
-        "array.",
-        "map.",
-        "matrix.",
-        "line.",
-        "label.",
-        "box.",
-        "table.",
-        "linefill.",
-        "polyline.",
         "chart.point",
         "strategy.closedtrades.",
         "strategy.opentrades.",
         "strategy.convert_",
+        "array.new",
     ];
     builtin_keeps_state(name)
         || SERIES.iter().any(|prefix| name.starts_with(prefix))
-        // A constructor of a type the script or a library declares, not `color.new`.
-        || (name.ends_with(".new") && !registry::is_function(name))
+        // The constructors of collections, drawings and the script's or a library's types.
+        || (name.ends_with(".new") && !matches!(name, "color.new" | "ticker.new"))
         || matches!(
             name,
-            "input.source" | "time" | "time_close" | "math.random" | "timeframe.change" | "ta.tr"
+            "array.from"
+                | "str.split"
+                | "input.source"
+                | "time"
+                | "time_close"
+                | "math.random"
+                | "timeframe.change"
+                | "ta.tr"
         )
 }

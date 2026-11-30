@@ -64,6 +64,13 @@ pub struct Checked {
     /// `label.set_text`), by call-site number, where the receiver's type is known. A call to a
     /// method the script declares is a `resolutions` entry instead.
     pub builtin_methods: HashMap<usize, String>,
+    /// For a call site the checker could not settle, the script's callables that could take it, by
+    /// position like `resolutions`. A method on a receiver of unknown type that may as well be a
+    /// builtin method has none.
+    pub candidates: HashMap<usize, Vec<usize>>,
+    /// The names (by source offset) whose history is read while they hold a value of a user type,
+    /// an object or an enum.
+    pub user_type_histories: HashSet<usize>,
 }
 
 type Scope = HashMap<String, Inferred>;
@@ -93,6 +100,8 @@ pub struct TypeChecker {
     edges: Vec<(usize, usize, SourceRange)>,
     resolutions: HashMap<usize, usize>,
     builtin_methods: HashMap<usize, String>,
+    candidates: HashMap<usize, Vec<usize>>,
+    user_type_histories: HashSet<usize>,
     /// The value of the statement just checked, which a function returns when it is the last.
     last: Inferred,
     /// Whether the script imports a library, whose methods this checker cannot see.
@@ -149,6 +158,8 @@ impl TypeChecker {
             edges: Vec::new(),
             resolutions: HashMap::new(),
             builtin_methods: HashMap::new(),
+            candidates: HashMap::new(),
+            user_type_histories: HashSet::new(),
             last: Inferred::Unknown,
             imports,
         };
@@ -170,6 +181,8 @@ impl TypeChecker {
             diagnostics: checker.diagnostics,
             resolutions: checker.resolutions,
             builtin_methods: checker.builtin_methods,
+            candidates: checker.candidates,
+            user_type_histories: checker.user_type_histories,
         }
     }
 
@@ -179,6 +192,8 @@ impl TypeChecker {
         self.edges.clear();
         self.resolutions.clear();
         self.builtin_methods.clear();
+        self.candidates.clear();
+        self.user_type_histories.clear();
         self.last = Inferred::Unknown;
         self.current = None;
         self.read_unsettled = false;
@@ -714,6 +729,11 @@ impl TypeChecker {
             Expression::History { base, offset, .. } => {
                 let value = self.infer(base, scope);
                 self.infer(offset, scope);
+                if let Expression::Identifier(_, name) = base.as_ref()
+                    && matches!(self.ty_of(value), Ty::Udt(_) | Ty::Enum(_))
+                {
+                    self.user_type_histories.insert(name.start.offset);
+                }
                 if let Inferred::Known(kind, _) = value {
                     return Inferred::Known(kind, Some(Qualifier::Series));
                 }
@@ -1164,7 +1184,10 @@ impl TypeChecker {
         let given = self.given(None, arguments, values);
         match self.callables.resolve(name, &given, false) {
             Resolution::Selected(id) => self.select(id, site, range),
-            Resolution::Dynamic => Inferred::Unknown,
+            Resolution::Dynamic(ids) => {
+                self.candidates.insert(site, ids);
+                Inferred::Unknown
+            }
             Resolution::Ambiguous(ids) => {
                 self.ambiguous(name, &ids, range);
                 Inferred::Unknown
@@ -1176,6 +1199,10 @@ impl TypeChecker {
                         .all(|(id, _)| self.callables.get(*id).kind == FunctionKind::Method);
                 if only_methods {
                     self.refused(name, &reasons, arguments, false, range);
+                } else {
+                    // Not refused, so the run still calls one of them by name.
+                    let declared = self.callables.declared(name).to_vec();
+                    self.candidates.insert(site, declared);
                 }
                 Inferred::Unknown
             }
@@ -1195,12 +1222,24 @@ impl TypeChecker {
         let receiver_ty = self.ty_of(receiver);
         // Nothing is known of the receiver, so which method runs is for the run to say.
         if receiver_ty == Ty::Any {
+            if !registry::is_builtin_method(member) {
+                let given = self.given(Some(receiver), arguments, values);
+                let ids = match self.callables.resolve(member, &given, true) {
+                    Resolution::Selected(id) => vec![id],
+                    Resolution::Dynamic(ids) | Resolution::Ambiguous(ids) => ids,
+                    Resolution::NoFit(_) => Vec::new(),
+                };
+                self.candidates.insert(site, ids);
+            }
             return Inferred::Unknown;
         }
         let given = self.given(Some(receiver), arguments, values);
         match self.callables.resolve(member, &given, true) {
             Resolution::Selected(id) => self.select(id, site, range),
-            Resolution::Dynamic => Inferred::Unknown,
+            Resolution::Dynamic(ids) => {
+                self.candidates.insert(site, ids);
+                Inferred::Unknown
+            }
             Resolution::Ambiguous(ids) => {
                 self.ambiguous(member, &ids, range);
                 Inferred::Unknown
