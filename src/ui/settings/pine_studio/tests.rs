@@ -741,3 +741,16 @@ fn gallery_dialogs() {
             .save(&format!("dialog-create-problem-{name}"), output);
     }
 }
+
+#[test]
+fn return_keeps_a_typed_size_and_escape_drops_it() {
+    let type_then_press = |key| {
+        let mut controls = super::Controls::default();
+        let edit = egui::Id::new(("editor-font-size", "test"));
+        crate::ui::kit::focus::testing::type_then_press(edit, Some("20"), key, |ui| {
+            super::size_field(ui, &mut controls, "test", 13.0)
+        })
+    };
+    assert_eq!(type_then_press(Key::Enter), (vec![20.0], false));
+    assert_eq!(type_then_press(Key::Escape), (Vec::new(), false));
+}

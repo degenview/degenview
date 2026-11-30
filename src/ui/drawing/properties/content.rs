@@ -37,7 +37,7 @@ impl DrawingProperties {
         let focused_id = Id::new("drawing-image-name");
         let focused = ui.memory(|memory| memory.has_focus(focused_id));
         kit::field_frame(focused).show(ui, |ui| {
-            ui.add(
+            let response = ui.add(
                 egui::TextEdit::singleline(&mut name)
                     .id(focused_id)
                     .frame(egui::Frame::NONE)
@@ -45,6 +45,7 @@ impl DrawingProperties {
                     .char_limit(crate::model::annotation::image_content::MAX_NAME_CHARS)
                     .desired_width(f32::INFINITY),
             );
+            kit::focus::left_by_escape(&response);
         });
 
         page.section(ui, tr!("Appearance"), None);

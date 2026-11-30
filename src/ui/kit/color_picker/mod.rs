@@ -531,7 +531,8 @@ fn slider(
     (*value != before, finished)
 }
 
-/// A text field that keeps what is typed until Return or leaving it, then hands the text back.
+/// A text field that keeps what is typed until Return or leaving it, then hands the changed text
+/// back. Esc drops it.
 fn text_field(ui: &mut Ui, id: Id, shown: &str, width: f32, name: &str) -> Option<String> {
     let text_id = id.with("text");
     let mut text = ui
@@ -552,7 +553,12 @@ fn text_field(ui: &mut Ui, id: Id, shown: &str, width: f32, name: &str) -> Optio
         })
         .inner;
     accessibility::label_as(response.clone(), egui::WidgetType::TextEdit, name);
-    let committed = (response.lost_focus() && !text.trim().is_empty()).then(|| text.clone());
+    let cancelled = kit::focus::left_by_escape(&response);
+    // Only text the user changed is handed back: the shown one is rounded, and leaving the field
+    // must not round the colour to it.
+    let committed =
+        (response.lost_focus() && !cancelled && text != shown && !text.trim().is_empty())
+            .then(|| text.clone());
     if response.has_focus() {
         ui.data_mut(|data| data.insert_temp(text_id, text));
     } else {

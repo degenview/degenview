@@ -614,3 +614,41 @@ fn the_detail_card_is_as_tall_as_it_says_whatever_the_quote_holds() {
     assert_eq!(with_note, detail_height(Some(&noted)));
     assert!(with_note > plain, "a note takes a band of its own");
 }
+
+#[test]
+fn escape_in_the_filter_closes_and_clears_it() {
+    use crate::ui::kit::focus::testing::{key, type_into};
+    let ctx = egui::Context::default();
+    let mut state = WatchlistSidebarState {
+        filter_visible: true,
+        ..Default::default()
+    };
+    // The field takes an id of its own from egui: read it off the focus it asks for.
+    let mut frame = |events: Vec<egui::Event>| {
+        let raw = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let mut left_over = false;
+        let mut output = ctx.run_ui(raw, |ui| {
+            if state.filter_visible {
+                super::header::filter_field(ui, &mut state);
+            }
+            left_over = ui.input(|input| input.key_pressed(egui::Key::Escape));
+        });
+        output.textures_delta.clear();
+        (state.filter_visible, state.filter.text.clone(), left_over)
+    };
+    let press = |pressed| vec![key(pressed, egui::Modifiers::NONE)];
+    frame(Vec::new());
+    frame(press(egui::Key::Tab));
+    frame(Vec::new());
+    let edit = ctx.memory(|memory| memory.focused()).expect("the filter");
+    type_into(&ctx, edit, Some("btc"), |events| {
+        frame(events);
+    });
+    assert_eq!(
+        frame(press(egui::Key::Escape)),
+        (false, String::new(), false)
+    );
+}

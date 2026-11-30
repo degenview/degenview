@@ -325,6 +325,8 @@ fn control(
                     .desired_width(220.0)
                     .margin(Margin::symmetric(6, 4)),
             );
+            // What is typed here is taken as typed: Esc only leaves the field, and is spent.
+            crate::ui::kit::focus::left_by_escape(&response);
             response.changed().then_some(InputValue::String(text))
         }
         (_, InputValue::String(value)) => {
@@ -344,6 +346,7 @@ fn control(
                 edit = edit.text_color(theme::LOSS);
             }
             let response = ui.add(edit);
+            crate::ui::kit::focus::left_by_escape(&response);
             if invalid {
                 response.clone().on_hover_text(
                     tr!("Not a session. Write it as 0930-1600, with days after a colon (0930-1600:23456) or 24x7."),
@@ -768,17 +771,11 @@ fn number_field<K: NumberKind>(
     let mut text = ui
         .data_mut(|data| data.get_temp::<String>(id))
         .unwrap_or_else(|| kind.format(value));
-    let mut cancelled = false;
-    if editing {
-        if ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            cancelled = true;
-            ui.memory_mut(|memory| memory.surrender_focus(edit_id));
-        } else if let Some((direction, stride)) = arrow_key(ui) {
-            let next = kind.nudge(kind.parse(&text).unwrap_or(value), direction, stride);
-            text = kind.format(next);
-            if next != value {
-                result = Some(next);
-            }
+    if editing && let Some((direction, stride)) = arrow_key(ui) {
+        let next = kind.nudge(kind.parse(&text).unwrap_or(value), direction, stride);
+        text = kind.format(next);
+        if next != value {
+            result = Some(next);
         }
     }
     let invalid = editing
@@ -805,6 +802,7 @@ fn number_field<K: NumberKind>(
             state.store(ui.ctx(), edit_id);
         }
     }
+    let cancelled = crate::ui::kit::focus::left_by_escape(&response);
     if response.lost_focus()
         && !cancelled
         && result.is_none()
@@ -899,6 +897,7 @@ fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValu
             .hint_text("YYYY-MM-DD HH:MM")
             .margin(Margin::symmetric(6, 4)),
     );
+    crate::ui::kit::focus::left_by_escape(&response);
     let mut result = None;
     if response.changed()
         && let Some(parsed) = parse_time(&text)
@@ -1353,6 +1352,59 @@ mod tests {
             clicked_switch(&switch(Some(locked)), &values),
             Vec::<InputEdit>::new(),
             "the same click on a greyed-out input changes nothing"
+        );
+    }
+
+    /// A field that takes what is typed as it is typed still keeps Esc from the popover around
+    /// it, which would otherwise close and drop every edit in it.
+    #[test]
+    fn escape_out_of_a_text_or_time_field_goes_no_further() {
+        for (kind, control, value) in [
+            (
+                ValueType::String,
+                InputControl::Standard,
+                InputValue::String("a".into()),
+            ),
+            (
+                ValueType::String,
+                InputControl::Symbol,
+                InputValue::String("A:B".into()),
+            ),
+            (
+                ValueType::String,
+                InputControl::TextArea,
+                InputValue::String("a".into()),
+            ),
+            (ValueType::Time, InputControl::Standard, InputValue::Int(0)),
+        ] {
+            let input = InputDefinition {
+                control,
+                ..def("field", kind, value.clone(), None)
+            };
+            let left_over = crate::ui::kit::focus::testing::tab_then_escape(|ui| {
+                super::control(ui, &input, "Field", &value);
+            });
+            assert!(!left_over, "{control:?} {kind:?}");
+        }
+    }
+
+    fn type_then_press(typed: &str, key: egui::Key) -> (Vec<InputValue>, bool) {
+        let input = def("len", ValueType::Int, InputValue::Int(14), None);
+        let edit = Id::new(("input-int", "len")).with("edit");
+        crate::ui::kit::focus::testing::type_then_press(edit, Some(typed), key, |ui| {
+            int_field(ui, &input, "Length", 14)
+        })
+    }
+
+    #[test]
+    fn return_keeps_a_typed_number_and_escape_drops_it() {
+        let kept = type_then_press("30", egui::Key::Enter);
+        assert_eq!(kept, (vec![InputValue::Int(30)], false));
+        let dropped = type_then_press("30", egui::Key::Escape);
+        assert_eq!(
+            dropped,
+            (Vec::new(), false),
+            "and the field spends the press"
         );
     }
 }

@@ -639,3 +639,46 @@ fn the_dialog_draws_in_the_pseudo_locale() {
         }
     });
 }
+
+#[test]
+fn escape_in_the_text_box_leaves_the_box_before_the_dialog() {
+    use crate::ui::kit::focus::testing::type_into;
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Text;
+
+    type_into(&ctx, Id::new("drawing-text"), Some("note"), |events| {
+        frame(&ctx, &mut dialog, &mut store, events);
+    });
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(frame(&ctx, &mut dialog, &mut store, escape), Outcome::Open);
+    assert_eq!(dialog.draft.text(), "note");
+}
+
+#[test]
+fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
+    use crate::ui::kit::focus::testing::type_into;
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Coordinates;
+    let before = dialog.draft.anchors()[0].price;
+    let edit = Id::new(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
+
+    type_into(&ctx, edit, Some("5"), |events| {
+        frame(&ctx, &mut dialog, &mut store, events);
+    });
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(frame(&ctx, &mut dialog, &mut store, escape), Outcome::Open);
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, Vec::new()),
+        Outcome::Open
+    );
+    assert_eq!(dialog.draft.anchors()[0].price, before);
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, escape),
+        Outcome::Cancel
+    );
+}
