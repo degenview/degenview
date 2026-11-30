@@ -406,7 +406,7 @@ fn look_chip(
     };
     let mut action = None;
     let chip = kit::value_chip(ui, &text, false);
-    kit::menu_popup(&chip).show(|ui| {
+    kit::show_popup(&chip, kit::menu_popup(&chip), |ui| {
         kit::menu_scope(ui, 0.0);
         kit::menu_fit_rows(
             ui,
@@ -462,6 +462,7 @@ fn look_chip(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::kit::focus::testing::key;
     use crate::ui::render_tests::Clicker;
     use eframe::egui::{Event, Key, Modifiers, Ui, pos2, vec2};
 
@@ -485,22 +486,30 @@ mod tests {
 
         screen.click("7", &mut chip(&mut level));
         assert!(screen.popup_open(), "the thickness field closed the menu");
-        let select_all = Event::Key {
-            key: Key::A,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: Modifiers::COMMAND,
-        };
-        screen.frame(
-            vec![select_all, Event::Text("3".into())],
-            &mut chip(&mut level),
-        );
+        let typed = vec![key(Key::A, Modifiers::COMMAND), Event::Text("3".into())];
+        screen.frame(typed, &mut chip(&mut level));
         screen.click_text(LineDash::Dotted.label(), &mut chip(&mut level));
         assert!(screen.popup_open(), "choosing a line style closed the menu");
 
         screen.click_at(pos2(590.0, 590.0), &mut chip(&mut level));
         assert!(!screen.popup_open(), "a click outside closes the menu");
         assert_eq!((level.width, level.dash), (3.0, LineDash::Dotted));
+    }
+
+    #[test]
+    fn a_thickness_typed_is_kept_by_a_click_on_the_chip() {
+        let mut screen = Clicker::new(vec2(600.0, 600.0));
+        let mut level = FibLevel {
+            width: 7.0,
+            ..FibLevel::default()
+        };
+        screen.frame(Vec::new(), &mut chip(&mut level));
+        screen.click_at(pos2(20.0, 10.0), &mut chip(&mut level));
+        screen.click("7", &mut chip(&mut level));
+        let typed = vec![key(Key::A, Modifiers::COMMAND), Event::Text("3".into())];
+        screen.frame(typed, &mut chip(&mut level));
+        screen.click_at(pos2(20.0, 10.0), &mut chip(&mut level));
+        assert!(!screen.popup_open(), "the chip closes its menu");
+        assert_eq!(level.width, 3.0);
     }
 }

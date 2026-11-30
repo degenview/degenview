@@ -348,21 +348,22 @@ pub fn color_well(
     }
     let mut picked = None;
     // A panel of controls, not a menu: only a click outside it ends it.
-    egui::Popup::from_toggle_button_response(&response)
+    let popup = egui::Popup::from_toggle_button_response(&response)
         .frame(menu_frame().inner_margin(egui::Margin::same(12)))
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .show(|ui| {
-            let mut value = color;
-            if crate::ui::kit::color_picker::show(ui, &mut value, alpha) {
-                picked = Some(value);
-            }
-        });
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    crate::ui::kit::show_popup(&response, popup, |ui| {
+        let mut value = color;
+        if crate::ui::kit::color_picker::show(ui, &mut value, alpha) {
+            picked = Some(value);
+        }
+    });
     picked
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::kit::focus::testing::key;
     use crate::ui::render_tests::Clicker;
     use eframe::egui::{Event, Key, Modifiers, color_picker::Alpha};
 
@@ -375,6 +376,10 @@ mod tests {
                 *color = picked;
             }
         }
+    }
+
+    fn select_all_and_type(typed: &str) -> Vec<Event> {
+        vec![key(Key::A, Modifiers::COMMAND), Event::Text(typed.into())]
     }
 
     #[test]
@@ -407,19 +412,44 @@ mod tests {
         screen.frame(Vec::new(), &mut well(&mut color));
         screen.click("Line color", &mut well(&mut color));
         screen.click("Hex color", &mut well(&mut color));
-        let select_all = Event::Key {
-            key: Key::A,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: Modifiers::COMMAND,
-        };
-        screen.frame(
-            vec![select_all, Event::Text("#112233".into())],
-            &mut well(&mut color),
-        );
+        screen.frame(select_all_and_type("#112233"), &mut well(&mut color));
         screen.click_at(pos2(590.0, 590.0), &mut well(&mut color));
         assert!(!screen.popup_open());
         assert_eq!(color, Color32::from_rgb(0x11, 0x22, 0x33));
+    }
+
+    #[test]
+    fn a_colour_typed_in_the_well_is_kept_by_a_click_on_the_swatch() {
+        let mut screen = Clicker::new(vec2(600.0, 600.0));
+        let mut color = Color32::WHITE;
+        screen.frame(Vec::new(), &mut well(&mut color));
+        for (field, typed) in [("Hex color", "#112233"), ("Opacity percent", "50")] {
+            screen.click("Line color", &mut well(&mut color));
+            screen.click(field, &mut well(&mut color));
+            screen.frame(select_all_and_type(typed), &mut well(&mut color));
+            screen.click("Line color", &mut well(&mut color));
+            assert!(!screen.popup_open(), "the swatch closes the picker");
+        }
+        assert_eq!(
+            color,
+            Color32::from_rgba_unmultiplied(0x11, 0x22, 0x33, 128)
+        );
+    }
+
+    #[test]
+    fn escape_closes_the_wells_panel_and_stops_there() {
+        let mut screen = Clicker::new(vec2(600.0, 600.0));
+        let mut color = Color32::WHITE;
+        let mut left_over = false;
+        let mut body = |ui: &mut Ui| {
+            well(&mut color)(ui);
+            left_over |= ui.input(|input| input.key_pressed(Key::Escape));
+        };
+        screen.frame(Vec::new(), &mut body);
+        screen.click("Line color", &mut body);
+        screen.frame(vec![key(Key::Escape, Modifiers::NONE)], &mut body);
+        screen.frame(Vec::new(), &mut body);
+        assert!(!screen.popup_open());
+        assert!(!left_over, "what lies under the panel saw Esc too");
     }
 }
