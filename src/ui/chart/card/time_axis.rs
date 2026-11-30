@@ -11,6 +11,7 @@ use crate::model::timezone;
 use degenview_chart_core::axis::time::{Cadence, Selection, TimeAxis};
 use degenview_market_core::TimeUnit;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::bucket::Grid;
 
 /// A label to draw: the shown bar it stands on, what it says, and whether it is bold.
 pub(super) struct TimeLabel {
@@ -35,6 +36,7 @@ struct Stamp {
     first: Option<i64>,
     last: Option<i64>,
     cadence: Cadence,
+    grid: Grid,
     zone: u64,
     language: Locale,
 }
@@ -52,6 +54,7 @@ const KEPT_SELECTIONS: usize = 6;
 impl ChartCard {
     /// The labels of the bars `start..end` of `bars`, with their grid lines: one chart-wide list so
     /// the grid, the labels and the axis never disagree.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn time_labels(
         &self,
         painter: &egui::Painter,
@@ -60,13 +63,14 @@ impl ChartCard {
         start: usize,
         end: usize,
         slot_width: f32,
+        grid: Grid,
     ) -> Vec<TimeLabel> {
         if bars.is_empty() || start >= end || end > bars.len() {
             return Vec::new();
         }
         let cadence = cadence_of(self.timeframe, bars);
         let mut cache = lock(&self.time_axis);
-        cache.weigh(bars, cadence);
+        cache.weigh(bars, cadence, grid);
         let zoom = Zoom {
             slot_width: slot_width.to_bits(),
             font_size: style.time_size.to_bits(),
@@ -93,12 +97,13 @@ impl ChartCard {
 
 impl TimeAxisCache {
     /// Weighs `bars` unless they are the ones weighed last time.
-    fn weigh(&mut self, bars: &[Kline], cadence: Cadence) {
+    fn weigh(&mut self, bars: &[Kline], cadence: Cadence, grid: Grid) {
         let stamp = Stamp {
             len: bars.len(),
             first: bars.first().map(|bar| bar.open_time),
             last: bars.last().map(|bar| bar.open_time),
             cadence,
+            grid,
             zone: timezone::revision(),
             language: i18n::current(),
         };
@@ -113,7 +118,7 @@ impl TimeAxisCache {
             self.months = (1..=12).map(i18n::datetime::month_short).collect();
         }
         let calendar = matches!(cadence, Cadence::Days | Cadence::Weeks | Cadence::Months);
-        self.axis = Some(TimeAxis::new(&local_seconds(bars, calendar), cadence));
+        self.axis = Some(TimeAxis::new(&local_seconds(bars, calendar, grid), cadence));
         self.selections.clear();
         self.stamp = Some(stamp);
     }
@@ -171,17 +176,18 @@ fn cadence_of(timeframe: Option<Timeframe>, bars: &[Kline]) -> Cadence {
 }
 
 /// The bars' open times in seconds, moved into the chart's time zone: what a calendar reads them
-/// by. Daily and longer candles open at midnight UTC and are read there. The offset is asked once
-/// an hour, not once a bar: it only changes between hours.
-fn local_seconds(bars: &[Kline], calendar: bool) -> Vec<i64> {
+/// by. Daily and longer candles are read as the date they trade on, at midnight UTC (a currency
+/// pair's opens the evening before it). The offset is asked once an hour, not once a bar: it only
+/// changes between hours.
+fn local_seconds(bars: &[Kline], calendar: bool, grid: Grid) -> Vec<i64> {
     let mut offset = 0;
     let mut asked_in = i64::MIN;
     bars.iter()
         .map(|bar| {
-            let seconds = bar.open_time.div_euclid(1_000);
             if calendar {
-                return seconds;
+                return grid.trading_date_ms(bar.open_time).div_euclid(1_000);
             }
+            let seconds = bar.open_time.div_euclid(1_000);
             let hour = bar.open_time.div_euclid(3_600_000);
             if hour != asked_in {
                 asked_in = hour;

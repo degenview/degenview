@@ -168,6 +168,7 @@ The Description column and the line under the preview's ticker come from
 | DEXScreener | `baseToken.name`, `quoteToken.name` | nothing: a ticker would name another token |
 | Alpaca | the company, without "Common Stock" and the like (cut once, in the catalog's hit label) | the well-known companies (`degenview_market_core::market::well_known`) |
 | Oanda | `displayName`, when it says more than the id | currency table only |
+| Tiingo | its built-in list's name for a metal, index or oil CFD (`tiingo::catalog`) | currency table only |
 | Polymarket, Kalshi | the event's title | |
 
 A watchlist row keeps its own name (`WatchlistInstrument::from_market`): a stock's is the company the
@@ -198,11 +199,11 @@ is read as `BTC`, so `xbtusd` finds its `BTC/USD` and ranks it as `btcusd` does)
 5. the rest.
 
 A prediction market has no pair to rank: the Predictions tab keeps each provider's own order,
-Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance), then quote (the
+Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda), then quote (the
 exchange's main quote first: EUR on Bitvavo, USDT on Binance, OKX, Bybit, Gate.io and MEXC, USD on Coinbase and Kraken; then USD, USDT, USDC...), then
 a pair before its perpetual (Binance lists `BTCUSDT`, then `BTCUSDT.P`, labelled "Perpetual"), then
 the provider's own order. A coin or a share has no quote and counts as dollars. Each provider still
-keeps its first 20 (`catalog::search::HITS`; `WIDE_HITS`, 30, for Alpaca and Oanda, 20 of each of
+keeps its first 20 (`catalog::search::HITS`; `WIDE_HITS`, 30, for Alpaca, Oanda and Tiingo, 20 of each of
 Binance's two markets) after ranking, so the dollar markets are never cut off by the odd quotes.
 
 ## Search
@@ -215,6 +216,10 @@ answer under `(query, provider)` so switching tabs or venues re-reads instead of
 reports a failing provider without hiding the others. Stocks need an Alpaca key: a missing key
 (`ErrorKind::MissingKey`) shows a card pinned to the bottom of the list with an Open Settings
 button (`Output::OpenAlpacaSettings`); any other Alpaca failure shows its message without the button.
+Forex has two venues, Tiingo and Oanda: a venue's key card shows where it is the venue chosen, or
+where every venue of the tab failed for a missing key, naming the first (Tiingo's, whose free plan
+serves every country; `notice::nothing_searched`). While one of them answers, the other's missing
+key is no card.
 The key is checked only when a stock is picked, never per frame. `Backend` lets tests replace the
 providers.
 

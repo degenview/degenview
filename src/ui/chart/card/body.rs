@@ -514,14 +514,7 @@ impl ChartCard {
         let series = self.pine_series(symbol, source, self.timeframe, candles);
         let placed = self.pine_outputs(ui.ctx(), series, bars);
         let outputs = frame::split_forced_overlays(placed, line);
-        self.feed_table(
-            bars,
-            chart_type,
-            line,
-            source.provides_volume(),
-            indicators,
-            &outputs,
-        );
+        self.feed_table(bars, chart_type, line, source, indicators, &outputs);
         self.refresh_script_extent(&outputs, line, bars.len());
         let data = frame::FrameData {
             symbol,

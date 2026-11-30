@@ -8,6 +8,7 @@ use crate::venue::socket::{Keepalive, Session};
 use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
 use degenview_market_core::{DataSource, VenueSymbol};
 use serde_json::{Value, json};
+use std::sync::Arc;
 use std::time::Duration;
 
 fn session(products: &[VenueSymbol]) -> Session {
@@ -57,7 +58,7 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
 
 impl QuoteStream for Bitvavo {
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (session(products), parse_ticks)
+        (session(products), Arc::new(parse_ticks))
     }
 }
 

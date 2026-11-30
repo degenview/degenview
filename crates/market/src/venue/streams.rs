@@ -55,8 +55,10 @@ pub struct StreamTick {
 }
 
 /// Turns one text message of a venue's ticker socket into the ticks it carries: none for a
-/// message that is not a price, several where a venue puts many markets in one.
-pub type TickParser = fn(&str) -> Vec<StreamTick>;
+/// message that is not a price, several where a venue puts many markets in one. A venue may keep
+/// what a tick needs from earlier ones or from its archive (Tiingo's price a day ago), so it is a
+/// closure.
+pub type TickParser = Arc<dyn Fn(&str) -> Vec<StreamTick> + Send + Sync>;
 
 /// A venue whose watchlist prices come from one shared ticker socket, REST filling in.
 pub trait QuoteStream: Send + Sync {

@@ -237,6 +237,7 @@ mod tests {
                 "CoinGecko",
                 "Alpaca",
                 "Yahoo Finance",
+                "Tiingo",
                 "Oanda"
             ]
         );
@@ -248,6 +249,9 @@ mod tests {
             names(&of("btc", Scope::Stocks), Scope::Stocks),
             ["Alpaca", "Yahoo Finance"]
         );
-        assert_eq!(names(&of("eur", Scope::Forex), Scope::Forex), ["Oanda"]);
+        assert_eq!(
+            names(&of("eur", Scope::Forex), Scope::Forex),
+            ["Tiingo", "Oanda"]
+        );
     }
 }

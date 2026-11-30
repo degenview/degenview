@@ -14,6 +14,7 @@ use super::*;
 use crate::i18n::tr;
 use crate::model::chart::canvas::PaneHeights;
 use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
+use degenview_market_core::market::bucket::Grid;
 
 /// A script's output, how it is ordered against the chart, and the instance it belongs to.
 pub(super) type Placed = (Arc<VisualOutput>, VisualOrder, u64);
@@ -84,6 +85,8 @@ pub(super) struct FrameLayout<'a> {
     pub maximized: Option<u64>,
     /// Whether the price chart has room to be drawn; if not only its time axis stays.
     pub main_visible: bool,
+    /// Where the market cuts its buckets: the date a bar of a day or longer is written as.
+    pub grid: Grid,
 }
 
 /// What only some frames show.
@@ -379,6 +382,7 @@ impl ChartCard {
             bar_color_outputs,
             maximized,
             main_visible,
+            grid: data.source.grid(),
         }
     }
 
@@ -472,7 +476,9 @@ impl ChartCard {
             .collect();
 
         // The time labels, and the vertical grid that stands on them.
-        let time_labels = self.time_labels(painter, style, bars, view.start, view.end, slot_width);
+        let grid = data.source.grid();
+        let time_labels =
+            self.time_labels(painter, style, bars, view.start, view.end, slot_width, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
         canvas::paint_scale_lines(
@@ -719,6 +725,7 @@ impl ChartCard {
                 &layout.pane_rects,
                 style,
                 main_visible,
+                grid,
             );
         }
         if decor.time_lock {
@@ -740,6 +747,7 @@ impl ChartCard {
                 &layout.pane_rects,
                 style,
                 main_visible,
+                grid,
             );
         }
         if let Some((crosshair, x)) = decor.crosshair.and_then(|crosshair| {
@@ -777,6 +785,7 @@ impl ChartCard {
                     shown_len: shown.len(),
                     tail,
                     overlays: (&overlay_frame, view),
+                    grid,
                     indicators: &series,
                     indicator_config: &drawn_indicators,
                     pane_pine: layout

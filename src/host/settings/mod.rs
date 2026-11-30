@@ -133,6 +133,12 @@ impl SettingsHost {
         self.open = true;
     }
 
+    /// Opens Settings on the Tiingo page (the symbol picker's "Set up Tiingo" notice).
+    pub fn open_tiingo(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::Tiingo;
+        self.open = true;
+    }
+
     /// Opens Settings on the Brokers page (the live trading panel's "Open Settings").
     pub fn open_brokers(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Brokers;

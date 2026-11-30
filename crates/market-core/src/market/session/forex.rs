@@ -1,0 +1,82 @@
+//! The forex trading day: from 17:00 New York to 17:00 New York, named after the date it closes on,
+//! so the day that opens on Sunday evening is Monday's. A week trades from Sunday 17:00 to Friday
+//! 17:00; the two trading days that would close on Saturday and Sunday hold no prices. This is how
+//! FX desks and TradingView cut a currency pair's days, weeks and months (`OANDA:EURUSD`), and why a
+//! daily forex chart has no Sunday candle.
+//!
+//! Bank holidays are not modelled: the market trades through most of them, thinly.
+
+use super::{eastern_offset_ms, is_weekday, local_instant};
+
+const HOUR_MS: i64 = 3_600_000;
+const DAY_MS: i64 = 86_400_000;
+
+/// The New York wall-clock time a trading day opens (and the one before it closes): 17:00.
+pub const ROLLOVER_MS: i64 = 17 * HOUR_MS;
+
+/// The trading day (days since the epoch, named after the New York date it closes on) that holds
+/// `t_ms`.
+pub fn trading_day(t_ms: i64) -> i64 {
+    (t_ms + eastern_offset_ms(t_ms) + DAY_MS - ROLLOVER_MS).div_euclid(DAY_MS)
+}
+
+/// The instant trading day `day` opens: 17:00 New York on the date before it, in UTC milliseconds.
+pub fn day_open_ms(day: i64) -> i64 {
+    local_instant(day - 1, ROLLOVER_MS)
+}
+
+/// Whether trading day `day` holds prices: it closes on a weekday.
+pub fn is_trading_day(day: i64) -> bool {
+    is_weekday(day)
+}
+
+/// Whether the market trades at `t_ms`.
+pub fn is_open(t_ms: i64) -> bool {
+    is_trading_day(trading_day(t_ms))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::calendar::days_from_civil;
+
+    fn utc(year: i64, month: i64, date: i64, hour: i64, minute: i64) -> i64 {
+        days_from_civil(year, month, date) * DAY_MS + hour * HOUR_MS + minute * 60_000
+    }
+
+    #[test]
+    fn a_trading_day_opens_at_five_in_the_evening_new_york_time_the_day_before() {
+        // Winter (EST, UTC-5): Monday 30 Nov 2026 opens on Sunday 29 Nov at 22:00 UTC.
+        let monday = days_from_civil(2026, 11, 30);
+        assert_eq!(day_open_ms(monday), utc(2026, 11, 29, 22, 0));
+        assert_eq!(trading_day(utc(2026, 11, 29, 22, 0)), monday);
+        assert_eq!(trading_day(utc(2026, 11, 29, 21, 59)), monday - 1);
+        assert_eq!(trading_day(utc(2026, 11, 30, 21, 59)), monday);
+        // Summer (EDT, UTC-4): Wednesday 15 Jul 2026 opens on Tuesday at 21:00 UTC.
+        let wednesday = days_from_civil(2026, 7, 15);
+        assert_eq!(day_open_ms(wednesday), utc(2026, 7, 14, 21, 0));
+        assert_eq!(trading_day(utc(2026, 7, 14, 21, 0)), wednesday);
+        assert_eq!(trading_day(utc(2026, 7, 14, 20, 59)), wednesday - 1);
+    }
+
+    #[test]
+    fn the_week_trades_from_sunday_evening_to_friday_evening() {
+        // Friday 27 Nov 2026 closes at 22:00 UTC; nothing trades until Sunday 29 Nov 22:00 UTC.
+        assert!(is_open(utc(2026, 11, 27, 21, 59)));
+        assert!(!is_open(utc(2026, 11, 27, 22, 0)));
+        assert!(!is_open(utc(2026, 11, 28, 12, 0)));
+        assert!(!is_open(utc(2026, 11, 29, 21, 59)));
+        assert!(is_open(utc(2026, 11, 29, 22, 0)));
+    }
+
+    #[test]
+    fn a_clock_change_on_a_weekend_leaves_every_trading_day_whole() {
+        // The US clocks went forward on Sunday 8 Mar 2026 at 02:00: Friday closed at 22:00 UTC
+        // (EST), Monday opened at 21:00 UTC (EDT), each a 24-hour day.
+        let monday = days_from_civil(2026, 3, 9);
+        assert_eq!(day_open_ms(monday), utc(2026, 3, 8, 21, 0));
+        assert_eq!(day_open_ms(monday + 1) - day_open_ms(monday), DAY_MS);
+        let friday = days_from_civil(2026, 3, 6);
+        assert_eq!(day_open_ms(friday + 1), utc(2026, 3, 6, 22, 0));
+    }
+}

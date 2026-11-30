@@ -1,5 +1,5 @@
 //! What the venues need of the world outside them, as traits: the network, the clock, the user's
-//! credentials and the lookup cache. A venue is built with the ports it uses and calls nothing
+//! credentials, the lookup cache and the archive of candles kept for good. A venue is built with the ports it uses and calls nothing
 //! global, so its paging, retries and error handling run in a test on recorded answers.
 //!
 //! A port speaks in its own types (`http::Request`, `http::Error`, `http::Retry`,
@@ -17,6 +17,7 @@
 //! `live`) own the thread and the reconnect backoff, which a test of the venue never needs, and the
 //! wait before a look-up a socket needs is tried again.
 
+pub mod archive;
 pub mod cache;
 pub mod clock;
 pub mod context;

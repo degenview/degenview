@@ -8,6 +8,7 @@ use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, VenueSymbol};
 use serde_json::{Value, json};
+use std::sync::Arc;
 use std::time::Duration;
 
 const HOST: &str = "ws-feed.exchange.coinbase.com";
@@ -65,9 +66,10 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 
 impl QuoteStream for Coinbase {
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (session(products), |text| {
-            parse_tick(text).into_iter().collect()
-        })
+        (
+            session(products),
+            Arc::new(|text| parse_tick(text).into_iter().collect()),
+        )
     }
 }
 

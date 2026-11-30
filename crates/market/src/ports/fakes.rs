@@ -1,6 +1,7 @@
 //! Stand-ins for the ports, so a venue's tests run on recorded answers: no network, no Keychain,
-//! no disk, and a clock that stands still.
+//! no disk (the lookup cache and the archive are in memory), and a clock that stands still.
 
+use super::archive::{CandleArchive, Coverage, Error as ArchiveError, Series};
 use super::cache::{CacheStore, Cached};
 use super::clock::Clock;
 use super::context::MarketContext;
@@ -9,8 +10,9 @@ use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use crate::catalog::registry::Registry;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::{DataSource, Kline};
 use serde_json::Value;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -153,6 +155,7 @@ pub struct FakeCredentials {
     alpaca: Mutex<Option<(String, String)>>,
     oanda: Mutex<Option<OandaCredentials>>,
     cmc: Mutex<Option<String>>,
+    tiingo: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     oanda_lookups: AtomicUsize,
     cmc_lookups: AtomicUsize,
@@ -165,6 +168,10 @@ impl FakeCredentials {
 
     pub fn save_oanda(&self, login: OandaCredentials) {
         *lock(&self.oanda) = Some(login);
+    }
+
+    pub fn save_tiingo(&self, token: &str) {
+        *lock(&self.tiingo) = Some(token.to_owned());
     }
 
     pub fn save_cmc(&self, key: &str) {
@@ -198,6 +205,10 @@ impl Credentials for FakeCredentials {
     fn cmc(&self) -> Option<String> {
         self.cmc_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.cmc).clone()
+    }
+
+    fn tiingo(&self) -> Option<String> {
+        lock(&self.tiingo).clone()
     }
 }
 
@@ -250,6 +261,7 @@ pub struct Rig {
     pub clock: Arc<FixedClock>,
     pub credentials: Arc<FakeCredentials>,
     pub cache: Arc<MemoryCache>,
+    pub archive: Arc<MemoryArchive>,
     pub catalogs: Arc<Registry>,
 }
 
@@ -261,6 +273,7 @@ impl Default for Rig {
             cache: Arc::new(MemoryCache::new(Arc::clone(&clock))),
             clock,
             credentials: Arc::default(),
+            archive: Arc::default(),
             catalogs: Arc::default(),
         }
     }
@@ -280,7 +293,93 @@ impl Rig {
             clock: self.clock.clone(),
             credentials: self.credentials.clone(),
             cache: self.cache.clone(),
+            archive: self.archive.clone(),
             catalogs: self.catalogs.clone(),
         }
+    }
+}
+
+/// An archive in memory: what a venue stored and downloaded, as the app's would keep it.
+#[derive(Default)]
+pub struct MemoryArchive {
+    candles: Mutex<HashMap<Series, BTreeMap<i64, Kline>>>,
+    coverage: Mutex<HashMap<Series, Coverage>>,
+    downloads: Mutex<Vec<(DataSource, i64, usize)>>,
+    requests: Mutex<Vec<(DataSource, i64)>>,
+}
+
+impl CandleArchive for MemoryArchive {
+    fn candles(
+        &self,
+        series: &Series,
+        start_ms: i64,
+        end_ms: i64,
+        max: usize,
+    ) -> Result<Vec<Kline>, ArchiveError> {
+        let stored = lock(&self.candles);
+        let Some(candles) = stored.get(series) else {
+            return Ok(Vec::new());
+        };
+        let mut newest: Vec<Kline> = candles
+            .range(start_ms..end_ms.max(start_ms))
+            .rev()
+            .take(max)
+            .map(|(_, candle)| candle.clone())
+            .collect();
+        newest.reverse();
+        Ok(newest)
+    }
+
+    fn store(
+        &self,
+        series: &Series,
+        candles: &[Kline],
+        downloaded: Option<Coverage>,
+    ) -> Result<(), ArchiveError> {
+        let mut stored = lock(&self.candles);
+        let held = stored.entry(series.clone()).or_default();
+        for candle in candles {
+            held.insert(candle.open_time, candle.clone());
+        }
+        if let Some(span) = downloaded {
+            let mut coverage = lock(&self.coverage);
+            let joined = coverage.get(series).map_or(span, |held| held.joined(span));
+            coverage.insert(series.clone(), joined);
+        }
+        Ok(())
+    }
+
+    fn coverage(&self, series: &Series) -> Result<Option<Coverage>, ArchiveError> {
+        Ok(lock(&self.coverage).get(series).copied())
+    }
+
+    fn record_request(&self, source: DataSource, at_ms: i64) -> Result<(), ArchiveError> {
+        lock(&self.requests).push((source, at_ms));
+        Ok(())
+    }
+
+    fn requests_since(&self, source: DataSource, since_ms: i64) -> Result<u64, ArchiveError> {
+        Ok(lock(&self.requests)
+            .iter()
+            .filter(|(of, at)| *of == source && *at >= since_ms)
+            .count() as u64)
+    }
+
+    fn record_download(
+        &self,
+        source: DataSource,
+        at_ms: i64,
+        candles: usize,
+    ) -> Result<(), ArchiveError> {
+        lock(&self.downloads).push((source, at_ms, candles));
+        Ok(())
+    }
+
+    fn downloaded_since(&self, source: DataSource, since_ms: i64) -> Result<u64, ArchiveError> {
+        Ok(lock(&self.downloads)
+            .iter()
+            .filter(|(of, at, _)| *of == source && *at >= since_ms)
+            .map(|(_, _, candles)| *candles as u64)
+            .sum())
     }
 }

@@ -1,0 +1,77 @@
+//! Watchlist prices, read from the archive: the newest kept half hour's close and the close a day
+//! before it. A round never downloads: a pair with nothing kept, or whose download ended long ago,
+//! is brought up to date by a job the round hands back (`Fetched::background`), which runs on
+//! Tiingo's lane once the round is in, so the other sources' prices never wait on Tiingo. The
+//! socket (`quote_stream`) keeps an open watchlist current in between. A pair with nothing kept
+//! says why its last download failed, so the row shows it and the engine backs off; one Tiingo
+//! answered with nothing at all is a market it does not know.
+
+use super::Tiingo;
+use super::history::series;
+use crate::error::ProviderError;
+use crate::venue::quotes::{Background, Fetched, Outcome, QuoteRequest, QuoteSource};
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::quote::SourceQuote;
+use std::collections::HashMap;
+
+/// Quotes are read from disk: any number of pairs is one round.
+const BATCH: usize = 100;
+
+impl QuoteSource for Tiingo {
+    fn batch_size(&self, _: Market) -> usize {
+        BATCH
+    }
+
+    fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
+        let token = self.token()?;
+        let history = &self.history;
+        let mut quotes = HashMap::new();
+        // Each pair is read on its own, so what is said of one holds whatever else was asked.
+        let mut outcome = Outcome {
+            complete: true,
+            ..Outcome::default()
+        };
+        let mut due = Vec::new();
+        for request in requests {
+            let symbol = request.symbol.as_str();
+            let series = series(symbol);
+            if history.is_due(&series)? {
+                due.push(symbol.to_owned());
+            }
+            let Some(newest) = history.stored(&series, 0, i64::MAX, 1)?.pop() else {
+                if let Some(failure) = history.failure(&series)? {
+                    outcome.failed.push((vec![symbol.to_owned()], failure));
+                } else if history.coverage(&series)?.is_some() {
+                    outcome.rejected.insert(symbol.to_owned());
+                }
+                continue;
+            };
+            let at = newest.close_time.min(history.now_ms());
+            quotes.insert(
+                symbol.to_owned(),
+                SourceQuote {
+                    price: newest.close,
+                    previous_day_price: self.ticks.day_ago(symbol, at),
+                    volume_24h: None,
+                    volume_kind: None,
+                    timestamp_ms: Some(at),
+                    extended: None,
+                },
+            );
+        }
+        let background = history.claim(due).map(|claim| {
+            let history = self.history.clone();
+            Background::new(move || {
+                for symbol in &claim.symbols {
+                    // A failure is remembered with the attempt: the next round reports it.
+                    let _ = history.bring_up_to_date(&token, &series(symbol));
+                }
+            })
+        });
+        outcome.absorb(Outcome::from_quotes(quotes));
+        Ok(Fetched {
+            outcome,
+            background,
+        })
+    }
+}

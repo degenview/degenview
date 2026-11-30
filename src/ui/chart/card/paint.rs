@@ -5,6 +5,7 @@ use super::overlays::{SessionTag, on_color};
 use super::*;
 use crate::i18n::tr_c;
 use crate::ui::chart::series::snap_column;
+use degenview_market_core::market::bucket::Grid;
 
 impl ChartCard {
     /// The price labels and the grid lines behind the series. One tick list serves both, so a
@@ -488,11 +489,13 @@ impl ChartCard {
         })
     }
 
-    /// A bar's time as the chart writes it: to the second on a candle shorter than a minute.
-    pub(super) fn time_text(&self, epoch_ms: i64) -> String {
+    /// A bar's time as the chart writes it: to the second on a candle shorter than a minute, and a
+    /// bar of a day or longer as the date it trades on, on the market's `grid` (a currency pair's
+    /// opens the evening before it).
+    pub(super) fn time_text(&self, epoch_ms: i64, grid: Grid) -> String {
         let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
         if is_calendar {
-            format::timestamp(epoch_ms)
+            format::timestamp(grid.trading_date_ms(epoch_ms))
         } else {
             let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
             if self.shows_seconds() {

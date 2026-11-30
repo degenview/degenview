@@ -996,9 +996,18 @@ msgstr ""
 msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -3968,6 +3977,12 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
+"Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with "
+"their history kept on this computer."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
 "Connect a broker to trade for real from your charts. Paper trading is "
 "separate."
 msgstr ""
@@ -5925,6 +5940,15 @@ msgstr ""
 msgid "Each level is drawn on both sides of the median."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid ""
+"Each pair's half-hour candles are downloaded once, back to January 2020, and "
+"kept in {path}. Charts from 30 minutes to a month are built from them, and the"
+" socket keeps them current. The free plan allows 50 requests an hour, so the "
+"history of the 28 major and cross pairs, gold and silver fills in over several"
+" hours in the background."
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Each position is closed at market."
 msgstr ""
@@ -7819,6 +7843,10 @@ msgstr ""
 msgid "History builds from transaction dates and market candles."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "History is kept on this computer"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Hit count"
 msgstr ""
@@ -8650,6 +8678,7 @@ msgid "Key from environment"
 msgstr ""
 
 #: src/ui/settings/ai.rs
+#: src/ui/settings/api_keys.rs
 msgid "Key removed."
 msgstr ""
 
@@ -15313,6 +15342,10 @@ msgstr ""
 msgid "Set up SEC EDGAR"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr ""
@@ -15323,6 +15356,10 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr ""
 
 #: src/app/window.rs
@@ -17528,6 +17565,11 @@ msgstr ""
 msgid "The price each X or O covers."
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid ""
+"The price history saved on this computer could not be read or written: {error}"
+msgstr ""
+
 #: src/trading/edit/mod.rs
 msgid "The price is not a number."
 msgstr ""
@@ -18314,6 +18356,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Tidy up the names and add comments"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr ""
 
 #: src/model/chart/table.rs
@@ -22532,6 +22578,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/chart/card/frame.rs
+#: src/ui/chart/card/mod.rs
 msgid "{timeframe} · {source}"
 msgstr ""
 

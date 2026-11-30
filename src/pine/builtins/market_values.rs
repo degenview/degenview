@@ -13,8 +13,6 @@ use crate::pine::time;
 use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
 
-const MILLIS_PER_DAY: i64 = 86_400_000;
-
 /// What [`read`] needs from the session to resolve a market identifier.
 pub struct MarketContext<'a> {
     pub state: &'a RuntimeState,
@@ -37,7 +35,7 @@ pub struct MarketContext<'a> {
 pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
     match name {
         "time_tradingday" => Some(RuntimeValue::Int(
-            context.bar.open_time.div_euclid(MILLIS_PER_DAY) * MILLIS_PER_DAY,
+            context.symbol.grid.trading_date_ms(context.bar.open_time),
         )),
         "timenow" => Some(RuntimeValue::Int(now_ms())),
         "ta.tr" => Some(
@@ -225,6 +223,18 @@ mod tests {
         assert_eq!(
             fixture.read("time_tradingday"),
             Some(RuntimeValue::Int(1_714_521_600_000))
+        );
+    }
+
+    #[test]
+    fn a_currency_pairs_trading_day_is_the_date_its_sunday_evening_bars_trade_on() {
+        // Sunday 29 Nov 2026, 22:30 UTC is 17:30 in New York: Monday 30 Nov's trading day, as
+        // TradingView documents `time_tradingday` for EURUSD.
+        let mut fixture = Fixture::new(1_795_991_400_000, 1_800.0);
+        fixture.symbol.grid = degenview_market_core::market::bucket::Grid::Forex;
+        assert_eq!(
+            fixture.read("time_tradingday"),
+            Some(RuntimeValue::Int(1_795_996_800_000))
         );
     }
 

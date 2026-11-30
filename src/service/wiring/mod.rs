@@ -1,5 +1,6 @@
-//! What the app's venues run on: the real network, clock, Keychain and lookup cache, behind the
-//! ports `degenview_market::ports` defines, and the one set of venues built with them.
+//! What the app's venues run on: the real network, clock, Keychain, lookup cache and candle
+//! archive, behind the ports `degenview_market::ports` defines, and the one set of venues built
+//! with them.
 //!
 //! The venues are shared by every caller in `service` (`for_source`, the search, the chart, the
 //! alerts and the cache clearing alike), none of which holds a context to pass down, so they are
@@ -8,6 +9,7 @@
 //! A venue is given its ports and names none of this, which is how a test gives it fakes
 //! (`degenview_market::ports::fakes`); the venues' crate cannot name it.
 
+pub mod archive;
 mod cache;
 mod clock;
 mod credentials;
@@ -25,6 +27,7 @@ fn context() -> MarketContext {
         clock: Arc::new(clock::SystemClock),
         credentials: Arc::new(credentials::KeychainCredentials::app()),
         cache: Arc::new(cache::SharedLookups),
+        archive: Arc::new(archive::ArchiveFile::default()),
         catalogs: Arc::default(),
     }
 }

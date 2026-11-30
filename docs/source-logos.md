@@ -7,4 +7,6 @@ not licensed under the application's GPL-3.0-only terms.
 
 A new provider adds its mark here (one file named after the provider, `.svg` where the owner publishes one),
 an arm in `ui::kit::source_logo::source`, and a line in this list. The OKX, Kraken, Bybit, Gate.io,
-MEXC and Bitvavo files redraw the owners' marks as vectors. `yahoo.svg` is a plain stand-in (a white Y on Yahoo's purple), not the owner's artwork: replace it with the published mark.
+MEXC and Bitvavo files redraw the owners' marks as vectors. `yahoo.svg` is a plain stand-in (a white Y on Yahoo's purple), not the owner's artwork: replace it with the published mark. `tiingo.svg` is not Tiingo's mark: it is a plain
+"Ti" monogram drawn for this app, which stands in until Tiingo's own mark is added with its
+permission.

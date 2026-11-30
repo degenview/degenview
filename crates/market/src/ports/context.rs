@@ -1,5 +1,6 @@
 //! The ports a venue is built with.
 
+use super::archive::CandleArchive;
 use super::cache::CacheStore;
 use super::clock::Clock;
 use super::credentials::Credentials;
@@ -13,6 +14,8 @@ pub struct MarketContext {
     pub clock: Arc<dyn Clock>,
     pub credentials: Arc<dyn Credentials>,
     pub cache: Arc<dyn CacheStore>,
+    /// Candles a rationed provider downloaded, kept for good.
+    pub archive: Arc<dyn CandleArchive>,
     /// The catalogs built from this context, which forget their lists when the cache is cleared.
     pub catalogs: Arc<Registry>,
 }

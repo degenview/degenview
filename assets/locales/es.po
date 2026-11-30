@@ -11,6 +11,42 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr "Añade tu clave de API de Tiingo en Ajustes para ver sus cotizaciones"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+msgstr "Añade tu clave de API gratuita de Tiingo para buscar divisas, metales y CFD sobre índices y verlos en gráficos."
+
+#: src/ui/settings/window.rs
+msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+msgstr "Conecta el plan gratuito de Tiingo para ver en gráficos pares de divisas, metales y CFD sobre índices, con su historial guardado en este ordenador."
+
+#: src/ui/settings/api_keys.rs
+msgid "Each pair's half-hour candles are downloaded once, back to January 2020, and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour, so the history of the 28 major and cross pairs, gold and silver fills in over several hours in the background."
+msgstr "Las velas de media hora de cada par se descargan una sola vez, hasta enero de 2020, y se guardan en {path}. Los gráficos de 30 minutos a un mes se construyen a partir de ellas, y la conexión en directo las mantiene al día. El plan gratuito permite 50 solicitudes por hora, así que el historial de los 28 pares principales y cruzados, el oro y la plata se completa en segundo plano a lo largo de varias horas."
+
+#: src/ui/settings/api_keys.rs
+msgid "History is kept on this computer"
+msgstr "El historial se guarda en este ordenador"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr "Configura Tiingo para buscar divisas"
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr "Configura tu clave de API de Tiingo en Ajustes antes de usar sus gráficos."
+
+#: src/service/provider_message.rs
+msgid "The price history saved on this computer could not be read or written: {error}"
+msgstr "No se pudo leer ni escribir el historial de precios guardado en este ordenador: {error}"
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
+msgstr "Los instrumentos de Tiingo se escriben como EURUSD o XAUUSD"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" no es un nombre de fuente utilizable."

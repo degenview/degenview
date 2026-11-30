@@ -86,6 +86,8 @@ enum AppAction {
     OpenSecSettings,
     /// Open Settings on the Oanda page.
     OpenOandaSettings,
+    /// Open Settings on the Tiingo page.
+    OpenTiingoSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
@@ -217,6 +219,7 @@ impl DegenViewApp {
             crate::service::annotation::asset_host::AssetHost::new(store.clone()),
         );
         crate::service::cache::control::launch(&creation.egui_ctx);
+        crate::service::archive::launch();
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()

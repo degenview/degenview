@@ -59,7 +59,15 @@ impl ChartCard {
         if let Some((x, time_ms)) = x.zip(point.time_ms)
             && rect.x_range().contains(x)
         {
-            self.paint_time_tag(painter, layout.plot, layout.rect, x, time_ms, &layout.style);
+            self.paint_time_tag(
+                painter,
+                layout.plot,
+                layout.rect,
+                x,
+                time_ms,
+                &layout.style,
+                layout.grid,
+            );
         }
         if let Some((y, price)) = y.zip(point.price)
             && rect.y_range().contains(y)

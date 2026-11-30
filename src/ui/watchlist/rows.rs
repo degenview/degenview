@@ -65,6 +65,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Gate | DataSource::Oanda => {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
+        DataSource::Tiingo => DataSource::Tiingo.base_asset(symbol),
         DataSource::CoinGecko | DataSource::DexScreener => item
             .label
             .split('/')
