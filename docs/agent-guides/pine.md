@@ -13,7 +13,7 @@
   are on the interpreter's stack then). Handle numbers are never reused.
   - A sweep is due (`Schedule`, part of the state) when the collections made since the last one,
     weighed as they are at the end of the bar that made them, add up to what that sweep walked (at
-    least 32k elements), or after `max(128, walked / 512)` bars, since dropping a reference makes
+    least 32k elements), or after `max(128, walked / 128)` bars, since dropping a reference makes
     nothing. A loaded history is swept whole, requests' states included. Keep both bounds tied to
     what a sweep walks: a fixed interval makes long histories quadratic.
   - A session-level cache must not hold a handle (`library_constants` skips any value that holds

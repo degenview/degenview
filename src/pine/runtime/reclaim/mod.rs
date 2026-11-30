@@ -44,8 +44,9 @@ const CONTAINER_WEIGHT: usize = 4;
 /// The least bars between two sweeps of a state that makes nothing.
 const QUIET_BARS: usize = 128;
 
-/// The most a sweep of a state that makes nothing walks for each bar since the last one.
-const ELEMENTS_PER_BAR: usize = 512;
+/// The most a sweep of a state that makes nothing walks for each bar since the last one. Low enough
+/// that a state which does make things is swept for those first.
+const ELEMENTS_PER_BAR: usize = 128;
 
 /// When a state is next swept. Part of the state, so a rolled-back tick leaves no trace in it.
 #[derive(Clone, Copy, Debug, Default)]

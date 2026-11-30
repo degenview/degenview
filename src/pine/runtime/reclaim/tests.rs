@@ -346,6 +346,30 @@ fn what_a_script_lets_go_of_is_freed_though_it_makes_nothing_new() {
 }
 
 #[test]
+fn what_a_live_script_lets_go_of_is_freed_after_quiet_bars() {
+    let data = bars(500, MINUTE_MS);
+    // The last bar of the loaded history still holds everything; the next one lets it go.
+    let mut session = run(
+        "var array<array<float>> held = array.new<array<float>>()\n\
+         if bar_index == 0\n    for i = 0 to 7\n        \
+         array.push(held, array.new_float(5000, 1.0))\n\
+         if bar_index == 40\n    array.clear(held)\n\
+         plot(array.size(held))",
+        &data[..40],
+        Collect::WhenDue,
+    );
+    assert_eq!(collections(&session), 9);
+    for bar in &data[40..] {
+        let event = BarEvent {
+            candle: bar.clone(),
+            phase: BarPhase::RealtimeClose { is_new: true },
+        };
+        session.execute(event, true, None).expect("the bar runs");
+    }
+    assert_eq!(collections(&session), 1);
+}
+
+#[test]
 fn bigger_collections_than_before_are_freed_as_soon() {
     let session = run(
         "a = array.new_float(bar_index < 16 ? 1 : 5000, close)\nplot(array.get(a, 0))",
