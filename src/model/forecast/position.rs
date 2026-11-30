@@ -165,30 +165,32 @@ pub enum Outcome {
     Stop { bar: usize },
 }
 
-/// Whether the price reached the target or the stop between the bar after `from` and the bar `to`
-/// (both indexes into `bars`, `to` clamped to the last), whichever came first.
+/// Whether the price reached the target or stop after entering within `from..=to`.
+/// `prices` holds entry, stop and target. A position starts on the first bar in range whose
+/// traded range contains entry; earlier target/stop touches do not belong to this position.
 ///
 /// A bar that reaches both is counted as hitting the stop (**inferred**: the bars cannot say which
-/// came first, and the cautious reading is the one a trader would not be surprised by). The bar the
-/// position starts on is not examined: it holds the entry. Nothing is read from a bar the chart
-/// does not have, so during a replay it is whatever the replay has shown. `None` when there are no
-/// bars.
+/// came first, and the cautious reading is the one a trader would not be surprised by). Exit
+/// evaluation starts on the bar after entry: OHLC cannot order touches within the entry bar.
+/// Only supplied bars are read, including during replay. `None` means entry has not been reached.
 pub fn outcome(
     side: Side,
-    stop: f64,
-    target: f64,
+    prices: [f64; 3],
     bars: &[Kline],
     from: usize,
     to: usize,
 ) -> Option<Outcome> {
     bars.last()?;
+    let [entry, stop, target] = prices;
     let end = to.min(bars.len() - 1);
-    for (index, bar) in bars
+    let entered = bars
         .iter()
         .enumerate()
         .take(end + 1)
-        .skip(from.saturating_add(1))
-    {
+        .skip(from)
+        .find(|(_, bar)| bar.low <= entry && entry <= bar.high)
+        .map(|(index, _)| index)?;
+    for (index, bar) in bars.iter().enumerate().take(end + 1).skip(entered + 1) {
         let (hit_stop, hit_target) = match side {
             Side::Long => (bar.low <= stop, bar.high >= target),
             Side::Short => (bar.high >= stop, bar.low <= target),
@@ -481,6 +483,30 @@ mod tests {
     }
 
     #[test]
+    fn exit_levels_before_entry_do_not_close_a_position() {
+        for side in [Side::Long, Side::Short] {
+            let mirror = |price: f64| 100.0 + side.sign() * (price - 100.0);
+            let bars: Vec<_> = [115.0, 112.0, 100.0, 104.0, 111.0]
+                .into_iter()
+                .map(|price| bar(mirror(price) - 1.0, mirror(price) + 1.0, mirror(price)))
+                .collect();
+            let prices = [100.0, mirror(95.0), mirror(110.0)];
+            assert_eq!(outcome(side, prices, &bars[..2], 0, 9), None);
+            assert_eq!(outcome(side, prices, &bars, 0, 1), None);
+            assert_eq!(
+                outcome(side, prices, &bars[..4], 0, 9),
+                Some(Outcome::Open {
+                    last: mirror(104.0)
+                })
+            );
+            assert_eq!(
+                outcome(side, prices, &bars, 0, 9),
+                Some(Outcome::Target { bar: 4 })
+            );
+        }
+    }
+
+    #[test]
     fn the_first_level_reached_after_the_entry_bar_decides() {
         // A long from 100, stop 95, target 110, entered on bar 0.
         let bars = [
@@ -490,7 +516,7 @@ mod tests {
             bar(90.0, 100.0, 92.0),   // and later the stop: too late
         ];
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &bars, 0, 3),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 3),
             Some(Outcome::Target { bar: 2 })
         );
         // The stop first when the bars say so.
@@ -500,7 +526,7 @@ mod tests {
             bar(100.0, 112.0, 111.0),
         ];
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &falling, 0, 2),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &falling, 0, 2),
             Some(Outcome::Stop { bar: 1 })
         );
     }
@@ -509,7 +535,7 @@ mod tests {
     fn a_bar_that_reaches_both_counts_as_the_stop() {
         let bars = [bar(99.0, 101.0, 100.0), bar(90.0, 115.0, 100.0)];
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &bars, 0, 1),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 1),
             Some(Outcome::Stop { bar: 1 })
         );
     }
@@ -522,12 +548,12 @@ mod tests {
             bar(89.0, 98.0, 90.0),
         ];
         assert_eq!(
-            outcome(Side::Short, 105.0, 90.0, &bars, 0, 2),
+            outcome(Side::Short, [100.0, 105.0, 90.0], &bars, 0, 2),
             Some(Outcome::Target { bar: 2 })
         );
         let rising = [bar(99.0, 101.0, 100.0), bar(99.0, 106.0, 105.0)];
         assert_eq!(
-            outcome(Side::Short, 105.0, 90.0, &rising, 0, 1),
+            outcome(Side::Short, [100.0, 105.0, 90.0], &rising, 0, 1),
             Some(Outcome::Stop { bar: 1 })
         );
     }
@@ -540,7 +566,7 @@ mod tests {
             bar(98.0, 101.0, 99.0),
         ];
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &bars, 0, 1),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 1),
             Some(Outcome::Open { last: 104.0 })
         );
     }
@@ -553,20 +579,20 @@ mod tests {
             bar(100.0, 106.0, 104.5),
         ];
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &bars, 0, 2),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 2),
             Some(Outcome::Open { last: 104.5 })
         );
         // The right edge of the drawing past the last bar looks no further than the bars go.
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &bars, 0, 99),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 99),
             Some(Outcome::Open { last: 104.5 })
         );
-        // A position drawn in the future has no bar to examine: open at the last close.
+        // A position drawn in the future has not entered.
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &bars, 50, 60),
-            Some(Outcome::Open { last: 104.5 })
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 50, 60),
+            None
         );
-        assert_eq!(outcome(Side::Long, 95.0, 110.0, &[], 0, 5), None);
+        assert_eq!(outcome(Side::Long, [100.0, 95.0, 110.0], &[], 0, 5), None);
     }
 
     #[test]
@@ -580,11 +606,11 @@ mod tests {
             bar(104.0, 120.0, 118.0),
         ];
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &all[..3], 0, 10),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &all[..3], 0, 10),
             Some(Outcome::Open { last: 104.5 })
         );
         assert_eq!(
-            outcome(Side::Long, 95.0, 110.0, &all, 0, 10),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &all, 0, 10),
             Some(Outcome::Target { bar: 3 })
         );
     }

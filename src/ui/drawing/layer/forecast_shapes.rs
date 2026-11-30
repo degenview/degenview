@@ -282,8 +282,7 @@ fn position(
     let bars = proj.times.bars();
     let outcome = forecast::position::outcome(
         side,
-        stop.price,
-        target.price,
+        [entry.price, stop.price, target.price],
         bars,
         bar_at(proj, entry.time_ms),
         bar_at(proj, target.time_ms),
