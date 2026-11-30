@@ -176,6 +176,8 @@ pub struct ChartWorkspace {
     script_popover: Option<PineSettingsPopover>,
     /// Scripts being set up by clicking their chart.
     script_setups: pine::setup::ScriptSetups,
+    /// The indicator selected from its chip, and its chart.
+    selected_indicator: Option<(u64, crate::ui::chart::indicator_strip::Kind)>,
     /// What lay over the charts when the last frame ended: what the user saw as they pressed.
     over_charts: grid::OverCharts,
     /// The settings of a compared market, up beside its row on the chart's overlay card.
@@ -318,6 +320,7 @@ impl ChartWorkspace {
             settings_chart: None,
             script_popover: None,
             script_setups: Default::default(),
+            selected_indicator: None,
             over_charts: Default::default(),
             overlay_popover: None,
             tools: DrawingTools::default(),

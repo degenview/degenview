@@ -5340,10 +5340,6 @@ msgstr "Editar este tema"
 msgid "Edit {name} settings"
 msgstr "Editar ajustes de {name}"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Edit {title}"
-msgstr "Editar {title}"
-
 #: src/pine_studio/ai/tools.rs
 msgid "Edited line {line} · {summary}"
 msgstr "Línea {line} editada · {summary}"
@@ -19863,10 +19859,6 @@ msgid "{title} section, {count} symbol"
 msgid_plural "{title} section, {count} symbols"
 msgstr[0] "Sección {title}, {count} símbolo"
 msgstr[1] "Sección {title}, {count} símbolos"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{title} settings"
-msgstr "Ajustes de {title}"
 
 #: src/ui/chart/card/body.rs
 msgid "{title} {source} chart"

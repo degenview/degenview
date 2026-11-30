@@ -6,7 +6,7 @@ use super::super::*;
 use crate::pine::inputs::points::PointValue;
 
 /// Half the side of a line's square handle, and the radius of a point's round one.
-const HANDLE: f32 = 4.5;
+pub(super) const HANDLE: f32 = 4.5;
 
 /// Where a point's price is read and its marker drawn.
 pub(super) struct Surface {

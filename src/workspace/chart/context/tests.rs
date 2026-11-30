@@ -508,7 +508,14 @@ fn paste_adds_new_drawings_at_the_click_as_one_undoable_step() {
     assert!(rig.copied()[0].starts_with("degenview-clipboard/v1\n"));
 
     let context = rig.open(target, 200.0);
+    let indicator = crate::ui::chart::indicator_strip::Kind::Script(1);
+    rig.workspace.select_indicator(target, indicator);
     rig.run(context, Command::Paste);
+    assert_eq!(
+        rig.workspace.selected_on(target),
+        None,
+        "what was pasted is the selection"
+    );
     let pasted = rig.drawing_ids(target);
     assert_eq!(pasted.len(), 2);
     assert_eq!(rig.drawing_ids(source), [1, 2], "the source is untouched");

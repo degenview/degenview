@@ -414,6 +414,7 @@ impl ChartWorkspace {
         self.overlay_hub.forget_chart(chart_id);
         self.script_setups.forget_chart(chart_id);
         self.charts.retain(|chart| chart.id != chart_id);
+        self.reconcile_selection();
         self.history.forget_chart(chart_id);
         if self.focused == Some(chart_id) {
             self.focused = None;

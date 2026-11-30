@@ -5307,10 +5307,6 @@ msgstr "编辑此主题"
 msgid "Edit {name} settings"
 msgstr "编辑 {name} 设置"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Edit {title}"
-msgstr "编辑 {title}"
-
 #: src/pine_studio/ai/tools.rs
 msgid "Edited line {line} · {summary}"
 msgstr "已编辑第 {line} 行 · {summary}"
@@ -19692,10 +19688,6 @@ msgstr "{title} 保存在安全存储中。"
 msgid "{title} section, {count} symbol"
 msgid_plural "{title} section, {count} symbols"
 msgstr[0] "{title} 分组，{count} 个标的"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{title} settings"
-msgstr "{title} 设置"
 
 #: src/ui/chart/card/body.rs
 msgid "{title} {source} chart"

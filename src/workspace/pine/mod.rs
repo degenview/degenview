@@ -2,6 +2,7 @@
 
 pub(in crate::workspace) mod logs;
 mod scripts;
+mod selection;
 pub mod setup;
 
 use super::ChartWorkspace;
@@ -12,6 +13,7 @@ use crate::model::alert::pine::ChartKey;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig};
+use crate::ui::chart::indicator_strip::Kind;
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
@@ -364,6 +366,10 @@ impl ChartWorkspace {
                 self.open_pine_logs(chart_id, Some(*id));
                 false
             }
+            Action::Select(kind) => {
+                self.select_indicator(chart_id, *kind);
+                false
+            }
             Action::ConfigureOverlay(id, anchor) => {
                 self.toggle_overlay_popover(chart_id, *id, *anchor);
                 false
@@ -471,6 +477,9 @@ impl ChartWorkspace {
                     anchor,
                 ))
             });
+        if self.script_popover.is_some() {
+            self.select_indicator(chart_id, Kind::Script(instance_id));
+        }
     }
 
     /// Draws the script popover, if one is up, and applies what it returns.

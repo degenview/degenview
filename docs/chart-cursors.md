@@ -50,6 +50,9 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
 
 ## The Eraser
 
+A script's points ([Interactive inputs](interactive-inputs.md)) are edited by dragging, so they
+follow `edits_drawings` too: under the Eraser and Demonstration a press on one belongs to the mode.
+
 `ui/drawing/layer/erase.rs`. The mode (`DrawingFrame::erase`, from `caps.erases`) takes the drawing
 layer's pointer in place of selecting, editing and drawing:
 
