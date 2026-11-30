@@ -263,6 +263,7 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "editor.prefs"
         | "indicatorPicker.favorites"
         | "timeframePicker.pinned"
+        | "timeframePicker.favorites"
         | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
         "watchlist.flags" => SettingPolicy::Portable(Merge::ThreeWay),
         _ => SettingPolicy::Local,
@@ -416,7 +417,11 @@ mod tests {
             SettingPolicy::Portable(Merge::LastWriterWins)
         );
         assert_eq!(
-            setting_policy(crate::store::pinned_timeframes::KEY),
+            setting_policy(crate::store::timeframe_picker::PINNED_KEY),
+            SettingPolicy::Portable(Merge::LastWriterWins)
+        );
+        assert_eq!(
+            setting_policy(crate::store::timeframe_picker::FAVORITES_KEY),
             SettingPolicy::Portable(Merge::LastWriterWins)
         );
     }

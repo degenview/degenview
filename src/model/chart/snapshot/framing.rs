@@ -315,8 +315,8 @@ impl Framing {
     /// Across: not more than a quarter of the starting view either way, the first slot shown not
     /// before the oldest loaded bar, the last not more than `reserved` slots past the newest. A
     /// start that already shows more (a short history, a chart scrolled into empty space) keeps
-    /// what it shows, so the centre is always inside the bounds. Down: a quarter of the starting
-    /// price range.
+    /// what it shows, so the centre is always inside the bounds. Never past the last bar leaving
+    /// the view. Down: a quarter of the starting price range.
     pub fn bounds(&self, base: &Base, plot: Vec2) -> Bounds {
         let slots = self.slots(base, plot);
         let centre = Self::resting_centre(base, slots);

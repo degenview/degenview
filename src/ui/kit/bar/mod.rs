@@ -29,6 +29,8 @@ const RADIUS: f32 = 6.0;
 const ICON: f32 = 16.0;
 /// Space inside a button, either side of its content.
 const PAD: f32 = 8.0;
+/// The same for a compact button, one of a dense run of short names.
+const COMPACT_PAD: f32 = 4.0;
 /// Between a button's icon and its label.
 const ICON_GAP: f32 = 6.0;
 /// Between two buttons of one group.
@@ -79,6 +81,11 @@ pub struct Button<A, M> {
     pub keep_label: bool,
     /// Quiet text until hovered or lit (a timeframe that is not the current one).
     pub quiet: bool,
+    /// Smaller text and less room around it.
+    pub compact: bool,
+    /// A shortcut to something reachable elsewhere: left out when the bar is crowded, before the
+    /// right run loses anything. Only the left run's are.
+    pub optional: bool,
     pub weight: f32,
     pub min_width: f32,
     /// The popup the button owns; the caller draws it.
@@ -103,6 +110,8 @@ impl<A, M> Button<A, M> {
             tint: None,
             keep_label: false,
             quiet: false,
+            compact: false,
+            optional: false,
             weight: MEDIUM,
             min_width: 0.0,
             menu: None,
@@ -174,6 +183,10 @@ pub enum Slot<'a, A, M> {
 }
 
 impl<A, M> Slot<'_, A, M> {
+    fn is_optional(&self) -> bool {
+        matches!(self, Slot::Button(measured) if measured.button.optional)
+    }
+
     /// The room the slot takes, without the gap after it.
     fn span(&self) -> f32 {
         match self {
@@ -205,13 +218,18 @@ fn measure<'a, A, M>(ui: &Ui, items: &'a [Item<A, M>], labels: bool) -> Vec<Slot
             Item::Separator => Slot::Separator,
             Item::Button(button) => {
                 let shown = button.glyph.is_none() || labels || button.keep_label;
+                let (text_size, pad) = if button.compact {
+                    (size::CALLOUT, COMPACT_PAD)
+                } else {
+                    (LABEL_SIZE, PAD)
+                };
                 let text = |value: &Option<String>, weight: f32| {
                     value.as_ref().filter(|_| shown).map(|value| {
                         // The colour is chosen when the button is painted.
                         kit::galley(
                             ui,
                             value,
-                            LABEL_SIZE,
+                            text_size,
                             weight,
                             Color32::PLACEHOLDER,
                             NAME_MAX_WIDTH,
@@ -225,7 +243,7 @@ fn measure<'a, A, M>(ui: &Ui, items: &'a [Item<A, M>], labels: bool) -> Vec<Slot
                     button,
                     label,
                     suffix,
-                    width: (content + 2.0 * PAD).max(button.min_width),
+                    width: (content + 2.0 * pad).max(button.min_width),
                 })
             }
         })
@@ -320,7 +338,8 @@ struct Runs<'a, A, M> {
 }
 
 /// The two runs measured for a bar `width` wide: labels go first when the two ends meet, then
-/// the right run drops what does not fit (in [`arrange`]).
+/// the left run's optional buttons, the last first, and then the right run drops what does not
+/// fit (in [`arrange`]).
 fn lay_out<'a, A, M>(
     ui: &Ui,
     left: &'a [Item<A, M>],
@@ -329,18 +348,24 @@ fn lay_out<'a, A, M>(
 ) -> Runs<'a, A, M> {
     let wide = (measure(ui, left, true), measure(ui, right, true));
     if fits(&wide.0, &wide.1, width) {
-        Runs {
+        return Runs {
             labels: true,
             left: wide.0,
             right: wide.1,
-        }
-    } else {
-        Runs {
-            labels: false,
-            left: measure(ui, left, false),
-            right: measure(ui, right, false),
-        }
+        };
     }
+    let mut runs = Runs {
+        labels: false,
+        left: measure(ui, left, false),
+        right: measure(ui, right, false),
+    };
+    while !fits(&runs.left, &runs.right, width) {
+        let Some(last) = runs.left.iter().rposition(Slot::is_optional) else {
+            break;
+        };
+        runs.left.remove(last);
+    }
+    runs
 }
 
 /// One button as laid out: where it starts and ends along the bar (down the column), what a click
