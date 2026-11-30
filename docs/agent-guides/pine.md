@@ -296,7 +296,8 @@
     stock's `""`. `ta.*` in a `for` loop still pushes one history entry per run (audit items 20/21),
     which `timeframe.change` does not.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
-  UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00. Charts show the
+  UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
+  `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the
   regular session, so `isfirstbar`/`islastbar` equal their `_regular` forms; a bar of a day or more
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
@@ -349,6 +350,12 @@
   `symbol`/`session`/`text_area` and `timeframe` without `options` are strings with own controls
   (`pine_studio::inputs`). Stored values stay plain `InputValue`, so saved inputs are unchanged.
   `display` is warned.
+  A value holds its input's declared type (`InputValue::typed`: a whole number for a float input
+  is a float), in defaults, `options` and stored overrides alike. `CompiledProgram::input_sites`
+  maps each `input.*` call to its variable, from the same walk that builds the schema; never find
+  inputs a second way. Value overrides and edits: `pine::inputs::values`.
+  `pine::inputs::points` pairs `input.time` / `input.price` into chart points; `confirm = true`
+  and "Reset points" are in [Interactive inputs](../interactive-inputs.md).
 - `active`: compiled by `pine::inputs::activity` into `InputDefinition::active`, an expression over
   inputs declared above (by name) and script constants (folded to literals), evaluated by
   `InputSchema::is_active` on edited values with `compiler::constant_value` (also folds comparisons,
@@ -380,6 +387,14 @@
 - Keep execution linear in bars: continue historical bars in working state
   (`Session::working_is_committed`), move `request.security` site state in/out, share function bodies
   with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000 PINE_CORPUS_REPORT=1`.
+- **Never copy a request site's state.** A throw-away evaluation (developing candle, `lookahead_on`
+  read-ahead) marks it and rewinds (`runtime::rewind`: `checkpoint`, `rewind`). A value per bar goes
+  in a `Log` and objects by handle in a `Table`, which copy only what changes; anything else is
+  bounded by the script and copied by `checkpoint`. A new `RuntimeState`, `SecuritySite` or
+  `ta::State` field is placed there (they are destructured, so it does not compile until it is).
+  Take a site out of `securities` only through `Session::through_site`: a rewind keeps only the
+  entries it finds. The chart's own realtime tick still starts from `committed.clone()`, whose cost
+  grows with the history (once per tick, not once per bar).
 
 ### request.security slices
 
@@ -507,7 +522,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `islastconfirmedhistory` does for a folded series. Asking for the bucket at the candle's own end
   answers with the same week again, and no stock week or month was ever the last confirmed one
   (AAPL 1D, 2026-11-26: the completed week and month read it). The differences that remain
-  (extended hours, early closes, holidays, the `time("D")` of a day) are listed in
+  (extended hours, holidays, the `time("D")` of a day) are listed in
   [Market data](market-data.md#timeframes).
   `gaps_on` puts the value on the chart bar that closes the candle (`SecurityRequest::gaps_on`,
   `Session::owns_value`), and on the live bar that closes it the developing candle's value; with
@@ -550,11 +565,56 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `reset` clears it, so a reloaded history asks the provider again. Not done: TradingView's
   `timeframe.in_seconds("M")` is 2,628,003 (3M 7,884,009, 12M 31,536,036, probe T2), the engine's
   month is 30 days (2,592,000); both sides of every comparison use the same nominal month.
-- **Returned references.** `ReferenceExport` copies arrays, maps, matrices and user-defined objects
-  from the request's state to the chart's. It remaps nested references as part of the same copy
-  (including inside tuples), so repeated references still point to one object and cycles survive.
-  Missing or unsupported handles, such as drawings, become `na` rather than being read in the
-  chart's state.
+- **Lookahead.** `lookahead_on` without an offset on a historical chart bar returns the requested
+  bar as it ended, from the period's first chart bar on (TradingView probe P04: 0 mismatches over
+  16,497 bars), because the chart's later bars exist. `load_history` keeps the bars it was given, and the
+  live bar that follows them as it stood then, as `Session::known_bars` (an `Arc`, copied only when `looks_ahead` finds a `request.security` whose
+  `lookahead` is not literally off; the chart bar replay passes truncated bars, so nothing past the
+  replay point is read). `advance_site` evaluates the known bucket once, `commit = false`, on the
+  first call in the bucket (`SecuritySite::ahead`) and reuses it. Another symbol needs none of this:
+  the provider's candle of a historical bar is already the finished one. So the historical bars of a period still forming read it as it
+  stood at the load, live price included (TradingView, BTCUSDT 4h, `"D"` request: all of today's
+  bars read the price at the moment the script was added, while the live bar went on), and keep that
+  until the next rebuild. A bar past the known bars or a realtime bar reads the developing candle as
+  before, and `expr[1]` + `lookahead_on` is the previous
+  completed bar, unchanged. A request's expression runs on the series of its candles, so a nested
+  request reads ahead in those: `SecuritySite::known` holds the candles (the provider's, or the
+  outer series' known bars folded).
+- **Spans the chart's bars do not fold.** `time::bucket::nests(requested, chart)` says whether a
+  requested bucket's boundaries are all chart bar boundaries. When they are not (45 minutes on 30
+  minute bars, a month on weekly bars), `security_request` serves the chart's own symbol from the
+  provider like another symbol (`straddles`), and fails with `PINE4021` when the provider has no
+  such candles. `calc_bars_count` limits a request to the newest candles of its timeframe up to the chart's
+  last bar, and it is a count everywhere, never elapsed time (a month, a weekend or a holiday makes
+  time a poor measure of candles): it is clamped to `MAX_SERIES_CANDLES` once, where it is read
+  (`calc_bars_count`), travels as `SeriesDepth::Newest(n)` in the `SecurityKey` (the provider fetches
+  that many candles ending at the chart's end), and the evaluation start is an index into the
+  candles the source gave (`newest_first_index`, another symbol) or the start of the n-th newest
+  bucket counted over the chart's bar times (`Session::bar_opens`, `window_start`; a bounded scan, not
+  a calendar walk); older chart bars read `na`, and no pre-chart warm-up is fed in. A request nested
+  in another has no window. The unit is the same everywhere, candles of the timeframe the request
+  asks for, and the candle still forming at the chart's last bar is the newest of them
+  (TradingView, probes D and E: daily with `n = 1` gives only today's chart bars; `"60"` with
+  `n = 8` on a live 4h chart at 08:xx gave values to 3 chart bars, the 8 hours back). For a finer
+  timeframe (`request.security` and `security_lower_tf` alike) the window starts at the n-th newest
+  finer candle that opens before the chart's last bar ends (`newest_first_index`): earlier chart
+  bars get no intrabars (`na`, or an empty array), a chart bar the window cuts gets the intrabars
+  inside it, and the expression never runs on the older ones. On the chart's own timeframe the count
+  is of chart bars. **Known divergence:** on TradingView several requests on one timeframe in a
+  script share one window and the largest `calc_bars_count` wins for all of them (daily with 1, 2
+  and 3 in one script all see 3 days); here each request is windowed by its own count. A chart that opens inside a candle reads that first candle whole from the provider
+  (`SecuritySite::first_candle`, set by `warm_up`) when it completes, and in `ahead_value` only
+  when the run has the candle's last bar. The own-symbol warm-up (`WARM_UP_CANDLES` = 300 candles before the chart,
+  and never fewer than 500 candles in all) stays, a deliberate and known divergence from
+  TradingView, whose request has no candle before the chart's first bar (probe P04: `bar_index`
+  requested from 4h is `na` on the chart's first bar). `WARM_UP_CANDLES` is in `host::pine`; how
+  many candles a series is asked for, and how, is in `market-data.md`.
+- **Returned references.** A request's result is a `SiteValue` (`runtime/site_value.rs`): arrays,
+  maps, matrices and user-defined objects are copied into a heap of the value's own
+  (`ReferenceExport`, which remaps nested references as part of one copy, so repeated references stay
+  one object and cycles survive) and copied out into the chart's state every time the value is
+  handed over, so what a script pushes to one never shows on a later bar or a second call. Missing
+  or unsupported handles, such as drawings, become `na` rather than being read in the chart's state.
 - **Adding a read-only member.** Add a new array/map/matrix query to `READ_ONLY_MEMBERS`, or a
   slice will treat it as a write and replay more than needed.
 

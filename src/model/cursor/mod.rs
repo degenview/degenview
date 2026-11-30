@@ -36,7 +36,7 @@ pub struct CursorCaps {
     pub pointer: PointerShape,
     /// A drag that starts on the plot moves the chart. Off when the mode uses the drag itself.
     pub pans: bool,
-    /// A click picks, moves and edits drawings.
+    /// A click picks, moves and edits drawings, and a drag moves a script's points.
     pub edits_drawings: bool,
     /// A press removes the drawings it passes over.
     pub erases: bool,

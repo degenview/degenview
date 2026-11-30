@@ -1,19 +1,25 @@
-//! The regular US equity session in New York time: Monday to Friday, 09:30 to 16:00, with the
-//! clock changes of the United States (second Sunday of March to first Sunday of November).
+//! The regular US equity session in New York time: Monday to Friday, 09:30 to 16:00, to 13:00 on
+//! the exchanges' half days ([`is_early_close`]), with the clock changes of the United States
+//! (second Sunday of March to first Sunday of November).
 //!
-//! Holidays and early closes are not modelled. A holiday holds no bar, so nothing is built for it;
-//! an early close (13:00) holds none after it, and its last bucket closes where the full session
-//! would, 16:00.
+//! Holidays are not modelled: a holiday holds no bar, so nothing is built for it. A half day does
+//! need its close, since trades go on being reported after it.
 
 use crate::calendar::{civil_from_days, days_from_civil};
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
+const THURSDAY: i64 = 3;
+const FRIDAY: i64 = 4;
+const SATURDAY: i64 = 5;
+const SUNDAY: i64 = 6;
 
 /// The session opens this far into the New York day: 09:30.
 pub const OPEN_MS: i64 = 9 * HOUR_MS + HOUR_MS / 2;
-/// The session closes this far into the New York day: 16:00.
+/// A full session closes this far into the New York day: 16:00.
 pub const CLOSE_MS: i64 = 16 * HOUR_MS;
+/// A half day closes this far into the New York day: 13:00.
+pub const EARLY_CLOSE_MS: i64 = 13 * HOUR_MS;
 
 /// UTC offset of America/New_York at `t_ms`, in milliseconds: -5 h, or -4 h during US daylight
 /// time (02:00 local on the second Sunday of March to 02:00 on the first Sunday of November).
@@ -31,10 +37,18 @@ pub fn eastern_offset_ms(t_ms: i64) -> i64 {
 
 /// Days since the epoch of the `nth` Sunday of a month.
 fn nth_sunday(year: i64, month: i64, nth: i64) -> i64 {
+    nth_weekday(year, month, SUNDAY, nth)
+}
+
+/// Days since the epoch of the `nth` `wanted` weekday of a month.
+fn nth_weekday(year: i64, month: i64, wanted: i64, nth: i64) -> i64 {
     let first = days_from_civil(year, month, 1);
-    // Sunday is weekday 6 with Monday = 0.
-    let weekday = (first + 3).rem_euclid(7);
-    first + (6 - weekday).rem_euclid(7) + (nth - 1) * 7
+    first + (wanted - weekday(first)).rem_euclid(7) + (nth - 1) * 7
+}
+
+/// The weekday of `day` (days since the epoch), Monday = 0. 1970-01-01 was a Thursday.
+fn weekday(day: i64) -> i64 {
+    (day + 3).rem_euclid(7)
 }
 
 /// The New York calendar day (days since the epoch) that holds `t_ms`.
@@ -42,9 +56,39 @@ pub fn local_day(t_ms: i64) -> i64 {
     (t_ms + eastern_offset_ms(t_ms)).div_euclid(DAY_MS)
 }
 
-/// Whether the New York day `day` is a weekday. 1970-01-01 was a Thursday.
+/// Whether the New York day `day` is a weekday.
 pub fn is_weekday(day: i64) -> bool {
-    (day + 3).rem_euclid(7) < 5
+    weekday(day) < SATURDAY
+}
+
+/// Whether the session of New York day `day` closes at 13:00: the day after Thanksgiving, and
+/// 3 July and 24 December when they fall Monday to Thursday (on a Friday the date is the holiday
+/// itself). The rule of the NYSE calendar; closes the exchanges call once are not in it.
+pub fn is_early_close(day: i64) -> bool {
+    let (year, month, date) = civil_from_days(day);
+    match (month, date) {
+        (7, 3) | (12, 24) => weekday(day) < FRIDAY,
+        (11, _) => day == nth_weekday(year, 11, THURSDAY, 4) + 1,
+        _ => false,
+    }
+}
+
+/// The instant New York day `day` begins, in UTC milliseconds: what a provider may stamp a daily,
+/// weekly or monthly bar with. A day the clocks change on still begins at the old offset.
+pub fn midnight_ms(day: i64) -> i64 {
+    // 04:00 UTC is at or just before New York midnight, and before the hour of either change.
+    day * DAY_MS - eastern_offset_ms(day * DAY_MS + 4 * HOUR_MS)
+}
+
+/// The half days of `year`, in order, as days since the epoch.
+pub fn early_closes(year: i64) -> impl Iterator<Item = i64> {
+    [
+        days_from_civil(year, 7, 3),
+        nth_weekday(year, 11, THURSDAY, 4) + 1,
+        days_from_civil(year, 12, 24),
+    ]
+    .into_iter()
+    .filter(|&day| is_early_close(day))
 }
 
 /// The instant the session of New York day `day` opens (09:30), in UTC milliseconds. A weekend
@@ -53,9 +97,15 @@ pub fn open_ms(day: i64) -> i64 {
     local_instant(day, OPEN_MS)
 }
 
-/// The instant the session of New York day `day` closes (16:00), in UTC milliseconds.
+/// The instant the session of New York day `day` closes (16:00, or 13:00 on a half day), in UTC
+/// milliseconds.
 pub fn close_ms(day: i64) -> i64 {
-    local_instant(day, CLOSE_MS)
+    let close = if is_early_close(day) {
+        EARLY_CLOSE_MS
+    } else {
+        CLOSE_MS
+    };
+    local_instant(day, close)
 }
 
 /// Whether the regular session is open at `t_ms`.

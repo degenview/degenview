@@ -1,7 +1,7 @@
 #![allow(clippy::field_reassign_with_default)]
 //! The snapshot against the live chart: the same frame, minus everything a pointer can reach.
 
-use super::canvas_tests::{HOUR, Harness, SIZE, wait_for_run, with_panes};
+use super::canvas_tests::{HOUR, Harness, SIZE, series, wait_for_run, with_panes};
 use super::*;
 use crate::model::chart::snapshot::{SnapshotDimensions, SnapshotScale};
 use crate::model::{ChartCanvas, Drawing, Tool};
@@ -188,6 +188,75 @@ fn every_chart_type_snapshots_as_it_draws() {
     }
 }
 
+/// Candles that rise and fall far enough for the trend to flip both ways, on a price-based
+/// type's bars too.
+fn swinging(count: usize) -> Vec<Kline> {
+    let mut candles = series(count);
+    for (index, candle) in candles.iter_mut().enumerate() {
+        let close = 200.0 + (index as f64 * 0.03).sin() * 100.0 + (index as f64 * 0.9).sin() * 20.0;
+        let open = close - 1.0;
+        (candle.open, candle.close) = (open, close);
+        (candle.high, candle.low) = (close + 2.0, open - 2.0);
+    }
+    candles
+}
+
+/// A snapshot may be of a chart on a tab that was never shown, or one whose type was changed
+/// while hidden: volume, trend flips and the last-price tag take the colours of the type the
+/// picture draws, not of whatever a frame on screen last drew.
+#[test]
+fn a_chart_not_on_screen_snapshots_in_its_types_own_colours() {
+    const UP: [u8; 4] = [10, 20, 30, 255];
+    const DOWN: [u8; 4] = [40, 50, 60, 255];
+    for chart_type in [ChartType::Bars, ChartType::Kagi] {
+        for last_shown in [None, Some(ChartType::Candles)] {
+            let mut harness = Harness::new(ChartCanvas::default());
+            harness.candles = swinging(1200);
+            harness.card.set_visible_candles(500);
+            harness.indicators.show_volume = true;
+            harness.indicators.show_trend_flips = true;
+            if let Some(before) = last_shown {
+                harness.card.set_chart_type(before);
+                settled(&mut harness);
+            }
+            harness.card.set_chart_type(chart_type);
+            let style = harness.card.chart_style_mut();
+            (style.bars.up, style.bars.down) = (Some(UP), Some(DOWN));
+            (style.kagi.up, style.kagi.down) = (Some(UP), Some(DOWN));
+            let rect = Rect::from_min_size(Pos2::ZERO, SIZE);
+            let picture = snapshot_shapes(&harness, rect, false);
+            let flips: Vec<Color32> = picture
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    Shape::Path(path) if path.closed && path.points.len() == 3 => Some(path.fill),
+                    _ => None,
+                })
+                .collect();
+            let [up, down] = [UP, DOWN].map(|[r, g, b, _]| Color32::from_rgb(r, g, b));
+            assert!(
+                flips.contains(&up)
+                    && flips.contains(&down)
+                    && flips.iter().all(|fill| *fill == up || *fill == down),
+                "{chart_type:?}: flips of both ways in the type's colours, not {flips:?}"
+            );
+            let hidden = dumped(&picture);
+            settled(&mut harness);
+            let shown = dumped(&snapshot_shapes(&harness, rect, false));
+            let differing: Vec<String> = hidden
+                .iter()
+                .filter(|shape| !shown.contains(shape))
+                .map(|shape| gist(shape))
+                .collect();
+            assert!(
+                hidden == shown,
+                "{chart_type:?} after {last_shown:?}: {} shapes differ, e.g. {:#?}",
+                differing.len(),
+                differing.first()
+            );
+        }
+    }
+}
+
 fn same_as_live(harness: &mut Harness, include_trading: bool) {
     let (live, rect) = settled(harness);
     let (only_live, only_snapshot) =
@@ -267,6 +336,40 @@ fn drawings_snapshot_as_they_draw() {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.drawings = vec![trend_line()];
     same_as_live(&mut harness, false);
+}
+
+/// A snapshot may be of a chart on a tab that was never shown: a drawing past the last bar stands
+/// where that chart's own bars would put it, not on a clock a frame on screen left behind.
+#[test]
+fn a_chart_never_on_screen_snapshots_on_its_own_clock() {
+    let shapes = |drawn: bool| {
+        let mut harness = Harness::new(ChartCanvas::default());
+        harness.source = DataSource::Alpaca;
+        let last = harness.candles.last().expect("candles").open_time;
+        let mut line = trend_line();
+        line.anchors_mut()[1].time_ms = last + 40 * HOUR;
+        harness.drawings = vec![line];
+        if drawn {
+            harness.draw();
+        }
+        let rect = Rect::from_min_size(Pos2::ZERO, SIZE);
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(raw, |ui| {
+            let mut input = input(&harness, false);
+            input.source = harness.source;
+            harness
+                .card
+                .paint_snapshot(&ui.painter_at(rect), rect, &input)
+                .expect("a chart to paint");
+        });
+        output.textures_delta.clear();
+        dumped(&output.shapes)
+    };
+    assert_eq!(shapes(false), shapes(true));
 }
 
 #[test]
@@ -545,7 +648,7 @@ fn the_crosshair_a_hover_and_the_replay_badge_never_reach_a_snapshot() {
         owner_id: 1,
         x_fraction: 0.4,
         time: None,
-        price: 240.0,
+        price: Some(240.0),
     });
     pointed.pointer = Some(Pos2::new(300.0, 200.0));
     let (live, _) = settled(&mut pointed);

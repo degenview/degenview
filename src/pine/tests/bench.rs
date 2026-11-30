@@ -445,6 +445,14 @@ htf = request.security(syminfo.tickerid, \"5\", ta.sma(close, 10))
 plot(htf)
 ";
 
+/// `SECURITY` reading the higher-timeframe bar before it closes, the way TradingView's
+/// `lookahead_on` does.
+pub(crate) const SECURITY_READ_AHEAD: &str = "//@version=6
+indicator(\"Security lookahead\")
+htf = request.security(syminfo.tickerid, \"5\", ta.sma(close, 10), lookahead = barmerge.lookahead_on)
+plot(htf)
+";
+
 pub(crate) const STRATEGY: &str = "//@version=6
 strategy(\"Cross\", overlay = true)
 fast = ta.sma(close, 10)
@@ -558,6 +566,15 @@ gapped = request.security(syminfo.tickerid, \"5\", close, barmerge.gaps_on, barm
 plot(ahead)
 plot(safe)
 plot(gapped)
+";
+
+/// `SECURITY_READ_AHEAD` whose expression makes an array every time it runs, which the request's
+/// state keeps: what a throw-away evaluation must not copy.
+pub(crate) const SECURITY_READ_AHEAD_ARRAYS: &str = "//@version=6
+indicator(\"Security lookahead arrays\")
+spread() => array.avg(array.from(open, high, low, close))
+htf = request.security(syminfo.tickerid, \"5\", spread(), lookahead = barmerge.lookahead_on)
+plot(htf)
 ";
 
 /// Divisions by zero, which TradingView keeps as infinity inside a formula.
@@ -876,6 +893,29 @@ fn workloads() -> Vec<Workload> {
         add(
             "security",
             Box::new(move || evaluate(SECURITY, &data, true)),
+        );
+    }
+    {
+        let data = minute.clone();
+        add(
+            "security_read_ahead",
+            Box::new(move || evaluate(SECURITY_READ_AHEAD, &data, true)),
+        );
+    }
+    // Four times the bars of `security_read_ahead`: a run that is linear in the chart takes four
+    // times as long, one that copies its history on every bucket sixteen.
+    {
+        let data = long.clone();
+        add(
+            "security_read_ahead_long",
+            Box::new(move || evaluate(SECURITY_READ_AHEAD, &data, true)),
+        );
+    }
+    {
+        let data = long.clone();
+        add(
+            "security_read_ahead_arrays",
+            Box::new(move || evaluate(SECURITY_READ_AHEAD_ARRAYS, &data, true)),
         );
     }
     {

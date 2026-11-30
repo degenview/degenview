@@ -30,6 +30,7 @@ use drawing::tools::DrawingTools;
 use eframe::egui;
 use empty_page::EmptyPageCache;
 use layout::session::LayoutSession;
+pub use pine::setup::AddOutcome;
 use replay::ReplayState;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -173,6 +174,12 @@ pub struct ChartWorkspace {
     settings_chart: Option<u64>,
     /// The Inputs and Style popover of an applied script, up beside its chip or settings row.
     script_popover: Option<PineSettingsPopover>,
+    /// Scripts being set up by clicking their chart.
+    script_setups: pine::setup::ScriptSetups,
+    /// The indicator selected from its chip, and its chart.
+    selected_indicator: Option<(u64, crate::ui::chart::indicator_strip::Kind)>,
+    /// What lay over the charts when the last frame ended: what the user saw as they pressed.
+    over_charts: grid::OverCharts,
     /// The settings of a compared market, up beside its row on the chart's overlay card.
     overlay_popover: Option<OverlaySettingsPopover>,
     /// The armed tool, the strip's options, the selection and the dialogs about drawings.
@@ -312,6 +319,9 @@ impl ChartWorkspace {
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
             script_popover: None,
+            script_setups: Default::default(),
+            selected_indicator: None,
+            over_charts: Default::default(),
             overlay_popover: None,
             tools: DrawingTools::default(),
             removing_chart: None,
@@ -572,6 +582,7 @@ impl ChartWorkspace {
         let ctx = ui.ctx().clone();
         // Everything below the tab strip: the favorites bar may be moved over all of it.
         let window = ui.max_rect();
+        self.note_press(&ctx);
         self.update_market_data(&ctx);
         {
             let mut host = lock(paper);
@@ -711,12 +722,15 @@ impl ChartWorkspace {
         if let Some(chart_id) = self.removing_chart {
             self.confirm_chart_removal(&ctx, chart_id);
         }
+        self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
         self.show_replay_date_sheet(&ctx);
+        ui::kit::focus::note_typing(&ctx, self.typing_id());
+        self.note_over_charts(&ctx);
         actions
     }
 }

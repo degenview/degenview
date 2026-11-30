@@ -1,9 +1,13 @@
 //! Everything a script run accumulates, plus the alert event and `request.security` site the
 //! state holds. Ported from `PineRuntimeState.swift`, `PineAlertEvent.swift`, `PineSecuritySite.swift`.
 
+use std::sync::Arc;
+
 use super::fast_hash::FastMap;
+use super::rewind::{Log, SiteMark, StateMark, Table};
 
 use super::containers::{Map, Matrix, Object};
+use super::site_value::SiteValue;
 use super::value::RuntimeValue;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::builtins::ta;
@@ -41,7 +45,8 @@ pub struct LoggedBar {
 /// What one `request.security` call site remembers between chart bars.
 #[derive(Clone, Debug)]
 pub struct SecuritySite {
-    /// Open of the higher-timeframe bucket the chart bars are currently in.
+    /// Open of the higher-timeframe bucket the chart bars are currently in; for another symbol's
+    /// series read with `lookahead_on`, of the candle the last historical bar was in.
     pub bucket: Option<i64>,
     /// The confirmed chart bars of that bucket so far, folded into one candle.
     pub accumulated: Option<Kline>,
@@ -51,16 +56,32 @@ pub struct SecuritySite {
     pub is_warmed_up: bool,
     /// Another symbol's series: how many of its candles have been completed and evaluated.
     pub completed_candles: usize,
+    /// Where the newest `calc_bars_count` buckets of the requested timeframe begin, for a request
+    /// that limits them: earlier chart bars read `na`. Found on the first call, counting the live
+    /// bar that follows the history among the chart's bars.
+    pub window_start: Option<i64>,
+    /// The data source's whole candle of the bucket the chart's first bar opens inside, when the
+    /// source has it: the chart's bars hold only the rest of it.
+    pub first_candle: Option<Kline>,
+    /// What `lookahead_on` returned on historical bars of the bucket opening at `.0`: the
+    /// expression on that bucket as it ended, evaluated on the bucket's first call and reused.
+    pub ahead: Option<(i64, SiteValue)>,
+    /// Every candle of the series this site evaluates the expression on, known before the run
+    /// reached them: what a request nested in the expression reads ahead in. Kept only for a script
+    /// that looks ahead.
+    pub known: Option<Arc<Vec<Kline>>>,
     /// The expression's own state, not shared with the chart script.
     pub state: Box<RuntimeState>,
     /// The higher-timeframe candles this site has completed, which a request inside its expression
     /// replays when that inner call skipped some of them. Kept only for scripts that request.
-    pub bars: Vec<LoggedBar>,
+    pub bars: Log<LoggedBar>,
     /// The expression's value on the last completed higher-timeframe bar.
-    pub last_result: RuntimeValue,
+    pub last_result: SiteValue,
     /// The chart bar this site last answered, and what it answered, for a second call.
     pub processed_bar: Option<i64>,
-    pub bar_result: RuntimeValue,
+    pub bar_result: SiteValue,
+    /// Checkpoints not yet rewound (`rewind`).
+    pub(super) marks: Vec<SiteMark>,
 }
 
 impl Default for SecuritySite {
@@ -71,21 +92,27 @@ impl Default for SecuritySite {
             has_pending_bars: false,
             is_warmed_up: false,
             completed_candles: 0,
+            window_start: None,
+            first_candle: None,
+            ahead: None,
+            known: None,
             state: Box::new(RuntimeState::before_first_bar()),
-            bars: Vec::new(),
-            last_result: RuntimeValue::Na,
+            bars: Log::default(),
+            last_result: SiteValue::na(),
             processed_bar: None,
-            bar_result: RuntimeValue::Na,
+            bar_result: SiteValue::na(),
+            marks: Vec::new(),
         }
     }
 }
 
 /// Everything a script run accumulates. The session keeps a `committed` and a `working` copy:
-/// a realtime tick runs on `working` and is thrown away unless the bar confirms.
+/// a realtime tick runs on `working` and is thrown away unless the bar confirms. A request throws
+/// its own site's evaluations away with `checkpoint` and `rewind` instead of a copy.
 #[derive(Clone, Debug, Default)]
 pub struct RuntimeState {
     pub variables: FastMap<String, RuntimeValue>,
-    pub histories: FastMap<String, Vec<RuntimeValue>>,
+    pub histories: FastMap<String, Log<RuntimeValue>>,
     /// The bar a function-local series (`fn:<site>:<name>` in `histories`) was last written on, so
     /// several calls in one bar leave one value.
     pub local_history_bar: FastMap<String, i64>,
@@ -107,11 +134,11 @@ pub struct RuntimeState {
     pub fills: FastMap<usize, FillOutput>,
     // Reference-typed objects live in the state so realtime rollback restores them
     // together with the variables that point at them.
-    pub arrays: FastMap<usize, Vec<RuntimeValue>>,
-    pub maps: FastMap<usize, Map>,
-    pub matrices: FastMap<usize, Matrix>,
+    pub arrays: Table<Vec<RuntimeValue>>,
+    pub maps: Table<Map>,
+    pub matrices: Table<Matrix>,
     /// Instances of script-defined types, by handle.
-    pub instances: FastMap<usize, Object>,
+    pub instances: Table<Object>,
     /// `request.security` call sites, by call-site key. Each holds a state of its own.
     pub securities: FastMap<usize, SecuritySite>,
     pub lines: FastMap<usize, LineOutput>,
@@ -126,6 +153,8 @@ pub struct RuntimeState {
     pub next_reference: usize,
     pub bar_index: i64,
     pub instructions: usize,
+    /// Checkpoints not yet rewound (`rewind`).
+    pub(in crate::pine) marks: Vec<StateMark>,
 }
 
 impl RuntimeState {

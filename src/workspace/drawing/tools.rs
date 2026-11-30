@@ -148,6 +148,11 @@ impl DrawingTools {
         }
     }
 
+    /// Whether the drawing properties window is up.
+    pub(in crate::workspace) fn properties_open(&self) -> bool {
+        self.properties.is_some()
+    }
+
     /// How drawings snap to the bars' prices.
     pub(in crate::workspace) fn magnet(&self) -> MagnetMode {
         self.prefs.magnet

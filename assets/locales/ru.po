@@ -5762,10 +5762,6 @@ msgstr "Редактировать тему"
 msgid "Edit {name} settings"
 msgstr "Изменить настройки {name}"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Edit {title}"
-msgstr "Изменить {title}"
-
 #: src/pine_studio/ai/tools.rs
 msgid "Edited line {line} · {summary}"
 msgstr "Изменена строка {line} · {summary}"
@@ -21503,10 +21499,6 @@ msgstr[0] "Раздел {title}, {count} символ"
 msgstr[1] "Раздел {title}, {count} символа"
 msgstr[2] "Раздел {title}, {count} символов"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{title} settings"
-msgstr "Настройки {title}"
-
 #: src/ui/chart/card/body.rs
 msgid "{title} {source} chart"
 msgstr "{title}, график {source}"
@@ -22717,6 +22709,31 @@ msgstr "Будет сохранён как «{name}»."
 
 msgid "The script’s file would land outside the library."
 msgstr "Файл скрипта оказался бы вне библиотеки."
+
+#: src/ui/pine/setup/dialog.rs
+msgid "Confirm Inputs"
+msgstr "Подтверждение входных параметров"
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/indicator_strip.rs
+msgid "Reset points…"
+msgstr "Задать точки заново…"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” time for “{script}”"
+msgstr "Укажите время «{name}» для «{script}»"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” price for “{script}”"
+msgstr "Укажите цену «{name}» для «{script}»"
+
+#: src/workspace/pine/setup/mod.rs
+msgid "Set the “{name}” time and price for “{script}”"
+msgstr "Укажите время и цену «{name}» для «{script}»"
+
+#: src/ui/chart/card/points/pick.rs
+msgid "Click the price chart above"
+msgstr "Щёлкните по графику цены выше"
 
 msgid "Incomplete"
 msgstr "Неполные данные"

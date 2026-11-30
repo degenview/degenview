@@ -13,9 +13,10 @@
 //!
 //! **What the bars can and cannot say.**
 //! - A "day" is a trading session. A US stock's session is the regular hours in New York, a bar
-//!   belonging to it when it overlaps 09:30–16:00 on a weekday; every other market is taken to
-//!   trade round the clock and a day is the UTC date (the same two kinds of symbol the Pine
-//!   `session.*` variables know). Daily bars are one day each, by their UTC date.
+//!   belonging to it when it overlaps 09:30–16:00 (13:00 on a half day) on a weekday; every
+//!   other market is taken to trade round the clock and a day is the UTC date (the same two kinds
+//!   of symbol the Pine `session.*` variables know). Daily bars are one day each, by their UTC
+//!   date.
 //! - This build has no bars under an hour. On hourly bars the day opens with the first bar's open.
 //!   A US stock's hourly bars are cut on its session (09:30, `bucket::Grid::UsEquities`), so that
 //!   is the session's open; bars that begin before 09:30 would make it an extended-hours price,

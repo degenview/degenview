@@ -60,6 +60,19 @@ pub fn show(
     )
 }
 
+fn shown_key(ctx: &Context) -> Id {
+    Id::new(("popover-shown", ctx.viewport_id()))
+}
+
+/// Whether a popover of this window was up on this frame or the previous one, so an Esc is its own.
+pub fn is_open(ctx: &Context) -> bool {
+    // The key first: made inside `data` it would lock the context a second time, which hangs for
+    // good when another thread (a worker asking for a repaint) wants the lock in between.
+    let key = shown_key(ctx);
+    let shown: Option<u64> = ctx.data(|data| data.get_temp(key));
+    shown.is_some_and(|frame| ctx.cumulative_frame_nr() <= frame + 1)
+}
+
 /// [`show`], with the panel placed along its anchor as `placement` says.
 #[allow(clippy::too_many_arguments)]
 pub fn show_placed(
@@ -72,6 +85,9 @@ pub fn show_placed(
     consume_escape: bool,
     body: impl FnOnce(&mut Ui),
 ) -> bool {
+    let frame = ctx.cumulative_frame_nr();
+    let key = shown_key(ctx);
+    ctx.data_mut(|data| data.insert_temp(key, frame));
     let window = ctx.content_rect();
     let last_height = ctx
         .data(|data| data.get_temp::<f32>(id.with("height")))
@@ -197,6 +213,27 @@ fn paint_arrow(ui: &Ui, panel: Rect, side: Side, x: f32, fill: Color32, border: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asking_whether_a_popover_is_up_survives_repaint_requests_from_other_threads() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let ctx = Context::default();
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let worker = std::thread::spawn({
+            let (ctx, stop) = (ctx.clone(), stop.clone());
+            move || {
+                while !stop.load(Ordering::Relaxed) {
+                    ctx.request_repaint();
+                }
+            }
+        });
+        // A second lock inside the first stops here: egui's debug build panics after 10 s.
+        for _ in 0..200_000 {
+            assert!(!is_open(&ctx));
+        }
+        stop.store(true, Ordering::Relaxed);
+        worker.join().expect("the worker");
+    }
 
     fn window() -> Rect {
         Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0))
