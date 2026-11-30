@@ -369,8 +369,16 @@ watchlists.
   `Timeframe::shortest_ms` (a month counts as 28 days, so the count is an upper bound), plus one and
   `WARM_UP_CANDLES` (300), and at least `DEFAULT_SERIES_CANDLES` (500). A short answer is the start
   of the market's history or a source's cap; older chart bars then read `na`. Intrabars with
-  `calc_bars_count` are counted the same way, in base candles. The cache key includes the chart's
-  span. Not changed here: Binance's range request still turns the count into a start time.
+  `calc_bars_count` are counted the same way, in base candles. Not changed here: Binance's range
+  request still turns the count into a start time.
+- A series is fetched whole **once**. `host::pine::security_cache::SeriesCache` holds it per series,
+  chart start and chart bar length, and every later ask (the 30 s live refresh, a new chart bar, a
+  rebuilt session) fetches from the newest held candle on and splices that in, so the older candles
+  keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
+  candles of OKX: 25 s), and the script waits for every one of them. The whole series is fetched again
+  only when the newer candles leave a hole, the chart's start moves, or the app restarts; a source's
+  later correction of an older candle is not picked up until then. Candles opening at or after the
+  chart's end are never given, so a bar replay does not read ahead.
 - `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
   open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,
