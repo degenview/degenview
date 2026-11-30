@@ -2419,8 +2419,8 @@ fn a_failed_refresh_keeps_the_last_candles_and_adds_a_warning() {
     assert!(pointer.rect.is_some());
 }
 
-/// Many charts in a row, or a side panel, can leave a card narrower than its own price axis. The
-/// plot is then empty, never inside out: clamping the pointer into an inside-out plot panics.
+/// Many charts in a row, or a side panel, can leave a card narrower than its own price axis. Its
+/// plot rect is then inside out, and nothing may clamp the pointer into it.
 #[test]
 fn a_card_narrower_than_its_price_axis_takes_the_pointer_without_panicking() {
     for width in [1.0, 20.0, 40.0, 60.0, 90.0, 160.0] {
