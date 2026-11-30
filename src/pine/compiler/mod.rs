@@ -133,6 +133,7 @@ fn compile_internal(
         diagnostics.extend(super::check::execution_model::validate(
             &statements,
             &resolutions,
+            &checked.builtin_methods,
         ));
         diagnostics.extend(super::check::name_check::validate(
             &statements,

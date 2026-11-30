@@ -370,12 +370,13 @@
   through operators and method receivers, not into call arguments or `[]`). In a chain only the first
   condition (with the `switch` subject) and an arm's own decide that arm; `else` follows the first. Only `CW10002` ignores what decides: a branch on an
   input, constant or `syminfo` value is silent. What is series is decided in `check/series.rs`.
+  A typed parameter is series, and so is what the function makes of it, even from constant arguments.
   Stateful: `ta.*` except `ta.tr`, `math.sum`, `fixnan`, and every script function or method that
-  calls one or reads the history of its own series. Change a rule only with a TradingView
+  calls one or reads the history of its own series (not of a user type's object). Change a rule only with a TradingView
   measurement. Not copied: a function reading a `var float x = 0.0` global in `if x > 0`, and a
   `for` body whose condition variable turns series further down. Not measured: library functions
-  (not warned). Bundled indicators, demos and the committed corpus scripts compile with zero
-  diagnostics.
+  (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
+  diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
 - Keep execution linear in bars: continue historical bars in working state
   (`Session::working_is_committed`), move `request.security` site state in/out, share function bodies
   with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000 PINE_CORPUS_REPORT=1`.
