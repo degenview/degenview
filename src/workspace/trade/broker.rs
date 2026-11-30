@@ -273,12 +273,12 @@ mod tests {
 
     use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
     use degenview_brokers::{
-        BrokerId, Env, MemorySecretStore, OrderDraft, OrderKind, ProductId, Status, TimeInForce,
+        BrokerId, MemorySecretStore, OrderDraft, OrderKind, ProductId, Status, TimeInForce,
     };
     use eframe::egui;
 
     use super::*;
-    use crate::host::broker::{BrokerHost, store_journal};
+    use crate::host::broker::{BrokerHost, store_journal, test_support};
     use crate::host::paper::PaperHost;
     use crate::host::trading::TradingHub;
     use crate::model::broker::venue::TradingVenue;
@@ -300,17 +300,13 @@ mod tests {
         let pair = HOST.get_or_init(|| {
             let exchange = CoinbaseExchange::start();
             let store = Arc::new(Mutex::new(crate::store::Store::open_in_memory().unwrap()));
-            let env = Env::default()
-                .with_loopback_base_url(exchange.rest.url())
-                .with_loopback_ws_url(exchange.stream.url.clone())
-                .with_stream_timing(degenview_brokers::StreamTiming::fast())
-                .with_request_gap(Duration::from_millis(2));
+            let env = test_support::env(&exchange);
             let host = BrokerHost::new(
                 Arc::new(MemorySecretStore::new()),
                 Arc::new(store_journal(store.clone())),
                 Some(store.clone()),
                 env,
-                |config| config.fast(),
+                test_support::runtime,
             );
             host.adopt(ID, credentials(&generate_key_pem()))
                 .wait()
