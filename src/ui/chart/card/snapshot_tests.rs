@@ -1,7 +1,7 @@
 #![allow(clippy::field_reassign_with_default)]
 //! The snapshot against the live chart: the same frame, minus everything a pointer can reach.
 
-use super::canvas_tests::{HOUR, Harness, SIZE, wait_for_run, with_panes};
+use super::canvas_tests::{HOUR, Harness, SIZE, series, wait_for_run, with_panes};
 use super::*;
 use crate::model::chart::snapshot::{SnapshotDimensions, SnapshotScale};
 use crate::model::{ChartCanvas, Drawing, Tool};
@@ -188,9 +188,22 @@ fn every_chart_type_snapshots_as_it_draws() {
     }
 }
 
+/// Candles that rise and fall far enough for the trend to flip both ways, on a price-based
+/// type's bars too.
+fn swinging(count: usize) -> Vec<Kline> {
+    let mut candles = series(count);
+    for (index, candle) in candles.iter_mut().enumerate() {
+        let close = 200.0 + (index as f64 * 0.03).sin() * 100.0 + (index as f64 * 0.9).sin() * 20.0;
+        let open = close - 1.0;
+        (candle.open, candle.close) = (open, close);
+        (candle.high, candle.low) = (close + 2.0, open - 2.0);
+    }
+    candles
+}
+
 /// A snapshot may be of a chart on a tab that was never shown, or one whose type was changed
-/// while hidden: volume and the last-price tag take the colours of the type the picture draws,
-/// not of whatever a frame on screen last drew.
+/// while hidden: volume, trend flips and the last-price tag take the colours of the type the
+/// picture draws, not of whatever a frame on screen last drew.
 #[test]
 fn a_chart_not_on_screen_snapshots_in_its_types_own_colours() {
     const UP: [u8; 4] = [10, 20, 30, 255];
@@ -198,7 +211,10 @@ fn a_chart_not_on_screen_snapshots_in_its_types_own_colours() {
     for chart_type in [ChartType::Bars, ChartType::Kagi] {
         for last_shown in [None, Some(ChartType::Candles)] {
             let mut harness = Harness::new(ChartCanvas::default());
+            harness.candles = swinging(1200);
+            harness.card.set_visible_candles(500);
             harness.indicators.show_volume = true;
+            harness.indicators.show_trend_flips = true;
             if let Some(before) = last_shown {
                 harness.card.set_chart_type(before);
                 settled(&mut harness);
@@ -208,7 +224,22 @@ fn a_chart_not_on_screen_snapshots_in_its_types_own_colours() {
             (style.bars.up, style.bars.down) = (Some(UP), Some(DOWN));
             (style.kagi.up, style.kagi.down) = (Some(UP), Some(DOWN));
             let rect = Rect::from_min_size(Pos2::ZERO, SIZE);
-            let hidden = dumped(&snapshot_shapes(&harness, rect, false));
+            let picture = snapshot_shapes(&harness, rect, false);
+            let flips: Vec<Color32> = picture
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    Shape::Path(path) if path.closed && path.points.len() == 3 => Some(path.fill),
+                    _ => None,
+                })
+                .collect();
+            let [up, down] = [UP, DOWN].map(|[r, g, b, _]| Color32::from_rgb(r, g, b));
+            assert!(
+                flips.contains(&up)
+                    && flips.contains(&down)
+                    && flips.iter().all(|fill| *fill == up || *fill == down),
+                "{chart_type:?}: flips of both ways in the type's colours, not {flips:?}"
+            );
+            let hidden = dumped(&picture);
             settled(&mut harness);
             let shown = dumped(&snapshot_shapes(&harness, rect, false));
             let differing: Vec<String> = hidden
