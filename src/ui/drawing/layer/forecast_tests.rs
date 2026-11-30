@@ -48,6 +48,44 @@ fn long() -> [Anchor; 3] {
 // MARK: Positions
 
 #[test]
+fn position_progress_waits_for_entry_before_reading_hits() {
+    for (tool, direction) in [(Tool::LongPosition, 1.0), (Tool::ShortPosition, -1.0)] {
+        let mirror = |price: f64| 100.0 + direction * (price - 100.0);
+        let data = bars(&[115.0, 115.0, 115.0, 112.0, 100.0, 104.0, 111.0].map(mirror));
+        let anchors = [at(2, 100.0), at(8, mirror(110.0)), at(8, mirror(95.0))];
+        for logarithmic in [false, true] {
+            let pending = built_on(
+                tool,
+                &anchors,
+                tool.default_style(),
+                &data[..4],
+                logarithmic,
+            );
+            assert_eq!(pending.boxes.len(), 2);
+            assert!(pending.styled.is_empty());
+            assert!(pending.labels[2].text.contains("P&L: —"));
+            let open = built_on(
+                tool,
+                &anchors,
+                tool.default_style(),
+                &data[..6],
+                logarithmic,
+            );
+            let closed = built_on(tool, &anchors, tool.default_style(), &data, logarithmic);
+            let scale = scale(logarithmic);
+            assert!(near(
+                open.styled[0].path[1],
+                pos2(550.0, scale.y(mirror(104.0)))
+            ));
+            assert!(near(
+                closed.styled[0].path[1],
+                pos2(650.0, scale.y(mirror(110.0)))
+            ));
+        }
+    }
+}
+
+#[test]
 fn position_progress_ends_at_the_first_hit_for_both_sides() {
     for (tool, target, stop, hit, price) in [
         (Tool::LongPosition, 110.0, 95.0, 111.0, 110.0),
