@@ -109,6 +109,35 @@ pub mod testing {
         assert!(ctx.memory(|memory| memory.has_focus(edit)), "in the field");
     }
 
+    /// Tabs to the one field `draw` draws, types in it and presses Esc. Says whether the press was
+    /// still there for what lies around the field.
+    pub fn tab_then_escape(mut draw: impl FnMut(&mut Ui)) -> bool {
+        let ctx = egui::Context::default();
+        let mut left_over = false;
+        let mut frame = |events: Vec<Event>| {
+            let raw = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                draw(ui);
+                left_over |= ui.input(|input| input.key_pressed(Key::Escape));
+            });
+            output.textures_delta.clear();
+        };
+        frame(Vec::new());
+        frame(vec![key(Key::Tab, Modifiers::NONE)]);
+        frame(Vec::new());
+        frame(vec![Event::Text("1".into())]);
+        assert!(
+            ctx.memory(|memory| memory.focused()).is_some(),
+            "in a field"
+        );
+        frame(vec![key(Key::Escape, Modifiers::NONE)]);
+        frame(Vec::new());
+        left_over
+    }
+
     /// Types into the field `edit` that `draw` draws, then presses `pressed`. Returns what `draw`
     /// handed back on the way, and whether Esc was still there for what lies around the field.
     pub fn type_then_press<T>(

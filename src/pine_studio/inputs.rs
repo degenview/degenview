@@ -357,6 +357,8 @@ fn control(
                     .desired_width(220.0)
                     .margin(Margin::symmetric(6, 4)),
             );
+            // What is typed here is taken as typed: Esc only leaves the field, and is spent.
+            crate::ui::kit::focus::left_by_escape(&response);
             response.changed().then_some(InputValue::String(text))
         }
         (_, InputValue::String(value)) => {
@@ -376,6 +378,7 @@ fn control(
                 edit = edit.text_color(theme::LOSS);
             }
             let response = ui.add(edit);
+            crate::ui::kit::focus::left_by_escape(&response);
             if invalid {
                 response.clone().on_hover_text(
                     tr!("Not a session. Write it as 0930-1600, with days after a colon (0930-1600:23456) or 24x7."),
@@ -913,6 +916,7 @@ fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValu
             .hint_text("YYYY-MM-DD HH:MM")
             .margin(Margin::symmetric(6, 4)),
     );
+    crate::ui::kit::focus::left_by_escape(&response);
     let mut result = None;
     if response.changed()
         && let Some(parsed) = parse_time(&text)
@@ -1373,6 +1377,39 @@ mod tests {
             Vec::<InputEdit>::new(),
             "the same click on a greyed-out input changes nothing"
         );
+    }
+
+    /// A field that takes what is typed as it is typed still keeps Esc from the popover around
+    /// it, which would otherwise close and drop every edit in it.
+    #[test]
+    fn escape_out_of_a_text_or_time_field_goes_no_further() {
+        for (kind, control, value) in [
+            (
+                ValueType::String,
+                InputControl::Standard,
+                InputValue::String("a".into()),
+            ),
+            (
+                ValueType::String,
+                InputControl::Symbol,
+                InputValue::String("A:B".into()),
+            ),
+            (
+                ValueType::String,
+                InputControl::TextArea,
+                InputValue::String("a".into()),
+            ),
+            (ValueType::Time, InputControl::Standard, InputValue::Int(0)),
+        ] {
+            let input = InputDefinition {
+                control,
+                ..def("field", kind, value.clone(), None)
+            };
+            let left_over = crate::ui::kit::focus::testing::tab_then_escape(|ui| {
+                super::control(ui, &input, "Field", &value);
+            });
+            assert!(!left_over, "{control:?} {kind:?}");
+        }
     }
 
     fn type_then_press(typed: &str, key: egui::Key) -> (Vec<InputValue>, bool) {

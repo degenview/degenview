@@ -250,6 +250,18 @@ fn calendar_grid(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64, h
         });
 }
 
+/// The hour or the minute. Esc out of one being typed leaves the number, not the sheet. Returns
+/// whether it changed.
+fn clock_number(ui: &mut egui::Ui, value: &mut i64, last: i64) -> bool {
+    let response = ui.add(
+        egui::DragValue::new(value)
+            .range(0..=last)
+            .custom_formatter(|v, _| format!("{:02}", v as i64)),
+    );
+    crate::ui::kit::focus::left_by_escape(&response);
+    response.changed()
+}
+
 fn time_picker(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64, hi: i64) {
     let (year, month, day, mut hour, mut minute, _) = local_fields(state.draft_ms);
     ui.horizontal(|ui| {
@@ -259,21 +271,9 @@ fn time_picker(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64, hi:
                 .color(theme::text_secondary()),
         );
         ui.add_space(8.0);
-        let changed_hour = ui
-            .add(
-                egui::DragValue::new(&mut hour)
-                    .range(0..=23)
-                    .custom_formatter(|v, _| format!("{:02}", v as i64)),
-            )
-            .changed();
+        let changed_hour = clock_number(ui, &mut hour, 23);
         ui.label(RichText::new(":").strong());
-        let changed_minute = ui
-            .add(
-                egui::DragValue::new(&mut minute)
-                    .range(0..=59)
-                    .custom_formatter(|v, _| format!("{:02}", v as i64)),
-            )
-            .changed();
+        let changed_minute = clock_number(ui, &mut minute, 59);
         if changed_hour || changed_minute {
             state.draft_ms = from_local(year, month, day, hour, minute).clamp(lo, hi);
         }
@@ -415,6 +415,14 @@ fn random_unit() -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escape_out_of_a_number_is_not_the_sheets_too() {
+        let mut value = 12;
+        assert!(!crate::ui::kit::focus::testing::tab_then_escape(|ui| {
+            clock_number(ui, &mut value, 23);
+        }));
+    }
 
     #[test]
     fn utc_fields_round_trip() {
