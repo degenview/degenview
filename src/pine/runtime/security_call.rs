@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::fast_hash::FastMap;
+use super::rewind::Log;
 use super::security_slice;
 use super::session::{SeriesAnswer, Session};
 use super::site_value::SiteValue;
@@ -227,7 +228,7 @@ struct SeriesFrame {
     /// The bar-by-bar state: the chart's, or the call site's own.
     working: RuntimeState,
     /// The confirmed bars of the series (`Session::series_bars`).
-    bars: Vec<LoggedBar>,
+    bars: Log<LoggedBar>,
     /// The chart variables the running expression reads (`Session::security_globals`); none on the
     /// chart itself.
     globals: Option<FastMap<String, RuntimeValue>>,
@@ -927,14 +928,42 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
+        self.through_site(site, context, |session, state, context| {
+            session.evaluate_security(request, state, context)
+        })
+    }
+
+    /// Runs `evaluate` on what the call site `site` remembers, taken out of the chart's state
+    /// meanwhile and put back however it ends: a rewind keeps only the sites it finds. A second
+    /// call on one chart bar gets the first one's answer.
+    fn through_site(
+        &mut self,
+        site: usize,
+        context: &mut RuntimeContext,
+        evaluate: impl FnOnce(
+            &mut Self,
+            &mut SecuritySite,
+            &mut RuntimeContext,
+        ) -> Result<RuntimeValue, Diagnostic>,
+    ) -> Result<RuntimeValue, Diagnostic> {
         let key = self.site_key(site, context);
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
+        let value = if state.processed_bar == Some(context.bar.open_time) {
+            Ok(state.bar_result.hand_out(&mut self.working))
+        } else {
+            evaluate(self, &mut state, context)
+        };
+        self.working.securities.insert(key, state);
+        value
+    }
+
+    fn evaluate_security(
+        &mut self,
+        request: &SecurityRequest,
+        state: &mut SecuritySite,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
         let bar = context.bar.clone();
-        if state.processed_bar == Some(bar.open_time) {
-            let result = state.bar_result.hand_out(&mut self.working);
-            self.working.securities.insert(key, state);
-            return Ok(result);
-        }
         if request.recent_bars > 0 && state.window_start.is_none() {
             state.window_start =
                 Some(self.window_start(request.grid, request.interval, request.recent_bars));
@@ -946,11 +975,11 @@ impl Session {
                 .series_bars
                 .first()
                 .map_or(bar.open_time, |first| first.bar.open_time);
-            self.warm_up(&mut state, request, before)?;
+            self.warm_up(state, request, before)?;
         }
-        self.replay_skipped_bars(&mut state, request, bar.open_time)?;
+        self.replay_skipped_bars(state, request, bar.open_time)?;
         let (result, owns_value) = self.advance_site(
-            &mut state,
+            state,
             request,
             &Step {
                 bar: &bar,
@@ -967,7 +996,6 @@ impl Session {
         let handed = result.hand_out(&mut self.working);
         state.processed_bar = Some(bar.open_time);
         state.bar_result = result;
-        self.working.securities.insert(key, state);
         Ok(handed)
     }
 
@@ -1154,14 +1182,19 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let key = self.site_key(site, context);
-        let mut state = self.working.securities.remove(&key).unwrap_or_default();
+        self.through_site(site, context, |session, state, context| {
+            session.evaluate_foreign(request, candles, state, context)
+        })
+    }
+
+    fn evaluate_foreign(
+        &mut self,
+        request: &SecurityRequest,
+        candles: &[Kline],
+        state: &mut SecuritySite,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
         let bar = context.bar.clone();
-        if state.processed_bar == Some(bar.open_time) {
-            let result = state.bar_result.hand_out(&mut self.working);
-            self.working.securities.insert(key, state);
-            return Ok(result);
-        }
         let chart =
             self.chart_bar(&bar, &context.flags)
                 .reading(candles, request.interval, request.grid);
@@ -1191,7 +1224,7 @@ impl Session {
                     break;
                 }
                 state.last_result =
-                    self.evaluate_higher_timeframe(&mut state, candle, request, chart, true)?;
+                    self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
                 state.completed_candles += 1;
                 fresh = true;
             }
@@ -1202,7 +1235,7 @@ impl Session {
             && index >= state.completed_candles
         {
             result =
-                self.evaluate_higher_timeframe(&mut state, &candles[index], request, chart, false)?;
+                self.evaluate_higher_timeframe(state, &candles[index], request, chart, false)?;
         }
         let opens = held.is_some_and(|index| state.bucket != Some(candles[index].open_time));
         let closes = held.is_some_and(|index| {
@@ -1219,7 +1252,6 @@ impl Session {
         let handed = result.hand_out(&mut self.working);
         state.processed_bar = Some(bar.open_time);
         state.bar_result = result;
-        self.working.securities.insert(key, state);
         Ok(handed)
     }
 
@@ -1257,14 +1289,19 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let key = self.site_key(site, context);
-        let mut state = self.working.securities.remove(&key).unwrap_or_default();
+        self.through_site(site, context, |session, state, context| {
+            session.evaluate_intrabars(candles, request, state, context)
+        })
+    }
+
+    fn evaluate_intrabars(
+        &mut self,
+        candles: &[Kline],
+        request: &SecurityRequest,
+        state: &mut SecuritySite,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
         let bar = context.bar.clone();
-        if state.processed_bar == Some(bar.open_time) {
-            let result = state.bar_result.hand_out(&mut self.working);
-            self.working.securities.insert(key, state);
-            return Ok(result);
-        }
         // A candle belongs to the chart bar its last instant falls in, the bar running from where it
         // opens to where it closes (`bar_end`): a stock's daily bar opens with its session, inside
         // the UTC day its 4h candles are cut on, so the candles that merely open inside it are not
@@ -1296,7 +1333,7 @@ impl Session {
             // move the site's state on and it is not confirmed (TradingView probe S4: `9`, not `43`).
             let closed = chart.has_closed(&candles[index], interval);
             let result =
-                self.evaluate_higher_timeframe(&mut state, &candles[index], &each, chart, closed)?;
+                self.evaluate_higher_timeframe(state, &candles[index], &each, chart, closed)?;
             results.push(result.hand_out(&mut self.working));
             index += 1;
         }
@@ -1331,7 +1368,6 @@ impl Session {
         };
         state.processed_bar = Some(bar.open_time);
         state.bar_result = SiteValue::capture(value.clone(), &self.working);
-        self.working.securities.insert(key, state);
         Ok(value)
     }
 
@@ -1406,8 +1442,8 @@ impl Session {
     }
 
     /// Runs the expression on `candle` in the site's own state, for `chart_bar`. A commit keeps
-    /// that state and appends the candle to its histories; otherwise the state is thrown away, like
-    /// a realtime tick.
+    /// what it did and appends the candle to its histories; otherwise the state is rewound, so the
+    /// evaluation is thrown away like a realtime tick.
     fn evaluate_higher_timeframe(
         &mut self,
         site: &mut SecuritySite,
@@ -1422,13 +1458,12 @@ impl Session {
         }
         let known = site.known.clone();
         self.security_depth += 1;
-        // The chart's state steps aside and the site's takes its place. A commit moves the site's
-        // state in and back out; copying it for every call would make a run quadratic in its length.
-        let site_state = if commit {
-            std::mem::take(&mut *site.state)
-        } else {
-            (*site.state).clone()
-        };
+        // The chart's state steps aside and the site's takes its place: moved in and back out, as
+        // copying it for every call would make a run quadratic in its length.
+        let mut site_state = std::mem::take(&mut *site.state);
+        if !commit {
+            site_state.checkpoint();
+        }
         // The chart's variables stay readable from the expression, without a copy of the table. A
         // replayed candle reads their values as of its bar instead, which are a copy.
         let replayed = self.replay_globals.is_some();
@@ -1496,10 +1531,11 @@ impl Session {
             let builtins = self.read_history_builtins(&mut security_context);
             self.commit_histories(candle.clone(), false, builtins);
         }
-        let request_frame = self.leave_series(chart);
-        if commit {
-            *site.state = request_frame.working;
+        let mut request_frame = self.leave_series(chart);
+        if !commit {
+            request_frame.working.rewind();
         }
+        *site.state = request_frame.working;
         site.bars = request_frame.bars;
         if commit && value.is_ok() {
             site.bars.push(LoggedBar {

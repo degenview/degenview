@@ -381,6 +381,14 @@
 - Keep execution linear in bars: continue historical bars in working state
   (`Session::working_is_committed`), move `request.security` site state in/out, share function bodies
   with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000 PINE_CORPUS_REPORT=1`.
+- **Never copy a request site's state.** A throw-away evaluation (developing candle, `lookahead_on`
+  read-ahead) marks it and rewinds (`runtime::rewind`: `checkpoint`, `rewind`). A value per bar goes
+  in a `Log` and objects by handle in a `Table`, which copy only what changes; anything else is
+  bounded by the script and copied by `checkpoint`. A new `RuntimeState`, `SecuritySite` or
+  `ta::State` field is placed there (they are destructured, so it does not compile until it is).
+  Take a site out of `securities` only through `Session::through_site`: a rewind keeps only the
+  entries it finds. The chart's own realtime tick still starts from `committed.clone()`, whose cost
+  grows with the history (once per tick, not once per bar).
 
 ### request.security slices
 

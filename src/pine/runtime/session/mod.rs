@@ -150,7 +150,7 @@ pub struct Session {
     /// (`replay_skipped_bars`). The chart's own bars, or, while a request's expression runs, the
     /// candles that request has completed. Not part of the rolled-back state, as only confirmed
     /// bars are in it.
-    pub(crate) series_bars: Vec<super::state::LoggedBar>,
+    pub(crate) series_bars: super::rewind::Log<super::state::LoggedBar>,
     /// The chart variables as of a skipped bar, for the one replayed evaluation that reads them
     /// instead of the current bar's.
     pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,

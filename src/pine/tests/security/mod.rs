@@ -4,4 +4,5 @@
 pub(in crate::pine) mod conditional;
 pub(in crate::pine) mod handout;
 pub(in crate::pine) mod lookahead;
+pub(in crate::pine) mod rollback;
 pub(in crate::pine) mod span;
