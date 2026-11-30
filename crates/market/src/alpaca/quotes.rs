@@ -8,8 +8,10 @@ use crate::ports::http::{Request, Retry};
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
+use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
+use degenview_market_core::market::session;
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -38,7 +40,7 @@ impl QuoteSource for Alpaca {
     }
 }
 
-/// `/v2/stocks/snapshots`: the latest trade, and the previous session's close as the
+/// `/v2/stocks/snapshots`: the latest trade, and the close of the session before its day as the
 /// day-change reference. The daily bar stands in while a symbol has no trade yet.
 fn parse(
     body: &str,
@@ -53,9 +55,14 @@ fn parse(
         let Some(snapshot) = snapshots.get(request.symbol.as_str()) else {
             continue;
         };
-        let Some(price) = number(snapshot.pointer("/latestTrade/p"))
-            .or_else(|| number(snapshot.pointer("/dailyBar/c")))
-            .filter(|price| *price > 0.0)
+        let trade_ms = time(snapshot.pointer("/latestTrade"));
+        let Some((price, priced_ms)) = number(snapshot.pointer("/latestTrade/p"))
+            .map(|price| (price, trade_ms))
+            .or_else(|| {
+                let bar = snapshot.pointer("/dailyBar");
+                number(snapshot.pointer("/dailyBar/c")).map(|price| (price, time(bar)))
+            })
+            .filter(|(price, _)| *price > 0.0)
         else {
             continue;
         };
@@ -64,17 +71,31 @@ fn parse(
             request.symbol.as_str().to_owned(),
             SourceQuote {
                 price,
-                previous_day_price: number(snapshot.pointer("/prevDailyBar/c")),
+                previous_day_price: priced_ms.and_then(|ms| close_before(snapshot, ms)),
                 volume_24h: volume,
                 volume_kind: volume.map(|_| VolumeKind::Shares),
-                timestamp_ms: snapshot
-                    .pointer("/latestTrade/t")
-                    .and_then(Value::as_str)
-                    .and_then(degenview_market_core::calendar::parse_iso8601),
+                timestamp_ms: trade_ms,
             },
         );
     }
     Ok(quotes)
+}
+
+/// The `t` of a snapshot's trade or bar.
+fn time(entry: Option<&Value>) -> Option<i64> {
+    entry?.get("t")?.as_str().and_then(parse_iso8601)
+}
+
+/// The close of the newest session before the New York day of `price_ms`. A snapshot's
+/// `dailyBar` is the newest session that has one, which is not today's before the open: which of
+/// the two bars precedes the price is told by their days, not by their names.
+fn close_before(snapshot: &Value, price_ms: i64) -> Option<f64> {
+    let day = session::local_day(price_ms);
+    let bar = ["/dailyBar", "/prevDailyBar"]
+        .into_iter()
+        .filter_map(|name| snapshot.pointer(name))
+        .find(|bar| time(Some(bar)).is_some_and(|ms| session::local_day(ms) < day))?;
+    number(bar.get("c"))
 }
 
 #[cfg(test)]
@@ -88,7 +109,7 @@ mod tests {
     #[test]
     fn prefers_the_latest_trade_and_falls_back_to_the_daily_bar() {
         let body = r#"{
-            "AAPL":{"latestTrade":{"p":190.5,"t":"2024-01-15T15:00:00Z"},"dailyBar":{"c":190,"v":1000},"prevDailyBar":{"c":188}},
+            "AAPL":{"latestTrade":{"p":190.5,"t":"2024-01-16T15:00:00Z"},"dailyBar":{"c":190,"v":1000,"t":"2024-01-16T05:00:00Z"},"prevDailyBar":{"c":188,"t":"2024-01-12T05:00:00Z"}},
             "TSLA":{"dailyBar":{"c":200,"v":5}},
             "ZERO":{"latestTrade":{"p":0}}
         }"#;
@@ -106,9 +127,45 @@ mod tests {
         let aapl = &quotes["AAPL"];
         assert_eq!((aapl.price, aapl.previous_day_price), (190.5, Some(188.0)));
         assert_eq!(aapl.volume_kind, Some(VolumeKind::Shares));
-        assert_eq!(aapl.timestamp_ms, Some(1_705_330_800_000));
+        assert_eq!(aapl.timestamp_ms, Some(1_705_417_200_000));
         assert_eq!(quotes["TSLA"].price, 200.0);
         assert_eq!(quotes["TSLA"].previous_day_price, None);
+    }
+
+    /// The day-change reference of one symbol, with the daily bars of Wednesday 25 and Friday
+    /// 27 November 2026 (Thursday is a holiday) and a trade at `at`.
+    fn reference_at(at: &str) -> Option<f64> {
+        let body = format!(
+            r#"{{"AAPL":{{"latestTrade":{{"p":358,"t":"{at}"}},
+                "dailyBar":{{"c":358.68,"t":"2026-11-27T05:00:00Z"}},
+                "prevDailyBar":{{"c":355.58,"t":"2026-11-25T05:00:00Z"}}}}}}"#
+        );
+        let request = QuoteRequest::plain(degenview_market_core::DataSource::Alpaca, "AAPL");
+        parse(&body, &[request]).unwrap()["AAPL"].previous_day_price
+    }
+
+    #[test]
+    fn before_the_open_the_change_is_from_the_daily_bar() {
+        // Monday 08:09 New York: the daily bar is still Friday's.
+        assert_eq!(reference_at("2026-11-30T13:09:44.123456789Z"), Some(358.68));
+    }
+
+    #[test]
+    fn in_and_after_the_daily_bars_session_the_change_is_from_the_one_before() {
+        // Friday in the session, and Friday 19:59 New York, which is Saturday in UTC.
+        assert_eq!(reference_at("2026-11-27T17:00:00Z"), Some(355.58));
+        assert_eq!(reference_at("2026-11-28T00:59:00Z"), Some(355.58));
+    }
+
+    #[test]
+    fn a_symbol_with_no_trade_is_priced_and_compared_by_its_daily_bars() {
+        let body = r#"{"AAPL":{"dailyBar":{"c":358.68,"t":"2026-11-27T05:00:00Z"},
+            "prevDailyBar":{"c":355.58,"t":"2026-11-25T05:00:00Z"}}}"#;
+        let request = QuoteRequest::plain(degenview_market_core::DataSource::Alpaca, "AAPL");
+        let quotes = parse(body, &[request]).unwrap();
+        assert_eq!(quotes["AAPL"].price, 358.68);
+        assert_eq!(quotes["AAPL"].previous_day_price, Some(355.58));
+        assert_eq!(quotes["AAPL"].timestamp_ms, None);
     }
 
     const SNAPSHOTS: &str = r#"{"AAPL":{"latestTrade":{"p":190.5,"t":"2024-01-15T15:00:00Z"},"dailyBar":{"c":190,"v":1000},"prevDailyBar":{"c":188}}}"#;
