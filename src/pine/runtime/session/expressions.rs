@@ -6,7 +6,7 @@ use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
-use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator};
+use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator, history_bars};
 use crate::pine::syntax::rename;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{builtins::array, builtins::market_values, strategy::builtins};
@@ -448,9 +448,7 @@ impl Session {
         else {
             return Ok(RuntimeValue::Na);
         };
-        // TradingView drops the fraction, toward zero: `close[1.9]` is `close[1]`, `close[-0.5]` is
-        // `close[0]`. The cast saturates, and an offset that far back reaches no bar.
-        let i = n.trunc() as i64;
+        let i = history_bars(n);
         if i < 0 {
             return Err(Diagnostic::error(
                 "PINE4006",

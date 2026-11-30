@@ -5,7 +5,7 @@
 use crate::pine::compiler::program::CompiledProgram;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::session::INTERNAL_PREFIX;
-use crate::pine::syntax::ast::{Expression, Literal, Statement};
+use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::syntax::traversal::{children, expressions, nested_blocks};
 
 /// The depth of a series that can be read any number of bars back.
@@ -85,7 +85,10 @@ impl HistoryReads {
                 range,
             } => {
                 let depth = match offset.as_ref() {
-                    Expression::Literal(Literal::Int(n), _) => usize::try_from(*n).unwrap_or(ALL),
+                    Expression::Literal(value, _) => value
+                        .history_bars()
+                        .and_then(|bars| usize::try_from(bars).ok())
+                        .unwrap_or(ALL),
                     _ => ALL,
                 };
                 match base.as_ref() {

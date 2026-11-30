@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::builtins;
 use super::builtins::alert::frequency::AlertFrequency;
-use super::check::structure_validator;
+use super::check::{identifier_rules, structure_validator};
 use super::inputs::activity;
 use super::inputs::arguments::InputArguments;
 use super::outputs::{LineExtend, LineStyle, MarkerLocation, MarkerShape, Size, TablePosition};
@@ -1049,12 +1049,20 @@ fn scan_imports(source: &str) -> ScanResult {
         if declarations
             .iter()
             .any(|d| d.alias.as_str() == alias.as_str())
-            || RESERVED_WORDS.contains(&alias.as_str())
+            || ALIAS_KEYWORDS.contains(&alias.as_str())
         {
             diagnostics.push(Diagnostic::error(
                 "PINE3045",
                 DiagnosticCategory::Semantic,
                 format!("'{alias}' is already used and cannot be an import alias."),
+                range,
+            ));
+        } else if let Some(violation) = identifier_rules::reserved(&alias) {
+            // An alias is a name the script declares.
+            diagnostics.push(Diagnostic::error(
+                violation.code,
+                DiagnosticCategory::Semantic,
+                violation.message,
                 range,
             ));
         } else {
@@ -1086,7 +1094,8 @@ fn parse_import_line(line: &str) -> Option<(String, Option<String>)> {
 }
 
 const MAXIMUM_DEPTH: usize = 8;
-const RESERVED_WORDS: [&str; 6] = ["import", "export", "method", "type", "enum", "as"];
+/// Keywords an import alias cannot be, besides the words [`identifier_rules::reserved`] refuses.
+const ALIAS_KEYWORDS: [&str; 6] = ["import", "export", "method", "type", "enum", "as"];
 
 fn link_imports(
     declarations: &[ImportDeclaration],

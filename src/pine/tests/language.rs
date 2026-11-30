@@ -1324,6 +1324,93 @@ fn a_reserved_word_cannot_name_a_method_type_enum_field_or_member() {
 }
 
 #[test]
+fn a_reserved_word_inside_a_block_used_as_a_value_is_ce10150() {
+    for body in [
+        "x = if close > open\n    range = high - low\n    range\nelse\n    0.0\nplot(x)",
+        "x = switch\n    close > open =>\n        text = 1.0\n        text\n    => 0.0\nplot(x)",
+        "var x = 0.0\nx := if true\n    range = 1.0\n    range\nplot(x)",
+        "f() =>\n    y = if true\n        struct = 1.0\n        struct\n    y\nplot(f())",
+        "x = if true\n    for range = 0 to 1\n        1\n    1\nplot(x)",
+    ] {
+        assert_eq!(error_messages(body, "CE10150").len(), 1, "{body}");
+    }
+    // A block's own names and the ones around it work as in any other block.
+    let body = "var y = 1\nfor i = 0 to 3\n    x = if i > 2\n        break\n    else\n        z = i + y\n        y := z\n        z\n    y := x\nplot(y)";
+    assert!(
+        diagnostic_codes(body).is_empty(),
+        "{:?}",
+        diagnostic_codes(body)
+    );
+}
+
+#[test]
+fn array_from_cannot_be_given_a_collection() {
+    for body in [
+        "a = array.from(array.from(1))",
+        "a = array.new_float(1, 1.0)\nb = array.from(a)",
+        "b = array.from(map.new<string, int>())",
+        "f(array<float> a) => array.from(a)",
+    ] {
+        assert_eq!(error_messages(body, "CE10123").len(), 1, "{body}");
+    }
+    assert!(error_messages("a = array.from(1.0, close)", "CE10123").is_empty());
+}
+
+#[test]
+fn a_decimal_offset_reads_a_history_of_a_call_like_a_whole_one() {
+    for offset in ["1", "1.0", "1.5"] {
+        let session = run(
+            &format!("c = bar_index % 2 == 1\nx = c ? ta.sma(close[{offset}], 2)[1] : -1.0"),
+            6,
+        );
+        assert_eq!(value(&session, "x"), RuntimeValue::Float(103.5), "{offset}");
+    }
+}
+
+#[test]
+fn an_offset_a_whole_bar_or_more_into_the_future_stops_the_script() {
+    let program = compiler::compile(
+        "//@version=6\nindicator(\"T\")\nplot(close[-1.5])",
+        Limits::default(),
+        &NoLibraries,
+    );
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let Err(error) = session.evaluate(&bars(1)) else {
+        panic!("a negative offset fails");
+    };
+    assert!(format!("{error:?}").contains("PINE4006"), "{error:?}");
+}
+
+#[test]
+fn a_reserved_word_cannot_be_an_import_alias() {
+    struct Lib;
+    impl compiler::LibraryResolver for Lib {
+        fn source_for_library(&self, _path: &str) -> Option<String> {
+            Some("//@version=6\nlibrary(\"L\")\nexport f(float y) =>\n    y\n".to_owned())
+        }
+    }
+    for import in ["user/L/1 as range", "user/L/1 as text", "user/range/1"] {
+        let source = format!("//@version=6\nindicator(\"T\")\nimport {import}\nplot(close)");
+        let program = compiler::compile(&source, Limits::default(), &Lib);
+        let codes: Vec<&str> = program
+            .diagnostics
+            .iter()
+            .map(|d| d.code.as_str())
+            .collect();
+        assert_eq!(codes, ["CE10150"], "{import}");
+    }
+}
+
+#[test]
 fn reserved_words_stay_usable_where_they_are_not_declared_names() {
     // A named argument, the `text.*` namespace, `ta.range`.
     let body = "t = label.new(bar_index, close, text = \"x\", textcolor = color.white, textalign = text.align_left)\n\

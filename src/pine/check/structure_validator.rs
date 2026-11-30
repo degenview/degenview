@@ -8,7 +8,9 @@ use std::collections::{HashMap, HashSet};
 use super::identifier_rules;
 use crate::pine::compiler::symbol_catalog;
 use crate::pine::syntax::ast::{Expression, Literal, Parameter, Statement};
-use crate::pine::syntax::traversal::{for_each_call, for_each_identifier, nested_blocks};
+use crate::pine::syntax::traversal::{
+    for_each_call, for_each_identifier, nested_blocks, value_blocks,
+};
 use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange, ValueType};
 
 /// Validates `statements`. `methods` is the set of names declared with `method`, which may be
@@ -91,6 +93,11 @@ impl Validator<'_> {
         let mut local = own.clone();
         let mut fixed = fixed.clone();
         for (index, statement) in statements.iter().enumerate() {
+            // An `if`, `switch` or loop used for its value (`x = if …`) holds blocks like any other.
+            // They run before the statement declares anything.
+            for block in value_blocks(statement) {
+                self.validate(block, &declared, &HashSet::new(), &fixed, in_loop, true);
+            }
             match statement {
                 Statement::Declaration {
                     name,
