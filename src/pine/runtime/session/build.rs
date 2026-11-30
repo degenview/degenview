@@ -200,7 +200,7 @@ impl Session {
             logs: crate::pine::logs::LogSink::default(),
             mintick: supplied_mintick.unwrap_or(DEFAULT_MINTICK),
             footprints: Default::default(),
-            series_bars: Vec::new(),
+            series_bars: Default::default(),
             request_grid: None,
             replay_globals: None,
             keeps_series_bars,
