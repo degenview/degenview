@@ -289,61 +289,103 @@ fn cursor_for(direction: ResizeDirection) -> CursorIcon {
 }
 
 /// Resize borders for a window that has none of its own (Windows, Linux): the cursor over an edge,
-/// and a press there hands the resize to the window system. Call it last in the frame, so the
-/// resize cursor wins over one the content set.
+/// and a press there hands the resize to the window system. Call it last in each of that window's
+/// frames, so the resize cursor wins over one the content set.
 pub fn handle_resize_edges(ctx: &egui::Context) {
     if resizes_itself() {
         resize_borders(ctx);
     }
 }
 
-/// The borders are layers over the content, so the widgets under them are neither hovered nor
-/// pressed there: a press that starts a resize must not also click what is below.
 fn resize_borders(ctx: &egui::Context) {
-    let locked = ctx.input(|input| {
-        let viewport = input.viewport();
-        viewport.maximized == Some(true) || viewport.fullscreen == Some(true)
+    let viewport = ctx.viewport_id();
+    ctx.plugin_or_default::<ResizeBorders>()
+        .lock()
+        .windows
+        .insert(viewport);
+    let direction = ctx.input(|input| {
+        // A drag that wanders to the edge keeps its own cursor.
+        if input.pointer.any_down() || locked(input.viewport()) {
+            return None;
+        }
+        resize_at(input.pointer.hover_pos()?, input.content_rect())
     });
-    if locked {
-        return;
-    }
-    let window = ctx.content_rect();
-    let (min, max, m) = (window.min, window.max, RESIZE_MARGIN);
-    let bands = [
-        Rect::from_min_max(min, pos2(max.x, min.y + m)),
-        Rect::from_min_max(pos2(min.x, max.y - m), max),
-        Rect::from_min_max(pos2(min.x, min.y + m), pos2(min.x + m, max.y - m)),
-        Rect::from_min_max(pos2(max.x - m, min.y + m), pos2(max.x, max.y - m)),
-    ];
-    for (index, band) in bands.into_iter().enumerate() {
-        let area = egui::Area::new(Id::new(("window-resize-border", index)))
-            .order(egui::Order::Foreground)
-            .fixed_pos(band.min)
-            .movable(false)
-            .fade_in(false)
-            .show(ctx, |ui| {
-                ui.allocate_exact_size(band.size(), Sense::click_and_drag())
-                    .1
-            });
-        // Over menus and dialogs too, as a native border would be.
-        ctx.move_to_top(area.response.layer_id);
-
-        let response = area.inner;
-        if !response.hovered() {
-            continue;
-        }
-        let (pointer, pressed) =
-            ctx.input(|input| (input.pointer.hover_pos(), input.pointer.primary_pressed()));
-        let Some(direction) =
-            pointer.and_then(|pos| edge_at(pos - min.to_vec2(), window.size(), RESIZE_MARGIN))
-        else {
-            continue;
-        };
+    if let Some(direction) = direction {
         ctx.set_cursor_icon(cursor_for(direction));
-        if pressed {
-            ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(direction));
+    }
+}
+
+/// Takes a press on a border out of the input before egui routes it, so it reaches no widget.
+/// Widgets over the content cannot do that: egui gives a press to what was under the pointer's
+/// last place in the frame, among the widgets of the frame before, so a quick move off the border,
+/// or the first frame after leaving maximized, would hand it to the content.
+#[derive(Default)]
+struct ResizeBorders {
+    /// The windows that have asked for borders. The others keep their native frame.
+    windows: egui::ViewportIdSet,
+}
+
+impl egui::Plugin for ResizeBorders {
+    fn debug_name(&self) -> &'static str {
+        "ResizeBorders"
+    }
+
+    fn input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        let viewport = input.viewport_id;
+        if !self.windows.contains(&viewport) || locked(input.viewport()) {
+            return;
+        }
+        let Some(window) = input.screen_rect else {
+            return;
+        };
+        while let Some((index, direction)) =
+            input.events.iter().enumerate().find_map(|(index, event)| {
+                let pos = primary_button(event, true)?;
+                Some((index, resize_at(pos, window)?))
+            })
+        {
+            input.events.remove(index);
+            let release = input.events[index..]
+                .iter()
+                .position(|event| primary_button(event, false).is_some());
+            match release {
+                // Pressed and let go within one frame: there is nothing left to drag, and the
+                // window system must not be put into a resize with no button down.
+                Some(release) => {
+                    input.events.remove(index + release);
+                }
+                None => {
+                    ctx.send_viewport_cmd_to(
+                        viewport,
+                        egui::ViewportCommand::BeginResize(direction),
+                    );
+                    break;
+                }
+            }
         }
     }
+}
+
+/// Where a primary button event of this kind happened.
+fn primary_button(event: &egui::Event, down: bool) -> Option<Pos2> {
+    match event {
+        egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            ..
+        } if *pressed == down => Some(*pos),
+        _ => None,
+    }
+}
+
+/// A maximized or fullscreen window has no borders to drag.
+fn locked(viewport: &egui::ViewportInfo) -> bool {
+    viewport.maximized == Some(true) || viewport.fullscreen == Some(true)
+}
+
+fn resize_at(pos: Pos2, window: Rect) -> Option<ResizeDirection> {
+    edge_at(pos - window.min.to_vec2(), window.size(), RESIZE_MARGIN)
 }
 
 #[cfg(test)]
@@ -414,34 +456,44 @@ mod tests {
     struct Frame {
         cursor: CursorIcon,
         resize: Vec<ResizeDirection>,
-        content_hovered: bool,
+        content_pressed: bool,
         content_clicked: bool,
     }
 
+    /// One frame of a tab window.
     fn frame(ctx: &egui::Context, events: Vec<egui::Event>, maximized: bool) -> Frame {
+        frame_of(ctx, egui::ViewportId::ROOT, events, maximized, true)
+    }
+
+    fn frame_of(
+        ctx: &egui::Context,
+        viewport: egui::ViewportId,
+        events: Vec<egui::Event>,
+        maximized: bool,
+        borders: bool,
+    ) -> Frame {
         let mut input = egui::RawInput {
+            viewport_id: viewport,
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, WINDOW)),
             events,
             ..Default::default()
         };
-        input
-            .viewports
-            .entry(egui::ViewportId::ROOT)
-            .or_default()
-            .maximized = Some(maximized);
-        let (mut content_hovered, mut content_clicked) = (false, false);
+        input.viewports.entry(viewport).or_default().maximized = Some(maximized);
+        let (mut content_pressed, mut content_clicked) = (false, false);
         let mut output = ctx.run_ui(input, |ui| {
             let rect = ui.ctx().content_rect();
             let content = ui.interact(rect, Id::new("content"), Sense::click_and_drag());
-            content_hovered = content.hovered();
+            content_pressed = content.is_pointer_button_down_on();
             content_clicked = content.clicked();
-            if content_hovered {
+            if content.hovered() || content_pressed {
                 ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
             }
-            resize_borders(ui.ctx());
+            if borders {
+                resize_borders(ui.ctx());
+            }
         });
         output.textures_delta.clear();
-        let resize = output.viewport_output[&egui::ViewportId::ROOT]
+        let resize = output.viewport_output[&viewport]
             .commands
             .iter()
             .filter_map(|command| match command {
@@ -452,7 +504,7 @@ mod tests {
         Frame {
             cursor: output.platform_output.cursor_icon,
             resize,
-            content_hovered,
+            content_pressed,
             content_clicked,
         }
     }
@@ -466,15 +518,24 @@ mod tests {
         }
     }
 
+    fn moved(pos: Pos2) -> egui::Event {
+        egui::Event::PointerMoved(pos)
+    }
+
     /// A context that has laid the window out, with the pointer then moved to `pos`.
     fn pointing_at(pos: Pos2, maximized: bool) -> (egui::Context, Frame) {
         let ctx = egui::Context::default();
         for _ in 0..2 {
             frame(&ctx, Vec::new(), maximized);
         }
-        frame(&ctx, vec![egui::Event::PointerMoved(pos)], maximized);
+        frame(&ctx, vec![moved(pos)], maximized);
         let hovering = frame(&ctx, Vec::new(), maximized);
         (ctx, hovering)
+    }
+
+    /// Releases at `pos` and says whether the content took that for a click.
+    fn clicks_on_release(ctx: &egui::Context, pos: Pos2) -> bool {
+        frame(ctx, vec![button(pos, false)], false).content_clicked
     }
 
     #[test]
@@ -492,34 +553,110 @@ mod tests {
         ] {
             let (ctx, hovering) = pointing_at(pos, false);
             assert_eq!(hovering.cursor, cursor_for(direction), "{pos:?}");
-            assert!(!hovering.content_hovered, "{pos:?}");
             assert!(hovering.resize.is_empty(), "{pos:?}");
 
             let pressed = frame(&ctx, vec![button(pos, true)], false);
             assert_eq!(pressed.resize, vec![direction], "{pos:?}");
-            let released = frame(&ctx, vec![button(pos, false)], false);
-            assert!(!released.content_clicked, "{pos:?}");
+            assert!(!pressed.content_pressed, "{pos:?}");
+            assert!(!clicks_on_release(&ctx, pos), "{pos:?}");
         }
     }
 
     #[test]
-    fn inside_the_borders_the_content_has_the_pointer() {
-        let pos = pos2(800.0 - RESIZE_MARGIN - 1.0, 300.0);
-        let (ctx, hovering) = pointing_at(pos, false);
-        assert!(hovering.content_hovered);
-        assert_eq!(hovering.cursor, CursorIcon::Crosshair);
+    fn a_press_is_judged_where_it_was_made_not_where_the_pointer_went_after() {
+        let (edge, inward) = (pos2(798.0, 10.0), pos2(794.0, 10.0));
+        let (ctx, _) = pointing_at(edge, false);
+        let pressed = frame(&ctx, vec![button(edge, true), moved(inward)], false);
+        assert_eq!(pressed.resize, vec![ResizeDirection::East]);
+        assert!(!pressed.content_pressed);
+        assert!(!clicks_on_release(&ctx, inward));
+    }
+
+    #[test]
+    fn a_click_on_a_border_within_one_frame_does_nothing() {
+        let pos = pos2(798.0, 10.0);
+        let (ctx, _) = pointing_at(pos, false);
+        let both = frame(&ctx, vec![button(pos, true), button(pos, false)], false);
+        assert!(both.resize.is_empty());
+        assert!(!both.content_clicked);
+        assert!(!frame(&ctx, Vec::new(), false).content_clicked);
+    }
+
+    #[test]
+    fn the_first_frame_out_of_maximized_already_has_its_borders() {
+        let pos = pos2(798.0, 300.0);
+        let (ctx, _) = pointing_at(pos, true);
         let pressed = frame(&ctx, vec![button(pos, true)], false);
-        assert!(pressed.resize.is_empty());
-        assert!(frame(&ctx, vec![button(pos, false)], false).content_clicked);
+        assert_eq!(pressed.resize, vec![ResizeDirection::East]);
+        assert!(!clicks_on_release(&ctx, pos));
+    }
+
+    #[test]
+    fn inside_the_borders_the_content_has_the_pointer() {
+        // The innermost point that is not the border's, and one well inside.
+        for x in [800.0 - RESIZE_MARGIN, 700.0] {
+            let pos = pos2(x, 300.0);
+            let (ctx, hovering) = pointing_at(pos, false);
+            assert_eq!(hovering.cursor, CursorIcon::Crosshair, "{x}");
+            let pressed = frame(&ctx, vec![button(pos, true)], false);
+            assert!(pressed.content_pressed, "{x}");
+            assert!(pressed.resize.is_empty(), "{x}");
+            assert!(clicks_on_release(&ctx, pos), "{x}");
+        }
+    }
+
+    #[test]
+    fn a_drag_that_reaches_the_edge_keeps_its_cursor() {
+        let (start, edge) = (pos2(700.0, 300.0), pos2(798.0, 300.0));
+        let (ctx, _) = pointing_at(start, false);
+        frame(&ctx, vec![button(start, true)], false);
+        let dragging = frame(&ctx, vec![moved(edge)], false);
+        assert_eq!(dragging.cursor, CursorIcon::Crosshair);
+        assert!(dragging.resize.is_empty());
     }
 
     #[test]
     fn a_maximized_window_has_no_borders() {
         let pos = pos2(798.0, 300.0);
         let (ctx, hovering) = pointing_at(pos, true);
-        assert!(hovering.content_hovered);
         assert_eq!(hovering.cursor, CursorIcon::Crosshair);
-        assert!(frame(&ctx, vec![button(pos, true)], true).resize.is_empty());
+        let pressed = frame(&ctx, vec![button(pos, true)], true);
+        assert!(pressed.content_pressed);
+        assert!(pressed.resize.is_empty());
+    }
+
+    #[test]
+    fn a_window_that_did_not_ask_for_borders_keeps_its_presses() {
+        let pos = pos2(798.0, 300.0);
+        let (ctx, _) = pointing_at(pos, false);
+        let settings = egui::ViewportId::from_hash_of("settings");
+        for events in [Vec::new(), Vec::new(), vec![moved(pos)]] {
+            frame_of(&ctx, settings, events, false, false);
+        }
+        let pressed = frame_of(&ctx, settings, vec![button(pos, true)], false, false);
+        assert!(pressed.content_pressed);
+        assert!(pressed.resize.is_empty());
+    }
+
+    #[test]
+    fn the_borders_are_not_stops_for_the_tab_key() {
+        let ctx = egui::Context::default();
+        let tab = egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for _ in 0..6 {
+            let input = egui::RawInput {
+                events: vec![tab.clone()],
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| resize_borders(ui.ctx()));
+            output.textures_delta.clear();
+            assert_eq!(ctx.memory(|memory| memory.focused()), None);
+        }
     }
 
     #[test]
