@@ -12,10 +12,10 @@ use super::state::{AlertEvent, RuntimeState};
 use super::support::{LibraryLinkage, SecurityDataProvider};
 use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
-use crate::model::Kline;
 use crate::pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::pine::outputs::drawings;
 use crate::pine::{Diagnostic, Limits};
+use degenview_market_core::Kline;
 
 mod bookkeeping;
 mod build;
@@ -96,7 +96,7 @@ pub struct Session {
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
     /// Set when the script fails at run time: it stays stopped, as in TradingView, until `reset`.
-    halted: Option<Halted>,
+    halted: Option<Diagnostic>,
     /// True while `load_history` replays bars: a failed bar is then settled once, afterwards, instead
     /// of keeping a copy of the state before every bar.
     bulk_replay: bool,
@@ -156,7 +156,7 @@ pub struct Session {
     pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,
     /// The market grid of the series a request runs on; None on the chart, whose own is
     /// `symbol.grid`.
-    pub(crate) request_grid: Option<crate::model::market::bucket::Grid>,
+    pub(crate) request_grid: Option<degenview_market_core::market::bucket::Grid>,
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
     /// The chart's bar length in Pine's seconds (a month is 30 days): what `timeframe.in_seconds()`
@@ -297,13 +297,6 @@ pub(super) const SECURITY_LIVE_REFRESH: Duration = Duration::from_secs(30);
 /// How long the provider is left alone after it gave no series: one ask a window bounds what a
 /// failing provider costs a live chart (each ask spends the host's retries).
 pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
-
-/// A script that stopped on a runtime error.
-struct Halted {
-    error: Diagnostic,
-    /// How many bars ran before the failing one.
-    completed_bars: usize,
-}
 
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).

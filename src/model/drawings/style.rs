@@ -12,7 +12,7 @@ use crate::model::forecast::style::{
     GhostOptions, MeasureOptions, PositionOptions, ProfileOptions, VwapOptions,
 };
 use crate::model::pattern::elliott::Degree;
-use crate::model::{TimeUnit, Timeframe};
+use degenview_market_core::{TimeUnit, Timeframe};
 use serde::{Deserialize, Serialize};
 
 /// The thickest stroke a drawing may carry, in logical pixels.

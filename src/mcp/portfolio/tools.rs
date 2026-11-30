@@ -9,8 +9,8 @@ use crate::mcp::portfolio::{
 };
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{Caller, DegenViewMcp, failure, invalid, parse_id, unexpected};
-use crate::model::InstrumentId;
 use crate::model::mcp::Permission;
+use degenview_market_core::InstrumentId;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};

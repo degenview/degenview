@@ -5,9 +5,7 @@
 //! tested against in-memory stores.
 
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::model::market::oanda::{OandaCredentials, OandaEnvironment};
-use crate::service::ProviderError;
+use crate::model::labels;
 use crate::service::keychain::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, CredentialPair,
     CredentialsStore, OandaCredentialsStore,
@@ -22,6 +20,9 @@ use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::connection_test::ConnectionTest;
 use crate::ui::settings::window::{card, section, status_message};
 use crate::ui::{kit, theme};
+use degenview_market::error::ProviderError;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use eframe::egui;
 
 pub type AlpacaForm = CredentialForm<AlpacaCredentials>;
@@ -413,7 +414,8 @@ pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCred
                 kit::segmented(
                     ui,
                     egui::Id::new("oanda-environment"),
-                    &OandaEnvironment::ALL.map(|environment| (environment, environment.label())),
+                    &OandaEnvironment::ALL
+                        .map(|environment| (environment, labels::oanda_environment(environment))),
                     &mut form.credentials.environment,
                 );
                 if form.credentials.environment != chosen {
@@ -732,7 +734,7 @@ mod tests {
         );
         form.start_test(None, || {
             Err(ProviderError::refused(
-                crate::model::DataSource::CoinMarketCap,
+                degenview_market_core::DataSource::CoinMarketCap,
                 "ignored: one test at a time",
             ))
         });
@@ -745,8 +747,8 @@ mod tests {
 
         form.start_test(None, || {
             Err(ProviderError::new(
-                crate::model::DataSource::CoinMarketCap,
-                crate::service::ErrorKind::Unauthorized,
+                degenview_market_core::DataSource::CoinMarketCap,
+                degenview_market::error::ErrorKind::Unauthorized,
             ))
         });
         wait_for_test(&mut form);

@@ -17,6 +17,8 @@
 //! registry. Live trading has no path to Pine scripts, alerts, webhooks or MCP.
 
 #[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
 mod tests;
 
 use crate::i18n::tr;
@@ -34,7 +36,6 @@ use degenview_brokers::{
     ProductId, Quote, RuntimeConfig, SecretStore, Session, Waker,
 };
 
-use crate::lock::lock;
 use crate::model::broker;
 use crate::model::broker::prefs::{AllPrefs, BrokerPrefs};
 use crate::service::keychain::broker_secrets::BrokerSecrets;
@@ -42,6 +43,7 @@ use crate::service::net::proxy::BrokerNetwork;
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::trading::task::Task;
+use degenview_market_core::lock::lock;
 
 /// The setting that holds submissions sent and not yet confirmed.
 pub const PENDING_KEY: &str = "broker.pending";

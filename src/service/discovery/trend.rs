@@ -2,10 +2,11 @@
 //! row or the symbol picker can draw them. One loader reads one span (a week, a month, the last
 //! day).
 
-use crate::model::market::trend::{self, Trend};
 use crate::model::session_stats::MarketHours;
-use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
-use crate::service::{self, ProviderError};
+use crate::service::{self};
+use degenview_market::error::ProviderError;
+use degenview_market_core::market::trend::{self, Trend};
+use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -220,7 +221,7 @@ impl TrendLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn market(symbol: &str) -> InstrumentId {
         InstrumentId::new(DataSource::Binance, symbol)
@@ -269,7 +270,7 @@ mod tests {
         loader.finish(
             &btc.key(),
             Err(ProviderError::refused(
-                crate::model::DataSource::Binance,
+                degenview_market_core::DataSource::Binance,
                 "offline",
             )),
             later,
@@ -289,7 +290,7 @@ mod tests {
         loader.finish(
             &market.key(),
             Err(ProviderError::refused(
-                crate::model::DataSource::Binance,
+                degenview_market_core::DataSource::Binance,
                 "unknown market",
             )),
             now,
@@ -318,7 +319,7 @@ mod tests {
         loader.finish(
             &btc.key(),
             Err(ProviderError::refused(
-                crate::model::DataSource::Binance,
+                degenview_market_core::DataSource::Binance,
                 "no key",
             )),
             now,

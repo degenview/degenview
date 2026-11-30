@@ -8,10 +8,10 @@
 //! the storage (a read that missed, a fresh read, a save, a removal), so two workers do not
 //! prompt at once and writes land in order.
 
-use crate::lock::lock;
 use crate::service::keychain::api_keys::KeyBackend;
 use crate::service::keychain::webhook_secrets::Scope;
 use crate::service::webhook::delivery::SecretStoreError;
+use degenview_market_core::lock::lock;
 use std::sync::Mutex;
 
 #[derive(Default)]

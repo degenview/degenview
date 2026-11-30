@@ -14,11 +14,11 @@
 
 use std::collections::HashMap;
 
-use crate::model::Kline;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::Kline;
 
 mod coordinates;
 mod create;

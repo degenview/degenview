@@ -6,9 +6,9 @@ use crate::i18n::tr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::lock::lock;
 use crate::model::tab::link::{LinkColor, LinkTable, LinkToggles};
 use crate::store::{SharedStore, Store};
+use degenview_market_core::lock::lock;
 
 #[derive(Clone, Default)]
 pub struct TabLinkHost {

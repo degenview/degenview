@@ -16061,10 +16061,6 @@ msgstr "已超时"
 msgid "Timeframe"
 msgstr "周期"
 
-#: src/pine_studio/bar.rs
-msgid "Timeframe: {description}. Choose another"
-msgstr "周期：{description}。选择其他周期"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "周期：{timeframe}。选择其他周期"
@@ -20784,6 +20780,46 @@ msgstr "此 Flatpak 无法自行查找 TradingView 的数据。"
 msgid "Choose TradingView’s data folder: usually snap/tradingview/current/.config/TradingView or .config/TradingView in your home folder. Press Ctrl+H to see hidden folders."
 msgstr "请选择 TradingView 的数据文件夹：通常是主文件夹中的 snap/tradingview/current/.config/TradingView 或 .config/TradingView。按 Ctrl+H 可显示隐藏文件夹。"
 
+msgid "Incomplete"
+msgstr "不完整"
+
+msgid "Add your {venue} key in Settings to price {assets}."
+msgstr "在设置中添加你的 {venue} 密钥，以获取 {assets} 的价格。"
+
+msgid "History Unavailable"
+msgstr "历史不可用"
+
+msgid "Prices for {assets} could not be loaded, so this history leaves it out. DegenView tries again later."
+msgid_plural "Prices for {assets} could not be loaded, so this history leaves them out. DegenView tries again later."
+msgstr[0] "无法加载 {assets} 的价格，因此这段历史缺少相应数据。DegenView 稍后会重试。"
+
+msgid "{market} on {venue}"
+msgstr "{venue} 上的 {market}"
+
+msgid "{venue} could not give prices for {assets}. DegenView tries again later."
+msgstr "{venue} 未能提供 {assets} 的价格。DegenView 稍后会重试。"
+
+msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
+msgid_plural "{venue} has no daily prices for {assets}. Remap them in Holdings."
+msgstr[0] "{venue} 没有 {assets} 的日线价格。请在持仓中重新映射。"
+
+msgid "{venue} refused the request for {assets}. Check your key and plan in Settings."
+msgstr "{venue} 拒绝了 {assets} 的请求。请到设置中检查密钥和套餐。"
+
+msgid "{venue} refused the request for {assets}: it is not available in every country, and it refuses a client that asks too often. DegenView tries again later."
+msgstr "{venue} 拒绝了 {assets} 的请求：该服务并非在所有国家和地区可用，并会拒绝请求过于频繁的客户端。DegenView 稍后会重试。"
+
+msgid "Prices for {assets} could only be loaded from {date} on, so this history leaves it out before then. DegenView tries again later."
+msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves them out before then. DegenView tries again later."
+msgstr[0] "只能加载 {assets} 从 {date} 起的价格，因此这段历史在此之前缺少相应数据。DegenView 稍后会重试。"
+
+msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
+msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
+msgstr[0] "{venue} 没有 {assets} 的日线价格，因此这段历史无法对 {assets} 估值。"
+
+msgid "{venue} has no prices for {assets} before {date}, so this history leaves it out before then."
+msgid_plural "{venue} has no prices for {assets} before {date}, so this history leaves them out before then."
+msgstr[0] "{venue} 没有 {assets} 在 {date} 之前的价格，因此这段历史在此之前缺少相应数据。"
 
 msgid "Time zone"
 msgstr "时区"

@@ -6,12 +6,12 @@
 //! (`keychain::snapshot_secrets`).
 
 use crate::i18n::tr;
-use crate::lock::lock;
 use crate::model::chart::snapshot::studio::StudioPrefs;
 use crate::model::chart::snapshot::{SnapshotPrefs, SnapshotScale};
 use crate::service::keychain::snapshot_secrets::SnapshotSecrets;
 use crate::service::snapshot::providers::{self, Destination, FieldKind, Readiness};
 use crate::store::{SharedStore, Store};
+use degenview_market_core::lock::lock;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 

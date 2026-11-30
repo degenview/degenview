@@ -38,6 +38,7 @@ pub mod sheet_parts;
 pub mod source_logo;
 pub mod sparkline;
 pub mod split;
+mod star;
 mod tab_bar;
 mod text;
 mod ticker_icon;
@@ -70,13 +71,14 @@ pub(crate) use menu::{MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, menu_width_for, menu_w
 pub use page::{empty_state, footer_bar, footer_bar_with, notice_card};
 pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
-    chip_size, paint_chip, paint_count, paint_status_badge, status_badge, status_badge_size,
-    tile_chip, tile_chip_text_width, value_chip,
+    StarredChip, chip_size, paint_chip, paint_count, paint_status_badge, status_badge,
+    status_badge_size, tile_chip_starred, tile_chip_text_width, value_chip,
 };
+pub use star::{paint_star, star_button};
 pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
 pub use text::{
-    BOLD, MEDIUM, REGULAR, SEMIBOLD, digits, galley, galley_fitted, galley_on, galley_rows,
-    galley_words, paragraph, size, text,
+    BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
+    galley_rows, galley_words, paragraph, size, text,
 };
 pub use ticker_icon::{
     cached_logo, chart_icon, chart_icon_with_label, monogram_on, monogram_with, round_image,

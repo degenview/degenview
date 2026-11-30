@@ -2,7 +2,6 @@
 //! hand back, the pane buttons, and the own pane an `overlay=false` script draws in.
 
 use super::*;
-use crate::pine::time::bucket::seconds_of;
 
 impl ChartCard {
     pub fn pine_instances(&self) -> &[PineInstance] {
@@ -68,9 +67,9 @@ impl ChartCard {
         }
     }
 
-    /// What the user can restyle in an instance's output, as the script itself draws it. Empty
+    /// What the user can restyle in an instance's output, as the script itself draws it. `None`
     /// until the script has run.
-    pub fn pine_style_rows(&self, id: u64) -> Vec<StyleRow> {
+    pub fn pine_style_rows(&self, id: u64) -> Option<Vec<StyleRow>> {
         self.pine.style_rows(id)
     }
 
@@ -109,6 +108,21 @@ impl ChartCard {
 
     pub fn pine_status(&self, id: u64) -> Option<InstanceStatus<'_>> {
         self.pine.status(id)
+    }
+
+    /// [`Self::pine_status`] of `instance` as it is applied now, on the chart of `symbol` from
+    /// `candles` on `timeframe`: `None` where the last run is of something else, as on a chart no
+    /// frame has drawn since it changed.
+    pub fn current_pine_status(
+        &self,
+        instance: &PineInstance,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) -> Option<InstanceStatus<'_>> {
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        self.pine.status_of(instance, &series)
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
@@ -161,20 +175,35 @@ impl ChartCard {
         self.pine.output(PREVIEW_INSTANCE)
     }
 
+    /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.
+    pub(super) fn pine_series(
+        &self,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Option<Timeframe>,
+        candles: &[Kline],
+    ) -> Series {
+        let chart_type = self.plotted_type(source);
+        let construction = self.construction_of(chart_type);
+        Series {
+            symbol: body::symbol_info(symbol, source, chart_type),
+            timeframe,
+            construction,
+            bar_seconds: body::source_bar_seconds(candles, timeframe, construction.is_some()),
+        }
+    }
+
     /// The visible instances' outputs in order, from the runs the host keeps for them: this frame
     /// hands them the bars it draws, so a run starts again when what the script reads changed.
     pub(super) fn pine_outputs(
         &mut self,
         ctx: &egui::Context,
-        symbol_info: &SymbolInfo,
+        series: Series,
         bars: &[Kline],
-        bar_seconds: Option<f64>,
     ) -> Vec<frame::Placed> {
         let chart = ChartFrame {
             bars,
-            symbol: symbol_info,
-            bar_seconds,
-            timeframe_seconds: self.timeframe.map(seconds_of),
+            series,
             // What `chart.bg_color` and `chart.fg_color` read: the colours the chart is drawn on.
             theme: if theme::is_light() {
                 ChartTheme::LIGHT
@@ -241,15 +270,30 @@ impl ChartCard {
     }
 }
 
+/// The hidden scale of an overlay with `scale = scale.none`: fitted to the values it has on the
+/// bars `visible` shows, and laid across the band of the price scale `band` with the chart's own
+/// margins, so the overlay sits where a second price scale would put it. It is linear whatever
+/// the price axis does, and nothing on screen reads it.
+pub(super) fn own_scale(
+    pine: &VisualOutput,
+    visible: VisibleBars,
+    margins: chart::canvas::ChartMargins,
+    band: &PriceScale,
+) -> PriceScale {
+    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.0);
+    let (minimum, maximum) = chart::canvas::price_range(low, high, margins, false);
+    PriceScale::linear(minimum, maximum, band.top, band.height)
+}
+
 /// The value labels a script pane writes on its axis, with the value each stands at. The painter
 /// and the axis width both read this, so the axis is as wide as the labels it draws.
 pub(super) fn pane_labels(
     pine: &VisualOutput,
-    shown: usize,
+    visible: VisibleBars,
     plot_height: f32,
     style: &CanvasStyle,
 ) -> Vec<(f64, String)> {
-    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, shown, 0.1);
+    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.1);
     // A pane is short: its labels sit closer than the price chart's, and it keeps at least two.
     let budget = chart::canvas::tick_budget(plot_height, style.pane_tick_spacing()).max(2);
     let ticks = chart::canvas::price_ticks(low, high, false, budget);
@@ -279,7 +323,7 @@ pub(super) fn draw_script_pane(
     price_plot: Rect,
     pine: &VisualOutput,
     shown: &[Kline],
-    tail: usize,
+    visible: VisibleBars,
     slot_width: f32,
     x_for_index: &dyn Fn(i64) -> f32,
     style: &CanvasStyle,
@@ -294,10 +338,10 @@ pub(super) fn draw_script_pane(
     if plot.height() <= 1.0 {
         return None;
     }
-    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, shown.len(), 0.1);
+    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.1);
     let span = (high - low).max(f64::EPSILON);
     let y_for = |value: f64| plot.bottom() - ((value - low) / span) as f32 * plot.height();
-    let labels = pane_labels(pine, shown.len(), plot.height(), style);
+    let labels = pane_labels(pine, visible, plot.height(), style);
     if let Some(grid) = style.vertical_grid {
         for x in tick_xs {
             if *x >= plot.left() && *x <= plot.right() {
@@ -325,12 +369,14 @@ pub(super) fn draw_script_pane(
     let layer = PineLayer {
         pine,
         candles: shown,
-        tail,
+        tail: visible.tail,
         in_pane: true,
         plot,
         slot_width,
         x_for_index,
         y_for: &y_for,
+        // A pane has no candles and no trades: nothing in it is a price of the chart.
+        price_y: &y_for,
     };
     let clipped = painter.with_clip_rect(plot.expand2(Vec2::new(0.0, 0.0)));
     layer.draw_background(&clipped);

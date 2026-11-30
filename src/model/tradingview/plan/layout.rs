@@ -16,9 +16,9 @@ use crate::model::tradingview::library::{Layout, LayoutChart, Library, Study};
 use crate::model::tradingview::placement::Spot;
 use crate::model::tradingview::{TvSymbol, interval};
 use crate::model::{
-    BuiltIn, ChartAppearance, ChartColumn, DataSource, Drawing, IndicatorConfig, InstrumentId,
-    PersistedChart, Timeframe,
+    BuiltIn, ChartAppearance, ChartColumn, Drawing, IndicatorConfig, PersistedChart,
 };
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use std::collections::BTreeMap;
 
 /// TradingView's built-in indicators DegenView draws natively.

@@ -32,7 +32,9 @@ build() {
   (
     cd "$1"
     export CARGO_TARGET_DIR="$target/$2"
-    cargo test --release --lib ${features:+--features "$features"} --no-run \
+    # `-p degenview`: the workspace's default members include the market crates, whose lib test
+    # binaries would otherwise be among those printed, and the last would win.
+    cargo test --release -p degenview --lib ${features:+--features "$features"} --no-run \
       --message-format=json 2>/dev/null |
       python3 -I -c '
 import json, sys

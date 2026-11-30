@@ -248,7 +248,7 @@ fn one_failing_market_does_not_touch_the_others_and_is_retried_later() {
     fake.answer(
         "BADUSDT",
         Err(ProviderError::refused(
-            crate::model::DataSource::Binance,
+            degenview_market_core::DataSource::Binance,
             "no such market",
         )),
     );

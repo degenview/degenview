@@ -7,12 +7,12 @@
 
 use crate::build_info::VERSION;
 use crate::i18n::tr;
-use crate::lock::lock;
 use crate::model::changelog::{Coverage, ReleaseNotes};
 use crate::service::update::check::{self, Channel, Release, UpdateOutcome};
 use crate::service::update::install::{self, Prepared, Progress, Stage};
 use crate::service::work_queue;
 use crate::store::{SharedStore, Store};
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use review::ReviewState;
 use std::collections::HashSet;

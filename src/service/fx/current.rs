@@ -7,9 +7,9 @@ use super::error::FxError;
 use super::frankfurter::{QUOTES, RATES, parse_frankfurter};
 use super::rate::{Conversion, cross_rate, is_btc_or_usd};
 use super::{FxRateService, State};
-use crate::model::Timeframe;
 use crate::model::portfolio::PortfolioCurrency;
-use crate::service::market::venue::candles::CandleRequest;
+use degenview_market::venue::candles::CandleRequest;
+use degenview_market_core::Timeframe;
 use std::collections::HashMap;
 
 const CURRENT_REFRESH_MS: i64 = DAY_MS;
@@ -17,11 +17,14 @@ const CURRENT_MAX_AGE_MS: i64 = 5 * DAY_MS;
 const BTC_SPOT_FRESH_MS: i64 = 60_000;
 
 pub(super) fn binance_btc_spot() -> Option<f64> {
-    let source = crate::service::for_source(crate::model::DataSource::Binance);
+    let source = crate::service::for_source(degenview_market_core::DataSource::Binance);
     let bars = source
         .candles()
         .fetch(&CandleRequest::latest(
-            &crate::model::VenueSymbol::new(crate::model::DataSource::Binance, "BTCUSDT"),
+            &degenview_market_core::VenueSymbol::new(
+                degenview_market_core::DataSource::Binance,
+                "BTCUSDT",
+            ),
             Timeframe::HOUR_1,
             1,
         ))

@@ -2,13 +2,13 @@
 //! stacked or pulled there, and what traded. Bars behind the figures are scaled to the largest
 //! row. Scrolling moves the rows; the toolbar brings them back.
 
-use super::{BookViewState, size_text, usd};
+use super::{BookViewState, price_text, size_text, usd};
 use crate::i18n::{tr, tr_c};
-use crate::model::depth::{DepthSnapshot, Ladder, Price, Row, Scale};
-use crate::model::taker_flow::Taker;
 use crate::ui::accessibility;
 use crate::ui::kit::{self, size};
 use crate::ui::theme;
+use degenview_market_core::depth::{DepthSnapshot, Ladder, Price, Row, Scale};
+use degenview_market_core::taker_flow::Taker;
 use eframe::egui::{
     self, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
@@ -66,7 +66,7 @@ pub(super) fn show(ui: &mut Ui, state: &mut BookViewState, snapshot: &DepthSnaps
     let widest = ladder.rows.first().map_or(0.0, |row| {
         kit::galley(
             ui,
-            &row.price.format(decimals),
+            &price_text(row.price, decimals),
             FONT,
             kit::REGULAR,
             Color32::WHITE,
@@ -307,7 +307,7 @@ fn draw_row(
         theme::text_tertiary()
     };
     text(
-        row.price.format(decimals),
+        price_text(row.price, decimals),
         (columns.price.0 + columns.price.1) / 2.0,
         Align2::CENTER_CENTER,
         price_color,
@@ -353,7 +353,10 @@ pub(super) fn taker_color(taker: Taker) -> Color32 {
 /// every one as it needs and none is a clause of another.
 fn describe(row: &Row, decimals: u8) -> String {
     let worth = |size: f64| usd(size * row.price.as_f64());
-    let mut lines = vec![tr!("Price {price}", price = row.price.format(decimals))];
+    let mut lines = vec![tr!(
+        "Price {price}",
+        price = price_text(row.price, decimals)
+    )];
     if row.bid > 0.0 {
         lines.push(tr!(
             "Bid {size} ({worth})",
@@ -391,7 +394,10 @@ fn draw_spread(painter: &egui::Painter, rect: Rect, ladder: &Ladder, tick: Price
         return;
     };
     painter.rect_filled(rect, 0.0, theme::quaternary(0.28));
-    let text = tr!("Spread {spread}", spread = spread.format(tick.decimals()));
+    let text = tr!(
+        "Spread {spread}",
+        spread = price_text(spread, tick.decimals())
+    );
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,

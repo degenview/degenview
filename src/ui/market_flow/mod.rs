@@ -10,12 +10,13 @@ mod flow;
 mod tests;
 
 use crate::i18n::tr;
-use crate::model::liquidation::{Liquidation, MinSize, Side, Snapshot, Totals};
-use crate::model::taker_flow;
+use crate::model::labels;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 pub use book::{BookBody, BookFeed, BookViewState};
+use degenview_market_core::liquidation::{Liquidation, MinSize, Side, Snapshot, Totals};
+use degenview_market_core::taker_flow;
 use eframe::egui::{self, Align, Color32, Layout, Rect, Sense, Ui, pos2, vec2};
 
 const HEADER_HEIGHT: f32 = 44.0;
@@ -321,7 +322,7 @@ fn filter_row(ui: &mut Ui, state: &mut MarketFlowState) {
                 ui.add_space(MARGIN);
                 let labels: Vec<String> = MinSize::ALL
                     .iter()
-                    .map(|size| size.label().to_owned())
+                    .map(|size| labels::min_size(*size).to_owned())
                     .collect();
                 let selected = MinSize::ALL
                     .iter()

@@ -1,6 +1,6 @@
 use super::*;
 use crate::model::chart::sync::{HorizontalChange, TimeRange};
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::{DataSource, InstrumentId};
 
 fn market(symbol: &str) -> Box<WatchlistInstrument> {
     Box::new(WatchlistInstrument::new(

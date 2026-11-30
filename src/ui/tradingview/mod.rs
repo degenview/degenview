@@ -14,7 +14,6 @@ pub mod words;
 mod gallery_tests;
 
 use crate::i18n::{tr, tr_c};
-use crate::model::Timeframe;
 use crate::model::tradingview::library::Contents;
 use crate::model::tradingview::plan::{Mappings, Plan, Selection, Summary};
 use crate::model::tradingview::{Library, TvSymbol};
@@ -22,6 +21,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::scroll::{Beyond, fade_edges};
 use crate::ui::kit::{self, sheet};
 use crate::ui::theme;
+use degenview_market_core::Timeframe;
 use eframe::egui::{self, Id, Rect, Sense, Ui, Vec2, pos2, vec2};
 use std::cmp::Ordering;
 use std::path::Path;

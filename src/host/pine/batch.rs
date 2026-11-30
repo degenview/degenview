@@ -2,9 +2,9 @@
 //! indicator picker draws its previews from. Each result is handed over as it finishes, so a frame
 //! never waits for a script.
 
-use crate::model::Kline;
 use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
 use crate::pine::syntax::token::Diagnostic;
+use degenview_market_core::Kline;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;

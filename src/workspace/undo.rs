@@ -806,7 +806,7 @@ mod tests {
     fn replace(
         workspace: &mut ChartWorkspace,
         chart: u64,
-        source: crate::model::DataSource,
+        source: degenview_market_core::DataSource,
         symbol: &str,
         ctx: &egui::Context,
     ) -> bool {
@@ -814,7 +814,7 @@ mod tests {
         workspace.replace_chart_market(chart, &item, ctx)
     }
 
-    fn market(workspace: &ChartWorkspace) -> (crate::model::DataSource, String) {
+    fn market(workspace: &ChartWorkspace) -> (degenview_market_core::DataSource, String) {
         (
             workspace.charts[0].source,
             workspace.charts[0].symbol.clone(),
@@ -823,7 +823,7 @@ mod tests {
 
     #[test]
     fn replacing_a_chart_is_one_undo_step_that_brings_back_its_market() {
-        use crate::model::DataSource;
+        use degenview_market_core::DataSource;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(11);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
@@ -854,7 +854,7 @@ mod tests {
 
     #[test]
     fn undo_walks_back_through_drawings_and_market_changes_in_the_order_they_happened() {
-        use crate::model::DataSource;
+        use degenview_market_core::DataSource;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
@@ -893,7 +893,7 @@ mod tests {
 
     #[test]
     fn a_market_that_takes_no_indicators_removes_them_and_undo_brings_them_back() {
-        use crate::model::DataSource;
+        use degenview_market_core::DataSource;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(12);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
@@ -991,7 +991,7 @@ mod tests {
 
     #[test]
     fn showing_the_same_market_or_following_a_link_leaves_no_step() {
-        use crate::model::DataSource;
+        use degenview_market_core::DataSource;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
@@ -1019,7 +1019,7 @@ mod tests {
 
     #[test]
     fn a_new_replacement_ends_the_redo_line() {
-        use crate::model::DataSource;
+        use degenview_market_core::DataSource;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(14);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);

@@ -3,9 +3,9 @@
 
 use std::collections::HashSet;
 
-use crate::model::Kline;
 use crate::pine::syntax::ast::{DeclarationMode, Expression, Parameter, Statement};
 use crate::pine::syntax::traversal::nested_blocks;
+use degenview_market_core::Kline;
 
 /// How a block of statements ended.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -3,10 +3,12 @@
 //! stocks, forex or DEX pools, whose tickers mean something else.
 
 use super::coin_index::{self, CoinIndex};
-use crate::model::DataSource;
-use crate::model::market::asset_name::{AssetNames, company_name, currency_name, sanitize};
-use crate::model::market::well_known;
-use crate::service::SearchResult;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::{
+    AssetNames, company_name, currency_name, sanitize,
+};
+use degenview_market_core::market::well_known;
 use std::collections::HashMap;
 use std::sync::Arc;
 

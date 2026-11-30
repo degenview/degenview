@@ -1,10 +1,10 @@
 use super::*;
-use crate::model::depth::{
+use degenview_market::venue::depth::Sessions;
+use degenview_market::venue::socket::{Keepalive, Session};
+use degenview_market_core::depth::{
     BookSync, Delta, DiffStream, Levels, Link, Price, Snapshot, SnapshotAndDeltas, View,
 };
-use crate::model::exchange::{Exchange, ExchangeMarket, Market};
-use crate::service::market::venue::depth::Sessions;
-use crate::service::net::ws::{Keepalive, Session};
+use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn price(text: &str) -> Price {
@@ -279,17 +279,18 @@ fn live_books_fill() {
         );
         assert!(bid < ask, "a crossed book");
         let trade = shown.tape.trades[0];
+        let places = shown.tick.decimals() as usize;
         println!(
-            "{}: tick {}, best bid {} ask {}, last trade {} x {} ({:?}), {} rows around {}",
+            "{}: tick {:.places$}, best bid {:.places$} ask {:.places$}, last trade {:.places$} x {} ({:?}), {} rows around {:.places$}",
             exchange.name(),
-            shown.tick.format(shown.tick.decimals()),
-            bid.format(shown.tick.decimals()),
-            ask.format(shown.tick.decimals()),
-            trade.price.format(shown.tick.decimals()),
+            shown.tick.as_f64(),
+            bid.as_f64(),
+            ask.as_f64(),
+            trade.price.as_f64(),
             trade.size,
             trade.taker,
             shown.ladder.rows.len(),
-            shown.ladder.centre().unwrap().format(shown.tick.decimals()),
+            shown.ladder.centre().unwrap().as_f64(),
         );
         // Let the diffs flow for a while: the book must stay uncrossed.
         for _ in 0..20 {

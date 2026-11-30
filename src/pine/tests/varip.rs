@@ -5,9 +5,9 @@
 use std::collections::HashMap;
 
 use super::bench::{bars, limits, symbol};
-use crate::model::Kline;
 use crate::pine::compiler::{LibraryResolver, NoLibraries};
 use crate::pine::runtime::execution::ExecutionController;
+use degenview_market_core::Kline;
 
 const HISTORY: usize = 3;
 

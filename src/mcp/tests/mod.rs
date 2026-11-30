@@ -21,8 +21,8 @@ use crate::mcp::types::{
     PineAlertsResult, PineReportResult, PineStylesResult, RunStatus, ScriptStatus,
     UpdateAlertResult, UpdateAlertStatus, WorkspaceInfo,
 };
-use crate::model::InstrumentId;
 use crate::model::mcp::{McpClient, Permission, PermissionSet};
+use degenview_market_core::InstrumentId;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -114,7 +114,7 @@ const DAY: i64 = 86_400_000;
 
 /// Thirty daily bars, then whatever the tests draw on them.
 struct StubChart {
-    candles: Vec<crate::model::Kline>,
+    candles: Vec<degenview_market_core::Kline>,
     drawings: Vec<crate::model::Drawing>,
     next_id: u64,
 }
@@ -127,7 +127,7 @@ impl Default for StubChart {
                     // A zig-zag with a swing low every ten days (5, 15, 25) and shallower dips between.
                     let wave = [0.0, 2.0, 4.0, 2.0, 1.0, -3.0, 1.0, 3.0, 5.0, 4.0];
                     let base = 100.0 + wave[(day % 10) as usize] + day as f64 * 0.5;
-                    crate::model::Kline {
+                    degenview_market_core::Kline {
                         open_time: T0 + day * DAY,
                         close_time: T0 + (day + 1) * DAY - 1,
                         open: base,
@@ -855,7 +855,10 @@ fn stub_app(
             let meta = crate::mcp::chart::data::CandleMeta {
                 workspace_id,
                 chart_id,
-                instrument: InstrumentId::new(crate::model::DataSource::Binance, "BTCUSDT"),
+                instrument: InstrumentId::new(
+                    degenview_market_core::DataSource::Binance,
+                    "BTCUSDT",
+                ),
                 timeframe: "1D".into(),
                 chart_type: crate::model::ChartType::Candles,
                 older_supported: true,

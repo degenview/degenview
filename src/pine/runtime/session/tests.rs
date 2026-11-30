@@ -4,7 +4,8 @@ use crate::pine::DiagnosticCategory;
 use crate::pine::Limits;
 use crate::pine::SourceRange;
 use crate::pine::builtins::array;
-use crate::pine::compiler::program::{BarEvent, BarPhase};
+use crate::pine::compiler::program::{BarEvent, BarPhase, VisualOutput};
+use crate::pine::runtime::support::SecurityKey;
 use crate::pine::runtime::types::{BarFlags, RuntimeContext};
 
 fn bar() -> Kline {
@@ -744,4 +745,116 @@ fn timeframe_change_with_a_varying_timeframe_rolls_back_with_realtime_ticks() {
         ),
         Some(1.0)
     );
+}
+
+/// Gives nothing for the first series asked of it, and answers later asks as `later` does.
+struct FailsFirst<F: Fn() -> Option<Vec<Kline>> + Send> {
+    asked: std::sync::atomic::AtomicBool,
+    later: F,
+}
+
+impl<F: Fn() -> Option<Vec<Kline>> + Send> SecurityDataProvider for FailsFirst<F> {
+    fn candles(&self, _: &SecurityKey) -> Option<Vec<Kline>> {
+        if self.asked.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            (self.later)()
+        } else {
+            None
+        }
+    }
+}
+
+/// Draws before and after the line it fails on: the sixth bar, or the third when the other
+/// series is there.
+const HALTS_MIDWAY: &str = "//@version=6\nindicator(\"T\")\n\
+    other = request.security(\"OTHER\", \"60\", close, ignore_invalid_symbol = true)\n\
+    plot(close)\n\
+    if bar_index == 2 and not na(other)\n    runtime.error(\"early\")\n\
+    if bar_index == 5\n    runtime.error(\"stop\")\n\
+    bgcolor(color.red)\n\
+    plotshape(true)";
+
+/// Runs [`HALTS_MIDWAY`] over eight hours: the history replay fails, and so is run a second time
+/// to get back the state before the failing bar, asking the provider again.
+fn halted_midway(
+    deadline_seconds: f64,
+    later: impl Fn() -> Option<Vec<Kline>> + Send + 'static,
+) -> VisualOutput {
+    let program = crate::pine::compiler::compile(
+        HALTS_MIDWAY,
+        Limits::default(),
+        &crate::pine::compiler::NoLibraries,
+    );
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits {
+            deadline_seconds,
+            ..Limits::default()
+        },
+        None,
+        SymbolInfo::default(),
+        Some(Box::new(FailsFirst {
+            asked: Default::default(),
+            later,
+        })),
+        None,
+    );
+    let bars: Vec<Kline> = (0..8).map(|hour| hourly(hour * 3_600_000)).collect();
+    session
+        .load_history(&bars, None, None)
+        .expect_err("the script stops");
+    session.output()
+}
+
+/// How many bars each of what the script drew covers.
+fn lengths(output: &VisualOutput) -> [usize; 4] {
+    [
+        output.bar_count,
+        output.plots[0].values.len(),
+        output.backgrounds[0].colors.len(),
+        output.markers[0].values.len(),
+    ]
+}
+
+#[test]
+fn getting_a_failed_replay_back_is_not_held_to_the_deadline_again() {
+    // Two hundred bars of work, then a failure: all of it far longer than one bar takes.
+    let program = crate::pine::compiler::compile(
+        "//@version=6\nindicator(\"T\")\ntotal = 0\n\
+        for i = 0 to 3000\n    total += i\n\
+        plot(total)\n\
+        if bar_index == 200\n    runtime.error(\"stop\")",
+        Limits::default(),
+        &crate::pine::compiler::NoLibraries,
+    );
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits {
+            deadline_seconds: 60.0,
+            ..Limits::default()
+        },
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let bars: Vec<Kline> = (0..201).map(|hour| hourly(hour * 3_600_000)).collect();
+    session
+        .load_history(&bars, None, None)
+        .expect_err("the script stops");
+
+    // Settle it again with a deadline one bar meets many times over and all of them cannot.
+    session.limits.deadline_seconds = 0.15;
+    session.settle_failed_replay(&bars, 200, false);
+
+    assert_eq!(session.output().bar_count, 200);
+    assert_eq!(session.output().plots[0].values.len(), 200);
+}
+
+#[test]
+fn a_second_run_that_fails_earlier_ends_on_a_whole_bar_too() {
+    // The other series is there the second time, so that run stops in the middle of bar two.
+    let output = halted_midway(60.0, || Some(vec![hourly(0)]));
+    assert_eq!(lengths(&output), [2; 4]);
 }

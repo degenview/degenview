@@ -3,11 +3,11 @@
 //! chart alone.
 
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::model::chart::kind::{ChartGroup, ChartType};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Align2, Color32, Id, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, pos2, vec2,
 };

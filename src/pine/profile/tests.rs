@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use crate::model::Kline;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::Session;
 use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::{self, bars, run_script};
+use degenview_market_core::Kline;
 
 use super::clock::SteppingClock;
 use super::session::StartError;

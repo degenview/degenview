@@ -1,4 +1,4 @@
-use crate::model::{DataSource, Timeframe};
+use degenview_market_core::{DataSource, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 

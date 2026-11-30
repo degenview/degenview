@@ -62,6 +62,27 @@
   `array.percentile_linear_interpolation` interpolate at the 0-based position `p * n - 0.5` held
   in `[0, n - 1]` (nearest rank is `ceil(p * n)` and already matched). `ta.wvad` on a bar without a range
   is `na`: **not measured** on TradingView.
+- A chart run's output is of one series (`host::pine::chart::Series`: `SymbolInfo` with the market
+  and chart type, the timeframe, a price-based type's `Construction` and bar length). A restart for a
+  new source, inputs or colours keeps the last valid output up; over another series only what the
+  script declares is kept (`Declared`: where it draws and what can be restyled), never what it
+  computed, which is of other bars (bar-index right-aligned, so old plots, candles and drawings would
+  land on the new ones). Until the new run answers there is no output: the chart draws
+  `VisualOutput::placement`, and `status`/`output` say `None`, never an empty result. Whoever reads
+  a run that no frame may have brought up to date says what it has to be of: `last_outputs` takes the
+  series (snapshots), `status_of` the instance and the series (MCP). Anything new the chart passes a
+  run that changes what its bars are goes into `Series`, not into a second check. Whoever hands a
+  card its candles keeps its timeframe theirs, drawn or not (`Chart::note_arrival`, the Studio
+  preview, which drops a fetch in flight when its market or timeframe changes).
+- An output numbers bars from the first one its run saw, and a stopped script's ends early. The
+  host keeps each result with the bars it was computed over (`Computed`) and hands the chart a copy
+  laid on the chart's bars, matched bar by bar by open time (`BarMap`, `VisualOutput::on_bars`),
+  so what draws it takes output bar `i` for chart bar `i`. That covers a stopped run, a kept last
+  valid output after older history was paged in or a gap was filled, and the frames before a new
+  bar's run answers. `status`/`output` stay on the run's own bar numbers (the report, MCP).
+- A stopped script's state ends on a whole bar: `halt` restores the state before the failing one,
+  and where a history replay kept none, `settle_failed_replay` runs the earlier bars again, off the
+  evaluation deadline (cut short, it would leave another half-run bar).
 - Execution-model gaps: [the audit](../reviews/pine-execution-model-audit.md); read it before relying
   on rollback exceptions. Still open: broker orders do not survive a rolled-back tick; runtime errors
   do not halt the script.
@@ -271,7 +292,7 @@
     18 sessions): `"D"` 17, `"240"` 35, `"D"` before noon else `"240"` 35, `"240"`/`"60"`
     alternating 197, `"D"` before noon else `"W"` 31. `""` inside `"D"`, `"W"`, same-timeframe and
     `"720"` requests (Q3) 14, 2, 84 and 28. DegenView gives the same values on the same bar times
-    (`"2W"` on AAPL 1D needs the yearly week anchor of `model::market::bucket`). Not measured: a
+    (`"2W"` on AAPL 1D needs the yearly week anchor of `degenview_market_core::market::bucket`). Not measured: a
     stock's `""`. `ta.*` in a `for` loop still pushes one history entry per run (audit items 20/21),
     which `timeframe.change` does not.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
@@ -340,6 +361,22 @@
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
   (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). Parameters may reuse the name with a warning. TradingView's
   message text is undocumented.
+- Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
+  separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
+  (but not in the condition of a ternary written there, nor in a method's or field's receiver);
+  `CW10003` anywhere in a local block a bar can skip (loop bodies, and `if`/`switch`/`while`/`once`
+  decided by a series); `CW10004` a call that is itself the value of a series ternary arm, or of a
+  later `else if` condition or `switch` test of a chain whose first condition is series (followed
+  through operators and method receivers, not into call arguments or `[]`). In a chain only the first
+  condition (with the `switch` subject) and an arm's own decide that arm; `else` follows the first. Only `CW10002` ignores what decides: a branch on an
+  input, constant or `syminfo` value is silent. What is series is decided in `check/series.rs`.
+  A typed parameter is series, and so is what the function makes of it, even from constant arguments.
+  Stateful: `ta.*` except `ta.tr`, `math.sum`, `fixnan`, and every script function or method that
+  calls one or reads the history of its own series (a variable's; not of a call or expression, nor of an object or enum value). Change a rule only with a TradingView
+  measurement. Not copied: a function reading a `var float x = 0.0` global in `if x > 0`, and a
+  `for` body whose condition variable turns series further down. Not measured: library functions
+  (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
+  diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
 - Keep execution linear in bars: continue historical bars in working state
   (`Session::working_is_committed`), move `request.security` site state in/out, share function bodies
   with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000 PINE_CORPUS_REPORT=1`.

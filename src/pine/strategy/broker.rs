@@ -2,7 +2,7 @@
 //! value type the runtime keeps inside its per-bar state.
 
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
-use crate::model::Kline;
+use degenview_market_core::Kline;
 
 pub const EPSILON: f64 = 1e-12;
 const MAX_FILLS_PER_SEGMENT: usize = 64;

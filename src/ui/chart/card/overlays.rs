@@ -12,7 +12,7 @@
 //! can only land on one of them.
 
 use super::{ChartCard, View};
-use crate::lock::lock;
+use crate::model::PriceFormat;
 use crate::model::chart;
 use crate::model::chart::kind::{ChartType, PriceSource};
 use crate::model::chart::price_scale::PriceScaleMode;
@@ -21,12 +21,13 @@ use crate::model::overlay::align::{Aligned, align};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::scale::{Mapping, legend_value, mappings};
 use crate::model::overlay::{ChartOverlay, OverlayId, OverlayList};
-use crate::model::{DataSource, Kline, PriceFormat, Timeframe};
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::{
     chart::{price_text, series},
     theme,
 };
+use degenview_market_core::lock::lock;
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

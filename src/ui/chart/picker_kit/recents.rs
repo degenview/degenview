@@ -1,8 +1,8 @@
 //! The markets picked before, kept in the store so they can be picked again without searching.
 
-use crate::model::DataSource;
-use crate::model::market::asset_name::AssetNames;
-use crate::service::SearchResult;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::AssetNames;
 use serde::{Deserialize, Serialize};
 
 /// Markets remembered as recent: the pickers and the new-tab page both list them, and both scroll.

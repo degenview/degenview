@@ -40,6 +40,10 @@ pub(super) struct Drawn {
     pub(super) texts: Vec<(Pos2, String, f32)>,
     pub(super) meshes: Vec<Arc<egui::epaint::Mesh>>,
     pub(super) rects: Vec<(Rect, Color32)>,
+    /// The points of every stroked path (a script's plot is one).
+    pub(super) paths: Vec<Vec<Pos2>>,
+    /// The centre and fill of every filled circle.
+    pub(super) circles: Vec<(Pos2, Color32)>,
 }
 
 fn collect(shape: &Shape, out: &mut Drawn) {
@@ -69,6 +73,8 @@ fn collect(shape: &Shape, out: &mut Drawn) {
         }
         Shape::Mesh(mesh) => out.meshes.push(Arc::clone(mesh)),
         Shape::Rect(rect) => out.rects.push((rect.rect, rect.fill)),
+        Shape::Path(path) => out.paths.push(path.points.clone()),
+        Shape::Circle(circle) => out.circles.push((circle.center, circle.fill)),
         Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
         _ => {}
     }
@@ -1850,6 +1856,41 @@ pub(super) fn with_panes(canvas: ChartCanvas) -> Harness {
 }
 
 #[test]
+fn a_chart_scrolled_back_fits_its_axes_to_the_bars_on_screen() {
+    let jump = |overlay: bool| {
+        format!(
+            "//@version=6\nindicator(\"Jump\", overlay = {overlay})\nplot(bar_index < 200 ? close : close * 20)\n"
+        )
+    };
+    let mut harness = Harness::new(ChartCanvas::default());
+    for (name, overlay) in [("Overlay", true), ("Pane", false)] {
+        let id = harness.card.add_pine_instance(None, name, &jump(overlay));
+        wait_for_run(&mut harness, id);
+    }
+    assert_eq!(harness.card.pane_count(), 1);
+    let (at_rest, _) = harness.draw();
+    let largest = |drawn: &Drawn| {
+        axis_texts(drawn)
+            .iter()
+            .filter_map(|text| text.replace(',', "").parse::<f64>().ok())
+            .fold(f64::MIN, f64::max)
+    };
+    assert!(
+        largest(&at_rest) > 1_000.0,
+        "at the right edge the axes reach today's values: {:?}",
+        axis_texts(&at_rest)
+    );
+    harness.card.set_visible_candles(40);
+    harness.card.viewport.horizontal.right_offset = 120.0;
+    let (scrolled, _) = harness.draw();
+    assert!(
+        largest(&scrolled) < 400.0,
+        "scrolled back, neither axis keeps today's values: {:?}",
+        axis_texts(&scrolled)
+    );
+}
+
+#[test]
 fn panes_get_their_separators_and_the_canvas_grid() {
     let mut harness = with_panes(ChartCanvas::default());
     let (drawn, _) = harness.draw();
@@ -2327,7 +2368,7 @@ fn a_failed_load_with_no_candles_shows_only_the_message() {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.candles.clear();
     harness.error = Some(ProviderError::refused(
-        crate::model::DataSource::Binance,
+        degenview_market_core::DataSource::Binance,
         "down",
     ));
     let (drawn, pointer) = harness.draw();
@@ -2359,7 +2400,7 @@ fn no_candles_and_no_error_draws_an_empty_chart_without_panicking() {
 fn a_failed_refresh_keeps_the_last_candles_and_adds_a_warning() {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.error = Some(ProviderError::refused(
-        crate::model::DataSource::Binance,
+        degenview_market_core::DataSource::Binance,
         "timeout",
     ));
     let (drawn, pointer) = harness.draw();

@@ -83,6 +83,10 @@ Rules that need a person:
   language chosen after the save reaches it. `StatusMessage::ok`/`error` with text keep that text as
   written at the event; use `Words::Written` for a fixed message that can outlive a language change.
 
+The words for the market types (a listing's name, a candle length's description, Oanda's environments,
+the liquidation size filters) are functions of `model::labels`, not methods of the types: those are
+the pure market types, which import no `i18n`.
+
 A widget's `egui::Id` must not be made from translated text: the id would change with the language.
 Make it from the enum variant or a fixed name. `kit::field` takes that name as `id_salt`, apart from the
 title it shows; focus and a revealed secret live under it.

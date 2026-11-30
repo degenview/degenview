@@ -1,12 +1,12 @@
 //! Presentation of paper-trading values: labels for the enums, the number formats, and the
 //! colour rules. The engine keeps full precision; only what the screens show is rounded here.
 
-use crate::format::civil_from_days;
 use crate::i18n::{tr, tr_c};
 use crate::model::paper::{
     PaperCurrency, PaperInstrument, PaperOrderEventKind, PaperOrderRole, PaperOrderSide,
     PaperOrderType, PaperPositionSide,
 };
+use degenview_market_core::calendar::civil_from_days;
 
 impl PaperOrderSide {
     pub fn label(self) -> &'static str {
@@ -313,7 +313,7 @@ pub fn margin_buffer_level(ratio: f64) -> BufferLevel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn instrument(tick: f64, step: f64) -> PaperInstrument {
         let mut instrument = PaperInstrument::chart("BTCUSDT", "Bitcoin", DataSource::Binance);

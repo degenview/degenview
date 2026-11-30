@@ -9,10 +9,10 @@
 
 use super::Store;
 use super::chart::template::default_look::DefaultTemplate;
-use crate::model::Timeframe;
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::drawings::favorites::{BarPrefs, Favorite};
 use crate::model::webhook::WebhookEndpoint;
+use degenview_market_core::Timeframe;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -105,6 +105,8 @@ pub(crate) struct FrameCaches {
     webhook_summaries: ChangeCachedMap<u64, Option<(usize, usize)>>,
     /// The timeframe picker's pinned list, which every chart toolbar and Pine Studio bar shows.
     pinned_timeframes: ChangeCached<Vec<Timeframe>>,
+    /// The favorite timeframes, which every chart toolbar and Pine Studio bar shows as buttons.
+    favorite_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The starred drawing tools and cursors, which every flyout row, the cursor menu and the
     /// favorites bar show.
     drawing_favorites: ChangeCached<Vec<Favorite>>,
@@ -155,6 +157,13 @@ impl Store {
         self.frame_caches
             .pinned_timeframes
             .get(self.change_stamp(), || self.pinned_timeframes())
+    }
+
+    /// `favorite_timeframes`, read again only after a write.
+    pub fn favorite_timeframes_cached(&self) -> Arc<Vec<Timeframe>> {
+        self.frame_caches
+            .favorite_timeframes
+            .get(self.change_stamp(), || self.favorite_timeframes())
     }
 
     /// `drawing_favorites`, read again only after a write.
@@ -242,7 +251,8 @@ mod tests {
     /// change through `write_raw_rows`, and the cached read sees it.
     #[test]
     fn a_remote_change_applied_by_sync_is_seen() {
-        use crate::model::{SavedView, Timeframe};
+        use crate::model::SavedView;
+        use degenview_market_core::Timeframe;
         let store = Store::open_in_memory().expect("open");
         assert!(store.layout_index().layouts.is_empty());
         let view = SavedView {

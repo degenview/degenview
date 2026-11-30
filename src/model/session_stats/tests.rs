@@ -509,7 +509,7 @@ fn names_slugs_and_descriptions_round_trip() {
 
 #[test]
 fn alpaca_is_a_us_stock_and_crypto_is_continuous() {
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
     assert_eq!(
         MarketHours::for_source(DataSource::Alpaca),
         MarketHours::UsStock

@@ -3,8 +3,6 @@
 use super::ChartWorkspace;
 use super::alerts::AlertRequest;
 use crate::i18n::tr;
-use crate::lock::lock;
-use crate::model::InstrumentId;
 use crate::model::alert::AlertAsset;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{EntryId, WatchlistError, WatchlistInstrument, WatchlistNotice};
@@ -13,6 +11,8 @@ use crate::service::work_queue::{self, Pending};
 use crate::ui::watchlist::sidebar::{
     self, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState,
 };
+use degenview_market_core::InstrumentId;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::Arc;
 
@@ -422,11 +422,11 @@ mod tests {
     use crate::host::paper::PaperHost;
     use crate::host::tradingview::{Providers, Start, Targets, TradingViewImport};
     use crate::model::watchlist::WatchlistInstrument;
-    use crate::model::{DataSource, InstrumentId};
     use crate::service::tradingview::cache::testing::Scratch;
     use crate::store::{SharedStore, Store};
     use crate::workspace::ChartWorkspace;
     use crate::workspace::test_support::empty_workspace;
+    use degenview_market_core::{DataSource, InstrumentId};
     use eframe::egui;
     use std::sync::{Arc, Mutex};
 
@@ -475,15 +475,15 @@ mod tests {
         );
         let (entry, list) = (
             item.id,
-            crate::lock::lock(&workspace.watchlist).lists()[0].id,
+            degenview_market_core::lock::lock(&workspace.watchlist).lists()[0].id,
         );
         let add = |workspace: &ChartWorkspace| {
-            crate::lock::lock(&workspace.watchlist)
+            degenview_market_core::lock::lock(&workspace.watchlist)
                 .add_to_list(list, item.clone())
                 .unwrap();
         };
         let entries = |workspace: &ChartWorkspace| {
-            crate::lock::lock(&workspace.watchlist).lists()[0]
+            degenview_market_core::lock::lock(&workspace.watchlist).lists()[0]
                 .instruments()
                 .count()
         };

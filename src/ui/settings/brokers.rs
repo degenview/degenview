@@ -367,7 +367,7 @@ fn header(
         egui::pos2(rect.left(), rect.center().y - 15.0),
         vec2(30.0, 30.0),
     );
-    match crate::model::DataSource::from_watchlist_slug(descriptor.market_source) {
+    match degenview_market_core::DataSource::from_watchlist_slug(descriptor.market_source) {
         // The broker's own mark, the logo its markets already wear on charts.
         Some(source) => {
             crate::ui::kit::source_logo::paint(ui, source, tile);

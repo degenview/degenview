@@ -4,9 +4,9 @@
 
 use super::search::{PREDICTION_PROVIDERS, PROVIDERS, market_kind};
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::ui::kit::{self, MEDIUM, REGULAR};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::Ui;
 
 /// From a row's left edge to its artwork, and from the last mark to its right edge.

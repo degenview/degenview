@@ -17,7 +17,8 @@ use crate::mcp::session_stats::Query;
 use crate::mcp::tools::{
     ADD_CHART, ADD_DRAWINGS, ADD_INDICATOR, DELETE_DRAWINGS, McpIndicator, UPDATE_DRAWING,
 };
-use crate::model::{ChartType, InstrumentId, Timeframe};
+use crate::model::ChartType;
+use degenview_market_core::{InstrumentId, Timeframe};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChartCommand {

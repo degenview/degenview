@@ -3,9 +3,9 @@
 //! market gives a direct, liquid price; then Coinbase; then CoinGecko, whose id is a stable
 //! identity rather than a ticker; DEX pairs last.
 
-use crate::model::DataSource;
 use crate::model::portfolio::{PortfolioAsset, PortfolioCurrency};
-use crate::service::SearchResult;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use std::collections::HashMap;
 
 /// A portfolio asset for a search hit: `"<source>:<full symbol>"`, priced in the pair's quote

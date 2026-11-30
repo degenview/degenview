@@ -420,7 +420,7 @@ fn scopes_have_labels_and_hints() {
 
 // MARK: Apply to all
 
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
 
 #[test]
 fn applying_to_all_skips_the_source_and_gives_each_chart_what_its_market_allows() {

@@ -1,0 +1,24 @@
+[package]
+name = "degenview-market"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "The venues behind DegenView's markets: candles, quotes, catalogs, sockets and order books, reached through ports the app implements"
+license.workspace = true
+publish = false
+
+# The network, the clock, the credentials and the cache are ports (`ports`): nothing here opens a
+# socket, reads a file or draws.
+[dependencies]
+degenview-market-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[features]
+# The fake ports and the venues built on them (`ports::fakes`), for the app's own tests. Never
+# enabled by a build that is shipped.
+test-support = []
+
+[lib]
+doctest = false

@@ -57,11 +57,12 @@ impl ChartWorkspace {
 
 #[cfg(test)]
 mod tests {
+    use crate::model::PersistedChart;
     use crate::model::SavedView;
     use crate::model::tradingview::plan::{self, Mappings, Market, Match, Selection, Taken};
     use crate::model::tradingview::{fixtures, parse};
-    use crate::model::{DataSource, PersistedChart};
     use crate::workspace::test_support::empty_workspace;
+    use degenview_market_core::DataSource;
     use eframe::egui;
 
     /// What the import writes is what opening it gives back: nothing is dropped or rewritten on
@@ -115,7 +116,7 @@ mod tests {
         };
 
         let mut workspace = empty_workspace(1);
-        crate::lock::lock(&workspace.store)
+        degenview_market_core::lock::lock(&workspace.store)
             .replace_saved_views(std::slice::from_ref(&view))
             .unwrap();
         workspace.request_open_saved_view(view.id, &egui::Context::default());

@@ -1324,7 +1324,7 @@ fn clear_dialog(
 mod tests {
     use super::*;
     use crate::model::alert::{AlertDeliveryRecord, AlertNotificationPermission};
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn asset(symbol: &str, name: &str) -> AlertAsset {
         AlertAsset::new(

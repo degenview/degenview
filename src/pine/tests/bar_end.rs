@@ -2,13 +2,13 @@
 //! month has up to 31, so a January bar's intrabars include 31 January and its `time_close` is 1
 //! February. And what the provider could not give is asked for again, not remembered as "none".
 
-use crate::model::Kline;
 use crate::pine::compiler::NoLibraries;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::syntax::token::Limits;
+use degenview_market_core::Kline;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

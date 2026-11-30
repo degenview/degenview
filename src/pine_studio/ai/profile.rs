@@ -264,8 +264,8 @@ fn describe(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Kline;
     use crate::pine::compiler::program::{ChartTheme, SymbolInfo};
+    use degenview_market_core::Kline;
     use std::collections::HashMap;
 
     const LOOP: &str = "//@version=6\nindicator(\"T\")\ntotal = 0.0\nfor i = 0 to 49\n    total += math.sin(i)\nplot(total)\n";

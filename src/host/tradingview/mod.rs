@@ -11,6 +11,7 @@ pub use apply::Targets;
 use apply::Order;
 
 use crate::i18n::tr;
+use crate::model::ChartAppearance;
 use crate::model::tradingview::library::Contents;
 use crate::model::tradingview::placement::Spot;
 use crate::model::tradingview::plan::{
@@ -18,14 +19,15 @@ use crate::model::tradingview::plan::{
 };
 use crate::model::tradingview::{Library, TvSymbol};
 use crate::model::watchlist::new_id;
-use crate::model::{ChartAppearance, DataSource, Timeframe};
 use crate::service::system::file_dialog;
 use crate::service::tradingview::matcher::{self, Resolution, Search};
 use crate::service::tradingview::{self, Candles, Scan, ScanError};
 use crate::service::work_queue::{self, Pending, PendingMap};
-use crate::service::{ProviderError, SearchResult};
 use crate::ui::portfolio::asset_picker::{self, AssetPickerOutcome, AssetPickerState, PickerTab};
 use crate::ui::tradingview::{self as sheets, Action, Content, Group, Step, View, Work};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::{DataSource, Timeframe};
 use eframe::egui;
 use std::collections::HashMap;
 use std::path::PathBuf;

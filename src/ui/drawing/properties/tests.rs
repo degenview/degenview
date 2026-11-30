@@ -352,7 +352,10 @@ fn a_picked_time_reads_back_as_the_same_utc_minute() {
     use crate::model::portfolio::editor::date_text;
     // The picker writes `date_text(.., 0)`; the dialog reads it with `parse_timestamp`.
     let picked = 1_800_000_060_000;
-    assert_eq!(format::parse_timestamp(&date_text(picked, 0)), Some(picked));
+    assert_eq!(
+        degenview_market_core::calendar::parse_timestamp(&date_text(picked, 0)),
+        Some(picked)
+    );
 }
 
 #[test]

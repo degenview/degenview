@@ -5,7 +5,6 @@
 //! state's methods.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::DataSource;
 use crate::model::portfolio::csv::{CmcPreview, CmcRow, CsvPreview, Mint};
 use crate::model::portfolio::{PortfolioAsset, PortfolioCurrency, PortfolioTransaction};
 use crate::ui::icons::{self, Icon};
@@ -20,6 +19,7 @@ use crate::ui::{
     chart::picker_kit::{art, widgets},
     kit,
 };
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, Id, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use std::collections::{HashMap, HashSet};
 
@@ -694,9 +694,9 @@ fn summary(ui: &mut Ui, state: &CmcImportState, preview: &CmcPreview) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::csv::preview_coinmarketcap;
     use crate::ui::kit::matching::{TallyKind, matched_title, tally_legend};
+    use degenview_market_core::DataSource;
 
     const CMC: &str = "Date (UTC),Token,Type,Price,Amount,Total value,Fee,Fee currency,Notes\n\
         2024-03-05 14:30:00,BTC,Buy,60000,0.5,30000,--,,\n\

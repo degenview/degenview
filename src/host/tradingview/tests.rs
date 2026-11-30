@@ -1,15 +1,15 @@
 //! The whole import: a folder read, symbols matched, previewed and written into real stores.
 
 use super::*;
-use crate::model::Timeframe;
 use crate::model::tradingview::fixtures;
 use crate::model::tradingview::parse::{self, Document};
 use crate::model::tradingview::plan::{LeftOut, Unmatched};
-use crate::service::SearchResult;
 use crate::service::tradingview::cache::testing::{self, Fake, Scratch};
 use crate::store::scripts::ScriptStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::store::{SharedStore, Store};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::Timeframe;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -58,7 +58,7 @@ fn folder_of(scratch: &Scratch, documents: Vec<parse::Fetched>) -> PathBuf {
 
 fn search() -> Arc<Search> {
     Arc::new(|source, query| {
-        use crate::model::DataSource;
+        use degenview_market_core::DataSource;
         let listed: &[&str] = match source {
             DataSource::Binance => &["BTCUSDT"],
             DataSource::Okx => &["ETH-USDT"],
@@ -76,7 +76,7 @@ fn search() -> Arc<Search> {
 /// A day of candles whose bar at the post's time runs from 90 to 110, in a range of 80 to 180.
 fn candles() -> Arc<Candles> {
     Arc::new(|spot| {
-        let bar = |offset: i64, low: f64, high: f64| crate::model::Kline {
+        let bar = |offset: i64, low: f64, high: f64| degenview_market_core::Kline {
             open_time: spot.time_ms + offset * spot.timeframe.nominal_ms(),
             close_time: spot.time_ms + (offset + 1) * spot.timeframe.nominal_ms() - 1,
             open: low,
@@ -416,7 +416,7 @@ fn everything_imported_is_accepted_by_sync() {
     let mut mappings = Mappings::default();
     for (symbol, _) in selection.symbols(&library) {
         let market = Market {
-            source: crate::model::DataSource::Binance,
+            source: degenview_market_core::DataSource::Binance,
             symbol: symbol.to_string(),
             name: long.clone(),
             image_url: None,
@@ -504,7 +504,7 @@ fn post_price(import: &TradingViewImport) -> Option<f64> {
     use crate::model::drawings::Geometry;
     let plan = review(import).plan.as_ref()?;
     plan.layouts[0].charts.iter().find_map(|chart| {
-        let key = crate::model::InstrumentId::new(chart.source, &chart.symbol).key();
+        let key = degenview_market_core::InstrumentId::new(chart.source, &chart.symbol).key();
         chart
             .drawings
             .get(&key)

@@ -11,8 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use crate::model::Kline;
 use crate::pine::runtime::support::{ChartSpan, SecurityDataProvider, SecurityKey};
+use degenview_market_core::Kline;
 
 pub struct WaitMeter {
     inner: Box<dyn SecurityDataProvider>,

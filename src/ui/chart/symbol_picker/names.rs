@@ -1,12 +1,12 @@
 //! The names the picker's markets are described with, loaded in the background.
 
 use super::search::Backend;
-use crate::model::DataSource;
-use crate::model::market::asset_name::AssetNames;
-use crate::service::SearchResult;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::{Directory, Listed};
 use crate::service::work_queue::{self, Pending};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::AssetNames;
 use eframe::egui;
 use std::sync::Arc;
 

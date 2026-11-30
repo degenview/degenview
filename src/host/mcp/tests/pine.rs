@@ -2,7 +2,7 @@ use super::alert::NOW;
 use super::*;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::mcp::types::PineAlertFailureStage;
-use crate::model::Kline;
+use degenview_market_core::Kline;
 
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
 use crate::model::pine::instance::{PineInstance, StoredInput};
@@ -18,7 +18,7 @@ pub(super) fn empty_workspace(id: u64) -> ChartWorkspace {
     let book = WatchlistQuoteBook::default();
     ChartWorkspace::empty(
         id,
-        crate::model::Timeframe::DAY_1,
+        degenview_market_core::Timeframe::DAY_1,
         Arc::new(Mutex::new(WatchlistStore::new(store.clone()))),
         book.clone(),
         WatchlistQuoteCoordinator::new(book, Arc::new(|| {})),
@@ -68,6 +68,15 @@ fn report(trades: Vec<Trade>, equity: Vec<f64>) -> StrategyReport {
 }
 
 fn view(run: Option<PineRunView>) -> PineInstanceView {
+    let style_rows = run.is_some().then(|| {
+        vec![StyleRow {
+            kind: StyleKind::Plot,
+            output_id: 0,
+            title: "SMA".into(),
+            default_color: Some(0x2962_FFFF),
+            default_width: Some(2),
+        }]
+    });
     let mut instance = PineInstance::new(4, Some("script-1".into()), "Strat", STRATEGY_SOURCE);
     instance.inputs.insert("len".into(), StoredInput::Int(30));
     instance
@@ -82,9 +91,10 @@ fn view(run: Option<PineRunView>) -> PineInstanceView {
     PineInstanceView {
         chart_id: 2,
         instrument: InstrumentId::new(DataSource::Binance, "BTCUSDT"),
-        timeframe: crate::model::Timeframe::DAY_1,
+        timeframe: degenview_market_core::Timeframe::DAY_1,
         instance,
         run,
+        style_rows,
     }
 }
 
@@ -92,13 +102,6 @@ fn run(strategy: Option<StrategyReport>, error: Option<Diagnostic>) -> PineRunVi
     PineRunView {
         error,
         bar_count: 500,
-        style_rows: vec![StyleRow {
-            kind: StyleKind::Plot,
-            output_id: 0,
-            title: "SMA".into(),
-            default_color: Some(0x2962_FFFF),
-            default_width: Some(2),
-        }],
         is_strategy: strategy.is_some(),
         strategy,
     }

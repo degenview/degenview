@@ -6,13 +6,13 @@
 //! tab contents (new tab, close with an unsaved-script prompt) is queued as a [`TabRequest`] for
 //! `DegenViewApp::process_commands`.
 
-use crate::lock::lock;
 use crate::model::tab::window_frames::{Frame, FrameMemory, Layout, Sample};
 use crate::model::tab::windows::{
     LAST_WINDOW_QUITS, TabId, TabWindow, TabWindows, WindowClose, WindowId,
 };
 use crate::ui::window::chrome;
 use crate::ui::window::tab_bar::{self, TabBarEvent};
+use degenview_market_core::lock::lock;
 use eframe::egui::{self, Pos2, Rect, Vec2, ViewportCommand, ViewportId, vec2};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};

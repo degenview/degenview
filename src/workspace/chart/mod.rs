@@ -13,17 +13,18 @@ use crate::host::portfolio::card::CardRuntime;
 use crate::model::chart::countdown::{Countdown, CountdownInput};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::drawings::market::MarketDrawings;
-use crate::model::market;
-use crate::model::market::history::OlderHistory;
-use crate::model::market::live::{LiveFold, LiveMark};
 use crate::model::overlay::OverlayList;
 use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{DataSource, Drawing, IndicatorConfig, Kline, PmSeries, Timeframe};
-use crate::service::ErrorKind;
-use crate::service::{self, ProviderError};
+use crate::model::{Drawing, IndicatorConfig};
+use crate::service::{self};
 use crate::ui::{ChartCard, SeriesLine};
+use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market_core::market;
+use degenview_market_core::market::history::OlderHistory;
+use degenview_market_core::market::live::{LiveFold, LiveMark};
+use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -400,8 +401,10 @@ impl Chart {
 
     /// Records that candles for `timeframe` have just arrived, from a refresh or the live feed.
     /// The newest candle is what a countdown reads, so a live bar accepted for the timeframe is
-    /// a bar of it even while the history behind it is still on its way.
+    /// a bar of it even while the history behind it is still on its way. The card learns the
+    /// timeframe here too: a snapshot of a chart no frame has drawn since reads it.
     pub(super) fn note_arrival(&mut self, timeframe: Timeframe, now_ms: i64) {
+        self.chart.set_timeframe(timeframe);
         self.last_data_ms = Some(now_ms);
         self.data_timeframe = Some(timeframe);
     }
@@ -495,13 +498,14 @@ impl Chart {
         let repaint = ctx.clone();
         let asked = symbol.clone();
         service::work_queue::submit_for(source, move || {
-            let page = service::fetch_candles(&service::CandleRequest::between(
-                &crate::model::VenueSymbol::new(source, &asked),
-                timeframe,
-                0,
-                end,
-                market::history::PAGE,
-            ));
+            let page =
+                service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
+                    &degenview_market_core::VenueSymbol::new(source, &asked),
+                    timeframe,
+                    0,
+                    end,
+                    market::history::PAGE,
+                ));
             let _ = sender.send(page);
             repaint.request_repaint();
         });
@@ -628,7 +632,7 @@ mod tests {
     /// second ago.
     fn live_chart() -> Chart {
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
-        let open = crate::model::market::bucket::bucket_start_ms(Timeframe::MINUTE_5, NOW);
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_5, NOW);
         let mut newest = candle(open, 1.0);
         newest.close_time = open + 5 * 60_000 - 1;
         chart.candles = vec![newest];
@@ -656,7 +660,7 @@ mod tests {
         assert_eq!(seconds_left(&chart, Timeframe::MINUTE_1, false), None);
         // The answer for the new timeframe arrives: candles of one minute.
         chart.data_timeframe = Some(Timeframe::MINUTE_1);
-        let open = crate::model::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, NOW);
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, NOW);
         let mut minute = candle(open, 1.0);
         minute.close_time = open + 60_000 - 1;
         chart.candles = vec![minute];
@@ -677,7 +681,7 @@ mod tests {
     fn a_failed_refresh_alone_does_not_hide_a_countdown_but_silence_does() {
         let mut chart = live_chart();
         chart.error = Some(ProviderError::refused(
-            crate::model::DataSource::Binance,
+            degenview_market_core::DataSource::Binance,
             "down",
         ));
         assert!(seconds_left(&chart, Timeframe::MINUTE_5, false).is_some());
@@ -703,12 +707,12 @@ mod tests {
         assert_eq!(binance.refresh_after(), REFRESH_INTERVAL);
         assert_eq!(dex.refresh_after(), SLOW_REFRESH_INTERVAL);
         binance.error = Some(ProviderError::refused(
-            crate::model::DataSource::Binance,
+            degenview_market_core::DataSource::Binance,
             "down",
         ));
         dex.error = Some(ProviderError::http(
             DataSource::DexScreener,
-            crate::service::market::ports::http::Error::Status(429),
+            degenview_market::ports::http::Error::Status(429),
         ));
         assert_eq!(binance.refresh_after(), REFRESH_INTERVAL);
         assert_eq!(dex.refresh_after(), SLOW_RETRY_INTERVAL);
@@ -720,7 +724,7 @@ mod tests {
         assert_eq!(kraken.refresh_after(), SLOW_REFRESH_INTERVAL);
         kraken.error = Some(ProviderError::http(
             DataSource::Kraken,
-            crate::service::market::ports::http::Error::Status(429),
+            degenview_market::ports::http::Error::Status(429),
         ));
         assert_eq!(kraken.refresh_after(), SLOW_RETRY_INTERVAL);
     }
@@ -755,7 +759,7 @@ mod tests {
         // Any other failure is retried as before, and a fetch for another timeframe or market
         // (which does not wait for this check) replaces the error with its own answer.
         chart.error = Some(ProviderError::refused(
-            crate::model::DataSource::Binance,
+            degenview_market_core::DataSource::Binance,
             "down",
         ));
         assert!(chart.refresh_due());
@@ -905,7 +909,7 @@ mod tests {
         let mut chart = chart_awaiting_older(
             &[10, 11],
             Err(ProviderError::refused(
-                crate::model::DataSource::Binance,
+                degenview_market_core::DataSource::Binance,
                 "offline",
             )),
         );

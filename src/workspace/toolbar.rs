@@ -4,10 +4,11 @@ use super::alerts::AlertRequest;
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::tradingview::Start;
 use crate::i18n::tr;
-use crate::model::{ChartType, DataSource, InstrumentId, Listing, Timeframe};
+use crate::model::ChartType;
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
+use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -44,10 +45,15 @@ impl ChartWorkspace {
         };
         let snapshot_shortcut =
             |action| crate::ui::shortcut::snapshot(action).map(|shortcut| shortcut.label());
-        let pinned = self
+        let (pinned, favorites) = self
             .store
             .lock()
-            .map(|store| store.pinned_timeframes_cached())
+            .map(|store| {
+                (
+                    store.pinned_timeframes_cached(),
+                    store.favorite_timeframes_cached(),
+                )
+            })
             .unwrap_or_default();
         let sources: Vec<Listing> = self
             .charts
@@ -58,6 +64,7 @@ impl ChartWorkspace {
         let input = toolbar::ToolbarInput {
             timeframe: self.timeframe,
             pinned: &pinned,
+            favorites: &favorites,
             sources: &sources,
             layout_name: self.layout.active_view_name().unwrap_or(tr!("Unnamed")),
             // Autosave keeps a layout clean in the user's eyes: "(unsaved)" only shows while
@@ -106,6 +113,9 @@ impl ChartWorkspace {
                     self.set_timeframe(timeframe, ctx);
                 }
                 ToolbarAction::UnpinTimeframe(timeframe) => self.unpin_timeframe(timeframe),
+                ToolbarAction::ToggleFavoriteTimeframe(timeframe) => {
+                    self.toggle_favorite_timeframe(timeframe);
+                }
                 ToolbarAction::OpenSymbolSearch => self.open_symbol_picker(),
                 ToolbarAction::SaveLayout => save_clicked = true,
                 ToolbarAction::CopyLayout => copy_clicked = true,
@@ -190,6 +200,12 @@ impl ChartWorkspace {
         }
     }
 
+    fn toggle_favorite_timeframe(&self, timeframe: Timeframe) {
+        if let Ok(store) = self.store.lock() {
+            let _ = store.toggle_favorite_timeframe(timeframe);
+        }
+    }
+
     /// Gives the focused market chart `chart_type`, and no other chart. A type its market cannot
     /// draw is refused (the menu greys those rows), as is a tab with no focused market chart.
     pub(super) fn set_focused_chart_type(&mut self, chart_type: ChartType) -> bool {
@@ -247,7 +263,7 @@ mod tests {
 
     #[test]
     fn pinning_and_unpinning_change_the_shared_list_and_presets_never_join_it() {
-        use crate::model::{TimeUnit, Timeframe};
+        use degenview_market_core::{TimeUnit, Timeframe};
         let workspace = empty_workspace(1);
         let pinned = |workspace: &super::ChartWorkspace| {
             workspace.store.lock().unwrap().pinned_timeframes_cached()
@@ -258,6 +274,19 @@ mod tests {
         assert_eq!(*pinned(&workspace), [custom]);
         workspace.unpin_timeframe(custom);
         assert!(pinned(&workspace).is_empty());
+    }
+
+    #[test]
+    fn starring_changes_the_shared_favorites() {
+        use degenview_market_core::Timeframe;
+        let workspace = empty_workspace(1);
+        let favorites = |workspace: &super::ChartWorkspace| {
+            workspace.store.lock().unwrap().favorite_timeframes_cached()
+        };
+        workspace.toggle_favorite_timeframe(Timeframe::HOUR_4);
+        assert_eq!(*favorites(&workspace), [Timeframe::HOUR_4]);
+        workspace.toggle_favorite_timeframe(Timeframe::HOUR_4);
+        assert!(favorites(&workspace).is_empty());
     }
 
     #[test]
