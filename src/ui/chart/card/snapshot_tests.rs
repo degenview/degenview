@@ -338,6 +338,40 @@ fn drawings_snapshot_as_they_draw() {
     same_as_live(&mut harness, false);
 }
 
+/// A snapshot may be of a chart on a tab that was never shown: a drawing past the last bar stands
+/// where that chart's own bars would put it, not on a clock a frame on screen left behind.
+#[test]
+fn a_chart_never_on_screen_snapshots_on_its_own_clock() {
+    let shapes = |drawn: bool| {
+        let mut harness = Harness::new(ChartCanvas::default());
+        harness.source = DataSource::Alpaca;
+        let last = harness.candles.last().expect("candles").open_time;
+        let mut line = trend_line();
+        line.anchors_mut()[1].time_ms = last + 40 * HOUR;
+        harness.drawings = vec![line];
+        if drawn {
+            harness.draw();
+        }
+        let rect = Rect::from_min_size(Pos2::ZERO, SIZE);
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(raw, |ui| {
+            let mut input = input(&harness, false);
+            input.source = harness.source;
+            harness
+                .card
+                .paint_snapshot(&ui.painter_at(rect), rect, &input)
+                .expect("a chart to paint");
+        });
+        output.textures_delta.clear();
+        dumped(&output.shapes)
+    };
+    assert_eq!(shapes(false), shapes(true));
+}
+
 #[test]
 fn every_pattern_wave_and_cycle_snapshots_as_it_draws() {
     for (_, tool, anchors) in pattern_sets() {
