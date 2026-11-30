@@ -1024,11 +1024,11 @@ mod session_grid {
             grid.session_end_ms(Timeframe::DAY_1, tuesday),
             winter(21, 0)
         );
-        // The week of Monday 23 Nov ends on Friday the 27th at 16:00 (not Monday midnight).
+        // The week of Monday 23 Nov ends on Friday the 27th (not Monday midnight), a half day.
         let monday = day(2026, 11, 23);
         assert_eq!(
             grid.session_end_ms(Timeframe::WEEK_1, monday),
-            at(2026, 11, 27, 21, 0)
+            at(2026, 11, 27, 18, 0)
         );
         // November 2026 ends on Monday the 30th.
         assert_eq!(
@@ -1236,4 +1236,22 @@ fn a_grid_that_drops_candles_asks_for_more_of_them() {
     // Days are not cut on the session: nothing is left out of them.
     let day = FoldPlan::in_grid(Grid::UsEquities, Timeframe::DAY_1, &natives).unwrap();
     assert_eq!(day.base_count(4), 4);
+}
+
+#[test]
+fn a_half_day_cuts_its_last_bucket_and_its_day_at_the_early_close() {
+    let hour = Timeframe::HOUR_1;
+    // 27 Nov 2026 (UTC-5): the 12:30 hour closes at 13:00, and the next candle is Monday's.
+    let day = crate::market::session::local_day(1_795_791_600_000);
+    let open = crate::market::session::open_ms(day);
+    let last = open + 3 * 3_600_000;
+    let close = open + 3 * 3_600_000 + 30 * 60_000;
+    let grid = Grid::UsEquities;
+    assert_eq!(grid.next_bucket_start_ms(hour, last), close);
+    assert!(!grid.is_traded(hour, close));
+    let monday = crate::market::session::open_ms(day + 3);
+    assert_eq!(grid.following_end_ms(hour, last), monday + 3_600_000);
+    // The day's own bar stops trading at the early close.
+    let midnight = day * 86_400_000;
+    assert_eq!(grid.session_end_ms(Timeframe::DAY_1, midnight), close);
 }
