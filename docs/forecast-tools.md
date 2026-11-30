@@ -67,8 +67,13 @@ The formulas are TradingView's published ones ("How to use long and short positi
   `0.01` for 12.34). This build has no market's real tick size, so these are not an exchange's.
 - **How it stood**: the first bar after the entry bar to reach the stop or the target decides (a bar that
   reaches both counts as the stop, **inferred**: the bars cannot say which came first). Reached, the
-  middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close.
+  middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close
+  within the drawing's time span.
   Only bars the chart has are read, so a replay knows only what it has shown.
+- The rectangle from entry to the current outcome is shaded again in the profit or stop colour,
+  with a dashed entry-to-outcome line. It ends at the first TP/SL hit, or the last available close
+  within the drawing's time span. Replay uses only revealed bars. This follows the supplied visual
+  reference; pixel parity with TradingView has not been verified.
 - A new position is sized from what is on screen: the target a tenth of the plot's height from the
   click, the stop half that on the other side, the right edge a fifth of the plot's width on
   (**inferred**: TradingView does not say how it sizes one). The target and the stop share the right edge, which

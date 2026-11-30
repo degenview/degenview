@@ -156,7 +156,7 @@ pub fn stats(side: Side, entry: f64, stop: f64, target: f64, sizing: &Sizing) ->
 /// Where the price went after the entry.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Outcome {
-    /// Neither level has been reached by the last bar: `last` is the last close, which the open
+    /// Neither level has been reached by the last bar in range: `last` is its close, which the open
     /// profit or loss is measured to.
     Open { last: f64 },
     /// The target was reached, at this bar (an index into the bars given).
@@ -181,7 +181,7 @@ pub fn outcome(
     from: usize,
     to: usize,
 ) -> Option<Outcome> {
-    let last_bar = bars.last()?;
+    bars.last()?;
     let end = to.min(bars.len() - 1);
     for (index, bar) in bars
         .iter()
@@ -201,7 +201,7 @@ pub fn outcome(
         }
     }
     Some(Outcome::Open {
-        last: last_bar.close,
+        last: bars[end].close,
     })
 }
 
@@ -529,6 +529,19 @@ mod tests {
         assert_eq!(
             outcome(Side::Short, 105.0, 90.0, &rising, 0, 1),
             Some(Outcome::Stop { bar: 1 })
+        );
+    }
+
+    #[test]
+    fn open_profit_reads_the_end_of_the_position_not_later_bars() {
+        let bars = [
+            bar(99.0, 101.0, 100.0),
+            bar(100.0, 106.0, 104.0),
+            bar(98.0, 101.0, 99.0),
+        ];
+        assert_eq!(
+            outcome(Side::Long, 95.0, 110.0, &bars, 0, 1),
+            Some(Outcome::Open { last: 104.0 })
         );
     }
 

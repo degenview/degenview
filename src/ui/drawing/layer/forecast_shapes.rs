@@ -9,12 +9,12 @@
 
 use super::Projection;
 use super::shape::{
-    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Tag, vertex_handles,
-    with_heads,
+    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Styled, Tag,
+    vertex_handles, with_heads,
 };
 use crate::format::group_thousands;
 use crate::i18n::tr;
-use crate::model::chart::kind::Rgba;
+use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::{DrawingStyle, LineEnd};
 use crate::model::forecast;
 use crate::model::forecast::measure::MeasureKind;
@@ -288,6 +288,40 @@ fn position(
         bar_at(proj, entry.time_ms),
         bar_at(proj, target.time_ms),
     );
+    let end = match outcome {
+        Some(Outcome::Target { bar }) => Some((bar, target.price)),
+        Some(Outcome::Stop { bar }) => Some((bar, stop.price)),
+        Some(Outcome::Open { last }) => bars
+            .len()
+            .checked_sub(1)
+            .map(|bar| (bar.min(bar_at(proj, target.time_ms)), last)),
+        None => None,
+    };
+    if let Some((bar, price)) = end
+        && bars[bar].open_time >= entry.time_ms
+    {
+        let end = proj.point(Anchor {
+            time_ms: bars[bar].open_time,
+            price,
+        });
+        let color = if side.sign() * (price - entry.price) >= 0.0 {
+            options.profit
+        } else {
+            options.stop
+        };
+        if end.x > at_entry.x && end.y != at_entry.y {
+            screen.boxes.push(ColorBox {
+                rect: Rect::from_two_pos(at_entry, end),
+                color,
+            });
+            screen.styled.push(Styled {
+                path: vec![at_entry, end],
+                color: style.stroke.color,
+                width: style.stroke.width,
+                dash: LineDash::Dashed,
+            });
+        }
+    }
     let when_selected = !options.always_stats;
     let away = |y: f32| if y < at_entry.y { -1.0 } else { 1.0 };
     let mut tag =
