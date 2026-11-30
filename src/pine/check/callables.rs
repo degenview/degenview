@@ -64,8 +64,8 @@ pub enum NoFit {
 
 pub enum Resolution {
     Selected(usize),
-    /// Several fit equally well on what is known; which one runs depends on the values.
-    Dynamic,
+    /// Several fit equally well on what is known; which of them runs depends on the values.
+    Dynamic(Vec<usize>),
     /// Several fit equally well and every argument is known.
     Ambiguous(Vec<usize>),
     /// The name is declared but no declaration takes this call.
@@ -157,10 +157,11 @@ impl Callables {
             .iter()
             .filter(|(_, rank, _)| *rank == best)
             .collect();
+        let ids = || tied.iter().map(|(id, ..)| *id).collect();
         match tied.as_slice() {
             [(id, ..)] => Resolution::Selected(*id),
-            _ if tied.iter().any(|(.., loose)| *loose) => Resolution::Dynamic,
-            _ => Resolution::Ambiguous(tied.iter().map(|(id, ..)| *id).collect()),
+            _ if tied.iter().any(|(.., loose)| *loose) => Resolution::Dynamic(ids()),
+            _ => Resolution::Ambiguous(ids()),
         }
     }
 }
@@ -317,7 +318,7 @@ mod tests {
         ]);
         assert!(matches!(
             overloads.resolve("f", &[given(Ty::Any)], true),
-            Resolution::Dynamic
+            Resolution::Dynamic(_)
         ));
     }
 

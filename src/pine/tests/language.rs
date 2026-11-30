@@ -545,15 +545,21 @@ fn a_tuple_builtin_may_be_returned_and_requested() {
         "[a, b] = request.security_lower_tf(syminfo.tickerid, \"1\", ta.supertrend(3, 10))\nplot(close)",
         // A statement on its own discards the tuple.
         "ta.supertrend(3, 10)\nplot(close)",
-        // A block that ends in the tuple hands it to the declaration.
-        "[x, y] = if close > open\n    ta.supertrend(3, 10)\nelse\n    [1.0, 1]\nplot(x)",
-        "[x, y] = switch\n    close > open => ta.supertrend(3, 10)\n    => [1.0, 1]\nplot(x)",
-        "for i = 0 to 1\n    [a, b] = ta.supertrend(3, 10)\nplot(close)",
         "f() =>\n    [a, b] = ta.supertrend(3, 10)\n    [a, b]\n[x, y] = f()\nplot(x)",
     ];
     for body in allowed {
         let codes = diagnostic_codes(body);
         assert!(codes.is_empty(), "{body}: {codes:?}");
+    }
+    // Allowed as well, with TradingView's warning for the call a bar can skip.
+    let in_a_local_block = [
+        // A block that ends in the tuple hands it to the declaration.
+        "[x, y] = if close > open\n    ta.supertrend(3, 10)\nelse\n    [1.0, 1]\nplot(x)",
+        "[x, y] = switch\n    close > open => ta.supertrend(3, 10)\n    => [1.0, 1]\nplot(x)",
+        "for i = 0 to 1\n    [a, b] = ta.supertrend(3, 10)\nplot(close)",
+    ];
+    for body in in_a_local_block {
+        assert_eq!(diagnostic_codes(body), ["CW10003"], "{body}");
     }
 }
 
@@ -4454,4 +4460,41 @@ fn a_parameter_named_like_a_type_leaves_its_constructor_alone() {
         2,
     );
     assert_eq!(value(&session, "r"), RuntimeValue::Float(5.0));
+}
+
+/// The committed scripts are original work that must compile without a single diagnostic, warnings
+/// included: none may call a stateful function where a bar can skip it (`CW10002` to `CW10004`).
+#[test]
+fn committed_scripts_have_no_diagnostics() {
+    let scripts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pine/corpus/scripts");
+    let mut checked = 0;
+    for kind in ["indicator", "strategy", "library"] {
+        for entry in std::fs::read_dir(scripts.join(kind)).unwrap().flatten() {
+            let source = std::fs::read_to_string(entry.path()).unwrap();
+            let program = compiler::compile(&source, Limits::default(), &compiler::NoLibraries);
+            assert!(
+                program.diagnostics.is_empty(),
+                "{}: {:?}",
+                entry.path().display(),
+                program.diagnostics
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 3, "only {checked} committed scripts found");
+}
+
+/// The warnings read what the type checker knows and never change it: it also decides which method
+/// a call runs, and so which calls run before their guard. A `var Zone z = na` stays untyped.
+#[test]
+fn a_method_of_an_object_declared_na_runs_only_behind_its_guard() {
+    let session = run(
+        "type Zone\n    float v\n\
+         method val(Zone this) => this.v * 2\n\
+         var Zone z = na\n\
+         if bar_index == 3\n    z := Zone.new(close)\n\
+         x = not na(z) ? z.val()[1] : -1.0\n",
+        8,
+    );
+    assert_eq!(value(&session, "x"), RuntimeValue::Float(208.0));
 }
