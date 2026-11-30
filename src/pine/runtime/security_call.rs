@@ -890,13 +890,22 @@ impl Session {
                 true,
             )?;
         }
-        // A chart that opens inside a candle holds only the rest of it.
+        // A chart that opens inside a candle holds only the rest of it. The source's candle is the
+        // one of that bucket, however it stamps it (Alpaca opens a day at New York midnight, a
+        // bucket at UTC's), and is kept under the bucket's own times, as the folded one carries.
         let chart_candle = time::bucket::start(request.grid, before, request.interval);
         if chart_candle < before {
             site.first_candle = candles
                 .iter()
-                .find(|candle| candle.open_time == chart_candle)
-                .cloned();
+                .find(|candle| {
+                    time::bucket::start(request.grid, candle.open_time, request.interval)
+                        == chart_candle
+                })
+                .map(|candle| Kline {
+                    open_time: chart_candle,
+                    close_time: time::bucket::end(request.grid, chart_candle, request.interval),
+                    ..candle.clone()
+                });
         }
         Ok(())
     }
@@ -1984,7 +1993,7 @@ mod tests {
             None,
         );
         session
-            .load_history(history, Some(live.open_time), Some(3600.0))
+            .load_history(history, Some(&live), Some(3600.0))
             .expect("history");
         for is_new in [true, false] {
             session
@@ -2426,7 +2435,11 @@ mod tests {
             None,
         );
         session
-            .load_history(&hourly_chart(0, 5), Some(5 * 3_600_000), Some(3600.0))
+            .load_history(
+                &hourly_chart(0, 5),
+                hourly_chart(5, 1).first(),
+                Some(3600.0),
+            )
             .expect("runs");
         let _ = session.execute(
             BarEvent {
@@ -3388,7 +3401,7 @@ x = result.price"#;
         session
             .load_history(
                 chart,
-                live.as_ref().map(|(candle, _)| candle.open_time),
+                live.as_ref().map(|(candle, _)| candle),
                 Some(seconds),
             )
             .expect("runs");

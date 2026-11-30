@@ -445,10 +445,11 @@ fn another_symbols_period_start_is_marked_when_its_candle_changes() {
     );
 }
 
-/// The chart's history up to hour 5 is loaded and hour 6 is a live bar: the periods that history
-/// cannot complete are read as they stand, and the live bar's period develops with it.
+/// The chart's history up to hour 5 is loaded and hour 6 is a live bar. The history's bars in the
+/// period the live bar is in read it as it stood at the load, the live bar included (TradingView
+/// does), and keep that while the live bar goes on; the live bar reads the period as it develops.
 #[test]
-fn a_live_bar_still_reads_its_developing_period() {
+fn the_period_a_live_bar_is_in_reads_as_it_stood_at_the_load() {
     let chart = hourly(7);
     let source = format!(
         "//@version=6\nindicator(\"T\")\nplot({}, \"x\")",
@@ -456,12 +457,14 @@ fn a_live_bar_still_reads_its_developing_period() {
     );
     let mut session = session_with(&source, None);
     session
-        .load_history(&chart[..6], Some(chart[6].open_time), None)
+        .load_history(&chart[..6], Some(&chart[6]), None)
         .expect("history runs");
+    let mut ticked = chart[6].clone();
+    ticked.close += 3.0;
     session
         .execute(
             BarEvent {
-                candle: chart[6].clone(),
+                candle: ticked.clone(),
                 phase: BarPhase::RealtimeTick { is_new: true },
             },
             true,
@@ -475,13 +478,13 @@ fn a_live_bar_still_reads_its_developing_period() {
         "a period history completed"
     );
     assert_eq!(
-        values[5],
-        Some(chart[5].close),
-        "history knows the period only up to hour 5"
+        &values[4..6],
+        [Some(chart[6].close); 2],
+        "history reads the period with the live bar as it was loaded"
     );
     assert_eq!(
         values[6],
-        Some(chart[6].close),
+        Some(ticked.close),
         "the live bar reads the developing period"
     );
 }
@@ -638,7 +641,7 @@ fn a_live_bar_after_the_history_leaves_the_last_bucket_unfinished_and_the_last_o
     };
     let mut session = session_with(&source, None);
     session
-        .load_history(&chart[..6], Some(chart[6].open_time), None)
+        .load_history(&chart[..6], Some(&chart[6]), None)
         .expect("history runs");
     session
         .execute(
