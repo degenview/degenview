@@ -235,6 +235,30 @@ fn a_chart_that_opens_inside_a_candle_gets_the_sources_whole_candle() {
 }
 
 #[test]
+fn a_whole_candle_is_found_by_its_bucket_however_the_source_stamps_it() {
+    // The day's candle stamped 04:00, as Alpaca stamps a day at New York midnight, and a chart
+    // that opens at 14:00 of it.
+    let chart: Vec<Kline> = (14..30).map(hourly_bar).collect();
+    let day = candle(4 * HOUR, 20 * HOUR, 100.0, 105.0, 999.0);
+    let read = |options: &str| {
+        let data = CannedData::default().with(
+            &symbol().ticker_id,
+            86_400.0,
+            SeriesDepth::Chart,
+            vec![day.clone()],
+        );
+        plotted(
+            &format!("request.security(syminfo.tickerid, \"D\", open{options})"),
+            &chart,
+            data,
+        )
+    };
+    // The day closes on the 23:00 bar, the tenth.
+    assert_eq!(read("")[9], Some(100.0));
+    assert_eq!(read(", lookahead = barmerge.lookahead_on")[0], Some(100.0));
+}
+
+#[test]
 fn the_sources_whole_candle_is_not_taken_before_the_chart_has_all_of_it() {
     // Bars 01:00 and 02:00 only: the run does not have the candle's last hour, and the source's
     // candle, which does, must not leak into it.
@@ -393,7 +417,7 @@ fn plotted_live(
     let mut session = session_with(&body, provider);
     session.now_ms = now_ms;
     session
-        .load_history(history, Some(live.open_time), None)
+        .load_history(history, Some(&live), None)
         .expect("history runs");
     session
         .execute(
