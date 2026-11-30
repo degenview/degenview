@@ -101,7 +101,7 @@ impl ChartCard {
                 };
                 extras.push(Extra {
                     title,
-                    kind: if output.overlay || line {
+                    kind: if output.on_price_scale() || line {
                         ValueKind::Price
                     } else {
                         ValueKind::Plain

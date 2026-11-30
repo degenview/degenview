@@ -153,6 +153,7 @@ impl VisualOutput {
             mut alerts,
             mut strategy,
             behind_chart,
+            scale_none,
         } = self;
         for plot in &mut plots {
             map.series(&mut plot.values, run_bars);
@@ -228,6 +229,7 @@ impl VisualOutput {
             alerts,
             strategy,
             behind_chart,
+            scale_none,
         }
     }
 }
@@ -377,6 +379,18 @@ mod tests {
         };
         let moved = run.on_bars(&map(&[10, 20], &[10, 20, 30]));
         assert_eq!(moved.backgrounds[0].colors, [Some(2), Some(3), None]);
+    }
+
+    #[test]
+    fn where_a_script_draws_holds_on_other_bars_and_with_nothing_drawn() {
+        let run = VisualOutput {
+            bar_count: 2,
+            overlay: true,
+            scale_none: true,
+            ..VisualOutput::default()
+        };
+        assert!(run.placement().scale_none && run.placement().overlay);
+        assert!(run.on_bars(&map(&[10, 20], &[10, 20, 30])).scale_none);
     }
 
     #[test]
