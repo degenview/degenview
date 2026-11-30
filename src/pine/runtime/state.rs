@@ -4,6 +4,7 @@
 use super::fast_hash::FastMap;
 
 use super::containers::{Map, Matrix, Object};
+use super::reclaim::Schedule;
 use super::value::RuntimeValue;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::builtins::ta;
@@ -125,9 +126,8 @@ pub struct RuntimeState {
     pub alerts: Vec<AlertEvent>,
     pub broker: Broker,
     pub next_reference: usize,
-    /// The `next_reference` from which the unreachable collections are looked for again
-    /// (`runtime::reclaim`).
-    pub collect_at: usize,
+    /// When the unreachable collections are next looked for (`runtime::reclaim`).
+    pub(crate) sweep: Schedule,
     pub bar_index: i64,
     pub instructions: usize,
 }

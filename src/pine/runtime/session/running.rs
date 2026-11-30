@@ -73,6 +73,9 @@ impl Session {
         let mut failed_bar = 0;
         let result = self.replay_history(bars, bars.len(), precedes_live_bar, &mut failed_bar);
         self.bulk_replay = false;
+        if result.is_ok() {
+            self.reclaim.collect_all(&mut self.working);
+        }
         if matches!(result, Err(RunError::Script(_))) && self.halted.is_some() {
             self.settle_failed_replay(bars, failed_bar, precedes_live_bar);
         }

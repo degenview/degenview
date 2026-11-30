@@ -15,9 +15,12 @@ const ALL: usize = usize::MAX;
 pub(super) struct HistoryReads {
     /// For each name read as `name[n]`, the largest `n`.
     names: FastMap<String, usize>,
-    /// The same over every `expression[n]` whose base is not a plain name; their histories are
-    /// keyed by call site, so they share one depth.
-    expressions: Option<usize>,
+    /// For each `expression[n]` whose base is not a plain name, by where it is written: the
+    /// largest `n`.
+    written: FastMap<usize, usize>,
+    /// The same by history key, which holds a call site too and so is only known once the
+    /// expression has run (`name_expression`).
+    computed: FastMap<String, usize>,
 }
 
 impl HistoryReads {
@@ -28,10 +31,18 @@ impl HistoryReads {
         reads
     }
 
+    /// Tells that the history `key` is of the `expression[n]` written at `offset`.
+    pub(super) fn name_expression(&mut self, key: &str, offset: usize) {
+        if !self.computed.contains_key(key) {
+            let depth = self.written.get(&offset).copied().unwrap_or(ALL);
+            self.computed.insert(key.to_owned(), depth);
+        }
+    }
+
     /// How many bars back the history kept under `key` can be read; None when it never is.
     pub(super) fn depth(&self, key: &str) -> Option<usize> {
         if key.starts_with(INTERNAL_PREFIX) {
-            return self.expressions;
+            return self.computed.get(key).copied();
         }
         // A function's local keeps a series per call site: `fn:<site>:<name>`.
         let name = key
@@ -68,14 +79,22 @@ impl HistoryReads {
 
     fn expression(&mut self, expression: &Expression) {
         match expression {
-            Expression::History { base, offset, .. } => {
+            Expression::History {
+                base,
+                offset,
+                range,
+            } => {
                 let depth = match offset.as_ref() {
                     Expression::Literal(Literal::Int(n), _) => usize::try_from(*n).unwrap_or(ALL),
                     _ => ALL,
                 };
                 match base.as_ref() {
                     Expression::Identifier(name, _) => self.read(name, depth),
-                    _ => self.expressions = self.expressions.max(Some(depth)),
+                    // Two sources (a script and a library) can write one at the same offset.
+                    _ => {
+                        let known = self.written.entry(range.start.offset).or_default();
+                        *known = (*known).max(depth);
+                    }
                 }
             }
             Expression::Statement(statement, _) => {

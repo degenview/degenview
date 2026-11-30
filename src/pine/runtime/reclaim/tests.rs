@@ -1,8 +1,12 @@
+use std::collections::HashMap;
+
 use degenview_market_core::Kline;
 
-use crate::pine::compiler::program::{BarEvent, BarPhase};
+use crate::pine::compiler::program::{BarEvent, BarPhase, SymbolInfo};
+use crate::pine::compiler::{self, LibraryResolver};
 use crate::pine::outputs::PlotOutput;
 use crate::pine::runtime::session::Session;
+use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::{MINUTE_MS, bars, run_script};
 
 #[derive(Clone, Copy)]
@@ -272,6 +276,99 @@ fn request_collections_survive_live_ticks() {
          plot(request.security(syminfo.tickerid, \"5\", held()))\n\
          plot(na(made) ? 0 : array.sum(made))",
     );
+}
+
+/// The elements every array of the state holds.
+fn elements(session: &Session) -> usize {
+    session.working.arrays.values().map(Vec::len).sum()
+}
+
+#[test]
+fn a_library_constant_that_holds_a_collection_is_not_lost() {
+    struct Library;
+    impl LibraryResolver for Library {
+        fn source_for_library(&self, _: &str) -> Option<String> {
+            Some(
+                "//@version=6\nlibrary(\"Mine\")\n\
+                 export const pair = [array.from(1.0), 2]\n\
+                 export first() =>\n    [values, count] = pair\n    array.get(values, 0) + count\n"
+                    .to_owned(),
+            )
+        }
+    }
+    let program = compiler::compile(
+        "//@version=6\nindicator(\"T\")\nimport user/Mine/1 as mine\nplot(mine.first())\n",
+        Limits::default(),
+        &Library,
+    );
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.reclaim.collect_every_time();
+    session
+        .evaluate(&bars(100, MINUTE_MS))
+        .expect("script runs");
+    assert_eq!(plots(&session)[0].values.last(), Some(&Some(3.0)));
+}
+
+#[test]
+fn a_computed_history_does_not_widen_what_another_one_keeps() {
+    let live = same_when_freed(
+        "makeArray() => array.from(close)\n\
+         before = makeArray()[1]\n\
+         first = (open + close)[bar_index]\n\
+         plot(first + (na(before) ? 0 : array.get(before, 0)))",
+    );
+    assert!(live <= 3, "{live}");
+}
+
+#[test]
+fn what_a_script_lets_go_of_is_freed_though_it_makes_nothing_new() {
+    let session = run(
+        "type Big\n    array<float> values\n\
+         var array<Big> held = array.new<Big>()\n\
+         if bar_index == 0\n    for i = 0 to 79\n        \
+         array.push(held, Big.new(array.new_float(5000, 1.0)))\n\
+         if bar_index == 1\n    array.clear(held)\n\
+         plot(array.size(held))",
+        &bars(300, MINUTE_MS),
+        Collect::WhenDue,
+    );
+    // The emptied array is all that is left.
+    assert_eq!(collections(&session), 1);
+}
+
+#[test]
+fn bigger_collections_than_before_are_freed_as_soon() {
+    let session = run(
+        "a = array.new_float(bar_index < 16 ? 1 : 5000, close)\nplot(array.get(a, 0))",
+        &bars(300, MINUTE_MS),
+        Collect::WhenDue,
+    );
+    assert!(elements(&session) < 60_000, "{}", elements(&session));
+}
+
+#[test]
+fn walking_long_histories_costs_no_more_than_what_is_made() {
+    const BARS: usize = 16_000;
+    const MADE: usize = 1_000;
+    // Sixteen series that name one array on every bar and are read any number of bars back. A
+    // sweep that came at a fixed interval would walk four times as much as this bound.
+    let mut body = "var held = array.from(1.0)\n".to_owned();
+    for i in 0..16 {
+        body += &format!("alias{i} = held\nfirst{i} = alias{i}[bar_index]\n");
+    }
+    body += &format!("made = array.new_float({MADE}, close)\nplot(array.get(made, 0))");
+    let session = run(&body, &bars(BARS, MINUTE_MS), Collect::WhenDue);
+    let walked = session.reclaim.walked;
+    assert!(walked < 2 * BARS * MADE, "{walked}");
 }
 
 #[test]

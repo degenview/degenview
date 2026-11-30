@@ -16,8 +16,10 @@
 //! Handle numbers are never reused, so a history entry that still names a freed collection (one
 //! further back than the program reads) can never come to mean another.
 //!
-//! A chart state is collected after each confirmed bar, a request's own state after each candle it
-//! commits. Drawings are not collections: they have limits and `*.delete()` of their own. A
+//! A chart state is looked at after each confirmed bar, a request's own state after each candle it
+//! commits, and swept when due (`Schedule`): once it has made as much as the last sweep walked, so
+//! sweeping costs a constant amount per element made; after a number of bars in any case, since
+//! dropping a reference makes nothing; and all of it when a history has been loaded. Drawings are not collections: they have limits and `*.delete()` of their own. A
 //! debugging session keeps everything, since the debugger can look at any earlier bar.
 
 mod history_reads;
@@ -32,20 +34,31 @@ use super::state::{RuntimeState, SecuritySite};
 use super::value::{RefKind, RuntimeValue};
 use crate::pine::compiler::program::CompiledProgram;
 
-/// Handles a state makes before it is first looked at.
-const FIRST_COLLECTION: usize = 16;
-
-/// The weight of live collections below which a state is not worth looking at again, in elements.
-/// At 32 bytes an element this lets about a megabyte of garbage build up between collections.
+/// The least a state makes between two sweeps for what it made, in elements. At 32 bytes an element
+/// this lets about a megabyte of garbage build up.
 const SPARE_WEIGHT: usize = 32_768;
-
-/// The most handles made between two collections of a state with little alive. The wait is worked
-/// out from the sizes seen last time, so this bounds what a script can pile up when the next ones
-/// are far bigger.
-const MOST_SPARE_HANDLES: usize = 1_024;
 
 /// What a collection costs besides its elements, in elements.
 const CONTAINER_WEIGHT: usize = 4;
+
+/// The least bars between two sweeps of a state that makes nothing.
+const QUIET_BARS: usize = 128;
+
+/// The most a sweep of a state that makes nothing walks for each bar since the last one.
+const ELEMENTS_PER_BAR: usize = 512;
+
+/// When a state is next swept. Part of the state, so a rolled-back tick leaves no trace in it.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Schedule {
+    /// The handles up to this number have been weighed.
+    weighed_to: usize,
+    /// What the collections made since the last sweep weigh, in elements.
+    made: usize,
+    /// What the last sweep walked, in elements: as much may be made before the next.
+    walked: usize,
+    /// The bar from which the state is swept whatever it made.
+    due_bar: i64,
+}
 
 pub(crate) struct Reclaimer {
     reads: HistoryReads,
@@ -58,6 +71,9 @@ pub(crate) struct Reclaimer {
     /// traced shows up on the first bar that reads it.
     #[cfg(test)]
     eager: bool,
+    /// Tests only: the values all sweeps have looked at.
+    #[cfg(test)]
+    pub(crate) walked: usize,
 }
 
 impl Reclaimer {
@@ -69,6 +85,8 @@ impl Reclaimer {
             enabled: true,
             #[cfg(test)]
             eager: false,
+            #[cfg(test)]
+            walked: 0,
         }
     }
 
@@ -81,6 +99,11 @@ impl Reclaimer {
         self.eager = true;
     }
 
+    /// Tells that the history `key` is of the `expression[n]` written at `offset`.
+    pub(crate) fn name_expression(&mut self, key: &str, offset: usize) {
+        self.reads.name_expression(key, offset);
+    }
+
     /// Tells that `value` was appended to the history `series`.
     pub(crate) fn note(&mut self, series: &str, value: &RuntimeValue) {
         if value.holds_reference() && !self.referencing.contains(series) {
@@ -88,12 +111,32 @@ impl Reclaimer {
         }
     }
 
-    /// Frees what `state` can no longer reach, once it has made enough handles since the last time.
-    /// Only for a state no evaluation is running on.
-    pub(crate) fn collect(&self, state: &mut RuntimeState) {
-        if !self.enabled || !self.is_due(state) {
+    /// Weighs what `state` made since it was last looked at, and sweeps it when that is due. Only
+    /// for a state no evaluation is running on.
+    pub(crate) fn collect(&mut self, state: &mut RuntimeState) {
+        if !self.enabled {
             return;
         }
+        weigh_new(state);
+        if self.is_due(state) {
+            self.sweep(state);
+        }
+    }
+
+    /// Frees all that `state` and the states of its requests can no longer reach: what a loaded
+    /// history leaves behind, which may be all the script ever runs.
+    pub(crate) fn collect_all(&mut self, state: &mut RuntimeState) {
+        if !self.enabled {
+            return;
+        }
+        weigh_new(state);
+        self.sweep(state);
+        for site in state.securities.values_mut() {
+            self.collect_all(&mut site.state);
+        }
+    }
+
+    fn sweep(&mut self, state: &mut RuntimeState) {
         // Every field is named, so a new place a handle can live does not compile until it is
         // either traced here or said to hold none.
         let RuntimeState {
@@ -126,9 +169,9 @@ impl Reclaimer {
             candles: _,
             alerts: _,
             broker: _,
-            next_reference,
-            collect_at,
-            bar_index: _,
+            next_reference: _,
+            sweep,
+            bar_index,
             instructions: _,
         } = state;
         let mut heap = Heap {
@@ -137,36 +180,34 @@ impl Reclaimer {
             matrices,
             instances,
         };
-        let containers = heap.len();
-        if containers == 0 {
-            // Only drawings so far.
-            *collect_at = *next_reference + FIRST_COLLECTION;
-            return;
-        }
 
+        // A state with no collection has nothing to walk for.
         let mut marks = Marks::default();
-        for value in variables.values().chain(expression_values.values()) {
-            marks.add(value);
-        }
-        self.mark_histories(histories, &mut marks);
-        for ta in ta_states.values() {
-            if ta.holds_references {
-                marks.add_all(&ta.seconds);
+        if heap.len() > 0 {
+            for value in variables.values().chain(expression_values.values()) {
+                marks.add(value);
             }
-        }
-        for site in securities.values() {
-            mark_site(site, &mut marks);
+            self.mark_histories(histories, &mut marks);
+            for ta in ta_states.values() {
+                if ta.holds_references {
+                    marks.add_all(&ta.seconds);
+                }
+            }
+            for site in securities.values() {
+                mark_site(site, &mut marks);
+            }
+            heap.trace(&mut marks);
+            heap.retain(&marks.reached);
         }
 
-        let total_weight = heap.weight();
-        let live_weight = heap.trace(&mut marks);
-        heap.retain(&marks.reached);
-
-        // Wait until about as much garbage as is alive has built up, so looking costs a constant
-        // amount per element made.
-        let average_weight = (total_weight / containers).max(1);
-        let spare = live_weight.max(SPARE_WEIGHT) / average_weight;
-        *collect_at = *next_reference + spare.clamp(1, MOST_SPARE_HANDLES.max(marks.reached.len()));
+        #[cfg(test)]
+        {
+            self.walked += marks.walked;
+        }
+        sweep.made = 0;
+        sweep.walked = marks.walked + marks.reached.len() * CONTAINER_WEIGHT;
+        let bars = (sweep.walked / ELEMENTS_PER_BAR).max(QUIET_BARS);
+        sweep.due_bar = *bar_index + bars as i64;
     }
 
     fn is_due(&self, state: &RuntimeState) -> bool {
@@ -174,7 +215,8 @@ impl Reclaimer {
         if self.eager {
             return true;
         }
-        state.next_reference >= state.collect_at.max(FIRST_COLLECTION)
+        state.sweep.made >= state.sweep.walked.max(SPARE_WEIGHT)
+            || state.bar_index >= state.sweep.due_bar
     }
 
     fn mark_histories(&self, histories: &FastMap<String, Vec<RuntimeValue>>, marks: &mut Marks) {
@@ -191,6 +233,24 @@ impl Reclaimer {
             marks.add_all(&history[first..]);
         }
     }
+}
+
+/// Adds what the collections made since the last look weigh, as they stand now.
+fn weigh_new(state: &mut RuntimeState) {
+    // Handles are numbered in order, drawings and alerts among them.
+    for id in state.sweep.weighed_to + 1..=state.next_reference {
+        let elements = state
+            .arrays
+            .get(&id)
+            .map(Vec::len)
+            .or_else(|| state.maps.get(&id).map(Map::count))
+            .or_else(|| state.matrices.get(&id).map(Matrix::count))
+            .or_else(|| state.instances.get(&id).map(|o| o.fields.len()));
+        if let Some(elements) = elements {
+            state.sweep.made += elements + CONTAINER_WEIGHT;
+        }
+    }
+    state.sweep.weighed_to = state.next_reference;
 }
 
 /// What a site remembers of its result is a handle into the state that owns the site. Its own
@@ -225,35 +285,17 @@ impl Heap<'_> {
         self.arrays.len() + self.maps.len() + self.matrices.len() + self.instances.len()
     }
 
-    /// What all of it costs, in elements.
-    fn weight(&self) -> usize {
-        let arrays: usize = self.arrays.values().map(Vec::len).sum();
-        let maps: usize = self.maps.values().map(Map::count).sum();
-        let matrices: usize = self.matrices.values().map(Matrix::count).sum();
-        let objects: usize = self.instances.values().map(|o| o.fields.len()).sum();
-        arrays + maps + matrices + objects + self.len() * CONTAINER_WEIGHT
-    }
-
-    /// Follows the marked handles through the collections they name, and returns what the ones
-    /// reached weigh.
-    fn trace(&self, marks: &mut Marks) -> usize {
-        let mut weight = 0;
+    /// Follows the marked handles through the collections they name.
+    fn trace(&self, marks: &mut Marks) {
         while let Some((kind, id)) = marks.pending.pop() {
-            // Handles are numbered across the kinds, so the number alone names one.
-            if !marks.reached.insert(id) {
-                continue;
-            }
-            weight += CONTAINER_WEIGHT;
             match kind {
                 RefKind::Array => {
                     if let Some(items) = self.arrays.get(&id) {
-                        weight += items.len();
                         marks.add_all(items);
                     }
                 }
                 RefKind::Map => {
                     if let Some(map) = self.maps.get(&id) {
-                        weight += map.count();
                         for value in map.stored_values() {
                             marks.add(value);
                         }
@@ -261,13 +303,11 @@ impl Heap<'_> {
                 }
                 RefKind::Matrix => {
                     if let Some(matrix) = self.matrices.get(&id) {
-                        weight += matrix.count();
                         marks.add_all(matrix.all_elements());
                     }
                 }
                 RefKind::Object => {
                     if let Some(object) = self.instances.get(&id) {
-                        weight += object.fields.len();
                         for value in object.fields.values() {
                             marks.add(value);
                         }
@@ -276,7 +316,6 @@ impl Heap<'_> {
                 _ => {}
             }
         }
-        weight
     }
 
     fn retain(&mut self, reached: &FastSet<usize>) {
@@ -290,17 +329,26 @@ impl Heap<'_> {
 /// The collections found reachable, and those still to look into.
 #[derive(Default)]
 struct Marks {
+    /// Handles are numbered across the kinds, so the number alone names one.
     reached: FastSet<usize>,
     pending: Vec<(RefKind, usize)>,
+    /// The values looked at.
+    walked: usize,
 }
 
 impl Marks {
     fn add(&mut self, value: &RuntimeValue) {
+        self.walked += 1;
         match value {
             RuntimeValue::Ref(
                 kind @ (RefKind::Array | RefKind::Map | RefKind::Matrix | RefKind::Object),
                 id,
-            ) => self.pending.push((*kind, *id)),
+            ) => {
+                // A history can name one collection on every bar: it is queued once.
+                if self.reached.insert(*id) {
+                    self.pending.push((*kind, *id));
+                }
+            }
             RuntimeValue::Tuple(items) => self.add_all(items),
             _ => {}
         }
