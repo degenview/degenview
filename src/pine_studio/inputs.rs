@@ -200,7 +200,7 @@ pub fn show(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<Inpu
             egui::Frame::new()
                 .inner_margin(Margin::same(12))
                 .show(ui, |ui| {
-                    edits = cards(ui, schema, values);
+                    edits = cards(ui, schema, values, |_| true);
                     ui.add_space(12.0);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
@@ -220,10 +220,20 @@ pub fn show(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<Inpu
 
 /// `PineInputsView`: one card per input, sectioned by group. Stateless and unscrolled, so a
 /// popover and the Pine Studio can each frame it their own way.
-pub fn cards(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<InputEdit> {
+pub fn cards(
+    ui: &mut Ui,
+    schema: &InputSchema,
+    values: &InputValues,
+    shown: impl Fn(&InputDefinition) -> bool,
+) -> Vec<InputEdit> {
     let mut edits = Vec::new();
     ui.spacing_mut().item_spacing.y = 12.0;
     for (title, inputs) in groups(schema) {
+        let inputs: Vec<&InputDefinition> =
+            inputs.into_iter().filter(|input| shown(input)).collect();
+        if inputs.is_empty() {
+            continue;
+        }
         if let Some(title) = title {
             ui.add_space(6.0);
             ui.label(crate::ui::kit::text(
@@ -824,10 +834,9 @@ fn trim_float(value: f64) -> String {
 
 // MARK: Time input
 
-/// `2024-03-09 14:30` in the system time zone, like the date picker it stands in for.
+/// `2024-03-09 14:30` in the chart's time zone: what the time axis and a point's tag read.
 pub fn format_time(ms: i64) -> String {
-    let secs =
-        (ms + crate::service::system::timezone::local_utc_offset_secs(ms) * 1000).div_euclid(1000);
+    let secs = (ms + crate::model::timezone::effective_offset_secs(ms) * 1000).div_euclid(1000);
     let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
     let rem = secs.rem_euclid(86_400);
     format!(
@@ -861,7 +870,10 @@ pub fn parse_time(text: &str) -> Option<i64> {
         return None;
     }
     let local_ms = (days_from_civil(y, m, day) * 86_400 + h * 3600 + min * 60) * 1000;
-    Some(local_ms - crate::service::system::timezone::local_utc_offset_secs(local_ms) * 1000)
+    let offset = |at: i64| crate::model::timezone::effective_offset_secs(at) * 1000;
+    // The offset in force at the instant meant, not at the wall time read as UTC: they differ
+    // within hours of a daylight saving change.
+    Some(local_ms - offset(local_ms - offset(local_ms)))
 }
 
 fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValue> {
@@ -893,6 +905,22 @@ fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_time_field_reads_and_writes_the_charts_time_zone() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        with_timezone(ChartTimezone::Tokyo, || {
+            assert_eq!(format_time(0), "1970-01-01 09:00");
+            assert_eq!(parse_time("1970-01-01 09:00"), Some(0));
+        });
+        with_timezone(ChartTimezone::NewYork, || {
+            // Either side of the change to daylight saving time.
+            for text in ["2026-03-08 01:30", "2026-03-08 03:30", "2026-07-01 12:00"] {
+                let ms = parse_time(text).expect(text);
+                assert_eq!(format_time(ms), text);
+            }
+        });
+    }
 
     fn def(id: &str, kind: ValueType, default: InputValue, group: Option<&str>) -> InputDefinition {
         InputDefinition {
@@ -1250,7 +1278,7 @@ mod tests {
                 ..Default::default()
             };
             let mut output = ctx.run_ui(input, |ui| {
-                *edits = cards(ui, schema, values);
+                *edits = cards(ui, schema, values, |_| true);
                 used = ui.min_rect();
             });
             output.textures_delta.clear();

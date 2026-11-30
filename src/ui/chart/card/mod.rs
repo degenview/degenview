@@ -8,6 +8,7 @@ use crate::format;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
+use crate::host::pine::declaration::Declarations;
 use crate::i18n::tr;
 use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
@@ -127,7 +128,9 @@ pub struct CrosshairInfo {
     /// The time (ms) under the pointer, when the owner's slots have one. A price-based chart's
     /// do not, and then no other chart has a column to draw.
     pub time: Option<f64>,
-    pub price: f64,
+    /// The price under the pointer on the owner's plot; `None` over a script pane, which shares
+    /// the time axis but not the price scale.
+    pub price: Option<f64>,
 }
 
 use bar_colors::BarColors;
@@ -135,6 +138,7 @@ pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
+pub use points::{PendingScript, PickView, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
 use scripts::{draw_script_pane, own_scale, pane_labels};
@@ -150,11 +154,13 @@ pub struct ChartPointer {
     /// A right-click the chart's menu should answer (a drawing's own menu answers its clicks).
     pub context: Option<ContextRequest>,
     pub clicked: bool,
+    /// Where the pointer is across the plot's width: on the price plot or a script pane under it.
     pub hover_x_fraction: Option<f64>,
     /// The time (ms) under the pointer, on a chart whose slots are time.
     pub hover_time: Option<f64>,
+    /// The price under the pointer, on the price plot only.
     pub hover_price: Option<f64>,
-    /// The time and price under the pointer, through the chart's own projection.
+    /// The time and price under the pointer on the price plot, through the chart's own projection.
     pub hover_anchor: Option<Anchor>,
     /// The chart's plot area, once allocated.
     pub rect: Option<Rect>,
@@ -390,6 +396,12 @@ pub struct ChartCard {
     alert_moves: Vec<lines::AlertMove>,
     /// Pane buttons that change the chart's scripts, until the workspace takes them.
     script_commands: Vec<crate::model::pine::command::ScriptCommand>,
+    /// What the workspace shows of scripts being set up from the chart.
+    setup: SetupView,
+    setup_events: Vec<SetupEvent>,
+    declarations: Declarations,
+    /// The highest instance id this card has given out.
+    last_instance_id: u64,
     /// The alerts whose pill is open (the rest show only their arrow), and the ones deleted from
     /// their pill since the workspace last took them. Never saved.
     alert_open: std::collections::HashSet<crate::model::alert::AlertId>,
@@ -468,6 +480,10 @@ impl Default for ChartCard {
             alert_market: lines::Market::default(),
             alert_moves: Vec::new(),
             script_commands: Vec::new(),
+            setup: SetupView::default(),
+            setup_events: Vec::new(),
+            declarations: Declarations::default(),
+            last_instance_id: 0,
             alert_open: std::collections::HashSet::new(),
             alert_deletes: Vec::new(),
             scale_menu: true,
@@ -783,6 +799,7 @@ mod overlay_card;
 mod overlays;
 mod paint;
 mod pane_divider;
+mod points;
 mod price_scale;
 mod scripts;
 mod snapshot;

@@ -38,6 +38,12 @@ impl PaneDrag {
 }
 
 impl ChartCard {
+    /// Whether a pane's divider is being dragged.
+    #[cfg(test)]
+    pub(crate) fn dragging_pane(&self) -> bool {
+        self.pane_drag.is_some()
+    }
+
     /// Lets the pointer drag the line above each expanded pane. Runs before the chart's own input
     /// so a press on a line is not a pan, a drawing anchor or a hold. Like the pane's own buttons
     /// it takes the pointer whatever tool is armed, but not from a workspace mode that owns the
@@ -64,6 +70,11 @@ impl ChartCard {
         }
         if no_lines {
             return;
+        }
+        // egui lets go of a drag on Esc, and the press is spent on that: nothing else gives up
+        // anything with it (a script waiting for its points would go).
+        if self.pane_drag.is_some() && crate::ui::kit::focus::take_escape(ui.ctx()) {
+            self.pane_drag = None;
         }
         let total = layout.full_rect.height();
         for (index, (pane, rect)) in layout.pane_specs.iter().zip(&layout.pane_rects).enumerate() {

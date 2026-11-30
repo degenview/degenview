@@ -205,10 +205,12 @@ impl ChartCard {
         // or picked.
         let held = self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
+        // A script's point being picked takes the clicks: nothing is drawn or selected.
+        let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
         if layout.main_visible
             && let Some(view) = &view
         {
-            if replay.selecting || held {
+            if replay.selecting || held || picking {
                 self.layer.clear_hover();
             } else {
                 self.layer.update(
@@ -229,7 +231,7 @@ impl ChartCard {
             self.handle_zoom(ui, response, view.as_ref(), &regions, bars.len(), zooming);
         // A range being picked (replay start, Pine Logs) has the drag to itself: no stroke over the
         // bars it selects, and one begun before the pick started is let go.
-        let marks_allowed = layout.main_visible && !held && !replay.selecting;
+        let marks_allowed = layout.main_visible && !held && !replay.selecting && !picking;
         if !marks_allowed {
             let now = ui.input(|input| input.time);
             self.demo.end(now);
@@ -250,7 +252,7 @@ impl ChartCard {
         }
         // Not while a drawing tool is armed: its press places anchors and drags out shapes, which
         // the drawing layer (run above, before this) has already begun by the time a hold shows.
-        if layout.main_visible && !held && drawing.tool == crate::model::Tool::Cursor {
+        if layout.main_visible && !held && !picking && drawing.tool == crate::model::Tool::Cursor {
             let blocked =
                 replay.selecting || self.layer.claims_drag() || self.demonstration_claims_drag();
             self.handle_hold(ui, response, plot, blocked);
@@ -276,6 +278,7 @@ impl ChartCard {
                 || self.zoom_claims_drag()
                 || self.snapshot_select
                 || (replay.selecting && self.pick_kind == overlay::PickKind::LogsRange),
+            picking,
             response,
         };
         drawing.escape_consumed |= self.handle_input(ui, &navigation);
@@ -321,23 +324,34 @@ impl ChartCard {
     }
 }
 
-/// Where the pointer is on the plot, for the workspace's crosshair and the other charts'. `time`
-/// is the chart's time scale, given only when its slots are time (see
-/// [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
+/// Where the pointer is on the chart, for the workspace's crosshair and the other charts'. The
+/// price plot and the script `panes` under it share the time axis, so either gives a column; only
+/// the price plot gives a price. `time` is the chart's time scale, given only when its slots are
+/// time (see [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
 pub(super) fn report_hover(
     pointer: &mut ChartPointer,
     response: &Response,
     plot: Rect,
+    panes: &[Rect],
     view: &View,
     projection: &Projection,
     time: Option<TimeAxis>,
 ) {
-    if let Some(position) = response.hover_pos().filter(|point| plot.contains(*point)) {
-        pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
-        pointer.hover_time = time.and_then(|axis| {
-            let slots = view.geometry(plot, axis.len()).slots();
-            axis.time_at(slots.at(position.x))
-        });
+    let Some(position) = response.hover_pos() else {
+        return;
+    };
+    let on_plot = plot.contains(position);
+    let on_pane =
+        plot.x_range().contains(position.x) && panes.iter().any(|pane| pane.contains(position));
+    if !on_plot && !on_pane {
+        return;
+    }
+    pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
+    pointer.hover_time = time.and_then(|axis| {
+        let slots = view.geometry(plot, axis.len()).slots();
+        axis.time_at(slots.at(position.x))
+    });
+    if on_plot {
         pointer.hover_price = Some(view.scale.price(position.y));
         pointer.hover_anchor = Some(projection.anchor(position));
     }
@@ -595,8 +609,31 @@ impl ChartCard {
             },
             bars.len(),
         );
+        let taken = replay.selecting
+            || self.pointer_is_held(layout.main_visible, replay.selecting)
+            || self.zoom_is_live(layout.main_visible, replay.selecting);
+        if self.picking_point(drawing.tool, taken) {
+            self.handle_point_pick(
+                ui,
+                &response,
+                &painter,
+                &layout,
+                &view,
+                &projection,
+                drawing.magnet,
+                chart_id,
+            );
+        }
         let time = self.takes_part_in_sync(source).then(|| TimeAxis::new(bars));
-        body::report_hover(&mut pointer, &response, plot, &view, &projection, time);
+        body::report_hover(
+            &mut pointer,
+            &response,
+            plot,
+            pane_rects,
+            &view,
+            &projection,
+            time,
+        );
 
         pointer.clicked = response.clicked();
         pointer

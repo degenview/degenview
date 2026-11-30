@@ -1,0 +1,395 @@
+use super::super::canvas_tests::{Drawn, Harness};
+use super::super::*;
+use super::{PendingScript, PickView, SetupEvent, SetupView};
+use crate::model::chart::canvas::ChartCanvas;
+use crate::model::chart::kind::LineDash;
+use crate::pine::inputs::points::PointAxes;
+
+fn asking(pane: Option<u64>) -> SetupView {
+    SetupView {
+        press_spent: false,
+        pending: Vec::new(),
+        pick: Some(PickView {
+            script: 7,
+            axes: PointAxes::Both {
+                time: "t".into(),
+                price: "p".into(),
+            },
+            pane,
+            picked: Vec::new(),
+            prompt: Some("Pick".into()),
+        }),
+    }
+}
+
+fn picking() -> Harness {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.card.set_setup_view(asking(None));
+    harness.draw();
+    harness
+}
+
+/// A chart asking `axes` of a separate-pane script still waiting for its inputs.
+fn waiting_on_a_pane(axes: PointAxes) -> (Harness, Rect) {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some(CROSSHAIR);
+    canvas.crosshair.dash = LineDash::Solid;
+    let mut view = asking(None);
+    view.pick.as_mut().expect("a pick").axes = axes;
+    view.pending.push(PendingScript {
+        id: 7,
+        name: "Waiting".into(),
+        overlay: false,
+    });
+    harness.card.set_setup_view(view);
+    harness.draw();
+    let plot = harness.card.probe.expect("a plot").plot;
+    (harness, plot)
+}
+
+const CROSSHAIR: [u8; 4] = [255, 128, 0, 200];
+
+/// A point in the pane under `plot`, past its time axis.
+fn in_the_pane(plot: Rect) -> Pos2 {
+    Pos2::new(plot.center().x, plot.bottom() + 60.0)
+}
+
+/// Hovers `at` and hands the chart the crosshair it reported, as the workspace does.
+fn hover(harness: &mut Harness, at: Pos2) -> (Drawn, ChartPointer) {
+    harness.pointer = Some(at);
+    let (_, pointer) = harness.draw();
+    harness.crosshair = pointer.hover_x_fraction.map(|x_fraction| CrosshairInfo {
+        frozen: false,
+        owner_id: 1,
+        x_fraction,
+        time: pointer.hover_time,
+        price: pointer.hover_price,
+    });
+    harness.draw()
+}
+
+/// The crosshair's vertical and horizontal segments, each as (start, end).
+fn crosshair_lines(drawn: &Drawn) -> (Vec<[Pos2; 2]>, Vec<[Pos2; 2]>) {
+    let [r, g, b, a] = CROSSHAIR;
+    let colour = Color32::from_rgba_unmultiplied(r, g, b, a);
+    drawn
+        .segments
+        .iter()
+        .filter(|(_, stroke)| stroke.color == colour)
+        .map(|(points, _)| *points)
+        .partition(|points| points[0].x == points[1].x)
+}
+
+#[test]
+fn a_script_pane_gives_the_crosshair_its_column_but_no_price() {
+    let (mut harness, plot) = waiting_on_a_pane(PointAxes::Time("t".into()));
+    harness.pointer = Some(in_the_pane(plot));
+    let (_, pointer) = harness.draw();
+    assert!(pointer.hover_x_fraction.is_some());
+    assert!(pointer.hover_time.is_some());
+    assert_eq!(pointer.hover_price, None);
+    assert_eq!(pointer.hover_anchor, None);
+}
+
+#[test]
+fn over_the_empty_pane_the_column_runs_through_both() {
+    for axes in [PointAxes::Time("t".into()), PointAxes::Price("p".into())] {
+        let (mut harness, plot) = waiting_on_a_pane(axes.clone());
+        let (drawn, _) = hover(&mut harness, in_the_pane(plot));
+        let (vertical, horizontal) = crosshair_lines(&drawn);
+        assert_eq!(vertical.len(), 2, "{axes:?}: plot and pane");
+        assert!(horizontal.is_empty(), "{axes:?}: no price in an empty pane");
+    }
+}
+
+#[test]
+fn on_the_plot_a_price_pick_drops_only_the_plots_own_vertical_line() {
+    let (mut harness, plot) = waiting_on_a_pane(PointAxes::Price("p".into()));
+    let (drawn, _) = hover(&mut harness, plot.center());
+    let (vertical, horizontal) = crosshair_lines(&drawn);
+    assert_eq!(horizontal.len(), 1);
+    assert_eq!(vertical.len(), 1, "{vertical:?}");
+    assert!(vertical[0][0].y.min(vertical[0][1].y) > plot.bottom());
+}
+
+#[test]
+fn the_pointer_is_a_hand_wherever_the_chart_is_asking() {
+    let (mut harness, plot) = waiting_on_a_pane(PointAxes::Time("t".into()));
+    for at in [plot.center(), in_the_pane(plot)] {
+        harness.pointer = Some(at);
+        harness.draw();
+        assert_eq!(harness.cursor, egui::CursorIcon::PointingHand, "{at:?}");
+    }
+}
+
+#[test]
+fn the_prompt_stands_at_the_bottom_of_the_chart_under_the_panes() {
+    let (mut harness, plot) = waiting_on_a_pane(PointAxes::Time("t".into()));
+    let (drawn, _) = harness.draw();
+    let (at, ..) = drawn
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == "Pick")
+        .expect("the prompt");
+    assert!(at.y > harness.size.y - 60.0, "{at:?} in {plot:?}");
+}
+
+/// Where the line saying to click the price chart is drawn.
+fn hints(drawn: &Drawn) -> Vec<Pos2> {
+    drawn
+        .texts
+        .iter()
+        .filter(|(_, text, _)| text == "Click the price chart above")
+        .map(|(at, ..)| *at)
+        .collect()
+}
+
+#[test]
+fn the_empty_pane_says_to_click_the_price_chart() {
+    let (mut harness, plot) = waiting_on_a_pane(PointAxes::Price("p".into()));
+    let (drawn, _) = harness.draw();
+    let [at] = hints(&drawn)[..] else {
+        panic!("{:?}", hints(&drawn));
+    };
+    assert!(
+        at.y > plot.bottom() && at.y < harness.size.y - 40.0,
+        "{at:?}"
+    );
+}
+
+#[test]
+fn only_the_pane_of_the_script_being_asked_says_it() {
+    let (mut harness, plot) = waiting_on_a_pane(PointAxes::Price("p".into()));
+    let mut view = harness.card.setup.clone();
+    view.pending.push(PendingScript {
+        id: 8,
+        name: "Next in line".into(),
+        overlay: false,
+    });
+    harness.card.set_setup_view(view);
+    let (drawn, _) = harness.draw();
+    assert_eq!(harness.card.pane_count(), 2);
+    assert_eq!(hints(&drawn).len(), 1, "{plot:?}");
+}
+
+#[test]
+fn a_script_drawn_over_the_price_chart_says_nothing_more() {
+    let mut harness = picking();
+    let (drawn, _) = harness.draw();
+    assert!(hints(&drawn).is_empty());
+}
+
+/// A press and release at `at`.
+fn click(harness: &mut Harness, at: Pos2) {
+    harness.pointer = Some(at);
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    harness.button = Some(false);
+    harness.frame();
+}
+
+fn picked(harness: &mut Harness) -> Vec<(i64, f64)> {
+    harness
+        .card
+        .take_setup_events()
+        .into_iter()
+        .filter_map(|event| match event {
+            SetupEvent::Picked { time_ms, price } => Some((time_ms, price)),
+            SetupEvent::PromptClosed => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_click_gives_the_bars_open_time_and_the_price_under_it() {
+    let mut harness = picking();
+    let probe = harness.card.probe.expect("a plot");
+    let at = probe.plot.center();
+    click(&mut harness, at);
+    let events = picked(&mut harness);
+    let [(time_ms, price)] = events[..] else {
+        panic!("{events:?}");
+    };
+    assert!(
+        harness
+            .candles
+            .iter()
+            .any(|candle| candle.open_time == time_ms),
+        "a bar's open: {time_ms}"
+    );
+    let fraction = f64::from((probe.plot.bottom() - at.y) / probe.plot.height());
+    let guess = probe.minimum + fraction * (probe.maximum - probe.minimum);
+    assert!(
+        (price - guess).abs() < (probe.maximum - probe.minimum) * 0.1,
+        "{price} against {guess}"
+    );
+}
+
+#[test]
+fn a_click_past_the_newest_bar_gives_a_time_still_to_come() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let mut canvas = ChartCanvas::default();
+    canvas.margins.right = 20;
+    harness.card.appearance_mut().canvas = canvas;
+    harness.card.set_setup_view(asking(None));
+    harness.draw();
+    let probe = harness.card.probe.expect("a plot");
+    click(
+        &mut harness,
+        Pos2::new(probe.plot.right() - probe.slot_width, probe.plot.center().y),
+    );
+    let newest = harness.candles.last().expect("candles").open_time;
+    let events = picked(&mut harness);
+    let [(time_ms, _)] = events[..] else {
+        panic!("{events:?}");
+    };
+    assert!(time_ms > newest);
+    assert_eq!((time_ms - newest) % 3_600_000, 0, "on the hourly grid");
+}
+
+#[test]
+fn a_drag_pans_and_picks_nothing() {
+    let mut harness = picking();
+    let before = harness.card.probe.expect("a plot");
+    let from = before.plot.center();
+    harness.pointer = Some(from);
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    for step in 1..=5 {
+        harness.pointer = Some(from + Vec2::new(30.0 * step as f32, 0.0));
+        harness.frame();
+    }
+    harness.button = Some(false);
+    harness.frame();
+    harness.frame();
+    assert!(picked(&mut harness).is_empty());
+    let after = harness.card.probe.expect("a plot");
+    assert!(after.start < before.start, "the chart moved");
+}
+
+#[test]
+fn nothing_is_picked_while_no_point_is_asked() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.draw();
+    let at = harness.card.probe.expect("a plot").plot.center();
+    click(&mut harness, at);
+    assert!(picked(&mut harness).is_empty());
+}
+
+#[test]
+fn a_waiting_pane_script_has_an_empty_pane_that_takes_no_clicks() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let mut view = asking(None);
+    view.pending.push(PendingScript {
+        id: 7,
+        name: "Waiting".into(),
+        overlay: false,
+    });
+    harness.card.set_setup_view(view);
+    harness.draw();
+    assert_eq!(harness.card.pane_count(), 1);
+    let plot = harness.card.probe.expect("a plot").plot;
+    click(
+        &mut harness,
+        Pos2::new(plot.center().x, plot.bottom() + 40.0),
+    );
+    assert!(picked(&mut harness).is_empty());
+    click(&mut harness, plot.center());
+    assert_eq!(picked(&mut harness).len(), 1);
+}
+
+#[test]
+fn a_pane_that_is_not_on_screen_takes_no_click_on_another_scale() {
+    // Asked on the pane of a script that is hidden: nothing draws it.
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.card.set_setup_view(asking(Some(7)));
+    harness.draw();
+    let at = harness.card.probe.expect("a plot").plot.center();
+    click(&mut harness, at);
+    assert_eq!(picked(&mut harness), []);
+    let (drawn, _) = harness.draw();
+    assert!(
+        drawn.texts.iter().any(|(_, text, _)| text == "Pick"),
+        "the prompt stays"
+    );
+}
+
+#[test]
+fn a_pane_squeezed_beside_a_maximized_one_takes_no_click() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let source = "//@version=6\nindicator(\"Osc\")\nplot(volume)";
+    let asked = harness.card.add_pine_instance(None, "Asked", source);
+    let other = harness.card.add_pine_instance(None, "Other", source);
+    harness.card.set_setup_view(asking(Some(asked)));
+    // Both panes are there once their scripts have run.
+    for _ in 0..200 {
+        harness.draw();
+        if harness.card.pane_ids.len() == 2
+            && !harness.card.pine_busy(other, std::time::Instant::now())
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    harness.pane_button(other, crate::ui::chart::buttons::PaneAction::ToggleMaximize);
+    harness.draw();
+    assert_eq!(harness.card.maximized_pane, Some(other));
+    let width = harness.card.probe.expect("a plot").plot.center().x;
+    for y in (0..harness.size.y as i32).step_by(4) {
+        click(&mut harness, Pos2::new(width, y as f32));
+        assert_eq!(picked(&mut harness), [], "at {y}");
+    }
+}
+
+#[test]
+fn a_pane_with_nothing_drawn_gives_no_price() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let source = "//@version=6\nindicator(\"Nothing\")\nplot(na)";
+    let asked = harness.card.add_pine_instance(None, "Nothing", source);
+    harness.card.set_setup_view(asking(Some(asked)));
+    for _ in 0..200 {
+        harness.draw();
+        if harness.card.pane_ids.len() == 1
+            && !harness.card.pine_busy(asked, std::time::Instant::now())
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(harness.card.pane_ids, [asked]);
+    let plot = harness.card.probe.expect("a plot").plot;
+    click(
+        &mut harness,
+        Pos2::new(plot.center().x, plot.bottom() + 60.0),
+    );
+    assert_eq!(picked(&mut harness), []);
+}
+
+#[test]
+fn a_time_is_picked_on_a_pane_that_has_no_price_scale() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let source = "//@version=6\nindicator(\"Shade\")\nbgcolor(close > open ? color.green : na)";
+    let asked = harness.card.add_pine_instance(None, "Shade", source);
+    let mut view = asking(Some(asked));
+    view.pick.as_mut().expect("a pick").axes = PointAxes::Time("t".into());
+    harness.card.set_setup_view(view);
+    for _ in 0..200 {
+        harness.draw();
+        if harness.card.pane_ids.len() == 1
+            && !harness.card.pine_busy(asked, std::time::Instant::now())
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(harness.card.pane_ids, [asked]);
+    let plot = harness.card.probe.expect("a plot").plot;
+    click(
+        &mut harness,
+        Pos2::new(plot.center().x, plot.bottom() + 60.0),
+    );
+    assert_eq!(picked(&mut harness).len(), 1);
+}

@@ -105,6 +105,14 @@ impl InputSchema {
         }
     }
 
+    /// What input `id` holds while the inputs hold `values`: the override, else the declared
+    /// default, in the type the input declares (a stored override may predate that type).
+    pub fn held(&self, id: &str, values: &HashMap<String, InputValue>) -> Option<InputValue> {
+        let input = self.inputs.iter().find(|input| input.id == id)?;
+        let value = values.get(id).unwrap_or(&input.default_value);
+        Some(value.clone().typed(input.kind))
+    }
+
     /// Whether the user can change `input` while the inputs hold `values` (an input with no entry
     /// holds its default). A greyed-out input still holds its value, and the script reads it.
     pub fn is_active(&self, input: &InputDefinition, values: &HashMap<String, InputValue>) -> bool {
