@@ -3,8 +3,8 @@
 //! A function that keeps state from the bars it ran on has holes in that state when a bar skips the
 //! call: `ta.*` (but `ta.tr`, which only reads the previous bar), `math.sum`, `fixnan`, and a script
 //! function or method that calls one, however indirectly, or reads the history of a series of its
-//! own (`source[1]` of a typed parameter, a local or a global; not `close[1]`, nor the history of an
-//! object or enum value).
+//! own (`source[1]` of a typed parameter, a local or a global variable; not `close[1]`, nor the
+//! history of a call or expression, nor of an object or enum value).
 //!
 //! TradingView runs three separate checks, so one call can get two warnings. Measured on
 //! TradingView (Pine v6, 2026-11-29):
@@ -878,6 +878,45 @@ over(string s) => s
         ] {
             assert!(found(&body).is_empty(), "{body}: {:?}", found(&body));
         }
+    }
+
+    #[test]
+    fn a_parameter_without_a_type_takes_the_scripts_method() {
+        let size = "method size(float v) => ta.ema(v, 3)\n";
+        for (body, expected) in [
+            ("g(s) => s.size()\nx := c ? g(close) : na", &["4:g"][..]),
+            // TradingView warns even where the builtin would run.
+            (
+                "g(s) => s.size()\nx := c ? g(array.from(1.0)) : na",
+                &["4:g"],
+            ),
+            // Where the type is known, or is the checker's alone not to know, it is the builtin.
+            ("held = array.from(1.0)\nif c\n    x := held.size()", &[]),
+            (
+                "pair() => [array.from(1.0), 1]\n[held, n] = pair()\nif c\n    x := held.size()",
+                &[],
+            ),
+            // What it returns is no more than the builtin's.
+            (
+                "g(s) => s.size() > 0 ? ta.sma(close, 3) : na\ny = g(array.from(1.0))",
+                &[],
+            ),
+        ] {
+            assert_eq!(found(&format!("{size}{body}")), expected, "{body}");
+        }
+    }
+
+    #[test]
+    fn only_a_variables_history_counts() {
+        check(&[
+            ("g(float s) => s[1]\nx := c ? g(close) : 0.0", &["4:g"]),
+            ("g(float s) => nz(s[1])\nx := c ? g(close) : 0.0", &["4:g"]),
+            ("g(float s) => (s * 2)[1]\nx := c ? g(close) : 0.0", &[]),
+            ("g(float s) => math.abs(s)[1]\nx := c ? g(close) : 0.0", &[]),
+            ("g() => plain()[1]\nx := c ? g() : 0.0", &[]),
+            ("g() => fresh()[1]\ny = c ? g() : na", &[]),
+            ("g() => array.from(close)[1]\ny = c ? g() : na", &[]),
+        ]);
     }
 
     #[test]

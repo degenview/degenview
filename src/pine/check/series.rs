@@ -138,13 +138,16 @@ impl<'a> Values<'a> {
     }
 
     /// The script's function the call at `site` runs. Where the type checker could not pick one,
-    /// the call does what every candidate does, and nothing that only some do.
+    /// the call does what every candidate does, and nothing that only some do. One that may run a
+    /// builtin method instead keeps the state the script's method would, but returns no more than
+    /// the builtin does.
     pub fn callee(&self, site: usize) -> Option<Summary<'a>> {
         let ids = match self.checked.resolutions.get(&site) {
             Some(id) => std::slice::from_ref(id),
             None => self.checked.candidates.get(&site)?,
         };
-        ids.iter()
+        let function = ids
+            .iter()
             .map(|&id| self.functions.get(id).copied())
             .collect::<Option<Vec<_>>>()?
             .into_iter()
@@ -152,7 +155,12 @@ impl<'a> Values<'a> {
                 name: a.name,
                 returns_series: a.returns_series && b.returns_series,
                 keeps_state: a.keeps_state && b.keeps_state,
-            })
+            })?;
+        let may_be_builtin = self.checked.maybe_builtin.contains(&site);
+        Some(Summary {
+            returns_series: function.returns_series && !may_be_builtin,
+            ..function
+        })
     }
 
     /// The variable `name` starts with (`zone` in `zone.top`), if the script declares it. A builtin
@@ -230,8 +238,9 @@ impl<'a> Values<'a> {
     }
 
     /// Whether `base[n]` in a function reads a series of the script's own, which only has the bars
-    /// the function ran on. A builtin's history (`close[1]`) is the chart's, and a value of a user
-    /// type (an object or an enum) does not count.
+    /// the function ran on: a variable's. A builtin's history (`close[1]`) is the chart's, a value
+    /// of a user type (an object or an enum) does not count, and neither does the history of a call
+    /// or another expression.
     pub fn is_own_series(&self, base: &Expression) -> bool {
         match base {
             Expression::Identifier(name, range) => self.variable(name).is_some_and(|variable| {
@@ -242,7 +251,7 @@ impl<'a> Values<'a> {
                         .user_type_histories
                         .contains(&range.start.offset)
             }),
-            other => self.varies(other),
+            _ => false,
         }
     }
 }
