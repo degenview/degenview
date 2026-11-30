@@ -5,10 +5,10 @@
 //! A pure view: it reads settings values and returns `SettingsAction`s for the host.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::Listing;
 use crate::model::alert::{
     AlertNotificationPermission, AlertNotificationSettings, AlertRuntimeHealth, AlertServiceState,
 };
+use crate::model::labels;
 use crate::model::mcp::McpAction;
 use crate::platform;
 use crate::service::keychain::api_keys::{
@@ -23,6 +23,7 @@ use crate::ui::webhook::settings::{
     self, WebhookSettingsAction, WebhookSettingsInput, WebhookSettingsState,
 };
 use crate::ui::{kit, settings::card, theme};
+use degenview_market_core::Listing;
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 
 pub const SIDEBAR_WIDTH: f32 = 224.0;
@@ -922,7 +923,7 @@ fn notifications_page(ui: &mut egui::Ui, input: &SettingsInput, actions: &mut Ve
                 for provider in &health.providers {
                     kit::divider(ui);
                     let listing = Listing::new(provider.source, provider.market);
-                    row(ui, &listing.label(), |ui| {
+                    row(ui, &labels::listing(listing), |ui| {
                         kit::status_badge(
                             ui,
                             &provider_label(

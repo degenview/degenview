@@ -2,10 +2,10 @@
 //! Nothing is searched; the query filters what the lists already hold.
 
 use super::search::PROVIDERS;
-use crate::model::DataSource;
-use crate::model::market::search_text::normalize;
 use crate::model::watchlist::{Watchlist, WatchlistInstrument};
-use crate::service::{NAME_SEPARATOR, SearchResult};
+use degenview_market::venue::search::{NAME_SEPARATOR, SearchResult};
+use degenview_market_core::DataSource;
+use degenview_market_core::market::search_text::normalize;
 
 /// One watchlist and the markets of it the picker can open.
 #[derive(Clone, Debug, PartialEq)]
@@ -89,7 +89,7 @@ pub fn matches(result: &SearchResult, query: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::InstrumentId;
+    use degenview_market_core::InstrumentId;
 
     fn item(source: DataSource, id: &str, name: &str) -> WatchlistInstrument {
         WatchlistInstrument::new(InstrumentId::new(source, id), name, "")

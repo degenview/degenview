@@ -4,11 +4,11 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use crate::model::Kline;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::Session;
 use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::{self, run_script};
+use degenview_market_core::Kline;
 
 use super::*;
 

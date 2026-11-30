@@ -3,8 +3,9 @@
 //! anchors through its time/price scales and hands the results to these helpers.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::{Anchor, Kline, PriceFormat};
+use crate::model::{Anchor, PriceFormat};
 use crate::ui::theme;
+use degenview_market_core::Kline;
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 
 pub const HANDLE_RADIUS: f32 = 4.5;

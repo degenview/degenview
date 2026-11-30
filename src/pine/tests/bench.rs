@@ -18,13 +18,13 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::alloc_count;
-use crate::model::Kline;
 use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::syntax::token::Limits;
+use degenview_market_core::Kline;
 
 const START_MS: i64 = 1_700_000_000_000;
 pub(crate) const MINUTE_MS: i64 = 60_000;

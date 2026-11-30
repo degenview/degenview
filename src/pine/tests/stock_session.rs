@@ -3,13 +3,13 @@
 //! month closes at the 16:00 of its last session, not at midnight. A request closes the chart bar
 //! that ends where its candle does, so `gaps_on` shows the bucket's bars.
 
-use crate::model::Kline;
-use crate::model::market::bucket::Grid;
 use crate::pine::compiler::NoLibraries;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::syntax::token::Limits;
+use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 use std::collections::HashMap;
 
 const MINUTE: i64 = 60_000;
@@ -220,7 +220,7 @@ fn a_scripts_four_hour_candle_is_the_charts_own_four_hour_candle() {
     }
     let candles = Grid::UsEquities.fold(
         &bars,
-        crate::model::Timeframe::new(4, crate::model::TimeUnit::Hour).unwrap(),
+        degenview_market_core::Timeframe::new(4, degenview_market_core::TimeUnit::Hour).unwrap(),
         false,
     );
     assert_eq!(candles.len(), 4, "two sessions of two candles");

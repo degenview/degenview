@@ -9,7 +9,6 @@ use super::{
     Arg, CHART_POINT_TYPE, DEFAULT_COLOR, DrawingLimits, OPAQUE_BLACK, allocate, bind,
     bind_overload, cap, force_overlay, handle, parameters, parse, text, width_or,
 };
-use crate::model::Kline;
 use crate::pine::outputs::{
     BoxOutput, FontFamily, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle,
     LinefillOutput, MISSING_INDEX, PolylineOutput, PolylinePoint, Size, TextAlign, YLocation,
@@ -20,6 +19,7 @@ use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::Diagnostic;
+use degenview_market_core::Kline;
 
 pub(super) fn new_line(
     args: &[Arg],

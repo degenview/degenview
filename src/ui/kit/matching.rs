@@ -3,12 +3,12 @@
 //! TradingView imports draw both, so they look and behave the same.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::DataSource;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::sheet_parts::{card_background, pill};
 use crate::ui::kit::{self, source_logo};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Color32, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };

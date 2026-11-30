@@ -1,6 +1,6 @@
 //! TradingView's resolution strings: a bare number is minutes, then `S`, `D`, `W` or `M`.
 
-use crate::model::{TimeUnit, Timeframe};
+use degenview_market_core::{TimeUnit, Timeframe};
 
 /// The timeframe `text` names; `None` for tick and range resolutions and counts out of range.
 pub fn timeframe(text: &str) -> Option<Timeframe> {

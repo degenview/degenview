@@ -5,11 +5,11 @@
 pub mod tools;
 
 use crate::mcp::chart::data::{MAX_CANDLES, iso};
-use crate::model::Kline;
 use crate::model::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, RSI_PERIOD, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
     bollinger, ema, rsi, supertrend_flips,
 };
+use degenview_market_core::Kline;
 use schemars::JsonSchema;
 use serde::Serialize;
 

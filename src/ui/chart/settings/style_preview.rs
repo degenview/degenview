@@ -7,14 +7,15 @@
 //! and look are the user's.
 
 use crate::i18n::tr;
+use crate::model::ChartAppearance;
 use crate::model::chart::kind::{ChartType, SizeMethod, SizeRule};
 use crate::model::chart::look::Palette;
 use crate::model::chart::synthetic::{Construction, SyntheticSeries, build_with};
-use crate::model::{ChartAppearance, Kline};
 use crate::ui::chart::card::PriceScale;
 use crate::ui::chart::series::{self, SeriesFrame};
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_market_core::Kline;
 use eframe::egui::{Rect, Sense, Ui, vec2};
 
 const HEIGHT: f32 = 104.0;

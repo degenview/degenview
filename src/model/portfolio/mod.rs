@@ -7,6 +7,7 @@ pub mod card;
 pub mod csv;
 pub mod editor;
 pub mod format;
+pub mod gaps;
 pub mod history;
 pub mod ledger;
 pub mod statistics;
@@ -15,7 +16,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
+use gaps::UnpricedHistory;
 
 /// The currency a portfolio or transaction is denominated in.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -302,6 +304,9 @@ pub struct PortfolioLedgerSnapshot {
     pub selected_portfolio_id: Option<u64>,
     #[serde(default)]
     pub invalidated_after: HashMap<u64, i64>,
+    /// Portfolios whose stored history leaves out an asset it could not price.
+    #[serde(default)]
+    pub unpriced_history: HashMap<u64, UnpricedHistory>,
 }
 
 /// A market price for one asset, fetched live.

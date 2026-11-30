@@ -11,11 +11,11 @@
 //! secure storage) it lives in memory for the session; a field's environment variable stands in
 //! when nothing is saved.
 
-use crate::lock::lock;
 use crate::service::keychain::api_keys::{KeyBackend, default_backend};
 use crate::service::keychain::webhook_secrets::Scope;
 use crate::service::snapshot::providers::{FieldSpec, SecretPresence, Secrets, SnapshotProvider};
 use crate::service::webhook::delivery::SecretStoreError;
+use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 

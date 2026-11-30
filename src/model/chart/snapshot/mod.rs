@@ -13,7 +13,6 @@ pub mod selection;
 pub mod studio;
 
 use self::studio::StudioPrefs;
-use crate::format;
 use crate::i18n::tr;
 use crate::model::webhook::{self, policy::ParsedUrl};
 use serde::{Deserialize, Serialize};
@@ -175,7 +174,8 @@ fn name_part(text: &str, fallback: &str) -> String {
 /// `2026-10-19_1642`: the local date and time (`offset_secs` east of UTC) a file name carries.
 fn stamp(epoch_ms: i64, offset_secs: i64) -> String {
     let local = epoch_ms.div_euclid(1_000) + offset_secs;
-    let (year, month, day) = format::civil_from_days(local.div_euclid(86_400));
+    let (year, month, day) =
+        degenview_market_core::calendar::civil_from_days(local.div_euclid(86_400));
     let seconds = local.rem_euclid(86_400);
     format!(
         "{year:04}-{month:02}-{day:02}_{:02}{:02}",

@@ -1,11 +1,11 @@
 //! Keeping the charts' candles current: fetches, and the live candle feeds, one per streamed
 //! source on the workspace, folding its candles into the charts.
 
-use crate::model::market::live::LiveMark;
-use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use crate::service;
 use crate::service::live::LiveFeed;
 use crate::workspace::ChartWorkspace;
+use degenview_market_core::market::live::LiveMark;
+use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use eframe::egui;
 use std::time::Instant;
 
@@ -181,7 +181,7 @@ mod tests {
     /// A 1-minute kline of the bar that holds the clock now.
     fn minute_bar_now() -> Kline {
         let now = crate::clock::now_ms();
-        let open = crate::model::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, now);
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, now);
         let mut bar = candle(open, 1.0);
         bar.close_time = open + 60_000 - 1;
         bar

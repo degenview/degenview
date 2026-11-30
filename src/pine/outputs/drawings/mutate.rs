@@ -4,7 +4,6 @@ use super::coordinates::{known_index, known_price, point_coordinates, x_coordina
 use super::names::size_of;
 use super::table::set_cell_setter;
 use super::{Arg, FromName, bind_slots, parameters, parse, runtime_error, unknown_function};
-use crate::model::Kline;
 use crate::pine::outputs::{
     BoxOutput, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle, LinefillOutput,
     TableOutput,
@@ -12,6 +11,7 @@ use crate::pine::outputs::{
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
+use degenview_market_core::Kline;
 
 /// `line.set_*`, `label.set_*`, `box.set_*`, `table.set_*`, `linefill.*` getters and `*.delete`.
 pub(super) fn mutate_drawing(

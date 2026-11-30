@@ -17,11 +17,10 @@
 //! (the exchange's main dollar quote, then USD, USDT, USDC), then a pair before its perpetual, then
 //! the provider's own order.
 
-use crate::model::DataSource;
-use crate::model::exchange::Market;
-use crate::model::market::search_text::normalize;
-use crate::service::SearchResult;
-use crate::service::market::venue::search::{Cut, Found, Order};
+use degenview_market::venue::search::{Cut, Found, Order, SearchResult};
+use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::search_text::normalize;
 
 /// Quotes that read as US dollars, in the order they sort.
 const DOLLAR_QUOTES: [&str; 9] = [
@@ -173,7 +172,7 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource::{Alpaca, Binance, CoinGecko, Coinbase, DexScreener};
+    use degenview_market_core::DataSource::{Alpaca, Binance, CoinGecko, Coinbase, DexScreener};
 
     fn binance(base: &str, quote: &str) -> SearchResult {
         SearchResult::new(Binance, format!("{base}{quote}"), format!("{base}{quote}"))

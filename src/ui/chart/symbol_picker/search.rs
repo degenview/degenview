@@ -10,15 +10,17 @@
 
 use super::PickMode;
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::model::exchange::Market;
-use crate::model::market::well_known;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::{self, Listed};
 use crate::service::discovery::rank::{self, is_dollar_quote};
 use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
-use crate::service::{self, ProviderError, SearchResult};
+use crate::service::{self};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::well_known;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -462,7 +464,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::ErrorKind;
+    use degenview_market::error::ErrorKind;
 
     #[test]
     fn the_scopes_cover_their_own_markets() {

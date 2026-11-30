@@ -10,11 +10,11 @@ use eframe::egui;
 
 use super::marks::{GutterEvent, MarkKind};
 use super::{PanelAction, StartMode};
-use crate::model::Kline;
 use crate::pine::debug::{DebugCommand, DebugState, Outcome};
 use crate::pine_studio::library::prefs;
 use crate::pine_studio::*;
 use crate::store::Store;
+use degenview_market_core::Kline;
 
 /// Line 3 is `calculate`; the body is lines 4-6, `value = …` is 9, `plot` is 11.
 const SOURCE: &str = "//@version=6

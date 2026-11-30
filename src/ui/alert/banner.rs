@@ -161,7 +161,7 @@ fn capsule(ui: &mut egui::Ui, banner: &Banner) -> bool {
 mod tests {
     use super::*;
     use crate::model::alert::{AlertAsset, AlertCurrency, AlertDeliveryRecord, AlertEventOrigin};
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn event(id: u64) -> AlertTriggerEvent {
         AlertTriggerEvent {

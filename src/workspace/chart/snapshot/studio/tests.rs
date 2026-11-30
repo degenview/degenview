@@ -3,7 +3,6 @@
 
 use super::super::select_tests::{HOUR, Rig, wait_until};
 use super::*;
-use crate::lock::lock;
 use crate::model::Tool;
 use crate::model::chart::snapshot::framing::{Dial, Step};
 use crate::model::chart::snapshot::studio::{AspectRatio, Background, Include, StudioPrefs, Style};
@@ -12,6 +11,7 @@ use crate::service::snapshot::export::ExportError;
 use crate::store::SharedStore;
 use crate::ui::shortcut;
 use crate::workspace::test_support::rectangle;
+use degenview_market_core::lock::lock;
 use eframe::egui::{Event, Key, Modifiers, Pos2, vec2};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;

@@ -35,7 +35,7 @@ pub struct Order {
 /// The names an import must not take over, and the look a new chart gets.
 pub fn surroundings(targets: &Targets) -> (Taken, ChartAppearance) {
     let (layouts, base) = {
-        let store = crate::lock::lock(&targets.store);
+        let store = degenview_market_core::lock::lock(&targets.store);
         (
             store
                 .saved_views()
@@ -45,7 +45,7 @@ pub fn surroundings(targets: &Targets) -> (Taken, ChartAppearance) {
             store.default_chart_template().look.unwrap_or_default(),
         )
     };
-    let watchlists = crate::lock::lock(&targets.watchlist)
+    let watchlists = degenview_market_core::lock::lock(&targets.watchlist)
         .lists()
         .iter()
         .map(|list| list.name.clone())
@@ -120,7 +120,7 @@ fn add_watchlists(plan: &Plan, targets: &Targets, summary: &mut Summary) {
     }
     let planned = || plan.watchlists.iter().filter(|list| list.markets > 0);
     let lists = planned().map(|planned| planned.list.clone()).collect();
-    let added = crate::lock::lock(&targets.watchlist).add_lists(lists);
+    let added = degenview_market_core::lock::lock(&targets.watchlist).add_lists(lists);
     for (planned, result) in planned().zip(added) {
         match result {
             Ok(_) => summary.watchlists.push(planned.list.name.clone()),
@@ -170,7 +170,7 @@ fn add_layouts(
         return;
     }
     let written = {
-        let store = crate::lock::lock(&targets.store);
+        let store = degenview_market_core::lock::lock(&targets.store);
         let mut views = store.saved_views();
         views.extend(added.iter().cloned());
         store.replace_saved_views(&views)

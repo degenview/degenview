@@ -379,7 +379,7 @@ impl AlertEngine {
 mod tests {
     use super::*;
     use crate::model::alert::AlertCondition;
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     const T0: i64 = 1_700_000_000_000;
 

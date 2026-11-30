@@ -10,8 +10,8 @@
 pub mod call;
 pub mod extra;
 
-use crate::model::Kline;
 use crate::pine::runtime::value::RuntimeValue;
+use degenview_market_core::Kline;
 use extra::derived;
 
 /// What one call site remembers between bars.

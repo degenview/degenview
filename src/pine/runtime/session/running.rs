@@ -1,8 +1,7 @@
 //! Running bars: a history replay, one bar or tick at a time, a script that fails on one, and
 //! the output the run leaves.
 
-use super::{Halted, Hooks, RunError, Session};
-use crate::model::Kline;
+use super::{Hooks, RunError, Session};
 use crate::pine::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::{AlertEvent, RuntimeState};
@@ -10,6 +9,7 @@ use crate::pine::runtime::state::{AlertEvent, RuntimeState};
 use crate::pine::runtime::support::RuntimeResult;
 use crate::pine::runtime::types::{BarFlags, RuntimeContext};
 use crate::pine::{Diagnostic, DiagnosticCategory};
+use degenview_market_core::Kline;
 
 impl Session {
     /// Runs `bars` as history and returns the output. Tests read a whole run through this; the
@@ -112,26 +112,40 @@ impl Session {
     /// every bar would slow every run). Run the bars before it again to get that state back. Nothing
     /// watches this second run: no breakpoint stops in it and the logs, which already hold what the
     /// failing bar wrote, are left alone.
-    fn settle_failed_replay(&mut self, bars: &[Kline], failed_bar: usize, precedes_live_bar: bool) {
-        let Some(halted) = self.halted.take() else {
+    ///
+    /// Those bars already ran within the evaluation's deadline, so running them again is not held to
+    /// it (each bar still has a deadline of its own): cut short, it would leave another half-run
+    /// bar. Should one of them fail all the same (the script may read the clock, or the provider
+    /// answer differently), the history ends before that one instead.
+    pub(super) fn settle_failed_replay(
+        &mut self,
+        bars: &[Kline],
+        failed_bar: usize,
+        precedes_live_bar: bool,
+    ) {
+        // The error to report is the first run's, whatever the later ones do.
+        let Some(error) = self.halted.take() else {
             return;
         };
         let hooks = self.hooks.take();
         let logs = std::mem::take(&mut self.logs);
-        self.restart_state();
-        self.start_deadline();
+        self.deadline_at = None;
         self.bulk_replay = true;
-        let mut ignored = 0;
-        // Should this run fail or be cancelled, the state is what it reached; the error to report
-        // is the first run's either way.
-        let _ = self.replay_history(bars, failed_bar, precedes_live_bar, &mut ignored);
+        let mut upto = failed_bar;
+        loop {
+            self.restart_state();
+            let mut reached = 0;
+            // A cancelled run leaves no state, and nothing is waiting for what it made.
+            let _ = self.replay_history(bars, upto, precedes_live_bar, &mut reached);
+            if self.halted.is_none() {
+                break;
+            }
+            upto = reached;
+        }
         self.bulk_replay = false;
         self.hooks = hooks;
         self.logs = logs;
-        self.halted = Some(Halted {
-            error: halted.error,
-            completed_bars: failed_bar,
-        });
+        self.halted = Some(error);
     }
 
     pub fn inferred_mintick(bars: &[Kline]) -> f64 {
@@ -175,8 +189,8 @@ impl Session {
         is_last_history: Option<bool>,
     ) -> Result<BarFlags, RunError> {
         // A script that failed stays stopped: later bars do not run it (TradingView halts it too).
-        if let Some(halted) = &self.halted {
-            return Err(RunError::Script(halted.error.clone()));
+        if let Some(error) = &self.halted {
+            return Err(RunError::Script(error.clone()));
         }
         let owns_deadline = self.deadline_at.is_none();
         if owns_deadline {
@@ -345,21 +359,17 @@ impl Session {
         Ok(flags)
     }
 
-    /// Stops the script on `error`. The output keeps the bars before the failing one, in every
-    /// category: `before_bar` is the state a bar run on its own continued from, `committed` is the
+    /// Stops the script on `error` and goes back to the state before the failing bar, so the output
+    /// keeps the bars before it in every category: `before_bar` is the state a bar run on its own continued from, `committed` is the
     /// state before any other, and a bar of a history replay (which has neither) is settled by
     /// `settle_failed_replay` once the replay is over.
     fn halt(&mut self, error: &Diagnostic, before_bar: Option<RuntimeState>) {
-        let completed_bars = self.working.bar_index.max(0) as usize;
         if let Some(state) = before_bar {
             self.working = state;
         } else if !self.working_is_committed {
             self.working = self.committed.clone();
         }
-        self.halted = Some(Halted {
-            error: error.clone(),
-            completed_bars,
-        });
+        self.halted = Some(error.clone());
     }
 
     /// Makes `committed` current when the last historical bars left their state only in `working`.
@@ -409,23 +419,13 @@ impl Session {
             .filter(|lf| w.lines.contains_key(&lf.line1) && w.lines.contains_key(&lf.line2))
             .cloned()
             .collect();
-        // A halted script shows the bars before the one it failed on.
-        let bar_count = match &self.halted {
-            Some(halted) => halted.completed_bars.min((w.bar_index + 1) as usize),
-            None => (w.bar_index + 1) as usize,
-        };
+        let bar_count = (w.bar_index + 1) as usize;
         VisualOutput {
             overlay: self.program.declaration.overlay,
             bar_count,
             plots: sorted_by_id(&w.plots)
                 .into_iter()
-                .map(|mut plot| {
-                    if self.halted.is_some() {
-                        plot.values.truncate(bar_count);
-                        plot.colors.truncate(bar_count);
-                    }
-                    plot.shifted()
-                })
+                .map(crate::pine::outputs::PlotOutput::shifted)
                 .collect(),
             hlines: sorted_by_id(&w.hlines),
             markers: sorted_by_id(&w.markers)
@@ -472,6 +472,7 @@ impl Session {
             // script's visuals to the back or the front from the chart's Scripts settings.
             behind_chart: self.program.declaration.overlay
                 && self.program.declaration.behind_chart.unwrap_or(false),
+            scale_none: self.program.declaration.scale_none,
         }
     }
 }

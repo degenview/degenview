@@ -281,9 +281,9 @@ pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertIn
         },
         note: alert.note.clone(),
         sends_to_webhooks: !alert.webhook_endpoint_ids.is_empty(),
-        created_at: crate::format::iso8601(alert.created_at_ms),
-        updated_at: crate::format::iso8601(alert.updated_at_ms),
-        last_triggered_at: last_triggered_ms.map(crate::format::iso8601),
+        created_at: degenview_market_core::calendar::iso8601(alert.created_at_ms),
+        updated_at: degenview_market_core::calendar::iso8601(alert.updated_at_ms),
+        last_triggered_at: last_triggered_ms.map(degenview_market_core::calendar::iso8601),
     }
 }
 

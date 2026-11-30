@@ -3,10 +3,10 @@
 use super::chart::Chart;
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::clock::now_ms;
-use crate::model::DataSource;
 use crate::model::alert::draft::Direction;
 use crate::model::alert::{AlertAsset, AlertCurrency, PriceAlert};
 use crate::ui::alert::editor::{self, PriceAlertEditorOutcome, PriceAlertEditorState};
+use degenview_market_core::DataSource;
 use eframe::egui;
 use std::collections::HashMap;
 
@@ -173,7 +173,7 @@ impl ChartWorkspace {
     }
 
     pub fn alert_asset_for(symbol: &str, source: DataSource) -> AlertAsset {
-        let instrument = crate::model::InstrumentId::new(source, symbol);
+        let instrument = degenview_market_core::InstrumentId::new(source, symbol);
         let ticker = instrument.short_name(&source.base_asset(symbol));
         AlertAsset::new(instrument, ticker.clone(), ticker)
     }

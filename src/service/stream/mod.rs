@@ -1,15 +1,16 @@
 //! What a socket feed that lives on a viewer's lease is made of, shared by the liquidation and the
 //! taker-flow feeds.
 //!
-//! A [`Stream`] runs one thread per `net::ws::Session` (each reconnects with backoff). The viewer
+//! A [`Stream`] runs one thread per `Session` (each reconnects with backoff). The viewer
 //! renews a [`Lease`] each frame it draws. A watchdog watches the lease: when it lapses (the panel
 //! closed, a tab in the background) it shuts every thread down together, whether it is reading, waiting
 //! to reconnect or still looking something up, so nothing keeps retrying for a viewer that left.
 //! Dropping the stream closes them at once.
 
 use crate::clock::now_ms;
-use crate::service::net::ws::{Frame, Session};
+use crate::service::net::ws;
 use crate::service::notify::Notify;
+use degenview_market::venue::socket::{Frame, Session};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -50,18 +51,20 @@ impl Worker {
     /// Connects `session` and hands each text message to `on_text` until the stream is dropped or
     /// the lease lapses. `on_text` answers whether to keep reading.
     pub fn run(&self, session: &Session, mut on_text: impl FnMut(&str) -> bool) {
-        session.run(&self.shutdown, |text| self.is_wanted() && on_text(text));
+        ws::run(session, &self.shutdown, |text| {
+            self.is_wanted() && on_text(text)
+        });
     }
 
     /// Like [`Self::run`], and `on_link` hears when the socket is up or down; see
-    /// [`Session::run_linked`].
+    /// [`ws::run_linked`].
     pub fn run_linked(
         &self,
         session: &Session,
         on_link: impl FnMut(bool),
         mut on_text: impl FnMut(&str) -> bool,
     ) {
-        session.run_linked(&self.shutdown, on_link, |frame| match frame {
+        ws::run_linked(session, &self.shutdown, on_link, |frame| match frame {
             Frame::Text(text) => self.is_wanted() && on_text(text),
             Frame::Binary(_) => true,
         });

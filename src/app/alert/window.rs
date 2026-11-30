@@ -10,7 +10,6 @@ use crate::host::alert::AlertHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::settings::SettingsHost;
 use crate::i18n::tr;
-use crate::lock::lock;
 use crate::model::alert::pine::{ChartKey, PineAlertState};
 use crate::model::alert::{
     AlertCurrency, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState,
@@ -24,6 +23,7 @@ use crate::ui::alert::center::{
 use crate::ui::alert::editor::{self, PriceAlertEditorOutcome, PriceAlertEditorState};
 use crate::ui::alert::pine_editor::{self, PineAlertWebhooksOutcome, PineAlertWebhooksState};
 use crate::ui::alert::script_list::ScriptAlertRow;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};

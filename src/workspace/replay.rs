@@ -330,8 +330,9 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, InstrumentId, ReplaySpeed};
+    use crate::model::ReplaySpeed;
     use crate::workspace::test_support::{candle, empty_workspace};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn rig() -> (ChartWorkspace, u64) {
         let ctx = egui::Context::default();

@@ -1,13 +1,13 @@
 use super::*;
 use crate::model::portfolio::card::CardKind;
 use crate::model::watchlist::quote::Freshness;
-use crate::model::{Kline, Timeframe};
-use crate::service::ErrorKind;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::Listed;
-use crate::service::market::ports::http;
-use crate::service::{EventInfo, ProviderError};
 use crate::ui::render_tests::{Screen, gallery_dir};
+use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::ports::http;
+use degenview_market::venue::search::EventInfo;
+use degenview_market_core::{Kline, Timeframe};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -63,7 +63,7 @@ fn stub_search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Pro
             chance(DataSource::Kalshi, "Fed rate", "Below 5%", Some(0.3)),
         ]),
         (DataSource::Kalshi, "boom") => Err(ProviderError::refused(
-            crate::model::DataSource::Kalshi,
+            degenview_market_core::DataSource::Kalshi,
             "Kalshi is down",
         )),
         _ => Ok(Vec::new()),
@@ -77,7 +77,7 @@ fn chance(source: DataSource, event: &str, label: &str, chance: Option<f64>) -> 
         event: Some(EventInfo {
             title: event.into(),
             stats: Box::new(if event == "Fed decision" {
-                crate::service::EventStats {
+                degenview_market::venue::search::EventStats {
                     volume: Some(31_625_167),
                     volume_24h: Some(4_615_988),
                     liquidity: Some(1_834_558),
@@ -90,7 +90,7 @@ fn chance(source: DataSource, event: &str, label: &str, chance: Option<f64>) -> 
                     ),
                 }
             } else {
-                crate::service::EventStats::default()
+                degenview_market::venue::search::EventStats::default()
             }),
             ..EventInfo::default()
         }),
@@ -1161,7 +1161,7 @@ fn an_index_replaces_the_chart_like_a_market_and_a_view_adds_a_card() {
     assert_eq!(result.source, DataSource::CoinMarketCap);
     assert_eq!(
         result.full_symbol,
-        crate::model::market::cmc::CHART_TYPES[0].0
+        degenview_market_core::market::cmc::CHART_TYPES[0].0
     );
     assert!(recents::load_recents(&rig.store.lock().unwrap()).is_empty());
 

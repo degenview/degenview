@@ -7,11 +7,11 @@
 //! ledger (`portfolio::accounting::validate`) stays the authority on what it accepts; this only
 //! warns before saving.
 
-use crate::format::civil_from_days;
 use crate::i18n::tr;
 use crate::model::paper::ticket::parse_decimal;
 use crate::model::portfolio::csv::parse_iso8601;
 use crate::model::portfolio::{PortfolioCurrency, PortfolioTransaction, PortfolioTransactionType};
+use degenview_market_core::calendar::civil_from_days;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -532,8 +532,8 @@ impl TransactionDraft {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::{PortfolioAsset, PortfolioSource};
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
     // 2024-03-05 14:30 UTC.

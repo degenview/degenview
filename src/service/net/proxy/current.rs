@@ -5,9 +5,9 @@
 //! Every other read here is a clone under a lock.
 
 use super::{ProxyConfig, ProxyMode, Resolved, Source, os, resolve};
-use crate::lock::lock;
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
 use crate::store::Store;
+use degenview_market_core::lock::lock;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 

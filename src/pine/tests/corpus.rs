@@ -10,12 +10,12 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::model::Kline;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::compiler::{self, LibraryResolver};
 use crate::pine::runtime::session::{RunError, Session};
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
+use degenview_market_core::Kline;
 
 #[derive(Deserialize)]
 struct ManifestEntry {

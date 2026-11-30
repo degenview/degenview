@@ -5,9 +5,13 @@ use crate::i18n::tr;
 use crate::model::portfolio::statistics::PortfolioStatistics;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, time_text::date_text};
 use crate::ui::portfolio::blocks::{caption_color, card_frame, text_at};
+use crate::ui::portfolio::history_notice;
 use crate::ui::portfolio::table::tone_option;
 use crate::ui::theme;
-use eframe::egui::{Align2, Rect, Ui, pos2};
+use eframe::egui::{Align, Align2, Rect, Ui, pos2};
+
+/// The space between the title, the badge and the text at the card's other end.
+const BADGE_GAP: f32 = 8.0;
 
 /// Where the value stands between its lowest and highest point: a track filled to today's value.
 pub(super) fn range_strip(ui: &mut Ui, input: &StatisticsInput, stats: &PortfolioStatistics) {
@@ -16,7 +20,7 @@ pub(super) fn range_strip(ui: &mut Ui, input: &StatisticsInput, stats: &Portfoli
     let rect = card_frame(ui, RANGE_HEIGHT, None);
     let (left, right) = (rect.left() + 16.0, rect.right() - 16.0);
     let secondary = caption_color();
-    text_at(
+    let title = text_at(
         ui,
         pos2(left, rect.top() + 13.0),
         Align2::LEFT_TOP,
@@ -25,7 +29,6 @@ pub(super) fn range_strip(ui: &mut Ui, input: &StatisticsInput, stats: &Portfoli
         REGULAR,
         secondary,
     );
-
     let ends = stats
         .high
         .zip(stats.low)
@@ -33,7 +36,7 @@ pub(super) fn range_strip(ui: &mut Ui, input: &StatisticsInput, stats: &Portfoli
     let position = ends.map(|(high, low)| {
         ((stats.total_value - low.value) / (high.value - low.value)).clamp(0.0, 1.0) as f32
     });
-    if let Some(position) = position {
+    let percent = position.map(|position| {
         text_at(
             ui,
             pos2(right, rect.top() + 13.0),
@@ -45,8 +48,19 @@ pub(super) fn range_strip(ui: &mut Ui, input: &StatisticsInput, stats: &Portfoli
             kit::size::CAPTION,
             REGULAR,
             secondary,
-        );
-    }
+        )
+    });
+    // The badge takes what the title and the percentage leave between them.
+    let room_right = percent.map_or(right, |percent| percent.left() - BADGE_GAP);
+    history_notice::badge(
+        ui,
+        Rect::from_min_max(
+            pos2(title.right() + BADGE_GAP, title.top()),
+            pos2(room_right, title.bottom()),
+        ),
+        Align::Min,
+        input.unpriced,
+    );
 
     let y = rect.top() + 44.0;
     let track = Rect::from_min_max(pos2(left, y - 4.0), pos2(right, y + 4.0));

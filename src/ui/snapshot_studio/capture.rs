@@ -11,12 +11,13 @@ use crate::model::chart::countdown::Countdown;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::viewport::zoom::Selection;
-use crate::model::{DataSource, Drawing, IndicatorConfig, Kline, Timeframe};
+use crate::model::{Drawing, IndicatorConfig};
 use crate::service::image::icon;
 use crate::ui::chart::card::{
     ChartCard, FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotInput,
 };
 use crate::ui::chart::snapshot_scene::Images;
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::{self, ColorImage, Rect, Vec2, load::ImagePoll, load::SizeHint};
 use std::sync::Arc;
 
@@ -95,7 +96,7 @@ impl ChartCapture {
         pixels_per_point: f32,
         portion: Option<Rect>,
     ) -> Result<Self, SnapshotError> {
-        let outputs = card.snapshot_outputs();
+        let outputs = card.snapshot_outputs(&parts.input(SnapshotFrame::default()));
         let full = card.snapshot_size();
         let measure = |frame: SnapshotFrame, size: Vec2| {
             card.snapshot_geometry(&parts.input(frame), size, pixels_per_point)
@@ -108,6 +109,8 @@ impl ChartCapture {
             },
             size,
         )?;
+        // The chart's own free slots, which bound how far the view may be moved.
+        let reserved = geometry.view.reserved;
         if let Some(portion) = portion {
             let rect = portion.intersect(Rect::from_min_size(egui::Pos2::ZERO, full));
             let plot = geometry.view.plot;
@@ -123,14 +126,16 @@ impl ChartCapture {
             size = rect.size();
             geometry = measure(
                 SnapshotFrame {
-                    viewport: Some(viewport),
                     outputs: Some(&outputs),
-                    ..SnapshotFrame::default()
+                    ..SnapshotFrame::exactly(viewport)
                 },
                 size,
             )?;
         }
-        let base = geometry.view.framing_base();
+        let base = Base {
+            reserved,
+            ..geometry.view.framing_base()
+        };
         Ok(Self {
             parts: Box::new(parts),
             outputs,

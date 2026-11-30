@@ -2,11 +2,11 @@
 //! names for the markets of exchanges that list none. What CoinGecko says is its venue's
 //! (`CoinDirectory`); how long the ranking is kept, and when it is asked again, is decided here.
 
-use crate::lock::lock;
-use crate::model::DataSource;
-use crate::model::market::asset_name::sanitize;
-use crate::model::market::coin::Coin;
 use crate::service::cache::lookup;
+use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::asset_name::sanitize;
+use degenview_market_core::market::coin::Coin;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};

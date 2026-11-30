@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::model::Kline;
 use crate::pine::outputs::{
     ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DISPLAY_PANE, FillOutput, HorizontalLine,
     LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput, TableOutput,
@@ -12,6 +11,7 @@ use crate::pine::runtime::state::AlertEvent;
 use crate::pine::strategy::{StrategyReport, StrategySettings};
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::{Diagnostic, ValueType};
+use degenview_market_core::Kline;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ScriptType {
@@ -100,6 +100,9 @@ pub struct DeclarationMetadata {
     pub max_polylines_count: Option<i64>,
     /// `behind_chart`: an overlay script's plots and drawings sit behind the candles.
     pub behind_chart: Option<bool>,
+    /// `scale = scale.none`: the script's values are fitted to a hidden scale of their own and
+    /// leave the price axis alone. Only an overlay has a price axis to leave alone.
+    pub scale_none: bool,
     /// Present for `strategy()` scripts.
     pub strategy: Option<StrategySettings>,
 }
@@ -120,6 +123,7 @@ impl Default for DeclarationMetadata {
             max_boxes_count: None,
             max_polylines_count: None,
             behind_chart: None,
+            scale_none: false,
             strategy: None,
         }
     }
@@ -163,7 +167,7 @@ pub struct SymbolInfo {
     pub chart: crate::model::ChartKind,
     /// Where the market cuts its buckets: a stock's intraday candles follow its session, so a
     /// higher timeframe of it closes where the session does.
-    pub grid: crate::model::market::bucket::Grid,
+    pub grid: degenview_market_core::market::bucket::Grid,
 }
 
 impl Default for SymbolInfo {
@@ -175,7 +179,7 @@ impl Default for SymbolInfo {
             kind: "crypto".to_owned(),
             base_currency: None,
             chart: crate::model::ChartKind::Standard,
-            grid: crate::model::market::bucket::Grid::Utc,
+            grid: degenview_market_core::market::bucket::Grid::Utc,
         }
     }
 }
@@ -228,11 +232,32 @@ pub struct VisualOutput {
     pub strategy: Option<StrategyReport>,
     /// `behind_chart` of an overlay script.
     pub behind_chart: bool,
+    /// `scale = scale.none` of an overlay script: its values have a hidden scale of their own and
+    /// are no part of the price axis.
+    pub scale_none: bool,
 }
 
 impl VisualOutput {
-    /// Whether a script with its own pane asked (`force_overlay`) for some of its plots, markers,
-    /// candles or drawings to be drawn on the main chart.
+    /// Where the script draws (its own pane or the main chart, behind the candles or over them)
+    /// and nothing it drew: what stands in for its output while a run over other bars is going.
+    pub fn placement(&self) -> Self {
+        Self {
+            overlay: self.overlay,
+            behind_chart: self.behind_chart,
+            scale_none: self.scale_none,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the script's values are prices on the chart's own scale: an overlay, and not one
+    /// on a hidden scale (`scale.none`). `force_overlay` sends values there from anywhere else.
+    pub fn on_price_scale(&self) -> bool {
+        self.overlay && !self.scale_none
+    }
+
+    /// Whether a script with a scale of its own (its pane, or `scale.none`) asked
+    /// (`force_overlay`) for some of its plots, markers, candles or drawings to be drawn on the
+    /// main chart's price scale.
     pub fn has_forced_overlay(&self) -> bool {
         self.plots.iter().any(|plot| plot.force_overlay)
             || self.markers.iter().any(|marker| marker.force_overlay)
@@ -246,7 +271,7 @@ impl VisualOutput {
     }
 
     /// Splits a pane script's output in two: what stays in its pane, and what it forced onto the
-    /// main chart. A forced plot stays in the pane output with its pane display cleared, so a
+    /// main chart. A forced plot stays in the pane output with its display cleared, so a
     /// `fill()` between a forced plot and a pane plot still finds it; a `fill()` between two
     /// forced plots goes to the main chart with them, where their prices are on scale. Forced
     /// lines, labels, boxes, tables and polylines move to the main chart and leave the pane (a
@@ -259,13 +284,14 @@ impl VisualOutput {
         let mut forced = Self {
             overlay: true,
             bar_count: self.bar_count,
-            behind_chart: false,
+            behind_chart: self.behind_chart,
             ..Self::default()
         };
         for plot in &mut pane.plots {
             if plot.force_overlay {
                 forced.plots.push(plot.clone());
-                plot.display &= !DISPLAY_PANE;
+                // Left only as a `fill()` anchor: shown nowhere, the data window included.
+                plot.display = 0;
             }
         }
         for marker in &mut pane.markers {

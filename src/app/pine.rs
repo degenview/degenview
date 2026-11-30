@@ -2,8 +2,8 @@ use super::DegenViewApp;
 use super::now_ms;
 use super::tabs::TabContent;
 use super::tabs::TabSlot;
-use crate::lock::lock;
 use crate::pine_studio::PineStudio;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::collections::HashSet;
 

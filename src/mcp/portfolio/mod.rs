@@ -16,7 +16,7 @@ use crate::model::portfolio::{
     Portfolio, PortfolioCurrency, PortfolioHolding, PortfolioTransaction, PortfolioTransactionType,
 };
 use crate::model::watchlist::quote::WatchlistQuote;
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::{DataSource, InstrumentId};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;

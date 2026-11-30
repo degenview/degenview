@@ -1,6 +1,6 @@
 use super::*;
 use crate::model::alert::message::{DEFAULT_PRICE_ALERT_TEMPLATE, render};
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::{DataSource, InstrumentId};
 
 fn asset() -> AlertAsset {
     AlertAsset::new(

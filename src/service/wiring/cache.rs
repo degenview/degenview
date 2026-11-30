@@ -1,5 +1,5 @@
 use crate::service::cache::lookup;
-use crate::service::market::ports::cache::{CacheStore, Cached};
+use degenview_market::ports::cache::{CacheStore, Cached};
 use serde_json::Value;
 use std::time::Duration;
 

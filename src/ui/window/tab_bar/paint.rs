@@ -5,7 +5,6 @@ use super::geometry::{close_rect, slot_of};
 use super::{
     ICON_SIZE, LOGO_SIZE, Look, SEPARATOR_HEIGHT, TAB_GAP, TEXT_SIZE, TabBar, TabView, UNDERLINE,
 };
-use crate::model::InstrumentId;
 use crate::model::tab;
 use crate::model::tab::title::{Detail, Segments, TabChart};
 use crate::model::tab::windows::TabId;
@@ -13,6 +12,7 @@ use crate::model::watchlist::quote::Direction;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_market_core::InstrumentId;
 use eframe::egui::{
     self, Color32, CornerRadius, Painter, Rect, Shadow, Stroke, StrokeKind, Ui, Vec2, pos2,
 };

@@ -2,7 +2,8 @@ use super::*;
 use crate::model::chart;
 use crate::model::chart::context::{QuickOrder, Target};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
-use crate::model::{Anchor, Kline, Tool};
+use crate::model::{Anchor, Tool};
+use degenview_market_core::Kline;
 use eframe::egui::{OutputCommand, pos2};
 
 struct Rig {
@@ -616,7 +617,7 @@ fn removing_indicators_asks_first_and_undo_brings_them_back() {
 
 #[test]
 fn remove_indicators_counts_and_takes_the_compared_markets_in_one_undo_step() {
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
     BuiltIn::Ema.set_applied(&mut rig.chart_mut(chart).indicators, true);
@@ -1148,7 +1149,7 @@ fn compared(rig: &mut Rig, chart: u64) -> crate::model::overlay::OverlayId {
 }
 
 fn compared_market(rig: &mut Rig, chart: u64, symbol: &str) -> crate::model::overlay::OverlayId {
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
     match rig
         .workspace
         .add_overlay(chart, InstrumentId::new(DataSource::Binance, symbol), None)

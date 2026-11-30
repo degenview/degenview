@@ -405,8 +405,8 @@ pub struct AppliedPineInfo {
     pub visible: bool,
     /// SHA-256 of the source this instance runs (its own copy, taken when it was applied).
     pub source_hash: String,
-    /// `ok`, `error` (the last run failed) or `not_run` (the chart has not computed it yet:
-    /// scripts run only while their chart is drawn).
+    /// `ok`, `error` (the last run failed) or `not_run` (the chart has not computed the script
+    /// with these inputs on its current bars yet: scripts run only while their chart is drawn).
     pub run_status: RunStatus,
     pub error: Option<PineDiagnosticInfo>,
     /// Known once it has run.

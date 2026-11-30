@@ -1,10 +1,35 @@
+# The app and the two crates of market code it is built on (crates/market-core, crates/market).
+# `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
+# the whole workspace and not only the app package.
+[workspace]
+members = [".", "crates/market-core", "crates/market"]
+default-members = [".", "crates/market-core", "crates/market"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-only"
+
+# The dependencies the crates share, so one line states each version.
+[workspace.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+# Error enums derive their messages (`#[error("...")]`) instead of hand-written Display and Error
+# impls. Already in the tree through rustls, rmcp and others; derive only, no runtime.
+thiserror = "2.0.21"
+# The market code: the pure types of a market and the venues that supply them (docs/architecture.md).
+# Path dependencies inside this workspace only. The version is the crate's own, which never changes
+# (`publish = false`): without one, `cargo deny` counts a path dependency as a wildcard.
+degenview-market-core = { path = "crates/market-core", version = "0.0.0" }
+degenview-market = { path = "crates/market", version = "0.0.0" }
+
 [package]
 name = "degenview"
 version = "0.6.0-rc.39"
-edition = "2024"
-rust-version = "1.95"
+edition.workspace = true
+rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
-license = "GPL-3.0-only"
+license.workspace = true
 
 [features]
 # `corpus` pulls in the slow community-Pine corpus test (src/pine/corpus_tests.rs). Off by
@@ -46,12 +71,10 @@ flate2 = "1"
 # TradingView import: the app's HTTP cache holds brotli and zstd bodies beside gzip.
 brotli-decompressor = "~6.3.1"
 ruzstd = "0.9.1"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde.workspace = true
+serde_json.workspace = true
 sha2 = "0.10.9"
-# Error enums derive their messages (`#[error("...")]`) instead of hand-written Display and Error
-# impls. Already in the tree through rustls, rmcp and others; derive only, no runtime.
-thiserror = "2.0.21"
+thiserror.workspace = true
 # Interface languages (`i18n`, docs/localization.md): gettext `.po` catalogs (a parser that follows gettext's grammar), the languages the
 # system is set to, CLDR locale fallback, and dates and lists written the way a language writes them. ICU4X
 # formatters use their compiled-in data (every language, about 1.5 MB in a release build); no
@@ -99,10 +122,14 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
 degenview-brokers = { version = "=0.4.0", features = ["coinbase"] }
+# The market's own crates: its pure types, and the venues that serve them behind ports the app
+# implements (the network, the clock, the credentials, the cache).
+degenview-market-core.workspace = true
+degenview-market.workspace = true
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
 [target.'cfg(target_os = "linux")'.dependencies]
-oo7 = "0.6"
+oo7 = "0.7"
 # The XDG file chooser portal, which a Flatpak has no other way to reach a file through. No GTK:
 # `rfd` talks to the portal itself and loads libdbus when a dialog opens.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
@@ -187,10 +214,13 @@ lto = "thin"
 strip = true
 
 [dev-dependencies]
+# The fake ports and venues the app's own tests build the market from (`degenview-market`'s
+# `test-support` feature); no release build has them.
+degenview-market = { workspace = true, features = ["test-support"] }
 # `i18n` tests: read the `tr!` calls out of the source (both already in the tree) and check the
 # gettext plural formulas of the catalogs against CLDR (`icu_plurals`). The layout tests read the
 # source as Rust with the same two (`visit`).
-syn = { version = "2", features = ["full", "visit"] }
+syn = { version = "3", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.

@@ -303,11 +303,11 @@ fn transaction_order(a: &PortfolioTransaction, b: &PortfolioTransaction) -> Orde
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::{
         PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioQuote, PortfolioSource,
         PortfolioTransaction, PortfolioTransactionType,
     };
+    use degenview_market_core::DataSource;
     use std::collections::{HashMap, HashSet};
 
     fn asset(key: &str) -> PortfolioAsset {

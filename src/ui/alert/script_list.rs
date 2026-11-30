@@ -4,11 +4,11 @@
 
 use super::center::{self, AlertCenterAction};
 use crate::i18n::{tr, tr_n};
-use crate::model::DataSource;
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone;
 use crate::ui::{kit, theme};
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Id, Pos2, Rect, Sense, Vec2};
 
 /// One script alert as the list shows it.

@@ -3,7 +3,6 @@
 
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
-use crate::lock::lock;
 use crate::model::alert::{
     AlertCurrency, AlertRuntimeCommandPayload, AlertRuntimeHealth, AlertRuntimeOwner,
     AlertServiceState, AlertTriggerEvent,
@@ -12,6 +11,7 @@ use crate::service::alert::macos_notifications::{Notifier, default_notifier};
 use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{self, SharedStore};
+use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -264,11 +264,11 @@ mod tests {
     };
     use crate::model::watchlist::new_id;
     use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
-    use crate::model::{DataSource, InstrumentId, Listing};
     use crate::service::alert::macos_notifications::Notifier;
-    use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
     use crate::service::watchlist_quotes::{Config, QuoteProvider, Supply};
     use crate::store::Store;
+    use degenview_market::venue::quotes::{Outcome, QuoteRequest};
+    use degenview_market_core::{DataSource, InstrumentId, Listing};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
@@ -283,7 +283,7 @@ mod tests {
             &self,
             _: Listing,
             _: &[QuoteRequest],
-        ) -> Result<Outcome, crate::service::ProviderError> {
+        ) -> Result<Outcome, degenview_market::error::ProviderError> {
             Ok(Outcome::default())
         }
 

@@ -512,7 +512,7 @@ pub(super) fn styles_of(workspace_id: u64, view: &PineInstanceView) -> PineStyle
         reason: None,
         rows: Vec::new(),
     };
-    let Some(run) = &view.run else {
+    let Some(style_rows) = &view.style_rows else {
         return PineStylesResult {
             reason: Some(
                 "The script has not run yet: its style options exist once its chart has drawn it"
@@ -522,8 +522,7 @@ pub(super) fn styles_of(workspace_id: u64, view: &PineInstanceView) -> PineStyle
         };
     };
     let overrides = &view.instance.style_overrides;
-    let rows = run
-        .style_rows
+    let rows = style_rows
         .iter()
         .map(|row| {
             let key = |attribute: &str| format!("{}.{attribute}", row.id());
@@ -608,7 +607,8 @@ pub(super) fn report_of(
     };
     let Some(run) = &view.run else {
         return unavailable(
-            "No report yet: the chart has not run this script (its window has not drawn it)",
+            "No report yet: the chart has not run this script, as applied, on its current bars \
+             (scripts run only while their chart is drawn)",
         );
     };
     let Some(report) = &run.strategy else {
@@ -705,10 +705,10 @@ pub(super) fn report_of(
                 direction: direction(trade.is_long),
                 quantity: trade.quantity,
                 entry_bar: trade.entry_bar,
-                entry_time: crate::format::iso8601(trade.entry_time),
+                entry_time: degenview_market_core::calendar::iso8601(trade.entry_time),
                 entry_price: trade.entry_price,
                 exit_bar: trade.exit_bar,
-                exit_time: crate::format::iso8601(trade.exit_time),
+                exit_time: degenview_market_core::calendar::iso8601(trade.exit_time),
                 exit_price: trade.exit_price,
                 commission: trade.commission,
                 profit: trade.profit,
@@ -730,7 +730,7 @@ pub(super) fn report_of(
                 direction: direction(trade.is_long),
                 quantity: trade.quantity,
                 entry_bar: trade.entry_bar,
-                entry_time: crate::format::iso8601(trade.entry_time),
+                entry_time: degenview_market_core::calendar::iso8601(trade.entry_time),
                 entry_price: trade.entry_price,
             })
             .collect(),
@@ -775,7 +775,7 @@ pub fn pine_alerts(
                 instance_id: subscription.instance_id.map(|id| id.to_string()),
                 source_hash: subscription.source_hash.clone(),
                 sends_to_webhooks: !subscription.webhook_endpoint_ids.is_empty(),
-                created_at: crate::format::iso8601(subscription.created_at_ms),
+                created_at: degenview_market_core::calendar::iso8601(subscription.created_at_ms),
             })
             .collect(),
         event_history_available: false,

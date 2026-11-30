@@ -21,7 +21,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::i18n::tr;
-use crate::model::Kline;
 use crate::pine::Diagnostic;
 use crate::pine::compiler::program::{ChartTheme, InputValue, SymbolInfo};
 use crate::pine::debug::{
@@ -31,6 +30,7 @@ use crate::pine::debug::{
 };
 use crate::pine::logs::LogHistory;
 use crate::store::SharedStore;
+use degenview_market_core::Kline;
 
 use marks::{BreakpointMark, DebugMarks, GutterEvent, MarkKind, StopMark};
 use state::{DebugStates, KEY, ScriptDebugState, StoredBreakpoint};

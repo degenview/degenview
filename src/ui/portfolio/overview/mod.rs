@@ -6,6 +6,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::portfolio::format::PortfolioValueFormatter;
+use crate::model::portfolio::gaps::UnpricedAsset;
 use crate::model::portfolio::statistics::{
     PortfolioHistoryRange, PortfolioPeriodChange, PortfolioStatistics,
 };
@@ -54,6 +55,9 @@ pub struct OverviewInput<'a> {
     pub holdings: &'a [PortfolioHolding],
     /// The value history for the selected portfolio (intraday for 1D when there is some).
     pub history: &'a [PortfolioSnapshot],
+    /// Assets the daily history leaves out somewhere, or starts late for, and why; empty while the
+    /// 1D chart shows its intraday replay.
+    pub unpriced: &'a [UnpricedAsset],
     pub total_value: f64,
     /// Money put in less money taken out, to today, in the reporting currency.
     pub net_contributions: f64,

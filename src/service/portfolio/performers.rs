@@ -6,13 +6,14 @@
 //! Fetches run on `service::work_queue` threads and land in the cache, which the UI reads each
 //! frame; a result never arrives over a channel the card has to drain.
 
-use crate::lock::lock;
 use crate::model::portfolio::PortfolioAsset;
 use crate::model::portfolio::card::AssetMove;
 use crate::model::portfolio::history::DAY_MS;
-use crate::model::{Kline, Timeframe};
 use crate::service::notify::Notify;
-use crate::service::portfolio::history::{daily_bars, fetch_all, market_symbol};
+use crate::service::portfolio::daily::{daily_candles, market_symbol};
+use crate::service::portfolio::history::fetch_all;
+use degenview_market_core::lock::lock;
+use degenview_market_core::{Kline, Timeframe};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
@@ -180,7 +181,9 @@ fn candle_move(asset: &PortfolioAsset, since_ms: i64, now_ms: i64) -> Option<Ass
         bars.sort_by_key(|bar| bar.open_time);
         bars
     } else {
-        daily_bars(asset, since_ms, now_ms)
+        daily_candles(asset, since_ms, now_ms)
+            .map(|daily| daily.bars)
+            .unwrap_or_default()
     };
     movement(&bars, since_ms)
 }
@@ -201,8 +204,8 @@ pub fn movement(bars: &[Kline], since_ms: i64) -> Option<AssetMove> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::PortfolioCurrency;
+    use degenview_market_core::DataSource;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 

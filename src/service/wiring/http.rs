@@ -1,6 +1,6 @@
-use crate::service::market::ports::http::{Error, Http, Pace, Request, Retry};
 use crate::service::net::http::{self, MAX_BODY_BYTES};
 use crate::service::net::rate_limit::{self, RateLimiter};
+use degenview_market::ports::http::{Error, Http, Pace, Request, Retry};
 
 /// `service::net::http`: its agent, proxy setting, timeout, body limit and retry, and the hosts'
 /// schedules in `service::net::rate_limit`.

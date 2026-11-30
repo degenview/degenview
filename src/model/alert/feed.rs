@@ -1,10 +1,10 @@
 //! What the Alerts window and the sidebar bell show about alerts that already fired:
 //! how many are unseen, and the history bucketed under day headings.
 
-use crate::format::civil_from_days;
 use crate::i18n::datetime::weekday_month_day;
 use crate::i18n::tr;
 use crate::model::alert::AlertDomainEvent;
+use degenview_market_core::calendar::civil_from_days;
 use std::collections::HashSet;
 
 /// The `setting` key that holds the last-seen timestamp.

@@ -9,11 +9,11 @@ use std::time::{Duration, Instant};
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
 use degenview_brokers::{
-    BrokerId, Env, MemorySecretStore, OrderDraft, OrderKind, ProductId, Side, Status, TimeInForce,
+    BrokerId, MemorySecretStore, OrderDraft, OrderKind, ProductId, Side, Status, TimeInForce,
 };
 use eframe::egui::{self, Vec2};
 
-use crate::host::broker::{BrokerHost, account_of, store_journal};
+use crate::host::broker::{BrokerHost, account_of, store_journal, test_support};
 use crate::store::Store;
 use crate::ui::broker::panel::{self, BrokerPanelState, BrokerTab};
 use crate::ui::render_tests::Screen;
@@ -30,17 +30,13 @@ struct Rig {
 fn rig() -> Rig {
     let exchange = CoinbaseExchange::start();
     let store = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
-    let env = Env::default()
-        .with_loopback_base_url(exchange.rest.url())
-        .with_loopback_ws_url(exchange.stream.url.clone())
-        .with_stream_timing(degenview_brokers::StreamTiming::fast())
-        .with_request_gap(Duration::from_millis(2));
+    let env = test_support::env(&exchange);
     let host = BrokerHost::new(
         Arc::new(MemorySecretStore::new()),
         Arc::new(store_journal(store.clone())),
         Some(store.clone()),
         env,
-        |config| config.fast(),
+        test_support::runtime,
     );
     let paper = Arc::new(Mutex::new(crate::host::paper::PaperHost::load(
         store.clone(),
@@ -724,8 +720,9 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
 /// header and can be pressed, and the star stays at the right edge with the pills to its left.
 #[test]
 fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
-    use crate::model::{DataSource, IndicatorConfig};
+    use crate::model::IndicatorConfig;
     use crate::ui::chart::card::{ChartCard, ChartCardAction};
+    use degenview_market_core::DataSource;
 
     let _restore = theme::RestoreDefaultTheme;
     let width = 520.0;

@@ -30,11 +30,11 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
 - **Errors.** Each layer has its own error enums, and code decides on the variant (the kind), never
   on the text: no `message.contains("429")`. Most are `thiserror` enums whose `#[error(...)]` is the
   message a user sees (the sync engine's `sync::engine::SyncError`, the updater's `DownloadError`).
-  Market providers are the exception: `service::ProviderError` is `{ venue, via, kind }`, a venue
+  Market providers are the exception: `degenview_market::error::ProviderError` is `{ venue, via, kind }`, a venue
   (and the service that answered for it, when it is not the venue's own API) and an `ErrorKind`
   (`RateLimited`, `Blocked`, `Unauthorized`, `NotInPlan`, `MissingKey`, `UnknownSymbol`, …) with
   `is_rate_limited()`, `is_transient()` and `ErrorKind::scope()` (what a quote round does about it).
-  `service::market` imports no `i18n` and its errors have no `Display`: every place that shows one to
+  `degenview-market` has no `i18n` and its errors have no `Display`: every place that shows one to
   a person (chart, symbol picker, watchlist, Settings, MCP) calls
   `service::provider_message::message` (`quote_message` for a watchlist row), which writes the kind
   in the language in use. A venue classifies its own answers once, where it reads them, into a
@@ -42,8 +42,8 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   HTTP status means depends on the request (one that names a market, a list, an account), so the
   tables are per kind of request, not per venue ([Market data](market-data.md#adding-a-provider)). A `String` error is for text only shown, at the
   edge where it is shown.
-- **Ports.** A market venue (`service::market`) is a value built with the ports it uses
-  (`service::market::ports`: `Http`, `Clock`, `Credentials`, `CacheStore`) and calls no global: not
+- **Ports.** A market venue (`degenview_market`) is a value built with the ports it uses
+  (`degenview_market::ports`: `Http`, `Clock`, `Credentials`, `CacheStore`) and calls no global: not
   `service::net::http`, `ureq`, `crate::clock`, `SystemTime::now`, `service::keychain`,
   `cache::lookup`, nor `service::for_source` / `service::fetch_*`, which answer from the app's
   wiring. The ports speak in their own types (`http::Error`, `http::Retry`, `cache::Cached`), so a
@@ -52,16 +52,27 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   `service::cmc_test_connection` and the like), which builds the one set of venues
   (`wiring::venues()`, what `service::for_source` answers from) and converts between the two sets
   of types; a test builds a venue from `ports::fakes::Rig` and checks the requests it makes and the
-  errors it maps without a network. `layout_tests.rs` fails for production code in `service::market`
-  that names such a path by `use`, alias or full path; its debt list is empty and only shrinks. Secrets in a type that holds them are kept out of its `Debug`.
+  errors it maps without a network. The market crate depends on none of that infrastructure, so it
+  cannot name it; `layout_tests.rs` fails for `std::fs`, `std::net`, `std::process` or `SystemTime` in it.
+  Secrets in a type that holds them are kept out of its `Debug`.
 - **The service layer draws nothing.** `service/` names no `egui` or `eframe`: a job, a socket or a
   feed that wants a frame calls a `Notify` (`service::notify`), which `host` builds from the
   `Context` (`ctx.into()`). The modules that hand egui its pictures (decoded images, textures,
   loaders, the snapshot rasteriser) are listed as debt in `layout_tests.rs` and are to move into
-  `ui/`. `ui/` and `pine_studio/` import no `service::market`: a view asks `service::` (`search`,
-  `fetch_*`, `cmc_latest_reading`), `service::discovery` (ranking, asset names, trends) or a host,
-  and the data a view draws is in `model/`.
-- **Locks.** Take a `Mutex`/`RwLock` through `crate::lock::{lock, read, write}`, which recover from a
+  `ui/`. `ui/` and `pine_studio/` name of `degenview_market` only the types it defines for what a view
+  shows (`SearchResult`, `EventInfo`, `ProviderError`, `ErrorKind`, `CandleRequest`: a list in
+  `layout_tests.rs`), and `model/`, `pine/` and `store/` name none of it: a view asks `service::` (`search`, `fetch_*`, `cmc_latest_reading`),
+  `service::discovery` (ranking, asset names, trends) or a host, and the data a view draws is in
+  `model/`.
+- **The market code is two crates.** `degenview-market-core` holds the pure market types (`market`,
+  `exchange`, `depth`, `liquidation`, `taker_flow` and the leaves `calendar` and `lock`) and
+  `degenview-market` the venues, on top of it; the app depends on both. Neither names the app, and
+  the core has no dependency but `serde` and `thiserror` (and `serde_json` for its tests). The words for the types are in
+  `model::labels`; `ProviderError`, `SearchResult` and the other types a venue produces are defined
+  in `degenview_market`, not `service`. A type of a market goes into the crate it is built from; the app
+  never re-exports one under its old path, callers import from the crates.
+  [Architecture](../architecture.md#the-market-crates).
+- **Locks.** Take a `Mutex`/`RwLock` through `degenview_market_core::lock::{lock, read, write}`, which recover from a
   poisoning panic; no `.expect("… poisoned")` and no hand-rolled `unwrap_or_else(PoisonError::into_inner)`.
   Code that treats a poisoned store as unavailable (`if let Ok(store) = store.lock()`) does so on
   purpose and says so in its tests.
@@ -69,7 +80,7 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   `pine/` import no I/O, coordinator or view; `service/`, `store/`, `sync/` no `host/`, `ui/`, `app/` or
   `workspace/`) or when anything outside the view layers draws (`egui::Ui`, a window or a panel). Its
   debt lists only shrink: fix the import instead of adding to them.
-- **Frame performance.** Code reached from `update`/`ui` must never parse JSON, make blocking system calls (XPC, `SMAppService`), or query SQLite beyond cheap change checks. Cache by change signal (e.g. `Store::layout_index` and the other `store::frame_cache` reads, see [Storage](storage.md)) or run it on a worker and poll (`work_queue::Pending`, see Background work).
+- **Frame performance.** Code reached from `update`/`ui` must never parse JSON, make blocking system calls (XPC, `SMAppService`), or query SQLite beyond cheap change checks. Whether an API key is saved is read on a frame only through `api_keys::key_stamp` (atomics, no lock, no Keychain); a store's `is_configured` can block on the Keychain and belongs on a worker (`api_keys::sample_key`). Cache by change signal (e.g. `Store::layout_index` and the other `store::frame_cache` reads, see [Storage](storage.md)) or run it on a worker and poll (`work_queue::Pending`, see Background work).
 
 ## Build and Test
 

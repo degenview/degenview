@@ -1,6 +1,9 @@
-//! Read deadlines, heartbeat checks, and reconnect pacing for live market feeds.
+//! The WebSocket transport of the live feeds: the connection through the proxy in force, read
+//! deadlines, heartbeat checks and reconnect pacing. What a venue's socket is (where it connects,
+//! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
 use super::proxy;
+use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use std::io;
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -50,21 +53,6 @@ pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Resul
     };
     stream.set_read_timeout(Some(READ_TIMEOUT))?;
     stream.set_write_timeout(Some(READ_TIMEOUT))
-}
-
-/// How a quiet socket is probed.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Keepalive {
-    /// A WebSocket ping frame, answered by a pong frame.
-    Frame,
-    /// A text message answered by a text message, for servers that define their own heartbeat
-    /// (OKX: `"ping"` and `"pong"`; Bybit: `{"op":"ping"}` and a JSON answer that starts
-    /// `{"success":true,"ret_msg":"pong"`). An answer is a message that begins with `pong`, and is
-    /// not data.
-    Text {
-        ping: &'static str,
-        pong: &'static str,
-    },
 }
 
 pub struct Health {
@@ -206,87 +194,69 @@ impl Backoff {
     }
 }
 
-/// One feed's connection: where it connects, what it subscribes to and how it is kept alive.
-pub struct Session {
-    pub url: String,
-    pub host: String,
-    pub port: u16,
-    /// Sent in order, one message each, after every (re)connect; empty for a feed that subscribes
-    /// through its URL.
-    pub subscribe: Vec<String>,
-    pub max_data_silence: Duration,
-    pub keepalive: Keepalive,
+/// Connects, subscribes and reads until `shutdown`, reconnecting with backoff whenever the
+/// socket fails. Every text message goes to `on_text`; it answers whether to keep reading
+/// (`false` when nobody is listening any more).
+pub fn run(session: &Session, shutdown: &AtomicBool, mut on_text: impl FnMut(&str) -> bool) {
+    run_frames(session, shutdown, |frame| match frame {
+        Frame::Text(text) => on_text(text),
+        Frame::Binary(_) => true,
+    });
 }
 
-/// One data message of a feed (a heartbeat answer or a close is not one).
-#[derive(Clone, Copy, Debug)]
-pub enum Frame<'a> {
-    Text(&'a str),
-    /// A binary message: Protocol Buffers for MEXC.
-    Binary(&'a [u8]),
+/// Like [`run`], for a feed that also sends binary messages.
+pub fn run_frames(
+    session: &Session,
+    shutdown: &AtomicBool,
+    on_frame: impl FnMut(Frame<'_>) -> bool,
+) {
+    run_linked(session, shutdown, |_| {}, on_frame);
 }
 
-impl Session {
-    /// Connects, subscribes and reads until `shutdown`, reconnecting with backoff whenever the
-    /// socket fails. Every text message goes to `on_text`; it answers whether to keep reading
-    /// (`false` when nobody is listening any more).
-    pub fn run(&self, shutdown: &AtomicBool, mut on_text: impl FnMut(&str) -> bool) {
-        self.run_frames(shutdown, |frame| match frame {
-            Frame::Text(text) => on_text(text),
-            Frame::Binary(_) => true,
-        });
-    }
-
-    /// Like [`Self::run`], for a feed that also sends binary messages.
-    pub fn run_frames(&self, shutdown: &AtomicBool, on_frame: impl FnMut(Frame<'_>) -> bool) {
-        self.run_linked(shutdown, |_| {}, on_frame);
-    }
-
-    /// Like [`Self::run_frames`], and `on_link` hears when the socket is up (`true`, once
-    /// connected and subscribed) and when it is down again (`false`, however it ended): for a feed
-    /// that has to tell a quiet market from a socket that was not there.
-    pub fn run_linked(
-        &self,
-        shutdown: &AtomicBool,
-        mut on_link: impl FnMut(bool),
-        mut on_frame: impl FnMut(Frame<'_>) -> bool,
-    ) {
-        let mut backoff = Backoff::new();
-        while !shutdown.load(Ordering::Acquire) {
-            if let Ok((mut socket, route)) = connect(&self.url, &self.host, self.port) {
-                let subscribed = self
-                    .subscribe
-                    .iter()
-                    .all(|message| socket.send(Message::Text(message.as_str().into())).is_ok());
-                if subscribed {
-                    let mut health = Health::new(self.max_data_silence, self.keepalive, route);
-                    on_link(true);
-                    let mut listening = true;
-                    while listening && !shutdown.load(Ordering::Acquire) {
-                        match health.read(&mut socket) {
-                            Ok(Some(Message::Text(text))) => {
-                                backoff.reset();
-                                listening = on_frame(Frame::Text(text.as_str()));
-                            }
-                            Ok(Some(Message::Binary(bytes))) => {
-                                backoff.reset();
-                                listening = on_frame(Frame::Binary(&bytes));
-                            }
-                            Ok(Some(Message::Close(_))) | Err(_) => break,
-                            Ok(_) => {}
+/// Like [`run_frames`], and `on_link` hears when the socket is up (`true`, once
+/// connected and subscribed) and when it is down again (`false`, however it ended): for a feed
+/// that has to tell a quiet market from a socket that was not there.
+pub fn run_linked(
+    session: &Session,
+    shutdown: &AtomicBool,
+    mut on_link: impl FnMut(bool),
+    mut on_frame: impl FnMut(Frame<'_>) -> bool,
+) {
+    let mut backoff = Backoff::new();
+    while !shutdown.load(Ordering::Acquire) {
+        if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
+            let subscribed = session
+                .subscribe
+                .iter()
+                .all(|message| socket.send(Message::Text(message.as_str().into())).is_ok());
+            if subscribed {
+                let mut health = Health::new(session.max_data_silence, session.keepalive, route);
+                on_link(true);
+                let mut listening = true;
+                while listening && !shutdown.load(Ordering::Acquire) {
+                    match health.read(&mut socket) {
+                        Ok(Some(Message::Text(text))) => {
+                            backoff.reset();
+                            listening = on_frame(Frame::Text(text.as_str()));
                         }
-                    }
-                    on_link(false);
-                    if !listening {
-                        return;
+                        Ok(Some(Message::Binary(bytes))) => {
+                            backoff.reset();
+                            listening = on_frame(Frame::Binary(&bytes));
+                        }
+                        Ok(Some(Message::Close(_))) | Err(_) => break,
+                        Ok(_) => {}
                     }
                 }
+                on_link(false);
+                if !listening {
+                    return;
+                }
             }
-            if shutdown.load(Ordering::Acquire) {
-                return;
-            }
-            backoff.wait(shutdown);
         }
+        if shutdown.load(Ordering::Acquire) {
+            return;
+        }
+        backoff.wait(shutdown);
     }
 }
 
@@ -345,7 +315,7 @@ mod tests {
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
         };
-        session.run(&AtomicBool::new(false), |_| false);
+        run(&session, &AtomicBool::new(false), |_| false);
         assert_eq!(server.join().unwrap(), ["one", "two", "three"]);
     }
 
@@ -361,7 +331,7 @@ mod tests {
             keepalive: Keepalive::Frame,
         };
         let mut seen = Vec::new();
-        session.run(&AtomicBool::new(false), |text| {
+        run(&session, &AtomicBool::new(false), |text| {
             seen.push(text.to_owned());
             false
         });
@@ -395,7 +365,7 @@ mod tests {
             keepalive: Keepalive::Frame,
         };
         let mut seen = Vec::new();
-        session.run_frames(&AtomicBool::new(false), |frame| {
+        run_frames(&session, &AtomicBool::new(false), |frame| {
             if let Frame::Binary(bytes) = frame {
                 seen.push(bytes.to_vec());
             }
@@ -421,7 +391,7 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(250));
                 shutdown.store(true, Ordering::Release);
             });
-            session.run(&shutdown, |_| {
+            run(&session, &shutdown, |_| {
                 texts += 1;
                 true
             });
@@ -445,7 +415,7 @@ mod tests {
             },
         };
         let mut seen = Vec::new();
-        session.run(&AtomicBool::new(false), |text| {
+        run(&session, &AtomicBool::new(false), |text| {
             seen.push(text.to_owned());
             false
         });
@@ -472,7 +442,7 @@ mod tests {
             },
         };
         let mut seen = Vec::new();
-        session.run(&AtomicBool::new(false), |text| {
+        run(&session, &AtomicBool::new(false), |text| {
             seen.push(text.to_owned());
             false
         });

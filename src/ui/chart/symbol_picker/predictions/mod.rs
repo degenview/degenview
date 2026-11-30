@@ -11,8 +11,8 @@ pub use events::{
 pub use trending::{PROVIDER as TRENDING_PROVIDER, Trending};
 
 use crate::i18n::tr_n;
-use crate::model::DataSource;
-use crate::service::SearchResult;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 
 /// An event with several choices, as the header row above them.
 #[derive(Clone, Debug, PartialEq)]
@@ -74,7 +74,7 @@ pub(super) fn items(events: &Events, ticked: Option<&SearchResult>) -> Vec<super
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::EventInfo;
+    use degenview_market::venue::search::EventInfo;
 
     fn choice(event: &str, label: &str, price: f64) -> SearchResult {
         SearchResult {

@@ -6,8 +6,6 @@
 //! shows, its filter and its highlighted row live in `WatchlistSidebarState`.
 
 use crate::i18n::tr;
-use crate::model::InstrumentId;
-use crate::model::market::trend::Trend;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::{Filter, Flags, Row};
 use crate::model::watchlist::quote::WatchlistQuote;
@@ -21,6 +19,8 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use crate::ui::watchlist::style;
 use content::content;
+use degenview_market_core::InstrumentId;
+use degenview_market_core::market::trend::Trend;
 use detail::{detail_height, detail_panel};
 use eframe::egui::{self, Align, Id, RichText, Sense, Stroke, Vec2};
 use header::{filter_field, header};

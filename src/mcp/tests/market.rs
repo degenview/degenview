@@ -4,13 +4,14 @@
 use super::{Harness, call, error_code, rpc, tool_names};
 use crate::mcp::state::QuoteAccess;
 use crate::model::mcp::Permission;
-use crate::model::watchlist::quote::SourceQuote;
-use crate::model::{DataSource, Listing};
-use crate::service::market::venue::quotes::{Outcome, QuoteRequest};
 use crate::service::watchlist_quotes::{
     Config, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
-use crate::service::{ProviderError, SearchResult};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::quotes::{Outcome, QuoteRequest};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::quote::SourceQuote;
+use degenview_market_core::{DataSource, Listing};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -42,7 +43,7 @@ impl QuoteProvider for OneMarket {
                         previous_day_price: Some(63_000.0),
                         volume_24h: Some(1.5e9),
                         volume_kind: Some(
-                            crate::model::watchlist::quote::VolumeKind::QuoteCurrency,
+                            degenview_market_core::market::quote::VolumeKind::QuoteCurrency,
                         ),
                         timestamp_ms: None,
                     },
@@ -697,9 +698,9 @@ fn update_watchlist_does_not_claim_to_be_idempotent() {
     );
 }
 
-fn bar(day: i64, close: f64) -> crate::model::Kline {
+fn bar(day: i64, close: f64) -> degenview_market_core::Kline {
     let open_time = 1_760_918_400_000 + day * 86_400_000;
-    crate::model::Kline {
+    degenview_market_core::Kline {
         open_time,
         close_time: open_time + 86_399_999,
         open: close - 1.0,
@@ -775,7 +776,7 @@ fn a_provider_failure_and_an_empty_answer_are_reported_not_hidden() {
     let url = harness.url();
     harness.shared.set_candle_fetch(Arc::new(|_, _, _, _| {
         Err(ProviderError::refused(
-            crate::model::DataSource::Binance,
+            degenview_market_core::DataSource::Binance,
             "Binance is down",
         ))
     }));

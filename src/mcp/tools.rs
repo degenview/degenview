@@ -26,9 +26,10 @@ use crate::mcp::replay::{CONTROL_REPLAY, GET_REPLAY};
 use crate::mcp::session_stats::tools::GET_SESSION_STATS;
 use crate::mcp::snapshot::GET_CHART_SNAPSHOT;
 use crate::mcp::state::{ClientIdentity, McpShared};
+use crate::model::BuiltIn;
 use crate::model::mcp::{McpAuditOutcome, Permission};
 use crate::model::pine::bundled;
-use crate::model::{BuiltIn, DataSource};
+use degenview_market_core::DataSource;
 use rmcp::handler::server::common::{AsRequestContext, FromContextPart};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{

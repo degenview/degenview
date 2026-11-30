@@ -2,8 +2,8 @@
 //! the monogram that stands in for one, and the data source's corner badge.
 
 use super::{BOLD, galley_on, source_logo, window};
-use crate::model::DataSource;
 use crate::service::image::icon;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the

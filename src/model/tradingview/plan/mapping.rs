@@ -1,8 +1,8 @@
 //! Which market each TradingView symbol becomes. The search proposes; the person's own choice
 //! (another market, or none) stands over it until they reset it.
 
-use crate::model::DataSource;
 use crate::model::tradingview::TvSymbol;
+use degenview_market_core::DataSource;
 use std::collections::BTreeMap;
 
 /// A market of one of DegenView's providers.

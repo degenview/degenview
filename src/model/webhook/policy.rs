@@ -1220,7 +1220,7 @@ mod tests {
         use crate::model::alert::{
             AlertAsset, AlertCandleSnapshot, AlertCurrency, AlertDeliveryRecord,
         };
-        use crate::model::{DataSource, InstrumentId};
+        use degenview_market_core::{DataSource, InstrumentId};
         AlertTriggerEvent {
             id: 1,
             alert_id: 2,

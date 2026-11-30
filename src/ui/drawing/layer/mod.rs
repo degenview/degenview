@@ -43,9 +43,10 @@ use super::render::{
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
-    PriceFormat, Timeframe, Tool,
+    PriceFormat, Tool,
 };
 use crate::ui::chart::card::PriceScale;
+use degenview_market_core::Timeframe;
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;

@@ -4,10 +4,10 @@ use super::EmptyStateAction;
 use super::EmptyStateInput;
 use super::tiles::{self, Frame, Market};
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::model::market::well_known;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::well_known;
 use eframe::egui::{Id, Ui};
 
 /// Most columns of tiles; five fill the page's width the way the markets are named.
@@ -259,9 +259,9 @@ fn layouts(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
 mod tests {
     use super::*;
     use crate::model::watchlist::WatchlistInstrument;
-    use crate::model::{InstrumentId, Timeframe};
     use crate::ui::chart::picker_kit::recents::RecentMarket;
     use crate::ui::workspace::empty_state::LayoutSummary;
+    use degenview_market_core::{InstrumentId, Timeframe};
     use std::collections::HashMap;
 
     fn favorite() -> WatchlistInstrument {

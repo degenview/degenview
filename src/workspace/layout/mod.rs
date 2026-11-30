@@ -494,10 +494,11 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, Drawing, DrawingCommand, InstrumentId};
+    use crate::model::{Drawing, DrawingCommand};
     use crate::workspace::test_support::{
         chart_with_drawings, drawing_ids, empty_workspace, rectangle, unreadable,
     };
+    use degenview_market_core::{DataSource, InstrumentId};
 
     /// What another Mac's edit looks like once iCloud Sync has stored it: the saved layout's
     /// drawings for one chart replaced.

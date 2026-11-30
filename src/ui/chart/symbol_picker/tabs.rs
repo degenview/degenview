@@ -3,11 +3,11 @@
 use super::PADDING;
 use super::search::{Scope, venue_group};
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::model::portfolio::Portfolio;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, SEMIBOLD, outline};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Id, Rect, Sense, Ui, Vec2, pos2, vec2};
 
 /// The height of the tabs' well and of the pull-down beside it.

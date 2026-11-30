@@ -7,7 +7,6 @@
 //! [`ChartTemplateStore`]); there is no database access in the paint path.
 
 use crate::i18n::tr;
-use crate::lock::lock;
 use crate::model::ChartAppearance;
 use crate::model::chart::template::{
     ApplyScope, MAX_DESCRIPTION_CHARS, MAX_NAME_CHARS, TemplateEntry, TemplateId, clean_name,
@@ -20,6 +19,7 @@ use crate::ui::kit::dialog;
 use crate::ui::kit::sheet;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::lock::lock;
 use eframe::egui::{self, Align, Id, Layout, Rect, Sense, Ui, vec2};
 use std::time::{Duration, Instant};
 

@@ -5,10 +5,10 @@ use std::collections::HashSet;
 
 use super::fast_hash::FastMap;
 use super::types::RuntimeFunction;
-use crate::model::Kline;
-use crate::model::market::bucket::Grid;
 use crate::pine::compiler::program::{CompiledProgram, Import};
 use crate::pine::syntax::ast::{EnumMember, Expression, Parameter, Statement, TypeField};
+use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 /// What `Session::evaluate` returns: the output and every bar's flags.
 #[cfg(test)]

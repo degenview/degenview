@@ -3,7 +3,8 @@
 //! counting undo steps) played by a small rig.
 
 use super::*;
-use crate::model::{CursorMode, DrawingStyle, Kline, Visibility, VisibilityRow};
+use crate::model::{CursorMode, DrawingStyle, Visibility, VisibilityRow};
+use degenview_market_core::Kline;
 use eframe::egui::{Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
 use menu::Action;
 

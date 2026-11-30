@@ -890,7 +890,7 @@ mod tests {
         let change = || {
             McpCommand::Chart(ChartCommand::SetTimeframe {
                 workspace_id: 1,
-                timeframe: crate::model::Timeframe::DAY_1,
+                timeframe: degenview_market_core::Timeframe::DAY_1,
             })
         };
         let described = || Ok(Summary::new(Operation::ChangeTimeframe, "Day"));
@@ -930,7 +930,7 @@ mod tests {
         let now = Instant::now();
         let change = McpCommand::Chart(ChartCommand::SetTimeframe {
             workspace_id: 1,
-            timeframe: crate::model::Timeframe::DAY_1,
+            timeframe: degenview_market_core::Timeframe::DAY_1,
         });
         let described = || Ok(Summary::new(Operation::ChangeTimeframe, "Day"));
         assert!(matches!(
