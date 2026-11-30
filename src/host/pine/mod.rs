@@ -19,7 +19,7 @@ use crate::pine::runtime::support::{
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 use crate::pine::time::bucket::timeframe_of;
 use crate::store::scripts::registry::LibraryRegistry;
-use degenview_market::error::ProviderError;
+use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
@@ -54,7 +54,7 @@ impl KlineSecurityDataProvider {
         lock(&SECURITY_CACHE).insert(key, (candles.to_vec(), now_ms()));
     }
 
-    /// The series of finer bars over the chart's whole span (or its `calc_bars_count` newest bars).
+    /// The series of finer bars over the chart's whole span or its newest `calc_bars_count` candles.
     /// `Ok(None)` when there is nothing to build them from (the source has no candles that fold to
     /// the length, or none in the span); an error when the source has them and did not answer.
     fn intrabars(key: &SecurityKey, chart: ChartSpan) -> Result<Option<Vec<Kline>>, ProviderError> {
@@ -72,13 +72,25 @@ impl KlineSecurityDataProvider {
             return Ok(None);
         };
         let base_ms = plan.base().nominal_ms();
-        let mut start = chart
-            .start_ms
-            .max(chart.end_ms - base_ms * MAX_SERIES_CANDLES as i64);
-        if let SeriesDepth::Newest(count) = key.depth {
-            start = start.max(chart.end_ms - (key.interval * 1_000.0) as i64 * count as i64);
-        }
-        let start = intrabar_start(plan.grid(), target, start);
+        let (start, max) = match key.depth {
+            SeriesDepth::Chart => {
+                let start = chart
+                    .start_ms
+                    .max(chart.end_ms - base_ms * MAX_SERIES_CANDLES as i64);
+                (
+                    intrabar_start(plan.grid(), target, start),
+                    MAX_SERIES_CANDLES,
+                )
+            }
+            // The newest `count`, by count: one more bucket, whose fragment the fold drops.
+            SeriesDepth::Newest(count) => {
+                let per_target = usize::try_from(target.nominal_ms() / base_ms.max(1))
+                    .unwrap_or(1)
+                    .max(1);
+                let max = count.saturating_add(1).saturating_mul(per_target);
+                (0, max.min(MAX_SERIES_CANDLES))
+            }
+        };
         let venue_symbol = degenview_market_core::VenueSymbol::new(source, &symbol);
         let candles = while_transient(&INTRABAR_RETRY_DELAYS, || {
             crate::service::fetch_candles(
@@ -87,7 +99,7 @@ impl KlineSecurityDataProvider {
                     plan.base(),
                     start,
                     chart.end_ms,
-                    MAX_SERIES_CANDLES,
+                    max,
                 ),
             )
         })?;
@@ -103,19 +115,91 @@ impl KlineSecurityDataProvider {
         let (plain, modifier) = ticker::split(&key.symbol);
         let (source, symbol) = resolve_symbol(plain)?;
         let timeframe = timeframe_of(key.interval)?;
-        // Enough candles for the chart's span plus the expression's own lookback, up to the
-        // service's page.
-        let limit = chart.map_or(500, |chart| {
-            let covering = (chart.end_ms - chart.start_ms) / (key.interval as i64 * 1_000).max(1);
-            (covering + 300).clamp(500, 1_000) as u32
-        });
-        // `calc_bars_count` asks for the newest candles only.
-        let limit = match key.depth {
-            SeriesDepth::Chart => limit,
-            SeriesDepth::Newest(count) => limit.min(u32::try_from(count).unwrap_or(u32::MAX)),
-        };
-        let candles = crate::service::fetch_klines(source, &symbol, timeframe, limit).ok()?;
-        Some(construct(modifier, candles))
+        let end_ms = chart.map_or_else(|| now_ms() + 1, |chart| chart.end_ms);
+        let count = series_count(key.depth, timeframe, chart);
+        Some(construct(
+            modifier,
+            newest_before(source, &symbol, timeframe, end_ms, count)?,
+        ))
+    }
+}
+
+/// How many candles before the chart's first bar a series is asked for, so an expression has
+/// history to warm up on.
+const WARM_UP_CANDLES: usize = 300;
+/// The fewest candles a series is asked for, however short the chart, so that a long average of a
+/// higher timeframe has its history.
+const DEFAULT_SERIES_CANDLES: usize = 500;
+
+/// How many of the newest candles of `timeframe` to ask for: the `calc_bars_count` the script gave,
+/// or enough to reach back past the chart's first bar. Counted on the shortest candle the timeframe
+/// has, so a month, a weekend or a holiday never leaves the chart's older bars short.
+fn series_count(depth: SeriesDepth, timeframe: Timeframe, chart: Option<ChartSpan>) -> usize {
+    let count = match (depth, chart) {
+        (SeriesDepth::Newest(count), _) => count,
+        (SeriesDepth::Chart, Some(chart)) => {
+            let span = (chart.end_ms - chart.start_ms).max(0);
+            usize::try_from(span / timeframe.shortest_ms().max(1) + 1)
+                .unwrap_or(usize::MAX)
+                .saturating_add(WARM_UP_CANDLES)
+                .max(DEFAULT_SERIES_CANDLES)
+        }
+        (SeriesDepth::Chart, None) => DEFAULT_SERIES_CANDLES,
+    };
+    count.clamp(1, MAX_SERIES_CANDLES)
+}
+
+/// The newest `count` candles of `timeframe` that open before `end_ms`: by count through the
+/// source's time range where it has one, else its newest candles. Fewer than `count` is the start
+/// of the market's history or a cap of the source, not a failure.
+fn newest_before(
+    source: DataSource,
+    symbol: &str,
+    timeframe: Timeframe,
+    end_ms: i64,
+    count: usize,
+) -> Option<Vec<Kline>> {
+    let venue_symbol = degenview_market_core::VenueSymbol::new(source, symbol);
+    ranged_or_newest(
+        || {
+            while_transient(&INTRABAR_RETRY_DELAYS, || {
+                crate::service::fetch_candles(
+                    &degenview_market::venue::candles::CandleRequest::between(
+                        &venue_symbol,
+                        timeframe,
+                        0,
+                        end_ms,
+                        count,
+                    ),
+                )
+            })
+        },
+        || {
+            let limit = u32::try_from(count).unwrap_or(u32::MAX);
+            crate::service::fetch_klines(source, symbol, timeframe, limit)
+        },
+    )
+}
+
+/// The candles `ranged` gives, or what `newest` does for a source that has no time range or holds
+/// nothing in this one. A range that failed is not answered with the newest candles: they would
+/// leave the chart's older bars without a value and no word of why.
+fn ranged_or_newest(
+    ranged: impl FnOnce() -> Result<Vec<Kline>, ProviderError>,
+    newest: impl FnOnce() -> Result<Vec<Kline>, ProviderError>,
+) -> Option<Vec<Kline>> {
+    match ranged() {
+        Ok(candles) if !candles.is_empty() => Some(candles),
+        Ok(_) => newest().ok(),
+        Err(error)
+            if matches!(
+                error.kind,
+                ErrorKind::NoTimeRange | ErrorKind::NoData | ErrorKind::NoOlderData
+            ) =>
+        {
+            newest().ok()
+        }
+        Err(_) => None,
     }
 }
 
@@ -370,6 +454,117 @@ mod tests {
                 volume: 1_000.0,
             })
             .collect()
+    }
+
+    fn candle(open_time: i64) -> Kline {
+        Kline {
+            open_time,
+            close_time: open_time + 3_599_999,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        }
+    }
+
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 24 * HOUR;
+
+    fn span(first: i64, last: i64) -> Option<ChartSpan> {
+        Some(ChartSpan {
+            start_ms: first,
+            end_ms: last,
+            spacing_ms: HOUR,
+        })
+    }
+
+    #[test]
+    fn a_series_reaches_back_past_the_charts_first_bar() {
+        let chart = span(1_000 * HOUR, 3_000 * HOUR);
+        // 2,000 hourly candles open in the span, one more for the one that holds its end, and the
+        // warm-up before the first bar.
+        assert_eq!(
+            series_count(SeriesDepth::Chart, Timeframe::HOUR_1, chart),
+            2_000 + 1 + WARM_UP_CANDLES
+        );
+        assert_eq!(
+            series_count(SeriesDepth::Chart, Timeframe::HOUR_1, None),
+            500
+        );
+        // A short chart still asks for enough history for a long average of the timeframe.
+        assert_eq!(
+            series_count(SeriesDepth::Chart, Timeframe::DAY_1, span(0, 20 * DAY)),
+            500
+        );
+    }
+
+    #[test]
+    fn a_count_never_comes_from_the_length_of_a_month() {
+        // A year of chart: months are 28 days at the shortest, so 14 of them are never too few
+        // (12 or 13 open in it), however the calendar falls.
+        let chart = span(0, 365 * DAY);
+        let months = series_count(SeriesDepth::Chart, Timeframe::MONTH_1, chart);
+        assert_eq!(months, DEFAULT_SERIES_CANDLES);
+        // Weekday-only days still number at most one per day.
+        let days = series_count(SeriesDepth::Chart, Timeframe::DAY_1, chart);
+        assert_eq!(days, 365 + 1 + WARM_UP_CANDLES);
+    }
+
+    #[test]
+    fn calc_bars_count_is_the_count_and_a_series_has_a_ceiling() {
+        let chart = span(1_000 * HOUR, 3_000 * HOUR);
+        assert_eq!(
+            series_count(SeriesDepth::Newest(50), Timeframe::HOUR_1, chart),
+            50
+        );
+        assert_eq!(
+            series_count(
+                SeriesDepth::Newest(MAX_SERIES_CANDLES),
+                Timeframe::MONTH_1,
+                chart
+            ),
+            MAX_SERIES_CANDLES
+        );
+        let long = span(0, 100_000 * HOUR);
+        assert_eq!(
+            series_count(SeriesDepth::Chart, Timeframe::MINUTE_1, long),
+            MAX_SERIES_CANDLES
+        );
+    }
+
+    fn refusal(kind: ErrorKind) -> ProviderError {
+        ProviderError::new(DataSource::Binance, kind)
+    }
+
+    #[test]
+    fn a_source_that_serves_the_range_is_asked_for_nothing_else() {
+        let served = ranged_or_newest(
+            || Ok(vec![candle(0)]),
+            || panic!("the newest candles are not needed"),
+        );
+        assert_eq!(served, Some(vec![candle(0)]));
+    }
+
+    #[test]
+    fn a_source_without_a_range_or_with_nothing_in_it_gives_its_newest_candles() {
+        let newest = || Ok(vec![candle(5 * HOUR)]);
+        let expected = Some(vec![candle(5 * HOUR)]);
+        for kind in [ErrorKind::NoTimeRange, ErrorKind::NoData] {
+            assert_eq!(ranged_or_newest(|| Err(refusal(kind)), newest), expected);
+        }
+        assert_eq!(ranged_or_newest(|| Ok(Vec::new()), newest), expected);
+    }
+
+    #[test]
+    fn a_range_that_failed_is_not_answered_with_the_newest_candles() {
+        for kind in [ErrorKind::RateLimited, ErrorKind::Interrupted] {
+            let answer = ranged_or_newest(
+                || Err(refusal(kind)),
+                || panic!("older bars would be left empty without a word"),
+            );
+            assert_eq!(answer, None);
+        }
     }
 
     #[test]
