@@ -117,8 +117,9 @@ slots.
 What an overlay script reserves is the farthest slot its bar-anchored drawings reach past the last
 bar, capped at 20 slots (`ui::pine::geometry::MAXIMUM_FUTURE_BARS`, the fewest candles a chart
 shows), so one line drawn hundreds of bars ahead never leaves the candles less than half the plot.
-The cap is one number at every zoom: the zoom gestures and the Screenshot Studio count on the
-reserved slots staying put while the number of candles changes. Pan right to see the rest: the pan goes on until two bars are left (see
+The cap is one number at every zoom: the zoom gestures count on the reserved slots staying put while
+the number of candles changes. (A Screenshot Studio picture reserves none: see [Screenshot
+snapshots](snapshots.md).) Pan right to see the rest: the pan goes on until two bars are left (see
 [Chart navigation](chart-navigation.md)); what lies farther than that needs a zoom out.
 
 ### Script ranges follow the bars on screen

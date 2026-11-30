@@ -123,6 +123,7 @@ impl ChartCard {
         outputs: &[frame::Placed],
         line: bool,
         bars: usize,
+        reserved: Option<usize>,
     ) -> OverlayExtent {
         if line {
             return OverlayExtent::default();
@@ -140,7 +141,7 @@ impl ChartCard {
             bars,
             horizontal.visible,
             horizontal.right_offset,
-            margin.max(future_bars),
+            reserved.unwrap_or(margin.max(future_bars)),
         );
         overlay_extent(
             overlays(),
@@ -155,7 +156,7 @@ impl ChartCard {
         line: bool,
         bars: usize,
     ) {
-        self.script_extent = self.extent_of(&self.viewport, outputs, line, bars);
+        self.script_extent = self.extent_of(&self.viewport, outputs, line, bars, None);
     }
 
     /// The panes the layout drew are the card's panes; a maximized one that is gone is dropped.
@@ -251,7 +252,7 @@ impl ChartCard {
                 .map(|view| PriceRange::new(view.scale.minimum, view.scale.maximum)),
             total: bars.len(),
             slot_width: self.slot_width(self.framing(), plot),
-            reserved: self.reserved_slots_with(self.framing().extent),
+            reserved: self.framing().reserved,
             scale_height: view
                 .as_ref()
                 .map_or_else(|| plot.height(), |view| view.scale.height),

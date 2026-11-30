@@ -514,7 +514,7 @@ fn selecting_a_portion_of_a_chart_with_a_far_drawing_shows_all_of_it() {
             before.plot.bottom(),
         ),
     );
-    input.frame.viewport = before.viewport_for(&selection);
+    input.frame = SnapshotFrame::exactly(before.viewport_for(&selection).expect("a viewport"));
     let after = geometry(&harness, &input).view;
     let slots = after.plot.width() / after.slot_width;
     assert!((slots - 70.0).abs() <= 1.0, "{slots} slots, 70 selected");
@@ -661,7 +661,7 @@ fn a_rectangle_on_the_plot_round_trips_through_a_viewport() {
         );
         let viewport = base.viewport_for(&selection).expect("a viewport");
         assert!(viewport.vertical.manual.is_some());
-        input.frame.viewport = Some(viewport);
+        input.frame = SnapshotFrame::exactly(viewport);
         let framed = geometry(&harness, &input).view;
 
         let slot_at = |view: &ViewGeometry, x: f32| {
@@ -732,6 +732,7 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
             },
             Some((120.0, 180.0)),
         )),
+        reserved: Some(30),
         outputs: Some(&frozen),
         include_indicators: false,
         restyle: Restyle {

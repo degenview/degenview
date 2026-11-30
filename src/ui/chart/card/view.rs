@@ -31,13 +31,16 @@ pub(super) struct View {
     pub(super) visible: VisibleBars,
 }
 
-/// What frames a view besides the data: the bars and prices the viewer chose, and how far the
-/// overlay scripts reach past them. The live chart frames itself ([`ChartCard::framing`]); a
+/// What frames a view besides the data: the bars and prices the viewer chose, the free slots
+/// past the newest bar and how far the overlay scripts reach. The live chart frames itself ([`ChartCard::framing`]); a
 /// snapshot may be framed otherwise without touching the card.
 #[derive(Clone, Copy)]
 pub(super) struct Framing<'a> {
     pub(super) viewport: &'a ChartViewport,
     pub(super) extent: &'a OverlayExtent,
+    /// The free slots past the newest bar. The viewport's offset counts from them, so a
+    /// snapshot framed against a view's slots keeps them whatever it leaves out.
+    pub(super) reserved: usize,
 }
 
 /// Where a view's bars and prices lie on its plot, in points: what a rectangle drawn over the
@@ -108,7 +111,8 @@ impl ViewGeometry {
 
     /// The view as the Studio reframes it: where it starts, how many slots it spans across the
     /// plot, the prices it shows and the plot's size. Drawing the chart with
-    /// `Framing::default().viewport(&base, plot)` shows what this shows.
+    /// `Framing::default().viewport(&base, plot)`, drawn with
+    /// [`SnapshotFrame::exactly`](super::SnapshotFrame::exactly), shows what this shows.
     pub fn framing_base(&self) -> Base {
         let slots = f64::from(self.plot.width() / self.slot_width);
         let first = self.start as f64 - f64::from(self.lead);
@@ -125,9 +129,10 @@ impl ViewGeometry {
 
     /// The viewport that shows exactly what `selection` (a rectangle on the plot) covers: the bars
     /// across it, however few, and the prices between its edges as a manual range (autoscale when
-    /// it is too flat to choose any). Reads, never changes, the chart it was measured on.
+    /// it is too flat to choose any). Reads, never changes, the chart it was measured on. It
+    /// reserves no slots: draw it with [`SnapshotFrame::exactly`](super::SnapshotFrame::exactly).
     pub fn viewport_for(&self, selection: &Selection) -> Option<ChartViewport> {
-        let horizontal = zoom::portion(selection, self.slots(), self.total, self.reserved)?;
+        let horizontal = zoom::portion(selection, self.slots(), self.total)?;
         Some(ChartViewport {
             horizontal,
             vertical: VerticalViewport {
@@ -197,6 +202,7 @@ impl ChartCard {
         Framing {
             viewport: &self.viewport,
             extent: &self.script_extent,
+            reserved: self.reserved_slots(),
         }
     }
 
@@ -270,7 +276,7 @@ impl ChartCard {
             },
             slot_width: self.slot_width(framing, plot),
             lead: window.lead,
-            reserved: self.reserved_slots_with(framing.extent),
+            reserved: framing.reserved,
             visible: VisibleBars::from_window(window, candles.len()),
         })
     }
@@ -290,7 +296,7 @@ impl ChartCard {
             len,
             framing.viewport.horizontal.visible,
             framing.viewport.horizontal.right_offset,
-            self.reserved_slots_with(framing.extent),
+            framing.reserved,
         )
     }
 
@@ -339,9 +345,7 @@ impl ChartCard {
     /// The width of one candle slot: the plot shared by the visible candles and the free slots an
     /// overlay script reserves past the last one.
     pub(super) fn slot_width(&self, framing: Framing, plot: Rect) -> f32 {
-        plot.width()
-            / (framing.viewport.horizontal.visible + self.reserved_slots_with(framing.extent))
-                as f32
+        plot.width() / (framing.viewport.horizontal.visible + framing.reserved) as f32
     }
 
     /// Back to the newest bars at the natural scale, autoscale on.

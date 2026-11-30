@@ -661,7 +661,7 @@ mod zoom_to_a_rectangle {
         let slots = slots_of(&view, total, 0);
         // 20 points wide is 4 bars of 5 points: a chart grows that to 20, a picture keeps it.
         let s = Selection::between((300.0, 60.0), (320.0, 200.0), PLOT);
-        let portion = zoom::portion(&s, slots, total, 0).expect("a portion");
+        let portion = zoom::portion(&s, slots, total).expect("a portion");
         assert_eq!(portion.visible, 4);
         let (first, last) = edges(&portion, total, 0);
         let centre = (slots.at(s.left) + slots.at(s.right)) / 2.0;
@@ -679,9 +679,12 @@ mod zoom_to_a_rectangle {
             let total = 1000;
             let slots = slots_of(&view, total, reserved);
             let s = Selection::between((220.0, 60.0), (520.0, 200.0), PLOT);
+            let portion = zoom::portion(&s, slots, total).expect("a portion");
+            let zoomed = zoom::horizontal(&s, slots, total, reserved).expect("zooms");
+            // The same slots, which the picture counts with none reserved.
             assert_eq!(
-                zoom::portion(&s, slots, total, reserved),
-                zoom::horizontal(&s, slots, total, reserved),
+                (portion.visible, edges(&portion, total, 0)),
+                (zoomed.visible + reserved, edges(&zoomed, total, reserved)),
                 "offset {offset}, reserved {reserved}"
             );
         }
@@ -696,9 +699,9 @@ mod zoom_to_a_rectangle {
         let total = 300;
         let slots = slots_of(&view, total, 5);
         let s = Selection::between((500.0, 60.0), (700.0, 200.0), PLOT);
-        let portion = zoom::portion(&s, slots, total, 5).expect("a portion");
+        let portion = zoom::portion(&s, slots, total).expect("a portion");
         assert!(portion.right_offset < 0.0, "{}", portion.right_offset);
-        let (first, last) = edges(&portion, total, 5);
+        let (first, last) = edges(&portion, total, 0);
         assert!((first - slots.at(s.left)).abs() <= 0.5 + 1e-9);
         assert!((last - slots.at(s.right)).abs() <= 0.5 + 1e-9);
     }
@@ -713,27 +716,27 @@ mod zoom_to_a_rectangle {
         // Far past the newest bar, and far before the oldest.
         let s = Selection::between((100.0, 60.0), (700.0, 200.0), PLOT);
         for first in [-100_000.0, 100_000.0] {
-            let portion = zoom::portion(&s, Slots { first, ..slots }, 50, 3).expect("a portion");
-            let window = visible_window(50, portion.visible, portion.right_offset, 3);
+            let portion = zoom::portion(&s, Slots { first, ..slots }, 50).expect("a portion");
+            let window = visible_window(50, portion.visible, portion.right_offset, 0);
             assert!(window.count() >= 1, "first {first}: {portion:?}");
         }
         let s = Selection::between((200.0, 60.0), (400.0, 200.0), PLOT);
-        assert_eq!(zoom::portion(&s, slots, 0, 0), None, "no bars, no portion");
+        assert_eq!(zoom::portion(&s, slots, 0), None, "no bars, no portion");
     }
 
     #[test]
     fn a_portion_refuses_what_a_zoom_refuses() {
         let slots = slots_of(&HorizontalViewport::default(), 1000, 10);
         let thin = Selection::between((300.0, 100.0), (300.0 + MIN_SELECTION - 0.5, 300.0), PLOT);
-        assert_eq!(zoom::portion(&thin, slots, 1000, 10), None);
+        assert_eq!(zoom::portion(&thin, slots, 1000), None);
         let s = Selection::between((200.0, 60.0), (400.0, 200.0), PLOT);
         let flat = |first, width| Slots {
             first,
             left: 100.0,
             width,
         };
-        assert_eq!(zoom::portion(&s, flat(0.0, 0.0), 10, 0), None);
-        assert_eq!(zoom::portion(&s, flat(f64::NAN, 5.0), 10, 0), None);
+        assert_eq!(zoom::portion(&s, flat(0.0, 0.0), 10), None);
+        assert_eq!(zoom::portion(&s, flat(f64::NAN, 5.0), 10), None);
     }
 
     #[test]

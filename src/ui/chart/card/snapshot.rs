@@ -48,6 +48,9 @@ pub struct SnapshotFrame<'a> {
     /// The bars and prices to draw instead of the card's own (a manual price range wins, as on
     /// the chart). It may show fewer bars than a chart ever does.
     pub viewport: Option<ChartViewport>,
+    /// The free slots kept past the newest bar, instead of the right margin or what the drawn
+    /// scripts ask for. The offset of `viewport` counts from them.
+    pub reserved: Option<usize>,
     /// The scripts' outputs as they were frozen, instead of their last runs now.
     pub outputs: Option<&'a FrozenOutputs>,
     /// Draw the built-in indicators and the scripts' outputs, panes included. Off, the price
@@ -56,10 +59,24 @@ pub struct SnapshotFrame<'a> {
     pub restyle: Restyle,
 }
 
+impl SnapshotFrame<'_> {
+    /// Draws exactly the slots of `viewport`, none added past its bars, as a viewport worked out
+    /// for a picture counts them (Select portion, the Studio's framing): what is drawn, and
+    /// whether the indicators are, moves nothing.
+    pub fn exactly(viewport: ChartViewport) -> Self {
+        Self {
+            viewport: Some(viewport),
+            reserved: Some(0),
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for SnapshotFrame<'_> {
     fn default() -> Self {
         Self {
             viewport: None,
+            reserved: None,
             outputs: None,
             include_indicators: true,
             restyle: Restyle::default(),
@@ -252,10 +269,13 @@ impl ChartCard {
             IndicatorConfig::default()
         };
         let viewport = frame.viewport.as_ref().unwrap_or(&self.viewport);
-        let extent = self.extent_of(viewport, &outputs, line, bars.len());
+        let extent = self.extent_of(viewport, &outputs, line, bars.len(), frame.reserved);
         let framing = Framing {
             viewport,
             extent: &extent,
+            reserved: frame
+                .reserved
+                .unwrap_or_else(|| self.reserved_slots_with(&extent)),
         };
         let data = FrameData {
             symbol: input.symbol,
