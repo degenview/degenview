@@ -890,13 +890,22 @@ impl Session {
                 true,
             )?;
         }
-        // A chart that opens inside a candle holds only the rest of it.
+        // A chart that opens inside a candle holds only the rest of it. The source's candle is the
+        // one of that bucket, however it stamps it (Alpaca opens a day at New York midnight, a
+        // bucket at UTC's), and is kept under the bucket's own times, as the folded one carries.
         let chart_candle = time::bucket::start(request.grid, before, request.interval);
         if chart_candle < before {
             site.first_candle = candles
                 .iter()
-                .find(|candle| candle.open_time == chart_candle)
-                .cloned();
+                .find(|candle| {
+                    time::bucket::start(request.grid, candle.open_time, request.interval)
+                        == chart_candle
+                })
+                .map(|candle| Kline {
+                    open_time: chart_candle,
+                    close_time: time::bucket::end(request.grid, chart_candle, request.interval),
+                    ..candle.clone()
+                });
         }
         Ok(())
     }
