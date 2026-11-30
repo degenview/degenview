@@ -550,11 +550,24 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `reset` clears it, so a reloaded history asks the provider again. Not done: TradingView's
   `timeframe.in_seconds("M")` is 2,628,003 (3M 7,884,009, 12M 31,536,036, probe T2), the engine's
   month is 30 days (2,592,000); both sides of every comparison use the same nominal month.
-- **Returned references.** `ReferenceExport` copies arrays, maps, matrices and user-defined objects
-  from the request's state to the chart's. It remaps nested references as part of the same copy
-  (including inside tuples), so repeated references still point to one object and cycles survive.
-  Missing or unsupported handles, such as drawings, become `na` rather than being read in the
-  chart's state.
+- **Lookahead.** `lookahead_on` without an offset on a historical chart bar returns the requested
+  bar as it ended, from the period's first chart bar on (TradingView probe P04: 0 mismatches over
+  16,497 bars), because the chart's later bars exist. `load_history` keeps the bars it was given as
+  `Session::known_bars` (an `Arc`, copied only when `looks_ahead` finds a `request.security` whose
+  `lookahead` is not literally off; the chart bar replay passes truncated bars, so nothing past the
+  replay point is read). `advance_site` evaluates the known bucket once, `commit = false`, on the
+  first call in the bucket (`SecuritySite::ahead`) and reuses it. Another symbol needs none of this:
+  the provider's candle of a historical bar is already the finished one. A bar past the known bars or a
+  realtime bar reads the developing candle as before, and `expr[1]` + `lookahead_on` is the previous
+  completed bar, unchanged. A request's expression runs on the series of its candles, so a nested
+  request reads ahead in those: `SecuritySite::known` holds the candles (the provider's, or the
+  outer series' known bars folded).
+- **Returned references.** A request's result is a `SiteValue` (`runtime/site_value.rs`): arrays,
+  maps, matrices and user-defined objects are copied into a heap of the value's own
+  (`ReferenceExport`, which remaps nested references as part of one copy, so repeated references stay
+  one object and cycles survive) and copied out into the chart's state every time the value is
+  handed over, so what a script pushes to one never shows on a later bar or a second call. Missing
+  or unsupported handles, such as drawings, become `na` rather than being read in the chart's state.
 - **Adding a read-only member.** Add a new array/map/matrix query to `READ_ONLY_MEMBERS`, or a
   slice will treat it as a write and replay more than needed.
 

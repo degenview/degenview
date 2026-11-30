@@ -12,6 +12,7 @@ use std::sync::Arc;
 use super::fast_hash::FastMap;
 use super::security_slice;
 use super::session::{SeriesAnswer, Session};
+use super::site_value::SiteValue;
 use super::state::{LoggedBar, RuntimeState, SecuritySite};
 use super::support::{ChartSpan, SecurityKey};
 use super::types::{BarFlags, RuntimeContext};
@@ -238,6 +239,8 @@ struct SeriesFrame {
     /// Where the series' market cuts its periods, set only while a request runs
     /// (`Session::series_grid`).
     grid: Option<Grid>,
+    /// The series' candles known ahead of the run (`Session::known_bars`).
+    known: Option<Arc<Vec<Kline>>>,
 }
 
 /// One `request.security` call's resolved arguments. `foreign` holds another symbol's series; it is
@@ -503,12 +506,20 @@ impl Session {
 impl Session {
     /// The chart bar `bar` that a request now runs for.
     fn chart_bar(&self, bar: &Kline, flags: &BarFlags) -> ChartBar {
-        // Inside a request the chart's last bar is not the running series' own: only the flags say.
+        // Inside a request the chart's last bar is not the running series' own: the series' last is
+        // the last of its known candles, when they are kept, so that a value read ahead has the same
+        // flags whichever bar of the series asks for it; otherwise only the flags say.
         // Nor is it known when it is this bar (a run that is not a loaded history takes each bar as
         // the last so far): the flags say too.
-        let last_bar_time = self
-            .last_bar_time
-            .filter(|last| self.security_depth == 0 && *last > bar.open_time);
+        let series_last = if self.security_depth == 0 {
+            self.last_bar_time
+        } else {
+            self.known_bars
+                .as_ref()
+                .and_then(|known| known.last())
+                .map(|last| last.open_time)
+        };
+        let last_bar_time = series_last.filter(|last| *last > bar.open_time);
         ChartBar::of(
             self.symbol.grid,
             bar,
@@ -810,7 +821,7 @@ impl Session {
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
         let bar = context.bar.clone();
         if state.processed_bar == Some(bar.open_time) {
-            let result = state.bar_result.clone();
+            let result = state.bar_result.hand_out(&mut self.working);
             self.working.securities.insert(key, state);
             return Ok(result);
         }
@@ -835,14 +846,15 @@ impl Session {
             },
         )?;
         let result = if request.gaps_on && !owns_value {
-            RuntimeValue::Na
+            SiteValue::na()
         } else {
             result
         };
+        let handed = result.hand_out(&mut self.working);
         state.processed_bar = Some(bar.open_time);
-        state.bar_result = result.clone();
+        state.bar_result = result;
         self.working.securities.insert(key, state);
-        Ok(result)
+        Ok(handed)
     }
 
     /// Takes the confirmed bars of the running series (the chart's, or the candles of the request
@@ -916,7 +928,7 @@ impl Session {
         state: &mut SecuritySite,
         request: &SecurityRequest,
         step: &Step<'_>,
-    ) -> Result<(RuntimeValue, bool), Diagnostic> {
+    ) -> Result<(SiteValue, bool), Diagnostic> {
         let Step {
             bar,
             confirmed,
@@ -956,7 +968,17 @@ impl Session {
         // not `open_time + 30 days` (a 31-day month would never close its quarter or year).
         let closes_bucket = chart.end >= end;
 
-        let result;
+        // A historical bar whose period the run has all the bars of reads the period as it ended,
+        // from its first bar on (`lookahead_on`); a live bar, or one past the known bars, reads the
+        // developing candle.
+        let ahead =
+            if !replay && request.lookahead_on && !chart.realtime && self.is_known(bar.open_time) {
+                self.ahead_value(state, request, start, chart)?
+            } else {
+                None
+            };
+
+        let mut result;
         if closes_bucket && confirmed {
             self.replay_globals = skipped_after.map(|back| self.variables_as_of(back));
             result = self.evaluate_higher_timeframe(state, &developing, request, chart, true)?;
@@ -969,12 +991,15 @@ impl Session {
                 state.accumulated = Some(developing.clone());
                 state.has_pending_bars = true;
             }
-            if !replay && (request.lookahead_on || chart.realtime) {
+            if !replay && ahead.is_none() && (request.lookahead_on || chart.realtime) {
                 result =
                     self.evaluate_higher_timeframe(state, &developing, request, chart, false)?;
             } else {
                 result = state.last_result.clone();
             }
+        }
+        if let Some(value) = ahead {
+            result = value;
         }
         Ok((
             result,
@@ -1013,7 +1038,7 @@ impl Session {
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
         let bar = context.bar.clone();
         if state.processed_bar == Some(bar.open_time) {
-            let result = state.bar_result.clone();
+            let result = state.bar_result.hand_out(&mut self.working);
             self.working.securities.insert(key, state);
             return Ok(result);
         }
@@ -1051,15 +1076,16 @@ impl Session {
                     <= self.bar_end(&bar)
         });
         if request.gaps_on && !self.owns_value(request, fresh, opens, closes) {
-            result = RuntimeValue::Na;
+            result = SiteValue::na();
         }
         if let Some(index) = held {
             state.bucket = Some(candles[index].open_time);
         }
+        let handed = result.hand_out(&mut self.working);
         state.processed_bar = Some(bar.open_time);
-        state.bar_result = result.clone();
+        state.bar_result = result;
         self.working.securities.insert(key, state);
-        Ok(result)
+        Ok(handed)
     }
 
     /// The provider's intrabar candles of the chart's own symbol at `seconds` (`realtime`: the
@@ -1099,7 +1125,7 @@ impl Session {
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
         let bar = context.bar.clone();
         if state.processed_bar == Some(bar.open_time) {
-            let result = state.bar_result.clone();
+            let result = state.bar_result.hand_out(&mut self.working);
             self.working.securities.insert(key, state);
             return Ok(result);
         }
@@ -1127,13 +1153,14 @@ impl Session {
             // A candle still forming (the live chart bar's newest intrabar) is a tick: it does not
             // move the site's state on and it is not confirmed (TradingView probe S4: `9`, not `43`).
             let closed = chart.has_closed(&candles[index], interval);
-            results.push(self.evaluate_higher_timeframe(
+            let result = self.evaluate_higher_timeframe(
                 &mut state,
                 &candles[index],
                 &request,
                 chart,
                 closed,
-            )?);
+            )?;
+            results.push(result.hand_out(&mut self.working));
             index += 1;
         }
         // One array per column when the expression yields a tuple: a literal `[a, b]`, a function that
@@ -1166,9 +1193,70 @@ impl Session {
             self.make_array(results)
         };
         state.processed_bar = Some(bar.open_time);
-        state.bar_result = value.clone();
+        state.bar_result = SiteValue::capture(value.clone(), &self.working);
         self.working.securities.insert(key, state);
         Ok(value)
+    }
+
+    /// Every candle of the series `request` runs its expression on, for a request nested in the
+    /// expression to read ahead in: another symbol's candles as the provider gave them, or the
+    /// running series' known candles folded into the requested timeframe. None when the running
+    /// series is not known ahead, or the request is for a finer timeframe, whose intrabars are not
+    /// the candles of a series.
+    fn known_series(&self, request: &SecurityRequest) -> Option<Arc<Vec<Kline>>> {
+        if let Some(candles) = &request.foreign {
+            return Some(candles.clone());
+        }
+        if request.interval < self.bar_seconds {
+            return None;
+        }
+        Some(Arc::new(fold_all(
+            request.grid,
+            self.known_bars.as_ref()?,
+            request.interval,
+        )))
+    }
+
+    /// Whether the bar opening at `open_time` is one the run knows the bars after: a historical bar
+    /// of a series whose candles were all given ahead.
+    fn is_known(&self, open_time: i64) -> bool {
+        self.known_bars
+            .as_ref()
+            .and_then(|known| known.last())
+            .is_some_and(|last| open_time <= last.open_time)
+    }
+
+    /// The expression on the bucket opening at `start` as it ended, for a historical bar of it: the
+    /// known bars of the bucket folded into one candle. Evaluated once, on the bucket's first call,
+    /// and kept for the others; the site's state does not move on to it. The flags a historical
+    /// chart bar gives a candle depend on the candle and the history alone, so they are the same on
+    /// every chart bar of the bucket. None when the known bars hold nothing of the bucket.
+    fn ahead_value(
+        &mut self,
+        state: &mut SecuritySite,
+        request: &SecurityRequest,
+        start: i64,
+        chart_bar: ChartBar,
+    ) -> Result<Option<SiteValue>, Diagnostic> {
+        if let Some((bucket, value)) = &state.ahead
+            && *bucket == start
+        {
+            return Ok(Some(value.clone()));
+        }
+        let Some(known) = self.known_bars.clone() else {
+            return Ok(None);
+        };
+        let opens_in =
+            |bar: &Kline| time::bucket::start(request.grid, bar.open_time, request.interval);
+        let first = known.partition_point(|bar| opens_in(bar) < start);
+        let last = known.partition_point(|bar| opens_in(bar) <= start);
+        if first == last {
+            return Ok(None);
+        }
+        let candle = fold_one(request.grid, &known[first..last], request.interval);
+        let value = self.evaluate_higher_timeframe(state, &candle, request, chart_bar, false)?;
+        state.ahead = Some((start, value.clone()));
+        Ok(Some(value))
     }
 
     /// Runs the expression on `candle` in the site's own state, for `chart_bar`. A commit keeps
@@ -1181,8 +1269,12 @@ impl Session {
         request: &SecurityRequest,
         chart_bar: ChartBar,
         commit: bool,
-    ) -> Result<RuntimeValue, Diagnostic> {
+    ) -> Result<SiteValue, Diagnostic> {
         let chart_bar_seconds = self.bar_seconds;
+        if self.keeps_known_bars && site.known.is_none() {
+            site.known = self.known_series(request);
+        }
+        let known = site.known.clone();
         self.security_depth += 1;
         // The chart's state steps aside and the site's takes its place. A commit moves the site's
         // state in and back out; copying it for every call would make a run quadratic in its length.
@@ -1198,7 +1290,7 @@ impl Session {
             .replay_globals
             .take()
             .unwrap_or_else(|| std::mem::take(&mut self.working.variables));
-        let mut chart = self.enter_series(SeriesFrame {
+        let chart = self.enter_series(SeriesFrame {
             working: site_state,
             // The series the expression runs on is this site's own candles, which a request inside
             // it replays.
@@ -1212,6 +1304,7 @@ impl Session {
             // `timeframe.main_period`.
             chart_bar_seconds: Some(self.chart_bar_seconds.unwrap_or(chart_bar_seconds)),
             grid: Some(request.grid),
+            known,
         });
         self.working.instructions = 0;
         self.working.bar_index += 1;
@@ -1250,10 +1343,8 @@ impl Session {
         if debugging {
             self.debug_leave();
         }
-        // A returned collection or object lives in the site's state; the chart gets a copy of its own.
-        let value = evaluated.map(|evaluated| {
-            ReferenceExport::new(&self.working).export(evaluated, &mut chart.working)
-        });
+        // A returned collection or object lives in the site's state; the value keeps a copy of its own.
+        let value = evaluated.map(|evaluated| SiteValue::capture(evaluated, &self.working));
         if commit && value.is_ok() {
             // Inside the request's frame: the builtins are read for the requested series' bar.
             let builtins = self.read_history_builtins(&mut security_context);
@@ -1303,6 +1394,7 @@ impl Session {
                 frame.chart_bar_seconds,
             ),
             grid: std::mem::replace(&mut self.request_grid, frame.grid),
+            known: std::mem::replace(&mut self.known_bars, frame.known),
         }
     }
 
@@ -1358,6 +1450,23 @@ fn fold_one(grid: Grid, candles: &[Kline], interval_seconds: f64) -> Kline {
     folded
 }
 
+/// `candles` folded into candles of `interval_seconds`, one per bucket they open in.
+fn fold_all(grid: Grid, candles: &[Kline], interval_seconds: f64) -> Vec<Kline> {
+    let mut folded: Vec<Kline> = Vec::new();
+    for candle in candles {
+        let start = time::bucket::start(grid, candle.open_time, interval_seconds);
+        match folded.last_mut() {
+            Some(last) if last.open_time == start => last.absorb(candle),
+            _ => folded.push(fold_one(
+                grid,
+                std::slice::from_ref(candle),
+                interval_seconds,
+            )),
+        }
+    }
+    folded
+}
+
 /// The last candle that opens at or before `open_time`, found by bisection; None when all open later.
 fn last_index(open_time: i64, candles: &[Kline]) -> Option<usize> {
     let mut low = 0usize;
@@ -1373,103 +1482,9 @@ fn last_index(open_time: i64, candles: &[Kline]) -> Option<usize> {
     (low > 0).then(|| low - 1)
 }
 
-// MARK: Reference export
-
-/// Copies the collections and objects a security expression returned out of the site's own state
-/// and into the chart's. Each supported handle is registered before copying its contents so aliases
-/// and cycles survive. Unsupported handles, such as drawings, become `na`.
-struct ReferenceExport<'a> {
-    source: &'a RuntimeState,
-    copies: HashMap<(RefKind, usize), usize>,
-}
-
-impl<'a> ReferenceExport<'a> {
-    fn new(source: &'a RuntimeState) -> Self {
-        Self {
-            source,
-            copies: HashMap::new(),
-        }
-    }
-
-    fn export(&mut self, value: RuntimeValue, target: &mut RuntimeState) -> RuntimeValue {
-        match value {
-            RuntimeValue::Tuple(mut items) => {
-                self.export_values(&mut items, target);
-                RuntimeValue::Tuple(items)
-            }
-            RuntimeValue::Ref(kind, id) => self.copy(kind, id, target),
-            other => other,
-        }
-    }
-
-    fn export_values<'value>(
-        &mut self,
-        values: impl IntoIterator<Item = &'value mut RuntimeValue>,
-        target: &mut RuntimeState,
-    ) {
-        for value in values {
-            *value = self.export(std::mem::replace(value, RuntimeValue::Na), target);
-        }
-    }
-
-    fn copy(&mut self, kind: RefKind, id: usize, target: &mut RuntimeState) -> RuntimeValue {
-        if let Some(&handle) = self.copies.get(&(kind, id)) {
-            return RuntimeValue::Ref(kind, handle);
-        }
-        let handle = match kind {
-            RefKind::Array => {
-                let Some(mut items) = self.source.arrays.get(&id).cloned() else {
-                    return RuntimeValue::Na;
-                };
-                let handle = self.register(kind, id, target);
-                self.export_values(&mut items, target);
-                target.arrays.insert(handle, items);
-                handle
-            }
-            RefKind::Object => {
-                let Some(mut object) = self.source.instances.get(&id).cloned() else {
-                    return RuntimeValue::Na;
-                };
-                let handle = self.register(kind, id, target);
-                self.export_values(object.fields.values_mut(), target);
-                target.instances.insert(handle, object);
-                handle
-            }
-            RefKind::Map => {
-                let Some(mut map) = self.source.maps.get(&id).cloned() else {
-                    return RuntimeValue::Na;
-                };
-                let handle = self.register(kind, id, target);
-                self.export_values(map.values_mut(), target);
-                target.maps.insert(handle, map);
-                handle
-            }
-            RefKind::Matrix => {
-                let Some(mut matrix) = self.source.matrices.get(&id).cloned() else {
-                    return RuntimeValue::Na;
-                };
-                let handle = self.register(kind, id, target);
-                self.export_values(matrix.all_elements_mut(), target);
-                target.matrices.insert(handle, matrix);
-                handle
-            }
-            _ => return RuntimeValue::Na,
-        };
-        RuntimeValue::Ref(kind, handle)
-    }
-
-    fn register(&mut self, kind: RefKind, id: usize, target: &mut RuntimeState) -> usize {
-        target.next_reference += 1;
-        let handle = target.next_reference;
-        self.copies.insert((kind, id), handle);
-        handle
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::runtime::containers::{Map, Matrix, Object};
     use crate::pine::runtime::support::SecurityDataProvider;
 
     fn bar(open_time: i64, close: f64) -> Kline {
@@ -1529,146 +1544,6 @@ mod tests {
         assert_eq!(last_index(3_600_000, &candles), Some(1));
         assert_eq!(last_index(3_599_999, &candles), Some(0));
         assert_eq!(last_index(-1, &candles), None);
-    }
-
-    #[test]
-    fn reference_export_copies_arrays_across_the_boundary() {
-        let mut source = RuntimeState::default();
-        source.next_reference += 1;
-        source.arrays.insert(1, vec![RuntimeValue::Int(5)]);
-        let mut exporter = ReferenceExport::new(&source);
-
-        let mut target = RuntimeState::default();
-        let value = exporter.export(RuntimeValue::Ref(RefKind::Array, 1), &mut target);
-        let RuntimeValue::Ref(RefKind::Array, handle) = value else {
-            panic!("{value:?}");
-        };
-        assert_eq!(target.arrays[&handle], vec![RuntimeValue::Int(5)]);
-    }
-
-    #[test]
-    fn reference_export_follows_nested_handles_and_degrades_drawings() {
-        let mut source = RuntimeState::default();
-        source.next_reference += 1;
-        let array_id = source.next_reference;
-        source.arrays.insert(array_id, vec![RuntimeValue::Int(7)]);
-        source.next_reference += 1;
-        let object_id = source.next_reference;
-        source.instances.insert(
-            object_id,
-            crate::pine::runtime::containers::Object {
-                type_name: "T".to_owned(),
-                fields: [
-                    (
-                        "arr".to_owned(),
-                        RuntimeValue::Ref(RefKind::Array, array_id),
-                    ),
-                    ("line".to_owned(), RuntimeValue::Ref(RefKind::Line, 99)),
-                ]
-                .into_iter()
-                .collect(),
-            },
-        );
-        // A self-referential array (a cycle), to check handles reached twice copy once.
-        source.next_reference += 1;
-        let cycle_id = source.next_reference;
-        source
-            .arrays
-            .insert(cycle_id, vec![RuntimeValue::Ref(RefKind::Array, cycle_id)]);
-
-        let mut exporter = ReferenceExport::new(&source);
-        let mut target = RuntimeState::default();
-
-        let value = exporter.export(RuntimeValue::Ref(RefKind::Object, object_id), &mut target);
-        let RuntimeValue::Ref(RefKind::Object, handle) = value else {
-            panic!("{value:?}");
-        };
-        let object = &target.instances[&handle];
-        let RuntimeValue::Ref(RefKind::Array, arr_handle) = &object.fields["arr"] else {
-            panic!();
-        };
-        assert_eq!(target.arrays[arr_handle], vec![RuntimeValue::Int(7)]);
-        assert_eq!(
-            object.fields["line"],
-            RuntimeValue::Na,
-            "a drawing handle is na"
-        );
-
-        let cycle = exporter.export(RuntimeValue::Ref(RefKind::Array, cycle_id), &mut target);
-        let RuntimeValue::Ref(RefKind::Array, cycle_handle) = cycle else {
-            panic!("{cycle:?}");
-        };
-        assert_eq!(
-            target.arrays[&cycle_handle],
-            vec![RuntimeValue::Ref(RefKind::Array, cycle_handle)],
-            "a cycle survives the copy"
-        );
-    }
-
-    #[test]
-    fn reference_export_remaps_maps_and_matrices_in_the_same_graph() {
-        let mut source = RuntimeState::default();
-        let mut target = RuntimeState::default();
-        let sample = |price, grid| Object {
-            type_name: "Sample".to_owned(),
-            fields: HashMap::from([
-                ("price".to_owned(), RuntimeValue::Float(price)),
-                ("grid".to_owned(), grid),
-            ]),
-        };
-        target.instances.insert(1, sample(1.0, RuntimeValue::Na));
-        target.next_reference = 1;
-        source
-            .instances
-            .insert(1, sample(123.0, RuntimeValue::Ref(RefKind::Matrix, 2)));
-        let sample_ref = RuntimeValue::Ref(RefKind::Object, 1);
-        source.matrices.insert(
-            2,
-            Matrix::from_elements(
-                2,
-                1,
-                vec![sample_ref.clone(), RuntimeValue::Ref(RefKind::Footprint, 1)],
-            ),
-        );
-        let mut map = Map::default();
-        map.insert(&RuntimeValue::Int(2), sample_ref.clone())
-            .unwrap();
-        map.insert(&RuntimeValue::Int(1), sample_ref).unwrap();
-        source.maps.insert(3, map);
-        source.next_reference = 3;
-
-        let value =
-            ReferenceExport::new(&source).export(RuntimeValue::Ref(RefKind::Map, 3), &mut target);
-        let RuntimeValue::Ref(RefKind::Map, map_id) = value else {
-            panic!("{value:?}");
-        };
-        let map = &target.maps[&map_id];
-        assert_eq!(map.keys(), vec![RuntimeValue::Int(2), RuntimeValue::Int(1)]);
-        let values = map.values();
-        let RuntimeValue::Ref(RefKind::Object, sample_id) = values[0] else {
-            panic!("{values:?}");
-        };
-        assert_eq!(values[0], values[1]);
-        let fields = &target.instances[&sample_id].fields;
-        assert_eq!(fields["price"], RuntimeValue::Float(123.0));
-        assert_eq!(
-            target.instances[&1].fields["price"],
-            RuntimeValue::Float(1.0)
-        );
-        let RuntimeValue::Ref(RefKind::Matrix, matrix_id) = fields["grid"] else {
-            panic!("{fields:?}");
-        };
-        assert_eq!(
-            target.matrices[&matrix_id],
-            Matrix::from_elements(
-                2,
-                1,
-                vec![
-                    RuntimeValue::Ref(RefKind::Object, sample_id),
-                    RuntimeValue::Na
-                ],
-            )
-        );
     }
 
     use crate::pine::compiler::program::{BarEvent, BarPhase, SymbolInfo};

@@ -56,6 +56,9 @@ impl Session {
         self.last_bar_index = bars.len() as i64 - 1 + (precedes_live_bar as i64);
         self.last_bar_time = live_open.or_else(|| bars.last().map(|bar| bar.open_time));
         self.first_bar_time = bars.first().map(|bar| bar.open_time).or(live_open);
+        self.known_bars = self
+            .keeps_known_bars
+            .then(|| std::sync::Arc::new(bars.to_vec()));
         let seconds = self.bar_seconds;
         self.history_end = bars.last().map(|bar| {
             let grid = self.symbol.grid;
