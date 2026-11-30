@@ -85,7 +85,11 @@ pub(in crate::ui) fn paint_selection(
     let font = FontId::monospace(10.5);
     let galley = painter.layout_no_wrap(text.clone(), font.clone(), Color32::WHITE);
     let size = galley.size() + Vec2::new(16.0, 6.0);
-    let centre_x = x.clamp(plot.left() + size.x / 2.0, plot.right() - size.x / 2.0);
+    let centre_x = crate::ui::kit::fit::keep_within(
+        x,
+        plot.left() + size.x / 2.0,
+        plot.right() - size.x / 2.0,
+    );
     let tag = Rect::from_center_size(Pos2::new(centre_x, plot.top() + 12.0), size);
     painter.rect_filled(tag, 999.0, accent);
     painter.text(
