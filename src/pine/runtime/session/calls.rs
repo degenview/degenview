@@ -709,6 +709,7 @@ impl Session {
                     .or_else(|| series.last())
                     .cloned()
                     .unwrap_or(RuntimeValue::Na);
+                self.reclaim.note(&key, &value);
                 if self.working.local_history_bar.get(&key) == Some(&bar) {
                     series.replace_last(value);
                 } else {

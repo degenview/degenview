@@ -100,6 +100,22 @@ fn a_table_goes_back_entry_by_entry_and_copies_only_the_changed_ones() {
 }
 
 #[test]
+fn what_retain_drops_under_a_checkpoint_comes_back() {
+    let mut table = Table::default();
+    table.insert(1, 10);
+    table.insert(2, 20);
+    table.checkpoint();
+    table.checkpoint();
+    table.retain(|key, _| *key == 1);
+    assert_eq!(table.len(), 1);
+    assert!(table.rewind());
+    assert_eq!(table.get(&2), Some(&20));
+    table.retain(|_, _| false);
+    assert!(table.rewind());
+    assert_eq!((table.get(&1), table.get(&2)), (Some(&10), Some(&20)));
+}
+
+#[test]
 fn releasing_keeps_the_changes_and_leaves_older_checkpoints_working() {
     let mut log: Log<i32> = vec![1, 2].into();
     let mut table = Table::<i32>::default();

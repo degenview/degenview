@@ -195,6 +195,7 @@ impl Session {
             .map(|(name, value)| (name.clone(), value.clone()));
         for (name, value) in series.into_iter().chain(builtins).chain(own) {
             if !name.starts_with(INTERNAL_PREFIX) {
+                self.reclaim.note(&name, &value);
                 histories.entry(name).or_default().push(value);
             }
         }
@@ -211,6 +212,7 @@ impl Session {
                 .get(&key)
                 .cloned()
                 .unwrap_or(RuntimeValue::Na);
+            self.reclaim.note(&key, &value);
             histories.entry(key).or_default().push(value);
         }
         self.working.histories = histories;

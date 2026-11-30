@@ -7,6 +7,39 @@
 - Unsupported behavior is never silent: stand-ins emit `ignored_features` warnings
   (`PINE7001`–`PINE7006`) and live in `misc_builtins`; object results or feeds without one stay
   `PINE9003` errors.
+- Arrays, maps, matrices and objects live in `RuntimeState` by handle and are freed by
+  `runtime::reclaim` (mark and sweep) once nothing reaches them. A chart state is looked at after
+  each confirmed bar, a request's state after each candle it commits, never during a bar (handles
+  are on the interpreter's stack then). Handle numbers repeat only after a rewind, which takes back
+  everything that could name the old ones; `RuntimeState::sweep` is rewound with `next_reference`.
+  - A checkpointed state (`runtime::rewind`) is never weighed or swept: its checkpoint holds values
+    aside that name collections the state no longer reaches, and the evaluation is thrown away,
+    garbage and all. A nested request does commit on such a state. Whatever releases a checkpoint
+    and keeps the state must call `collect` after the release; it looks at the requests' states
+    too, whose own commits were skipped while they were marked.
+  - A sweep is due (`Schedule`, part of the state) when the collections made since the last one,
+    weighed as they are at the end of the bar that made them, add up to what that sweep walked (at
+    least 32k elements), or after `max(128, walked / 128)` bars, since dropping a reference makes
+    nothing. A loaded history is swept whole, requests' states included. Keep both bounds tied to
+    what a sweep walks: a fixed interval makes long histories quadratic.
+  - A session-level cache must not hold a handle (`library_constants` skips any value that holds
+    one).
+  - Roots: variables (`var`/`varip` stashes among them), `expression_values`, histories, what
+    `ta.valuewhen` kept. A request's results hold nothing of the state (`SiteValue` has a heap of
+    its own). `sweep` names every `RuntimeState` field, so a new one does not compile until it is
+    traced or marked as holding no handle. A handle kept anywhere else (a `Session` field that
+    outlives a bar, a `SecuritySite` field, a new vector in `ta::State`) must be added there.
+  - A history is a root as far back as the program can read it, read off the syntax
+    (`reclaim::history_reads`): `a[3]` keeps three bars, a computed offset keeps all. Each
+    `expression[n]` has its own depth. Older
+    entries keep their now dangling handle, so a new reader of a history by name has to be counted
+    there. The replay of a skipped request bar (`variables_as_of`) does not count: a request
+    looks handles up in its own state, never in the chart's.
+  - Only series that have held a handle are walked: a new place that appends to a history calls
+    `Reclaimer::note`.
+  - A debugging session frees nothing (`keep_everything`). Garbage made inside one bar (a loop
+    allocating a million arrays) lives until the bar ends.
+  - Check changes with the differential tests in `reclaim/tests.rs` (`collect_every_time`).
 - `log.*()` goes to `Session.logs`, never `RuntimeState` (rollback would discard it). Opt-in
   (`ExecutionController::with_logs`); readers apply `LogBatch`es in order via `LogHistory`. Limits in
   `pine::logs`; read [Pine Logs](../pine-logs.md) before changing them.

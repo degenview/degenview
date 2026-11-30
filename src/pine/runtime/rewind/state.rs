@@ -12,6 +12,7 @@ use crate::pine::outputs::{
     LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput,
 };
 use crate::pine::runtime::fast_hash::FastMap;
+use crate::pine::runtime::reclaim::Schedule;
 use crate::pine::runtime::site_value::SiteValue;
 use crate::pine::runtime::state::{AlertEvent, RuntimeState, SecuritySite};
 use crate::pine::runtime::value::RuntimeValue;
@@ -43,6 +44,8 @@ pub struct StateMark {
     alerts: Vec<AlertEvent>,
     broker: Broker,
     next_reference: usize,
+    /// Handles are numbered again after a rewind, so what was weighed goes back with them.
+    sweep: Schedule,
     bar_index: i64,
     instructions: usize,
 }
@@ -79,6 +82,7 @@ impl RuntimeState {
             alerts,
             broker,
             next_reference,
+            sweep,
             bar_index,
             instructions,
             marks,
@@ -112,6 +116,7 @@ impl RuntimeState {
             alerts: alerts.clone(),
             broker: broker.checkpoint(),
             next_reference: *next_reference,
+            sweep: *sweep,
             bar_index: *bar_index,
             instructions: *instructions,
         });
@@ -159,6 +164,7 @@ impl RuntimeState {
             alerts,
             broker,
             next_reference,
+            sweep,
             bar_index,
             instructions,
         } = mark;
@@ -190,6 +196,7 @@ impl RuntimeState {
         self.alerts = alerts;
         self.broker.rewind(broker);
         self.next_reference = next_reference;
+        self.sweep = sweep;
         self.bar_index = bar_index;
         self.instructions = instructions;
         true

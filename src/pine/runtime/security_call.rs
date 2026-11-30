@@ -1536,6 +1536,10 @@ impl Session {
             request_frame.working.rewind();
         }
         *site.state = request_frame.working;
+        if commit {
+            // Not inside an outer throw-away evaluation: `collect` leaves a checkpointed state be.
+            self.reclaim.collect(&mut site.state);
+        }
         site.bars = request_frame.bars;
         if commit && value.is_ok() {
             site.bars.push(LoggedBar {

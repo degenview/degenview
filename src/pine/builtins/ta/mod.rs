@@ -30,6 +30,8 @@ pub struct State {
     pub closes: Log<f64>,
     /// The second series of a two-source call (`ta.correlation`), one entry per evaluation.
     pub seconds: Log<RuntimeValue>,
+    /// Whether `seconds` holds a handle, which `ta.valuewhen` can be given as its source.
+    pub holds_references: bool,
     /// `ta.sar` state: `[sar, extreme point, acceleration, 1 when the SAR is below price]`.
     pub sar: Option<[f64; 4]>,
     /// `ta.supertrend` state.
@@ -68,6 +70,8 @@ impl State {
             lows,
             closes,
             seconds,
+            // Only ever set: left on after a rewind it costs a walk, nothing else.
+            holds_references: _,
             sar,
             supertrend,
             derived,

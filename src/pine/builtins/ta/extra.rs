@@ -540,6 +540,7 @@ pub fn valuewhen(
     state: &mut State,
 ) -> RuntimeValue {
     if condition.bool() == Some(true) {
+        state.holds_references |= source.holds_reference();
         state.seconds.push(source.clone());
     }
     let Ok(back) = usize::try_from(occurrence) else {

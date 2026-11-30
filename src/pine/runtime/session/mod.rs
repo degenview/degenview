@@ -90,6 +90,8 @@ pub struct Session {
     /// unmarked, as it settles a failure by running again.
     uncommitted: bool,
     pub working: RuntimeState,
+    /// Frees the collections and objects a state can no longer reach.
+    pub(crate) reclaim: super::reclaim::Reclaimer,
     pub intrabar: FastMap<String, RuntimeValue>,
     /// What a `varip` variable or `varip` field holds beyond a handle, taken at the end of each
     /// unconfirmed tick and put back at the start of the next, because the objects live in the

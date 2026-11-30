@@ -102,6 +102,10 @@ impl<V: Clone> Table<V> {
 
     /// Drops the entries `keep` refuses.
     pub fn retain(&mut self, keep: impl Fn(&usize, &V) -> bool) {
+        if self.marks.is_empty() {
+            self.entries.retain(|key, value| keep(key, value));
+            return;
+        }
         let dropped: Vec<usize> = self
             .entries
             .iter()

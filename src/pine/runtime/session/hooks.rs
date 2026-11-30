@@ -20,6 +20,8 @@ impl Session {
         // Logpoints write to the Pine Logs, and the script's own `log.*()` calls are what a person
         // debugging wants to read too.
         self.logs.enable();
+        // The debugger shows the values of any earlier bar, collections included.
+        self.reclaim.keep_everything();
         self.hooks = Some(Box::new(Hooks::Debug(debug)));
     }
 
