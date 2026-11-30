@@ -568,6 +568,15 @@ plot(safe)
 plot(gapped)
 ";
 
+/// `SECURITY_READ_AHEAD` whose expression makes an array every time it runs, which the request's
+/// state keeps: what a throw-away evaluation must not copy.
+pub(crate) const SECURITY_READ_AHEAD_ARRAYS: &str = "//@version=6
+indicator(\"Security lookahead arrays\")
+spread() => array.avg(array.from(open, high, low, close))
+htf = request.security(syminfo.tickerid, \"5\", spread(), lookahead = barmerge.lookahead_on)
+plot(htf)
+";
+
 /// Divisions by zero, which TradingView keeps as infinity inside a formula.
 pub(crate) const DIVISION_BY_ZERO: &str = "//@version=6
 indicator(\"DivisionByZero\")
@@ -891,6 +900,22 @@ fn workloads() -> Vec<Workload> {
         add(
             "security_read_ahead",
             Box::new(move || evaluate(SECURITY_READ_AHEAD, &data, true)),
+        );
+    }
+    // Four times the bars of `security_read_ahead`: a run that is linear in the chart takes four
+    // times as long, one that copies its history on every bucket sixteen.
+    {
+        let data = long.clone();
+        add(
+            "security_read_ahead_long",
+            Box::new(move || evaluate(SECURITY_READ_AHEAD, &data, true)),
+        );
+    }
+    {
+        let data = long.clone();
+        add(
+            "security_read_ahead_arrays",
+            Box::new(move || evaluate(SECURITY_READ_AHEAD_ARRAYS, &data, true)),
         );
     }
     {
