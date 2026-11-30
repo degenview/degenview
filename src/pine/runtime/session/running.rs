@@ -23,16 +23,18 @@ impl Session {
         })
     }
 
-    /// Loads `bars` as the chart's history. `live_open` is the open of the live bar that follows the
-    /// history, when there is one: its real time, never `last open + the chart's length` (a calendar
-    /// bar is not a fixed number of seconds long). `seed` is the chart's bar length, as the app
+    /// Loads `bars` as the chart's history. `live` is the live bar that follows the history, when
+    /// there is one, as it stands now: it is not run here, but a request that looks ahead reads the
+    /// period it is in with it, and its open is its real time, never `last open + the chart's length`
+    /// (a calendar bar is not a fixed number of seconds long). `seed` is the chart's bar length, as the app
     /// measures it on its newest bar.
     pub fn load_history(
         &mut self,
         bars: &[Kline],
-        live_open: Option<i64>,
+        live: Option<&Kline>,
         seed: Option<f64>,
     ) -> Result<Vec<BarFlags>, RunError> {
+        let live_open = live.map(|bar| bar.open_time);
         let precedes_live_bar = live_open.is_some();
         self.reset(None);
         self.start_deadline();
@@ -56,6 +58,16 @@ impl Session {
         self.last_bar_index = bars.len() as i64 - 1 + (precedes_live_bar as i64);
         self.last_bar_time = live_open.or_else(|| bars.last().map(|bar| bar.open_time));
         self.first_bar_time = bars.first().map(|bar| bar.open_time).or(live_open);
+        if self.keeps_series_bars {
+            self.bar_opens = bars.iter().map(|bar| bar.open_time).collect();
+            // The live bar that follows the history is the chart's newest, though it has not run.
+            if precedes_live_bar && let Some(live) = self.last_bar_time {
+                self.bar_opens.push(live);
+            }
+        }
+        self.known_bars = self
+            .keeps_known_bars
+            .then(|| std::sync::Arc::new(bars.iter().chain(live).cloned().collect()));
         let seconds = self.bar_seconds;
         self.history_end = bars.last().map(|bar| {
             let grid = self.symbol.grid;
@@ -279,6 +291,9 @@ impl Session {
         }
         for name in &self.shadowing_builtins {
             self.working.variables.remove(name);
+        }
+        if self.keeps_series_bars && self.bar_opens.last().is_none_or(|last| open_time > *last) {
+            self.bar_opens.push(open_time);
         }
         if self.working.bar_index >= self.last_bar_index {
             self.last_bar_index = self.working.bar_index;

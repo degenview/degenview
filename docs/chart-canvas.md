@@ -240,8 +240,8 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the source has no clock-cut bars (`DataSource::counts_down_bars`: not line charts,
-  CoinGecko, nor Alpaca, whose bars follow a US session with holidays and early closes that nothing
-  models: a countdown would run through a closed market); a replay cuts the chart (`cut_ms`);
+  CoinGecko, nor Alpaca, whose bars follow a US session with holidays that nothing models: a
+  countdown would run through a closed market); a replay cuts the chart (`cut_ms`);
   nothing is loaded for the timeframe (`Chart::data_timeframe`); or data has not arrived for three
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a
   quiet market is not a dead one; a failed refresh alone does not hide it). Both are recorded by

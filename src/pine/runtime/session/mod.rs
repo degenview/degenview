@@ -152,7 +152,7 @@ pub struct Session {
     /// (`replay_skipped_bars`). The chart's own bars, or, while a request's expression runs, the
     /// candles that request has completed. Not part of the rolled-back state, as only confirmed
     /// bars are in it.
-    pub(crate) series_bars: Vec<super::state::LoggedBar>,
+    pub(crate) series_bars: super::rewind::Log<super::state::LoggedBar>,
     /// The chart variables as of a skipped bar, for the one replayed evaluation that reads them
     /// instead of the current bar's.
     pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,
@@ -161,6 +161,20 @@ pub struct Session {
     pub(crate) request_grid: Option<degenview_market_core::market::bucket::Grid>,
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
+    /// When each bar of the chart opens, past and (from `load_history`) future, kept with
+    /// `series_bars`: `calc_bars_count` counts buckets in it.
+    pub(crate) bar_opens: Vec<i64>,
+    /// Every candle of the series now running, known before the run reached them: the chart's bars
+    /// as `load_history` was given them, the live one that follows included as it stood then, or,
+    /// while a request's expression runs, the candles of that request. A request with `lookahead_on`
+    /// on a historical bar reads its higher-timeframe bar as it ended from these, and one still
+    /// forming as it stood at the load (TradingView, BTCUSDT 4h with a `"D"` request: every bar of
+    /// today reads the day's price at the moment the script was added, not the last closed bar's). None when the program asks for no lookahead (nothing is copied) or the
+    /// bars did not come through `load_history`.
+    pub(crate) known_bars: Option<Arc<Vec<Kline>>>,
+    /// Whether the program has a `request.security` whose `lookahead` is not literally off, which is
+    /// when `known_bars` is kept.
+    pub(crate) keeps_known_bars: bool,
     /// The chart's bar length in Pine's seconds (a month is 30 days): what `timeframe.in_seconds()`
     /// answers and what other timeframes are compared with. It is a length, not an extent: where a
     /// bar ends is [`Session::bar_end`].
@@ -249,6 +263,8 @@ impl Session {
         self.last_bar_index = -1;
         self.last_bar_time = None;
         self.first_bar_time = None;
+        self.known_bars = None;
+        self.bar_opens.clear();
         self.history_end = None;
         self.mintick = self.supplied_mintick.unwrap_or(DEFAULT_MINTICK);
         self.deadline_at = None;

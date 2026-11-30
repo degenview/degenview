@@ -711,9 +711,7 @@ impl Session {
                     .unwrap_or(RuntimeValue::Na);
                 self.reclaim.note(&key, &value);
                 if self.working.local_history_bar.get(&key) == Some(&bar) {
-                    if let Some(last) = series.last_mut() {
-                        *last = value;
-                    }
+                    series.replace_last(value);
                 } else {
                     series.push(value);
                     self.working.local_history_bar.insert(key, bar);

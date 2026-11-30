@@ -15,7 +15,7 @@ pub(in crate::pine) mod language;
 #[cfg(test)]
 pub(in crate::pine) mod request_builtin_history;
 #[cfg(test)]
-pub(in crate::pine) mod security_conditional;
+pub(in crate::pine) mod security;
 #[cfg(test)]
 pub(in crate::pine) mod stock_session;
 #[cfg(test)]

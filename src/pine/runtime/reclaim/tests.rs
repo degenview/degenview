@@ -6,6 +6,8 @@ use crate::pine::compiler::program::{BarEvent, BarPhase, SymbolInfo};
 use crate::pine::compiler::{self, LibraryResolver};
 use crate::pine::outputs::PlotOutput;
 use crate::pine::runtime::session::Session;
+use crate::pine::runtime::state::RuntimeState;
+use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::{MINUTE_MS, bars, run_script};
 
@@ -174,8 +176,8 @@ fn request_results_and_the_variables_a_request_replays_survive() {
 }
 
 /// Loads a history and then runs each further bar as a chart receives it: a first tick, a changed
-/// tick and its close. Returns the plots after every execution and the collections left.
-fn live_ticks(body: &str, collect: Collect) -> (Vec<Vec<PlotOutput>>, usize) {
+/// tick and its close. Returns the plots after every execution and the session as it ends.
+fn live_ticks(body: &str, collect: Collect) -> (Vec<Vec<PlotOutput>>, Session) {
     const HISTORY: usize = 40;
     let data = bars(HISTORY + 60, MINUTE_MS);
     let mut session = run(body, &data[..HISTORY], collect);
@@ -194,19 +196,21 @@ fn live_ticks(body: &str, collect: Collect) -> (Vec<Vec<PlotOutput>>, usize) {
             seen.push(plots(&session));
         }
     }
-    let left = collections(&session);
-    (seen, left)
+    (seen, session)
 }
 
-/// `same_when_freed` over live ticks: every execution's plots, rolled-back ones included.
-fn same_when_freed_live(body: &str) {
+/// `same_when_freed` over live ticks: every execution's plots, rolled-back ones included. Returns
+/// the session that freed.
+fn same_when_freed_live(body: &str) -> Session {
     let (kept, all) = live_ticks(body, Collect::Never);
-    let (freed, left) = live_ticks(body, Collect::EveryTime);
+    let (freed, session) = live_ticks(body, Collect::EveryTime);
+    let (all, left) = (collections(&all), collections(&session));
     for (execution, (kept, freed)) in kept.iter().zip(&freed).enumerate() {
         assert_eq!(kept, freed, "execution {execution}: {body}");
     }
     assert_eq!(kept.len(), freed.len());
     assert!(left < all, "nothing was freed ({left} of {all}): {body}");
+    session
 }
 
 #[test]
@@ -393,6 +397,60 @@ fn walking_long_histories_costs_no_more_than_what_is_made() {
     let session = run(&body, &bars(BARS, MINUTE_MS), Collect::WhenDue);
     let walked = session.reclaim.walked;
     assert!(walked < 2 * BARS * MADE, "{walked}");
+}
+
+/// Expressions that keep collections on their own series, `var` ones grown and replaced, new ones
+/// and their history, with a request nested inside, whose candles the outer one completes while it is only trying its
+/// own developing candle.
+const NESTED_REQUESTS: &str = "inner() =>\n    var s = array.new_float()\n    \
+     var total = array.from(0.0)\n    total := array.from(array.get(total, 0) + close)\n    \
+     array.push(s, close)\n    t = array.from(high)\n    p = t[1]\n    \
+     array.sum(s) + (na(p) ? 0 : array.get(p, 0)) + array.get(total, 0)\n\
+     outer() =>\n    var k = array.new_float()\n    \
+     v = nz(request.security(syminfo.tickerid, \"15\", inner()))\n    array.push(k, v)\n    \
+     made = array.from(v, close)\n    before = made[1]\n    \
+     array.sum(k) + (na(before) ? 0 : array.sum(before))\n\
+     plot(request.security(syminfo.tickerid, \"5\", outer()))\n\
+     plot(request.security(syminfo.tickerid, \"5\", outer(), lookahead = barmerge.lookahead_on))\n\
+     plot(request.security(\"BINANCE:ETHUSDT\", \"5\", outer()))\n\
+     a = request.security(syminfo.tickerid, \"5\", array.new_float(3, close), \
+     lookahead = barmerge.lookahead_on)\n\
+     plot(na(a) ? 0 : array.sum(a))";
+
+#[test]
+fn nested_and_looking_ahead_requests_keep_what_a_rewind_brings_back() {
+    same_when_freed(NESTED_REQUESTS);
+    let session = same_when_freed_live(NESTED_REQUESTS);
+    assert!(
+        session.reclaim.left_checkpointed > 0,
+        "no request committed inside a throw-away evaluation, so this proves nothing"
+    );
+}
+
+#[test]
+fn a_checkpointed_state_keeps_what_its_checkpoint_holds_aside() {
+    let mut session = run("plot(close)", &bars(1, MINUTE_MS), Collect::EveryTime);
+    let array = RuntimeValue::Ref(RefKind::Array, 1);
+    let mut state = RuntimeState {
+        next_reference: 1,
+        ..RuntimeState::default()
+    };
+    state.arrays.insert(1, vec![RuntimeValue::Int(7)]);
+    state.variables.insert("a".to_owned(), array.clone());
+    // An evaluation that will be thrown away, and one nested inside it, let go of the array.
+    state.checkpoint();
+    state.checkpoint();
+    state.variables.insert("a".to_owned(), RuntimeValue::Na);
+    session.reclaim.collect(&mut state);
+    assert_eq!(state.arrays.len(), 1, "swept under a checkpoint");
+    assert!(state.rewind());
+    assert!(state.rewind());
+    assert_eq!(state.variables["a"], array);
+    assert_eq!(state.arrays[&1], vec![RuntimeValue::Int(7)]);
+    // With no checkpoint left, the same state is swept.
+    state.variables.insert("a".to_owned(), RuntimeValue::Na);
+    session.reclaim.collect(&mut state);
+    assert!(state.arrays.is_empty());
 }
 
 #[test]

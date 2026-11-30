@@ -10,11 +10,15 @@
 //! - the bar's `expression[n]` values;
 //! - the histories, as far back as the program can read each one (`HistoryReads`);
 //! - what `ta.valuewhen` kept;
-//! - what each `request.security` site of the state remembers of its result;
 //! - and everything those reach through other collections and objects.
 //!
-//! Handle numbers are never reused, so a history entry that still names a freed collection (one
-//! further back than the program reads) can never come to mean another.
+//! Handle numbers only repeat after a rewind, which takes back everything that could name the old
+//! ones, so a history entry that still names a freed collection (one further back than the program
+//! reads) can never come to mean another.
+//!
+//! A checkpointed state (`runtime::rewind`) is never swept: its checkpoint holds values aside that
+//! name collections the state as it stands no longer reaches, and the evaluation it belongs to is
+//! thrown away, garbage and all. A nested request commits on such a state.
 //!
 //! A chart state is looked at after each confirmed bar, a request's own state after each candle it
 //! commits, and swept when due (`Schedule`): once it has made as much as the last sweep walked, so
@@ -30,7 +34,8 @@ use history_reads::HistoryReads;
 
 use super::containers::{Map, Matrix, Object};
 use super::fast_hash::{FastMap, FastSet};
-use super::state::{RuntimeState, SecuritySite};
+use super::rewind::{Log, Table};
+use super::state::RuntimeState;
 use super::value::{RefKind, RuntimeValue};
 use crate::pine::compiler::program::CompiledProgram;
 
@@ -75,6 +80,9 @@ pub(crate) struct Reclaimer {
     /// Tests only: the values all sweeps have looked at.
     #[cfg(test)]
     pub(crate) walked: usize,
+    /// Tests only: how often a checkpointed state was left alone.
+    #[cfg(test)]
+    pub(crate) left_checkpointed: usize,
 }
 
 impl Reclaimer {
@@ -88,6 +96,8 @@ impl Reclaimer {
             eager: false,
             #[cfg(test)]
             walked: 0,
+            #[cfg(test)]
+            left_checkpointed: 0,
         }
     }
 
@@ -118,6 +128,13 @@ impl Reclaimer {
         if !self.enabled {
             return;
         }
+        if !state.marks.is_empty() {
+            #[cfg(test)]
+            {
+                self.left_checkpointed += 1;
+            }
+            return;
+        }
         weigh_new(state);
         if self.is_due(state) {
             self.sweep(state);
@@ -127,7 +144,7 @@ impl Reclaimer {
     /// Frees all that `state` and the states of its requests can no longer reach: what a loaded
     /// history leaves behind, which may be all the script ever runs.
     pub(crate) fn collect_all(&mut self, state: &mut RuntimeState) {
-        if !self.enabled {
+        if !self.enabled || !state.marks.is_empty() {
             return;
         }
         weigh_new(state);
@@ -158,7 +175,9 @@ impl Reclaimer {
             maps,
             matrices,
             instances,
-            securities,
+            // A site keeps what its requests returned in heaps of their own (`SiteValue`), and
+            // sweeps its state when it commits: nothing in it names a collection of this one.
+            securities: _,
             // Drawings hold numbers, text and other drawings, never a collection: a polyline
             // copies its points.
             lines: _,
@@ -174,6 +193,8 @@ impl Reclaimer {
             sweep,
             bar_index,
             instructions: _,
+            // Empty: `collect` and `collect_all` leave a checkpointed state be.
+            marks: _,
         } = state;
         let mut heap = Heap {
             arrays,
@@ -193,9 +214,6 @@ impl Reclaimer {
                 if ta.holds_references {
                     marks.add_all(&ta.seconds);
                 }
-            }
-            for site in securities.values() {
-                mark_site(site, &mut marks);
             }
             heap.trace(&mut marks);
             heap.retain(&marks.reached);
@@ -220,7 +238,7 @@ impl Reclaimer {
             || state.bar_index >= state.sweep.due_bar
     }
 
-    fn mark_histories(&self, histories: &FastMap<String, Vec<RuntimeValue>>, marks: &mut Marks) {
+    fn mark_histories(&self, histories: &FastMap<String, Log<RuntimeValue>>, marks: &mut Marks) {
         for series in &self.referencing {
             let Some(history) = histories.get(series) else {
                 continue;
@@ -254,31 +272,12 @@ fn weigh_new(state: &mut RuntimeState) {
     state.sweep.weighed_to = state.next_reference;
 }
 
-/// What a site remembers of its result is a handle into the state that owns the site. Its own
-/// state is collected when it commits a candle.
-fn mark_site(site: &SecuritySite, marks: &mut Marks) {
-    let SecuritySite {
-        bucket: _,
-        accumulated: _,
-        has_pending_bars: _,
-        is_warmed_up: _,
-        completed_candles: _,
-        state: _,
-        bars: _,
-        last_result,
-        processed_bar: _,
-        bar_result,
-    } = site;
-    marks.add(last_result);
-    marks.add(bar_result);
-}
-
 /// The collections of one state.
 struct Heap<'a> {
-    arrays: &'a mut FastMap<usize, Vec<RuntimeValue>>,
-    maps: &'a mut FastMap<usize, Map>,
-    matrices: &'a mut FastMap<usize, Matrix>,
-    instances: &'a mut FastMap<usize, Object>,
+    arrays: &'a mut Table<Vec<RuntimeValue>>,
+    maps: &'a mut Table<Map>,
+    matrices: &'a mut Table<Matrix>,
+    instances: &'a mut Table<Object>,
 }
 
 impl Heap<'_> {

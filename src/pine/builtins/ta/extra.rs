@@ -8,6 +8,7 @@
 
 use super::State;
 use crate::pine::builtins::ta;
+use crate::pine::runtime::rewind::Log;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
 use degenview_market_core::Kline;
@@ -796,7 +797,7 @@ pub fn cumulative(
         Fold::PerBar(of) => return out(Some(of(current))),
         Fold::Running(step) => step,
     };
-    let series = |key: &str| runtime.histories.get(key).map_or(&[][..], Vec::as_slice);
+    let series = |key: &str| runtime.histories.get(key).map_or(&[][..], Log::as_slice);
     let (open, high, low) = (series("open"), series("high"), series("low"));
     let (close, volume) = (series("close"), series("volume"));
     let bars = close.len();
