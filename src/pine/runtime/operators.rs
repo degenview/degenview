@@ -136,15 +136,17 @@ fn floats_equal(x: f64, y: f64) -> bool {
 /// `op` between two floats, every one of them through `floats_equal`: `<` and `>` are false for
 /// numbers that are equal (`1e-10 < 2e-10` and `0.1 + 0.2 > 0.3` are false), `<=` and `>=` are true
 /// for them. `!=` is false for a number that is not finite, an infinity included (`inf != 1`), as
-/// TradingView gives; the ordering operators keep the infinities ordered (`-inf < inf`).
+/// TradingView gives; the ordering operators keep the infinities ordered (`-inf < inf`). `<=` and
+/// `>=` are "strictly ordered or equal", so they are false for two equal infinities, which `==` does
+/// not call equal (`inf <= inf` is false; probe P16, 2026-11-30).
 fn float_relation(op: BinaryOperator, x: f64, y: f64) -> bool {
     match op {
         BinaryOperator::Equal => floats_equal(x, y),
         BinaryOperator::NotEqual => x.is_finite() && y.is_finite() && !floats_equal(x, y),
         BinaryOperator::Less => x < y && !floats_equal(x, y),
         BinaryOperator::Greater => x > y && !floats_equal(x, y),
-        BinaryOperator::LessEqual => x <= y || floats_equal(x, y),
-        BinaryOperator::GreaterEqual => x >= y || floats_equal(x, y),
+        BinaryOperator::LessEqual => x < y || floats_equal(x, y),
+        BinaryOperator::GreaterEqual => x > y || floats_equal(x, y),
         _ => false,
     }
 }
@@ -298,8 +300,8 @@ mod tests {
 
     #[test]
     fn a_float_that_is_not_finite_is_equal_to_and_different_from_nothing() {
-        use BinaryOperator::{Equal, Greater, Less, NotEqual};
-        // TradingView, probes P13 and P14: neither `==` nor `!=` holds, the ordering still does.
+        use BinaryOperator::{Equal, Greater, GreaterEqual, Less, LessEqual, NotEqual};
+        // TradingView, probes P13, P14 and P16: neither `==` nor `!=` holds, the ordering still does.
         for (x, y) in [
             (f64::INFINITY, f64::INFINITY),
             (f64::INFINITY, 1.0),
@@ -312,6 +314,16 @@ mod tests {
         }
         assert!(compare_floats(Greater, f64::INFINITY, 1.0));
         assert!(compare_floats(Less, f64::NEG_INFINITY, f64::INFINITY));
+        // `<=` and `>=` hold where the order is strict, never between two equal infinities.
+        for infinity in [f64::INFINITY, f64::NEG_INFINITY] {
+            assert!(!compare_floats(LessEqual, infinity, infinity));
+            assert!(!compare_floats(GreaterEqual, infinity, infinity));
+        }
+        assert!(compare_floats(GreaterEqual, f64::INFINITY, 1.0));
+        assert!(compare_floats(LessEqual, 1.0, f64::INFINITY));
+        assert!(compare_floats(LessEqual, f64::NEG_INFINITY, f64::INFINITY));
+        assert!(!compare_floats(LessEqual, f64::INFINITY, 1.0));
+        assert!(!compare_floats(GreaterEqual, f64::NEG_INFINITY, 1.0));
         assert!(!compare_floats(Less, f64::NAN, 1.0));
         assert!(!compare_floats(Greater, f64::NAN, f64::NAN));
     }

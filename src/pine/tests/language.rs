@@ -1322,6 +1322,8 @@ fn floats_within_a_ten_billionth_are_equal_and_ordering_agrees() {
          not_greater = zero + 0.1 + 0.2 > 0.3\n\
          infinite_ne = zero + math.pow(10.0, 400.0) != 1.0\n\
          infinite = zero + math.pow(10.0, 400.0) == math.pow(10.0, 400.0)\n\
+         infinite_le = zero + math.pow(10.0, 400.0) <= math.pow(10.0, 400.0)\n\
+         infinite_ge = zero + math.pow(10.0, 400.0) >= math.pow(10.0, 400.0)\n\
          folded_eq = 0.1 + 0.2 == 0.3\n\
          folded_ne = 0.1 + 0.2 != 0.3\n\
          folded_gt = 1.0 + 0.0000000004 > 1.0\n\
@@ -1342,6 +1344,8 @@ fn floats_within_a_ten_billionth_are_equal_and_ordering_agrees() {
         ("not_greater", false),
         ("infinite_ne", false),
         ("infinite", false),
+        ("infinite_le", false),
+        ("infinite_ge", false),
         ("folded_eq", true),
         ("folded_ne", false),
         ("folded_gt", true),
