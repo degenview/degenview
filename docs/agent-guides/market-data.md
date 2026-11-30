@@ -357,6 +357,20 @@ watchlists.
   gives no intrabars (`request.security_lower_tf` returns empty arrays, `request.security` to a finer
   timeframe raises PINE4021) and the session asks again after 15 s or at the next rebuild, rather than
   answering with the newest candles of that length, which would leave older bars empty without a word.
+- A `request.security` series (another symbol, or the chart's own symbol at a timeframe the chart's
+  bars do not fold into) is asked of the source by **count**, never by elapsed time (a month, a
+  weekend or a holiday makes time a poor measure of candles): `host::pine::newest_before` takes the
+  newest `count` candles that open before the chart's end as a range from 0
+  (`CandleRequest::between(.., 0, end, count)`). Only a source that has no time range
+  (`ErrorKind::NoTimeRange`), or that holds nothing in it, is asked for its newest `count`; a fetch
+  that failed gives no series (transient errors are retried first), so a script is never silently
+  short of its older bars. `series_count` is `calc_bars_count` (`SeriesDepth::Newest`, clamped to
+  `MAX_SERIES_CANDLES` where the script's count is read), or the chart's span divided by
+  `Timeframe::shortest_ms` (a month counts as 28 days, so the count is an upper bound), plus one and
+  `WARM_UP_CANDLES` (300), and at least `DEFAULT_SERIES_CANDLES` (500). A short answer is the start
+  of the market's history or a source's cap; older chart bars then read `na`. Intrabars with
+  `calc_bars_count` are counted the same way, in base candles. The cache key includes the chart's
+  span. Not changed here: Binance's range request still turns the count into a start time.
 - `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
   open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,
