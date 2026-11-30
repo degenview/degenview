@@ -3,6 +3,7 @@
 use super::ChartWorkspace;
 use super::chart::displayed_candles;
 use crate::host::paper::PaperHost;
+use crate::model::cursor::CursorMode;
 use crate::model::watchlist::WatchlistError;
 use crate::model::{ChartColumn, ChartLayout, Drawing, DrawingCommand, DrawingStyle, Tool};
 use crate::ui::ViewMove;
@@ -142,7 +143,8 @@ impl ChartWorkspace {
         let Some(dragged) = dragged else {
             return;
         };
-        if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+        // The press is spent on the drag: nothing else answers it.
+        if ui::kit::focus::take_escape(ctx) {
             egui::DragAndDrop::clear_payload(ctx);
             self.grid_drag.reset();
             return;
@@ -321,6 +323,11 @@ impl ChartWorkspace {
         let mut drawing_reveal = false;
         let mut drawing_copy = false;
         let mut drawing_alert: Option<(u64, f64)> = None;
+        self.reconcile_setups();
+        // The point prompt floats above whatever it is drawn with: it steps aside for a sheet.
+        let sheet_up = self.sheet_over_charts();
+        // The chart a script's point is being picked on answers with a crosshair.
+        let asking_chart = self.script_setups.asking_chart();
         let drawing_defaults = self.drawing_templates().defaults().clone();
         let drawing_preview: Option<(u64, Drawing)> = self.tools.previewed_draft();
         let mut drawing_escape = false;
@@ -488,6 +495,12 @@ impl ChartWorkspace {
                                         }
                                         chart.chart.set_series_cutoff(replay_ms);
                                         chart.chart.set_timeframe(timeframe);
+                                        let mut setup = self.script_setups.view(chart_id);
+                                        setup.press_spent = self.over_charts.press_spent;
+                                        if sheet_up && let Some(pick) = &mut setup.pick {
+                                            pick.prompt = None;
+                                        }
+                                        chart.chart.set_setup_view(setup);
                                         let countdown = chart.bar_countdown(
                                             timeframe,
                                             replay_ms.is_some(),
@@ -588,6 +601,11 @@ impl ChartWorkspace {
                                                     .map(|(_, draft)| draft),
                                             );
                                             chart.chart.set_zoom_armed(zoom_armed);
+                                            let cursor = if asking_chart == Some(chart_id) {
+                                                CursorMode::Cross
+                                            } else {
+                                                cursor
+                                            };
                                             chart.chart.set_cursor_mode(cursor);
                                             chart.chart.set_values_tooltip(values_tooltip);
                                             chart.chart.set_snapshot_select(selecting_portion);
@@ -721,15 +739,13 @@ impl ChartWorkspace {
                                             if let Some(request) = pointer.context.clone() {
                                                 context_request = Some((chart_id, request));
                                             }
-                                            if let (Some(x_fraction), Some(price)) =
-                                                (pointer.hover_x_fraction, pointer.hover_price)
-                                            {
+                                            if let Some(x_fraction) = pointer.hover_x_fraction {
                                                 crosshair_update = Some(CrosshairInfo {
                                                     frozen: false,
                                                     owner_id: chart_id,
                                                     x_fraction,
                                                     time: pointer.hover_time,
-                                                    price,
+                                                    price: pointer.hover_price,
                                                 });
                                             }
                                             action
@@ -831,46 +847,7 @@ impl ChartWorkspace {
                     self.settings_chart = Some(chart_id);
                 }
                 ChartCommand::Indicator(chart_id, action) => {
-                    use crate::ui::chart::indicator_strip::{Action, Kind};
-                    match action {
-                        Action::OpenIndicatorSettings => {
-                            self.settings_state = ChartSettingsState::default();
-                            self.settings_chart = Some(chart_id);
-                        }
-                        Action::ConfigureScript(id, anchor) => {
-                            self.toggle_script_popover(chart_id, id, anchor);
-                        }
-                        Action::OpenPineLogs(id) => self.open_pine_logs(chart_id, Some(id)),
-                        Action::ConfigureOverlay(id, anchor) => {
-                            self.toggle_overlay_popover(chart_id, id, anchor);
-                        }
-                        Action::Overlay(command) => {
-                            self.apply_overlay_command(chart_id, command);
-                        }
-                        Action::ToggleVisible(Kind::Script(id)) => {
-                            self.toggle_script(chart_id, id);
-                        }
-                        Action::Add(_)
-                        | Action::Remove(_)
-                        | Action::AddScript(_)
-                        | Action::AddBundled(_)
-                        | Action::RemoveScript(_) => {
-                            self.apply_indicator_action(chart_id, &action);
-                        }
-                        _ => {
-                            if let Some(chart) = self.charts.iter_mut().find(|c| c.id == chart_id) {
-                                match action {
-                                    Action::EmaPeriod(period) => {
-                                        chart.indicators.ema_period = period
-                                    }
-                                    Action::ToggleVisible(Kind::BuiltIn(kind)) => {
-                                        kind.toggle_visible(&mut chart.indicators);
-                                    }
-                                    _ => {}
-                                }
-                            }
-                        }
-                    }
+                    self.apply_indicator_action(chart_id, &action);
                 }
                 ChartCommand::Move {
                     chart_id,
@@ -911,6 +888,10 @@ impl ChartWorkspace {
 
         for (chart_id, drawing) in drawing_commands {
             self.apply_drawing_commands(chart_id, drawing);
+        }
+        let setup_charts: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
+        for chart_id in setup_charts {
+            self.apply_setup_events(chart_id);
         }
         self.apply_broker_overlay_actions(live_actions);
         if let Some((chart_id, side)) = live_trade
@@ -998,15 +979,77 @@ impl ChartWorkspace {
             && !self.context_menu_open()
             && !self.sheet_over_charts()
         {
-            if self.replay.is_selecting_start() {
-                self.replay.cancel_selection();
-            } else if self.context.logs.picking {
-                self.context.logs.picking = false;
-            } else {
+            self.escape_over_charts(ui.ctx());
+        }
+    }
+
+    /// Whether a menu or popover is up, which the next press outside it only shuts.
+    fn menu_over_charts(&self, ctx: &egui::Context) -> bool {
+        egui::Popup::is_any_open(ctx) || ui::kit::popover::is_open(ctx) || self.context_menu_open()
+    }
+
+    /// Whether something lies over the charts that a press of Esc is for: any sheet or dialog,
+    /// menu or popover, a text field, or the drawing properties window.
+    fn covered_for_escape(&self, ctx: &egui::Context) -> bool {
+        self.menu_over_charts(ctx)
+            || ctx.memory(|memory| memory.top_modal_layer().is_some())
+            || self.tools.properties_open()
+            || ui::kit::focus::was_typing(ctx, self.typing_id())
+    }
+
+    /// Ends a frame: records what lies over the charts now that everything is drawn.
+    pub(in crate::workspace) fn note_over_charts(&mut self, ctx: &egui::Context) {
+        self.over_charts.menu = self.menu_over_charts(ctx);
+        self.over_charts.anything = self.covered_for_escape(ctx);
+    }
+
+    /// Starts a frame: a press made while a menu was up is spent on shutting it.
+    pub(in crate::workspace) fn note_press(&mut self, ctx: &egui::Context) {
+        let (pressed, down, released) = ctx.input(|input| {
+            (
+                input.pointer.primary_pressed(),
+                input.pointer.primary_down(),
+                input.pointer.primary_released(),
+            )
+        });
+        if pressed {
+            self.over_charts.press_spent = self.over_charts.menu;
+        } else if !down && !released {
+            self.over_charts.press_spent = false;
+        }
+    }
+
+    /// Where the workspace notes whether a field is being typed into.
+    pub(in crate::workspace) fn typing_id(&self) -> egui::Id {
+        egui::Id::new(("typing-over-charts", self.id))
+    }
+
+    /// One press of Esc that no drawing or menu took lets go of one thing, the one taken up last:
+    /// a pick of bars, a tool in hand, a script's setup, then the cursor mode or the selection.
+    pub(in crate::workspace) fn escape_over_charts(&mut self, ctx: &egui::Context) {
+        if self.replay.is_selecting_start() {
+            self.replay.cancel_selection();
+        } else if self.context.logs.picking {
+            self.context.logs.picking = false;
+        } else if !self.tools.put_down() {
+            // A setup is given up for good, so an Esc meant for something on top of the chart
+            // must not reach it.
+            // egui shuts a menu as it draws it, so what was up a frame ago counts too.
+            let covered = self.over_charts.anything || self.covered_for_escape(ctx);
+            if covered || !self.cancel_setup() {
                 self.tools.escape();
             }
         }
     }
+}
+
+/// What lies over the charts, as of the last frame drawn.
+#[derive(Clone, Copy, Debug, Default)]
+pub(in crate::workspace) struct OverCharts {
+    menu: bool,
+    anything: bool,
+    /// The button is down on a press that was made to shut a menu.
+    press_spent: bool,
 }
 
 #[cfg(test)]
@@ -1051,7 +1094,7 @@ mod freeze_tests {
             owner_id,
             x_fraction: 0.25,
             time: Some(1_700_000_000_000.0),
-            price: 12.5,
+            price: Some(12.5),
         }
     }
 
@@ -1061,7 +1104,7 @@ mod freeze_tests {
         assert!(frozen.frozen);
         assert_eq!(
             (frozen.x_fraction, frozen.time, frozen.price),
-            (0.25, Some(1_700_000_000_000.0), 12.5)
+            (0.25, Some(1_700_000_000_000.0), Some(12.5))
         );
         assert!(
             freeze(Some(crosshair(3)), 4).is_none(),

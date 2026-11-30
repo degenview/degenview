@@ -1032,7 +1032,7 @@ mod tests {
         let mut workspace = empty_workspace(16);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         let id = workspace
-            .add_script(
+            .insert_script(
                 chart,
                 crate::model::pine::command::NewScript::new(None, "Mine", "plot(close)"),
             )
@@ -1058,8 +1058,12 @@ mod tests {
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         let script =
             |name: &str| crate::model::pine::command::NewScript::new(None, name, "plot(close)");
-        let kept = workspace.add_script(chart, script("Kept")).expect("added");
-        workspace.add_script(chart, script("Other")).expect("added");
+        let kept = workspace
+            .insert_script(chart, script("Kept"))
+            .expect("added");
+        workspace
+            .insert_script(chart, script("Other"))
+            .expect("added");
         // As the person leaves it after a run: a choice only a run's bookkeeping holds.
         workspace.charts[0].chart.set_pine_logging(kept, false);
 

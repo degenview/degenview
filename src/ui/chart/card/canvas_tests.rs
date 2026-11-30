@@ -1147,7 +1147,7 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: 230.0,
+        price: Some(230.0),
     });
     let (drawn, _) = harness.draw();
     let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
@@ -1164,7 +1164,7 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
         owner_id: 99,
         x_fraction: 0.5,
         time: Some(harness.candles[250].open_time as f64),
-        price: 230.0,
+        price: Some(230.0),
     });
     let (other, _) = harness.draw();
     assert_eq!(
@@ -1189,7 +1189,7 @@ fn crosshair_time_on(mut harness: Harness, time: Option<f64>) -> Option<f64> {
         owner_id: 99,
         x_fraction: 0.5,
         time,
-        price: 230.0,
+        price: Some(230.0),
     });
     let (drawn, _) = harness.draw();
     let probe = harness.card.probe.expect("a frame was drawn");
@@ -1253,7 +1253,7 @@ fn a_price_based_chart_still_draws_its_own_column_under_the_pointer() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: 230.0,
+        price: Some(230.0),
     });
     let (drawn, _) = renko.draw();
     let own = Color32::from_gray(135).gamma_multiply(0.6);
@@ -1296,7 +1296,7 @@ fn a_dashed_crosshair_is_the_default_and_a_style_change_keeps_the_position() {
         owner_id: 1,
         x_fraction: 0.25,
         time: None,
-        price: 230.0,
+        price: Some(230.0),
     });
     let (dashed, _) = harness.draw();
     harness.card.appearance_mut().canvas.crosshair.dash = LineDash::Solid;
@@ -1330,7 +1330,7 @@ fn the_ohlc_readout_hides_without_touching_the_crosshair() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: 230.0,
+        price: Some(230.0),
     });
     let crosshair_lines = |drawn: &Drawn| {
         let colour = Color32::from_gray(135).gamma_multiply(0.6);
@@ -1393,7 +1393,7 @@ fn each_cursor_keeps_only_its_own_parts_of_the_crosshair() {
             owner_id: 1,
             x_fraction: 0.5,
             time: None,
-            price: 230.0,
+            price: Some(230.0),
         });
         let (drawn, _) = harness.draw();
         let drawn_lines = drawn
