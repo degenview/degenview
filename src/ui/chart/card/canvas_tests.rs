@@ -915,7 +915,8 @@ fn the_last_price_follows_the_charts_reference_for_up_and_down() {
             .chart_style_mut()
             .candles
             .color_by_previous_close = by_previous_close;
-        let (up, down) = (harness.card.bullish_color(), harness.card.bearish_color());
+        let colors = harness.card.bar_colors(ChartType::Candles);
+        let (up, down) = (colors.up, colors.down);
         let (drawn, _) = harness.draw();
         let tag = |color| {
             drawn

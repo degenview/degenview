@@ -188,6 +188,44 @@ fn every_chart_type_snapshots_as_it_draws() {
     }
 }
 
+/// A snapshot may be of a chart on a tab that was never shown, or one whose type was changed
+/// while hidden: volume and the last-price tag take the colours of the type the picture draws,
+/// not of whatever a frame on screen last drew.
+#[test]
+fn a_chart_not_on_screen_snapshots_in_its_types_own_colours() {
+    const UP: [u8; 4] = [10, 20, 30, 255];
+    const DOWN: [u8; 4] = [40, 50, 60, 255];
+    for chart_type in [ChartType::Bars, ChartType::Kagi] {
+        for last_shown in [None, Some(ChartType::Candles)] {
+            let mut harness = Harness::new(ChartCanvas::default());
+            harness.indicators.show_volume = true;
+            if let Some(before) = last_shown {
+                harness.card.set_chart_type(before);
+                settled(&mut harness);
+            }
+            harness.card.set_chart_type(chart_type);
+            let style = harness.card.chart_style_mut();
+            (style.bars.up, style.bars.down) = (Some(UP), Some(DOWN));
+            (style.kagi.up, style.kagi.down) = (Some(UP), Some(DOWN));
+            let rect = Rect::from_min_size(Pos2::ZERO, SIZE);
+            let hidden = dumped(&snapshot_shapes(&harness, rect, false));
+            settled(&mut harness);
+            let shown = dumped(&snapshot_shapes(&harness, rect, false));
+            let differing: Vec<String> = hidden
+                .iter()
+                .filter(|shape| !shown.contains(shape))
+                .map(|shape| gist(shape))
+                .collect();
+            assert!(
+                hidden == shown,
+                "{chart_type:?} after {last_shown:?}: {} shapes differ, e.g. {:#?}",
+                differing.len(),
+                differing.first()
+            );
+        }
+    }
+}
+
 fn same_as_live(harness: &mut Harness, include_trading: bool) {
     let (live, rect) = settled(harness);
     let (only_live, only_snapshot) =
