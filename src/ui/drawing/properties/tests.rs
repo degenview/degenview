@@ -682,3 +682,27 @@ fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
         Outcome::Cancel
     );
 }
+
+#[test]
+fn escape_closes_an_open_popup_before_the_dialog() {
+    use crate::ui::render_tests::Clicker;
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Style;
+    let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
+    let mut outcomes = Vec::new();
+    let mut body = |ui: &mut eframe::egui::Ui| match dialog.show(ui.ctx(), &mut store) {
+        Outcome::Open => {}
+        ended => outcomes.push(ended),
+    };
+    screen.frame(Vec::new(), &mut body);
+    screen.frame(Vec::new(), &mut body);
+    screen.click(tr!("Fill color"), &mut body);
+    assert!(screen.popup_open());
+
+    screen.frame(vec![key(Key::Escape)], &mut body);
+    screen.frame(Vec::new(), &mut body);
+    assert!(!screen.popup_open(), "Esc closes the picker");
+    screen.frame(vec![key(Key::Escape)], &mut body);
+    assert_eq!(outcomes, [Outcome::Cancel], "only the second Esc cancels");
+}

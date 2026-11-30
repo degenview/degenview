@@ -64,6 +64,13 @@ pub fn keys_reach(ui: &egui::Ui) -> bool {
         && ui.memory(|memory| memory.allows_interaction(ui.layer_id()))
 }
 
+/// Whether Esc was pressed for what lies under any popup. While one is open the press is its
+/// own. Whatever reads Esc before the popups are drawn must ask this: [`crate::ui::kit::show_popup`]
+/// spends the press only once its popup is drawn.
+pub fn escape_below_popups(ctx: &egui::Context) -> bool {
+    !egui::Popup::is_any_open(ctx) && ctx.input(|input| input.key_pressed(Key::Escape))
+}
+
 /// Takes this frame's press of Esc, whatever is held with it: egui lets go of a drag on any Esc,
 /// so one spent on a drag must be gone however it was pressed.
 pub fn take_escape(ctx: &egui::Context) -> bool {
