@@ -1,12 +1,17 @@
-//! `x / 0`: TradingView refuses a division whose divisor is a literal zero (error CE10224, "Division
-//! by zero", probe V7 U1 and a follow-up: `1.0 / 0.0` and `close / 0` do not compile, `close % 0` and a
-//! divisor that is only zero at run time do). A zero that comes from a variable the script never
-//! assigns (`float z = 0.0` then `close / z`) is refused there too; that is not checked here.
+//! `x / 0`: TradingView refuses a division whose divisor is zero when the script compiles (error
+//! CE10224, "Division by zero"): `1.0 / 0.0`, `close / (1 - 1)`, `close / (true ? 0 : 1)` and
+//! `x /= 0` do not compile; `close % 0`, `x %= 0` and a divisor that is only zero at run time do
+//! (probes V7 U1 and P18, 2026-12-01). The divisor is folded from literals and builtin constants
+//! only. TradingView also follows variables and calls (`z = 0` then `close / z`, `z := 0`,
+//! `math.abs(0)`); that needs a data-flow pass and is not checked here.
 
-use crate::pine::syntax::ast::Statement;
-use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator};
+use std::collections::HashMap;
+
+use crate::pine::compiler::constant_value;
+use crate::pine::runtime::value::RuntimeValue;
+use crate::pine::syntax::ast::{AssignmentOperator, BinaryOperator, Expression, Statement};
 use crate::pine::syntax::traversal::{children, expressions, for_each_nested_block};
-use crate::pine::{Diagnostic, DiagnosticCategory};
+use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 
 const DIVISION_BY_ZERO: &str = "CE10224";
 
@@ -19,6 +24,17 @@ pub fn validate(statements: &[Statement]) -> Vec<Diagnostic> {
 
 fn visit_block(statements: &[Statement], diagnostics: &mut Vec<Diagnostic>) {
     for statement in statements {
+        if let Statement::Assignment {
+            op, value, range, ..
+        }
+        | Statement::FieldAssignment {
+            op, value, range, ..
+        } = statement
+            && *op == AssignmentOperator::Compound(BinaryOperator::Divide)
+            && is_zero(value)
+        {
+            diagnostics.push(division_by_zero(*range));
+        }
         for expression in expressions(statement) {
             visit_expression(expression, diagnostics);
         }
@@ -35,12 +51,7 @@ fn visit_expression(expression: &Expression, diagnostics: &mut Vec<Diagnostic>) 
     } = expression
         && is_zero(rhs)
     {
-        diagnostics.push(Diagnostic::error(
-            DIVISION_BY_ZERO,
-            DiagnosticCategory::Semantic,
-            "Division by zero".to_string(),
-            *range,
-        ));
+        diagnostics.push(division_by_zero(*range));
     }
     if let Expression::Statement(statement, _) = expression {
         visit_block(std::slice::from_ref(statement.as_ref()), diagnostics);
@@ -50,16 +61,20 @@ fn visit_expression(expression: &Expression, diagnostics: &mut Vec<Diagnostic>) 
     }
 }
 
-/// A literal `0` or `0.0`, signed or in parentheses.
+fn division_by_zero(range: SourceRange) -> Diagnostic {
+    Diagnostic::error(
+        DIVISION_BY_ZERO,
+        DiagnosticCategory::Semantic,
+        "Division by zero".to_string(),
+        range,
+    )
+}
+
+/// Whether the expression folds to zero (or minus zero) without knowing any of the script's names.
 fn is_zero(expression: &Expression) -> bool {
-    match expression {
-        Expression::Literal(Literal::Int(0), _) => true,
-        Expression::Literal(Literal::Float(value), _) => *value == 0.0,
-        Expression::Unary {
-            op: UnaryOperator::Negate,
-            operand,
-            ..
-        } => is_zero(operand),
+    match constant_value(expression, &HashMap::new()) {
+        Some(RuntimeValue::Int(value)) => value == 0,
+        Some(RuntimeValue::Float(value)) => value == 0.0,
         _ => false,
     }
 }

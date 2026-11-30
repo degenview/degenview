@@ -210,10 +210,11 @@
     `pow(inf, 0)` is 1); NaN results (`sin(inf)`, `avg(inf, -inf)`, `sqrt(-1)`) are na; `math.round` of an
     infinity is na (`math.round_to_mintick` too). `math.min(inf, 5)` is 5. `>=` and `<=` between two
     infinities of one sign are false (`x > y || floats_equal`), `-inf < inf` is true. `x % 3` and
-    `5 % 0` are NaN, `5 % inf` is 5. A literal zero divisor (`1 / 0`, `close / 0`, `close / -0.0`) is the
-    compile error CE10224 "Division by zero" (`check/constant_division.rs`); `%`, a divisor that is only
-    zero at run time and a reassigned variable are fine. TradingView also refuses a never-reassigned
-    variable holding zero (`float z = 0.0` then `close / z`); that case is not checked here.
+    `5 % 0` are NaN, `5 % inf` is 5. A divisor that folds to zero from literals (`1 / 0`,
+    `close / (1 - 1)`, `x /= 0`) is the compile error CE10224 "Division by zero"
+    (`check/constant_division.rs`, probes V7 U1 and P18); `%`, `%=`, a function parameter, an input
+    and a series are fine. TradingView also refuses a zero it follows through variables and calls
+    (`z = 0` or `z := 0` then `close / z`, `math.abs(0)`); that is not checked here.
   - Still unmeasured, chosen conservatively: `ta.*` inputs, `int()`, `fixnan` see an infinity as na and
     `float()` keeps it; a `for` bound that is not finite runs no iteration; an `input.*` default that
     folds to an infinity is `PINE3010`.

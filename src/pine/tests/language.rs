@@ -1425,11 +1425,11 @@ fn a_zero_divisor_quotient_is_an_infinity_to_arithmetic_and_na_to_the_na_functio
     }
 }
 
-/// TradingView (probe V7 U1 and a follow-up, BTCUSDT 4h): a divisor that is a literal zero does not
-/// compile ("Division by zero", CE10224), whatever the dividend; `%` and a divisor that is zero only
-/// at run time do.
+/// TradingView (probes V7 U1 and P18, BTCUSDT 4h): a divisor that folds to zero does not compile
+/// ("Division by zero", CE10224), whatever the dividend and in `/=` too; `%` and a divisor that is
+/// zero only at run time do.
 #[test]
-fn a_literal_zero_divisor_is_a_compile_error() {
+fn a_constant_zero_divisor_is_a_compile_error() {
     let errors = |body: &str| -> Vec<String> {
         let source = format!("//@version=6\nindicator(\"T\")\n{body}");
         compiler::compile(&source, Limits::default(), &NoLibraries)
@@ -1447,11 +1447,20 @@ fn a_literal_zero_divisor_is_a_compile_error() {
         "plot(close / -0.0)",
         "f(x) => x / 0\nplot(f(close))",
         "if close > 0\n    plot(close / 0)",
+        "plot(close / (1 - 1))",
+        "plot(close / (true ? 0 : 1))",
+        "x = close\nx /= 0\nplot(x)",
+        "x = close\nif close > 0\n    x /= 0.0\nplot(x)",
+        "type P\n    float v = 1.0\np = P.new()\np.v /= 0\nplot(p.v)",
     ] {
         assert_eq!(errors(body), vec!["Division by zero".to_string()], "{body}");
     }
     for body in [
         "plot(close % 0)",
+        "x = close\nx %= 0\nplot(x)",
+        "f(d) => close / d\nplot(f(0))",
+        "z = input.int(0, \"z\")\nplot(close / z)",
+        "x = close\nx /= 2\nplot(x)",
         "plot(close / (close - close))",
         "var float z = 0.0\nif bar_index > 5\n    z := 1.0\nplot(close / z)",
         "plot(close / 2)",
