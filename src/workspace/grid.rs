@@ -324,6 +324,7 @@ impl ChartWorkspace {
         let mut drawing_copy = false;
         let mut drawing_alert: Option<(u64, f64)> = None;
         self.reconcile_setups();
+        self.reconcile_selection();
         // The point prompt floats above whatever it is drawn with: it steps aside for a sheet.
         let sheet_up = self.sheet_over_charts();
         // The chart a script's point is being picked on answers with a crosshair.
@@ -331,6 +332,8 @@ impl ChartWorkspace {
         let drawing_defaults = self.drawing_templates().defaults().clone();
         let drawing_preview: Option<(u64, Drawing)> = self.tools.previewed_draft();
         let mut drawing_escape = false;
+        // A click on an empty part of a plot lets go of the selected indicator.
+        let mut deselect_indicator = false;
         let mut paper_actions = Vec::new();
         let mut quick_trade = None;
         let mut live_actions = Vec::new();
@@ -428,6 +431,8 @@ impl ChartWorkspace {
                                     is_focused.then_some(ui::theme::ACCENT)
                                 };
 
+                                let selected_here = self.selected_on(chart_id);
+                                let marked_here = self.marked_script(chart_id);
                                 let drawn = column_ui.allocate_ui_with_layout(
                                     egui::vec2(column_ui.available_width(), card_height),
                                     egui::Layout::top_down(egui::Align::Min),
@@ -501,6 +506,8 @@ impl ChartWorkspace {
                                             pick.prompt = None;
                                         }
                                         chart.chart.set_setup_view(setup);
+                                        chart.chart.set_selected_indicator(selected_here);
+                                        chart.chart.set_marked_script(marked_here);
                                         let countdown = chart.bar_countdown(
                                             timeframe,
                                             replay_ms.is_some(),
@@ -720,6 +727,11 @@ impl ChartWorkspace {
                                             }
                                             if pointer.clicked {
                                                 action.focus_requested = true;
+                                                // A click that only shut a menu or popover
+                                                // lets go of nothing more.
+                                                deselect_indicator |= asking_chart
+                                                    != Some(chart_id)
+                                                    && !self.over_charts.press_spent;
                                             }
                                             if pointer.on_overlay_card && crosshair_update.is_none()
                                             {
@@ -889,9 +901,13 @@ impl ChartWorkspace {
         for (chart_id, drawing) in drawing_commands {
             self.apply_drawing_commands(chart_id, drawing);
         }
+        if deselect_indicator {
+            self.selected_indicator = None;
+        }
         let setup_charts: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
         for chart_id in setup_charts {
             self.apply_setup_events(chart_id);
+            self.apply_point_moves(chart_id);
         }
         self.apply_broker_overlay_actions(live_actions);
         if let Some((chart_id, side)) = live_trade
@@ -919,11 +935,7 @@ impl ChartWorkspace {
             );
         }
         if let Some((chart_id, select)) = drawing_select {
-            if select.is_empty() {
-                self.tools.clear_selection();
-            } else {
-                self.tools.select(chart_id, select);
-            }
+            self.select_drawings(chart_id, select);
         }
         if drawing_put_down {
             self.put_down_tool();
@@ -1036,7 +1048,9 @@ impl ChartWorkspace {
             // must not reach it.
             // egui shuts a menu as it draws it, so what was up a frame ago counts too.
             let covered = self.over_charts.anything || self.covered_for_escape(ctx);
-            if covered || !self.cancel_setup() {
+            if (covered || !self.cancel_setup())
+                && (covered || self.selected_indicator.take().is_none())
+            {
                 self.tools.escape();
             }
         }

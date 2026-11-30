@@ -207,10 +207,32 @@ impl ChartCard {
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
         let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
+        // A press on a marked script's point is taken before anything else on the plot.
+        if let Some(view) = &view {
+            let format = self.appearance.price_format();
+            let calendar = self.bar_calendar(data.chart_type, data.source);
+            let projection = view.projection(plot, bars, format, calendar, ui.ctx());
+            let allowed = !picking
+                && !replay.selecting
+                && !held
+                && !zooming
+                && drawing.tool == crate::model::Tool::Cursor
+                && self.cursor.caps().edits_drawings;
+            drawing.escape_consumed |= self.handle_markers(
+                ui,
+                response,
+                layout,
+                view,
+                &projection,
+                drawing.magnet,
+                allowed,
+            );
+        }
+        let moving = self.marker_claims_drag();
         if layout.main_visible
             && let Some(view) = &view
         {
-            if replay.selecting || held || picking {
+            if replay.selecting || held || picking || moving {
                 self.layer.clear_hover();
             } else {
                 self.layer.update(
@@ -231,7 +253,8 @@ impl ChartCard {
             self.handle_zoom(ui, response, view.as_ref(), &regions, bars.len(), zooming);
         // A range being picked (replay start, Pine Logs) has the drag to itself: no stroke over the
         // bars it selects, and one begun before the pick started is let go.
-        let marks_allowed = layout.main_visible && !held && !replay.selecting && !picking;
+        let marks_allowed =
+            layout.main_visible && !held && !replay.selecting && !picking && !moving;
         if !marks_allowed {
             let now = ui.input(|input| input.time);
             self.demo.end(now);
@@ -253,8 +276,10 @@ impl ChartCard {
         // Not while a drawing tool is armed: its press places anchors and drags out shapes, which
         // the drawing layer (run above, before this) has already begun by the time a hold shows.
         if layout.main_visible && !held && !picking && drawing.tool == crate::model::Tool::Cursor {
-            let blocked =
-                replay.selecting || self.layer.claims_drag() || self.demonstration_claims_drag();
+            let blocked = replay.selecting
+                || moving
+                || self.layer.claims_drag()
+                || self.demonstration_claims_drag();
             self.handle_hold(ui, response, plot, blocked);
         } else {
             self.hold = Default::default();
@@ -272,7 +297,8 @@ impl ChartCard {
                 .map_or_else(|| plot.height(), |view| view.scale.height),
             logarithmic: view.as_ref().is_some_and(|view| view.scale.logarithmic),
             // Dragging over bars for the logs pane is not a pan.
-            drawing_claims: self.layer.claims_drag()
+            drawing_claims: moving
+                || self.layer.claims_drag()
                 || self.demonstration_claims_drag()
                 || self.values_hold_claims_drag()
                 || self.zoom_claims_drag()
@@ -282,6 +308,7 @@ impl ChartCard {
             response,
         };
         drawing.escape_consumed |= self.handle_input(ui, &navigation);
+        self.set_marker_cursor(ui.ctx());
         self.handle_axis_double_click(response, &regions);
         regions
     }
@@ -624,6 +651,7 @@ impl ChartCard {
                 chart_id,
             );
         }
+        self.paint_markers(&painter, &layout, &view, &projection);
         let time = self.takes_part_in_sync(source).then(|| TimeAxis::new(bars));
         body::report_hover(
             &mut pointer,
@@ -635,7 +663,7 @@ impl ChartCard {
             time,
         );
 
-        pointer.clicked = response.clicked();
+        pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer
     }
 

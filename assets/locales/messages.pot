@@ -5810,10 +5810,6 @@ msgstr ""
 msgid "Edit {name} settings"
 msgstr ""
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Edit {title}"
-msgstr ""
-
 #: src/pine_studio/ai/tools.rs
 msgid "Edited line {line} · {summary}"
 msgstr ""
@@ -21638,10 +21634,6 @@ msgid "{title} section, {count} symbol"
 msgid_plural "{title} section, {count} symbols"
 msgstr[0] ""
 msgstr[1] ""
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{title} settings"
-msgstr ""
 
 #: src/ui/chart/card/body.rs
 msgid "{title} {source} chart"

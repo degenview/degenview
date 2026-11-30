@@ -138,7 +138,7 @@ pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
-pub use points::{PendingScript, PickView, SetupEvent, SetupView};
+pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
 use scripts::{draw_script_pane, own_scale, pane_labels};
@@ -402,6 +402,13 @@ pub struct ChartCard {
     declarations: Declarations,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
+    selected_indicator: Option<indicator_strip::Kind>,
+    /// The script whose points show.
+    marked: Option<u64>,
+    marker_drag: Option<points::MarkerDrag>,
+    /// The pointer's shape over a marked point this frame.
+    marker_cursor: Option<egui::CursorIcon>,
+    point_moves: Vec<PointMove>,
     /// The alerts whose pill is open (the rest show only their arrow), and the ones deleted from
     /// their pill since the workspace last took them. Never saved.
     alert_open: std::collections::HashSet<crate::model::alert::AlertId>,
@@ -484,6 +491,11 @@ impl Default for ChartCard {
             setup_events: Vec::new(),
             declarations: Declarations::default(),
             last_instance_id: 0,
+            selected_indicator: None,
+            marked: None,
+            marker_drag: None,
+            marker_cursor: None,
+            point_moves: Vec::new(),
             alert_open: std::collections::HashSet::new(),
             alert_deletes: Vec::new(),
             scale_menu: true,

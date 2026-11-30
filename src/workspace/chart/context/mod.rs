@@ -792,7 +792,7 @@ impl ChartWorkspace {
         self.apply_drawing_commands(chart_id, commands);
         // A paste while drawings are hidden would vanish; show them again.
         self.tools.reveal_all();
-        self.tools.select(chart_id, ids);
+        self.select_drawings(chart_id, ids);
         self.say(
             tr_n!(count, "Pasted {count} drawing.", "Pasted {count} drawings."),
             false,
@@ -1034,7 +1034,7 @@ impl ChartWorkspace {
         match action {
             TreeAction::Close => self.context.tree_chart = None,
             TreeAction::Select(TreeKey::Drawing(id)) => {
-                self.tools.select(chart_id, vec![id]);
+                self.select_drawings(chart_id, vec![id]);
                 self.focus_chart(chart_id);
             }
             TreeAction::Select(_) => self.focus_chart(chart_id),

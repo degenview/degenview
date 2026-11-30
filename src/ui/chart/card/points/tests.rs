@@ -301,6 +301,80 @@ fn a_waiting_pane_script_has_an_empty_pane_that_takes_no_clicks() {
     assert_eq!(picked(&mut harness).len(), 1);
 }
 
+/// A chart with a script whose one time input stands twenty bars before the newest.
+fn marked() -> (Harness, Pos2, f32) {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let source = "//@version=6\nindicator(\"M\", overlay = true)\n\
+        from = input.time(0, \"From\")\nplot(close)";
+    let id = harness.card.add_pine_instance(None, "M", source);
+    let at = harness.candles[harness.candles.len() - 20].open_time;
+    harness.card.set_pine_instance_inputs(
+        id,
+        &std::collections::HashMap::from([(
+            "from".to_owned(),
+            crate::pine::compiler::program::InputValue::Int(at),
+        )]),
+    );
+    harness.card.set_marked_script(Some(id));
+    harness.draw();
+    let probe = harness.card.probe.expect("a plot");
+    let slot = (harness.candles.len() - 20 - probe.start) as f32;
+    let x = probe.plot.left() + probe.slot_width * (slot + 0.5 + probe.lead);
+    (
+        harness,
+        Pos2::new(x, probe.plot.center().y),
+        probe.slot_width,
+    )
+}
+
+fn drag(harness: &mut Harness, from: Pos2, by: Vec2) {
+    harness.pointer = Some(from);
+    harness.frame();
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    for step in 1..=4 {
+        harness.pointer = Some(from + by * (step as f32 / 4.0));
+        harness.frame();
+    }
+    harness.button = Some(false);
+    harness.frame();
+}
+
+#[test]
+fn dragging_a_marked_line_moves_its_time_and_never_pans() {
+    let (mut harness, line, slot) = marked();
+    let before = harness.card.probe.expect("a plot").start;
+    drag(&mut harness, line, Vec2::new(-5.0 * slot, 0.0));
+    let moves = harness.card.take_point_moves();
+    let [moved] = moves[..] else {
+        panic!("{moves:?}");
+    };
+    assert_eq!(moved.index, 0);
+    assert_eq!(
+        moved.time_ms,
+        harness.candles[harness.candles.len() - 25].open_time
+    );
+    harness.draw();
+    assert_eq!(harness.card.probe.expect("a plot").start, before);
+}
+
+#[test]
+fn an_unmarked_scripts_line_is_not_there_to_drag() {
+    let (mut harness, line, slot) = marked();
+    harness.card.set_marked_script(None);
+    harness.draw();
+    let before = harness.card.probe.expect("a plot").start;
+    drag(&mut harness, line, Vec2::new(8.0 * slot.max(4.0), 0.0));
+    harness.draw();
+    assert!(harness.card.take_point_moves().is_empty());
+    assert_ne!(
+        harness.card.probe.expect("a plot").start,
+        before,
+        "it panned"
+    );
+}
+
 #[test]
 fn a_pane_that_is_not_on_screen_takes_no_click_on_another_scale() {
     // Asked on the pane of a script that is hidden: nothing draws it.
@@ -342,6 +416,125 @@ fn a_pane_squeezed_beside_a_maximized_one_takes_no_click() {
         click(&mut harness, Pos2::new(width, y as f32));
         assert_eq!(picked(&mut harness), [], "at {y}");
     }
+}
+
+#[test]
+fn a_drag_ends_though_the_point_has_left_the_plot_under_it() {
+    let (mut harness, line, slot) = marked();
+    harness.pointer = Some(line);
+    harness.frame();
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    harness.pointer = Some(line + Vec2::new(-3.0 * slot, 0.0));
+    harness.frame();
+    // New bars carry the place the drag began at far off the left of the plot.
+    let last = harness.candles.last().expect("candles").clone();
+    let span = last.close_time - last.open_time + 1;
+    harness.candles.extend((1..=600).map(|bar| Kline {
+        open_time: last.open_time + bar * span,
+        close_time: last.close_time + bar * span,
+        ..last.clone()
+    }));
+    harness.frame();
+    harness.button = Some(false);
+    harness.frame();
+    assert_eq!(harness.card.take_point_moves().len(), 1);
+    harness.frame();
+    assert!(!harness.card.marker_claims_drag());
+}
+
+#[test]
+fn only_the_primary_button_drags_a_marked_line() {
+    let (mut harness, line, slot) = marked();
+    for button in [egui::PointerButton::Secondary, egui::PointerButton::Middle] {
+        harness.held_button = button;
+        drag(&mut harness, line, Vec2::new(-5.0 * slot, 0.0));
+        assert_eq!(harness.card.take_point_moves(), [], "{button:?}");
+    }
+}
+
+#[test]
+fn a_click_on_a_marked_line_moves_nothing_and_is_not_the_charts() {
+    let (mut harness, line, _) = marked();
+    for at in [line, line + Vec2::new(3.0, 0.0)] {
+        harness.pointer = Some(at);
+        harness.frame();
+        harness.frame();
+        harness.button = Some(true);
+        harness.frame();
+        harness.button = Some(false);
+        let (_, pointer) = harness.frame();
+        assert_eq!(harness.card.take_point_moves(), [], "{at:?}");
+        assert!(!pointer.clicked, "a click that would deselect the script");
+        harness.draw();
+    }
+}
+
+#[test]
+fn a_right_click_on_a_marked_line_opens_the_charts_menu() {
+    let (mut harness, line, _) = marked();
+    harness.held_button = egui::PointerButton::Secondary;
+    harness.pointer = Some(line);
+    harness.frame();
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    harness.button = Some(false);
+    let (_, pointer) = harness.frame();
+    assert!(pointer.context.is_some());
+}
+
+#[test]
+fn the_pointer_over_a_marked_line_says_which_way_it_slides() {
+    let (mut harness, line, _) = marked();
+    harness.pointer = Some(line);
+    harness.draw();
+    assert_eq!(harness.cursor, egui::CursorIcon::ResizeHorizontal);
+}
+
+#[test]
+fn a_folded_pane_shows_no_points_to_drag() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let source = "//@version=6\nindicator(\"Osc\")\n\
+        level = input.price(50, \"Level\")\nplot(close)";
+    let id = harness.card.add_pine_instance(None, "Osc", source);
+    harness.card.set_marked_script(Some(id));
+    harness.draw();
+    harness.pane_button(id, crate::ui::chart::buttons::PaneAction::ToggleCollapse);
+    harness.draw();
+    let plot = harness.card.probe.expect("a plot").plot;
+    for y in (plot.bottom() as i32..harness.size.y as i32).step_by(3) {
+        drag(
+            &mut harness,
+            Pos2::new(plot.center().x, y as f32),
+            Vec2::new(0.0, 12.0),
+        );
+        assert_eq!(harness.card.take_point_moves(), [], "at {y}");
+    }
+}
+
+#[test]
+fn a_tap_within_one_frame_on_a_marked_line_is_the_points_too() {
+    let (mut harness, line, _) = marked();
+    harness.pointer = Some(line);
+    harness.frame();
+    harness.frame();
+    harness.tap = true;
+    let (_, pointer) = harness.frame();
+    assert!(!pointer.clicked, "a click that would deselect the script");
+    assert_eq!(harness.card.take_point_moves(), []);
+}
+
+#[test]
+fn a_fingers_tap_picks_a_point() {
+    let mut harness = picking();
+    let at = harness.card.probe.expect("a plot").plot.center();
+    harness.pointer = Some(at);
+    harness.finger = true;
+    harness.tap = true;
+    harness.frame();
+    assert_eq!(picked(&mut harness).len(), 1);
 }
 
 #[test]
@@ -392,4 +585,85 @@ fn a_time_is_picked_on_a_pane_that_has_no_price_scale() {
         Pos2::new(plot.center().x, plot.bottom() + 60.0),
     );
     assert_eq!(picked(&mut harness).len(), 1);
+}
+
+#[test]
+fn a_time_on_a_pane_with_no_price_scale_is_still_there_to_drag() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let source = "//@version=6\nindicator(\"Shade\")\n\
+        from = input.time(0, \"From\")\nbgcolor(close > open ? color.green : na)";
+    let id = harness.card.add_pine_instance(None, "Shade", source);
+    let at = harness.candles[harness.candles.len() - 20].open_time;
+    harness.card.set_pine_instance_inputs(
+        id,
+        &std::collections::HashMap::from([(
+            "from".to_owned(),
+            crate::pine::compiler::program::InputValue::Int(at),
+        )]),
+    );
+    harness.card.set_marked_script(Some(id));
+    for _ in 0..200 {
+        harness.draw();
+        if harness.card.pane_ids.len() == 1
+            && !harness.card.pine_busy(id, std::time::Instant::now())
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let probe = harness.card.probe.expect("a plot");
+    let slot = (harness.candles.len() - 20 - probe.start) as f32;
+    let x = probe.plot.left() + probe.slot_width * (slot + 0.5 + probe.lead);
+    let from = Pos2::new(x, probe.plot.bottom() + 60.0);
+    drag(&mut harness, from, Vec2::new(-5.0 * probe.slot_width, 0.0));
+    assert_eq!(harness.card.take_point_moves().len(), 1);
+}
+
+#[test]
+fn the_eraser_and_demonstration_never_drag_a_point() {
+    use crate::model::CursorMode;
+    for mode in CursorMode::ALL {
+        let (mut harness, line, slot) = marked();
+        harness.card.set_cursor_mode(mode);
+        drag(&mut harness, line, Vec2::new(-5.0 * slot, 0.0));
+        let moved = !harness.card.take_point_moves().is_empty();
+        assert_eq!(moved, mode.caps().edits_drawings, "{mode:?}");
+    }
+}
+
+/// An undo, or a change from outside, with the button still down: the release must not put the
+/// old value back.
+#[test]
+fn a_held_point_whose_input_changes_under_it_is_let_go() {
+    for dragged in [false, true] {
+        let (mut harness, line, slot) = marked();
+        harness.pointer = Some(line);
+        harness.frame();
+        harness.frame();
+        harness.button = Some(true);
+        harness.frame();
+        if dragged {
+            harness.pointer = Some(line - Vec2::new(5.0 * slot, 0.0));
+            harness.frame();
+        }
+        let id = harness.card.pine_instances()[0].id;
+        let elsewhere = harness.candles[harness.candles.len() - 40].open_time;
+        harness.card.set_pine_instance_inputs(
+            id,
+            &std::collections::HashMap::from([(
+                "from".to_owned(),
+                crate::pine::compiler::program::InputValue::Int(elsewhere),
+            )]),
+        );
+        harness.frame();
+        harness.pointer = Some(line - Vec2::new(9.0 * slot, 0.0));
+        harness.frame();
+        harness.button = Some(false);
+        harness.frame();
+        assert_eq!(
+            harness.card.take_point_moves(),
+            [],
+            "dragged first: {dragged}"
+        );
+    }
 }

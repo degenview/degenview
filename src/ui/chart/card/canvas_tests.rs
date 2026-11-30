@@ -110,8 +110,14 @@ pub(super) struct Harness {
     pub(super) clock: f64,
     /// The pointer as last told to egui: a still pointer sends no event, as in a real window.
     sent: Option<Pos2>,
-    /// A press or a release of the primary button to send with the next frame.
+    /// A press or a release of `held_button` to send with the next frame.
     pub(super) button: Option<bool>,
+    /// The next frame presses and lets go of `held_button` at once, as a trackpad's tap does.
+    pub(super) tap: bool,
+    /// The tap is a finger's: nothing is left hovering once it lifts.
+    pub(super) finger: bool,
+    /// The button `button` presses: the primary one unless a test says otherwise.
+    pub(super) held_button: egui::PointerButton,
     /// The window's size; `SIZE` unless a test wants a narrower chart.
     pub(super) size: Vec2,
     /// The pointer's shape the last frame asked for.
@@ -139,6 +145,9 @@ impl Harness {
             clock: 0.0,
             sent: None,
             button: None,
+            tap: false,
+            finger: false,
+            held_button: egui::PointerButton::Primary,
             size: SIZE,
             cursor: egui::CursorIcon::Default,
         }
@@ -164,15 +173,38 @@ impl Harness {
                 .chain(self.button.take().zip(self.pointer).map(|(pressed, pos)| {
                     egui::Event::PointerButton {
                         pos,
-                        button: egui::PointerButton::Primary,
+                        button: self.held_button,
                         pressed,
                         modifiers: egui::Modifiers::NONE,
                     }
                 }))
+                .chain(
+                    std::mem::take(&mut self.tap)
+                        .then_some(self.pointer)
+                        .flatten()
+                        .into_iter()
+                        .flat_map(|pos| {
+                            [true, false].map(|pressed| egui::Event::PointerButton {
+                                pos,
+                                button: self.held_button,
+                                pressed,
+                                modifiers: egui::Modifiers::NONE,
+                            })
+                        }),
+                )
                 .collect(),
             ..Default::default()
         };
         self.sent = self.pointer;
+        let mut input = input;
+        let lifted = |event: &egui::Event| {
+            matches!(event, egui::Event::PointerButton { pressed: false, .. })
+        };
+        if self.finger && input.events.iter().any(lifted) {
+            // As egui-winit reports the end of a touch.
+            input.events.push(egui::Event::PointerGone);
+            self.sent = None;
+        }
         let mut pointer = ChartPointer::default();
         let source = self.source;
         let picking = self.picking;

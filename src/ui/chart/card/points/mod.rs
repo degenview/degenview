@@ -2,10 +2,14 @@
 //! the card shows (scripts still waiting for their inputs, the point being asked) and takes back
 //! what the user did; the card holds no state of the setup itself.
 
+mod drag;
 mod markers;
 mod pick;
 #[cfg(test)]
 mod tests;
+
+pub(super) use drag::MarkerDrag;
+pub use drag::PointMove;
 
 use super::*;
 use crate::host::pine::declaration::ScriptDeclaration;
@@ -49,6 +53,15 @@ pub enum SetupEvent {
 }
 
 impl ChartCard {
+    /// The indicator the legend shows as selected.
+    pub fn set_selected_indicator(&mut self, selected: Option<indicator_strip::Kind>) {
+        self.selected_indicator = selected;
+    }
+
+    pub(in crate::ui) fn selected_indicator(&self) -> Option<indicator_strip::Kind> {
+        self.selected_indicator
+    }
+
     pub fn set_setup_view(&mut self, view: SetupView) {
         self.setup = view;
     }

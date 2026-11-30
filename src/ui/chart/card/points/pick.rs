@@ -164,7 +164,9 @@ impl ChartCard {
         let price = if snapped {
             anchor.price
         } else {
-            surface.scale.price(at.y)
+            self.appearance
+                .price_format()
+                .picked(surface.scale.price(at.y))
         };
         if price.is_finite() {
             self.setup_events.push(SetupEvent::Picked {

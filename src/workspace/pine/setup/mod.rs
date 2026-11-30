@@ -5,6 +5,8 @@
 //! setup takes the clicks at a time, in the order they were asked for.
 
 #[cfg(test)]
+mod integration_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::host::pine::declaration::ScriptDeclaration;
