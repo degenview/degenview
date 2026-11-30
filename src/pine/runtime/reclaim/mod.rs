@@ -122,8 +122,13 @@ impl Reclaimer {
         }
     }
 
-    /// Weighs what `state` made since it was last looked at, and sweeps it when that is due. Only
-    /// for a state no evaluation is running on.
+    /// Weighs what `state` and the states of its requests made since they were last looked at, and
+    /// sweeps those where that is due. Only for a state no evaluation is running on.
+    ///
+    /// A request's state is also looked at when it commits a candle, which keeps a long catch-up
+    /// within one bar from piling up. That is not enough on its own: a commit inside a checkpoint
+    /// of the state that owns the site is skipped, so the owner looks again once it has no
+    /// checkpoint.
     pub(crate) fn collect(&mut self, state: &mut RuntimeState) {
         if !self.enabled {
             return;
@@ -138,6 +143,9 @@ impl Reclaimer {
         weigh_new(state);
         if self.is_due(state) {
             self.sweep(state);
+        }
+        for site in state.securities.values_mut() {
+            self.collect(&mut site.state);
         }
     }
 

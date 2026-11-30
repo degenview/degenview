@@ -15,7 +15,8 @@
   - A checkpointed state (`runtime::rewind`) is never weighed or swept: its checkpoint holds values
     aside that name collections the state no longer reaches, and the evaluation is thrown away,
     garbage and all. A nested request does commit on such a state. Whatever releases a checkpoint
-    and keeps the state must sweep after the release.
+    and keeps the state must call `collect` after the release; it looks at the requests' states
+    too, whose own commits were skipped while they were marked.
   - A sweep is due (`Schedule`, part of the state) when the collections made since the last one,
     weighed as they are at the end of the bar that made them, add up to what that sweep walked (at
     least 32k elements), or after `max(128, walked / 128)` bars, since dropping a reference makes

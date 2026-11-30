@@ -454,6 +454,31 @@ fn a_checkpointed_state_keeps_what_its_checkpoint_holds_aside() {
 }
 
 #[test]
+fn a_requests_state_stays_small_over_live_bars() {
+    let data = bars(900, MINUTE_MS);
+    let mut session = run(
+        "made() =>\n    a = array.new_float(500, close)\n    array.get(a, 0)\n\
+         plot(request.security(syminfo.tickerid, \"1\", made()))\n\
+         plot(request.security(syminfo.tickerid, \"5\", made()))",
+        &data[..300],
+        Collect::WhenDue,
+    );
+    for bar in &data[300..] {
+        let event = BarEvent {
+            candle: bar.clone(),
+            phase: BarPhase::RealtimeClose { is_new: true },
+        };
+        session.execute(event, true, None).expect("the bar runs");
+    }
+    let sites = &session.working.securities;
+    assert_eq!(sites.len(), 2);
+    for site in sites.values() {
+        let left = site.state.arrays.len();
+        assert!(left < 200, "{left} arrays left in a request's state");
+    }
+}
+
+#[test]
 fn a_debugging_session_keeps_everything() {
     let data = bars(100, MINUTE_MS);
     let session = run_script(
