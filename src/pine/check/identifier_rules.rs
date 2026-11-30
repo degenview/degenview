@@ -4,11 +4,10 @@
 //! Pine identifiers are `[A-Za-z_][A-Za-z0-9_]*`, so a dotted name is never one. A name a builtin
 //! already owns cannot be reused; a bare namespace (`math`, `ta`) is not a builtin, so it stays free.
 //!
-//! The thirteen words Pine reserves ([`RESERVED_WORDS`]) cannot name anything the script declares: a
-//! variable, a function, a parameter, a loop counter, a tuple element. Only a *declared name* is
-//! refused. A named argument (`label.new(text = "x")`), the `text.*` namespace, `ta.range`, a type's
-//! field and a method's name (a method is picked by its receiver, like a builtin it may share a name
-//! with; whether TradingView refuses `method text(...)` is not measured) stay free.
+//! The thirteen words Pine reserves ([`RESERVED_WORDS`]) cannot name anything the script declares:
+//! a variable, function, method, parameter, loop counter, tuple element, type, enum, field or enum
+//! member (TradingView, measured 2026-11-30). Named arguments (`label.new(text = "x")`), the
+//! `text.*` namespace and `ta.range` are not declarations and stay free.
 
 use crate::pine::compiler::symbol_catalog;
 
@@ -27,6 +26,15 @@ pub struct Violation {
     pub message: String,
 }
 
+/// The reserved-word rule alone, for names the other rules leave free: methods, types, enums and
+/// their fields.
+pub fn reserved(name: &str) -> Option<Violation> {
+    RESERVED_WORDS.contains(&name).then(|| Violation {
+        code: "CE10150",
+        message: format!("\"{name}\" cannot be used as a variable or function name."),
+    })
+}
+
 /// The violation for a user-declared `name`, or None when it is free. `_` is always free.
 pub fn violation(name: &str) -> Option<Violation> {
     if name == "_" {
@@ -40,11 +48,8 @@ pub fn violation(name: &str) -> Option<Violation> {
             ),
         });
     }
-    if RESERVED_WORDS.contains(&name) {
-        return Some(Violation {
-            code: "CE10150",
-            message: format!("\"{name}\" cannot be used as a variable or function name."),
-        });
+    if let Some(violation) = reserved(name) {
+        return Some(violation);
     }
     if symbol_catalog::is_variable(name) {
         return Some(Violation {

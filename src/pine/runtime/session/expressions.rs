@@ -448,17 +448,9 @@ impl Session {
         else {
             return Ok(RuntimeValue::Na);
         };
-        let Some(i) = RuntimeValue::integral(n).int_value() else {
-            if n < 0.0 {
-                return Err(Diagnostic::error(
-                    "PINE4006",
-                    DiagnosticCategory::Runtime,
-                    "History offset cannot be negative.",
-                    range,
-                ));
-            }
-            return Ok(RuntimeValue::Na);
-        };
+        // TradingView drops the fraction, toward zero: `close[1.9]` is `close[1]`, `close[-0.5]` is
+        // `close[0]`. The cast saturates, and an offset that far back reaches no bar.
+        let i = n.trunc() as i64;
         if i < 0 {
             return Err(Diagnostic::error(
                 "PINE4006",

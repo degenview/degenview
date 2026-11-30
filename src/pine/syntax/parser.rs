@@ -1188,6 +1188,11 @@ impl Parser {
                 .peek(2)
                 .is_some_and(|t| t.kind == TokenKind::RightBracket)
         {
+            // `float[]` is an array of floats; `array[]`, `matrix[]` and `map[]` are nothing.
+            if is_collection_type(kind) {
+                let message = format!("\"{}\" is not a valid type keyword.", value_type_name(kind));
+                self.error("CE10025", &message, self.current().range);
+            }
             self.advance();
             self.advance();
             self.advance();
@@ -1202,7 +1207,7 @@ impl Parser {
         if kind == ValueType::Array && next.kind == TokenKind::Less {
             self.advance();
             self.advance();
-            let element = self.template_argument();
+            let element = self.annotated_element(ValueType::Array);
             self.expect(TokenKind::Greater, "Expected '>'.");
             self.annotated_arguments = element.into_iter().collect();
             return Some(ValueType::Array);
@@ -1210,7 +1215,7 @@ impl Parser {
         if kind == ValueType::Matrix && next.kind == TokenKind::Less {
             self.advance();
             self.advance();
-            let element = self.template_argument();
+            let element = self.annotated_element(ValueType::Matrix);
             self.expect(TokenKind::Greater, "Expected '>'.");
             self.annotated_arguments = element.into_iter().collect();
             return Some(ValueType::Matrix);
@@ -1261,6 +1266,24 @@ impl Parser {
         )
     }
 
+    /// The element of an `array<…>` or `matrix<…>` annotation: `template_argument` with the
+    /// message TradingView gives there.
+    fn annotated_element(&mut self, container: ValueType) -> Option<TypeRef> {
+        let range = self.current().range;
+        let reference = self.type_reference()?;
+        if is_collection_type(reference.kind) {
+            let container = if container == ValueType::Matrix {
+                "Matrix"
+            } else {
+                "Arrays"
+            };
+            let element = value_type_name(reference.kind);
+            let message = format!("{container} of type {element} are not supported.");
+            self.error("CE10025", &message, range);
+        }
+        Some(reference)
+    }
+
     /// A type argument of an `array`, `matrix` or `map`: `type_reference`, refusing a collection.
     /// TradingView cannot store a collection in a collection (`array<array<float>>`); the way round
     /// is a user-defined type with the inner collection as a field.
@@ -1270,7 +1293,7 @@ impl Parser {
         if is_collection_type(reference.kind) {
             self.error(
                 "CE10025",
-                "Cannot use a collection in a type template of another collection. Wrap it in a user-defined type field instead.",
+                "Cannot use a collection in a type template of another collection. Create a user-defined type with that collection as a field and use it instead.",
                 range,
             );
         }
@@ -1304,10 +1327,10 @@ impl Parser {
         }
         let mut arguments = Vec::new();
         if self.take(TokenKind::Less) {
-            let argument = if is_collection_type(kind) {
-                Self::template_argument
-            } else {
-                Self::type_reference
+            let argument = |parser: &mut Self| match kind {
+                ValueType::Array | ValueType::Matrix => parser.annotated_element(kind),
+                ValueType::Map => parser.template_argument(),
+                _ => parser.type_reference(),
             };
             arguments.extend(argument(self));
             while self.take(TokenKind::Comma) {
@@ -1416,11 +1439,13 @@ impl Parser {
             return None;
         };
         let name = name.clone();
+        let range = self.current().range;
         self.advance();
         if !self.take(TokenKind::Assign) {
             return Some(EnumMember {
                 name: name.clone(),
                 title: name,
+                range,
             });
         }
         let TokenKind::String(title) = &self.current().kind else {
@@ -1433,7 +1458,7 @@ impl Parser {
         };
         let title = title.clone();
         self.advance();
-        Some(EnumMember { name, title })
+        Some(EnumMember { name, title, range })
     }
 
     // MARK: Types
@@ -1502,6 +1527,7 @@ impl Parser {
             return None;
         };
         let name = name.clone();
+        let range = self.current().range;
         self.advance();
         let mut default_value = None;
         if self.take(TokenKind::Assign) {
@@ -1512,6 +1538,7 @@ impl Parser {
             type_ref,
             default_value,
             persistent,
+            range,
         })
     }
 

@@ -168,9 +168,27 @@ impl Validator<'_> {
                         self.check_statement_expression(expression);
                     }
                 }
-                Statement::TypeDeclaration { .. }
-                | Statement::EnumDeclaration { .. }
-                | Statement::FieldAssignment { .. } => {}
+                Statement::TypeDeclaration {
+                    name,
+                    fields,
+                    range,
+                } => {
+                    self.check_reserved(name, *range);
+                    for field in fields {
+                        self.check_reserved(&field.name, field.range);
+                    }
+                }
+                Statement::EnumDeclaration {
+                    name,
+                    members,
+                    range,
+                } => {
+                    self.check_reserved(name, *range);
+                    for member in members {
+                        self.check_reserved(&member.name, member.range);
+                    }
+                }
+                Statement::FieldAssignment { .. } => {}
             }
         }
     }
@@ -183,8 +201,11 @@ impl Validator<'_> {
         body: &[Statement],
         range: SourceRange,
     ) {
-        // A method may share a builtin's name: it is picked by receiver type.
-        if !self.methods.contains(name) {
+        // A method may share a builtin's name: it is picked by receiver type. A reserved word it
+        // may not.
+        if self.methods.contains(name) {
+            self.check_reserved(name, range);
+        } else {
             self.check_name(name, range);
         }
         for parameter in parameters {
@@ -290,6 +311,17 @@ impl Validator<'_> {
             );
         }
         declared.insert(name.to_owned());
+    }
+
+    fn check_reserved(&mut self, name: &str, range: SourceRange) {
+        if let Some(violation) = identifier_rules::reserved(name) {
+            self.report(
+                violation.code,
+                DiagnosticCategory::Semantic,
+                violation.message,
+                range,
+            );
+        }
     }
 
     fn check_name(&mut self, name: &str, range: SourceRange) {

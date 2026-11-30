@@ -439,6 +439,8 @@ pub struct TypeField {
     /// Declared `varip`: the field keeps its value across the ticks of a realtime bar, where the
     /// object's other fields roll back.
     pub persistent: bool,
+    /// The field's name in the source.
+    pub range: SourceRange,
 }
 
 impl TypeField {}
@@ -448,6 +450,8 @@ impl TypeField {}
 pub struct EnumMember {
     pub name: String,
     pub title: String,
+    /// The member's name in the source.
+    pub range: SourceRange,
 }
 
 #[cfg(test)]

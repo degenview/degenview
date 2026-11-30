@@ -1210,41 +1210,65 @@ fn error_messages(body: &str, code: &str) -> Vec<String> {
 
 #[test]
 fn a_collection_in_a_collection_type_template_is_ce10025() {
-    // TradingView: collections cannot hold collections; the way round is a type with a field.
-    let message = "Cannot use a collection in a type template of another collection. Wrap it in a user-defined type field instead.";
-    for body in [
-        "array<array<float>> rows = array.new<array<float>>()",
-        "rows = array.new<array<float>>()",
-        "map<string, array<int>> m = map.new<string, array<int>>()",
-        "matrix<array<float>> g = matrix.new<array<float>>(1, 1)",
-        "m = map.new<string, map<string, int>>()",
-        "f(array<array<int>> a) => 1",
-        "type Row\n    array<array<float>> cells\n",
+    // TradingView's messages, measured 2026-11-30: an `array`/`matrix` annotation names the kind;
+    // `.new<…>` and map templates give the way round.
+    let template = "Cannot use a collection in a type template of another collection. Create a user-defined type with that collection as a field and use it instead.";
+    for (body, message) in [
+        (
+            "array<array<float>> a = na",
+            "Arrays of type array are not supported.",
+        ),
+        (
+            "array<matrix<float>> a = na",
+            "Arrays of type matrix are not supported.",
+        ),
+        (
+            "array<map<string, int>> a = na",
+            "Arrays of type map are not supported.",
+        ),
+        (
+            "matrix<array<float>> a = na",
+            "Matrix of type array are not supported.",
+        ),
+        (
+            "f(array<array<int>> a) => 1",
+            "Arrays of type array are not supported.",
+        ),
+        (
+            "type Row\n    array<array<float>> cells\n",
+            "Arrays of type array are not supported.",
+        ),
+        ("a = array.new<array<float>>()", template),
+        ("g = matrix.new<array<float>>(1, 1)", template),
+        ("map<string, array<int>> m = na", template),
+        ("m = map.new<string, array<float>>()", template),
+        ("m = map.new<string, map<string, int>>()", template),
+        ("array[] a = na", "\"array\" is not a valid type keyword."),
+        ("matrix[] a = na", "\"matrix\" is not a valid type keyword."),
+        ("map[] a = na", "\"map\" is not a valid type keyword."),
+        (
+            "f(array[] a) => 1",
+            "\"array\" is not a valid type keyword.",
+        ),
     ] {
-        assert_eq!(error_messages(body, "CE10025")[0], message, "{body}");
+        assert_eq!(
+            error_messages(body, "CE10025").first().map(String::as_str),
+            Some(message),
+            "{body}"
+        );
     }
 }
 
 #[test]
-fn a_history_offset_the_checker_knows_is_a_float_is_an_error() {
-    // TradingView refuses `close[1.5]`; DegenView read it as na.
-    for body in [
-        "plot(close[1.5])",
-        "float lag = 2.0\nplot(close[lag])",
-        "plot(ta.sma(close, 3)[0.5])",
-    ] {
-        assert_eq!(error_messages(body, "PINE3076").len(), 1, "{body}");
-    }
-    // An int offset, or one the checker cannot type, stays accepted.
-    for body in [
-        "plot(close[1])",
-        "int lag = 2\nplot(close[lag])",
-        "plot(close[bar_index > 3 ? 1 : 0])",
-        "plot(close[math.round(1.4)])",
-        "plot(close[int(1.5)])",
-        "plot(close[nz(bar_index, 0) % 3])",
-    ] {
-        assert!(error_messages(body, "PINE3076").is_empty(), "{body}");
+fn a_history_offset_drops_its_fraction_toward_zero() {
+    // TradingView, measured 2026-11-30: `close[1.5]` and `close[1.9]` read `close[1]`, `close[-0.5]`
+    // reads `close`, from a literal or a float variable.
+    let session = run(
+        "float lag = 1.9\na = close[1.5] - close[1]\nb = close[lag] - close[1]\nc = close[-0.5] - close",
+        5,
+    );
+    for name in ["a", "b", "c"] {
+        assert_eq!(value(&session, name), RuntimeValue::Float(0.0), "{name}");
     }
 }
 
@@ -1285,14 +1309,25 @@ fn a_reserved_word_in_a_for_in_loop_names_both_counters() {
 }
 
 #[test]
+fn a_reserved_word_cannot_name_a_method_type_enum_field_or_member() {
+    for body in [
+        "method text(float this) => this",
+        "method range(float this) => this\nrange(int x) => x",
+        "type text\n    float a",
+        "type S\n    float range",
+        "type S\n    float text",
+        "enum range\n    a",
+        "enum E\n    range",
+    ] {
+        assert!(!error_messages(body, "CE10150").is_empty(), "{body}");
+    }
+}
+
+#[test]
 fn reserved_words_stay_usable_where_they_are_not_declared_names() {
-    // A named argument, the `text.*` namespace, `ta.range`, a UDT field, a method.
-    let body = "t = label.new(bar_index, close, text = \"x\", textcolor = color.white)\n\
-                type Span\n    float range\n    float text\n\
-                s = Span.new(1.0, 2.0)\n\
-                method text(Span this) => this.text\n\
-                plot(ta.range(close, 3) + s.range + s.text())\n\
-                label.new(bar_index, close, \"x\", text_halign = text.align_left)";
+    // A named argument, the `text.*` namespace, `ta.range`.
+    let body = "t = label.new(bar_index, close, text = \"x\", textcolor = color.white, textalign = text.align_left)\n\
+                plot(ta.range(close, 3))";
     assert!(
         error_messages(body, "CE10150").is_empty(),
         "{:?}",

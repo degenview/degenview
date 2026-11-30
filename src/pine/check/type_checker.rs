@@ -743,15 +743,7 @@ impl TypeChecker {
             }
             Expression::History { base, offset, .. } => {
                 let value = self.infer(base, scope);
-                // Only an offset the checker knows is a float: where it merely guesses wrong (a
-                // float it infers that TradingView types as int) a script must not stop compiling.
-                if let Inferred::Known(ValueType::Float, _) = self.infer(offset, scope) {
-                    self.error(
-                        "PINE3076",
-                        "The history offset must be an int, got float.".to_owned(),
-                        offset.range(),
-                    );
-                }
+                self.infer(offset, scope);
                 if let Expression::Identifier(_, name) = base.as_ref()
                     && matches!(self.ty_of(value), Ty::Udt(_) | Ty::Enum(_))
                 {
