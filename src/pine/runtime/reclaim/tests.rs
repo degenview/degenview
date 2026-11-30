@@ -1,5 +1,6 @@
 use degenview_market_core::Kline;
 
+use crate::pine::compiler::program::{BarEvent, BarPhase};
 use crate::pine::outputs::PlotOutput;
 use crate::pine::runtime::session::Session;
 use crate::pine::tests::bench::{MINUTE_MS, bars, run_script};
@@ -165,6 +166,111 @@ fn request_results_and_the_variables_a_request_replays_survive() {
          b = array.from(close, open)\n    old = b[1]\n    \
          array.sum(a) + (na(old) ? 0 : array.sum(old))\n\
          plot(request.security(syminfo.tickerid, \"5\", held()))",
+    );
+}
+
+/// Loads a history and then runs each further bar as a chart receives it: a first tick, a changed
+/// tick and its close. Returns the plots after every execution and the collections left.
+fn live_ticks(body: &str, collect: Collect) -> (Vec<Vec<PlotOutput>>, usize) {
+    const HISTORY: usize = 40;
+    let data = bars(HISTORY + 60, MINUTE_MS);
+    let mut session = run(body, &data[..HISTORY], collect);
+    let mut seen = vec![plots(&session)];
+    for bar in &data[HISTORY..] {
+        let mut changed = bar.clone();
+        changed.close *= 1.001;
+        for (candle, phase) in [
+            (bar.clone(), BarPhase::RealtimeTick { is_new: true }),
+            (changed.clone(), BarPhase::RealtimeTick { is_new: false }),
+            (changed, BarPhase::RealtimeClose { is_new: false }),
+        ] {
+            session
+                .execute(BarEvent { candle, phase }, true, None)
+                .expect("the tick runs");
+            seen.push(plots(&session));
+        }
+    }
+    let left = collections(&session);
+    (seen, left)
+}
+
+/// `same_when_freed` over live ticks: every execution's plots, rolled-back ones included.
+fn same_when_freed_live(body: &str) {
+    let (kept, all) = live_ticks(body, Collect::Never);
+    let (freed, left) = live_ticks(body, Collect::EveryTime);
+    for (execution, (kept, freed)) in kept.iter().zip(&freed).enumerate() {
+        assert_eq!(kept, freed, "execution {execution}: {body}");
+    }
+    assert_eq!(kept.len(), freed.len());
+    assert!(left < all, "nothing was freed ({left} of {all}): {body}");
+}
+
+#[test]
+fn varip_collections_survive_live_ticks() {
+    // Grown on every tick, replaced on every tick, and reached only through other collections.
+    same_when_freed_live(
+        "varip array<float> grown = array.new_float()\n\
+         array.push(grown, close)\n\
+         varip array<float> replaced = array.from(0.0)\n\
+         replaced := array.from(close, array.get(replaced, 0))\n\
+         varip map<string, array<float>> byName = map.new<string, array<float>>()\n\
+         map.put(byName, \"last\", array.from(close, high))\n\
+         dropped = array.from(open)\n\
+         plot(array.sum(grown))\n\
+         plot(array.sum(replaced))\n\
+         plot(array.sum(map.get(byName, \"last\")) + array.get(dropped, 0))",
+    );
+    // A `varip` field of an object kept in a `var`, and of one made anew on every execution.
+    same_when_freed_live(
+        "type Ticks\n    varip array<float> seen\n    array<float> closed\n\
+         var Ticks held = Ticks.new(array.new_float(), array.new_float())\n\
+         array.push(held.seen, close)\n\
+         array.push(held.closed, close)\n\
+         fresh = Ticks.new(array.from(high), array.from(low))\n\
+         plot(array.sum(held.seen))\n\
+         plot(array.sum(held.closed) + array.sum(fresh.seen) + array.sum(fresh.closed))",
+    );
+    // A `varip` local of a function, one per call site.
+    same_when_freed_live(
+        "count(x) =>\n    varip array<float> n = array.new_float()\n    array.push(n, x)\n    \
+         scratch = array.from(x)\n    array.sum(n) + array.get(scratch, 0)\n\
+         plot(count(close))\n\
+         if bar_index % 3 == 0\n    plot(count(high))",
+    );
+}
+
+#[test]
+fn rolled_back_ticks_leave_collections_and_their_histories_as_they_were() {
+    same_when_freed_live(
+        "var array<float> closes = array.new_float()\n\
+         array.push(closes, close)\n\
+         a = array.from(close)\n\
+         older = a[3]\n\
+         snapshot = array.copy(closes)\n\
+         before = snapshot[1]\n\
+         plot(array.sum(closes))\n\
+         plot(na(older) ? 0 : array.get(older, 0))\n\
+         plot(na(before) ? 0 : array.size(before))",
+    );
+    same_when_freed_live(
+        "last(x) =>\n    held = array.new_float(1, x)\n    old = held[2]\n    \
+         na(old) ? 0.0 : array.get(old, 0)\n\
+         make(x) => array.new_float(1, x)\n\
+         e = make(close)[2]\n\
+         v = ta.valuewhen(bar_index % 7 == 0, array.from(high), 1)\n\
+         plot(last(close) + (na(e) ? 0 : array.get(e, 0)) + (na(v) ? 0 : array.get(v, 0)))",
+    );
+}
+
+#[test]
+fn request_collections_survive_live_ticks() {
+    same_when_freed_live(
+        "held() =>\n    var a = array.new_float()\n    array.push(a, close)\n    \
+         b = array.from(close, open)\n    old = b[1]\n    \
+         array.sum(a) + (na(old) ? 0 : array.sum(old))\n\
+         made = request.security(syminfo.tickerid, \"5\", array.new_float(3, close))\n\
+         plot(request.security(syminfo.tickerid, \"5\", held()))\n\
+         plot(na(made) ? 0 : array.sum(made))",
     );
 }
 
