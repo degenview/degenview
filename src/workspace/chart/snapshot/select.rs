@@ -256,7 +256,8 @@ impl ChartWorkspace {
         portion: Option<Rect>,
     ) -> Result<ChartCapture, CaptureError> {
         let options = self.snapshot_prefs().options();
-        let mut parts = self.chart_parts(ctx, index, options.include_trading);
+        let mut parts =
+            self.chart_parts(ctx, index, options.include_trading, crate::clock::now_ms());
         parts.logo = cached_logo_image(ctx, &parts.symbol, parts.source);
         ChartCapture::new(
             &self.charts[index].chart,
