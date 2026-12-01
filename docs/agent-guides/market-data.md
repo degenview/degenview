@@ -279,7 +279,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   unchanged); what a watchlist shows is `WatchlistQuote::shown()`, the regular session's close
   and change, with the extended price in the details card, a dot on the row, and on a chart a
   `Pre`/`Post` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only
-  while the session is shut). Post market is violet where TradingView is blue (never blue). The picker's detail pane and the Financials window show
+  while the session is shut). Post market is TradingView's blue (a data colour, so an exception to "never blue"). The picker's detail pane and the Financials window show
   `shown()` too; alerts, paper pricing, portfolio valuation and MCP quotes stay on `last`. The
   chart's automatic range fits the extended price while the newest bar is on screen (not compared
   with TradingView), and a price is dropped once the next session opens
