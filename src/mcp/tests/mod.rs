@@ -679,7 +679,10 @@ fn stub_app(
                 target_price: Some(request.target_text.clone()),
                 percent: None,
                 reference_price: None,
-                currency: request.currency.code().into(),
+                currency: request
+                    .currency
+                    .map_or("USD", |currency| currency.code())
+                    .into(),
                 frequency: AlertFrequencyKind::Once,
                 status: AlertStatus::Active,
                 note: request.note.clone(),

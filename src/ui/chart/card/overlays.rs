@@ -419,6 +419,7 @@ impl ChartCard {
         view: &View,
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
+        session: Option<SessionTag>,
     ) {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
@@ -445,7 +446,25 @@ impl ChartCard {
                 _ => inside.push(tag),
             }
         }
+        if let Some(session) = &session {
+            axis.push((session.y, session.color, session.price.clone()));
+        }
         for (y, fill, text) in spread(axis, half, plot, last_price_tag) {
+            // "Pre" or "Post" beside the session's tag, wherever it was placed.
+            if let Some(session) = session
+                .as_ref()
+                .filter(|session| session.color == fill && session.price == text)
+            {
+                let ink = on_color(fill);
+                let name =
+                    axis_painter.layout_no_wrap(session.name.to_owned(), style.price_font(), ink);
+                let chip = Rect::from_min_max(
+                    Pos2::new(plot.right() - name.size().x - 7.0, y - half),
+                    Pos2::new(plot.right() + 1.0, y + half),
+                );
+                axis_painter.rect_filled(chip, 3.0, fill);
+                axis_painter.galley(chip.center() - name.size() / 2.0, name, ink);
+            }
             let tag = Rect::from_min_max(
                 Pos2::new(plot.right() + 3.0, y - half),
                 Pos2::new(rect.right() - 3.0, y + half),
@@ -513,6 +532,14 @@ impl ChartCard {
 pub(super) struct TagBand {
     pub top: f32,
     pub bottom: f32,
+}
+
+/// The tag of a pre or post market price, and the word that stands beside it.
+pub(super) struct SessionTag {
+    pub y: f32,
+    pub color: Color32,
+    pub price: String,
+    pub name: &'static str,
 }
 
 /// One tag on the axis: where it is centred, what it is filled with, what it says.

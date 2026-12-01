@@ -238,9 +238,9 @@ fn value_of(
     match key {
         WatchlistSortKey::Manual => None,
         WatchlistSortKey::Symbol => Some(SortValue::Text(item.label.clone())),
-        WatchlistSortKey::Last => number(|quote| quote.last),
-        WatchlistSortKey::Change => number(|quote| quote.change),
-        WatchlistSortKey::ChangePercent => number(|quote| quote.change_percent),
+        WatchlistSortKey::Last => number(|quote| quote.shown().last),
+        WatchlistSortKey::Change => number(|quote| quote.shown().change),
+        WatchlistSortKey::ChangePercent => number(|quote| quote.shown().change_percent),
         WatchlistSortKey::Volume => number(|quote| quote.volume),
     }
 }

@@ -684,7 +684,11 @@ impl TabWindowHost {
             }
         }
         for (viewport, command) in commands {
-            ctx.send_viewport_cmd_to(viewport, command);
+            if command == ViewportCommand::StartDrag {
+                chrome::start_window_drag(ctx, viewport);
+            } else {
+                ctx.send_viewport_cmd_to(viewport, command);
+            }
         }
         for viewport in repaint {
             ctx.request_repaint_of(viewport);

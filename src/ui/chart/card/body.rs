@@ -42,7 +42,7 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
     SymbolInfo {
         ticker: symbol.to_owned(),
         ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
-        currency: "USD".to_owned(),
+        currency: source.price_currency(symbol),
         kind: if source == DataSource::Alpaca {
             "stock"
         } else {
@@ -363,14 +363,13 @@ impl ChartCard {
 }
 
 /// Where the pointer is on the chart, for the workspace's crosshair and the other charts'. The
-/// price plot and the script `panes` under it share the time axis, so either gives a column; only
-/// the price plot gives a price. `time` is the chart's time scale, given only when its slots are
+/// price plot and the script panes under it share the time axis, so either gives a column; each
+/// gives a level on its own scale. `time` is the chart's time scale, given only when its slots are
 /// time (see [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
 pub(super) fn report_hover(
     pointer: &mut ChartPointer,
     response: &Response,
-    plot: Rect,
-    panes: &[Rect],
+    layout: &FrameLayout,
     view: &View,
     projection: &Projection,
     time: Option<TimeAxis>,
@@ -378,10 +377,14 @@ pub(super) fn report_hover(
     let Some(position) = response.hover_pos() else {
         return;
     };
+    let plot = layout.plot;
     let on_plot = plot.contains(position);
-    let on_pane =
-        plot.x_range().contains(position.x) && panes.iter().any(|pane| pane.contains(position));
-    if !on_plot && !on_pane {
+    let on_pane = layout
+        .pane_rects
+        .iter()
+        .zip(&layout.pane_outputs)
+        .find(|(pane, _)| plot.x_range().contains(position.x) && pane.contains(position));
+    if !on_plot && on_pane.is_none() {
         return;
     }
     pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
@@ -390,8 +393,17 @@ pub(super) fn report_hover(
         axis.time_at(slots.at(position.x))
     });
     if on_plot {
-        pointer.hover_price = Some(view.scale.price(position.y));
+        pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
         pointer.hover_anchor = Some(projection.anchor(position));
+    } else if let Some((pane, (id, pine))) = on_pane {
+        let shown = &layout.bars[view.start..view.end];
+        pointer.hover_level =
+            readable_pane_scale(pine, view.visible, shown, plot, *pane, view.slot_width).map(
+                |scale| HoverLevel::Pane {
+                    id: *id,
+                    value: scale.price(position.y),
+                },
+            );
     }
 }
 
@@ -528,6 +540,7 @@ impl ChartCard {
             outputs: &outputs,
             indicators,
             countdown: self.countdown,
+            extended: self.shown_extended_quote(),
         };
         let layout = self.frame_layout(
             &data,
@@ -670,15 +683,7 @@ impl ChartCard {
         }
         self.paint_markers(&painter, &layout, &view, &projection);
         let time = self.takes_part_in_sync(source).then(|| TimeAxis::new(bars));
-        body::report_hover(
-            &mut pointer,
-            &response,
-            plot,
-            pane_rects,
-            &view,
-            &projection,
-            time,
-        );
+        body::report_hover(&mut pointer, &response, &layout, &view, &projection, time);
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer
@@ -767,11 +772,24 @@ mod tests {
     }
 
     #[test]
+    fn a_scripts_currency_is_the_charts_markets_own() {
+        for (symbol, source, currency) in [
+            ("BTC-EUR", DataSource::Bitvavo, "EUR"),
+            ("BTCUSDT", DataSource::Binance, "USDT"),
+            ("AAPL", DataSource::Alpaca, "USD"),
+        ] {
+            let info = symbol_info(symbol, source, ChartType::Candles);
+            assert_eq!(info.currency, currency, "{symbol}");
+        }
+    }
+
+    #[test]
     fn the_ticker_id_is_the_sources_slug_and_the_symbol() {
         let info = symbol_info("BTCUSDT", DataSource::Binance, ChartType::Candles);
         assert_eq!(info.ticker, "BTCUSDT");
         assert_eq!(info.ticker_id, "BINANCE:BTCUSDT");
-        assert_eq!(info.currency, "USD");
+        // As TradingView says it: the pair's own quote.
+        assert_eq!(info.currency, "USDT");
         assert_eq!(info.base_currency, None);
     }
 

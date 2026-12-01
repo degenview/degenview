@@ -5,11 +5,13 @@
 
 mod binance;
 mod bybit;
+mod nonce;
 #[cfg(test)]
 mod tests;
 
 pub use binance::{ChainedDiffStream, DiffStream};
 pub use bybit::SnapshotAndDeltas;
+pub use nonce::NonceStream;
 
 use super::BookEvent;
 

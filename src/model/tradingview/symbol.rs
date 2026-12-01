@@ -98,12 +98,12 @@ impl fmt::Display for TvSymbol {
 
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
-pub fn substitutes(quote: &str) -> [DataSource; 7] {
-    use DataSource::{Binance, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
+pub fn substitutes(quote: &str) -> [DataSource; 8] {
+    use DataSource::{Binance, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
     if matches!(quote, "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "JPY") {
-        [Coinbase, Kraken, Binance, Okx, Bybit, Gate, Mexc]
+        [Coinbase, Kraken, Bitvavo, Binance, Okx, Bybit, Gate, Mexc]
     } else {
-        [Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc]
+        [Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc, Bitvavo]
     }
 }
 
@@ -147,6 +147,9 @@ mod tests {
             ("OKX:OMIUSDT", DataSource::Okx, "OMI-USDT"),
             ("KRAKEN:XBTUSD", DataSource::Kraken, "BTC/USD"),
             ("GATEIO:PEPEUSDT", DataSource::Gate, "PEPE_USDT"),
+            ("BITVAVO:BTCEUR", DataSource::Bitvavo, "BTC-EUR"),
+            ("BITVAVO:PEPEEUR", DataSource::Bitvavo, "PEPE-EUR"),
+            ("BITVAVO:ETHUSDC", DataSource::Bitvavo, "ETH-USDC"),
             ("BINANCE:BTCFDUSD", DataSource::Binance, "BTCFDUSD"),
             ("COINBASE:ENAUSD", DataSource::Coinbase, "ENA-USD"),
             ("NASDAQ:AAPL", DataSource::Alpaca, "AAPL"),
@@ -157,6 +160,14 @@ mod tests {
                 "{tv}"
             );
         }
+    }
+
+    #[test]
+    fn a_euro_pair_missing_elsewhere_is_looked_for_on_bitvavo_before_the_dollar_exchanges() {
+        let euro = substitutes("EUR");
+        let at = |source| euro.iter().position(|candidate| *candidate == source);
+        assert!(at(DataSource::Bitvavo) < at(DataSource::Binance));
+        assert_eq!(substitutes("USDT").last(), Some(&DataSource::Bitvavo));
     }
 
     #[test]

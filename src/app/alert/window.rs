@@ -11,9 +11,7 @@ use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::settings::SettingsHost;
 use crate::i18n::tr;
 use crate::model::alert::pine::{ChartKey, PineAlertState};
-use crate::model::alert::{
-    AlertCurrency, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState,
-};
+use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceUnit};
 use crate::model::watchlist::quote::Freshness;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
@@ -167,7 +165,7 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                 let quote = env.quote_book.get_by_key(key)?;
                 Some(QuoteSummary {
                     price: quote.last?,
-                    currency: AlertCurrency::Usd,
+                    unit: PriceUnit::Quote,
                     fresh: quote.freshness == Freshness::Live,
                 })
             },
@@ -273,11 +271,8 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                 if let Ok(host) = env.alert_host.lock()
                     && let Some(alert) = host.snapshot().alerts.iter().find(|alert| alert.id == id)
                 {
-                    let editor = PriceAlertEditorState::new(
-                        alert.asset.clone(),
-                        Some(alert.clone()),
-                        Some(alert.currency),
-                    );
+                    let editor =
+                        PriceAlertEditorState::new(alert.asset.clone(), Some(alert.clone()));
                     window.editor = Some(editor);
                 }
             }
@@ -297,15 +292,21 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                         original.condition.clone(),
                         now,
                     );
-                    copy.currency = original.currency;
+                    copy.unit = original.unit;
                     copy.frequency = original.frequency;
                     copy.note = original.note.clone();
                     copy.webhook_endpoint_ids = original.webhook_endpoint_ids.clone();
                     copy.webhook_message = original.webhook_message.clone();
+                    let rate = env
+                        .fx
+                        .with(|rates| original.unit.rate(&original.asset, rates))
+                        .flatten();
                     let baseline = env
                         .quote_book
                         .get_by_key(&original.asset.key())
-                        .and_then(|quote| quote.last);
+                        .and_then(|quote| quote.last)
+                        .zip(rate)
+                        .map(|(last, rate)| last * rate);
                     let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
                         AlertRuntimeCommandPayload::Save {
                             alert: Box::new(copy),

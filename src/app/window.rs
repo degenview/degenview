@@ -148,9 +148,7 @@ fn show_window(
         })
         .collect();
     let update = env.updates.view_for(&ctx);
-    let output = egui::Panel::top("window_tabs")
-        .exact_size(tab_bar::HEIGHT)
-        .frame(egui::Frame::new())
+    let output = tab_bar::panel()
         .show(ui, |ui| {
             TabBar {
                 window: window_id,

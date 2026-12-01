@@ -23,6 +23,9 @@ fn sizes_are_short_and_keep_their_magnitude() {
     assert_eq!(size_text(340.4), "340");
     assert_eq!(size_text(1_234.0), "1.2K");
     assert_eq!(size_text(34_600.0), "35K");
+    assert_eq!(size_text(893_914_000.0), "894M");
+    assert_eq!(size_text(46_140_000.0), "46.1M");
+    assert_eq!(size_text(6_735_238_000.0), "6.7B");
     assert_eq!(size_text(-3.0), "3.00");
 }
 
@@ -31,10 +34,11 @@ fn the_big_trade_choices_rise() {
     let thresholds: Vec<f64> = BigTrade::ALL.iter().map(|big| big.threshold()).collect();
     assert_eq!(thresholds, [10_000.0, 100_000.0, 1_000_000.0]);
     assert_eq!(BigTrade::default(), BigTrade::HundredThousand);
-    let labels: Vec<&str> = BigTrade::ALL.iter().map(|big| big.label()).collect();
-    assert_eq!(labels, ["≥ $10K", "≥ $100K", "≥ $1M"]);
+    let labels = |quote| BigTrade::ALL.map(|big| big.label(quote));
+    assert_eq!(labels(Some("USDT")), ["≥ $10K", "≥ $100K", "≥ $1M"]);
+    assert_eq!(labels(Some("EUR")), ["≥ €10K", "≥ €100K", "≥ €1M"]);
     crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
-        assert!(BigTrade::ALL.iter().all(|big| big.label().starts_with('[')));
+        assert!(labels(None).iter().all(|label| label.starts_with('[')));
     });
 }
 
@@ -45,8 +49,8 @@ fn market(symbol: &str) -> Option<DepthMarket> {
 #[test]
 fn a_new_market_forgets_the_old_ones_row_size_and_scroll_but_not_the_big_trade_choice() {
     let mut state = BookViewState::default();
-    state.group = Some(Price::from_units(1_000_000_000));
-    state.centre = Some(Price::from_units(5_000_000_000_000));
+    state.group = Some(Price::from_units(10_000_000_000_000));
+    state.centre = Some(Price::from_units(50_000_000_000_000_000));
     state.big = BigTrade::Million;
     state.rows = 30;
     state.scrolled = 7.0;
@@ -66,13 +70,13 @@ fn the_book_starts_over_on_another_market_and_keeps_its_place_on_the_same_one() 
     let mut state = BookViewState::default();
     let (btc, eth) = (market("BTCUSDT"), market("ETHUSDT"));
     state.follow(btc.as_ref());
-    state.group = Some(Price::from_units(1_000_000_000));
+    state.group = Some(Price::from_units(10_000_000_000_000));
     state.follow(btc.as_ref());
     assert!(state.group.is_some(), "the same market");
     state.follow(eth.as_ref());
     assert_eq!(state.group, None, "another market");
     // A chart with no book in between is another market too.
-    state.group = Some(Price::from_units(1_000_000_000));
+    state.group = Some(Price::from_units(10_000_000_000_000));
     state.follow(None);
     state.follow(eth.as_ref());
     assert_eq!(state.group, None);
@@ -83,11 +87,11 @@ fn the_ladder_is_asked_for_the_rows_the_panel_last_had_room_for() {
     let mut state = BookViewState::default();
     assert_eq!(state.view().rows, state.rows);
     state.rows = 31;
-    state.group = Some(Price::from_units(5_000_000));
+    state.group = Some(Price::from_units(50_000_000_000));
     assert_eq!(
         state.view(),
         View {
-            group: Some(Price::from_units(5_000_000)),
+            group: Some(Price::from_units(50_000_000_000)),
             centre: None,
             rows: 31
         }

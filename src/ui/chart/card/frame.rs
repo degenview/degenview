@@ -9,6 +9,7 @@
 
 use super::events::Placed as PlacedEvent;
 use super::overlays::OverlayFrame;
+use super::scripts::shows_values;
 use super::*;
 use crate::i18n::tr;
 use crate::model::chart::canvas::PaneHeights;
@@ -51,6 +52,8 @@ pub(super) struct FrameData<'a> {
     /// The time the forming bar has left, resolved once for the frame (a snapshot's is the one
     /// it was taken with). `None` when there is nothing to promise.
     pub countdown: Option<Countdown>,
+    /// The pre or post market price (a snapshot's is the one it was taken with).
+    pub extended: Option<ExtendedQuote>,
 }
 
 impl FrameData<'_> {
@@ -61,6 +64,8 @@ impl FrameData<'_> {
 
 /// Where a frame's parts go.
 pub(super) struct FrameLayout<'a> {
+    /// What the chart draws, all of it: a script pane's scale reads the bars in view.
+    pub bars: &'a [Kline],
     pub style: CanvasStyle,
     /// The whole card.
     pub full_rect: Rect,
@@ -147,17 +152,18 @@ pub(super) trait Overlays {
     }
 }
 
-/// The title a script pane carries when its buttons are wanted: the buttons' own cue. A snapshot
-/// shows it as the idle chart does.
+/// The title a script pane carries when its buttons are wanted: the buttons' own cue. A strip with
+/// no room for the pane's chart always carries it, having nothing else to say what it is. A
+/// snapshot shows it as the idle chart does.
 pub(super) fn paint_pane_title(
     painter: &egui::Painter,
     layout: &FrameLayout,
     slot: &PaneSlot,
     hovered: bool,
 ) {
-    let buttons_wanted =
-        layout.style.pane_buttons.wanted(hovered) || slot.collapsed || slot.maximized;
-    if buttons_wanted && buttons::pane_fits(slot.rect, layout.plot.right()) {
+    let wanted =
+        layout.style.pane_buttons.wanted(hovered) || !shows_values(slot.rect) || slot.maximized;
+    if wanted && buttons::pane_fits(slot.rect, layout.plot.right()) {
         painter.text(
             Pos2::new(slot.rect.left() + 8.0, slot.rect.top() + 6.0),
             Align2::LEFT_TOP,
@@ -220,11 +226,14 @@ impl ChartCard {
         let maximized = self
             .maximized_pane
             .filter(|id| pane_specs.iter().any(|pane| pane.id == *id));
+        let time_axis_height = style.time_axis_height();
+        // What stays above a maximized pane: the header, drawn over the card's top, and the time
+        // axis under it.
         let heights = chart::canvas::split_panes(
             rect.height(),
             &pane_specs,
             maximized,
-            style.time_axis_height(),
+            top_inset + time_axis_height,
         );
         let pane_total: f32 = heights.panes.iter().sum();
         let pane_area_top = rect.max.y - pane_total;
@@ -242,12 +251,21 @@ impl ChartCard {
                 pane
             })
             .collect();
-        let time_axis_height = style.time_axis_height();
         let plot_bottom = (rect.max.y - time_axis_height).max(rect.min.y);
+        // Under a maximized pane the price chart has no height: what is above its time axis is
+        // the header's, and takes none of the price chart's input.
+        let plot_top = if heights.main_collapsed {
+            plot_bottom
+        } else {
+            rect.min.y
+        };
         // The axis is as wide as the widest label it holds. The scale does not depend on the
         // plot's width, so a plot of the final height and any width gives the labels' range.
         let axis_width = {
-            let provisional = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, plot_bottom));
+            let provisional = Rect::from_min_max(
+                Pos2::new(rect.min.x, plot_top),
+                Pos2::new(rect.max.x, plot_bottom),
+            );
             let font = style.price_font();
             let measure = |text: &str| {
                 price_text::PriceText::new(painter, text, font.clone(), style.text_color)
@@ -306,8 +324,29 @@ impl ChartCard {
                 }
                 for (pane_rect, (_, pine)) in pane_rects.iter().zip(&pane_outputs) {
                     let height = (pane_rect.height() - 16.0).max(0.0);
-                    for (_, label) in pane_labels(pine, view.visible, height, style) {
+                    for (_, label) in pane_labels(
+                        pine,
+                        view.visible,
+                        &bars[view.start..view.end],
+                        height,
+                        view.slot_width,
+                        style,
+                    ) {
                         widest = widest.max(measure(&label));
+                    }
+                    // The crosshair's tag has more places than a tick, and is longest at an end of
+                    // the range. Only widths matter, so the provisional plot serves.
+                    if let Some(scale) = readable_pane_scale(
+                        pine,
+                        view.visible,
+                        &bars[view.start..view.end],
+                        provisional,
+                        *pane_rect,
+                        view.slot_width,
+                    ) {
+                        for value in [scale.minimum, scale.maximum] {
+                            widest = widest.max(measure(&pane_tag_label(&scale, value)));
+                        }
                     }
                 }
             }
@@ -317,12 +356,17 @@ impl ChartCard {
                 148.0 * (style.price_size / 10.0).max(1.0),
             )
         };
-        let plot = Rect::from_min_max(rect.min, Pos2::new(rect.max.x - axis_width, plot_bottom));
+        let plot = Rect::from_min_max(
+            Pos2::new(rect.min.x, plot_top),
+            Pos2::new(rect.max.x - axis_width, plot_bottom),
+        );
         // A pane maximized over the chart, a card too short to plot in, or one narrower than
         // its price axis (the plot is then inside out, and clamping into it panics) leaves the
-        // price chart nothing to draw or to take input: only its time axis stays.
+        // price chart nothing to draw or to take input: only its time axis (under the header,
+        // for a maximized pane) stays.
         let main_visible = plot.height() >= MIN_PLOT_HEIGHT && plot.width() > 0.0;
         FrameLayout {
+            bars,
             style: *style,
             full_rect,
             rect,
@@ -380,8 +424,15 @@ impl ChartCard {
             .overlay_outputs
             .iter()
             .map(|(pine, _)| {
-                pine.scale_none
-                    .then(|| own_scale(pine, view.visible, self.appearance.canvas.margins, scale))
+                pine.scale_none.then(|| {
+                    own_scale(
+                        pine,
+                        view.visible,
+                        self.appearance.canvas.margins,
+                        scale,
+                        view.slot_width,
+                    )
+                })
             })
             .collect();
         let y_fors: Vec<_> = own_scales
@@ -392,6 +443,12 @@ impl ChartCard {
             })
             .collect();
         let price_y = |price: f64| scale.y(price);
+        let margins = self.appearance.canvas.margins.sanitized();
+        let of_scale = |percent: u8| scale.height * f32::from(percent) / 100.0;
+        let margin_lines = egui::Rangef::new(
+            scale.top + of_scale(margins.top),
+            scale.top + scale.height - of_scale(margins.bottom),
+        );
         let pine_layers: Vec<(PineLayer, bool)> = layout
             .overlay_outputs
             .iter()
@@ -404,6 +461,7 @@ impl ChartCard {
                         tail,
                         in_pane: false,
                         plot,
+                        margins: margin_lines,
                         slot_width,
                         x_for_index: &x_for_index,
                         y_for,
@@ -583,6 +641,7 @@ impl ChartCard {
             style,
             colors,
         );
+        let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
         self.paint_overlay_tags(
             &main_painter,
             &clipped,
@@ -592,6 +651,7 @@ impl ChartCard {
             view,
             style,
             last_price_tag,
+            session_tag,
         );
         self.draw_time_axis(painter, rect, shown, &ticks, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
@@ -618,8 +678,9 @@ impl ChartCard {
                     );
                 }
             }
-            // A script that still waits for its inputs has drawn nothing: not even a scale.
-            if !collapsed && self.pending_script(*id).is_none() {
+            // A strip (folded, or squeezed beside a maximized pane) has no room for a chart. A
+            // script that still waits for its inputs has drawn nothing: not even a scale.
+            if shows_values(*pane_rect) && self.pending_script(*id).is_none() {
                 let pane_tooltip = draw_script_pane(
                     painter,
                     *pane_rect,
@@ -706,6 +767,8 @@ impl ChartCard {
                 plot,
                 rect,
                 &layout.pane_rects,
+                &layout.pane_outputs,
+                view.visible,
                 crosshair,
                 decor.chart_id,
                 x,
@@ -740,8 +803,15 @@ impl ChartCard {
             );
         }
 
-        if let Some(crosshair) = decor.crosshair.filter(|_| main_visible) {
-            self.paint_dot(painter, plot, decor.chart_id, crosshair);
+        if let Some(crosshair) = decor.crosshair {
+            let plot_area = main_visible.then_some(plot);
+            let areas = plot_area.into_iter().chain(
+                layout
+                    .pane_rects
+                    .iter()
+                    .map(|pane| Rect::from_x_y_ranges(plot.x_range(), pane.y_range())),
+            );
+            self.paint_dot(painter, areas, decor.chart_id, crosshair);
         }
 
         if main_visible {

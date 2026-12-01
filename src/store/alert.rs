@@ -133,8 +133,8 @@ fn json<T: Serialize>(value: &T) -> rusqlite::Result<String> {
 mod tests {
     use super::*;
     use crate::model::alert::{
-        AlertAsset, AlertCondition, AlertCurrency, AlertEventOrigin, AlertRuntimeCommandPayload,
-        AlertTriggerEvent,
+        AlertAsset, AlertCondition, AlertEventOrigin, AlertRuntimeCommandPayload,
+        AlertTriggerEvent, PriceUnit,
     };
     use degenview_market_core::{DataSource, InstrumentId};
 
@@ -170,7 +170,7 @@ mod tests {
             asset: snapshot.alerts[0].asset.clone(),
             observed_value: 50_001.0,
             target: 50_000.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             timestamp_ms: 2_000,
             quote_fingerprint: "fp".into(),
             origin: AlertEventOrigin::Live,

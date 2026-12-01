@@ -131,6 +131,52 @@ fn click_button(width: f32, n: usize) -> Vec<Act> {
     asked
 }
 
+/// Presses at `from`, moves to `to` and lets go, and returns what the window was told to do.
+fn drag(from: egui::Pos2, to: egui::Pos2) -> Vec<egui::ViewportCommand> {
+    let ctx = egui::Context::default();
+    let press = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    let mut commands = Vec::new();
+    let mut time = 0.0;
+    for events in [
+        vec![],
+        vec![egui::Event::PointerMoved(from)],
+        vec![press(from, true)],
+        vec![egui::Event::PointerMoved(to)],
+        vec![press(to, false)],
+    ] {
+        time += 0.1;
+        let mut raw = screen(1200.0);
+        raw.time = Some(time);
+        raw.events = events;
+        let mut frame = ctx.run_ui(raw, |ui| {
+            show(ui, &left(), &right(), |_, _, _, _| {});
+        });
+        frame.textures_delta.clear();
+        commands.extend(
+            frame.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .clone(),
+        );
+    }
+    commands
+}
+
+#[test]
+fn empty_space_in_the_bar_drags_the_window_and_a_button_does_not() {
+    let moved = vec2(40.0, 0.0);
+    let empty = pos2(600.0, HEIGHT / 2.0);
+    assert!(drag(empty, empty + moved).contains(&egui::ViewportCommand::StartDrag));
+
+    let (_, buttons) = geometry_at(1200.0);
+    let button = pos2((buttons[0].from + buttons[0].to) / 2.0, HEIGHT / 2.0);
+    assert!(!drag(button, button + moved).contains(&egui::ViewportCommand::StartDrag));
+}
+
 #[test]
 fn a_click_asks_for_the_buttons_action() {
     // `geometry` lists the left run in order, then the right run from the edge inwards: First

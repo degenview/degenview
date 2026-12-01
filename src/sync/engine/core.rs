@@ -256,18 +256,23 @@ impl<T: SyncTransport> SyncCore<T> {
             return;
         }
         self.started = true;
-        // Records an earlier launch had to set aside (a kind or schema it did not know) are
-        // looked at again, now that this one may.
-        if state.initial_sync_done
-            && lock(&self.store)
-                .inbox_count(&[
-                    super::apply::UNKNOWN_TYPE,
-                    super::apply::NEWER_SCHEMA,
-                    super::apply::LOCAL_UNREADABLE,
-                    super::apply::DELETE_PENDING,
-                ])
-                .is_ok_and(|waiting| waiting > 0)
-        {
+        // Records an earlier launch had to set aside (a kind, schema or value it did not know)
+        // are looked at again, now that this one may.
+        let waiting = {
+            let store = lock(&self.store);
+            let mut reasons = vec![
+                super::apply::UNKNOWN_TYPE,
+                super::apply::NEWER_SCHEMA,
+                super::apply::LOCAL_UNREADABLE,
+                super::apply::DELETE_PENDING,
+            ];
+            let seen_by = store.setting::<String>(super::apply::INVALID_SEEN_BY);
+            if seen_by.as_deref() != Some(env!("CARGO_PKG_VERSION")) {
+                reasons.push(super::apply::INVALID);
+            }
+            store.inbox_count(&reasons).is_ok_and(|waiting| waiting > 0)
+        };
+        if state.initial_sync_done && waiting {
             let id = self.next_batch;
             self.next_batch += 1;
             self.unapplied.insert(id);
@@ -772,11 +777,16 @@ impl<T: SyncTransport> SyncCore<T> {
         let mut named = Vec::new();
         for name in &deletions {
             let reasons: &[&str] = if initial_done {
-                &[super::apply::UNKNOWN_TYPE, super::apply::NEWER_SCHEMA]
+                &[
+                    super::apply::UNKNOWN_TYPE,
+                    super::apply::NEWER_SCHEMA,
+                    super::apply::INVALID,
+                ]
             } else {
                 &[
                     super::apply::UNKNOWN_TYPE,
                     super::apply::NEWER_SCHEMA,
+                    super::apply::INVALID,
                     "initial_pending",
                 ]
             };
@@ -865,7 +875,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 None
             }
             Verdict::Reject(_) => {
-                if let Err(error) = keep("invalid", &raw, self) {
+                if let Err(error) = keep(super::apply::INVALID, &raw, self) {
                     self.hold_checkpoint(&error);
                 }
                 None

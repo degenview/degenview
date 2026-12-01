@@ -4,7 +4,7 @@ use super::chart::Chart;
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::clock::now_ms;
 use crate::model::alert::draft::Direction;
-use crate::model::alert::{AlertAsset, AlertCurrency, PriceAlert};
+use crate::model::alert::{AlertAsset, AlertCurrency, PriceAlert, PriceUnit};
 use crate::ui::alert::editor::{self, PriceAlertEditorOutcome, PriceAlertEditorState};
 use degenview_market_core::DataSource;
 use eframe::egui;
@@ -55,7 +55,6 @@ impl AlertUi {
         self.editor = Some(PriceAlertEditorState::new(
             alert.asset.clone(),
             Some(alert.clone()),
-            Some(alert.currency),
         ));
     }
 
@@ -64,21 +63,9 @@ impl AlertUi {
         self.unseen
     }
 
-    /// USD → currency rates, to draw alert levels in their own currency.
+    /// USD → currency rates, to draw alert levels converted from their own unit.
     pub(super) fn fx_rates(&self) -> &HashMap<AlertCurrency, f64> {
         &self.fx_rates
-    }
-
-    /// How many units of `currency` one USD buys, when known (USD is always 1).
-    pub(super) fn usd_rate(&self, currency: AlertCurrency) -> Option<f64> {
-        if currency == AlertCurrency::Usd {
-            Some(1.0)
-        } else {
-            self.fx_rates
-                .get(&currency)
-                .copied()
-                .filter(|rate| *rate > 0.0)
-        }
     }
 
     #[cfg(test)]
@@ -117,11 +104,11 @@ impl ChartWorkspace {
     pub(super) fn show_alert_editor(&mut self, ctx: &egui::Context) -> Vec<WorkspaceAction> {
         let owner = editor::quote_owner(self.id);
         if let Some(request) = self.alerts.request.take() {
-            let mut editor = PriceAlertEditorState::new(request.asset, None, None);
+            let mut editor = PriceAlertEditorState::new(request.asset, None);
             // A chart point prefills the level and the way to cross it; the user still reviews
             // and saves, so nothing is created here.
             if let Some(price) = request.price {
-                editor.draft.target = AlertCurrency::Usd.plain_price_text(price);
+                editor.draft.target = PriceUnit::Quote.plain_price_text(price);
                 editor.draft.direction =
                     match crate::model::chart::context::alert_side(price, request.last) {
                         Some(crate::model::chart::context::AlertSide::Below) => Direction::Below,
