@@ -156,13 +156,60 @@ pub const fn resizes_itself() -> bool {
 /// pointer where they are.
 pub fn title_bar(ui: &Ui, rect: Rect, id: Id) {
     let response = ui.interact(rect, id, Sense::click_and_drag());
-    if response.drag_started_by(egui::PointerButton::Primary) && !native_bridge::drag_window() {
-        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    if response.drag_started_by(egui::PointerButton::Primary) {
+        start_window_drag(ui.ctx(), ui.ctx().viewport_id());
     }
     if response.double_clicked() {
         let maximized = ui.input(|input| input.viewport().maximized == Some(true));
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+    }
+}
+
+/// Hands the drag of `viewport`'s window to the window system, with the pointer's button held.
+/// Every such drag goes through here.
+pub fn start_window_drag(ctx: &egui::Context, viewport: egui::ViewportId) {
+    // macOS drags from the press itself, and the release still reaches the app.
+    if native_bridge::drag_window() {
+        return;
+    }
+    let at = ctx.input_for(viewport, |input| input.pointer.latest_pos());
+    ctx.plugin_or_default::<HandedDrags>()
+        .lock()
+        .released
+        .insert(viewport, at.unwrap_or_default());
+    ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::StartDrag);
+    ctx.request_repaint_of(viewport);
+}
+
+/// Windows whose drag the window system took, with where the pointer was. Wayland and X11 keep
+/// the release for themselves, and egui, still seeing the button down, would take the next press
+/// for the same one and ignore that drag. So the release is told to it in the next frame.
+#[derive(Default)]
+struct HandedDrags {
+    released: egui::ViewportIdMap<Pos2>,
+}
+
+impl egui::Plugin for HandedDrags {
+    fn debug_name(&self) -> &'static str {
+        "HandedDrags"
+    }
+
+    fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        let Some(pos) = self.released.remove(&input.viewport_id) else {
+            return;
+        };
+        // First: it happened before anything else the frame heard of. A release that does
+        // arrive later is of a button already up, which egui ignores.
+        input.events.insert(
+            0,
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            },
+        );
     }
 }
 
@@ -678,6 +725,40 @@ mod tests {
             let mut output = ctx.run_ui(input, |ui| resize_borders(ui.ctx()));
             output.textures_delta.clear();
             assert_eq!(ctx.memory(|memory| memory.focused()), None);
+        }
+    }
+
+    /// One frame of a window whose top band is a title bar; says whether it asked to be moved.
+    fn title_frame(ctx: &egui::Context, events: Vec<egui::Event>) -> bool {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, WINDOW)),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let band = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 44.0));
+            title_bar(ui, band, Id::new("title"));
+        });
+        output.textures_delta.clear();
+        output.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .contains(&egui::ViewportCommand::StartDrag)
+    }
+
+    /// Wayland and X11 keep the release of a drag they take over, so the app never hears of it.
+    #[test]
+    fn a_drag_the_window_system_took_does_not_swallow_the_next_one() {
+        let ctx = egui::Context::default();
+        title_frame(&ctx, Vec::new());
+        for from in [pos2(100.0, 20.0), pos2(300.0, 20.0), pos2(500.0, 20.0)] {
+            title_frame(&ctx, vec![moved(from)]);
+            title_frame(&ctx, vec![button(from, true)]);
+            assert!(
+                title_frame(&ctx, vec![moved(from + vec2(40.0, 0.0))]),
+                "{from:?}"
+            );
+            // No release: the window system has the pointer now.
+            title_frame(&ctx, vec![egui::Event::PointerGone]);
         }
     }
 
