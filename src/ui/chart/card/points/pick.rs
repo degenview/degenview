@@ -78,12 +78,22 @@ impl ChartCard {
                 let output = layout.pane_outputs[index].1;
                 // A time needs no scale; a price is never read off a placeholder one.
                 let priceless = pick.axes.price().is_some()
-                    && !crate::ui::pine::geometry::pane_has_scale(output, view.visible);
+                    && !crate::ui::pine::geometry::pane_has_scale(
+                        output,
+                        view.visible,
+                        &layout.bars[view.start..view.end],
+                    );
                 if !scripts::shows_values(rect) || priceless {
                     return None;
                 }
                 let plot = scripts::pane_plot(layout.plot, rect);
-                let scale = scripts::pane_scale(layout.pane_outputs[index].1, view.visible, plot);
+                let scale = scripts::pane_scale(
+                    layout.pane_outputs[index].1,
+                    view.visible,
+                    &layout.bars[view.start..view.end],
+                    plot,
+                    view.slot_width,
+                );
                 Some(Surface { rect: plot, scale })
             }
             None => layout.main_visible.then(|| Surface {

@@ -211,7 +211,7 @@ fn margins_place_the_data_by_their_share_of_the_height() {
         bottom: 20,
         right: 0,
     };
-    let (minimum, maximum) = price_range(100.0, 200.0, margins, false);
+    let (minimum, maximum) = price_range(100.0, 200.0, margins, (0.0, 0.0), false);
     let total = maximum - minimum;
     // The data spans 70% of the plot, 20% sits below it and 10% above.
     assert!(close((100.0 - minimum) / total, 0.20));
@@ -226,7 +226,10 @@ fn zero_margins_fit_the_data_edge_to_edge() {
         bottom: 0,
         right: 0,
     };
-    assert_eq!(price_range(5.0, 9.0, margins, false), (5.0, 9.0));
+    assert_eq!(
+        price_range(5.0, 9.0, margins, (0.0, 0.0), false),
+        (5.0, 9.0)
+    );
 }
 
 #[test]
@@ -236,7 +239,7 @@ fn logarithmic_margins_are_the_same_share_of_the_height() {
         bottom: 10,
         right: 0,
     };
-    let (minimum, maximum) = price_range(10.0, 1000.0, margins, true);
+    let (minimum, maximum) = price_range(10.0, 1000.0, margins, (0.0, 0.0), true);
     let (low, high) = (minimum.ln(), maximum.ln());
     assert!(close((10f64.ln() - low) / (high - low), 0.10));
     assert!(close((high - 1000f64.ln()) / (high - low), 0.10));
@@ -246,11 +249,37 @@ fn logarithmic_margins_are_the_same_share_of_the_height() {
 #[test]
 fn a_flat_series_still_gets_a_scale_around_it() {
     for logarithmic in [false, true] {
-        let (minimum, maximum) = price_range(42.0, 42.0, ChartMargins::default(), logarithmic);
+        let (minimum, maximum) =
+            price_range(42.0, 42.0, ChartMargins::default(), (0.0, 0.0), logarithmic);
         assert!(minimum < 42.0 && 42.0 < maximum, "{logarithmic}");
     }
-    let (minimum, maximum) = price_range(0.0, 0.0, ChartMargins::default(), false);
+    let (minimum, maximum) = price_range(0.0, 0.0, ChartMargins::default(), (0.0, 0.0), false);
     assert!(minimum < 0.0 && 0.0 < maximum);
+}
+
+/// Room that does not fit leaves the data its share of what the margins leave, however large
+/// the margins are.
+#[test]
+fn marker_room_gives_way_to_the_same_share_under_any_margins() {
+    for (top, bottom) in [(10, 8), (20, 20), (40, 40), (45, 35)] {
+        let margins = ChartMargins {
+            top,
+            bottom,
+            ..ChartMargins::default()
+        };
+        let (minimum, maximum) = price_range(0.0, 100.0, margins, (3.0, 1.0), false);
+        let between = 1.0 - f64::from(top + bottom) / 100.0;
+        let spare = MARKER_ROOM_SHARE * between;
+        let data = 100.0 / (maximum - minimum);
+        assert!(
+            (data - (between - spare)).abs() < 1e-9,
+            "{top}/{bottom}: {data}"
+        );
+        // Cut on both sides in proportion, three to one here.
+        let under = -minimum / (maximum - minimum);
+        let expected = f64::from(bottom) / 100.0 + spare / 4.0;
+        assert!((under - expected).abs() < 1e-9, "{top}/{bottom}: {under}");
+    }
 }
 
 #[test]
@@ -266,7 +295,8 @@ fn the_price_range_stays_finite_for_extreme_and_bad_input() {
     ];
     for (low, high) in cases {
         for logarithmic in [false, true] {
-            let (minimum, maximum) = price_range(low, high, ChartMargins::default(), logarithmic);
+            let (minimum, maximum) =
+                price_range(low, high, ChartMargins::default(), (0.0, 0.0), logarithmic);
             assert!(
                 minimum.is_finite() && maximum.is_finite() && minimum < maximum,
                 "{low} {high} {logarithmic}: {minimum} {maximum}"

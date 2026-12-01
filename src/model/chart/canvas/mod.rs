@@ -526,11 +526,25 @@ pub fn time_tick_step(slot_width: f32, label_width: f32) -> usize {
 
 // MARK: Price range
 
+/// The most of the height left between the margins that room for markers takes: measured on
+/// TradingView, which keeps the values about a quarter of a short pane.
+pub const MARKER_ROOM_SHARE: f64 = 0.705;
+
 /// The prices the scale spans for data from `low` to `high`, leaving `margins.top` and
 /// `margins.bottom` percent of the plot's height above and below it. Margins change where the
 /// data sits in the plot, never the prices themselves. A logarithmic scale leaves them in log
 /// space, so they are the same share of the height at every price.
-pub fn price_range(low: f64, high: f64, margins: ChartMargins, logarithmic: bool) -> (f64, f64) {
+///
+/// `room` is kept free beyond the margins: shares of the plot's height over the data and under
+/// it, which a script's markers ask for. Room that does not fit gives way, keeping its two sides
+/// in proportion, to [`MARKER_ROOM_SHARE`] of what the margins leave.
+pub fn price_range(
+    low: f64,
+    high: f64,
+    margins: ChartMargins,
+    room: (f64, f64),
+    logarithmic: bool,
+) -> (f64, f64) {
     if !(low.is_finite() && high.is_finite()) {
         return (0.0, 1.0);
     }
@@ -542,6 +556,14 @@ pub fn price_range(low: f64, high: f64, margins: ChartMargins, logarithmic: bool
     let margins = margins.sanitized();
     let top = f64::from(margins.top) / 100.0;
     let bottom = f64::from(margins.bottom) / 100.0;
+    let (above, below) = (room.0.max(0.0), room.1.max(0.0));
+    let spare = MARKER_ROOM_SHARE * (1.0 - top - bottom).max(0.0);
+    let fit = if above + below > spare {
+        spare / (above + below)
+    } else {
+        1.0
+    };
+    let (top, bottom) = (top + above * fit, bottom + below * fit);
     let usable = 1.0 - top - bottom;
     if logarithmic && low > 0.0 {
         let (low, high) = (low.ln(), high.ln());
@@ -565,7 +587,8 @@ fn spread(low: f64, high: f64, top: f64, bottom: f64, usable: f64) -> (f64, f64)
     // A flat series still needs a span, or it would have no scale at all.
     let floor = (middle.abs() * 1e-4).max(1e-9);
     let span = (high - low).max(floor);
-    let total = span / usable.max(0.2);
+    // Positive: sanitized margins leave a fifth, and marker room takes only a share of that.
+    let total = span / usable;
     let centred = if high - low < floor {
         // Centre the flat series on its margins' weight rather than on one edge.
         middle - span / 2.0

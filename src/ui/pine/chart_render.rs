@@ -17,7 +17,7 @@ use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{
     DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
     LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, YLocation,
+    TableOutput, TextAlign, YLocation,
 };
 use crate::pine::strategy::StrategyReport;
 use crate::ui::chart::canvas;
@@ -28,12 +28,13 @@ use crate::ui::pine::geometry::{
     self as geometry, LabelGlyph, LabelShape, arrowhead, arrowheads, band_triangles,
     block_font_size, box_text_placement, candle_index_for_bar, dash_pattern, extended_box,
     extended_line, faded, is_visible, label_font_size, label_layout, polyline_points, rgba,
-    series_index, shape_radius,
+    series_index,
 };
 use degenview_market_core::Kline;
 use eframe::egui::{
-    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
+    self, Align, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
     epaint::{Mesh, Vertex, WHITE_UV},
+    text::LayoutJob,
 };
 
 /// Profit and loss colours, shared with the strategy report.
@@ -41,10 +42,13 @@ pub const WIN_COLOR: u32 = 0x26a6_9aff;
 pub const LOSS_COLOR: u32 = 0xef53_50ff;
 
 const AREA_OPACITY: f32 = 0.3;
+/// The corner radius of a `label.new` bubble.
+const LABEL_RADIUS: f32 = 3.0;
 const CROSS_HALF_SIZE: f32 = 3.0;
+/// How far from its bar a `plotarrow()` tip stands.
 const MARKER_OFFSET: f32 = 8.0;
-/// The room between a marker's near edge and the candle (or pane edge) it hangs off.
-const MARKER_GAP: f32 = 3.0;
+/// The width of the arms of a `shape.cross` or `shape.xcross`.
+const CROSS_WIDTH: f32 = 2.0;
 
 /// A place a script gave a tooltip: a label, or a table cell. `rect` is what was drawn, so the
 /// hover and the picture agree.
@@ -93,8 +97,11 @@ pub struct PineLayer<'a> {
     pub candles: &'a [Kline],
     /// How many bars lie after the last one in view.
     pub tail: usize,
-    /// In its own pane there are no candles to anchor `abovebar` / `belowbar` markers to.
+    /// In its own pane, where the chart's trades have no place.
     pub in_pane: bool,
+    /// The y of the lines `location.top` and `bottom` markers stand from: where the price scale's
+    /// top and bottom margins end, and in a script pane where its highest and lowest values are.
+    pub margins: egui::Rangef,
     /// The plot area that drawings are clipped to and tables are pinned inside.
     pub plot: Rect,
     /// The width of one candle slot.
@@ -206,9 +213,25 @@ fn font_id(size: f32, family: FontFamily) -> FontId {
 }
 
 fn text_at(painter: &Painter, text: &str, font: FontId, color: Color32, at: Pos2, anchor: Align2) {
-    let galley = painter.layout_no_wrap(text.to_owned(), font, color);
+    aligned_text_at(painter, text, font, color, at, anchor, Align::Min);
+}
+
+/// [`text_at`] with the lines of a text of several set against each other as `lines` says.
+fn aligned_text_at(
+    painter: &Painter,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    at: Pos2,
+    anchor: Align2,
+    lines: Align,
+) {
+    let mut job = LayoutJob::simple(text.to_owned(), font, color, f32::INFINITY);
+    job.halign = lines;
+    let galley = painter.layout_job(job);
     let rect = anchor.anchor_size(at, galley.size());
-    painter.galley(rect.min, galley, color);
+    // A galley of centred or right-aligned lines starts left of its own origin.
+    painter.galley(rect.min - galley.rect.min.to_vec2(), galley, color);
 }
 
 fn measure(painter: &Painter, text: &str, font: FontId) -> Vec2 {
@@ -960,7 +983,7 @@ impl PineLayer<'_> {
     /// `plotarrow()`: an up arrow whose tip sits just under a bar's low for each positive value and
     /// a down arrow just over its high for each negative one. The length is in proportion to the
     /// value against the series' largest (inferred: the reference only says that the larger the
-    /// value, the longer the arrow); in a script pane the arrows pin to its edges.
+    /// value, the longer the arrow). A script pane reads the same prices on its own scale.
     pub fn draw_arrows(&self, painter: &Painter) {
         for arrow in self
             .pine
@@ -990,7 +1013,7 @@ impl PineLayer<'_> {
                 } else {
                     MarkerLocation::AboveBar
                 };
-                let tip = self.marker_y(location, &[], i, 0.0);
+                let tip = self.marker_y(location, &[], i, MARKER_OFFSET);
                 draw_arrow(
                     painter,
                     Pos2::new(self.x_at(i), tip),
@@ -1014,15 +1037,21 @@ impl PineLayer<'_> {
             let font = font_id(label_font_size(label.size), label.font_family);
             let text = rgba(label.text_color);
             if let Some(fill) = label.color.filter(|c| is_visible(*c)) {
-                draw_label_shape(painter, &layout, rgba(fill));
+                draw_label_shape(painter, &layout, rgba(fill), LABEL_RADIUS);
             }
-            text_at(
+            let lines = match label.text_align {
+                TextAlign::Left => Align::Min,
+                TextAlign::Right => Align::Max,
+                _ => Align::Center,
+            };
+            aligned_text_at(
                 painter,
                 &label.text,
                 font,
                 text,
                 layout.body.center(),
                 Align2::CENTER_CENTER,
+                lines,
             );
         }
     }
@@ -1046,29 +1075,23 @@ impl PineLayer<'_> {
         ))
     }
 
-    /// Where a label's anchor sits vertically: its own price, or just above the high / below the low
-    /// of its bar for `yloc.abovebar` / `yloc.belowbar` (pinned to the pane's edges in a script
-    /// pane, which has no candles). None when the bar is not on screen.
+    /// Where a label's anchor sits vertically: its own price, or off the high / low of its bar by
+    /// [`geometry::label_off_bar`] for `yloc.abovebar` / `yloc.belowbar`. None when the bar is
+    /// not on screen.
     fn label_y(&self, label: &LabelOutput) -> Option<f32> {
         let below = match label.yloc {
             YLocation::Price => return Some(self.y(label.y)),
             YLocation::AboveBar => false,
             YLocation::BelowBar => true,
         };
-        if self.in_pane {
-            return Some(if below {
-                self.plot.max.y - MARKER_OFFSET
-            } else {
-                self.plot.min.y + MARKER_OFFSET
-            });
-        }
         let slot = geometry::candle_index_for_bar(
             label.x,
             self.pine.bar_count.saturating_sub(self.tail),
             self.count(),
         );
         let candle = self.candles.get(usize::try_from(slot).ok()?)?;
-        Some(self.off_candle(candle, below, MARKER_OFFSET))
+        let gap = geometry::label_off_bar(label.style, label_font_size(label.size));
+        Some(self.off_candle(candle, below, gap))
     }
 
     // MARK: Markers
@@ -1092,54 +1115,57 @@ impl PineLayer<'_> {
                     self.draw_label_shape_marker(painter, marker, i, x);
                     continue;
                 }
-                let radius = shape_radius(marker.style, marker.size);
-                let reach = match &marker.character {
-                    Some(_) => 6.0,
-                    None => marker_half_height(marker.style, radius),
+                let text = self.visible(&marker.texts, i).and_then(Option::as_deref);
+                let below = marker.location.text_below();
+                // How far the marker stands from its bar (a shape's centre, a glyph's capital)
+                // and how far the centre of the text's first line does.
+                let slot = self.slot_width;
+                let stand = match marker.character {
+                    Some(_) => geometry::char_stand(marker.size, slot, below),
+                    None => geometry::marker_stand(marker.size, slot),
                 };
-                let y = self.marker_y(marker.location, &marker.prices, i, reach);
+                let font = FontId::proportional(label_font_size(Size::Normal));
+                let line = text.map_or(0.0, |_| measure(painter, "A", font.clone()).y);
+                // From the marker's point to the centre of the text's first line.
+                let past = stand.text - stand.shape;
+                let y = self.marker_y(marker.location, &marker.prices, i, stand.shape);
                 let color = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
-                let centre = Pos2::new(x, y);
-                let half_height = match &marker.character {
+                match &marker.character {
                     Some(glyph) => {
-                        text_at(
-                            painter,
-                            glyph,
-                            FontId::proportional(12.0),
-                            color,
-                            centre,
-                            Align2::CENTER_CENTER,
-                        );
-                        6.0
+                        let lift = if marker.location == MarkerLocation::Absolute {
+                            geometry::char_lift(marker.size, slot)
+                        } else {
+                            0.0
+                        };
+                        let font = geometry::char_font_size(marker.size, slot);
+                        draw_char(painter, glyph, font, Pos2::new(x, y - lift), color);
                     }
                     // Drawn, not typeset: "▲" and "▼" are in no font bundled with egui, so
                     // anywhere without the macOS symbol fonts they came out as tofu squares.
-                    None => {
-                        draw_marker_shape(painter, marker.style, centre, radius, color);
-                        marker_half_height(marker.style, radius)
-                    }
-                };
-                // `text` goes past the marker, away from the bar: below it for the markers that
-                // sit under a bar, above it otherwise (inferred for `location.absolute`).
-                if let Some(Some(text)) = self.visible(&marker.texts, i) {
+                    None => draw_marker_shape(
+                        painter,
+                        marker.style,
+                        Pos2::new(
+                            x,
+                            y + geometry::apex_offset(marker.style, marker.size, slot),
+                        ),
+                        geometry::marker_size(marker.size, slot),
+                        color,
+                    ),
+                }
+                if let Some(text) = text {
                     let text_color = rgba(
                         self.visible_opt(&marker.text_colors, i)
                             .unwrap_or(marker.color),
                     );
-                    let gap = 2.0;
-                    let (at, anchor) = if marker.location.is_below() {
-                        (Pos2::new(x, y + half_height + gap), Align2::CENTER_TOP)
+                    // The first line stands where a single line would, and the rest run on away
+                    // from the shape.
+                    let (at, anchor) = if below {
+                        (Pos2::new(x, y + past - line / 2.0), Align2::CENTER_TOP)
                     } else {
-                        (Pos2::new(x, y - half_height - gap), Align2::CENTER_BOTTOM)
+                        (Pos2::new(x, y - past + line / 2.0), Align2::CENTER_BOTTOM)
                     };
-                    text_at(
-                        painter,
-                        text,
-                        FontId::proportional(label_font_size(marker.size)),
-                        text_color,
-                        at,
-                        anchor,
-                    );
+                    aligned_text_at(painter, text, font, text_color, at, anchor, Align::Center);
                 }
             }
         }
@@ -1148,91 +1174,72 @@ impl PineLayer<'_> {
     /// A `shape.labelup` / `shape.labeldown` marker: a bubble around its `text`, its pointer's tip
     /// where `location` puts it (the price for `location.absolute`, else a size's gap from the bar).
     fn draw_label_shape_marker(&self, painter: &Painter, marker: &MarkerOutput, i: usize, x: f32) {
-        let metrics = geometry::shape_label(marker.size);
+        let metrics = geometry::shape_label(marker.size, self.slot_width);
         let text = self
             .visible(&marker.texts, i)
             .and_then(|text| text.as_deref())
             .unwrap_or("");
         let font = FontId::proportional(label_font_size(Size::Normal));
-        let measured = measure(painter, text, font.clone());
+        // An empty string still measures a line high, so the bubble without text has its own size.
+        let body = if text.is_empty() {
+            metrics.empty
+        } else {
+            measure(painter, text, font.clone()) + metrics.padding
+        };
         let tip = Pos2::new(
             x,
-            self.marker_tip_y(marker.location, &marker.prices, i, metrics.gap),
+            self.marker_y(marker.location, &marker.prices, i, metrics.gap),
         );
         let style = if marker.style.points_down() {
             LabelStyle::LabelDown
         } else {
             LabelStyle::LabelUp
         };
-        let layout = label_layout(style, tip, measured + metrics.padding, metrics.pointer);
+        let layout = label_layout(style, tip, body, metrics.pointer);
         let fill = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
-        draw_label_shape(painter, &layout, fill);
+        draw_label_shape(painter, &layout, fill, geometry::SHAPE_LABEL_RADIUS);
         if !text.is_empty() {
             let text_color = rgba(
                 self.visible_opt(&marker.text_colors, i)
                     .unwrap_or(marker.color),
             );
-            text_at(
+            aligned_text_at(
                 painter,
                 text,
                 font,
                 text_color,
                 layout.body.center(),
                 Align2::CENTER_CENTER,
+                Align::Center,
             );
         }
     }
 
-    /// Where the tip of a label shape stands: `gap` away from the bar's low (below) or high
-    /// (above), or at the price for `location.absolute`; pinned to the pane's edges in a pane.
-    fn marker_tip_y(
-        &self,
-        location: MarkerLocation,
-        prices: &[Option<f64>],
-        i: usize,
-        gap: f32,
-    ) -> f32 {
-        if location == MarkerLocation::Absolute
-            && let Some(price) = self.visible_opt(prices, i)
-        {
-            return self.y(price);
-        }
-        if self.in_pane {
-            return if location.is_below() {
-                self.plot.max.y - gap
-            } else {
-                self.plot.min.y + gap
-            };
-        }
-        self.off_candle(&self.candles[i], location.is_below(), gap)
-    }
-
-    /// Where a marker's centre sits vertically. A marker that hangs off a bar keeps its near edge
-    /// `MARKER_GAP` clear of the candle (or the pane's edge), so one taller than the usual offset
-    /// (`half_height` is how far it reaches either side of its centre) moves out instead of
-    /// overlapping the candle or running off the pane. `location.absolute` keeps its price.
+    /// Where a marker (or a label shape's tip, or an arrow's) stands vertically: `distance` off
+    /// its bar's high or low for `location.abovebar` / `belowbar` (in a script pane too, on the
+    /// pane's scale), off the margin line for `location.top` / `bottom`, and at its
+    /// price for `location.absolute`.
     fn marker_y(
         &self,
         location: MarkerLocation,
         prices: &[Option<f64>],
         i: usize,
-        half_height: f32,
+        distance: f32,
     ) -> f32 {
         if location == MarkerLocation::Absolute
             && let Some(price) = self.visible_opt(prices, i)
         {
             return self.y(price);
         }
-        let offset = MARKER_OFFSET.max(half_height + MARKER_GAP);
-        if self.in_pane {
-            // No candles in a script pane: above/below bar pin to its edges.
-            return if location.is_below() {
-                self.plot.max.y - offset
+        let below = location.is_below();
+        if !location.hangs_off_bar() {
+            return if below {
+                self.margins.max - distance
             } else {
-                self.plot.min.y + offset
+                self.margins.min + distance
             };
         }
-        self.off_candle(&self.candles[i], location.is_below(), offset)
+        self.off_candle(&self.candles[i], below, distance)
     }
 
     // MARK: Strategy trades
@@ -1436,85 +1443,177 @@ fn draw_arrow(painter: &Painter, tip: Pos2, up: bool, height: f32, color: Color3
     }
 }
 
-/// How far `draw_marker_shape` reaches above and below its centre, for placing `text` past it.
-fn marker_half_height(style: MarkerShape, radius: f32) -> f32 {
-    match style {
-        MarkerShape::TriangleUp | MarkerShape::TriangleDown => {
-            geometry::TRIANGLE_HEIGHT / 2.0 * radius
-        }
-        MarkerShape::Square => 0.8 * radius,
-        MarkerShape::Diamond => 1.1 * radius,
-        MarkerShape::ArrowUp | MarkerShape::ArrowDown => radius + 3.0,
-        MarkerShape::LabelUp | MarkerShape::LabelDown => 1.05 * radius,
-        MarkerShape::Circle | MarkerShape::Cross | MarkerShape::Xcross | MarkerShape::Flag => {
-            radius
-        }
-    }
+/// A `plotchar` glyph at `font` points, its capitals centred on `centre`. It is placed by its
+/// baseline, so a glyph that hangs under it or stands small over it does as in any line of text.
+fn draw_char(painter: &Painter, glyph: &str, font: f32, centre: Pos2, color: Color32) {
+    let galley = painter.layout_no_wrap(glyph.to_owned(), FontId::proportional(font), color);
+    let Some((row, first)) = galley
+        .rows
+        .first()
+        .and_then(|row| Some((row, row.glyphs.first()?)))
+    else {
+        return;
+    };
+    let baseline = row.pos.y + first.pos.y;
+    let at = Pos2::new(
+        centre.x - galley.size().x / 2.0,
+        centre.y + geometry::CHAR_CAP_EM * font / 2.0 - baseline,
+    );
+    painter.galley(at, galley, color);
 }
 
-/// A `plotshape` marker (`shape.*`) centred on `centre`, `radius` being the
-/// marker size's half-width. The proportions are inferred, not measured against TradingView: a
-/// square and a diamond about as heavy as the triangle, a block arrow whose tail
-/// lengthens with the size, and a label that is a small bubble with its pointer, as `text` is not drawn.
+/// A `plotshape` marker (`shape.*`) centred on `centre` in a box `size` points a side. The
+/// proportions are TradingView's (2x screen). Label shapes are not among them.
 fn draw_marker_shape(
     painter: &Painter,
     style: MarkerShape,
     centre: Pos2,
-    radius: f32,
+    size: f32,
     color: Color32,
 ) {
-    let glyph_rect = Rect::from_center_size(centre, Vec2::splat(2.0 * radius));
+    let half = size / 2.0;
     match style {
         MarkerShape::Circle => {
-            painter.circle_filled(centre, radius, color);
+            painter.circle_filled(centre, half, color);
         }
         MarkerShape::TriangleUp | MarkerShape::TriangleDown => {
             painter.add(Shape::convex_polygon(
-                geometry::triangle_points(centre, radius, style.points_down()).to_vec(),
+                geometry::triangle_points(centre, half, style.points_down()).to_vec(),
                 color,
                 Stroke::NONE,
             ));
         }
         MarkerShape::Square => {
             painter.rect_filled(
-                Rect::from_center_size(centre, Vec2::splat(1.6 * radius)),
-                2.0,
+                Rect::from_center_size(centre, Vec2::splat(size)),
+                0.0,
                 color,
             );
         }
-        MarkerShape::Diamond => draw_diamond(painter, centre, 1.1 * radius, color),
+        MarkerShape::Diamond => draw_diamond(painter, centre, half, color),
         MarkerShape::ArrowUp | MarkerShape::ArrowDown => {
-            let up = style == MarkerShape::ArrowUp;
-            // The head and shaft are one size (as for `plotarrow`), so only the tail grows.
-            let height = 2.0 * radius + 6.0;
-            let tip = Pos2::new(centre.x, centre.y + if up { -height } else { height } / 2.0);
-            draw_arrow(painter, tip, up, height, color);
+            draw_arrow_marker(painter, style == MarkerShape::ArrowUp, centre, size, color);
         }
-        MarkerShape::Cross => draw_glyph(painter, LabelGlyph::Cross, glyph_rect, color),
-        MarkerShape::Xcross => draw_glyph(painter, LabelGlyph::Xcross, glyph_rect, color),
-        MarkerShape::Flag => draw_glyph(painter, LabelGlyph::Flag, glyph_rect, color),
-        MarkerShape::LabelUp | MarkerShape::LabelDown => {
-            let down = style.points_down();
-            let (size, pointer) = (Vec2::new(2.0 * radius, 1.6 * radius), 0.5 * radius);
-            // The bubble and its pointer together are centred on the marker's point.
-            let half = (size.y + pointer) / 2.0;
-            let anchor = Pos2::new(centre.x, centre.y + if down { half } else { -half });
-            let label = if down {
-                LabelStyle::LabelDown
-            } else {
-                LabelStyle::LabelUp
-            };
-            draw_label_shape(painter, &label_layout(label, anchor, size, pointer), color);
+        MarkerShape::Cross => {
+            // A shade smaller than the other shapes' box, in whole points.
+            let reach = (size - 0.5).floor() / 2.0;
+            let stroke = Stroke::new(CROSS_WIDTH, color);
+            let (x, y) = (Vec2::new(reach, 0.0), Vec2::new(0.0, reach));
+            painter.line_segment([centre - x, centre + x], stroke);
+            painter.line_segment([centre - y, centre + y], stroke);
         }
+        MarkerShape::Xcross => {
+            // The arms end square, so their corners reach the box.
+            let reach = half - CROSS_WIDTH * std::f32::consts::FRAC_1_SQRT_2 / 2.0;
+            let stroke = Stroke::new(CROSS_WIDTH, color);
+            let (fall, rise) = (Vec2::new(reach, reach), Vec2::new(reach, -reach));
+            painter.line_segment([centre - fall, centre + fall], stroke);
+            painter.line_segment([centre - rise, centre + rise], stroke);
+        }
+        MarkerShape::Flag => draw_flag(painter, centre, size, color),
+        // `draw_label_shape_marker` draws these round their text.
+        MarkerShape::LabelUp | MarkerShape::LabelDown => {}
     }
 }
 
-fn draw_label_shape(painter: &Painter, layout: &geometry::LabelLayout, fill: Color32) {
+/// `shape.arrowup` / `arrowdown`: a hairline shaft one screen pixel wide, a small head at its tip
+/// and a short foot at its tail.
+fn draw_arrow_marker(painter: &Painter, up: bool, centre: Pos2, size: f32, color: Color32) {
+    const HALF_WIDTH: f32 = 1.25;
+    const HEAD: f32 = 1.5;
+    const FOOT: f32 = 0.5;
+    let height = size - 0.5;
+    // From the tip towards the tail, down the screen for an up arrow.
+    let towards_tail = if up { 1.0 } else { -1.0 };
+    let tip = Pos2::new(centre.x, centre.y - towards_tail * height / 2.0);
+    let tail = Pos2::new(centre.x, centre.y + towards_tail * height / 2.0);
+    let base = tip.y + towards_tail * HEAD;
+    painter.line_segment(
+        [tip, tail],
+        Stroke::new(1.0 / painter.pixels_per_point(), color),
+    );
+    painter.add(Shape::convex_polygon(
+        vec![
+            tip,
+            Pos2::new(tip.x + HALF_WIDTH, base),
+            Pos2::new(tip.x - HALF_WIDTH, base),
+        ],
+        color,
+        Stroke::NONE,
+    ));
+    painter.rect_filled(
+        Rect::from_two_pos(
+            Pos2::new(tail.x - HALF_WIDTH, tail.y),
+            Pos2::new(tail.x + HALF_WIDTH, tail.y - towards_tail * FOOT),
+        ),
+        0.0,
+        color,
+    );
+}
+
+/// `shape.flag`: a waving cloth on a pole at its left. The pole is as wide at every size and ends
+/// on the bottom of the marker's box; the cloth starts a little over the top.
+fn draw_flag(painter: &Painter, centre: Pos2, size: f32, color: Color32) {
+    const POLE: f32 = 4.0;
+    // The cloth's upper edge, in box widths from the flag's top left corner; the lower edge runs
+    // the same wave a fixed drop under it.
+    const WAVE: [(f32, f32); 12] = [
+        (0.0, 0.095),
+        (0.08, 0.07),
+        (0.12, 0.029),
+        (0.18, 0.0),
+        (0.27, 0.0),
+        (0.36, 0.02),
+        (0.47, 0.078),
+        (0.59, 0.127),
+        (0.71, 0.167),
+        (0.82, 0.167),
+        (0.93, 0.12),
+        (1.0, 0.078),
+    ];
+    const DROP: f32 = 0.505;
+    let left = centre.x - size / 2.0;
+    let bottom = centre.y + size / 2.0;
+    let top = bottom - 1.075 * size;
+    let upper = WAVE.map(|(u, v)| Pos2::new(left + u * size, top + v * size));
+    let lower = upper.map(|point| Pos2::new(point.x, point.y + DROP * size));
+    let mut cloth = Mesh::default();
+    for i in 1..WAVE.len() {
+        let corners = [upper[i - 1], upper[i], lower[i], lower[i - 1]];
+        quad(&mut cloth, corners, [color; 4]);
+    }
+    paint_mesh(painter, cloth);
+    // A mesh has hard edges: a hairline round it softens them.
+    let outline = upper.into_iter().chain(lower.into_iter().rev()).collect();
+    painter.add(Shape::closed_line(
+        outline,
+        Stroke::new(1.0 / painter.pixels_per_point(), color),
+    ));
+    painter.rect_filled(
+        Rect::from_min_max(
+            Pos2::new(left, top + WAVE[0].1 * size),
+            Pos2::new(left + POLE, bottom),
+        ),
+        0.0,
+        color,
+    );
+}
+
+fn draw_label_shape(painter: &Painter, layout: &geometry::LabelLayout, fill: Color32, radius: f32) {
     match &layout.shape {
         LabelShape::Bubble { pointer } => {
-            painter.rect_filled(layout.body, 3.0, fill);
-            if pointer.len() == 3 {
-                painter.add(Shape::convex_polygon(pointer.clone(), fill, Stroke::NONE));
+            painter.rect_filled(layout.body, radius, fill);
+            if let [from, tip, to] = pointer[..] {
+                // Run an opaque pointer on into the bubble: two edges that only meet show a
+                // seam between them, and a pointer as wide as the bubble would leave its rounded
+                // corners as notches. A see-through one would show the overlap instead.
+                let outline = if fill.is_opaque() {
+                    let inwards = (from + (to - from) / 2.0 - tip).normalized() * radius;
+                    vec![from + inwards, from, tip, to, to + inwards]
+                } else {
+                    vec![from, tip, to]
+                };
+                painter.add(Shape::convex_polygon(outline, fill, Stroke::NONE));
             }
         }
         LabelShape::Ellipse => {
@@ -1733,6 +1832,7 @@ mod tests {
             tail: 0,
             in_pane: false,
             plot: Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(200.0, 100.0)),
+            margins: egui::Rangef::new(0.0, 100.0),
             slot_width: 20.0,
             x_for_index: x,
             y_for: y,
@@ -2245,8 +2345,9 @@ mod tests {
         let layer = layer(&output, &candles, &x, &y);
         let high = y_of(candles[1].high);
         let low = y_of(candles[1].low);
-        assert_eq!(layer.label_y(&output.labels[0]), Some(high - MARKER_OFFSET));
-        assert_eq!(layer.label_y(&output.labels[1]), Some(low + MARKER_OFFSET));
+        // 2.5 times the 12 points of a normal label's text.
+        assert_eq!(layer.label_y(&output.labels[0]), Some(high - 30.0));
+        assert_eq!(layer.label_y(&output.labels[1]), Some(low + 30.0));
         assert_eq!(layer.label_y(&output.labels[2]), Some(y_of(120.0)));
         assert!(
             shapes_drawn(|painter| layer.draw_labels(painter)) >= 6,
@@ -2256,17 +2357,139 @@ mod tests {
         let mut offscreen = output.labels[0].clone();
         offscreen.x = 40;
         assert_eq!(layer.label_y(&offscreen), None);
-        // In a script pane the label pins to the edge of the pane.
+        // A script pane reads the same high and low on its own scale.
         let mut pane = self::layer(&output, &candles, &x, &y);
         pane.in_pane = true;
         assert_eq!(
             pane.label_y(&output.labels[0]),
-            Some(pane.plot.min.y + MARKER_OFFSET)
+            layer.label_y(&output.labels[0])
         );
         assert_eq!(
             pane.label_y(&output.labels[1]),
-            Some(pane.plot.max.y - MARKER_OFFSET)
+            layer.label_y(&output.labels[1])
         );
+    }
+
+    /// The first thing `draw_markers` paints for one marker on the second bar.
+    fn first_painted(
+        location: MarkerLocation,
+        style: MarkerShape,
+        size: Size,
+        character: Option<&str>,
+        margins: egui::Rangef,
+    ) -> Rect {
+        let candles = candles(3);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut output = VisualOutput {
+            bar_count: 3,
+            ..empty()
+        };
+        output.markers.push(MarkerOutput {
+            id: 0,
+            kind: if character.is_some() {
+                MarkerKind::Character
+            } else {
+                MarkerKind::Shape
+            },
+            title: None,
+            values: vec![false, true, false],
+            character: character.map(str::to_owned),
+            color: 0xFF00_00FF,
+            location,
+            style,
+            prices: Vec::new(),
+            colors: Vec::new(),
+            size,
+            texts: Vec::new(),
+            text_colors: Vec::new(),
+            offset: 0,
+            show_last: None,
+            display: DISPLAY_PANE,
+            force_overlay: false,
+        });
+        let mut layer = layer(&output, &candles, &x, &y);
+        layer.margins = margins;
+        let shapes = shapes_of(|painter| layer.draw_markers(painter));
+        match &shapes[0] {
+            // A glyph's ink, not its line box.
+            Shape::Text(text) => text.galley.mesh_bounds.translate(text.pos.to_vec2()),
+            shape => shape.visual_bounding_rect(),
+        }
+    }
+
+    #[test]
+    fn marker_shapes_fill_the_box_of_their_size() {
+        use MarkerShape::*;
+        let margins = egui::Rangef::new(0.0, 100.0);
+        let size_of = |style, size| {
+            first_painted(MarkerLocation::BelowBar, style, size, None, margins).size()
+        };
+        for (size, side) in [(Size::Tiny, 8.5), (Size::Huge, 51.0)] {
+            for style in [Circle, Square, Diamond, TriangleUp] {
+                let drawn = size_of(style, size);
+                // A pixel or so of the edge's feathering.
+                assert!((drawn.x - side).abs() < 1.6, "{style:?} {size:?} {drawn}");
+            }
+        }
+    }
+
+    #[test]
+    fn plotchar_capitals_grow_with_size() {
+        let margins = egui::Rangef::new(0.0, 100.0);
+        let high = y_of(candles(3)[1].high);
+        // Capital heights and how far their centres stand over the bar, as measured.
+        for (size, cap, stand) in [
+            (Size::Tiny, 10.5, 14.75),
+            (Size::Normal, 35.0, 51.5),
+            (Size::Huge, 71.0, 103.25),
+        ] {
+            let ink = first_painted(
+                MarkerLocation::AboveBar,
+                MarkerShape::Xcross,
+                size,
+                Some("H"),
+                margins,
+            );
+            assert!(
+                (ink.height() - cap).abs() < cap * 0.06 + 1.0,
+                "{size:?} {ink:?}"
+            );
+            assert!(
+                (high - ink.center().y - stand).abs() < 2.0,
+                "{size:?} {ink:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn top_and_bottom_markers_stand_from_the_margin_lines() {
+        let margins = egui::Rangef::new(30.0, 80.0);
+        for (location, centre) in [
+            (MarkerLocation::Top, 30.0 + 11.0),
+            (MarkerLocation::Bottom, 80.0 - 11.0),
+        ] {
+            let drawn = first_painted(location, MarkerShape::Square, Size::Tiny, None, margins);
+            assert!((drawn.center().y - centre).abs() < 0.5, "{drawn:?}");
+        }
+    }
+
+    #[test]
+    fn a_label_shape_without_text_has_no_line_of_height_for_it() {
+        let margins = egui::Rangef::new(0.0, 100.0);
+        // The bubble alone: its pointer is painted after it.
+        for (size, bubble) in [
+            (Size::Tiny, egui::vec2(6.0, 7.08)),
+            (Size::Huge, egui::vec2(34.0, 41.52)),
+        ] {
+            let drawn = first_painted(
+                MarkerLocation::AboveBar,
+                MarkerShape::LabelDown,
+                size,
+                None,
+                margins,
+            );
+            assert!((drawn.size() - bubble).length() < 0.1, "{size:?} {drawn:?}");
+        }
     }
 
     #[test]
@@ -2364,9 +2587,9 @@ mod tests {
             (Circle, 1),
             (TriangleUp, 1),
             (TriangleDown, 1),
-            (Flag, 1),
-            (ArrowUp, 2),
-            (ArrowDown, 2),
+            (Flag, 3),
+            (ArrowUp, 3),
+            (ArrowDown, 3),
             (LabelUp, 2),
             (LabelDown, 2),
             (Square, 1),
@@ -2399,9 +2622,9 @@ mod tests {
         assert_eq!(kinds(Circle)[0], "circle");
         assert_eq!(kinds(Cross), ["segment", "segment"]);
         assert_eq!(kinds(Xcross), ["segment", "segment"]);
-        // A block arrow is a head and a shaft; a label a body and its pointer.
-        assert_eq!(kinds(ArrowUp), ["triangle", "rect"]);
-        assert_eq!(kinds(LabelUp), ["rect", "triangle"]);
+        // An arrow is a shaft, a head and a foot; a label a body and its pointer.
+        assert_eq!(kinds(ArrowUp), ["segment", "triangle"]);
+        assert_eq!(kinds(LabelUp), ["rect", "path"]);
         // Up and down differ: the arrow's head leads, the label's body follows its pointer.
         assert_ne!(marker_shapes(ArrowUp), marker_shapes(ArrowDown));
         assert_ne!(marker_shapes(LabelUp), marker_shapes(LabelDown));
@@ -2411,6 +2634,19 @@ mod tests {
     /// The text and the marker `draw_markers` paints on the first bar of a marker with `text`
     /// there, at `location`: the text's rectangle and colour, and the shape's rectangle.
     fn marker_with_text(location: MarkerLocation) -> (Rect, Color32, Rect) {
+        let (text, color, marker) = painted_marker(location, Size::Small, "buy", false);
+        (text.visual_bounding_rect(), color, marker)
+    }
+
+    /// The same for a marker of `size` with `word` as its text, in a script pane when `in_pane`:
+    /// the text as painted, its colour and the shape's rectangle. The chart's candles and plot are
+    /// those of [`layer`].
+    fn painted_marker(
+        location: MarkerLocation,
+        size: Size,
+        word: &str,
+        in_pane: bool,
+    ) -> (egui::epaint::TextShape, Color32, Rect) {
         let candles = candles(3);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let mut output = VisualOutput {
@@ -2428,16 +2664,17 @@ mod tests {
             style: MarkerShape::TriangleUp,
             prices: Vec::new(),
             colors: Vec::new(),
-            size: Size::Small,
+            size,
             // Only the first bar has text: the second has a marker and nothing beside it.
-            texts: vec![Some("buy".to_owned()), None, None],
+            texts: vec![Some(word.to_owned()), None, None],
             text_colors: vec![Some(0x00FF_00FF); 3],
             offset: 0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
         });
-        let layer = layer(&output, &candles, &x, &y);
+        let mut layer = layer(&output, &candles, &x, &y);
+        layer.in_pane = in_pane;
         let ctx = egui::Context::default();
         let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
             layer.draw_markers(ui.painter());
@@ -2462,7 +2699,7 @@ mod tests {
             .find(|shape| matches!(shape, Shape::Path(_)))
             .expect("a marker");
         (
-            texts[0].visual_bounding_rect(),
+            texts[0].clone(),
             texts[0].fallback_color,
             first.visual_bounding_rect(),
         )
@@ -2473,9 +2710,153 @@ mod tests {
         let (text, color, marker) = marker_with_text(MarkerLocation::BelowBar);
         assert!(text.min.y >= marker.max.y, "{text:?} is under {marker:?}");
         assert_eq!(color, rgba(0x00FF_00FF));
-        assert!((text.center().x - marker.center().x).abs() < 0.5, "centred");
+        // The ink of a word sits a point or so off the middle of its advances.
+        assert!((text.center().x - marker.center().x).abs() < 1.5, "centred");
         let (text, _, marker) = marker_with_text(MarkerLocation::AboveBar);
         assert!(text.max.y <= marker.min.y, "{text:?} is over {marker:?}");
+    }
+
+    /// TradingView draws a marker's `text` at one size whatever the shape's `size`, and stands
+    /// both further from the bar the larger the shape is.
+    #[test]
+    fn marker_text_keeps_its_size_and_the_marker_stands_as_tradingview_does() {
+        let high = y_of(candles(3)[0].high);
+        let mut heights = Vec::new();
+        // The helper's `triangleup` over a bar points away from it, so it stands further out
+        // than the other shapes' 11 and 75.
+        for (size, shape, text) in [(Size::Tiny, 12.5, 25.5), (Size::Huge, 83.0, 131.5)] {
+            let (word, _, marker) = painted_marker(MarkerLocation::AboveBar, size, "Sell", false);
+            let word = word.visual_bounding_rect();
+            assert!((high - marker.center().y - shape).abs() < 1.0, "{marker:?}");
+            assert!((high - word.center().y - text).abs() < 2.0, "{word:?}");
+            heights.push(word.height());
+        }
+        assert!((heights[0] - heights[1]).abs() < 0.1, "{heights:?}");
+    }
+
+    /// An arrow from `plotshape` with its word from a bare `label.new` on the same bar, the way
+    /// signal indicators write "Buy" and "Sell": the word clears the arrow.
+    #[test]
+    fn a_bare_label_off_a_bar_clears_the_arrow_on_that_bar() {
+        let candles = candles(3);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        for (location, yloc, style) in [
+            (
+                MarkerLocation::AboveBar,
+                YLocation::AboveBar,
+                MarkerShape::TriangleDown,
+            ),
+            (
+                MarkerLocation::BelowBar,
+                YLocation::BelowBar,
+                MarkerShape::TriangleUp,
+            ),
+        ] {
+            let mut output = VisualOutput {
+                bar_count: 3,
+                ..empty()
+            };
+            output.markers.push(MarkerOutput {
+                id: 0,
+                kind: MarkerKind::Shape,
+                title: None,
+                values: vec![false, true, false],
+                character: None,
+                color: 0xFF00_00FF,
+                location,
+                style,
+                prices: Vec::new(),
+                colors: Vec::new(),
+                size: Size::Tiny,
+                texts: Vec::new(),
+                text_colors: Vec::new(),
+                offset: 0,
+                show_last: None,
+                display: DISPLAY_PANE,
+                force_overlay: false,
+            });
+            output.labels.push(LabelOutput {
+                id: 1,
+                x: 1,
+                y: f64::NAN,
+                text: "Sell".into(),
+                color: None,
+                text_color: 0xFF00_00FF,
+                style: LabelStyle::None,
+                size: Size::Small,
+                font_family: FontFamily::Default,
+                tooltip: None,
+                text_align: TextAlign::Center,
+                yloc,
+                time_anchored: false,
+                force_overlay: false,
+            });
+            let layer = layer(&output, &candles, &x, &y);
+            let drawn = shapes_of(|painter| {
+                layer.draw_markers(painter);
+                layer.draw_labels(painter);
+            });
+            let arrow = drawn
+                .iter()
+                .find_map(|shape| match shape {
+                    Shape::Path(path) => Some(path.visual_bounding_rect()),
+                    _ => None,
+                })
+                .expect("the arrow");
+            let word = drawn
+                .iter()
+                .find_map(|shape| match shape {
+                    Shape::Text(text) => Some(text.visual_bounding_rect()),
+                    _ => None,
+                })
+                .expect("the word");
+            assert!(!word.intersects(arrow), "{location:?}: {word:?} {arrow:?}");
+        }
+    }
+
+    #[test]
+    fn marker_text_at_a_margin_line_goes_inwards() {
+        let (word, _, marker) = painted_marker(MarkerLocation::Top, Size::Tiny, "Sell", false);
+        assert!(word.visual_bounding_rect().min.y >= marker.max.y);
+        let (word, _, marker) = painted_marker(MarkerLocation::Bottom, Size::Tiny, "Sell", false);
+        assert!(word.visual_bounding_rect().max.y <= marker.min.y);
+    }
+
+    /// In a script pane a marker and its text stand off the bar's price as on the chart.
+    #[test]
+    fn a_pane_hangs_markers_off_the_bar_as_the_chart_does() {
+        for location in [MarkerLocation::AboveBar, MarkerLocation::BelowBar] {
+            for size in [Size::Tiny, Size::Huge] {
+                let (word, _, marker) = painted_marker(location, size, "Sell", false);
+                let (in_word, _, in_marker) = painted_marker(location, size, "Sell", true);
+                assert_eq!(marker, in_marker, "{location:?} {size:?}");
+                assert_eq!(word.pos, in_word.pos, "{location:?} {size:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_lines_of_a_markers_text_are_centred_and_run_away_from_the_bar() {
+        for location in [MarkerLocation::AboveBar, MarkerLocation::BelowBar] {
+            let (one, _, _) = painted_marker(location, Size::Tiny, "Sell", false);
+            let (two, _, marker) = painted_marker(location, Size::Tiny, "Sell\nl", false);
+            let centres: Vec<f32> = two
+                .galley
+                .rows
+                .iter()
+                .map(|row| two.pos.x + row.rect().center().x)
+                .collect();
+            assert_eq!(centres.len(), 2);
+            for centre in centres {
+                assert!((centre - marker.center().x).abs() < 1.0, "{centre}");
+            }
+            let (one, two) = (one.visual_bounding_rect(), two.visual_bounding_rect());
+            if location == MarkerLocation::AboveBar {
+                assert!(two.min.y < one.min.y && (two.max.y - one.max.y).abs() < 3.0);
+            } else {
+                assert!(two.max.y > one.max.y && (two.min.y - one.min.y).abs() < 3.0);
+            }
+        }
     }
 
     #[test]
@@ -2495,29 +2876,47 @@ mod tests {
             Flag,
             ArrowUp,
             ArrowDown,
-            LabelUp,
-            LabelDown,
             Square,
             Diamond,
         ];
-        let mut screen = Screen::new(egui::vec2(12.0 * 44.0 + 20.0, 3.0 * 56.0 + 20.0));
+        let mut screen = Screen::new(egui::vec2(10.0 * 64.0 + 20.0, 3.0 * 64.0 + 230.0));
         let mut last = None;
         for _ in 0..2 {
             last = Some(screen.run(Vec::new(), |ui| {
                 let painter = ui.painter();
+                for (column, size) in [
+                    Size::Tiny,
+                    Size::Small,
+                    Size::Normal,
+                    Size::Large,
+                    Size::Huge,
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let at = Pos2::new(60.0 + column as f32 * 110.0, 320.0);
+                    let font = geometry::char_font_size(size, 6.0);
+                    draw_char(painter, "H", font, at, Color32::from_rgb(38, 166, 154));
+                }
                 for (row, size) in [Size::Small, Size::Normal, Size::Huge]
                     .into_iter()
                     .enumerate()
                 {
                     for (column, style) in shapes.into_iter().enumerate() {
                         let centre =
-                            Pos2::new(32.0 + column as f32 * 44.0, 38.0 + row as f32 * 56.0);
+                            Pos2::new(42.0 + column as f32 * 64.0, 48.0 + row as f32 * 64.0);
                         let color = if column % 2 == 0 {
                             Color32::from_rgb(38, 166, 154)
                         } else {
                             Color32::from_rgb(239, 83, 80)
                         };
-                        draw_marker_shape(painter, style, centre, shape_radius(style, size), color);
+                        draw_marker_shape(
+                            painter,
+                            style,
+                            centre,
+                            geometry::marker_size(size, 6.0),
+                            color,
+                        );
                     }
                 }
             }));
@@ -2624,31 +3023,26 @@ mod tests {
             y_of(150.0)
         );
         assert_eq!(
-            layer.marker_y(MarkerLocation::BelowBar, &[], 1, 5.0),
-            y_of(96.0) + 8.0
+            layer.marker_y(MarkerLocation::BelowBar, &[], 1, 9.5),
+            y_of(96.0) + 9.5
         );
         assert_eq!(
-            layer.marker_y(MarkerLocation::AboveBar, &[], 1, 5.0),
-            y_of(106.0) - 8.0
+            layer.marker_y(MarkerLocation::AboveBar, &[], 1, 9.5),
+            y_of(106.0) - 9.5
         );
+        // `location.top` and `bottom` are the margin lines, with or without candles.
         let mut in_pane = self::layer(&output, &candles, &x, &y);
         in_pane.in_pane = true;
-        assert_eq!(in_pane.marker_y(MarkerLocation::AboveBar, &[], 1, 5.0), 8.0);
-        assert_eq!(
-            in_pane.marker_y(MarkerLocation::BelowBar, &[], 1, 5.0),
-            92.0
-        );
-        // A tall marker moves out so that its near edge stays clear of the candle or pane edge.
-        assert_eq!(
-            layer.marker_y(MarkerLocation::BelowBar, &[], 1, 22.8),
-            y_of(96.0) + 25.8
-        );
-        assert_eq!(
-            layer.marker_y(MarkerLocation::AboveBar, &[], 1, 22.8),
-            y_of(106.0) - 25.8
-        );
-        assert!(in_pane.marker_y(MarkerLocation::AboveBar, &[], 1, 22.8) - 22.8 >= 0.0);
-        assert!(in_pane.marker_y(MarkerLocation::BelowBar, &[], 1, 22.8) + 22.8 <= 100.0);
+        for layer in [&layer, &in_pane] {
+            assert_eq!(layer.marker_y(MarkerLocation::Top, &[], 1, 9.5), 9.5);
+            assert_eq!(layer.marker_y(MarkerLocation::Bottom, &[], 1, 9.5), 90.5);
+        }
+        for location in [MarkerLocation::AboveBar, MarkerLocation::BelowBar] {
+            assert_eq!(
+                in_pane.marker_y(location, &[], 1, 9.5),
+                layer.marker_y(location, &[], 1, 9.5)
+            );
+        }
     }
 
     #[test]
@@ -2928,16 +3322,16 @@ mod tests {
         // Above and below a bar hang off the candle, which is on the price axis.
         assert_eq!(
             layer.label_y(&output.labels[0]),
-            Some(price(candles[1].high) - MARKER_OFFSET)
+            Some(price(candles[1].high) - 30.0)
         );
         assert_eq!(
             layer.label_y(&output.labels[1]),
-            Some(price(candles[1].low) + MARKER_OFFSET)
+            Some(price(candles[1].low) + 30.0)
         );
         // A price the script wrote is a value of the script's own.
         assert_eq!(layer.label_y(&output.labels[2]), Some(own(40.0)));
-        let below = layer.marker_y(MarkerLocation::BelowBar, &[], 1, 0.0);
-        assert_eq!(below, price(candles[1].low) + MARKER_OFFSET.max(MARKER_GAP));
+        let below = layer.marker_y(MarkerLocation::BelowBar, &[], 1, MARKER_OFFSET);
+        assert_eq!(below, price(candles[1].low) + MARKER_OFFSET);
         let prices = [None, Some(55.0), None];
         assert_eq!(
             layer.marker_y(MarkerLocation::Absolute, &prices, 1, 0.0),

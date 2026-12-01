@@ -64,6 +64,8 @@ impl FrameData<'_> {
 
 /// Where a frame's parts go.
 pub(super) struct FrameLayout<'a> {
+    /// What the chart draws, all of it: a script pane's scale reads the bars in view.
+    pub bars: &'a [Kline],
     pub style: CanvasStyle,
     /// The whole card.
     pub full_rect: Rect,
@@ -322,14 +324,26 @@ impl ChartCard {
                 }
                 for (pane_rect, (_, pine)) in pane_rects.iter().zip(&pane_outputs) {
                     let height = (pane_rect.height() - 16.0).max(0.0);
-                    for (_, label) in pane_labels(pine, view.visible, height, style) {
+                    for (_, label) in pane_labels(
+                        pine,
+                        view.visible,
+                        &bars[view.start..view.end],
+                        height,
+                        view.slot_width,
+                        style,
+                    ) {
                         widest = widest.max(measure(&label));
                     }
                     // The crosshair's tag has more places than a tick, and is longest at an end of
                     // the range. Only widths matter, so the provisional plot serves.
-                    if let Some(scale) =
-                        readable_pane_scale(pine, view.visible, provisional, *pane_rect)
-                    {
+                    if let Some(scale) = readable_pane_scale(
+                        pine,
+                        view.visible,
+                        &bars[view.start..view.end],
+                        provisional,
+                        *pane_rect,
+                        view.slot_width,
+                    ) {
                         for value in [scale.minimum, scale.maximum] {
                             widest = widest.max(measure(&pane_tag_label(&scale, value)));
                         }
@@ -352,6 +366,7 @@ impl ChartCard {
         // for a maximized pane) stays.
         let main_visible = plot.height() >= MIN_PLOT_HEIGHT && plot.width() > 0.0;
         FrameLayout {
+            bars,
             style: *style,
             full_rect,
             rect,
@@ -409,8 +424,15 @@ impl ChartCard {
             .overlay_outputs
             .iter()
             .map(|(pine, _)| {
-                pine.scale_none
-                    .then(|| own_scale(pine, view.visible, self.appearance.canvas.margins, scale))
+                pine.scale_none.then(|| {
+                    own_scale(
+                        pine,
+                        view.visible,
+                        self.appearance.canvas.margins,
+                        scale,
+                        view.slot_width,
+                    )
+                })
             })
             .collect();
         let y_fors: Vec<_> = own_scales
@@ -421,6 +443,12 @@ impl ChartCard {
             })
             .collect();
         let price_y = |price: f64| scale.y(price);
+        let margins = self.appearance.canvas.margins.sanitized();
+        let of_scale = |percent: u8| scale.height * f32::from(percent) / 100.0;
+        let margin_lines = egui::Rangef::new(
+            scale.top + of_scale(margins.top),
+            scale.top + scale.height - of_scale(margins.bottom),
+        );
         let pine_layers: Vec<(PineLayer, bool)> = layout
             .overlay_outputs
             .iter()
@@ -433,6 +461,7 @@ impl ChartCard {
                         tail,
                         in_pane: false,
                         plot,
+                        margins: margin_lines,
                         slot_width,
                         x_for_index: &x_for_index,
                         y_for,
