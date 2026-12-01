@@ -100,6 +100,15 @@ fn the_menu_offers_the_quote_first_and_never_twice() {
     );
 }
 
+#[test]
+fn a_markets_own_currency_is_not_a_conversion() {
+    assert_eq!(IN_EUROS.on(&euro_market()), PriceUnit::Quote);
+    assert_eq!(IN_DOLLARS.on(&coin_dollar_market()), PriceUnit::Quote);
+    assert_eq!(IN_DOLLARS.on(&euro_market()), IN_DOLLARS);
+    // A market that cannot be converted keeps what was stored.
+    assert_eq!(IN_EUROS.on(&asset(DataSource::Binance, "BTCTRY")), IN_EUROS);
+}
+
 #[derive(Deserialize, Serialize)]
 struct Row {
     #[serde(flatten)]
@@ -136,6 +145,5 @@ fn stored_units_round_trip_and_older_rows_keep_their_meaning() {
 fn fingerprint_tags_change_only_where_the_conversion_did() {
     assert_eq!(PriceUnit::Quote.fingerprint_tag(&euro_market()), "USD");
     assert_eq!(IN_EUROS.fingerprint_tag(&coin_dollar_market()), "EUR");
-    assert_eq!(IN_EUROS.fingerprint_tag(&euro_market()), "EUR/EUR");
     assert_eq!(IN_DOLLARS.fingerprint_tag(&euro_market()), "USD/EUR");
 }

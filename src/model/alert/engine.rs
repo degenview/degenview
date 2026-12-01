@@ -33,8 +33,14 @@ pub struct AlertEngine {
 
 impl AlertEngine {
     pub fn new(snapshot: Option<AlertPersistenceSnapshot>) -> Self {
+        let mut snapshot = snapshot.unwrap_or_default();
+        // Every alert enters the engine here or in `save_alert`, so past these two a conversion
+        // never names the market's own currency.
+        for alert in &mut snapshot.alerts {
+            alert.unit = alert.unit.on(&alert.asset);
+        }
         let mut engine = Self {
-            snapshot: snapshot.unwrap_or_default(),
+            snapshot,
             index: HashMap::new(),
             muted: HashSet::new(),
         };
@@ -208,6 +214,7 @@ impl AlertEngine {
 
     pub fn save_alert(&mut self, mut alert: PriceAlert, baseline: Option<f64>, now_ms: i64) {
         alert.updated_at_ms = now_ms;
+        alert.unit = alert.unit.on(&alert.asset);
         alert.previous_value = baseline;
         alert.last_fingerprint = None;
         if matches!(alert.condition, AlertCondition::Unsupported { .. }) {
@@ -563,24 +570,27 @@ mod tests {
             "BTC",
             "Bitcoin",
         );
-        let unit = PriceUnit::Converted(AlertCurrency::Eur);
         let mut alert = PriceAlert::new(
             euros.clone(),
             AlertCondition::CrossesAbove { target: 100.0 },
             T0,
         );
-        alert.unit = unit;
+        alert.unit = PriceUnit::Converted(AlertCurrency::Eur);
         alert.previous_value = Some(80.0);
         alert.last_fingerprint = Some("old:EUR".into());
         let mut engine = AlertEngine::new(Some(AlertPersistenceSnapshot {
             alerts: vec![alert],
             ..AlertPersistenceSnapshot::default()
         }));
+        assert_eq!(
+            engine.snapshot().alerts[0].unit,
+            PriceUnit::Quote,
+            "euros on a euro market are its own price"
+        );
         let judge = |engine: &mut AlertEngine, price, at, print: &str| {
             let mut quote = quote("BTC-EUR", price, at, print);
             quote.asset = euros.clone();
-            quote.unit = unit;
-            engine.process(&quote, None, Some(unit)).len()
+            engine.process(&quote, None, Some(PriceUnit::Quote)).len()
         };
         assert_eq!(judge(&mut engine, 105.0, T0, "a"), 0, "no crossing from 80");
         assert_eq!(judge(&mut engine, 90.0, T0 + 1_000, "b"), 0);
@@ -601,6 +611,23 @@ mod tests {
         engine = AlertEngine::new(Some(snapshot));
         let events = engine.process(&quote("BTCUSDT", 105.0, T0, "a"), None, None);
         assert_eq!(events.len(), 1);
+    }
+
+    /// A save from another Mac or an older build can name the market's own currency too.
+    #[test]
+    fn a_saved_conversion_to_the_markets_own_currency_is_its_quote() {
+        let yen = AlertAsset::new(
+            InstrumentId::new(DataSource::Oanda, "USD_JPY"),
+            "USD",
+            "US Dollar",
+        );
+        let mut alert = PriceAlert::new(yen, AlertCondition::CrossesAbove { target: 152.345 }, T0);
+        alert.unit = PriceUnit::Converted(AlertCurrency::Jpy);
+        let mut engine = AlertEngine::new(None);
+        engine.save_alert(alert, None, T0);
+        let saved = &engine.snapshot().alerts[0];
+        assert_eq!(saved.unit, PriceUnit::Quote);
+        assert_eq!(saved.format_price(152.345), "152.345 JPY");
     }
 
     #[test]

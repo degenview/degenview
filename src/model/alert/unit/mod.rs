@@ -86,6 +86,15 @@ impl PriceUnit {
         })
     }
 
+    /// This unit as `asset`'s market has it. Earlier builds stored a currency even where it is the
+    /// market's own (`Eur` on `BTC-EUR`): that is the quote, not a conversion.
+    pub fn on(self, asset: &AlertAsset) -> Self {
+        match self {
+            Self::Converted(currency) => Self::of(currency, asset).unwrap_or(self),
+            Self::Quote => self,
+        }
+    }
+
     /// What an alert on `asset`'s market can be checked in, its own quote first.
     pub fn choices(asset: &AlertAsset) -> Vec<Self> {
         let conversions = currency_of(&quote_of(asset))
