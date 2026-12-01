@@ -1,13 +1,14 @@
 //! Bitvavo's order book: one socket with the `book` diffs and the trades, a REST snapshot of
 //! 1,000 levels a side to start the book from, and the tick size from the market's listing. Each
-//! change to a book raises its `nonce` by one, in the snapshot and the diffs alike.
+//! change to a book raises its `nonce` by one, in the snapshot and the diffs alike, until the
+//! exchange's engine restarts and counts again from the start, the socket still connected.
 
 use super::{BASE_URL, Bitvavo, HOST, SOCKET_URL};
 use crate::ports::http::{Error, Request};
 use crate::venue::depth::{DepthError, DepthSource, DepthVenue, Sessions, parse_levels};
 use crate::venue::socket::{Keepalive, Session};
 use degenview_market_core::depth::{
-    BookEvent, BookSync, Delta, DiffStream, Event, Levels, Price, Snapshot, Trade,
+    BookEvent, BookSync, Delta, Event, Levels, NonceStream, Price, Snapshot, Trade,
 };
 use degenview_market_core::exchange::Market;
 use degenview_market_core::taker_flow::Taker;
@@ -48,10 +49,8 @@ impl DepthVenue for Book<'_> {
         parse_tick_size(&get(self.0, &url, symbol)?)
     }
 
-    /// A diff covers the one nonce it names, which is the rule of a stream of diffs: older than
-    /// the book is dropped, the next one applied, anything later is a gap.
     fn book_sync(&self) -> Box<dyn BookSync> {
-        Box::new(DiffStream::default())
+        Box::new(NonceStream::default())
     }
 
     fn snapshot(&self, symbol: &str) -> Result<Snapshot, DepthError> {
@@ -253,6 +252,16 @@ mod tests {
         assert_eq!(take(12), SyncOutcome::Applied);
         assert_eq!(take(14), SyncOutcome::NeedsSnapshot);
         assert!(record.needs_snapshot());
+        // The engine restarting: a number far back is not old news.
+        record.apply(
+            Event::Book(BookEvent::Snapshot(parse_snapshot(SNAPSHOT).unwrap())),
+            0,
+        );
+        let mut take = |nonce| {
+            let event = book.parse(&diff(nonce)).pop().expect("a diff");
+            record.apply(event, 0)
+        };
+        assert_eq!(take(1), SyncOutcome::NeedsSnapshot);
     }
 
     #[test]
