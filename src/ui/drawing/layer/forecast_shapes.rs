@@ -279,11 +279,10 @@ fn position(
     );
     let tick = proj.format.tick_size(entry.price);
     let ticks = |distance: f64| forecast::measure::ticks_between(0.0, distance, tick);
-    let bars = proj.times.bars();
     let evaluation = forecast::position::evaluate(
         side,
         [entry.price, stop.price, target.price],
-        bars,
+        proj.market,
         // The right edge may have been dragged past the entry's: the zones span either way.
         entry.time_ms.min(target.time_ms)..=entry.time_ms.max(target.time_ms),
     );
@@ -295,11 +294,11 @@ fn position(
             Outcome::Open { bar, last } => (bar, last),
         };
         let start = proj.point(Anchor {
-            time_ms: bars[evaluation.entry_bar].open_time,
+            time_ms: proj.market[evaluation.entry_bar].open_time,
             price: entry.price,
         });
         let end = proj.point(Anchor {
-            time_ms: bars[bar].open_time,
+            time_ms: proj.market[bar].open_time,
             price,
         });
         let color = if side.sign() * (price - entry.price) >= 0.0 {
@@ -513,9 +512,8 @@ fn forecast(
     let result = forecast::position::forecast_result(
         source.price,
         target.price,
-        proj.times.bars(),
-        bar_at(proj, source.time_ms),
-        bar_at(proj, target.time_ms),
+        proj.market,
+        source.time_ms..=target.time_ms,
     );
     if let Some(result) = result {
         let (text, fill) = match result {

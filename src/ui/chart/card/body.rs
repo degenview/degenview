@@ -214,7 +214,13 @@ impl ChartCard {
                 self.layer.update(
                     ui,
                     response,
-                    &view.projection(plot, bars, self.appearance.price_format(), ui.ctx()),
+                    &view.projection(
+                        plot,
+                        bars,
+                        data.candles,
+                        self.appearance.price_format(),
+                        ui.ctx(),
+                    ),
                     drawing,
                 );
             }
@@ -232,7 +238,13 @@ impl ChartCard {
             self.handle_demonstration(
                 ui,
                 response,
-                &view.projection(plot, bars, self.appearance.price_format(), ui.ctx()),
+                &view.projection(
+                    plot,
+                    bars,
+                    data.candles,
+                    self.appearance.price_format(),
+                    ui.ctx(),
+                ),
                 plot,
             );
         }
@@ -502,7 +514,13 @@ impl ChartCard {
                 maximum: view.scale.maximum,
             });
         }
-        let projection = view.projection(plot, bars, self.appearance.price_format(), ui.ctx());
+        let projection = view.projection(
+            plot,
+            bars,
+            candles,
+            self.appearance.price_format(),
+            ui.ctx(),
+        );
         pointer.context = self.context_request(
             &response,
             &regions,

@@ -164,7 +164,8 @@ impl View {
     pub(super) fn projection<'a>(
         &'a self,
         plot: Rect,
-        candles: &'a [Kline],
+        bars: &'a [Kline],
+        market: &'a [Kline],
         format: PriceFormat,
         ctx: &egui::Context,
     ) -> Projection<'a> {
@@ -174,7 +175,8 @@ impl View {
             measure: TextMeasure::new(ctx),
             format,
             scale: &self.scale,
-            times: TimeIndex::new(candles),
+            times: TimeIndex::new(bars),
+            market,
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,

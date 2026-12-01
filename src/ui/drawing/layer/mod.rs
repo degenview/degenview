@@ -46,7 +46,7 @@ use crate::model::{
     PriceFormat, Tool,
 };
 use crate::ui::chart::card::PriceScale;
-use degenview_market_core::Timeframe;
+use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
@@ -299,6 +299,10 @@ pub(in crate::ui) struct Projection<'a> {
     pub format: PriceFormat,
     pub scale: &'a PriceScale,
     pub times: TimeIndex<'a>,
+    /// The market's own candles, cut at the replay cursor: the drawn bars, except on a price-based
+    /// chart type, whose bars may never have traded. What says whether the price reached a level
+    /// (a position, a forecast) reads these.
+    pub market: &'a [Kline],
     /// Global index of the first shown candle.
     pub start: usize,
     pub slot_width: f32,
@@ -316,11 +320,33 @@ struct ProjectionKey {
     start: usize,
     lead: f32,
     price: (f64, f64, f32, f32, bool),
-    data: (usize, i64, i64),
-    /// The newest bar's open, high, low, close and volume: a regression is fitted to prices, a
-    /// VWAP and a profile to prices and volume, and the live bar changes them without changing the
-    /// bars' count or times.
+    drawn: SeriesKey,
+    /// Apart from `drawn`: on a price-based chart a tick can change the market's candle and no bar.
+    market: SeriesKey,
+}
+
+/// A series' length, first and last times, and its newest bar's open, high, low, close and volume:
+/// a regression is fitted to prices, a VWAP and a profile to prices and volume, and the live bar
+/// changes them without changing the bars' count or times.
+#[derive(Clone, Copy, PartialEq)]
+struct SeriesKey {
+    len: usize,
+    times: (i64, i64),
     newest: [u64; 5],
+}
+
+impl SeriesKey {
+    fn of(bars: &[Kline]) -> Self {
+        let first = bars.first().map_or(0, |bar| bar.open_time);
+        let last = bars.last();
+        Self {
+            len: bars.len(),
+            times: (first, last.map_or(0, |bar| bar.open_time)),
+            newest: last.map_or([0; 5], |bar| {
+                [bar.open, bar.high, bar.low, bar.close, bar.volume].map(f64::to_bits)
+            }),
+        }
+    }
 }
 
 impl Projection<'_> {
@@ -357,12 +383,6 @@ impl Projection<'_> {
     }
 
     fn key(&self) -> ProjectionKey {
-        let time_at = |index: Option<usize>| {
-            index
-                .and_then(|index| self.times.bar(index))
-                .map_or(0, |bar| bar.open_time)
-        };
-        let len = self.times.len();
         ProjectionKey {
             plot: self.plot,
             slot_width: self.slot_width,
@@ -375,17 +395,8 @@ impl Projection<'_> {
                 self.scale.height,
                 self.scale.logarithmic,
             ),
-            data: (
-                len,
-                time_at((len > 0).then_some(0)),
-                time_at(len.checked_sub(1)),
-            ),
-            newest: len
-                .checked_sub(1)
-                .and_then(|index| self.times.bar(index))
-                .map_or([0; 5], |bar| {
-                    [bar.open, bar.high, bar.low, bar.close, bar.volume].map(f64::to_bits)
-                }),
+            drawn: SeriesKey::of(self.times.bars()),
+            market: SeriesKey::of(self.market),
         }
     }
 

@@ -240,41 +240,43 @@ pub enum ForecastResult {
     Failure,
 }
 
-/// Whether a forecast from `source` (a price at bar `from`) to `target` (at bar `to`) came true,
-/// reading the bars after `from` up to `to` (both indexes into `bars`).
+/// Whether a forecast from the price `source` to the price `target` came true over `span`, from
+/// the time it starts to the time it runs out, reading the bars that opened after its start and no
+/// later than its end.
 ///
 /// It is a success the moment a bar reaches the target (its high for a target above the source, its
-/// low for one below), a failure once the bars have run past `to` without one, and `None` while
-/// either could still happen: the target time is in the future, or there are no bars. TradingView
-/// says only that the forecast "will automatically be deemed a success or a failure"; the rule is
-/// **inferred**. A target level with the source has no direction and no result.
+/// low for one below), a failure once a bar has opened at or past the end without one, and `None`
+/// while either could still happen. `None` too when there is nothing to judge by: no bar opened
+/// within the span, or the span starts before the first supplied bar. TradingView says only that
+/// the forecast "will automatically be deemed a success or a failure"; the rule is **inferred**.
+/// A target level with the source has no direction and no result.
 pub fn forecast_result(
     source: f64,
     target: f64,
     bars: &[Kline],
-    from: usize,
-    to: usize,
+    span: RangeInclusive<i64>,
 ) -> Option<ForecastResult> {
-    if bars.is_empty() || !(source.is_finite() && target.is_finite()) || target == source {
+    if !(source.is_finite() && target.is_finite())
+        || target == source
+        || *span.start() < bars.first()?.open_time
+    {
         return None;
     }
     let up = target > source;
-    let last = bars.len() - 1;
-    for bar in bars
-        .iter()
-        .take(to.min(last) + 1)
-        .skip(from.saturating_add(1))
-    {
-        let reached = if up {
+    let first = bars.partition_point(|bar| bar.open_time <= *span.start());
+    let end = bars.partition_point(|bar| bar.open_time <= *span.end());
+    let run = bars.get(first..end).filter(|run| !run.is_empty())?;
+    let reached = run.iter().any(|bar| {
+        if up {
             bar.high >= target
         } else {
             bar.low <= target
-        };
-        if reached {
-            return Some(ForecastResult::Success);
         }
+    });
+    if reached {
+        return Some(ForecastResult::Success);
     }
-    (to > from && last >= to).then_some(ForecastResult::Failure)
+    (bars.last()?.open_time >= *span.end()).then_some(ForecastResult::Failure)
 }
 
 /// The profit or loss at `price` (negative for a loss), for the open position and the closed one.
@@ -324,15 +326,30 @@ mod tests {
         from: i64,
         to: i64,
     ) -> Option<Outcome> {
-        let timed: Vec<_> = (0..)
+        evaluate(side, prices, &timed(bars), from * 60_000..=to * 60_000)
+            .map(|evaluation| evaluation.outcome)
+    }
+
+    /// `bars` a minute apart, the first at time zero.
+    fn timed(bars: &[Kline]) -> Vec<Kline> {
+        (0..)
             .zip(bars)
             .map(|(index, bar)| Kline {
                 open_time: index * 60_000,
                 ..*bar
             })
-            .collect();
-        evaluate(side, prices, &timed, from * 60_000..=to * 60_000)
-            .map(|evaluation| evaluation.outcome)
+            .collect()
+    }
+
+    /// The result of a forecast from bar `from` to bar `to`, the bars a minute apart.
+    fn judged(
+        source: f64,
+        target: f64,
+        bars: &[Kline],
+        from: i64,
+        to: i64,
+    ) -> Option<ForecastResult> {
+        forecast_result(source, target, &timed(bars), from * 60_000..=to * 60_000)
     }
 
     fn close(a: f64, b: f64) -> bool {
@@ -735,23 +752,23 @@ mod tests {
         ];
         // From 100 to 106 by bar 3: bar 2 reaches 108 first.
         assert_eq!(
-            forecast_result(100.0, 106.0, &bars, 0, 3),
+            judged(100.0, 106.0, &bars, 0, 3),
             Some(ForecastResult::Success)
         );
         // To 115: no bar gets there, and bar 3 is the target bar: a failure.
         assert_eq!(
-            forecast_result(100.0, 115.0, &bars, 0, 3),
+            judged(100.0, 115.0, &bars, 0, 3),
             Some(ForecastResult::Failure)
         );
         // To 115 with the target bar still to come: neither yet.
-        assert_eq!(forecast_result(100.0, 115.0, &bars, 0, 9), None);
+        assert_eq!(judged(100.0, 115.0, &bars, 0, 9), None);
         // A target below the source is reached by a low.
         assert_eq!(
-            forecast_result(100.0, 98.5, &bars, 0, 3),
+            judged(100.0, 98.5, &bars, 0, 3),
             Some(ForecastResult::Success)
         );
         assert_eq!(
-            forecast_result(100.0, 90.0, &bars, 0, 3),
+            judged(100.0, 90.0, &bars, 0, 3),
             Some(ForecastResult::Failure)
         );
     }
@@ -759,17 +776,31 @@ mod tests {
     #[test]
     fn a_forecast_with_nothing_to_judge_has_no_result() {
         let bars = [bar(99.0, 101.0, 100.0), bar(98.0, 103.0, 102.0)];
-        assert_eq!(
-            forecast_result(100.0, 100.0, &bars, 0, 1),
-            None,
-            "no direction"
-        );
-        assert_eq!(forecast_result(100.0, 110.0, &[], 0, 1), None);
-        assert_eq!(forecast_result(f64::NAN, 110.0, &bars, 0, 1), None);
+        assert_eq!(judged(100.0, 100.0, &bars, 0, 1), None, "no direction");
+        assert_eq!(judged(100.0, 110.0, &[], 0, 1), None);
+        assert_eq!(judged(f64::NAN, 110.0, &bars, 0, 1), None);
         // No time between the two: nothing to judge by.
-        assert_eq!(forecast_result(100.0, 110.0, &bars, 1, 1), None);
+        assert_eq!(judged(100.0, 110.0, &bars, 1, 1), None);
         // Wholly in the future.
-        assert_eq!(forecast_result(100.0, 110.0, &bars, 5, 9), None);
+        assert_eq!(judged(100.0, 110.0, &bars, 5, 9), None);
+    }
+
+    #[test]
+    fn a_forecast_is_judged_only_within_its_span() {
+        let bars = timed(&[
+            bar(99.0, 120.0, 100.0),
+            bar(98.0, 103.0, 102.0),
+            bar(100.0, 104.0, 103.0),
+        ]);
+        let judged = |span| forecast_result(100.0, 110.0, &bars, span);
+        // Starting before the first bar, the target may have been reached in unloaded history.
+        assert_eq!(judged(-60_000..=60_000), None);
+        assert_eq!(judged(-600_000..=-300_000), None);
+        // No bar opened between the edges.
+        assert_eq!(judged(66_000..=108_000), None);
+        // Run out only once a bar has opened at or past the end.
+        assert_eq!(forecast_result(100.0, 110.0, &bars[..2], 0..=108_000), None);
+        assert_eq!(judged(0..=108_000), Some(ForecastResult::Failure));
     }
 
     #[test]
@@ -780,9 +811,9 @@ mod tests {
             bar(100.0, 120.0, 118.0),
         ];
         // A replay that has shown two bars cannot know the third reaches 110.
-        assert_eq!(forecast_result(100.0, 110.0, &all[..2], 0, 2), None);
+        assert_eq!(judged(100.0, 110.0, &all[..2], 0, 2), None);
         assert_eq!(
-            forecast_result(100.0, 110.0, &all, 0, 2),
+            judged(100.0, 110.0, &all, 0, 2),
             Some(ForecastResult::Success)
         );
     }

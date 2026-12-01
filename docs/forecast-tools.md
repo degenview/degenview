@@ -20,6 +20,11 @@ Three things hold for all of them:
   the bars the chart draws (constructed bars on a Renko chart, and only what a replay has shown), so
   it is the same on a linear, logarithmic, percent or indexed axis and a replay never sees a bar it
   has not revealed.
+- **Whether a level was reached reads the market.** A position's entry, outcome, P&L and progress,
+  and a forecast's Success or Failure, read the market's own candles (cut at the replay position),
+  never a price-based type's constructed bars: a Heikin Ashi or Renko price may never have traded.
+  The shapes still sit on the chart's time axis, which on Renko and the like places a candle's time
+  between bricks.
 
 Provenance, as in [Drawing tools](drawing-tools.md): **doc** is stated by a TradingView help page,
 **lib** by the Charting Library's drawing overrides, and **inferred** is chosen here because nothing
@@ -97,7 +102,9 @@ of the account or an amount), leverage (1) and quantity precision (**lib** defau
 **Position forecast** is the source, the target and what happens between. It shows the source's price
 and the target's price change, percentage, bars and time; once the bars have reached the target it
 says Success, and once the time has run out without that, Failure (**inferred**: TradingView says the forecast "will
-automatically be deemed a success or a failure" and not how). It claims no probability.
+automatically be deemed a success or a failure" and not how). The bars judged are those that opened after the
+source's time and no later than the target's; none, or a source before the first loaded bar, and it says neither.
+It claims no probability.
 
 ## Bars pattern
 
