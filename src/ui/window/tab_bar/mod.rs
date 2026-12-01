@@ -243,15 +243,8 @@ impl TabBar<'_> {
             ),
         );
 
-        // Empty strip space is the window's title bar. Added first so the tabs, drawn over it,
-        // take the pointer where they are.
-        let background = ui.interact(full, self.id("title-bar"), Sense::click_and_drag());
-        if background.drag_started_by(egui::PointerButton::Primary) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-        }
-        if background.double_clicked() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-        }
+        // Empty strip space is the window's title bar.
+        chrome::title_bar(ui, full, self.id("title-bar"));
 
         // A tab on its way in takes a slot, so the others narrow and open a gap for it.
         let gap = self.drag.incoming.as_ref().map(|incoming| incoming.slot);
@@ -341,7 +334,7 @@ impl TabBar<'_> {
             pos2(strip.left() + plus_left, strip.top() + 5.0),
             vec2(NEW_BUTTON_WIDTH - 4.0, strip.height() - 8.0),
         );
-        let new_tab = ui.interact(new_rect, self.id("new"), Sense::click());
+        let new_tab = ui.interact(new_rect, self.id("new"), chrome::title_bar_button());
         let new_tab =
             crate::ui::accessibility::label(new_tab, tr!("New tab")).on_hover_text(tr!("New tab"));
         if new_tab.hovered() {
@@ -383,7 +376,7 @@ impl TabBar<'_> {
                 vec2(SETTINGS_BUTTON_WIDTH - 4.0, full.height() - 8.0),
             );
             let label = shortcut::OPEN_SETTINGS.hint(tr!("Settings"));
-            let button = ui.interact(rect, self.id("settings"), Sense::click());
+            let button = ui.interact(rect, self.id("settings"), chrome::title_bar_button());
             let button = crate::ui::accessibility::label(button, &label).on_hover_text(&label);
             if button.hovered() {
                 painter.rect_filled(rect, 6.0, theme::ink(18));
@@ -424,7 +417,7 @@ impl TabBar<'_> {
                 ),
                 vec2(LINK_BUTTON_WIDTH - 2.0, full.height() - 8.0),
             );
-            let button = ui.interact(rect, self.id(name), Sense::click());
+            let button = ui.interact(rect, self.id(name), chrome::title_bar_button());
             let button = crate::ui::accessibility::label(button, name)
                 .on_hover_text(name)
                 .on_hover_cursor(egui::CursorIcon::PointingHand);

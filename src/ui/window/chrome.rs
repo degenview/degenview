@@ -150,6 +150,27 @@ pub const fn resizes_itself() -> bool {
     cfg!(not(target_os = "macos"))
 }
 
+/// Makes `rect` work as the window's title bar: a drag moves the window and a double-click
+/// maximizes or restores it. Call it before the widgets inside are added, so they take the
+/// pointer where they are.
+pub fn title_bar(ui: &Ui, rect: Rect, id: Id) {
+    let response = ui.interact(rect, id, Sense::click_and_drag());
+    if response.drag_started_by(egui::PointerButton::Primary) {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    }
+    if response.double_clicked() {
+        let maximized = ui.input(|input| input.viewport().maximized == Some(true));
+        ui.ctx()
+            .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+    }
+}
+
+/// What a button over a [`title_bar`] senses. It claims drags it has no use for: egui hands a
+/// drag on a click-only widget to the one under it, which would move the window.
+pub fn title_bar_button() -> Sense {
+    Sense::click_and_drag()
+}
+
 /// Draws the window buttons in `strip` (the whole strip) and reports a click.
 pub fn window_controls(ui: &mut Ui, strip: Rect, maximized: bool) -> Option<Control> {
     if trailing_inset() == 0.0 {
@@ -178,7 +199,7 @@ pub fn window_controls(ui: &mut Ui, strip: Rect, maximized: bool) -> Option<Cont
         let left = strip.right() - CONTROL_WIDTH * (CONTROL_COUNT - index as f32);
         let rect =
             Rect::from_min_size(pos2(left, strip.top()), vec2(CONTROL_WIDTH, strip.height()));
-        let response = ui.interact(rect, Id::new(("window-control", key)), Sense::click());
+        let response = ui.interact(rect, Id::new(("window-control", key)), title_bar_button());
         let response = crate::ui::accessibility::label(response, name).on_hover_text(name);
         let danger = control == Control::Close;
         if response.hovered() {
