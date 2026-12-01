@@ -6,7 +6,7 @@
 use crate::clock::now_ms;
 use crate::host::lease_map::{LeaseMap, Running};
 use crate::host::memo::Memo;
-use crate::service::taker_flow::TakerFlowFeed;
+use crate::service::taker_flow::{EuroRate, TakerFlowFeed};
 use degenview_market_core::lock::lock;
 use degenview_market_core::taker_flow::{Flow, Snapshot};
 use eframe::egui;
@@ -25,6 +25,7 @@ type Feeds<F> = LeaseMap<String, Flow, F, Memo<Made, Snapshot>>;
 #[derive(Clone)]
 pub struct TakerFlowHost {
     feeds: Arc<Mutex<Feeds<TakerFlowFeed>>>,
+    euro: EuroRate,
 }
 
 impl Running for TakerFlowFeed {
@@ -33,22 +34,23 @@ impl Running for TakerFlowFeed {
     }
 }
 
-impl Default for TakerFlowHost {
-    fn default() -> Self {
+impl TakerFlowHost {
+    /// `euro` is the rate its feeds convert euro markets by.
+    pub fn new(euro: EuroRate) -> Self {
         Self {
             feeds: Arc::new(Mutex::new(LeaseMap::default())),
+            euro,
         }
     }
-}
 
-impl TakerFlowHost {
     /// Called by a panel each frame it is drawn: keeps the sockets of `asset` open (opening them,
     /// with an empty record, if they are not) and returns what they have traded.
     pub fn watch(&self, ctx: &egui::Context, asset: &str) -> Arc<Snapshot> {
         let mut feeds = lock(&self.feeds);
         let now = now_ms();
         let entry = feeds.entry_for(&asset.to_owned(), now, Flow::default, |flow, lease| {
-            TakerFlowFeed::start(asset, Arc::clone(flow), lease.clone(), ctx.into())
+            let euro = Arc::clone(&self.euro);
+            TakerFlowFeed::start(asset, Arc::clone(flow), euro, lease.clone(), ctx.into())
         });
         ctx.request_repaint_after(REFRESH);
         snapshot(&entry.record, &mut entry.cache, now)

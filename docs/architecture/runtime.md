@@ -54,6 +54,12 @@ cards are non-market charts and must be skipped by market-data paths.
 - `PaperTradingEngine` produces candidate snapshots. `PaperHost` persists and publishes every
   result, including rejected-order domain errors, and refuses writes after initial-load failure.
   `PaperPanel` (`ui::paper::panel`) is per-window presentation over the app-wide host.
+- Paper converts no currency. `PaperInstrument::quote_currency` reads the market's quote
+  (`DataSource::price_currency`; never stored) and an account books it only where
+  `PaperCurrency::books` says it is the same money (dollar coins count as dollars). The engine
+  refuses other orders and never fills them. Rows left by builds that priced everything in dollars
+  are retired on load, after a sync and on taking an account over (`retire_unbookable`): working
+  orders canceled, positions removed with no P&L, both journaled. A mirror is left to its owner.
 - `AlertHost` owns the pure crossing engine, persistence commands, and evaluated snapshot. Alert
   editors hold quote demand while open; banners project triggers into every workspace.
 - Drawings store time/price anchors per chart. The interactive layer handles gestures/hit tests and

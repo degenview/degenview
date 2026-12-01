@@ -140,11 +140,7 @@ impl AlertRuntimeRunner {
         let revision = quote_book.revision();
         let events = if revision != self.last_quote_revision {
             self.last_quote_revision = revision;
-            host.evaluate_from_book_with_rates(
-                quote_book,
-                |currency| rates.get(&currency).copied(),
-                now_ms,
-            )
+            host.evaluate_from_book_with_rates(quote_book, rates, now_ms)
         } else {
             Vec::new()
         };

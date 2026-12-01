@@ -280,7 +280,10 @@ fn paper_error(error: PaperHostError) -> McpError {
             McpError::NotFound(message)
         }
         PaperHostError::Engine(
-            E::InvalidQuantity(_) | E::InvalidPrice(_) | E::UnsupportedSymbol,
+            E::InvalidQuantity(_)
+            | E::InvalidPrice(_)
+            | E::UnsupportedSymbol
+            | E::CurrencyMismatch { .. },
         ) => McpError::InvalidArgument(message),
         PaperHostError::Engine(_) => McpError::Conflict(message),
         _ => McpError::AppUnavailable(message),

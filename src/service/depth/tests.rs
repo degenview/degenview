@@ -232,34 +232,40 @@ fn each_exchange_judges_its_book_by_its_own_rules() {
             market: Market::Spot,
         },
         symbol: "BTCUSDT".to_owned(),
+        quote: Some("USDT".to_owned()),
     };
     assert!(new_record(&market(Exchange::Binance)).needs_snapshot());
     assert!(!new_record(&market(Exchange::Bybit)).needs_snapshot());
+    assert!(new_record(&market(Exchange::Bitvavo)).needs_snapshot());
 }
 
-/// Listens to the real sockets of BTCUSDT until each venue has a book and a trade, and prints the
-/// best bid and ask and a trade of each. Run with
+/// Listens to the real sockets of a busy market (and of Bitvavo's cheapest-priced kind) until each
+/// venue has a book and a trade, and prints the best bid and ask and a trade of each. Run with
 /// `cargo test --lib service::depth::tests::live_books_fill -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_books_fill() {
-    for (exchange, kind) in [
-        (Exchange::Binance, Market::Spot),
-        (Exchange::Binance, Market::Perpetual),
-        (Exchange::Bybit, Market::Spot),
+    for (exchange, kind, symbol, quote) in [
+        (Exchange::Binance, Market::Spot, "BTCUSDT", "USDT"),
+        (Exchange::Binance, Market::Perpetual, "BTCUSDT", "USDT"),
+        (Exchange::Bybit, Market::Spot, "BTCUSDT", "USDT"),
+        (Exchange::Bitvavo, Market::Spot, "BTC-EUR", "EUR"),
+        (Exchange::Bitvavo, Market::Spot, "PEPE-EUR", "EUR"),
     ] {
         let market = DepthMarket {
             venue: ExchangeMarket {
                 exchange,
                 market: kind,
             },
-            symbol: "BTCUSDT".to_owned(),
+            symbol: symbol.to_owned(),
+            quote: Some(quote.to_owned()),
         };
         let record = Arc::new(Mutex::new(new_record(&market)));
         let lease = Lease::default();
-        lease.renew(Duration::from_secs(120));
+        lease.renew(Duration::from_secs(240));
         let feed = DepthFeed::start(market, Arc::clone(&record), lease, Notify::new(|| {}));
-        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        // A quiet market can go minutes without a trade.
+        let deadline = std::time::Instant::now() + Duration::from_secs(180);
         let shown = loop {
             std::thread::sleep(Duration::from_millis(500));
             let shown = lock(&record).snapshot(view(), now_ms());

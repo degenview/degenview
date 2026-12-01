@@ -5,6 +5,7 @@ use super::*;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::viewport::zoom::{self, Selection, Slots};
 use crate::model::chart::viewport::{HorizontalViewport, VerticalViewport};
+use crate::ui::pine::geometry::{label_room, marker_room};
 use degenview_market_core::market::bucket::Calendar;
 
 /// The geometry of the last frame, as a test needs it to aim a pointer.
@@ -42,6 +43,9 @@ pub(super) struct Framing<'a> {
     /// The free slots past the newest bar. The viewport's offset counts from them, so a
     /// snapshot framed against a view's slots keeps them whatever it leaves out.
     pub(super) reserved: usize,
+    /// A pre or post market price, which has to fit while the newest bar is on screen: an
+    /// earnings move is the one most worth seeing, and the furthest from the candles.
+    pub(super) extended: Option<f64>,
 }
 
 /// Where a view's bars and prices lie on its plot, in points: what a rectangle drawn over the
@@ -219,6 +223,7 @@ impl ChartCard {
             viewport: &self.viewport,
             extent: &self.script_extent,
             reserved: self.reserved_slots(),
+            extended: self.shown_extended_quote().map(|extended| extended.price),
         }
     }
 
@@ -252,6 +257,12 @@ impl ChartCard {
                 high = high.max(candle.high);
             }
         }
+        if end == candles.len()
+            && let Some(price) = framing.extended
+        {
+            low = low.min(price);
+            high = high.max(price);
+        }
         // So does every comparison line drawn on the chart's own scale, rebased as it will be drawn.
         let reference = chart::price_scale::reference_from(shown[0].close);
         if let Some((from, to)) = self
@@ -269,8 +280,22 @@ impl ChartCard {
         // A logarithm takes no price at or below zero. Such a view is drawn linear, the mode
         // staying chosen so the log scale comes back with the data.
         let logarithmic = mode.is_logarithmic() && chart::price_scale::can_draw_logarithmic(low);
-        let (minimum, maximum) =
-            chart::canvas::price_range(low, high, self.appearance.canvas.margins, logarithmic);
+        let height = (plot.height() - top_inset).max(1.0);
+        let slot_width = self.slot_width(framing, plot);
+        let room = marker_room(framing.extent.markers.iter().copied(), slot_width).max(label_room(
+            framing.extent.labels.iter().copied(),
+            slot_width,
+        ));
+        let (minimum, maximum) = chart::canvas::price_range(
+            low,
+            high,
+            self.appearance.canvas.margins,
+            (
+                f64::from(room.above / height),
+                f64::from(room.below / height),
+            ),
+            logarithmic,
+        );
         let PriceRange { minimum, maximum } = framing
             .viewport
             .vertical
@@ -283,14 +308,14 @@ impl ChartCard {
                 maximum,
                 // Below what covers the plot's top, so the bars clear the header by default.
                 top: plot.top() + top_inset,
-                height: (plot.height() - top_inset).max(1.0),
+                height,
                 logarithmic,
                 mode,
                 // Percent and Indexed measure from the first bar shown, so a pan moves the
                 // reference and the axis follows; the map itself does not change.
                 reference,
             },
-            slot_width: self.slot_width(framing, plot),
+            slot_width,
             lead: window.lead,
             reserved: framing.reserved,
             visible: VisibleBars::from_window(window, candles.len()),

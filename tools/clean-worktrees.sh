@@ -13,7 +13,8 @@
 # running from it. A branch with no pull request is never removable: a worktree you made five
 # minutes ago looks exactly like a finished one. Branches are never deleted and `git worktree
 # remove` is never forced. Needs `gh` signed in to see pull requests; without it nothing is
-# marked REMOVABLE.
+# marked REMOVABLE. The checkout `git cow add` clones from is never removable either: it is detached
+# and clean, like a finished worktree, but its build output is what gives new worktrees a warm start.
 #
 # --clean-idle keeps the worktrees and deletes only target/debug (a rebuild is a few minutes), in
 # every worktree, the main one included, whose build output has not changed for that many days.
@@ -74,6 +75,22 @@ gigabytes() {
     du -sk "$1" 2>/dev/null | awk '{ printf "%.1f", $1 / 1048576 }'
 }
 
+# `git cow add` clones new worktrees from a detached checkout of its own. It is recognised the way
+# git-cow does it: any path under a .git-cow/ directory, or the one cow.base (cow.template in
+# git-cow 0.1) names, where {repo} stands for the repository's name.
+repo_name=$(git rev-parse --path-format=absolute --git-common-dir)
+repo_name=${repo_name%/.git}
+repo_name=$(basename "$repo_name" .git)
+cow_base=$(git config --get cow.base || git config --get cow.template || true)
+cow_base=$(printf '%s' "$cow_base" | sed "s|{repo}|$repo_name|g")
+case "$cow_base" in "~/"*) cow_base=$HOME/${cow_base#??} ;; esac
+cow_base=${cow_base%/}
+
+is_cow_checkout() {
+    case "$1" in */.git-cow/*) return 0 ;; esac
+    [ "$1" = "$cow_base" ]
+}
+
 # Whether anything is running from a worktree: a process with its path on the command line, or
 # one holding its build lock or its binaries open.
 in_use() {
@@ -101,6 +118,7 @@ assess() {
     verdict=KEEP
     if [ "$first" = 1 ]; then reason="main worktree"; return; fi
     if [ "$wt" = "$here" ]; then reason="you are here"; return; fi
+    if is_cow_checkout "$wt"; then reason="git-cow clones new worktrees from it"; return; fi
     case "$fl" in
         *locked*) reason="locked"; return ;;
         *bare*) reason="bare"; return ;;

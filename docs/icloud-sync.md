@@ -114,7 +114,13 @@ entity's identity, so repeated uploads and downloads hit the same record. Plain 
 arrives (a kind it does not know, `unknown_type`, or a schema above its own, `newer_schema`) is kept
 untouched in the inbox. An update that teaches it to read the record applies it: `apply_batch` looks at
 those entries again on every apply, and a launch with any waiting (after the first sync) asks for one
-empty apply, so nothing waits for new changes.
+empty apply, so nothing waits for new changes. A record that passes validation but makes no row
+this build can read (`invalid`: often a newer build's value under the same schema number, such as a
+data source this one lacks) is kept too, and looked at once by each later version
+(`sync.invalid_seen_by`). A newer copy of any record replaces what was kept of it, and before any
+retry a kept record is dropped if this Mac and iCloud have agreed on that entity since it arrived
+(`sync_entity.cloud_modified_ms` past its `received_ms`), so nothing replaced comes back. Revision
+numbers do not decide this: a local edit raises them before anything is sent.
 A *deletion* is kept just as carefully: when iCloud deletes a record this version set aside, the copy
 is removed by name even though the kind cannot be parsed (and during the first-sync wait, a copy held
 as `initial_pending` goes too), so an update cannot bring a deleted record back. A deletion that
@@ -185,6 +191,7 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new field on an existing tool, marked `"since": N` above the older build's `DRAWING_FORMAT` | The same: kept whole as `Unreadable`, never re-saved without the field. |
 | Drawings that name their market (`"market"`, `"since": 2`; every drawing from this version on) | The same: every such drawing is kept whole as `Unreadable`, so the build shows no drawing of this layout until it is updated, and never strips the market. |
 | A new field on an existing tool **without** the marker | The older build decodes the drawing, ignores the field and re-saves it without it, and the stripped copy syncs back over the newer one. Not allowed: see the rule below. |
+| A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
 | A new record kind (as pictures were), or a higher `SCHEMA_VERSION` | Kept in the inbox, applied by the first launch that reads it (see above). |
 | A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (The fallback is then what this build saves.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
 | A default style (`drawing.defaults`) or a template for a new tool | **Not read at all**: both are read whole, so one entry for a tool this build lacks leaves them unreadable. The build then refuses to change defaults or templates ("Default styles could not be read ...") and leaves them as written. Drawings are unaffected. Every new tool has this effect, once a default or a template is saved for it. |

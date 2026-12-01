@@ -148,6 +148,7 @@ mod tests {
             DataSource::Bybit,
             DataSource::Gate,
             DataSource::Mexc,
+            DataSource::Bitvavo,
             DataSource::Alpaca,
             DataSource::Oanda,
             DataSource::DexScreener,

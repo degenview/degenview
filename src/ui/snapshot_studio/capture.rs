@@ -17,6 +17,7 @@ use crate::ui::chart::card::{
     ChartCard, FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotInput,
 };
 use crate::ui::chart::snapshot_scene::Images;
+use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::{self, ColorImage, Rect, Vec2, load::ImagePoll, load::SizeHint};
 use std::sync::Arc;
@@ -45,6 +46,8 @@ pub struct ChartParts {
     /// The time the forming bar had left when the capture began; every picture and preview made
     /// from these parts shows that, however long they take to draw.
     pub countdown: Option<Countdown>,
+    /// The pre or post market price when the capture began.
+    pub extended: Option<ExtendedQuote>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,
     pub scale_mode: PriceScaleMode,
@@ -68,6 +71,7 @@ impl ChartParts {
             hide_all_drawings: false,
             replay_active: self.replay_active,
             countdown: self.countdown,
+            extended: self.extended,
             include_trading: self.include_trading,
             frame,
         }

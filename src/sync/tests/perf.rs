@@ -47,7 +47,7 @@ fn watchlist(id: u64, entries: usize) -> RawDoc {
 
 fn alert(id: u64, tick: i64) -> RawDoc {
     RawDoc(
-        json!({"id": id, "asset": {"symbol": "BTC"}, "condition": {"Above": 100.0}, "currency": "USD",
+        json!({"id": id, "asset": {"symbol": "BTC"}, "condition": {"Above": 100.0}, "unit": "Quote",
         "frequency": "Once", "state": "Active", "note": "", "armed": tick % 2 == 0,
         "previous_value": tick as f64, "last_fingerprint": format!("f{tick}"),
         "created_at_ms": 1, "updated_at_ms": tick, "webhook_endpoint_ids": [], "webhook_message": null}),

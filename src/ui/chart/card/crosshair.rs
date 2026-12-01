@@ -44,6 +44,8 @@ impl ChartCard {
         plot: Rect,
         rect: Rect,
         pane_rects: &[Rect],
+        pane_outputs: &[(u64, &Arc<VisualOutput>)],
+        visible: VisibleBars,
         crosshair: &CrosshairInfo,
         chart_id: u64,
         x: f32,
@@ -94,24 +96,45 @@ impl ChartCard {
             }
         }
 
-        // Horizontal line + price pill — only the chart the pointer is over.
-        let price = crosshair
-            .price
-            .filter(|_| !matches!(answering, Some((Area::Plot, axes)) if axes.price().is_none()));
-        if let Some(price) = price
-            && main_visible
-            && crosshair.owner_id == chart_id
-            && !crosshair.frozen
-        {
-            let y = scale.y(price);
-            if plot.y_range().contains(y) {
-                if caps.lines {
-                    canvas::horizontal(painter, (plot.left(), plot.right()), y, line);
+        // Horizontal line + value tag: only the chart the pointer is over, in the part of it the
+        // pointer is on, read on that part's scale.
+        let level = crosshair
+            .level
+            .filter(|_| crosshair.owner_id == chart_id && !crosshair.frozen)
+            .and_then(|level| match level {
+                HoverLevel::Price(price) => {
+                    let y = scale.y(price);
+                    (main_visible && plot.y_range().contains(y)).then(|| {
+                        let label = scale.tag_label(self.appearance.price_format(), price);
+                        (Area::Plot, y, label)
+                    })
                 }
-                if caps.axis_tags {
-                    let label = scale.tag_label(self.appearance.price_format(), price);
-                    paint_value_tag(painter, (plot.right(), rect.right()), y, &label, style);
+                HoverLevel::Pane { id, value } => {
+                    let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
+                    let pane = *pane_rects.get(index)?;
+                    let scale = readable_pane_scale(
+                        pane_outputs[index].1,
+                        visible,
+                        candles,
+                        plot,
+                        pane,
+                        slot_width,
+                    )?;
+                    let y = scale.y(value);
+                    pane.y_range()
+                        .contains(y)
+                        .then(|| (Area::Pane(index), y, pane_tag_label(&scale, value)))
                 }
+            })
+            .filter(|(area, ..)| {
+                !matches!(answering, Some((on, axes)) if on == *area && axes.price().is_none())
+            });
+        if let Some((_, y, label)) = level {
+            if caps.lines {
+                canvas::horizontal(painter, (plot.left(), plot.right()), y, line);
+            }
+            if caps.axis_tags {
+                paint_value_tag(painter, (plot.right(), rect.right()), y, &label, style);
             }
         }
 

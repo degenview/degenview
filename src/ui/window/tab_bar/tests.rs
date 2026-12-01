@@ -506,7 +506,7 @@ fn tab_separators(shapes: &[egui::epaint::ClippedShape]) -> usize {
         .iter()
         .filter(|clipped| match &clipped.shape {
             egui::Shape::LineSegment { points, stroke } => {
-                stroke.color == theme::separator()
+                stroke.color == theme::border()
                     && points[0].x == points[1].x
                     && (points[1].y - points[0].y).abs() == SEPARATOR_HEIGHT
             }
@@ -543,6 +543,121 @@ fn a_hairline_divides_two_tabs_only_when_neither_is_showing() {
         tab_separators(&paint_strip(3, 1, 1400.0, TabTitleStyle::Full)),
         0
     );
+}
+
+/// The strip in its panel over a bar, as a window lays them out.
+fn strip_over_bar(ui: &mut egui::Ui, quotes: &WatchlistQuoteBook, active: TabId) {
+    let tabs: Vec<TabView> = ["BTCUSDT", "Portfolio", "Pine Studio"]
+        .iter()
+        .zip(1..)
+        .map(|(title, id)| TabView {
+            id,
+            title: (*title).to_owned(),
+            icon: Icon::Plus,
+            chart: None,
+            timeframe: String::new(),
+            link: None,
+            linkable: false,
+            link_toggles: Default::default(),
+        })
+        .collect();
+    panel().show(ui, |ui| {
+        TabBar {
+            window: 1,
+            tabs: &tabs,
+            active,
+            drag: DragView::default(),
+            other_windows: &[],
+            quotes,
+            style: TabTitleStyle::default(),
+            update: None,
+        }
+        .show(ui);
+    });
+    egui::CentralPanel::default()
+        .frame(egui::Frame::new().fill(theme::chrome()))
+        .show(ui, |_| {});
+}
+
+#[test]
+fn the_line_under_the_strip_goes_round_the_showing_tab() {
+    let ctx = egui::Context::default();
+    let quotes = WatchlistQuoteBook::default();
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(900.0, 120.0))),
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |ui| strip_over_bar(ui, &quotes, 2));
+    output.textures_delta.clear();
+    let tab = output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect)
+                if rect.fill == theme::chrome()
+                    && rect.rect.bottom() == HEIGHT
+                    && rect.rect.top() > 0.0 =>
+            {
+                Some(rect.rect)
+            }
+            _ => None,
+        })
+        .expect("the showing tab has the bar's colour down to the bar");
+    let rules: Vec<[Pos2; 2]> = output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::LineSegment { points, .. }
+                if points[0].y == points[1].y && (points[0].y - HEIGHT).abs() <= 1.0 =>
+            {
+                Some(*points)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rules.len(), 2, "one rule either side of the showing tab");
+    assert_eq!((rules[0][0].x, rules[1][1].x), (0.0, 900.0));
+    assert!(rules[0][1].x < tab.left() && rules[1][0].x > tab.right());
+    let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+    let outline = output.shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Path(path)
+            if !path.closed
+                && path.points.first().is_some_and(|point| near(point.x, rules[0][1].x))
+                && path.points.last().is_some_and(|point| near(point.x, rules[1][0].x))
+                && path.points.iter().any(|point| near(point.y, tab.top() + 0.5)))
+    });
+    assert!(outline, "the line joins the two rules over the tab");
+}
+
+/// Pictures of the strip over its bar, written with `DEGENVIEW_GALLERY_DIR` set.
+#[test]
+fn gallery_of_the_tab_strip() {
+    use crate::ui::render_tests::{Screen, gallery_dir};
+    if gallery_dir().is_none() {
+        return;
+    }
+    let _restore = theme::RestoreDefaultTheme;
+    let quotes = WatchlistQuoteBook::default();
+    for (name, app_theme) in [
+        ("dark", theme::AppTheme::Dark),
+        ("light", theme::AppTheme::Light),
+    ] {
+        for active in [1, 2] {
+            let mut screen = Screen::new(vec2(700.0, 90.0));
+            theme::apply(&screen.ctx, app_theme);
+            let mut last = None;
+            for _ in 0..4 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    theme::sync(ui.ctx());
+                    strip_over_bar(ui, &quotes, active);
+                }));
+            }
+            screen.save(
+                &format!("tab-strip-{name}-{active}"),
+                last.expect("a frame"),
+            );
+        }
+    }
 }
 
 #[test]

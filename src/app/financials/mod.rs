@@ -115,7 +115,7 @@ impl FinancialsWindow {
         let price = sources
             .quotes
             .get(instrument)
-            .and_then(|quote| quote.last)
+            .and_then(|quote| quote.shown().last)
             .map(|last| (last, "USD"));
         egui::CentralPanel::default()
             .frame(

@@ -3,6 +3,7 @@
 pub(in crate::workspace) mod collection;
 pub(in crate::workspace) mod context;
 mod drawing_sets;
+pub(in crate::workspace) mod extended;
 pub(in crate::workspace) mod live;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
@@ -22,6 +23,7 @@ use crate::service::{self};
 use crate::ui::{ChartCard, SeriesLine};
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::market;
+use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
@@ -212,6 +214,7 @@ impl Chart {
             | DataSource::Bybit
             | DataSource::Gate
             | DataSource::Mexc
+            | DataSource::Bitvavo
             | DataSource::CoinGecko
             | DataSource::Alpaca
             | DataSource::Oanda => self.source.display_symbol(&self.symbol),
@@ -391,11 +394,13 @@ impl Chart {
         self.last_fetch = Instant::now();
     }
 
-    /// How long after a fetch began the next one is due.
-    pub(super) fn refresh_after(&self) -> Duration {
-        match self.refresh_cadence() {
-            SLOW_REFRESH_INTERVAL if self.error.is_some() => SLOW_RETRY_INTERVAL,
-            cadence => cadence,
+    /// How long after a fetch began the next one is due at `now_ms`.
+    pub(super) fn refresh_after(&self, now_ms: i64) -> Duration {
+        match (self.refresh_cadence(), self.error.is_some()) {
+            (SLOW_REFRESH_INTERVAL, true) => SLOW_RETRY_INTERVAL,
+            // A failed fetch is asked again as soon as any other, open market or not.
+            (cadence, false) if self.source.bars_are_settled(now_ms) => cadence.max(SETTLED_POLL),
+            (cadence, _) => cadence,
         }
     }
 
@@ -455,7 +460,7 @@ impl Chart {
     pub(super) fn refresh_due(&self) -> bool {
         self.is_market()
             && self.inbox.is_none()
-            && self.last_fetch.elapsed() >= self.refresh_after()
+            && self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms())
             && !self
                 .error
                 .as_ref()
@@ -700,12 +705,28 @@ mod tests {
         assert_eq!(seconds_left(&chart, Timeframe::MINUTE_5, false), None);
     }
 
+    /// 11:00 New York on Monday 30 November 2026, and the Saturday before it.
+    const MIDSESSION: i64 = 1_796_054_400_000;
+    const SATURDAY: i64 = 1_795_881_600_000;
+
+    #[test]
+    fn a_stock_chart_asks_less_often_while_the_market_is_shut() {
+        let mut chart = Chart::blank(1, "AAPL", DataSource::Alpaca);
+        assert_eq!(chart.refresh_after(MIDSESSION), REFRESH_INTERVAL);
+        assert_eq!(chart.refresh_after(SATURDAY), SETTLED_POLL);
+        // A failed fetch is not left for half a minute.
+        chart.error = Some(ProviderError::refused(DataSource::Alpaca, "down"));
+        assert_eq!(chart.refresh_after(SATURDAY), REFRESH_INTERVAL);
+        let binance = Chart::blank(2, "BTCUSDT", DataSource::Binance);
+        assert_eq!(binance.refresh_after(SATURDAY), REFRESH_INTERVAL);
+    }
+
     #[test]
     fn rate_limited_sources_refresh_less_often_and_back_off_after_an_error() {
         let mut binance = Chart::blank(1, "BTCUSDT", DataSource::Binance);
         let mut dex = Chart::blank(2, "0xpool", DataSource::DexScreener);
-        assert_eq!(binance.refresh_after(), REFRESH_INTERVAL);
-        assert_eq!(dex.refresh_after(), SLOW_REFRESH_INTERVAL);
+        assert_eq!(binance.refresh_after(MIDSESSION), REFRESH_INTERVAL);
+        assert_eq!(dex.refresh_after(MIDSESSION), SLOW_REFRESH_INTERVAL);
         binance.error = Some(ProviderError::refused(
             degenview_market_core::DataSource::Binance,
             "down",
@@ -714,19 +735,19 @@ mod tests {
             DataSource::DexScreener,
             degenview_market::ports::http::Error::Status(429),
         ));
-        assert_eq!(binance.refresh_after(), REFRESH_INTERVAL);
-        assert_eq!(dex.refresh_after(), SLOW_RETRY_INTERVAL);
+        assert_eq!(binance.refresh_after(MIDSESSION), REFRESH_INTERVAL);
+        assert_eq!(dex.refresh_after(MIDSESSION), SLOW_RETRY_INTERVAL);
     }
 
     #[test]
     fn kraken_charts_refresh_slowly_because_the_socket_keeps_them_live() {
         let mut kraken = Chart::blank(1, "BTC/USD", DataSource::Kraken);
-        assert_eq!(kraken.refresh_after(), SLOW_REFRESH_INTERVAL);
+        assert_eq!(kraken.refresh_after(MIDSESSION), SLOW_REFRESH_INTERVAL);
         kraken.error = Some(ProviderError::http(
             DataSource::Kraken,
             degenview_market::ports::http::Error::Status(429),
         ));
-        assert_eq!(kraken.refresh_after(), SLOW_RETRY_INTERVAL);
+        assert_eq!(kraken.refresh_after(MIDSESSION), SLOW_RETRY_INTERVAL);
     }
 
     #[test]
