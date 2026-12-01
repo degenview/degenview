@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::model::chart::canvas::{
-    BackgroundMode, ButtonVisibility, ChartMargins, ScaleTextSize, WatermarkMode,
+    BackgroundMode, ButtonVisibility, COLLAPSED_PANE_HEIGHT, ChartMargins, ScaleTextSize,
+    WatermarkMode,
 };
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
@@ -2504,6 +2505,68 @@ fn a_drag_ends_when_the_panes_change_under_it() {
         shares[0].is_none_or(|share| share < 0.4),
         "no stale height was written: {shares:?}"
     );
+}
+
+/// The header is drawn over the card's top whatever is under it: a maximized pane starts below
+/// the header and the time axis, whichever pane it is.
+#[test]
+fn a_maximized_pane_stays_clear_of_the_header() {
+    const HEADER: f32 = 53.0;
+    let mut harness = with_panes(ChartCanvas::default());
+    harness.card.set_top_inset(HEADER);
+    for id in harness.card.pane_ids.clone() {
+        harness.pane_button(id, PaneAction::ToggleMaximize);
+        harness.pointer = Some(Pos2::new(300.0, 10.0));
+        let (drawn, pointer) = harness.draw();
+        let top = pointer.rect.expect("chart").top();
+        let under_header: Vec<_> = drawn
+            .texts
+            .iter()
+            .filter(|(at, _, size)| at.y - size / 2.0 < top + HEADER)
+            .collect();
+        assert!(
+            under_header.is_empty(),
+            "under the header: {under_header:?}"
+        );
+        assert!(
+            drawn
+                .texts
+                .iter()
+                .any(|(at, text, _)| at.y < top + HEADER + 24.0 && text.contains(':')),
+            "the time axis stays, under the header"
+        );
+        assert_eq!(
+            pointer.hover_anchor, None,
+            "no price chart under the header"
+        );
+        harness.pane_button(id, PaneAction::ToggleMaximize);
+    }
+}
+
+/// A pane squeezed to a strip beside a maximized one has no room for its chart: it shows its
+/// name alone, as a folded pane does.
+#[test]
+fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_name() {
+    let mut harness = with_panes(ChartCanvas::default());
+    let ids = harness.card.pane_ids.clone();
+    // The first maximized leaves the second a strip at the bottom of the chart.
+    harness.pane_button(ids[0], PaneAction::ToggleMaximize);
+    let (drawn, pointer) = harness.draw();
+    let bottom = pointer.rect.expect("chart").bottom();
+    let strip = bottom - COLLAPSED_PANE_HEIGHT;
+    let names: Vec<&str> = drawn
+        .texts
+        .iter()
+        .filter(|(at, ..)| at.y > strip)
+        .map(|(_, text, _)| text.as_str())
+        .collect();
+    assert_eq!(names, [harness.card.script_name(ids[1])]);
+    let lines = drawn
+        .paths
+        .iter()
+        .filter(|path| path.iter().all(|point| point.y > strip))
+        .count();
+    assert_eq!(lines, 0, "no series in the strip");
 }
 
 #[test]
