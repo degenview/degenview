@@ -8,7 +8,7 @@ use crate::model::indicators::catalog::{CatalogEntry, EntryKey};
 use crate::model::pine::bundled;
 use crate::model::{BuiltIn, bollinger, ema, supertrend_flips};
 use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
-use crate::pine::outputs::{MarkerLocation, PlotStyle};
+use crate::pine::outputs::{DISPLAY_PANE, MarkerLocation, PlotStyle};
 use crate::pine::syntax::token::Diagnostic;
 use crate::ui::pine::geometry::rgba;
 use crate::ui::theme;
@@ -151,7 +151,12 @@ fn pine(output: &VisualOutput, failure: Option<&Diagnostic>) -> Option<Preview> 
     }
     let mut preview = Preview {
         overlay: output.overlay,
-        levels: output.hlines.iter().map(|level| level.value).collect(),
+        levels: output
+            .hlines
+            .iter()
+            .filter(|level| level.display & DISPLAY_PANE != 0)
+            .map(|level| level.value)
+            .collect(),
         ..Preview::default()
     };
     for plot in &output.plots {
