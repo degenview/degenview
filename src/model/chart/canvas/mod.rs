@@ -672,20 +672,21 @@ pub struct PaneHeights {
     pub main: f32,
     /// One height per pane, in order.
     pub panes: Vec<f32>,
-    /// The main area is only its time axis: a pane is maximized.
+    /// A pane is maximized: the main area keeps only what it must (see [`split_panes`]).
     pub main_collapsed: bool,
 }
 
 /// Splits `total` points of height. An expanded pane has the height it was dragged to, or its part
 /// of [`PANE_SHARE`]; a collapsed pane is its title strip, and a maximized pane takes everything
-/// but the strips and the time axis. The main chart takes what the panes leave, down to its
+/// but the strips and `kept`, what the main area holds on to meanwhile: its time axis and, over
+/// that, whatever is drawn across the chart's top. The main chart takes what the panes leave, down to its
 /// minimum, below which the panes give way (see `pane_limits`). Every height is a difference of
 /// rounded edges, so a pane's height only changes when one of its own edges moves.
 pub fn split_panes(
     total: f32,
     panes: &[PaneSpec],
     maximized: Option<u64>,
-    time_axis: f32,
+    kept: f32,
 ) -> PaneHeights {
     let total = if total.is_finite() {
         total.max(0.0)
@@ -703,10 +704,10 @@ pub fn split_panes(
         && panes.iter().any(|pane| pane.id == id)
     {
         let strips = (panes.len() - 1) as f32 * COLLAPSED_PANE_HEIGHT;
-        let room = total - time_axis - strips;
+        let room = total - kept - strips;
         if room >= MIN_MAXIMIZED_HEIGHT {
             return PaneHeights {
-                main: time_axis,
+                main: kept,
                 panes: panes
                     .iter()
                     .map(|pane| {

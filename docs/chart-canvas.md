@@ -177,8 +177,9 @@ not saved. Remove is the same removal as Scripts ▸ Remove from Chart. Layout i
 `model::chart::canvas::split_panes`: an expanded pane has the height it was dragged to
 (`PaneLayout::share`, a fraction of the chart's height), or else its
 part of the default 30 % of the height divided by the number of expanded panes; a collapsed one is a 24 pt strip, and a
-maximized pane takes everything but the strips and the time axis; the price chart then draws nothing
-but its time axis. The main chart takes what the panes leave and keeps at least 90 pt (60 % of a
+maximized pane takes everything but the strips and what the main area keeps: the header, drawn over
+the card's top, and the time axis under it. The price chart then has no height, so it draws nothing
+but that time axis and takes no input. The main chart takes what the panes leave and keeps at least 90 pt (60 % of a
 very short chart). Every expanded pane, dragged or not, keeps at least 48 pt, enough for its plot
 and its buttons; a chart without room for that gives its panes less, never under 24 pt (the
 buttons' height) while their strips fit, and the main chart yields last. What the panes want beyond those floors is cut

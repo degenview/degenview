@@ -2283,6 +2283,42 @@ fn a_drag_ends_when_the_panes_change_under_it() {
     );
 }
 
+/// The header is drawn over the card's top whatever is under it: a maximized pane starts below
+/// the header and the time axis, whichever pane it is.
+#[test]
+fn a_maximized_pane_stays_clear_of_the_header() {
+    const HEADER: f32 = 53.0;
+    let mut harness = with_panes(ChartCanvas::default());
+    harness.card.set_top_inset(HEADER);
+    for id in harness.card.pane_ids.clone() {
+        harness.pane_button(id, PaneAction::ToggleMaximize);
+        harness.pointer = Some(Pos2::new(300.0, 10.0));
+        let (drawn, pointer) = harness.draw();
+        let top = pointer.rect.expect("chart").top();
+        let under_header: Vec<_> = drawn
+            .texts
+            .iter()
+            .filter(|(at, _, size)| at.y - size / 2.0 < top + HEADER)
+            .collect();
+        assert!(
+            under_header.is_empty(),
+            "under the header: {under_header:?}"
+        );
+        assert!(
+            drawn
+                .texts
+                .iter()
+                .any(|(at, text, _)| at.y < top + HEADER + 24.0 && text.contains(':')),
+            "the time axis stays, under the header"
+        );
+        assert_eq!(
+            pointer.hover_anchor, None,
+            "no price chart under the header"
+        );
+        harness.pane_button(id, PaneAction::ToggleMaximize);
+    }
+}
+
 #[test]
 fn a_maximized_pane_leaves_the_time_axis_and_a_vanished_one_restores_the_chart() {
     let mut harness = with_panes(ChartCanvas::default());

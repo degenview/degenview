@@ -220,11 +220,14 @@ impl ChartCard {
         let maximized = self
             .maximized_pane
             .filter(|id| pane_specs.iter().any(|pane| pane.id == *id));
+        let time_axis_height = style.time_axis_height();
+        // What stays above a maximized pane: the header, drawn over the card's top, and the time
+        // axis under it.
         let heights = chart::canvas::split_panes(
             rect.height(),
             &pane_specs,
             maximized,
-            style.time_axis_height(),
+            top_inset + time_axis_height,
         );
         let pane_total: f32 = heights.panes.iter().sum();
         let pane_area_top = rect.max.y - pane_total;
@@ -242,12 +245,21 @@ impl ChartCard {
                 pane
             })
             .collect();
-        let time_axis_height = style.time_axis_height();
         let plot_bottom = (rect.max.y - time_axis_height).max(rect.min.y);
+        // Under a maximized pane the price chart has no height: what is above its time axis is
+        // the header's, and takes none of the price chart's input.
+        let plot_top = if heights.main_collapsed {
+            plot_bottom
+        } else {
+            rect.min.y
+        };
         // The axis is as wide as the widest label it holds. The scale does not depend on the
         // plot's width, so a plot of the final height and any width gives the labels' range.
         let axis_width = {
-            let provisional = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, plot_bottom));
+            let provisional = Rect::from_min_max(
+                Pos2::new(rect.min.x, plot_top),
+                Pos2::new(rect.max.x, plot_bottom),
+            );
             let font = style.price_font();
             let measure = |text: &str| {
                 price_text::PriceText::new(painter, text, font.clone(), style.text_color)
@@ -317,10 +329,14 @@ impl ChartCard {
                 148.0 * (style.price_size / 10.0).max(1.0),
             )
         };
-        let plot = Rect::from_min_max(rect.min, Pos2::new(rect.max.x - axis_width, plot_bottom));
+        let plot = Rect::from_min_max(
+            Pos2::new(rect.min.x, plot_top),
+            Pos2::new(rect.max.x - axis_width, plot_bottom),
+        );
         // A pane maximized over the chart, a card too short to plot in, or one narrower than
         // its price axis (the plot is then inside out, and clamping into it panics) leaves the
-        // price chart nothing to draw or to take input: only its time axis stays.
+        // price chart nothing to draw or to take input: only its time axis (under the header,
+        // for a maximized pane) stays.
         let main_visible = plot.height() >= MIN_PLOT_HEIGHT && plot.width() > 0.0;
         FrameLayout {
             style: *style,

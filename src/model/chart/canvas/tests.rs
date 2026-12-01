@@ -556,7 +556,7 @@ fn a_collapsed_pane_is_its_strip_and_returns_nothing_to_the_others() {
 }
 
 #[test]
-fn a_maximized_pane_takes_everything_but_the_strips_and_the_time_axis() {
+fn a_maximized_pane_takes_everything_but_the_strips_and_what_the_main_area_keeps() {
     let panes = [spec(1, false), spec(2, false), spec(3, true)];
     let split = split_panes(600.0, &panes, Some(2), AXIS);
     assert!(split.main_collapsed);
