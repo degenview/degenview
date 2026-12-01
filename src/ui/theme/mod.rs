@@ -46,6 +46,9 @@ pub const THEME_KEY: &str = "appTheme";
 struct Palette {
     background: Color32,
     chrome: Color32,
+    /// Behind the window's tabs, set apart from `chrome` so the showing tab reads as one with
+    /// the bar under it.
+    tab_strip: Color32,
     surface: Color32,
     surface_selected: Color32,
     border: Color32,
@@ -62,6 +65,7 @@ struct Palette {
 const DARK: Palette = Palette {
     background: Color32::from_rgb(18, 22, 25),
     chrome: Color32::from_rgb(24, 29, 32),
+    tab_strip: Color32::from_rgb(11, 14, 16),
     surface: Color32::from_rgb(20, 26, 28),
     surface_selected: Color32::from_rgb(34, 41, 44),
     border: Color32::from_rgb(44, 53, 57),
@@ -79,6 +83,7 @@ const DARK: Palette = Palette {
 const LIGHT: Palette = Palette {
     background: Color32::from_rgb(246, 246, 247),
     chrome: Color32::from_rgb(236, 236, 238),
+    tab_strip: Color32::from_rgb(219, 220, 224),
     surface: Color32::from_rgb(255, 255, 255),
     surface_selected: Color32::from_rgb(226, 228, 232),
     border: Color32::from_rgb(208, 209, 213),
@@ -189,6 +194,9 @@ pub fn background() -> Color32 {
 }
 pub fn chrome() -> Color32 {
     palette().chrome
+}
+pub fn tab_strip() -> Color32 {
+    palette().tab_strip
 }
 pub fn surface() -> Color32 {
     palette().surface

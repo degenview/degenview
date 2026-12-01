@@ -19,7 +19,7 @@ use degenview_market_core::InstrumentId;
 use eframe::egui::{self, Id, Rect, Sense, Ui, Vec2, pos2, vec2};
 use geometry::close_rect;
 use menu::menu_rows;
-use paint::fade_edge;
+use paint::{fade_edge, paint_feet};
 
 mod geometry;
 mod menu;
@@ -54,6 +54,9 @@ pub const COFFEE_URL: &str = "https://degenview.app/support/";
 const SEPARATOR_HEIGHT: f32 = 16.0;
 const TAB_GAP: f32 = 2.0;
 const SIDE_PADDING: f32 = 6.0;
+/// The radius of the curves that run the showing tab out into the bar under it. No more than
+/// [`SIDE_PADDING`], so the end tabs have room for theirs.
+const FOOT: f32 = SIDE_PADDING;
 const CLOSE_SIZE: f32 = 18.0;
 const ICON_SIZE: f32 = 13.0;
 /// An instrument's logo, in a circle.
@@ -63,6 +66,15 @@ const UNDERLINE: f32 = 2.5;
 const TEXT_SIZE: f32 = 12.5;
 /// How long tabs take to slide to a new slot.
 const SLIDE_SECONDS: f32 = 0.1;
+
+/// The panel a window puts its strip in. No separator line: the showing tab runs into the bar
+/// below it.
+pub fn panel() -> egui::Panel {
+    egui::Panel::top("window_tabs")
+        .exact_size(HEIGHT)
+        .frame(egui::Frame::new())
+        .show_separator_line(false)
+}
 
 /// What a tab shows.
 #[derive(Clone, Debug)]
@@ -206,7 +218,7 @@ impl TabBar<'_> {
         let full = ui.max_rect();
         let ctx = ui.ctx().clone();
         let painter = ui.painter().clone();
-        painter.rect_filled(full, 0.0, theme::chrome());
+        painter.rect_filled(full, 0.0, theme::tab_strip());
         let (maximized, fullscreen) = ui.input(|input| {
             let viewport = input.viewport();
             (
@@ -298,6 +310,13 @@ impl TabBar<'_> {
             }
         }
         self.paint_separators(ui, &rects, gap);
+        // After every tab, so a neighbour's hover fill does not cover them. A dragged tab is
+        // lifted off the bar and has none.
+        if let Some(index) = active_index
+            && self.drag.dragging.is_none_or(|(tab, _)| tab != self.active)
+        {
+            paint_feet(ui.painter(), rects[index]);
+        }
         // Drawn last so it passes over its neighbours.
         if let Some((rect, index, tab)) = lifted {
             self.show_tab(ui, rect, (index, tab), true, &mut events);
