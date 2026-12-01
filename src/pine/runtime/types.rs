@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use crate::pine::syntax::ast::{DeclarationMode, Expression, Parameter, Statement};
+use crate::pine::syntax::ast::{Blank, DeclarationMode, Expression, Parameter, Statement};
 use crate::pine::syntax::traversal::blocks_within;
 use degenview_market_core::Kline;
 
@@ -106,6 +106,8 @@ pub struct RuntimeFunction {
     /// Where its declaration starts in the source: what names the function to the profiler. The
     /// body cannot, since the session may put statements of its own ahead of the first one.
     pub declared_at: usize,
+    /// What a call gives where the body's last line gives nothing.
+    pub blank: Blank,
 }
 
 impl RuntimeFunction {
@@ -130,6 +132,7 @@ impl RuntimeFunction {
             scope: None,
             is_exported: true,
             declared_at,
+            blank: Blank::Na,
         }
     }
 }

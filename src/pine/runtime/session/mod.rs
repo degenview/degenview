@@ -200,6 +200,8 @@ pub struct Session {
     /// The `break` or `continue` on its way out of a structure used for its value
     /// ([`Session::leave_value`]), until the statement holding that structure takes it.
     leaving: Option<Flow>,
+    /// The loop now initializing a `var`, if one is ([`Session::run_loop_initializer`]).
+    first_pass: Option<FirstPass>,
     /// Present only in a debugging or profiling session; every hook below tests it and does nothing
     /// otherwise.
     hooks: Option<Box<Hooks>>,
@@ -208,6 +210,15 @@ pub struct Session {
 /// Each of a function's locals with what the variable of that name held when its call began (None:
 /// no such variable), in `RuntimeFunction::saved_order`.
 pub(crate) type SavedNames = Vec<(String, Option<RuntimeValue>)>;
+
+/// A loop that initializes a `var` runs only until one of its passes reaches the end of the body.
+struct FirstPass {
+    /// Where that loop starts in the source, and how many calls deep it is: a loop a library has at
+    /// the same offset runs in a call.
+    loop_at: usize,
+    depth: usize,
+    ended: bool,
+}
 
 struct Step {
     flow: Flow,

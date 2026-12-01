@@ -103,8 +103,7 @@ fn a_pass_cut_by_break_or_continue_gives_nothing() {
 
 #[test]
 fn a_loop_of_no_passes_gives_na() {
-    // TradingView gives `false` where the loop's type is bool. Here it is `na`, which a condition
-    // reads as false, as it does for an `if` with no value.
+    // `false` where the loop is a bool, as on TradingView.
     gives(
         "f = while false\n    1\n\
          g = for v in array.new_int()\n    v\n\
@@ -116,7 +115,7 @@ fn a_loop_of_no_passes_gives_na() {
             ("g", Na),
             ("q1", Na),
             ("q2", Na),
-            ("found", Na),
+            ("found", RuntimeValue::Bool(false)),
             ("r", Int(1)),
         ],
     );
@@ -397,4 +396,137 @@ fn a_request_computes_and_survives_a_break_in_a_value() {
     let source = "//@version=6\nindicator(\"T\")\nfor i = 0 to 1\n    x = request.security(syminfo.tickerid, \"3\", if true\n        if i == 1\n            break\n        close)\nplot(close)";
     let program = compiler::compile(source, Limits::default(), &NoLibraries);
     assert!(!program.is_valid(), "{:?}", program.diagnostics);
+}
+
+#[test]
+fn a_var_initialized_by_a_loop_takes_its_first_pass_only() {
+    // TradingView, 2026-12-01: the counters are how many passes it ran over all its bars.
+    gives(
+        "var int ta = 0\nvar a = for i = 0 to 2\n    ta += 1\n    i + 7\n\
+         var int tc = 0\nvar int w = 0\nvar c = while w < 3\n    w += 1\n    tc += 1\n    w * 10\n\
+         var int td = 0\nvar d = for x in array.from(5, 6, 7)\n    td += 1\n    x\n\
+         var int te = 0\nvar e = if true\n    for i = 0 to 2\n        te += 1\n        i + 7\n\
+         var int th = 0\nvar h = for i = 0 to 2\n    for j = 0 to 2\n        th += 1\n    i * 10 + th\n\
+         var array<int> tj = array.from(0)\nf() =>\n    var v = for i = 0 to 2\n        tj.set(0, tj.get(0) + 1)\n        i + 7\n    v\njv = f()\njn = tj.get(0)\n\
+         var int tl = 0\nvar l = for i = 0 to 2\n    tl += 1\n    if i == 0\n        continue\n    i + 7\n\
+         varip int tp = 0\nvarip p = for i = 0 to 2\n    tp += 1\n    i + 7\n\
+         var int tq = 0\nvar int q = 0\nq := for i = 0 to 2\n    tq += 1\n    i + 7",
+        &[
+            ("a", Int(7)),
+            ("ta", Int(1)),
+            ("c", Int(10)),
+            ("tc", Int(1)),
+            ("w", Int(1)),
+            ("d", Int(5)),
+            ("td", Int(1)),
+            ("e", Int(9)),
+            ("te", Int(3)),
+            ("h", Int(3)),
+            ("th", Int(3)),
+            ("jv", Int(7)),
+            ("jn", Int(1)),
+            ("l", Int(8)),
+            ("tl", Int(2)),
+            ("p", Int(7)),
+            ("tp", Int(1)),
+            ("q", Int(9)),
+            ("tq", Int(9)),
+        ],
+    );
+}
+
+#[test]
+fn a_var_no_pass_has_filled_runs_its_loop_again() {
+    // TradingView, 2026-12-01. Only a pass that reaches the end of the body fills the variable,
+    // with a value or without one.
+    let session = run(
+        "var int t1 = 0\nvar a = for i = 0 to 2\n    t1 += 1\n    if true\n        continue\n    i\n\
+         var int t2 = 0\nvar b = for i = 0 to 2\n    t2 += 1\n    if true\n        break\n    i\n\
+         var int t3 = 0\nvar int w = 0\nvar c = while bar_index > 5 and w < 3\n    w += 1\n    t3 += 1\n    bar_index\n\
+         var int t4 = 0\nvar d = for i = 0 to 2\n    t4 += 1\n    if i == 2\n        i + 7\n\
+         var int t5 = 0\nvar e = for i = 0 to 2\n    t5 += 1\n    if bar_index < 3\n        break\n    i + 7\n\
+         var int t6 = 0\nvar f = for i = 0 to 2\n    t6 += 1\n    if bar_index < 3\n        continue\n    bar_index * 10 + i",
+        10,
+    );
+    for (name, value) in [
+        ("a", Na),
+        ("t1", Int(30)),
+        ("b", Na),
+        ("t2", Int(10)),
+        ("c", Int(6)),
+        ("t3", Int(1)),
+        ("d", Na),
+        ("t4", Int(1)),
+        ("e", Int(7)),
+        ("t5", Int(4)),
+        ("f", Int(30)),
+        ("t6", Int(10)),
+    ] {
+        assert_eq!(session.working.variables.get(name), Some(&value), "{name}");
+    }
+}
+
+#[test]
+fn a_bool_with_no_value_is_false() {
+    // TradingView, 2026-12-01: v6 has no `na` bool. The int beside one in a tuple stays `na`.
+    let no = || RuntimeValue::Bool(false);
+    gives(
+        "a = if close < 0\n    true\n\
+         b = switch\n    close < 0 => true\n\
+         c = while close < 0\n    true\n\
+         d = for i = 0 to 2\n    if i == 9\n        true\n\
+         e = for v in array.new_bool()\n    v\n\
+         f() =>\n    if close < 0\n        true\ng = f()\n\
+         h = if true\n    if close < 0\n        true\n\
+         [p, q] = if close < 0\n    [true, 1]\n\
+         k = for i = 0 to 3\n    if true\n        break\n    true\n\
+         var bool y = for i = 0 to 2\n    if true\n        continue\n    true\n\
+         t() =>\n    if close < 0\n        [close > 0, 2]\n[r, s] = t()\n\
+         outer() => inner()\ninner() =>\n    if close < 0\n        close > open\nz = outer()\n\
+         m = map.new<int, bool>()\nn = if close < 0\n    m.contains(1)\n\
+         u = if close < 0\n    barstate.isfirst",
+        &[
+            ("a", no()),
+            ("b", no()),
+            ("c", no()),
+            ("d", no()),
+            ("e", no()),
+            ("g", no()),
+            ("h", no()),
+            ("p", no()),
+            ("q", Na),
+            ("k", no()),
+            ("y", no()),
+            ("r", no()),
+            ("s", Na),
+            ("z", no()),
+            ("n", no()),
+            ("u", no()),
+        ],
+    );
+}
+
+#[test]
+fn the_other_places_a_bool_has_no_value_give_false() {
+    // TradingView, 2026-12-01: a new bool array, a key a bool map lacks and a bool field nothing
+    // set. One bar, so the history read is of a bar that never was.
+    let session = run(
+        "z = (close > 0)[1]\nup = close > 0\ny = up[1]\nn = close[1]\n\
+         arr = array.new_bool(1)\nr = arr.get(0)\ng = array.new<bool>(1).get(0)\n\
+         mp = map.new<int, bool>()\ns = mp.get(1)\nd = mp.remove(1)\np = mp.put(1, true)\n\
+         type T\n    bool flag\n    int count\nt = T.new()\ntf = t.flag\ntc = t.count",
+        1,
+    );
+    let no = RuntimeValue::Bool(false);
+    for name in ["z", "y", "r", "g", "s", "d", "p", "tf"] {
+        assert_eq!(session.working.variables.get(name), Some(&no), "{name}");
+    }
+    // A field of an object that is not there has no history to read, and still does not fail.
+    gives(
+        "type Z\n    float top\nZ z = na\nbefore = z.top[1]",
+        &[("before", Na)],
+    );
+    for name in ["n", "tc"] {
+        assert_eq!(session.working.variables.get(name), Some(&Na), "{name}");
+    }
 }

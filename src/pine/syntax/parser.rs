@@ -416,6 +416,7 @@ impl Parser {
             when_false,
             else_if,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -427,6 +428,7 @@ impl Parser {
             condition,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -477,6 +479,7 @@ impl Parser {
             subject,
             arms,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -513,6 +516,7 @@ impl Parser {
             collection,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -564,6 +568,7 @@ impl Parser {
             step,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -664,6 +669,7 @@ impl Parser {
             parameters,
             body,
             range,
+            blank: Default::default(),
         })
     }
 

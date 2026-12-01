@@ -446,8 +446,16 @@
   TradingView 2026-12-01, `tests/loop_values.rs`). A block's value is its last line's, `na` when that
   line has none, whatever came before. A reassignment, of a variable or an object's field, gives what
   it stored. A loop's is that of the last pass which ran to the end of the body: a pass cut by
-  `break` or `continue` gives none. Not copied: TradingView gives `false`, not `na`, for a bool one
-  with no value, and its `var x = for …` runs only the loop's first pass.
+  `break` or `continue` gives none.
+- Pine v6 has no `na` bool (measured 2026-12-01). A structure or function that gives a bool reads
+  `false` where it gives nothing: the type checker says which these are (`Checked::blanks`,
+  `ast::Blank`, per element for a tuple) and the runtime applies it. So do history before the first
+  bar, a new bool array, a key a bool map lacks and an unset bool field. Where the checker cannot
+  type the value (an untyped parameter, a builtin it has no type for) it stays `na`.
+- `var x = for …` (also `while`, `for … in`, `varip`) stops at the first pass that reaches the end of
+  its body, which fills the variable for good; until one does, the loop runs again on the next bar
+  (`Session::run_loop_initializer`). A loop deeper in the initializer (`var x = if …` holding it)
+  and `x := for …` run in full.
 - `break` and `continue` inside a structure used for its value leave or continue its loop at once;
   the statement holding it does not happen (`Session::leave_value`; measured on TradingView
   2026-12-01). Not copied: TradingView refuses a branch that *ends* in one (a void value,

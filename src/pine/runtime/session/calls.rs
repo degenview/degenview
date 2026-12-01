@@ -742,7 +742,7 @@ impl Session {
             self.working.variables.insert(key, value);
         }
         self.restore_saved(saved);
-        Ok(value.or_na())
+        Ok(value.or_blank(function.blank))
     }
 
     /// Puts back what the variables of a finished call's locals held when it began.

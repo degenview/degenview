@@ -159,7 +159,12 @@ pub fn identifier(name: &str) -> Inferred {
     if SIMPLE_COLORS.contains(&name) {
         return Inferred::Known(ValueType::Color, Some(Qualifier::Simple));
     }
-    if name.starts_with("barstate.") {
+    // The flags: `barstate.*`, and the `is…` members of these namespaces.
+    let flag = name.split_once('.').is_some_and(|(namespace, member)| {
+        namespace == "barstate"
+            || (matches!(namespace, "session" | "timeframe" | "chart") && member.starts_with("is"))
+    });
+    if flag {
         return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
     }
     Inferred::Unknown
@@ -188,6 +193,8 @@ fn series_result(name: &str) -> Option<ValueType> {
         "table.new" => Some(ValueType::Table),
         "linefill.new" => Some(ValueType::Linefill),
         "polyline.new" => Some(ValueType::Polyline),
+        "map.contains" | "array.includes" | "array.every" | "array.some" => Some(ValueType::Bool),
+        _ if name.starts_with("matrix.is_") => Some(ValueType::Bool),
         "array.from" | "array.copy" | "array.slice" | "str.split" | "ta.pivot_point_levels" => {
             Some(ValueType::Array)
         }

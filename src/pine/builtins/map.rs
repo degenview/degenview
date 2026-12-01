@@ -204,19 +204,21 @@ fn apply(
         "put" => {
             let key = operands.key.unwrap_or(&RuntimeValue::Na);
             let value = operands.third.cloned().unwrap_or(RuntimeValue::Na);
-            // The value the key had before, `na` for a new key.
+            // The value the key had before, or what an absent key reads as.
+            let absent = map.absent();
             map.insert(key, value)
                 .map_err(|rejected| refused(name, rejected, range))?
-                .unwrap_or(RuntimeValue::Na)
+                .unwrap_or(absent)
         }
         "get" => map
             .value(&key_of(map, operands.key, name, range)?)
             .cloned()
-            .unwrap_or(RuntimeValue::Na),
+            .unwrap_or_else(|| map.absent()),
         "contains" => RuntimeValue::Bool(map.contains(&key_of(map, operands.key, name, range)?)),
         "remove" => {
             let key = key_of(map, operands.key, name, range)?;
-            map.remove(&key).unwrap_or(RuntimeValue::Na)
+            let absent = map.absent();
+            map.remove(&key).unwrap_or(absent)
         }
         "size" => RuntimeValue::Int(map.count() as i64),
         "clear" => {

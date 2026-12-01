@@ -2,6 +2,7 @@
 //! and symbol values, operators and `[]` history.
 
 use super::{INTERNAL_PREFIX, Session, VARIABLE_NAMESPACES};
+use crate::pine::compiler::registry;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{Flow, RuntimeContext};
@@ -109,7 +110,7 @@ impl Session {
                 if flow != Flow::Normal {
                     return Err(self.leave_value(flow, *range));
                 }
-                Ok(value.or_na())
+                Ok(value.or_blank(statement.blank()))
             }
             Expression::Call {
                 name,
@@ -483,8 +484,32 @@ impl Session {
             }
         };
         let i = i as usize;
-        Ok(match self.working.histories.get(&key) {
+        let past = match self.working.histories.get(&key) {
             Some(history) if i <= history.len() => history[history.len() - i].clone(),
+            _ => RuntimeValue::Na,
+        };
+        if past != RuntimeValue::Na {
+            return Ok(past);
+        }
+        // Where a bool has no history it reads `false`: v6 has no `na` bool. What it holds now
+        // says whether it is one.
+        let now = match base {
+            // Looked at, never worked out: a name not declared yet, or a field of an `na`
+            // object, would fail where a history does not.
+            Expression::Identifier(name, _) => match self.working.variables.get(name) {
+                Some(value) => value.clone(),
+                None if registry::is_value(name) => self.eval(base, context)?,
+                None => RuntimeValue::Na,
+            },
+            _ => self
+                .working
+                .expression_values
+                .get(&key)
+                .cloned()
+                .unwrap_or(RuntimeValue::Na),
+        };
+        Ok(match now {
+            RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
             _ => RuntimeValue::Na,
         })
     }

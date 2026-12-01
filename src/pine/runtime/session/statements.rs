@@ -1,7 +1,7 @@
 //! Running statements: the statement loop, declarations and assignments, `varip`, and the
 //! control flow (`if`, `once`, `for`, `for ... in`, `while`, `switch`).
 
-use super::{INTERNAL_PREFIX, Session, Step};
+use super::{FirstPass, INTERNAL_PREFIX, Session, Step};
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{Flow, RuntimeContext};
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
@@ -13,6 +13,8 @@ use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 /// What a `for` loop counts through, its bounds already evaluated.
 #[derive(Clone, Copy)]
 struct Counting<'s> {
+    /// Where the loop starts in the source.
+    at: usize,
     variable: &'s str,
     start: f64,
     stop: f64,
@@ -107,6 +109,7 @@ impl Session {
                 step,
                 body,
                 range,
+                ..
             } => self.run_for_range(variable, from, to, step.as_ref(), body, *range, context),
             Statement::ForIn {
                 index,
@@ -114,10 +117,14 @@ impl Session {
                 collection,
                 body,
                 range,
+                ..
             } => self.run_for_in(index.as_deref(), value, collection, body, *range, context),
             Statement::WhileLoop {
-                condition, body, ..
-            } => self.run_while(condition, body, context),
+                condition,
+                body,
+                range,
+                ..
+            } => self.run_while(condition, body, *range, context),
             Statement::Once {
                 condition,
                 body,
@@ -127,6 +134,7 @@ impl Session {
                 subject,
                 arms,
                 range,
+                ..
             } => self.run_switch(subject.as_ref(), arms, *range, context),
             Statement::TupleDeclaration { names, value, .. } => {
                 self.run_tuple_declaration(names, value, context)
@@ -161,6 +169,16 @@ impl Session {
         expression: &Expression,
         context: &mut RuntimeContext,
     ) -> Result<Step, Diagnostic> {
+        if mode != DeclarationMode::Ordinary
+            && let Expression::Statement(held, _) = expression
+            && matches!(
+                **held,
+                Statement::ForRange { .. } | Statement::ForIn { .. } | Statement::WhileLoop { .. }
+            )
+        {
+            let loop_at = held.range();
+            return self.run_loop_initializer(name, mode, expression, loop_at, context);
+        }
         if mode == DeclarationMode::Variable
             && let Some(existing) = self.working.variables.get(name)
         {
@@ -188,6 +206,73 @@ impl Session {
         self.set_variable(name, value.clone());
         context.record(mode, name);
         Ok(Step::normal(value))
+    }
+
+    /// `var x = for …` (or `while`, `for … in`), as TradingView runs it: the loop stops at its first
+    /// pass that reaches the end of the body, which fills the variable for good. Until a pass does,
+    /// the variable holds the loop's empty value and the loop runs again on the next bar.
+    fn run_loop_initializer(
+        &mut self,
+        name: &str,
+        mode: DeclarationMode,
+        expression: &Expression,
+        loop_at: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<Step, Diagnostic> {
+        let intrabar = mode == DeclarationMode::Intrabar;
+        if intrabar {
+            self.fill_intrabar_key(name, context);
+            if let Some(kept) = self.intrabar.get(self.intrabar_key.as_str()).cloned() {
+                self.set_variable(name, kept.clone());
+                context.record(mode, &self.intrabar_key);
+                return Ok(Step::normal(kept));
+            }
+        }
+        // Whether it is filled is kept as for `once`: per call site, and rolled back with a tick.
+        let site = self.site_key(loop_at.start.offset, context);
+        let filled = self.working.once_finished.contains(&site);
+        let (value, fills) = if filled {
+            let existing = self.working.variables.get(name).cloned();
+            (existing.unwrap_or(RuntimeValue::Na), true)
+        } else {
+            let outer = self.first_pass.replace(FirstPass {
+                loop_at: loop_at.start.offset,
+                depth: context.depth,
+                ended: false,
+            });
+            let value = self.eval(expression, context);
+            let ran = std::mem::replace(&mut self.first_pass, outer);
+            let ended = ran.is_some_and(|pass| pass.ended);
+            let value = value?;
+            if ended {
+                self.working.once_finished.push(site);
+            }
+            (value, ended)
+        };
+        self.set_variable(name, value.clone());
+        if intrabar {
+            // `eval` may run a function that reuses the scratch key.
+            self.fill_intrabar_key(name, context);
+            if fills {
+                self.keep_intrabar(value.clone());
+            }
+            context.record(mode, &self.intrabar_key);
+        } else {
+            context.record(mode, name);
+        }
+        Ok(Step::normal(value))
+    }
+
+    /// A pass of the loop at `loop_at` reached the end of its body. True when that is all the loop
+    /// is to do ([`Session::run_loop_initializer`]).
+    fn ends_with_this_pass(&mut self, loop_at: usize, context: &RuntimeContext) -> bool {
+        match &mut self.first_pass {
+            Some(pass) if pass.loop_at == loop_at && pass.depth == context.depth => {
+                pass.ended = true;
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Writes into `intrabar_key` where a `varip` name keeps its value between ticks. A global is its
@@ -374,6 +459,7 @@ impl Session {
             }
         }
         let counting = Counting {
+            at: range.start.offset,
             variable,
             start,
             stop,
@@ -396,6 +482,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         let Counting {
+            at,
             variable,
             start,
             stop,
@@ -422,6 +509,9 @@ impl Session {
             let (flow, value) = self.run(body, context)?;
             if flow == Flow::Normal {
                 last = value;
+                if self.ends_with_this_pass(at, context) {
+                    break;
+                }
             }
             if flow == Flow::Break {
                 break;
@@ -452,15 +542,22 @@ impl Session {
             RuntimeValue::Ref(RefKind::Array, id) => {
                 let items = self.working.arrays.get(&id).cloned().unwrap_or_default();
                 let mut indexed = items.into_iter().enumerate();
-                self.iterate(index_name, value_name, body, context, |_, stopped| {
-                    Ok(if stopped {
-                        None
-                    } else {
-                        indexed
-                            .next()
-                            .map(|(index, item)| (RuntimeValue::Int(index as i64), item))
-                    })
-                })
+                self.iterate(
+                    range.start.offset,
+                    index_name,
+                    value_name,
+                    body,
+                    context,
+                    |_, stopped| {
+                        Ok(if stopped {
+                            None
+                        } else {
+                            indexed
+                                .next()
+                                .map(|(index, item)| (RuntimeValue::Int(index as i64), item))
+                        })
+                    },
+                )
             }
             RuntimeValue::Ref(RefKind::Map, id) => {
                 let Some(index_name) = index_name else {
@@ -486,6 +583,7 @@ impl Session {
                     .key_revision();
                 let mut offset = 0;
                 self.iterate(
+                    range.start.offset,
                     Some(index_name),
                     value_name,
                     body,
@@ -528,6 +626,7 @@ impl Session {
     /// After a `break`, the pair source still validates the final iteration but returns no item.
     fn iterate(
         &mut self,
+        loop_at: usize,
         first_name: Option<&str>,
         value_name: &str,
         body: &[Statement],
@@ -546,10 +645,11 @@ impl Session {
             }
             self.set_variable(value_name, item);
             let (flow, value) = self.run(body, context)?;
+            stopped = flow == Flow::Break;
             if flow == Flow::Normal {
                 last = value;
+                stopped = self.ends_with_this_pass(loop_at, context);
             }
-            stopped = flow == Flow::Break;
         }
         Ok(last)
     }
@@ -558,6 +658,7 @@ impl Session {
         &mut self,
         condition: &Expression,
         body: &[Statement],
+        range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<Step, Diagnostic> {
         let mut last = RuntimeValue::Void;
@@ -572,6 +673,9 @@ impl Session {
             let (flow, value) = self.run(body, context)?;
             if flow == Flow::Normal {
                 last = value;
+                if self.ends_with_this_pass(range.start.offset, context) {
+                    break;
+                }
             }
             if flow == Flow::Break {
                 break;

@@ -89,6 +89,18 @@ impl Map {
         self.order.len()
     }
 
+    /// What reading a key that is not there gives: `false` from a map of bools, `na` otherwise.
+    pub fn absent(&self) -> RuntimeValue {
+        if self
+            .types
+            .is_some_and(|[_, value]| value == ValueType::Bool)
+        {
+            RuntimeValue::Bool(false)
+        } else {
+            RuntimeValue::Na
+        }
+    }
+
     pub fn key_revision(&self) -> u64 {
         self.key_revision
     }
