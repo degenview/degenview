@@ -444,9 +444,10 @@
   reads an offset before a run (`call_binding/hoist.rs`, `reclaim/history_reads.rs`) uses it too.
 - Structures used for their value (`x = if …`, `switch`, `for`, `for … in`, `while`; measured on
   TradingView 2026-12-01, `tests/loop_values.rs`). A block's value is its last line's, `na` when that
-  line has none, whatever came before. A loop's is that of the last pass which ran to the end of the
-  body: a pass cut by `break` or `continue` gives none. Not copied: TradingView gives `false`, not
-  `na`, for a bool one with no value, and its `var x = for …` runs only the loop's first pass.
+  line has none, whatever came before. A reassignment, of a variable or an object's field, gives what
+  it stored. A loop's is that of the last pass which ran to the end of the body: a pass cut by
+  `break` or `continue` gives none. Not copied: TradingView gives `false`, not `na`, for a bool one
+  with no value, and its `var x = for …` runs only the loop's first pass.
 - A value alone on a line (`PINE3048`) is refused at global scope only, as on TradingView.
 - Keep execution linear in bars and a tick independent of them: move `request.security` site state
   in and out, share function bodies with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000

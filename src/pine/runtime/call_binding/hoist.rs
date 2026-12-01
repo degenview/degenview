@@ -528,8 +528,17 @@ impl Hoister<'_, '_> {
                 }
             }
             Expression::Statement(inner, _) => {
-                let written = self.written_in(inner, written);
-                self.held(inner, lazy, &written, ahead);
+                // A `for` header runs before anything its loop does, so only what is written
+                // around the loop can keep a call of it where it is, as for a loop statement.
+                if matches!(
+                    **inner,
+                    Statement::ForRange { .. } | Statement::ForIn { .. }
+                ) {
+                    self.held(inner, lazy, written, ahead);
+                } else {
+                    let written = self.written_in(inner, written);
+                    self.held(inner, lazy, &written, ahead);
+                }
             }
         }
     }
@@ -576,8 +585,8 @@ impl Hoister<'_, '_> {
                 self.expression(target, lazy, written, ahead);
                 self.expression(value, lazy, written, ahead);
             }
-            // A loop used for its value: its body is a block like a loop statement's, and what its
-            // bounds or condition call stays where it is.
+            // A loop used for its value, treated as a loop statement is: a `for` header runs once,
+            // the body is a block of its own, and a `while` condition stays where it is.
             Statement::ForRange {
                 from,
                 to,
@@ -585,12 +594,21 @@ impl Hoister<'_, '_> {
                 body,
                 ..
             } => {
+                self.expression(from, lazy, written, ahead);
+                self.expression(to, lazy, written, ahead);
+                if let Some(step) = step {
+                    self.expression(step, lazy, written, ahead);
+                }
                 let passes = trips(from, to, step.as_ref());
                 self.looped(passes, body);
             }
-            Statement::ForIn { body, .. } | Statement::WhileLoop { body, .. } => {
+            Statement::ForIn {
+                collection, body, ..
+            } => {
+                self.expression(collection, lazy, written, ahead);
                 self.looped(u64::MAX, body);
             }
+            Statement::WhileLoop { body, .. } => self.looped(u64::MAX, body),
             _ => {}
         }
     }

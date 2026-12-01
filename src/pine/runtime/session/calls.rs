@@ -583,9 +583,10 @@ impl Session {
             }
         };
         if let Some(object) = self.working.instances.get_mut(&id) {
-            object.fields.insert(name.clone(), assigned);
+            object.fields.insert(name.clone(), assigned.clone());
         }
-        Ok(Step::normal(RuntimeValue::Void))
+        // As a variable's reassignment, the line's value is what it stored.
+        Ok(Step::normal(assigned))
     }
 
     pub(crate) fn site_key(&self, site: usize, context: &RuntimeContext) -> usize {

@@ -147,6 +147,31 @@ fn a_block_whose_last_line_gives_nothing_gives_nothing() {
 }
 
 #[test]
+fn a_field_reassignment_gives_what_it_stored() {
+    gives(
+        "type S\n    int x = 0\n\
+         var S s = S.new()\n\
+         f1() =>\n    s.x := 5\n\
+         a = f1()\n\
+         f2() =>\n    t = 1\n    s.x := 7\n\
+         b = f2()\n\
+         s.x := 10\n\
+         f3() =>\n    s.x += 2\n\
+         c = f3()\n\
+         d = if true\n    s.x := 20\n\
+         s.x := 0\n\
+         e = for i = 0 to 3\n    s.x += i",
+        &[
+            ("a", Int(5)),
+            ("b", Int(7)),
+            ("c", Int(12)),
+            ("d", Int(20)),
+            ("e", Int(6)),
+        ],
+    );
+}
+
+#[test]
 fn a_loop_value_may_be_reassigned_compounded_and_a_tuple() {
     gives(
         "var int g = 0\ng := for i = 0 to 2\n    i + 20\n\
@@ -183,6 +208,40 @@ fn what_a_loop_value_changes_and_calls_is_seen_like_in_a_loop_statement() {
         value.working.variables.get("y")
     );
     assert_ne!(value.working.variables.get("y"), Some(&Na));
+}
+
+#[test]
+fn a_loop_value_header_calls_like_a_loop_statement_header() {
+    let before = "h() => ta.highest(bar_index, 3)\nc = bar_index % 2 == 1\n";
+    let last = |body: &str| {
+        let session = run(&format!("{before}{body}"), 6);
+        session
+            .working
+            .variables
+            .get("y")
+            .and_then(RuntimeValue::number)
+    };
+    // A builtin and a script function, in each part of a header.
+    for (call, own) in [("ta.highest(bar_index, 3)", false), ("h()", true)] {
+        let lazy = format!("(c ? {call}[1] : 0)");
+        for header in [
+            format!("i = 0 to {lazy}"),
+            format!("i = {lazy} to 9"),
+            format!("i = 0 to 9 by 1 + nz({lazy})"),
+            format!("i in array.from({lazy})"),
+        ] {
+            let statement = last(&format!("var y = 0.0\nfor {header}\n    y := i"));
+            assert!(statement.is_some(), "{header}");
+            let value = last(&format!("y = for {header}\n    i"));
+            assert_eq!(value, statement, "{header}");
+            // As a line of a block that is itself a value, a script function stays where it is,
+            // as one in an `if` condition there does.
+            if !own {
+                let nested = last(&format!("y = if true\n    for {header}\n        i"));
+                assert_eq!(nested, statement, "{header}");
+            }
+        }
+    }
 }
 
 #[test]
