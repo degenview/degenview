@@ -147,6 +147,12 @@ TradingView). Room that does not fit is cut on both sides in proportion, to `MAR
 what the margins leave (in a pane, its padding). A marker that still does not fit is not moved: it
 stands at its distance and is cut. `location.top` and `bottom` add nothing.
 
+A `label.new` bubble on a bar in view asks for room too, at a price or off its bar (`label_room`,
+measured): its size in points (8, 10, 12, 18, 24, or the number given) and a twenty-fourth, a
+quarter of the bar spacing for `size.auto`, above for `label_down` and `lower_*`, below for
+`label_up` and `upper_*`, both for `left`, `right` and `center`; bare text and the shape styles ask
+for none. Beside markers the larger counts on each side.
+
 In a script pane, what hangs off a bar (`abovebar` and `belowbar` markers, `yloc` labels,
 `plotarrow`) stands at the chart bar's high or low, read on the pane's own scale, and the scale
 stretches to hold those prices (`pane_domain`, `bar_anchors`), as on TradingView: an RSI pane with

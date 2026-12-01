@@ -284,12 +284,12 @@ pub fn char_lift(size: Size, slot: f32) -> f32 {
 /// The points the price axis keeps free, over the highest price in view and under the lowest, so
 /// the markers there are not cut off. It is added to the chart's own margins.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MarkerRoom {
+pub struct ScriptRoom {
     pub above: f32,
     pub below: f32,
 }
 
-impl MarkerRoom {
+impl ScriptRoom {
     /// The larger of the two on each side.
     pub fn max(self, other: Self) -> Self {
         Self {
@@ -316,11 +316,74 @@ pub struct ShownMarker {
     pub lines: usize,
 }
 
+/// A `label.new` in view: what its room depends on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShownLabel {
+    pub style: LabelStyle,
+    pub size: Size,
+    pub yloc: YLocation,
+}
+
+/// What one label's bubble keeps free past the values, at `slot` points from bar to bar, as
+/// measured on TradingView: its size in points and a twenty-fourth, on the side or sides its style
+/// grows to, however many lines or letters it holds. Bare text and the shape styles keep none.
+fn label_room_of(label: ShownLabel, slot: f32) -> ScriptRoom {
+    use LabelStyle as Style;
+    let (above, below) = match label.style {
+        Style::LabelDown | Style::LabelLowerLeft | Style::LabelLowerRight => (true, false),
+        Style::LabelUp | Style::LabelUpperLeft | Style::LabelUpperRight => (false, true),
+        Style::LabelLeft | Style::LabelRight | Style::LabelCenter => (true, true),
+        _ => (false, false),
+    };
+    let points = match label.size {
+        Size::Tiny => 8.0,
+        Size::Small => 10.0,
+        Size::Normal => 12.0,
+        Size::Large => 18.0,
+        Size::Huge => 24.0,
+        Size::Points(points) => f32::from(points),
+        Size::Auto => 0.0,
+    };
+    let reach = match label.size {
+        // Measured apart from the sizes: a quarter of the bar spacing.
+        Size::Auto => (slot / 4.0).round(),
+        _ => (points * 25.0 / 24.0).round(),
+    };
+    ScriptRoom {
+        above: if above { reach } else { 0.0 },
+        below: if below { reach } else { 0.0 },
+    }
+}
+
+/// The room `labels` need together: on each side the largest.
+pub fn label_room(labels: impl IntoIterator<Item = ShownLabel>, slot: f32) -> ScriptRoom {
+    labels
+        .into_iter()
+        .map(|label| label_room_of(label, slot))
+        .fold(ScriptRoom::default(), ScriptRoom::max)
+}
+
+/// The labels of one script on the bars `visible`.
+pub fn shown_labels(pine: &VisualOutput, visible: VisibleBars) -> impl Iterator<Item = ShownLabel> {
+    let span = visible.bar_span(pine.bar_count);
+    pine.labels
+        .iter()
+        .filter(move |label| {
+            label.is_complete()
+                && span.is_some_and(|(first, last)| (first..=last).contains(&label.x))
+        })
+        .map(|label| ShownLabel {
+            style: label.style,
+            size: label.size,
+            yloc: label.yloc,
+        })
+}
+
 /// What the markers of one plot need, at `slot` points from bar to bar. TradingView's room is what
 /// is drawn and a few points, for every marker on a bar in view, whether or not that bar is the
 /// highest or lowest. `location.top` and `bottom` hang inwards off the margin lines and ask for
 /// none.
-fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
+fn room_of(marker: ShownMarker, slot: f32) -> ScriptRoom {
     use MarkerLocation::{AboveBar, Absolute, BelowBar, Bottom, Top};
     let ShownMarker {
         location,
@@ -331,16 +394,16 @@ fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
     } = marker;
     let below = location == BelowBar;
     if matches!(location, Top | Bottom) {
-        return MarkerRoom::default();
+        return ScriptRoom::default();
     }
     let one_side = |reach: f32| {
         if below {
-            MarkerRoom {
+            ScriptRoom {
                 above: 0.0,
                 below: reach,
             }
         } else {
-            MarkerRoom {
+            ScriptRoom {
                 above: reach,
                 below: 0.0,
             }
@@ -352,7 +415,7 @@ fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
         let glyph = match location {
             AboveBar => one_side(1.5 * font),
             BelowBar => one_side(font * 5.0 / 3.0),
-            _ => MarkerRoom {
+            _ => ScriptRoom {
                 above: font / 2.0,
                 below: font / 2.0,
             },
@@ -384,7 +447,7 @@ fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
             } else {
                 (ROOM_PAD, body)
             };
-            return MarkerRoom { above, below };
+            return ScriptRoom { above, below };
         }
         // Over a bar a `labeldown` grows away from its tip; under one a `labelup` does.
         let outwards = shape.points_down() != below;
@@ -411,7 +474,7 @@ fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
         } else {
             stand.text - stand.shape + MARKER_LINE / 2.0 + extra_lines + ROOM_PAD
         };
-        return MarkerRoom {
+        return ScriptRoom {
             above: (up + ROOM_PAD).max(text),
             below: down + ROOM_PAD,
         };
@@ -425,11 +488,11 @@ fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
 }
 
 /// The room these markers need on each side, the largest of them.
-pub fn marker_room(markers: impl IntoIterator<Item = ShownMarker>, slot: f32) -> MarkerRoom {
+pub fn marker_room(markers: impl IntoIterator<Item = ShownMarker>, slot: f32) -> ScriptRoom {
     markers
         .into_iter()
         .map(|marker| room_of(marker, slot))
-        .fold(MarkerRoom::default(), MarkerRoom::max)
+        .fold(ScriptRoom::default(), ScriptRoom::max)
 }
 
 /// Whether the marker on `bar` asks the price axis for room. TradingView gives it to a see-through
@@ -1408,6 +1471,8 @@ pub struct OverlayExtent {
     pub values: Vec<f64>,
     /// The overlays' markers on screen, which need room past the prices ([`marker_room`]).
     pub markers: Vec<ShownMarker>,
+    /// Their `label.new` bubbles on screen, which need it too ([`label_room`]).
+    pub labels: Vec<ShownLabel>,
 }
 
 /// Slots past the last candle that the overlay scripts in `outputs` ask the chart to keep free.
@@ -1435,17 +1500,21 @@ pub fn overlay_extent<'a>(
         future_bars,
         values: Vec::new(),
         markers: Vec::new(),
+        labels: Vec::new(),
     };
     if visible.count == 0 {
         return extent;
     }
     for output in outputs.into_iter().filter(|o| o.overlay) {
         if !output.on_price_scale() {
-            // On a scale of its own a script's values stay off the price axis, but the markers
-            // it hangs off the candles are on the chart's, and TradingView keeps room for them.
+            // On a scale of its own a script's values stay off the price axis, but what it hangs
+            // off the candles is on the chart's, and TradingView keeps room for it.
             extent
                 .markers
                 .extend(shown_markers(output, visible).filter(|m| m.location.hangs_off_bar()));
+            extent.labels.extend(
+                shown_labels(output, visible).filter(|label| label.yloc != YLocation::Price),
+            );
             continue;
         }
         let mut values = series_values_in_pane(output, visible);
@@ -1454,6 +1523,7 @@ pub fn overlay_extent<'a>(
         values.retain(|value| value.is_finite());
         extent.values.extend(values);
         extent.markers.extend(shown_markers(output, visible));
+        extent.labels.extend(shown_labels(output, visible));
     }
     extent
 }
@@ -2556,11 +2626,11 @@ mod tests {
     const SLOT: f32 = 6.0;
 
     /// The room one script's markers need on the bars `visible`.
-    fn room_in(output: &VisualOutput, visible: VisibleBars) -> MarkerRoom {
+    fn room_in(output: &VisualOutput, visible: VisibleBars) -> ScriptRoom {
         marker_room(shown_markers(output, visible), SLOT)
     }
 
-    fn room_for(markers: Vec<MarkerOutput>) -> MarkerRoom {
+    fn room_for(markers: Vec<MarkerOutput>) -> ScriptRoom {
         let mut output = visual(3);
         output.markers = markers;
         room_in(&output, newest(3))
@@ -2597,7 +2667,7 @@ mod tests {
         // Margin lines and everything under them need nothing.
         for location in [Top, Bottom] {
             let room = room_for(vec![single(location, Square, Size::Huge)]);
-            assert_eq!(room, MarkerRoom::default(), "{location:?}");
+            assert_eq!(room, ScriptRoom::default(), "{location:?}");
         }
         let room = room_for(vec![single(Absolute, Square, Size::Huge)]);
         assert!(
@@ -2636,7 +2706,7 @@ mod tests {
             Size::Huge,
         ));
         // The marker is on the middle bar, off screen when only the newest shows.
-        assert_eq!(room_in(&output, newest(1)), MarkerRoom::default());
+        assert_eq!(room_in(&output, newest(1)), ScriptRoom::default());
         assert!(room_in(&output, newest(2)).above > 0.0);
         // The price axis gets it from an overlay, and not from a script in a pane of its own.
         let room = room_in(&output, newest(3));
@@ -2648,13 +2718,13 @@ mod tests {
         output.scale_none = true;
         assert_eq!(on_axis(&output), room);
         output.markers[0].location = MarkerLocation::Absolute;
-        assert_eq!(on_axis(&output), MarkerRoom::default());
+        assert_eq!(on_axis(&output), ScriptRoom::default());
         output.markers[0].location = MarkerLocation::AboveBar;
         output.scale_none = false;
         output.overlay = false;
-        assert_eq!(on_axis(&output), MarkerRoom::default());
+        assert_eq!(on_axis(&output), ScriptRoom::default());
         output.markers[0].display = 0;
-        assert_eq!(room_in(&output, newest(3)), MarkerRoom::default());
+        assert_eq!(room_in(&output, newest(3)), ScriptRoom::default());
     }
 
     /// `size.auto` is what a script gets when it names no size: it follows the bar spacing.
@@ -2742,6 +2812,107 @@ mod tests {
         assert_eq!(room.below, bare.below);
     }
 
+    /// As measured on TradingView, each size's room and the side each style takes it on, whether
+    /// the label stands at a price or off its bar and whatever it holds.
+    #[test]
+    fn a_labels_room_follows_its_size_and_the_way_its_bubble_grows() {
+        use LabelStyle as Style;
+        let room = |style, size, slot| {
+            let label = ShownLabel {
+                style,
+                size,
+                yloc: YLocation::Price,
+            };
+            let room = label_room([label], slot);
+            (room.above, room.below)
+        };
+        for (size, reach) in [
+            (Size::Tiny, 8.0),
+            (Size::Small, 10.0),
+            (Size::Normal, 13.0),
+            (Size::Large, 19.0),
+            (Size::Huge, 25.0),
+            (Size::Points(24), 25.0),
+            (Size::Points(40), 42.0),
+            (Size::Points(72), 75.0),
+            (Size::Points(100), 104.0),
+        ] {
+            assert_eq!(room(Style::LabelDown, size, 6.0), (reach, 0.0), "{size:?}");
+        }
+        for (slot, reach) in [
+            (6.0, 2.0),
+            (10.625, 3.0),
+            (33.3, 8.0),
+            (60.0, 15.0),
+            (104.7, 26.0),
+        ] {
+            assert_eq!(
+                room(Style::LabelDown, Size::Auto, slot),
+                (reach, 0.0),
+                "{slot}"
+            );
+        }
+        for (styles, sides) in [
+            (
+                &[
+                    Style::LabelDown,
+                    Style::LabelLowerLeft,
+                    Style::LabelLowerRight,
+                ][..],
+                (25.0, 0.0),
+            ),
+            (
+                &[
+                    Style::LabelUp,
+                    Style::LabelUpperLeft,
+                    Style::LabelUpperRight,
+                ][..],
+                (0.0, 25.0),
+            ),
+            (
+                &[Style::LabelLeft, Style::LabelRight, Style::LabelCenter][..],
+                (25.0, 25.0),
+            ),
+            (
+                &[
+                    Style::None,
+                    Style::TextOutline,
+                    Style::Circle,
+                    Style::Square,
+                    Style::Diamond,
+                    Style::Cross,
+                    Style::Xcross,
+                    Style::Flag,
+                    Style::TriangleUp,
+                    Style::TriangleDown,
+                    Style::ArrowUp,
+                    Style::ArrowDown,
+                ][..],
+                (0.0, 0.0),
+            ),
+        ] {
+            for &style in styles {
+                assert_eq!(room(style, Size::Huge, 6.0), sides, "{style:?}");
+            }
+        }
+    }
+
+    /// Only labels on bars in view ask, and from a hidden scale only those hung off a candle ask
+    /// the price axis.
+    #[test]
+    fn labels_in_view_ask_the_price_axis_for_room() {
+        let mut overlay = visual(100);
+        let mut hung = label_at(99, 1.0);
+        hung.yloc = YLocation::AboveBar;
+        overlay.labels = vec![label_at(10, 1.0), label_at(98, 1.0), hung];
+        let extent = overlay_extent([&overlay], newest(20), 0);
+        assert_eq!(extent.labels.len(), 2, "the one on bar 10 is off screen");
+        overlay.scale_none = true;
+        let extent = overlay_extent([&overlay], newest(20), 0);
+        let hanging: Vec<YLocation> = extent.labels.iter().map(|label| label.yloc).collect();
+        assert_eq!(hanging, [YLocation::AboveBar]);
+    }
+
     /// As measured on TradingView: a marker nobody sees still gets its room.
     #[test]
     fn only_an_empty_plotchar_asks_for_no_room() {
@@ -2752,7 +2923,7 @@ mod tests {
         // `plotchar(x, "name", "")`, which only feeds the data window.
         let mut hidden = marker.clone();
         hidden.character = Some(String::new());
-        assert_eq!(room_for(vec![hidden.clone()]), MarkerRoom::default());
+        assert_eq!(room_for(vec![hidden.clone()]), ScriptRoom::default());
         hidden.texts = vec![None, Some("A".to_owned()), None];
         assert!(room_for(vec![hidden]).above > 0.0);
     }

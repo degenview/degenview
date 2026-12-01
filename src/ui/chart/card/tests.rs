@@ -198,6 +198,25 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     // The bottom margin stays where it was.
     let low = |view: &super::view::View| view.scale.y(1.0);
     assert!((low(&roomy) - low(&bare)).abs() < 0.5);
+    // A `label.new` bubble asks too, and beside a marker the larger of the two counts.
+    let bubble = crate::ui::pine::geometry::ShownLabel {
+        style: crate::pine::outputs::LabelStyle::LabelDown,
+        size: crate::pine::outputs::Size::Huge,
+        yloc: crate::pine::outputs::YLocation::Price,
+    };
+    card.script_extent.labels = vec![bubble];
+    assert_eq!(
+        view(&card).scale.y(highest),
+        after,
+        "the marker asks for more"
+    );
+    card.script_extent.markers = Vec::new();
+    let labelled = view(&card).scale.y(highest);
+    assert!(
+        (labelled - before - 25.0).abs() < 0.5,
+        "{before} then {labelled}"
+    );
+    card.script_extent.labels = Vec::new();
     // However much the markers ask for, the candles keep what TradingView leaves them.
     card.script_extent.markers = vec![crate::ui::pine::geometry::ShownMarker {
         lines: 1_000,

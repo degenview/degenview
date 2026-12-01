@@ -5,7 +5,7 @@ use super::*;
 use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::pine::command::ScriptCommand;
-use crate::pine::outputs::MarkerLocation;
+use crate::pine::outputs::{MarkerLocation, YLocation};
 
 impl ChartCard {
     pub fn pine_instances(&self) -> &[PineInstance] {
@@ -357,8 +357,8 @@ pub(super) fn shows_values(rect: egui::Rect) -> bool {
 /// The hidden scale of an overlay with `scale = scale.none`: fitted to the values it has on the
 /// bars `visible` shows, and laid across the band of the price scale `band` with the chart's own
 /// margins, so the overlay sits where a second price scale would put it. It is linear whatever
-/// the price axis does, and nothing on screen reads it. Its `location.absolute` markers get
-/// their room here, as the rest of its markers do on the price axis.
+/// the price axis does, and nothing on screen reads it. Its `location.absolute` markers and its
+/// labels at a price get their room here, as what hangs off a candle does on the price axis.
 pub(super) fn own_scale(
     pine: &VisualOutput,
     visible: VisibleBars,
@@ -367,12 +367,11 @@ pub(super) fn own_scale(
     slot: f32,
 ) -> PriceScale {
     let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.0);
-    let (above, below) = room_shares(
-        crate::ui::pine::geometry::shown_markers(pine, visible)
-            .filter(|m| m.location == MarkerLocation::Absolute),
-        band.height,
-        slot,
-    );
+    use crate::ui::pine::geometry::{label_room, marker_room, shown_labels, shown_markers};
+    let markers = shown_markers(pine, visible).filter(|m| m.location == MarkerLocation::Absolute);
+    let labels = shown_labels(pine, visible).filter(|label| label.yloc == YLocation::Price);
+    let room = marker_room(markers, slot).max(label_room(labels, slot));
+    let (above, below) = room_shares(room, band.height);
     let (minimum, maximum) = chart::canvas::price_range(low, high, margins, (above, below), false);
     PriceScale::linear(minimum, maximum, band.top, band.height)
 }
@@ -415,13 +414,8 @@ pub(super) fn pane_plot(price_plot: Rect, pane: Rect) -> Rect {
     )
 }
 
-/// The room `markers` need over and under a scale `height` points high, as shares of it.
-fn room_shares(
-    markers: impl Iterator<Item = crate::ui::pine::geometry::ShownMarker>,
-    height: f32,
-    slot: f32,
-) -> (f64, f64) {
-    let room = crate::ui::pine::geometry::marker_room(markers, slot);
+/// `room` over and under a scale `height` points high, as shares of it.
+fn room_shares(room: crate::ui::pine::geometry::ScriptRoom, height: f32) -> (f64, f64) {
     let height = f64::from(height.max(1.0));
     (
         f64::from(room.above) / height,
@@ -431,7 +425,7 @@ fn room_shares(
 
 /// The values at the bottom and top of a script pane `height` points high with `slot` points
 /// from bar to bar: what the script draws and the chart prices it hangs things off, padded, with
-/// room past them for its markers.
+/// room past them for its markers and labels.
 fn pane_range(
     pine: &VisualOutput,
     visible: VisibleBars,
@@ -439,10 +433,14 @@ fn pane_range(
     height: f32,
     slot: f32,
 ) -> (f64, f64) {
-    use crate::ui::pine::geometry::{pane_domain, shown_markers};
+    use crate::ui::pine::geometry::{
+        label_room, marker_room, pane_domain, shown_labels, shown_markers,
+    };
     const PADDING: f64 = 0.1;
     let (low, high) = pane_domain(pine, visible, shown, PADDING);
-    let (above, below) = room_shares(shown_markers(pine, visible), height, slot);
+    let room = marker_room(shown_markers(pine, visible), slot)
+        .max(label_room(shown_labels(pine, visible), slot));
+    let (above, below) = room_shares(room, height);
     // The room gives way as on the price axis, here the padding being the margins.
     let spare = chart::canvas::MARKER_ROOM_SHARE * (1.0 - 2.0 * PADDING / (1.0 + 2.0 * PADDING));
     let fit = (spare / (above + below)).min(1.0);
