@@ -444,17 +444,16 @@ pub fn marker_room(markers: impl IntoIterator<Item = ShownMarker>, slot: f32) ->
         .fold(MarkerRoom::default(), MarkerRoom::max)
 }
 
-/// Whether the marker on `bar` puts anything on screen: not a see-through one, nor the
-/// `plotchar(x, "name", "")` that only feeds the data window, unless its text shows.
-fn draws_something(marker: &MarkerOutput, bar: usize) -> bool {
-    let of = |series: &[Option<u32>]| series.get(bar).copied().flatten().unwrap_or(marker.color);
-    let shape = marker.character.as_deref() != Some("") && is_visible(of(&marker.colors));
-    let text = marker
-        .texts
-        .get(bar)
-        .and_then(Option::as_deref)
-        .is_some_and(|text| !text.is_empty() && is_visible(of(&marker.text_colors)));
-    shape || text
+/// Whether the marker on `bar` asks the price axis for room. TradingView gives it to a see-through
+/// or `na` colour like any other; only the `plotchar(x, "name", "")` that feeds the data window,
+/// with no text either, gets none.
+fn asks_for_room(marker: &MarkerOutput, bar: usize) -> bool {
+    marker.character.as_deref() != Some("")
+        || marker
+            .texts
+            .get(bar)
+            .and_then(Option::as_deref)
+            .is_some_and(|text| !text.is_empty())
 }
 
 /// The plots of markers of one script with a marker on any of the bars `visible`.
@@ -468,7 +467,7 @@ pub fn shown_markers(
         .filter_map(move |marker| {
             let lines = visible
                 .series_range(marker.values.len())
-                .filter(|&bar| marker.values[bar] && draws_something(marker, bar))
+                .filter(|&bar| marker.values[bar] && asks_for_room(marker, bar))
                 .map(|bar| {
                     marker
                         .texts
@@ -2693,20 +2692,19 @@ mod tests {
         assert_eq!(room.below, bare.below);
     }
 
+    /// As measured on TradingView: a marker nobody sees still gets its room.
     #[test]
-    fn markers_that_draw_nothing_ask_for_no_room() {
+    fn only_an_empty_plotchar_asks_for_no_room() {
         let marker = single(MarkerLocation::AboveBar, MarkerShape::Square, Size::Huge);
         let mut see_through = marker.clone();
-        see_through.colors = vec![None, Some(0xFF00_0000), None];
-        assert_eq!(room_for(vec![see_through.clone()]), MarkerRoom::default());
+        see_through.colors = vec![None, Some(0), None];
+        assert_eq!(room_for(vec![see_through]), room_for(vec![marker.clone()]));
         // `plotchar(x, "name", "")`, which only feeds the data window.
         let mut hidden = marker.clone();
         hidden.character = Some(String::new());
-        assert_eq!(room_for(vec![hidden]), MarkerRoom::default());
-        // Its text shows, so it needs room.
-        see_through.texts = vec![None, Some("A".to_owned()), None];
-        see_through.text_colors = vec![None, Some(0xFF00_00FF), None];
-        assert!(room_for(vec![see_through]).above > 0.0);
+        assert_eq!(room_for(vec![hidden.clone()]), MarkerRoom::default());
+        hidden.texts = vec![None, Some("A".to_owned()), None];
+        assert!(room_for(vec![hidden]).above > 0.0);
     }
 
     #[test]
