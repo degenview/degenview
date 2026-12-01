@@ -13,6 +13,7 @@
 
 use degenview_market_core::Kline;
 use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
 
 /// Which way the trade is taken.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -156,9 +157,9 @@ pub fn stats(side: Side, entry: f64, stop: f64, target: f64, sizing: &Sizing) ->
 /// Where the price went after the entry.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Outcome {
-    /// Neither level has been reached by the last bar in range: `last` is its close, which the open
-    /// profit or loss is measured to.
-    Open { last: f64 },
+    /// Neither level has been reached by the last bar of the span: `bar` is that bar and `last`
+    /// its close, which the open profit or loss is measured to.
+    Open { bar: usize, last: f64 },
     /// The target was reached, at this bar (an index into the bars given).
     Target { bar: usize },
     /// The stop was reached, at this bar.
@@ -172,32 +173,38 @@ pub struct Evaluation {
     pub outcome: Outcome,
 }
 
-/// Whether the price reached the target or stop after entering within `from..=to`.
-/// `prices` holds entry, stop and target. A position starts on the first bar in range whose
-/// traded range contains entry; earlier target/stop touches do not belong to this position.
+/// Whether the price reached the target or stop after entering within `span`, the times the
+/// drawing covers. `prices` holds entry, stop and target. A bar belongs to the span when it opened
+/// within it, which is where the chart draws it: times are never rounded to a neighbouring bar. A
+/// position starts on the first such bar whose traded range contains entry; earlier target/stop
+/// touches do not belong to this position.
 ///
 /// A bar that reaches both is counted as hitting the stop (**inferred**: the bars cannot say which
 /// came first, and the cautious reading is the one a trader would not be surprised by). Exit
 /// evaluation starts on the bar after entry: OHLC cannot order touches within the entry bar.
-/// Only supplied bars are read, including during replay. `None` means entry has not been reached.
+/// Only supplied bars are read, including during replay. `None` means there is nothing to say:
+/// entry has not been reached, no bar opened within the span, or the span starts before the first
+/// supplied bar, so the entry could be in history that is not loaded.
 pub fn evaluate(
     side: Side,
     prices: [f64; 3],
     bars: &[Kline],
-    from: usize,
-    to: usize,
+    span: RangeInclusive<i64>,
 ) -> Option<Evaluation> {
-    bars.last()?;
+    if *span.start() < bars.first()?.open_time {
+        return None;
+    }
     let [entry, stop, target] = prices;
-    let end = to.min(bars.len() - 1);
+    let first = bars.partition_point(|bar| bar.open_time < *span.start());
+    let end = bars.partition_point(|bar| bar.open_time <= *span.end());
     let entered = bars
         .iter()
         .enumerate()
-        .take(end + 1)
-        .skip(from)
+        .take(end)
+        .skip(first)
         .find(|(_, bar)| bar.low <= entry && entry <= bar.high)
         .map(|(index, _)| index)?;
-    for (index, bar) in bars.iter().enumerate().take(end + 1).skip(entered + 1) {
+    for (index, bar) in bars.iter().enumerate().take(end).skip(entered + 1) {
         let (hit_stop, hit_target) = match side {
             Side::Long => (bar.low <= stop, bar.high >= target),
             Side::Short => (bar.high >= stop, bar.low <= target),
@@ -218,7 +225,8 @@ pub fn evaluate(
     Some(Evaluation {
         entry_bar: entered,
         outcome: Outcome::Open {
-            last: bars[end].close,
+            bar: end - 1,
+            last: bars[end - 1].close,
         },
     })
 }
@@ -306,6 +314,25 @@ mod tests {
             close,
             volume: 1.0,
         }
+    }
+
+    /// The outcome of a position drawn from bar `from` to bar `to`, the bars a minute apart.
+    fn outcome(
+        side: Side,
+        prices: [f64; 3],
+        bars: &[Kline],
+        from: i64,
+        to: i64,
+    ) -> Option<Outcome> {
+        let timed: Vec<_> = (0..)
+            .zip(bars)
+            .map(|(index, bar)| Kline {
+                open_time: index * 60_000,
+                ..*bar
+            })
+            .collect();
+        evaluate(side, prices, &timed, from * 60_000..=to * 60_000)
+            .map(|evaluation| evaluation.outcome)
     }
 
     fn close(a: f64, b: f64) -> bool {
@@ -507,16 +534,17 @@ mod tests {
                 .map(|price| bar(mirror(price) - 1.0, mirror(price) + 1.0, mirror(price)))
                 .collect();
             let prices = [100.0, mirror(95.0), mirror(110.0)];
-            assert_eq!(evaluate(side, prices, &bars[..2], 0, 9), None);
-            assert_eq!(evaluate(side, prices, &bars, 0, 1), None);
+            assert_eq!(outcome(side, prices, &bars[..2], 0, 9), None);
+            assert_eq!(outcome(side, prices, &bars, 0, 1), None);
             assert_eq!(
-                evaluate(side, prices, &bars[..4], 0, 9).map(|evaluation| evaluation.outcome),
+                outcome(side, prices, &bars[..4], 0, 9),
                 Some(Outcome::Open {
+                    bar: 3,
                     last: mirror(104.0)
                 })
             );
             assert_eq!(
-                evaluate(side, prices, &bars, 0, 9).map(|evaluation| evaluation.outcome),
+                outcome(side, prices, &bars, 0, 9),
                 Some(Outcome::Target { bar: 4 })
             );
         }
@@ -532,8 +560,7 @@ mod tests {
             bar(90.0, 100.0, 92.0),   // and later the stop: too late
         ];
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 3)
-                .map(|evaluation| evaluation.outcome),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 3),
             Some(Outcome::Target { bar: 2 })
         );
         // The stop first when the bars say so.
@@ -543,8 +570,7 @@ mod tests {
             bar(100.0, 112.0, 111.0),
         ];
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &falling, 0, 2)
-                .map(|evaluation| evaluation.outcome),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &falling, 0, 2),
             Some(Outcome::Stop { bar: 1 })
         );
     }
@@ -553,8 +579,7 @@ mod tests {
     fn a_bar_that_reaches_both_counts_as_the_stop() {
         let bars = [bar(99.0, 101.0, 100.0), bar(90.0, 115.0, 100.0)];
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 1)
-                .map(|evaluation| evaluation.outcome),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 1),
             Some(Outcome::Stop { bar: 1 })
         );
     }
@@ -567,14 +592,12 @@ mod tests {
             bar(89.0, 98.0, 90.0),
         ];
         assert_eq!(
-            evaluate(Side::Short, [100.0, 105.0, 90.0], &bars, 0, 2)
-                .map(|evaluation| evaluation.outcome),
+            outcome(Side::Short, [100.0, 105.0, 90.0], &bars, 0, 2),
             Some(Outcome::Target { bar: 2 })
         );
         let rising = [bar(99.0, 101.0, 100.0), bar(99.0, 106.0, 105.0)];
         assert_eq!(
-            evaluate(Side::Short, [100.0, 105.0, 90.0], &rising, 0, 1)
-                .map(|evaluation| evaluation.outcome),
+            outcome(Side::Short, [100.0, 105.0, 90.0], &rising, 0, 1),
             Some(Outcome::Stop { bar: 1 })
         );
     }
@@ -587,9 +610,11 @@ mod tests {
             bar(98.0, 101.0, 99.0),
         ];
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 1)
-                .map(|evaluation| evaluation.outcome),
-            Some(Outcome::Open { last: 104.0 })
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 1),
+            Some(Outcome::Open {
+                bar: 1,
+                last: 104.0
+            })
         );
     }
 
@@ -601,23 +626,55 @@ mod tests {
             bar(100.0, 106.0, 104.5),
         ];
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 2)
-                .map(|evaluation| evaluation.outcome),
-            Some(Outcome::Open { last: 104.5 })
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 2),
+            Some(Outcome::Open {
+                bar: 2,
+                last: 104.5
+            })
         );
         // The right edge of the drawing past the last bar looks no further than the bars go.
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 99)
-                .map(|evaluation| evaluation.outcome),
-            Some(Outcome::Open { last: 104.5 })
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 99),
+            Some(Outcome::Open {
+                bar: 2,
+                last: 104.5
+            })
         );
         // A position drawn in the future has not entered.
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &bars, 50, 60)
-                .map(|evaluation| evaluation.outcome),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 50, 60),
             None
         );
-        assert_eq!(evaluate(Side::Long, [100.0, 95.0, 110.0], &[], 0, 5), None);
+        assert_eq!(outcome(Side::Long, [100.0, 95.0, 110.0], &[], 0, 5), None);
+    }
+
+    #[test]
+    fn a_bar_belongs_to_the_position_when_it_opened_within_its_span() {
+        let bars: Vec<_> = [100.0, 104.0, 103.0, 106.0]
+            .into_iter()
+            .enumerate()
+            .map(|(index, close)| Kline {
+                open_time: (index as i64 + 1) * 60_000,
+                ..bar(99.0, 107.0, close)
+            })
+            .collect();
+        let read = |span| evaluate(Side::Long, [100.0, 95.0, 110.0], &bars, span);
+        // Edges between two bars take neither of the bars outside them.
+        assert_eq!(
+            read(96_000..=216_000),
+            Some(Evaluation {
+                entry_bar: 1,
+                outcome: Outcome::Open {
+                    bar: 2,
+                    last: 103.0
+                },
+            })
+        );
+        // No bar opened between the edges.
+        assert_eq!(read(96_000..=108_000), None);
+        // Starting before the first bar, the entry may be in history that is not loaded.
+        assert_eq!(read(0..=180_000), None);
+        assert_eq!(read(-600_000..=-300_000), None);
     }
 
     #[test]
@@ -631,13 +688,14 @@ mod tests {
             bar(104.0, 120.0, 118.0),
         ];
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &all[..3], 0, 10)
-                .map(|evaluation| evaluation.outcome),
-            Some(Outcome::Open { last: 104.5 })
+            outcome(Side::Long, [100.0, 95.0, 110.0], &all[..3], 0, 10),
+            Some(Outcome::Open {
+                bar: 2,
+                last: 104.5
+            })
         );
         assert_eq!(
-            evaluate(Side::Long, [100.0, 95.0, 110.0], &all, 0, 10)
-                .map(|evaluation| evaluation.outcome),
+            outcome(Side::Long, [100.0, 95.0, 110.0], &all, 0, 10),
             Some(Outcome::Target { bar: 3 })
         );
     }

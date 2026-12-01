@@ -166,13 +166,15 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
         );
         let stored = vec![original.clone()];
         let mut frame = DrawingFrame::new(&stored, Tool::Cursor, None, 8);
-        let mut layer = DrawingLayer::default();
-        layer.gesture = Some(Gesture::Edit(Edit {
-            originals: vec![original],
-            currents: vec![moved.clone()],
-            part: Part::Body,
-            press: pos2(300.0, 220.0),
-        }));
+        let mut layer = DrawingLayer {
+            gesture: Some(Gesture::Edit(Edit {
+                originals: vec![original],
+                currents: vec![moved.clone()],
+                part: Part::Body,
+                press: pos2(300.0, 220.0),
+            })),
+            ..Default::default()
+        };
         layer.finish_drag(None, Modifiers::NONE, &mut frame, &proj);
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(RawInput::default(), |ui| {
