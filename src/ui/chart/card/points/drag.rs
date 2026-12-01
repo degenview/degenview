@@ -133,7 +133,12 @@ impl ChartCard {
                     return None;
                 }
                 let plot = scripts::pane_plot(layout.plot, rect);
-                let scale = scripts::pane_scale(layout.pane_outputs[index].1, view.visible, plot);
+                let scale = scripts::pane_scale(
+                    layout.pane_outputs[index].1,
+                    view.visible,
+                    plot,
+                    view.slot_width,
+                );
                 Surface { rect: plot, scale }
             }
             None if declaration.overlay && layout.main_visible => Surface {

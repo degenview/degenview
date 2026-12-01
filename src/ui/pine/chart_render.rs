@@ -101,7 +101,7 @@ pub struct PineLayer<'a> {
     /// In its own pane there are no candles to anchor `abovebar` / `belowbar` markers to.
     pub in_pane: bool,
     /// The y of the lines `location.top` and `bottom` markers stand from: where the price scale's
-    /// top and bottom margins end, and a script pane's own edges.
+    /// top and bottom margins end, and in a script pane where its highest and lowest values are.
     pub margins: egui::Rangef,
     /// The plot area that drawings are clipped to and tables are pinned inside.
     pub plot: Rect,
@@ -1127,9 +1127,10 @@ impl PineLayer<'_> {
                 let below = marker.location.text_below();
                 // How far the marker stands from its bar (a shape's centre, a glyph's capital)
                 // and how far the centre of the text's first line does.
+                let slot = self.slot_width;
                 let stand = match marker.character {
-                    Some(_) => geometry::char_stand(marker.size, below),
-                    None => geometry::marker_stand(marker.size),
+                    Some(_) => geometry::char_stand(marker.size, slot, below),
+                    None => geometry::marker_stand(marker.size, slot),
                 };
                 let font = FontId::proportional(label_font_size(Size::Normal));
                 let line = text.map_or(0.0, |_| measure(painter, "A", font.clone()).y);
@@ -1150,11 +1151,11 @@ impl PineLayer<'_> {
                 match &marker.character {
                     Some(glyph) => {
                         let lift = if marker.location == MarkerLocation::Absolute {
-                            geometry::char_lift(marker.size)
+                            geometry::char_lift(marker.size, slot)
                         } else {
                             0.0
                         };
-                        let font = geometry::char_font_size(marker.size);
+                        let font = geometry::char_font_size(marker.size, slot);
                         draw_char(painter, glyph, font, Pos2::new(x, y - lift), color);
                     }
                     // Drawn, not typeset: "▲" and "▼" are in no font bundled with egui, so
@@ -1162,8 +1163,11 @@ impl PineLayer<'_> {
                     None => draw_marker_shape(
                         painter,
                         marker.style,
-                        Pos2::new(x, y + geometry::apex_offset(marker.style, marker.size)),
-                        geometry::marker_size(marker.size),
+                        Pos2::new(
+                            x,
+                            y + geometry::apex_offset(marker.style, marker.size, slot),
+                        ),
+                        geometry::marker_size(marker.size, slot),
                         color,
                     ),
                 }
@@ -2889,7 +2893,7 @@ mod tests {
                 .enumerate()
                 {
                     let at = Pos2::new(60.0 + column as f32 * 110.0, 320.0);
-                    let font = geometry::char_font_size(size);
+                    let font = geometry::char_font_size(size, 6.0);
                     draw_char(painter, "H", font, at, Color32::from_rgb(38, 166, 154));
                 }
                 for (row, size) in [Size::Small, Size::Normal, Size::Huge]
@@ -2908,7 +2912,7 @@ mod tests {
                             painter,
                             style,
                             centre,
-                            geometry::marker_size(size),
+                            geometry::marker_size(size, 6.0),
                             color,
                         );
                     }

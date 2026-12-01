@@ -5,6 +5,7 @@ use super::*;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::viewport::zoom::{self, Selection, Slots};
 use crate::model::chart::viewport::{HorizontalViewport, VerticalViewport};
+use crate::ui::pine::geometry::marker_room;
 use degenview_market_core::market::bucket::Calendar;
 
 /// The geometry of the last frame, as a test needs it to aim a pointer.
@@ -280,7 +281,8 @@ impl ChartCard {
         // staying chosen so the log scale comes back with the data.
         let logarithmic = mode.is_logarithmic() && chart::price_scale::can_draw_logarithmic(low);
         let height = (plot.height() - top_inset).max(1.0);
-        let room = framing.extent.room;
+        let slot_width = self.slot_width(framing, plot);
+        let room = marker_room(framing.extent.markers.iter().copied(), slot_width);
         let (minimum, maximum) = chart::canvas::price_range_with_room(
             low,
             high,
@@ -310,7 +312,7 @@ impl ChartCard {
                 // reference and the axis follows; the map itself does not change.
                 reference,
             },
-            slot_width: self.slot_width(framing, plot),
+            slot_width,
             lead: window.lead,
             reserved: framing.reserved,
             visible: VisibleBars::from_window(window, candles.len()),

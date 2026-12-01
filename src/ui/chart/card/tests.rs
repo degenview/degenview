@@ -179,18 +179,82 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     let bare = view(&card);
     let highest = 1.49;
     let before = bare.scale.y(highest);
-    card.script_extent.room.above = 80.0;
+    // A huge square over its bar: 75 points to its centre, half its 51, and 3 past it.
+    let huge = crate::ui::pine::geometry::ShownMarker {
+        location: crate::pine::outputs::MarkerLocation::AboveBar,
+        shape: crate::pine::outputs::MarkerShape::Square,
+        size: crate::pine::outputs::Size::Huge,
+        character: false,
+        lines: 0,
+    };
+    card.script_extent.markers = vec![huge];
     let roomy = view(&card);
     let after = roomy.scale.y(highest);
-    assert!((after - before - 80.0).abs() < 0.5, "{before} then {after}");
+    // The margins are shares of the plot, so the price lands that much lower exactly.
+    assert!(
+        (after - before - 103.5).abs() < 0.5,
+        "{before} then {after}"
+    );
     // The bottom margin stays where it was.
     let low = |view: &super::view::View| view.scale.y(1.0);
     assert!((low(&roomy) - low(&bare)).abs() < 0.5);
     // However much the markers ask for, the candles keep a fifth of the plot.
-    card.script_extent.room.above = 10_000.0;
+    card.script_extent.markers = vec![crate::ui::pine::geometry::ShownMarker {
+        lines: 1_000,
+        ..huge
+    }];
     let crowded = view(&card);
     let share = (crowded.scale.y(1.0) - crowded.scale.y(highest)) / plot.height();
     assert!((share - 0.2).abs() < 0.01, "{share}");
+}
+
+#[test]
+fn a_script_panes_scale_makes_room_for_absolute_markers_only() {
+    use crate::pine::compiler::program::VisualOutput;
+    use crate::pine::outputs::{
+        DISPLAY_PANE, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape, Size,
+    };
+    use crate::ui::pine::geometry::VisibleBars;
+    let marker = |location| MarkerOutput {
+        id: 0,
+        kind: MarkerKind::Shape,
+        title: None,
+        values: vec![true, true],
+        character: None,
+        color: 0xFF00_00FF,
+        location,
+        style: MarkerShape::Square,
+        prices: vec![Some(10.0), Some(20.0)],
+        colors: Vec::new(),
+        size: Size::Huge,
+        texts: Vec::new(),
+        text_colors: Vec::new(),
+        offset: 0,
+        show_last: None,
+        display: DISPLAY_PANE,
+        force_overlay: false,
+    };
+    let visible = VisibleBars {
+        count: 2,
+        tail: 0,
+        future: 0,
+    };
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 200.0));
+    // How far under the pane's top the value 20 is drawn.
+    let under_top = |location| {
+        let pine = VisualOutput {
+            bar_count: 2,
+            markers: vec![marker(MarkerLocation::Absolute), marker(location)],
+            ..VisualOutput::default()
+        };
+        super::scripts::pane_scale(&pine, visible, plot, 6.0).y(20.0)
+    };
+    // Half of a huge square and 3 points, past the usual padding on each side.
+    let roomy = under_top(MarkerLocation::Absolute);
+    assert!(roomy > 28.5 + 10.0, "{roomy}");
+    // A marker pinned to the pane's edge asks for nothing more.
+    assert_eq!(under_top(MarkerLocation::AboveBar), roomy);
+    assert_eq!(under_top(MarkerLocation::Top), roomy);
 }
 
 #[test]

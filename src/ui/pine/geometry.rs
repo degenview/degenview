@@ -9,8 +9,8 @@ use crate::model::chart::viewport::MIN_VISIBLE;
 use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{
     DISPLAY_PANE, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput, LineStyle,
-    MarkerLocation, MarkerOutput, MarkerShape, PlotStyle, Size, TableCell, TableOutput,
-    TablePosition, TextAlign, Vertical, YLocation, index_is_known,
+    MarkerLocation, MarkerShape, PlotStyle, Size, TableCell, TableOutput, TablePosition, TextAlign,
+    Vertical, YLocation, index_is_known,
 };
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2};
 use std::cmp::Ordering;
@@ -44,13 +44,15 @@ pub fn faded(value: u32, factor: f32) -> Color32 {
 }
 
 /// The side of the box a `plotshape` marker is drawn in, the same for every shape. Measured on
-/// TradingView (2x screen) for every `size`.
-pub fn marker_size(size: Size) -> f32 {
+/// TradingView (2x screen) for every `size`. `size.auto`, what a script that names none gets,
+/// follows `slot`, the points from one bar to the next: measured from 5 to 72.
+pub fn marker_size(size: Size, slot: f32) -> f32 {
     match size {
         Size::Tiny => 8.5,
-        Size::Small | Size::Auto => 16.0,
+        Size::Small => 16.0,
         Size::Large => 38.5,
         Size::Huge => 51.0,
+        Size::Auto => (slot / 2.0 + 1.0).round(),
         // Only `size.*` names size a marker; a number reads as the default.
         Size::Normal | Size::Points(_) => 26.0,
     }
@@ -58,35 +60,39 @@ pub fn marker_size(size: Size) -> f32 {
 
 /// How far a triangle's centre sits from where the other shapes centre, towards its apex. So a
 /// `triangleup` stands further over its bar than under it.
-pub fn apex_shift(shape: MarkerShape, size: Size) -> f32 {
+pub fn apex_shift(shape: MarkerShape, size: Size, slot: f32) -> f32 {
     if !matches!(shape, MarkerShape::TriangleUp | MarkerShape::TriangleDown) {
         return 0.0;
     }
     match size {
         Size::Tiny => 1.5,
-        Size::Small | Size::Auto => 2.0,
+        Size::Small => 2.0,
         Size::Large => 7.0,
         Size::Huge => 8.0,
+        // Inferred from the named sizes, about this share of their boxes.
+        Size::Auto => 0.15 * marker_size(size, slot),
         Size::Normal | Size::Points(_) => 3.5,
     }
 }
 
 /// How far down on screen a shape's centre is from where it stands: [`apex_shift`] as a y offset.
-pub fn apex_offset(shape: MarkerShape, size: Size) -> f32 {
+pub fn apex_offset(shape: MarkerShape, size: Size, slot: f32) -> f32 {
     if shape.points_down() {
-        apex_shift(shape, size)
+        apex_shift(shape, size, slot)
     } else {
-        -apex_shift(shape, size)
+        -apex_shift(shape, size, slot)
     }
 }
 
-/// A `plotchar` glyph's font size: TradingView's capitals are 0.71 of these.
-pub fn char_font_size(size: Size) -> f32 {
+/// A `plotchar` glyph's font size: TradingView's capitals are 0.71 of these. `size.auto` is the
+/// bar spacing.
+pub fn char_font_size(size: Size, slot: f32) -> f32 {
     match size {
         Size::Tiny => 15.0,
-        Size::Small | Size::Auto => 30.0,
+        Size::Small => 30.0,
         Size::Large => 75.0,
         Size::Huge => 100.0,
+        Size::Auto => slot.round().max(1.0),
         Size::Normal | Size::Points(_) => 50.0,
     }
 }
@@ -188,13 +194,18 @@ pub struct MarkerStand {
 /// Measured on TradingView at every `size`, with the text drawn at [`label_font_size`]'s normal
 /// whatever the size. Every shape centres here, where the tip of a label shape would be, except
 /// that a triangle is then moved by its [`apex_shift`].
-pub fn marker_stand(size: Size) -> MarkerStand {
+pub fn marker_stand(size: Size, slot: f32) -> MarkerStand {
     let (shape, text) = match size {
         Size::Tiny => (11.0, 25.5),
-        Size::Small | Size::Auto => (23.0, 45.5),
+        Size::Small => (23.0, 45.5),
         Size::Normal | Size::Points(_) => (38.0, 70.0),
         Size::Large => (56.0, 101.5),
         Size::Huge => (75.0, 131.5),
+        Size::Auto => {
+            // The line through the named sizes, which the measured auto ones lie on.
+            let side = marker_size(size, slot);
+            (1.5 * side - 1.0, 2.5 * side + 4.5)
+        }
     };
     MarkerStand { shape, text }
 }
@@ -213,13 +224,17 @@ pub fn label_off_bar(style: LabelStyle, font: f32) -> f32 {
 
 /// [`marker_stand`] for a `plotchar`, whose glyph and text stand a little further when they hang
 /// `below` their point (`location.belowbar` and `top`) than when they stand over it.
-pub fn char_stand(size: Size, below: bool) -> MarkerStand {
+pub fn char_stand(size: Size, slot: f32, below: bool) -> MarkerStand {
     let (over, under, text) = match size {
         Size::Tiny => (14.75, 16.25, 36.0),
-        Size::Small | Size::Auto => (30.75, 34.0, 66.0),
+        Size::Small => (30.75, 34.0, 66.0),
         Size::Normal | Size::Points(_) => (51.5, 56.5, 106.0),
         Size::Large => (77.0, 84.25, 156.0),
         Size::Huge => (103.25, 112.5, 206.0),
+        Size::Auto => {
+            let font = char_font_size(size, slot);
+            (1.03 * font, 1.13 * font, 2.0 * font + 6.0)
+        }
     };
     if below {
         MarkerStand {
@@ -232,13 +247,14 @@ pub fn char_stand(size: Size, below: bool) -> MarkerStand {
 }
 
 /// How far above its price the capital of a `location.absolute` glyph is centred.
-pub fn char_lift(size: Size) -> f32 {
+pub fn char_lift(size: Size, slot: f32) -> f32 {
     match size {
         Size::Tiny => 0.25,
-        Size::Small | Size::Auto => 1.0,
+        Size::Small => 1.0,
         Size::Normal | Size::Points(_) => 2.5,
         Size::Large => 2.0,
         Size::Huge => 3.25,
+        Size::Auto => 0.03 * char_font_size(size, slot),
     }
 }
 
@@ -267,17 +283,46 @@ const ROOM_PAD: f32 = 3.0;
 /// How far apart the lines of a marker's text are, at [`label_font_size`]'s normal.
 const MARKER_LINE: f32 = 14.5;
 
-/// What the markers of one plot need, if any of its bars in view holds one. `lines` is the most
-/// lines of text any of those has. TradingView's room is what is drawn and a few points, for every
-/// marker on a bar in view, whether or not that bar is the highest or lowest. `location.top` and
-/// `bottom` hang inwards off the margin lines and ask for none.
-fn room_of(marker: &MarkerOutput, lines: usize) -> MarkerRoom {
+/// The marker of one plot that has a bar in view: what its room depends on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShownMarker {
+    pub location: MarkerLocation,
+    pub shape: MarkerShape,
+    pub size: Size,
+    /// A `plotchar`.
+    pub character: bool,
+    /// The most lines of text any of its bars in view holds.
+    pub lines: usize,
+}
+
+/// The room TradingView's price scale keeps for a label shape: past its tip when the bubble has no
+/// text and grows away from the bar, and with text, growing away from the bar or towards it.
+fn label_room(size: Size) -> (f32, f32, f32) {
+    match size {
+        Size::Tiny => (12.0, 36.0, 33.0),
+        Size::Small => (23.0, 57.0, 51.0),
+        Size::Large => (47.0, 111.0, 98.0),
+        Size::Huge => (61.0, 142.0, 125.0),
+        Size::Normal | Size::Auto | Size::Points(_) => (33.0, 81.0, 72.0),
+    }
+}
+
+/// What the markers of one plot need, at `slot` points from bar to bar. TradingView's room is what
+/// is drawn and a few points, for every marker on a bar in view, whether or not that bar is the
+/// highest or lowest. `location.top` and `bottom` hang inwards off the margin lines and ask for
+/// none.
+fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
     use MarkerLocation::{AboveBar, Absolute, BelowBar, Bottom, Top};
-    let (size, shape) = (marker.size, marker.style);
-    let below = marker.location == BelowBar;
-    let none = MarkerRoom::default();
-    if matches!(marker.location, Top | Bottom) {
-        return none;
+    let ShownMarker {
+        location,
+        shape,
+        size,
+        character,
+        lines,
+    } = marker;
+    let below = location == BelowBar;
+    if matches!(location, Top | Bottom) {
+        return MarkerRoom::default();
     }
     let one_side = |reach: f32| {
         if below {
@@ -293,9 +338,9 @@ fn room_of(marker: &MarkerOutput, lines: usize) -> MarkerRoom {
         }
     };
     let extra_lines = lines.saturating_sub(1) as f32 * MARKER_LINE;
-    if marker.character.is_some() {
-        let font = char_font_size(size);
-        let glyph = match marker.location {
+    if character {
+        let font = char_font_size(size, slot);
+        let glyph = match location {
             AboveBar => one_side(1.5 * font),
             BelowBar => one_side(font * 5.0 / 3.0),
             _ => MarkerRoom {
@@ -306,51 +351,54 @@ fn room_of(marker: &MarkerOutput, lines: usize) -> MarkerRoom {
         if lines == 0 {
             return glyph;
         }
-        let stand = char_stand(size, below);
-        let text = match marker.location {
+        let stand = char_stand(size, slot, below);
+        let text = match location {
             Absolute => stand.text - stand.shape,
             _ => stand.text,
         };
         return glyph.max(one_side(text + extra_lines + 8.0));
     }
     if matches!(shape, MarkerShape::LabelUp | MarkerShape::LabelDown) {
-        let metrics = shape_label(size);
-        let bubble = metrics.pointer + lines.max(1) as f32 * MARKER_LINE + metrics.padding.y;
-        if marker.location == Absolute {
-            let (tip, body) = (ROOM_PAD, bubble + ROOM_PAD);
-            return if shape.points_down() {
-                MarkerRoom {
-                    above: body,
-                    below: tip,
-                }
+        let gap = shape_label(size).gap;
+        let (bare, outwards_text, inwards_text) = label_room(size);
+        if location == Absolute {
+            let body = if lines == 0 {
+                bare
             } else {
-                MarkerRoom {
-                    above: tip,
-                    below: body,
-                }
+                outwards_text - gap + extra_lines
             };
+            let (above, below) = if shape.points_down() {
+                (body, ROOM_PAD)
+            } else {
+                (ROOM_PAD, body)
+            };
+            return MarkerRoom { above, below };
         }
         // Over a bar a `labeldown` grows away from its tip; under one a `labelup` does.
         let outwards = shape.points_down() != below;
-        let body = if outwards { bubble } else { 0.0 };
-        return one_side(metrics.gap + body + ROOM_PAD);
+        return one_side(match (lines, outwards) {
+            (0, true) => gap + bare,
+            (0, false) => gap + ROOM_PAD,
+            (_, true) => outwards_text + extra_lines,
+            (_, false) => inwards_text + extra_lines,
+        });
     }
-    let half = marker_size(size) / 2.0;
+    let half = marker_size(size, slot) / 2.0;
     // A flag's pole ends on its box's bottom and its cloth stands over the top.
     let over = if shape == MarkerShape::Flag {
-        marker_size(size) * 0.8
+        marker_size(size, slot) * 0.8
     } else {
         half
     };
-    let offset = apex_offset(shape, size);
+    let offset = apex_offset(shape, size, slot);
     let (up, down) = (over - offset, half + offset);
-    if marker.location == Absolute {
+    if location == Absolute {
         return MarkerRoom {
             above: up + ROOM_PAD,
             below: down + ROOM_PAD,
         };
     }
-    let stand = marker_stand(size);
+    let stand = marker_stand(size, slot);
     let reach = stand.shape + if below { down } else { up } + ROOM_PAD;
     let drawn = one_side(reach);
     if lines == 0 {
@@ -359,32 +407,43 @@ fn room_of(marker: &MarkerOutput, lines: usize) -> MarkerRoom {
     drawn.max(one_side(stand.text + extra_lines + 10.5))
 }
 
-/// The room the markers of one script need on the bars `visible`.
-pub fn marker_room(pine: &VisualOutput, visible: VisibleBars) -> MarkerRoom {
-    let mut room = MarkerRoom::default();
-    for marker in pine
-        .markers
+/// The room these markers need on each side, the largest of them.
+pub fn marker_room(markers: impl IntoIterator<Item = ShownMarker>, slot: f32) -> MarkerRoom {
+    markers
+        .into_iter()
+        .map(|marker| room_of(marker, slot))
+        .fold(MarkerRoom::default(), MarkerRoom::max)
+}
+
+/// The plots of markers of one script with a marker on any of the bars `visible`.
+pub fn shown_markers(
+    pine: &VisualOutput,
+    visible: VisibleBars,
+) -> impl Iterator<Item = ShownMarker> {
+    pine.markers
         .iter()
         .filter(|m| m.display & DISPLAY_PANE != 0)
-    {
-        let shown = visible
-            .series_range(marker.values.len())
-            .filter(|&bar| marker.values[bar]);
-        let lines = shown
-            .map(|bar| {
-                marker
-                    .texts
-                    .get(bar)
-                    .and_then(Option::as_deref)
-                    .filter(|text| !text.is_empty())
-                    .map_or(0, |text| text.split('\n').count())
+        .filter_map(move |marker| {
+            let lines = visible
+                .series_range(marker.values.len())
+                .filter(|&bar| marker.values[bar])
+                .map(|bar| {
+                    marker
+                        .texts
+                        .get(bar)
+                        .and_then(Option::as_deref)
+                        .filter(|text| !text.is_empty())
+                        .map_or(0, |text| text.split('\n').count())
+                })
+                .max()?;
+            Some(ShownMarker {
+                location: marker.location,
+                shape: marker.style,
+                size: marker.size,
+                character: marker.character.is_some(),
+                lines,
             })
-            .max();
-        if let Some(lines) = lines {
-            room = room.max(room_of(marker, lines));
-        }
-    }
-    room
+        })
 }
 
 // MARK: Arrows and diamonds
@@ -1257,8 +1316,8 @@ pub fn future_bars(pine: &VisualOutput) -> usize {
 pub struct OverlayExtent {
     pub future_bars: usize,
     pub values: Vec<f64>,
-    /// What the overlays' markers need past the prices, in points.
-    pub room: MarkerRoom,
+    /// The overlays' markers on screen, which need room past the prices ([`marker_room`]).
+    pub markers: Vec<ShownMarker>,
 }
 
 /// Slots past the last candle that the overlay scripts in `outputs` ask the chart to keep free.
@@ -1285,18 +1344,26 @@ pub fn overlay_extent<'a>(
     let mut extent = OverlayExtent {
         future_bars,
         values: Vec::new(),
-        room: MarkerRoom::default(),
+        markers: Vec::new(),
     };
     if visible.count == 0 {
         return extent;
     }
-    for output in outputs.into_iter().filter(|o| o.on_price_scale()) {
+    for output in outputs.into_iter().filter(|o| o.overlay) {
+        if !output.on_price_scale() {
+            // On a scale of its own a script's values stay off the price axis, but the markers
+            // it hangs off the candles are on the chart's, and TradingView keeps room for them.
+            extent
+                .markers
+                .extend(shown_markers(output, visible).filter(|m| m.location.hangs_off_bar()));
+            continue;
+        }
         let mut values = series_values_in_pane(output, visible);
         values.extend(shown_hline_values(output));
         values.extend(drawing_values(output, visible));
         values.retain(|value| value.is_finite());
         extent.values.extend(values);
-        extent.room = extent.room.max(marker_room(output, visible));
+        extent.markers.extend(shown_markers(output, visible));
     }
     extent
 }
@@ -1447,9 +1514,14 @@ mod tests {
             Size::Large,
             Size::Huge,
         ];
-        assert_eq!(ladder.map(marker_size), [8.5, 16.0, 26.0, 38.5, 51.0]);
-        assert_eq!(marker_size(Size::Auto), marker_size(Size::Small));
-        assert_eq!(ladder.map(char_font_size), [15.0, 30.0, 50.0, 75.0, 100.0]);
+        assert_eq!(
+            ladder.map(|size| marker_size(size, 6.0)),
+            [8.5, 16.0, 26.0, 38.5, 51.0]
+        );
+        assert_eq!(
+            ladder.map(|size| char_font_size(size, 6.0)),
+            [15.0, 30.0, 50.0, 75.0, 100.0]
+        );
     }
 
     #[test]
@@ -2389,10 +2461,18 @@ mod tests {
         }
     }
 
+    /// Bar spacing for sizes that do not follow it.
+    const SLOT: f32 = 6.0;
+
+    /// The room one script's markers need on the bars `visible`.
+    fn room_in(output: &VisualOutput, visible: VisibleBars) -> MarkerRoom {
+        marker_room(shown_markers(output, visible), SLOT)
+    }
+
     fn room_for(markers: Vec<MarkerOutput>) -> MarkerRoom {
         let mut output = visual(3);
         output.markers = markers;
-        marker_room(&output, newest(3))
+        room_in(&output, newest(3))
     }
 
     /// The points TradingView added to its price scale for these, within a point or two.
@@ -2465,27 +2545,72 @@ mod tests {
             Size::Huge,
         ));
         // The marker is on the middle bar, off screen when only the newest shows.
-        assert_eq!(marker_room(&output, newest(1)), MarkerRoom::default());
-        assert!(marker_room(&output, newest(2)).above > 0.0);
+        assert_eq!(room_in(&output, newest(1)), MarkerRoom::default());
+        assert!(room_in(&output, newest(2)).above > 0.0);
         // The price axis gets it from an overlay, and not from a script in a pane of its own.
-        let room = marker_room(&output, newest(3));
-        assert_eq!(overlay_extent([&output], newest(3), 0).room, room);
+        let room = room_in(&output, newest(3));
+        let on_axis = |output: &VisualOutput| {
+            marker_room(overlay_extent([output], newest(3), 0).markers, SLOT)
+        };
+        assert_eq!(on_axis(&output), room);
+        // On a scale of its own it still asks for what hangs off the candles.
+        output.scale_none = true;
+        assert_eq!(on_axis(&output), room);
+        output.markers[0].location = MarkerLocation::Absolute;
+        assert_eq!(on_axis(&output), MarkerRoom::default());
+        output.markers[0].location = MarkerLocation::AboveBar;
+        output.scale_none = false;
         output.overlay = false;
-        assert_eq!(
-            overlay_extent([&output], newest(3), 0).room,
-            MarkerRoom::default()
-        );
+        assert_eq!(on_axis(&output), MarkerRoom::default());
         output.markers[0].display = 0;
-        assert_eq!(marker_room(&output, newest(3)), MarkerRoom::default());
+        assert_eq!(room_in(&output, newest(3)), MarkerRoom::default());
+    }
+
+    /// `size.auto` is what a script gets when it names no size: it follows the bar spacing.
+    #[test]
+    fn auto_sizes_follow_the_bar_spacing_as_measured() {
+        // Points from bar to bar, and the side TradingView's auto square then had.
+        for (slot, side) in [
+            (4.8, 3.0),
+            (6.0, 4.0),
+            (7.25, 5.0),
+            (8.75, 5.0),
+            (15.6, 9.0),
+            (33.3, 18.0),
+            (72.0, 37.0),
+        ] {
+            assert_eq!(marker_size(Size::Auto, slot), side, "{slot}");
+        }
+        assert_eq!(char_font_size(Size::Auto, 15.6), 16.0);
+        // At 6 points a bar its square stood 5 over the high, and the axis added 10.
+        assert_eq!(marker_stand(Size::Auto, 6.0).shape, 5.0);
+        let mut marker = single(MarkerLocation::AboveBar, MarkerShape::Square, Size::Auto);
+        marker.texts = Vec::new();
+        assert_eq!(room_for(vec![marker]).above, 10.0);
+    }
+
+    #[test]
+    fn a_label_shapes_room_follows_which_way_its_bubble_grows() {
+        use MarkerShape::{LabelDown, LabelUp};
+        let room = |shape, text: &str| {
+            let mut marker = single(MarkerLocation::AboveBar, shape, Size::Huge);
+            marker.texts = vec![None, Some(text.to_owned()), None];
+            room_for(vec![marker]).above
+        };
+        // Over a bar a `labeldown` grows away from its tip and a `labelup` back towards the bar.
+        assert_eq!(room(LabelDown, ""), 136.0);
+        assert_eq!(room(LabelUp, ""), 78.0);
+        assert_eq!(room(LabelDown, "A"), 142.0);
+        assert_eq!(room(LabelUp, "A"), 125.0);
     }
 
     #[test]
     fn triangles_centre_towards_their_apex() {
         use MarkerShape::{Square, TriangleDown, TriangleUp};
         // Up the screen is negative.
-        assert_eq!(apex_offset(TriangleUp, Size::Huge), -8.0);
-        assert_eq!(apex_offset(TriangleDown, Size::Huge), 8.0);
-        assert_eq!(apex_offset(Square, Size::Huge), 0.0);
+        assert_eq!(apex_offset(TriangleUp, Size::Huge, SLOT), -8.0);
+        assert_eq!(apex_offset(TriangleDown, Size::Huge, SLOT), 8.0);
+        assert_eq!(apex_offset(Square, Size::Huge, SLOT), 0.0);
         // Pointing at its bar a triangle stands where it was measured: 9.5 to 67 points.
         let toward = [
             Size::Tiny,
@@ -2494,7 +2619,7 @@ mod tests {
             Size::Large,
             Size::Huge,
         ]
-        .map(|size| marker_stand(size).shape - apex_shift(TriangleUp, size));
+        .map(|size| marker_stand(size, SLOT).shape - apex_shift(TriangleUp, size, SLOT));
         assert_eq!(toward, [9.5, 21.0, 34.5, 49.0, 67.0]);
     }
 

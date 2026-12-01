@@ -322,7 +322,9 @@ impl ChartCard {
                 }
                 for (pane_rect, (_, pine)) in pane_rects.iter().zip(&pane_outputs) {
                     let height = (pane_rect.height() - 16.0).max(0.0);
-                    for (_, label) in pane_labels(pine, view.visible, height, style) {
+                    for (_, label) in
+                        pane_labels(pine, view.visible, height, view.slot_width, style)
+                    {
                         widest = widest.max(measure(&label));
                     }
                     // The crosshair's tag has more places than a tick, and is longest at an end of

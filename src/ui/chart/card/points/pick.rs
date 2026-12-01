@@ -83,7 +83,12 @@ impl ChartCard {
                     return None;
                 }
                 let plot = scripts::pane_plot(layout.plot, rect);
-                let scale = scripts::pane_scale(layout.pane_outputs[index].1, view.visible, plot);
+                let scale = scripts::pane_scale(
+                    layout.pane_outputs[index].1,
+                    view.visible,
+                    plot,
+                    view.slot_width,
+                );
                 Some(Surface { rect: plot, scale })
             }
             None => layout.main_visible.then(|| Surface {
