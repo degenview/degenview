@@ -609,6 +609,9 @@ impl FillAnchors {
 pub struct FillOutput {
     pub id: usize,
     pub anchors: FillAnchors,
+    /// Every colour of the call is a `const`: a band between hlines then belongs to no bar and
+    /// spans the pane. Set when the run's output is read.
+    pub constant: bool,
     pub colors: Vec<Option<u32>>,
     pub title: Option<String>,
     pub gradients: Vec<Option<FillGradient>>,

@@ -1376,6 +1376,74 @@ fn fill_takes_two_plots_or_two_hlines() {
     }
 }
 
+/// What TradingView draws across the whole pane between two hlines, and what bar by bar.
+/// Not matched yet, both spanning the pane there: a colour a user function returns (the checker
+/// keeps no qualifier for those) and a plain variable reassigned with another constant.
+#[test]
+fn only_a_const_coloured_fill_is_marked_constant() {
+    let head = "//@version=6\nindicator(\"T\")\na = hline(80)\nb = hline(20)\n";
+    for (body, constant) in [
+        ("fill(a, b)", true),
+        ("fill(a, b, color.new(color.blue, 94), \"Range\")", true),
+        (
+            "c = color.rgb(1, 2, 3)\nfill(a, b, color = c, display = display.all)",
+            true,
+        ),
+        ("fill(a, b, 80, 20, color.red, color.green)", true),
+        ("var c = color.rgb(1, 2, 3)\nfill(a, b, color = c)", true),
+        ("varip c = color.rgb(1, 2, 3)\nfill(a, b, color = c)", true),
+        (
+            "c = true ? color.new(color.blue, 0) : color.red\nfill(a, b, c)",
+            true,
+        ),
+        (
+            "fill(a, b, input.int(40), 30, color.red, color.green)",
+            false,
+        ),
+        ("fill(a, b, color.new(color.blue, input.int(0)))", false),
+        ("fill(a, b, color = input.color(color.blue))", false),
+        (
+            "fill(a, b, color = syminfo.mintick > 0 ? color.red : color.blue)",
+            false,
+        ),
+        (
+            "fill(a, b, color = bar_index >= 0 ? color.red : color.blue)",
+            false,
+        ),
+        ("var c = color.red\nc := color.blue\nfill(a, b, c)", false),
+        (
+            "fill(a, b, bar_index >= 0 ? 80 : 0, 20, color.red, color.green)",
+            false,
+        ),
+        (
+            "fill(a, b, top_value = 80, bottom_value = 20, top_color = input.color(color.red), bottom_color = color.green)",
+            false,
+        ),
+    ] {
+        let program = compiler::compile(&format!("{head}{body}"), Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{body}: {:?}", program.diagnostics);
+        assert_eq!(!program.constant_fills.is_empty(), constant, "{body}");
+    }
+}
+
+/// `var` alone does not make a value `series`; compiled on TradingView (2026-12-01).
+#[test]
+fn a_var_keeps_its_values_qualifier() {
+    for body in [
+        "var int n = 14\nplot(ta.ema(close, n))",
+        "varip int n = 14\nplot(ta.ema(close, n))",
+        "var int n = 14\nsimple int m = n",
+    ] {
+        assert!(error_messages(body, "PINE3031").is_empty(), "{body}");
+    }
+    for body in [
+        "var int n = bar_index + 1\nsimple int m = n",
+        "var int n = 14\nn := 15\nsimple int m = n",
+    ] {
+        assert_eq!(error_messages(body, "PINE3031").len(), 1, "{body}");
+    }
+}
+
 #[test]
 fn array_from_cannot_be_given_a_collection() {
     for body in [

@@ -2181,6 +2181,7 @@ mod tests {
         overlay.fills.push(FillOutput {
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
+            constant: true,
             colors: Vec::new(),
             title: None,
             gradients: Vec::new(),
@@ -2235,6 +2236,7 @@ mod tests {
         let fill = FillOutput {
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
+            constant: true,
             colors: Vec::new(),
             title: None,
             gradients: Vec::new(),

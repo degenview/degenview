@@ -540,6 +540,17 @@ mod tests {
                     .iter()
                     .all(|id| output.hlines.iter().any(|line| line.id == *id)),
             });
+            // A band between two levels spans the pane, which takes a `const` colour.
+            let bars_only = output
+                .fills
+                .iter()
+                .any(|fill| matches!(fill.anchors, FillAnchors::Hlines(..)) && !fill.constant);
+            if bars_only {
+                problems.push(format!(
+                    "{}: a level fill stops at the bars",
+                    indicator.name.msgid()
+                ));
+            }
             if !resolved {
                 problems.push(format!("{}: a fill spans nothing", indicator.name.msgid()));
             }

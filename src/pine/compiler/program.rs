@@ -414,6 +414,8 @@ pub struct CompiledProgram {
     /// The function or method each call site was resolved to at compile time: call-site number to
     /// position among the top-level functions. A call the checker could not settle is absent.
     pub resolutions: HashMap<usize, usize>,
+    /// The `fill()` call sites whose colours are all `const`.
+    pub constant_fills: HashSet<usize>,
     /// Names a library declares with `export`.
     pub exported_names: HashSet<String>,
     /// The libraries this script imports, with the compiled program of each that was found.
@@ -469,6 +471,7 @@ mod tests {
         let fill = |id: usize, plot_a: usize, plot_b: usize| FillOutput {
             id,
             anchors: FillAnchors::Plots(plot_a, plot_b),
+            constant: true,
             colors: vec![Some(0)],
             title: None,
             gradients: Vec::new(),

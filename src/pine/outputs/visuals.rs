@@ -422,6 +422,7 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
     let output = state.fills.entry(site).or_insert_with(|| FillOutput {
         id: site,
         anchors,
+        constant: false,
         colors: Vec::new(),
         title: text(&b, "title"),
         gradients: Vec::new(),

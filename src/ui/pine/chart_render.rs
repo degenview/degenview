@@ -139,15 +139,6 @@ fn vertex(pos: Pos2, color: Color32) -> Vertex {
     }
 }
 
-/// The one value every bar of a series holds; `None` when they differ or any is missing.
-fn uniform<T: Copy + PartialEq>(series: &[Option<T>]) -> Option<T> {
-    let first = (*series.first()?)?;
-    series
-        .iter()
-        .all(|value| *value == Some(first))
-        .then_some(first)
-}
-
 /// A filled quad `a, b, c, d` (in order around the outline).
 fn quad(mesh: &mut Mesh, corners: [Pos2; 4], colors: [Color32; 4]) {
     let base = mesh.vertices.len() as u32;
@@ -657,8 +648,8 @@ impl PineLayer<'_> {
         self.draw_fill_strips(painter, fill, &pair);
     }
 
-    /// The band between two levels. In one colour it belongs to no bar and spans the plot, as the
-    /// levels' lines do; a colour that changes from bar to bar is drawn over the bars.
+    /// The band between two levels. With `const` colours it belongs to no bar and spans the plot,
+    /// as the levels' lines do; any other colour is drawn bar by bar, as a fill between plots is.
     fn draw_hline_fill(&self, painter: &Painter, fill: &FillOutput, a: usize, b: usize) {
         let level = |id| self.pine.hlines.iter().find(|line| line.id == id);
         // A level without a price (`na`) is not in the output.
@@ -666,12 +657,16 @@ impl PineLayer<'_> {
             return;
         };
         let (top, bottom) = (self.y(a.value), self.y(b.value));
+        if !fill.constant {
+            let pair = |i: usize| Some((self.x_at(i), top, bottom));
+            return self.draw_fill_strips(painter, fill, &pair);
+        }
         let left = (self.plot.min.x, top, bottom);
         let right = (self.plot.max.x, top, bottom);
         let mut mesh = Mesh::default();
-        if let Some(gradient) = uniform(&fill.gradients) {
-            self.gradient_quad(&mut mesh, gradient, left, right);
-        } else if let Some(color) = uniform(&fill.colors) {
+        if let Some(gradient) = fill.gradients.iter().flatten().next() {
+            self.gradient_quad(&mut mesh, *gradient, left, right);
+        } else if let Some(color) = fill.colors.iter().flatten().next() {
             quad(
                 &mut mesh,
                 [
@@ -680,11 +675,8 @@ impl PineLayer<'_> {
                     Pos2::new(right.0, bottom),
                     Pos2::new(left.0, bottom),
                 ],
-                [rgba(color); 4],
+                [rgba(*color); 4],
             );
-        } else {
-            let pair = |i: usize| Some((self.x_at(i), top, bottom));
-            return self.draw_fill_strips(painter, fill, &pair);
         }
         paint_mesh(painter, mesh);
     }
@@ -2678,6 +2670,7 @@ mod tests {
         output.fills.push(FillOutput {
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
+            constant: true,
             colors: vec![Some(0x00FF_0040); 4],
             title: None,
             gradients: Vec::new(),
@@ -2695,7 +2688,7 @@ mod tests {
     }
 
     #[test]
-    fn a_band_between_hlines_spans_the_plot_unless_its_colour_changes() {
+    fn a_band_between_hlines_spans_the_plot_only_with_a_const_colour() {
         let candles = candles(3);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let mut output = VisualOutput {
@@ -2716,6 +2709,7 @@ mod tests {
         output.fills.push(FillOutput {
             id: 3,
             anchors: FillAnchors::Hlines(1, 2),
+            constant: true,
             colors: vec![Some(0x00FF_0040); 3],
             title: None,
             gradients: Vec::new(),
@@ -2735,7 +2729,8 @@ mod tests {
             (bounds.min.x, bounds.max.x)
         };
         assert_eq!(width(&output), (0.0, 200.0), "the whole plot");
-        output.fills[0].colors = vec![Some(0x00FF_0040), Some(0x00FF_0040), Some(0xFF00_0040)];
+        // The same colour on every bar, but not a `const` one.
+        output.fills[0].constant = false;
         assert_eq!(width(&output), (x_of(0), x_of(2)), "over the bars");
         // `hline(na)` leaves no level, and no band.
         output.hlines.pop();
