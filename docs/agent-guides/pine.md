@@ -399,8 +399,12 @@
   `display` is warned.
   A value holds its input's declared type (`InputValue::typed`: a whole number for a float input
   is a float), in defaults, `options` and stored overrides alike. `CompiledProgram::input_sites`
-  maps each `input.*` call to its variable, from the same walk that builds the schema; never find
-  inputs a second way. Value overrides and edits: `pine::inputs::values`.
+  maps each `input.*` call to its id, from the same walk that builds the schema; never find
+  inputs a second way. Every call is a setting wherever it stands: a declaration's value (id = the
+  variable; `len#N` in a block, function or loop, numbered among those of its name), or inside
+  another expression (`plot(ta.sma(close, input.int(3, "Length")))`; id `input.int#N`, numbered
+  among the inline calls of its function, titled by `title`, else labelled `input.int`). A call
+  with no setting would read `na` silently, so none is left out. Value overrides and edits: `pine::inputs::values`.
   `pine::inputs::points` pairs `input.time` / `input.price` into chart points; `confirm = true`
   and "Reset points" are in [Interactive inputs](../interactive-inputs.md).
 - `active`: compiled by `pine::inputs::activity` into `InputDefinition::active`, an expression over

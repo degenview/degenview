@@ -4662,6 +4662,74 @@ fn a_global_input_keeps_its_name_when_a_block_declares_it_first() {
     assert_eq!(ids, [("len#1", Some("Block")), ("len", Some("Global"))]);
 }
 
+/// An `input.*` call inside another call or expression is a setting too, in source order beside
+/// the declared ones, and reads its value (it used to give `na` and no setting).
+#[test]
+fn an_input_called_inside_an_expression_is_a_setting() {
+    use crate::pine::compiler::program::InputValue;
+    let body = "a = input.int(2, \"First\")\n\
+                smooth = ta.sma(close, input.int(3, \"Length\"))\n\
+                shown = math.abs(input.float(-1.5)) + a\n\
+                plot(smooth * input.float(2.0, \"Scale\"))";
+    let schema = input_schema(body);
+    let inputs: Vec<(&str, Option<&str>, &str)> = schema
+        .inputs
+        .iter()
+        .map(|input| (input.id.as_str(), input.title.as_deref(), input.label()))
+        .collect();
+    assert_eq!(
+        inputs,
+        [
+            ("a", Some("First"), "First"),
+            ("input.int#1", Some("Length"), "Length"),
+            ("input.float#1", None, "input.float"),
+            ("input.float#2", Some("Scale"), "Scale"),
+        ]
+    );
+
+    let session = run(body, 5);
+    assert_eq!(value(&session, "shown"), RuntimeValue::Float(3.5));
+    let plotted =
+        &super::ta_reference::plots(&format!("//@version=6\nindicator(\"T\")\n{body}"), 5)[0];
+    assert!(
+        plotted[4].is_some_and(f64::is_finite),
+        "the plot holds a value: {plotted:?}"
+    );
+
+    let source = format!("//@version=6\nindicator(\"T\")\n{body}");
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    let edited = HashMap::from([("input.float#1".to_owned(), InputValue::Float(-10.0))]);
+    let mut session = Session::new(
+        program,
+        edited,
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(5)).unwrap();
+    assert_eq!(value(&session, "shown"), RuntimeValue::Float(12.0));
+}
+
+/// Inputs called in a function, a loop or a block are settings too, numbered among their kind.
+#[test]
+fn an_input_in_a_function_or_loop_is_a_setting() {
+    let body = "scaled(x) => x * input.int(4, \"Factor\")\n\
+                total = 0\n\
+                for i = 1 to 2\n    total += input.int(10, \"Step\")\n\
+                plot(scaled(1))";
+    let schema = input_schema(body);
+    let ids: Vec<&str> = schema
+        .inputs
+        .iter()
+        .map(|input| input.id.as_str())
+        .collect();
+    assert_eq!(ids, ["input.int#1", "input.int#2"]);
+    let session = run(&format!("{body}\n"), 3);
+    assert_eq!(value(&session, "total"), RuntimeValue::Int(20));
+}
+
 fn active_inputs(body: &str) -> crate::pine::compiler::program::InputSchema {
     input_schema(&format!("{body}\nplot(1)"))
 }

@@ -671,10 +671,10 @@ enum Scope {
     Block,
 }
 
-/// A variable declared with an `input.*` call.
+/// An `input.*` call, and the variable it declares if it is a declaration's whole value.
 #[derive(Clone, Copy)]
 struct InputDeclaration<'a> {
-    variable: &'a str,
+    variable: Option<&'a str>,
     function: &'a str,
     arguments: &'a [Argument],
     range: SourceRange,
@@ -697,8 +697,8 @@ fn input_declaration(statement: &Statement) -> Option<InputDeclaration<'_>> {
     else {
         return None;
     };
-    (function.starts_with("input.") || function == "input").then_some(InputDeclaration {
-        variable,
+    is_input_function(function).then_some(InputDeclaration {
+        variable: Some(variable),
         function,
         arguments,
         range: *range,
@@ -706,22 +706,55 @@ fn input_declaration(statement: &Statement) -> Option<InputDeclaration<'_>> {
     })
 }
 
+fn is_input_function(function: &str) -> bool {
+    function.starts_with("input.") || function == "input"
+}
+
+/// Every `input.*` call written inside `expression`, outermost and leftmost first. The calls
+/// inside an input's own arguments are not looked at: its arguments are constants.
+fn inline_inputs<'a>(expression: &'a Expression, found: &mut Vec<InputDeclaration<'a>>) {
+    if let Expression::Call {
+        name,
+        arguments,
+        range,
+        site,
+        ..
+    } = expression
+        && is_input_function(name)
+    {
+        found.push(InputDeclaration {
+            variable: None,
+            function: name,
+            arguments,
+            range: *range,
+            site: *site,
+        });
+        return;
+    }
+    for child in super::syntax::traversal::children(expression) {
+        inline_inputs(child, found);
+    }
+}
+
 /// What inputs are called in the settings and in saved values: the variable declared with the
 /// call. A block may declare a name again, and TradingView keeps those as separate inputs, so a
 /// block's input is numbered among the blocks' ones of its name (`len#1`; no variable can be
 /// written that way). A global's plain name and a block's numbered one never meet: declaring one
-/// moves no saved value of the other.
+/// moves no saved value of the other. A call that declares nothing (`plot(input.int(3))`) has no
+/// name, so it is numbered among the calls of its function (`input.int#1`; no variable can have a
+/// dot either).
 #[derive(Default)]
 struct InputIds {
     blocks: HashMap<String, usize>,
 }
 
 impl InputIds {
-    /// The id of a block's input declared as `variable`, taken in source order.
-    fn block(&mut self, variable: &str) -> String {
-        let count = self.blocks.entry(variable.to_owned()).or_default();
+    /// The id of an input declared as `variable` in a block, or of an inline call of `function`,
+    /// taken in source order.
+    fn numbered(&mut self, name: &str) -> String {
+        let count = self.blocks.entry(name.to_owned()).or_default();
         *count += 1;
-        format!("{variable}{}{count}", super::syntax::rename::MARK)
+        format!("{name}{}{count}", super::syntax::rename::MARK)
     }
 }
 
@@ -740,30 +773,31 @@ struct InputCollector<'a, 's> {
 }
 
 impl<'s> InputCollector<'_, 's> {
-    /// Inputs stand at the script's level and in the blocks of `if` and `switch`, also of one used
-    /// for its value.
+    /// Inputs stand anywhere in the script: declared as a variable, or called inside another
+    /// expression. Each, in source order, is one setting.
     fn collect(&mut self, statements: &'s [Statement], scope: Scope) {
         for statement in statements {
             if let Some(declared) = input_declaration(statement) {
+                let variable = declared.variable.unwrap_or_default();
                 let id = match scope {
-                    Scope::Global => declared.variable.to_owned(),
-                    Scope::Block => self.ids.block(declared.variable),
+                    Scope::Global => variable.to_owned(),
+                    Scope::Block => self.ids.numbered(variable),
                 };
                 self.sites.insert(declared.site, id.clone());
                 self.define(&declared, id.clone());
                 if let Some(binding) = self.bindings.declaration(statement) {
                     self.declared.insert(binding, id);
                 }
-            }
-            if matches!(
-                statement,
-                Statement::ForRange { .. }
-                    | Statement::ForIn { .. }
-                    | Statement::WhileLoop { .. }
-                    | Statement::Once { .. }
-                    | Statement::Function { .. }
-            ) {
-                continue;
+            } else {
+                let mut inline = Vec::new();
+                for expression in super::syntax::traversal::expressions(statement) {
+                    inline_inputs(expression, &mut inline);
+                }
+                for call in inline {
+                    let id = self.ids.numbered(call.function);
+                    self.sites.insert(call.site, id.clone());
+                    self.define(&call, id);
+                }
             }
             for block in super::syntax::traversal::blocks_within(statement) {
                 self.collect(block, Scope::Block);

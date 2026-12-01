@@ -188,7 +188,7 @@ impl Session {
     }
 
     /// The value an `input.*` call stands for: the user's override, or the declared default, of
-    /// its input. A call that isn't a plain declaration reads `na`.
+    /// its input. Every call is one (`InputCollector`); only one the collector never saw reads `na`.
     pub(crate) fn input_value(
         &mut self,
         site: usize,
