@@ -14,6 +14,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{self, MEDIUM, REGULAR, size};
 use crate::ui::theme;
+use crate::ui::window::chrome;
 use eframe::egui::{
     self, Color32, Galley, Id, Painter, Rect, Response, Sense, Ui, Vec2, pos2, vec2,
 };
@@ -419,7 +420,8 @@ pub fn column_geometry<A: Copy, M: Copy>(ui: &Ui, items: &[Item<A, M>]) -> Vec<P
         .collect()
 }
 
-/// Draws the bar over `ui`'s rectangle and returns what was clicked. `popup` draws a button's
+/// Draws the bar over `ui`'s rectangle and returns what was clicked. Empty space in it is part
+/// of the window's title bar. `popup` draws a button's
 /// pull-down (`Button::menu`) right after the button, and may add actions of its own.
 pub fn show<A: Copy, M: Copy>(
     ui: &mut Ui,
@@ -430,6 +432,9 @@ pub fn show<A: Copy, M: Copy>(
     let mut actions = Vec::new();
     let bar = ui.max_rect();
     ui.painter().rect_filled(bar, 0.0, theme::chrome());
+    // The bar sits under the tab strip and is one surface with the showing tab, so its empty
+    // space moves the window like the strip's.
+    chrome::title_bar(ui, bar, ui.id().with("title-bar"));
     let y = bar.center().y - BUTTON / 2.0;
     let runs = lay_out(ui, left, right, bar.width());
     for (x, slot) in arrange(bar.width(), &runs.left, &runs.right) {
@@ -526,7 +531,7 @@ fn paint_button<A, M>(ui: &mut Ui, measured: &Measured<A, M>, x: f32, y: f32) ->
     let button = measured.button;
     let rect = Rect::from_min_size(pos2(x, y), vec2(measured.width, BUTTON));
     let sense = if button.enabled {
-        Sense::click()
+        chrome::title_bar_button()
     } else {
         Sense::hover()
     };
