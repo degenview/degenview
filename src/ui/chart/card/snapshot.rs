@@ -19,6 +19,7 @@ use crate::model::{Drawing, Tool};
 use crate::service::snapshot::raster::Scene;
 use crate::ui::chart::canvas::Restyle;
 use crate::ui::chart::snapshot_scene::{self, Images};
+use degenview_market_core::market::quote::ExtendedQuote;
 
 /// What a snapshot is made from besides the card itself: the data the workspace holds.
 pub struct SnapshotInput<'a> {
@@ -37,6 +38,8 @@ pub struct SnapshotInput<'a> {
     pub replay_active: bool,
     /// The time the forming bar had left when the picture was taken, frozen with it.
     pub countdown: Option<Countdown>,
+    /// The pre or post market price when the picture was taken.
+    pub extended: Option<ExtendedQuote>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,
     pub frame: SnapshotFrame<'a>,
@@ -291,6 +294,7 @@ impl ChartCard {
             outputs: &outputs,
             indicators: &indicators,
             countdown: input.countdown,
+            extended: input.extended,
         };
         let layout = self.frame_layout(&data, framing, rect, 0.0, painter, &style);
         let view = self

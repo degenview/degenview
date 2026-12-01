@@ -7,6 +7,7 @@
 //! when trading really stopped asks [`is_trading_day`].
 
 use crate::calendar::{civil_from_days, days_from_civil};
+use crate::market::quote::ExtendedSession;
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
@@ -192,6 +193,26 @@ pub fn close_ms(day: i64) -> i64 {
 pub fn is_open(t_ms: i64) -> bool {
     let day = local_day(t_ms);
     is_weekday(day) && (open_ms(day)..close_ms(day)).contains(&t_ms)
+}
+
+/// Which side of a session a trade at `t_ms` was made on: before the open or from the close on of
+/// a trading day. `None` inside the session, and on a day without one.
+pub fn extended_session(t_ms: i64) -> Option<ExtendedSession> {
+    let day = local_day(t_ms);
+    if !is_trading_day(day) {
+        None
+    } else if t_ms < open_ms(day) {
+        Some(ExtendedSession::Pre)
+    } else if t_ms >= close_ms(day) {
+        Some(ExtendedSession::Post)
+    } else {
+        None
+    }
+}
+
+/// Whether the exchange is trading its regular session at `t_ms`: [`is_open`], and not a holiday.
+pub fn is_trading(t_ms: i64) -> bool {
+    is_open(t_ms) && is_trading_day(local_day(t_ms))
 }
 
 /// UTC milliseconds of the New York wall-clock time `ms_of_day` on `day`. The offset is the one in

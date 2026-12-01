@@ -253,6 +253,11 @@ impl DataSource {
         }
     }
 
+    /// Whether the source's markets have a pre and post market beside their regular session.
+    pub fn has_extended_hours(self) -> bool {
+        self.grid() == Grid::UsEquities
+    }
+
     /// The grid the opening times of a source's bars can be counted on past the data held. None
     /// where they follow no clock known here: a line's points are as far apart as the provider
     /// spaces them, and a currency market shuts at weekends, which no grid says.

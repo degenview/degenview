@@ -21693,3 +21693,29 @@ msgstr "SEC 的数据尚未包含 {date} 提交的 {form}。"
 #: src/ui/fundamentals/message.rs
 msgid "The SEC's figures reach {reached}. The {form} filed {date} is not in them yet."
 msgstr "SEC 的数据截至 {reached}。{date} 提交的 {form} 尚未包含在内。"
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Post-market"
+msgstr "盘后"
+
+#: src/ui/watchlist/rows.rs
+msgid "Post-market {price} ({percent})"
+msgstr "盘后 {price} ({percent})"
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Pre-market"
+msgstr "盘前"
+
+#: src/ui/watchlist/rows.rs
+msgid "Pre-market {price} ({percent})"
+msgstr "盘前 {price} ({percent})"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "post-market price tag"
+msgid "Post"
+msgstr "盘后"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "pre-market price tag"
+msgid "Pre"
+msgstr "盘前"

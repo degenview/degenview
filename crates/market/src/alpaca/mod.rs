@@ -25,7 +25,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use degenview_market_core::{DataSource, Listing};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub(super) const BARS_URL: &str = "https://data.alpaca.markets/v2/stocks";
@@ -36,6 +36,8 @@ pub struct Alpaca {
     credentials: Arc<dyn Credentials>,
     /// Every tradable asset (the response is tens of megabytes), downloaded at most once a day.
     catalog: Catalog<Asset>,
+    /// The last answer of the delayed tape, so that it is not asked on every quote round.
+    extended: Mutex<Option<quotes::HeldExtended>>,
 }
 
 impl Alpaca {
@@ -45,6 +47,7 @@ impl Alpaca {
             clock: context.clock.clone(),
             credentials: context.credentials.clone(),
             catalog: Catalog::new(Listing::spot(DataSource::Alpaca), "catalog_alpaca", context),
+            extended: Mutex::new(None),
         }
     }
 }

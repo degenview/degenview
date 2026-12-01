@@ -21893,3 +21893,29 @@ msgstr "Las cifras de la SEC aún no incluyen el {form} presentado el {date}."
 #: src/ui/fundamentals/message.rs
 msgid "The SEC's figures reach {reached}. The {form} filed {date} is not in them yet."
 msgstr "Las cifras de la SEC llegan hasta el {reached}. Aún no incluyen el {form} presentado el {date}."
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Post-market"
+msgstr "Postmercado"
+
+#: src/ui/watchlist/rows.rs
+msgid "Post-market {price} ({percent})"
+msgstr "Postmercado {price} ({percent})"
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Pre-market"
+msgstr "Premercado"
+
+#: src/ui/watchlist/rows.rs
+msgid "Pre-market {price} ({percent})"
+msgstr "Premercado {price} ({percent})"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "post-market price tag"
+msgid "Post"
+msgstr "Post"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "pre-market price tag"
+msgid "Pre"
+msgstr "Pre"

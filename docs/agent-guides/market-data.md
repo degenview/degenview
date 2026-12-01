@@ -252,6 +252,19 @@ watchlists.
   (403, with or without `end`, measured on `1Day`), so `bars_window` makes no request: no bar of a
   day or longer opens that recently on any plan. Charts name their feed (`DataSource::chart_feed_label`);
   `display_name()` stays `Alpaca (IEX)` because portfolio and paper keys are built from it.
+- **Pre and post market price** (as TradingView shows it beside a stock's own; observed on
+  `NASDAQ:AAPL`, 2026-12-01 05:30 New York). While the regular session is shut
+  (`session::is_trading` false), the Alpaca quote round also asks `snapshots?feed=delayed_sip`: the
+  consolidated tape 15 minutes late, served on the Basic plan (`feed=sip` is 403 there; IEX has
+  almost no extended trade and its daily close is not the official one). Its latest trade, when
+  made before the open or from the close on of a trading day, becomes `SourceQuote::extended`
+  with the official closes from `dailyBar`/`prevDailyBar`. The answer is held 30 s
+  (`EXTENDED_HOLD_MS`), a refusal too, so the account's 200 requests a minute are not spent on
+  it. `WatchlistQuote::last` stays the latest IEX trade (alerts and paper pricing are
+  unchanged); what a watchlist shows is `WatchlistQuote::shown()`, the regular session's close
+  and change, with the extended price in the details card, a dot on the row, and on a chart a
+  `Pre`/`Post` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only
+  while the session is shut). Post market is violet where TradingView is blue (never blue).
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):

@@ -61,6 +61,10 @@ impl ChartCard {
             0.0
         };
         let show_replay_badge = replaying && header_width >= 430.0;
+        let session_badge = self
+            .shown_extended_quote()
+            .map(|extended| extended.session)
+            .filter(|_| header_width >= 360.0);
         ui.allocate_ui_with_layout(
             Vec2::new(ui.available_width(), HEADER_HEIGHT),
             egui::Layout::left_to_right(egui::Align::Center),
@@ -98,7 +102,8 @@ impl ChartCard {
                         let title_max_width = (title_content_width
                             - 26.0
                             - indicator_space
-                            - if show_replay_badge { 72.0 } else { 0.0 })
+                            - if show_replay_badge { 72.0 } else { 0.0 }
+                            - if session_badge.is_some() { 104.0 } else { 0.0 })
                         .max(20.0);
                         if ui
                             .scope(|ui| {
@@ -153,6 +158,9 @@ impl ChartCard {
                                 crate::ui::kit::primary(0.7),
                             );
                             response.on_hover_text(tr!("Historical replay"));
+                        }
+                        if let Some(session) = session_badge {
+                            session_pill(ui, session);
                         }
                         // CoinMarketCap's indices aren't price series: nothing to overlay.
                         if source != DataSource::CoinMarketCap {
@@ -384,6 +392,43 @@ fn pills_beside_star<R>(
 
 /// `+$67.13 (+0.10%)`, or `+0.10%` when the amount is left out (prediction markets quote
 /// probabilities, so a price difference means nothing there).
+/// "Pre-market" or "Post-market" beside a stock's name while its session is shut, with the icon in
+/// the session's colour; the size and fill of the replay badge.
+fn session_pill(ui: &mut egui::Ui, session: ExtendedSession) {
+    let (words, icon) = match session {
+        ExtendedSession::Pre => (tr!("Pre-market"), crate::ui::icons::Icon::SunMaxFill),
+        ExtendedSession::Post => (tr!("Post-market"), crate::ui::icons::Icon::MoonFill),
+    };
+    let label = crate::ui::kit::galley(
+        ui,
+        words,
+        10.0,
+        crate::ui::kit::MEDIUM,
+        crate::ui::kit::primary(0.7),
+        f32::INFINITY,
+    );
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(8.0 + 9.0 + 4.0 + label.size().x + 8.0, 20.0),
+        Sense::hover(),
+    );
+    ui.painter()
+        .rect_filled(rect, 10.0, crate::ui::kit::primary(0.06));
+    crate::ui::icons::paint(
+        ui.painter(),
+        Rect::from_center_size(
+            Pos2::new(rect.left() + 8.0 + 4.5, rect.center().y),
+            Vec2::splat(9.0),
+        ),
+        icon,
+        theme::extended_session(session),
+    );
+    ui.painter().galley(
+        Pos2::new(rect.left() + 21.0, rect.center().y - label.size().y / 2.0),
+        label,
+        crate::ui::kit::primary(0.7),
+    );
+}
+
 pub(super) fn change_text(amount: Option<f64>, percent: f64) -> String {
     let sign = if percent >= 0.0 { "+" } else { "-" };
     match amount {

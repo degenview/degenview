@@ -6,6 +6,7 @@ mod fonts_tests;
 #[cfg(test)]
 pub(crate) use coverage::covers;
 
+use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
 use serde::{Deserialize, Serialize};
 
@@ -460,6 +461,17 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
 
 pub const YELLOW: Color32 = Color32::from_rgb(255, 214, 10);
 pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
+/// The pre market (TradingView's orange) and the post market (violet: this app uses no blue).
+pub const PRE_MARKET: Color32 = ORANGE;
+pub const POST_MARKET: Color32 = Color32::from_rgb(171, 112, 255);
+
+/// The colour of a price traded outside the regular session.
+pub fn extended_session(session: ExtendedSession) -> Color32 {
+    match session {
+        ExtendedSession::Pre => PRE_MARKET,
+        ExtendedSession::Post => POST_MARKET,
+    }
+}
 pub const WIN: Color32 = Color32::from_rgb(0x26, 0xA6, 0x9A);
 pub const LOSS: Color32 = Color32::from_rgb(0xEF, 0x53, 0x50);
 

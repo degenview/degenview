@@ -5,6 +5,7 @@
 use super::{WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
 
 use crate::i18n::tr;
+use crate::model::PriceFormat;
 use crate::model::watchlist::quote::{self, Direction, Freshness, WatchlistQuote};
 use crate::model::watchlist::{Watchlist, WatchlistFlag, WatchlistInstrument};
 use crate::ui::fundamentals::summary;
@@ -13,6 +14,7 @@ use crate::ui::kit;
 use crate::ui::theme;
 use crate::ui::watchlist::{rows, style};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::trend::DayVolume;
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
 
@@ -23,6 +25,8 @@ const LINE: f32 = 16.0;
 const PRICE: f32 = 30.0;
 /// The volume figures and their bar.
 const VOLUME: f32 = 44.0;
+/// The line of an extended-hours price, above its session and its age.
+const EXTENDED_PRICE: f32 = 22.0;
 const DETAIL_NOTE: f32 = 28.0;
 /// Space between the card's bands.
 const DETAIL_GAP: f32 = 10.0;
@@ -43,6 +47,15 @@ pub(super) fn detail_height(facts: &CardFacts) -> f32 {
         .quote
         .as_ref()
         .is_some_and(|quote| quote.note.is_some());
+    let extended = if facts
+        .quote
+        .as_ref()
+        .is_some_and(|quote| quote.extended.is_some())
+    {
+        DETAIL_GAP + EXTENDED_PRICE + LINE * 2.0
+    } else {
+        0.0
+    };
     let industry = if facts.industry.is_some() { LINE } else { 0.0 };
     let volume = if facts.volume.is_some() {
         DETAIL_GAP + VOLUME
@@ -57,6 +70,7 @@ pub(super) fn detail_height(facts: &CardFacts) -> f32 {
         + DETAIL_GAP
         + PRICE
         + LINE * 2.0
+        + extended
         + volume
         + if note { DETAIL_GAP + DETAIL_NOTE } else { 0.0 }
 }
@@ -197,6 +211,83 @@ fn gmt(offset_secs: i64) -> String {
     }
 }
 
+/// "Last update at …" in the local zone.
+fn updated(ui: &egui::Ui, at: Pos2, width: f32, timestamp_ms: i64) {
+    let offset = crate::service::system::timezone::local_utc_offset_secs(timestamp_ms);
+    let time = format!(
+        "{} {}",
+        crate::model::paper::format::timestamp(timestamp_ms, offset),
+        gmt(offset)
+    );
+    line(
+        ui,
+        at,
+        width,
+        &tr!("Last update at {time}", time = time),
+        theme::text_tertiary(),
+    );
+}
+
+/// The pre or post market price under the regular one: the price and how far it is from the
+/// regular close, the session it is of, and its age.
+fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote) {
+    let (change, percent) = extended.change();
+    let move_color = if change > 0.0 {
+        theme::UP
+    } else if change < 0.0 {
+        theme::DOWN
+    } else {
+        theme::text_secondary()
+    };
+    let price = kit::digits(
+        ui,
+        &PriceFormat::AUTO.format(extended.price),
+        16.0,
+        kit::SEMIBOLD,
+        theme::text_primary(),
+        width * 0.5,
+    );
+    let mut x = at.x + price.size().x + 4.0;
+    let baseline = at.y + price.size().y;
+    ui.painter().galley(at, price, theme::text_primary());
+    x = line(
+        ui,
+        Pos2::new(x, baseline - 15.0),
+        30.0,
+        "USD",
+        theme::text_secondary(),
+    ) + 8.0;
+    let sign = if change < 0.0 { "-" } else { "+" };
+    let moved = format!(
+        "{sign}{} {percent:+.2}%",
+        PriceFormat::AUTO.format(change.abs())
+    );
+    line(
+        ui,
+        Pos2::new(x, baseline - 15.0),
+        (at.x + width - x).max(30.0),
+        &moved,
+        move_color,
+    );
+    let y = at.y + EXTENDED_PRICE;
+    let (words, icon) = match extended.session {
+        ExtendedSession::Pre => (tr!("Pre-market"), Icon::SunMaxFill),
+        ExtendedSession::Post => (tr!("Post-market"), Icon::MoonFill),
+    };
+    let color = theme::extended_session(extended.session);
+    icons::paint(
+        ui.painter(),
+        Rect::from_center_size(
+            Pos2::new(at.x + 5.0, y + LINE / 2.0 - 1.0),
+            Vec2::splat(10.0),
+        ),
+        icon,
+        color,
+    );
+    line(ui, Pos2::new(at.x + 14.0, y), width - 14.0, words, color);
+    updated(ui, Pos2::new(at.x, y + LINE), width, extended.timestamp_ms);
+}
+
 /// One line of small text at `at`, cut to `width`; returns where it ends.
 fn line(ui: &egui::Ui, at: Pos2, width: f32, words: &str, colour: Color32) -> f32 {
     let galley = kit::galley(ui, words, 11.0, kit::REGULAR, colour, width);
@@ -334,7 +425,7 @@ pub(super) fn detail_panel(
     ui.painter()
         .galley(Pos2::new(left, y), price, theme::text_primary());
     // Only a stock's currency is known: other venues quote in whatever the pair names.
-    if source == DataSource::Alpaca && shown.is_some_and(|shown| shown.last.is_some()) {
+    if source == DataSource::Alpaca && shown.is_some_and(|shown| shown.shown().last.is_some()) {
         x = line(
             ui,
             Pos2::new(x, baseline - 17.0),
@@ -389,22 +480,22 @@ pub(super) fn detail_panel(
         theme::text_secondary(),
     );
     y += LINE;
-    if let Some(timestamp) = shown.and_then(|shown| shown.timestamp_ms) {
-        let offset = crate::service::system::timezone::local_utc_offset_secs(timestamp);
-        let time = format!(
-            "{} {}",
-            crate::model::paper::format::timestamp(timestamp, offset),
-            gmt(offset)
-        );
-        line(
-            ui,
-            Pos2::new(left, y),
-            width,
-            &tr!("Last update at {time}", time = time),
-            theme::text_tertiary(),
-        );
+    // Beside an extended-hours price the figure above is the regular session's close.
+    let extended = shown.and_then(|shown| shown.extended);
+    let priced_ms = extended.map_or_else(
+        || shown.and_then(|shown| shown.timestamp_ms),
+        |extended| Some(extended.regular_close_ms),
+    );
+    if let Some(timestamp) = priced_ms {
+        updated(ui, Pos2::new(left, y), width, timestamp);
     }
     y += LINE;
+
+    if let Some(extended) = extended {
+        y += DETAIL_GAP;
+        extended_block(ui, Pos2::new(left, y), width, &extended);
+        y += EXTENDED_PRICE + LINE * 2.0;
+    }
 
     if let Some(volume) = facts.volume {
         y += DETAIL_GAP;

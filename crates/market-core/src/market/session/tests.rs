@@ -205,3 +205,21 @@ fn the_holidays_are_the_exchanges() {
     // Juneteenth was not yet a holiday in 2021.
     assert!(!is_holiday(days_from_civil(2021, 6, 18)));
 }
+
+#[test]
+fn a_trade_before_the_open_is_pre_market_and_one_from_the_close_on_post_market() {
+    use crate::calendar::parse_iso8601;
+    use crate::market::quote::ExtendedSession;
+    let at = |text: &str| extended_session(parse_iso8601(text).unwrap());
+    // Monday 30 November 2026: 09:30 and 16:00 New York are 14:30 and 21:00 UTC.
+    assert_eq!(at("2026-11-30T14:29:59Z"), Some(ExtendedSession::Pre));
+    assert_eq!(at("2026-11-30T14:30:00Z"), None);
+    assert_eq!(at("2026-11-30T20:59:59Z"), None);
+    assert_eq!(at("2026-11-30T21:00:00Z"), Some(ExtendedSession::Post));
+    // The half day after Thanksgiving closes at 13:00 New York.
+    assert_eq!(at("2026-11-27T18:00:00Z"), Some(ExtendedSession::Post));
+    // A Saturday and a holiday have no session to be before or after.
+    assert_eq!(at("2026-11-28T12:00:00Z"), None);
+    assert_eq!(at("2026-11-26T12:00:00Z"), None);
+    assert!(!is_trading(parse_iso8601("2026-11-26T16:00:00Z").unwrap()));
+}

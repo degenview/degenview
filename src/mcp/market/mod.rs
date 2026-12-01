@@ -486,6 +486,7 @@ mod tests {
             timestamp_ms: Some(1_760_918_400_000),
             freshness: Freshness::MarketClosed,
             note: None,
+            extended: None,
         };
         let info = quote_info(&id, Some(&quote));
         assert_eq!(info.status, "market_closed");

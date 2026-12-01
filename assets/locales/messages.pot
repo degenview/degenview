@@ -5556,6 +5556,10 @@ msgid "Dividends"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
+msgid "Dividends not loaded"
+msgstr ""
+
+#: src/ui/fundamentals/labels.rs
 msgid "Dividends paid"
 msgstr ""
 
@@ -6887,6 +6891,8 @@ msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/style.rs
+#: src/ui/drawing/properties/tests.rs
+#: src/workspace/mod.rs
 msgid "Fill color"
 msgstr ""
 
@@ -9400,6 +9406,7 @@ msgstr ""
 #: src/pine_studio/debug/panel/tree.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/compare.rs
+#: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Loading…"
 msgstr ""
@@ -11131,14 +11138,6 @@ msgstr ""
 msgid "Not used for this industry"
 msgstr ""
 
-#: src/ui/fundamentals/labels.rs
-msgid "Splits not loaded"
-msgstr ""
-
-#: src/ui/fundamentals/labels.rs
-msgid "Dividends not loaded"
-msgstr ""
-
 #: src/ui/webhook/editor.rs
 msgid "Not used yet. Choose where it goes with Use secret."
 msgstr ""
@@ -12676,6 +12675,15 @@ msgstr ""
 msgid "Post {id}"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Post-market"
+msgstr ""
+
+#: src/ui/watchlist/rows.rs
+msgid "Post-market {price} ({percent})"
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "Posts to {count} webhook"
 msgid_plural "Posts to {count} webhooks"
@@ -12696,6 +12704,15 @@ msgstr ""
 
 #: src/ui/paper/account_sheet.rs
 msgid "Practice with simulated money."
+msgstr ""
+
+#: src/ui/chart/card/header.rs
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Pre-market"
+msgstr ""
+
+#: src/ui/watchlist/rows.rs
+msgid "Pre-market {price} ({percent})"
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -15853,6 +15870,10 @@ msgstr ""
 
 #: src/ui/chart/settings/events.rs
 msgid "Splits"
+msgstr ""
+
+#: src/ui/fundamentals/labels.rs
+msgid "Splits not loaded"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
@@ -23165,6 +23186,16 @@ msgstr ""
 #: src/model/paper/note.rs
 msgctxt "order type in a sentence"
 msgid "StopLimit"
+msgstr ""
+
+#: src/ui/chart/card/paint.rs
+msgctxt "post-market price tag"
+msgid "Post"
+msgstr ""
+
+#: src/ui/chart/card/paint.rs
+msgctxt "pre-market price tag"
+msgid "Pre"
 msgstr ""
 
 #: src/model/chart/kind.rs
