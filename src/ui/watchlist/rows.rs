@@ -346,7 +346,13 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             WatchlistColumn::ChangePercent => {
                 (watchlist::quote::percent_text(quote, source), change_color)
             }
-            WatchlistColumn::Volume => (watchlist::quote::volume_text(quote), weak),
+            WatchlistColumn::Volume => {
+                let currency = item
+                    .instrument
+                    .source
+                    .price_currency(&item.instrument.symbol);
+                (watchlist::quote::volume_text(quote, &currency), weak)
+            }
             WatchlistColumn::Exchange => (item.instrument.source.display_name().to_owned(), weak),
             WatchlistColumn::Status => (
                 quote

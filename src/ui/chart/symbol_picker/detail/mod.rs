@@ -181,7 +181,7 @@ fn prediction(
     if let Some(chance) = result.price {
         let galley = kit::digits(
             ui,
-            &format::headline(chance, true),
+            &format::chance(chance),
             30.0,
             SEMIBOLD,
             theme::text_primary(),

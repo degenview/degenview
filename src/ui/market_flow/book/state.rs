@@ -1,7 +1,7 @@
 //! What the order-book mode remembers between frames: the viewer's choices, apart from the data.
 
+use crate::format::in_currency;
 use crate::i18n::tr;
-use crate::ui::market_flow::in_currency;
 use degenview_market_core::depth::{DepthMarket, Price, View};
 
 /// From which size a trade stands out on the tape.

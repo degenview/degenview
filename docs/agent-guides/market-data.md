@@ -136,6 +136,19 @@ watchlists.
   (watchlist slugs plus `US_EXCHANGES`, which are Alpaca); the watchlist import and the picker both use
   it. A new provider's slug is `DataSource::watchlist_slug`; do not add a second prefix table.
 
+## Prices carry the market's currency
+
+Never write `$` in front of a market's price or turnover. Ask `DataSource::price_currency(symbol)`
+(the pair's `quote_asset`, else US dollars: stocks, CoinGecko coins, DEX pools and prediction
+markets) and write the sum with `crate::format::headline` or `in_currency`: `$` for a dollar or a
+coin pegged to one (`market::currency::is_dollar_quote`), `€`, `£`, otherwise the code after the
+number (`152.345 JPY`). A DEX search hit's own quote (`WETH`) names the pool, not what its prices
+are in, so use the source's rule, not `SearchResult::quote_asset`. Figures that are dollars by
+their source (liquidations, taker flow, CoinMarketCap, prediction-market statistics) stay `$`.
+
+Not yet true of price alerts: `AlertCurrency::Usd` also stands for "the market's own price", so an
+alert on a euro market still reads `$` (the quote is never converted).
+
 ## Timeframes
 
 - `model::Timeframe` is a value, `{ count: u16, unit: TimeUnit }` (`Second`, `Minute`, `Hour`, `Day`,

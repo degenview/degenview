@@ -20,23 +20,8 @@
 use degenview_market::venue::search::{Cut, Found, Order, SearchResult};
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::currency::{DOLLAR_QUOTES, dollar_rank, is_dollar_quote};
 use degenview_market_core::market::search_text::normalize;
-
-/// Quotes that read as US dollars, in the order they sort.
-const DOLLAR_QUOTES: [&str; 9] = [
-    "USD", "USDT", "USDC", "USDS", "FDUSD", "BUSD", "TUSD", "USDP", "DAI",
-];
-
-/// Whether `quote` is a dollar or a dollar-pegged coin.
-pub fn is_dollar_quote(quote: &str) -> bool {
-    dollar_rank(quote).is_some()
-}
-
-fn dollar_rank(quote: &str) -> Option<usize> {
-    DOLLAR_QUOTES
-        .iter()
-        .position(|dollar| dollar.eq_ignore_ascii_case(quote))
-}
 
 /// What a venue found, in the order and as many as it says: its own order stands, or the hits are
 /// ranked by what it looked for, and the first `n` kept (of each market, for a venue whose list
@@ -347,14 +332,6 @@ mod tests {
             " ",
         );
         assert_eq!(symbols(&results), ["ETHBTC", "BTCUSDT"]);
-    }
-
-    #[test]
-    fn dollar_quotes_are_recognised_in_any_case() {
-        assert!(is_dollar_quote("usdt"));
-        assert!(is_dollar_quote("USD"));
-        assert!(!is_dollar_quote("EUR"));
-        assert!(!is_dollar_quote("BTC"));
     }
 
     #[test]

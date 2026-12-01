@@ -1,4 +1,5 @@
 use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::market::currency::is_dollar_quote;
 
 pub fn price(value: f64) -> String {
     let magnitude = value.abs();
@@ -19,18 +20,33 @@ pub fn price(value: f64) -> String {
     }
 }
 
-/// The chart card's price line: `$68,432.15` (two to eight decimals, as many as the price needs),
-/// or `66.5%` for a prediction market's 0…1 probability.
-pub fn headline(value: f64, probability: bool) -> String {
-    if probability {
-        return format!("{:.1}%", (value * 100.0).clamp(0.0, 100.0));
+/// `amount` as a sum of `quote`: the sign of a dollar (or a coin pegged to one), euro or pound
+/// before it, any other currency's code after it, and nothing when the market names none.
+pub fn in_currency(amount: &str, quote: Option<&str>) -> String {
+    match quote {
+        Some(quote) if is_dollar_quote(quote) => format!("${amount}"),
+        Some("EUR") => format!("€{amount}"),
+        Some("GBP") => format!("£{amount}"),
+        Some(quote) => format!("{amount} {quote}"),
+        None => amount.to_owned(),
     }
+}
+
+/// A prediction market's 0…1 probability: `66.5%`.
+pub fn chance(value: f64) -> String {
+    format!("{:.1}%", (value * 100.0).clamp(0.0, 100.0))
+}
+
+/// The chart card's price line, in the market's `currency`: `$68,432.15`, `€55,994.00`,
+/// `152.345 JPY` (two to eight decimals, as many as the price needs).
+pub fn headline(value: f64, currency: &str) -> String {
     let text = format!("{:.8}", value.abs());
     let (integer, fraction) = text.split_once('.').unwrap_or((&text, ""));
     let fraction = fraction.trim_end_matches('0');
     let fraction = format!("{fraction:0<2}");
     let sign = if value < 0.0 { "-" } else { "" };
-    format!("{sign}${}.{fraction}", group_thousands(integer))
+    let amount = format!("{}.{fraction}", group_thousands(integer));
+    format!("{sign}{}", in_currency(&amount, Some(currency)))
 }
 
 pub(crate) fn group_thousands(text: &str) -> String {
@@ -135,12 +151,21 @@ mod tests {
     }
 
     #[test]
-    fn headline_uses_currency_or_probability() {
-        assert_eq!(super::headline(68_432.15, false), "$68,432.15");
-        assert_eq!(super::headline(2.0, false), "$2.00");
-        assert_eq!(super::headline(0.000_012_34, false), "$0.00001234");
-        assert_eq!(super::headline(0.665, true), "66.5%");
-        assert_eq!(super::headline(1.2, true), "100.0%");
+    fn a_headline_is_written_in_the_markets_currency() {
+        use super::headline;
+        assert_eq!(headline(68_432.15, "USD"), "$68,432.15");
+        assert_eq!(headline(2.0, "USDT"), "$2.00");
+        assert_eq!(headline(0.000_012_34, "USDC"), "$0.00001234");
+        assert_eq!(headline(55_994.0, "EUR"), "€55,994.00");
+        assert_eq!(headline(-12.5, "EUR"), "-€12.50");
+        assert_eq!(headline(152.345, "JPY"), "152.345 JPY");
+        assert_eq!(headline(0.052, "BTC"), "0.052 BTC");
+    }
+
+    #[test]
+    fn a_chance_is_a_percentage_within_bounds() {
+        assert_eq!(super::chance(0.665), "66.5%");
+        assert_eq!(super::chance(1.2), "100.0%");
     }
 
     use super::*;

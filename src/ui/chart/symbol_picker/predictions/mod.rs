@@ -39,7 +39,7 @@ impl EventHead {
                 "{count} choice · {symbol} {chance}",
                 "{count} choices · {symbol} {chance}",
                 symbol = self.lead.symbol,
-                chance = crate::format::headline(chance, true)
+                chance = crate::format::chance(chance)
             ),
             None => tr_n!(self.choices, "{count} choice", "{count} choices"),
         }

@@ -9,9 +9,9 @@ mod flow;
 #[cfg(test)]
 mod tests;
 
+use crate::format::in_currency;
 use crate::i18n::tr;
 use crate::model::labels;
-use crate::service::discovery::rank::is_dollar_quote;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
@@ -92,18 +92,6 @@ pub fn usd(value: f64) -> String {
 /// [`usd`] for what a market priced in `quote` trades: `€340K`, `12.3K BTC`.
 pub fn money(value: f64, quote: Option<&str>) -> String {
     in_currency(&compact(value), quote)
-}
-
-/// `amount` as a sum of `quote`: the sign of a dollar (or a coin pegged to one), euro or pound
-/// before it, any other currency's code after it, and nothing when the market names none.
-fn in_currency(amount: &str, quote: Option<&str>) -> String {
-    match quote {
-        Some(quote) if is_dollar_quote(quote) => format!("${amount}"),
-        Some("EUR") => format!("€{amount}"),
-        Some("GBP") => format!("£{amount}"),
-        Some(quote) => format!("{amount} {quote}"),
-        None => amount.to_owned(),
-    }
 }
 
 /// `1.2M`, `340K`, `850`: the size of a sum, without its sign or currency.
