@@ -77,9 +77,9 @@ pub fn nested_blocks(statement: &Statement) -> Vec<&[Statement]> {
     blocks
 }
 
-/// Every block directly under `statement`: its nested ones, and those of each `if`, `switch` or
-/// loop it uses for its value (`x = if …`), each as the one statement it is.
-pub fn blocks_within(statement: &Statement) -> Vec<&[Statement]> {
+/// The blocks of each `if`, `switch` or loop `statement` uses for its value (`x = if …`), each as
+/// the one statement it is.
+pub fn value_blocks(statement: &Statement) -> Vec<&[Statement]> {
     fn values<'a>(expression: &'a Expression, found: &mut Vec<&'a [Statement]>) {
         match expression {
             Expression::Statement(inner, _) => found.push(std::slice::from_ref(inner)),
@@ -92,6 +92,12 @@ pub fn blocks_within(statement: &Statement) -> Vec<&[Statement]> {
     for expression in expressions(statement) {
         values(expression, &mut found);
     }
+    found
+}
+
+/// Every block directly under `statement`: its [`value_blocks`] and its [`nested_blocks`].
+pub fn blocks_within(statement: &Statement) -> Vec<&[Statement]> {
+    let mut found = value_blocks(statement);
     found.extend(nested_blocks(statement));
     found
 }

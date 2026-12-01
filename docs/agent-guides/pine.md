@@ -431,6 +431,17 @@
   `for` body whose condition variable turns series further down. Not measured: library functions
   (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
   diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
+- Compile errors TradingView raises that the parser and checker mirror (measured 2026-11-30):
+  `CE10025` (`syntax/parser.rs`: a collection inside the type template of `array`, `matrix` or `map`,
+  with TradingView's own message per place, and `array[]`/`matrix[]`/`map[]`) and `CE10150`
+  (`identifier_rules::RESERVED_WORDS`: `catch class do ellipse in is polygon range return struct text
+  throw try` as any *declared* name, methods, types, enums, fields, members, import aliases and names
+  inside a block used as a value included; named arguments, the `text.*` namespace and `ta.range` stay
+  free). `array.from` given a collection is `CE10123` (type checker, so only where it knows the type:
+  one passed through an untyped parameter still gets in).
+- A history offset may be a float, as on TradingView: the fraction is dropped toward zero
+  (`close[1.9]` is `close[1]`, `close[-0.5]` is `close`). `ast::history_bars` is that rule; whatever
+  reads an offset before a run (`call_binding/hoist.rs`, `reclaim/history_reads.rs`) uses it too.
 - Keep execution linear in bars and a tick independent of them: move `request.security` site state
   in and out, share function bodies with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000
   PINE_CORPUS_REPORT=1`; ticks: the `ticks_after_*` workloads, whose two lengths should take the same

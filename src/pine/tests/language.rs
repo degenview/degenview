@@ -603,13 +603,13 @@ fn a_string_may_run_over_several_lines() {
 fn a_function_declared_twice_is_picked_by_its_argument_types() {
     let session = run(
         "label_of(float value) =>\n    \"number\"\n\
-         label_of(string text, bool loud = false) =>\n    loud ? \"SHOUT\" : \"text\"\n\
+         label_of(string words, bool loud = false) =>\n    loud ? \"SHOUT\" : \"text\"\n\
          label_of(float lower, float upper) =>\n    \"range\"\n\
          a = label_of(1.5)\n\
          b = label_of(\"hi\")\n\
          c = label_of(\"hi\", true)\n\
          d = label_of(1.0, 2.0)\n\
-         e = label_of(text = \"named\")",
+         e = label_of(words = \"named\")",
         1,
     );
     let text = |name: &str| value(&session, name);
@@ -1196,6 +1196,230 @@ fn shadowing_a_builtin_variable_follows_the_manual_and_the_published_scripts() {
     ));
     // A namespace's name is free.
     assert!(diagnostic_codes("barstate = 1\nplot(barstate)").is_empty());
+}
+
+fn error_messages(body: &str, code: &str) -> Vec<String> {
+    let source = format!("//@version=6\nindicator(\"T\")\n{body}");
+    compiler::compile(&source, Limits::default(), &NoLibraries)
+        .diagnostics
+        .into_iter()
+        .filter(|d| d.code == code)
+        .map(|d| d.message)
+        .collect()
+}
+
+#[test]
+fn a_collection_in_a_collection_type_template_is_ce10025() {
+    // TradingView's messages, measured 2026-11-30: an `array`/`matrix` annotation names the kind;
+    // `.new<…>` and map templates give the way round.
+    let template = "Cannot use a collection in a type template of another collection. Create a user-defined type with that collection as a field and use it instead.";
+    for (body, message) in [
+        (
+            "array<array<float>> a = na",
+            "Arrays of type array are not supported.",
+        ),
+        (
+            "array<matrix<float>> a = na",
+            "Arrays of type matrix are not supported.",
+        ),
+        (
+            "array<map<string, int>> a = na",
+            "Arrays of type map are not supported.",
+        ),
+        (
+            "matrix<array<float>> a = na",
+            "Matrix of type array are not supported.",
+        ),
+        (
+            "f(array<array<int>> a) => 1",
+            "Arrays of type array are not supported.",
+        ),
+        (
+            "type Row\n    array<array<float>> cells\n",
+            "Arrays of type array are not supported.",
+        ),
+        ("a = array.new<array<float>>()", template),
+        ("g = matrix.new<array<float>>(1, 1)", template),
+        ("map<string, array<int>> m = na", template),
+        ("m = map.new<string, array<float>>()", template),
+        ("m = map.new<string, map<string, int>>()", template),
+        ("array[] a = na", "\"array\" is not a valid type keyword."),
+        ("matrix[] a = na", "\"matrix\" is not a valid type keyword."),
+        ("map[] a = na", "\"map\" is not a valid type keyword."),
+        (
+            "f(array[] a) => 1",
+            "\"array\" is not a valid type keyword.",
+        ),
+    ] {
+        assert_eq!(
+            error_messages(body, "CE10025").first().map(String::as_str),
+            Some(message),
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn a_history_offset_drops_its_fraction_toward_zero() {
+    // TradingView, measured 2026-11-30: `close[1.5]` and `close[1.9]` read `close[1]`, `close[-0.5]`
+    // reads `close`, from a literal or a float variable.
+    let session = run(
+        "float lag = 1.9\na = close[1.5] - close[1]\nb = close[lag] - close[1]\nc = close[-0.5] - close",
+        5,
+    );
+    for name in ["a", "b", "c"] {
+        assert_eq!(value(&session, name), RuntimeValue::Float(0.0), "{name}");
+    }
+}
+
+#[test]
+fn a_collection_of_a_type_with_a_collection_field_compiles() {
+    let body = "type Row\n    array<float> cells\nrows = array.new<Row>()\nm = map.new<string, Row>()\nfloat[] plain = array.new_float()\nplot(close)";
+    assert!(
+        diagnostic_codes(body).is_empty(),
+        "{:?}",
+        diagnostic_codes(body)
+    );
+}
+
+#[test]
+fn the_reserved_words_cannot_name_a_variable_function_parameter_or_counter() {
+    let message = |word: &str| format!("\"{word}\" cannot be used as a variable or function name.");
+    for word in [
+        "catch", "class", "do", "ellipse", "is", "polygon", "range", "return", "struct", "text",
+        "throw", "try",
+    ] {
+        for body in [
+            format!("{word} = 1\nplot({word})"),
+            format!("float {word} = 1.0\nplot({word})"),
+            format!("{word}(float x) => x\nplot({word}(1))"),
+            format!("f(int {word}) => {word}\nplot(f(1))"),
+            format!("for {word} = 0 to 2\n    plot({word})"),
+            format!("[{word}, other] = ta.macd(close, 12, 26, 9)\nplot({word})"),
+        ] {
+            assert_eq!(error_messages(&body, "CE10150"), [message(word)], "{body}");
+        }
+    }
+}
+
+#[test]
+fn a_reserved_word_in_a_for_in_loop_names_both_counters() {
+    let body = "values = array.from(1.0, 2.0)\nfor [range, text] in values\n    plot(text)";
+    assert_eq!(error_messages(body, "CE10150").len(), 2);
+}
+
+#[test]
+fn a_reserved_word_cannot_name_a_method_type_enum_field_or_member() {
+    for body in [
+        "method text(float this) => this",
+        "method range(float this) => this\nrange(int x) => x",
+        "type text\n    float a",
+        "type S\n    float range",
+        "type S\n    float text",
+        "enum range\n    a",
+        "enum E\n    range",
+    ] {
+        assert!(!error_messages(body, "CE10150").is_empty(), "{body}");
+    }
+}
+
+#[test]
+fn a_reserved_word_inside_a_block_used_as_a_value_is_ce10150() {
+    for body in [
+        "x = if close > open\n    range = high - low\n    range\nelse\n    0.0\nplot(x)",
+        "x = switch\n    close > open =>\n        text = 1.0\n        text\n    => 0.0\nplot(x)",
+        "var x = 0.0\nx := if true\n    range = 1.0\n    range\nplot(x)",
+        "f() =>\n    y = if true\n        struct = 1.0\n        struct\n    y\nplot(f())",
+        "x = if true\n    for range = 0 to 1\n        1\n    1\nplot(x)",
+    ] {
+        assert_eq!(error_messages(body, "CE10150").len(), 1, "{body}");
+    }
+    // A block's own names and the ones around it work as in any other block.
+    let body = "var y = 1\nfor i = 0 to 3\n    x = if i > 2\n        break\n    else\n        z = i + y\n        y := z\n        z\n    y := x\nplot(y)";
+    assert!(
+        diagnostic_codes(body).is_empty(),
+        "{:?}",
+        diagnostic_codes(body)
+    );
+}
+
+#[test]
+fn array_from_cannot_be_given_a_collection() {
+    for body in [
+        "a = array.from(array.from(1))",
+        "a = array.new_float(1, 1.0)\nb = array.from(a)",
+        "b = array.from(map.new<string, int>())",
+        "f(array<float> a) => array.from(a)",
+    ] {
+        assert_eq!(error_messages(body, "CE10123").len(), 1, "{body}");
+    }
+    assert!(error_messages("a = array.from(1.0, close)", "CE10123").is_empty());
+}
+
+#[test]
+fn a_decimal_offset_reads_a_history_of_a_call_like_a_whole_one() {
+    for offset in ["1", "1.0", "1.5"] {
+        let session = run(
+            &format!("c = bar_index % 2 == 1\nx = c ? ta.sma(close[{offset}], 2)[1] : -1.0"),
+            6,
+        );
+        assert_eq!(value(&session, "x"), RuntimeValue::Float(103.5), "{offset}");
+    }
+}
+
+#[test]
+fn an_offset_a_whole_bar_or_more_into_the_future_stops_the_script() {
+    let program = compiler::compile(
+        "//@version=6\nindicator(\"T\")\nplot(close[-1.5])",
+        Limits::default(),
+        &NoLibraries,
+    );
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let Err(error) = session.evaluate(&bars(1)) else {
+        panic!("a negative offset fails");
+    };
+    assert!(format!("{error:?}").contains("PINE4006"), "{error:?}");
+}
+
+#[test]
+fn a_reserved_word_cannot_be_an_import_alias() {
+    struct Lib;
+    impl compiler::LibraryResolver for Lib {
+        fn source_for_library(&self, _path: &str) -> Option<String> {
+            Some("//@version=6\nlibrary(\"L\")\nexport f(float y) =>\n    y\n".to_owned())
+        }
+    }
+    for import in ["user/L/1 as range", "user/L/1 as text", "user/range/1"] {
+        let source = format!("//@version=6\nindicator(\"T\")\nimport {import}\nplot(close)");
+        let program = compiler::compile(&source, Limits::default(), &Lib);
+        let codes: Vec<&str> = program
+            .diagnostics
+            .iter()
+            .map(|d| d.code.as_str())
+            .collect();
+        assert_eq!(codes, ["CE10150"], "{import}");
+    }
+}
+
+#[test]
+fn reserved_words_stay_usable_where_they_are_not_declared_names() {
+    // A named argument, the `text.*` namespace, `ta.range`.
+    let body = "t = label.new(bar_index, close, text = \"x\", textcolor = color.white, textalign = text.align_left)\n\
+                plot(ta.range(close, 3))";
+    assert!(
+        error_messages(body, "CE10150").is_empty(),
+        "{:?}",
+        error_messages(body, "CE10150")
+    );
 }
 
 #[test]
@@ -3979,7 +4203,7 @@ fn an_exit_picks_its_comment_by_the_level_that_filled_it() {
         strategy(\"S\", default_qty_type = strategy.fixed, default_qty_value = 1)\n\
         if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n\
         if bar_index == 1\n    strategy.exit(\"X\", \"L\", limit = 105, stop = 95, comment = \"plain\", comment_profit = \"target\", comment_loss = \"stopped\")\n\
-        text = strategy.closedtrades.exit_comment(0)";
+        comment_text = strategy.closedtrades.exit_comment(0)";
     let session = {
         let program = compiler::compile(source, Limits::default(), &NoLibraries);
         assert!(program.is_valid(), "{:?}", program.diagnostics);
@@ -4000,7 +4224,7 @@ fn an_exit_picks_its_comment_by_the_level_that_filled_it() {
         session
     };
     assert_eq!(
-        value(&session, "text"),
+        value(&session, "comment_text"),
         RuntimeValue::String("target".into())
     );
 }

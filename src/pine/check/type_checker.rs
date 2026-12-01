@@ -988,6 +988,9 @@ impl TypeChecker {
         if let Some(arity) = builtin_types::tuple_arity(name) {
             return Inferred::Tuple(arity);
         }
+        if name == "array.from" {
+            self.check_array_elements(arguments, &values);
+        }
         let result = builtin_types::call(name, arguments, &values, qualifier);
         if let Some(member) = name.strip_prefix("map.")
             && let Some((map, written)) = values.split_first()
@@ -1075,6 +1078,22 @@ impl TypeChecker {
         match builtin_types::identifier(path) {
             Inferred::Unknown => None,
             known => Some(known),
+        }
+    }
+
+    /// `array.from` takes its element type from its arguments, so no written template names it:
+    /// refuses a collection there, as the parser does in one (TradingView refuses the argument's
+    /// type).
+    fn check_array_elements(&mut self, arguments: &[Argument], values: &[Inferred]) {
+        for (index, (argument, value)) in arguments.iter().zip(values).enumerate() {
+            let ty = self.ty_of(*value);
+            if matches!(ty, Ty::Array(_) | Ty::Matrix(_) | Ty::Map(..)) {
+                let message = format!(
+                    "Cannot call \"array.from\" with argument \"arg_{index}\". An argument of \"{}\" type was used, and an array cannot hold a collection. Create a user-defined type with that collection as a field and use it instead.",
+                    ty.describe()
+                );
+                self.error("CE10123", message, argument.value.range());
+            }
         }
     }
 
