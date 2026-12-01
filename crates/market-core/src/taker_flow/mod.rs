@@ -25,7 +25,9 @@ pub enum Taker {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trade {
     pub venue: ExchangeMarket,
-    /// In the quote currency (USDT, taken as dollars).
+    /// What was traded is worth: in the market's own currency
+    /// (`ExchangeMarket::flow_currency`) as its socket's parser says it, and in dollars once the
+    /// feed has taken it in.
     pub notional: f64,
     pub taker: Taker,
     /// Exchange time, in milliseconds since the epoch.
@@ -36,10 +38,10 @@ pub struct Trade {
 /// Coinbase's `BTC-USD`), when `source` is a crypto exchange and the name is one a venue could
 /// list: letters and digits only. `None` for stocks, prediction markets and aggregators.
 pub fn asset_of(source: DataSource, symbol: &str) -> Option<String> {
-    use DataSource::{Binance, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
+    use DataSource::{Binance, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
     if !matches!(
         source,
-        Binance | Bybit | Okx | Kraken | Gate | Mexc | Coinbase
+        Binance | Bybit | Okx | Kraken | Gate | Mexc | Coinbase | Bitvavo
     ) {
         return None;
     }
@@ -122,7 +124,7 @@ pub fn full(observed: i64, span: i64) -> bool {
 }
 
 /// How many venues the flow follows.
-pub const VENUES: i64 = ExchangeMarket::ALL.len() as i64;
+pub const VENUES: i64 = ExchangeMarket::TAKER_FLOW.len() as i64;
 
 /// One minute, in milliseconds.
 pub const MINUTE_MS: i64 = 60_000;
@@ -157,12 +159,22 @@ pub struct Snapshot {
     pub minutes_observed: [i64; MINUTES],
     /// Whether any trade has arrived in the last hour.
     pub has_trades: bool,
+    /// The venues that do not list the asset: there is nothing of theirs to miss, so the totals
+    /// do not wait for them.
+    pub unlisted: Vec<ExchangeMarket>,
+}
+
+impl Snapshot {
+    /// What a minute observed whole adds up to in [`Self::minutes_observed`].
+    pub fn whole_minute_ms(&self) -> i64 {
+        (VENUES - self.unlisted.len() as i64) * MINUTE_MS
+    }
 }
 
 impl Default for Snapshot {
     fn default() -> Self {
         Self {
-            venues: ExchangeMarket::ALL
+            venues: ExchangeMarket::TAKER_FLOW
                 .iter()
                 .map(|venue| (*venue, Spans::default()))
                 .collect(),
@@ -170,6 +182,7 @@ impl Default for Snapshot {
             minutes: [Volumes::default(); MINUTES],
             minutes_observed: [0; MINUTES],
             has_trades: false,
+            unlisted: Vec::new(),
         }
     }
 }
@@ -207,8 +220,9 @@ impl Link {
 /// market and a socket that was down look alike in the trades.
 #[derive(Debug, Default)]
 pub struct Flow {
-    venues: [VecDeque<Second>; 4],
-    links: [VecDeque<Link>; 4],
+    venues: [VecDeque<Second>; ExchangeMarket::TAKER_FLOW.len()],
+    links: [VecDeque<Link>; ExchangeMarket::TAKER_FLOW.len()],
+    unlisted: [bool; ExchangeMarket::TAKER_FLOW.len()],
     revision: u64,
 }
 
@@ -222,7 +236,7 @@ impl Flow {
     /// that old to begin with is not added.
     pub fn push(&mut self, trade: Trade, now_ms: i64) {
         let cutoff = now_ms - HOUR_MS;
-        let index = ExchangeMarket::ALL
+        let index = ExchangeMarket::TAKER_FLOW
             .iter()
             .position(|venue| *venue == trade.venue);
         if let (Some(index), true) = (index, trade.time_ms >= cutoff) {
@@ -256,12 +270,15 @@ impl Flow {
 
     /// Notes that `venue`'s socket connected (`up`) or was lost at `now_ms`.
     pub fn link(&mut self, venue: ExchangeMarket, up: bool, now_ms: i64) {
-        let Some(index) = ExchangeMarket::ALL
+        let Some(index) = ExchangeMarket::TAKER_FLOW
             .iter()
             .position(|candidate| *candidate == venue)
         else {
             return;
         };
+        if up {
+            self.unlisted[index] = false;
+        }
         let links = &mut self.links[index];
         if let Some(open) = links.back_mut().filter(|link| link.until.is_none()) {
             open.until = Some(now_ms);
@@ -280,6 +297,17 @@ impl Flow {
             links.pop_front();
         }
         self.revision += 1;
+    }
+
+    /// Notes that `venue` does not list the asset.
+    pub fn unlisted(&mut self, venue: ExchangeMarket) {
+        if let Some(index) = ExchangeMarket::TAKER_FLOW
+            .iter()
+            .position(|candidate| *candidate == venue)
+        {
+            self.unlisted[index] = true;
+            self.revision += 1;
+        }
     }
 
     /// How much of `from..to` `venue`'s socket was connected for.
@@ -322,8 +350,12 @@ impl Flow {
             }
         }
         let mut observed: Option<Observed> = None;
-        for (_, spans) in &snapshot.venues {
+        for ((venue, spans), unlisted) in snapshot.venues.iter().zip(self.unlisted) {
             snapshot.all.merge(*spans);
+            if unlisted {
+                snapshot.unlisted.push(*venue);
+                continue;
+            }
             observed = Some(observed.map_or(spans.observed, |least| least.least(spans.observed)));
         }
         snapshot.all.observed = observed.unwrap_or_default();

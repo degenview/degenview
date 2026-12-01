@@ -2,10 +2,11 @@
 //! stacked or pulled there, and what traded. Bars behind the figures are scaled to the largest
 //! row. Scrolling moves the rows; the toolbar brings them back.
 
-use super::{BookViewState, price_text, size_text, usd};
+use super::{BookViewState, price_text, size_text};
 use crate::i18n::{tr, tr_c};
 use crate::ui::accessibility;
 use crate::ui::kit::{self, size};
+use crate::ui::market_flow::money;
 use crate::ui::theme;
 use degenview_market_core::depth::{DepthSnapshot, Ladder, Price, Row, Scale};
 use degenview_market_core::taker_flow::Taker;
@@ -58,7 +59,13 @@ pub(super) enum Line {
     Spread,
 }
 
-pub(super) fn show(ui: &mut Ui, state: &mut BookViewState, snapshot: &DepthSnapshot, height: f32) {
+pub(super) fn show(
+    ui: &mut Ui,
+    state: &mut BookViewState,
+    snapshot: &DepthSnapshot,
+    quote: Option<&str>,
+    height: f32,
+) {
     let ladder = &snapshot.ladder;
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let painter = ui.painter_at(area);
@@ -80,6 +87,7 @@ pub(super) fn show(ui: &mut Ui, state: &mut BookViewState, snapshot: &DepthSnaps
         columns: Columns::new(area, widest + 16.0),
         scale: ladder.scale(),
         decimals,
+        quote,
     };
     header(ui, &painter, area, &drawing.columns);
 
@@ -206,6 +214,8 @@ struct Drawing<'a> {
     scale: Scale,
     /// How many places a row's price is written with.
     decimals: u8,
+    /// What the prices are in.
+    quote: Option<&'a str>,
 }
 
 /// Draws row `index` into `rect`; `last_trade` is the colour of its frame when the last trade
@@ -223,6 +233,7 @@ fn draw_row(
         columns,
         scale,
         decimals,
+        quote,
     } = drawing;
     let decimals = *decimals;
     let response = ui.interact(rect, ui.id().with(("ladder-row", index)), Sense::hover());
@@ -320,7 +331,7 @@ fn draw_row(
             StrokeKind::Inside,
         );
     }
-    let description = describe(row, decimals);
+    let description = describe(row, decimals, *quote);
     accessibility::label_as(response, egui::WidgetType::Label, description.clone())
         .on_hover_text(description);
 }
@@ -351,8 +362,8 @@ pub(super) fn taker_color(taker: Taker) -> Color32 {
 /// What a row says, for a hover and for a screen reader: sizes in the base coin, with what they
 /// are worth. One whole message for each fact, a line each, so a language orders and punctuates
 /// every one as it needs and none is a clause of another.
-fn describe(row: &Row, decimals: u8) -> String {
-    let worth = |size: f64| usd(size * row.price.as_f64());
+fn describe(row: &Row, decimals: u8, quote: Option<&str>) -> String {
+    let worth = |size: f64| money(size * row.price.as_f64(), quote);
     let mut lines = vec![tr!(
         "Price {price}",
         price = price_text(row.price, decimals)
@@ -444,15 +455,18 @@ mod tests {
 
     #[test]
     fn a_row_is_described_one_whole_message_a_line() {
-        assert_eq!(describe(&row(0.0, 0.0, (0.0, 0.0), 0.0), 0), "Price 60,110");
-        let busy = describe(&row(0.5, 0.0, (0.1, 0.2), -0.25), 0);
+        assert_eq!(
+            describe(&row(0.0, 0.0, (0.0, 0.0), 0.0), 0, Some("USDT")),
+            "Price 60,110"
+        );
+        let busy = describe(&row(0.5, 0.0, (0.1, 0.2), -0.25), 0, Some("USDT"));
         let lines: Vec<&str> = busy.lines().collect();
         assert_eq!(lines.len(), 4, "{busy}");
         assert_eq!(lines[0], "Price 60,110");
         assert!(lines[1].starts_with("Bid 0.500 ("), "{}", lines[1]);
         assert_eq!(lines[2], "Bought 0.100, sold 0.200");
         assert_eq!(lines[3], "Pulled 0.250 in the last 10 s");
-        let stacked = describe(&row(0.0, 2.0, (0.0, 0.0), 0.5), 0);
+        let stacked = describe(&row(0.0, 2.0, (0.0, 0.0), 0.5), 0, Some("USDT"));
         assert!(stacked.contains("Ask 2.00 ("), "{stacked}");
         assert!(
             stacked.ends_with("Stacked 0.500 in the last 10 s"),
@@ -463,7 +477,7 @@ mod tests {
     #[test]
     fn every_line_of_a_row_follows_the_language() {
         let text = with_locale(Locale::PSEUDO, || {
-            describe(&row(0.5, 2.0, (0.1, 0.2), 0.5), 0)
+            describe(&row(0.5, 2.0, (0.1, 0.2), 0.5), 0, Some("USDT"))
         });
         assert_eq!(text.lines().count(), 5, "{text}");
         for line in text.lines() {

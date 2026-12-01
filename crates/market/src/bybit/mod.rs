@@ -100,11 +100,11 @@ impl ExchangeVenue for Bybit {
         self
     }
 
-    fn liquidations(&self) -> &dyn LiquidationStream {
-        self
+    fn liquidations(&self) -> Option<&dyn LiquidationStream> {
+        Some(self)
     }
 
-    fn taker_flow(&self) -> &dyn TakerFlowStream {
-        self
+    fn taker_flow(&self) -> Option<&dyn TakerFlowStream> {
+        Some(self)
     }
 }

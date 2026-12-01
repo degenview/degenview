@@ -20,6 +20,9 @@ pub struct PaperTradingEngine {
     quote_max_age_ms: i64,
 }
 
+/// How old a price may be and still fill an order.
+pub const QUOTE_MAX_AGE_MS: i64 = 30_000;
+
 impl PaperTradingEngine {
     pub fn new(snapshot: PaperTradingSnapshot) -> Self {
         let next_id = snapshot
@@ -38,7 +41,7 @@ impl PaperTradingEngine {
         Self {
             snapshot,
             next_id,
-            quote_max_age_ms: 30_000,
+            quote_max_age_ms: QUOTE_MAX_AGE_MS,
         }
     }
 
@@ -457,6 +460,94 @@ impl PaperTradingEngine {
         );
     }
 
+    // MARK: Currencies
+
+    /// Whether the account holds a working order or a position in a market its currency cannot
+    /// book. Only builds that priced every market in dollars left such rows.
+    pub fn has_unbookable(&self, account_id: u64) -> bool {
+        let Ok(account) = self.account(account_id) else {
+            return false;
+        };
+        let unbookable = |instrument: &PaperInstrument| account.check_currency(instrument).is_err();
+        self.snapshot.orders.iter().any(|order| {
+            order.account_id == account_id
+                && order.status.is_working()
+                && unbookable(&order.instrument)
+        }) || self
+            .snapshot
+            .positions
+            .iter()
+            .any(|position| position.account_id == account_id && unbookable(&position.instrument))
+    }
+
+    /// Cancels those orders and removes those positions at their entry price, so neither profit
+    /// nor loss is booked from a price that is not in the account's money. Both are written to
+    /// the journal. Fills, closed trades and cash booked before stay as they were.
+    pub fn retire_unbookable(&mut self, account_id: u64) {
+        let Ok(account) = self.account(account_id) else {
+            return;
+        };
+        let currency = account.base_currency;
+        let orders: Vec<PaperOrder> = self
+            .snapshot
+            .orders
+            .iter()
+            .filter(|order| {
+                order.account_id == account_id
+                    && order.status.is_working()
+                    && account.check_currency(&order.instrument).is_err()
+            })
+            .cloned()
+            .collect();
+        for mut order in orders {
+            order.status = PaperOrderStatus::Canceled;
+            order.reserved_margin = 0.0;
+            order.updated_at = now_ms();
+            self.replace(order.clone());
+            let symbol = order.instrument.symbol.clone();
+            let quote = order.instrument.quote_currency();
+            self.event(
+                order,
+                PaperOrderEventKind::Canceled,
+                format!(
+                    "PAPER order for {symbol} canceled: it is priced in {quote}, which a {} account cannot book",
+                    currency.code()
+                ),
+                PaperNote::OrderRetired {
+                    symbol,
+                    quote,
+                    currency,
+                },
+            );
+        }
+        let (retired, kept): (Vec<PaperPosition>, Vec<PaperPosition>) =
+            std::mem::take(&mut self.snapshot.positions)
+                .into_iter()
+                .partition(|position| {
+                    position.account_id == account_id
+                        && account.check_currency(&position.instrument).is_err()
+                });
+        self.snapshot.positions = kept;
+        for position in retired {
+            let quantity = position.quantity();
+            let symbol = position.instrument.symbol.clone();
+            let quote = position.instrument.quote_currency();
+            self.journal(
+                account_id,
+                format!(
+                    "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {} account cannot book",
+                    currency.code()
+                ),
+                PaperNote::PositionRetired {
+                    quantity,
+                    symbol,
+                    quote,
+                    currency,
+                },
+            );
+        }
+    }
+
     // MARK: Metrics
 
     pub fn metrics(&self, account_id: u64) -> PaperAccountMetrics {
@@ -546,6 +637,14 @@ impl PaperTradingEngine {
             return Ok(());
         };
         if !order.status.is_working() {
+            return Ok(());
+        }
+        // An order stored before currencies were checked never fills, retired or not.
+        if self
+            .account(order.account_id)?
+            .check_currency(&order.instrument)
+            .is_err()
+        {
             return Ok(());
         }
         let Some(quote) = self.snapshot.quotes.get(&order.instrument.key).cloned() else {
@@ -1006,6 +1105,7 @@ impl PaperTradingEngine {
         request: &PaperOrderRequest,
         account: &PaperAccount,
     ) -> Result<(), PaperTradingError> {
+        account.check_currency(&request.instrument)?;
         if request.quantity < request.instrument.minimum_quantity {
             return Err(PaperTradingError::InvalidQuantity(format!(
                 "Quantity must be at least {}.",
@@ -1017,17 +1117,6 @@ impl PaperTradingEngine {
             request.instrument.quantity_increment,
             false,
         )?;
-        if request.instrument.quote_currency != account.base_currency
-            && !(matches!(
-                request.instrument.quote_currency,
-                PaperCurrency::Usdt | PaperCurrency::Usdc
-            ) && account.base_currency == PaperCurrency::Usd)
-        {
-            return Err(PaperTradingError::UnsupportedCurrencyConversion {
-                from: request.instrument.quote_currency,
-                to: account.base_currency,
-            });
-        }
         match request.kind {
             PaperOrderType::Market => {}
             PaperOrderType::Limit => {

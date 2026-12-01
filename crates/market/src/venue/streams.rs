@@ -54,8 +54,9 @@ pub struct StreamTick {
     pub quote: SourceQuote,
 }
 
-/// Turns one text message of a venue's ticker socket into a tick.
-pub type TickParser = fn(&str) -> Option<StreamTick>;
+/// Turns one text message of a venue's ticker socket into the ticks it carries: none for a
+/// message that is not a price, several where a venue puts many markets in one.
+pub type TickParser = fn(&str) -> Vec<StreamTick>;
 
 /// A venue whose watchlist prices come from one shared ticker socket, REST filling in.
 pub trait QuoteStream: Send + Sync {

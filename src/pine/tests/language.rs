@@ -1343,6 +1343,109 @@ fn a_reserved_word_inside_a_block_used_as_a_value_is_ce10150() {
     );
 }
 
+/// Every form below was compiled on TradingView (2026-12-01).
+#[test]
+fn fill_takes_two_plots_or_two_hlines() {
+    let head = "p = plot(close)\nq = plot(open)\nh = hline(80)\ng = hline(20)\n";
+    for (call, parameter) in [
+        ("fill(h, p)", "hline2"),
+        ("fill(p, h)", "hline1"),
+        ("fill(h, p, 80, 20, color.red, color.green)", "plot1"),
+        ("fill(h, g, show_last = 5)", "plot1"),
+        ("fill(plot1 = h, plot2 = g)", "plot1"),
+    ] {
+        let found = error_messages(&format!("{head}{call}"), "CE10123");
+        assert_eq!(found.len(), 1, "{call}: {found:?}");
+        assert!(
+            found[0].contains(&format!("argument \"{parameter}\"")),
+            "{call}: {found:?}"
+        );
+    }
+    for call in [
+        "fill(p, q)",
+        "fill(h, g)",
+        "fill(p, q, show_last = 5)",
+        "fill(h, g, 80, 20, color.red, color.green)",
+        "fill(hline1 = h, hline2 = g, color = close > open ? color.red : color.green)",
+        "fill(plot(high), plot(low))",
+        "fill(hline(1), h, color.red, \"t\", true)",
+    ] {
+        // `show_last` still warns that it is not honoured, so only errors count.
+        let found = error_messages(&format!("{head}{call}"), "CE10123");
+        assert!(found.is_empty(), "{call}: {found:?}");
+    }
+}
+
+/// What TradingView draws across the whole pane between two hlines, and what bar by bar.
+/// Not matched yet, both spanning the pane there: a colour a user function returns (the checker
+/// keeps no qualifier for those) and a plain variable reassigned with another constant.
+#[test]
+fn only_a_const_coloured_fill_is_marked_constant() {
+    let head = "//@version=6\nindicator(\"T\")\na = hline(80)\nb = hline(20)\n";
+    for (body, constant) in [
+        ("fill(a, b)", true),
+        ("fill(a, b, color.new(color.blue, 94), \"Range\")", true),
+        (
+            "c = color.rgb(1, 2, 3)\nfill(a, b, color = c, display = display.all)",
+            true,
+        ),
+        ("fill(a, b, 80, 20, color.red, color.green)", true),
+        ("var c = color.rgb(1, 2, 3)\nfill(a, b, color = c)", true),
+        ("varip c = color.rgb(1, 2, 3)\nfill(a, b, color = c)", true),
+        (
+            "c = true ? color.new(color.blue, 0) : color.red\nfill(a, b, c)",
+            true,
+        ),
+        (
+            "fill(a, b, input.int(40), 30, color.red, color.green)",
+            false,
+        ),
+        ("fill(a, b, color.new(color.blue, input.int(0)))", false),
+        ("fill(a, b, color = input.color(color.blue))", false),
+        (
+            "fill(a, b, color = syminfo.mintick > 0 ? color.red : color.blue)",
+            false,
+        ),
+        (
+            "fill(a, b, color = bar_index >= 0 ? color.red : color.blue)",
+            false,
+        ),
+        ("var c = color.red\nc := color.blue\nfill(a, b, c)", false),
+        (
+            "fill(a, b, bar_index >= 0 ? 80 : 0, 20, color.red, color.green)",
+            false,
+        ),
+        (
+            "fill(a, b, top_value = 80, bottom_value = 20, top_color = input.color(color.red), bottom_color = color.green)",
+            false,
+        ),
+    ] {
+        let program = compiler::compile(&format!("{head}{body}"), Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{body}: {:?}", program.diagnostics);
+        assert_eq!(!program.constant_fills.is_empty(), constant, "{body}");
+    }
+}
+
+/// `var` alone does not make a value `series`; compiled on TradingView (2026-12-01).
+#[test]
+fn a_var_keeps_its_values_qualifier() {
+    for body in [
+        "var int n = 14\nplot(ta.ema(close, n))",
+        "varip int n = 14\nplot(ta.ema(close, n))",
+        "var int n = 14\nsimple int m = n",
+    ] {
+        assert!(error_messages(body, "PINE3031").is_empty(), "{body}");
+    }
+    for body in [
+        "var int n = bar_index + 1\nsimple int m = n",
+        "var int n = 14\nn := 15\nsimple int m = n",
+        // Reassigned inside a block used as a value.
+        "var int n = 14\nx = if close > open\n    n := n + 1\n    n\nsimple int m = n",
+    ] {
+        assert_eq!(error_messages(body, "PINE3031").len(), 1, "{body}");
+    }
+}
+
 #[test]
 fn array_from_cannot_be_given_a_collection() {
     for body in [

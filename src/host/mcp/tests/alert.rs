@@ -24,7 +24,7 @@ pub(super) fn request(crosses_above: bool, target: &str) -> NewAlert {
         instrument: InstrumentId::new(DataSource::Binance, "BTCUSDT"),
         crosses_above,
         target_text: target.to_owned(),
-        currency: AlertCurrency::Usd,
+        currency: None,
         frequency: AlertFrequency::Once,
         note: String::new(),
     }
@@ -79,7 +79,7 @@ fn a_created_alert_is_built_by_the_sheets_rules_and_armed_from_the_live_price() 
         AlertCondition::CrossesAbove { target: 70_000.0 }
     );
     assert_eq!(alert.state, AlertState::Active);
-    assert_eq!(alert.currency, AlertCurrency::Usd);
+    assert_eq!(alert.unit, PriceUnit::Quote);
     assert_eq!(alert.frequency, AlertFrequency::Once);
     assert_eq!(alert.asset.key(), "BINANCE:BTCUSDT");
     assert!(alert.webhook_endpoint_ids.is_empty());
@@ -164,7 +164,7 @@ fn an_identical_alert_is_returned_instead_of_a_duplicate() {
         request(true, "71000"),
         request(false, "70000"),
         NewAlert {
-            currency: AlertCurrency::Eur,
+            currency: Some(AlertCurrency::Eur),
             ..request(true, "70000")
         },
         NewAlert {
@@ -451,8 +451,11 @@ fn editing_changes_only_the_given_settings_and_keeps_the_alert() {
         AlertCondition::CrossesBelow { target: 72_500.5 }
     );
     assert_eq!(
-        (alert.currency, alert.frequency),
-        (AlertCurrency::Eur, AlertFrequency::EveryTime)
+        (alert.unit, alert.frequency),
+        (
+            PriceUnit::Converted(AlertCurrency::Eur),
+            AlertFrequency::EveryTime
+        )
     );
     assert_eq!(alert.note, "breakout");
 }
@@ -648,6 +651,54 @@ fn edits_keep_webhooks_and_refuse_what_cannot_be_edited() {
     bad.target_text = Some("0".into());
     assert!(matches!(
         plan_update_alert(&host, &book, &HashMap::new(), &bad, NOW),
+        Err(McpError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn an_alert_is_in_the_markets_quote_unless_a_currency_is_named() {
+    let (_, host) = alert_host();
+    let plan = |symbol: &str, source: DataSource, currency| {
+        let request = NewAlert {
+            instrument: InstrumentId::new(source, symbol),
+            currency,
+            ..request(true, "100")
+        };
+        plan_create_alert(
+            &host,
+            &WatchlistQuoteBook::default(),
+            &HashMap::new(),
+            &request,
+            NOW,
+        )
+    };
+    let unit = |plan: Result<CreatePlan, McpError>| match plan {
+        Ok(CreatePlan::New { alert, .. }) => (alert.unit, alert.unit.code(&alert.asset)),
+        _ => panic!("a new alert was expected"),
+    };
+    let euro = DataSource::Coinbase;
+    assert_eq!(
+        unit(plan("BTC-EUR", euro, None)),
+        (PriceUnit::Quote, "EUR".to_owned())
+    );
+    assert_eq!(
+        unit(plan("BTC-EUR", euro, Some(AlertCurrency::Eur))).0,
+        PriceUnit::Quote
+    );
+    assert_eq!(
+        unit(plan("BTC-EUR", euro, Some(AlertCurrency::Usd))),
+        (PriceUnit::Converted(AlertCurrency::Usd), "USD".to_owned())
+    );
+    assert_eq!(
+        unit(plan(
+            "BTCUSDT",
+            DataSource::Binance,
+            Some(AlertCurrency::Usd)
+        )),
+        (PriceUnit::Quote, "USD".to_owned())
+    );
+    assert!(matches!(
+        plan("BTCTRY", DataSource::Binance, Some(AlertCurrency::Usd)),
         Err(McpError::InvalidArgument(_))
     ));
 }

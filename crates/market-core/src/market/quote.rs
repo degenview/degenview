@@ -1,10 +1,50 @@
 //! What a venue says about one market's price, before the app turns it into a watchlist row.
 
+use crate::market::session;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VolumeKind {
     QuoteCurrency,
     Shares,
     Base,
+}
+
+/// Which side of a stock's regular session an extended-hours price was traded on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExtendedSession {
+    /// Before the open.
+    Pre,
+    /// From the close on.
+    Post,
+}
+
+/// A stock's latest price outside its regular session, beside the session it moved from. Only
+/// there while that session is shut.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExtendedQuote {
+    pub session: ExtendedSession,
+    pub price: f64,
+    pub timestamp_ms: i64,
+    /// The close of the newest regular session before `price`.
+    pub regular_close: f64,
+    /// The close of the session before that one: what the regular session's change is from.
+    pub previous_close: Option<f64>,
+    /// When that regular session closed.
+    pub regular_close_ms: i64,
+}
+
+impl ExtendedQuote {
+    /// Whether the price is still of the break it was traded in at `now_ms`: no regular session
+    /// has opened since the close it moves from. A price kept across one is yesterday's.
+    pub fn holds_at(&self, now_ms: i64) -> bool {
+        now_ms < session::next_open_ms(self.regular_close_ms)
+    }
+
+    /// The move from the regular close, as a price and in percent.
+    pub fn change(&self) -> (f64, f64) {
+        let change = self.price - self.regular_close;
+        (change, change / self.regular_close * 100.0)
+    }
 }
 
 /// A provider's answer for one market, before it becomes a row value. Mirrors the
@@ -16,4 +56,6 @@ pub struct SourceQuote {
     pub volume_24h: Option<f64>,
     pub volume_kind: Option<VolumeKind>,
     pub timestamp_ms: Option<i64>,
+    /// The price outside the regular session, from a source whose markets have one.
+    pub extended: Option<ExtendedQuote>,
 }

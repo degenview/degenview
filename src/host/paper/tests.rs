@@ -633,3 +633,74 @@ fn the_owner_line_follows_the_language_and_keeps_the_mac_name() {
     assert_ne!(english, pseudo);
     assert!(pseudo.contains("Studio"));
 }
+
+/// A dollar account holding a euro position, as a build that priced every market in dollars saved
+/// it.
+fn save_euro_position_in_a_dollar_account(store: &SharedStore) -> u64 {
+    let mut host = PaperHost::load(store.clone());
+    let id = host
+        .create_account(
+            "Euro",
+            PaperCurrency::Eur,
+            100_000.0,
+            PaperAccountSettings::default(),
+        )
+        .unwrap();
+    host.process_quote(PaperQuote {
+        instrument_key: "Coinbase:BTC-EUR".to_owned(),
+        bid: None,
+        ask: None,
+        last: Some(55_197.0),
+        timestamp: now_ms(),
+        is_market_open: true,
+    })
+    .unwrap();
+    let mut request = market_request(id);
+    request.instrument = PaperInstrument::chart("BTC-EUR", "BTC-EUR", DataSource::Coinbase);
+    request.quantity = 0.1;
+    host.submit(request).unwrap();
+    let mut snapshot = host.snapshot().clone();
+    snapshot.accounts[0].base_currency = PaperCurrency::Usd;
+    store.lock().unwrap().save_paper_trading(&snapshot).unwrap();
+    id
+}
+
+#[test]
+fn loading_retires_a_position_in_another_currency_and_saves_it() {
+    let store = store();
+    let id = save_euro_position_in_a_dollar_account(&store);
+
+    let host = PaperHost::load(store.clone());
+
+    assert!(host.snapshot().positions.is_empty());
+    assert_eq!(host.metrics(id).position_margin, 0.0);
+    assert!(host.last_error().is_none());
+    assert!(
+        store
+            .lock()
+            .unwrap()
+            .paper_trading()
+            .unwrap()
+            .positions
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_mirror_is_left_alone_until_it_is_taken_over() {
+    let store = store();
+    let id = save_euro_position_in_a_dollar_account(&store);
+    store
+        .lock()
+        .unwrap()
+        .set_paper_owner(&id.to_string(), Some("other-mac"))
+        .unwrap();
+
+    let mut host = PaperHost::load(store.clone());
+    assert_eq!(host.snapshot().positions.len(), 1);
+
+    // Any action takes the account over, and the sweep runs first.
+    host.submit(market_request(id)).unwrap_err();
+    assert!(host.snapshot().positions.is_empty());
+    assert!(host.owned_elsewhere(id).is_none());
+}

@@ -452,7 +452,13 @@ impl Session {
                 .into_iter()
                 .map(crate::pine::outputs::ColorOutput::finished)
                 .collect(),
-            fills: sorted_by_id(&w.fills),
+            fills: sorted_by_id(&w.fills)
+                .into_iter()
+                .map(|fill| crate::pine::outputs::FillOutput {
+                    constant: self.program.constant_fills.contains(&fill.id),
+                    ..fill
+                })
+                .collect(),
             lines: sorted_by_id(&w.lines),
             labels: sorted_by_id(&w.labels),
             boxes: sorted_by_id(&w.boxes),

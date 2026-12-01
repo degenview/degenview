@@ -49,10 +49,7 @@ pub fn price_alert_title(event: &AlertTriggerEvent) -> String {
 
 /// "Reached $70,000.00".
 pub fn price_alert_body(event: &AlertTriggerEvent) -> String {
-    tr!(
-        "Reached {price}",
-        price = event.currency.format_price(event.target)
-    )
+    tr!("Reached {price}", price = event.format_price(event.target))
 }
 
 pub fn price_alert_content(
@@ -170,7 +167,7 @@ pub fn failed(attempted: &AlertDeliveryRecord, error: &str, now_ms: i64) -> Aler
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::alert::{AlertAsset, AlertCurrency};
+    use crate::model::alert::{AlertAsset, PriceUnit};
     use degenview_market_core::{DataSource, InstrumentId};
 
     fn event(origin: AlertEventOrigin) -> AlertTriggerEvent {
@@ -184,7 +181,7 @@ mod tests {
             ),
             observed_value: 70_050.0,
             target: 70_000.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             timestamp_ms: 1_000,
             quote_fingerprint: "f".into(),
             origin,

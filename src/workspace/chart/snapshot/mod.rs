@@ -244,6 +244,11 @@ impl ChartWorkspace {
             indicators: chart.indicators,
             replay_active: replay_ms.is_some(),
             countdown: chart.bar_countdown(self.timeframe, replay_ms.is_some(), now_ms),
+            extended: chart
+                .chart
+                .shown_extended_quote()
+                // A tab nobody drew since the open still holds the price from before it.
+                .filter(|extended| replay_ms.is_none() && extended.holds_at(now_ms)),
             include_trading,
             scale_mode: chart.scale_mode,
             logo: None,

@@ -44,6 +44,7 @@ use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, over
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
 use degenview_market::error::ProviderError;
+use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Vec2,
@@ -128,9 +129,18 @@ pub struct CrosshairInfo {
     /// The time (ms) under the pointer, when the owner's slots have one. A price-based chart's
     /// do not, and then no other chart has a column to draw.
     pub time: Option<f64>,
-    /// The price under the pointer on the owner's plot; `None` over a script pane, which shares
-    /// the time axis but not the price scale.
-    pub price: Option<f64>,
+    /// What the pointer is level with on the owner: the horizontal line and its tag.
+    pub level: Option<HoverLevel>,
+}
+
+/// The value the pointer is level with, and the scale it is read on. The price chart and each
+/// script pane under it share the time axis, but each has a value scale of its own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HoverLevel {
+    /// A price on the price plot.
+    Price(f64),
+    /// A value in the pane of the script instance `id`.
+    Pane { id: u64, value: f64 },
 }
 
 use bar_colors::BarColors;
@@ -141,7 +151,7 @@ use overlays::TagBand;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{draw_script_pane, own_scale, pane_labels};
+use scripts::{draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 #[cfg(test)]
 use view::Probe;
@@ -158,8 +168,8 @@ pub struct ChartPointer {
     pub hover_x_fraction: Option<f64>,
     /// The time (ms) under the pointer, on a chart whose slots are time.
     pub hover_time: Option<f64>,
-    /// The price under the pointer, on the price plot only.
-    pub hover_price: Option<f64>,
+    /// What the pointer is level with: on the price plot, or in a script pane that has a scale.
+    pub hover_level: Option<HoverLevel>,
     /// The time and price under the pointer on the price plot, through the chart's own projection.
     pub hover_anchor: Option<Anchor>,
     /// The chart's plot area, once allocated.
@@ -353,6 +363,9 @@ pub struct ChartCard {
     /// The time the forming bar has left, which the workspace works out each frame from the
     /// chart's data and the clock. The card draws it and never looks at either.
     countdown: Option<Countdown>,
+    /// The pre or post market price of a stock, which the workspace reads from the quote book.
+    /// Drawn as a second price tag; not part of a replayed chart.
+    extended: Option<ExtendedQuote>,
     /// The script pane that fills the chart, if one does. View state, not saved.
     maximized_pane: Option<u64>,
     /// The scripts that had a pane at the last frame, top to bottom.
@@ -483,6 +496,7 @@ impl Default for ChartCard {
             constructed: None,
             timeframe: None,
             countdown: None,
+            extended: None,
             maximized_pane: None,
             pane_ids: Vec::new(),
             pane_drag: None,
@@ -581,6 +595,17 @@ impl ChartCard {
     /// [`Countdown::resolve`]). What the last-price tag shows, and what a snapshot freezes.
     pub fn set_countdown(&mut self, countdown: Option<Countdown>) {
         self.countdown = countdown;
+    }
+
+    /// The pre or post market price to show beside the chart's own, or `None` inside the regular
+    /// session and for a market without one.
+    pub fn set_extended_quote(&mut self, extended: Option<ExtendedQuote>) {
+        self.extended = extended;
+    }
+
+    /// What of the extended price this chart shows: nothing while a replay cuts the series.
+    pub fn shown_extended_quote(&self) -> Option<ExtendedQuote> {
+        self.extended.filter(|_| self.series_cutoff.is_none())
     }
 
     /// The change across the candles on screen, by the same window the plot draws.
