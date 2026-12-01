@@ -931,13 +931,32 @@ impl Parser {
 
     fn generic_matrix_constructor(&mut self, lhs: Expression) -> Extension {
         self.advance();
-        let _ = self.type_argument();
+        let element = self.type_argument();
         self.expect(TokenKind::Greater, "Expected '>'.");
         if !self.take(TokenKind::LeftParen) {
             self.error("PINE2008", "Expected '('.", self.current().range);
             return Extension::Finished(lhs);
         }
-        self.call_suffix(lhs)
+        let range = lhs.range();
+        let mut call = self.call_suffix(lhs);
+        // A bool matrix nothing was put in holds `false`, so it is built as if given that: v6 has
+        // no `na` bool.
+        if element.as_deref() == Some("bool")
+            && let Extension::Extended(Expression::Call { arguments, .. }) = &mut call
+        {
+            let positional = arguments.iter().filter(|a| a.name.is_none()).count();
+            let named = arguments
+                .iter()
+                .any(|a| a.name.as_deref() == Some("initial_value"));
+            if positional < 3 && !named {
+                arguments.push(Argument {
+                    name: Some("initial_value".to_owned()),
+                    value: Expression::Literal(Literal::Bool(false), range),
+                    name_range: None,
+                });
+            }
+        }
+        call
     }
 
     fn call_suffix(&mut self, lhs: Expression) -> Extension {

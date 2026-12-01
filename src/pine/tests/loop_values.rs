@@ -636,3 +636,49 @@ fn a_chart_flag_is_fixed_for_a_run_and_a_bar_flag_is_not() {
         assert_eq!(codes(body), ["PINE3031"], "{body}");
     }
 }
+
+#[test]
+fn a_source_given_by_label_in_any_order_is_the_one_that_types_the_result() {
+    // Both compile on TradingView: the first gives a float, the second a bool.
+    gives(
+        "x = ta.valuewhen(source = close, condition = close > open, occurrence = 0)\n\
+         y = x + 1\n\
+         up = close > open\n\
+         bool b = ta.change(length = 1, source = up)\n\
+         bool v = ta.valuewhen(occurrence = 0, source = up, condition = false)",
+        &[("v", RuntimeValue::Bool(false))],
+    );
+}
+
+#[test]
+fn a_field_reassignment_and_a_bool_matrix_read_false_where_they_have_nothing() {
+    // TradingView, 2026-12-01. Cells added without values are `false` too.
+    let no = || RuntimeValue::Bool(false);
+    gives(
+        "type T\n    bool f\nT t = T.new()\n\
+         y = if close > 0\n    t.f := true\n\
+         z = if close < 0\n    t.f := true\n\
+         set() =>\n    if close < 0\n        t.f := true\nfz = set()\n\
+         m = matrix.new<bool>(1, 1, true)\nw = if close < 0\n    m.get(0, 0)\n\
+         g() =>\n    if close < 0\n        matrix.get(m, 0, 0)\nv = g()\n\
+         u = matrix.new<bool>(1, 1).get(0, 0)\n\
+         n = matrix.new<bool>(1, 2, true)\nn.add_row()\nn.add_col()\n\
+         a = n.get(1, 0)\nb = n.get(0, 2)\n\
+         e = matrix.new<bool>()\ne.add_row(0, array.from(true))\ne.add_row()\nc = e.get(1, 0)\n\
+         r = if close < 0\n    n.row(0).get(0)\n\
+         k = matrix.new<int>(1, 1).get(0, 0)",
+        &[
+            ("y", RuntimeValue::Bool(true)),
+            ("z", no()),
+            ("fz", no()),
+            ("w", no()),
+            ("v", no()),
+            ("u", no()),
+            ("a", no()),
+            ("b", no()),
+            ("c", no()),
+            ("r", no()),
+            ("k", Na),
+        ],
+    );
+}

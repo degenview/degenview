@@ -476,8 +476,9 @@ impl TypeChecker {
                     scope.insert(name.clone(), Inferred::Unknown);
                 }
                 Statement::FieldAssignment { target, value, .. } => {
-                    self.infer(target, scope);
+                    let field = self.infer(target, scope);
                     self.infer(value, scope);
+                    gives = blank_of(field);
                 }
                 Statement::LoopControl(_, _)
                 | Statement::TypeDeclaration { .. }
@@ -1099,6 +1100,15 @@ impl TypeChecker {
         if name == "array.from" {
             self.check_array_elements(arguments, &values);
         }
+        // A matrix built from a bool is typed, so what is read from it is a bool.
+        if name == "matrix.new"
+            && builtin_types::given(arguments, &values, "initial_value", 2)
+                .and_then(|value| value.kind())
+                == Some(ValueType::Bool)
+        {
+            let ty = Ty::Matrix(Box::new(Ty::Scalar(ValueType::Bool)));
+            return self.inferred_of(&ty, Some(Qualifier::Series));
+        }
         match name {
             "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
             "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
@@ -1364,6 +1374,20 @@ impl TypeChecker {
             | ("map", Ty::Map(..), "contains") => Ty::Scalar(ValueType::Bool),
             ("matrix", Ty::Matrix(_), member) if member.starts_with("is_") => {
                 Ty::Scalar(ValueType::Bool)
+            }
+            // A bool matrix gives bools back, singly or as arrays and matrices of them.
+            ("matrix", Ty::Matrix(element), "get") if **element == Ty::Scalar(ValueType::Bool) => {
+                (**element).clone()
+            }
+            ("matrix", Ty::Matrix(element), "row" | "col" | "remove_row" | "remove_col")
+                if **element == Ty::Scalar(ValueType::Bool) =>
+            {
+                Ty::Array(element.clone())
+            }
+            ("matrix", Ty::Matrix(element), "submatrix" | "transpose")
+                if **element == Ty::Scalar(ValueType::Bool) =>
+            {
+                receiver.clone()
             }
             // A bool map gives bools back.
             ("map", Ty::Map(_, element), "get" | "put" | "remove")

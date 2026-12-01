@@ -316,8 +316,8 @@ pub fn call(
     }
     // These hand a bool source on as a bool.
     let source = match name {
-        "ta.change" => values.first(),
-        "ta.valuewhen" => values.get(1),
+        "ta.change" => given(arguments, values, "source", 0),
+        "ta.valuewhen" => given(arguments, values, "source", 1),
         _ => None,
     };
     if source.and_then(|value| value.kind()) == Some(ValueType::Bool) {
@@ -358,6 +358,25 @@ pub fn call(
         }
         _ => Inferred::Unknown,
     }
+}
+
+/// The value of the argument for parameter `name`, at `position` when it is not labelled.
+pub fn given<'v>(
+    arguments: &[Argument],
+    values: &'v [Inferred],
+    name: &str,
+    position: usize,
+) -> Option<&'v Inferred> {
+    let at = arguments
+        .iter()
+        .position(|argument| argument.name.as_deref() == Some(name))
+        .or_else(|| {
+            arguments
+                .get(position)
+                .filter(|argument| argument.name.is_none())
+                .map(|_| position)
+        })?;
+    values.get(at)
 }
 
 fn is_numeric(kind: &ValueType) -> bool {

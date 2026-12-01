@@ -450,7 +450,7 @@
 - Pine v6 has no `na` bool (measured 2026-12-01). A structure or function that gives a bool reads
   `false` where it gives nothing: the type checker says which these are (`Checked::blanks`,
   `ast::Blank`, per element for a tuple) and the runtime applies it. So do history before the first
-  bar, a new bool array, a key a bool map lacks, an unset bool field, `ta.change` (which says whether
+  bar, a new bool array or matrix, a key a bool map lacks, an unset bool field, `ta.change` (which says whether
   it changed) and `ta.valuewhen` over a bool, and `request.security` of one before it has a value. Where the checker cannot
   type the value (an untyped parameter, a builtin it has no type for, a library's function seen from
   the script that imports it) it stays `na`.

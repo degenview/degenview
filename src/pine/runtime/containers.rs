@@ -258,17 +258,25 @@ fn slot_takes(kind: ValueType, value: &RuntimeValue) -> bool {
     }
 }
 
-/// A `matrix<T>`: row-major, rows and columns can grow and shrink. Element types are not tracked.
+/// A `matrix<T>`: row-major, rows and columns can grow and shrink. Element types are not tracked,
+/// but for bools, whose unset cells read `false`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Matrix {
     rows: usize,
     columns: usize,
     elements: Vec<RuntimeValue>,
+    /// What a cell nothing set holds: `na`, or `false` in a matrix built from a bool.
+    unset: RuntimeValue,
 }
 
 impl Matrix {
     pub fn new(rows: usize, columns: usize, initial: RuntimeValue) -> Self {
+        let unset = match initial {
+            RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
+            _ => RuntimeValue::Na,
+        };
         Self {
+            unset,
             rows,
             columns,
             elements: vec![initial; rows * columns],
@@ -280,6 +288,7 @@ impl Matrix {
     pub fn from_elements(rows: usize, columns: usize, elements: Vec<RuntimeValue>) -> Self {
         assert_eq!(elements.len(), rows * columns, "a matrix is rows × columns");
         Self {
+            unset: RuntimeValue::Na,
             rows,
             columns,
             elements,
@@ -343,13 +352,13 @@ impl Matrix {
         if self.is_empty() {
             self.rows = rows;
             self.columns = columns;
-            self.elements = vec![RuntimeValue::Na; rows * columns];
+            self.elements = vec![self.unset.clone(); rows * columns];
         }
     }
 
     pub fn insert_row(&mut self, index: usize, values: &[RuntimeValue]) {
         let row: Vec<RuntimeValue> = (0..self.columns)
-            .map(|c| values.get(c).cloned().unwrap_or(RuntimeValue::Na))
+            .map(|c| values.get(c).cloned().unwrap_or_else(|| self.unset.clone()))
             .collect();
         self.elements
             .splice(index * self.columns..index * self.columns, row);
@@ -361,7 +370,7 @@ impl Matrix {
         for r in 0..self.rows {
             for c in 0..=self.columns {
                 if c == index {
-                    next.push(values.get(r).cloned().unwrap_or(RuntimeValue::Na));
+                    next.push(values.get(r).cloned().unwrap_or_else(|| self.unset.clone()));
                 } else {
                     let source = if c < index { c } else { c - 1 };
                     next.push(self.get(r, source).clone());
@@ -459,7 +468,7 @@ impl Matrix {
                     [row * self.columns + columns.start..row * self.columns + columns.end],
             );
         }
-        Self::from_elements(rows.len(), columns.len(), elements)
+        Self::from_elements(rows.len(), columns.len(), elements).unset_as(self)
     }
 
     /// The matrix with its rows in the given order (`order[i]` is the old row that becomes row `i`).
@@ -469,7 +478,13 @@ impl Matrix {
             elements
                 .extend_from_slice(&self.elements[row * self.columns..(row + 1) * self.columns]);
         }
-        Self::from_elements(order.len(), self.columns, elements)
+        Self::from_elements(order.len(), self.columns, elements).unset_as(self)
+    }
+
+    /// `self` holding in unset cells what `source`, the matrix it was made from, does.
+    fn unset_as(mut self, source: &Self) -> Self {
+        self.unset.clone_from(&source.unset);
+        self
     }
 
     /// Appends the rows of `other`, which has as many columns.
@@ -480,7 +495,7 @@ impl Matrix {
     }
 
     pub fn transposed(&self) -> Self {
-        let mut result = Matrix::new(self.columns, self.rows, RuntimeValue::Na);
+        let mut result = Matrix::new(self.columns, self.rows, RuntimeValue::Na).unset_as(self);
         for r in 0..self.rows {
             for c in 0..self.columns {
                 result.set(c, r, self.get(r, c).clone());
