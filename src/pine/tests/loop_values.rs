@@ -313,3 +313,68 @@ fn the_collection_calls_that_give_a_value_give_it_as_a_last_line_too() {
         ],
     );
 }
+
+#[test]
+fn break_and_continue_leave_a_value_structure_for_its_loop() {
+    // Every number was read from TradingView v6. The statement they cut short does not happen: `c`
+    // keeps what the pass before stored.
+    gives(
+        "a = 0\nfor i = 0 to 5\n    v = if true\n        if i == 3\n            break\n        i\n    a += v\n\
+         b = 0\nfor i = 0 to 5\n    v = if true\n        if i == 3\n            continue\n        i\n    b += v\n\
+         c = 100\nfor i = 0 to 5\n    c := if true\n        if i == 3\n            break\n        i\n\
+         d = 0\nfor i = 0 to 5\n    v = if true\n        if i == 3\n            d += 1000\n            break\n        d += 100\n        i\n    d += v\n\
+         e = for i = 0 to 5\n    v = if true\n        if i == 3\n            break\n        i\n    v * 10\n\
+         f = for i = 0 to 5\n    v = if true\n        if i == 3\n            continue\n        i\n    v * 10\n\
+         g = 0\nfor i = 0 to 5\n    v = switch\n        i >= 0 =>\n            if i == 3\n                break\n            i\n    g += v\n\
+         j = 0\nfor i = 0 to 5\n    v = if i == 3\n        break\n        i\n    j += 1\n\
+         k = 0\nfor i = 0 to 5\n    [p, q] = if true\n        if i == 3\n            break\n        [i, i]\n    k += p",
+        &[
+            ("a", Int(3)),
+            ("b", Int(12)),
+            ("c", Int(2)),
+            ("d", Int(1303)),
+            ("e", Int(20)),
+            ("f", Int(50)),
+            ("g", Int(3)),
+            ("j", Int(3)),
+            ("k", Int(3)),
+        ],
+    );
+}
+
+#[test]
+fn a_loop_of_any_kind_takes_the_flow_out_of_a_value_inside_it() {
+    gives(
+        "var int n = 0\nn := 0\nw = 0\nwhile w < 5\n    w += 1\n    v = if true\n        if w == 3\n            continue\n        w\n    n += v\n\
+         m = 0\nfor x in array.from(1, 2, 3, 4)\n    v = if true\n        if x == 3\n            break\n        x\n    m += v\n\
+         h(top) =>\n    sum = 0\n    for i = 0 to top\n        sum += 1 + if true\n            if i == 3\n                break\n            i\n    sum\n\
+         s = h(5)\n\
+         o = 0\nfor i = 0 to 2\n    for q = 0 to 5\n        v = if true\n            u = if true\n                if q == 2\n                    break\n                q\n            u\n        o += v\n    o += 100",
+        &[
+            ("n", Int(12)),
+            ("m", Int(3)),
+            ("s", Int(6)),
+            ("o", Int(303)),
+        ],
+    );
+}
+
+#[test]
+fn a_function_declared_in_a_value_block_is_misplaced() {
+    for body in [
+        "x = for i = 0 to 1\n    g() => 1\n    i",
+        "x = if true\n    g() => 1\n    1",
+        "for i = 0 to 1\n    x = switch\n        true =>\n            g() => 1\n            1",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(close)");
+        let codes: Vec<String> = compiler::compile(&source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .into_iter()
+            .map(|diagnostic| diagnostic.code)
+            .collect();
+        assert!(
+            codes.iter().any(|code| code == "PINE3061"),
+            "{body}: {codes:?}"
+        );
+    }
+}

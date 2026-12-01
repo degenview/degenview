@@ -37,18 +37,48 @@ impl Session {
             if hooked {
                 self.hook_before(statement, context)?;
             }
-            let step = self
-                .run_statement(statement, context)
-                .map_err(|error| self.hook_failed(statement, context, error, true))?;
-            if hooked {
-                self.hook_after(statement, context);
-            }
+            let step = match self.run_statement(statement, context) {
+                Ok(step) => {
+                    if hooked {
+                        self.hook_after(statement, context);
+                    }
+                    step
+                }
+                // Cut short by a `break` or `continue` in a value it holds: what was left of it,
+                // an assignment included, does not happen, and the flow is now the statement's.
+                Err(error) => match self.leaving.take() {
+                    Some(flow) => {
+                        if hooked {
+                            self.hook_cut();
+                        }
+                        Step {
+                            flow,
+                            value: RuntimeValue::Void,
+                        }
+                    }
+                    None => return Err(self.hook_failed(statement, context, error, true)),
+                },
+            };
             last = step.value;
             if step.flow != Flow::Normal {
                 return Ok((step.flow, last));
             }
         }
         Ok((Flow::Normal, last))
+    }
+
+    /// Takes a `break` or `continue` out of a structure used for its value (`x = if …`) towards
+    /// its loop, as TradingView does. An expression has no flow to hand back, so it goes the way an
+    /// error does, up to the [`Session::run`] of the statement holding the structure.
+    pub(super) fn leave_value(&mut self, flow: Flow, range: SourceRange) -> Diagnostic {
+        self.leaving = Some(flow);
+        // Seen by a script only if nothing took the flow, which the validator rules out.
+        Diagnostic::error(
+            "PINE4041",
+            DiagnosticCategory::Runtime,
+            "break and continue are only allowed inside a loop.",
+            range,
+        )
     }
 
     fn run_statement(

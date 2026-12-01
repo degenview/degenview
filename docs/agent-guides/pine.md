@@ -448,6 +448,10 @@
   it stored. A loop's is that of the last pass which ran to the end of the body: a pass cut by
   `break` or `continue` gives none. Not copied: TradingView gives `false`, not `na`, for a bool one
   with no value, and its `var x = for …` runs only the loop's first pass.
+- `break` and `continue` inside a structure used for its value leave or continue its loop at once;
+  the statement holding it does not happen (`Session::leave_value`; measured on TradingView
+  2026-12-01). Not copied: TradingView refuses a branch that *ends* in one (a void value,
+  `CE10098`/`CE10235`); DegenView runs it.
 - A value alone on a line (`PINE3048`) is refused at global scope only, as on TradingView.
 - Keep execution linear in bars and a tick independent of them: move `request.security` site state
   in and out, share function bodies with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000

@@ -4,7 +4,7 @@
 use super::{INTERNAL_PREFIX, Session, VARIABLE_NAMESPACES};
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
-use crate::pine::runtime::types::RuntimeContext;
+use crate::pine::runtime::types::{Flow, RuntimeContext};
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator, history_bars};
 use crate::pine::syntax::rename;
@@ -104,8 +104,11 @@ impl Session {
                 let value = self.eval(base, context)?;
                 self.read_field(name, value, *range)
             }
-            Expression::Statement(statement, _) => {
-                let (_, value) = self.run(std::slice::from_ref(statement.as_ref()), context)?;
+            Expression::Statement(statement, range) => {
+                let (flow, value) = self.run(std::slice::from_ref(statement.as_ref()), context)?;
+                if flow != Flow::Normal {
+                    return Err(self.leave_value(flow, *range));
+                }
                 Ok(value.or_na())
             }
             Expression::Call {

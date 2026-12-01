@@ -195,6 +195,22 @@ fn while_loops_and_break_and_continue_count_what_ran() {
 }
 
 #[test]
+fn a_statement_cut_by_a_break_in_its_value_is_closed_like_any_other() {
+    let data = bars(8, 60_000);
+    let report = profile(
+        &script(
+            "n = 0\nfor i = 0 to 5\n    v = if true\n        if i == 3\n            break\n        i\n    n += v\nplot(n)\n",
+        ),
+        &data,
+    );
+    // `v = …` is entered on i = 0..3, and the line after it only when `v` was assigned.
+    assert_eq!(line(&report, FIRST_LINE + 2).executions, 32);
+    assert_eq!(line(&report, FIRST_LINE + 6).executions, 24);
+    assert_eq!(line(&report, FIRST_LINE + 7).executions, 8, "the plot");
+    assert_consistent(&report);
+}
+
+#[test]
 fn a_branch_counts_only_when_it_runs() {
     let data = bars(60, 60_000);
     let report = profile(

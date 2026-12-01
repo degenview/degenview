@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::pine::syntax::ast::{FunctionKind, Parameter, Qualifier, Statement, TypeRef};
-use crate::pine::syntax::traversal::nested_blocks;
+use crate::pine::syntax::traversal::blocks_within;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 
 /// What tells two declarations of one name apart: the type and qualifier of every required parameter.
@@ -72,7 +72,7 @@ fn noun(kind: FunctionKind) -> &'static str {
 
 /// A function or method declared inside another statement: only the global scope may declare them.
 fn misplaced(statement: &Statement, diagnostics: &mut Vec<Diagnostic>) {
-    for block in nested_blocks(statement) {
+    for block in blocks_within(statement) {
         for inner in block {
             if let Statement::Function {
                 name, kind, range, ..

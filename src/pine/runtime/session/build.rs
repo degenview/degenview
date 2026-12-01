@@ -224,6 +224,7 @@ impl Session {
             supplied_mintick,
             deadline_at: None,
             cancellation: None,
+            leaving: None,
             hooks: None,
         };
         session.working = session.fresh_state();
