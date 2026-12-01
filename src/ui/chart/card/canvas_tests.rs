@@ -815,8 +815,8 @@ fn the_scale_text_size_reaches_both_axes_and_widens_the_axis() {
             })
             .map(|(_, _, size)| *size)
     };
-    assert_eq!(size_of(&small_drawn, true), Some(10.0));
-    assert_eq!(size_of(&small_drawn, false), Some(9.0));
+    assert_eq!(size_of(&small_drawn, true), Some(12.0));
+    assert_eq!(size_of(&small_drawn, false), Some(11.0));
     assert_eq!(size_of(&large_drawn, true), Some(16.0));
     assert_eq!(size_of(&large_drawn, false), Some(15.0));
     let _ = (small_pointer, large_pointer);

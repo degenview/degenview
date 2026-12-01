@@ -484,8 +484,8 @@ mod tests {
             assert_eq!(style.text_color, colors.text);
             assert_eq!(style.scale_line, colors.border);
             assert_eq!(style.watermark, colors.ink);
-            assert_eq!(style.price_size, 10.0);
-            assert_eq!(style.time_size, 9.0);
+            assert_eq!(style.price_size, 12.0);
+            assert_eq!(style.time_size, 11.0);
             assert_eq!(style.crosshair.dash, LineDash::Dashed);
         }
     }
@@ -561,14 +561,14 @@ mod tests {
     fn the_scale_size_grows_the_axis_geometry() {
         let mut canvas = ChartCanvas::default();
         let base = CanvasStyle::resolve(&canvas);
-        assert_eq!(base.tag_half_height(), 9.0);
-        assert_eq!(base.time_axis_height(), 24.0);
-        assert_eq!(base.min_axis_width(82.0), 82.0);
+        assert_eq!(base.tag_half_height(), 10.0);
+        assert_eq!(base.time_axis_height(), 28.0);
+        assert!((base.min_axis_width(82.0) - 98.4).abs() < 1e-3);
         canvas.scales.text_size = crate::model::chart::canvas::ScaleTextSize::Pt18;
         let large = CanvasStyle::resolve(&canvas);
         assert!(large.tag_half_height() > base.tag_half_height());
         assert!(large.time_axis_height() > base.time_axis_height());
-        assert!(large.min_axis_width(82.0) > 82.0);
+        assert!(large.min_axis_width(82.0) > base.min_axis_width(82.0));
         assert!(large.price_tick_spacing() > base.price_tick_spacing());
     }
 
