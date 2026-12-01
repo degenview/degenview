@@ -285,3 +285,31 @@ fn a_value_alone_on_a_line_is_refused_at_global_scope_only() {
         assert!(codes(body).is_empty(), "{body}: {:?}", codes(body));
     }
 }
+
+#[test]
+fn the_collection_calls_that_give_a_value_give_it_as_a_last_line_too() {
+    // TradingView, 2026-12-01: of the calls that change a collection, a drawing, a table or a
+    // strategy only these (and `concat`, `map.remove`) give one; the rest cannot be assigned.
+    gives(
+        "m = map.new<string, int>()\na = m.put(\"a\", 1)\nb = m.put(\"a\", 2)\nc = map.put(m, \"a\", 3)\n\
+         x = matrix.new<int>(2, 2, 0)\nx.set(0, 0, 1)\nx.set(0, 1, 2)\nx.set(1, 0, 3)\nx.set(1, 1, 4)\n\
+         r = matrix.remove_row(x, 0)\nk = x.remove_col(0)\n\
+         r0 = r.get(0)\nr1 = r.get(1)\nk0 = k.get(0)\nks = k.size()\n\
+         y = matrix.new<int>(1, 1, 7)\nz = matrix.new<int>(1, 1, 8)\nj = matrix.concat(y, z)\nj.set(0, 0, 9)\n\
+         jr = j.rows()\ny00 = y.get(0, 0)\n\
+         f() =>\n    m.put(\"b\", 5)\n    m.put(\"b\", 6)\n\
+         d = f()",
+        &[
+            ("a", Na),
+            ("b", Int(1)),
+            ("c", Int(2)),
+            ("r0", Int(1)),
+            ("r1", Int(2)),
+            ("k0", Int(3)),
+            ("ks", Int(1)),
+            ("jr", Int(2)),
+            ("y00", Int(9)),
+            ("d", Int(5)),
+        ],
+    );
+}

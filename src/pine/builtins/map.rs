@@ -204,9 +204,10 @@ fn apply(
         "put" => {
             let key = operands.key.unwrap_or(&RuntimeValue::Na);
             let value = operands.third.cloned().unwrap_or(RuntimeValue::Na);
+            // The value the key had before, `na` for a new key.
             map.insert(key, value)
-                .map_err(|rejected| refused(name, rejected, range))?;
-            RuntimeValue::Void
+                .map_err(|rejected| refused(name, rejected, range))?
+                .unwrap_or(RuntimeValue::Na)
         }
         "get" => map
             .value(&key_of(map, operands.key, name, range)?)
@@ -299,7 +300,7 @@ mod tests {
         let map = ok(&mut state, "map.new", &[]);
         assert_eq!(
             ok(&mut state, "map.put", &[map.clone(), s("a"), Int(1)]),
-            RuntimeValue::Void
+            RuntimeValue::Na
         );
         ok(&mut state, "map.put", &[map.clone(), s("b"), Float(2.5)]);
         assert_eq!(ok(&mut state, "map.get", &[map.clone(), s("a")]), Int(1));

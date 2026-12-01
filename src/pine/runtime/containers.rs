@@ -360,23 +360,32 @@ impl Matrix {
         self.columns += 1;
     }
 
-    pub fn remove_row(&mut self, index: usize) {
-        self.elements
-            .drain(index * self.columns..(index + 1) * self.columns);
+    /// Takes row `index` out and hands back its elements.
+    pub fn remove_row(&mut self, index: usize) -> Vec<RuntimeValue> {
+        let removed = self
+            .elements
+            .drain(index * self.columns..(index + 1) * self.columns)
+            .collect();
         self.rows -= 1;
+        removed
     }
 
-    pub fn remove_column(&mut self, index: usize) {
+    /// Takes column `index` out and hands back its elements.
+    pub fn remove_column(&mut self, index: usize) -> Vec<RuntimeValue> {
         let mut next = Vec::with_capacity(self.rows * (self.columns - 1));
+        let mut removed = Vec::with_capacity(self.rows);
         for r in 0..self.rows {
             for c in 0..self.columns {
-                if c != index {
+                if c == index {
+                    removed.push(self.get(r, c).clone());
+                } else {
                     next.push(self.get(r, c).clone());
                 }
             }
         }
         self.elements = next;
         self.columns -= 1;
+        removed
     }
 
     /// Sets every cell in `rows` × `columns` (half-open, both within the matrix) to `value`.
