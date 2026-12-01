@@ -5874,10 +5874,6 @@ msgstr "Extreme Angst"
 msgid "Extreme Greed"
 msgstr "Extreme Gier"
 
-#: src/model/paper/mod.rs
-msgid "FX conversion from {from} to {to} is unavailable."
-msgstr "Die Währungsumrechnung von {from} in {to} ist nicht verfügbar."
-
 #: src/mcp/state.rs src/model/mcp/activity.rs src/ui/webhook/settings.rs
 msgid "Failed"
 msgstr "Fehlgeschlagen"
@@ -21981,3 +21977,19 @@ msgstr "Nachb."
 msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr "Vorb."
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote} and the paper account is in {account}. Use a {needed} paper account to trade it."
+msgstr "Dieser Markt notiert in {quote}, das Paper-Konto läuft in {account}. Zum Handeln ein Paper-Konto in {needed} verwenden."
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded."
+msgstr "Dieser Markt notiert in {quote}. Es gibt kein Paper-Konto in {quote}, daher ist er nicht handelbar."
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "PAPER-Order für {symbol} storniert: Der Markt notiert in {quote}, was ein Konto in {currency} nicht buchen kann"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Der Markt notiert in {quote}, was ein Konto in {currency} nicht buchen kann"

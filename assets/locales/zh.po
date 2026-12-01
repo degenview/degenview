@@ -5840,10 +5840,6 @@ msgstr "极度恐惧"
 msgid "Extreme Greed"
 msgstr "极度贪婪"
 
-#: src/model/paper/mod.rs
-msgid "FX conversion from {from} to {to} is unavailable."
-msgstr "无法进行从 {from} 到 {to} 的外汇换算。"
-
 #: src/mcp/state.rs src/model/mcp/activity.rs src/ui/webhook/settings.rs
 msgid "Failed"
 msgstr "失败"
@@ -21719,3 +21715,19 @@ msgstr "盘后"
 msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr "盘前"
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote} and the paper account is in {account}. Use a {needed} paper account to trade it."
+msgstr "此市场以 {quote} 计价，而模拟账户的货币是 {account}。请使用 {needed} 模拟账户交易。"
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded."
+msgstr "此市场以 {quote} 计价。没有 {quote} 模拟账户，因此无法交易。"
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency} 账户无法入账"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"

@@ -1,0 +1,1 @@
+fixed: Paper trading no longer books euro, yen and other non-dollar prices as dollars. A market now trades only in a paper account of its currency; working orders and positions that do not match their account are canceled or removed, with no profit or loss.

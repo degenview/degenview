@@ -5874,10 +5874,6 @@ msgstr "Miedo extremo"
 msgid "Extreme Greed"
 msgstr "Codicia extrema"
 
-#: src/model/paper/mod.rs
-msgid "FX conversion from {from} to {to} is unavailable."
-msgstr "La conversión de divisas de {from} a {to} no está disponible."
-
 #: src/mcp/state.rs src/model/mcp/activity.rs src/ui/webhook/settings.rs
 msgid "Failed"
 msgstr "Fallido"
@@ -21919,3 +21915,19 @@ msgstr "Post"
 msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr "Pre"
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote} and the paper account is in {account}. Use a {needed} paper account to trade it."
+msgstr "Este mercado cotiza en {quote} y la cuenta simulada está en {account}. Usa una cuenta simulada en {needed} para operar en él."
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded."
+msgstr "Este mercado cotiza en {quote}. No hay cuentas simuladas en {quote}, así que no se puede operar en él."
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "Orden simulada de {symbol} cancelada: cotiza en {quote}, que una cuenta en {currency} no puede contabilizar"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "Posición simulada de {quantity} {symbol} eliminada sin ganancias ni pérdidas: cotiza en {quote}, que una cuenta en {currency} no puede contabilizar"

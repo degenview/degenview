@@ -6318,10 +6318,6 @@ msgstr "Крайний страх"
 msgid "Extreme Greed"
 msgstr "Крайняя жадность"
 
-#: src/model/paper/mod.rs
-msgid "FX conversion from {from} to {to} is unavailable."
-msgstr "Конвертация валюты из {from} в {to} недоступна."
-
 #: src/mcp/state.rs src/model/mcp/activity.rs src/ui/webhook/settings.rs
 msgid "Failed"
 msgstr "Ошибка"
@@ -23653,3 +23649,19 @@ msgstr "Пост"
 msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr "Пре"
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote} and the paper account is in {account}. Use a {needed} paper account to trade it."
+msgstr "Цены этого рынка указаны в {quote}, а бумажный счёт ведётся в {account}. Для торговли используйте бумажный счёт в {needed}."
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded."
+msgstr "Цены этого рынка указаны в {quote}. Бумажных счетов в {quote} нет, поэтому торговать им нельзя."
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "PAPER-ордер по {symbol} отменён: цены указаны в {quote}, а счёт в {currency} не может их учесть"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: цены указаны в {quote}, а счёт в {currency} не может их учесть"

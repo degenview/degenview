@@ -6665,10 +6665,6 @@ msgstr ""
 msgid "Extreme Greed"
 msgstr ""
 
-#: src/model/paper/mod.rs
-msgid "FX conversion from {from} to {to} is unavailable."
-msgstr ""
-
 #: src/mcp/state.rs
 #: src/model/mcp/activity.rs
 #: src/ui/webhook/settings.rs
@@ -12015,7 +12011,19 @@ msgid "PAPER order canceled"
 msgstr ""
 
 #: src/model/paper/note.rs
+msgid ""
+"PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency}"
+" account cannot book"
+msgstr ""
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
+msgstr ""
+
+#: src/model/paper/note.rs
+msgid ""
+"PAPER position of {quantity} {symbol} removed with no profit or loss: it is "
+"priced in {quote}, which a {currency} account cannot book"
 msgstr ""
 
 #: src/model/paper/note.rs
@@ -18104,6 +18112,18 @@ msgstr ""
 
 #: src/model/chart/kind.rs
 msgid "This market is drawn as a line"
+msgstr ""
+
+#: src/model/paper/mod.rs
+msgid ""
+"This market is priced in {quote} and the paper account is in {account}. Use a "
+"{needed} paper account to trade it."
+msgstr ""
+
+#: src/model/paper/mod.rs
+msgid ""
+"This market is priced in {quote}. There is no {quote} paper account, so it "
+"cannot be traded."
 msgstr ""
 
 #: src/model/session_stats/mod.rs
