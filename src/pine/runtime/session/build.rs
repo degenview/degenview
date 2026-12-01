@@ -314,7 +314,7 @@ fn declared_builtin_names(statements: &[Statement]) -> Vec<String> {
                     found.push(name.to_owned());
                 }
             }
-            for block in crate::pine::syntax::traversal::nested_blocks(statement) {
+            for block in crate::pine::syntax::traversal::blocks_within(statement) {
                 visit(block, found);
             }
         }

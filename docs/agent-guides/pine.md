@@ -442,6 +442,11 @@
 - A history offset may be a float, as on TradingView: the fraction is dropped toward zero
   (`close[1.9]` is `close[1]`, `close[-0.5]` is `close`). `ast::history_bars` is that rule; whatever
   reads an offset before a run (`call_binding/hoist.rs`, `reclaim/history_reads.rs`) uses it too.
+- Structures used for their value (`x = if …`, `switch`, `for`, `for … in`, `while`; measured on
+  TradingView 2026-12-01, `tests/loop_values.rs`). A block's value is its last line's, `na` when that
+  line has none, whatever came before. A loop's is that of the last pass which ran to the end of the
+  body: a pass cut by `break` or `continue` gives none. Not copied: TradingView gives `false`, not
+  `na`, for a bool one with no value, and its `var x = for …` runs only the loop's first pass.
 - Keep execution linear in bars and a tick independent of them: move `request.security` site state
   in and out, share function bodies with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000
   PINE_CORPUS_REPORT=1`; ticks: the `ticks_after_*` workloads, whose two lengths should take the same

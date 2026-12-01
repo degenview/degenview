@@ -106,11 +106,7 @@ impl Session {
             }
             Expression::Statement(statement, _) => {
                 let (_, value) = self.run(std::slice::from_ref(statement.as_ref()), context)?;
-                Ok(if value == RuntimeValue::Void {
-                    RuntimeValue::Na
-                } else {
-                    value
-                })
+                Ok(value.or_na())
             }
             Expression::Call {
                 name,

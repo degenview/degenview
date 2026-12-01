@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use crate::pine::syntax::ast::{DeclarationMode, Expression, Parameter, Statement};
-use crate::pine::syntax::traversal::nested_blocks;
+use crate::pine::syntax::traversal::blocks_within;
 use degenview_market_core::Kline;
 
 /// How a block of statements ended.
@@ -141,15 +141,10 @@ fn collect_declarations(
 ) {
     for statement in statements {
         match statement {
-            Statement::Declaration {
-                name, mode, value, ..
-            } => {
+            Statement::Declaration { name, mode, .. } => {
                 names.insert(name.clone());
                 if *mode != DeclarationMode::Ordinary {
                     persistent.insert(name.clone());
-                }
-                if let Expression::Statement(block, _) = value {
-                    collect_declarations(std::slice::from_ref(block.as_ref()), names, persistent);
                 }
             }
             Statement::ForRange { variable, .. } => {
@@ -168,7 +163,7 @@ fn collect_declarations(
             }
             _ => {}
         }
-        for block in nested_blocks(statement) {
+        for block in blocks_within(statement) {
             collect_declarations(block, names, persistent);
         }
     }

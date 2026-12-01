@@ -21,7 +21,9 @@ struct Counting<'s> {
 }
 
 impl Session {
-    /// Runs a list of statements: the script's top level, a function body or a block.
+    /// Runs a list of statements: the script's top level, a function body or a block. Its value is
+    /// the last statement's, and no value when that one has none (a trailing `if` that did not run),
+    /// whatever the lines before it gave.
     pub(crate) fn run(
         &mut self,
         statements: &[Statement],
@@ -41,9 +43,7 @@ impl Session {
             if hooked {
                 self.hook_after(statement, context);
             }
-            if step.value != RuntimeValue::Void {
-                last = step.value;
-            }
+            last = step.value;
             if step.flow != Flow::Normal {
                 return Ok((step.flow, last));
             }
@@ -357,7 +357,8 @@ impl Session {
         })
     }
 
-    /// The iterations of a `for` loop, up to its last value.
+    /// The iterations of a `for` loop. As for every loop, its value is that of the last pass which
+    /// ran to the end of the body: one cut short by `break` or `continue` gives none.
     fn count(
         &mut self,
         counting: &Counting<'_>,
@@ -389,7 +390,9 @@ impl Session {
                 },
             );
             let (flow, value) = self.run(body, context)?;
-            last = value;
+            if flow == Flow::Normal {
+                last = value;
+            }
             if flow == Flow::Break {
                 break;
             }
@@ -513,7 +516,9 @@ impl Session {
             }
             self.set_variable(value_name, item);
             let (flow, value) = self.run(body, context)?;
-            last = value;
+            if flow == Flow::Normal {
+                last = value;
+            }
             stopped = flow == Flow::Break;
         }
         Ok(last)
@@ -535,7 +540,9 @@ impl Session {
                 break;
             }
             let (flow, value) = self.run(body, context)?;
-            last = value;
+            if flow == Flow::Normal {
+                last = value;
+            }
             if flow == Flow::Break {
                 break;
             }

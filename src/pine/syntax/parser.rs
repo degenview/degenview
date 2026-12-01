@@ -714,12 +714,16 @@ impl Parser {
         }
         let token = self.current().clone();
         self.advance();
-        if token.kind == TokenKind::If || token.kind == TokenKind::Switch {
-            let block = if token.kind == TokenKind::If {
-                self.if_statement()
-            } else {
-                self.switch_statement()
-            }?;
+        // A structure used for its value: `x = if …`, `x = for …`.
+        let held = match token.kind {
+            TokenKind::If => Some(self.if_statement()),
+            TokenKind::Switch => Some(self.switch_statement()),
+            TokenKind::For => Some(self.for_statement()),
+            TokenKind::While => Some(self.while_statement()),
+            _ => None,
+        };
+        if let Some(held) = held {
+            let block = held?;
             self.record_end(&block);
             return Some(Expression::Statement(Box::new(block), token.range));
         }

@@ -138,6 +138,11 @@ impl RuntimeValue {
         }
     }
 
+    /// What a block or a call gives where a value is expected: `na` when its last line has none.
+    pub fn or_na(self) -> Self {
+        if self == Self::Void { Self::Na } else { self }
+    }
+
     /// A whole number as `.int` when it is exactly representable, otherwise `.float`.
     pub fn integral(value: f64) -> Self {
         if value.fract() == 0.0 && value >= i64::MIN as f64 && value <= i64::MAX as f64 {

@@ -412,25 +412,17 @@ impl Hoister<'_, '_> {
                 if let Some(step) = step {
                     self.expression(step, false, &written, ahead);
                 }
-                let outside = self.passes;
-                self.passes = outside.saturating_mul(trips(from, to, step.as_ref()));
-                self.block(body);
-                self.passes = outside;
+                let passes = trips(from, to, step.as_ref());
+                self.looped(passes, body);
             }
             Statement::ForIn {
                 collection, body, ..
             } => {
                 self.expression(collection, false, &written, ahead);
-                let outside = std::mem::replace(&mut self.passes, u64::MAX);
-                self.block(body);
-                self.passes = outside;
+                self.looped(u64::MAX, body);
             }
             // The condition runs again on every pass: nothing to run once ahead of it.
-            Statement::WhileLoop { body, .. } => {
-                let outside = std::mem::replace(&mut self.passes, u64::MAX);
-                self.block(body);
-                self.passes = outside;
-            }
+            Statement::WhileLoop { body, .. } => self.looped(u64::MAX, body),
             // How often a function runs is for its callers to count: a body starts again.
             Statement::Function { body, .. } => {
                 let outside = std::mem::replace(&mut self.passes, 1);
@@ -460,6 +452,14 @@ impl Hoister<'_, '_> {
             | Statement::TypeDeclaration { .. }
             | Statement::EnumDeclaration { .. } => {}
         }
+    }
+
+    /// Hoists within the body of a loop that makes `passes` of it.
+    fn looped(&mut self, passes: u64, body: &mut Vec<Statement>) {
+        let outside = self.passes;
+        self.passes = outside.saturating_mul(passes);
+        self.block(body);
+        self.passes = outside;
     }
 
     /// `lazy`: whether the expression runs only on some of the bars the statement does.
@@ -576,7 +576,21 @@ impl Hoister<'_, '_> {
                 self.expression(target, lazy, written, ahead);
                 self.expression(value, lazy, written, ahead);
             }
-            // A loop runs its body more or fewer times than once: nothing moves out of it.
+            // A loop used for its value: its body is a block like a loop statement's, and what its
+            // bounds or condition call stays where it is.
+            Statement::ForRange {
+                from,
+                to,
+                step,
+                body,
+                ..
+            } => {
+                let passes = trips(from, to, step.as_ref());
+                self.looped(passes, body);
+            }
+            Statement::ForIn { body, .. } | Statement::WhileLoop { body, .. } => {
+                self.looped(u64::MAX, body);
+            }
             _ => {}
         }
     }
