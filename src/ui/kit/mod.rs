@@ -10,11 +10,13 @@ pub mod bar;
 mod button;
 mod card;
 pub mod color_picker;
+pub mod column_chart;
 mod confirm;
 pub mod date_picker;
 pub mod dialog;
 pub mod error_notice;
 mod field;
+pub mod fit;
 pub mod focus;
 mod form;
 pub mod header_controls;
@@ -33,6 +35,7 @@ pub mod popover;
 pub mod ruler;
 pub mod scroll;
 pub mod search_box;
+pub mod series_chart;
 pub mod sheet;
 pub mod sheet_parts;
 pub mod source_logo;
@@ -40,6 +43,7 @@ pub mod sparkline;
 pub mod split;
 mod star;
 mod tab_bar;
+pub mod table;
 mod text;
 mod ticker_icon;
 pub mod time_text;
@@ -65,7 +69,7 @@ pub use menu::{
     HEADING_INSET, MenuRow, context_popup, fitted_context_menu, fitted_context_menu_min,
     fitted_menu, fitted_menu_rows, menu_fill, menu_fit, menu_fit_rows, menu_frame, menu_heading,
     menu_item, menu_item_marked, menu_item_with_shortcut, menu_picker, menu_picker_fitted,
-    menu_picker_hinted, menu_popup, menu_row, menu_scope, menu_separator, menu_submenu,
+    menu_picker_hinted, menu_popup, menu_row, menu_scope, menu_separator, menu_submenu, show_popup,
 };
 pub(crate) use menu::{MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, menu_width_for, menu_width_for_rows};
 pub use page::{empty_state, footer_bar, footer_bar_with, notice_card};

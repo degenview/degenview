@@ -19,8 +19,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::RED;
 use crate::ui::{accessibility, theme};
 use eframe::egui::{
-    self, Color32, CornerRadius, CursorIcon, FontId, Id, Key, Pos2, Rect, Sense, Shape, Stroke,
-    Vec2,
+    self, Color32, CornerRadius, CursorIcon, FontId, Id, Pos2, Rect, Sense, Shape, Stroke, Vec2,
 };
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -384,7 +383,7 @@ pub(in crate::ui) fn paint(
 
 /// Keeps a dragged tag's centre where the whole tag stays on the plot.
 fn clamped_y(plot: Rect, y: f32) -> f32 {
-    y.clamp(plot.top() + HEIGHT / 2.0, plot.bottom() - HEIGHT / 2.0)
+    crate::ui::kit::fit::keep_within(y, plot.top() + HEIGHT / 2.0, plot.bottom() - HEIGHT / 2.0)
 }
 
 /// The line as it is when dropped at `y`: the level under the tag, on the tick, and the side that
@@ -576,7 +575,8 @@ fn follow_drag(
         }
     } else if response.drag_stopped() {
         ctx.data_mut(|data| data.remove::<f32>(drag_key));
-        if ui.input(|input| input.key_pressed(Key::Escape)) {
+        // The press is spent on the drag: nothing else answers it.
+        if crate::ui::kit::focus::take_escape(ui.ctx()) {
             return;
         }
         let Some(pos) = response.interact_pointer_pos() else {
@@ -610,6 +610,7 @@ fn follow_drag(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eframe::egui::Key;
 
     fn line(above: bool) -> AlertLine {
         AlertLine {
@@ -1090,12 +1091,29 @@ mod tests {
     }
 
     #[test]
+    fn escape_with_a_key_held_drops_nothing_either() {
+        let mut pointer = Pointer::new(line(false));
+        pointer.drag_to(160.0);
+        let mut held = escape();
+        if let egui::Event::Key { modifiers, .. } = &mut held {
+            *modifiers = egui::Modifiers::COMMAND;
+        }
+        let (esc_frame, _) = pointer.frame(vec![held]);
+        assert!(esc_frame.moves.is_empty(), "egui ends the drag on any Esc");
+        assert!(!pointer.ctx.input(|input| input.key_pressed(Key::Escape)));
+    }
+
+    #[test]
     fn escape_mid_drag_puts_the_tag_back_and_saves_nothing() {
         let mut pointer = Pointer::new(line(false));
         pointer.drag_to(160.0);
         // egui ends the drag on Esc and reports it as a stop; that is not a drop.
         let (esc_frame, _) = pointer.frame(vec![escape()]);
         assert!(esc_frame.moves.is_empty());
+        assert!(
+            !pointer.ctx.input(|input| input.key_pressed(Key::Escape)),
+            "spent on the drag: nothing else answers it"
+        );
         let key = Id::new(("alert-line", 1)).with("y");
         assert!(pointer.ctx.data(|data| data.get_temp::<f32>(key)).is_none());
         pointer.moved(Pos2::new(Pointer::tag().x, 200.0));

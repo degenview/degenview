@@ -76,6 +76,7 @@ pub(super) struct WindowEnv {
     pub(super) import_offer: ImportOffer,
     pub(super) snapshots: SnapshotHost,
     pub(super) liquidations: crate::host::liquidation::LiquidationHost,
+    pub(super) fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     pub(super) taker_flow: crate::host::taker_flow::TakerFlowHost,
     pub(super) depth: crate::host::depth::DepthHost,
     pub(super) mcp_questions: McpQuestions,
@@ -104,7 +105,6 @@ fn show_window(
     let Some(window) = env.tabs.windows().window(window_id) else {
         return;
     };
-    crate::ui::window::chrome::handle_resize_edges(&ctx);
     crate::ui::window::chrome::paint_rounded_corners(&ctx);
     native_bridge::center_traffic_lights(tab_bar::HEIGHT);
     let focused = ui.input(|input| input.viewport().focused == Some(true));
@@ -364,6 +364,7 @@ impl DegenViewApp {
             import_offer: self.import_offer.clone(),
             snapshots: self.snapshots.clone(),
             liquidations: self.liquidations.clone(),
+            fundamentals: self.fundamentals.clone(),
             taker_flow: self.taker_flow.clone(),
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
@@ -401,6 +402,8 @@ impl DegenViewApp {
                 builder,
                 move |ui, _class| {
                     show_window(ui, &env, window_id, chart_info.clone());
+                    // Over everything the window drew.
+                    crate::ui::window::chrome::handle_resize_edges(ui.ctx());
                 },
             );
         }

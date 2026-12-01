@@ -1,4 +1,5 @@
 use crate::clock::now_ms;
+use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::model::alert::PriceAlert;
@@ -30,6 +31,7 @@ use drawing::tools::DrawingTools;
 use eframe::egui;
 use empty_page::EmptyPageCache;
 use layout::session::LayoutSession;
+pub use pine::setup::AddOutcome;
 use replay::ReplayState;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -44,6 +46,7 @@ mod alerts;
 mod chart;
 mod drawing;
 mod empty_page;
+mod events;
 mod grid;
 mod input;
 mod layout;
@@ -77,6 +80,12 @@ pub enum WorkspaceAction {
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
     OpenAlerts,
+    /// Show a stock's financials, in their window.
+    /// Show a stock's financials, at `place` when the asker meant a particular page.
+    OpenFinancials(
+        InstrumentId,
+        Option<crate::ui::fundamentals::financials::Place>,
+    ),
     /// The price-alert sheet's Save: queue the alert for the runtime. `baseline` is the price
     /// the sheet last showed.
     SavePriceAlert {
@@ -85,6 +94,8 @@ pub enum WorkspaceAction {
     },
     /// The price-alert sheet's "Add in Settings".
     OpenWebhookSettings,
+    /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
+    OpenSecSettings,
     /// Open Settings on the Alpaca page (the symbol picker's "Stocks need an Alpaca key" notice).
     OpenAlpacaSettings,
     /// Open Settings on the Oanda page (the symbol picker's "Set up Oanda to search forex" notice).
@@ -173,6 +184,12 @@ pub struct ChartWorkspace {
     settings_chart: Option<u64>,
     /// The Inputs and Style popover of an applied script, up beside its chip or settings row.
     script_popover: Option<PineSettingsPopover>,
+    /// Scripts being set up by clicking their chart.
+    script_setups: pine::setup::ScriptSetups,
+    /// The indicator selected from its chip, and its chart.
+    selected_indicator: Option<(u64, crate::ui::chart::indicator_strip::Kind)>,
+    /// What lay over the charts when the last frame ended: what the user saw as they pressed.
+    over_charts: grid::OverCharts,
     /// The settings of a compared market, up beside its row on the chart's overlay card.
     overlay_popover: Option<OverlaySettingsPopover>,
     /// The armed tool, the strip's options, the selection and the dialogs about drawings.
@@ -192,6 +209,8 @@ pub struct ChartWorkspace {
     watchlist_pane: WatchlistPane,
     /// The market-flow panel: shown or not, its mode and filters. A tab starts without it.
     market_flow: market_flow::MarketFlowPane,
+    /// Where stock charts read their corporate events; set by the window that draws this tab.
+    fundamentals: Option<FundamentalsHost>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -312,6 +331,9 @@ impl ChartWorkspace {
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
             script_popover: None,
+            script_setups: Default::default(),
+            selected_indicator: None,
+            over_charts: Default::default(),
             overlay_popover: None,
             tools: DrawingTools::default(),
             removing_chart: None,
@@ -324,6 +346,7 @@ impl ChartWorkspace {
             quote_coordinator,
             watchlist_pane: WatchlistPane::default(),
             market_flow: market_flow::MarketFlowPane::default(),
+            fundamentals: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
@@ -572,6 +595,7 @@ impl ChartWorkspace {
         let ctx = ui.ctx().clone();
         // Everything below the tab strip: the favorites bar may be moved over all of it.
         let window = ui.max_rect();
+        self.note_press(&ctx);
         self.update_market_data(&ctx);
         {
             let mut host = lock(paper);
@@ -711,12 +735,19 @@ impl ChartWorkspace {
         if let Some(chart_id) = self.removing_chart {
             self.confirm_chart_removal(&ctx, chart_id);
         }
+        self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
+        actions.extend(self.take_financials_requests());
+        if self.watchlist_pane.take_sec_settings_request() {
+            actions.push(WorkspaceAction::OpenSecSettings);
+        }
         self.show_replay_date_sheet(&ctx);
+        ui::kit::focus::note_typing(&ctx, self.typing_id());
+        self.note_over_charts(&ctx);
         actions
     }
 }
@@ -854,6 +885,62 @@ mod tests {
         );
         workspace_frame(&ctx, &mut workspace, &paper, &mut time, escape());
         assert_eq!(workspace.tools.active_tool(), crate::model::Tool::Cursor);
+    }
+
+    #[test]
+    fn escape_for_a_popup_in_drawing_properties_leaves_the_chart_alone() {
+        use egui::{Event, Key, Modifiers, PointerButton};
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let chart = workspace.charts[0].id;
+        let drawing = crate::workspace::test_support::rectangle(7, 0);
+        workspace.apply_drawing_commands(chart, vec![crate::model::DrawingCommand::Add(drawing)]);
+        workspace.select_drawings(chart, vec![7]);
+        workspace.arm_tool(crate::model::Tool::TrendLine);
+        workspace.open_drawing_properties(chart, 7);
+        let mut time = 0.0;
+        let mut labels = Default::default();
+        for _ in 0..4 {
+            labels = workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let swatch = labels[crate::i18n::tr!("Fill color")];
+        let button = |pressed| Event::PointerButton {
+            pos: swatch,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [
+            vec![Event::PointerMoved(swatch)],
+            vec![button(true)],
+            vec![button(false)],
+            Vec::new(),
+            Vec::new(),
+        ] {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, events);
+        }
+        assert!(egui::Popup::is_any_open(&ctx), "the picker is open");
+        assert_eq!(workspace.tools.active_tool(), crate::model::Tool::TrendLine);
+        let selected = workspace.tools.selection().cloned();
+
+        let escape = Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, vec![escape]);
+        assert!(!egui::Popup::is_any_open(&ctx), "Esc shuts the picker");
+        assert!(workspace.tools.properties_open(), "the dialog stays");
+        assert_eq!(workspace.tools.active_tool(), crate::model::Tool::TrendLine);
+        assert_eq!(workspace.tools.selection().cloned(), selected);
     }
 
     #[test]

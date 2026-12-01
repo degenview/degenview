@@ -10,6 +10,7 @@
 pub mod call;
 pub mod extra;
 
+use crate::pine::runtime::rewind::Log;
 use crate::pine::runtime::value::RuntimeValue;
 use degenview_market_core::Kline;
 use extra::derived;
@@ -19,16 +20,18 @@ use extra::derived;
 pub struct State {
     /// One entry per evaluation. Usually the indicator's value; for `ta.cross*` the
     /// `[source, second]` pair.
-    pub results: Vec<RuntimeValue>,
+    pub results: Log<RuntimeValue>,
     /// The source series, one entry per evaluation, `na` included.
-    pub inputs: Vec<RuntimeValue>,
+    pub inputs: Log<RuntimeValue>,
     /// The bar's high, low and close, one entry per evaluation — the history `ta.sar` reads
     /// (`ta.dmi` keeps the previous high and low here).
-    pub highs: Vec<f64>,
-    pub lows: Vec<f64>,
-    pub closes: Vec<f64>,
+    pub highs: Log<f64>,
+    pub lows: Log<f64>,
+    pub closes: Log<f64>,
     /// The second series of a two-source call (`ta.correlation`), one entry per evaluation.
-    pub seconds: Vec<RuntimeValue>,
+    pub seconds: Log<RuntimeValue>,
+    /// Whether `seconds` holds a handle, which `ta.valuewhen` can be given as its source.
+    pub holds_references: bool,
     /// `ta.sar` state: `[sar, extreme point, acceleration, 1 when the SAR is below price]`.
     pub sar: Option<[f64; 4]>,
     /// `ta.supertrend` state.
@@ -37,12 +40,108 @@ pub struct State {
     pub derived: Vec<extra::Derived>,
     /// `ta.pivot_point_levels` state: the period since the last anchor and the levels it last set.
     pub pivot: Option<extra::PivotPeriod>,
-    /// `ta.dmi`'s four smoothed series, each the state of its own `ta.rma`. Boxed: `State` is cloned on every realtime tick, and
+    /// `ta.dmi`'s four smoothed series, each the state of its own `ta.rma`. Boxed to keep `State` small:
     /// only a `ta.dmi` site has smoothers.
     pub dmi: Option<Box<[State; 4]>>,
     /// `timeframe.change`: the periods found by the bar the site last ran on and by the one before.
-    /// Boxed: `State` is cloned on every realtime tick, and only a `timeframe.change` site has them.
+    /// Boxed to keep `State` small: only a `timeframe.change` site has them.
     pub periods: Option<Box<Periods>>,
+    /// Checkpoints not yet rewound (`runtime::rewind`).
+    marks: Vec<Mark>,
+}
+
+/// What a checkpoint copies of a `State`: all it does not keep a value per evaluation of.
+#[derive(Clone, Debug, PartialEq)]
+struct Mark {
+    sar: Option<[f64; 4]>,
+    supertrend: Option<Supertrend>,
+    derived: Vec<extra::Derived>,
+    pivot: Option<extra::PivotPeriod>,
+    periods: Option<Box<Periods>>,
+}
+
+impl State {
+    /// Marks the state so `rewind` can put it back, copying none of its histories.
+    pub fn checkpoint(&mut self) {
+        let Self {
+            results,
+            inputs,
+            highs,
+            lows,
+            closes,
+            seconds,
+            // Only ever set: left on after a rewind it costs a walk, nothing else.
+            holds_references: _,
+            sar,
+            supertrend,
+            derived,
+            pivot,
+            dmi,
+            periods,
+            marks,
+        } = self;
+        for values in [results, inputs, seconds] {
+            values.checkpoint();
+        }
+        for values in [highs, lows, closes] {
+            values.checkpoint();
+        }
+        if let Some(smoothers) = dmi {
+            smoothers.iter_mut().for_each(Self::checkpoint);
+        }
+        marks.push(Mark {
+            sar: *sar,
+            supertrend: *supertrend,
+            derived: derived.clone(),
+            pivot: pivot.clone(),
+            periods: periods.clone(),
+        });
+    }
+
+    /// Keeps what changed since the newest checkpoint and forgets it.
+    pub fn release(&mut self) {
+        if self.marks.pop().is_none() {
+            return;
+        }
+        for values in [&mut self.results, &mut self.inputs, &mut self.seconds] {
+            values.release();
+        }
+        for values in [&mut self.highs, &mut self.lows, &mut self.closes] {
+            values.release();
+        }
+        if let Some(smoothers) = &mut self.dmi {
+            smoothers.iter_mut().for_each(Self::release);
+        }
+    }
+
+    /// Goes back to the newest checkpoint; false when there is none.
+    pub fn rewind(&mut self) -> bool {
+        let Some(mark) = self.marks.pop() else {
+            return false;
+        };
+        for values in [&mut self.results, &mut self.inputs, &mut self.seconds] {
+            values.rewind();
+        }
+        for values in [&mut self.highs, &mut self.lows, &mut self.closes] {
+            values.rewind();
+        }
+        // Smoothers made after the checkpoint have no mark of their own.
+        if let Some(smoothers) = &mut self.dmi {
+            let mut marked = true;
+            for smoother in smoothers.iter_mut() {
+                marked &= smoother.rewind();
+            }
+            if !marked {
+                self.dmi = None;
+            }
+        }
+        self.sar = mark.sar;
+        self.supertrend = mark.supertrend;
+        self.derived = mark.derived;
+        self.pivot = mark.pivot;
+        self.periods = mark.periods;
+        true
+    }
 }
 
 /// What a `timeframe.change` site found on the last two bars it ran on. Only a bar the site ran on
@@ -528,7 +627,7 @@ pub fn evaluate_vwap_variable(
     runtime: &crate::pine::runtime::state::RuntimeState,
     state: &mut State,
 ) -> RuntimeValue {
-    let series = |name: &str| runtime.histories.get(name).map_or(&[][..], Vec::as_slice);
+    let series = |name: &str| runtime.histories.get(name).map_or(&[][..], Log::as_slice);
     let (times, highs, lows) = (series("time"), series("high"), series("low"));
     let (closes, volumes) = (series("close"), series("volume"));
     let committed = closes.len();

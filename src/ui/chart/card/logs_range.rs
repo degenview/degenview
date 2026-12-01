@@ -65,7 +65,11 @@ fn paint_tag(painter: &Painter, plot: Rect, centre_x: f32, y: f32, text: String,
     let font = FontId::monospace(10.5);
     let galley = painter.layout_no_wrap(text.clone(), font.clone(), Color32::WHITE);
     let size = galley.size() + Vec2::new(16.0, 6.0);
-    let x = centre_x.clamp(plot.left() + size.x / 2.0, plot.right() - size.x / 2.0);
+    let x = crate::ui::kit::fit::keep_within(
+        centre_x,
+        plot.left() + size.x / 2.0,
+        plot.right() - size.x / 2.0,
+    );
     let tag = Rect::from_center_size(Pos2::new(x, y), size);
     painter.rect_filled(tag, 999.0, fill);
     painter.text(

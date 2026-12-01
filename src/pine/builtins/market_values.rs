@@ -234,7 +234,7 @@ mod tests {
         fixture
             .state
             .histories
-            .insert("close".to_owned(), vec![RuntimeValue::Float(9.0)]);
+            .insert("close".to_owned(), vec![RuntimeValue::Float(9.0)].into());
         // max(high, prev_close) - min(low, prev_close) = 15 - 8 = 7.
         assert_eq!(fixture.read("ta.tr"), Some(RuntimeValue::Float(7.0)));
     }

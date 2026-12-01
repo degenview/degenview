@@ -4,6 +4,68 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.40 (2026-12-01)
+
+### New
+
+- Charts can be panned further right, until two candles are left on screen
+- Star timeframes in the timeframe picker for one-click access from the toolbar.
+- A script with `confirm = true` inputs, such as a fixed range or an anchored study, now asks you to click its times and prices on the chart before it is added, as TradingView does
+- "Reset points…" in a script's menu picks its times and prices on the chart again
+- Hovering an indicator pane shows the crosshair's vertical line and time across the chart.
+- A script that declares `scale = scale.none` on an overlay is drawn on a hidden scale of its own, so its values no longer stretch the price axis and flatten the candles
+- Pine scripts now get TradingView's warnings when a function such as ta.sma, or a script function that keeps history, is called where a bar can skip it.
+- A click on an indicator's name in the chart legend selects it, and a selected script's times and prices can be dragged on the chart; a double click opens its settings
+- Dividends and stock splits are marked on the charts of US stocks; each chart can turn them off in its settings under Events.
+- Earnings are marked on the charts of US stocks from SEC filings, once you add your email under Settings ▸ SEC EDGAR.
+- A Financials window shows a US company's income statement, balance sheet, cash flow and filings; open it from the chart menu or an earnings marker.
+- With a US stock selected in the watchlist, the panel below shows its key figures, quarterly earnings per share, dividends and statement charts.
+- The watchlist's detail panel shows the market's own logo and the day's volume against its 30-day average.
+
+### Fixed
+
+- Before the US market opens, a stock's day change is now measured from the last close, not from the one before it.
+- Older US stock candles no longer sit slightly below the traded prices; they are now adjusted for splits only, not dividends.
+- On US half days, charts no longer draw trades after the 1 p.m. close or let them set the last candle's close.
+- Scrolled back, the price axis and script panes fit the candles and script values on screen instead of the newest ones
+- A script drawing far ahead of the last candle no longer squeezes the candles into part of the chart
+- A colour picker now stays open while you use it, so its hex and opacity fields can be clicked and typed into; a click outside closes it.
+- Esc with a colour picker or menu open in a dialog now closes only that, not the dialog and its unsaved changes.
+- Dotted lines, including the current price line, show again on non-Retina displays.
+- Esc in a number input, a colour's hex or opacity, the editor font size, a portfolio's name or a watchlist or debugger filter now drops the edit or clears the filter instead of keeping it
+- A price or decimal input written with a whole number, such as `input.price(100)`, can be set to a decimal value
+- An input declared inside an `if` or `switch` block now has its value instead of reading `na`, so scripts and alerts that use one may give different results
+- The Pine debugger can open the past values of a variable that holds a function's result
+- Scripts that use request.security with lookahead_on no longer slow down sharply as the chart gets longer.
+- The app no longer crashes when a chart is squeezed too small for what is on it, such as many charts in a narrow window
+- The price axis fits overlay markers placed at a price and fills between hidden plots, which could be drawn off the chart
+- Script panes fit markers placed at a price and fills between hidden plots, which could be drawn off the pane
+- Pine scripts that put a collection inside another collection (`array<array<float>>`, `array[]`) or use a reserved word as a name (`range`, `text`, `struct`, ...) now report the compile error TradingView reports, instead of running.
+- A decimal Pine history offset such as `close[1.5]` now reads the same bar as on TradingView (`close[1]`) instead of giving no value.
+- Pine scripts that divide by zero now behave as on TradingView: the result is an infinity that later arithmetic and comparisons carry on with (a formula like 100 - 100 / (1 + up / down) gives 100 when down is 0) instead of blanking the whole formula, and math.sqrt(-1) and similar are na. A division by a constant zero (1 / 0, close / 0, x /= 0) is a compile error, as on TradingView.
+- Pine scripts compare decimal numbers like TradingView, so values that differ only by rounding noise count as equal.
+- A Pine script no longer stops with "Field not found" when it reads the history of a function call that is guarded by a check for an empty object.
+- Pine scripts that make new arrays, maps, matrices or objects on every bar no longer use more and more memory the longer the chart's history is.
+- A script that repaints the candles no longer shows a second set of candles for a moment after you switch timeframe, market or chart type.
+- Asking an agent for a script's report no longer returns the numbers of the previous timeframe, market or inputs before the chart has been redrawn.
+- A script that stops partway, for example by running out of time on a long history, no longer draws its boxes, lines and plots far from the candles they belong to.
+- Pine scripts that read another timeframe with lookahead on now show the finished higher-timeframe bar from its first chart bar, as TradingView does, so saved scripts and backtests that use it plot and trade differently.
+- Pine scripts that read another symbol (or another timeframe of the chart's own) now get its candles for the whole chart on exchanges that can serve a time range, not just the newest 1,000, so older chart bars are no longer empty.
+- Pine scripts that read a timeframe the chart's bars do not divide (a 45 minute candle on a 30 minute chart) now get the exchange's own candles instead of a fold that cut through the chart's bars.
+- Pine scripts that read another timeframe now honour calc_bars_count, and a chart that starts in the middle of a higher-timeframe candle reads that first candle whole.
+- When prices for an asset fail to load, the Portfolio value history now says it is incomplete and why, shows the whole history again once the prices load (even after a restart) and stops asking for markets a venue does not list, instead of leaving the asset out until the transactions are edited.
+- Undo now reverts changing a script's settings, hiding or reordering it, removing it with its pane button, and adding it from Pine Studio or the chart settings
+- A picture of a chart on another tab, or one whose chart type was just changed, colours volume and the price tag in that type's colours.
+- On stock charts, times before or after the candles now skip nights and weekends, so a drawing already placed there may sit on another bar
+- Screenshot Studio no longer shifts the chart sideways when Indicators are switched off
+- The Table view lists a script plot sent to the chart with force_overlay once, and shows very small script values instead of 0.00
+- On Windows, windows can be resized again by dragging their edges and corners.
+
+### Fixed in release candidates
+
+- The thickness field in a Fibonacci or Gann level's menu can be clicked without the menu closing.
+- Time inputs in a script's settings are shown and read in the chart's time zone.
+
 ## 0.6.0-rc.39 (2026-11-29)
 
 ### New

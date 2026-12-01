@@ -16,6 +16,26 @@ pub enum Trend {
     Unavailable,
 }
 
+/// Trading days an average volume is taken over.
+pub const VOLUME_DAYS: usize = 30;
+
+/// A market's volume in its newest daily candle, against its average per day. Both are read from
+/// the same candles, so they are in one unit and from one feed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DayVolume {
+    pub latest: f64,
+    /// Over the newest [`VOLUME_DAYS`] candles, or all there are when fewer.
+    pub average: f64,
+}
+
+/// The volume of daily `candles`, oldest first; `None` when the market reports none.
+pub fn day_volume(candles: &[Kline]) -> Option<DayVolume> {
+    let latest = candles.last()?.volume;
+    let recent = &candles[candles.len().saturating_sub(VOLUME_DAYS)..];
+    let average = recent.iter().map(|candle| candle.volume).sum::<f64>() / recent.len() as f64;
+    (average > 0.0).then_some(DayVolume { latest, average })
+}
+
 /// The closes of the daily candles that opened within `days` calendar days of the newest one,
 /// oldest first. A calendar span, not a candle count, so a stock's week is its five sessions and
 /// a coin's is seven days.
@@ -108,5 +128,29 @@ mod tests {
             .map(|index| day(index, index as f64))
             .collect();
         assert_eq!(closes_within(&candles, 7), vec![7.0, 8.0, 9.0, 10.0, 11.0]);
+    }
+
+    #[test]
+    fn volume_is_the_newest_day_against_the_average_of_the_last_thirty() {
+        let day = |volume: f64| Kline {
+            open_time: 0,
+            close_time: 0,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume,
+        };
+        let mut candles = vec![day(1_000.0)];
+        candles.extend((0..29).map(|_| day(10.0)));
+        candles.push(day(40.0));
+        let volume = day_volume(&candles).expect("volume");
+        assert_eq!(volume.latest, 40.0);
+        assert!(
+            (volume.average - 11.0).abs() < 1e-9,
+            "the oldest day is outside"
+        );
+        assert_eq!(day_volume(&[day(0.0), day(0.0)]), None);
+        assert_eq!(day_volume(&[]), None);
     }
 }

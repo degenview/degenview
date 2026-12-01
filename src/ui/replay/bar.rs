@@ -945,7 +945,7 @@ fn scrubber(
         );
         if let (true, Some(hover)) = (engaged && !response.dragged(), response.hover_pos()) {
             painter.vline(
-                hover.x.clamp(span.left(), span.right()),
+                crate::ui::kit::fit::keep_within(hover.x, span.left(), span.right()),
                 (rect.center().y - 5.0)..=(rect.center().y + 5.0),
                 Stroke::new(1.0, kit::primary(0.35)),
             );

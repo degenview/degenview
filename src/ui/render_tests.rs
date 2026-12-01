@@ -1,8 +1,10 @@
-//! Writing frames of egui as PNGs, for the tests that are run by hand to look at a screen the way
-//! a person would. They are `#[ignore]`d and only write when `DEGENVIEW_GALLERY_DIR` names a
-//! folder, so a normal test run neither needs nor leaves anything.
+//! Headless screens for tests: one that is clicked ([`Clicker`]), and frames written as PNGs by
+//! the tests that are run by hand to look at a screen the way a person would. Those are
+//! `#[ignore]`d and only write when `DEGENVIEW_GALLERY_DIR` names a folder, so a normal test run
+//! neither needs nor leaves anything.
 
 use crate::service::snapshot::{export, raster};
+use crate::ui::accessibility::AccessNodes;
 use eframe::egui::{self, TexturesDelta, Vec2};
 use std::path::PathBuf;
 
@@ -99,6 +101,81 @@ impl Screen {
         let image = raster::rasterize(&scene).expect("drawn");
         let png = export::encode_png(&image).expect("encoded");
         std::fs::write(dir.join(format!("{name}.png")), png).expect("written");
+    }
+}
+
+/// A screen whose widgets a test clicks, for what only a whole press and release shows: what a
+/// popup does when something in it, or beside it, is clicked.
+pub(crate) struct Clicker {
+    screen: Screen,
+    nodes: AccessNodes,
+    /// Every text of the last frame, and where it was painted.
+    texts: Vec<(String, egui::Rect)>,
+}
+
+impl Clicker {
+    pub(crate) fn new(size: Vec2) -> Self {
+        let screen = Screen::new(size);
+        let nodes = AccessNodes::start(&screen.ctx);
+        Self {
+            screen,
+            nodes,
+            texts: Vec::new(),
+        }
+    }
+
+    pub(crate) fn popup_open(&self) -> bool {
+        egui::Popup::is_any_open(&self.screen.ctx)
+    }
+
+    pub(crate) fn frame(&mut self, events: Vec<egui::Event>, body: &mut impl FnMut(&mut egui::Ui)) {
+        let output = self.screen.run(events, body);
+        self.texts = painted_texts(&output)
+            .into_iter()
+            .map(|text| (text.galley.text().to_owned(), text.visual_bounding_rect()))
+            .collect();
+        self.nodes.absorb(output);
+    }
+
+    /// Clicks `at` and lets the screen settle.
+    pub(crate) fn click_at(&mut self, at: egui::Pos2, body: &mut impl FnMut(&mut egui::Ui)) {
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.frame(vec![egui::Event::PointerMoved(at)], body);
+        self.frame(vec![button(true)], body);
+        self.frame(vec![button(false)], body);
+        for _ in 0..2 {
+            self.frame(Vec::new(), body);
+        }
+    }
+
+    /// Clicks the text `shown` on the last frame: a row that has no name of its own.
+    pub(crate) fn click_text(&mut self, shown: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let rect = self
+            .texts
+            .iter()
+            .find(|(text, _)| text == shown)
+            .unwrap_or_else(|| panic!("{shown:?} is not on screen"))
+            .1;
+        self.click_at(rect.center(), body);
+    }
+
+    /// Clicks the widget a screen reader calls `name`, or the field holding that text.
+    pub(crate) fn click(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let bounds = self
+            .nodes
+            .find(name)
+            .and_then(|node| node.bounds())
+            .unwrap_or_else(|| panic!("nothing named {name:?} on screen"));
+        let center = egui::pos2(
+            ((bounds.x0 + bounds.x1) / 2.0) as f32,
+            ((bounds.y0 + bounds.y1) / 2.0) as f32,
+        );
+        self.click_at(center, body);
     }
 }
 

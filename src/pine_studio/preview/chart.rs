@@ -108,6 +108,7 @@ pub fn chart(
         &mut frame,
         &mut replay,
     );
+    preview.card.run_script_commands();
     preview.candles = candles;
     if preview.picking_bar {
         if let Some(picked) = replay.picked_ms {
