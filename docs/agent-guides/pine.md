@@ -447,6 +447,7 @@
   line has none, whatever came before. A loop's is that of the last pass which ran to the end of the
   body: a pass cut by `break` or `continue` gives none. Not copied: TradingView gives `false`, not
   `na`, for a bool one with no value, and its `var x = for …` runs only the loop's first pass.
+- A value alone on a line (`PINE3048`) is refused at global scope only, as on TradingView.
 - Keep execution linear in bars and a tick independent of them: move `request.security` site state
   in and out, share function bodies with `Arc`. Benchmark: `PINE_CORPUS_BARS=5000
   PINE_CORPUS_REPORT=1`; ticks: the `ticks_after_*` workloads, whose two lengths should take the same

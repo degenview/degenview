@@ -203,3 +203,26 @@ fn the_body_of_a_loop_used_as_a_value_is_checked_like_any_block() {
     // `break` belongs to the loop, whether or not the loop is a value.
     assert!(codes("x = for i = 0 to 3\n    if i > 2\n        break\n    i").is_empty());
 }
+
+#[test]
+fn a_value_alone_on_a_line_is_refused_at_global_scope_only() {
+    // TradingView, 2026-12-01.
+    let codes = |body: &str| -> Vec<String> {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(close)");
+        compiler::compile(&source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .into_iter()
+            .map(|diagnostic| diagnostic.code)
+            .collect()
+    };
+    assert_eq!(codes("close"), ["PINE3048"]);
+    for body in [
+        "x = 0\nif true\n    close\n    x := 1",
+        "f() =>\n    1\n    2\nplot(f())",
+        "for i = 0 to 3\n    if i == 3\n        i * 10\n        break",
+        "x = for i = 0 to 3\n    i * 10\n    i",
+        "x = if true\n    close\n    1",
+    ] {
+        assert!(codes(body).is_empty(), "{body}: {:?}", codes(body));
+    }
+}
