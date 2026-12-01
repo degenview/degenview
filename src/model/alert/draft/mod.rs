@@ -197,7 +197,7 @@ impl PriceAlertDraft {
 
     /// The chosen unit is not the quote's own, so the draft's host needs FX rates.
     pub fn needs_fx_rates(&self) -> bool {
-        self.unit.needs_rates(&self.asset)
+        self.unit.needs_rates()
     }
 
     // MARK: Parsing and hints

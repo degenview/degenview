@@ -8,7 +8,7 @@ fn row(value: Value) -> String {
 fn alert(state: &str, armed: bool, previous: f64, updated: i64) -> Value {
     json!({
         "id": 5, "asset": {"symbol": "BTC"}, "condition": {"Above": 100.0},
-        "currency": "USD", "frequency": "Once", "state": state, "note": "n",
+        "unit": "Quote", "frequency": "Once", "state": state, "note": "n",
         "armed": armed, "previous_value": previous, "last_fingerprint": "f",
         "created_at_ms": 1, "updated_at_ms": updated,
         "webhook_endpoint_ids": [1], "webhook_message": "m"

@@ -26,10 +26,7 @@
   `Converted` is a fiat currency converted from that quote, offered only where the quote is a
   dollar, EUR, GBP, JPY or CHF. Take rates from `PriceUnit::rate(asset, rates)` for every value
   that crosses between chart prices and alert prices (evaluation, sheet, lines, drag, baselines);
-  format with `PriceAlert::format_price`. Stored as `currency` plus `converted_dollars`:
-  `"Usd"` alone has always meant the unconverted quote and stays so, so older builds still read
-  every row. The engine's fingerprint tag names the unit, so a price last judged in another unit
-  is never compared.
+  format with `PriceAlert::format_price`. Stored and synced as `unit`.
 - The Create Script Alert and script alert webhooks sheets (`ui::alert::pine_editor`) follow the
   price alert sheet's layout: header, armed-item card, row cards, `webhook_picker` for endpoints
   (`send_section` without message for a script alert, `endpoint_picker` alone), hairline,

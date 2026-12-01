@@ -16,47 +16,12 @@ use std::collections::HashMap;
 pub type FxRates = HashMap<AlertCurrency, f64>;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
-#[serde(from = "Stored", into = "Stored")]
 pub enum PriceUnit {
     /// The market's price as its quote states it.
     #[default]
     Quote,
     /// The quote converted to this currency, which is not the one the market is priced in.
     Converted(AlertCurrency),
-}
-
-/// The stored fields, inside the alert's own object. `currency: "Usd"` alone has always been the
-/// market's unconverted price, whatever its quote, and stays so; so older builds read every unit
-/// but converted dollars as they wrote it.
-#[derive(Deserialize, Serialize)]
-struct Stored {
-    #[serde(default)]
-    currency: AlertCurrency,
-    /// `currency: "Usd"` means dollars, converted from a quote that is not a dollar.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    converted_dollars: bool,
-}
-
-impl From<Stored> for PriceUnit {
-    fn from(stored: Stored) -> Self {
-        match stored.currency {
-            AlertCurrency::Usd if !stored.converted_dollars => Self::Quote,
-            currency => Self::Converted(currency),
-        }
-    }
-}
-
-impl From<PriceUnit> for Stored {
-    fn from(unit: PriceUnit) -> Self {
-        let (currency, converted_dollars) = match unit {
-            PriceUnit::Quote => (AlertCurrency::Usd, false),
-            PriceUnit::Converted(currency) => (currency, currency == AlertCurrency::Usd),
-        };
-        Self {
-            currency,
-            converted_dollars,
-        }
-    }
 }
 
 /// The market's quote: `EUR`, `USDT`, `BTC`.
@@ -84,15 +49,6 @@ impl PriceUnit {
         } else {
             Self::Converted(currency)
         })
-    }
-
-    /// This unit as `asset`'s market has it. Earlier builds stored a currency even where it is the
-    /// market's own (`Eur` on `BTC-EUR`): that is the quote, not a conversion.
-    pub fn on(self, asset: &AlertAsset) -> Self {
-        match self {
-            Self::Converted(currency) => Self::of(currency, asset).unwrap_or(self),
-            Self::Quote => self,
-        }
     }
 
     /// What an alert on `asset`'s market can be checked in, its own quote first.
@@ -169,11 +125,8 @@ impl PriceUnit {
     }
 
     /// Whether comparing in this unit takes an exchange rate.
-    pub fn needs_rates(self, asset: &AlertAsset) -> bool {
-        match self {
-            Self::Quote => false,
-            Self::Converted(currency) => currency_of(&quote_of(asset)) != Some(currency),
-        }
+    pub fn needs_rates(self) -> bool {
+        matches!(self, Self::Converted(_))
     }
 
     /// How much of this unit one unit of the market's quote is. `None` while a rate is unknown,
@@ -183,9 +136,6 @@ impl PriceUnit {
             return Some(1.0);
         };
         let own = currency_of(&quote_of(asset))?;
-        if own == currency {
-            return Some(1.0);
-        }
         let per_dollar = |currency: AlertCurrency| match currency {
             AlertCurrency::Usd => Some(1.0),
             other => rates
@@ -194,23 +144,6 @@ impl PriceUnit {
                 .filter(|rate| rate.is_finite() && *rate > 0.0),
         };
         Some(per_dollar(currency)? / per_dollar(own)?)
-    }
-
-    /// Names the unit in a quote's fingerprint, so a price judged in another unit is not compared
-    /// with one judged in this. The unconverted price and conversions from dollars keep the tags
-    /// earlier builds wrote; a conversion from another quote names that quote.
-    pub fn fingerprint_tag(self, asset: &AlertAsset) -> String {
-        match self {
-            Self::Quote => AlertCurrency::Usd.code().to_owned(),
-            Self::Converted(currency) => {
-                let quote = quote_of(asset);
-                if is_dollar_quote(&quote) {
-                    currency.code().to_owned()
-                } else {
-                    format!("{}/{quote}", currency.code())
-                }
-            }
-        }
     }
 }
 

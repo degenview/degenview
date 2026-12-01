@@ -153,12 +153,11 @@ impl Work<'_> {
 
 /// The alert definition fields that sync; everything else on a stored alert is this Mac's
 /// runtime progress.
-const ALERT_DEFINITION: [&str; 10] = [
+const ALERT_DEFINITION: [&str; 9] = [
     "id",
     "asset",
     "condition",
-    "currency",
-    "converted_dollars",
+    "unit",
     "frequency",
     "note",
     "created_at_ms",

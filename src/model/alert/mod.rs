@@ -341,7 +341,7 @@ pub struct PriceAlert {
     pub asset: AlertAsset,
     pub condition: AlertCondition,
     /// What the condition's prices are in.
-    #[serde(flatten)]
+    #[serde(default)]
     pub unit: PriceUnit,
     #[serde(default)]
     pub frequency: AlertFrequency,
@@ -467,7 +467,7 @@ pub struct AlertTriggerEvent {
     pub asset: AlertAsset,
     pub observed_value: f64,
     pub target: f64,
-    #[serde(flatten)]
+    #[serde(default)]
     pub unit: PriceUnit,
     pub timestamp_ms: i64,
     pub quote_fingerprint: String,

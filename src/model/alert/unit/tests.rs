@@ -53,10 +53,8 @@ fn a_conversion_goes_from_the_markets_quote() {
     assert_eq!(IN_DOLLARS.rate(&euro_market(), &rates), Some(1.25));
     assert_eq!(IN_EUROS.rate(&coin_dollar_market(), &rates), Some(0.8));
     assert_eq!(IN_EUROS.rate(&yen_market(), &rates), Some(0.8 / 150.0));
-    // Euros on a euro market are its own price, with or without rates.
-    assert_eq!(IN_EUROS.rate(&euro_market(), &FxRates::new()), Some(1.0));
-    assert!(!IN_EUROS.needs_rates(&euro_market()));
-    assert!(IN_DOLLARS.needs_rates(&euro_market()));
+    assert!(!PriceUnit::Quote.needs_rates());
+    assert!(IN_DOLLARS.needs_rates());
     assert_eq!(IN_DOLLARS.rate(&euro_market(), &FxRates::new()), None);
 }
 
@@ -101,49 +99,9 @@ fn the_menu_offers_the_quote_first_and_never_twice() {
 }
 
 #[test]
-fn a_markets_own_currency_is_not_a_conversion() {
-    assert_eq!(IN_EUROS.on(&euro_market()), PriceUnit::Quote);
-    assert_eq!(IN_DOLLARS.on(&coin_dollar_market()), PriceUnit::Quote);
-    assert_eq!(IN_DOLLARS.on(&euro_market()), IN_DOLLARS);
-    // A market that cannot be converted keeps what was stored.
-    assert_eq!(IN_EUROS.on(&asset(DataSource::Binance, "BTCTRY")), IN_EUROS);
-}
-
-#[derive(Deserialize, Serialize)]
-struct Row {
-    #[serde(flatten)]
-    unit: PriceUnit,
-}
-
-fn stored(unit: PriceUnit) -> String {
-    serde_json::to_string(&Row { unit }).unwrap()
-}
-
-fn read(json: &str) -> PriceUnit {
-    serde_json::from_str::<Row>(json).unwrap().unit
-}
-
-#[test]
-fn stored_units_round_trip_and_older_rows_keep_their_meaning() {
-    // What earlier builds wrote: "Usd" was the market's own price, whatever its quote.
-    assert_eq!(read(r#"{"currency":"Usd"}"#), PriceUnit::Quote);
-    assert_eq!(read("{}"), PriceUnit::Quote);
-    assert_eq!(read(r#"{"currency":"Eur"}"#), IN_EUROS);
-    // Written as before, so an earlier build still reads them.
-    assert_eq!(stored(PriceUnit::Quote), r#"{"currency":"Usd"}"#);
-    assert_eq!(stored(IN_EUROS), r#"{"currency":"Eur"}"#);
-    assert_eq!(
-        stored(IN_DOLLARS),
-        r#"{"currency":"Usd","converted_dollars":true}"#
-    );
+fn units_round_trip_through_storage() {
     for unit in [PriceUnit::Quote, IN_EUROS, IN_DOLLARS] {
-        assert_eq!(read(&stored(unit)), unit);
+        let stored = serde_json::to_string(&unit).unwrap();
+        assert_eq!(serde_json::from_str::<PriceUnit>(&stored).unwrap(), unit);
     }
-}
-
-#[test]
-fn fingerprint_tags_change_only_where_the_conversion_did() {
-    assert_eq!(PriceUnit::Quote.fingerprint_tag(&euro_market()), "USD");
-    assert_eq!(IN_EUROS.fingerprint_tag(&coin_dollar_market()), "EUR");
-    assert_eq!(IN_DOLLARS.fingerprint_tag(&euro_market()), "USD/EUR");
 }

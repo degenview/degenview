@@ -42,12 +42,11 @@ const LAYOUT_LOCAL_FIELDS: [&str; 2] = ["last_opened_at_ms", "autosave"];
 
 /// The alert definition. Everything else on a stored alert is runtime state the engine rewrites
 /// on every quote or heartbeat, and must never sync.
-const ALERT_DEFINITION_FIELDS: [&str; 10] = [
+const ALERT_DEFINITION_FIELDS: [&str; 9] = [
     "id",
     "asset",
     "condition",
-    "currency",
-    "converted_dollars",
+    "unit",
     "frequency",
     "note",
     "created_at_ms",
