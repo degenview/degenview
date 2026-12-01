@@ -68,7 +68,8 @@ The formulas are TradingView's published ones ("How to use long and short positi
 - **How it stood**: a bar is within the drawing's time span when it opened within it, which is where
   the chart draws it; a time between two bars is not rounded to either. Entry is the first such bar
   whose low/high contains the entry price. A span that starts before the first loaded bar says
-  nothing (`P&L: —`) until older history is loaded, as the entry could be there. Before entry, no outcome or progress is shown: earlier TP/SL touches do not count.
+  nothing (`P&L: —`) until older history is loaded, as the entry could be there. Before entry,
+  no outcome or progress is shown: earlier TP/SL touches do not count.
   The first bar after that entry bar to reach the stop or the target decides (a bar that
   reaches both counts as the stop, **inferred**: the bars cannot say which came first). Reached, the
   middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close
