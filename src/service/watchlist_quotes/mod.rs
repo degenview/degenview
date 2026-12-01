@@ -14,6 +14,8 @@ mod quote_stream;
 pub use book::WatchlistQuoteBook;
 use degenview_market_core::lock::lock;
 pub use engine::Config;
+#[cfg(test)]
+pub use engine::SIDEBAR_LEASE_MS;
 pub use provider::QuoteProvider;
 #[cfg(test)]
 pub use provider::Supply;

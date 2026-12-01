@@ -4,6 +4,7 @@ pub mod cache;
 pub mod depth;
 pub mod discovery;
 pub mod editor_theme;
+pub mod fundamentals;
 pub mod fx;
 pub mod image;
 pub mod keychain;

@@ -437,9 +437,10 @@ pub(in crate::ui) fn number_field_sized(
             .inner
         })
         .inner;
+    let cancelled = kit::focus::left_by_escape(&response);
     // Only text the user changed is a new value: the shown one is rounded, and leaving the
     // field must not round the value to it.
-    if response.lost_focus() && result.is_none() && text.trim() != shown.trim() {
+    if response.lost_focus() && !cancelled && result.is_none() && text.trim() != shown.trim() {
         result = text.trim().parse::<f64>().ok();
     }
     if response.has_focus() {
@@ -919,6 +920,18 @@ mod tests {
             "field {field} picker {picker}"
         );
         assert_eq!(picker.round(), button.round());
+    }
+
+    #[test]
+    fn return_keeps_a_typed_number_and_escape_drops_it() {
+        let type_then_press = |key| {
+            let edit = Id::new("n").with("edit");
+            kit::focus::testing::type_then_press(edit, Some("7"), key, |ui| {
+                number_field(ui, Id::new("n"), 3.0, 1.0, 0.0..=9.0, 0)
+            })
+        };
+        assert_eq!(type_then_press(egui::Key::Enter), (vec![7.0], false));
+        assert_eq!(type_then_press(egui::Key::Escape), (Vec::new(), false));
     }
 
     #[test]

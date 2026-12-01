@@ -1,6 +1,7 @@
 //! What the live chart adds to a frame on top of what a snapshot shows: everything the user can
 //! point at.
 
+use super::events::{self, Placed as PlacedEvent};
 use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot, paint_pane_title};
 use super::overlays::OverlayFrame;
 use super::*;
@@ -26,6 +27,9 @@ pub(super) struct LiveOverlays<'a> {
     pub scale_mode: Option<PriceScaleMode>,
     pub overlay_action: Option<indicator_strip::Action>,
     pub on_overlay_card: bool,
+    pub events: events::PointerOutcome,
+    /// Whether a press on an event marker is the marker's this frame.
+    pub markers_enabled: bool,
 }
 
 /// The widest a script tooltip gets before it wraps (inferred: TradingView does not document it).
@@ -39,12 +43,11 @@ impl Overlays for LiveOverlays<'_> {
         drawing: &mut DrawingFrame,
         layout: &FrameLayout,
     ) {
-        if layout.main_visible
-            && !self.replay.selecting
-            && !self
-                .card
-                .pointer_is_held(layout.main_visible, self.replay.selecting)
-        {
+        let held = self
+            .card
+            .pointer_is_held(layout.main_visible, self.replay.selecting);
+        let taken = self.replay.selecting || held;
+        if layout.main_visible && !taken && !self.card.picking_point(drawing.tool, taken) {
             layer.overlay(self.ui, projection, drawing);
         }
     }
@@ -101,8 +104,21 @@ impl Overlays for LiveOverlays<'_> {
     }
 
     fn pane(&mut self, painter: &egui::Painter, layout: &FrameLayout, slot: &PaneSlot) {
+        // A script waiting for its inputs names its empty pane and has nothing to act on yet.
+        if self.card.pending_script(slot.id).is_some() {
+            paint_pane_title(painter, layout, slot, true);
+            return;
+        }
         let hovered = self.ui.rect_contains_pointer(slot.rect);
         paint_pane_title(painter, layout, slot, hovered);
+        // The panes of waiting scripts come last and there is nothing in them to trade places with.
+        let waiting = self
+            .card
+            .setup
+            .pending
+            .iter()
+            .filter(|p| !p.overlay)
+            .count();
         if let Some(action) = buttons::pane(
             self.ui,
             egui::Id::new(("pane-buttons", self.chart_id, slot.id)),
@@ -111,7 +127,7 @@ impl Overlays for LiveOverlays<'_> {
             &layout.style,
             buttons::PaneState {
                 can_move_up: slot.index > 0,
-                can_move_down: slot.index + 1 < slot.count,
+                can_move_down: slot.index + 1 + waiting < slot.count,
                 collapsed: slot.collapsed,
                 maximized: slot.maximized,
             },
@@ -123,10 +139,11 @@ impl Overlays for LiveOverlays<'_> {
 
     fn finish(
         &mut self,
-        _data: &FrameData,
+        data: &FrameData,
         layout: &FrameLayout,
         view: &View,
         overlays: &OverlayFrame,
+        markers: &[PlacedEvent],
     ) {
         let (plot, scale) = (layout.plot, &view.scale);
         let alerts = lines::show(
@@ -156,12 +173,27 @@ impl Overlays for LiveOverlays<'_> {
             && let Some(action) = buttons::navigation(
                 self.ui,
                 egui::Id::new(("nav-buttons", self.chart_id)),
-                plot,
+                // Above the event markers, so neither covers the other.
+                plot.with_max_y(plot.bottom() - events::strip_height(markers)),
                 &layout.style,
                 self.chart_hovered,
             )
         {
             self.navigation = Some(action);
+        }
+        // After the other plot widgets: a marker is the smallest target, so it wins the pointer.
+        if !markers.is_empty() {
+            let releases = self.card.releases(data);
+            self.events = events::pointer(
+                self.ui,
+                self.chart_id,
+                plot,
+                markers,
+                &self.card.known_events(data.symbol, &releases),
+                self.card.today(data),
+                self.card.event_pin,
+                self.markers_enabled,
+            );
         }
         let card = self.card.overlay_card(
             self.ui,

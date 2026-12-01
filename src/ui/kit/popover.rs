@@ -60,6 +60,19 @@ pub fn show(
     )
 }
 
+fn shown_key(ctx: &Context) -> Id {
+    Id::new(("popover-shown", ctx.viewport_id()))
+}
+
+/// Whether a popover of this window was up on this frame or the previous one, so an Esc is its own.
+pub fn is_open(ctx: &Context) -> bool {
+    // The key first: made inside `data` it would lock the context a second time, which hangs for
+    // good when another thread (a worker asking for a repaint) wants the lock in between.
+    let key = shown_key(ctx);
+    let shown: Option<u64> = ctx.data(|data| data.get_temp(key));
+    shown.is_some_and(|frame| ctx.cumulative_frame_nr() <= frame + 1)
+}
+
 /// [`show`], with the panel placed along its anchor as `placement` says.
 #[allow(clippy::too_many_arguments)]
 pub fn show_placed(
@@ -72,6 +85,66 @@ pub fn show_placed(
     consume_escape: bool,
     body: impl FnOnce(&mut Ui),
 ) -> bool {
+    let frame = ctx.cumulative_frame_nr();
+    let key = shown_key(ctx);
+    ctx.data_mut(|data| data.insert_temp(key, frame));
+    // A menu or colour picker opened from inside is not "outside": its clicks and its Esc are its
+    // own.
+    let nested_open = egui::Popup::is_any_open(ctx);
+    let rect = panel(ctx, id, anchor, placement, width, padding, true, body);
+
+    let pressed_outside = !nested_open
+        && ctx.input(|input| {
+            input.pointer.any_pressed()
+                && input
+                    .pointer
+                    .interact_pos()
+                    .is_some_and(|pos| !rect.contains(pos) && !anchor.contains(pos))
+        });
+    let escaped = !nested_open
+        && if consume_escape {
+            ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        } else {
+            ctx.input(|input| input.key_pressed(egui::Key::Escape))
+        };
+    pressed_outside || escaped
+}
+
+/// The same panel as something to read while the pointer rests on `anchor`: it takes no pointer
+/// and dismisses nothing, so it can never take the hover that keeps it up (a panel not measured
+/// yet may lie over its anchor for a frame).
+pub fn preview(
+    ctx: &Context,
+    id: Id,
+    anchor: Rect,
+    width: f32,
+    padding: i8,
+    body: impl FnOnce(&mut Ui),
+) {
+    panel(
+        ctx,
+        id,
+        anchor,
+        Placement::Centered,
+        width,
+        padding,
+        false,
+        body,
+    );
+}
+
+/// Draws the panel pointing at `anchor` and returns where it is.
+#[allow(clippy::too_many_arguments)]
+fn panel(
+    ctx: &Context,
+    id: Id,
+    anchor: Rect,
+    placement: Placement,
+    width: f32,
+    padding: i8,
+    interactable: bool,
+    body: impl FnOnce(&mut Ui),
+) -> Rect {
     let window = ctx.content_rect();
     let last_height = ctx
         .data(|data| data.get_temp::<f32>(id.with("height")))
@@ -87,9 +160,6 @@ pub fn show_placed(
         .x
         .clamp(left + CORNER_CLEARANCE, left + width - CORNER_CLEARANCE);
 
-    // A menu or colour picker opened from inside is not "outside": its clicks and its Esc are its
-    // own.
-    let nested_open = egui::Popup::is_any_open(ctx);
     let fill = kit::menu_fill();
     let border = Stroke::new(1.0, kit::primary(0.12));
 
@@ -98,6 +168,7 @@ pub fn show_placed(
         .fixed_pos(pos2(left, y))
         .pivot(pivot)
         .constrain(false)
+        .interactable(interactable)
         .show(ctx, |ui| {
             ui.set_width(width);
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -129,22 +200,7 @@ pub fn show_placed(
     ctx.data_mut(|data| {
         data.insert_temp(id.with("height"), rect.height() - ARROW_HEIGHT);
     });
-
-    let pressed_outside = !nested_open
-        && ctx.input(|input| {
-            input.pointer.any_pressed()
-                && input
-                    .pointer
-                    .interact_pos()
-                    .is_some_and(|pos| !rect.contains(pos) && !anchor.contains(pos))
-        });
-    let escaped = !nested_open
-        && if consume_escape {
-            ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
-        } else {
-            ctx.input(|input| input.key_pressed(egui::Key::Escape))
-        };
-    pressed_outside || escaped
+    rect
 }
 
 /// Below the anchor when the panel fits there, else above it — whichever has more room if it
@@ -197,6 +253,27 @@ fn paint_arrow(ui: &Ui, panel: Rect, side: Side, x: f32, fill: Color32, border: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asking_whether_a_popover_is_up_survives_repaint_requests_from_other_threads() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let ctx = Context::default();
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let worker = std::thread::spawn({
+            let (ctx, stop) = (ctx.clone(), stop.clone());
+            move || {
+                while !stop.load(Ordering::Relaxed) {
+                    ctx.request_repaint();
+                }
+            }
+        });
+        // A second lock inside the first stops here: egui's debug build panics after 10 s.
+        for _ in 0..200_000 {
+            assert!(!is_open(&ctx));
+        }
+        stop.store(true, Ordering::Relaxed);
+        worker.join().expect("the worker");
+    }
 
     fn window() -> Rect {
         Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0))

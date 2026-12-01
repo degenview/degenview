@@ -2,6 +2,7 @@ use super::*;
 use crate::model::chart;
 use crate::model::chart::context::{QuickOrder, Target};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
+use crate::model::pine::command::NewScript;
 use crate::model::{Anchor, Tool};
 use degenview_market_core::Kline;
 use eframe::egui::{OutputCommand, pos2};
@@ -507,7 +508,14 @@ fn paste_adds_new_drawings_at_the_click_as_one_undoable_step() {
     assert!(rig.copied()[0].starts_with("degenview-clipboard/v1\n"));
 
     let context = rig.open(target, 200.0);
+    let indicator = crate::ui::chart::indicator_strip::Kind::Script(1);
+    rig.workspace.select_indicator(target, indicator);
     rig.run(context, Command::Paste);
+    assert_eq!(
+        rig.workspace.selected_on(target),
+        None,
+        "what was pasted is the selection"
+    );
     let pasted = rig.drawing_ids(target);
     assert_eq!(pasted.len(), 2);
     assert_eq!(rig.drawing_ids(source), [1, 2], "the source is untouched");
@@ -663,7 +671,7 @@ fn indicator_history_and_drawing_history_share_one_stack_in_order() {
     rig.workspace
         .apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(1, 0))]);
     BuiltIn::Ema.set_applied(&mut rig.chart_mut(chart).indicators, true);
-    rig.workspace.remember_indicators(chart);
+    rig.workspace.remember_built_ins(chart);
     BuiltIn::Ema.set_applied(&mut rig.chart_mut(chart).indicators, false);
     rig.workspace.undo(&rig.ctx);
     assert!(BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
@@ -676,14 +684,8 @@ fn indicator_history_and_drawing_history_share_one_stack_in_order() {
 fn a_script_picked_from_the_plus_menu_is_applied_by_id_and_undo_takes_it_off() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
-    let added = rig.workspace.add_pine_instance_to(
-        chart,
-        "saved-script".to_owned(),
-        "Saved",
-        "//@version=6",
-        &Default::default(),
-        true,
-    );
+    let script = NewScript::new(Some("saved-script".to_owned()), "Saved", "//@version=6");
+    let added = rig.workspace.insert_script(chart, script);
     assert!(added.is_some());
     let instances = rig.chart_mut(chart).chart.pine_instances().to_vec();
     assert_eq!(instances[0].script_id.as_deref(), Some("saved-script"));

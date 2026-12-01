@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::builtins;
 use super::builtins::alert::frequency::AlertFrequency;
-use super::check::structure_validator;
+use super::check::{identifier_rules, structure_validator};
 use super::inputs::activity;
 use super::inputs::arguments::InputArguments;
 use super::outputs::{LineExtend, LineStyle, MarkerLocation, MarkerShape, Size, TablePosition};
@@ -96,8 +96,22 @@ fn compile_internal(
             )
         }));
     }
-    let mut schema = InputSchema::default();
-    collect_inputs(&statements, &environment, &mut schema, &mut diagnostics);
+    let mut collector = InputCollector {
+        environment: &environment,
+        enums: enum_declarations(&statements),
+        bindings: super::syntax::scopes::resolve(&statements),
+        declared: activity::Declared::new(),
+        ids: InputIds::default(),
+        schema: InputSchema::default(),
+        sites: HashMap::new(),
+        diagnostics: &mut diagnostics,
+    };
+    collector.collect(&statements, Scope::Global);
+    let InputCollector {
+        schema,
+        sites: input_sites,
+        ..
+    } = collector;
 
     let method_names = super::syntax::ast::method_names(&statements);
     diagnostics.extend(structure_validate(&statements, &method_names, &normalized));
@@ -134,6 +148,7 @@ fn compile_internal(
             &checked,
         ));
         resolutions = checked.resolutions;
+        diagnostics.extend(super::check::constant_division::validate(&statements));
         diagnostics.extend(super::check::name_check::validate(
             &statements,
             &import_aliases,
@@ -146,6 +161,7 @@ fn compile_internal(
         statements,
         declaration: metadata,
         input_schema: schema,
+        input_sites,
         diagnostics,
         method_names,
         resolutions,
@@ -645,86 +661,188 @@ fn constant_number(
 
 // MARK: Inputs
 
-fn collect_inputs(
-    statements: &[Statement],
-    environment: &HashMap<String, RuntimeValue>,
-    schema: &mut InputSchema,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let enums = enum_declarations(statements);
-    for statement in statements {
-        if let Statement::Declaration { name, value, .. } = statement
-            && let Expression::Call {
-                name: fn_name,
+/// Where a statement stands: the script's own level, or inside a block of it.
+#[derive(Clone, Copy)]
+enum Scope {
+    Global,
+    Block,
+}
+
+/// A variable declared with an `input.*` call.
+#[derive(Clone, Copy)]
+struct InputDeclaration<'a> {
+    variable: &'a str,
+    function: &'a str,
+    arguments: &'a [Argument],
+    range: SourceRange,
+    site: usize,
+}
+
+fn input_declaration(statement: &Statement) -> Option<InputDeclaration<'_>> {
+    let Statement::Declaration {
+        name: variable,
+        value:
+            Expression::Call {
+                name: function,
                 arguments,
                 range,
+                site,
                 ..
-            } = value
-            && (fn_name.starts_with("input.") || fn_name == "input")
-        {
-            if fn_name == "input.enum" {
-                if let Some(mut input) = enum_input(name, arguments, &enums, environment) {
-                    input.active =
-                        input_active(fn_name, arguments, environment, schema, diagnostics);
-                    schema.inputs.push(input);
-                } else {
-                    diagnostics.push(Diagnostic::error(
-                        "PINE3010",
-                        DiagnosticCategory::Semantic,
-                        "input.enum requires a member of a declared enum as its default value.",
-                        *range,
-                    ));
+            },
+        ..
+    } = statement
+    else {
+        return None;
+    };
+    (function.starts_with("input.") || function == "input").then_some(InputDeclaration {
+        variable,
+        function,
+        arguments,
+        range: *range,
+        site: *site,
+    })
+}
+
+/// What inputs are called in the settings and in saved values: the variable declared with the
+/// call. A block may declare a name again, and TradingView keeps those as separate inputs, so a
+/// block's input is numbered among the blocks' ones of its name (`len#1`; no variable can be
+/// written that way). A global's plain name and a block's numbered one never meet: declaring one
+/// moves no saved value of the other.
+#[derive(Default)]
+struct InputIds {
+    blocks: HashMap<String, usize>,
+}
+
+impl InputIds {
+    /// The id of a block's input declared as `variable`, taken in source order.
+    fn block(&mut self, variable: &str) -> String {
+        let count = self.blocks.entry(variable.to_owned()).or_default();
+        *count += 1;
+        format!("{variable}{}{count}", super::syntax::rename::MARK)
+    }
+}
+
+/// Builds the settings' schema from the `input.*` calls of a script, in source order.
+struct InputCollector<'a, 's> {
+    environment: &'a HashMap<String, RuntimeValue>,
+    enums: HashMap<String, Vec<EnumMember>>,
+    bindings: super::syntax::scopes::Bindings<'s>,
+    /// The inputs declared above the statement at hand.
+    declared: activity::Declared<'s>,
+    ids: InputIds,
+    schema: InputSchema,
+    /// Each call's site to the id of its input.
+    sites: HashMap<usize, String>,
+    diagnostics: &'a mut Vec<Diagnostic>,
+}
+
+impl<'s> InputCollector<'_, 's> {
+    /// Inputs stand at the script's level and in the blocks of `if` and `switch`, also of one used
+    /// for its value.
+    fn collect(&mut self, statements: &'s [Statement], scope: Scope) {
+        for statement in statements {
+            if let Some(declared) = input_declaration(statement) {
+                let id = match scope {
+                    Scope::Global => declared.variable.to_owned(),
+                    Scope::Block => self.ids.block(declared.variable),
+                };
+                self.sites.insert(declared.site, id.clone());
+                self.define(&declared, id.clone());
+                if let Some(binding) = self.bindings.declaration(statement) {
+                    self.declared.insert(binding, id);
                 }
+            }
+            if matches!(
+                statement,
+                Statement::ForRange { .. }
+                    | Statement::ForIn { .. }
+                    | Statement::WhileLoop { .. }
+                    | Statement::Once { .. }
+                    | Statement::Function { .. }
+            ) {
                 continue;
             }
-            let inputs = InputArguments::new(fn_name, arguments);
-            let constant = |expression: &Expression| constant_value(expression, environment);
-            let Some(default) = inputs.find("defval") else {
-                diagnostics.push(Diagnostic::error(
-                    "PINE3010",
-                    DiagnosticCategory::Semantic,
-                    format!("{fn_name} requires a constant default value."),
-                    *range,
-                ));
-                continue;
-            };
-            let Some(default_value) = input_value(&default.value, fn_name, environment) else {
-                diagnostics.push(Diagnostic::error(
-                    "PINE3010",
-                    DiagnosticCategory::Semantic,
-                    format!("{fn_name} requires a constant default value."),
-                    *range,
-                ));
-                continue;
-            };
-            let active = input_active(fn_name, arguments, environment, schema, diagnostics);
-            schema.inputs.push(InputDefinition {
-                id: name.clone(),
-                kind: builtins::input_kind(fn_name, &default_value),
-                control: builtins::input_control(fn_name),
-                default_value,
-                title: input_title(&inputs, &constant),
-                tooltip: inputs.string("tooltip", &constant),
-                group: inputs.string("group", &constant),
-                inline: inputs.string("inline", &constant),
-                confirm: inputs.flag("confirm"),
-                min_value: inputs.number("minval", &constant),
-                max_value: inputs.number("maxval", &constant),
-                step: inputs.number("step", &constant),
-                options: input_options(&inputs, fn_name, environment),
-                option_titles: None,
-                active,
-            });
+            for block in super::syntax::traversal::blocks_within(statement) {
+                self.collect(block, Scope::Block);
+            }
         }
-        if let Statement::Conditional {
-            when_true,
-            when_false,
+    }
+
+    /// Adds the input `declared` describes, or says why it cannot be one.
+    fn define(&mut self, declared: &InputDeclaration<'_>, id: String) {
+        let InputDeclaration {
+            function: fn_name,
+            arguments,
+            range,
             ..
-        } = statement
-        {
-            collect_inputs(when_true, environment, schema, diagnostics);
-            collect_inputs(when_false, environment, schema, diagnostics);
+        } = *declared;
+        let environment = self.environment;
+        let error = |message: String| {
+            Diagnostic::error("PINE3010", DiagnosticCategory::Semantic, message, range)
+        };
+        if fn_name == "input.enum" {
+            if let Some(mut input) = enum_input(&id, arguments, &self.enums, environment) {
+                input.active = input_active(
+                    fn_name,
+                    arguments,
+                    environment,
+                    &self.schema,
+                    activity::Names {
+                        bindings: &self.bindings,
+                        inputs: &self.declared,
+                    },
+                    self.diagnostics,
+                );
+                self.schema.inputs.push(input);
+            } else {
+                self.diagnostics.push(error(
+                    "input.enum requires a member of a declared enum as its default value."
+                        .to_owned(),
+                ));
+            }
+            return;
         }
+        let inputs = InputArguments::new(fn_name, arguments);
+        let constant = |expression: &Expression| constant_value(expression, environment);
+        let Some(default_value) = inputs
+            .find("defval")
+            .and_then(|default| input_value(&default.value, fn_name, environment))
+        else {
+            self.diagnostics.push(error(format!(
+                "{fn_name} requires a constant default value."
+            )));
+            return;
+        };
+        let active = input_active(
+            fn_name,
+            arguments,
+            environment,
+            &self.schema,
+            activity::Names {
+                bindings: &self.bindings,
+                inputs: &self.declared,
+            },
+            self.diagnostics,
+        );
+        let kind = builtins::input_kind(fn_name, &default_value);
+        self.schema.inputs.push(InputDefinition {
+            id,
+            kind,
+            control: builtins::input_control(fn_name),
+            default_value: default_value.typed(kind),
+            title: input_title(&inputs, &constant),
+            tooltip: inputs.string("tooltip", &constant),
+            group: inputs.string("group", &constant),
+            inline: inputs.string("inline", &constant),
+            confirm: inputs.flag("confirm", &constant),
+            min_value: inputs.number("minval", &constant),
+            max_value: inputs.number("maxval", &constant),
+            step: inputs.number("step", &constant),
+            options: input_options(&inputs, fn_name, environment)
+                .map(|options| options.into_iter().map(|v| v.typed(kind)).collect()),
+            option_titles: None,
+            active,
+        });
     }
 }
 
@@ -736,10 +854,11 @@ fn input_active(
     arguments: &[Argument],
     environment: &HashMap<String, RuntimeValue>,
     schema: &InputSchema,
+    names: activity::Names,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Option<Expression> {
     let argument = InputArguments::new(function, arguments).find("active")?;
-    let Some(condition) = activity::compile(argument, environment, &schema.inputs) else {
+    let Some(condition) = activity::compile(argument, environment, &schema.inputs, names) else {
         diagnostics.push(super::check::ignored_features::warning(
             "PINE7001",
             format!(
@@ -799,7 +918,7 @@ fn enum_input(
         tooltip: inputs.string("tooltip", &constant),
         group: inputs.string("group", &constant),
         inline: inputs.string("inline", &constant),
-        confirm: inputs.flag("confirm"),
+        confirm: inputs.flag("confirm", &constant),
         min_value: None,
         max_value: None,
         step: None,
@@ -868,7 +987,8 @@ fn input_value(
     }
     match constant_value(expression, environment)? {
         RuntimeValue::Int(value) => Some(InputValue::Int(value)),
-        RuntimeValue::Float(value) => Some(InputValue::Float(value)),
+        // An infinity is na to everything but arithmetic, so it is no input value (as the na it was).
+        RuntimeValue::Float(value) if value.is_finite() => Some(InputValue::Float(value)),
         RuntimeValue::Bool(value) => Some(InputValue::Bool(value)),
         RuntimeValue::String(value) => Some(InputValue::String(value)),
         RuntimeValue::Color(value) => Some(InputValue::Color(value)),
@@ -931,12 +1051,20 @@ fn scan_imports(source: &str) -> ScanResult {
         if declarations
             .iter()
             .any(|d| d.alias.as_str() == alias.as_str())
-            || RESERVED_WORDS.contains(&alias.as_str())
+            || ALIAS_KEYWORDS.contains(&alias.as_str())
         {
             diagnostics.push(Diagnostic::error(
                 "PINE3045",
                 DiagnosticCategory::Semantic,
                 format!("'{alias}' is already used and cannot be an import alias."),
+                range,
+            ));
+        } else if let Some(violation) = identifier_rules::reserved(&alias) {
+            // An alias is a name the script declares.
+            diagnostics.push(Diagnostic::error(
+                violation.code,
+                DiagnosticCategory::Semantic,
+                violation.message,
                 range,
             ));
         } else {
@@ -968,7 +1096,8 @@ fn parse_import_line(line: &str) -> Option<(String, Option<String>)> {
 }
 
 const MAXIMUM_DEPTH: usize = 8;
-const RESERVED_WORDS: [&str; 6] = ["import", "export", "method", "type", "enum", "as"];
+/// Keywords an import alias cannot be, besides the words [`identifier_rules::reserved`] refuses.
+const ALIAS_KEYWORDS: [&str; 6] = ["import", "export", "method", "type", "enum", "as"];
 
 fn link_imports(
     declarations: &[ImportDeclaration],

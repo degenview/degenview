@@ -41,6 +41,7 @@ pub enum SettingsSection {
     Oanda,
     Brokers,
     CoinMarketCap,
+    SecEdgar,
     Ai,
     Notifications,
     Webhooks,
@@ -53,13 +54,14 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Alpaca,
         Self::Oanda,
         Self::Brokers,
         Self::CoinMarketCap,
+        Self::SecEdgar,
         Self::Ai,
         Self::Notifications,
         Self::Webhooks,
@@ -86,6 +88,7 @@ impl SettingsSection {
             Self::Oanda => "Oanda",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
+            Self::SecEdgar => "SEC EDGAR",
             Self::Ai => tr!("AI Assistant"),
             Self::Notifications => tr!("Notifications"),
             Self::Webhooks => tr!("Webhooks"),
@@ -107,6 +110,7 @@ impl SettingsSection {
             Self::Oanda => Color32::from_rgb(0, 166, 81),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
+            Self::SecEdgar => Color32::from_rgb(125, 150, 185),
             Self::Ai => Color32::from_rgb(255, 214, 10),
             Self::Notifications => Color32::from_rgb(48, 209, 88),
             Self::Webhooks => Color32::from_rgb(48, 176, 199),
@@ -128,6 +132,7 @@ impl SettingsSection {
             Self::Oanda => "oanda",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
+            Self::SecEdgar => "secedgar",
             Self::Ai => "ai",
             Self::Notifications => "notifications",
             Self::Webhooks => "webhooks",
@@ -169,6 +174,8 @@ pub enum SettingsAction {
     Mcp(McpAction),
     /// The AI Assistant page changed the provider or model.
     Ai(crate::ui::settings::ai::AiAction),
+    /// The SEC EDGAR page's contact address, empty to remove it.
+    SetSecContact(String),
     /// The Network page changed the proxy.
     Network(crate::ui::settings::network::NetworkAction),
     /// An update was swapped in and a helper will reopen the app: quit now.
@@ -185,6 +192,8 @@ pub struct SettingsInput<'a> {
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
     pub ai: crate::ui::settings::ai::AiSettingsInput<'a>,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
+    /// The saved contact address for the SEC; empty when none.
+    pub sec_contact: &'a str,
     pub updates: &'a crate::host::update::UpdateHost,
     pub sync: &'a crate::host::sync::SyncHost,
     pub trading_hub: &'a std::sync::Arc<crate::host::trading::TradingHub>,
@@ -203,6 +212,7 @@ pub struct SettingsState {
     pub brokers: crate::ui::settings::brokers::BrokersState,
     pub ai: crate::ui::settings::ai::AiSettingsState,
     pub network: crate::ui::settings::network::NetworkState,
+    pub sec_edgar: crate::ui::settings::sec_edgar::SecEdgarState,
     pub storage: StorageState,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
@@ -360,6 +370,7 @@ impl SettingsSection {
             Self::Oanda => Icon::Banknote,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::Gauge,
+            Self::SecEdgar => Icon::DocText,
             Self::Ai => Icon::Sparkles,
             Self::Notifications => Icon::BellBadge,
             Self::Webhooks => Icon::ArrowUpRightSquare,
@@ -531,6 +542,22 @@ pub fn show(
             );
             actions.extend(ai_actions.into_iter().map(SettingsAction::Ai));
         }
+        SettingsSection::SecEdgar => {
+            page_shell(
+                &mut page,
+                section,
+                tr!("Load earnings dates and company filings from the SEC."),
+                |ui| {
+                    if let Some(contact) = crate::ui::settings::sec_edgar::body(
+                        ui,
+                        &mut state.sec_edgar,
+                        input.sec_contact,
+                    ) {
+                        actions.push(SettingsAction::SetSecContact(contact));
+                    }
+                },
+            );
+        }
         SettingsSection::Network => {
             let mut network_actions = Vec::new();
             page_shell(
@@ -662,15 +689,19 @@ fn ask_to_restart(
 }
 
 /// The rows of icon-and-title sections: flat, the selected one lightly filled.
+/// From one sidebar row's top to the next: every section fits the smallest window.
+pub(super) const SIDEBAR_ROW: f32 = 29.0;
+pub(super) const SIDEBAR_TOP: f32 = 10.0;
+
 fn sidebar(ui: &mut egui::Ui, state: &mut SettingsState) {
     let area = ui.max_rect();
-    let mut y = area.top() + 10.0;
+    let mut y = area.top() + SIDEBAR_TOP;
     for section in SettingsSection::visible() {
         let rect = Rect::from_min_size(
             Pos2::new(area.left() + 10.0, y),
-            Vec2::new(area.width() - 20.0, 30.0),
+            Vec2::new(area.width() - 20.0, SIDEBAR_ROW - 1.0),
         );
-        y += 32.0;
+        y += SIDEBAR_ROW;
         let response = ui
             .interact(
                 rect,

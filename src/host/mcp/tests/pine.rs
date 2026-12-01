@@ -2,6 +2,7 @@ use super::alert::NOW;
 use super::*;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::mcp::types::PineAlertFailureStage;
+use crate::model::pine::command::NewScript;
 use degenview_market_core::Kline;
 
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
@@ -121,6 +122,7 @@ fn applying_changing_and_removing_a_script_report_what_happened() {
         name: "I".into(),
         source: SOURCE.into(),
         inputs: Default::default(),
+        unconfirmed: Vec::new(),
     };
     let args = |json: serde_json::Value| -> InputArgs { serde_json::from_value(json).unwrap() };
 
@@ -371,8 +373,8 @@ fn a_workspace_lists_its_applied_scripts_and_says_when_they_have_not_run() {
     let chart = workspace
         .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
         .chart_id;
-    workspace.add_pine_on_focused(Some("s1".into()), "One", STRATEGY_SOURCE);
-    workspace.add_pine_on_focused(Some("s1".into()), "One", STRATEGY_SOURCE);
+    workspace.add_script_on_focused(NewScript::new(Some("s1".into()), "One", STRATEGY_SOURCE));
+    workspace.add_script_on_focused(NewScript::new(Some("s1".into()), "One", STRATEGY_SOURCE));
 
     let list = list_chart_pine(&workspace, chart).unwrap();
     assert_eq!(
@@ -435,6 +437,7 @@ fn a_script_with_an_armed_alert_keeps_its_inputs_and_stays_on_the_chart() {
         name: "I".into(),
         source: SOURCE.into(),
         inputs: Default::default(),
+        unconfirmed: Vec::new(),
     };
     let id: u64 = add_pine_instance(&mut workspace, chart_id, &script, true)
         .unwrap()

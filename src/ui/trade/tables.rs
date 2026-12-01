@@ -11,8 +11,8 @@ use crate::i18n::{tr, tr_c};
 use crate::trading::model::{OrderRow, RowStatus, Tone};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone as BadgeTone;
+use crate::ui::kit::table::{self as grid, Col, col};
 use crate::ui::kit::time_text::clock_time_seconds;
-use crate::ui::paper::grid::{self as grid, Col, col};
 use crate::ui::paper::tables::empty;
 use crate::ui::{kit, theme};
 

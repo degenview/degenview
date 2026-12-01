@@ -145,30 +145,30 @@ pub fn menu_picker_hinted(
         width
     };
     let mut chosen = None;
-    egui::Popup::menu(&response)
+    let popup = egui::Popup::menu(&response)
         .frame(menu_frame())
-        .width(menu_width)
-        .show(|ui| {
-            ui.set_min_width(menu_width - MENU_FRAME_MARGIN);
-            egui::ScrollArea::vertical()
-                .max_height(MENU_MAX_HEIGHT)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    for (index, label) in labels.iter().enumerate() {
-                        let (clicked, row) =
-                            menu_item_marked_response(ui, Icon::Check, label, index == selected);
-                        if index == selected
-                            && !ui.data(|data| data.get_temp::<bool>(scrolled).unwrap_or(false))
-                        {
-                            row.scroll_to_me(Some(egui::Align::Center));
-                            ui.data_mut(|data| data.insert_temp(scrolled, true));
-                        }
-                        if clicked {
-                            chosen = Some(index);
-                            ui.close();
-                        }
+        .width(menu_width);
+    super::show_popup(&response, popup, |ui| {
+        ui.set_min_width(menu_width - MENU_FRAME_MARGIN);
+        egui::ScrollArea::vertical()
+            .max_height(MENU_MAX_HEIGHT)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for (index, label) in labels.iter().enumerate() {
+                    let (clicked, row) =
+                        menu_item_marked_response(ui, Icon::Check, label, index == selected);
+                    if index == selected
+                        && !ui.data(|data| data.get_temp::<bool>(scrolled).unwrap_or(false))
+                    {
+                        row.scroll_to_me(Some(egui::Align::Center));
+                        ui.data_mut(|data| data.insert_temp(scrolled, true));
                     }
-                });
-        });
+                    if clicked {
+                        chosen = Some(index);
+                        ui.close();
+                    }
+                }
+            });
+    });
     chosen
 }

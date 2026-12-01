@@ -79,10 +79,10 @@ impl DrawingProperties {
                     ui.spacing_mut().item_spacing.x = 10.0;
                     let button = kit::push_button(ui, Some(Icon::Layers), tr!("Template"), true);
                     let width = MenuText::new(self.tool).width(ui);
-                    egui::Popup::menu(&button)
+                    let popup = egui::Popup::menu(&button)
                         .frame(kit::menu_frame())
-                        .width(width)
-                        .show(|ui| self.template_menu(ui, templates));
+                        .width(width);
+                    kit::show_popup(&button, popup, |ui| self.template_menu(ui, templates));
                     if self.notice.is_none() && templates.load_error().is_some() {
                         ui.add(
                             egui::Label::new(kit::text(
