@@ -396,11 +396,14 @@ pub(super) fn report_hover(
         pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
         pointer.hover_anchor = Some(projection.anchor(position));
     } else if let Some((pane, (id, pine))) = on_pane {
+        let shown = &layout.bars[view.start..view.end];
         pointer.hover_level =
-            readable_pane_scale(pine, view.visible, plot, *pane).map(|scale| HoverLevel::Pane {
-                id: *id,
-                value: scale.price(position.y),
-            });
+            readable_pane_scale(pine, view.visible, shown, plot, *pane, view.slot_width).map(
+                |scale| HoverLevel::Pane {
+                    id: *id,
+                    value: scale.price(position.y),
+                },
+            );
     }
 }
 

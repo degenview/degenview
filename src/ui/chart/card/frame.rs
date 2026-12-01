@@ -336,9 +336,14 @@ impl ChartCard {
                     }
                     // The crosshair's tag has more places than a tick, and is longest at an end of
                     // the range. Only widths matter, so the provisional plot serves.
-                    if let Some(scale) =
-                        readable_pane_scale(pine, view.visible, provisional, *pane_rect)
-                    {
+                    if let Some(scale) = readable_pane_scale(
+                        pine,
+                        view.visible,
+                        &bars[view.start..view.end],
+                        provisional,
+                        *pane_rect,
+                        view.slot_width,
+                    ) {
                         for value in [scale.minimum, scale.maximum] {
                             widest = widest.max(measure(&pane_tag_label(&scale, value)));
                         }

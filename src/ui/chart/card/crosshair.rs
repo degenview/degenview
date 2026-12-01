@@ -112,7 +112,14 @@ impl ChartCard {
                 HoverLevel::Pane { id, value } => {
                     let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
                     let pane = *pane_rects.get(index)?;
-                    let scale = readable_pane_scale(pane_outputs[index].1, visible, plot, pane)?;
+                    let scale = readable_pane_scale(
+                        pane_outputs[index].1,
+                        visible,
+                        candles,
+                        plot,
+                        pane,
+                        slot_width,
+                    )?;
                     let y = scale.y(value);
                     pane.y_range()
                         .contains(y)

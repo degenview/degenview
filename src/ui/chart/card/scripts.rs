@@ -466,11 +466,13 @@ pub(super) fn pane_scale(
 pub(super) fn readable_pane_scale(
     pine: &VisualOutput,
     visible: VisibleBars,
+    shown: &[Kline],
     price_plot: Rect,
     pane: Rect,
+    slot: f32,
 ) -> Option<PriceScale> {
-    (shows_values(pane) && crate::ui::pine::geometry::pane_has_scale(pine, visible))
-        .then(|| pane_scale(pine, visible, pane_plot(price_plot, pane)))
+    (shows_values(pane) && crate::ui::pine::geometry::pane_has_scale(pine, visible, shown))
+        .then(|| pane_scale(pine, visible, shown, pane_plot(price_plot, pane), slot))
 }
 
 /// The crosshair's tag for a value in a script pane. A script's values are not prices, so the
