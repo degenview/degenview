@@ -60,6 +60,37 @@ fn the_new_york_day_is_not_the_utc_day() {
 }
 
 #[test]
+fn a_bar_stamped_at_either_midnight_or_in_its_session_keeps_its_date() {
+    let april = days_from_civil(2026, 4, 1);
+    // Folded (UTC midnight), Alpaca's own (New York midnight), and the session's open.
+    for stamp in [april * DAY_MS, april * DAY_MS + 4 * HOUR_MS, open_ms(april)] {
+        assert_eq!(bar_day(stamp), april);
+    }
+    assert_eq!(local_day(april * DAY_MS), april - 1);
+}
+
+#[test]
+fn a_bar_stops_trading_with_its_last_session_whatever_its_stamp_says() {
+    let day = |month, date| days_from_civil(2026, month, date);
+    // Friday 6 March 2026: a daily bar stamped at New York midnight ends at the next one.
+    let friday = day(3, 6);
+    let daily_end = (friday + 1) * DAY_MS + 5 * HOUR_MS - 1;
+    assert_eq!(traded_until(daily_end), close_ms(friday));
+    // The week of the 2nd, stamped 05:00 UTC, ends 04:59 UTC on Monday the 9th: past New York
+    // midnight, as the clocks went forward in between.
+    let weekly_end = day(3, 9) * DAY_MS + 5 * HOUR_MS - 1;
+    assert_eq!(local_day(weekly_end), day(3, 9));
+    assert_eq!(traded_until(weekly_end), close_ms(friday));
+    // Within a session, the bar's own end.
+    let noon = open_ms(friday) + 2 * HOUR_MS;
+    assert_eq!(traded_until(noon), noon);
+    // A half day, the day after Thanksgiving: its bar stopped at 13:00, 18:00 UTC.
+    let half = day(11, 27);
+    let half_end = (half + 1) * DAY_MS + 5 * HOUR_MS - 1;
+    assert_eq!(traded_until(half_end), utc(2026, 11, 27, 18, 0));
+}
+
+#[test]
 fn a_half_day_closes_at_one_new_york_time() {
     // The day after Thanksgiving 2026, in standard time: 13:00 is 18:00 UTC.
     let day = days_from_civil(2026, 11, 27);
@@ -99,4 +130,78 @@ fn the_half_days_are_the_exchanges() {
             .collect();
         assert_eq!(found, dates, "{year}");
     }
+}
+
+#[test]
+fn a_week_cut_short_by_a_holiday_stops_trading_the_day_before_it() {
+    // Good Friday, 3 April 2026: the week's bar ends on Monday's stamp, its trades on Thursday.
+    let weekly_end = days_from_civil(2026, 4, 6) * DAY_MS + 4 * HOUR_MS - 1;
+    assert_eq!(
+        traded_until(weekly_end),
+        close_ms(days_from_civil(2026, 4, 2))
+    );
+}
+
+#[test]
+fn the_holidays_are_the_exchanges() {
+    // 2026 to 2028 as nyse.com/trade/hours-calendars lists them, read 2026-11-30.
+    let expected = [
+        (
+            2026,
+            vec![
+                (1, 1),
+                (1, 19),
+                (2, 16),
+                (4, 3),
+                (5, 25),
+                (6, 19),
+                (7, 3),
+                (9, 7),
+                (11, 26),
+                (12, 25),
+            ],
+        ),
+        (
+            2027,
+            vec![
+                (1, 1),
+                (1, 18),
+                (2, 15),
+                (3, 26),
+                (5, 31),
+                (6, 18),
+                (7, 5),
+                (9, 6),
+                (11, 25),
+                (12, 24),
+            ],
+        ),
+        // New Year's Day 2028 falls on a Saturday and is not taken.
+        (
+            2028,
+            vec![
+                (1, 17),
+                (2, 21),
+                (4, 14),
+                (5, 29),
+                (6, 19),
+                (7, 4),
+                (9, 4),
+                (11, 23),
+                (12, 25),
+            ],
+        ),
+    ];
+    for (year, dates) in expected {
+        let found: Vec<(i64, i64)> = (days_from_civil(year, 1, 1)..days_from_civil(year + 1, 1, 1))
+            .filter(|day| is_holiday(*day))
+            .map(|day| {
+                let (_, month, date) = civil_from_days(day);
+                (month, date)
+            })
+            .collect();
+        assert_eq!(found, dates, "{year}");
+    }
+    // Juneteenth was not yet a holiday in 2021.
+    assert!(!is_holiday(days_from_civil(2021, 6, 18)));
 }

@@ -1,26 +1,18 @@
 # Adding or updating a translation
 
-For an agent asked to add an interface language, or to bring one up to date. How the i18n runtime
-works (the macros, plurals, dates, fallback) is in [Localization](../localization.md); this is the
-procedure and the quality bar. Spanish (`assets/locales/es.po`, PR #741) is the worked example.
+Use this for language additions and updates. See [Localization](../localization.md) for
+runtime rules. Spanish (`assets/locales/es.po`, PR #741) is the worked example.
 
 ## The standard: translate the place, not the words
 
-A translation is judged where it appears. "Open" is *Abrir* on a button and *Apertura* over a price
-column; word for word is wrong in one of them.
+"Open" is *Abrir* on a button and *Apertura* in a price column.
 
-- **Read the call site of every message.** Each `#:` line in `messages.pot` names a file; open it and
-  find the English text. Decide what the string is (button, menu item, column header, badge, chip,
-  tab, section title, tooltip, empty state, error sentence, status line) and write it as that. Length
-  follows the role: a column header, badge or toolbar label is at most about 30% longer than the
-  English (shorter, natural words win over literal ones); a tooltip or help sentence may take its
-  natural length.
-- **`msgctxt` says which sense applies.** Honour it. Two places that need different words for the same
-  English get a context in the source (`tr_c!("price", "Open")`), never a shared msgid. A catalog
-  can only translate a message once: if you catch two meanings under one msgid, split it in the
-  source first, regenerate the template, then translate both. Words that already needed this:
-  Open/Close (price, order status, button), New/Fixed (release notes, commission), Stop (button,
-  order type).
+- **Read every call site** from the template's `#:` references. Match its UI role and keep short
+  controls (column headers, badges, toolbar labels) within about 30% of English length.
+  Let help and tooltips read naturally.
+- **Honor `msgctxt`.** Split shared words with distinct meanings via `tr_c!`
+  (`tr_c!("price", "Open")`). Regenerate the template, then translate each context.
+
 - **One term, one translation, everywhere.** Write a glossary before translating (below) and use it
   for every entry; grep the finished catalog for each English term and fix drift (Test as a button
   and as a noun, Account, Position, Holdings).
@@ -45,13 +37,11 @@ column; word for word is wrong in one of them.
   sentence joined from `tr!` pieces, a platform word put into a sentence. Another language cannot
   translate these: change the source to one whole message (`tr_n!`, one `tr!` per platform, the value
   as a placeholder), then translate it. Fix it at the code, not in the catalog.
-- **English that never reached the catalog has three usual homes**, each with its own fix: a `static`
-  table of text (`tr_noop!` and `.text()` where it is drawn), a sentence stored when something happened
-  (store what happened and write the sentence when it is shown, as the paper journal's `PaperNote` does;
-  the stored English stays for exports and MCP), and an error type's `#[error(...)]` (a helper function
-  that calls `tr!`, because `thiserror` takes a call and the extractor wants plain expressions). A
-  market provider's failure is a kind with no text; its words are one `match` in
-  `service::provider_message`, so a new kind is a new message there.
+- **Localize missing text at its source.** Static tables use `tr_noop!` and `.text()` at draw.
+  Recorded events store facts and translate at display time (see `PaperNote`; stored English
+  stays for exports/MCP). `thiserror` attributes call a helper with plain `tr!` expressions
+  for extraction. Market failure kinds get words in `service::provider_message`.
+
 - **Terms of the trade** that people in that language use in English stay English (Long, Short, Stop
   loss, Take profit, Bid/Ask, Webhook, Footprint, VWAP…). Decide the list per language, in the glossary.
 - **Platform wording follows the platform's own language**: for the macOS menu bar use the system's

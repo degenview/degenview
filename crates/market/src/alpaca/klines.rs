@@ -8,6 +8,7 @@ use crate::candles::plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::http::Request;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
+use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::bucket;
 use degenview_market_core::market::feed::AlpacaFeed;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
@@ -237,22 +238,6 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
     Ok(out)
 }
 
-/// Alpaca stamps ISO-8601 with optional fractional seconds; milliseconds are plenty.
-fn parse_iso8601(text: &str) -> Option<i64> {
-    let text = text.trim_end_matches('Z');
-    let (date, time) = text.split_once('T')?;
-    let mut d = date.split('-');
-    let year: i64 = d.next()?.parse().ok()?;
-    let month: i64 = d.next()?.parse().ok()?;
-    let day: i64 = d.next()?.parse().ok()?;
-    let mut t = time.split(':');
-    let hour: i64 = t.next()?.parse().ok()?;
-    let minute: i64 = t.next()?.parse().ok()?;
-    let second: i64 = t.next()?.split('.').next()?.parse().ok()?;
-    let days = degenview_market_core::calendar::days_from_civil(year, month, day);
-    Some((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,14 +359,14 @@ mod tests {
     }
 
     #[test]
-    fn parses_iso_timestamps() {
+    fn a_bar_stamped_with_an_offset_opens_at_the_same_instant() {
+        let open_time = |t: &str| {
+            let body = format!(r#"{{"bars":[{{"t":"{t}","o":1,"h":2,"l":1,"c":2}}]}}"#);
+            parse_bars(&body, Timeframe::DAY_1).unwrap()[0].open_time
+        };
         assert_eq!(
-            parse_iso8601("2026-10-09T00:00:00Z"),
-            Some(1_791_504_000_000)
-        );
-        assert_eq!(
-            parse_iso8601("2026-10-09T00:00:00.123456Z"),
-            Some(1_791_504_000_000)
+            open_time("2026-11-27T00:00:00-05:00"),
+            open_time("2026-11-27T05:00:00Z")
         );
     }
 

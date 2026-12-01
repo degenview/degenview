@@ -6,7 +6,7 @@ use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
-use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator};
+use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator, history_bars};
 use crate::pine::syntax::rename;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{builtins::array, builtins::market_values, strategy::builtins};
@@ -448,17 +448,7 @@ impl Session {
         else {
             return Ok(RuntimeValue::Na);
         };
-        let Some(i) = RuntimeValue::integral(n).int_value() else {
-            if n < 0.0 {
-                return Err(Diagnostic::error(
-                    "PINE4006",
-                    DiagnosticCategory::Runtime,
-                    "History offset cannot be negative.",
-                    range,
-                ));
-            }
-            return Ok(RuntimeValue::Na);
-        };
+        let i = history_bars(n);
         if i < 0 {
             return Err(Diagnostic::error(
                 "PINE4006",
@@ -488,6 +478,7 @@ impl Session {
                     self.site_key(range.start.offset, context)
                 );
                 let value = self.eval(base, context)?;
+                self.reclaim.name_expression(&key, range.start.offset);
                 self.working.expression_values.insert(key.clone(), value);
                 key
             }

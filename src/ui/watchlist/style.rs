@@ -1,7 +1,7 @@
 //! Sizes and colours the watchlist panel shares, so its parts line up by construction.
 
 use crate::model::watchlist::{WatchlistColumn, WatchlistDisplaySettings, WatchlistFlag};
-use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2};
+use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Ui, Vec2};
 
 /// Where left-aligned content starts, measured from the panel's left edge: asset logos,
 /// section titles, the "Symbol" column title and the panel header share this one value.
@@ -50,6 +50,20 @@ pub fn column_width(column: WatchlistColumn) -> f32 {
 /// panel needs to keep a name legible.
 pub const MIN_NAME_WIDTH: f32 = 78.0;
 
+/// The room the sidebar's scroll bars take: they are always shown.
+pub const SCROLL_BAR: f32 = 12.0;
+const BAR_WIDTH: f32 = 6.0;
+const BAR_OUTER: f32 = 2.0;
+
+/// Gives the scroll areas inside `ui` the sidebar's bar: gray, in room of its own.
+pub fn scroll_bars(ui: &mut Ui) {
+    crate::ui::kit::scroll::keep_bars_visible(ui);
+    let bars = &mut ui.spacing_mut().scroll;
+    bars.bar_width = BAR_WIDTH;
+    bars.bar_outer_margin = BAR_OUTER;
+    bars.bar_inner_margin = SCROLL_BAR - BAR_WIDTH - BAR_OUTER;
+}
+
 /// The narrowest the panel can be and still show every column, the chart when it is on, and
 /// room for a name.
 pub fn minimum_panel_width(display: &WatchlistDisplaySettings) -> f32 {
@@ -63,7 +77,14 @@ pub fn minimum_panel_width(display: &WatchlistDisplaySettings) -> f32 {
     } else {
         0.0
     };
-    LEADING_INSET + logo_size(display) + LOGO_GAP + MIN_NAME_WIDTH + chart + values + TRAILING_INSET
+    LEADING_INSET
+        + logo_size(display)
+        + LOGO_GAP
+        + MIN_NAME_WIDTH
+        + chart
+        + values
+        + TRAILING_INSET
+        + SCROLL_BAR
 }
 
 pub fn flag_color(flag: WatchlistFlag) -> Color32 {

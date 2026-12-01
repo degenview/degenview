@@ -210,8 +210,15 @@ impl ChartWorkspace {
     /// the candles cut at the replay's time, its indicators, the notes that are open and the
     /// pictures that are loaded. Drawings are left out while the workspace hides them all, so a
     /// picture shows what the chart does and a capture knows it has none to offer. The market's
-    /// logo is not looked up: only a Studio capture shows one.
-    fn chart_parts(&self, ctx: &Context, index: usize, include_trading: bool) -> ChartParts {
+    /// logo is not looked up: only a Studio capture shows one. The countdown is the one at
+    /// `now_ms`, the instant of the capture, and stays that in the picture.
+    fn chart_parts(
+        &self,
+        ctx: &Context,
+        index: usize,
+        include_trading: bool,
+        now_ms: i64,
+    ) -> ChartParts {
         let chart = &self.charts[index];
         let replay_ms = self.replay.cut_ms();
         let hidden = self.tools.hides_all();
@@ -236,11 +243,7 @@ impl ChartWorkspace {
             drawings,
             indicators: chart.indicators,
             replay_active: replay_ms.is_some(),
-            countdown: chart.bar_countdown(
-                self.timeframe,
-                replay_ms.is_some(),
-                crate::clock::now_ms(),
-            ),
+            countdown: chart.bar_countdown(self.timeframe, replay_ms.is_some(), now_ms),
             include_trading,
             scale_mode: chart.scale_mode,
             logo: None,
@@ -261,7 +264,7 @@ impl ChartWorkspace {
         let size = chart.chart.snapshot_size();
         let dimensions = SnapshotDimensions::fit(size.x, size.y, options.scale)
             .ok_or(CaptureError::NotLaidOut)?;
-        let parts = self.chart_parts(ctx, index, options.include_trading);
+        let parts = self.chart_parts(ctx, index, options.include_trading, now_ms());
         chart
             .chart
             .snapshot_scene(
@@ -1303,12 +1306,14 @@ mod tests {
             .expect("an image to copy")
     }
 
-    /// The chart of the rig made live: its newest candle is the 1-hour bar of the clock, which
-    /// just arrived, so it has a countdown.
+    /// The instant the countdown tests capture at, 90 seconds into a 1-hour bar.
+    const NOW: i64 = 1_800_000_090_000;
+
+    /// The chart of the rig made live as of `NOW`: its newest candle is the 1-hour bar of that
+    /// instant, which just arrived, so it has a countdown.
     fn make_live(rig: &mut Rig) {
         let index = rig.workspace.chart_index(rig.chart_id).unwrap();
-        let now = crate::clock::now_ms();
-        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::HOUR_1, now);
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::HOUR_1, NOW);
         let chart = &mut rig.workspace.charts[index];
         chart.candles = vec![Kline {
             open_time: open,
@@ -1319,22 +1324,22 @@ mod tests {
             close: 100.0,
             volume: 1.0,
         }];
-        chart.note_arrival(Timeframe::HOUR_1, now);
+        chart.note_arrival(Timeframe::HOUR_1, NOW);
     }
 
     #[test]
     fn a_snapshot_is_taken_with_the_countdown_the_chart_has_now() {
         let mut rig = rig();
         let index = rig.workspace.chart_index(rig.chart_id).unwrap();
-        let parts = |rig: &Rig| rig.workspace.chart_parts(&rig.ctx, index, false);
+        let parts = |rig: &Rig| rig.workspace.chart_parts(&rig.ctx, index, false, NOW);
         assert_eq!(parts(&rig).countdown, None, "the fixture's bars are old");
 
         make_live(&mut rig);
-        let taken = parts(&rig).countdown.expect("a live chart counts down");
-        assert!(taken.remaining_ms > 0 && taken.remaining_ms < 3_600_000);
+        let held = parts(&rig);
+        let taken = held.countdown.expect("a live chart counts down");
+        assert_eq!(taken.remaining_ms, 3_510_000, "an hour less the 90 seconds");
 
         // The capture owns it: the chart's own data going stale afterwards changes nothing.
-        let held = parts(&rig);
         rig.workspace.charts[index].last_data_ms = Some(0);
         assert_eq!(held.countdown, Some(taken));
         assert_eq!(
@@ -1355,7 +1360,9 @@ mod tests {
             .canvas
             .bar_countdown = false;
         assert_eq!(
-            rig.workspace.chart_parts(&rig.ctx, index, false).countdown,
+            rig.workspace
+                .chart_parts(&rig.ctx, index, false, NOW)
+                .countdown,
             None
         );
 
@@ -1372,7 +1379,9 @@ mod tests {
         rig.workspace.replay.start(times[0], "BTCUSDT", times);
         assert!(rig.workspace.replay.is_active());
         assert_eq!(
-            rig.workspace.chart_parts(&rig.ctx, index, false).countdown,
+            rig.workspace
+                .chart_parts(&rig.ctx, index, false, NOW)
+                .countdown,
             None
         );
     }

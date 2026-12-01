@@ -493,6 +493,8 @@ pub(super) fn copy_chart_point(
         return Ok(RuntimeValue::Na);
     }
     let fresh = allocate(state);
-    clone_into(&mut state.instances, *id, fresh, |_, _| {});
+    if let Some(point) = state.instances.get(id).cloned() {
+        state.instances.insert(fresh, point);
+    }
     Ok(RuntimeValue::Ref(RefKind::Object, fresh))
 }

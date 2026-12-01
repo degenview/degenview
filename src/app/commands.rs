@@ -7,6 +7,7 @@ use crate::host::tab::window::TabRequest;
 use crate::host::tradingview::Start;
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
+use crate::model::pine::command::NewScript;
 use crate::model::tab::windows::WindowClose;
 use crate::model::watchlist::new_id;
 use crate::native_bridge::{self, NativeCommand};
@@ -14,6 +15,7 @@ use crate::pine_studio::ExitReason;
 use crate::pine_studio::editor::EditAction;
 use crate::store::scripts::hash_source;
 use crate::ui::window::tab_bar;
+use crate::workspace::AddOutcome;
 use eframe::egui;
 
 impl DegenViewApp {
@@ -131,6 +133,9 @@ impl DegenViewApp {
                 AppAction::OpenAlpacaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_alpaca);
                 }
+                AppAction::OpenSecSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_sec_edgar);
+                }
                 AppAction::OpenOandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_oanda);
                 }
@@ -147,6 +152,9 @@ impl DegenViewApp {
                     self.open_settings_page(ctx, SettingsHost::open_editor_themes);
                 }
                 AppAction::OpenAlerts => self.alerts.open_window(ctx),
+                AppAction::OpenFinancials(instrument, place) => {
+                    self.financials.open(ctx, instrument, place);
+                }
                 AppAction::SavePriceAlert { alert, baseline } => {
                     if let Ok(store) = self.store.lock() {
                         self.alerts
@@ -193,13 +201,21 @@ impl DegenViewApp {
                     name,
                     source,
                 } => {
+                    let mut waiting = None;
                     for tab in self.tabs.slots() {
                         if let Ok(mut content) = tab.content.lock()
                             && let TabContent::Chart(workspace) = &mut *content
                         {
-                            workspace.add_pine_on_focused(script_id.clone(), &name, &source);
+                            let script = NewScript::new(script_id.clone(), &name, &source);
+                            let outcome = workspace.add_script_on_focused(script);
+                            waiting =
+                                matches!(outcome, AddOutcome::AwaitingInputs(_)).then(|| tab.id());
                             break;
                         }
+                    }
+                    // A script that asks for clicks has to be seen to be answered.
+                    if let Some(tab) = waiting {
+                        self.tabs.show(ctx, tab);
                     }
                 }
                 AppAction::CreatePineAlert {

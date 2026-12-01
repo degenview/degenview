@@ -47,7 +47,7 @@ impl DrawingProperties {
             let focused_id = Id::new("drawing-text");
             let focused = ui.memory(|memory| memory.has_focus(focused_id));
             kit::field_frame(focused).show(ui, |ui| {
-                ui.add(
+                let response = ui.add(
                     egui::TextEdit::multiline(&mut text)
                         .id(focused_id)
                         .frame(egui::Frame::NONE)
@@ -56,6 +56,8 @@ impl DrawingProperties {
                         .desired_rows(3)
                         .desired_width(f32::INFINITY),
                 );
+                // What is typed is taken as typed: Esc only leaves the field, not the window.
+                kit::focus::left_by_escape(&response);
             });
             if text != self.draft.text() {
                 self.draft.set_text(&text);

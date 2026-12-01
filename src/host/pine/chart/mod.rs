@@ -307,13 +307,6 @@ impl ChartRuns {
         self.runs.clear();
     }
 
-    /// Stops every run and forgets every instance's logging choice (the chart's scripts were
-    /// replaced).
-    pub fn reset(&mut self) {
-        self.runs.clear();
-        self.logging_paused.clear();
-    }
-
     /// Stops instance `id`'s run and forgets its logging choice (the script was removed).
     pub fn remove(&mut self, id: u64) {
         self.runs.remove(&id);

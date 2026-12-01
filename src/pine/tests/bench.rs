@@ -14,11 +14,12 @@
 //! `PINE_BENCH_REPS` (default 15) sets the timed repetitions per workload, `PINE_BENCH_ONLY` is a
 //! comma-separated list of workload names to run.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::alloc_count;
-use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
+use crate::pine::compiler::program::{BarEvent, BarPhase, SymbolInfo, VisualOutput};
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::session::Session;
@@ -153,6 +154,45 @@ fn evaluate(source: &str, bars: &[Kline], security: bool) -> u64 {
     checksum(&run_script(source, bars, security, |_| {}).output())
 }
 
+/// A big array made and dropped on every bar: memory that nothing can reach any more.
+const DROPPED_ARRAYS: &str = "//@version=6
+indicator(\"Dropped arrays\")
+a = array.new_float(500, close)
+plot(array.get(a, 0))
+";
+
+/// Many small objects, maps and nested arrays made and dropped on every bar, the previous bar's
+/// read through `[1]`.
+const DROPPED_OBJECTS: &str = "//@version=6
+indicator(\"Dropped objects\")
+type Level
+    float price
+    array<float> samples
+level = Level.new(close, array.from(open, high, low))
+seen = map.new<string, Level>()
+map.put(seen, \"now\", level)
+before = seen[1]
+plot(na(before) ? close : map.get(before, \"now\").price + array.sum(level.samples))
+";
+
+/// A request that returns a collection, made anew for every candle of the requested series.
+const SECURITY_ARRAY: &str = "//@version=6
+indicator(\"Security array\")
+a = request.security(syminfo.tickerid, \"60\", array.new_float(500, close))
+plot(na(a) ? na : array.get(a, 0))
+";
+
+/// One array named on every bar by series that are read any number of bars back, beside one made
+/// and dropped on every bar: what a sweep walks grows with the history.
+fn aliased_history() -> String {
+    let mut source =
+        "//@version=6\nindicator(\"Aliased history\")\nvar held = array.from(1.0)\n".to_owned();
+    for i in 0..16 {
+        source += &format!("alias{i} = held\nfirst{i} = alias{i}[bar_index]\n");
+    }
+    source + "made = array.new_float(100, close)\nplot(array.get(made, 0))\n"
+}
+
 pub(crate) const SIMPLE: &str = "//@version=6
 indicator(\"Simple\")
 fast = ta.ema(close, 9)
@@ -232,6 +272,20 @@ l = math.avg(a, b, c)
 plot(a + b + c + d + e + f + g + h + i + j + k + l)
 ";
 
+/// Quotients with a zero divisor on most bars, the way an RSI-style ratio or a guarded division
+/// meets one: what the arithmetic costs when a result is an infinity or has no value.
+pub(crate) const DIVISION_BY_ZERO_QUOTIENTS: &str = "//@version=6
+indicator(\"Division by zero quotients\")
+zero = close - close
+up = bar_index % 3 == 0 ? 0.0 : math.max(close - open, 0)
+down = bar_index % 2 == 0 ? 0.0 : math.max(open - close, 0)
+ratio = 100 - 100 / (1 + up / down)
+reciprocal = 1 / (close / zero)
+empty = zero / zero
+bounded = math.max(close / zero, 5)
+plot(ratio + nz(reciprocal) + nz(empty) + nz(bounded, 1))
+";
+
 /// Many blocks per bar, some declaring a name of their own (one that hides an outer variable, one
 /// that does not exist outside) and most not: what a block costs to enter and leave.
 pub(crate) const BLOCKS: &str = "//@version=6
@@ -284,12 +338,12 @@ plot(total + i + k + v)
 /// Six `str.*` calls per bar.
 pub(crate) const MANY_STR: &str = "//@version=6
 indicator(\"Many str\")
-text = str.tostring(close)
-n = str.length(text)
-up = str.upper(text)
+quote = str.tostring(close)
+n = str.length(quote)
+up = str.upper(quote)
 has = str.contains(up, \"1\") ? 1 : 0
-swapped = str.replace_all(text, \".\", \",\")
-tail = str.substring(text, 0, 1)
+swapped = str.replace_all(quote, \".\", \",\")
+tail = str.substring(quote, 0, 1)
 plot(n + has + str.length(swapped) + str.length(tail))
 ";
 
@@ -445,6 +499,14 @@ htf = request.security(syminfo.tickerid, \"5\", ta.sma(close, 10))
 plot(htf)
 ";
 
+/// `SECURITY` reading the higher-timeframe bar before it closes, the way TradingView's
+/// `lookahead_on` does.
+pub(crate) const SECURITY_READ_AHEAD: &str = "//@version=6
+indicator(\"Security lookahead\")
+htf = request.security(syminfo.tickerid, \"5\", ta.sma(close, 10), lookahead = barmerge.lookahead_on)
+plot(htf)
+";
+
 pub(crate) const STRATEGY: &str = "//@version=6
 strategy(\"Cross\", overlay = true)
 fast = ta.sma(close, 10)
@@ -560,6 +622,15 @@ plot(safe)
 plot(gapped)
 ";
 
+/// `SECURITY_READ_AHEAD` whose expression makes an array every time it runs, which the request's
+/// state keeps: what a throw-away evaluation must not copy.
+pub(crate) const SECURITY_READ_AHEAD_ARRAYS: &str = "//@version=6
+indicator(\"Security lookahead arrays\")
+spread() => array.avg(array.from(open, high, low, close))
+htf = request.security(syminfo.tickerid, \"5\", spread(), lookahead = barmerge.lookahead_on)
+plot(htf)
+";
+
 /// Divisions by zero, which TradingView keeps as infinity inside a formula.
 pub(crate) const DIVISION_BY_ZERO: &str = "//@version=6
 indicator(\"DivisionByZero\")
@@ -635,6 +706,45 @@ fn realtime_script(script: &str, history: usize, steps: usize) -> u64 {
         candles.push(bar);
     }
     checksum(&last.output)
+}
+
+/// Ticks of one live bar after a long history, the session already loaded: what a tick costs must
+/// not depend on how much history there is. The two lengths of each pair should take the same time.
+fn ticks_after(script: &'static str, history: usize, ticks: usize) -> Box<dyn Fn() -> u64> {
+    let mut candles = bars(history + 1, MINUTE_MS);
+    let live = candles.pop().expect("live bar");
+    let session = RefCell::new(run_script(script, &candles, false, |_| {}));
+    Box::new(move || {
+        let mut session = session.borrow_mut();
+        for tick in 0..ticks {
+            let mut candle = live.clone();
+            candle.close *= 1.0 + (tick % 7) as f64 * 0.001;
+            session
+                .execute(
+                    BarEvent {
+                        candle,
+                        phase: BarPhase::RealtimeTick { is_new: tick == 0 },
+                    },
+                    true,
+                    None,
+                )
+                .expect("tick");
+        }
+        // The newest values only: building the whole output grows with the history by design.
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for plot in session.working.plots.values() {
+            mix(&mut hash, plot.values.len() as u64);
+            mix(
+                &mut hash,
+                plot.values
+                    .last()
+                    .copied()
+                    .flatten()
+                    .map_or(u64::MAX, f64::to_bits),
+            );
+        }
+        hash
+    })
 }
 
 /// A script that fails part-way through the history while the controller keeps being fed closed
@@ -812,6 +922,13 @@ fn workloads() -> Vec<Workload> {
     }
     {
         let data = minute.clone();
+        add(
+            "division_by_zero_quotients",
+            Box::new(move || evaluate(DIVISION_BY_ZERO_QUOTIENTS, &data, false)),
+        );
+    }
+    {
+        let data = minute.clone();
         add("blocks", Box::new(move || evaluate(BLOCKS, &data, false)));
     }
     {
@@ -879,6 +996,45 @@ fn workloads() -> Vec<Workload> {
         );
     }
     {
+        let data = long.clone();
+        let source = aliased_history();
+        add(
+            "aliased_history",
+            Box::new(move || evaluate(&source, &data, false)),
+        );
+    }
+    for (name, script, security) in [
+        ("dropped_arrays", DROPPED_ARRAYS, false),
+        ("dropped_objects", DROPPED_OBJECTS, false),
+        ("security_array", SECURITY_ARRAY, true),
+    ] {
+        let data = long.clone();
+        add(name, Box::new(move || evaluate(script, &data, security)));
+    }
+    {
+        let data = minute.clone();
+        add(
+            "security_read_ahead",
+            Box::new(move || evaluate(SECURITY_READ_AHEAD, &data, true)),
+        );
+    }
+    // Four times the bars of `security_read_ahead`: a run that is linear in the chart takes four
+    // times as long, one that copies its history on every bucket sixteen.
+    {
+        let data = long.clone();
+        add(
+            "security_read_ahead_long",
+            Box::new(move || evaluate(SECURITY_READ_AHEAD, &data, true)),
+        );
+    }
+    {
+        let data = long.clone();
+        add(
+            "security_read_ahead_arrays",
+            Box::new(move || evaluate(SECURITY_READ_AHEAD_ARRAYS, &data, true)),
+        );
+    }
+    {
         let data = minute.clone();
         add(
             "strategy",
@@ -894,6 +1050,15 @@ fn workloads() -> Vec<Workload> {
         "realtime_strategy_ticks",
         Box::new(|| realtime_script(STRATEGY_TICKS, 2_000, 300)),
     );
+    for (name, script, history) in [
+        ("ticks_after_5000", SIMPLE, 5_000),
+        ("ticks_after_20000", SIMPLE, 20_000),
+        ("strategy_ticks_after_5000", STRATEGY_TICKS, 5_000),
+        ("strategy_ticks_after_20000", STRATEGY_TICKS, 20_000),
+        ("drawing_ticks_after_20000", PLOTS_AND_DRAWINGS, 20_000),
+    ] {
+        add(name, ticks_after(script, history, 200));
+    }
     add("error_halt", Box::new(|| halted(2_000, 300)));
     {
         let data = minute.clone();

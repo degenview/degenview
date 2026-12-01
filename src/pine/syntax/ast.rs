@@ -365,6 +365,24 @@ pub struct Argument {
     pub name_range: Option<SourceRange>,
 }
 
+/// How many bars back a history offset reaches. TradingView drops the fraction, toward zero:
+/// `close[1.9]` is `close[1]`, `close[-0.5]` is `close`. The cast saturates, and an offset that far
+/// back reaches no bar. The one rule for the runtime and for what reads offsets before a run.
+pub fn history_bars(offset: f64) -> i64 {
+    offset.trunc() as i64
+}
+
+impl Literal {
+    /// The [`history_bars`] of a number written as an offset.
+    pub fn history_bars(&self) -> Option<i64> {
+        match self {
+            Self::Int(n) => Some(*n),
+            Self::Float(n) if n.is_finite() => Some(history_bars(*n)),
+            _ => None,
+        }
+    }
+}
+
 /// What a `Statement::Function` was declared with: `name(…) =>` or `method name(…) =>`. A method is
 /// the same callable with its first parameter as the receiver of `receiver.name(…)`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -439,6 +457,8 @@ pub struct TypeField {
     /// Declared `varip`: the field keeps its value across the ticks of a realtime bar, where the
     /// object's other fields roll back.
     pub persistent: bool,
+    /// The field's name in the source.
+    pub range: SourceRange,
 }
 
 impl TypeField {}
@@ -448,6 +468,8 @@ impl TypeField {}
 pub struct EnumMember {
     pub name: String,
     pub title: String,
+    /// The member's name in the source.
+    pub range: SourceRange,
 }
 
 #[cfg(test)]
