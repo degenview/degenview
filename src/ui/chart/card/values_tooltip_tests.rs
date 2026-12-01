@@ -16,7 +16,7 @@ fn hovering() -> Harness {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     harness.pointer = Some(plot_point());
     harness.draw();
@@ -374,7 +374,7 @@ fn long_values_wrap_inside_a_narrow_chart_and_stay_inside_the_box() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let at = Pos2::new(harness.size.x * 0.5, harness.size.y * 0.4);
     harness.pointer = Some(at);

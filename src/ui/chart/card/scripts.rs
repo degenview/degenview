@@ -408,6 +408,18 @@ pub(super) fn pane_scale(pine: &VisualOutput, visible: VisibleBars, plot: Rect) 
     PriceScale::linear(low, high, plot.top(), plot.height())
 }
 
+/// The scale a value can be read on in the script pane at `pane`. A folded pane, and one with
+/// nothing to scale (a script still waiting for its inputs), has none.
+pub(super) fn readable_pane_scale(
+    pine: &VisualOutput,
+    visible: VisibleBars,
+    price_plot: Rect,
+    pane: Rect,
+) -> Option<PriceScale> {
+    (shows_values(pane) && crate::ui::pine::geometry::pane_has_scale(pine, visible))
+        .then(|| pane_scale(pine, visible, pane_plot(price_plot, pane)))
+}
+
 /// The own pane under the candles for `overlay=false` scripts, ported from `PineScriptPaneView`:
 /// a value axis fitted to the script's outputs, sharing the price chart's horizontal layout so
 /// bar slots line up with the candles above (the time axis stays up there). The pane takes the

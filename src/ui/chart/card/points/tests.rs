@@ -64,7 +64,7 @@ fn hover(harness: &mut Harness, at: Pos2) -> (Drawn, ChartPointer) {
         owner_id: 1,
         x_fraction,
         time: pointer.hover_time,
-        price: pointer.hover_price,
+        level: pointer.hover_level,
     });
     harness.draw()
 }
@@ -82,13 +82,13 @@ fn crosshair_lines(drawn: &Drawn) -> (Vec<[Pos2; 2]>, Vec<[Pos2; 2]>) {
 }
 
 #[test]
-fn a_script_pane_gives_the_crosshair_its_column_but_no_price() {
+fn a_pane_with_nothing_to_scale_gives_the_crosshair_its_column_but_no_level() {
     let (mut harness, plot) = waiting_on_a_pane(PointAxes::Time("t".into()));
     harness.pointer = Some(in_the_pane(plot));
     let (_, pointer) = harness.draw();
     assert!(pointer.hover_x_fraction.is_some());
     assert!(pointer.hover_time.is_some());
-    assert_eq!(pointer.hover_price, None);
+    assert_eq!(pointer.hover_level, None);
     assert_eq!(pointer.hover_anchor, None);
 }
 
@@ -99,7 +99,7 @@ fn over_the_empty_pane_the_column_runs_through_both() {
         let (drawn, _) = hover(&mut harness, in_the_pane(plot));
         let (vertical, horizontal) = crosshair_lines(&drawn);
         assert_eq!(vertical.len(), 2, "{axes:?}: plot and pane");
-        assert!(horizontal.is_empty(), "{axes:?}: no price in an empty pane");
+        assert!(horizontal.is_empty(), "{axes:?}: no level in an empty pane");
     }
 }
 

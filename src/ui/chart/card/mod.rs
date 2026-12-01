@@ -128,9 +128,18 @@ pub struct CrosshairInfo {
     /// The time (ms) under the pointer, when the owner's slots have one. A price-based chart's
     /// do not, and then no other chart has a column to draw.
     pub time: Option<f64>,
-    /// The price under the pointer on the owner's plot; `None` over a script pane, which shares
-    /// the time axis but not the price scale.
-    pub price: Option<f64>,
+    /// What the pointer is level with on the owner: the horizontal line and its tag.
+    pub level: Option<HoverLevel>,
+}
+
+/// The value the pointer is level with, and the scale it is read on. The price chart and each
+/// script pane under it share the time axis, but each has a value scale of its own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HoverLevel {
+    /// A price on the price plot.
+    Price(f64),
+    /// A value in the pane of the script instance `id`.
+    Pane { id: u64, value: f64 },
 }
 
 use bar_colors::BarColors;
@@ -141,7 +150,7 @@ use overlays::TagBand;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{draw_script_pane, own_scale, pane_labels};
+use scripts::{draw_script_pane, own_scale, pane_labels, readable_pane_scale};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 #[cfg(test)]
 use view::Probe;
@@ -158,8 +167,8 @@ pub struct ChartPointer {
     pub hover_x_fraction: Option<f64>,
     /// The time (ms) under the pointer, on a chart whose slots are time.
     pub hover_time: Option<f64>,
-    /// The price under the pointer, on the price plot only.
-    pub hover_price: Option<f64>,
+    /// What the pointer is level with: on the price plot, or in a script pane that has a scale.
+    pub hover_level: Option<HoverLevel>,
     /// The time and price under the pointer on the price plot, through the chart's own projection.
     pub hover_anchor: Option<Anchor>,
     /// The chart's plot area, once allocated.

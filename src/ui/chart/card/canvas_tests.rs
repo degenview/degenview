@@ -1188,7 +1188,7 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (drawn, _) = harness.draw();
     let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
@@ -1205,7 +1205,7 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
         owner_id: 99,
         x_fraction: 0.5,
         time: Some(harness.candles[250].open_time as f64),
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (other, _) = harness.draw();
     assert_eq!(
@@ -1230,7 +1230,7 @@ fn crosshair_time_on(mut harness: Harness, time: Option<f64>) -> Option<f64> {
         owner_id: 99,
         x_fraction: 0.5,
         time,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (drawn, _) = harness.draw();
     let probe = harness.card.probe.expect("a frame was drawn");
@@ -1294,7 +1294,7 @@ fn a_price_based_chart_still_draws_its_own_column_under_the_pointer() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (drawn, _) = renko.draw();
     let own = Color32::from_gray(135).gamma_multiply(0.6);
@@ -1337,7 +1337,7 @@ fn a_dashed_crosshair_is_the_default_and_a_style_change_keeps_the_position() {
         owner_id: 1,
         x_fraction: 0.25,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (dashed, _) = harness.draw();
     harness.card.appearance_mut().canvas.crosshair.dash = LineDash::Solid;
@@ -1371,7 +1371,7 @@ fn the_ohlc_readout_hides_without_touching_the_crosshair() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let crosshair_lines = |drawn: &Drawn| {
         let colour = Color32::from_gray(135).gamma_multiply(0.6);
@@ -1434,7 +1434,7 @@ fn each_cursor_keeps_only_its_own_parts_of_the_crosshair() {
             owner_id: 1,
             x_fraction: 0.5,
             time: None,
-            price: Some(230.0),
+            level: Some(HoverLevel::Price(230.0)),
         });
         let (drawn, _) = harness.draw();
         let drawn_lines = drawn
@@ -2033,6 +2033,69 @@ fn rsi_gets_a_pane_of_its_own_with_its_own_scale() {
     );
 }
 
+/// Issue #893: the pointer on an oscillator's pane had the crosshair's column but no horizontal
+/// line, since a hover only ever carried a price of the price chart.
+#[test]
+fn the_crosshair_is_level_with_the_pointer_in_a_script_pane() {
+    use crate::model::CursorMode;
+    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
+    for (mode, lines) in [(CursorMode::Cross, true), (CursorMode::Dot, false)] {
+        let mut harness = with_bundled("rsi");
+        let canvas = &mut harness.card.appearance_mut().canvas;
+        canvas.crosshair.color = Some([255, 128, 0, 200]);
+        canvas.crosshair.dash = LineDash::Solid;
+        harness.card.set_cursor_mode(mode);
+        harness.draw();
+        let plot = harness.card.probe.expect("a plot").plot;
+        let at = Pos2::new(plot.center().x, plot.bottom() + 60.0);
+
+        harness.pointer = Some(at);
+        let (_, pointer) = harness.draw();
+        let Some(HoverLevel::Pane { value, .. }) = pointer.hover_level else {
+            panic!("a level in the pane: {:?}", pointer.hover_level);
+        };
+        assert!(
+            (0.0..=100.0).contains(&value),
+            "on the RSI's scale: {value}"
+        );
+        assert_eq!(pointer.hover_anchor, None, "no price under the pointer");
+
+        harness.crosshair = Some(CrosshairInfo {
+            frozen: false,
+            owner_id: 1,
+            x_fraction: pointer.hover_x_fraction.expect("a column"),
+            time: pointer.hover_time,
+            level: pointer.hover_level,
+        });
+        let (drawn, _) = harness.draw();
+        let horizontal: Vec<_> = drawn
+            .segments
+            .iter()
+            .filter(|([a, b], stroke)| stroke.color == colour && a.y == b.y)
+            .collect();
+        assert_eq!(horizontal.len(), usize::from(lines), "{mode:?}");
+        assert!(
+            horizontal
+                .iter()
+                .all(|([a, _], _)| (a.y - at.y).abs() <= 1.0),
+            "{mode:?}: {horizontal:?} at {at:?}"
+        );
+        let label = PriceFormat::AUTO.format(value);
+        assert!(
+            drawn
+                .texts
+                .iter()
+                .any(|(pos, text, _)| *text == label && (pos.y - at.y).abs() <= 1.5),
+            "{mode:?}: the value {label} is tagged on the pane's axis"
+        );
+        assert_eq!(
+            drawn.circles.iter().any(|(centre, _)| *centre == at),
+            mode == CursorMode::Dot,
+            "{mode:?}: the dot marks the pointer in a pane too"
+        );
+    }
+}
+
 #[test]
 fn a_bundled_indicator_gets_the_placement_it_declares() {
     for indicator in &crate::model::pine::bundled::ALL {
@@ -2424,7 +2487,7 @@ fn a_failed_load_with_no_candles_shows_only_the_message() {
     let rect = pointer.rect.expect("the chart still reports its rectangle");
     let (centre, _, _) = &drawn.texts[0];
     assert!((centre.x - rect.center().x).abs() < 1.0 && (centre.y - rect.center().y).abs() < 1.0);
-    assert!(pointer.hover_price.is_none() && pointer.context.is_none());
+    assert!(pointer.hover_level.is_none() && pointer.context.is_none());
 }
 
 #[test]
@@ -2435,7 +2498,7 @@ fn no_candles_and_no_error_draws_an_empty_chart_without_panicking() {
     let (drawn, pointer) = harness.draw();
     assert!(drawn.texts.is_empty() && drawn.segments.is_empty());
     assert!(pointer.rect.is_some());
-    assert!(pointer.hover_price.is_none() && pointer.hover_anchor.is_none());
+    assert!(pointer.hover_level.is_none() && pointer.hover_anchor.is_none());
 }
 
 #[test]

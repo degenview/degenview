@@ -764,7 +764,7 @@ impl ChartWorkspace {
                                                     owner_id: chart_id,
                                                     x_fraction,
                                                     time: pointer.hover_time,
-                                                    price: pointer.hover_price,
+                                                    level: pointer.hover_level,
                                                 });
                                             }
                                             action
@@ -1108,6 +1108,7 @@ mod favorite_tests {
 #[cfg(test)]
 mod freeze_tests {
     use super::*;
+    use crate::ui::HoverLevel;
 
     fn crosshair(owner_id: u64) -> CrosshairInfo {
         CrosshairInfo {
@@ -1115,7 +1116,7 @@ mod freeze_tests {
             owner_id,
             x_fraction: 0.25,
             time: Some(1_700_000_000_000.0),
-            price: Some(12.5),
+            level: Some(HoverLevel::Price(12.5)),
         }
     }
 
@@ -1124,8 +1125,12 @@ mod freeze_tests {
         let frozen = freeze(Some(crosshair(3)), 3).expect("kept");
         assert!(frozen.frozen);
         assert_eq!(
-            (frozen.x_fraction, frozen.time, frozen.price),
-            (0.25, Some(1_700_000_000_000.0), Some(12.5))
+            (frozen.x_fraction, frozen.time, frozen.level),
+            (
+                0.25,
+                Some(1_700_000_000_000.0),
+                Some(HoverLevel::Price(12.5))
+            )
         );
         assert!(
             freeze(Some(crosshair(3)), 4).is_none(),

@@ -1,7 +1,6 @@
 //! "Click the chart" mode for a script's point: the points clicked so far, the prompt, and the
 //! click. A drag still pans and the wheel still zooms; only a click answers.
 
-use super::super::crosshair::paint_value_tag;
 use super::super::scripts;
 use super::super::*;
 use super::markers::Surface;
@@ -136,22 +135,10 @@ impl ChartCard {
         } else {
             response.hover_pos()
         };
+        // The crosshair draws the line and the value the click would read.
         let Some(at) = over.filter(|position| surface.rect.contains(*position)) else {
             return;
         };
-        if pick.pane.is_some() && pick.axes.price().is_some() {
-            canvas::horizontal(
-                painter,
-                (surface.rect.left(), surface.rect.right()),
-                at.y,
-                layout.style.crosshair,
-            );
-            let label = surface
-                .scale
-                .tag_label(self.appearance.price_format(), surface.scale.price(at.y));
-            let axis = (layout.plot.right(), layout.rect.right());
-            paint_value_tag(painter, axis, at.y, &label, &layout.style);
-        }
         if !response.clicked() || self.setup.press_spent {
             return;
         }

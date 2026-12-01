@@ -28,6 +28,10 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
   of its parts to draw (lines, price and time tags, the box naming the bar). Hover reporting is
   unchanged, so linked charts, replay and compared markets behave as before. Other charts' shared
   column follows the same caps, since the mode is the tab's.
+- **Level.** The horizontal line and its tag are read on the scale of the part under the pointer
+  (`HoverLevel`): the price on the price chart, a script's value in its pane, printed with
+  automatic precision rather than the chart's price format. A folded pane, or one with nothing to
+  scale (a script waiting for its inputs), has no level, only the column.
   While a script's point is picked ([Interactive inputs](interactive-inputs.md)) the chart that
   answers shows the Cross, narrowed to what the click sets (the vertical line for a time, the
   horizontal one for a price), and names a time past the last bar too.
@@ -38,8 +42,8 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
 - **Dot.** egui has no custom cursor image, so the Dot is painted (`card/cursor.rs`): a 3 pt filled
   circle with a 1 pt ring in the background colour, at the live pointer position (not the crosshair's
   position, which is a frame behind). Only when the dot hid the pointer on the last frame, only the
-  chart the pointer is over, only on the plot (a script pane has no price under the pointer to mark,
-  so it keeps the system pointer). Live only; snapshots never contain it.
+  chart the pointer is over, on the plot and the script panes. Live only; snapshots never contain
+  it.
 - **Tile and menu.** `tool_sidebar::cursor_tile` is a `flyout_tile` like the rail's other menu
   tiles ([Tool strip tiles](drawing-tools.md#tool-strip-tiles)). With a drawing tool or Zoom In in hand a click
   picks the chosen cursor the tile shows (`SetCursor(chosen_cursor())`, which also puts them down,

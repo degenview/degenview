@@ -309,6 +309,16 @@ impl ChartCard {
                     for (_, label) in pane_labels(pine, view.visible, height, style) {
                         widest = widest.max(measure(&label));
                     }
+                    // The crosshair's tag has more places than a tick: the range's ends bound it.
+                    // Only the widths matter, so any plot serves.
+                    if let Some(scale) =
+                        readable_pane_scale(pine, view.visible, provisional, *pane_rect)
+                    {
+                        for value in [scale.minimum, scale.maximum] {
+                            widest =
+                                widest.max(measure(&scale.tag_label(PriceFormat::AUTO, value)));
+                        }
+                    }
                 }
             }
             chart::canvas::axis_width(
@@ -706,6 +716,8 @@ impl ChartCard {
                 plot,
                 rect,
                 &layout.pane_rects,
+                &layout.pane_outputs,
+                view.visible,
                 crosshair,
                 decor.chart_id,
                 x,
@@ -740,8 +752,15 @@ impl ChartCard {
             );
         }
 
-        if let Some(crosshair) = decor.crosshair.filter(|_| main_visible) {
-            self.paint_dot(painter, plot, decor.chart_id, crosshair);
+        if let Some(crosshair) = decor.crosshair {
+            let plot_area = main_visible.then_some(plot);
+            let areas = plot_area.into_iter().chain(
+                layout
+                    .pane_rects
+                    .iter()
+                    .map(|pane| Rect::from_x_y_ranges(plot.x_range(), pane.y_range())),
+            );
+            self.paint_dot(painter, areas, decor.chart_id, crosshair);
         }
 
         if main_visible {
