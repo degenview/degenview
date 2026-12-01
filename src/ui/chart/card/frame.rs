@@ -9,6 +9,7 @@
 
 use super::events::Placed as PlacedEvent;
 use super::overlays::OverlayFrame;
+use super::scripts::shows_values;
 use super::*;
 use crate::i18n::tr;
 use crate::model::chart::canvas::PaneHeights;
@@ -147,17 +148,18 @@ pub(super) trait Overlays {
     }
 }
 
-/// The title a script pane carries when its buttons are wanted: the buttons' own cue. A snapshot
-/// shows it as the idle chart does.
+/// The title a script pane carries when its buttons are wanted: the buttons' own cue. A strip with
+/// no room for the pane's chart always carries it, having nothing else to say what it is. A
+/// snapshot shows it as the idle chart does.
 pub(super) fn paint_pane_title(
     painter: &egui::Painter,
     layout: &FrameLayout,
     slot: &PaneSlot,
     hovered: bool,
 ) {
-    let buttons_wanted =
-        layout.style.pane_buttons.wanted(hovered) || slot.collapsed || slot.maximized;
-    if buttons_wanted && buttons::pane_fits(slot.rect, layout.plot.right()) {
+    let wanted =
+        layout.style.pane_buttons.wanted(hovered) || !shows_values(slot.rect) || slot.maximized;
+    if wanted && buttons::pane_fits(slot.rect, layout.plot.right()) {
         painter.text(
             Pos2::new(slot.rect.left() + 8.0, slot.rect.top() + 6.0),
             Align2::LEFT_TOP,
@@ -634,8 +636,9 @@ impl ChartCard {
                     );
                 }
             }
-            // A script that still waits for its inputs has drawn nothing: not even a scale.
-            if !collapsed && self.pending_script(*id).is_none() {
+            // A strip (folded, or squeezed beside a maximized pane) has no room for a chart. A
+            // script that still waits for its inputs has drawn nothing: not even a scale.
+            if shows_values(*pane_rect) && self.pending_script(*id).is_none() {
                 let pane_tooltip = draw_script_pane(
                     painter,
                     *pane_rect,

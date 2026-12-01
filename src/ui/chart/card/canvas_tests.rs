@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::model::chart::canvas::{
-    BackgroundMode, ButtonVisibility, ChartMargins, ScaleTextSize, WatermarkMode,
+    BackgroundMode, ButtonVisibility, COLLAPSED_PANE_HEIGHT, ChartMargins, ScaleTextSize,
+    WatermarkMode,
 };
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
@@ -2317,6 +2318,32 @@ fn a_maximized_pane_stays_clear_of_the_header() {
         );
         harness.pane_button(id, PaneAction::ToggleMaximize);
     }
+}
+
+/// A pane squeezed to a strip beside a maximized one has no room for its chart: it shows its
+/// name alone, as a folded pane does.
+#[test]
+fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_name() {
+    let mut harness = with_panes(ChartCanvas::default());
+    let ids = harness.card.pane_ids.clone();
+    // The first maximized leaves the second a strip at the bottom of the chart.
+    harness.pane_button(ids[0], PaneAction::ToggleMaximize);
+    let (drawn, pointer) = harness.draw();
+    let bottom = pointer.rect.expect("chart").bottom();
+    let strip = bottom - COLLAPSED_PANE_HEIGHT;
+    let names: Vec<&str> = drawn
+        .texts
+        .iter()
+        .filter(|(at, ..)| at.y > strip)
+        .map(|(_, text, _)| text.as_str())
+        .collect();
+    assert_eq!(names, [harness.card.script_name(ids[1])]);
+    let lines = drawn
+        .paths
+        .iter()
+        .filter(|path| path.iter().all(|point| point.y > strip))
+        .count();
+    assert_eq!(lines, 0, "no series in the strip");
 }
 
 #[test]
