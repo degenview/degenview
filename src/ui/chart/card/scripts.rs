@@ -367,7 +367,12 @@ pub(super) fn own_scale(
     slot: f32,
 ) -> PriceScale {
     let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.0);
-    let (above, below) = absolute_room(pine, visible, band.height, slot);
+    let (above, below) = room_shares(
+        crate::ui::pine::geometry::shown_markers(pine, visible)
+            .filter(|m| m.location == MarkerLocation::Absolute),
+        band.height,
+        slot,
+    );
     let (minimum, maximum) = chart::canvas::price_range(low, high, margins, (above, below), false);
     PriceScale::linear(minimum, maximum, band.top, band.height)
 }
@@ -377,11 +382,12 @@ pub(super) fn own_scale(
 pub(super) fn pane_labels(
     pine: &VisualOutput,
     visible: VisibleBars,
+    shown: &[Kline],
     plot_height: f32,
     slot: f32,
     style: &CanvasStyle,
 ) -> Vec<(f64, String)> {
-    let (low, high) = pane_range(pine, visible, plot_height, slot);
+    let (low, high) = pane_range(pine, visible, shown, plot_height, slot);
     // A pane is short: its labels sit closer than the price chart's, and it keeps at least two.
     let budget = chart::canvas::tick_budget(plot_height, style.pane_tick_spacing()).max(2);
     let ticks = chart::canvas::price_ticks(low, high, false, budget);
@@ -409,14 +415,13 @@ pub(super) fn pane_plot(price_plot: Rect, pane: Rect) -> Rect {
     )
 }
 
-/// The room a script's `location.absolute` markers need over and under its values, as shares of
-/// a scale `height` points high.
-fn absolute_room(pine: &VisualOutput, visible: VisibleBars, height: f32, slot: f32) -> (f64, f64) {
-    use crate::ui::pine::geometry::{marker_room, shown_markers};
-    let room = marker_room(
-        shown_markers(pine, visible).filter(|m| m.location == MarkerLocation::Absolute),
-        slot,
-    );
+/// The room `markers` need over and under a scale `height` points high, as shares of it.
+fn room_shares(
+    markers: impl Iterator<Item = crate::ui::pine::geometry::ShownMarker>,
+    height: f32,
+    slot: f32,
+) -> (f64, f64) {
+    let room = crate::ui::pine::geometry::marker_room(markers, slot);
     let height = f64::from(height.max(1.0));
     (
         f64::from(room.above) / height,
@@ -425,13 +430,22 @@ fn absolute_room(pine: &VisualOutput, visible: VisibleBars, height: f32, slot: f
 }
 
 /// The values at the bottom and top of a script pane `height` points high with `slot` points
-/// from bar to bar: what the script draws, padded, with room past it for its `location.absolute`
-/// markers. Those hanging off a bar are pinned inside the pane and need none.
-fn pane_range(pine: &VisualOutput, visible: VisibleBars, height: f32, slot: f32) -> (f64, f64) {
-    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.1);
-    let (above, below) = absolute_room(pine, visible, height, slot);
-    // The values keep at least two fifths of the pane, however large the markers.
-    let fit = (0.6 / (above + below)).min(1.0);
+/// from bar to bar: what the script draws and the chart prices it hangs things off, padded, with
+/// room past them for its markers.
+fn pane_range(
+    pine: &VisualOutput,
+    visible: VisibleBars,
+    shown: &[Kline],
+    height: f32,
+    slot: f32,
+) -> (f64, f64) {
+    use crate::ui::pine::geometry::{pane_domain, shown_markers};
+    const PADDING: f64 = 0.1;
+    let (low, high) = pane_domain(pine, visible, shown, PADDING);
+    let (above, below) = room_shares(shown_markers(pine, visible), height, slot);
+    // The room gives way as on the price axis, here the padding being the margins.
+    let spare = chart::canvas::MARKER_ROOM_SHARE * (1.0 - 2.0 * PADDING / (1.0 + 2.0 * PADDING));
+    let fit = (spare / (above + below)).min(1.0);
     let (above, below) = (above * fit, below * fit);
     let total = (high - low) / (1.0 - above - below);
     (low - total * below, high + total * above)
@@ -441,10 +455,11 @@ fn pane_range(pine: &VisualOutput, visible: VisibleBars, height: f32, slot: f32)
 pub(super) fn pane_scale(
     pine: &VisualOutput,
     visible: VisibleBars,
+    shown: &[Kline],
     plot: Rect,
     slot: f32,
 ) -> PriceScale {
-    let (low, high) = pane_range(pine, visible, plot.height(), slot);
+    let (low, high) = pane_range(pine, visible, shown, plot.height(), slot);
     PriceScale::linear(low, high, plot.top(), plot.height())
 }
 
@@ -497,9 +512,9 @@ pub(super) fn draw_script_pane(
     if plot.height() <= 1.0 {
         return None;
     }
-    let scale = pane_scale(pine, visible, plot, slot_width);
+    let scale = pane_scale(pine, visible, shown, plot, slot_width);
     let y_for = |value: f64| scale.y(value);
-    let labels = pane_labels(pine, visible, plot.height(), slot_width, style);
+    let labels = pane_labels(pine, visible, shown, plot.height(), slot_width, style);
     if let Some(grid) = style.vertical_grid {
         for x in tick_xs {
             if *x >= plot.left() && *x <= plot.right() {
@@ -532,13 +547,13 @@ pub(super) fn draw_script_pane(
         plot,
         // `location.top` and `bottom` stand from the lines the highest and lowest values reach.
         margins: {
-            let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.0);
+            let (low, high) = crate::ui::pine::geometry::pane_domain(pine, visible, shown, 0.0);
             egui::Rangef::new(scale.y(high), scale.y(low))
         },
         slot_width,
         x_for_index,
         y_for: &y_for,
-        // A pane has no candles and no trades: nothing in it is a price of the chart.
+        // What hangs off a bar stands at that bar's price, read on the pane's own scale.
         price_y: &y_for,
     };
     let clipped = painter.with_clip_rect(plot.expand2(Vec2::new(0.0, 0.0)));

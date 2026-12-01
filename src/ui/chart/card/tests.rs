@@ -198,18 +198,21 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     // The bottom margin stays where it was.
     let low = |view: &super::view::View| view.scale.y(1.0);
     assert!((low(&roomy) - low(&bare)).abs() < 0.5);
-    // However much the markers ask for, the candles keep a fifth of the plot.
+    // However much the markers ask for, the candles keep what TradingView leaves them.
     card.script_extent.markers = vec![crate::ui::pine::geometry::ShownMarker {
         lines: 1_000,
         ..huge
     }];
     let crowded = view(&card);
     let share = (crowded.scale.y(1.0) - crowded.scale.y(highest)) / plot.height();
-    assert!((share - 0.2).abs() < 0.01, "{share}");
+    let margins = card.appearance.canvas.margins;
+    let left = 1.0 - f64::from(margins.top + margins.bottom) / 100.0;
+    let kept = (1.0 - crate::model::chart::canvas::MARKER_ROOM_SHARE) * left;
+    assert!((f64::from(share) - kept).abs() < 0.01, "{share} {kept}");
 }
 
 #[test]
-fn a_script_panes_scale_makes_room_for_absolute_markers_only() {
+fn a_script_panes_scale_makes_room_for_its_markers() {
     use crate::pine::compiler::program::VisualOutput;
     use crate::pine::outputs::{
         DISPLAY_PANE, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape, Size,
@@ -247,14 +250,15 @@ fn a_script_panes_scale_makes_room_for_absolute_markers_only() {
             markers: vec![marker(MarkerLocation::Absolute), marker(location)],
             ..VisualOutput::default()
         };
-        super::scripts::pane_scale(&pine, visible, plot, 6.0).y(20.0)
+        super::scripts::pane_scale(&pine, visible, &[], plot, 6.0).y(20.0)
     };
     // Half of a huge square and 3 points, past the usual padding on each side.
     let roomy = under_top(MarkerLocation::Absolute);
     assert!(roomy > 28.5 + 10.0, "{roomy}");
-    // A marker pinned to the pane's edge asks for nothing more.
-    assert_eq!(under_top(MarkerLocation::AboveBar), roomy);
+    // A marker on the margin line grows inwards and asks for nothing more.
     assert_eq!(under_top(MarkerLocation::Top), roomy);
+    // One hanging off a bar asks for its room, as on the chart.
+    assert!(under_top(MarkerLocation::AboveBar) > roomy);
 }
 
 #[test]

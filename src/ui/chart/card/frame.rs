@@ -64,6 +64,8 @@ impl FrameData<'_> {
 
 /// Where a frame's parts go.
 pub(super) struct FrameLayout<'a> {
+    /// What the chart draws, all of it: a script pane's scale reads the bars in view.
+    pub bars: &'a [Kline],
     pub style: CanvasStyle,
     /// The whole card.
     pub full_rect: Rect,
@@ -322,9 +324,14 @@ impl ChartCard {
                 }
                 for (pane_rect, (_, pine)) in pane_rects.iter().zip(&pane_outputs) {
                     let height = (pane_rect.height() - 16.0).max(0.0);
-                    for (_, label) in
-                        pane_labels(pine, view.visible, height, view.slot_width, style)
-                    {
+                    for (_, label) in pane_labels(
+                        pine,
+                        view.visible,
+                        &bars[view.start..view.end],
+                        height,
+                        view.slot_width,
+                        style,
+                    ) {
                         widest = widest.max(measure(&label));
                     }
                     // The crosshair's tag has more places than a tick, and is longest at an end of
@@ -354,6 +361,7 @@ impl ChartCard {
         // for a maximized pane) stays.
         let main_visible = plot.height() >= MIN_PLOT_HEIGHT && plot.width() > 0.0;
         FrameLayout {
+            bars,
             style: *style,
             full_rect,
             rect,

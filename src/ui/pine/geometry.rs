@@ -12,6 +12,7 @@ use crate::pine::outputs::{
     MarkerLocation, MarkerOutput, MarkerShape, PlotStyle, Size, TableCell, TableOutput,
     TablePosition, TextAlign, Vertical, YLocation, index_is_known,
 };
+use degenview_market_core::Kline;
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2};
 use std::cmp::Ordering;
 
@@ -52,9 +53,7 @@ pub fn marker_size(size: Size, slot: f32) -> f32 {
         Size::Small => 16.0,
         Size::Large => 38.5,
         Size::Huge => 51.0,
-        // Stops at `size.huge`: a chart of a few bars would otherwise ask for a shape (and a
-        // glyph) wider than any texture.
-        Size::Auto => (slot / 2.0 + 1.0).round().min(51.0),
+        Size::Auto => (slot / 2.0 + 1.0).round(),
         // Only `size.*` names size a marker; a number reads as the default.
         Size::Normal | Size::Points(_) => 26.0,
     }
@@ -71,8 +70,8 @@ pub fn apex_shift(shape: MarkerShape, size: Size, slot: f32) -> f32 {
         Size::Small => 2.0,
         Size::Large => 7.0,
         Size::Huge => 8.0,
-        // Inferred from the named sizes, about this share of their boxes.
-        Size::Auto => 0.15 * marker_size(size, slot),
+        // About this share of the box at every size, 27 of 167 points when auto is largest.
+        Size::Auto => 0.16 * marker_size(size, slot),
         Size::Normal | Size::Points(_) => 3.5,
     }
 }
@@ -86,6 +85,9 @@ pub fn apex_offset(shape: MarkerShape, size: Size, slot: f32) -> f32 {
     }
 }
 
+/// The largest a `plotchar` glyph is ever set: at 2x its pixels still fit a 2048 texture.
+const MAX_CHAR_FONT: f32 = 500.0;
+
 /// A `plotchar` glyph's font size: TradingView's capitals are 0.71 of these. `size.auto` is the
 /// bar spacing.
 pub fn char_font_size(size: Size, slot: f32) -> f32 {
@@ -94,7 +96,9 @@ pub fn char_font_size(size: Size, slot: f32) -> f32 {
         Size::Small => 30.0,
         Size::Large => 75.0,
         Size::Huge => 100.0,
-        Size::Auto => slot.round().clamp(1.0, 100.0),
+        // TradingView sets no ceiling. This one is far past any chart a person reads and
+        // short of the size no font texture holds.
+        Size::Auto => slot.round().clamp(1.0, MAX_CHAR_FONT),
         Size::Normal | Size::Points(_) => 50.0,
     }
 }
@@ -182,9 +186,10 @@ pub fn shape_label(size: Size, slot: f32) -> ShapeLabel {
         Size::Large => (26.0, 56.0),
         Size::Huge => (34.0, 75.0),
         Size::Auto => {
-            // An even width, two thirds of the side of the other auto shapes and a point.
+            // An even width, 0.65 of the side of the other auto shapes and a point and a half:
+            // 4, 6, 12 and 110 points beside boxes of 4, 7, 16 and 167.
             let side = marker_size(size, slot);
-            let width = (2.0 * ((2.0 * side / 3.0 + 1.0) / 2.0).round()).min(34.0);
+            let width = 2.0 * ((0.65 * side + 1.5) / 2.0).round();
             (width, 1.5 * side - 1.5)
         }
         Size::Normal | Size::Points(_) => (18.0, 38.0),
@@ -272,23 +277,6 @@ pub fn char_lift(size: Size, slot: f32) -> f32 {
         Size::Huge => 3.25,
         Size::Auto => 0.03 * char_font_size(size, slot),
     }
-}
-
-/// How far a shape or glyph reaches over and under the point it is placed at.
-pub fn marker_extent(marker: &MarkerOutput, slot: f32) -> (f32, f32) {
-    if marker.character.is_some() {
-        let half = char_font_size(marker.size, slot) / 2.0;
-        return (half, half);
-    }
-    let side = marker_size(marker.size, slot);
-    let offset = apex_offset(marker.style, marker.size, slot);
-    // A flag's cloth stands over its box.
-    let over = if marker.style == MarkerShape::Flag {
-        0.575 * side
-    } else {
-        side / 2.0
-    };
-    (over - offset, side / 2.0 + offset)
 }
 
 // MARK: Room for markers
@@ -1287,17 +1275,78 @@ fn pane_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
     values
 }
 
-/// Whether the pane's output stands for any value. Without one its scale is a placeholder, and
-/// nothing may be read off it.
-pub fn pane_has_scale(pine: &VisualOutput, visible: VisibleBars) -> bool {
-    !pane_values(pine, visible).is_empty()
+/// The prices of the chart that what a script hangs off its bars stands on, over the bars `shown`
+/// (the newest `tail` bars after them): `abovebar` and `belowbar` markers, `yloc` labels and
+/// `plotarrow()`. In a script pane TradingView reads those prices on the pane's own scale, which
+/// stretches to hold them.
+pub fn bar_anchors(pine: &VisualOutput, shown: &[Kline], tail: usize) -> Vec<f64> {
+    let total = shown.len() + tail;
+    let price = |bar: &Kline, below: bool| if below { bar.low } else { bar.high };
+    let mut anchors = Vec::new();
+    for marker in pine
+        .markers
+        .iter()
+        .filter(|m| m.display & DISPLAY_PANE != 0 && m.location.hangs_off_bar())
+    {
+        let below = marker.location == MarkerLocation::BelowBar;
+        for (i, bar) in shown.iter().enumerate() {
+            if series_index(marker.values.len(), total, i)
+                .is_some_and(|k| marker.values[k] && asks_for_room(marker, k))
+            {
+                anchors.push(price(bar, below));
+            }
+        }
+    }
+    for label in pine.labels.iter().filter(|l| l.is_complete()) {
+        let below = match label.yloc {
+            YLocation::Price => continue,
+            YLocation::AboveBar => false,
+            YLocation::BelowBar => true,
+        };
+        let slot = candle_index_for_bar(label.x, pine.bar_count.saturating_sub(tail), shown.len());
+        if let Some(bar) = usize::try_from(slot).ok().and_then(|slot| shown.get(slot)) {
+            anchors.push(price(bar, below));
+        }
+    }
+    for arrow in pine.arrows.iter().filter(|a| a.display & DISPLAY_PANE != 0) {
+        for (i, bar) in shown.iter().enumerate() {
+            let value = series_index(arrow.values.len(), total, i).and_then(|k| arrow.values[k]);
+            if let Some(value) = value.filter(|value| *value != 0.0) {
+                anchors.push(price(bar, value > 0.0));
+            }
+        }
+    }
+    anchors.retain(|value| value.is_finite());
+    anchors
 }
 
-/// Vertical domain for a script pane: every value-anchored output in view (a pane is drawn across
-/// the whole plot, so the empty slots on screen count), padded so nothing
-/// touches the frame (`padding` is a share of the range, as for the chart's price range).
+/// Whether the pane's output stands for any value. Without one its scale is a placeholder, and
+/// nothing may be read off it.
+pub fn pane_has_scale(pine: &VisualOutput, visible: VisibleBars, shown: &[Kline]) -> bool {
+    !pane_values(pine, visible).is_empty() || !bar_anchors(pine, shown, visible.tail).is_empty()
+}
+
+/// What a script's own values span over the `visible` bars, padded so nothing touches the frame
+/// (`padding` is a share of the range): what the hidden scale of a `scale.none` overlay holds.
 pub fn pane_value_range(pine: &VisualOutput, visible: VisibleBars, padding: f64) -> (f64, f64) {
-    let values = pane_values(pine, visible);
+    padded_range(&pane_values(pine, visible), padding)
+}
+
+/// Vertical domain for a script pane: [`pane_value_range`] of every value-anchored output in view
+/// (a pane is drawn across the whole plot, so the empty slots on screen count) and of the
+/// [`bar_anchors`] of the bars `shown`.
+pub fn pane_domain(
+    pine: &VisualOutput,
+    visible: VisibleBars,
+    shown: &[Kline],
+    padding: f64,
+) -> (f64, f64) {
+    let mut values = pane_values(pine, visible);
+    values.extend(bar_anchors(pine, shown, visible.tail));
+    padded_range(&values, padding)
+}
+
+fn padded_range(values: &[f64], padding: f64) -> (f64, f64) {
     let (Some(low), Some(high)) = (
         values.iter().copied().reduce(f64::min),
         values.iter().copied().reduce(f64::max),
@@ -1444,6 +1493,7 @@ fn series_values_in_pane(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pine::outputs::ArrowOutput;
     use crate::pine::outputs::rebase::BarMap;
     use crate::pine::outputs::{
         BoxOutput, CandleBar, CandleOutput, FillAnchors, FillOutput, HorizontalLine, LabelOutput,
@@ -2707,21 +2757,88 @@ mod tests {
         assert!(room_for(vec![hidden]).above > 0.0);
     }
 
+    /// TradingView sets no ceiling: zoomed to 332 points a bar its auto square was 167, the
+    /// empty bubble 110 wide, the `plotchar` font about the spacing and a triangle's centre 27
+    /// towards its apex.
     #[test]
-    fn auto_sizes_stop_at_the_largest_named_ones() {
-        // A picture of a handful of bars is hundreds of points a bar.
+    fn auto_sizes_have_no_ceiling() {
+        assert_eq!(marker_size(Size::Auto, 332.0), 167.0);
+        assert_eq!(shape_label(Size::Auto, 332.0).empty.x, 110.0);
+        assert_eq!(char_font_size(Size::Auto, 332.0), 332.0);
+        let apex = apex_shift(MarkerShape::TriangleUp, Size::Auto, 332.0);
+        assert!((apex - 27.0).abs() <= 0.5, "{apex}");
+        // A font is still a texture: a picture of one bar does not ask for one it cannot hold.
+        assert_eq!(char_font_size(Size::Auto, 4_000.0), MAX_CHAR_FONT);
+    }
+
+    /// A pane's scale holds the chart prices its script hangs things off.
+    #[test]
+    fn what_hangs_off_a_bar_in_a_pane_brings_the_bars_price_into_it() {
+        let bar = |i: i64, high: f64, low: f64| Kline {
+            open_time: i,
+            close_time: i,
+            open: low,
+            high,
+            low,
+            close: high,
+            volume: 1.0,
+        };
+        let shown = [
+            bar(0, 110.0, 90.0),
+            bar(1, 120.0, 80.0),
+            bar(2, 130.0, 70.0),
+        ];
+        let visible = VisibleBars {
+            count: 3,
+            tail: 0,
+            future: 0,
+        };
+        let pine = |location| {
+            let mut marker = single(location, MarkerShape::Square, Size::Tiny);
+            marker.values = vec![false, true, false];
+            VisualOutput {
+                bar_count: 3,
+                markers: vec![marker],
+                ..VisualOutput::default()
+            }
+        };
         assert_eq!(
-            marker_size(Size::Auto, 1_600.0),
-            marker_size(Size::Huge, 6.0)
+            bar_anchors(&pine(MarkerLocation::AboveBar), &shown, 0),
+            [120.0]
         );
         assert_eq!(
-            char_font_size(Size::Auto, 1_600.0),
-            char_font_size(Size::Huge, 6.0)
+            bar_anchors(&pine(MarkerLocation::BelowBar), &shown, 0),
+            [80.0]
         );
-        assert_eq!(
-            shape_label(Size::Auto, 1_600.0).empty.x,
-            shape_label(Size::Huge, 6.0).empty.x
-        );
+        for location in [MarkerLocation::Top, MarkerLocation::Absolute] {
+            assert!(bar_anchors(&pine(location), &shown, 0).is_empty());
+        }
+        let output = pine(MarkerLocation::AboveBar);
+        assert!(pane_has_scale(&output, visible, &shown));
+        assert!(!pane_has_scale(&output, visible, &[]));
+        let (low, high) = pane_domain(&output, visible, &shown, 0.0);
+        assert!(low < 120.0 && high > 120.0, "{low} {high}");
+        // The hidden scale of a `scale.none` overlay holds the script's own values only.
+        assert_eq!(pane_value_range(&output, visible, 0.0), (0.0, 1.0));
+        // An arrow hangs under a bar it rises from and over one it falls from.
+        let arrows = VisualOutput {
+            bar_count: 3,
+            arrows: vec![ArrowOutput {
+                id: 0,
+                title: None,
+                values: vec![Some(1.0), Some(0.0), Some(-1.0)],
+                up_colors: Vec::new(),
+                down_colors: Vec::new(),
+                offset: 0,
+                show_last: None,
+                min_height: 5.0,
+                max_height: 100.0,
+                display: DISPLAY_PANE,
+                force_overlay: false,
+            }],
+            ..VisualOutput::default()
+        };
+        assert_eq!(bar_anchors(&arrows, &shown, 0), [90.0, 130.0]);
     }
 
     #[test]

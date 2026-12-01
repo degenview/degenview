@@ -45,13 +45,10 @@ const AREA_OPACITY: f32 = 0.3;
 /// The corner radius of a `label.new` bubble.
 const LABEL_RADIUS: f32 = 3.0;
 const CROSS_HALF_SIZE: f32 = 3.0;
-/// How far from its bar a `plotarrow()` tip stands, and from its pane's edge the anchor of a
-/// `yloc.abovebar` / `yloc.belowbar` label in a script pane.
+/// How far from its bar a `plotarrow()` tip stands.
 const MARKER_OFFSET: f32 = 8.0;
 /// The width of the arms of a `shape.cross` or `shape.xcross`.
 const CROSS_WIDTH: f32 = 2.0;
-/// The room between a marker's text and a pane edge.
-const TEXT_GAP: f32 = 2.0;
 
 /// A place a script gave a tooltip: a label, or a table cell. `rect` is what was drawn, so the
 /// hover and the picture agree.
@@ -100,7 +97,7 @@ pub struct PineLayer<'a> {
     pub candles: &'a [Kline],
     /// How many bars lie after the last one in view.
     pub tail: usize,
-    /// In its own pane there are no candles to anchor `abovebar` / `belowbar` markers to.
+    /// In its own pane, where the chart's trades have no place.
     pub in_pane: bool,
     /// The y of the lines `location.top` and `bottom` markers stand from: where the price scale's
     /// top and bottom margins end, and in a script pane where its highest and lowest values are.
@@ -986,7 +983,7 @@ impl PineLayer<'_> {
     /// `plotarrow()`: an up arrow whose tip sits just under a bar's low for each positive value and
     /// a down arrow just over its high for each negative one. The length is in proportion to the
     /// value against the series' largest (inferred: the reference only says that the larger the
-    /// value, the longer the arrow); in a script pane the arrows pin to its edges.
+    /// value, the longer the arrow). A script pane reads the same prices on its own scale.
     pub fn draw_arrows(&self, painter: &Painter) {
         for arrow in self
             .pine
@@ -1079,21 +1076,14 @@ impl PineLayer<'_> {
     }
 
     /// Where a label's anchor sits vertically: its own price, or off the high / low of its bar by
-    /// [`geometry::label_off_bar`] for `yloc.abovebar` / `yloc.belowbar` (pinned to the pane's
-    /// edges in a script pane, which has no candles). None when the bar is not on screen.
+    /// [`geometry::label_off_bar`] for `yloc.abovebar` / `yloc.belowbar`. None when the bar is
+    /// not on screen.
     fn label_y(&self, label: &LabelOutput) -> Option<f32> {
         let below = match label.yloc {
             YLocation::Price => return Some(self.y(label.y)),
             YLocation::AboveBar => false,
             YLocation::BelowBar => true,
         };
-        if self.in_pane {
-            return Some(if below {
-                self.plot.max.y - MARKER_OFFSET
-            } else {
-                self.plot.min.y + MARKER_OFFSET
-            });
-        }
         let slot = geometry::candle_index_for_bar(
             label.x,
             self.pine.bar_count.saturating_sub(self.tail),
@@ -1138,23 +1128,7 @@ impl PineLayer<'_> {
                 let line = text.map_or(0.0, |_| measure(painter, "A", font.clone()).y);
                 // From the marker's point to the centre of the text's first line.
                 let past = stand.text - stand.shape;
-                let mut y = self.marker_y(marker.location, &marker.prices, i, stand.shape);
-                // Under a pane's top edge or over its bottom one, text that goes towards the edge
-                // needs its room there, every line of it: the marker moves in rather than push
-                // it out of sight.
-                if self.in_pane && marker.location.hangs_off_bar() && text.is_some() {
-                    let height = text.map_or(0.0, |text| measure(painter, text, font.clone()).y);
-                    let room = past - line / 2.0 + height + TEXT_GAP;
-                    y = if below {
-                        y.min(self.plot.max.y - room)
-                    } else {
-                        y.max(self.plot.min.y + room)
-                    };
-                }
-                if self.pinned(marker.location) {
-                    let (up, down) = geometry::marker_extent(marker, slot);
-                    y = self.on_the_plot(y, up, down);
-                }
+                let y = self.marker_y(marker.location, &marker.prices, i, stand.shape);
                 let color = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
                 match &marker.character {
                     Some(glyph) => {
@@ -1212,27 +1186,10 @@ impl PineLayer<'_> {
         } else {
             measure(painter, text, font.clone()) + metrics.padding
         };
-        // In a pane, a bubble that grows from its tip towards the pane's edge moves in far
-        // enough to stay on it.
-        let towards_the_edge = self.in_pane
-            && marker.location.hangs_off_bar()
-            && marker.style.points_down() != marker.location.text_below();
-        let distance = if towards_the_edge {
-            metrics.gap.max(metrics.pointer + body.y + TEXT_GAP)
-        } else {
-            metrics.gap
-        };
-        let mut y = self.marker_y(marker.location, &marker.prices, i, distance);
-        if self.pinned(marker.location) {
-            let reach = metrics.pointer + body.y;
-            let (up, down) = if marker.style.points_down() {
-                (reach, 0.0)
-            } else {
-                (0.0, reach)
-            };
-            y = self.on_the_plot(y, up, down);
-        }
-        let tip = Pos2::new(x, y);
+        let tip = Pos2::new(
+            x,
+            self.marker_y(marker.location, &marker.prices, i, metrics.gap),
+        );
         let style = if marker.style.points_down() {
             LabelStyle::LabelDown
         } else {
@@ -1258,27 +1215,9 @@ impl PineLayer<'_> {
         }
     }
 
-    /// Whether a marker at `location` stands off an edge or a line of the plot rather than a
-    /// price: `top` and `bottom`, and in a pane `abovebar` and `belowbar` too.
-    fn pinned(&self, location: MarkerLocation) -> bool {
-        location != MarkerLocation::Absolute && (self.in_pane || !location.hangs_off_bar())
-    }
-
-    /// `y` moved, if it has to be, so that a marker reaching `up` over it and `down` under it is
-    /// on the plot: a short pane or chart is smaller than the distances large markers stand at.
-    /// One too large for the plot sits in its middle.
-    fn on_the_plot(&self, y: f32, up: f32, down: f32) -> f32 {
-        let (highest, lowest) = (self.plot.min.y + up, self.plot.max.y - down);
-        if highest <= lowest {
-            y.clamp(highest, lowest)
-        } else {
-            (highest + lowest) / 2.0
-        }
-    }
-
     /// Where a marker (or a label shape's tip, or an arrow's) stands vertically: `distance` off
-    /// its bar's high or low for `location.abovebar` / `belowbar` (the pane's edge in a script
-    /// pane, which has no candles), off the margin line for `location.top` / `bottom`, and at its
+    /// its bar's high or low for `location.abovebar` / `belowbar` (in a script pane too, on the
+    /// pane's scale), off the margin line for `location.top` / `bottom`, and at its
     /// price for `location.absolute`.
     fn marker_y(
         &self,
@@ -1298,13 +1237,6 @@ impl PineLayer<'_> {
                 self.margins.max - distance
             } else {
                 self.margins.min + distance
-            };
-        }
-        if self.in_pane {
-            return if below {
-                self.plot.max.y - distance
-            } else {
-                self.plot.min.y + distance
             };
         }
         self.off_candle(&self.candles[i], below, distance)
@@ -2425,16 +2357,16 @@ mod tests {
         let mut offscreen = output.labels[0].clone();
         offscreen.x = 40;
         assert_eq!(layer.label_y(&offscreen), None);
-        // In a script pane the label pins to the edge of the pane.
+        // A script pane reads the same high and low on its own scale.
         let mut pane = self::layer(&output, &candles, &x, &y);
         pane.in_pane = true;
         assert_eq!(
             pane.label_y(&output.labels[0]),
-            Some(pane.plot.min.y + MARKER_OFFSET)
+            layer.label_y(&output.labels[0])
         );
         assert_eq!(
             pane.label_y(&output.labels[1]),
-            Some(pane.plot.max.y - MARKER_OFFSET)
+            layer.label_y(&output.labels[1])
         );
     }
 
@@ -2557,71 +2489,6 @@ mod tests {
                 margins,
             );
             assert!((drawn.size() - bubble).length() < 0.1, "{size:?} {drawn:?}");
-        }
-    }
-
-    /// A pane pins `abovebar` and `belowbar` markers inside its edges, whole: both lines of a
-    /// text, and a bubble that grows from its tip towards the edge.
-    #[test]
-    fn markers_pinned_in_a_pane_stay_on_it() {
-        let candles = candles(3);
-        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
-        for (location, style) in [
-            (MarkerLocation::AboveBar, MarkerShape::LabelDown),
-            (MarkerLocation::BelowBar, MarkerShape::LabelUp),
-            (MarkerLocation::AboveBar, MarkerShape::Xcross),
-            (MarkerLocation::BelowBar, MarkerShape::Xcross),
-            (MarkerLocation::Top, MarkerShape::Square),
-            (MarkerLocation::Bottom, MarkerShape::Flag),
-        ] {
-            for size in [Size::Auto, Size::Tiny, Size::Normal, Size::Huge] {
-                for text in ["", "Sell\nnow"] {
-                    let mut output = VisualOutput {
-                        bar_count: 3,
-                        ..empty()
-                    };
-                    output.markers.push(MarkerOutput {
-                        id: 0,
-                        kind: MarkerKind::Shape,
-                        title: None,
-                        values: vec![false, true, false],
-                        character: None,
-                        color: 0xFF00_00FF,
-                        location,
-                        style,
-                        prices: Vec::new(),
-                        colors: Vec::new(),
-                        size,
-                        texts: vec![None, (!text.is_empty()).then(|| text.to_owned()), None],
-                        text_colors: Vec::new(),
-                        offset: 0,
-                        show_last: None,
-                        display: DISPLAY_PANE,
-                        force_overlay: false,
-                    });
-                    let mut layer = layer(&output, &candles, &x, &y);
-                    layer.in_pane = true;
-                    // The layer's pane is 100 points high: less than a huge marker stands off
-                    // its edge. Its text may be cut there, the marker never.
-                    let huge = size == Size::Huge;
-                    for shape in shapes_of(|painter| layer.draw_markers(painter))
-                        .into_iter()
-                        .filter(|shape| !(huge && matches!(shape, Shape::Text(_))))
-                    {
-                        let drawn = match &shape {
-                            Shape::Text(text) => {
-                                text.galley.mesh_bounds.translate(text.pos.to_vec2())
-                            }
-                            shape => shape.visual_bounding_rect(),
-                        };
-                        assert!(
-                            drawn.top() >= layer.plot.top() - 1.0
-                                && drawn.bottom() <= layer.plot.bottom() + 1.0,
-                            "{location:?} {style:?} {size:?} {text:?}: {drawn:?}"
-                        );
-                    }
-                }
-            }
         }
     }
 
@@ -2948,15 +2815,23 @@ mod tests {
     }
 
     #[test]
-    fn marker_text_at_a_pane_edge_goes_inwards() {
+    fn marker_text_at_a_margin_line_goes_inwards() {
         let (word, _, marker) = painted_marker(MarkerLocation::Top, Size::Tiny, "Sell", false);
         assert!(word.visual_bounding_rect().min.y >= marker.max.y);
         let (word, _, marker) = painted_marker(MarkerLocation::Bottom, Size::Tiny, "Sell", false);
         assert!(word.visual_bounding_rect().max.y <= marker.min.y);
-        // `abovebar` in a script pane hangs off its top edge: the text stays on it.
-        for size in [Size::Tiny, Size::Normal] {
-            let (word, _, _) = painted_marker(MarkerLocation::AboveBar, size, "Sell", true);
-            assert!(word.visual_bounding_rect().min.y >= 0.0, "{size:?}");
+    }
+
+    /// In a script pane a marker and its text stand off the bar's price as on the chart.
+    #[test]
+    fn a_pane_hangs_markers_off_the_bar_as_the_chart_does() {
+        for location in [MarkerLocation::AboveBar, MarkerLocation::BelowBar] {
+            for size in [Size::Tiny, Size::Huge] {
+                let (word, _, marker) = painted_marker(location, size, "Sell", false);
+                let (in_word, _, in_marker) = painted_marker(location, size, "Sell", true);
+                assert_eq!(marker, in_marker, "{location:?} {size:?}");
+                assert_eq!(word.pos, in_word.pos, "{location:?} {size:?}");
+            }
         }
     }
 
@@ -3162,11 +3037,12 @@ mod tests {
             assert_eq!(layer.marker_y(MarkerLocation::Top, &[], 1, 9.5), 9.5);
             assert_eq!(layer.marker_y(MarkerLocation::Bottom, &[], 1, 9.5), 90.5);
         }
-        assert_eq!(in_pane.marker_y(MarkerLocation::AboveBar, &[], 1, 9.5), 9.5);
-        assert_eq!(
-            in_pane.marker_y(MarkerLocation::BelowBar, &[], 1, 9.5),
-            90.5
-        );
+        for location in [MarkerLocation::AboveBar, MarkerLocation::BelowBar] {
+            assert_eq!(
+                in_pane.marker_y(location, &[], 1, 9.5),
+                layer.marker_y(location, &[], 1, 9.5)
+            );
+        }
     }
 
     #[test]

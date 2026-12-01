@@ -136,6 +136,7 @@ impl ChartCard {
                 let scale = scripts::pane_scale(
                     layout.pane_outputs[index].1,
                     view.visible,
+                    &layout.bars[view.start..view.end],
                     plot,
                     view.slot_width,
                 );
@@ -149,7 +150,11 @@ impl ChartCard {
         };
         // On a pane with no values there is no price scale: only the times stand on it.
         let priced = pane.is_none_or(|index| {
-            crate::ui::pine::geometry::pane_has_scale(layout.pane_outputs[index].1, view.visible)
+            crate::ui::pine::geometry::pane_has_scale(
+                layout.pane_outputs[index].1,
+                view.visible,
+                &layout.bars[view.start..view.end],
+            )
         });
         let points = points
             .into_iter()

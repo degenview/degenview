@@ -526,14 +526,18 @@ pub fn time_tick_step(slot_width: f32, label_width: f32) -> usize {
 
 // MARK: Price range
 
+/// The most of the height left between the margins that room for markers takes: measured on
+/// TradingView, which keeps the values about a quarter of a short pane.
+pub const MARKER_ROOM_SHARE: f64 = 0.705;
+
 /// The prices the scale spans for data from `low` to `high`, leaving `margins.top` and
 /// `margins.bottom` percent of the plot's height above and below it. Margins change where the
 /// data sits in the plot, never the prices themselves. A logarithmic scale leaves them in log
 /// space, so they are the same share of the height at every price.
 ///
 /// `room` is kept free beyond the margins: shares of the plot's height over the data and under
-/// it, which a script's markers ask for. Margins and room together still leave the price a fifth
-/// of the plot, the room giving way.
+/// it, which a script's markers ask for. Room that does not fit gives way, keeping its two sides
+/// in proportion, to [`MARKER_ROOM_SHARE`] of what the margins leave.
 pub fn price_range(
     low: f64,
     high: f64,
@@ -553,7 +557,7 @@ pub fn price_range(
     let top = f64::from(margins.top) / 100.0;
     let bottom = f64::from(margins.bottom) / 100.0;
     let (above, below) = (room.0.max(0.0), room.1.max(0.0));
-    let spare = (f64::from(ChartMargins::MAX_COMBINED) / 100.0 - top - bottom).max(0.0);
+    let spare = MARKER_ROOM_SHARE * (1.0 - top - bottom).max(0.0);
     let fit = if above + below > spare {
         spare / (above + below)
     } else {
