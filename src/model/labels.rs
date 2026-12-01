@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn every_venue_has_a_label() {
-        let labels: Vec<String> = ExchangeMarket::ALL
+        let labels: Vec<String> = ExchangeMarket::TAKER_FLOW
             .iter()
             .map(|venue| exchange_market(*venue))
             .collect();

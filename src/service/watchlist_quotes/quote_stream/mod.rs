@@ -26,7 +26,9 @@ impl QuoteSocket {
         let thread_shutdown = Arc::clone(&shutdown);
         std::thread::spawn(move || {
             ws::run(&session, &thread_shutdown, |text| {
-                parse(text).is_none_or(|tick| sender.send(tick).is_ok())
+                parse(text)
+                    .into_iter()
+                    .all(|tick| sender.send(tick).is_ok())
             });
         });
         Self { shutdown, products }

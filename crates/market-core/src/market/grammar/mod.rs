@@ -1,5 +1,5 @@
 //! How each venue names its markets, in one place per venue. Binance and Bybit write `BTCUSDT`,
-//! Coinbase and OKX `BTC-USD`, Kraken `BTC/USD`, Gate.io `BTC_USDT`; Alpaca's and Oanda's ids are
+//! Coinbase and OKX `BTC-USD`, Bitvavo `BTC-EUR`, Kraken `BTC/USD`, Gate.io `BTC_USDT`; Alpaca's and Oanda's ids are
 //! in capitals and CoinGecko's in lower case; a prediction market is an opaque id. What a person types
 //! (`btc`, `BTC/USDT`, `xbt-usd`), what the app files a market under (keys, drawings,
 //! watchlists, synced layouts) and what the venue's API takes follow from the venue's grammar,
@@ -10,6 +10,7 @@
 
 mod alpaca;
 pub mod binance;
+mod bitvavo;
 mod bybit;
 mod cmc;
 mod coinbase;
@@ -105,6 +106,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
     match source {
         DataSource::Alpaca => &alpaca::Grammar,
         DataSource::Binance => &binance::Grammar,
+        DataSource::Bitvavo => &bitvavo::Grammar,
         DataSource::Bybit => &bybit::Grammar,
         DataSource::CoinGecko => &coingecko::Grammar,
         DataSource::CoinMarketCap => &cmc::Grammar,

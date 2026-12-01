@@ -24,8 +24,10 @@ impl TakerFlowFeed {
     /// adding what it trades to `flow`.
     pub fn start(asset: &str, flow: Arc<Mutex<Flow>>, lease: Lease, repaint: Notify) -> Self {
         let stream = Stream::new(lease, repaint);
-        for venue in ExchangeMarket::ALL {
-            let trades = for_exchange(venue.exchange).taker_flow();
+        for venue in ExchangeMarket::TAKER_FLOW {
+            let Some(trades) = for_exchange(venue.exchange).taker_flow() else {
+                continue;
+            };
             let flow = Arc::clone(&flow);
             let asset = asset.to_owned();
             stream.spawn(move |worker| {
@@ -90,7 +92,7 @@ mod tests {
         assert!(!add(&flow, Vec::new()));
         assert_eq!(lock(&flow).revision(), 0);
         let trade = Trade {
-            venue: ExchangeMarket::ALL[0],
+            venue: ExchangeMarket::TAKER_FLOW[0],
             notional: 250.0,
             taker: Taker::Buy,
             time_ms: now_ms(),
@@ -110,7 +112,7 @@ mod tests {
         lease.renew(Duration::from_secs(120));
         let feed = TakerFlowFeed::start("BTC", Arc::clone(&flow), lease, Notify::new(|| {}));
         let deadline = std::time::Instant::now() + Duration::from_secs(60);
-        let mut heard = [false; 4];
+        let mut heard = [false; ExchangeMarket::TAKER_FLOW.len()];
         while std::time::Instant::now() < deadline && heard.iter().any(|seen| !seen) {
             std::thread::sleep(Duration::from_secs(1));
             let snapshot = lock(&flow).snapshot(now_ms());

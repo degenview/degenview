@@ -36,10 +36,10 @@ pub struct Trade {
 /// Coinbase's `BTC-USD`), when `source` is a crypto exchange and the name is one a venue could
 /// list: letters and digits only. `None` for stocks, prediction markets and aggregators.
 pub fn asset_of(source: DataSource, symbol: &str) -> Option<String> {
-    use DataSource::{Binance, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
+    use DataSource::{Binance, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
     if !matches!(
         source,
-        Binance | Bybit | Okx | Kraken | Gate | Mexc | Coinbase
+        Binance | Bybit | Okx | Kraken | Gate | Mexc | Coinbase | Bitvavo
     ) {
         return None;
     }
@@ -122,7 +122,7 @@ pub fn full(observed: i64, span: i64) -> bool {
 }
 
 /// How many venues the flow follows.
-pub const VENUES: i64 = ExchangeMarket::ALL.len() as i64;
+pub const VENUES: i64 = ExchangeMarket::TAKER_FLOW.len() as i64;
 
 /// One minute, in milliseconds.
 pub const MINUTE_MS: i64 = 60_000;
@@ -162,7 +162,7 @@ pub struct Snapshot {
 impl Default for Snapshot {
     fn default() -> Self {
         Self {
-            venues: ExchangeMarket::ALL
+            venues: ExchangeMarket::TAKER_FLOW
                 .iter()
                 .map(|venue| (*venue, Spans::default()))
                 .collect(),
@@ -207,8 +207,8 @@ impl Link {
 /// market and a socket that was down look alike in the trades.
 #[derive(Debug, Default)]
 pub struct Flow {
-    venues: [VecDeque<Second>; 4],
-    links: [VecDeque<Link>; 4],
+    venues: [VecDeque<Second>; ExchangeMarket::TAKER_FLOW.len()],
+    links: [VecDeque<Link>; ExchangeMarket::TAKER_FLOW.len()],
     revision: u64,
 }
 
@@ -222,7 +222,7 @@ impl Flow {
     /// that old to begin with is not added.
     pub fn push(&mut self, trade: Trade, now_ms: i64) {
         let cutoff = now_ms - HOUR_MS;
-        let index = ExchangeMarket::ALL
+        let index = ExchangeMarket::TAKER_FLOW
             .iter()
             .position(|venue| *venue == trade.venue);
         if let (Some(index), true) = (index, trade.time_ms >= cutoff) {
@@ -256,7 +256,7 @@ impl Flow {
 
     /// Notes that `venue`'s socket connected (`up`) or was lost at `now_ms`.
     pub fn link(&mut self, venue: ExchangeMarket, up: bool, now_ms: i64) {
-        let Some(index) = ExchangeMarket::ALL
+        let Some(index) = ExchangeMarket::TAKER_FLOW
             .iter()
             .position(|candidate| *candidate == venue)
         else {

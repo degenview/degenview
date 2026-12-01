@@ -3,11 +3,11 @@ use super::*;
 const NOW: i64 = 10_000_000_000;
 
 fn binance_spot() -> ExchangeMarket {
-    ExchangeMarket::ALL[0]
+    ExchangeMarket::TAKER_FLOW[0]
 }
 
 fn bybit_perp() -> ExchangeMarket {
-    ExchangeMarket::ALL[3]
+    ExchangeMarket::TAKER_FLOW[3]
 }
 
 fn trade(venue: ExchangeMarket, taker: Taker, notional: f64, age_ms: i64) -> Trade {
@@ -244,7 +244,7 @@ fn linked(venues: &[ExchangeMarket], at: i64) -> Flow {
 
 #[test]
 fn a_span_is_whole_only_for_the_time_the_sockets_were_connected() {
-    let mut flow = linked(&ExchangeMarket::ALL, NOW - 30_000);
+    let mut flow = linked(&ExchangeMarket::TAKER_FLOW, NOW - 30_000);
     flow.push(trade(binance_spot(), Taker::Buy, 100.0, 1_000), NOW);
     let snapshot = flow.snapshot(NOW);
     // Thirty seconds were watched: the minute, the five minutes and the hour are all partial.
@@ -260,7 +260,7 @@ fn a_span_is_whole_only_for_the_time_the_sockets_were_connected() {
 
 #[test]
 fn a_quiet_market_that_was_watched_is_told_from_one_that_was_not() {
-    let watched = linked(&ExchangeMarket::ALL, NOW - HOUR_MS).snapshot(NOW);
+    let watched = linked(&ExchangeMarket::TAKER_FLOW, NOW - HOUR_MS).snapshot(NOW);
     assert!(!watched.has_trades);
     assert!(watched.all.observed.hour_full());
     assert!(
@@ -277,9 +277,9 @@ fn a_quiet_market_that_was_watched_is_told_from_one_that_was_not() {
 
 #[test]
 fn an_outage_leaves_a_hole_in_the_minutes_it_covered() {
-    let mut flow = linked(&ExchangeMarket::ALL, NOW - 10 * 60_000);
+    let mut flow = linked(&ExchangeMarket::TAKER_FLOW, NOW - 10 * 60_000);
     // Every socket drops for the minute that ended 5 minutes ago, and comes back.
-    for venue in ExchangeMarket::ALL {
+    for venue in ExchangeMarket::TAKER_FLOW {
         flow.link(venue, false, NOW - 6 * 60_000);
         flow.link(venue, true, NOW - 5 * 60_000);
     }
@@ -296,8 +296,8 @@ fn an_outage_leaves_a_hole_in_the_minutes_it_covered() {
 
 #[test]
 fn a_minute_one_venue_missed_is_partial_and_not_empty() {
-    let mut flow = linked(&ExchangeMarket::ALL[..3], NOW - HOUR_MS);
-    flow.link(ExchangeMarket::ALL[3], true, NOW - 30_000);
+    let mut flow = linked(&ExchangeMarket::TAKER_FLOW[..3], NOW - HOUR_MS);
+    flow.link(ExchangeMarket::TAKER_FLOW[3], true, NOW - 30_000);
     let snapshot = flow.snapshot(NOW);
     let last = snapshot.minutes_observed[MINUTES - 1];
     assert_eq!(last, 3 * MINUTE_MS + 30_000);
@@ -308,7 +308,7 @@ fn a_minute_one_venue_missed_is_partial_and_not_empty() {
 
 #[test]
 fn one_venue_that_is_down_makes_the_totals_partial_and_the_others_whole() {
-    let mut flow = linked(&ExchangeMarket::ALL, NOW - HOUR_MS);
+    let mut flow = linked(&ExchangeMarket::TAKER_FLOW, NOW - HOUR_MS);
     flow.link(bybit_perp(), false, NOW - 20_000);
     let snapshot = flow.snapshot(NOW);
     assert!(snapshot.venues[0].1.observed.minute_full());

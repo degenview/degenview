@@ -1998,6 +1998,10 @@ msgstr "比特币季"
 msgid "Bitcoin price"
 msgstr "比特币价格"
 
+#: src/model/watchlist/text.rs
+msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Bitvavo 市场的写法为 基础币-计价币，例如 BTC-EUR"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "蓝色"
@@ -15228,8 +15232,8 @@ msgid "The number of the line the caret is on."
 msgstr "文本光标所在行的行号。"
 
 #: src/ui/market_flow/book/mod.rs
-msgid "The order book follows the focused chart when it is on Binance or Bybit."
-msgstr "当焦点图表使用 Binance 或 Bybit 时，订单簿会跟随该图表。"
+msgid "The order book follows the focused chart when it is on Binance, Bybit or Bitvavo."
+msgstr "当焦点图表使用 Binance、Bybit 或 Bitvavo 时，订单簿会跟随该图表。"
 
 #: src/model/paper/mod.rs
 msgid "The order can no longer be changed."
@@ -19867,16 +19871,8 @@ msgid "− Row"
 msgstr "− 行"
 
 #: src/ui/market_flow/book/state.rs
-msgid "≥ $100K"
-msgstr "≥ $100K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $10K"
-msgstr "≥ $10K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $1M"
-msgstr "≥ $1M"
+msgid "≥ {amount}"
+msgstr "≥ {amount}"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "⋯  {count} unchanged line  ·  click to show"

@@ -2,7 +2,7 @@ use crate::market::grammar;
 use serde::{Deserialize, Serialize};
 
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
-/// on Binance and Bybit (the same name on both: they are still two markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io and `BTCUSDT` on MEXC are different
+/// on Binance and Bybit (the same name on both: they are still two markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC and `BTC-EUR` on Bitvavo are different
 /// instruments.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -14,6 +14,7 @@ pub enum DataSource {
     Bybit,
     Gate,
     Mexc,
+    Bitvavo,
     CoinGecko,
     DexScreener,
     Alpaca,
@@ -33,6 +34,7 @@ impl DataSource {
             Self::Bybit => "Bybit",
             Self::Gate => "Gate.io",
             Self::Mexc => "MEXC",
+            Self::Bitvavo => "Bitvavo",
             Self::CoinGecko => "CoinGecko",
             Self::DexScreener => "DEXScreener",
             Self::Alpaca => "Alpaca (IEX)",
@@ -53,6 +55,7 @@ impl DataSource {
             Self::Bybit => "BYBIT",
             Self::Gate => "GATEIO",
             Self::Mexc => "MEXC",
+            Self::Bitvavo => "BITVAVO",
             Self::CoinGecko => "COINGECKO",
             Self::DexScreener => "DEXSCREENER",
             Self::Alpaca => "ALPACA",
@@ -64,7 +67,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 14] = [
+    pub const ALL: [DataSource; 15] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -72,6 +75,7 @@ impl DataSource {
         DataSource::Bybit,
         DataSource::Gate,
         DataSource::Mexc,
+        DataSource::Bitvavo,
         DataSource::CoinGecko,
         DataSource::DexScreener,
         DataSource::Alpaca,
@@ -103,9 +107,13 @@ impl DataSource {
             Self::CoinGecko => None,
             Self::Coinbase => Some(240 * SECOND),
             Self::DexScreener => Some(180 * SECOND),
-            Self::Binance | Self::Okx | Self::Kraken | Self::Bybit | Self::Gate | Self::Mexc => {
-                Some(30 * SECOND)
-            }
+            Self::Binance
+            | Self::Okx
+            | Self::Kraken
+            | Self::Bybit
+            | Self::Gate
+            | Self::Mexc
+            | Self::Bitvavo => Some(30 * SECOND),
             Self::Alpaca | Self::Oanda | Self::Polymarket | Self::Kalshi | Self::CoinMarketCap => {
                 Some(60 * SECOND)
             }
@@ -129,6 +137,7 @@ impl DataSource {
                 | Self::Bybit
                 | Self::Gate
                 | Self::Mexc
+                | Self::Bitvavo
                 | Self::DexScreener
                 | Self::Alpaca
                 | Self::Oanda

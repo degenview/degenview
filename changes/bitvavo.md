@@ -1,0 +1,3 @@
+new: Bitvavo markets can be charted and watched, with their order book.
+fixed-rc: The order book writes what a trade or order is worth in the market's currency instead of dollars.
+fixed-rc: Order book sizes in the millions and billions are shortened, so the columns of a very cheap coin no longer overlap.

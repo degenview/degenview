@@ -1,6 +1,7 @@
 //! What the order-book mode remembers between frames: the viewer's choices, apart from the data.
 
 use crate::i18n::tr;
+use crate::ui::market_flow::in_currency;
 use degenview_market_core::depth::{DepthMarket, Price, View};
 
 /// From which size a trade stands out on the tape.
@@ -24,12 +25,14 @@ impl BigTrade {
         }
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::TenThousand => tr!("≥ $10K"),
-            Self::HundredThousand => tr!("≥ $100K"),
-            Self::Million => tr!("≥ $1M"),
-        }
+    /// `≥ $10K`, in the currency of the market on show.
+    pub fn label(self, quote: Option<&str>) -> String {
+        let amount = match self {
+            Self::TenThousand => "10K",
+            Self::HundredThousand => "100K",
+            Self::Million => "1M",
+        };
+        tr!("≥ {amount}", amount = in_currency(amount, quote))
     }
 }
 

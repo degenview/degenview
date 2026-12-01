@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 pub enum Exchange {
     Binance,
     Bybit,
+    Bitvavo,
 }
 
 impl Exchange {
@@ -17,6 +18,7 @@ impl Exchange {
         match self {
             Self::Binance => "Binance",
             Self::Bybit => "Bybit",
+            Self::Bitvavo => "Bitvavo",
         }
     }
 
@@ -25,6 +27,7 @@ impl Exchange {
         match source {
             DataSource::Binance => Some(Self::Binance),
             DataSource::Bybit => Some(Self::Bybit),
+            DataSource::Bitvavo => Some(Self::Bitvavo),
             _ => None,
         }
     }
@@ -46,8 +49,10 @@ pub struct ExchangeMarket {
 }
 
 impl ExchangeMarket {
-    /// Every venue, in the order a panel lists them.
-    pub const ALL: [Self; 4] = [
+    /// The markets whose trades are added into an asset's taker flow, in the order a panel lists
+    /// them. They are priced in dollars, which a euro exchange's trades are not, so Bitvavo has
+    /// no market here.
+    pub const TAKER_FLOW: [Self; 4] = [
         Self::new(Exchange::Binance, Market::Spot),
         Self::new(Exchange::Binance, Market::Perpetual),
         Self::new(Exchange::Bybit, Market::Spot),

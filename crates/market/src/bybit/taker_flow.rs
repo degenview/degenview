@@ -83,7 +83,7 @@ mod tests {
     const PUSH: &str = r#"{"topic":"publicTrade.BTCUSDT","type":"snapshot","ts":1672304486868,"data":[{"T":1672304486865,"s":"BTCUSDT","S":"Buy","v":"0.001","p":"16578.50","L":"PlusTick","i":"x","BT":false},{"T":1672304486866,"s":"BTCUSDT","S":"Sell","v":"0.5","p":"16578.00","i":"y","BT":false}]}"#;
 
     fn venue() -> ExchangeMarket {
-        ExchangeMarket::ALL[2]
+        ExchangeMarket::TAKER_FLOW[2]
     }
 
     #[test]

@@ -76,7 +76,7 @@ mod tests {
     const TRADE: &str = r#"{"e":"aggTrade","E":1672515782136,"s":"BTCUSDT","a":12345,"p":"20000.5","q":"0.25","f":100,"l":105,"T":1672515782130,"m":false}"#;
 
     fn venue() -> ExchangeMarket {
-        ExchangeMarket::ALL[0]
+        ExchangeMarket::TAKER_FLOW[0]
     }
 
     #[test]

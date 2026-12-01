@@ -138,6 +138,24 @@ const BYBIT: [Timeframe; 13] = [
     Timeframe::MONTH_1,
 ];
 
+/// Bitvavo's candle intervals: 1, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours, `1d`, `1W`
+/// (from Monday) and `1M` (the calendar month).
+const BITVAVO: [Timeframe; 13] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(6),
+    hours(8),
+    hours(12),
+    Timeframe::DAY_1,
+    Timeframe::WEEK_1,
+    Timeframe::MONTH_1,
+];
+
 /// Kraken's OHLC intervals in minutes: 1, 5, 15, 30, 60, 240 and 1440. Left out: its week
 /// (`10080`) starts on a Thursday and its `21600` is a 15-day length counted from 1970-01-01, so
 /// weeks, months and years fold from days.
@@ -237,6 +255,7 @@ impl DataSource {
             Self::Bybit => &BYBIT,
             Self::Gate => &GATE,
             Self::Mexc => &MEXC,
+            Self::Bitvavo => &BITVAVO,
             Self::Alpaca => &ALPACA,
             Self::Oanda => &OANDA,
             Self::DexScreener => &GECKOTERMINAL,
@@ -290,6 +309,7 @@ impl DataSource {
             | Self::Bybit
             | Self::Gate
             | Self::Mexc
+            | Self::Bitvavo
             | Self::Alpaca
             | Self::Oanda
             | Self::DexScreener => self.plan(timeframe).is_some(),

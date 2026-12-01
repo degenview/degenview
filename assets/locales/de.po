@@ -2016,6 +2016,10 @@ msgstr "Bitcoin-Season"
 msgid "Bitcoin price"
 msgstr "Bitcoin-Preis"
 
+#: src/model/watchlist/text.rs
+msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Bitvavo-Märkte werden BASIS-QUOTE geschrieben, wie BTC-EUR"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "Blau"
@@ -15279,8 +15283,8 @@ msgid "The number of the line the caret is on."
 msgstr "Die Nummer der Zeile mit dem Textcursor."
 
 #: src/ui/market_flow/book/mod.rs
-msgid "The order book follows the focused chart when it is on Binance or Bybit."
-msgstr "Das Orderbuch folgt dem fokussierten Chart, wenn er von Binance oder Bybit stammt."
+msgid "The order book follows the focused chart when it is on Binance, Bybit or Bitvavo."
+msgstr "Das Orderbuch folgt dem fokussierten Chart, wenn er von Binance, Bybit oder Bitvavo stammt."
 
 #: src/model/paper/mod.rs
 msgid "The order can no longer be changed."
@@ -20037,16 +20041,8 @@ msgid "− Row"
 msgstr "− Zeile"
 
 #: src/ui/market_flow/book/state.rs
-msgid "≥ $100K"
-msgstr "≥ $100K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $10K"
-msgstr "≥ $10K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $1M"
-msgstr "≥ $1M"
+msgid "≥ {amount}"
+msgstr "≥ {amount}"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "⋯  {count} unchanged line  ·  click to show"

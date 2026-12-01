@@ -2306,6 +2306,10 @@ msgstr ""
 msgid "Bitcoin price"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
+msgstr ""
+
 #: src/model/tab/link/mod.rs
 #: src/model/watchlist/mod.rs
 msgid "Blue"
@@ -17390,7 +17394,9 @@ msgid "The number of the line the caret is on."
 msgstr ""
 
 #: src/ui/market_flow/book/mod.rs
-msgid "The order book follows the focused chart when it is on Binance or Bybit."
+msgid ""
+"The order book follows the focused chart when it is on Binance, Bybit or "
+"Bitvavo."
 msgstr ""
 
 #: src/model/paper/mod.rs
@@ -22736,15 +22742,7 @@ msgid "− Row"
 msgstr ""
 
 #: src/ui/market_flow/book/state.rs
-msgid "≥ $100K"
-msgstr ""
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $10K"
-msgstr ""
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $1M"
+msgid "≥ {amount}"
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs

@@ -206,6 +206,73 @@ fn live_mexc_serves_candles_pairs_and_every_native() {
 
 #[test]
 #[ignore = "needs the network"]
+fn live_bitvavo_serves_candles_pairs_and_every_native() {
+    let bitvavo = &venues().bitvavo;
+    let hits = search(bitvavo, "btc-eur").expect("search");
+    assert_eq!(hits[0].symbol, "BTC-EUR");
+    assert_eq!(hits[0].quote.as_deref(), Some("EUR"));
+    let now = crate::clock::now_ms();
+    for native in DataSource::Bitvavo.natives() {
+        // More than one page of the shortest bars, so paging is exercised.
+        let wanted = if *native == Timeframe::MINUTE_1 {
+            2_000
+        } else {
+            350
+        };
+        let candles = bitvavo
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Bitvavo, "BTC-EUR"),
+                *native,
+                wanted,
+            ))
+            .expect("candles");
+        // Days, weeks and months reach back only to the market's listing in 2019.
+        if *native >= Timeframe::DAY_1 {
+            assert!(candles.len() > 80, "{native}");
+        } else {
+            assert_eq!(candles.len(), wanted, "{native}");
+        }
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        // The newest is the forming one.
+        let last = candles.last().expect("a candle");
+        assert!(last.close_time >= now, "{native}: {last:?}");
+    }
+    // All of a market's history: the paging ends at its first day.
+    let days = bitvavo
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Bitvavo, "BTC-EUR"),
+            Timeframe::DAY_1,
+            5_000,
+        ))
+        .expect("every day");
+    assert!(days.len() > 2_500, "{}", days.len());
+    let older = bitvavo
+        .fetch_candles(&CandleRequest::between(
+            &symbol(DataSource::Bitvavo, "BTC-EUR"),
+            Timeframe::DAY_1,
+            0,
+            days[0].open_time,
+            100,
+        ))
+        .expect("before the first day");
+    assert!(older.is_empty(), "{older:?}");
+    let error = bitvavo
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Bitvavo, "NOPE-EUR"),
+            Timeframe::HOUR_1,
+            5,
+        ))
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+}
+
+#[test]
+#[ignore = "needs the network"]
 fn live_kraken_serves_candles_pairs_and_every_native() {
     let kraken = &venues().kraken;
     let hits = search(kraken, "xbt/usd").expect("search");
@@ -365,13 +432,13 @@ fn live_gate_serves_candles_pairs_and_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
-/// Fetches ETH from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC and a Uniswap pool and compares their buckets. Run with
+/// Fetches ETH from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo and a Uniswap pool and compares their buckets. Run with
 /// `cargo test --release --lib live_sources_cut -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_sources_cut_the_same_buckets() {
     use degenview_market_core::DataSource::{
-        Binance, Bybit, Coinbase, DexScreener, Gate, Kraken, Mexc, Okx,
+        Binance, Bitvavo, Bybit, Coinbase, DexScreener, Gate, Kraken, Mexc, Okx,
     };
     let pool = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";
     let odd = ["5m", "22m", "3h", "4h", "6h", "12h", "2D", "3D", "2W", "6M"]
@@ -388,6 +455,7 @@ fn live_sources_cut_the_same_buckets() {
         let bybit = fetch(Bybit, "ETHUSDT").unwrap();
         let gate = fetch(Gate, "ETH_USDT").unwrap();
         let mexc = fetch(Mexc, "ETHUSDT").unwrap();
+        let bitvavo = fetch(Bitvavo, "ETH-EUR").unwrap();
         // GeckoTerminal's free quota is small; a refusal skips it rather than failing the rest.
         let dex = fetch(DexScreener, pool)
             .map_err(|error| println!("skipped: {error}"))
@@ -395,7 +463,7 @@ fn live_sources_cut_the_same_buckets() {
         let opens = |bars: &[Kline]| -> std::collections::BTreeSet<i64> {
             bars.iter().map(|bar| bar.open_time).collect()
         };
-        let (b, c, o, k, y, g, m) = (
+        let (b, c, o, k, y, g, m, v) = (
             opens(&binance),
             opens(&coinbase),
             opens(&okx),
@@ -403,6 +471,7 @@ fn live_sources_cut_the_same_buckets() {
             opens(&bybit),
             opens(&gate),
             opens(&mexc),
+            opens(&bitvavo),
         );
         let d = dex.as_deref().map(opens);
         // Compare inside the range every source covers.
@@ -414,6 +483,7 @@ fn live_sources_cut_the_same_buckets() {
             y.first(),
             g.first(),
             m.first(),
+            v.first(),
             d.as_ref().and_then(|d| d.first()),
         ]
         .into_iter()
@@ -425,7 +495,7 @@ fn live_sources_cut_the_same_buckets() {
             set.iter().copied().filter(|time| *time >= from).collect()
         };
         println!(
-            "{interval:>3}: binance {:>4} coinbase {:>4} okx {:>4} kraken {:>4} bybit {:>4} gate {:>4} mexc {:>4} dex {:>4} | shared range {:>4} bars",
+            "{interval:>3}: binance {:>4} coinbase {:>4} okx {:>4} kraken {:>4} bybit {:>4} gate {:>4} mexc {:>4} bitvavo {:>4} dex {:>4} | shared range {:>4} bars",
             b.len(),
             c.len(),
             o.len(),
@@ -433,6 +503,7 @@ fn live_sources_cut_the_same_buckets() {
             y.len(),
             g.len(),
             m.len(),
+            v.len(),
             d.as_ref().map_or(0, |d| d.len()),
             within(&b).len(),
         );
@@ -442,6 +513,7 @@ fn live_sources_cut_the_same_buckets() {
         assert_eq!(within(&b), within(&y), "{interval} binance vs bybit");
         assert_eq!(within(&b), within(&g), "{interval} binance vs gate");
         assert_eq!(within(&b), within(&m), "{interval} binance vs mexc");
+        assert_eq!(within(&b), within(&v), "{interval} binance vs bitvavo");
         if let Some(d) = &d {
             assert_eq!(within(&b), within(d), "{interval} binance vs dexscreener");
         }
