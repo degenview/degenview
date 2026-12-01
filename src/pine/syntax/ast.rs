@@ -302,6 +302,14 @@ impl Statement {
         }
     }
 
+    /// Whether this is a `for`, `for … in` or `while` loop.
+    pub fn is_loop(&self) -> bool {
+        matches!(
+            self,
+            Self::ForRange { .. } | Self::ForIn { .. } | Self::WhileLoop { .. }
+        )
+    }
+
     /// See [`Blank`].
     pub fn blank(&self) -> Blank {
         match self {

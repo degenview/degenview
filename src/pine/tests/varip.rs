@@ -305,6 +305,27 @@ fn a_var_loop_filled_on_the_live_bar_is_rolled_back_with_the_tick() {
 }
 
 #[test]
+fn a_librarys_own_request_of_a_bool_is_false_before_it_has_a_value() {
+    struct Library;
+    impl LibraryResolver for Library {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "user/Mine/1").then(|| {
+                "//@version=6\nlibrary(\"Mine\")\n\
+                 export daily() =>\n    \
+                 request.security(syminfo.tickerid, \"60\", close < 0)\n"
+                    .to_owned()
+            })
+        }
+    }
+    let seen = live_bar_with(
+        "import user/Mine/1 as mine\n\
+         plot(str.tostring(mine.daily()) == \"false\" ? 1 : 0)",
+        &Library,
+    );
+    assert_eq!(seen, vec![vec![1.0]; 4]);
+}
+
+#[test]
 fn a_librarys_bool_and_var_loop_behave_as_the_scripts_do() {
     struct Library;
     impl LibraryResolver for Library {

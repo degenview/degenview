@@ -123,12 +123,16 @@ impl Session {
             return self.alert_call(name, arguments, site, range, context);
         }
         if name == "request.security" {
-            // Sites are numbered per source: a library's are not the script's.
-            let blank = if context.scope.is_none() {
-                self.program.request_blanks.get(&site).copied()
-            } else {
-                None
-            };
+            // Sites are numbered per source: a library's are looked up under the library.
+            let blank = match &context.scope {
+                None => self.program.request_blanks.get(&site),
+                Some(library) => self
+                    .linkage
+                    .request_blanks
+                    .get(library)
+                    .and_then(|blanks| blanks.get(&site)),
+            }
+            .copied();
             let value = self.security_call(arguments, site, range, context)?;
             return Ok(value.or_blank(blank.unwrap_or_default()));
         }

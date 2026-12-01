@@ -200,6 +200,9 @@ pub struct Session {
     /// The `break` or `continue` on its way out of a structure used for its value
     /// ([`Session::leave_value`]), until the statement holding that structure takes it.
     leaving: Option<Flow>,
+    /// The `var` and `varip` names a loop initializes, each with where those loops start: a
+    /// reassignment of one fills it ([`Session::run_loop_initializer`]).
+    loop_initialized: FastMap<String, Vec<usize>>,
     /// The loop now initializing a `var`, if one is ([`Session::run_loop_initializer`]).
     first_pass: Option<FirstPass>,
     /// Present only in a debugging or profiling session; every hook below tests it and does nothing

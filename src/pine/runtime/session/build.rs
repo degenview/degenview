@@ -14,8 +14,9 @@ use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::support::{LibraryLinkage, SecurityDataProvider};
 use crate::pine::runtime::types::RuntimeFunction;
 use crate::pine::strategy::broker::Broker;
-use crate::pine::syntax::ast::{Expression, Statement};
+use crate::pine::syntax::ast::{DeclarationMode, Expression, Statement};
 use crate::pine::syntax::rename;
+use crate::pine::syntax::traversal::for_each_statement_mut;
 use degenview_market_core::market::bucket::Grid;
 
 impl Session {
@@ -41,6 +42,8 @@ impl Session {
             max_boxes: program.declaration.max_boxes_count,
             max_polylines: program.declaration.max_polylines_count,
         };
+        let mut loop_initialized = FastMap::default();
+        loop_initializers(&mut program, &mut loop_initialized);
         let mut functions = FastMap::default();
         let mut callables = Vec::new();
         let mut methods: FastMap<String, Vec<RuntimeFunction>> = FastMap::default();
@@ -228,6 +231,7 @@ impl Session {
             cancellation: None,
             leaving: None,
             first_pass: None,
+            loop_initialized,
             hooks: None,
         };
         session.working = session.fresh_state();
@@ -291,6 +295,32 @@ fn input_variables(statements: &[Statement], sites: &HashSet<usize>) -> HashSet<
         }
     }
     variables
+}
+
+/// Collects the names of `program` and its libraries that `var x = for …` (or `while`, `for … in`)
+/// declares, with where each such loop starts.
+fn loop_initializers(program: &mut CompiledProgram, found: &mut FastMap<String, Vec<usize>>) {
+    for_each_statement_mut(&mut program.statements, &mut |statement| {
+        if let Statement::Declaration {
+            name,
+            mode,
+            value: Expression::Statement(held, _),
+            ..
+        } = statement
+            && *mode != DeclarationMode::Ordinary
+            && held.is_loop()
+        {
+            found
+                .entry(name.clone())
+                .or_default()
+                .push(held.range().start.offset);
+        }
+    });
+    for import in &mut program.imports {
+        if let Some(library) = &mut import.library {
+            loop_initializers(library, found);
+        }
+    }
 }
 
 /// The builtin variable names (`low`, `time`) that `statements` declare anew anywhere: a global, a

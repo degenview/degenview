@@ -159,13 +159,17 @@ pub fn identifier(name: &str) -> Inferred {
     if SIMPLE_COLORS.contains(&name) {
         return Inferred::Known(ValueType::Color, Some(Qualifier::Simple));
     }
-    // The flags: `barstate.*`, and the `is…` members of these namespaces.
-    let flag = name.split_once('.').is_some_and(|(namespace, member)| {
-        namespace == "barstate"
-            || (matches!(namespace, "session" | "timeframe" | "chart") && member.starts_with("is"))
-    });
-    if flag {
-        return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+    // The flags. A chart's own timeframe and style are fixed for a run; bars and sessions are not.
+    let flag = name
+        .split_once('.')
+        .and_then(|(namespace, member)| match namespace {
+            "barstate" => Some(Qualifier::Series),
+            "session" if member.starts_with("is") => Some(Qualifier::Series),
+            "timeframe" | "chart" if member.starts_with("is") => Some(Qualifier::Simple),
+            _ => None,
+        });
+    if let Some(qualifier) = flag {
+        return Inferred::Known(ValueType::Bool, Some(qualifier));
     }
     Inferred::Unknown
 }

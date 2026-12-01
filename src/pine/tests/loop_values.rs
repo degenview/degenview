@@ -573,3 +573,66 @@ fn builtins_over_a_bool_give_false_where_they_have_nothing() {
         }
     }
 }
+
+#[test]
+fn a_reassignment_fills_a_var_its_loop_has_not() {
+    // TradingView, 2026-12-01: no pass can finish before bar 10; bar 3 reassigns, `na` too.
+    let declare = |counter: &str, declaration: &str| {
+        format!(
+            "var int {counter} = 0\n{declaration} = for i = 0 to 0\n    {counter} += 1\n    \
+             if bar_index < 10\n        break\n    100 + bar_index\n"
+        )
+    };
+    let session = run(
+        &format!(
+            "{}if bar_index == 3\n    a := 5\n{}if bar_index == 3\n    b := 5\n\
+             {}if bar_index == 3\n    c := na\n\
+             var array<int> passes = array.from(0)\n\
+             f() =>\n    var v = for i = 0 to 0\n        passes.set(0, passes.get(0) + 1)\n        \
+             if bar_index < 10\n            break\n        100\n    \
+             if bar_index == 3\n        v := 7\n    v\n\
+             d = f()\nn = passes.get(0)",
+            declare("t1", "var a"),
+            declare("t2", "varip b"),
+            declare("t3", "var c"),
+        ),
+        13,
+    );
+    for (name, value) in [
+        ("a", Int(5)),
+        ("t1", Int(4)),
+        ("b", Int(5)),
+        ("t2", Int(4)),
+        ("c", Na),
+        ("t3", Int(4)),
+        ("d", Int(7)),
+        ("n", Int(4)),
+    ] {
+        assert_eq!(session.working.variables.get(name), Some(&value), "{name}");
+    }
+}
+
+#[test]
+fn a_chart_flag_is_fixed_for_a_run_and_a_bar_flag_is_not() {
+    let codes = |body: &str| -> Vec<String> {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(close)");
+        compiler::compile(&source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .into_iter()
+            .map(|diagnostic| diagnostic.code)
+            .collect()
+    };
+    for body in [
+        "simple bool d = timeframe.isdaily",
+        "simple int len = timeframe.isintraday ? 20 : 50",
+        "simple bool c = chart.is_standard",
+    ] {
+        assert!(codes(body).is_empty(), "{body}: {:?}", codes(body));
+    }
+    for body in [
+        "simple bool s = session.ismarket",
+        "simple bool l = barstate.islast",
+    ] {
+        assert_eq!(codes(body), ["PINE3031"], "{body}");
+    }
+}

@@ -171,10 +171,7 @@ impl Session {
     ) -> Result<Step, Diagnostic> {
         if mode != DeclarationMode::Ordinary
             && let Expression::Statement(held, _) = expression
-            && matches!(
-                **held,
-                Statement::ForRange { .. } | Statement::ForIn { .. } | Statement::WhileLoop { .. }
-            )
+            && held.is_loop()
         {
             let loop_at = held.range();
             return self.run_loop_initializer(name, mode, expression, loop_at, context);
@@ -210,7 +207,8 @@ impl Session {
 
     /// `var x = for …` (or `while`, `for … in`), as TradingView runs it: the loop stops at its first
     /// pass that reaches the end of the body, which fills the variable for good. Until a pass does,
-    /// the variable holds the loop's empty value and the loop runs again on the next bar.
+    /// the variable holds the loop's empty value and the loop runs again on the next bar, unless the
+    /// script reassigns it first ([`Session::fill_by_assignment`]).
     fn run_loop_initializer(
         &mut self,
         name: &str,
@@ -261,6 +259,21 @@ impl Session {
             context.record(mode, name);
         }
         Ok(Step::normal(value))
+    }
+
+    /// A reassignment of a `var` whose loop has not filled it fills it, with `na` too, as on
+    /// TradingView: the loop does not run again. A `varip` keeps the value as any assignment does.
+    fn fill_by_assignment(&mut self, name: &str, context: &RuntimeContext) {
+        // Cloned only for the few names a loop initializes.
+        let Some(loops) = self.loop_initialized.get(name).cloned() else {
+            return;
+        };
+        for loop_at in loops {
+            let site = self.site_key(loop_at, context);
+            if !self.working.once_finished.contains(&site) {
+                self.working.once_finished.push(site);
+            }
+        }
     }
 
     /// A pass of the loop at `loop_at` reached the end of its body. True when that is all the loop
@@ -328,6 +341,9 @@ impl Session {
             .unwrap_or(RuntimeValue::Na);
         let value = operators::apply_assignment(op, &old, &rhs);
         self.set_variable(name, value.clone());
+        if !self.loop_initialized.is_empty() {
+            self.fill_by_assignment(name, context);
+        }
         if !context.intrabar_names.is_empty() || !self.intrabar.is_empty() {
             self.fill_intrabar_key(name, context);
             if context.intrabar_names.contains(self.intrabar_key.as_str())
