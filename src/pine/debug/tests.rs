@@ -529,3 +529,39 @@ fn stepping_through_every_statement_changes_nothing() {
         assert!(!seen.lock().unwrap().is_empty(), "{name} never stopped");
     }
 }
+
+#[test]
+fn a_statement_cut_by_a_break_in_its_value_is_stepped_through_and_left() {
+    let body = "n = 0
+for i = 0 to 3
+    v = if true
+        if i == 2
+            break
+        i
+    n += v
+plot(n)
+";
+    // Line 5 stops twice, as any `x = if …` does: for the declaration and for the `if` it holds.
+    let passes = [5, 5, 6, 8, 9];
+    let expected: Vec<usize> = [3, 4]
+        .into_iter()
+        .chain(passes)
+        .chain(passes)
+        // The third pass: the `break` leaves for the line after the loop.
+        .chain([5, 5, 6, 7, 10])
+        .collect();
+    let seen = debug(body, 1, &[], true, &[Resume::Into; 20]);
+    assert_eq!(lines(&seen), expected);
+    assert!(depths(&seen).iter().all(|depth| *depth == 1));
+    // Stepping over, from the `break` and from the statement it cuts short.
+    let from_break = debug(body, 1, &[7], false, &[Resume::Over]);
+    assert_eq!(lines(&from_break), vec![7, 10]);
+    let from_value = debug(body, 1, &[5], false, &[Resume::Over; 20]);
+    assert_eq!(
+        lines(&from_value),
+        [&passes[..], &passes, &[5, 5, 6, 7, 10]].concat()
+    );
+    // The line after the cut one runs only for the passes that assigned `v`, on every bar.
+    let hits = debug(body, 3, &[9], false, &[Resume::Continue; 12]);
+    assert_eq!(hits.len(), 6);
+}

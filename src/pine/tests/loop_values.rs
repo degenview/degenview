@@ -378,3 +378,23 @@ fn a_function_declared_in_a_value_block_is_misplaced() {
         );
     }
 }
+
+#[test]
+fn a_request_computes_and_survives_a_break_in_a_value() {
+    // TradingView, 2026-12-01: through a function, through a global computed on the requested
+    // series, and a request in a loop the `break` leaves. The higher timeframe makes the request
+    // run on its own series.
+    gives(
+        "f() =>\n    s = 0\n    for i = 0 to 5\n        v = if true\n            if i == 3\n                break\n            i\n        s += v\n    s\n\
+         total = 0\nfor i = 0 to 5\n    v = if true\n        if i == 3\n            continue\n        i\n    total += v\n\
+         a = request.security(syminfo.tickerid, \"3\", f())\n\
+         b = request.security(syminfo.tickerid, \"3\", total)\n\
+         c = 0\nfor i = 0 to 5\n    v = if true\n        if i == 3\n            break\n        request.security(syminfo.tickerid, \"3\", 10)\n    c += v",
+        &[("a", Int(3)), ("b", Int(12)), ("c", Int(30))],
+    );
+    // A block cannot be written inside a call's parentheses, here as on TradingView, so a `break`
+    // never sits in a request's own argument.
+    let source = "//@version=6\nindicator(\"T\")\nfor i = 0 to 1\n    x = request.security(syminfo.tickerid, \"3\", if true\n        if i == 1\n            break\n        close)\nplot(close)";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(!program.is_valid(), "{:?}", program.diagnostics);
+}
