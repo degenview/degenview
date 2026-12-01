@@ -7,6 +7,7 @@ use crate::error::ProviderError;
 use crate::ports::http::Request;
 use crate::venue::search::{Cut, Found, SearchResult, SymbolSearch};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::company_name;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -30,7 +31,7 @@ impl SymbolSearch for Alpaca {
                         "{}{}{}",
                         asset.symbol,
                         crate::venue::search::NAME_SEPARATOR,
-                        asset.name
+                        company_name(&asset.name)
                     ),
                     asset.symbol.clone(),
                 )
@@ -135,5 +136,17 @@ mod tests {
         assert_eq!(found.order, Order::ranked("APPLE"));
         assert_eq!(found.cut, Cut::First(WIDE_HITS));
         assert_eq!(found.hits.len(), 2);
+    }
+
+    #[test]
+    fn a_hit_names_the_company_without_its_security_kind() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/v2/assets?",
+            r#"[{"symbol":"TSLA","name":"Tesla, Inc. Common Stock","tradable":true}]"#,
+        );
+        let found = venue(&rig).search_tickers("tsla").expect("hits").hits;
+        assert_eq!(found[0].symbol, "TSLA — Tesla, Inc.");
+        assert_eq!(found[0].company(), Some("Tesla, Inc."));
     }
 }
