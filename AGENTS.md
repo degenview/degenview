@@ -101,6 +101,15 @@ edit its sections by hand except to fix wording before a release. The update she
 notes read that shape. Details: [Releases and updates](docs/agent-guides/releases-updates.md#release-notes-and-the-changelog)
 and `changes/README.md`.
 
+## User documentation
+
+New features are also documented on the documentation site, [degenview/docs](https://github.com/degenview/docs)
+(`docs.degenview.app`): submit a pull request there for them, and for a change that makes an existing
+page wrong. Add screenshots where they apply and help the reader. Writing and screenshot rules are in
+that repository's README: mark what the last release does not have as newer builds, and never take a
+picture from a real user profile. The `docs/` folder in this repository is developer documentation
+and does not count.
+
 ## Supply chain
 
 Nothing reaches a release that was not reviewed, pinned and built from a signed tag on `main`.
