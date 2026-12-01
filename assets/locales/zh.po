@@ -20818,6 +20818,10 @@ msgid "Prices for {assets} could only be loaded from {date} on, so this history 
 msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves them out before then. DegenView tries again later."
 msgstr[0] "只能加载 {assets} 从 {date} 起的价格，因此这段历史在此之前缺少相应数据。DegenView 稍后会重试。"
 
+#: src/ui/market_flow/flow.rs
+msgid "{venue} does not list this market."
+msgstr "{venue} 未上线此市场。"
+
 msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
 msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
 msgstr[0] "{venue} 没有 {assets} 的日线价格，因此这段历史无法对 {assets} 估值。"

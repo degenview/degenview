@@ -22746,6 +22746,10 @@ msgstr[0] "Цены для {assets} удалось загрузить тольк
 msgstr[1] "Цены для {assets} удалось загрузить только с {date}, поэтому до этой даты эта история неполная. DegenView повторит попытку позже."
 msgstr[2] "Цены для {assets} удалось загрузить только с {date}, поэтому до этой даты эта история неполная. DegenView повторит попытку позже."
 
+#: src/ui/market_flow/flow.rs
+msgid "{venue} does not list this market."
+msgstr "{venue} не торгует этой парой."
+
 msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
 msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
 msgstr[0] "На {venue} нет дневных цен для {assets}, поэтому эта история не может оценить {assets}."

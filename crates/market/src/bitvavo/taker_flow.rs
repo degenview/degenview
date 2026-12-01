@@ -1,10 +1,10 @@
 //! Bitvavo's `trades` channel for one asset's euro market. One subscribe request names the one
-//! market; an asset it does not trade is refused with an ordinary reply the parser skips. The
-//! notional is in euros: the feed converts it.
+//! market, and its reply says whether it was taken. The notional is in euros: the feed converts
+//! it.
 
 use super::depth::parse_trade;
 use super::{Bitvavo, HOST, SOCKET_URL};
-use crate::venue::flows::{TakerFlowStream, TradeParser};
+use crate::venue::flows::{Heard, TakerFlowStream, TradeParser};
 use crate::venue::socket::{Keepalive, Session};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::taker_flow::Trade;
@@ -30,14 +30,22 @@ fn session(asset: &str) -> Session {
 
 /// `{"event":"trade","amount":"0.00073262","price":"54462","timestamp":1796089734786,
 /// "market":"BTC-EUR","side":"buy",…}`. `side` is the taker's.
-fn parse(venue: ExchangeMarket, text: &str) -> Vec<Trade> {
+fn parse(venue: ExchangeMarket, text: &str) -> Heard {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
+        return Heard::Trades(Vec::new());
     };
-    if value.get("event").and_then(Value::as_str) != Some("trade") {
-        return Vec::new();
+    match value.get("event").and_then(Value::as_str) {
+        Some("trade") => Heard::Trades(trades(venue, &value)),
+        Some("subscribed") if value.pointer("/subscriptions/trades").is_some() => Heard::Subscribed,
+        // `{"action":"subscribe","errorCode":205,"error":"market parameter … is invalid."}`.
+        // Another refusal says nothing: the market stays not followed.
+        _ if value.get("errorCode").and_then(Value::as_u64) == Some(205) => Heard::Unlisted,
+        _ => Heard::Trades(Vec::new()),
     }
-    parse_trade(&value)
+}
+
+fn trades(venue: ExchangeMarket, value: &Value) -> Vec<Trade> {
+    parse_trade(value)
         .and_then(|trade| {
             let notional = trade.price.parse::<f64>().ok()? * trade.size;
             (notional > 0.0).then_some(Trade {
@@ -55,6 +63,10 @@ impl TakerFlowStream for Bitvavo {
     fn open(&self, _: Market, asset: &str) -> (Session, TradeParser) {
         // It lists spot markets only.
         (session(asset), parse)
+    }
+
+    fn confirms(&self) -> bool {
+        true
     }
 }
 
@@ -80,25 +92,36 @@ mod tests {
         let text = r#"{"event":"trade","id":"x","amount":"0.5","price":"54000","timestamp":1796089734786,"market":"BTC-EUR","side":"sell"}"#;
         assert_eq!(
             parse(VENUE, text),
-            [Trade {
+            Heard::Trades(vec![Trade {
                 venue: VENUE,
                 notional: 27_000.0,
                 taker: Taker::Sell,
                 time_ms: 1_796_089_734_786,
-            }]
+            }])
         );
     }
 
     #[test]
-    fn answers_errors_and_other_events_trade_nothing() {
+    fn the_subscribe_reply_says_whether_the_market_is_followed() {
+        let taken = r#"{"event":"subscribed","subscriptions":{"trades":["BTC-EUR"]}}"#;
+        assert_eq!(parse(VENUE, taken), Heard::Subscribed);
+        let unknown = r#"{"action":"subscribe","errorCode":205,"error":"market parameter ZEC-EUR is invalid."}"#;
+        assert_eq!(parse(VENUE, unknown), Heard::Unlisted);
+    }
+
+    #[test]
+    fn other_refusals_other_events_and_bad_rows_trade_nothing() {
         for ignored in [
             "not json",
-            r#"{"event":"subscribed","subscriptions":{"trades":["BTC-EUR"]}}"#,
-            r#"{"action":"subscribe","errorCode":205,"error":"market parameter is invalid."}"#,
+            r#"{"action":"subscribe","errorCode":112,"error":"rate limit"}"#,
             r#"{"event":"book","market":"BTC-EUR","price":"1","amount":"1"}"#,
             r#"{"event":"trade","side":"buy","amount":"1","price":"x","timestamp":1}"#,
         ] {
-            assert!(parse(VENUE, ignored).is_empty(), "{ignored}");
+            assert_eq!(
+                parse(VENUE, ignored),
+                Heard::Trades(Vec::new()),
+                "{ignored}"
+            );
         }
     }
 }

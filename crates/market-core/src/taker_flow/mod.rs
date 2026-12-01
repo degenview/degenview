@@ -159,6 +159,16 @@ pub struct Snapshot {
     pub minutes_observed: [i64; MINUTES],
     /// Whether any trade has arrived in the last hour.
     pub has_trades: bool,
+    /// The venues that do not list the asset: there is nothing of theirs to miss, so the totals
+    /// do not wait for them.
+    pub unlisted: Vec<ExchangeMarket>,
+}
+
+impl Snapshot {
+    /// What a minute observed whole adds up to in [`Self::minutes_observed`].
+    pub fn whole_minute_ms(&self) -> i64 {
+        (VENUES - self.unlisted.len() as i64) * MINUTE_MS
+    }
 }
 
 impl Default for Snapshot {
@@ -172,6 +182,7 @@ impl Default for Snapshot {
             minutes: [Volumes::default(); MINUTES],
             minutes_observed: [0; MINUTES],
             has_trades: false,
+            unlisted: Vec::new(),
         }
     }
 }
@@ -211,6 +222,7 @@ impl Link {
 pub struct Flow {
     venues: [VecDeque<Second>; ExchangeMarket::TAKER_FLOW.len()],
     links: [VecDeque<Link>; ExchangeMarket::TAKER_FLOW.len()],
+    unlisted: [bool; ExchangeMarket::TAKER_FLOW.len()],
     revision: u64,
 }
 
@@ -264,6 +276,9 @@ impl Flow {
         else {
             return;
         };
+        if up {
+            self.unlisted[index] = false;
+        }
         let links = &mut self.links[index];
         if let Some(open) = links.back_mut().filter(|link| link.until.is_none()) {
             open.until = Some(now_ms);
@@ -282,6 +297,17 @@ impl Flow {
             links.pop_front();
         }
         self.revision += 1;
+    }
+
+    /// Notes that `venue` does not list the asset.
+    pub fn unlisted(&mut self, venue: ExchangeMarket) {
+        if let Some(index) = ExchangeMarket::TAKER_FLOW
+            .iter()
+            .position(|candidate| *candidate == venue)
+        {
+            self.unlisted[index] = true;
+            self.revision += 1;
+        }
     }
 
     /// How much of `from..to` `venue`'s socket was connected for.
@@ -324,8 +350,12 @@ impl Flow {
             }
         }
         let mut observed: Option<Observed> = None;
-        for (_, spans) in &snapshot.venues {
+        for ((venue, spans), unlisted) in snapshot.venues.iter().zip(self.unlisted) {
             snapshot.all.merge(*spans);
+            if unlisted {
+                snapshot.unlisted.push(*venue);
+                continue;
+            }
             observed = Some(observed.map_or(spans.observed, |least| least.least(spans.observed)));
         }
         snapshot.all.observed = observed.unwrap_or_default();

@@ -9,7 +9,7 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 use degenview_market_core::taker_flow::{
-    HOUR_MS, MINUTE_MS, MINUTES, Observed, Snapshot, Spans, VENUES, Volumes, full,
+    HOUR_MS, MINUTE_MS, MINUTES, Observed, Snapshot, Spans, Volumes, full,
 };
 use eframe::egui::{self, Align, Color32, Layout, Rect, Sense, Ui, pos2, vec2};
 
@@ -345,7 +345,7 @@ fn minutes(ui: &mut Ui, snapshot: &Snapshot) {
         } else {
             Rect::from_min_max(pos2(left, middle), pos2(left + slot - 2.0, middle + length))
         };
-        let color = if full(observed, VENUES * MINUTE_MS) {
+        let color = if full(observed, snapshot.whole_minute_ms()) {
             net_color(net)
         } else {
             net_color(net).gamma_multiply(0.45)
@@ -357,7 +357,7 @@ fn minutes(ui: &mut Ui, snapshot: &Snapshot) {
         let minute = snapshot.minutes[index];
         let observed = snapshot.minutes_observed[index];
         let ago = MINUTES - 1 - index;
-        let text = minute_tooltip(ago, minute, observed);
+        let text = minute_tooltip(ago, minute, observed, snapshot.whole_minute_ms());
         response.on_hover_text(text);
     }
     ui.add_space(12.0);
@@ -366,7 +366,7 @@ fn minutes(ui: &mut Ui, snapshot: &Snapshot) {
 /// What a bar of the half hour says: which minute it is (`ago` minutes back), the net, and how much
 /// of it the sockets saw. The minute is in each message, not put in from another, so a language
 /// may write the sentence its own way.
-fn minute_tooltip(ago: usize, minute: Volumes, observed: i64) -> String {
+fn minute_tooltip(ago: usize, minute: Volumes, observed: i64, whole: i64) -> String {
     let next = ago + 1;
     if observed <= 0 {
         return if ago == 0 {
@@ -397,7 +397,7 @@ fn minute_tooltip(ago: usize, minute: Volumes, observed: i64) -> String {
             sold = sold
         )
     };
-    if !full(observed, VENUES * MINUTE_MS) {
+    if !full(observed, whole) {
         text = format!(
             "{text}\n{}",
             tr!("Some venues were not connected for all of it.")
@@ -466,6 +466,7 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
             label,
             Color32::PLACEHOLDER,
         );
+        let listed = !snapshot.unlisted.contains(venue);
         let cells = [
             (spans.minute, spans.observed.minute_full(), 2),
             (spans.five_minutes, spans.observed.five_minutes_full(), 1),
@@ -479,7 +480,7 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
                 "\u{2014}".to_owned()
             };
             // A figure that misses part of its span is muted: it is not the market's number.
-            let color = if whole {
+            let color = if whole && listed {
                 net_color(net)
             } else {
                 theme::text_tertiary()
@@ -490,6 +491,13 @@ fn venues(ui: &mut Ui, snapshot: &Snapshot) {
                 rect.center().y - galley.size().y / 2.0,
             );
             ui.painter().galley(origin, galley, Color32::PLACEHOLDER);
+        }
+        if !listed {
+            response.on_hover_text(tr!(
+                "{venue} does not list this market.",
+                venue = labels::exchange_market(*venue)
+            ));
+            continue;
         }
         let mut text = tr!(
             "{venue}: in the last hour takers bought {bought} and sold {sold}",

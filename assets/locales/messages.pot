@@ -22572,6 +22572,10 @@ msgstr ""
 msgid "{venue} could not give prices for {assets}. DegenView tries again later."
 msgstr ""
 
+#: src/ui/market_flow/flow.rs
+msgid "{venue} does not list this market."
+msgstr ""
+
 #: src/ui/portfolio/history_notice.rs
 msgid ""
 "{venue} has no daily prices for {assets}, so this history cannot value it."

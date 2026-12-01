@@ -328,3 +328,27 @@ fn a_reconnect_without_a_drop_in_between_closes_the_old_link() {
     let observed = flow.snapshot(NOW).venues[0].1.observed;
     assert_eq!(observed.minute, 50_000, "never counted twice");
 }
+
+#[test]
+fn a_venue_that_does_not_list_the_asset_is_not_waited_for() {
+    let mut flow = linked(&ExchangeMarket::TAKER_FLOW[..4], NOW - HOUR_MS);
+    let missing = ExchangeMarket::TAKER_FLOW[4];
+    // Connected and not yet answered: the totals miss it.
+    let waiting = flow.snapshot(NOW);
+    assert!(!waiting.all.observed.hour_full());
+    assert_eq!(waiting.whole_minute_ms(), VENUES * MINUTE_MS);
+    flow.unlisted(missing);
+    let snapshot = flow.snapshot(NOW);
+    assert_eq!(snapshot.unlisted, [missing]);
+    assert!(snapshot.all.observed.hour_full());
+    assert_eq!(snapshot.whole_minute_ms(), (VENUES - 1) * MINUTE_MS);
+    assert!(
+        snapshot
+            .minutes_observed
+            .iter()
+            .all(|ms| full(*ms, snapshot.whole_minute_ms()))
+    );
+    // Listed after all: it is waited for again.
+    flow.link(missing, true, NOW);
+    assert!(flow.snapshot(NOW).unlisted.is_empty());
+}

@@ -21015,6 +21015,10 @@ msgid_plural "Prices for {assets} could only be loaded from {date} on, so this h
 msgstr[0] "Los precios de {assets} solo se han podido cargar desde el {date}, así que este historial no lo incluye antes de esa fecha. DegenView vuelve a intentarlo más tarde."
 msgstr[1] "Los precios de {assets} solo se han podido cargar desde el {date}, así que este historial no los incluye antes de esa fecha. DegenView vuelve a intentarlo más tarde."
 
+#: src/ui/market_flow/flow.rs
+msgid "{venue} does not list this market."
+msgstr "{venue} no lista este mercado."
+
 msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
 msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
 msgstr[0] "{venue} no tiene precios diarios de {assets}, así que este historial no puede valorarlo."

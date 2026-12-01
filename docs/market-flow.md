@@ -92,8 +92,13 @@ and its `{ASSET}-EUR` market on Bitvavo.
   frame of the old one writes into the record it was handed, which nothing shows any more. Only
   the mode on show keeps its sockets: the other lapses within 3 s.
 - **What was observed.** A quiet market and a socket that was not there look alike in the trades,
-  so the record also keeps when each venue's socket was connected (`Flow::link`, fed by
-  `ws::run_linked` on every connect and drop). A span is whole when all of it was observed
+  so the record also keeps when each venue's market was followed (`Flow::link`). Bybit and Bitvavo
+  answer the subscription (`TakerFlowStream::confirms`), so theirs starts at that answer, not at the
+  connect: a refusal leaves the socket open. A refusal that says the market does not exist
+  (`Heard::Unlisted`: Bitvavo error 205, Bybit `Invalid symbol` / `handler not found`) takes the
+  venue out of what the totals wait for (`Snapshot::unlisted`), its row reading dashes; any other
+  refusal leaves the venue unobserved and the totals partial. Binance's stream is in the URL and
+  answers nothing, so it counts from the connect and an unlisted market there still looks quiet. A span is whole when all of it was observed
   (2 s of slack): otherwise its total reads "partial" under the bar, its figures in the venue
   table are muted, and the minute bars it touches are faded (not drawn, on a dark cell, for a
   minute no socket was connected). Totals are partial when any venue's is, so a panel just opened
@@ -145,7 +150,7 @@ Nothing else shared is edited.
 
 | Layer | What it holds |
 | --- | --- |
-| `crates/market-core/src/depth/` (pure) | `Price` (an exact `i128` of 1e-12, parsed from the exchange's decimal text, so no float keys), `Book`, `Tape` (the latest 300 trades; traded volume by price, the 2,000 prices nearest the market), `PullStack`, `group` (row sizes, private), `View` (row size, centre and `rows`, how many the panel has room for), `Ladder` (the rows) and `TapeView` (the trades) inside a `DepthSnapshot { link, tick, ladder, tape }`, `Event`. `Side::of_taker` and `Side::row_of` are the one statement of where a trade and a resting order fold. `DepthRecord` is the single door and the only owner of the `Book`: `apply(event, now)`, `link(up)`, `needs_snapshot()`, `snapshot(view, now) -> DepthSnapshot`, `revision()`. A `BookSync` per exchange protocol (`sync/binance.rs`, which Bitvavo uses too, and `sync/bybit.rs`) only judges each update (`Verdict`: replace, apply, stale, gap); the record acts on it. Which exchange a market is on is `degenview_market_core::exchange` |
+| `crates/market-core/src/depth/` (pure) | `Price` (an exact `i128` of 1e-12, parsed from the exchange's decimal text, so no float keys), `Book`, `Tape` (the latest 300 trades; traded volume by price, the 2,000 prices nearest the market), `PullStack`, `group` (row sizes, private), `View` (row size, centre and `rows`, how many the panel has room for), `Ladder` (the rows) and `TapeView` (the trades) inside a `DepthSnapshot { link, tick, ladder, tape }`, `Event`. `Side::of_taker` and `Side::row_of` are the one statement of where a trade and a resting order fold. `DepthRecord` is the single door and the only owner of the `Book`: `apply(event, now)`, `link(up)`, `needs_snapshot()`, `snapshot(view, now) -> DepthSnapshot`, `revision()`. A `BookSync` per exchange protocol (`sync/binance.rs`, `sync/bybit.rs`, `sync/nonce.rs`) only judges each update (`Verdict`: replace, apply, stale, gap); the record acts on it. Which exchange a market is on is `degenview_market_core::exchange` |
 | `service/depth/` | `DepthFeed` (one `Stream` thread per market) only routes: tick size, then the socket, then events into the record. `new_record(market)` makes the record, with the venue's `BookSync` (`for_venue(..).book_sync()`). What differs is behind the `DepthVenue` trait (`session`, `tick_size`, `book_sync`, `snapshot`, `parse`; `degenview_market::venue::depth`, implemented in each exchange's `depth.rs`), picked through `ExchangeVenue::depth` by `for_venue`; `snapshot` is fetched only while the record `needs_snapshot()`, and a venue whose socket sends its own answers `DepthError::Unsupported` and is never asked; `DepthError` (`Http`, `Parse`, `UnknownSymbol`, `Unsupported`) is the look-ups' error; `parse_levels` is the book side shape both send |
 | `host/depth/` | `DepthHost::watch(ctx, market, view) -> Arc<DepthSnapshot>`: lifetimes and caching only, on `host::lease_map`; it knows no sync rules (the record comes from `new_record`) |
 | `ui/market_flow/book/` | Draws a `DepthSnapshot` (`ladder.rs`, `tape.rs`, `toolbar.rs`; the viewer's choices in `state.rs`). It never sees a `Book`, a socket or an exchange beyond its name |
@@ -187,8 +192,11 @@ feeds pull/stack from the levels the book says changed.
   (`U == previous u + 1`). Anything else empties the book and asks for a snapshot again, inside the
   frame handler: the feed never ends its session over a gap, because ending it ends the feed for
   good. A diff before any snapshot is a gap too.
-- **Bitvavo.** Every change raises the book's `nonce` by one, in the snapshot and the diffs alike,
-  so its diffs are Binance's rule with one id each (`DiffStream`).
+- **Bitvavo.** Every change raises the book's `nonce` by one, in the snapshot and the diffs alike.
+  Its engine restarting resets the nonce with the socket still connected, so Binance's rule (an
+  older id is old news) would freeze the book. `NonceStream` also follows the socket's own
+  sequence: a diff that is not the previous one plus one, back or forward, rebuilds the book. A
+  reset before any diff was seen shows as a diff more than 100,000 behind the snapshot.
 - **Bybit.** A `snapshot` replaces the book, and so does any message with `u == 1` (Bybit restarting
   its book; the parser turns it into a snapshot whatever `type` says). A `delta` applies only on top
   of a snapshot and only if its `u` is newer. Bybit sends a snapshot after every (re)connect, so

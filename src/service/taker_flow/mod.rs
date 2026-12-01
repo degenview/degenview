@@ -11,7 +11,7 @@ use crate::service::fx::FxRateService;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
-use degenview_market::venue::flows::TradeParser;
+use degenview_market::venue::flows::{Heard, TradeParser};
 use degenview_market::venue::socket::Session;
 use degenview_market_core::exchange::{ExchangeMarket, FlowCurrency};
 use degenview_market_core::lock::lock;
@@ -101,7 +101,12 @@ impl TakerFlowFeed {
                     return;
                 };
                 let (session, parse) = trades.open(venue.market, &asset);
-                follow(worker, &flow, &session, venue, parse, &mut dollars);
+                let socket = Socket {
+                    venue,
+                    parse,
+                    confirms: trades.confirms(),
+                };
+                follow(worker, &flow, &session, &socket, &mut dollars);
             });
         }
         Self { stream }
@@ -113,27 +118,53 @@ impl TakerFlowFeed {
     }
 }
 
+/// One venue's trade socket: how it is read.
+struct Socket {
+    venue: ExchangeMarket,
+    parse: TradeParser,
+    /// Whether it answers the subscription (`TakerFlowStream::confirms`).
+    confirms: bool,
+}
+
 fn follow(
     worker: &Worker,
     flow: &Mutex<Flow>,
     session: &Session,
-    venue: ExchangeMarket,
-    parse: TradeParser,
+    socket: &Socket,
     dollars: &mut Dollars,
 ) {
     worker.run_linked(
         session,
         |up| {
-            lock(flow).link(venue, up, now_ms());
-            worker.wake();
+            // A socket that answers is not yet followed when it connects.
+            if !up || !socket.confirms {
+                lock(flow).link(socket.venue, up, now_ms());
+                worker.wake();
+            }
         },
         |text| {
-            if add(flow, parse(venue, text), dollars.rate()) {
+            let heard = (socket.parse)(socket.venue, text);
+            if take(flow, socket.venue, heard, dollars.rate()) {
                 worker.wake();
             }
             true
         },
     );
+}
+
+/// Puts what a message of `venue`'s socket says on the flow; whether that changed anything.
+fn take(flow: &Mutex<Flow>, venue: ExchangeMarket, heard: Heard, rate: f64) -> bool {
+    match heard {
+        Heard::Trades(trades) => add(flow, trades, rate),
+        Heard::Subscribed => {
+            lock(flow).link(venue, true, now_ms());
+            true
+        }
+        Heard::Unlisted => {
+            lock(flow).unlisted(venue);
+            true
+        }
+    }
 }
 
 /// Puts a message's trades on the flow, each worth `rate` times what its market says; whether
@@ -176,6 +207,23 @@ mod tests {
         assert_eq!(lock(&flow).snapshot(now_ms()).all.minute.buy, 800.0);
     }
 
+    #[test]
+    fn a_market_is_followed_once_its_subscription_is_taken() {
+        let flow = Mutex::new(Flow::default());
+        let venue = venue_in(FlowCurrency::Euro);
+        let observed = |flow: &Mutex<Flow>| {
+            let snapshot = lock(flow).snapshot(now_ms() + 60_000);
+            let spans = snapshot.venues.iter().find(|(at, _)| *at == venue);
+            spans.expect("listed in the flow").1.observed.minute
+        };
+        assert!(!take(&flow, venue, Heard::Trades(Vec::new()), 1.0));
+        assert_eq!(observed(&flow), 0);
+        assert!(take(&flow, venue, Heard::Subscribed, 1.0));
+        assert!(observed(&flow) > 0);
+        assert!(take(&flow, venue, Heard::Unlisted, 1.0));
+        assert_eq!(lock(&flow).snapshot(now_ms()).unlisted, [venue]);
+    }
+
     fn venue_in(currency: FlowCurrency) -> ExchangeMarket {
         *ExchangeMarket::TAKER_FLOW
             .iter()
@@ -206,6 +254,30 @@ mod tests {
         assert_eq!(dollars.rate(), 1.2, "no answer: the last stands");
         dollars.asked = old();
         assert_eq!(dollars.rate(), 1.3);
+    }
+
+    /// Asks every venue for an asset some of them do not list, and prints which said so. Run with
+    /// `cargo test --lib taker_flow::tests::live_venues_say -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_venues_say_what_they_do_not_list() {
+        let flow = Arc::new(Mutex::new(Flow::default()));
+        let lease = Lease::default();
+        lease.renew(Duration::from_secs(60));
+        let euro: EuroRate = Arc::new(|| Some(1.1));
+        let feed =
+            TakerFlowFeed::start("NOPEXX", Arc::clone(&flow), euro, lease, Notify::new(|| {}));
+        std::thread::sleep(Duration::from_secs(8));
+        let unlisted: Vec<String> = lock(&flow)
+            .snapshot(now_ms())
+            .unlisted
+            .into_iter()
+            .map(labels::exchange_market)
+            .collect();
+        println!("not listed on {unlisted:?}");
+        assert!(feed.is_running());
+        // Binance's stream answers nothing, so it cannot say.
+        assert_eq!(unlisted, ["Bybit spot", "Bybit perp", "Bitvavo spot"]);
     }
 
     /// Listens to the real sockets for BTC until every venue has traded, and prints one trade of

@@ -17,12 +17,28 @@ pub trait LiquidationStream: Send + Sync {
     fn open(&self) -> Option<(Session, LiquidationParser)>;
 }
 
-/// Turns one message of a trade socket into trades of `venue`.
-pub type TradeParser = fn(ExchangeMarket, &str) -> Vec<Trade>;
+/// What one message of a trade socket says.
+#[derive(Debug, PartialEq)]
+pub enum Heard {
+    /// Trades; none for a message that is not news.
+    Trades(Vec<Trade>),
+    /// The exchange accepted the subscription: the market's trades arrive from here on.
+    Subscribed,
+    /// The exchange does not list the market.
+    Unlisted,
+}
+
+/// Turns one message of a trade socket into what it says of `venue`.
+pub type TradeParser = fn(ExchangeMarket, &str) -> Heard;
 
 /// An exchange whose trades are added up into one asset's taker flow.
 pub trait TakerFlowStream: Send + Sync {
     /// The trades of `asset`'s market on `market`, against USDT or the euro as
     /// `ExchangeMarket::flow_currency` says; `asset` is upper case letters and digits.
     fn open(&self, market: Market, asset: &str) -> (Session, TradeParser);
+
+    /// Whether the socket answers a subscription. Where it does, the market counts as followed
+    /// from the answer ([`Heard::Subscribed`]), not from the connection: a subscription may be
+    /// refused on a socket that stays open. Where it does not, from the connection.
+    fn confirms(&self) -> bool;
 }
