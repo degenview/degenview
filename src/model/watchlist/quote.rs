@@ -379,6 +379,15 @@ mod tests {
     }
 
     #[test]
+    fn data_asked_for_at_the_settled_pace_still_counts_as_current() {
+        let settled = degenview_market_core::market::feed::SETTLED_POLL.as_secs() as i64;
+        // Paper trading refuses an order on a price older than the first, and drops a stock's
+        // price altogether past the second. Five seconds are left for the request itself.
+        assert!(settled + 5 <= crate::model::paper::engine::QUOTE_MAX_AGE_MS / 1_000);
+        assert!(settled + 5 <= maximum_age_secs(DataSource::Alpaca));
+    }
+
+    #[test]
     fn change_is_measured_against_the_provider_reference() {
         let quote = WatchlistQuote::from_source(
             DataSource::Binance,

@@ -20,6 +20,9 @@ pub struct PaperTradingEngine {
     quote_max_age_ms: i64,
 }
 
+/// How old a price may be and still fill an order.
+pub const QUOTE_MAX_AGE_MS: i64 = 30_000;
+
 impl PaperTradingEngine {
     pub fn new(snapshot: PaperTradingSnapshot) -> Self {
         let next_id = snapshot
@@ -38,7 +41,7 @@ impl PaperTradingEngine {
         Self {
             snapshot,
             next_id,
-            quote_max_age_ms: 30_000,
+            quote_max_age_ms: QUOTE_MAX_AGE_MS,
         }
     }
 
