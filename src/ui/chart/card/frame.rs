@@ -267,8 +267,11 @@ impl ChartCard {
                 Pos2::new(rect.max.x, plot_bottom),
             );
             let font = style.price_font();
+            // By the shape of the label, not its digits, so a price that ticks does not move
+            // the plot.
             let measure = |text: &str| {
-                price_text::PriceText::new(painter, text, font.clone(), style.text_color)
+                let text = price_text::widest_digits(painter, text, &font);
+                price_text::PriceText::new(painter, &text, font.clone(), style.text_color)
                     .size()
                     .x
             };
@@ -281,16 +284,7 @@ impl ChartCard {
                 .filter(|_| style.bar_countdown && countdown::eligible(chart_type, data.source))
             {
                 for text in countdown::widest_texts(timeframe) {
-                    widest = widest.max(
-                        price_text::PriceText::new(
-                            painter,
-                            &text,
-                            style.price_font(),
-                            style.text_color,
-                        )
-                        .size()
-                        .x,
-                    );
+                    widest = widest.max(measure(&text));
                 }
             }
             if let Some(view) = self.view(
@@ -472,16 +466,16 @@ impl ChartCard {
             })
             .collect();
 
-        // Every time label is as wide: the same eleven (fourteen with seconds) monospaced
-        // characters.
+        // Room for any time label: the same eleven (fourteen with seconds) characters, their
+        // digits the widest.
+        let label_shape = if self.shows_seconds() {
+            "00-00 00:00:00"
+        } else {
+            "00-00 00:00"
+        };
         let label_width = painter
             .layout_no_wrap(
-                if self.shows_seconds() {
-                    "00-00 00:00:00"
-                } else {
-                    "00-00 00:00"
-                }
-                .to_owned(),
+                price_text::widest_digits(painter, label_shape, &style.time_font()),
                 style.time_font(),
                 style.text_color,
             )

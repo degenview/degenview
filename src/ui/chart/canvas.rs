@@ -210,8 +210,9 @@ impl CanvasStyle {
         self
     }
 
+    /// The price axis, the tags on it and the countdown: the app's own font.
     pub fn price_font(&self) -> FontId {
-        FontId::monospace(self.price_size)
+        FontId::proportional(self.price_size)
     }
 
     /// How far the countdown's row is from the price's: the distance between their centres, 12
@@ -220,8 +221,9 @@ impl CanvasStyle {
         (self.price_size * 1.2).round()
     }
 
+    /// The time axis and the tags on it: the app's own font.
     pub fn time_font(&self) -> FontId {
-        FontId::monospace(self.time_size)
+        FontId::proportional(self.time_size)
     }
 
     /// Half the height of a price tag on the axis: the label with a margin, 9 points at the

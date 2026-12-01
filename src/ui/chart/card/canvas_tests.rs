@@ -2168,7 +2168,7 @@ fn every_pane_gives_one_level_at_the_pointer_on_its_own_scale() {
             let (at, text, size) = tags
                 .first()
                 .unwrap_or_else(|| panic!("no tag for {value} at {y}"));
-            // Monospaced: a character is about 0.6 of the size.
+            // A character is at most about 0.6 of the size.
             let half = text.chars().count() as f32 * size * 0.6 / 2.0;
             assert!(
                 at.x - half >= plot.right() && at.x + half <= harness.size.x,

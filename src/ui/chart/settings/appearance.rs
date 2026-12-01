@@ -179,7 +179,7 @@ pub(super) fn small_prices_hint(style: SmallPrices) -> String {
 }
 
 /// A card showing the sample prices as the chart will write them now: one tile each, the price
-/// in the chart's own monospace face under what it stands for.
+/// in the font of the chart's price axis under what it stands for.
 fn price_preview(ui: &mut Ui, format: PriceFormat) {
     const TILE_HEIGHT: f32 = 58.0;
     const TILE_GAP: f32 = 10.0;
@@ -231,7 +231,7 @@ fn price_preview(ui: &mut Ui, format: PriceFormat) {
                     tile.left_bottom() + vec2(14.0, -11.0),
                     Align2::LEFT_BOTTOM,
                     format.format(sample),
-                    FontId::monospace(15.0),
+                    FontId::proportional(15.0),
                     theme::text_primary(),
                 );
             }
