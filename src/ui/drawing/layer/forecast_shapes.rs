@@ -281,7 +281,7 @@ fn position(
     let evaluation = forecast::position::evaluate(
         side,
         levels,
-        proj.times.bars(),
+        proj.market,
         // The right edge may have been dragged past the entry's: the zones span either way.
         entry.time_ms.min(target.time_ms)..=entry.time_ms.max(target.time_ms),
     );
@@ -417,10 +417,10 @@ fn position_progress(
     style: &DrawingStyle,
     proj: &Projection,
 ) {
-    let bars = proj.times.bars();
+    // The evaluation indexes the market's candles, which the chart places by their times.
     let at = |bar: usize, price| {
         proj.point(Anchor {
-            time_ms: bars[bar].open_time,
+            time_ms: proj.market[bar].open_time,
             price,
         })
     };
@@ -512,9 +512,8 @@ fn forecast(
     let result = forecast::position::forecast_result(
         source.price,
         target.price,
-        proj.times.bars(),
-        bar_at(proj, source.time_ms),
-        bar_at(proj, target.time_ms),
+        proj.market,
+        source.time_ms..=target.time_ms,
     );
     if let Some(result) = result {
         let (text, fill) = match result {
