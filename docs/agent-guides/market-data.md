@@ -393,6 +393,12 @@ watchlists.
   trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. Each venue's `quote_stream.rs` holds its
   protocol and `watchlist_quotes::quote_stream` the one socket the engine opens on it; the engine keeps per-source products, and REST fills a product the socket has
   not answered. A new socket is a `Session` plus a parser, never another copy of the connect/read/backoff loop.
+- **Polling a shut stock market.** A stock's candles cover the regular session, so from 20 minutes
+  after a close to the next open (`DataSource::bars_are_settled`) charts, compared markets and the
+  Pine preview ask every 30 s (`SETTLED_POLL`) instead of every 5 s: 2 of the account's 200
+  requests a minute per chart instead of 12. It must stay under `maximum_age_secs(Alpaca)` (45 s),
+  or paper trading drops the price. A failed fetch retries at the normal pace. Bars that cover
+  extended hours would need their own window.
 
 ## Watchlists
 

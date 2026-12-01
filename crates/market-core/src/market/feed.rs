@@ -5,7 +5,18 @@
 //! free (Basic) plan. The delay is invisible on a daily bar, so bars of a day and longer come from
 //! SIP and intraday bars stay on IEX. The app does not know the account's plan.
 
+use crate::market::bucket::Grid;
+use crate::market::session;
 use crate::{DataSource, Timeframe};
+use std::time::Duration;
+
+/// How long after the regular close a stock's bars may still change: a Basic account gets the
+/// consolidated tape 15 minutes late, and late trades follow.
+const SETTLING_MS: i64 = 20 * 60_000;
+
+/// How often a source is asked for candles that cannot change but for a late correction. Under
+/// the 45 seconds a stock's data counts as current for (`maximum_age_secs`).
+pub const SETTLED_POLL: Duration = Duration::from_secs(30);
 
 /// An Alpaca stock data feed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -44,6 +55,18 @@ impl DataSource {
         }
     }
 
+    /// Whether no bar is expected to change at `now_ms`: a market that trades in sessions, from
+    /// shortly after a close to the next open. Its candles cover the regular session only, so
+    /// asking for them as often as inside it spends the account's requests on the same answer.
+    pub fn bars_are_settled(self, now_ms: i64) -> bool {
+        if self.grid() != Grid::UsEquities {
+            return false;
+        }
+        let day = session::local_day(now_ms);
+        let moving = session::open_ms(day)..session::close_ms(day) + SETTLING_MS;
+        !(session::is_trading_day(day) && moving.contains(&now_ms))
+    }
+
     /// Whether the last close of a chart of `timeframe` is a price of this moment on every
     /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late.
     pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
@@ -54,6 +77,41 @@ impl DataSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::calendar::parse_iso8601;
+
+    #[test]
+    fn a_stocks_bars_are_settled_outside_the_session_and_its_late_data() {
+        let settled =
+            |text: &str| DataSource::Alpaca.bars_are_settled(parse_iso8601(text).unwrap());
+        // Monday 30 November 2026: the session is 14:30 to 21:00 UTC.
+        assert!(settled("2026-11-30T14:29:59Z"));
+        assert!(!settled("2026-11-30T14:30:00Z"));
+        assert!(
+            !settled("2026-11-30T21:19:59Z"),
+            "late data is still coming"
+        );
+        assert!(settled("2026-11-30T21:20:00Z"));
+        // The half day after Thanksgiving closes at 18:00 UTC.
+        assert!(!settled("2026-11-27T18:19:00Z"));
+        assert!(settled("2026-11-27T18:20:00Z"));
+        // Thanksgiving and a Saturday, at what would be midsession.
+        assert!(settled("2026-11-26T17:00:00Z"));
+        assert!(settled("2026-11-28T17:00:00Z"));
+        // The clocks differ in summer: 09:30 New York is 13:30 UTC.
+        assert!(!settled("2026-07-06T13:30:00Z"));
+    }
+
+    #[test]
+    fn a_market_that_never_shuts_is_never_settled() {
+        let saturday = parse_iso8601("2026-11-28T17:00:00Z").unwrap();
+        for source in [
+            DataSource::Binance,
+            DataSource::Oanda,
+            DataSource::Polymarket,
+        ] {
+            assert!(!source.bars_are_settled(saturday), "{source:?}");
+        }
+    }
 
     #[test]
     fn days_and_longer_come_from_sip_minutes_and_hours_from_iex() {

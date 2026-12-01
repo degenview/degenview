@@ -343,6 +343,13 @@ mod tests {
     }
 
     #[test]
+    fn data_asked_for_at_the_settled_pace_still_counts_as_current() {
+        let settled = degenview_market_core::market::feed::SETTLED_POLL.as_secs() as i64;
+        // Paper trading drops a stock's price once it is older than this.
+        assert!(settled + 10 <= maximum_age_secs(DataSource::Alpaca));
+    }
+
+    #[test]
     fn change_is_measured_against_the_provider_reference() {
         let quote = WatchlistQuote::from_source(
             DataSource::Binance,

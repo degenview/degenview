@@ -25,6 +25,7 @@ use crate::service::provider_message;
 use crate::service::{self, LiveCandles};
 use degenview_market::error::ProviderError;
 use degenview_market_core::market;
+use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
@@ -222,9 +223,11 @@ impl Series {
 }
 
 /// How long after a request a market is asked again, with `active` markets being refreshed.
-pub(super) fn refresh_after(source: DataSource, active: usize) -> Duration {
+pub(super) fn refresh_after(source: DataSource, active: usize, now_ms: i64) -> Duration {
     let floor = if service::is_paced(source) {
         SLOW_MIN_REFRESH
+    } else if source.bars_are_settled(now_ms) {
+        SETTLED_POLL
     } else {
         MIN_REFRESH
     };
@@ -409,7 +412,11 @@ impl OverlayHub {
                 Some(_) if wants_older(series, timeframe, now) => 1,
                 Some(at)
                     if now.duration_since(at)
-                        >= refresh_after(series.instrument.source, active) =>
+                        >= refresh_after(
+                            series.instrument.source,
+                            active,
+                            crate::clock::now_ms(),
+                        ) =>
                 {
                     2
                 }

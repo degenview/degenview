@@ -13,6 +13,7 @@ use crate::service::provider_message;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{DrawingFrame, ReplayChartFrame, theme};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::feed::SETTLED_POLL;
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Id, Layout, Rect, RichText, Sense, Stroke, Ui, Vec2,
     pos2, vec2,
@@ -62,9 +63,18 @@ pub fn chart(
     if preview.want_fetch() {
         preview.fetch(&ctx);
     } else if preview.inbox.is_none()
-        && preview
-            .last_fetch
-            .is_some_and(|at| at.elapsed() >= REFRESH_INTERVAL)
+        && preview.last_fetch.is_some_and(|at| {
+            let settled = preview
+                .market
+                .source
+                .bars_are_settled(crate::clock::now_ms());
+            at.elapsed()
+                >= if settled {
+                    SETTLED_POLL
+                } else {
+                    REFRESH_INTERVAL
+                }
+        })
     {
         // Quiet refresh: the candles stay up while the new ones load.
         preview.fetched_for = None;
