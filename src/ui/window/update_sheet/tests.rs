@@ -214,6 +214,21 @@ fn the_whole_sheet_fits_the_smallest_windows_whatever_the_list_holds() {
 }
 
 #[test]
+fn the_sheet_is_wide_when_the_window_has_room_and_fits_when_it_has_not() {
+    assert_eq!(sheet_width(2000.0), WIDTH);
+    assert_eq!(sheet_width(WIDTH + 2.0 * EDGE_MARGIN), WIDTH);
+    assert_eq!(sheet_width(520.0), 520.0 - 2.0 * EDGE_MARGIN);
+    assert_eq!(sheet_width(300.0), MIN_WIDTH);
+    for window in [520.0, 620.0, 700.0, 900.0] {
+        let rect = settled_rect(Vec2::new(window, 760.0), &available(true, flood()));
+        assert!(
+            (rect.width() - sheet_width(window)).abs() < 3.0,
+            "{window}: {rect:?}"
+        );
+    }
+}
+
+#[test]
 fn the_list_gets_what_the_window_leaves_and_never_less_than_its_floor() {
     assert_eq!(list_height(2000.0, 200.0), MAX_LIST);
     assert_eq!(list_height(500.0, 230.0), 500.0 - 230.0 - 2.0 * EDGE_MARGIN);
