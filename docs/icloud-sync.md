@@ -117,7 +117,10 @@ those entries again on every apply, and a launch with any waiting (after the fir
 empty apply, so nothing waits for new changes. A record that passes validation but makes no row
 this build can read (`invalid`: often a newer build's value under the same schema number, such as a
 data source this one lacks) is kept too, and looked at once by each later version
-(`sync.invalid_seen_by`). A newer copy of any record replaces what was kept of it.
+(`sync.invalid_seen_by`). A newer copy of any record replaces what was kept of it, and before any
+retry a kept record is dropped if this Mac and iCloud have agreed on that entity since it arrived
+(`sync_entity.cloud_modified_ms` past its `received_ms`), so nothing replaced comes back. Revision
+numbers do not decide this: a local edit raises them before anything is sent.
 A *deletion* is kept just as carefully: when iCloud deletes a record this version set aside, the copy
 is removed by name even though the kind cannot be parsed (and during the first-sync wait, a copy held
 as `initial_pending` goes too), so an update cannot bring a deleted record back. A deletion that

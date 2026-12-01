@@ -17,6 +17,10 @@ impl Work<'_> {
     /// A row-less value is looked at once by each version, not on every batch: applying one
     /// merges before it finds the row unreadable, and only another version can find otherwise.
     pub(super) fn retry_set_aside(&mut self) -> Result<(), SyncError> {
+        // First what has been overtaken since it was kept: builds that did not drop a kept copy
+        // when a newer one was applied left such records behind.
+        self.store
+            .remove_superseded_inbox(&[UNKNOWN_TYPE, NEWER_SCHEMA, INVALID])?;
         let version = env!("CARGO_PKG_VERSION");
         let updated = self.store.setting::<String>(INVALID_SEEN_BY).as_deref() != Some(version);
         let waiting: Vec<InboxRecord> = self

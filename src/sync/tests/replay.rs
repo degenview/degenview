@@ -6,9 +6,13 @@ use super::core::Mac;
 use crate::model::annotation::asset::StoredAsset;
 use crate::service::annotation::ingest;
 use crate::store::sync::InboxRecord;
-use crate::sync::engine::apply::{INVALID, INVALID_SEEN_BY, NEWER_SCHEMA, UNKNOWN_TYPE};
+use crate::sync::engine::apply::{
+    ApplyCtx, INVALID, INVALID_SEEN_BY, NEWER_SCHEMA, UNKNOWN_TYPE, apply_batch,
+};
+use crate::sync::engine::core::RemoteBatch;
 use crate::sync::record::SCHEMA_VERSION;
 use crate::sync::record::policy::EntityKind;
+use crate::sync::record::scripts::NoScripts;
 use crate::sync::transport::mock::name_of;
 
 fn picture(seed: u8) -> StoredAsset {
@@ -241,5 +245,84 @@ fn a_newer_copy_of_a_record_drops_what_was_kept_of_it() {
     );
     settle(&mut a, &mut b);
     assert_eq!(watchlists(&b).len(), 1);
+    assert!(waiting(&b).is_empty(), "{:?}", waiting(&b));
+}
+
+/// Mac B with watchlist 7 synced from the cloud, so that it and the cloud have agreed on it.
+fn synced_watchlist() -> (crate::sync::transport::mock::MockCloud, Mac, Mac) {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let mut current = watchlist_with("bitvavo");
+    current["name"] = "Current".into();
+    cloud.put_from_elsewhere(
+        super::core::raw("watchlist.7", &current, 2, 2, "Mac C"),
+        "Mac C",
+    );
+    settle(&mut a, &mut b);
+    assert_eq!(watchlists(&b)[0]["name"], "Current");
+    (cloud, a, b)
+}
+
+/// What a build that did not drop kept copies left beside a newer one: kept `received_ms`.
+fn leave_kept(mac: &Mac, received_ms: i64) {
+    let mut kept = watchlist_with("bitvavo");
+    kept["name"] = "Kept".into();
+    // A later revision than the copy applied, as one that arrived after it is.
+    let record = InboxRecord {
+        revision: 3,
+        ..set_aside(
+            "watchlist.7",
+            INVALID,
+            1,
+            serde_json::to_vec(&kept).unwrap(),
+        )
+    };
+    let store = mac.store.lock().unwrap();
+    store.put_inbox(&record, received_ms).unwrap();
+    // As after an update: this version has not looked at it yet.
+    store.set_setting(INVALID_SEEN_BY, &"0.0.0").unwrap();
+}
+
+/// One apply with nothing fetched, as a launch with records waiting asks for.
+fn apply_nothing(mac: &Mac) {
+    let store = mac.store.lock().unwrap();
+    let batch = RemoteBatch {
+        id: 0,
+        records: Vec::new(),
+        deletions: Vec::new(),
+    };
+    let ctx = ApplyCtx {
+        device_id: "Mac B".into(),
+        device_name: "Mac B".into(),
+        now_ms: 10,
+        date: "2026-12-01".into(),
+    };
+    apply_batch(&store, &mut NoScripts, &batch, &ctx).unwrap();
+}
+
+#[test]
+fn a_kept_record_the_cloud_has_moved_on_from_is_dropped_not_applied() {
+    let (_cloud, _a, b) = synced_watchlist();
+    // Kept before the copy that is applied now, and with an edit here still to be sent.
+    leave_kept(&b, 1);
+    let mut edited = watchlists(&b)[0].clone();
+    edited["name"] = "Edited here".into();
+    b.store
+        .lock()
+        .unwrap()
+        .replace_documents("watchlist", &[super::core::Raw(edited)])
+        .unwrap();
+    apply_nothing(&b);
+    assert_eq!(watchlists(&b)[0]["name"], "Edited here");
+    assert!(waiting(&b).is_empty(), "{:?}", waiting(&b));
+}
+
+#[test]
+fn a_kept_record_newer_than_the_last_agreement_is_still_applied() {
+    let (_cloud, _a, b) = synced_watchlist();
+    leave_kept(&b, i64::MAX / 2);
+    apply_nothing(&b);
+    assert_eq!(watchlists(&b)[0]["name"], "Kept");
     assert!(waiting(&b).is_empty(), "{:?}", waiting(&b));
 }
