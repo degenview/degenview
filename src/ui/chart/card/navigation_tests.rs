@@ -644,11 +644,22 @@ fn a_pinch_spreading_the_fingers_shows_fewer_bars() {
 }
 
 #[test]
+fn a_wheel_notch_changes_the_bar_spacing_by_at_most_a_tenth() {
+    for (delta, visible) in [(100.0, 109), (600.0, 109), (-100.0, 133)] {
+        let mut rig = Rig::new();
+        let at = rig.in_plot();
+        rig.frames(&[egui::Event::PointerMoved(at)]);
+        rig.wheel(Vec2::new(0.0, delta), Modifiers::NONE);
+        assert_eq!(rig.card.viewport.horizontal.visible, visible, "{delta}");
+    }
+}
+
+#[test]
 fn a_slow_scroll_adds_up_instead_of_rounding_away() {
     let mut rig = Rig::new();
     let at = rig.in_plot();
     rig.frames(&[egui::Event::PointerMoved(at)]);
-    // Two points a frame is under one bar of 120: only the sum of many frames shows.
+    // Two points a frame is under a quarter of a bar of 120: only the sum of many frames shows.
     for _ in 0..40 {
         rig.frame(vec![egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
@@ -657,7 +668,7 @@ fn a_slow_scroll_adds_up_instead_of_rounding_away() {
             modifiers: Modifiers::NONE,
         }]);
     }
-    assert!(rig.card.viewport.horizontal.visible < DEFAULT_VISIBLE - 10);
+    assert!(rig.card.viewport.horizontal.visible < DEFAULT_VISIBLE - 7);
 }
 
 #[test]

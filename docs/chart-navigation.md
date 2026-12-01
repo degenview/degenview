@@ -54,8 +54,8 @@ plot, by whether a drawing gesture claimed it (`DrawingLayer::claims_drag`, chec
 | Reset button | Both of the above. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
-| Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). egui turns both into one zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
-| Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range as dragging the axis does (`VerticalViewport::stretch`, applied to the current range each frame; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
+| Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
+| Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
 | Sideways trackpad swipe | Scrolls through time (swiping right shows older bars). Mostly vertical swipes still zoom. |
 | Escape during a drag | The view returns to where the press found it; the rest of the drag is ignored. The Escape is reported as consumed so nothing else answers it. |
 | Cursor | The chosen cursor's pointer over the plot (crosshair for Cross, hidden for Dot, the platform arrow for Arrow, unless a drawing chose one; [Chart cursors](chart-cursors.md)), a grabbing hand while panning, resize arrows on the axes. |
@@ -69,6 +69,24 @@ A drag ends with the button: if egui reports the button up (released outside the
 focus) the gesture is dropped, so there is no stuck drag.
 
 Linking the charts of a workspace is built on this viewport: see [linked charts](chart-sync.md).
+
+## Wheel speed
+
+Measured on tradingview.com (Chrome, macOS) with wheel events of known size, reading the time
+scale's bar spacing and the price scale's range before and after; the rules are in
+`chart_card/navigation/wheel.rs`.
+
+- A wheel is read in browser pixels. A trackpad's points are pixels. A line (a mouse wheel) is 40
+  pixels on macOS, where a slow notch is a tenth of a line, and 100 elsewhere, where a notch is one
+  line.
+- Over the chart, bar spacing changes by `pixels / 100`, clamped to ±1, times a tenth, for each
+  event. Ctrl/⌘ changes only the anchor, not the speed.
+- Over the price axis, the range is scaled by `s / (s + 0.15 × pixels)`, `s` being the pointer's
+  height over the bottom of the scale plus a fifth of the scale's height.
+
+Not compared: the line-unit sizes on Windows and Linux (from what browsers report there, not
+measured), the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here
+it is 100). Bars are whole here, so a single slow macOS notch may only show with the next one.
 
 ## Zoom In
 
