@@ -484,6 +484,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   whole fetch is slow; its `fetch_candles` must honour a small `Span::Latest` cheaply. `service::net::rate_limit`
   spaces CoinGecko and GeckoTerminal; `work_queue::submit_for` gives each its own worker; submit chart
   requests through it.
+- The Favorites are preloaded in the background at the active chart timeframe (`service::preload`):
+  candidates are the canonical Favorites list in watchlist order, deduplicated by provider,
+  `InstrumentId::key` and timeframe across every tab and window, and fetched through
+  `service::fetch_klines_live` on workers of their own (`work_queue::PRELOAD`), so a user-initiated
+  chart load always keeps the general workers and the providers' lanes. The cache is in memory only
+  — refilled on startup, following the focused chart tab's timeframe, gone on quit — and bounded
+  (at most 64 series of at most 500 candles, the queue paced at 16). A hit seeds the chart through
+  `Chart::fetch` while its own refresh is still out, and a failed refresh keeps the seeded candles;
+  the app sets the demand each frame in `preload_favorites` (`app/mod.rs`).
 - Regenerable slow data persists in the OS cache directory, never the data directory, via
   `service::cache::disk`/`cache::lookup` (TTL, stale-while-revalidate, stale-on-error). Discard corrupt
   files. New caches join `cache::control::clear`; writes use `DiskCache::write(..., generation)` so an
@@ -627,7 +636,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   replaced or asked for. Not shared with `listed_asset_names`: a ticker means a different thing on a
   coin exchange.
 - Selecting a row focuses or opens its market in that workspace; highlighting mirrors the focused
-  chart.
+  chart. The Favorites list's markets are also preloaded in the background at the active timeframe
+  (see Caches and live data), so selecting one of them seeds its chart at once.
 - Rows chart the market's last month (`WatchlistDisplaySettings::shows_chart`, per list, on by
   default and for lists saved before it; Columns ▸ Show 1M Chart). Closes come from the app-wide
   `service::month_trends()` loader (30 calendar days of `1d` candles, fresh for 10 minutes),

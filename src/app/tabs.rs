@@ -381,6 +381,27 @@ impl TabState {
         self.shared.focused_tab()
     }
 
+    /// The timeframe of the chart tab that is active: the focused window's tab when it is a chart
+    /// tab, else the first chart tab. The one background preloading of Favorites follows, as focus
+    /// and interval change.
+    pub(super) fn active_chart_timeframe(&self) -> Option<Timeframe> {
+        let focused = self.focused_tab();
+        let mut ids = Vec::with_capacity(self.slots.len() + 1);
+        if focused != 0 {
+            ids.push(focused);
+        }
+        ids.extend(self.slots.iter().map(|slot| slot.id()));
+        for id in ids {
+            if let Some(content) = self.shared.content(id)
+                && let Ok(content) = content.lock()
+                && let TabContent::Chart(workspace) = &*content
+            {
+                return Some(workspace.timeframe());
+            }
+        }
+        None
+    }
+
     /// Every open tab, in the order they were opened.
     pub(super) fn slots(&self) -> &[TabSlot] {
         &self.slots
