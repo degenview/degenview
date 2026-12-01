@@ -42,6 +42,8 @@ pub const WIN_COLOR: u32 = 0x26a6_9aff;
 pub const LOSS_COLOR: u32 = 0xef53_50ff;
 
 const AREA_OPACITY: f32 = 0.3;
+/// The corner radius of a `label.new` bubble.
+const LABEL_RADIUS: f32 = 3.0;
 const CROSS_HALF_SIZE: f32 = 3.0;
 /// How far from its bar a `plotarrow()` tip stands, and from its pane's edge the anchor of a
 /// `yloc.abovebar` / `yloc.belowbar` label in a script pane.
@@ -1038,7 +1040,7 @@ impl PineLayer<'_> {
             let font = font_id(label_font_size(label.size), label.font_family);
             let text = rgba(label.text_color);
             if let Some(fill) = label.color.filter(|c| is_visible(*c)) {
-                draw_label_shape(painter, &layout, rgba(fill));
+                draw_label_shape(painter, &layout, rgba(fill), LABEL_RADIUS);
             }
             let lines = match label.text_align {
                 TextAlign::Left => Align::Min,
@@ -1192,13 +1194,18 @@ impl PineLayer<'_> {
     /// A `shape.labelup` / `shape.labeldown` marker: a bubble around its `text`, its pointer's tip
     /// where `location` puts it (the price for `location.absolute`, else a size's gap from the bar).
     fn draw_label_shape_marker(&self, painter: &Painter, marker: &MarkerOutput, i: usize, x: f32) {
-        let metrics = geometry::shape_label(marker.size);
+        let metrics = geometry::shape_label(marker.size, self.slot_width);
         let text = self
             .visible(&marker.texts, i)
             .and_then(|text| text.as_deref())
             .unwrap_or("");
         let font = FontId::proportional(label_font_size(Size::Normal));
-        let measured = measure(painter, text, font.clone());
+        // An empty string still measures a line high, so the bubble without text has its own size.
+        let body = if text.is_empty() {
+            metrics.empty
+        } else {
+            measure(painter, text, font.clone()) + metrics.padding
+        };
         let tip = Pos2::new(
             x,
             self.marker_y(marker.location, &marker.prices, i, metrics.gap),
@@ -1208,9 +1215,9 @@ impl PineLayer<'_> {
         } else {
             LabelStyle::LabelUp
         };
-        let layout = label_layout(style, tip, measured + metrics.padding, metrics.pointer);
+        let layout = label_layout(style, tip, body, metrics.pointer);
         let fill = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
-        draw_label_shape(painter, &layout, fill);
+        draw_label_shape(painter, &layout, fill, geometry::SHAPE_LABEL_RADIUS);
         if !text.is_empty() {
             let text_color = rgba(
                 self.visible_opt(&marker.text_colors, i)
@@ -1483,8 +1490,7 @@ fn draw_char(painter: &Painter, glyph: &str, font: f32, centre: Pos2, color: Col
 }
 
 /// A `plotshape` marker (`shape.*`) centred on `centre` in a box `size` points a side. The
-/// proportions are TradingView's (2x screen), except for the label shapes, which here are only
-/// the stand-in for a bubble without `text`.
+/// proportions are TradingView's (2x screen). Label shapes are not among them.
 fn draw_marker_shape(
     painter: &Painter,
     style: MarkerShape,
@@ -1532,19 +1538,8 @@ fn draw_marker_shape(
             painter.line_segment([centre - rise, centre + rise], stroke);
         }
         MarkerShape::Flag => draw_flag(painter, centre, size, color),
-        MarkerShape::LabelUp | MarkerShape::LabelDown => {
-            let down = style.points_down();
-            let (body, pointer) = (Vec2::new(size, 0.8 * size), 0.25 * size);
-            // The bubble and its pointer together are centred on the marker's point.
-            let rise = (body.y + pointer) / 2.0;
-            let anchor = Pos2::new(centre.x, centre.y + if down { rise } else { -rise });
-            let label = if down {
-                LabelStyle::LabelDown
-            } else {
-                LabelStyle::LabelUp
-            };
-            draw_label_shape(painter, &label_layout(label, anchor, body, pointer), color);
-        }
+        // `draw_label_shape_marker` draws these round their text.
+        MarkerShape::LabelUp | MarkerShape::LabelDown => {}
     }
 }
 
@@ -1631,12 +1626,21 @@ fn draw_flag(painter: &Painter, centre: Pos2, size: f32, color: Color32) {
     );
 }
 
-fn draw_label_shape(painter: &Painter, layout: &geometry::LabelLayout, fill: Color32) {
+fn draw_label_shape(painter: &Painter, layout: &geometry::LabelLayout, fill: Color32, radius: f32) {
     match &layout.shape {
         LabelShape::Bubble { pointer } => {
-            painter.rect_filled(layout.body, 3.0, fill);
-            if pointer.len() == 3 {
-                painter.add(Shape::convex_polygon(pointer.clone(), fill, Stroke::NONE));
+            painter.rect_filled(layout.body, radius, fill);
+            if let [from, tip, to] = pointer[..] {
+                // Run an opaque pointer on into the bubble: two edges that only meet show a
+                // seam between them, and a pointer as wide as the bubble would leave its rounded
+                // corners as notches. A see-through one would show the overlap instead.
+                let outline = if fill.is_opaque() {
+                    let inwards = (from + (to - from) / 2.0 - tip).normalized() * radius;
+                    vec![from + inwards, from, tip, to, to + inwards]
+                } else {
+                    vec![from, tip, to]
+                };
+                painter.add(Shape::convex_polygon(outline, fill, Stroke::NONE));
             }
         }
         LabelShape::Ellipse => {
@@ -2497,6 +2501,25 @@ mod tests {
     }
 
     #[test]
+    fn a_label_shape_without_text_has_no_line_of_height_for_it() {
+        let margins = egui::Rangef::new(0.0, 100.0);
+        // The bubble alone: its pointer is painted after it.
+        for (size, bubble) in [
+            (Size::Tiny, egui::vec2(6.0, 7.08)),
+            (Size::Huge, egui::vec2(34.0, 41.52)),
+        ] {
+            let drawn = first_painted(
+                MarkerLocation::AboveBar,
+                MarkerShape::LabelDown,
+                size,
+                None,
+                margins,
+            );
+            assert!((drawn.size() - bubble).length() < 0.1, "{size:?} {drawn:?}");
+        }
+    }
+
+    #[test]
     fn triangle_markers_are_polygons_not_text() {
         let candles = candles(3);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
@@ -2628,7 +2651,7 @@ mod tests {
         assert_eq!(kinds(Xcross), ["segment", "segment"]);
         // An arrow is a shaft, a head and a foot; a label a body and its pointer.
         assert_eq!(kinds(ArrowUp), ["segment", "triangle"]);
-        assert_eq!(kinds(LabelUp), ["rect", "triangle"]);
+        assert_eq!(kinds(LabelUp), ["rect", "path"]);
         // Up and down differ: the arrow's head leads, the label's body follows its pointer.
         assert_ne!(marker_shapes(ArrowUp), marker_shapes(ArrowDown));
         assert_ne!(marker_shapes(LabelUp), marker_shapes(LabelDown));
@@ -2872,12 +2895,10 @@ mod tests {
             Flag,
             ArrowUp,
             ArrowDown,
-            LabelUp,
-            LabelDown,
             Square,
             Diamond,
         ];
-        let mut screen = Screen::new(egui::vec2(12.0 * 64.0 + 20.0, 3.0 * 64.0 + 230.0));
+        let mut screen = Screen::new(egui::vec2(10.0 * 64.0 + 20.0, 3.0 * 64.0 + 230.0));
         let mut last = None;
         for _ in 0..2 {
             last = Some(screen.run(Vec::new(), |ui| {

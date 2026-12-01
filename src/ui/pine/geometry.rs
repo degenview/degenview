@@ -150,11 +150,13 @@ pub fn label_pointer(font: f32) -> f32 {
     LABEL_POINTER_EM * font
 }
 
-/// How a `plotshape` label shape (`shape.labelup`, `shape.labeldown`) is built around its text.
+/// How a `plotshape` label shape (`shape.labelup`, `shape.labeldown`) is built.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShapeLabel {
     /// What the bubble adds around its text, both sides together.
     pub padding: Vec2,
+    /// The bubble of a shape without text.
+    pub empty: Vec2,
     /// The half-base and length of the pointer.
     pub pointer: f32,
     /// How far the pointer's tip stands from the bar it marks (`location.abovebar` and
@@ -162,22 +164,34 @@ pub struct ShapeLabel {
     pub gap: f32,
 }
 
-/// The size of a `plotshape` label shape. Its `size` scales the bubble and its gap to the bar, never
-/// the text, which is drawn at [`label_font_size`]'s normal whatever the size. Measured on
-/// TradingView, which drew `0123` in bubbles 41 x 31, 47 x 40, 55 x 52 and 63 x 64 points for small
-/// to huge (22 high for tiny), with the tip 23, 38, 56 and 75 points from the bar's low, 11 for tiny
-/// (the pointer is the label's half font size, as for `label.new`).
-pub fn shape_label(size: Size) -> ShapeLabel {
-    let (width, height, gap) = match size {
-        Size::Tiny => (7.0, 4.1, 11.0),
-        Size::Small => (13.0, 12.1, 23.0),
-        Size::Large => (27.0, 28.6, 56.0),
-        Size::Huge => (35.0, 37.6, 75.0),
-        Size::Normal | Size::Auto | Size::Points(_) => (19.0, 19.6, 38.0),
+/// The corner radius of a label shape's bubble.
+pub const SHAPE_LABEL_RADIUS: f32 = 1.5;
+
+/// The size of a `plotshape` label shape at `slot` points from bar to bar. Its `size` scales the
+/// bubble and its gap to the bar, never the text, which is drawn at [`label_font_size`]'s normal
+/// whatever the size. All of it follows from one width, measured on TradingView for every size and
+/// for `size.auto` at 6, 12 and 30 points a bar: without text the bubble is that wide and about
+/// 1.23 times as high, with text it adds that width around it, and the pointer is half of it. The
+/// tip stands 11, 23, 38, 56 and 75 points off the bar.
+pub fn shape_label(size: Size, slot: f32) -> ShapeLabel {
+    let (width, gap) = match size {
+        Size::Tiny => (6.0, 11.0),
+        Size::Small => (12.0, 23.0),
+        Size::Large => (26.0, 56.0),
+        Size::Huge => (34.0, 75.0),
+        Size::Auto => {
+            // An even width, two thirds of the side of the other auto shapes and a point.
+            let side = marker_size(size, slot);
+            let width = 2.0 * ((2.0 * side / 3.0 + 1.0) / 2.0).round();
+            (width, 1.5 * side - 1.5)
+        }
+        Size::Normal | Size::Points(_) => (18.0, 38.0),
     };
     ShapeLabel {
-        padding: Vec2::new(width, height),
-        pointer: label_pointer(label_font_size(size)),
+        // A line of this font is 2 points higher than one of TradingView's.
+        padding: Vec2::new(width + 1.0, width - 1.0),
+        empty: Vec2::new(width, 1.23 * width - 0.3),
+        pointer: width / 2.0,
         gap,
     }
 }
@@ -295,18 +309,6 @@ pub struct ShownMarker {
     pub lines: usize,
 }
 
-/// The room TradingView's price scale keeps for a label shape: past its tip when the bubble has no
-/// text and grows away from the bar, and with text, growing away from the bar or towards it.
-fn label_room(size: Size) -> (f32, f32, f32) {
-    match size {
-        Size::Tiny => (12.0, 36.0, 33.0),
-        Size::Small => (23.0, 57.0, 51.0),
-        Size::Large => (47.0, 111.0, 98.0),
-        Size::Huge => (61.0, 142.0, 125.0),
-        Size::Normal | Size::Auto | Size::Points(_) => (33.0, 81.0, 72.0),
-    }
-}
-
 /// What the markers of one plot need, at `slot` points from bar to bar. TradingView's room is what
 /// is drawn and a few points, for every marker on a bar in view, whether or not that bar is the
 /// highest or lowest. `location.top` and `bottom` hang inwards off the margin lines and ask for
@@ -359,14 +361,17 @@ fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
         return glyph.max(one_side(text + extra_lines + 8.0));
     }
     if matches!(shape, MarkerShape::LabelUp | MarkerShape::LabelDown) {
-        let gap = shape_label(size).gap;
-        let (bare, outwards_text, inwards_text) = label_room(size);
+        let metrics = shape_label(size, slot);
+        let width = 2.0 * metrics.pointer;
+        let gap = metrics.gap;
+        // How far past its tip a bubble reaches, and the room TradingView keeps from the bar for
+        // one with text that grows back towards it.
+        let body = if lines == 0 {
+            metrics.empty.y + metrics.pointer + 2.5
+        } else {
+            1.5 * width + 16.0 + extra_lines
+        };
         if location == Absolute {
-            let body = if lines == 0 {
-                bare
-            } else {
-                outwards_text - gap + extra_lines
-            };
             let (above, below) = if shape.points_down() {
                 (body, ROOM_PAD)
             } else {
@@ -377,10 +382,9 @@ fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
         // Over a bar a `labeldown` grows away from its tip; under one a `labelup` does.
         let outwards = shape.points_down() != below;
         return one_side(match (lines, outwards) {
-            (0, true) => gap + bare,
+            (_, true) => gap + body,
             (0, false) => gap + ROOM_PAD,
-            (_, true) => outwards_text + extra_lines,
-            (_, false) => inwards_text + extra_lines,
+            (_, false) => gap + width + 16.0 + extra_lines,
         });
     }
     let half = marker_size(size, slot) / 2.0;
@@ -2598,10 +2602,46 @@ mod tests {
             room_for(vec![marker]).above
         };
         // Over a bar a `labeldown` grows away from its tip and a `labelup` back towards the bar.
-        assert_eq!(room(LabelDown, ""), 136.0);
-        assert_eq!(room(LabelUp, ""), 78.0);
-        assert_eq!(room(LabelDown, "A"), 142.0);
-        assert_eq!(room(LabelUp, "A"), 125.0);
+        for (shape, text, measured) in [
+            (LabelDown, "", 136.0),
+            (LabelUp, "", 78.0),
+            (LabelDown, "A", 142.0),
+            (LabelUp, "A", 125.0),
+        ] {
+            let got = room(shape, text);
+            assert!((got - measured).abs() < 0.1, "{shape:?} {text}: {got}");
+        }
+    }
+
+    /// Without text a label shape is its own small arrow, and `size.auto` follows the zoom.
+    #[test]
+    fn label_shapes_without_text_and_at_auto_size_are_as_measured() {
+        // Width, height with the pointer, and the tip's distance from the bar.
+        let measured = |size, slot, width: f32, height: f32, gap: f32| {
+            let label = shape_label(size, slot);
+            assert_eq!(label.empty.x, width, "{size:?} {slot}");
+            assert!(
+                // Pixel reads of a bubble this small are out by up to a point and a half pixel.
+                (label.empty.y + label.pointer - height).abs() <= 0.75,
+                "{size:?} {slot}: {label:?}"
+            );
+            assert_eq!(label.pointer, width / 2.0);
+            assert!((label.gap - gap).abs() <= 0.5, "{size:?} {slot}: {label:?}");
+        };
+        measured(Size::Tiny, 6.0, 6.0, 10.0, 11.0);
+        measured(Size::Small, 6.0, 12.0, 20.5, 23.0);
+        measured(Size::Normal, 6.0, 18.0, 31.0, 38.0);
+        measured(Size::Large, 6.0, 26.0, 44.5, 56.0);
+        measured(Size::Huge, 6.0, 34.0, 58.5, 75.0);
+        // `size.auto` at 6, 12 and 30 points a bar.
+        measured(Size::Auto, 6.0, 4.0, 6.5, 4.5);
+        measured(Size::Auto, 12.0, 6.0, 9.5, 9.0);
+        measured(Size::Auto, 30.0, 12.0, 20.5, 22.5);
+        // At 6 points a bar the axis added 14 points for a bare one and 27 with `0123`.
+        let mut marker = single(MarkerLocation::AboveBar, MarkerShape::LabelDown, Size::Auto);
+        assert!((room_for(vec![marker.clone()]).above - 14.0).abs() <= 0.5);
+        marker.texts = vec![None, Some("0123".to_owned()), None];
+        assert!((room_for(vec![marker]).above - 27.0).abs() <= 0.5);
     }
 
     #[test]
@@ -2917,7 +2957,7 @@ mod tests {
             (Size::Large, 52.0, 56.0),
             (Size::Huge, 64.0, 75.0),
         ] {
-            let shape = shape_label(size);
+            let shape = shape_label(size, 6.0);
             near(
                 text + shape.padding.y + shape.pointer,
                 height,
