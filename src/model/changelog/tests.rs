@@ -1,5 +1,8 @@
+use super::body::{
+    MAX_BODY_BYTES, MAX_ENTRIES, MAX_ENTRY_CHARS, MAX_SECTIONS, Section, parse, version_of,
+};
 use super::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::PathBuf;
 
 fn section(version: &str, new: &[&str], fixed: &[&str]) -> Section {
@@ -8,13 +11,6 @@ fn section(version: &str, new: &[&str], fixed: &[&str]) -> Section {
         new: new.iter().map(|&text| text.to_owned()).collect(),
         fixed: fixed.iter().map(|&text| text.to_owned()).collect(),
         ..Section::default()
-    }
-}
-
-fn section_with_rc_fixes(version: &str, fixed: &[&str], fixed_rc: &[&str]) -> Section {
-    Section {
-        fixed_rc: fixed_rc.iter().map(|&text| text.to_owned()).collect(),
-        ..section(version, &[], fixed)
     }
 }
 
@@ -245,74 +241,6 @@ fn a_section_past_the_section_cap_is_counted_in_the_last_one_kept() {
 }
 
 #[test]
-fn merged_notes_count_what_the_sections_and_their_own_cap_leave_out() {
-    let mut first = section("2.0.0", &["B."], &[]);
-    first.omitted = 4;
-    let mut second = section("1.0.0", &["A."], &["F."]);
-    second.omitted = 2;
-    assert_eq!(
-        ReleaseNotes::from_sections([first, second], true).omitted,
-        6
-    );
-
-    let flood = ReleaseNotes::from_sections(
-        (0..3).map(|n| {
-            let text = n.to_string();
-            section(&text, &["x"; MAX_ENTRIES], &["y"; MAX_ENTRIES])
-        }),
-        true,
-    );
-    assert_eq!(flood.omitted, 0, "300 entries a list, at the cap");
-    let flood = ReleaseNotes::from_sections(
-        (0..4).map(|n| {
-            let mut flooded = section(&n.to_string(), &["x"; MAX_ENTRIES], &["y"; 1]);
-            flooded.omitted = 1;
-            flooded
-        }),
-        true,
-    );
-    assert_eq!(
-        flood.omitted,
-        4 + (4 * MAX_ENTRIES - MAX_NOTES),
-        "each section's own, then what the merged list cuts"
-    );
-
-    let mut huge = section("1.0.0", &[], &[]);
-    huge.omitted = usize::MAX;
-    let mut more = section("0.9.0", &[], &[]);
-    more.omitted = 5;
-    assert_eq!(
-        ReleaseNotes::from_sections([huge, more], true).omitted,
-        usize::MAX
-    );
-}
-
-#[test]
-fn merged_notes_keep_the_order_given_and_are_bounded() {
-    let notes = ReleaseNotes::from_sections(
-        [
-            section("2.0.0", &["B1.", "B2."], &["F1."]),
-            section("1.0.0", &["A1."], &["F0."]),
-        ],
-        true,
-    );
-    assert_eq!(notes.new, ["B1.", "B2.", "A1."]);
-    assert_eq!(notes.fixed, ["F1.", "F0."]);
-    assert!(!notes.is_empty());
-    assert!(ReleaseNotes::default().is_empty());
-    assert!(ReleaseNotes::from_sections([section("1.0.0", &[], &[])], true).is_empty());
-
-    let flood = ReleaseNotes::from_sections(
-        (0..50).map(|n| {
-            let text = n.to_string();
-            section(&text, &["x"; MAX_ENTRIES], &["y"; MAX_ENTRIES])
-        }),
-        true,
-    );
-    assert_eq!((flood.new.len(), flood.fixed.len()), (MAX_NOTES, MAX_NOTES));
-}
-
-#[test]
 fn the_release_candidate_fixes_subheading_is_read_into_its_own_list() {
     let body = "\
 ## 0.6.0-rc.2 (2026-11-20)
@@ -340,116 +268,6 @@ fn the_release_candidate_fixes_subheading_is_read_into_its_own_list() {
     let mut expected = section("0.6.0-rc.2", &["Alpha."], &["Bravo."]);
     expected.fixed_rc = vec!["Charlie.".to_owned(), "Delta.".to_owned()];
     assert_eq!(parse(body), [expected]);
-}
-
-#[test]
-fn release_candidate_fixes_follow_each_sections_own_fixes_when_included() {
-    let sections = || {
-        [
-            section_with_rc_fixes("0.6.0-rc.2", &["F2."], &["R2."]),
-            section_with_rc_fixes("0.6.0-rc.1", &["F1."], &["R1a.", "R1b."]),
-        ]
-    };
-    let included = ReleaseNotes::from_sections(sections(), true);
-    assert_eq!(included.fixed, ["F2.", "R2.", "F1.", "R1a.", "R1b."]);
-    assert!(included.new.is_empty());
-
-    let excluded = ReleaseNotes::from_sections(sections(), false);
-    assert_eq!(excluded.fixed, ["F2.", "F1."]);
-    assert_eq!(excluded.omitted, 0, "dropped on purpose, not left out");
-    assert!(
-        ReleaseNotes::from_sections([section_with_rc_fixes("0.6.0-rc.1", &[], &["R."])], false)
-            .is_empty()
-    );
-}
-
-#[test]
-fn release_candidate_fixes_share_the_caps_and_omitted_counting() {
-    let body = format!(
-        "## 2.0.0\n\n### Fixed in release candidates\n\n{}",
-        "- Fix.\n".repeat(MAX_ENTRIES + 3),
-    );
-    let parsed = parse(&body);
-    assert_eq!(parsed[0].fixed_rc.len(), MAX_ENTRIES);
-    assert_eq!((parsed[0].omitted, parsed[0].omitted_rc), (0, 3));
-
-    // What the cap left out counts only for a reader who is shown the fixes...
-    assert_eq!(ReleaseNotes::from_sections(parsed.clone(), true).omitted, 3);
-    assert_eq!(ReleaseNotes::from_sections(parsed, false).omitted, 0);
-    // ...and fixes merged into `fixed` count against the merged cap with the rest.
-    let flood = ReleaseNotes::from_sections(
-        (0..4).map(|n| section_with_rc_fixes(&n.to_string(), &[], &["y"; MAX_ENTRIES])),
-        true,
-    );
-    assert_eq!(flood.fixed.len(), MAX_NOTES);
-    assert_eq!(flood.omitted, 4 * MAX_ENTRIES - MAX_NOTES);
-    let hidden = ReleaseNotes::from_sections(
-        (0..4).map(|n| section_with_rc_fixes(&n.to_string(), &[], &["y"; MAX_ENTRIES])),
-        false,
-    );
-    assert_eq!((hidden.fixed.len(), hidden.omitted), (0, 0));
-}
-
-#[test]
-fn candidate_fix_overflow_is_not_a_public_omission() {
-    let body = format!(
-        "## 2.0.0\n\n### Fixed\n\n- Public.\n\n### Fixed in release candidates\n\n{}",
-        "- Fix.\n".repeat(MAX_ENTRIES + 5),
-    );
-    let parsed = parse(&body);
-    assert_eq!(parsed[0].omitted_rc, 5);
-    assert_eq!(
-        ReleaseNotes::from_sections(parsed.clone(), false).omitted,
-        0
-    );
-    let candidate = ReleaseNotes::from_sections(parsed, true);
-    assert_eq!(candidate.omitted, 5);
-    assert_eq!(candidate.fixed.len(), 1 + MAX_ENTRIES);
-
-    // The same for candidate fixes in sections past the section cap.
-    let one = "## 1.0.0\n\n### Fixed in release candidates\n\n- R.\n\n### Fixed\n\n- P.\n\n";
-    let sections = parse(&one.repeat(MAX_SECTIONS + 2));
-    let last = &sections[MAX_SECTIONS - 1];
-    assert_eq!((last.omitted, last.omitted_rc), (2, 2));
-    assert_eq!(
-        ReleaseNotes::from_sections(sections.clone(), false).omitted,
-        2
-    );
-    assert_eq!(ReleaseNotes::from_sections(sections, true).omitted, 4);
-}
-
-#[test]
-fn a_body_over_the_bound_is_cut_at_a_whole_line_and_the_open_section_says_so() {
-    // 60 sections of four long entries, each ending in a marker a half entry would lack.
-    let entry = |n: usize| format!("- Entry {n}: {} END\n", "word ".repeat(60));
-    let section = |release: usize| {
-        let entries: String = (0..4).map(entry).collect();
-        format!("## 1.0.{release} (2026-11-20)\n\n### New\n\n{entries}\n")
-    };
-    let body: String = (0..60).rev().map(section).collect();
-    assert!(body.len() > MAX_BODY_BYTES);
-    let parsed = parse(&body);
-    let (last, earlier) = parsed.split_last().expect("sections were read");
-    assert!(parsed.len() < 60, "the rest was never read");
-    assert!(last.truncated);
-    assert!(earlier.iter().all(|section| !section.truncated));
-    for section in &parsed {
-        assert!(
-            section.new.iter().all(|entry| entry.ends_with(" END")),
-            "{}: an entry was cut mid-line",
-            section.version
-        );
-    }
-    assert!(ReleaseNotes::from_sections(parsed, false).truncated);
-
-    // A body that fits is not truncated, and neither is a cut in a folded commit list.
-    assert!(!parse(&entry(1)).iter().any(|section| section.truncated));
-    let folded = format!(
-        "## 1.0.0\n\n### New\n\n- A.\n\n<details>\n{}",
-        "- abc1234 A commit.\n".repeat(5_000)
-    );
-    assert!(folded.len() > MAX_BODY_BYTES);
-    assert!(!parse(&folded)[0].truncated);
 }
 
 fn version(text: &str) -> Version {
@@ -512,395 +330,6 @@ fn prereleases_follow_semver_precedence() {
     // version is after the current release.
     assert!(v("0.6.0-rc") < v("0.6.0-rc.1"));
     assert!(v("0.5.1") < v("0.6.0-rc.1"));
-}
-
-/// The changelog the repository ships is read newest first by the app and by `tools/changelog.sh
-/// notes`, so its sections must descend.
-#[test]
-fn the_changelog_lists_versions_newest_first() {
-    let text = include_str!("../../../CHANGELOG.md");
-    // Section by section: `parse` caps one release body, and the archive outgrows that.
-    let versions: Vec<Version> = text
-        .split("\n## ")
-        .skip(1)
-        .flat_map(|section| parse(&format!("## {section}")))
-        .map(|section| Version::parse(&section.version).expect("a readable version"))
-        .collect();
-    assert_eq!(versions.len(), text.matches("\n## ").count());
-    assert!(
-        versions.windows(2).all(|pair| pair[0] > pair[1]),
-        "CHANGELOG.md sections are not strictly newest first"
-    );
-}
-
-/// A release body as the workflow writes it: one version's section.
-fn changes(version: &str, new: &[&str], fixed: &[&str]) -> String {
-    let mut text = format!("## {version} (2026-11-20)\n");
-    for (title, lines) in [("New", new), ("Fixed", fixed)] {
-        if !lines.is_empty() {
-            text.push_str(&format!("\n### {title}\n\n"));
-            for line in lines {
-                text.push_str(&format!("- {line}\n"));
-            }
-        }
-    }
-    text
-}
-
-/// `body` followed by a "Fixed in release candidates" list.
-fn with_rc_fixes(body: String, lines: &[&str]) -> String {
-    let mut text = format!("{body}\n### Fixed in release candidates\n\n");
-    for line in lines {
-        text.push_str(&format!("- {line}\n"));
-    }
-    text
-}
-
-/// A published release of the workflow.
-fn listed<'a>(tag: &'a str, body: &'a str) -> ListedRelease<'a> {
-    ListedRelease {
-        tag,
-        draft: false,
-        trusted: true,
-        body,
-    }
-}
-
-/// The notes and coverage of a range, with the list of releases read to its end.
-fn range(releases: &[ListedRelease<'_>], running: &str, offered: &str) -> (ReleaseNotes, Coverage) {
-    notes_for_range(
-        releases.iter().copied(),
-        &version(running),
-        &version(offered),
-        false,
-    )
-}
-
-#[test]
-fn a_range_carries_the_changes_after_the_running_version_up_to_the_offered_one() {
-    let three = changes("0.6.0-rc.3", &["Three."], &["Fix three."]);
-    let two = changes("0.6.0-rc.2", &["Two."], &[]);
-    let one = changes("0.6.0-rc.1", &["One."], &[]);
-    let installed = changes("0.5.1", &["Already installed."], &[]);
-    let releases = [
-        listed("v0.6.0-rc.3", &three),
-        listed("v0.6.0-rc.2", &two),
-        listed("v0.6.0-rc.1", &one),
-        listed("v0.5.1", &installed),
-    ];
-    let (notes, _) = range(&releases, "0.5.1", "0.6.0-rc.3");
-    assert_eq!(notes.new, ["Three.", "Two.", "One."]);
-    assert_eq!(notes.fixed, ["Fix three."]);
-    // Only what the running build lacks.
-    let (notes, _) = range(&releases, "0.6.0-rc.1", "0.6.0-rc.3");
-    assert_eq!(notes.new, ["Three.", "Two."]);
-}
-
-#[test]
-fn a_stable_range_shows_the_candidates_changes_once_each() {
-    // The stable release repeats the candidates' sections, as the workflow writes it; the copy in
-    // the release of that version is the one kept.
-    let stable = [
-        changes("0.6.0", &["Final."], &[]),
-        changes("0.6.0-rc.2", &["Two, repeated."], &[]),
-        changes("0.6.0-rc.1", &["One, repeated."], &[]),
-    ]
-    .join("\n");
-    let two = changes("0.6.0-rc.2", &["Two."], &[]);
-    let one = changes("0.6.0-rc.1", &["One."], &[]);
-    let releases = [
-        listed("v0.6.0", &stable),
-        listed("v0.6.0-rc.2", &two),
-        listed("v0.6.0-rc.1", &one),
-        listed("v0.5.1", ""),
-    ];
-    let (notes, _) = range(&releases, "0.5.1", "0.6.0");
-    assert_eq!(notes.new, ["Final.", "Two.", "One."]);
-    // The same when the aggregate is read before the candidates' own releases.
-    let reversed = [releases[3], releases[2], releases[1], releases[0]];
-    let (notes, _) = range(&reversed, "0.5.1", "0.6.0");
-    assert_eq!(notes.new, ["Final.", "Two.", "One."]);
-}
-
-#[test]
-fn fixes_for_bugs_only_candidates_had_are_hidden_from_a_stable_version() {
-    let candidate_two = with_rc_fixes(
-        changes("0.6.0-rc.2", &["Two."], &["Fix two."]),
-        &["Candidate fix two."],
-    );
-    let candidate_one = with_rc_fixes(
-        changes("0.6.0-rc.1", &["One."], &[]),
-        &["Candidate fix one."],
-    );
-    // The stable aggregate may repeat the candidates' sections with their lists; the notes drop
-    // them either way.
-    let stable = [
-        with_rc_fixes(changes("0.6.0", &["Final."], &["Fix final."]), &["Late."]),
-        candidate_two.clone(),
-        candidate_one.clone(),
-    ]
-    .join("\n");
-    let releases = [
-        listed("v0.6.0", &stable),
-        listed("v0.6.0-rc.2", &candidate_two),
-        listed("v0.6.0-rc.1", &candidate_one),
-        listed("v0.5.1", ""),
-    ];
-    let (notes, _) = range(&releases, "0.5.1", "0.6.0");
-    assert_eq!(notes.new, ["Final.", "Two.", "One."]);
-    assert_eq!(notes.fixed, ["Fix final.", "Fix two."]);
-    assert_eq!(notes.omitted, 0, "hidden fixes are not 'more'");
-    // Someone on a candidate is shown them: they may have hit them.
-    let (notes, _) = range(&releases, "0.6.0-rc.1", "0.6.0");
-    assert_eq!(
-        notes.fixed,
-        ["Fix final.", "Late.", "Fix two.", "Candidate fix two."]
-    );
-    // Offered a candidate only, a stable version still does not see them.
-    let (notes, _) = range(&releases[1..], "0.5.1", "0.6.0-rc.2");
-    assert_eq!(notes.fixed, ["Fix two."]);
-    let (notes, _) = range(&releases[1..], "0.6.0-rc.1", "0.6.0-rc.2");
-    assert_eq!(notes.fixed, ["Fix two.", "Candidate fix two."]);
-}
-
-#[test]
-fn a_candidate_fix_first_shipped_in_the_stable_release_is_hidden_in_its_body_and_still_read() {
-    // As `tools/changelog.sh notes` writes a stable body: the fix is in an HTML comment, which
-    // GitHub does not draw, and no candidate's own release lists it.
-    let stable = "\
-## 0.6.0 (2026-11-20)
-
-### Fixed
-
-- Public fix.
-
-<!-- release-candidate fixes
-### Fixed in release candidates
-
-- A bug the last candidate had.
--->
-";
-    let one = changes("0.6.0-rc.1", &["One."], &[]);
-    let releases = [
-        listed("v0.6.0", stable),
-        listed("v0.6.0-rc.1", &one),
-        listed("v0.5.1", ""),
-    ];
-    // Someone on the first candidate may have hit that bug, so they are told.
-    let (notes, _) = range(&releases, "0.6.0-rc.1", "0.6.0");
-    assert_eq!(
-        notes.fixed,
-        ["Public fix.", "A bug the last candidate had."]
-    );
-    // Someone on a stable version never had it.
-    let (notes, _) = range(&releases, "0.5.1", "0.6.0");
-    assert_eq!(notes.fixed, ["Public fix."]);
-    assert_eq!(notes.omitted, 0);
-}
-
-#[test]
-fn notes_come_only_from_published_releases_of_the_workflow() {
-    let draft_body = changes("0.6.0-rc.2", &["From a draft."], &[]);
-    let hand_made_body = changes("0.6.0-rc.3", &["From a person."], &[]);
-    let mut forged_body = changes("0.6.0-rc.4", &["Forged by a stranger."], &[]);
-    forged_body.push_str(&changes("0.6.0-rc.1", &["Forged too."], &[]));
-    let four = changes("0.6.0-rc.4", &["Four."], &[]);
-    let one = changes("0.6.0-rc.1", &["One."], &[]);
-    let stranger = |tag, body| ListedRelease {
-        trusted: false,
-        ..listed(tag, body)
-    };
-    let releases = [
-        stranger("v0.6.0-rc.5", &forged_body),
-        listed("v0.6.0-rc.4", &four),
-        stranger("v0.6.0-rc.3", &hand_made_body),
-        ListedRelease {
-            draft: true,
-            ..listed("v0.6.0-rc.2", &draft_body)
-        },
-        listed("v0.6.0-rc.1", &one),
-    ];
-    let (notes, _) = range(&releases, "0.5.1", "0.6.0-rc.5");
-    assert_eq!(notes.new, ["Four.", "One."]);
-}
-
-#[test]
-fn changes_the_notes_cannot_hold_are_counted_once_not_per_copy() {
-    let lines: Vec<String> = (0..MAX_ENTRIES + 5)
-        .map(|n| format!("Change {n}."))
-        .collect();
-    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    // The stable release repeats the candidate's section with more entries than the candidate's
-    // own release lists; only the own copy is read, so only its 5 are left out.
-    let repeated: Vec<&str> = lines.iter().copied().chain(["Extra.", "More."]).collect();
-    let stable = [
-        changes("0.6.0", &["Final."], &[]),
-        changes("0.6.0-rc.1", &repeated, &[]),
-    ]
-    .join("\n");
-    let candidate = changes("0.6.0-rc.1", &lines, &[]);
-    let releases = [listed("v0.6.0", &stable), listed("v0.6.0-rc.1", &candidate)];
-    let (notes, _) = range(&releases, "0.5.1", "0.6.0");
-    assert_eq!(notes.new.len(), 1 + MAX_ENTRIES);
-    assert_eq!(notes.omitted, 5);
-}
-
-#[test]
-fn sections_outside_the_range_or_without_a_readable_version_are_left_out() {
-    let body = [
-        changes("0.6.0-rc.9", &["Newer than the offer."], &[]),
-        changes("0.6.0-rc.2", &["In range."], &[]),
-        changes("0.6.0-rc.1", &["The running one."], &[]),
-        changes("0.5.0", &["Older."], &[]),
-        changes("0.6.0-rc1", &["Not a version."], &[]),
-    ]
-    .join("\n");
-    let releases = [listed("v0.6.0-rc.2", &body)];
-    let (notes, _) = range(&releases, "0.6.0-rc.1", "0.6.0-rc.2");
-    assert_eq!(notes.new, ["In range."]);
-}
-
-#[test]
-fn releases_without_notes_or_with_a_commit_log_carry_none() {
-    let old = "## Changes since v0.5.0\n\n- Something (abc1234)\n\n## Downloads\n";
-    for body in [old, ""] {
-        let (notes, coverage) = range(&[listed("v0.6.0", body)], "0.5.1", "0.6.0");
-        assert!(notes.is_empty());
-        assert_eq!(coverage.unsummarized, 1);
-    }
-}
-
-#[test]
-fn releases_in_the_range_with_no_trusted_section_are_counted_once() {
-    let hand_made = changes("0.6.0-rc.2", &["From a person."], &[]);
-    let four = changes("0.6.0-rc.4", &["Four."], &[]);
-    let one = changes("0.6.0-rc.1", &["One."], &[]);
-    let releases = [
-        ListedRelease {
-            draft: true,
-            ..listed("v0.6.0-rc.5", "")
-        },
-        listed("v0.6.0-rc.4", &four),
-        listed("v0.6.0-rc.3", ""),
-        ListedRelease {
-            trusted: false,
-            ..listed("v0.6.0-rc.2", &hand_made)
-        },
-        listed("v0.6.0-rc.1", &one),
-        listed("v0.6.0-rc.1", ""),
-        listed("v0.5.1", ""),
-        listed("v0.5.0", ""),
-        listed("nightly", ""),
-    ];
-    // rc.3 has no notes and rc.2's are not the workflow's; a draft, the duplicate rc.1, a tag that
-    // is no version and the releases up to the running one are not gaps.
-    let (notes, coverage) = range(&releases, "0.5.1", "0.6.0-rc.5");
-    assert_eq!(notes.new, ["Four.", "One."]);
-    assert_eq!(coverage.unsummarized, 2);
-}
-
-#[test]
-fn a_release_another_release_summarizes_is_not_a_gap() {
-    // The stable release's notes repeat the candidate's section; the candidate has none.
-    let mut body = changes("0.6.0", &["Final."], &[]);
-    body.push_str(&changes("0.6.0-rc.1", &["Candidate."], &[]));
-    let releases = [listed("v0.6.0", &body), listed("v0.6.0-rc.1", "")];
-    let (notes, coverage) = range(&releases, "0.5.1", "0.6.0");
-    assert_eq!(notes.new, ["Final.", "Candidate."]);
-    assert_eq!(coverage.unsummarized, 0);
-}
-
-#[test]
-fn an_incomplete_listing_is_passed_through_not_counted() {
-    let releases = [listed("v0.6.0", "")];
-    for history_incomplete in [false, true] {
-        let (_, coverage) = notes_for_range(
-            releases.iter().copied(),
-            &version("0.5.1"),
-            &version("0.6.0"),
-            history_incomplete,
-        );
-        assert_eq!(coverage.history_incomplete, history_incomplete);
-        assert_eq!(coverage.unsummarized, 1);
-    }
-}
-
-#[test]
-fn the_footnote_that_ends_a_cut_list_counts_what_was_left_out() {
-    let cut = |omitted| ReleaseNotes {
-        omitted,
-        ..ReleaseNotes::default()
-    };
-    let none = Coverage::default();
-    assert!(cut(0).footnotes(&none).is_empty());
-    assert_eq!(
-        cut(1).footnotes(&none),
-        ["And 1 more change in the full release notes."]
-    );
-    assert_eq!(
-        cut(42).footnotes(&none),
-        ["And 42 more changes in the full release notes."]
-    );
-}
-
-#[test]
-fn a_body_cut_short_ends_the_list_without_a_count() {
-    let none = Coverage::default();
-    for omitted in [0, 3] {
-        let notes = ReleaseNotes {
-            omitted,
-            truncated: true,
-            ..ReleaseNotes::default()
-        };
-        assert_eq!(
-            notes.footnotes(&none),
-            ["And more changes in the full release notes."],
-            "a count would be too low"
-        );
-    }
-}
-
-#[test]
-fn the_footnote_about_releases_with_no_summary_counts_them() {
-    let notes = ReleaseNotes::default();
-    let gaps = |unsummarized| Coverage {
-        unsummarized,
-        history_incomplete: false,
-    };
-    assert_eq!(
-        notes.footnotes(&gaps(1)),
-        ["1 release since your version has no summary, so its changes are not listed."]
-    );
-    assert_eq!(
-        notes.footnotes(&gaps(31)),
-        ["31 releases since your version have no summary, so their changes are not listed."]
-    );
-}
-
-#[test]
-fn the_footnotes_come_in_order_and_older_releases_not_listed_end_them() {
-    let notes = ReleaseNotes {
-        omitted: 3,
-        ..ReleaseNotes::default()
-    };
-    let partial = Coverage {
-        unsummarized: 2,
-        history_incomplete: true,
-    };
-    assert_eq!(
-        notes.footnotes(&partial),
-        [
-            "And 3 more changes in the full release notes.",
-            "2 releases since your version have no summary, so their changes are not listed.",
-            "Older releases are not listed here, so some changes may be missing.",
-        ]
-    );
-    assert!(notes.footnotes(&Coverage::default()).len() == 1);
-    assert!(
-        ReleaseNotes::default()
-            .footnotes(&Coverage::default())
-            .is_empty()
-    );
 }
 
 // MARK: The repository's own files
@@ -1016,4 +445,304 @@ fn the_archive_and_the_changelog_say_the_same() {
             );
         }
     }
+}
+
+/// The changelog the repository ships and its archive list newest first, as `tools/changelog.sh`
+/// reads them.
+#[test]
+fn the_changelog_lists_versions_newest_first() {
+    let text = include_str!("../../../CHANGELOG.md");
+    // Section by section: `parse` caps one release body, and the archive outgrows that.
+    let versions: Vec<Version> = text
+        .split("\n## ")
+        .skip(1)
+        .flat_map(|section| parse(&format!("## {section}")))
+        .map(|section| Version::parse(&section.version).expect("a readable version"))
+        .collect();
+    assert_eq!(versions.len(), text.matches("\n## ").count());
+    assert!(
+        versions.windows(2).all(|pair| pair[0] > pair[1]),
+        "CHANGELOG.md sections are not strictly newest first"
+    );
+
+    let archive: Value = serde_json::from_str(include_str!("../../../release-notes.json"))
+        .expect("release-notes.json is JSON");
+    let versions: Vec<Version> = archive["versions"]
+        .as_array()
+        .expect("versions")
+        .iter()
+        .map(|entry| Version::parse(entry["version"].as_str().expect("text")).expect("a version"))
+        .collect();
+    assert!(
+        versions.windows(2).all(|pair| pair[0] > pair[1]),
+        "release-notes.json is not strictly newest first"
+    );
+}
+
+/// The committed archive is a file the app reads, so it reads as notes for its newest version.
+#[test]
+fn the_committed_archive_reads_as_release_notes() {
+    let file = include_bytes!("../../../release-notes.json");
+    let archive: Value = serde_json::from_slice(file).expect("JSON");
+    if let Some(newest) = archive["versions"][0]["version"].as_str() {
+        let newest = Version::parse(newest).expect("a version");
+        let before = Version::parse("0.0.1").expect("a version");
+        assert!(ReleaseNotes::read(file, &before, &newest).is_some());
+    }
+}
+
+// MARK: Reading the notes file
+
+fn change(kind: &str, rank: i64, english: &str) -> Value {
+    json!({"kind": kind, "rank": rank, "text": {"en": english, "de": format!("de: {english}")}})
+}
+
+fn notes_file(versions: &[(&str, Vec<Value>)]) -> Vec<u8> {
+    let versions: Vec<Value> = versions
+        .iter()
+        .map(|(version, changes)| {
+            json!({"version": version, "date": "2026-11-20", "changes": changes})
+        })
+        .collect();
+    json!({ "versions": versions }).to_string().into_bytes()
+}
+
+fn read(file: &[u8], running: &str, offered: &str) -> Option<ReleaseNotes> {
+    ReleaseNotes::read(file, &version(running), &version(offered))
+}
+
+fn english(changes: &[Change]) -> Vec<&str> {
+    changes
+        .iter()
+        .map(|change| change.text(Locale::ENGLISH))
+        .collect()
+}
+
+fn titles(notes: &ReleaseNotes) -> Vec<&str> {
+    notes
+        .groups
+        .iter()
+        .map(|group| group.version.as_str())
+        .collect()
+}
+
+/// Newest first, the way the release workflow writes the file.
+fn series() -> Vec<u8> {
+    notes_file(&[
+        ("0.6.0", vec![change("new", 6, "Last minute.")]),
+        (
+            "0.6.0-rc.2",
+            vec![
+                change("new", 9, "Headline."),
+                change("fixed", 4, "A fix."),
+                change("fixed-rc", 10, "Candidate only."),
+            ],
+        ),
+        (
+            "0.6.0-rc.1",
+            vec![
+                change("new", 3, "Early minor."),
+                change("new", 9, "Early headline."),
+            ],
+        ),
+        ("0.5.1", vec![change("new", 10, "Already installed.")]),
+    ])
+}
+
+#[test]
+fn a_stable_build_sees_the_candidates_folded_into_the_release_they_led_to() {
+    let notes = read(&series(), "0.5.1", "0.6.0").expect("notes");
+    assert_eq!(titles(&notes), ["0.6.0"]);
+    let group = &notes.groups[0];
+    // Most important first; equal ranks, the newer version's change first.
+    assert_eq!(
+        english(&group.new),
+        [
+            "Headline.",
+            "Early headline.",
+            "Last minute.",
+            "Early minor."
+        ]
+    );
+    // Fixes only candidates had mean nothing to someone who never ran one.
+    assert_eq!(english(&group.fixed), ["A fix."]);
+    assert_eq!(group.date, Some((2026, 11, 20)));
+    assert!(!notes.older_omitted);
+}
+
+#[test]
+fn a_candidate_build_sees_each_version_with_the_fixes_candidates_had() {
+    let notes = read(&series(), "0.6.0-rc.1", "0.6.0").expect("notes");
+    assert_eq!(titles(&notes), ["0.6.0", "0.6.0-rc.2"]);
+    assert_eq!(english(&notes.groups[0].new), ["Last minute."]);
+    assert_eq!(
+        english(&notes.groups[1].fixed),
+        ["Candidate only.", "A fix."],
+        "ranked with the other fixes"
+    );
+    assert_eq!(english(&notes.groups[1].new), ["Headline."]);
+}
+
+#[test]
+fn a_stable_build_offered_only_candidates_sees_each_of_them() {
+    let notes = read(&series(), "0.5.1", "0.6.0-rc.2").expect("notes");
+    assert_eq!(titles(&notes), ["0.6.0-rc.2", "0.6.0-rc.1"]);
+    assert_eq!(english(&notes.groups[0].fixed), ["A fix."]);
+}
+
+#[test]
+fn each_stable_release_in_the_range_takes_the_candidates_before_it() {
+    let file = notes_file(&[
+        ("0.6.1", vec![change("fixed", 5, "Patch fix.")]),
+        ("0.6.1-rc.1", vec![change("new", 5, "Patch candidate.")]),
+        ("0.6.0", vec![change("new", 5, "Big.")]),
+        ("0.6.0-rc.1", vec![change("new", 5, "Big candidate.")]),
+    ]);
+    let notes = read(&file, "0.5.1", "0.6.1").expect("notes");
+    assert_eq!(titles(&notes), ["0.6.1", "0.6.0"]);
+    assert_eq!(english(&notes.groups[0].new), ["Patch candidate."]);
+    assert_eq!(english(&notes.groups[1].new), ["Big.", "Big candidate."]);
+}
+
+#[test]
+fn a_version_with_nothing_to_say_is_still_listed() {
+    let file = notes_file(&[
+        ("0.6.0-rc.3", vec![]),
+        ("0.6.0-rc.2", vec![change("new", 5, "Something.")]),
+    ]);
+    let notes = read(&file, "0.6.0-rc.1", "0.6.0-rc.3").expect("notes");
+    assert_eq!(titles(&notes), ["0.6.0-rc.3", "0.6.0-rc.2"]);
+    assert!(notes.groups[0].new.is_empty() && notes.groups[0].fixed.is_empty());
+}
+
+#[test]
+fn a_change_reads_in_the_language_asked_for_and_in_english_otherwise() {
+    let german = Locale::from_tag("de").expect("German");
+    let file = notes_file(&[(
+        "0.6.0-rc.2",
+        vec![
+            change("new", 5, "Both."),
+            json!({"kind": "new", "rank": 4, "text": {"en": "English only."}}),
+            json!({"kind": "new", "rank": 3, "text": {"en": "Odd.", "xx": "Unknown language.", "es": ""}}),
+        ],
+    )]);
+    let notes = read(&file, "0.6.0-rc.1", "0.6.0-rc.2").expect("notes");
+    let new = &notes.groups[0].new;
+    assert_eq!(new[0].text(german), "de: Both.");
+    assert_eq!(new[0].text(Locale::ENGLISH), "Both.");
+    assert_eq!(new[1].text(german), "English only.");
+    assert_eq!(
+        new[2].text(german),
+        "Odd.",
+        "an empty translation is no translation"
+    );
+}
+
+#[test]
+fn what_cannot_be_read_costs_only_itself() {
+    let file = json!({
+        "versions": [
+            {"version": "0.6.0-rc.3", "date": "soon", "changes": [
+                {"kind": "new", "rank": 5, "text": {"en": "Kept."}},
+                {"kind": "feature", "rank": 5, "text": {"en": "Unknown kind."}},
+                {"kind": "new", "rank": 5, "text": {"de": "No English."}},
+                {"kind": "new", "rank": 5},
+                "not an object",
+                {"kind": "new", "rank": 99, "text": {"en": "Ranked high."}},
+                {"kind": "new", "rank": -3, "text": {"en": "Ranked low."}},
+                {"kind": "new", "text": {"en": "No rank."}},
+            ]},
+            {"version": "nightly", "changes": [{"kind": "new", "text": {"en": "Not a version."}}]},
+            "not an object",
+            {"version": "0.6.0-rc.2"},
+        ]
+    })
+    .to_string();
+    let notes = read(file.as_bytes(), "0.6.0-rc.1", "0.6.0-rc.3").expect("notes");
+    assert_eq!(titles(&notes), ["0.6.0-rc.3", "0.6.0-rc.2"]);
+    assert_eq!(
+        english(&notes.groups[0].new),
+        ["Ranked high.", "Kept.", "Ranked low.", "No rank."]
+    );
+    assert_eq!(notes.groups[0].date, None);
+}
+
+#[test]
+fn a_file_that_is_not_the_notes_of_the_offered_version_is_none() {
+    let file = series();
+    assert!(read(&file, "0.5.1", "0.7.0").is_none(), "no such version");
+    assert!(read(b"", "0.5.1", "0.6.0").is_none());
+    assert!(read(b"{\"versions\": 3}", "0.5.1", "0.6.0").is_none());
+    assert!(read(b"<html>", "0.5.1", "0.6.0").is_none());
+    let huge = vec![b' '; (MAX_NOTES_BYTES + 1) as usize];
+    assert!(read(&huge, "0.5.1", "0.6.0").is_none());
+}
+
+#[test]
+fn what_one_file_may_hold_is_bounded() {
+    let flood: Vec<Value> = (0..MAX_CHANGES + 50)
+        .map(|at| change("new", 5, &format!("Change {at}.")))
+        .collect();
+    let long = "x".repeat(MAX_TEXT_CHARS + 50);
+    let mut versions: Vec<(String, Vec<Value>)> = (0..MAX_VERSIONS + 20)
+        .map(|at| (format!("1.{at}.0"), vec![change("new", 5, "A.")]))
+        .collect();
+    versions.reverse();
+    versions.push(("0.9.0".to_owned(), flood));
+    versions.push(("0.8.0".to_owned(), vec![change("new", 5, &long)]));
+    let versions: Vec<(&str, Vec<Value>)> = versions
+        .iter()
+        .map(|(version, changes)| (version.as_str(), changes.clone()))
+        .collect();
+    let file = notes_file(&versions);
+    let notes = read(&file, "1.0.0", "1.519.0").expect("the first versions are read");
+    assert!(notes.groups.len() <= MAX_VERSIONS);
+
+    let one = notes_file(&[(
+        "0.9.0",
+        versions.iter().find(|v| v.0 == "0.9.0").unwrap().1.clone(),
+    )]);
+    let notes = read(&one, "0.8.0", "0.9.0").expect("notes");
+    assert_eq!(notes.groups[0].new.len(), MAX_CHANGES);
+
+    let one = notes_file(&[("0.8.0", vec![change("new", 5, &long)])]);
+    let notes = read(&one, "0.7.0", "0.8.0").expect("notes");
+    let text = notes.groups[0].new[0].text(Locale::ENGLISH);
+    assert_eq!(text.chars().count(), MAX_TEXT_CHARS + 1);
+    assert!(text.ends_with('\u{2026}'));
+}
+
+#[test]
+fn a_text_is_one_line() {
+    let file = notes_file(&[(
+        "0.6.0-rc.2",
+        vec![change("new", 5, "  Two\nlines\t here.  ")],
+    )]);
+    let notes = read(&file, "0.6.0-rc.1", "0.6.0-rc.2").expect("notes");
+    assert_eq!(
+        notes.groups[0].new[0].text(Locale::ENGLISH),
+        "Two lines  here."
+    );
+}
+
+#[test]
+fn older_versions_left_out_of_the_file_are_reported_only_when_they_matter() {
+    let file = |versions: &[(&str, Vec<Value>)]| {
+        let mut value: Value = serde_json::from_slice(&notes_file(versions)).expect("JSON");
+        value["older_omitted"] = json!(true);
+        value.to_string().into_bytes()
+    };
+    let cut = file(&[("0.6.0-rc.3", vec![]), ("0.6.0-rc.2", vec![])]);
+    // The reader's version is older than anything in the file: some versions are missing.
+    assert!(
+        read(&cut, "0.6.0-rc.0", "0.6.0-rc.3")
+            .expect("notes")
+            .older_omitted
+    );
+    // The reader's version is in the file: nothing is missing.
+    assert!(
+        !read(&cut, "0.6.0-rc.2", "0.6.0-rc.3")
+            .expect("notes")
+            .older_omitted
+    );
 }

@@ -2,8 +2,8 @@
 //! page says to people and to the apps that read it. The script is the only validator of the
 //! fragment format, so these tests run it rather than restating its rules.
 
+use super::body::parse;
 use super::tests::{assert_changelog_readable, repo};
-use super::*;
 use crate::i18n::Locale;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};

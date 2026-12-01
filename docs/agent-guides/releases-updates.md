@@ -22,7 +22,7 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
   tags (so it moves on to `0.6.0`). Nothing saved: a build starts on its own channel.
 - `update::check::check` reads `releases?per_page=30`, up to three pages (`/releases/latest` omits
   prereleases; the list is ordered by creation, so RCs can push the newest stable past page one).
-  Stops after the first page holding an accepted release not newer than the running build; skips
+  Stops after the page holding the running build's own release (or a short page); skips
   drafts and unaccepted/unparseable tags; takes the highest version. Strict SemVer: only dotted `rc.N`
   is an RC (`rc1`, `RC.1` offered nowhere). Never offers anything not newer than the running build, so
   a channel switch cannot downgrade. Every trust rule below applies to RCs.
@@ -81,31 +81,35 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
 4. **Notes asset.** `tools/changelog.sh asset <tag>` is the archive from that version down, at most
    1 MiB (then `"older_omitted": true`), published as `DegenView-<tag>-notes.json`.
 
-The format is an updater contract. `model::changelog::parse` opens sections at
-`## <version> ...` (optional `v`) and reads `- ` bullets under `### New`, `### Fixed` and
-`### Fixed in release candidates`. Other `#`/ `##` headings end a section. It skips `<details>`
-and reads content inside the comment markers. Older commit-list bodies yield no changes.
+### What the app reads
 
-`service::update::check` maps GitHub replies to `ListedRelease`; pure
-`model::changelog::notes_for_range` reads workflow-authored, published bodies, selects versions
-after the installed build up to the offered one and deduplicates newest first (the release for
-a version wins over repeated sections). Shared `Version` / `Stability` define SemVer order for
-both channels and the notes range. `ReleaseNotes::from_sections` includes candidate-only
-fixes and `omitted_rc` only when the installed build is a prerelease.
+The app reads the release's notes **file**, not its page (`model::changelog`). The page is for
+people and for apps up to 0.6.0-rc.41, whose contract (`## <version>` sections with `### New` /
+`### Fixed` / `### Fixed in release candidates` bullets; other `#`/`##` headings end a section;
+`<details>` skipped; comment contents read) the workflow still honours. `model/changelog/body.rs`
+keeps that parser as a test helper, and `pipeline_tests.rs` pins what a page must give it.
 
-`Coverage` travels beside `ReleaseNotes`. `unsummarized` counts published in-range releases,
-regardless of author, missing a trusted section. `history_incomplete` is set when the three-page
-cap is reached without a short page, 404 or reaching the installed version. Unfetched releases
-are excluded from `unsummarized`. The sheet draws `ReleaseNotes::footnotes(&Coverage)` for
-omitted entries, unsummarized releases and unread older releases. With empty lists it shows
-only the no-summary message.
+- `service::update::check` offers a release, selects `DegenView-<tag>-notes.json` with
+  `select_sized` (exact name, GitHub's digest, at most `MAX_NOTES_BYTES`) and only from an immutable
+  release the workflow published (a manual-download release has no assets selected, so no notes).
+  `with_notes` downloads it with `download::get_within` (HTTPS, GitHub hosts only, 20 s), checks
+  size and SHA-256, and reads it. The previous check's notes are kept while the asset is unchanged.
+  A failed download never hides the update: `Release::notes_missing` makes the schedule retry in
+  30 minutes, and the sheet says the notes could not be loaded.
+- `ReleaseNotes::read(file, running, offered)` groups the versions in `(running, offered]`, newest
+  first, each by rank. A stable build folds each candidate into the stable version after it and
+  hides candidate-only fixes; a candidate build lists every version and shows those fixes with the
+  fixes. Language is chosen when drawing (`Change::text(i18n::current())`, English as fallback). The
+  file is bounded (2 MiB, 500 versions, 500 changes per version, 1,000 characters per text) and an
+  entry it cannot read is skipped, not fatal. A file without the offered version is no notes.
+- Releases before 0.6.0-rc.42 have no such file; an app with this code never offers one. Shared
+  `Version` / `Stability` define SemVer order for both channels and the notes range.
 
-Limits per body: 64 KiB, 64 sections, 100 entries per list per section, 400 characters per
-entry, 300 per merged list. Cut oversize bodies at the last whole line and mark the active
-section truncated so the footnote omits a misleading count. Tests exercise fragment
-validation, render/insert/notes round trips and archive sections (caps apply per body, not
-to the archive), plus policy in `model/changelog/tests.rs`. Live GitHub body and sheet checks
-remain unverified in this guide.
+Tests exercise fragment validation, render/insert/notes/asset round trips and the page contract
+(`pipeline_tests.rs`, unix only: they run `tools/changelog.sh`), the reading and folding of the file
+(`tests.rs`), the fetch rules with an injected downloader (`service/update/check.rs`) and the sheet
+(`ui/window/update_sheet/tests.rs`). Live GitHub replies and the first real download are unverified
+until a candidate updates to the next one.
 
 ## Trust and packaging
 
@@ -475,13 +479,22 @@ executables). Deploy Production's CloudKit schema before a release that changes 
   `kit::focus::start_on` focuses on the frame after opening. The sheet reads no Return itself,
   so the opening keypress cannot confirm it. `UpdateHost::install(ctx, version)` targets the
   version the user saw; `note_shown` prevents confirming a replacement in its first frame.
-  Cancel always counts. The list gets the remaining height (96–360 pt), measured against
+  Cancel always counts. The list gets the remaining height (96–400 pt), measured against
   last frame's chrome to keep the footer visible.
+- The sheet lists one folded group per version (`kit::disclosure::row`, a card inside the sheet):
+  the newest open, the rest closed, each row showing its date and how many new and fixed changes
+  it holds. From two versions on, a line above the card says how many there are and opens or closes
+  them all. Four versions or more keep the card at one height whichever are open, so a row does
+  not move under the pointer. Rows are focusable (Return and Space toggle, never install). Open
+  state is egui's `CollapsingState`, keyed by the offered version, so a new offer starts fresh.
+  Code between backticks in a change is drawn in monospace. Pictures:
+  `update_sheet_gallery` (ignored test); only English was looked at.
 - Review state lives in `host::update::review::ReviewState` (memory, one window).
   `review_open_in` is read-only. Closing windows call `close_review_in` before reuse of a
   viewport id. `State::settle` closes reviews on a changed offer or leaving `Available`.
-  Retry a failed install from the mark without a sheet. `Phase::Available` carries notes
-  (`Arc`) and coverage from the same check. Real window and live reply checks are unverified.
+  Retry a failed install from the mark without a sheet. `Phase::Available` carries the notes
+  (`Option<Arc>`, none when they could not be had) from the same check. Real window and live reply
+  checks are unverified.
 
 - Tab-bar indicator and About card render `UpdateView::Phase`; UI never reads host internals. The
   indicator reserves strip space. Progress: 0–5% signature, 5–90% download, 90–100% unpack. Workers
