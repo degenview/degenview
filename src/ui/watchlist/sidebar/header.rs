@@ -489,7 +489,7 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
     if std::mem::take(&mut state.focus_filter) {
         response.request_focus();
     }
-    if response.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+    if kit::focus::left_by_escape(&response) {
         state.filter_visible = false;
         state.clear_filter();
     }

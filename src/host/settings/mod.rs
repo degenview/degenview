@@ -9,6 +9,7 @@ use crate::model::alert::{AlertNotificationSettings, AlertRuntimeHealth};
 use crate::model::webhook::{EndpointId, WebhookDeliveryResult, WebhookEndpoint};
 use crate::service::cache::control;
 use crate::service::cache::disk::{CacheStats, ClearOutcome};
+use crate::service::fundamentals;
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
 use crate::service::llm::prefs::AiPrefs;
 use crate::service::net::proxy::ProxyConfig;
@@ -78,6 +79,8 @@ pub struct SettingsHost {
     ai_prefs_read_at: Option<std::time::Instant>,
     /// The `net.proxy` setting the Network page shows, read again only after a write.
     network_config: ChangeCached<ProxyConfig>,
+    /// The saved SEC contact address, read again only after a write.
+    sec_contact: ChangeCached<String>,
     /// When the snapshot choices were last read again, for what iCloud Sync applied meanwhile.
     snapshots_read_at: Option<std::time::Instant>,
     state: SettingsState,
@@ -115,6 +118,12 @@ impl SettingsHost {
     /// Opens Settings on the Alpaca page (the Pine Studio's "Open Settings").
     pub fn open_alpaca(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Alpaca;
+        self.open = true;
+    }
+
+    /// Opens Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
+    pub fn open_sec_edgar(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::SecEdgar;
         self.open = true;
     }
 
@@ -205,6 +214,11 @@ impl SettingsHost {
         let network_config = self
             .network_config
             .get(store.change_stamp(), || ProxyConfig::load(store));
+        let sec_contact = self.sec_contact.get(store.change_stamp(), || {
+            store
+                .setting::<String>(fundamentals::CONTACT_KEY)
+                .unwrap_or_default()
+        });
         let proxy_status = proxy::status();
         self.collect_network();
         let input = SettingsInput {
@@ -227,6 +241,7 @@ impl SettingsHost {
                 config: &network_config,
                 status: &proxy_status,
             },
+            sec_contact: &sec_contact,
             updates,
             sync,
             trading_hub,
@@ -243,6 +258,19 @@ impl SettingsHost {
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
                 SettingsAction::Snapshots(action) => self.apply_snapshots(action, store),
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
+                SettingsAction::SetSecContact(contact) => {
+                    self.state.sec_edgar.status =
+                        match store.set_setting(fundamentals::CONTACT_KEY, &contact) {
+                            Ok(()) => {
+                                fundamentals::set_contact(&contact);
+                                None
+                            }
+                            Err(error) => Some(StatusMessage::error(tr!(
+                                "Could not save the settings: {error}",
+                                error = error
+                            ))),
+                        };
+                }
                 SettingsAction::Ai(crate::ui::settings::ai::AiAction::SavePrefs(prefs)) => {
                     if let Err(error) = prefs.save(store) {
                         self.state.ai.status = Some(StatusMessage::error(tr!(

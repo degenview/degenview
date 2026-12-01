@@ -938,7 +938,8 @@ fn reset_button(ui: &mut Ui, shown: bool, tooltip: &str, clicked: &mut bool) {
 }
 
 /// The size: a number to type and a stepper. Returns the size when it changes. A number that is
-/// out of range is clamped, one that is not a number is dropped and the field shows the size again.
+/// out of range is clamped, one that is not a number is dropped and the field shows the size again,
+/// as it does when Esc leaves the field.
 fn size_field(ui: &mut Ui, controls: &mut Controls, salt: &str, size: f32) -> Option<f32> {
     let id = Id::new(("editor-font-size", salt));
     let mut result = None;
@@ -969,7 +970,9 @@ fn size_field(ui: &mut Ui, controls: &mut Controls, salt: &str, size: f32) -> Op
         controls.size_text = Some(text.clone());
     }
     let enter = focused && ui.input(|input| input.key_pressed(Key::Enter));
-    if response.lost_focus() || enter {
+    if kit::focus::left_by_escape(&response) {
+        controls.size_text = None;
+    } else if response.lost_focus() || enter {
         if let Some(typed) = controls.size_text.take()
             && let Some(parsed) = parse_size(&typed)
             && (parsed - size).abs() > f32::EPSILON

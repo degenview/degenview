@@ -292,10 +292,12 @@ impl<'c> Calls<'c> {
                 site,
                 ..
             } => self.call(name, *site) && arguments.iter().all(|argument| total(&argument.value)),
-            // A history fails for a negative offset (PINE4006): only one written as a
-            // non-negative number is known not to, whatever a guard around it says.
+            // A history fails for a negative offset (PINE4006): only one written as a number that
+            // reaches back is known not to, whatever a guard around it says.
             Expression::History { base, offset, .. } => {
-                matches!(**offset, Expression::Literal(Literal::Int(n), _) if n >= 0) && total(base)
+                matches!(&**offset, Expression::Literal(value, _)
+                    if value.history_bars().is_some_and(|bars| bars >= 0))
+                    && total(base)
             }
             // A field read of an object that is not there, a method that changes its receiver.
             Expression::Member { .. } | Expression::MethodCall { .. } => false,

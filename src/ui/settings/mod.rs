@@ -13,6 +13,7 @@ pub mod mcp;
 pub mod network;
 pub mod pine_studio;
 pub mod provider_card;
+pub mod sec_edgar;
 pub mod snapshots;
 pub mod storage;
 pub mod sync;

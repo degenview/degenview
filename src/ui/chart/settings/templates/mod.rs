@@ -208,83 +208,83 @@ pub fn menu(ui: &mut Ui, state: &mut TemplateState, store: &SharedStore, card: &
     let mut next_dialog = None;
     let mut next_scope = None;
     let mut applied: Option<TemplateEntry> = None;
-    egui::Popup::menu(&response)
+    let popup = egui::Popup::menu(&response)
         .frame(kit::menu_frame())
-        .width(290.0)
-        .show(|ui| {
-            ui.set_min_width(280.0);
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            if kit::menu_item(
-                ui,
-                Icon::Plus,
-                tr!("Save current settings as template…"),
-                true,
-                false,
-            ) {
-                next_dialog = Some(Dialog::Save {
-                    name: String::new(),
-                    description: String::new(),
-                    focus: true,
-                    error: None,
-                });
+        .width(290.0);
+    kit::show_popup(&response, popup, |ui| {
+        ui.set_min_width(280.0);
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        if kit::menu_item(
+            ui,
+            Icon::Plus,
+            tr!("Save current settings as template…"),
+            true,
+            false,
+        ) {
+            next_dialog = Some(Dialog::Save {
+                name: String::new(),
+                description: String::new(),
+                focus: true,
+                error: None,
+            });
+            ui.close();
+        }
+        kit::menu_separator(ui);
+        heading(ui, tr!("When applying"));
+        for option in ApplyScope::ALL {
+            if kit::menu_item_marked(ui, Icon::Check, option.label(), option == scope) {
+                next_scope = Some(option);
+            }
+        }
+        kit::menu_separator(ui);
+        let saved: Vec<&TemplateEntry> = entries.iter().filter(|e| !e.built_in).collect();
+        heading(ui, tr!("My templates"));
+        if load_error.is_some() {
+            disabled(ui, tr!("Saved templates could not be read"));
+        } else if saved.is_empty() {
+            disabled(ui, tr!("None saved yet"));
+        }
+        for entry in saved {
+            if template_item(ui, entry) {
+                applied = Some(entry.clone());
                 ui.close();
             }
-            kit::menu_separator(ui);
-            heading(ui, tr!("When applying"));
-            for option in ApplyScope::ALL {
-                if kit::menu_item_marked(ui, Icon::Check, option.label(), option == scope) {
-                    next_scope = Some(option);
-                }
-            }
-            kit::menu_separator(ui);
-            let saved: Vec<&TemplateEntry> = entries.iter().filter(|e| !e.built_in).collect();
-            heading(ui, tr!("My templates"));
-            if load_error.is_some() {
-                disabled(ui, tr!("Saved templates could not be read"));
-            } else if saved.is_empty() {
-                disabled(ui, tr!("None saved yet"));
-            }
-            for entry in saved {
-                if template_item(ui, entry) {
-                    applied = Some(entry.clone());
-                    ui.close();
-                }
-            }
-            kit::menu_separator(ui);
-            heading(ui, tr!("Presets"));
-            for entry in entries.iter().filter(|e| e.built_in) {
-                if template_item(ui, entry) {
-                    applied = Some(entry.clone());
-                    ui.close();
-                }
-            }
-            kit::menu_separator(ui);
-            if kit::menu_item(ui, Icon::Sliders, tr!("Manage Templates…"), true, false) {
-                next_dialog = Some(Dialog::Manage(Manage::default()));
+        }
+        kit::menu_separator(ui);
+        heading(ui, tr!("Presets"));
+        for entry in entries.iter().filter(|e| e.built_in) {
+            if template_item(ui, entry) {
+                applied = Some(entry.clone());
                 ui.close();
             }
-            kit::menu_separator(ui);
-            if kit::menu_item(
-                ui,
-                Icon::CopyDoc,
-                tr!("Apply current settings to all charts…"),
-                true,
-                false,
-            ) {
-                next_dialog = Some(Dialog::ApplyToAll);
-                ui.close();
-            }
-            if kit::menu_item(
-                ui,
-                Icon::Undo,
-                tr!("Reset chart appearance to defaults…"),
-                true,
-                false,
-            ) {
-                next_dialog = Some(Dialog::ResetAppearance);
-                ui.close();
-            }
-        });
+        }
+        kit::menu_separator(ui);
+        if kit::menu_item(ui, Icon::Sliders, tr!("Manage Templates…"), true, false) {
+            next_dialog = Some(Dialog::Manage(Manage::default()));
+            ui.close();
+        }
+        kit::menu_separator(ui);
+        if kit::menu_item(
+            ui,
+            Icon::CopyDoc,
+            tr!("Apply current settings to all charts…"),
+            true,
+            false,
+        ) {
+            next_dialog = Some(Dialog::ApplyToAll);
+            ui.close();
+        }
+        if kit::menu_item(
+            ui,
+            Icon::Undo,
+            tr!("Reset chart appearance to defaults…"),
+            true,
+            false,
+        ) {
+            next_dialog = Some(Dialog::ResetAppearance);
+            ui.close();
+        }
+    });
     if let Some(next) = next_scope {
         state.scope = next;
     }

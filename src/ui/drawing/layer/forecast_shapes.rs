@@ -774,7 +774,7 @@ fn measurement(
         let y = if kind.has_price() {
             middle.y
         } else {
-            ((pa.y + pb.y) / 2.0).clamp(plot.top(), plot.bottom())
+            crate::ui::kit::fit::keep_within((pa.y + pb.y) / 2.0, plot.top(), plot.bottom())
         };
         arrow(pos2(pa.x, y), pos2(pb.x, y));
     }

@@ -178,6 +178,11 @@ impl Map {
             .collect()
     }
 
+    /// The values in no particular order, without copying them.
+    pub(super) fn stored_values(&self) -> impl Iterator<Item = &RuntimeValue> {
+        self.storage.values()
+    }
+
     pub(super) fn values_mut(&mut self) -> impl Iterator<Item = &mut RuntimeValue> {
         self.storage.values_mut()
     }

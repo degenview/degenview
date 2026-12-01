@@ -550,7 +550,8 @@ pub(in crate::ui) fn paint_markers(
 }
 
 fn clamped_marker_y(plot: Rect, y: f32) -> f32 {
-    y.clamp(
+    crate::ui::kit::fit::keep_within(
+        y,
         plot.top() + PILL_HEIGHT / 2.0,
         plot.bottom() - PILL_HEIGHT / 2.0,
     )

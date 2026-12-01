@@ -534,8 +534,10 @@ fn stepper(ui: &mut Ui, id: Id, rect: Rect, value: i64, modulus: i64) -> i64 {
             )));
         edit.store(ui.ctx(), edit_id);
     }
+    // Esc drops what was typed and is spent here, so the calendar around the field stays.
+    let cancelled = crate::ui::kit::focus::left_by_escape(&response);
     let mut typed = None;
-    if response.lost_focus() && text != shown {
+    if !cancelled && response.lost_focus() && text != shown {
         typed = text
             .parse::<i64>()
             .ok()
@@ -641,6 +643,22 @@ mod tests {
             26,
             2 * 3_600,
         )
+    }
+
+    #[test]
+    fn escape_out_of_a_typed_hour_drops_it_and_goes_no_further() {
+        let id = Id::new("hour");
+        let (values, left_over) = crate::ui::kit::focus::testing::type_then_press(
+            id.with("edit"),
+            Some("09"),
+            egui::Key::Escape,
+            |ui| {
+                let rect = Rect::from_min_size(ui.max_rect().min, vec2(60.0, 28.0));
+                Some(stepper(ui, id, rect, 13, 24))
+            },
+        );
+        assert!(values.iter().all(|value| *value == 13), "{values:?}");
+        assert!(!left_over);
     }
 
     #[test]

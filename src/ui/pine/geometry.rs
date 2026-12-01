@@ -940,14 +940,26 @@ pub fn drawing_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
     values
 }
 
-/// Vertical domain for a script pane: every value-anchored output in view (a pane is drawn across
-/// the whole plot, so the empty slots on screen count), padded so nothing
-/// touches the frame (`padding` is a share of the range, as for the chart's price range).
-pub fn pane_value_range(pine: &VisualOutput, visible: VisibleBars, padding: f64) -> (f64, f64) {
+/// Every value a script pane's scale has to hold, over the `visible` bars.
+fn pane_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
     let mut values = series_values(pine, visible);
     values.extend(drawing_values(pine, visible));
     values.extend(pine.hlines.iter().map(|line| line.value));
     values.retain(|value| value.is_finite());
+    values
+}
+
+/// Whether the pane's output stands for any value. Without one its scale is a placeholder, and
+/// nothing may be read off it.
+pub fn pane_has_scale(pine: &VisualOutput, visible: VisibleBars) -> bool {
+    !pane_values(pine, visible).is_empty()
+}
+
+/// Vertical domain for a script pane: every value-anchored output in view (a pane is drawn across
+/// the whole plot, so the empty slots on screen count), padded so nothing
+/// touches the frame (`padding` is a share of the range, as for the chart's price range).
+pub fn pane_value_range(pine: &VisualOutput, visible: VisibleBars, padding: f64) -> (f64, f64) {
+    let values = pane_values(pine, visible);
     let (Some(low), Some(high)) = (
         values.iter().copied().reduce(f64::min),
         values.iter().copied().reduce(f64::max),

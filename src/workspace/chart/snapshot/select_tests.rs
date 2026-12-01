@@ -562,7 +562,8 @@ fn the_portion_shows_the_bars_and_prices_under_the_selection() {
     let frame = rig.frame_of(0);
     let whole = {
         let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-        let parts = rig.workspace.chart_parts(&rig.ctx, index, false);
+        let now = crate::clock::now_ms();
+        let parts = rig.workspace.chart_parts(&rig.ctx, index, false, now);
         ChartCapture::new(rig.card(0), parts, 2.0, None).expect("the whole chart")
     };
     rig.begin();

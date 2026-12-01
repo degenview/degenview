@@ -7,6 +7,7 @@
 //! navigation pill, a replay pick) comes in through [`Overlays`] at the exact points the live
 //! chart draws it, so the live layering is unchanged.
 
+use super::events::Placed as PlacedEvent;
 use super::overlays::OverlayFrame;
 use super::*;
 use crate::i18n::tr;
@@ -141,6 +142,7 @@ pub(super) trait Overlays {
         _layout: &FrameLayout,
         _view: &View,
         _overlays: &OverlayFrame,
+        _events: &[PlacedEvent],
     ) {
     }
 }
@@ -316,9 +318,10 @@ impl ChartCard {
             )
         };
         let plot = Rect::from_min_max(rect.min, Pos2::new(rect.max.x - axis_width, plot_bottom));
-        // A pane maximized over the chart, or a card too short to plot in, leaves the price
-        // chart nothing to draw: only its time axis stays.
-        let main_visible = plot.height() >= MIN_PLOT_HEIGHT;
+        // A pane maximized over the chart, a card too short to plot in, or one narrower than
+        // its price axis (the plot is then inside out, and clamping into it panics) leaves the
+        // price chart nothing to draw or to take input: only its time axis stays.
+        let main_visible = plot.height() >= MIN_PLOT_HEIGHT && plot.width() > 0.0;
         FrameLayout {
             style: *style,
             full_rect,
@@ -543,8 +546,18 @@ impl ChartCard {
             }
         }
 
-        let projection = view.projection(plot, bars, self.appearance.price_format(), painter.ctx());
-        layer.paint(&clipped, &projection, drawing);
+        let format = self.appearance.price_format();
+        let calendar = self.bar_calendar(data.chart_type, data.source);
+        let projection = view.projection(plot, bars, format, calendar, painter.ctx());
+        // A plot with no room can be inside out, which the drawings' geometry is not made for.
+        let event_markers = if main_visible {
+            layer.paint(&clipped, &projection, drawing);
+            let event_markers = self.event_markers(data, view, plot);
+            Self::paint_event_markers(&clipped, &event_markers, style.fill.foot());
+            event_markers
+        } else {
+            Vec::new()
+        };
         overlays.after_drawings(layer, &projection, drawing, layout);
         for (pine_layer, _) in &pine_layers {
             pine_layer.draw_tables(&clipped);
@@ -583,7 +596,9 @@ impl ChartCard {
         self.draw_time_axis(painter, rect, shown, &ticks, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
-        layer.paint_tags(&main_painter, rect, plot, &projection, style);
+        if main_visible {
+            layer.paint_tags(&main_painter, rect, plot, &projection, style);
+        }
         for (index, (pane_rect, (id, pine))) in layout
             .pane_rects
             .iter()
@@ -603,7 +618,8 @@ impl ChartCard {
                     );
                 }
             }
-            if !collapsed {
+            // A script that still waits for its inputs has drawn nothing: not even a scale.
+            if !collapsed && self.pending_script(*id).is_none() {
                 let pane_tooltip = draw_script_pane(
                     painter,
                     *pane_rect,
@@ -627,11 +643,7 @@ impl ChartCard {
                 canvas::solid(style.scale_line),
             );
             if *id != PREVIEW_INSTANCE {
-                let name = self
-                    .instances
-                    .iter()
-                    .find(|instance| instance.id == *id)
-                    .map_or("", |instance| instance.name.as_str());
+                let name = self.script_name(*id);
                 overlays.pane(
                     painter,
                     layout,
@@ -705,6 +717,7 @@ impl ChartCard {
                 style,
                 main_visible,
                 &CrosshairBars {
+                    calendar,
                     chart_type,
                     synthetic: shown_synthetic,
                     previous_close,
@@ -732,7 +745,7 @@ impl ChartCard {
         }
 
         if main_visible {
-            overlays.finish(data, layout, view, &overlay_frame);
+            overlays.finish(data, layout, view, &overlay_frame, &event_markers);
         }
     }
 }

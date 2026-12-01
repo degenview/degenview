@@ -21,6 +21,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::template::ApplyScope;
 use crate::model::overlay::{Move, OverlayCommand};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
+use crate::model::pine::command::ScriptCommand;
 use crate::model::session_stats;
 use crate::ui::ContextRequest;
 use crate::ui::chart::context_menu::{self, MenuState, Outcome};
@@ -250,7 +251,11 @@ impl ChartWorkspace {
             .filter(|indicator| indicator.applied(&chart.indicators))
             .count();
         let appearance = chart.chart.appearance();
+        let has_financials = self.fundamentals.is_some()
+            && crate::host::fundamentals::security(&InstrumentId::new(chart.source, &chart.symbol))
+                .is_some();
         let mut facts = Facts {
+            financials: has_financials,
             price_format: appearance.price_format(),
             last_price,
             tick: instrument.tick_size,
@@ -284,6 +289,7 @@ impl ChartWorkspace {
                     .find(|candidate| candidate.id == *instance)
                     .map(|instance| PaneFacts {
                         name: instance.name.clone(),
+                        has_points: self.charts[index].chart.has_point_inputs(instance.id),
                         visible: instance.visible,
                         order: instance.visual_order,
                     });
@@ -504,29 +510,24 @@ impl ChartWorkspace {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.bar_countdown = !canvas.bar_countdown;
             }
+            Command::OpenFinancials => {
+                let chart = &self.charts[index];
+                let instrument = InstrumentId::new(chart.source, &chart.symbol);
+                return vec![WorkspaceAction::OpenFinancials(instrument, None)];
+            }
             Command::ResetChartView => self.charts[index].chart.reset_view(),
             Command::PaneSettings(_) => {
                 self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;
                 self.settings_chart = Some(chart_id);
             }
-            Command::PaneToggle(instance) => {
-                let card = &mut self.charts[index].chart;
-                let visible = card
-                    .pine_instances()
-                    .iter()
-                    .find(|candidate| candidate.id == instance)
-                    .is_some_and(|candidate| candidate.visible);
-                card.set_pine_visible(instance, !visible);
-            }
+            Command::PaneToggle(instance) => self.toggle_script(chart_id, instance),
+            Command::PaneResetPoints(instance) => self.reset_points(chart_id, instance),
             Command::PaneRemove(instance) => {
-                self.remember_indicators(chart_id);
-                self.charts[index].chart.remove_pine_instance(instance);
+                self.edit_script(chart_id, &ScriptCommand::Remove(instance));
             }
             Command::PaneOrder(instance, order) => {
-                self.charts[index]
-                    .chart
-                    .set_pine_visual_order(instance, order);
+                self.edit_script(chart_id, &ScriptCommand::order(instance, order));
             }
             Command::OpenPineStudio => actions.push(WorkspaceAction::OpenPineScripts),
             Command::PineLogs(instance) => self.open_pine_logs(chart_id, Some(instance)),
@@ -800,7 +801,7 @@ impl ChartWorkspace {
         self.apply_drawing_commands(chart_id, commands);
         // A paste while drawings are hidden would vanish; show them again.
         self.tools.reveal_all();
-        self.tools.select(chart_id, ids);
+        self.select_drawings(chart_id, ids);
         self.say(
             tr_n!(count, "Pasted {count} drawing.", "Pasted {count} drawings."),
             false,
@@ -887,6 +888,10 @@ impl ChartWorkspace {
             );
             for moved in self.charts[index].chart.take_alert_moves() {
                 actions.extend(self.move_alert(index, moved));
+            }
+            let chart_id = self.charts[index].id;
+            for command in self.charts[index].chart.take_script_commands() {
+                self.edit_script(chart_id, &command);
             }
         }
         actions
@@ -1038,7 +1043,7 @@ impl ChartWorkspace {
         match action {
             TreeAction::Close => self.context.tree_chart = None,
             TreeAction::Select(TreeKey::Drawing(id)) => {
-                self.tools.select(chart_id, vec![id]);
+                self.select_drawings(chart_id, vec![id]);
                 self.focus_chart(chart_id);
             }
             TreeAction::Select(_) => self.focus_chart(chart_id),
@@ -1076,13 +1081,7 @@ impl ChartWorkspace {
                 indicator.toggle_visible(&mut self.charts[index].indicators);
             }
             TreeAction::ToggleShown(TreeKey::Indicator(IndicatorKey::Script(id))) => {
-                let card = &mut self.charts[index].chart;
-                let visible = card
-                    .pine_instances()
-                    .iter()
-                    .find(|candidate| candidate.id == id)
-                    .is_some_and(|candidate| candidate.visible);
-                card.set_pine_visible(id, !visible);
+                self.toggle_script(chart_id, id);
             }
             TreeAction::ToggleShown(TreeKey::Overlay(id)) => {
                 // One undo step, from `apply_overlay_command` itself.
@@ -1110,12 +1109,11 @@ impl ChartWorkspace {
                 }
             }
             TreeAction::Delete(TreeKey::Indicator(IndicatorKey::BuiltIn(indicator))) => {
-                self.remember_indicators(chart_id);
+                self.remember_built_ins(chart_id);
                 indicator.set_applied(&mut self.charts[index].indicators, false);
             }
             TreeAction::Delete(TreeKey::Indicator(IndicatorKey::Script(id))) => {
-                self.remember_indicators(chart_id);
-                self.charts[index].chart.remove_pine_instance(id);
+                self.edit_script(chart_id, &ScriptCommand::Remove(id));
             }
             TreeAction::Delete(TreeKey::Overlay(id)) => {
                 self.apply_overlay_command(chart_id, OverlayCommand::Remove(id));
@@ -1158,11 +1156,8 @@ impl ChartWorkspace {
             } => {
                 let scripts = self.charts[index].chart.pine_instances();
                 let place = |id: u64| scripts.iter().position(|script| script.id == id);
-                if let Some((from, to)) = place(id).zip(place(over))
-                    && from != to
-                {
-                    self.remember_indicators(chart_id);
-                    self.charts[index].chart.move_pine_instance(id, to);
+                if let Some(to) = place(over) {
+                    self.edit_script(chart_id, &ScriptCommand::MoveTo(id, to));
                 }
             }
             TreeAction::Drop { .. } => {}
@@ -1171,37 +1166,30 @@ impl ChartWorkspace {
 
     // MARK: Removing indicators
 
-    /// Puts the chart's indicators and scripts on the undo stack before they change.
-    pub(in crate::workspace) fn remember_indicators(&mut self, chart_id: u64) {
+    /// Puts the chart's built-in indicators on the undo stack before they change.
+    pub(in crate::workspace) fn remember_built_ins(&mut self, chart_id: u64) {
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return;
         };
-        self.history
-            .record(chart_id, Snapshot::indicators_of(chart));
+        self.history.record(chart_id, Snapshot::built_ins_of(chart));
     }
 
     /// Removes the chart's built-in indicators, scripts and compared markets as one undo step.
     fn remove_all_indicators(&mut self, chart_id: u64) {
+        self.script_setups.forget_chart(chart_id);
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return;
         };
-        let indicators = Snapshot::Indicators {
-            config: chart.indicators,
-            scripts: chart.chart.pine_instances().to_vec(),
-        };
+        let mut parts = vec![Snapshot::built_ins_of(chart), Snapshot::scripts_of(chart)];
         // With no compared markets left the axis goes back to Regular, and undo puts it back.
         let reverts = reverts_to_regular(chart.scale_mode);
-        let before = if chart.overlays.is_empty() {
-            indicators
-        } else {
-            Snapshot::All(vec![
-                indicators,
-                Snapshot::Overlays {
-                    list: chart.overlays.clone(),
-                    scale_mode: reverts.then_some(chart.scale_mode),
-                },
-            ])
-        };
+        if !chart.overlays.is_empty() {
+            parts.push(Snapshot::Overlays {
+                list: chart.overlays.clone(),
+                scale_mode: reverts.then_some(chart.scale_mode),
+            });
+        }
+        let before = Snapshot::All(parts);
         self.history.record(chart_id, before);
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
             for indicator in BuiltIn::ALL {

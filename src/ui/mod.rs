@@ -4,6 +4,7 @@ pub mod broker;
 pub mod chart;
 pub mod drawing;
 pub mod editor_appearance;
+pub mod fundamentals;
 pub mod icons;
 pub mod kit;
 pub mod market_flow;
@@ -34,6 +35,7 @@ pub use chart::card::take_table_cell_selected;
 pub use chart::card::{
     ChartCard, ChartCardAction, CrosshairInfo, Scrolled, SeriesLine, WatchlistMembership,
 };
+pub use chart::card::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 pub use chart::card::{SnapshotError, SnapshotFrame};
 pub use chart::card::{ViewMove, ViewStep};
 pub use drawing::layer::{DrawingFrame, LinkRequest};
