@@ -19,7 +19,7 @@ use degenview_market_core::InstrumentId;
 use eframe::egui::{self, Id, Rect, Sense, Ui, Vec2, pos2, vec2};
 use geometry::close_rect;
 use menu::menu_rows;
-use paint::{fade_edge, paint_feet};
+use paint::{fade_edge, paint_feet, paint_outline};
 
 mod geometry;
 mod menu;
@@ -67,8 +67,8 @@ const TEXT_SIZE: f32 = 12.5;
 /// How long tabs take to slide to a new slot.
 const SLIDE_SECONDS: f32 = 0.1;
 
-/// The panel a window puts its strip in. No separator line: the showing tab runs into the bar
-/// below it.
+/// The panel a window puts its strip in. No separator line of egui's, which would cross the
+/// showing tab: the strip draws its own around it.
 pub fn panel() -> egui::Panel {
     egui::Panel::top("window_tabs")
         .exact_size(HEIGHT)
@@ -303,12 +303,13 @@ impl TabBar<'_> {
             }
         }
         self.paint_separators(ui, &rects, gap);
-        // After every tab, so a neighbour's hover fill does not cover them. A dragged tab is
-        // lifted off the bar and has none.
-        if let Some(index) = active_index
-            && self.drag.dragging.is_none_or(|(tab, _)| tab != self.active)
-        {
-            paint_feet(ui.painter(), rects[index]);
+        // The showing tab while it stands on the bar: a dragged one is lifted off it. Its feet
+        // go after every tab, so a neighbour's hover fill does not cover them.
+        let standing = active_index
+            .filter(|_| self.drag.dragging.is_none_or(|(tab, _)| tab != self.active))
+            .map(|index| rects[index]);
+        if let Some(tab) = standing {
+            paint_feet(ui.painter(), tab);
         }
         // Drawn last so it passes over its neighbours.
         if let Some((rect, index, tab)) = lifted {
@@ -330,6 +331,7 @@ impl TabBar<'_> {
         if scroll < max_scroll(slots, strip.width()) - 0.5 {
             fade_edge(&painter, tabs_clip, false);
         }
+        paint_outline(&painter, full, tabs_clip, standing);
         let new_rect = Rect::from_min_size(
             pos2(strip.left() + plus_left, strip.top() + 5.0),
             vec2(NEW_BUTTON_WIDTH - 4.0, strip.height() - 8.0),

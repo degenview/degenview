@@ -197,8 +197,10 @@ pub fn window_controls(ui: &mut Ui, strip: Rect, maximized: bool) -> Option<Cont
     ];
     for (index, (control, key, name)) in controls.into_iter().enumerate() {
         let left = strip.right() - CONTROL_WIDTH * (CONTROL_COUNT - index as f32);
-        let rect =
-            Rect::from_min_size(pos2(left, strip.top()), vec2(CONTROL_WIDTH, strip.height()));
+        let rect = Rect::from_min_size(
+            pos2(left, strip.top()),
+            vec2(CONTROL_WIDTH, strip.height() - 1.0),
+        );
         let response = ui.interact(rect, Id::new(("window-control", key)), title_bar_button());
         let response = crate::ui::accessibility::label(response, name).on_hover_text(name);
         let danger = control == Control::Close;
