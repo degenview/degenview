@@ -146,6 +146,40 @@ fn open_position_progress_uses_the_close_at_its_right_edge() {
 }
 
 #[test]
+fn position_progress_stays_within_the_drawing() {
+    let mut data = flat();
+    data[4].close = 104.0;
+    data[5].close = 106.0;
+    // Edges between bars, as left by a drawing made on a shorter timeframe.
+    let edge = |index: f64, price: f64| Anchor {
+        time_ms: (index * 60_000.0) as i64,
+        price,
+    };
+    let style = Tool::LongPosition.default_style();
+    let anchors = [edge(1.6, 100.0), edge(4.6, 110.0), edge(4.6, 95.0)];
+    let screen = built_on(Tool::LongPosition, &anchors, style, &data, false);
+    let (zone, progress) = (screen.boxes[0].rect, screen.boxes[2].rect);
+    assert!(zone.left() <= progress.left() && progress.right() <= zone.right());
+    assert_eq!((progress.left(), progress.right()), (250.0, 450.0));
+    assert!(screen.labels[2].text.contains("Open P&L: +40.00"));
+}
+
+#[test]
+fn a_position_reaching_back_past_the_loaded_bars_says_nothing() {
+    let mut data = flat();
+    data[0].close = 104.0;
+    data[4].close = 104.0;
+    let style = Tool::LongPosition.default_style();
+    for (from, to) in [(-20, -10), (-20, 4)] {
+        let anchors = [at(from, 100.0), at(to, 110.0), at(to, 95.0)];
+        let screen = built_on(Tool::LongPosition, &anchors, style, &data, false);
+        assert_eq!(screen.boxes.len(), 2);
+        assert!(screen.styled.is_empty());
+        assert!(screen.labels[2].text.contains("P&L: —"));
+    }
+}
+
+#[test]
 fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
     let screen = built(Tool::LongPosition, &long());
     // The entry (250, 200), the target (550, 100) and the stop (550, 250).

@@ -284,20 +284,16 @@ fn position(
         side,
         [entry.price, stop.price, target.price],
         bars,
-        bar_at(proj, entry.time_ms),
-        bar_at(proj, target.time_ms),
+        // The right edge may have been dragged past the entry's: the zones span either way.
+        entry.time_ms.min(target.time_ms)..=entry.time_ms.max(target.time_ms),
     );
     let outcome = evaluation.map(|evaluation| evaluation.outcome);
-    let end = match outcome {
-        Some(Outcome::Target { bar }) => Some((bar, target.price)),
-        Some(Outcome::Stop { bar }) => Some((bar, stop.price)),
-        Some(Outcome::Open { last }) => bars
-            .len()
-            .checked_sub(1)
-            .map(|bar| (bar.min(bar_at(proj, target.time_ms)), last)),
-        None => None,
-    };
-    if let (Some(evaluation), Some((bar, price))) = (evaluation, end) {
+    if let Some(evaluation) = evaluation {
+        let (bar, price) = match evaluation.outcome {
+            Outcome::Target { bar } => (bar, target.price),
+            Outcome::Stop { bar } => (bar, stop.price),
+            Outcome::Open { bar, last } => (bar, last),
+        };
         let start = proj.point(Anchor {
             time_ms: bars[evaluation.entry_bar].open_time,
             price: entry.price,
@@ -387,7 +383,7 @@ fn position(
                 .map(|loss| tr!("Closed P&L: {amount}", amount = signed_money(loss))),
             options.failure,
         ),
-        Some(Outcome::Open { last }) => (
+        Some(Outcome::Open { last, .. }) => (
             stats
                 .quantity
                 .and_then(|quantity| {
