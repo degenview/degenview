@@ -37,7 +37,7 @@ pub(super) fn show(ui: &mut Ui, body: &FlowBody<'_>) {
             Icon::Flame,
             &tr!("Waiting for {asset} trades", asset = asset),
             &tr!(
-                "Binance and Bybit spot and perpetual {asset}USDT. A market they do not list stays empty.",
+                "Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A market they do not list stays empty.",
                 asset = asset
             ),
         );
@@ -70,7 +70,7 @@ pub(super) fn show(ui: &mut Ui, body: &FlowBody<'_>) {
 
 fn footnote_text(asset: &str) -> String {
     tr!(
-        "{asset}USDT, spot and perpetual, on Binance and Bybit. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them.",
+        "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on Bitvavo, converted to dollars at the day's reference rate. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them.",
         asset = asset
     )
 }

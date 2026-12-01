@@ -67,15 +67,22 @@ numbers undercount a busy moment (below).
 `taker_flow::asset_of(source, symbol)` is its base (Kraken's `XBT` is `BTC`), for the crypto
 exchanges only (a one-letter asset such as `S` counts: Binance's and Bybit's `SUSDT` are split on
 their dollar quote); a stock or prediction market shows "No flow for this market". Its `{ASSET}USDT`
-markets on four venues are followed: Binance spot and USDⓈ-M perpetual, Bybit spot and linear.
+markets on four venues are followed, Binance spot and USDⓈ-M perpetual and Bybit spot and linear,
+and its `{ASSET}-EUR` market on Bitvavo.
 
 | Venue | Socket | Taker side |
 | --- | --- | --- |
 | Binance spot | `wss://stream.binance.com/ws/<symbol>@aggTrade` | `m` (buyer is the maker) true: the taker sold |
 | Binance perp | `wss://fstream.binance.com/market/ws/<symbol>@aggTrade` | same |
 | Bybit spot / linear | `/v5/public/spot` / `/v5/public/linear`, `publicTrade.<SYMBOL>` | `S` is the taker's side |
+| Bitvavo spot | `wss://ws.bitvavo.com/v2/`, the `trades` channel of `<ASSET>-EUR` | `side` is the taker's side |
 
-- Notional is price × size in the base coin, taken as dollars. A trade is added to its second of
+- Notional is price × size in the base coin. USDT is taken as dollars; euros are converted in the
+  feed (`service/taker_flow`, `Dollars`) at the rate portfolios and alerts use (`service::fx`:
+  Frankfurter's daily reference rate), asked again every hour and kept when it cannot be had. A
+  euro socket does not open until there is a rate, so its spans read partial rather than add euros
+  up as dollars (retried every 10 s). `ExchangeMarket::flow_currency` says which is which. A trade
+  is added to its second of
   **exchange time**; each venue keeps one total per second for the hour, so memory does not grow
   with trading. Net is buy minus sell; the bar under each total is the buy/sell split.
 - **One feed per asset.** `TakerFlowHost` keeps an entry for each asset a panel asks about, each
@@ -102,9 +109,7 @@ Read-only: nothing here places an order. These are the spot books of **Binance**
 **Bitvavo** and the book of a **Binance USDⓈ-M perpetual** (`BTCUSDT.P`); any other chart shows
 "No order book". `market_of(source, symbol)` decides, from the `InstrumentId`.
 
-Bitvavo has the order book only: it is a spot exchange (nothing is liquidated), and its trades are
-in euros, which the dollar taker flow does not add up. A Bitvavo chart still shows its asset's flow
-on Binance and Bybit.
+Bitvavo has an order book and a taker flow but no liquidations: it is a spot exchange.
 
 ### Layers
 
@@ -124,8 +129,8 @@ To add an exchange (OKX, say), for the order book:
   way round.
 - Where the exchange has them, `taker_flow.rs` and `liquidations.rs` in its directory under
   `crates/market/src/`, implementing `TakerFlowStream` and `LiquidationStream` for the venue. An
-  exchange in the taker flow also lists its markets in `ExchangeMarket::TAKER_FLOW` (its trades
-  must be priced in dollars); a test ties the two.
+  exchange in the taker flow also lists its markets in `ExchangeMarket::TAKER_FLOW` and says their
+  currency in `flow_currency`; a test ties the first to the venues.
 - The venue implements `ExchangeVenue` (`degenview_market::venue::exchange`: its `DepthSource`,
   and its `LiquidationStream` and `TakerFlowStream` or `None`), answers it from
   `Venue::exchange`, and has an arm in `Venues::exchange`, the exhaustive match on `Exchange`
@@ -228,11 +233,10 @@ coins, `€`, `£`, else the code).
   to confirm the fields. Add it as `crates/market/src/okx/liquidations.rs` plus an `Exchange::Okx` once
   checked against the live socket (`live_exchanges_announce_liquidations` is the template).
 - Liquidations on the chart, a per-asset filter, Bybit inverse, and an MCP tool.
-- Taker flow for the quote currencies other than USDT, for OKX, and for the whole market (the
+- Taker flow for the quote currencies other than USDT (and Bitvavo's euro), for OKX, and for the whole market (the
   exchanges have no all-markets trade stream, so it is one asset at a time).
 - The order book for Bybit perpetuals (no chart is one), for the other exchanges (OKX, Kraken,
   Coinbase, Gate.io, MEXC), and any click-to-trade.
-- Taker flow from Bitvavo: it needs its euro trades converted to dollars.
   Binance's book depth beyond 2,000 levels is dropped, and the pull/stack figures are not checked
   against a second source.
 - The panel is not remembered across restarts: a tab starts with it closed, like the Paper panel.

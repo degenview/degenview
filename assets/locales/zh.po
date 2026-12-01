@@ -1979,8 +1979,8 @@ msgid "Binance and Bybit announce them as they happen."
 msgstr "Binance 和 Bybit 会在爆仓发生时实时推送。"
 
 #: src/ui/market_flow/flow.rs
-msgid "Binance and Bybit spot and perpetual {asset}USDT. A market they do not list stays empty."
-msgstr "Binance 和 Bybit 的现货与永续 {asset}USDT。它们未上线的市场保持为空。"
+msgid "Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A market they do not list stays empty."
+msgstr "Binance 和 Bybit 的现货与永续 {asset}USDT，以及 Bitvavo 的 {asset}-EUR。它们未上线的市场保持为空。"
 
 #: src/ui/market_flow/mod.rs
 msgid "Binance sends at most the latest liquidation of each market a second, and Bybit's 60 busiest markets are followed, so a busy moment adds up to less than it was."
@@ -18211,8 +18211,8 @@ msgid "{assets} · {unpriced} unpriced"
 msgstr "{assets} · {unpriced} 项无报价"
 
 #: src/ui/market_flow/flow.rs
-msgid "{asset}USDT, spot and perpetual, on Binance and Bybit. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
-msgstr "{asset}USDT 现货与永续，来自 Binance 和 Bybit。净流量是主动方买入减去卖出：它说明谁更主动，而不是谁判断正确。标有“部分”的数字、灰显的数字和变淡的柱仅涵盖已连接期间：此前的成交不包含在内。"
+msgid "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on Bitvavo, converted to dollars at the day's reference rate. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
+msgstr "{asset}USDT 现货与永续，来自 Binance 和 Bybit；以及 Bitvavo 的 {asset}-EUR，按当日参考汇率换算为美元。净流量是主动方买入减去卖出：它说明谁更主动，而不是谁判断正确。标有“部分”的数字、灰显的数字和变淡的柱仅涵盖已连接期间：此前的成交不包含在内。"
 
 #: src/ui/alert/center.rs
 msgid "{away}% away"

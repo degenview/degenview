@@ -2,8 +2,9 @@
 //!
 //! Its concerns are beside this file: `klines` (candles), `catalog` (its market list, the asset
 //! names and the search over them), `quotes` (watchlist prices), `candle_stream` and
-//! `quote_stream` (its public sockets for charts and watchlists), `depth` and `exchange` (its
-//! order book), and `wire` (what its statuses mean and the one request every call goes through).
+//! `quote_stream` (its public sockets for charts and watchlists), `depth` and `taker_flow` (its
+//! order book and its trades), and `wire` (what its statuses mean and the one request every call
+//! goes through).
 //!
 //! Its host allows 1,000 weight a minute per address and blocks one that passes it for 15 minutes,
 //! so what is asked often is cheap or asked less often: a page of candles weighs 1, every market's
@@ -15,6 +16,7 @@ mod depth;
 mod klines;
 mod quote_stream;
 mod quotes;
+mod taker_flow;
 pub(crate) mod wire;
 
 use self::catalog::Pair;
@@ -99,8 +101,7 @@ impl Venue for Bitvavo {
     }
 }
 
-/// A spot exchange: nothing is liquidated on it, and its euro trades are not part of the dollar
-/// taker flow.
+/// A spot exchange: nothing is liquidated on it.
 impl ExchangeVenue for Bitvavo {
     fn depth(&self) -> &dyn DepthSource {
         self
@@ -111,6 +112,6 @@ impl ExchangeVenue for Bitvavo {
     }
 
     fn taker_flow(&self) -> Option<&dyn TakerFlowStream> {
-        None
+        Some(self)
     }
 }

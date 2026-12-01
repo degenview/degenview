@@ -1997,8 +1997,8 @@ msgid "Binance and Bybit announce them as they happen."
 msgstr "Binance y Bybit las anuncian según ocurren."
 
 #: src/ui/market_flow/flow.rs
-msgid "Binance and Bybit spot and perpetual {asset}USDT. A market they do not list stays empty."
-msgstr "{asset}USDT spot y perpetuo en Binance y Bybit. Un mercado que no listan queda vacío."
+msgid "Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A market they do not list stays empty."
+msgstr "{asset}USDT spot y perpetuo en Binance y Bybit, y {asset}-EUR en Bitvavo. Un mercado que no listan queda vacío."
 
 #: src/ui/market_flow/mod.rs
 msgid "Binance sends at most the latest liquidation of each market a second, and Bybit's 60 busiest markets are followed, so a busy moment adds up to less than it was."
@@ -18275,8 +18275,8 @@ msgid "{assets} · {unpriced} unpriced"
 msgstr "{assets} · {unpriced} sin precio"
 
 #: src/ui/market_flow/flow.rs
-msgid "{asset}USDT, spot and perpetual, on Binance and Bybit. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
-msgstr "{asset}USDT, spot y perpetuo, en Binance y Bybit. El flujo neto es lo que compraron los takers menos lo que vendieron: indica quién fue agresivo, no quién tuvo razón. Las cifras marcadas como parciales, las cifras atenuadas y las barras desvanecidas solo cubren el tiempo en que los sockets estuvieron conectados: no incluyen ninguna operación anterior."
+msgid "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on Bitvavo, converted to dollars at the day's reference rate. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
+msgstr "{asset}USDT, spot y perpetuo, en Binance y Bybit, y {asset}-EUR en Bitvavo, convertido a dólares al tipo de referencia del día. El flujo neto es lo que compraron los takers menos lo que vendieron: indica quién fue agresivo, no quién tuvo razón. Las cifras marcadas como parciales, las cifras atenuadas y las barras desvanecidas solo cubren el tiempo en que los sockets estuvieron conectados: no incluyen ninguna operación anterior."
 
 #: src/ui/alert/center.rs
 msgid "{away}% away"

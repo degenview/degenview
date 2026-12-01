@@ -92,7 +92,13 @@ mod tests {
             .collect();
         assert_eq!(
             labels,
-            ["Binance spot", "Binance perp", "Bybit spot", "Bybit perp"]
+            [
+                "Binance spot",
+                "Binance perp",
+                "Bybit spot",
+                "Bybit perp",
+                "Bitvavo spot"
+            ]
         );
         assert_eq!(
             exchange_market(ExchangeMarket::new(Exchange::Bybit, Market::Spot)),

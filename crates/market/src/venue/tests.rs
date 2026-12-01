@@ -239,6 +239,7 @@ fn the_taker_flow_follows_the_markets_the_model_lists_and_only_derivative_exchan
             .any(|market| market.exchange == exchange);
         let venue = venues.exchange(exchange);
         assert_eq!(venue.taker_flow().is_some(), listed, "{exchange:?}");
+        assert!(listed, "{exchange:?} is in the taker flow");
         assert_eq!(
             venue.liquidations().is_some(),
             exchange != Exchange::Bitvavo,

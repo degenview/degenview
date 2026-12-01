@@ -22,7 +22,7 @@ pub type TradeParser = fn(ExchangeMarket, &str) -> Vec<Trade>;
 
 /// An exchange whose trades are added up into one asset's taker flow.
 pub trait TakerFlowStream: Send + Sync {
-    /// The trades of the `{asset}USDT` market of `market`; `asset` is upper case letters and
-    /// digits.
+    /// The trades of `asset`'s market on `market`, against USDT or the euro as
+    /// `ExchangeMarket::flow_currency` says; `asset` is upper case letters and digits.
     fn open(&self, market: Market, asset: &str) -> (Session, TradeParser);
 }

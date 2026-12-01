@@ -1997,8 +1997,8 @@ msgid "Binance and Bybit announce them as they happen."
 msgstr "Binance und Bybit melden sie, sobald sie stattfinden."
 
 #: src/ui/market_flow/flow.rs
-msgid "Binance and Bybit spot and perpetual {asset}USDT. A market they do not list stays empty."
-msgstr "{asset}USDT als Spot und Perpetual bei Binance und Bybit. Ein Markt, den sie nicht listen, bleibt leer."
+msgid "Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A market they do not list stays empty."
+msgstr "{asset}USDT als Spot und Perpetual bei Binance und Bybit sowie {asset}-EUR bei Bitvavo. Ein Markt, den sie nicht listen, bleibt leer."
 
 #: src/ui/market_flow/mod.rs
 msgid "Binance sends at most the latest liquidation of each market a second, and Bybit's 60 busiest markets are followed, so a busy moment adds up to less than it was."
@@ -18271,8 +18271,8 @@ msgid "{assets} · {unpriced} unpriced"
 msgstr "{assets} · {unpriced} ohne Preis"
 
 #: src/ui/market_flow/flow.rs
-msgid "{asset}USDT, spot and perpetual, on Binance and Bybit. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
-msgstr "{asset}USDT, Spot und Perpetual, bei Binance und Bybit. Der Netto-Flow ist das, was Taker gekauft haben, minus das, was sie verkauft haben: Er zeigt, wer aggressiv war, nicht wer recht hatte. Als teilweise markierte Werte, gedämpfte Werte und blasse Balken decken nur die Zeit ab, in der die Sockets verbunden waren: Ein Trade von davor ist darin nicht enthalten."
+msgid "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on Bitvavo, converted to dollars at the day's reference rate. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
+msgstr "{asset}USDT, Spot und Perpetual, bei Binance und Bybit sowie {asset}-EUR bei Bitvavo, zum Referenzkurs des Tages in Dollar umgerechnet. Der Netto-Flow ist das, was Taker gekauft haben, minus das, was sie verkauft haben: Er zeigt, wer aggressiv war, nicht wer recht hatte. Als teilweise markierte Werte, gedämpfte Werte und blasse Balken decken nur die Zeit ab, in der die Sockets verbunden waren: Ein Trade von davor ist darin nicht enthalten."
 
 #: src/ui/alert/center.rs
 msgid "{away}% away"

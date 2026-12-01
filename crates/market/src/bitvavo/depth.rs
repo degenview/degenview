@@ -121,21 +121,42 @@ fn parse_message(text: &str) -> Option<Event> {
             })))
         }
         "trade" => {
-            let taker = match value.get("side")?.as_str()? {
-                "buy" => Taker::Buy,
-                "sell" => Taker::Sell,
-                _ => return None,
-            };
-            let size = value.get("amount")?.as_str()?.parse::<f64>().ok()?;
-            (size > 0.0).then_some(Event::Trade(Trade {
-                time_ms: value.get("timestamp")?.as_i64()?,
-                price: Price::parse(value.get("price")?.as_str()?)?,
-                size,
-                taker,
+            let trade = parse_trade(&value)?;
+            Some(Event::Trade(Trade {
+                time_ms: trade.time_ms,
+                price: Price::parse(trade.price)?,
+                size: trade.size,
+                taker: trade.taker,
             }))
         }
         _ => None,
     }
+}
+
+/// What a `trade` event says, for the book's tape and the taker flow alike.
+pub(super) struct RawTrade<'a> {
+    pub time_ms: i64,
+    /// The price as the exchange wrote it, in the market's quote currency.
+    pub price: &'a str,
+    pub size: f64,
+    pub taker: Taker,
+}
+
+/// `price`, `amount`, `timestamp` (ms) and `side`, the taker's; `None` for a row that says less,
+/// or that trades nothing.
+pub(super) fn parse_trade(value: &Value) -> Option<RawTrade<'_>> {
+    let taker = match value.get("side")?.as_str()? {
+        "buy" => Taker::Buy,
+        "sell" => Taker::Sell,
+        _ => return None,
+    };
+    let size = value.get("amount")?.as_str()?.parse::<f64>().ok()?;
+    (size > 0.0).then_some(RawTrade {
+        time_ms: value.get("timestamp")?.as_i64()?,
+        price: value.get("price")?.as_str()?,
+        size,
+        taker,
+    })
 }
 
 impl DepthSource for Bitvavo {

@@ -2184,12 +2184,8 @@ msgid "Binance and Bybit announce them as they happen."
 msgstr "Binance и Bybit сообщают о них по мере возникновения."
 
 #: src/ui/market_flow/flow.rs
-msgid ""
-"Binance and Bybit spot and perpetual {asset}USDT. A market they do not list "
-"stays empty."
-msgstr ""
-"Спотовые и бессрочные пары {asset}USDT на Binance и Bybit. Рынок, где они не "
-"торгуются, остаётся пустым."
+msgid "Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A market they do not list stays empty."
+msgstr "Спотовые и бессрочные пары {asset}USDT на Binance и Bybit и {asset}-EUR на Bitvavo. Рынок, где они не торгуются, остаётся пустым."
 
 #: src/ui/market_flow/mod.rs
 msgid ""
@@ -19684,17 +19680,8 @@ msgid "{assets} · {unpriced} unpriced"
 msgstr "{assets} · {unpriced} без цены"
 
 #: src/ui/market_flow/flow.rs
-msgid ""
-"{asset}USDT, spot and perpetual, on Binance and Bybit. Net flow is what "
-"takers bought minus what they sold: it says who was aggressive, not who was "
-"right. Figures marked partial, muted figures and faded bars cover only the "
-"time the sockets were connected: a trade from before is not in them."
-msgstr ""
-"{asset}USDT, спот и бессрочные контракты, на Binance и Bybit. Чистый поток — "
-"разница между покупками и продажами тейкеров: показывает, кто был "
-"агрессивнее, а не кто оказался прав. Значения с пометкой «частично», "
-"приглушённые числа и блёклые бары охватывают только время подключения "
-"сокетов: более ранние сделки в них не входят."
+msgid "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on Bitvavo, converted to dollars at the day's reference rate. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
+msgstr "{asset}USDT, спот и бессрочные контракты, на Binance и Bybit, а также {asset}-EUR на Bitvavo с пересчётом в доллары по справочному курсу дня. Чистый поток — разница между покупками и продажами тейкеров: показывает, кто был агрессивнее, а не кто оказался прав. Значения с пометкой «частично», приглушённые числа и блёклые бары охватывают только время подключения сокетов: более ранние сделки в них не входят."
 
 #: src/ui/alert/center.rs
 msgid "{away}% away"

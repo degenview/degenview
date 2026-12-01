@@ -25,7 +25,9 @@ pub enum Taker {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trade {
     pub venue: ExchangeMarket,
-    /// In the quote currency (USDT, taken as dollars).
+    /// What was traded is worth: in the market's own currency
+    /// (`ExchangeMarket::flow_currency`) as its socket's parser says it, and in dollars once the
+    /// feed has taken it in.
     pub notional: f64,
     pub taker: Taker,
     /// Exchange time, in milliseconds since the epoch.
