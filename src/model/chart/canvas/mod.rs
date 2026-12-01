@@ -587,7 +587,8 @@ fn spread(low: f64, high: f64, top: f64, bottom: f64, usable: f64) -> (f64, f64)
     // A flat series still needs a span, or it would have no scale at all.
     let floor = (middle.abs() * 1e-4).max(1e-9);
     let span = (high - low).max(floor);
-    let total = span / usable.max(0.2);
+    // Positive: sanitized margins leave a fifth, and marker room takes only a share of that.
+    let total = span / usable;
     let centred = if high - low < floor {
         // Centre the flat series on its margins' weight rather than on one edge.
         middle - span / 2.0

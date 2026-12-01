@@ -257,6 +257,31 @@ fn a_flat_series_still_gets_a_scale_around_it() {
     assert!(minimum < 0.0 && 0.0 < maximum);
 }
 
+/// Room that does not fit leaves the data its share of what the margins leave, however large
+/// the margins are.
+#[test]
+fn marker_room_gives_way_to_the_same_share_under_any_margins() {
+    for (top, bottom) in [(10, 8), (20, 20), (40, 40), (45, 35)] {
+        let margins = ChartMargins {
+            top,
+            bottom,
+            ..ChartMargins::default()
+        };
+        let (minimum, maximum) = price_range(0.0, 100.0, margins, (3.0, 1.0), false);
+        let between = 1.0 - f64::from(top + bottom) / 100.0;
+        let spare = MARKER_ROOM_SHARE * between;
+        let data = 100.0 / (maximum - minimum);
+        assert!(
+            (data - (between - spare)).abs() < 1e-9,
+            "{top}/{bottom}: {data}"
+        );
+        // Cut on both sides in proportion, three to one here.
+        let under = -minimum / (maximum - minimum);
+        let expected = f64::from(bottom) / 100.0 + spare / 4.0;
+        assert!((under - expected).abs() < 1e-9, "{top}/{bottom}: {under}");
+    }
+}
+
 #[test]
 fn the_price_range_stays_finite_for_extreme_and_bad_input() {
     let cases = [
