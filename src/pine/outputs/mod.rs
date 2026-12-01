@@ -252,8 +252,21 @@ impl MarkerLocation {
         }
     }
 
+    /// Whether the marker stands at the low side: under its bar or on the pane's bottom edge.
     pub fn is_below(self) -> bool {
         matches!(self, Self::BelowBar | Self::Bottom)
+    }
+
+    /// Whether the marker stands off its bar's high or low, not off an edge of the pane or at a
+    /// price.
+    pub fn hangs_off_bar(self) -> bool {
+        matches!(self, Self::AboveBar | Self::BelowBar)
+    }
+
+    /// Whether a marker's `text` goes under its shape: past it, away from the bar, under a bar, and
+    /// towards the inside of the pane at an edge. Above it otherwise.
+    pub fn text_below(self) -> bool {
+        matches!(self, Self::BelowBar | Self::Top)
     }
 }
 
@@ -820,6 +833,9 @@ mod tests {
         assert!(!MarkerShape::Circle.points_down());
         assert!(MarkerLocation::BelowBar.is_below());
         assert!(!MarkerLocation::AboveBar.is_below());
+        assert!(MarkerLocation::BelowBar.text_below() && MarkerLocation::Top.text_below());
+        assert!(!MarkerLocation::AboveBar.text_below() && !MarkerLocation::Bottom.text_below());
+        assert!(!MarkerLocation::Top.hangs_off_bar() && !MarkerLocation::Bottom.hangs_off_bar());
         assert!(LineExtend::Both.extends_left() && LineExtend::Both.extends_right());
         assert!(!LineExtend::Right.extends_left());
         use LineExtend::{Both, Left, None, Right};

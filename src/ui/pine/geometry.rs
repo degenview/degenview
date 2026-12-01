@@ -160,6 +160,33 @@ pub fn shape_label(size: Size) -> ShapeLabel {
     }
 }
 
+/// Where a `plotshape` marker that is not a label shape stands off its bar: how far the centre of
+/// its shape and the centre of its `text`'s first line are from the high, low or pane edge it hangs
+/// off.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MarkerStand {
+    pub shape: f32,
+    pub text: f32,
+}
+
+/// Measured on TradingView at every `size`, with the text drawn at [`label_font_size`]'s normal
+/// whatever the size. A triangle sits a little nearer its bar than a circle or a square, which stand
+/// where the tip of a label shape would; the other shapes are inferred to stand like those.
+pub fn marker_stand(shape: MarkerShape, size: Size) -> MarkerStand {
+    let (triangle, centred, text) = match size {
+        Size::Tiny => (9.5, 11.0, 25.5),
+        Size::Small | Size::Auto => (21.0, 23.0, 45.5),
+        Size::Normal | Size::Points(_) => (34.5, 38.0, 70.0),
+        Size::Large => (49.0, 56.0, 101.5),
+        Size::Huge => (67.0, 75.0, 131.5),
+    };
+    let shape = match shape {
+        MarkerShape::TriangleUp | MarkerShape::TriangleDown => triangle,
+        _ => centred,
+    };
+    MarkerStand { shape, text }
+}
+
 // MARK: Arrows and diamonds
 
 /// Half the width of a `plotarrow()` arrow's head, the longest the head grows, and the shaft's width.

@@ -17,7 +17,7 @@ use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{
     DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
     LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, YLocation,
+    TableOutput, TextAlign, YLocation,
 };
 use crate::pine::strategy::StrategyReport;
 use crate::ui::chart::canvas;
@@ -32,8 +32,9 @@ use crate::ui::pine::geometry::{
 };
 use degenview_market_core::Kline;
 use eframe::egui::{
-    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
+    self, Align, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
     epaint::{Mesh, Vertex, WHITE_UV},
+    text::LayoutJob,
 };
 
 /// Profit and loss colours, shared with the strategy report.
@@ -42,9 +43,14 @@ pub const LOSS_COLOR: u32 = 0xef53_50ff;
 
 const AREA_OPACITY: f32 = 0.3;
 const CROSS_HALF_SIZE: f32 = 3.0;
+/// How far from its bar a `yloc.abovebar` / `yloc.belowbar` label's anchor and a `plotarrow()` tip
+/// stand.
 const MARKER_OFFSET: f32 = 8.0;
-/// The room between a marker's near edge and the candle (or pane edge) it hangs off.
-const MARKER_GAP: f32 = 3.0;
+/// Half the height of a `plotchar` glyph, and how far its centre stands from its bar.
+const GLYPH_HALF_HEIGHT: f32 = 6.0;
+const GLYPH_OFFSET: f32 = 9.0;
+/// The room between a `plotchar` glyph and its text, and between a marker's text and a pane edge.
+const TEXT_GAP: f32 = 2.0;
 
 /// A place a script gave a tooltip: a label, or a table cell. `rect` is what was drawn, so the
 /// hover and the picture agree.
@@ -206,9 +212,25 @@ fn font_id(size: f32, family: FontFamily) -> FontId {
 }
 
 fn text_at(painter: &Painter, text: &str, font: FontId, color: Color32, at: Pos2, anchor: Align2) {
-    let galley = painter.layout_no_wrap(text.to_owned(), font, color);
+    aligned_text_at(painter, text, font, color, at, anchor, Align::Min);
+}
+
+/// [`text_at`] with the lines of a text of several set against each other as `lines` says.
+fn aligned_text_at(
+    painter: &Painter,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    at: Pos2,
+    anchor: Align2,
+    lines: Align,
+) {
+    let mut job = LayoutJob::simple(text.to_owned(), font, color, f32::INFINITY);
+    job.halign = lines;
+    let galley = painter.layout_job(job);
     let rect = anchor.anchor_size(at, galley.size());
-    painter.galley(rect.min, galley, color);
+    // A galley of centred or right-aligned lines starts left of its own origin.
+    painter.galley(rect.min - galley.rect.min.to_vec2(), galley, color);
 }
 
 fn measure(painter: &Painter, text: &str, font: FontId) -> Vec2 {
@@ -990,7 +1012,7 @@ impl PineLayer<'_> {
                 } else {
                     MarkerLocation::AboveBar
                 };
-                let tip = self.marker_y(location, &[], i, 0.0);
+                let tip = self.marker_y(location, &[], i, MARKER_OFFSET);
                 draw_arrow(
                     painter,
                     Pos2::new(self.x_at(i), tip),
@@ -1016,13 +1038,19 @@ impl PineLayer<'_> {
             if let Some(fill) = label.color.filter(|c| is_visible(*c)) {
                 draw_label_shape(painter, &layout, rgba(fill));
             }
-            text_at(
+            let lines = match label.text_align {
+                TextAlign::Left => Align::Min,
+                TextAlign::Right => Align::Max,
+                _ => Align::Center,
+            };
+            aligned_text_at(
                 painter,
                 &label.text,
                 font,
                 text,
                 layout.body.center(),
                 Align2::CENTER_CENTER,
+                lines,
             );
         }
     }
@@ -1093,53 +1121,62 @@ impl PineLayer<'_> {
                     continue;
                 }
                 let radius = shape_radius(marker.style, marker.size);
-                let reach = match &marker.character {
-                    Some(_) => 6.0,
-                    None => marker_half_height(marker.style, radius),
+                // How far the marker's centre stands from its bar, how far it reaches towards the
+                // text, and how far the centre of the text's first line is from the bar.
+                let stand = match &marker.character {
+                    Some(_) => None,
+                    None => Some(geometry::marker_stand(marker.style, marker.size)),
                 };
-                let y = self.marker_y(marker.location, &marker.prices, i, reach);
+                let distance = stand.map_or(GLYPH_OFFSET, |stand| stand.shape);
+                let text = self.visible(&marker.texts, i).and_then(Option::as_deref);
+                let font = FontId::proportional(label_font_size(Size::Normal));
+                let line = text.map_or(0.0, |_| measure(painter, "A", font.clone()).y);
+                let text_distance = stand.map_or_else(
+                    || distance + GLYPH_HALF_HEIGHT + TEXT_GAP + line / 2.0,
+                    |stand| stand.text,
+                );
+                // From the shape's centre to the centre of the text's first line.
+                let past = text_distance - distance;
+                let below = marker.location.text_below();
+                let mut y = self.marker_y(marker.location, &marker.prices, i, distance);
+                // Under a pane's top edge or over its bottom one, text that goes towards the edge
+                // needs its room there: the marker moves in rather than push it out of sight.
+                if self.in_pane && text.is_some() && marker.location.hangs_off_bar() {
+                    let room = past + line / 2.0 + TEXT_GAP;
+                    y = if below {
+                        y.min(self.plot.max.y - room)
+                    } else {
+                        y.max(self.plot.min.y + room)
+                    };
+                }
                 let color = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
                 let centre = Pos2::new(x, y);
-                let half_height = match &marker.character {
-                    Some(glyph) => {
-                        text_at(
-                            painter,
-                            glyph,
-                            FontId::proportional(12.0),
-                            color,
-                            centre,
-                            Align2::CENTER_CENTER,
-                        );
-                        6.0
-                    }
+                match &marker.character {
+                    Some(glyph) => text_at(
+                        painter,
+                        glyph,
+                        FontId::proportional(12.0),
+                        color,
+                        centre,
+                        Align2::CENTER_CENTER,
+                    ),
                     // Drawn, not typeset: "▲" and "▼" are in no font bundled with egui, so
                     // anywhere without the macOS symbol fonts they came out as tofu squares.
-                    None => {
-                        draw_marker_shape(painter, marker.style, centre, radius, color);
-                        marker_half_height(marker.style, radius)
-                    }
-                };
-                // `text` goes past the marker, away from the bar: below it for the markers that
-                // sit under a bar, above it otherwise (inferred for `location.absolute`).
-                if let Some(Some(text)) = self.visible(&marker.texts, i) {
+                    None => draw_marker_shape(painter, marker.style, centre, radius, color),
+                }
+                if let Some(text) = text {
                     let text_color = rgba(
                         self.visible_opt(&marker.text_colors, i)
                             .unwrap_or(marker.color),
                     );
-                    let gap = 2.0;
-                    let (at, anchor) = if marker.location.is_below() {
-                        (Pos2::new(x, y + half_height + gap), Align2::CENTER_TOP)
+                    // The first line stands where a single line would, and the rest run on away
+                    // from the shape.
+                    let (at, anchor) = if below {
+                        (Pos2::new(x, y + past - line / 2.0), Align2::CENTER_TOP)
                     } else {
-                        (Pos2::new(x, y - half_height - gap), Align2::CENTER_BOTTOM)
+                        (Pos2::new(x, y - past + line / 2.0), Align2::CENTER_BOTTOM)
                     };
-                    text_at(
-                        painter,
-                        text,
-                        FontId::proportional(label_font_size(marker.size)),
-                        text_color,
-                        at,
-                        anchor,
-                    );
+                    aligned_text_at(painter, text, font, text_color, at, anchor, Align::Center);
                 }
             }
         }
@@ -1157,7 +1194,7 @@ impl PineLayer<'_> {
         let measured = measure(painter, text, font.clone());
         let tip = Pos2::new(
             x,
-            self.marker_tip_y(marker.location, &marker.prices, i, metrics.gap),
+            self.marker_y(marker.location, &marker.prices, i, metrics.gap),
         );
         let style = if marker.style.points_down() {
             LabelStyle::LabelDown
@@ -1172,67 +1209,43 @@ impl PineLayer<'_> {
                 self.visible_opt(&marker.text_colors, i)
                     .unwrap_or(marker.color),
             );
-            text_at(
+            aligned_text_at(
                 painter,
                 text,
                 font,
                 text_color,
                 layout.body.center(),
                 Align2::CENTER_CENTER,
+                Align::Center,
             );
         }
     }
 
-    /// Where the tip of a label shape stands: `gap` away from the bar's low (below) or high
-    /// (above), or at the price for `location.absolute`; pinned to the pane's edges in a pane.
-    fn marker_tip_y(
-        &self,
-        location: MarkerLocation,
-        prices: &[Option<f64>],
-        i: usize,
-        gap: f32,
-    ) -> f32 {
-        if location == MarkerLocation::Absolute
-            && let Some(price) = self.visible_opt(prices, i)
-        {
-            return self.y(price);
-        }
-        if self.in_pane {
-            return if location.is_below() {
-                self.plot.max.y - gap
-            } else {
-                self.plot.min.y + gap
-            };
-        }
-        self.off_candle(&self.candles[i], location.is_below(), gap)
-    }
-
-    /// Where a marker's centre sits vertically. A marker that hangs off a bar keeps its near edge
-    /// `MARKER_GAP` clear of the candle (or the pane's edge), so one taller than the usual offset
-    /// (`half_height` is how far it reaches either side of its centre) moves out instead of
-    /// overlapping the candle or running off the pane. `location.absolute` keeps its price.
+    /// Where a marker (or a label shape's tip, or an arrow's) stands vertically: `distance` off
+    /// its bar's high or low for `location.abovebar` / `belowbar`, off the pane's edge for
+    /// `location.top` / `bottom` (and for every location in a script pane, which has no candles),
+    /// and at its price for `location.absolute`.
     fn marker_y(
         &self,
         location: MarkerLocation,
         prices: &[Option<f64>],
         i: usize,
-        half_height: f32,
+        distance: f32,
     ) -> f32 {
         if location == MarkerLocation::Absolute
             && let Some(price) = self.visible_opt(prices, i)
         {
             return self.y(price);
         }
-        let offset = MARKER_OFFSET.max(half_height + MARKER_GAP);
-        if self.in_pane {
-            // No candles in a script pane: above/below bar pin to its edges.
-            return if location.is_below() {
-                self.plot.max.y - offset
+        let below = location.is_below();
+        if self.in_pane || !location.hangs_off_bar() {
+            return if below {
+                self.plot.max.y - distance
             } else {
-                self.plot.min.y + offset
+                self.plot.min.y + distance
             };
         }
-        self.off_candle(&self.candles[i], location.is_below(), offset)
+        self.off_candle(&self.candles[i], below, distance)
     }
 
     // MARK: Strategy trades
@@ -1433,22 +1446,6 @@ fn draw_arrow(painter: &Painter, tip: Pos2, up: bool, height: f32, color: Color3
     ));
     if let Some(shaft) = arrow.shaft {
         painter.add(Shape::rect_filled(shaft, 0.0, color));
-    }
-}
-
-/// How far `draw_marker_shape` reaches above and below its centre, for placing `text` past it.
-fn marker_half_height(style: MarkerShape, radius: f32) -> f32 {
-    match style {
-        MarkerShape::TriangleUp | MarkerShape::TriangleDown => {
-            geometry::TRIANGLE_HEIGHT / 2.0 * radius
-        }
-        MarkerShape::Square => 0.8 * radius,
-        MarkerShape::Diamond => 1.1 * radius,
-        MarkerShape::ArrowUp | MarkerShape::ArrowDown => radius + 3.0,
-        MarkerShape::LabelUp | MarkerShape::LabelDown => 1.05 * radius,
-        MarkerShape::Circle | MarkerShape::Cross | MarkerShape::Xcross | MarkerShape::Flag => {
-            radius
-        }
     }
 }
 
@@ -2411,6 +2408,19 @@ mod tests {
     /// The text and the marker `draw_markers` paints on the first bar of a marker with `text`
     /// there, at `location`: the text's rectangle and colour, and the shape's rectangle.
     fn marker_with_text(location: MarkerLocation) -> (Rect, Color32, Rect) {
+        let (text, color, marker) = painted_marker(location, Size::Small, "buy", false);
+        (text.visual_bounding_rect(), color, marker)
+    }
+
+    /// The same for a marker of `size` with `word` as its text, in a script pane when `in_pane`:
+    /// the text as painted, its colour and the shape's rectangle. The chart's candles and plot are
+    /// those of [`layer`].
+    fn painted_marker(
+        location: MarkerLocation,
+        size: Size,
+        word: &str,
+        in_pane: bool,
+    ) -> (egui::epaint::TextShape, Color32, Rect) {
         let candles = candles(3);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let mut output = VisualOutput {
@@ -2428,16 +2438,17 @@ mod tests {
             style: MarkerShape::TriangleUp,
             prices: Vec::new(),
             colors: Vec::new(),
-            size: Size::Small,
+            size,
             // Only the first bar has text: the second has a marker and nothing beside it.
-            texts: vec![Some("buy".to_owned()), None, None],
+            texts: vec![Some(word.to_owned()), None, None],
             text_colors: vec![Some(0x00FF_00FF); 3],
             offset: 0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
         });
-        let layer = layer(&output, &candles, &x, &y);
+        let mut layer = layer(&output, &candles, &x, &y);
+        layer.in_pane = in_pane;
         let ctx = egui::Context::default();
         let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
             layer.draw_markers(ui.painter());
@@ -2462,7 +2473,7 @@ mod tests {
             .find(|shape| matches!(shape, Shape::Path(_)))
             .expect("a marker");
         (
-            texts[0].visual_bounding_rect(),
+            texts[0].clone(),
             texts[0].fallback_color,
             first.visual_bounding_rect(),
         )
@@ -2473,9 +2484,63 @@ mod tests {
         let (text, color, marker) = marker_with_text(MarkerLocation::BelowBar);
         assert!(text.min.y >= marker.max.y, "{text:?} is under {marker:?}");
         assert_eq!(color, rgba(0x00FF_00FF));
-        assert!((text.center().x - marker.center().x).abs() < 0.5, "centred");
+        // The ink of a word sits a point or so off the middle of its advances.
+        assert!((text.center().x - marker.center().x).abs() < 1.5, "centred");
         let (text, _, marker) = marker_with_text(MarkerLocation::AboveBar);
         assert!(text.max.y <= marker.min.y, "{text:?} is over {marker:?}");
+    }
+
+    /// TradingView draws a marker's `text` at one size whatever the shape's `size`, and stands
+    /// both further from the bar the larger the shape is.
+    #[test]
+    fn marker_text_keeps_its_size_and_the_marker_stands_as_tradingview_does() {
+        let high = y_of(candles(3)[0].high);
+        let mut heights = Vec::new();
+        for (size, shape, text) in [(Size::Tiny, 9.5, 25.5), (Size::Huge, 67.0, 131.5)] {
+            let (word, _, marker) = painted_marker(MarkerLocation::AboveBar, size, "Sell", false);
+            let word = word.visual_bounding_rect();
+            assert!((high - marker.center().y - shape).abs() < 1.0, "{marker:?}");
+            assert!((high - word.center().y - text).abs() < 2.0, "{word:?}");
+            heights.push(word.height());
+        }
+        assert!((heights[0] - heights[1]).abs() < 0.1, "{heights:?}");
+    }
+
+    #[test]
+    fn marker_text_at_a_pane_edge_goes_inwards() {
+        let (word, _, marker) = painted_marker(MarkerLocation::Top, Size::Tiny, "Sell", false);
+        assert!(word.visual_bounding_rect().min.y >= marker.max.y);
+        let (word, _, marker) = painted_marker(MarkerLocation::Bottom, Size::Tiny, "Sell", false);
+        assert!(word.visual_bounding_rect().max.y <= marker.min.y);
+        // `abovebar` in a script pane hangs off its top edge: the text stays on it.
+        for size in [Size::Tiny, Size::Normal] {
+            let (word, _, _) = painted_marker(MarkerLocation::AboveBar, size, "Sell", true);
+            assert!(word.visual_bounding_rect().min.y >= 0.0, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn the_lines_of_a_markers_text_are_centred_and_run_away_from_the_bar() {
+        for location in [MarkerLocation::AboveBar, MarkerLocation::BelowBar] {
+            let (one, _, _) = painted_marker(location, Size::Tiny, "Sell", false);
+            let (two, _, marker) = painted_marker(location, Size::Tiny, "Sell\nl", false);
+            let centres: Vec<f32> = two
+                .galley
+                .rows
+                .iter()
+                .map(|row| two.pos.x + row.rect().center().x)
+                .collect();
+            assert_eq!(centres.len(), 2);
+            for centre in centres {
+                assert!((centre - marker.center().x).abs() < 1.0, "{centre}");
+            }
+            let (one, two) = (one.visual_bounding_rect(), two.visual_bounding_rect());
+            if location == MarkerLocation::AboveBar {
+                assert!(two.min.y < one.min.y && (two.max.y - one.max.y).abs() < 3.0);
+            } else {
+                assert!(two.max.y > one.max.y && (two.min.y - one.min.y).abs() < 3.0);
+            }
+        }
     }
 
     #[test]
@@ -2624,31 +2689,25 @@ mod tests {
             y_of(150.0)
         );
         assert_eq!(
-            layer.marker_y(MarkerLocation::BelowBar, &[], 1, 5.0),
-            y_of(96.0) + 8.0
+            layer.marker_y(MarkerLocation::BelowBar, &[], 1, 9.5),
+            y_of(96.0) + 9.5
         );
         assert_eq!(
-            layer.marker_y(MarkerLocation::AboveBar, &[], 1, 5.0),
-            y_of(106.0) - 8.0
+            layer.marker_y(MarkerLocation::AboveBar, &[], 1, 9.5),
+            y_of(106.0) - 9.5
         );
+        // `location.top` and `bottom` are the pane's edges, with or without candles.
         let mut in_pane = self::layer(&output, &candles, &x, &y);
         in_pane.in_pane = true;
-        assert_eq!(in_pane.marker_y(MarkerLocation::AboveBar, &[], 1, 5.0), 8.0);
+        for layer in [&layer, &in_pane] {
+            assert_eq!(layer.marker_y(MarkerLocation::Top, &[], 1, 9.5), 9.5);
+            assert_eq!(layer.marker_y(MarkerLocation::Bottom, &[], 1, 9.5), 90.5);
+        }
+        assert_eq!(in_pane.marker_y(MarkerLocation::AboveBar, &[], 1, 9.5), 9.5);
         assert_eq!(
-            in_pane.marker_y(MarkerLocation::BelowBar, &[], 1, 5.0),
-            92.0
+            in_pane.marker_y(MarkerLocation::BelowBar, &[], 1, 9.5),
+            90.5
         );
-        // A tall marker moves out so that its near edge stays clear of the candle or pane edge.
-        assert_eq!(
-            layer.marker_y(MarkerLocation::BelowBar, &[], 1, 22.8),
-            y_of(96.0) + 25.8
-        );
-        assert_eq!(
-            layer.marker_y(MarkerLocation::AboveBar, &[], 1, 22.8),
-            y_of(106.0) - 25.8
-        );
-        assert!(in_pane.marker_y(MarkerLocation::AboveBar, &[], 1, 22.8) - 22.8 >= 0.0);
-        assert!(in_pane.marker_y(MarkerLocation::BelowBar, &[], 1, 22.8) + 22.8 <= 100.0);
     }
 
     #[test]
@@ -2936,8 +2995,8 @@ mod tests {
         );
         // A price the script wrote is a value of the script's own.
         assert_eq!(layer.label_y(&output.labels[2]), Some(own(40.0)));
-        let below = layer.marker_y(MarkerLocation::BelowBar, &[], 1, 0.0);
-        assert_eq!(below, price(candles[1].low) + MARKER_OFFSET.max(MARKER_GAP));
+        let below = layer.marker_y(MarkerLocation::BelowBar, &[], 1, MARKER_OFFSET);
+        assert_eq!(below, price(candles[1].low) + MARKER_OFFSET);
         let prices = [None, Some(55.0), None];
         assert_eq!(
             layer.marker_y(MarkerLocation::Absolute, &prices, 1, 0.0),
