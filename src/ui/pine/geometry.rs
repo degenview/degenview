@@ -187,6 +187,18 @@ pub fn marker_stand(shape: MarkerShape, size: Size) -> MarkerStand {
     MarkerStand { shape, text }
 }
 
+/// How far from its bar's high or low a `yloc.abovebar` / `yloc.belowbar` label's anchor stands,
+/// for text set at `font` points. Measured on TradingView from `size.small` to `size.huge`: a
+/// bubble's pointer tip is 2.5 font sizes off the bar and a bare text's middle 8/3 of them, so the
+/// text of a `label.style_none` clears a `plotshape` arrow on the same bar. The other styles are
+/// inferred to stand like the one of the two they are drawn like.
+pub fn label_off_bar(style: LabelStyle, font: f32) -> f32 {
+    match style {
+        LabelStyle::None | LabelStyle::TextOutline | LabelStyle::LabelCenter => font * 8.0 / 3.0,
+        _ => font * 2.5,
+    }
+}
+
 // MARK: Arrows and diamonds
 
 /// Half the width of a `plotarrow()` arrow's head, the longest the head grows, and the shaft's width.

@@ -43,8 +43,8 @@ pub const LOSS_COLOR: u32 = 0xef53_50ff;
 
 const AREA_OPACITY: f32 = 0.3;
 const CROSS_HALF_SIZE: f32 = 3.0;
-/// How far from its bar a `yloc.abovebar` / `yloc.belowbar` label's anchor and a `plotarrow()` tip
-/// stand.
+/// How far from its bar a `plotarrow()` tip stands, and from its pane's edge the anchor of a
+/// `yloc.abovebar` / `yloc.belowbar` label in a script pane.
 const MARKER_OFFSET: f32 = 8.0;
 /// Half the height of a `plotchar` glyph, and how far its centre stands from its bar.
 const GLYPH_HALF_HEIGHT: f32 = 6.0;
@@ -1074,9 +1074,9 @@ impl PineLayer<'_> {
         ))
     }
 
-    /// Where a label's anchor sits vertically: its own price, or just above the high / below the low
-    /// of its bar for `yloc.abovebar` / `yloc.belowbar` (pinned to the pane's edges in a script
-    /// pane, which has no candles). None when the bar is not on screen.
+    /// Where a label's anchor sits vertically: its own price, or off the high / low of its bar by
+    /// [`geometry::label_off_bar`] for `yloc.abovebar` / `yloc.belowbar` (pinned to the pane's
+    /// edges in a script pane, which has no candles). None when the bar is not on screen.
     fn label_y(&self, label: &LabelOutput) -> Option<f32> {
         let below = match label.yloc {
             YLocation::Price => return Some(self.y(label.y)),
@@ -1096,7 +1096,8 @@ impl PineLayer<'_> {
             self.count(),
         );
         let candle = self.candles.get(usize::try_from(slot).ok()?)?;
-        Some(self.off_candle(candle, below, MARKER_OFFSET))
+        let gap = geometry::label_off_bar(label.style, label_font_size(label.size));
+        Some(self.off_candle(candle, below, gap))
     }
 
     // MARK: Markers
@@ -2242,8 +2243,9 @@ mod tests {
         let layer = layer(&output, &candles, &x, &y);
         let high = y_of(candles[1].high);
         let low = y_of(candles[1].low);
-        assert_eq!(layer.label_y(&output.labels[0]), Some(high - MARKER_OFFSET));
-        assert_eq!(layer.label_y(&output.labels[1]), Some(low + MARKER_OFFSET));
+        // 2.5 times the 12 points of a normal label's text.
+        assert_eq!(layer.label_y(&output.labels[0]), Some(high - 30.0));
+        assert_eq!(layer.label_y(&output.labels[1]), Some(low + 30.0));
         assert_eq!(layer.label_y(&output.labels[2]), Some(y_of(120.0)));
         assert!(
             shapes_drawn(|painter| layer.draw_labels(painter)) >= 6,
@@ -2504,6 +2506,86 @@ mod tests {
             heights.push(word.height());
         }
         assert!((heights[0] - heights[1]).abs() < 0.1, "{heights:?}");
+    }
+
+    /// An arrow from `plotshape` with its word from a bare `label.new` on the same bar, the way
+    /// signal indicators write "Buy" and "Sell": the word clears the arrow.
+    #[test]
+    fn a_bare_label_off_a_bar_clears_the_arrow_on_that_bar() {
+        let candles = candles(3);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        for (location, yloc, style) in [
+            (
+                MarkerLocation::AboveBar,
+                YLocation::AboveBar,
+                MarkerShape::TriangleDown,
+            ),
+            (
+                MarkerLocation::BelowBar,
+                YLocation::BelowBar,
+                MarkerShape::TriangleUp,
+            ),
+        ] {
+            let mut output = VisualOutput {
+                bar_count: 3,
+                ..empty()
+            };
+            output.markers.push(MarkerOutput {
+                id: 0,
+                kind: MarkerKind::Shape,
+                title: None,
+                values: vec![false, true, false],
+                character: None,
+                color: 0xFF00_00FF,
+                location,
+                style,
+                prices: Vec::new(),
+                colors: Vec::new(),
+                size: Size::Tiny,
+                texts: Vec::new(),
+                text_colors: Vec::new(),
+                offset: 0,
+                show_last: None,
+                display: DISPLAY_PANE,
+                force_overlay: false,
+            });
+            output.labels.push(LabelOutput {
+                id: 1,
+                x: 1,
+                y: f64::NAN,
+                text: "Sell".into(),
+                color: None,
+                text_color: 0xFF00_00FF,
+                style: LabelStyle::None,
+                size: Size::Small,
+                font_family: FontFamily::Default,
+                tooltip: None,
+                text_align: TextAlign::Center,
+                yloc,
+                time_anchored: false,
+                force_overlay: false,
+            });
+            let layer = layer(&output, &candles, &x, &y);
+            let drawn = shapes_of(|painter| {
+                layer.draw_markers(painter);
+                layer.draw_labels(painter);
+            });
+            let arrow = drawn
+                .iter()
+                .find_map(|shape| match shape {
+                    Shape::Path(path) => Some(path.visual_bounding_rect()),
+                    _ => None,
+                })
+                .expect("the arrow");
+            let word = drawn
+                .iter()
+                .find_map(|shape| match shape {
+                    Shape::Text(text) => Some(text.visual_bounding_rect()),
+                    _ => None,
+                })
+                .expect("the word");
+            assert!(!word.intersects(arrow), "{location:?}: {word:?} {arrow:?}");
+        }
     }
 
     #[test]
@@ -2987,11 +3069,11 @@ mod tests {
         // Above and below a bar hang off the candle, which is on the price axis.
         assert_eq!(
             layer.label_y(&output.labels[0]),
-            Some(price(candles[1].high) - MARKER_OFFSET)
+            Some(price(candles[1].high) - 30.0)
         );
         assert_eq!(
             layer.label_y(&output.labels[1]),
-            Some(price(candles[1].low) + MARKER_OFFSET)
+            Some(price(candles[1].low) + 30.0)
         );
         // A price the script wrote is a value of the script's own.
         assert_eq!(layer.label_y(&output.labels[2]), Some(own(40.0)));
