@@ -6,13 +6,6 @@
 
 use eframe::egui::{Event, InputState, Modifiers, MouseWheelUnit};
 
-/// The pixels a browser gives one line of a wheel that reports lines. On macOS a slow notch is a
-/// tenth of a line, so it arrives as 4 pixels; elsewhere a notch is one line and a full step.
-const LINE_PIXELS: f32 = if cfg!(target_os = "macos") {
-    40.0
-} else {
-    100.0
-};
 const PAGE_PIXELS: f32 = 120.0;
 /// The pixels of one full step, and the share of the bar spacing it changes.
 const STEP_PIXELS: f64 = 100.0;
@@ -32,8 +25,12 @@ pub(super) struct Step {
 }
 
 /// The frame's zooming wheel events. A mostly sideways one scrolls instead, as does one with
-/// Shift held.
-pub(super) fn steps(events: &[Event], zoom_modifier: Modifiers) -> Vec<Step> {
+/// Shift held. `line_pixels` is the size of a line ([`crate::service::system::mouse`]).
+pub(super) fn steps(
+    events: &[Event],
+    zoom_modifier: Modifiers,
+    line_pixels: impl Fn() -> f32,
+) -> Vec<Step> {
     events
         .iter()
         .filter_map(|event| {
@@ -55,7 +52,7 @@ pub(super) fn steps(events: &[Event], zoom_modifier: Modifiers) -> Vec<Step> {
             };
             let scale = match unit {
                 MouseWheelUnit::Point => 1.0,
-                MouseWheelUnit::Line => LINE_PIXELS,
+                MouseWheelUnit::Line => line_pixels(),
                 MouseWheelUnit::Page => PAGE_PIXELS,
             };
             let pixels = f64::from(vertical * scale);
@@ -152,23 +149,17 @@ mod tests {
     }
 
     #[test]
-    fn a_line_is_what_a_browser_makes_of_it() {
-        // winit on macOS reports a slow notch as a tenth of a line.
-        let notch = if cfg!(target_os = "macos") { 0.1 } else { 1.0 };
-        let pixels = if cfg!(target_os = "macos") {
-            4.0
-        } else {
-            100.0
-        };
+    fn a_line_is_the_size_it_is_given() {
         let events = [wheel(
             MouseWheelUnit::Line,
-            Vec2::new(0.0, notch),
+            Vec2::new(0.0, 0.1),
             Modifiers::NONE,
         )];
-        let found = steps(&events, Modifiers::COMMAND);
+        let found = steps(&events, Modifiers::COMMAND, || 40.0);
         assert_eq!(found.len(), 1);
-        assert!(close(found[0].pixels, pixels));
+        assert!(close(found[0].pixels, 4.0));
         assert!(!found[0].about_pointer);
+        assert!(steps(&events, Modifiers::COMMAND, || 0.0).is_empty());
     }
 
     #[test]
@@ -177,7 +168,7 @@ mod tests {
             wheel(MouseWheelUnit::Point, Vec2::new(9.0, 3.0), Modifiers::NONE),
             wheel(MouseWheelUnit::Point, Vec2::new(0.0, 9.0), Modifiers::SHIFT),
         ];
-        assert!(steps(&events, Modifiers::COMMAND).is_empty());
+        assert!(steps(&events, Modifiers::COMMAND, || 40.0).is_empty());
     }
 
     #[test]
@@ -187,6 +178,6 @@ mod tests {
             Vec2::new(0.0, 9.0),
             Modifiers::COMMAND,
         )];
-        assert!(steps(&events, Modifiers::COMMAND)[0].about_pointer);
+        assert!(steps(&events, Modifiers::COMMAND, || 40.0)[0].about_pointer);
     }
 }

@@ -206,7 +206,11 @@ impl ChartCard {
         let (scroll, wheel, pinch) = ui.input(|input| {
             (
                 input.smooth_scroll_delta,
-                wheel::steps(&input.events, zoom_modifier),
+                wheel::steps(
+                    &input.events,
+                    zoom_modifier,
+                    crate::service::system::mouse::wheel_line_pixels,
+                ),
                 wheel::pinch(input),
             )
         });

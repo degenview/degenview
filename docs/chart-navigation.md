@@ -77,16 +77,19 @@ scale's bar spacing and the price scale's range before and after; the rules are 
 `chart_card/navigation/wheel.rs`.
 
 - A wheel is read in browser pixels. A trackpad's points are pixels. A line (a mouse wheel) is 40
-  pixels on macOS, where a slow notch is a tenth of a line, and 100 elsewhere, where a notch is one
-  line.
+  pixels on macOS, where a slow notch is a tenth of a line, 100 on Linux, where a notch is one line,
+  and on Windows a third of 100 for each line of the "lines to scroll at a time" setting (120 for
+  "one screen at a time"), which winit does not apply (`service::system::mouse`).
 - Over the chart, bar spacing changes by `pixels / 100`, clamped to ±1, times a tenth, for each
   event. Ctrl/⌘ changes only the anchor, not the speed.
 - Over the price axis, the range is scaled by `s / (s + 0.15 × pixels)`, `s` being the pointer's
   height over the bottom of the scale plus a fifth of the scale's height.
 
-Not compared: the line-unit sizes on Windows and Linux (from what browsers report there, not
-measured), the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here
-it is 100). Bars are whole here, so a single slow macOS notch may only show with the next one.
+Checked in virtual machines: Edge and tradingview.com on Windows 11 (100% and 150% display scale,
+lines settings 0 to "one screen": no correction for the scale), and Firefox on Fedora (Wayland,
+132 pixels a notch, a full step). Not compared: trackpads on Windows and Linux, X11, Chromium on
+Linux, the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here it is
+100). Bars are whole here, so a single slow macOS notch may only show with the next one.
 
 ## Zoom In
 
