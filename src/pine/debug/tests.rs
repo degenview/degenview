@@ -565,3 +565,17 @@ plot(n)
     let hits = debug(body, 3, &[9], false, &[Resume::Continue; 12]);
     assert_eq!(hits.len(), 6);
 }
+
+#[test]
+fn a_var_loop_is_stepped_into_only_until_it_has_filled_its_variable() {
+    let body = "var x = for i = 0 to 2
+    i + 1
+plot(x)
+";
+    let seen = debug(body, 2, &[], true, &[Resume::Into; 12]);
+    let places: Vec<(i64, usize)> = seen.iter().map(|stop| (stop.bar, stop.line)).collect();
+    let first = places.iter().filter(|place| place.0 == 0).count();
+    // The first bar runs the loop's one pass; the second only passes the declaration.
+    assert!(places[..first].contains(&(0, 4)), "{places:?}");
+    assert_eq!(&places[first..], &[(1, 3), (1, 5)], "{places:?}");
+}

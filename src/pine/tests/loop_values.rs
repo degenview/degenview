@@ -530,3 +530,46 @@ fn the_other_places_a_bool_has_no_value_give_false() {
         assert_eq!(session.working.variables.get(name), Some(&Na), "{name}");
     }
 }
+
+#[test]
+fn builtins_over_a_bool_give_false_where_they_have_nothing() {
+    // TradingView, 2026-12-01. `up` is true on bars 0, 3, 6.
+    let session = |count| {
+        run(
+            "up = bar_index % 3 == 0\nc1 = ta.change(up)\nc2 = ta.change(up, 2)\n\
+             vw = ta.valuewhen(bar_index % 2 == 0, up, 1)\n\
+             q = ta.valuewhen(false, close > open, 0)\nv = ta.valuewhen(false, close, 0)\n\
+             s = request.security(syminfo.tickerid, \"60\", close > 0)\n\
+             sf = request.security(syminfo.tickerid, \"60\", close)\n\
+             [t, u] = request.security(syminfo.tickerid, \"60\", [close > 0, close])\n\
+             sw = if close < 0\n    request.security(syminfo.tickerid, \"60\", close > 0)\n\
+             bool typed = ta.change(up)",
+            count,
+        )
+    };
+    let yes = RuntimeValue::Bool(true);
+    let no = RuntimeValue::Bool(false);
+    for (count, c1, c2, vw) in [
+        (1, &no, &no, &no),
+        (2, &yes, &no, &no),
+        (3, &no, &yes, &yes),
+        (4, &yes, &yes, &yes),
+        (5, &yes, &no, &no),
+        (6, &no, &yes, &no),
+        (7, &yes, &yes, &no),
+    ] {
+        let session = session(count);
+        let get = |name: &str| session.working.variables.get(name);
+        assert_eq!(
+            (get("c1"), get("c2"), get("vw")),
+            (Some(c1), Some(c2), Some(vw)),
+            "{count} bars"
+        );
+        for name in ["q", "s", "t", "sw"] {
+            assert_eq!(get(name), Some(&no), "{name}, {count} bars");
+        }
+        for name in ["v", "sf", "u"] {
+            assert_eq!(get(name), Some(&Na), "{name}, {count} bars");
+        }
+    }
+}

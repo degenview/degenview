@@ -310,6 +310,15 @@ pub fn call(
     if let Some(kind) = propagating_result(name) {
         return Inferred::Known(kind, qualifier);
     }
+    // These hand a bool source on as a bool.
+    let source = match name {
+        "ta.change" => values.first(),
+        "ta.valuewhen" => values.get(1),
+        _ => None,
+    };
+    if source.and_then(|value| value.kind()) == Some(ValueType::Bool) {
+        return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+    }
     match name {
         "nz" | "math.abs" => {
             if let Some(kind) = values.first().and_then(|value| value.kind())
