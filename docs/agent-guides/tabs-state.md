@@ -62,7 +62,11 @@
   (eframe plus a Wayland fix, see its README) never presents it: it never maps, so its passes (which create and remove every other window) never
   wait on a frame callback the compositor may withhold while it is minimized or on another desktop.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
-  Windows/Linux: undecorated, `trailing_inset` for controls; Linux draws resize edges.
+  Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
+  both (`handle_resize_edges`, called last in the frame). A press on a border is taken out
+  of the raw input by an egui plugin: egui routes a press by the pointer's last place in the frame
+  and the previous frame's widgets, so no widget over the content can own it. winit leaves
+  an undecorated Windows window no native border but one row at the top.
   `TabBarOutput::strip` excludes both. Empty strip drags; double-click maximizes. Strip height
   `tab_bar::HEIGHT` (40); recenter macOS traffic lights in it each frame. Settings/Alerts keep
   native title bars.

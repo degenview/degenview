@@ -105,7 +105,6 @@ fn show_window(
     let Some(window) = env.tabs.windows().window(window_id) else {
         return;
     };
-    crate::ui::window::chrome::handle_resize_edges(&ctx);
     crate::ui::window::chrome::paint_rounded_corners(&ctx);
     native_bridge::center_traffic_lights(tab_bar::HEIGHT);
     let focused = ui.input(|input| input.viewport().focused == Some(true));
@@ -403,6 +402,8 @@ impl DegenViewApp {
                 builder,
                 move |ui, _class| {
                     show_window(ui, &env, window_id, chart_info.clone());
+                    // Over everything the window drew.
+                    crate::ui::window::chrome::handle_resize_edges(ui.ctx());
                 },
             );
         }
