@@ -694,3 +694,58 @@ fn a_card_with_no_workspace_does_what_its_pane_buttons_ask() {
     card.run_script_commands();
     assert!(card.pine_instances().is_empty());
 }
+
+#[test]
+fn a_stock_header_reads_company_timeframe_and_exchange() {
+    use degenview_market::venue::search::StockListing;
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::DAY_1);
+    // Until the listing is known the header is the ticker and the timeframe.
+    assert_eq!(card.header_name("AAPL", DataSource::Alpaca), "AAPL");
+    assert_eq!(
+        card.header_context(DataSource::Alpaca).as_deref(),
+        Some("1D")
+    );
+    card.set_listing(Some(StockListing {
+        company: "Apple Inc.".to_owned(),
+        exchange: Some("NASDAQ".to_owned()),
+    }));
+    assert_eq!(card.header_name("AAPL", DataSource::Alpaca), "Apple Inc.");
+    assert_eq!(
+        card.header_context(DataSource::Alpaca).as_deref(),
+        Some("1D · NASDAQ")
+    );
+    // A listing without an exchange, or an explicit title, changes only what it names.
+    card.set_listing(Some(StockListing {
+        company: "Old Corp".to_owned(),
+        exchange: None,
+    }));
+    assert_eq!(
+        card.header_context(DataSource::Alpaca).as_deref(),
+        Some("1D")
+    );
+    card.set_title(Some("My title".to_owned()));
+    assert_eq!(card.header_name("OLD", DataSource::Alpaca), "My title");
+}
+
+#[test]
+fn only_a_price_series_has_a_timeframe_after_its_name() {
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::HOUR_1);
+    assert_eq!(
+        card.header_context(DataSource::Binance).as_deref(),
+        Some("1h")
+    );
+    assert_eq!(card.header_context(DataSource::Polymarket), None);
+    assert_eq!(card.header_context(DataSource::CoinMarketCap), None);
+    // A stock's listing never names another venue's market.
+    card.set_listing(Some(degenview_market::venue::search::StockListing {
+        company: "Apple Inc.".to_owned(),
+        exchange: Some("NASDAQ".to_owned()),
+    }));
+    assert_eq!(card.header_name("BTCUSDT", DataSource::Binance), "BTCUSDT");
+    assert_eq!(
+        card.header_context(DataSource::Binance).as_deref(),
+        Some("1h")
+    );
+}

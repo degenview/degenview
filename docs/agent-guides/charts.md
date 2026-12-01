@@ -37,6 +37,13 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   Vertical pan converts pixels via `scale.height`, not `plot.height()`.
 - Snapshot: no header, zero inset, `snapshot_size()` drops the strip; geometry is the plot below the
   header.
+- The title reads like TradingView's legend: the market's name, then the timeframe, then the
+  exchange where the provider names one (`Apple Inc. · 1D · NASDAQ`; `ChartCard::header_name` and
+  `header_context`). A stock's company and exchange (`StockListing`, Alpaca's asset list) reach the
+  card through the workspace's `StockListings` book (`workspace/chart/listing.rs`), fetched on a
+  worker and held for the session; until it answers the header shows the ticker and timeframe. The
+  timeframe and exchange are dropped before the name is cut, and a prediction market or index has
+  neither. Other providers list no exchange, so only Alpaca's stocks show one.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
 
