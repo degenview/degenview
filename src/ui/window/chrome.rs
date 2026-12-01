@@ -7,6 +7,7 @@
 //! at the top.
 
 use crate::i18n::{tr, tr_c};
+use crate::native_bridge;
 use crate::ui::theme;
 use eframe::egui::{
     self, Color32, CursorIcon, Id, Pos2, Rect, Sense, Stroke, Ui, Vec2, ViewportBuilder, pos2,
@@ -155,7 +156,7 @@ pub const fn resizes_itself() -> bool {
 /// pointer where they are.
 pub fn title_bar(ui: &Ui, rect: Rect, id: Id) {
     let response = ui.interact(rect, id, Sense::click_and_drag());
-    if response.drag_started_by(egui::PointerButton::Primary) {
+    if response.drag_started_by(egui::PointerButton::Primary) && !native_bridge::drag_window() {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
     }
     if response.double_clicked() {

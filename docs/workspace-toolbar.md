@@ -57,7 +57,10 @@ faint tint on hover, hairline separators between groups, small corner radius.
 ## Layout
 
 Empty space in the bar is part of the window's title bar (`window::chrome::title_bar`, shared
-with the tab strip): a drag moves the window, a double-click maximizes or restores it. That holds
+with the tab strip): a drag moves the window, a double-click maximizes or restores it. On macOS
+the drag is started from the press itself (`native_bridge::drag_window`), not by
+`ViewportCommand::StartDrag`, whose winit side passes the latest event and could make the window
+jump sideways. That holds
 for every tab kind's bar, since they all go through `kit::bar::show`.
 
 Left to right: symbol (the focused chart's market, opens the [symbol picker](symbol-picker.md)) and a
