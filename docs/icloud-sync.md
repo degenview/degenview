@@ -114,7 +114,10 @@ entity's identity, so repeated uploads and downloads hit the same record. Plain 
 arrives (a kind it does not know, `unknown_type`, or a schema above its own, `newer_schema`) is kept
 untouched in the inbox. An update that teaches it to read the record applies it: `apply_batch` looks at
 those entries again on every apply, and a launch with any waiting (after the first sync) asks for one
-empty apply, so nothing waits for new changes.
+empty apply, so nothing waits for new changes. A record that passes validation but makes no row
+this build can read (`invalid`: often a newer build's value under the same schema number, such as a
+data source this one lacks) is kept too, and looked at once by each later version
+(`sync.invalid_seen_by`). A newer copy of any record replaces what was kept of it.
 A *deletion* is kept just as carefully: when iCloud deletes a record this version set aside, the copy
 is removed by name even though the kind cannot be parsed (and during the first-sync wait, a copy held
 as `initial_pending` goes too), so an update cannot bring a deleted record back. A deletion that

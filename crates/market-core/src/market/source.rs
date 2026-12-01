@@ -175,6 +175,12 @@ impl DataSource {
     pub fn quote_asset(self, symbol: &str) -> Option<String> {
         grammar::of(self).quote_asset(symbol.trim())
     }
+
+    /// What a market's prices are in: the quote its pair spells out, else US dollars, which is
+    /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in.
+    pub fn price_currency(self, symbol: &str) -> String {
+        self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
+    }
 }
 
 #[cfg(test)]
@@ -207,6 +213,23 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn prices_are_in_the_pairs_quote_or_dollars() {
+        for (source, symbol, currency) in [
+            (DataSource::Coinbase, "BTC-EUR", "EUR"),
+            (DataSource::Binance, "BTCEUR", "EUR"),
+            (DataSource::Bitvavo, "BTC-EUR", "EUR"),
+            (DataSource::Oanda, "USD_JPY", "JPY"),
+            (DataSource::Binance, "BTCUSDT", "USDT"),
+            (DataSource::Alpaca, "AAPL", "USD"),
+            (DataSource::CoinGecko, "bitcoin", "USD"),
+            (DataSource::DexScreener, "0xAbC", "USD"),
+            (DataSource::Polymarket, "123", "USD"),
+        ] {
+            assert_eq!(source.price_currency(symbol), currency, "{symbol}");
+        }
+    }
 
     #[test]
     fn markets_are_named_as_their_exchange_names_them() {

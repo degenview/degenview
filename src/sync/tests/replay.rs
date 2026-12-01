@@ -6,7 +6,7 @@ use super::core::Mac;
 use crate::model::annotation::asset::StoredAsset;
 use crate::service::annotation::ingest;
 use crate::store::sync::InboxRecord;
-use crate::sync::engine::apply::{NEWER_SCHEMA, UNKNOWN_TYPE};
+use crate::sync::engine::apply::{INVALID, INVALID_SEEN_BY, NEWER_SCHEMA, UNKNOWN_TYPE};
 use crate::sync::record::SCHEMA_VERSION;
 use crate::sync::record::policy::EntityKind;
 use crate::sync::transport::mock::name_of;
@@ -155,4 +155,91 @@ fn a_launch_with_nothing_set_aside_asks_for_no_extra_apply() {
         "{effects:?}"
     );
     settle(&mut a, &mut b);
+}
+
+/// A watchlist as a build with `source` writes it.
+fn watchlist_with(source: &str) -> serde_json::Value {
+    serde_json::json!({
+        "id": 7,
+        "name": "Euros",
+        "is_favorites": false,
+        "entries": [{"Instrument": {
+            "id": 1,
+            "instrument": {"source": source, "symbol": "BTC-EUR"},
+            "name": "BTC/EUR",
+            "label": "BTC-EUR"
+        }}]
+    })
+}
+
+fn watchlists(mac: &Mac) -> Vec<serde_json::Value> {
+    mac.store.lock().unwrap().raw_rows("watchlist").unwrap()
+}
+
+/// A build without Bitvavo cannot make a row of a list that names it, and files the record as
+/// invalid. The build it is updated to must apply it.
+#[test]
+fn a_record_an_older_version_could_make_no_row_of_is_applied_by_the_one_that_can() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    let payload = serde_json::to_vec(&watchlist_with("bitvavo")).unwrap();
+    // What the older build left behind: no mark of a version having looked again.
+    b.store
+        .lock()
+        .unwrap()
+        .put_inbox(&set_aside("watchlist.7", INVALID, 1, payload), 1)
+        .unwrap();
+    b.core.start();
+    settle(&mut a, &mut b);
+    assert_eq!(watchlists(&b).len(), 1, "{:?}", waiting(&b));
+    assert!(waiting(&b).is_empty());
+}
+
+#[test]
+fn a_record_this_version_cannot_make_a_row_of_either_is_looked_at_only_once() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    let payload = serde_json::to_vec(&watchlist_with("an-exchange-to-come")).unwrap();
+    b.store
+        .lock()
+        .unwrap()
+        .put_inbox(&set_aside("watchlist.7", INVALID, 1, payload.clone()), 1)
+        .unwrap();
+    b.core.start();
+    settle(&mut a, &mut b);
+    assert!(watchlists(&b).is_empty());
+    assert_eq!(
+        waiting(&b),
+        [("watchlist.7".to_owned(), INVALID.to_owned())]
+    );
+    assert_eq!(b.store.lock().unwrap().inbox().unwrap()[0].payload, payload);
+    assert_eq!(
+        b.store
+            .lock()
+            .unwrap()
+            .setting::<String>(INVALID_SEEN_BY)
+            .as_deref(),
+        Some(env!("CARGO_PKG_VERSION"))
+    );
+}
+
+#[test]
+fn a_newer_copy_of_a_record_drops_what_was_kept_of_it() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    let stale = serde_json::to_vec(&watchlist_with("an-exchange-to-come")).unwrap();
+    b.store
+        .lock()
+        .unwrap()
+        .put_inbox(&set_aside("watchlist.7", INVALID, 1, stale), 1)
+        .unwrap();
+    b.core.start();
+    settle(&mut a, &mut b);
+    cloud.put_from_elsewhere(
+        super::core::raw("watchlist.7", &watchlist_with("bitvavo"), 2, 2, "Mac C"),
+        "Mac C",
+    );
+    settle(&mut a, &mut b);
+    assert_eq!(watchlists(&b).len(), 1);
+    assert!(waiting(&b).is_empty(), "{:?}", waiting(&b));
 }
