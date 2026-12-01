@@ -150,9 +150,7 @@ use overlays::TagBand;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{
-    draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale, widest_pane_tags,
-};
+use scripts::{draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 #[cfg(test)]
 use view::Probe;

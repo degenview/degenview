@@ -2080,13 +2080,9 @@ fn the_crosshair_is_level_with_the_pointer_in_a_script_pane() {
                 .all(|([a, _], _)| (a.y - at.y).abs() <= 1.0),
             "{mode:?}: {horizontal:?} at {at:?}"
         );
-        let label = PriceFormat::AUTO.format(value);
         assert!(
-            drawn
-                .texts
-                .iter()
-                .any(|(pos, text, _)| *text == label && (pos.y - at.y).abs() <= 1.5),
-            "{mode:?}: the value {label} is tagged on the pane's axis"
+            !value_tags(&drawn, plot.right(), at.y, value).is_empty(),
+            "{mode:?}: the value {value} is tagged on the pane's axis"
         );
         assert_eq!(
             drawn.circles.iter().any(|(centre, _)| *centre == at),
@@ -2094,6 +2090,23 @@ fn the_crosshair_is_level_with_the_pointer_in_a_script_pane() {
             "{mode:?}: the dot marks the pointer in a pane too"
         );
     }
+}
+
+/// The tag at height `y` on the axis right of `left` that reads as `value`, to the places a pane
+/// writes.
+pub(super) fn value_tags(drawn: &Drawn, left: f32, y: f32, value: f64) -> Vec<(Pos2, String, f32)> {
+    drawn
+        .texts
+        .iter()
+        .filter(|(at, ..)| at.x > left && (at.y - y).abs() <= 1.5)
+        .filter(|(_, text, _)| {
+            let places = text.split_once('.').map_or(0, |(_, after)| after.len());
+            text.replace(',', "")
+                .parse::<f64>()
+                .is_ok_and(|read| (read - value).abs() <= 0.51 * 10f64.powi(-(places as i32)))
+        })
+        .cloned()
+        .collect()
 }
 
 /// A chart with the RSI and MACD panes, hovered at `y` in the middle of the plot's width. Returns
@@ -2150,12 +2163,10 @@ fn every_pane_gives_one_level_at_the_pointer_on_its_own_scale() {
             let lines = level_lines(&drawn);
             assert_eq!(lines.len(), 1, "at {y}: {lines:?}");
             assert!((lines[0] - y).abs() <= 1.0, "at {y}: {lines:?}");
-            let label = PriceFormat::AUTO.format(value);
-            let (at, text, size) = drawn
-                .texts
-                .iter()
-                .find(|(pos, text, _)| *text == label && (pos.y - y).abs() <= 1.5)
-                .unwrap_or_else(|| panic!("no tag {label} at {y}"));
+            let tags = value_tags(&drawn, plot.right(), y, value);
+            let (at, text, size) = tags
+                .first()
+                .unwrap_or_else(|| panic!("no tag for {value} at {y}"));
             // Monospaced: a character is about 0.6 of the size.
             let half = text.chars().count() as f32 * size * 0.6 / 2.0;
             assert!(
@@ -2169,68 +2180,36 @@ fn every_pane_gives_one_level_at_the_pointer_on_its_own_scale() {
     assert_eq!(panes.len(), 2, "both panes answered: {panes:?}");
 }
 
-/// A range crossing zero holds values written far longer than its ends: the axis must have room
-/// for the tag of one.
+/// A pane's tag takes its places from the range, not from each value: near zero it does not grow
+/// into digits nobody can aim at, and the axis measured for the range's ends holds every tag.
 #[test]
-fn the_price_axis_fits_a_small_value_inside_a_pane_range_crossing_zero() {
-    let mut harness = Harness::new(ChartCanvas::default());
-    let id = harness.card.add_pine_instance(
-        None,
-        "Wave",
-        "//@version=6\nindicator(\"Wave\")\nplot(math.sin(bar_index / 7))\n",
-    );
-    wait_for_run(&mut harness, id);
-    let (drawn, _) = harness.draw();
-    let plot = harness.card.probe.expect("a plot").plot;
-    // The size the axis writes its labels in.
-    let size = drawn
-        .texts
-        .iter()
-        .find(|(at, ..)| at.x > plot.right())
-        .expect("an axis label")
-        .2;
-    let needed = harness.ctx.fonts_mut(|fonts| {
-        fonts
-            .layout_no_wrap(
-                PriceFormat::AUTO.format(-0.005555),
-                FontId::monospace(size),
-                Color32::WHITE,
-            )
-            .size()
-            .x
-    });
-    let axis = harness.size.x - plot.right();
-    assert!(axis >= needed + 6.0, "{axis} for a tag {needed} wide");
-}
-
-#[test]
-fn no_pane_tag_is_longer_than_the_ones_the_axis_is_measured_for() {
+fn a_pane_tag_keeps_its_ranges_places_and_is_longest_at_an_end() {
+    for (low, high, value, expected) in [
+        (0.0, 80.0, 48.0412, "48.04"),
+        (-5_000.0, 5_000.0, -2_306.4, "-2,306"),
+        (-5_000.0, 5_000.0, -0.0055, "0"),
+        (-1.2, 1.2, 0.0586, "0.059"),
+        (-1.2, 1.2, -0.0000001, "0.000"),
+        (-0.002, 0.003, 0.0012345, "0.001234"),
+    ] {
+        let scale = PriceScale::linear(low, high, 0.0, 100.0);
+        assert_eq!(pane_tag_label(&scale, value), expected, "{low}..{high}");
+    }
     for (low, high) in [
         (-1.2, 1.2),
         (0.0, 100.0),
         (-0.002, 0.003),
         (-2_500.0, 40.0),
         (0.4, 0.9),
-        (-0.0004, 0.0004),
+        (-0.0000004, 0.0000004),
         (1_000_000.0, 9_000_000.0),
     ] {
         let scale = PriceScale::linear(low, high, 0.0, 100.0);
-        let longest = widest_pane_tags(&scale)
-            .iter()
-            .map(|text| text.chars().count())
-            .max()
-            .unwrap_or_default();
+        let length = |value| pane_tag_label(&scale, value).chars().count();
+        let longest = length(low).max(length(high));
         for step in 0..=20_000 {
             let value = low + (high - low) * f64::from(step) / 20_000.0;
-            // Under 1e-9 only rounding is left of zero.
-            if value != 0.0 && value.abs() < 1e-9 {
-                continue;
-            }
-            let text = pane_tag_label(&scale, value);
-            assert!(
-                text.chars().count() <= longest,
-                "{text} for {value} in {low}..{high}"
-            );
+            assert!(length(value) <= longest, "{value} in {low}..{high}");
         }
     }
 }

@@ -2,6 +2,8 @@
 //! hand back, the pane buttons, and the own pane an `overlay=false` script draws in.
 
 use super::*;
+use crate::model::SmallPrices;
+use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::pine::command::ScriptCommand;
 
 impl ChartCard {
@@ -421,24 +423,18 @@ pub(super) fn readable_pane_scale(
 }
 
 /// The crosshair's tag for a value in a script pane. A script's values are not prices, so the
-/// chart's price format is not theirs.
+/// chart's price format is not theirs. One pane writes every tag with the same places, taken from
+/// its range: a thousandth of it or finer, which is finer than a pointer can aim. So a value near
+/// zero on a wide range is not given digits nobody can mean, and the longest tag is at one of the
+/// range's ends.
 pub(super) fn pane_tag_label(scale: &PriceScale, value: f64) -> String {
-    scale.tag_label(PriceFormat::AUTO, value)
-}
-
-/// The longest tags a pane with this scale can show, for the axis to be as wide as they are. The
-/// range's ends are not enough: automatic precision writes the most characters between 0.001 and
-/// 0.01, which a range crossing zero holds far inside it.
-pub(super) fn widest_pane_tags(scale: &PriceScale) -> [String; 4] {
-    const LONGEST_SMALL: f64 = 0.005555;
-    let within = |value: f64| value.max(scale.minimum).min(scale.maximum);
-    [
-        scale.minimum,
-        scale.maximum,
-        within(LONGEST_SMALL),
-        within(-LONGEST_SMALL),
-    ]
-    .map(|value| pane_tag_label(scale, value))
+    let span = (scale.maximum - scale.minimum).abs();
+    let places = (3.0 - span.log10().floor()).clamp(0.0, f64::from(MAX_DECIMALS)) as u8;
+    let format = PriceFormat {
+        decimals: Some(places),
+        small: SmallPrices::Decimals,
+    };
+    scale.tag_label(format, value)
 }
 
 /// The own pane under the candles for `overlay=false` scripts, ported from `PineScriptPaneView`:

@@ -29,8 +29,9 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
   unchanged, so linked charts, replay and compared markets behave as before. Other charts' shared
   column follows the same caps, since the mode is the tab's.
 - **Level.** The horizontal line and its tag are read on the scale of the part under the pointer
-  (`HoverLevel`): the price on the price chart, a script's value in its pane, printed with
-  automatic precision rather than the chart's price format. A folded pane, or one with nothing to
+  (`HoverLevel`): the price on the price chart, a script's value in its pane. A pane's tag does
+  not use the chart's price format: its places come from the pane's range (`pane_tag_label`), so
+  every tag of a pane reads alike and the axis, measured for the range's ends, holds them all. A folded pane, or one with nothing to
   scale (a script waiting for its inputs), has no level, only the column.
   While a script's point is picked ([Interactive inputs](interactive-inputs.md)) the chart that
   answers shows the Cross, narrowed to what the click sets (the vertical line for a time, the

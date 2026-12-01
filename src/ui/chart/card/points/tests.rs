@@ -1,4 +1,4 @@
-use super::super::canvas_tests::{Drawn, Harness};
+use super::super::canvas_tests::{Drawn, Harness, value_tags};
 use super::super::*;
 use super::{PendingScript, PickView, SetupEvent, SetupView};
 use crate::model::chart::canvas::ChartCanvas;
@@ -601,13 +601,9 @@ fn a_price_pick_in_a_pane_shows_one_line_and_the_value_the_click_gives() {
     let Some(HoverLevel::Pane { value, .. }) = pointer.hover_level else {
         panic!("{:?}", pointer.hover_level);
     };
-    let label = PriceFormat::AUTO.format(value);
-    let tags = drawn
-        .texts
-        .iter()
-        .filter(|(pos, text, _)| *text == label && (pos.y - at.y).abs() <= 1.5)
-        .count();
-    assert_eq!(tags, 1, "{label}");
+    let plot = harness.card.probe.expect("a plot").plot;
+    let tags = value_tags(&drawn, plot.right(), at.y, value);
+    assert_eq!(tags.len(), 1, "{value}: {tags:?}");
 
     click(&mut harness, at);
     let [(_, price)] = picked(&mut harness)[..] else {
