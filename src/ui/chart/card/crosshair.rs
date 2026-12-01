@@ -114,10 +114,9 @@ impl ChartCard {
                     let pane = *pane_rects.get(index)?;
                     let scale = readable_pane_scale(pane_outputs[index].1, visible, plot, pane)?;
                     let y = scale.y(value);
-                    // A script's values are not prices: the chart's price format is not theirs.
                     pane.y_range()
                         .contains(y)
-                        .then(|| (Area::Pane(index), y, scale.tag_label(PriceFormat::AUTO, value)))
+                        .then(|| (Area::Pane(index), y, pane_tag_label(&scale, value)))
                 }
             })
             .filter(|(area, ..)| {

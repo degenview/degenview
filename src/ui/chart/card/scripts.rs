@@ -420,6 +420,27 @@ pub(super) fn readable_pane_scale(
         .then(|| pane_scale(pine, visible, pane_plot(price_plot, pane)))
 }
 
+/// The crosshair's tag for a value in a script pane. A script's values are not prices, so the
+/// chart's price format is not theirs.
+pub(super) fn pane_tag_label(scale: &PriceScale, value: f64) -> String {
+    scale.tag_label(PriceFormat::AUTO, value)
+}
+
+/// The longest tags a pane with this scale can show, for the axis to be as wide as they are. The
+/// range's ends are not enough: automatic precision writes the most characters between 0.001 and
+/// 0.01, which a range crossing zero holds far inside it.
+pub(super) fn widest_pane_tags(scale: &PriceScale) -> [String; 4] {
+    const LONGEST_SMALL: f64 = 0.005555;
+    let within = |value: f64| value.max(scale.minimum).min(scale.maximum);
+    [
+        scale.minimum,
+        scale.maximum,
+        within(LONGEST_SMALL),
+        within(-LONGEST_SMALL),
+    ]
+    .map(|value| pane_tag_label(scale, value))
+}
+
 /// The own pane under the candles for `overlay=false` scripts, ported from `PineScriptPaneView`:
 /// a value axis fitted to the script's outputs, sharing the price chart's horizontal layout so
 /// bar slots line up with the candles above (the time axis stays up there). The pane takes the

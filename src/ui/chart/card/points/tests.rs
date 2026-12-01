@@ -561,6 +561,70 @@ fn a_pane_with_nothing_drawn_gives_no_price() {
     assert_eq!(picked(&mut harness), []);
 }
 
+/// A chart asking `axes` of a script whose pane has values, run and drawn, with a point inside
+/// that pane.
+fn asking_a_drawn_pane(axes: PointAxes) -> (Harness, Pos2) {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some(CROSSHAIR);
+    canvas.crosshair.dash = LineDash::Solid;
+    let source = "//@version=6\nindicator(\"Osc\")\nplot(close)";
+    let asked = harness.card.add_pine_instance(None, "Osc", source);
+    let mut view = asking(Some(asked));
+    view.pick.as_mut().expect("a pick").axes = axes;
+    harness.card.set_setup_view(view);
+    for _ in 0..200 {
+        harness.draw();
+        if harness.card.pane_ids.len() == 1
+            && !harness.card.pine_busy(asked, std::time::Instant::now())
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(harness.card.pane_ids, [asked]);
+    let plot = harness.card.probe.expect("a plot").plot;
+    (harness, in_the_pane(plot))
+}
+
+/// Picking in a pane has no line or tag of its own: the crosshair's are the ones, once, and they
+/// name the value the click gives.
+#[test]
+fn a_price_pick_in_a_pane_shows_one_line_and_the_value_the_click_gives() {
+    let (mut harness, at) = asking_a_drawn_pane(PointAxes::Price("p".into()));
+    let (drawn, pointer) = hover(&mut harness, at);
+    let (vertical, horizontal) = crosshair_lines(&drawn);
+    assert_eq!(horizontal.len(), 1, "{horizontal:?}");
+    assert!((horizontal[0][0].y - at.y).abs() <= 1.0);
+    // A price pick sets no time, so the asked pane has no vertical line.
+    assert_eq!(vertical.len(), 1, "the plot's only: {vertical:?}");
+    let Some(HoverLevel::Pane { value, .. }) = pointer.hover_level else {
+        panic!("{:?}", pointer.hover_level);
+    };
+    let label = PriceFormat::AUTO.format(value);
+    let tags = drawn
+        .texts
+        .iter()
+        .filter(|(pos, text, _)| *text == label && (pos.y - at.y).abs() <= 1.5)
+        .count();
+    assert_eq!(tags, 1, "{label}");
+
+    click(&mut harness, at);
+    let [(_, price)] = picked(&mut harness)[..] else {
+        panic!("one point");
+    };
+    assert!((price - value).abs() < 0.01, "{price} for {value}");
+}
+
+#[test]
+fn a_time_pick_in_a_pane_draws_no_horizontal_line_there() {
+    let (mut harness, at) = asking_a_drawn_pane(PointAxes::Time("t".into()));
+    let (drawn, _) = hover(&mut harness, at);
+    let (vertical, horizontal) = crosshair_lines(&drawn);
+    assert!(horizontal.is_empty(), "{horizontal:?}");
+    assert_eq!(vertical.len(), 2, "plot and pane");
+}
+
 #[test]
 fn a_time_is_picked_on_a_pane_that_has_no_price_scale() {
     let mut harness = Harness::new(ChartCanvas::default());

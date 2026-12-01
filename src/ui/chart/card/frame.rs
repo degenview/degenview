@@ -309,14 +309,13 @@ impl ChartCard {
                     for (_, label) in pane_labels(pine, view.visible, height, style) {
                         widest = widest.max(measure(&label));
                     }
-                    // The crosshair's tag has more places than a tick: the range's ends bound it.
-                    // Only the widths matter, so any plot serves.
+                    // The crosshair's tag has more places than a tick. Only widths matter here, so
+                    // the provisional plot serves.
                     if let Some(scale) =
                         readable_pane_scale(pine, view.visible, provisional, *pane_rect)
                     {
-                        for value in [scale.minimum, scale.maximum] {
-                            widest =
-                                widest.max(measure(&scale.tag_label(PriceFormat::AUTO, value)));
+                        for text in widest_pane_tags(&scale) {
+                            widest = widest.max(measure(&text));
                         }
                     }
                 }
