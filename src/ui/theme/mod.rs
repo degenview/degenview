@@ -813,8 +813,8 @@ mod tests {
         }
     }
 
-    /// A tiny price's zero count (`0.0₅278`) is drawn with these, in the monospace price font
-    /// (SF Mono has none, so a fallback must) and in the proportional one.
+    /// A tiny price's zero count (`0.0₅278`) is drawn with these, in the proportional font of
+    /// the price axis and in the monospace one (SF Mono has none, so a fallback must).
     #[test]
     fn the_zero_count_subscripts_have_a_glyph_in_both_families() {
         if !std::path::Path::new("/System/Library/Fonts/SFNSMono.ttf").exists() {
