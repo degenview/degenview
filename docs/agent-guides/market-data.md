@@ -395,10 +395,11 @@ watchlists.
   not answered. A new socket is a `Session` plus a parser, never another copy of the connect/read/backoff loop.
 - **Polling a shut stock market.** A stock's candles cover the regular session, so from 20 minutes
   after a close to the next open (`DataSource::bars_are_settled`) charts, compared markets and the
-  Pine preview ask every 30 s (`SETTLED_POLL`) instead of every 5 s: 2 of the account's 200
-  requests a minute per chart instead of 12. It must stay under `maximum_age_secs(Alpaca)` (45 s),
-  or paper trading drops the price. A failed fetch retries at the normal pace. Bars that cover
-  extended hours would need their own window.
+  Pine preview ask every 20 s (`SETTLED_POLL`) instead of every 5 s: 3 of the account's 200
+  requests a minute per chart instead of 12. It must stay under paper trading's
+  `QUOTE_MAX_AGE_MS` (30 s, which refuses an order) and `maximum_age_secs(Alpaca)` (45 s, which
+  drops the price). A failed fetch retries at the normal pace. Bars that cover extended hours
+  would need their own window.
 
 ## Watchlists
 

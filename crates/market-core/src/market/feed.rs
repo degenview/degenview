@@ -14,9 +14,10 @@ use std::time::Duration;
 /// consolidated tape 15 minutes late, and late trades follow.
 const SETTLING_MS: i64 = 20 * 60_000;
 
-/// How often a source is asked for candles that cannot change but for a late correction. Under
-/// the 45 seconds a stock's data counts as current for (`maximum_age_secs`).
-pub const SETTLED_POLL: Duration = Duration::from_secs(30);
+/// How often a source is asked for candles that cannot change but for a late correction. Well
+/// under the 30 seconds after which paper trading refuses an order's price, the strictest of the
+/// ages a stock's data is held to.
+pub const SETTLED_POLL: Duration = Duration::from_secs(20);
 
 /// An Alpaca stock data feed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

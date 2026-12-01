@@ -64,10 +64,12 @@ pub fn chart(
         preview.fetch(&ctx);
     } else if preview.inbox.is_none()
         && preview.last_fetch.is_some_and(|at| {
-            let settled = preview
-                .market
-                .source
-                .bars_are_settled(crate::clock::now_ms());
+            // A failed fetch is retried as soon as in an open market.
+            let settled = preview.error.is_none()
+                && preview
+                    .market
+                    .source
+                    .bars_are_settled(crate::clock::now_ms());
             at.elapsed()
                 >= if settled {
                     SETTLED_POLL

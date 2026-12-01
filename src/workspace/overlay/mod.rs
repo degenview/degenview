@@ -140,6 +140,12 @@ struct Series {
 }
 
 impl Series {
+    /// Whether its candles can be asked for at the slow pace of a shut market. A failed request
+    /// is not: it is retried as soon as one of an open market.
+    fn settled(&self, now_ms: i64) -> bool {
+        self.retry_at.is_none() && self.instrument.source.bars_are_settled(now_ms)
+    }
+
     fn new(instrument: InstrumentId) -> Self {
         Self {
             instrument,
@@ -223,10 +229,10 @@ impl Series {
 }
 
 /// How long after a request a market is asked again, with `active` markets being refreshed.
-pub(super) fn refresh_after(source: DataSource, active: usize, now_ms: i64) -> Duration {
+pub(super) fn refresh_after(source: DataSource, active: usize, settled: bool) -> Duration {
     let floor = if service::is_paced(source) {
         SLOW_MIN_REFRESH
-    } else if source.bars_are_settled(now_ms) {
+    } else if settled {
         SETTLED_POLL
     } else {
         MIN_REFRESH
@@ -415,7 +421,7 @@ impl OverlayHub {
                         >= refresh_after(
                             series.instrument.source,
                             active,
-                            crate::clock::now_ms(),
+                            series.settled(crate::clock::now_ms()),
                         ) =>
                 {
                     2
