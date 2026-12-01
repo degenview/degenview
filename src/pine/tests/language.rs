@@ -1439,6 +1439,8 @@ fn a_var_keeps_its_values_qualifier() {
     for body in [
         "var int n = bar_index + 1\nsimple int m = n",
         "var int n = 14\nn := 15\nsimple int m = n",
+        // Reassigned inside a block used as a value.
+        "var int n = 14\nx = if close > open\n    n := n + 1\n    n\nsimple int m = n",
     ] {
         assert_eq!(error_messages(body, "PINE3031").len(), 1, "{body}");
     }
