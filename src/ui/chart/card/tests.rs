@@ -143,6 +143,7 @@ fn slots_an_overlay_script_reserves_past_the_last_bar_narrow_every_slot_and_exte
     card.script_extent = OverlayExtent {
         future_bars: 10,
         values: vec![9.0],
+        ..OverlayExtent::default()
     };
     let with_script = card
         .view(
@@ -158,6 +159,38 @@ fn slots_an_overlay_script_reserves_past_the_last_bar_narrow_every_slot_and_exte
         with_script.scale.maximum > 9.0,
         "a drawn price fits the scale"
     );
+}
+
+#[test]
+fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
+    let mut card = ChartCard::default();
+    let candles: Vec<Kline> = (0..50).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 400.0));
+    let view = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Candles,
+        )
+        .expect("view")
+    };
+    let bare = view(&card);
+    let highest = 1.49;
+    let before = bare.scale.y(highest);
+    card.script_extent.room.above = 80.0;
+    let roomy = view(&card);
+    let after = roomy.scale.y(highest);
+    assert!((after - before - 80.0).abs() < 0.5, "{before} then {after}");
+    // The bottom margin stays where it was.
+    let low = |view: &super::view::View| view.scale.y(1.0);
+    assert!((low(&roomy) - low(&bare)).abs() < 0.5);
+    // However much the markers ask for, the candles keep a fifth of the plot.
+    card.script_extent.room.above = 10_000.0;
+    let crowded = view(&card);
+    let share = (crowded.scale.y(1.0) - crowded.scale.y(highest)) / plot.height();
+    assert!((share - 0.2).abs() < 0.01, "{share}");
 }
 
 #[test]

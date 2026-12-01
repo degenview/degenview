@@ -531,6 +531,19 @@ pub fn time_tick_step(slot_width: f32, label_width: f32) -> usize {
 /// data sits in the plot, never the prices themselves. A logarithmic scale leaves them in log
 /// space, so they are the same share of the height at every price.
 pub fn price_range(low: f64, high: f64, margins: ChartMargins, logarithmic: bool) -> (f64, f64) {
+    price_range_with_room(low, high, margins, (0.0, 0.0), logarithmic)
+}
+
+/// [`price_range`] with `room` kept free beyond the margins: shares of the plot's height over the
+/// data and under it, which a script's markers ask for. Margins and room together still leave the
+/// price a fifth of the plot, the room giving way.
+pub fn price_range_with_room(
+    low: f64,
+    high: f64,
+    margins: ChartMargins,
+    room: (f64, f64),
+    logarithmic: bool,
+) -> (f64, f64) {
     if !(low.is_finite() && high.is_finite()) {
         return (0.0, 1.0);
     }
@@ -542,6 +555,14 @@ pub fn price_range(low: f64, high: f64, margins: ChartMargins, logarithmic: bool
     let margins = margins.sanitized();
     let top = f64::from(margins.top) / 100.0;
     let bottom = f64::from(margins.bottom) / 100.0;
+    let (above, below) = (room.0.max(0.0), room.1.max(0.0));
+    let spare = (f64::from(ChartMargins::MAX_COMBINED) / 100.0 - top - bottom).max(0.0);
+    let fit = if above + below > spare {
+        spare / (above + below)
+    } else {
+        1.0
+    };
+    let (top, bottom) = (top + above * fit, bottom + below * fit);
     let usable = 1.0 - top - bottom;
     if logarithmic && low > 0.0 {
         let (low, high) = (low.ln(), high.ln());

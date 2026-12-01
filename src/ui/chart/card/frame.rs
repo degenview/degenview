@@ -421,6 +421,12 @@ impl ChartCard {
             })
             .collect();
         let price_y = |price: f64| scale.y(price);
+        let margins = self.appearance.canvas.margins.sanitized();
+        let of_scale = |percent: u8| scale.height * f32::from(percent) / 100.0;
+        let margin_lines = egui::Rangef::new(
+            scale.top + of_scale(margins.top),
+            scale.top + scale.height - of_scale(margins.bottom),
+        );
         let pine_layers: Vec<(PineLayer, bool)> = layout
             .overlay_outputs
             .iter()
@@ -433,6 +439,7 @@ impl ChartCard {
                         tail,
                         in_pane: false,
                         plot,
+                        margins: margin_lines,
                         slot_width,
                         x_for_index: &x_for_index,
                         y_for,

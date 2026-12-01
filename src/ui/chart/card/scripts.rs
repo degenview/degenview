@@ -492,6 +492,7 @@ pub(super) fn draw_script_pane(
         tail: visible.tail,
         in_pane: true,
         plot,
+        margins: plot.y_range(),
         slot_width,
         x_for_index,
         y_for: &y_for,
