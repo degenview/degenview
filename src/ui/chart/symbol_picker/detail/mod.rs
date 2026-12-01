@@ -402,7 +402,9 @@ fn price_line(
     source: DataSource,
     quote: Option<&WatchlistQuote>,
 ) -> f32 {
-    let Some(last) = quote.and_then(|quote| quote.last) else {
+    // What the watchlist shows: the regular session's figures while it is shut.
+    let shown = quote.map(WatchlistQuote::shown).unwrap_or_default();
+    let Some(last) = shown.last else {
         let text = match quote {
             Some(quote) if quote.note.is_some() => quote.note.as_deref().unwrap_or_default(),
             Some(quote) if quote.freshness == Freshness::Unsupported => {
@@ -426,12 +428,10 @@ fn price_line(
     let price_width = price.size().x;
     let height = price.size().y;
     ui.painter().galley(at, price, theme::text_primary());
-    if let Some(quote) = quote
-        && let Some(percent) = quote.change_percent
-    {
+    if let Some(percent) = shown.change_percent {
         let color = change_color(percent);
         let room = (width - price_width - 12.0).max(40.0);
-        let moved = quote.change.map(|change| signed(change, last, source));
+        let moved = shown.change.map(|change| signed(change, last, source));
         let text = change_text(moved, &signed_percent(percent), |text| {
             kit::digits(ui, text, 15.0, MEDIUM, color, f32::INFINITY)
                 .size()

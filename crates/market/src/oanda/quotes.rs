@@ -148,6 +148,7 @@ fn parse(
                         .pointer("/time")
                         .and_then(Value::as_str)
                         .and_then(degenview_market_core::calendar::parse_iso8601),
+                    extended: None,
                 },
             );
         }
@@ -387,6 +388,7 @@ mod tests {
             volume_24h: None,
             volume_kind: None,
             timestamp_ms: None,
+            extended: None,
         }
     }
 

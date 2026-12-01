@@ -52,6 +52,8 @@ pub(super) struct FrameData<'a> {
     /// The time the forming bar has left, resolved once for the frame (a snapshot's is the one
     /// it was taken with). `None` when there is nothing to promise.
     pub countdown: Option<Countdown>,
+    /// The pre or post market price (a snapshot's is the one it was taken with).
+    pub extended: Option<ExtendedQuote>,
 }
 
 impl FrameData<'_> {
@@ -610,6 +612,7 @@ impl ChartCard {
             style,
             colors,
         );
+        let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
         self.paint_overlay_tags(
             &main_painter,
             &clipped,
@@ -619,6 +622,7 @@ impl ChartCard {
             view,
             style,
             last_price_tag,
+            session_tag,
         );
         self.draw_time_axis(painter, rect, shown, &ticks, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'

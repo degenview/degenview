@@ -23643,3 +23643,29 @@ msgstr "В данных SEC пока нет отчёта {form}, поданно�
 #: src/ui/fundamentals/message.rs
 msgid "The SEC's figures reach {reached}. The {form} filed {date} is not in them yet."
 msgstr "Данные SEC доходят до {reached}. Отчёта {form}, поданного {date}, в них пока нет."
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Post-market"
+msgstr "Постмаркет"
+
+#: src/ui/watchlist/rows.rs
+msgid "Post-market {price} ({percent})"
+msgstr "Постмаркет {price} ({percent})"
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Pre-market"
+msgstr "Премаркет"
+
+#: src/ui/watchlist/rows.rs
+msgid "Pre-market {price} ({percent})"
+msgstr "Премаркет {price} ({percent})"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "post-market price tag"
+msgid "Post"
+msgstr "Пост"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "pre-market price tag"
+msgid "Pre"
+msgstr "Пре"

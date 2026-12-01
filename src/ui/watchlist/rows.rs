@@ -18,6 +18,7 @@ use crate::ui::watchlist::style::{
     self as style, CHART_GAP, CHART_WIDTH, COLUMN_GAP, LEADING_INSET, LOGO_GAP, ROW_HEIGHT_COMPACT,
     ROW_HEIGHT_WITH_SUBTITLE, SCROLL_BAR, TRAILING_INSET,
 };
+use degenview_market_core::market::quote::ExtendedSession;
 use degenview_market_core::market::trend::Trend;
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{
@@ -25,6 +26,9 @@ use eframe::egui::{
 };
 
 pub type QuoteLookup<'a> = &'a dyn Fn(&InstrumentId) -> Option<WatchlistQuote>;
+
+/// What a name gives up for the extended-hours dot after it.
+const MARKER_ROOM: f32 = 10.0;
 
 /// Strength of the hairline between two symbol rows: there to part them, not to be seen.
 const DIVIDER_ALPHA: u8 = 9;
@@ -377,14 +381,30 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     // Name and subtitle fill what is left.
     let name_left = logo.right() + LOGO_GAP;
     let name_width = (name_right - name_left).max(24.0);
+    let marker = quote.and_then(|quote| quote.extended);
     let name = kit::galley(
         ui,
         &item.name,
         size::BODY + 1.0,
         kit::SEMIBOLD,
         text_color,
-        name_width,
+        name_width - marker.map_or(0.0, |_| MARKER_ROOM),
     );
+    // A pre or post market price stands beside this one: a dot in the session's colour by the
+    // name, as TradingView marks a symbol. The details card gives the price.
+    let name_end = name_left + name.size().x;
+    let name_middle = if row.display.shows_description {
+        rect.center().y - 7.0
+    } else {
+        rect.center().y
+    };
+    if let Some(extended) = marker {
+        painter.circle_filled(
+            Pos2::new(name_end + 5.0, name_middle),
+            2.5,
+            theme::extended_session(extended.session).gamma_multiply(alpha),
+        );
+    }
     if row.display.shows_description {
         let sub = kit::galley(
             ui,
@@ -416,6 +436,24 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                 item.instrument.symbol
             );
             // Providers disagree on what a change is measured against, so say which.
+            if let Some(extended) = quote.and_then(|quote| quote.extended) {
+                let (_, percent) = extended.change();
+                let price = crate::model::PriceFormat::AUTO.format(extended.price);
+                let percent = format!("{percent:+.2}%");
+                text.push('\n');
+                text.push_str(&match extended.session {
+                    ExtendedSession::Pre => tr!(
+                        "Pre-market {price} ({percent})",
+                        price = price,
+                        percent = percent
+                    ),
+                    ExtendedSession::Post => tr!(
+                        "Post-market {price} ({percent})",
+                        price = price,
+                        percent = percent
+                    ),
+                });
+            }
             if let Some(basis) = quote.and_then(|quote| quote.change_basis) {
                 text.push('\n');
                 text.push_str(basis.label());

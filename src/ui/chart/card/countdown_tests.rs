@@ -353,3 +353,57 @@ mod placement {
         inside(&piled, plot(400.0));
     }
 }
+
+#[test]
+fn an_extended_price_has_its_own_tag_and_name_clear_of_the_last_prices() {
+    use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+    let mut harness = harness_with(None);
+    let last = harness.candles.last().expect("candles").close;
+    // On the last price itself, so its tag has to step aside.
+    harness.card.set_extended_quote(Some(ExtendedQuote {
+        session: ExtendedSession::Pre,
+        price: last,
+        timestamp_ms: 0,
+        regular_close: last,
+        previous_close: None,
+        regular_close_ms: 0,
+    }));
+    let (drawn, _) = harness.draw();
+    let (name, _, size) = drawn
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == "Pre")
+        .expect("the session's name is drawn");
+    let beside = drawn
+        .texts
+        .iter()
+        .find(|(at, text, _)| text != "Pre" && at.x > name.x && (at.y - name.y).abs() < 1.0)
+        .expect("the price tag beside the name");
+    let apart = drawn
+        .texts
+        .iter()
+        .filter(|(at, text, _)| *text == beside.1 && (at.x - beside.0.x).abs() < 20.0)
+        .any(|(at, _, _)| (at.y - beside.0.y).abs() >= *size);
+    assert!(apart, "the two tags of one price stand apart");
+}
+
+#[test]
+fn an_extended_price_far_from_the_candles_is_still_drawn() {
+    use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+    let mut harness = harness_with(None);
+    let last = harness.candles.last().expect("candles").close;
+    // An earnings move: well above anything on screen.
+    harness.card.set_extended_quote(Some(ExtendedQuote {
+        session: ExtendedSession::Post,
+        price: last * 1.5,
+        timestamp_ms: 0,
+        regular_close: last,
+        previous_close: None,
+        regular_close_ms: 0,
+    }));
+    let (drawn, _) = harness.draw();
+    assert!(
+        drawn.texts.iter().any(|(_, text, _)| text == "Post"),
+        "the range makes room for the price"
+    );
+}

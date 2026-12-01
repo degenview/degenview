@@ -537,6 +537,7 @@ impl ChartCard {
             outputs: &outputs,
             indicators,
             countdown: self.countdown,
+            extended: self.shown_extended_quote(),
         };
         let layout = self.frame_layout(
             &data,

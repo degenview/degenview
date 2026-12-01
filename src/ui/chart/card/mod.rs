@@ -44,6 +44,7 @@ use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, over
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
 use degenview_market::error::ProviderError;
+use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Vec2,
@@ -362,6 +363,9 @@ pub struct ChartCard {
     /// The time the forming bar has left, which the workspace works out each frame from the
     /// chart's data and the clock. The card draws it and never looks at either.
     countdown: Option<Countdown>,
+    /// The pre or post market price of a stock, which the workspace reads from the quote book.
+    /// Drawn as a second price tag; not part of a replayed chart.
+    extended: Option<ExtendedQuote>,
     /// The script pane that fills the chart, if one does. View state, not saved.
     maximized_pane: Option<u64>,
     /// The scripts that had a pane at the last frame, top to bottom.
@@ -492,6 +496,7 @@ impl Default for ChartCard {
             constructed: None,
             timeframe: None,
             countdown: None,
+            extended: None,
             maximized_pane: None,
             pane_ids: Vec::new(),
             pane_drag: None,
@@ -590,6 +595,17 @@ impl ChartCard {
     /// [`Countdown::resolve`]). What the last-price tag shows, and what a snapshot freezes.
     pub fn set_countdown(&mut self, countdown: Option<Countdown>) {
         self.countdown = countdown;
+    }
+
+    /// The pre or post market price to show beside the chart's own, or `None` inside the regular
+    /// session and for a market without one.
+    pub fn set_extended_quote(&mut self, extended: Option<ExtendedQuote>) {
+        self.extended = extended;
+    }
+
+    /// What of the extended price this chart shows: nothing while a replay cuts the series.
+    pub fn shown_extended_quote(&self) -> Option<ExtendedQuote> {
+        self.extended.filter(|_| self.series_cutoff.is_none())
     }
 
     /// The change across the candles on screen, by the same window the plot draws.
