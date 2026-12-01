@@ -128,6 +128,10 @@ pub enum Blank {
     False,
     /// A tuple of `len` elements; bit `i` of `bools` says element `i` is a bool.
     Tuple { bools: u32, len: u8 },
+    /// The last line is a name the checker cannot type (an untyped parameter, or what is made of
+    /// one): where nothing is given, the name's value at run time says whether it is a bool. Bit
+    /// `i` of `params` says the name is parameter `i` of the function.
+    Dynamic { params: u32 },
 }
 
 impl Blank {
@@ -158,6 +162,11 @@ impl Blank {
     pub fn join(self, other: Self) -> Self {
         match (self, other) {
             (Self::Na, other) => other,
+            (Self::Dynamic { params }, Self::Dynamic { params: more }) => Self::Dynamic {
+                params: params | more,
+            },
+            (Self::Dynamic { .. }, Self::Na) => self,
+            (Self::Dynamic { .. }, other) => other,
             (
                 Self::Tuple { bools, len },
                 Self::Tuple {

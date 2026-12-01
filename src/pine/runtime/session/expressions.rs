@@ -7,7 +7,9 @@ use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{Flow, RuntimeContext};
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
-use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator, history_bars};
+use crate::pine::syntax::ast::{
+    BinaryOperator, Blank, Expression, Literal, Statement, UnaryOperator, history_bars,
+};
 use crate::pine::syntax::rename;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{builtins::array, builtins::market_values, strategy::builtins};
@@ -110,7 +112,8 @@ impl Session {
                 if flow != Flow::Normal {
                     return Err(self.leave_value(flow, *range));
                 }
-                Ok(value.or_blank(statement.blank()))
+                let blocks = std::slice::from_ref(statement.as_ref());
+                Ok(self.finish_empty(value, statement.blank(), blocks))
             }
             Expression::Call {
                 name,
@@ -270,6 +273,53 @@ impl Session {
             value = self.read_field(field, value, range)?;
         }
         Ok(Some(value))
+    }
+
+    /// What a structure or a function gives: `value`, or where that is nothing, what `blank` says.
+    /// For a last line the checker could not type, the names that end `blocks` say: a bool among
+    /// them, as it is now, makes it a bool.
+    pub(crate) fn finish_empty(
+        &self,
+        value: RuntimeValue,
+        blank: Blank,
+        blocks: &[Statement],
+    ) -> RuntimeValue {
+        if matches!(blank, Blank::Dynamic { .. })
+            && matches!(value, RuntimeValue::Void | RuntimeValue::Na)
+            && self.names_hold_bool(blocks)
+        {
+            return RuntimeValue::Bool(false);
+        }
+        value.or_blank(blank)
+    }
+
+    /// Whether a name that ends `statements`, or a block of a structure that does, holds a bool.
+    fn names_hold_bool(&self, statements: &[Statement]) -> bool {
+        let named = |name: &String| {
+            matches!(
+                self.working.variables.get(name),
+                Some(RuntimeValue::Bool(_))
+            )
+        };
+        match statements.last() {
+            Some(Statement::Expression(Expression::Identifier(name, _)))
+            | Some(Statement::Declaration { name, .. })
+            | Some(Statement::Assignment { name, .. }) => named(name),
+            Some(Statement::Conditional {
+                when_true,
+                when_false,
+                ..
+            }) => self.names_hold_bool(when_true) || self.names_hold_bool(when_false),
+            Some(Statement::Switch { arms, .. }) => {
+                arms.iter().any(|arm| self.names_hold_bool(&arm.body))
+            }
+            Some(
+                Statement::ForRange { body, .. }
+                | Statement::ForIn { body, .. }
+                | Statement::WhileLoop { body, .. },
+            ) => self.names_hold_bool(body),
+            _ => false,
+        }
     }
 
     pub(crate) fn market(&self, name: &str, context: &RuntimeContext) -> Option<RuntimeValue> {

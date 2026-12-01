@@ -452,8 +452,11 @@
   `ast::Blank`, per element for a tuple) and the runtime applies it. So do history before the first
   bar, a new bool array or matrix, a key a bool map lacks, an unset bool field, `ta.change` (which says whether
   it changed) and `ta.valuewhen` over a bool, and `request.security` of one before it has a value. Where the checker cannot
-  type the value (an untyped parameter, a builtin it has no type for, a library's function seen from
-  the script that imports it) it stays `na`.
+  type the value (a builtin it has no type for, a library's function seen from the script that
+  imports it) it stays `na`. A last line that is a name of unknown type, an untyped parameter
+  most often, is decided when the call runs (`Blank::Dynamic`, `Session::finish_empty`): a bool
+  there makes the empty value `false`. A call of such a function as the last line of a structure
+  that did not run is a bool when an argument it hands to that parameter is (positional only).
 - `var x = for …` (also `while`, `for … in`, `varip`) stops at the first pass that reaches the end of
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)

@@ -144,9 +144,9 @@ impl RuntimeValue {
     pub fn or_blank(self, blank: Blank) -> Self {
         let empty = |value: &Self| matches!(value, Self::Void | Self::Na);
         match blank {
-            Blank::Na if self == Self::Void => Self::Na,
+            Blank::Na | Blank::Dynamic { .. } if self == Self::Void => Self::Na,
             Blank::False if empty(&self) => Self::Bool(false),
-            Blank::Na | Blank::False => self,
+            Blank::Na | Blank::False | Blank::Dynamic { .. } => self,
             Blank::Tuple { len, .. } => {
                 let mut items = match self {
                     Self::Tuple(items) => items,

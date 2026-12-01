@@ -122,6 +122,10 @@ pub struct TypeChecker {
     gives: Blank,
     /// The parameters without a type of the function being checked.
     untyped_parameters: HashSet<String>,
+    /// The names of the parameters of the function being checked, in order.
+    parameter_names: Vec<String>,
+    /// For a call site, the positional arguments that are bools, by position.
+    bool_arguments: HashMap<usize, u32>,
     /// The value of the statement just checked, which a function returns when it is the last.
     last: Inferred,
     /// Whether the script imports a library, whose methods this checker cannot see.
@@ -188,6 +192,8 @@ impl TypeChecker {
             returns_blank: vec![Blank::Na; callables_len],
             gives: Blank::Na,
             untyped_parameters: HashSet::new(),
+            parameter_names: Vec::new(),
+            bool_arguments: HashMap::new(),
             last: Inferred::Unknown,
             imports,
         };
@@ -229,6 +235,7 @@ impl TypeChecker {
         self.user_type_histories.clear();
         self.blanks.clear();
         self.request_blanks.clear();
+        self.bool_arguments.clear();
         self.gives = Blank::Na;
         self.last = Inferred::Unknown;
         self.current = None;
@@ -253,18 +260,22 @@ impl TypeChecker {
                     self.declare(name, *annotation, type_ref.as_ref(), value, scope);
                     let declared = scope.get(name).copied().unwrap_or(Inferred::Unknown);
                     self.last = declared;
-                    gives = blank_of(declared);
+                    gives = self.last_line(declared, Some(name), false);
                 }
                 Statement::Assignment {
                     name, op, value, ..
                 } => {
                     self.assign(name, *op, value, scope);
-                    gives = scope.get(name).copied().map_or(Blank::Na, blank_of);
+                    let held = scope.get(name).copied().unwrap_or(Inferred::Unknown);
+                    gives = self.last_line(held, Some(name), false);
                 }
                 Statement::Expression(expression) => {
                     let value = self.infer_result(expression, scope);
                     self.last = value;
-                    gives = self.value_blank(expression, value);
+                    gives = match expression {
+                        Expression::Identifier(name, _) => self.last_line(value, Some(name), true),
+                        _ => self.value_blank(expression, value),
+                    };
                 }
                 Statement::Conditional {
                     condition,
@@ -456,10 +467,12 @@ impl TypeChecker {
                         .filter(|parameter| parameter.type_ref.is_none())
                         .map(|parameter| parameter.name.clone())
                         .collect();
+                    self.parameter_names = parameters.iter().map(|p| p.name.clone()).collect();
                     let outer = self.current;
                     self.current = self.callables.at(range.start.offset);
                     self.check_statements(body, &mut inner);
                     self.untyped_parameters.clear();
+                    self.parameter_names.clear();
                     let body_gives = std::mem::take(&mut self.gives);
                     let body_gives = self.record_blank(statement, body_gives);
                     if let Some(id) = self.current {
@@ -503,6 +516,30 @@ impl TypeChecker {
         blank
     }
 
+    /// The [`Blank`] of a last line that is the name `name` of a value inferred as `value`: a bool
+    /// is one, a type the checker does not know is left to run time. `by_name` says the name is
+    /// read (not declared) there, so it may be a parameter.
+    fn last_line(&self, value: Inferred, name: Option<&str>, by_name: bool) -> Blank {
+        if blank_of(value) == Blank::False {
+            return Blank::False;
+        }
+        match (value, name) {
+            (Inferred::Unknown, Some(name)) => {
+                let params = by_name
+                    .then(|| {
+                        self.parameter_names
+                            .iter()
+                            .position(|parameter| parameter == name)
+                            .filter(|at| *at < 32 && self.untyped_parameters.contains(name))
+                    })
+                    .flatten()
+                    .map_or(0, |at| 1u32 << at);
+                Blank::Dynamic { params }
+            }
+            _ => Blank::Na,
+        }
+    }
+
     /// The [`Blank`] of what `expression`, just inferred as `value`, gives.
     fn value_blank(&self, expression: &Expression, value: Inferred) -> Blank {
         let noted = |at: usize| self.blanks.get(&at).copied().unwrap_or_default();
@@ -512,10 +549,24 @@ impl TypeChecker {
             Expression::Call { name, site, .. } if name == "request.security" => {
                 self.request_blanks.get(site).copied().unwrap_or_default()
             }
-            Expression::Call { site, .. } | Expression::MethodCall { site, .. } => self
-                .resolutions
-                .get(site)
-                .map_or_else(|| blank_of(value), |id| self.returns_blank[*id]),
+            Expression::Call { site, .. } | Expression::MethodCall { site, .. } => {
+                match self.resolutions.get(site) {
+                    // What a call gives is a bool when the argument it hands to the parameter
+                    // that is the callee's last line is one.
+                    Some(id) => match self.returns_blank[*id] {
+                        Blank::Dynamic { params } => {
+                            let bools = self.bool_arguments.get(site).copied().unwrap_or(0);
+                            if params & bools != 0 {
+                                Blank::False
+                            } else {
+                                Blank::Na
+                            }
+                        }
+                        known => known,
+                    },
+                    None => blank_of(value),
+                }
+            }
             _ => blank_of(value),
         }
     }
@@ -1035,6 +1086,20 @@ impl TypeChecker {
                 }
             })
             .collect();
+        if arguments.iter().any(|argument| argument.name.is_none()) {
+            let bools = values
+                .iter()
+                .zip(arguments)
+                .take(32)
+                .enumerate()
+                .filter(|(_, (value, argument))| {
+                    argument.name.is_none() && value.kind() == Some(ValueType::Bool)
+                })
+                .fold(0u32, |mask, (at, _)| mask | 1 << at);
+            if bools != 0 {
+                self.bool_arguments.insert(site, bools);
+            }
+        }
         // `levels.push(x)` reads as one dotted name: a variable (or a builtin series) and a method.
         if let Some((path, member)) = name.rsplit_once('.') {
             // A variable named like a namespace (`timeframe.change(timeframe)` with a `timeframe`

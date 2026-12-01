@@ -682,3 +682,33 @@ fn a_field_reassignment_and_a_bool_matrix_read_false_where_they_have_nothing() {
         ],
     );
 }
+
+#[test]
+fn a_bool_through_an_untyped_parameter_reads_false_where_nothing_is_given() {
+    // TradingView, 2026-12-01: the argument's type decides, per call.
+    let no = || RuntimeValue::Bool(false);
+    gives(
+        "h(x) =>\n    if close < 0\n        x\n\
+         a = h(true)\nb = h(1.5)\nc = h(na(close) ? 1.0 : 2.0)\n\
+         h2(x) =>\n    r = if close < 0\n        x\n    r\n\
+         d = h2(true)\ne = h2(2.5)\n\
+         h3(x) =>\n    y = x\n    if close < 0\n        y\n\
+         f = h3(true)\ng = h3(3)\n\
+         h4(x, y) =>\n    switch\n        close < 0 => x\n        close < -1 => y\n\
+         k = h4(true, false)\nl = h4(\"s\", \"t\")\n\
+         n = if close < 0\n    h(true)\nq = if close < 0\n    h(1.5)",
+        &[
+            ("a", no()),
+            ("b", Na),
+            ("c", Na),
+            ("d", no()),
+            ("e", Na),
+            ("f", no()),
+            ("g", Na),
+            ("k", no()),
+            ("l", Na),
+            ("n", no()),
+            ("q", Na),
+        ],
+    );
+}

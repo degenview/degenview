@@ -731,7 +731,8 @@ impl Session {
             }
         }
         let value = match result {
-            Ok((_, value)) => value,
+            // Before the locals are put back: what they hold says whether a name is a bool.
+            Ok((_, value)) => self.finish_empty(value, function.blank, &function.body),
             Err(error) => {
                 self.restore_saved(saved);
                 return Err(error);
@@ -753,7 +754,7 @@ impl Session {
             self.working.variables.insert(key, value);
         }
         self.restore_saved(saved);
-        Ok(value.or_blank(function.blank))
+        Ok(value)
     }
 
     /// Puts back what the variables of a finished call's locals held when it began.
