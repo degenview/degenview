@@ -1,1 +1,0 @@
-new: US stocks (Alpaca) show their pre-market and post-market price outside market hours: a second price tag on charts, a badge by the name, and the extended price in the watchlist details. It comes from the consolidated tape, 15 minutes late.
