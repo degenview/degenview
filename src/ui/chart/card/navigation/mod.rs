@@ -381,17 +381,10 @@ impl ChartCard {
                     // A click here answers the point being asked: the hand, as TradingView shows.
                     Region::Plot | Region::Pane if nav.picking => Some(CursorIcon::PointingHand),
                     // A drawing or its tool chose a cursor already: it keeps it.
-                    Region::Plot
+                    Region::Plot | Region::Pane
                         if ui.ctx().output(|output| output.cursor_icon) == CursorIcon::Default =>
                     {
                         plot_pointer(self.cursor.caps().pointer)
-                    }
-                    // A pane carries no crosshair of its own, so the dot has nothing to mark.
-                    Region::Pane
-                        if ui.ctx().output(|output| output.cursor_icon) == CursorIcon::Default =>
-                    {
-                        plot_pointer(self.cursor.caps().pointer)
-                            .filter(|icon| *icon != CursorIcon::None)
                     }
                     Region::PriceAxis => Some(CursorIcon::ResizeVertical),
                     Region::TimeAxis => Some(CursorIcon::ResizeHorizontal),

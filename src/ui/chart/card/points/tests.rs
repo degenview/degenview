@@ -1,4 +1,4 @@
-use super::super::canvas_tests::{Drawn, Harness};
+use super::super::canvas_tests::{Drawn, Harness, value_tags};
 use super::super::*;
 use super::{PendingScript, PickView, SetupEvent, SetupView};
 use crate::model::chart::canvas::ChartCanvas;
@@ -64,7 +64,7 @@ fn hover(harness: &mut Harness, at: Pos2) -> (Drawn, ChartPointer) {
         owner_id: 1,
         x_fraction,
         time: pointer.hover_time,
-        price: pointer.hover_price,
+        level: pointer.hover_level,
     });
     harness.draw()
 }
@@ -82,13 +82,13 @@ fn crosshair_lines(drawn: &Drawn) -> (Vec<[Pos2; 2]>, Vec<[Pos2; 2]>) {
 }
 
 #[test]
-fn a_script_pane_gives_the_crosshair_its_column_but_no_price() {
+fn a_pane_with_nothing_to_scale_gives_the_crosshair_its_column_but_no_level() {
     let (mut harness, plot) = waiting_on_a_pane(PointAxes::Time("t".into()));
     harness.pointer = Some(in_the_pane(plot));
     let (_, pointer) = harness.draw();
     assert!(pointer.hover_x_fraction.is_some());
     assert!(pointer.hover_time.is_some());
-    assert_eq!(pointer.hover_price, None);
+    assert_eq!(pointer.hover_level, None);
     assert_eq!(pointer.hover_anchor, None);
 }
 
@@ -99,7 +99,7 @@ fn over_the_empty_pane_the_column_runs_through_both() {
         let (drawn, _) = hover(&mut harness, in_the_pane(plot));
         let (vertical, horizontal) = crosshair_lines(&drawn);
         assert_eq!(vertical.len(), 2, "{axes:?}: plot and pane");
-        assert!(horizontal.is_empty(), "{axes:?}: no price in an empty pane");
+        assert!(horizontal.is_empty(), "{axes:?}: no level in an empty pane");
     }
 }
 
@@ -559,6 +559,66 @@ fn a_pane_with_nothing_drawn_gives_no_price() {
         Pos2::new(plot.center().x, plot.bottom() + 60.0),
     );
     assert_eq!(picked(&mut harness), []);
+}
+
+/// A chart asking `axes` of a script whose pane has values, run and drawn, with a point inside
+/// that pane.
+fn asking_a_drawn_pane(axes: PointAxes) -> (Harness, Pos2) {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some(CROSSHAIR);
+    canvas.crosshair.dash = LineDash::Solid;
+    let source = "//@version=6\nindicator(\"Osc\")\nplot(close)";
+    let asked = harness.card.add_pine_instance(None, "Osc", source);
+    let mut view = asking(Some(asked));
+    view.pick.as_mut().expect("a pick").axes = axes;
+    harness.card.set_setup_view(view);
+    for _ in 0..200 {
+        harness.draw();
+        if harness.card.pane_ids.len() == 1
+            && !harness.card.pine_busy(asked, std::time::Instant::now())
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(harness.card.pane_ids, [asked]);
+    let plot = harness.card.probe.expect("a plot").plot;
+    (harness, in_the_pane(plot))
+}
+
+/// Picking in a pane has no line or tag of its own: the crosshair's are the ones, once, and they
+/// name the value the click gives.
+#[test]
+fn a_price_pick_in_a_pane_shows_one_line_and_the_value_the_click_gives() {
+    let (mut harness, at) = asking_a_drawn_pane(PointAxes::Price("p".into()));
+    let (drawn, pointer) = hover(&mut harness, at);
+    let (vertical, horizontal) = crosshair_lines(&drawn);
+    assert_eq!(horizontal.len(), 1, "{horizontal:?}");
+    assert!((horizontal[0][0].y - at.y).abs() <= 1.0);
+    // A price pick sets no time, so the asked pane has no vertical line.
+    assert_eq!(vertical.len(), 1, "the plot's only: {vertical:?}");
+    let Some(HoverLevel::Pane { value, .. }) = pointer.hover_level else {
+        panic!("{:?}", pointer.hover_level);
+    };
+    let plot = harness.card.probe.expect("a plot").plot;
+    let tags = value_tags(&drawn, plot.right(), at.y, value);
+    assert_eq!(tags.len(), 1, "{value}: {tags:?}");
+
+    click(&mut harness, at);
+    let [(_, price)] = picked(&mut harness)[..] else {
+        panic!("one point");
+    };
+    assert!((price - value).abs() < 0.01, "{price} for {value}");
+}
+
+#[test]
+fn a_time_pick_in_a_pane_draws_no_horizontal_line_there() {
+    let (mut harness, at) = asking_a_drawn_pane(PointAxes::Time("t".into()));
+    let (drawn, _) = hover(&mut harness, at);
+    let (vertical, horizontal) = crosshair_lines(&drawn);
+    assert!(horizontal.is_empty(), "{horizontal:?}");
+    assert_eq!(vertical.len(), 2, "plot and pane");
 }
 
 #[test]
