@@ -258,9 +258,10 @@ watchlists.
   consolidated tape 15 minutes late, served on the Basic plan (`feed=sip` is 403 there; IEX has
   almost no extended trade and its daily close is not the official one). Its latest trade, when
   made before the open or from the close on of a trading day, becomes `SourceQuote::extended`
-  with the official closes from `dailyBar`/`prevDailyBar`. The answer is held 30 s
-  (`EXTENDED_HOLD_MS`), a refusal too, so the account's 200 requests a minute are not spent on
-  it. `WatchlistQuote::last` stays the latest IEX trade (alerts and paper pricing are
+  with the official closes from `dailyBar`/`prevDailyBar`. Answers are held per symbol for 30 s
+  (`EXTENDED_HOLD_MS`), so the account's 200 requests a minute are not spent on them and two
+  pages of symbols do not ask again for each other. A refused round is not repeated sooner and
+  keeps the prices, up to 5 minutes without an answer (`EXTENDED_KEPT_MS`). `WatchlistQuote::last` stays the latest IEX trade (alerts and paper pricing are
   unchanged); what a watchlist shows is `WatchlistQuote::shown()`, the regular session's close
   and change, with the extended price in the details card, a dot on the row, and on a chart a
   `Pre`/`Post` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only

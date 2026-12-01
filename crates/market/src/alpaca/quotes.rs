@@ -4,7 +4,7 @@
 //! While the regular session is shut a second round asks the consolidated tape 15 minutes late
 //! (`feed=delayed_sip`, served on every plan) for the pre or post market price and the official
 //! closes it moves from. IEX holds almost no extended-hours trade and its daily close is its own.
-//! The answer is held for half a minute: the tape is late anyway, and the account's limit of
+//! Its answers are held for half a minute: the tape is late anyway, and the account's limit of
 //! requests a minute is shared with the charts.
 
 use super::wire::MARKET_STATUSES;
@@ -50,8 +50,7 @@ impl QuoteSource for Alpaca {
         let mut quotes = parse(&snapshots("iex")?, requests)?;
         let now = self.clock.now_ms();
         if !session::is_trading(now) {
-            let extended =
-                self.extended_quotes(&symbols, requests, now, || snapshots("delayed_sip"));
+            let extended = self.extended_quotes(requests, now, || snapshots("delayed_sip"));
             for (symbol, extended) in extended {
                 if let Some(quote) = quotes.get_mut(&symbol) {
                     quote.extended = Some(extended);
@@ -64,42 +63,60 @@ impl QuoteSource for Alpaca {
 
 /// How long an answer of the delayed tape is used before it is asked again.
 const EXTENDED_HOLD_MS: i64 = 30_000;
+/// How long a price outlasts the last answer while the tape cannot be asked.
+const EXTENDED_KEPT_MS: i64 = 5 * 60_000;
 
-/// An answer of the delayed tape: which symbols it was asked for, when, and what it said.
+/// What the delayed tape last said of one symbol, and when.
 pub(super) struct HeldExtended {
-    symbols: String,
     asked_ms: i64,
-    quotes: HashMap<String, ExtendedQuote>,
+    /// The last time it answered: a refused or unreadable round does not move this.
+    answered_ms: i64,
+    /// `None` where it answered with no extended-hours trade, or never answered.
+    quote: Option<ExtendedQuote>,
 }
 
 impl Alpaca {
-    /// The extended-hours prices of `symbols`: the held answer while it is young and names the
-    /// same symbols, else a new one from `ask`. A refused or unreadable answer holds as nothing
-    /// for as long, so a refusal is not repeated every round; the prices of the round stand
-    /// without it.
+    /// The extended-hours prices of the requested symbols. They are held per symbol, so rounds
+    /// that name different symbols (a second page, a split batch) do not ask again for each
+    /// other's; `ask` fetches this round's when any of them is not young. A refusal is not
+    /// repeated before then, and says nothing about the prices: they stay as they were until
+    /// [`EXTENDED_KEPT_MS`] passes without an answer.
     fn extended_quotes(
         &self,
-        symbols: &str,
         requests: &[QuoteRequest],
         now_ms: i64,
         ask: impl FnOnce() -> Result<String, ProviderError>,
     ) -> HashMap<String, ExtendedQuote> {
         let mut held = lock(&self.extended);
-        if let Some(held) = held.as_ref()
-            && held.symbols == symbols
-            && (0..EXTENDED_HOLD_MS).contains(&(now_ms - held.asked_ms))
-        {
-            return held.quotes.clone();
-        }
-        let quotes = ask()
-            .and_then(|body| parse_extended(&body, requests))
-            .unwrap_or_default();
-        *held = Some(HeldExtended {
-            symbols: symbols.to_owned(),
-            asked_ms: now_ms,
-            quotes: quotes.clone(),
+        // Symbols nobody has asked for in a while, a session ago among them, are forgotten.
+        held.retain(|_, held| (0..EXTENDED_KEPT_MS).contains(&(now_ms - held.asked_ms)));
+        let symbols = || requests.iter().map(|request| request.symbol.as_str());
+        let young = symbols().all(|symbol| {
+            held.get(symbol)
+                .is_some_and(|held| now_ms - held.asked_ms < EXTENDED_HOLD_MS)
         });
-        quotes
+        if !young {
+            let answer = ask().and_then(|body| parse_extended(&body, requests));
+            for symbol in symbols() {
+                let held = held.entry(symbol.to_owned()).or_insert(HeldExtended {
+                    asked_ms: now_ms,
+                    answered_ms: now_ms,
+                    quote: None,
+                });
+                held.asked_ms = now_ms;
+                match &answer {
+                    Ok(quotes) => {
+                        held.answered_ms = now_ms;
+                        held.quote = quotes.get(symbol).copied();
+                    }
+                    Err(_) if now_ms - held.answered_ms >= EXTENDED_KEPT_MS => held.quote = None,
+                    Err(_) => {}
+                }
+            }
+        }
+        symbols()
+            .filter_map(|symbol| Some((symbol.to_owned(), held.get(symbol)?.quote?)))
+            .collect()
     }
 }
 
@@ -479,6 +496,66 @@ mod extended_tests {
         assert_eq!(delayed(), 1);
         round();
         assert_eq!(delayed(), 2);
+    }
+
+    const IEX: &str = r#"{"AAPL":{"latestTrade":{"p":352.57}},"TSLA":{"latestTrade":{"p":413}}}"#;
+
+    fn delayed_asks(rig: &Rig) -> usize {
+        let asked = rig.http.urls();
+        asked
+            .iter()
+            .filter(|url| url.ends_with("feed=delayed_sip"))
+            .count()
+    }
+
+    #[test]
+    fn a_refused_round_keeps_the_price_for_a_while_and_is_not_repeated_at_once() {
+        let rig = Rig::new();
+        rig.credentials.save_alpaca("key-id", "secret");
+        for _ in 0..80 {
+            rig.http.on("feed=iex", IEX);
+        }
+        // One answer; every later request for the tape fails.
+        rig.http.on("feed=delayed_sip", PRE);
+        let alpaca = Alpaca::new(&rig.context());
+        let round = || {
+            let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            rig.clock.advance(std::time::Duration::from_secs(5));
+            fetched.outcome.quotes["AAPL"]
+                .extended
+                .map(|quote| quote.price)
+        };
+        // Five minutes of rounds, one every five seconds.
+        for number in 0..60 {
+            assert_eq!(round(), Some(352.455), "round {number}");
+        }
+        assert_eq!(
+            delayed_asks(&rig),
+            10,
+            "once in half a minute, refused or not"
+        );
+        assert_eq!(round(), None, "too long without an answer");
+    }
+
+    #[test]
+    fn two_pages_of_symbols_do_not_ask_again_for_each_other() {
+        let rig = Rig::new();
+        rig.credentials.save_alpaca("key-id", "secret");
+        for _ in 0..6 {
+            rig.http.on("feed=iex", IEX);
+        }
+        for _ in 0..2 {
+            rig.http.on("feed=delayed_sip", PRE);
+        }
+        let alpaca = Alpaca::new(&rig.context());
+        let tesla = vec![QuoteRequest::plain(DataSource::Alpaca, "TSLA")];
+        for _ in 0..3 {
+            let first = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            alpaca.fetch_quotes(Market::Spot, &tesla).expect("quotes");
+            assert!(first.outcome.quotes["AAPL"].extended.is_some());
+            rig.clock.advance(std::time::Duration::from_secs(5));
+        }
+        assert_eq!(delayed_asks(&rig), 2, "one for each page");
     }
 
     #[test]
