@@ -48,7 +48,13 @@ impl Alpaca {
             http: context.http.clone(),
             clock: context.clock.clone(),
             credentials: context.credentials.clone(),
-            catalog: Catalog::new(Listing::spot(DataSource::Alpaca), "catalog_alpaca", context),
+            // `_v2`: the list keeps each asset's exchange now; one cached without it would show
+            // none for up to a day.
+            catalog: Catalog::new(
+                Listing::spot(DataSource::Alpaca),
+                "catalog_alpaca_v2",
+                context,
+            ),
             extended: Mutex::default(),
         }
     }
