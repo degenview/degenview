@@ -284,8 +284,22 @@ fn the_header_change_reads_in_price_and_percent() {
         visible_price_move(&candles, 2, 0.0, 0),
         Some((-20.0, -20.0 / 110.0 * 100.0))
     );
-    assert_eq!(change_text(Some(67.125), 0.1), "+$67.125 (+0.10%)");
-    assert_eq!(change_text(Some(-20.0), -18.18), "-$20.00 (-18.18%)");
+    assert_eq!(
+        change_text(Some((67.125, "USDT")), 0.1),
+        "+$67.125 (+0.10%)"
+    );
+    assert_eq!(
+        change_text(Some((-20.0, "USD")), -18.18),
+        "-$20.00 (-18.18%)"
+    );
+    assert_eq!(
+        change_text(Some((-20.0, "EUR")), -18.18),
+        "-€20.00 (-18.18%)"
+    );
+    assert_eq!(
+        change_text(Some((0.125, "JPY")), 0.1),
+        "+0.125 JPY (+0.10%)"
+    );
     assert_eq!(change_text(None, 0.0), "+0.00%");
 }
 

@@ -898,7 +898,7 @@ impl ChartWorkspace {
     }
 
     /// The save for alert `moved.id` dragged to `moved.price` on chart `index`. The level is the
-    /// drop's, in the alert's currency; the side is the one the level is on from the market's
+    /// drop's, in the alert's unit; the side is the one the level is on from the market's
     /// last price, as for "Add alert at this price". State, frequency, note and webhooks stay.
     fn move_alert(&mut self, index: usize, moved: ui::AlertMove) -> Option<WorkspaceAction> {
         if self.replay.is_engaged() {
@@ -915,7 +915,7 @@ impl ChartWorkspace {
             .alerts
             .iter()
             .find(|alert| alert.id == moved.id && alert.asset.instrument == market)?;
-        let Some(rate) = self.alerts.usd_rate(alert.currency) else {
+        let Some(rate) = alert.unit.rate(&alert.asset, self.alerts.fx_rates()) else {
             self.say(
                 tr!("The exchange rate for this alert is not available yet."),
                 true,

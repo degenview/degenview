@@ -1999,7 +1999,7 @@ fn quote(price: f64, at: i64, fingerprint: &str) -> MarketQuote {
     MarketQuote {
         asset: btc(),
         price,
-        currency: crate::model::alert::AlertCurrency::default(),
+        unit: crate::model::alert::PriceUnit::Quote,
         source_timestamp_ms: at,
         received_at_ms: at,
         maximum_age_secs: 60.0,

@@ -58,7 +58,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         source @ (DataSource::Binance | DataSource::Bybit | DataSource::Mexc) => {
             source.base_asset(symbol)
         }
-        DataSource::Coinbase | DataSource::Okx => {
+        DataSource::Coinbase | DataSource::Okx | DataSource::Bitvavo => {
             symbol.split('-').next().unwrap_or(symbol).to_uppercase()
         }
         DataSource::Kraken => symbol.split('/').next().unwrap_or(symbol).to_uppercase(),
@@ -346,7 +346,13 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             WatchlistColumn::ChangePercent => {
                 (watchlist::quote::percent_text(quote, source), change_color)
             }
-            WatchlistColumn::Volume => (watchlist::quote::volume_text(quote), weak),
+            WatchlistColumn::Volume => {
+                let currency = item
+                    .instrument
+                    .source
+                    .price_currency(&item.instrument.symbol);
+                (watchlist::quote::volume_text(quote, &currency), weak)
+            }
             WatchlistColumn::Exchange => (item.instrument.source.display_name().to_owned(), weak),
             WatchlistColumn::Status => (
                 quote

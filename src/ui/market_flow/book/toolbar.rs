@@ -14,7 +14,7 @@ const HEIGHT: f32 = 36.0;
 const GROUP_WIDTH: f32 = 72.0;
 const BIG_WIDTH: f32 = 92.0;
 
-pub(super) fn show(ui: &mut Ui, state: &mut BookViewState, ladder: &Ladder) {
+pub(super) fn show(ui: &mut Ui, state: &mut BookViewState, ladder: &Ladder, quote: Option<&str>) {
     let width = ui.available_width();
     ui.allocate_ui_with_layout(
         vec2(width, HEIGHT),
@@ -29,7 +29,7 @@ pub(super) fn show(ui: &mut Ui, state: &mut BookViewState, ladder: &Ladder) {
                 theme::text_secondary(),
             ));
             group_picker(ui, state, ladder);
-            big_picker(ui, state);
+            big_picker(ui, state, quote);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(MARGIN - 8.0 - 4.0);
                 if state.centre.is_some()
@@ -65,11 +65,8 @@ fn group_picker(ui: &mut Ui, state: &mut BookViewState, ladder: &Ladder) {
     }
 }
 
-fn big_picker(ui: &mut Ui, state: &mut BookViewState) {
-    let labels: Vec<String> = BigTrade::ALL
-        .iter()
-        .map(|big| big.label().to_owned())
-        .collect();
+fn big_picker(ui: &mut Ui, state: &mut BookViewState, quote: Option<&str>) {
+    let labels: Vec<String> = BigTrade::ALL.iter().map(|big| big.label(quote)).collect();
     let selected = BigTrade::ALL
         .iter()
         .position(|big| *big == state.big)

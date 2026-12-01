@@ -88,7 +88,8 @@ pub struct NewAlert {
     pub instrument: InstrumentId,
     pub crosses_above: bool,
     pub target_text: String,
-    pub currency: AlertCurrency,
+    /// `None` is the market's own quote.
+    pub currency: Option<AlertCurrency>,
     pub frequency: AlertFrequency,
     pub note: String,
 }

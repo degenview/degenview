@@ -276,7 +276,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Coinbase | DataSource::Okx => {
+        DataSource::Coinbase | DataSource::Okx | DataSource::Bitvavo => {
             let symbol = rest.to_uppercase();
             let valid = symbol.split_once('-').is_some_and(|(base, quote)| {
                 [base, quote]
@@ -286,6 +286,9 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             if !valid {
                 return Err(match source {
                     DataSource::Okx => "OKX spot markets are written BASE-QUOTE, like BTC-USDT",
+                    DataSource::Bitvavo => {
+                        tr!("Bitvavo markets are written BASE-QUOTE, like BTC-EUR")
+                    }
                     _ => "Coinbase products are written BASE-QUOTE, like BTC-USD",
                 }
                 .to_owned());

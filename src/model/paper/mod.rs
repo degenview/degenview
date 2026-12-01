@@ -10,12 +10,16 @@ pub mod note;
 pub mod prefs;
 pub mod ticket;
 
+#[cfg(test)]
+mod currency_tests;
+
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::currency::is_dollar_quote;
 pub use note::PaperNote;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -28,6 +32,28 @@ pub enum PaperCurrency {
     Jpy,
     Usdt,
     Usdc,
+}
+
+impl PaperCurrency {
+    /// The account currency that trades a market quoted in `quote`: US dollars for a dollar or a
+    /// dollar coin, else the currency of that code. `None` where paper has no such account.
+    pub fn for_quote(quote: &str) -> Option<Self> {
+        if is_dollar_quote(quote) {
+            return Some(Self::Usd);
+        }
+        Self::ALL
+            .into_iter()
+            .find(|currency| currency.code().eq_ignore_ascii_case(quote))
+    }
+
+    /// Whether an account in this currency can book a price quoted in `quote` as it stands.
+    /// Paper converts nothing, so this is the same money: dollars and dollar coins count as one.
+    pub fn books(self, quote: &str) -> bool {
+        match Self::for_quote(quote) {
+            Some(Self::Usd) => matches!(self, Self::Usd | Self::Usdt | Self::Usdc),
+            needed => needed == Some(self),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -220,8 +246,6 @@ pub struct PaperInstrument {
     #[serde(default)]
     pub asset_class: PaperAssetClass,
     #[serde(default)]
-    pub quote_currency: PaperCurrency,
-    #[serde(default)]
     pub tick_size: f64,
     #[serde(default)]
     pub minimum_quantity: f64,
@@ -267,7 +291,6 @@ impl PaperInstrument {
             display_name: display_name.into(),
             source,
             asset_class,
-            quote_currency: PaperCurrency::Usd,
             tick_size,
             minimum_quantity,
             quantity_increment,
@@ -275,6 +298,12 @@ impl PaperInstrument {
             point_value: 1.0,
             expiration: None,
         }
+    }
+
+    /// What the market's prices are in. Read from the market every time and never stored: rows
+    /// written by earlier builds say dollars for every market.
+    pub fn quote_currency(&self) -> String {
+        self.source.price_currency(&self.symbol)
     }
 }
 
@@ -297,6 +326,19 @@ pub struct PaperAccount {
 }
 
 impl PaperAccount {
+    /// Refuses a market this account cannot book: see [`PaperCurrency::books`].
+    pub fn check_currency(&self, instrument: &PaperInstrument) -> Result<(), PaperTradingError> {
+        let quote = instrument.quote_currency();
+        if self.base_currency.books(&quote) {
+            Ok(())
+        } else {
+            Err(PaperTradingError::CurrencyMismatch {
+                quote,
+                account: self.base_currency,
+            })
+        }
+    }
+
     #[cfg(test)]
     pub fn new(id: u64, name: impl Into<String>, created_at: i64) -> Self {
         Self {
@@ -615,9 +657,10 @@ pub enum PaperTradingError {
     InvalidPrice(String),
     StaleMarketData,
     NoMarketData,
-    UnsupportedCurrencyConversion {
-        from: PaperCurrency,
-        to: PaperCurrency,
+    /// The market is priced in money the account does not hold, and paper converts nothing.
+    CurrencyMismatch {
+        quote: String,
+        account: PaperCurrency,
     },
     InsufficientFunds {
         required: f64,
@@ -638,9 +681,16 @@ impl PaperTradingError {
                 "Order cannot be simulated reliably because market data is stale.".to_owned()
             }
             Self::NoMarketData => "No executable market price is available.".to_owned(),
-            Self::UnsupportedCurrencyConversion { from, to } => {
-                format!("FX conversion from {:?} to {:?} is unavailable.", from, to)
-            }
+            Self::CurrencyMismatch { quote, account } => match PaperCurrency::for_quote(quote) {
+                Some(needed) => format!(
+                    "This market is priced in {quote} and the paper account is in {}. Use a {} paper account to trade it.",
+                    account.code(),
+                    needed.code()
+                ),
+                None => format!(
+                    "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded."
+                ),
+            },
             Self::InsufficientFunds {
                 required,
                 available,
@@ -663,11 +713,18 @@ impl PaperTradingError {
                 tr!("Order cannot be simulated reliably because market data is stale.").to_owned()
             }
             Self::NoMarketData => tr!("No executable market price is available.").to_owned(),
-            Self::UnsupportedCurrencyConversion { from, to } => tr!(
-                "FX conversion from {from} to {to} is unavailable.",
-                from = format!("{from:?}"),
-                to = format!("{to:?}")
-            ),
+            Self::CurrencyMismatch { quote, account } => match PaperCurrency::for_quote(quote) {
+                Some(needed) => tr!(
+                    "This market is priced in {quote} and the paper account is in {account}. Use a {needed} paper account to trade it.",
+                    quote = quote,
+                    account = account.code(),
+                    needed = needed.code()
+                ),
+                None => tr!(
+                    "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded.",
+                    quote = quote
+                ),
+            },
             Self::InsufficientFunds {
                 required,
                 available,

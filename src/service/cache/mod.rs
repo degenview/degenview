@@ -502,6 +502,7 @@ mod tests {
             (DataSource::Bybit, None),
             (DataSource::Gate, None),
             (DataSource::Mexc, None),
+            (DataSource::Bitvavo, None),
             (DataSource::CoinGecko, Some(120)),
             (DataSource::DexScreener, Some(30)),
             (DataSource::Alpaca, Some(0)),

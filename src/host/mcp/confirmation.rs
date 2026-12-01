@@ -399,6 +399,16 @@ pub fn save_script(name: &str) -> Summary {
 
 pub fn place_order(host: &PaperHost, request: &PaperOrderRequest) -> Result<Summary, McpError> {
     let account = super::paper::tradable_paper_account(host, request.account_id)?;
+    // Asking about an order that can only be refused would waste the user's answer.
+    if let Some(error) = host
+        .snapshot()
+        .accounts
+        .iter()
+        .find(|candidate| candidate.id == request.account_id)
+        .and_then(|candidate| candidate.check_currency(&request.instrument).err())
+    {
+        return Err(McpError::InvalidArgument(error.message()));
+    }
     Ok(Summary::new(
         Operation::PlaceOrder,
         tr!(

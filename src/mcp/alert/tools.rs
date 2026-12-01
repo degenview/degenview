@@ -67,10 +67,12 @@ pub struct CreateAlertParams {
     #[schemars(length(min = 1, max = 128))]
     pub symbol: String,
     pub condition: McpCondition,
-    /// The trigger price as a plain decimal string in `currency`, e.g. `"70000"` or `"0.00000278"`.
+    /// The trigger price as a plain decimal string in `currency` (the market's own quote when that
+    /// is left out), e.g. `"70000"` or `"0.00000278"`.
     #[schemars(length(min = 1, max = 32))]
     pub target_price: String,
-    /// Defaults to USD.
+    /// Defaults to the market's own quote (euros on `BTC-EUR`). Naming another currency converts
+    /// the price, which only a market quoted in dollars, EUR, GBP, JPY or CHF can do.
     pub currency: Option<McpCurrency>,
     /// `once` (default) fires one time; `every_time` re-arms after each crossing.
     pub frequency: Option<McpFrequency>,
@@ -212,9 +214,7 @@ impl DegenViewMcp {
             instrument,
             crosses_above: params.condition == McpCondition::CrossesAbove,
             target_text,
-            currency: params
-                .currency
-                .map_or(AlertCurrency::Usd, McpCurrency::alert_currency),
+            currency: params.currency.map(McpCurrency::alert_currency),
             frequency: match params.frequency {
                 Some(McpFrequency::EveryTime) => AlertFrequency::EveryTime,
                 _ => AlertFrequency::Once,

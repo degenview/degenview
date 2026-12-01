@@ -1,6 +1,7 @@
 //! What a watchlist row shows for one market. Transient: never stored with a
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
+use crate::format::in_currency;
 use crate::i18n::tr;
 use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
@@ -27,6 +28,7 @@ impl ChangeBasis {
             | DataSource::Bybit
             | DataSource::Gate
             | DataSource::Mexc
+            | DataSource::Bitvavo
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda => Self::Rolling24h,
@@ -197,7 +199,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Mexc
         | DataSource::Alpaca
         | DataSource::Oanda => 5,
-        DataSource::DexScreener => 10,
+        // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
+        DataSource::Bitvavo | DataSource::DexScreener => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         DataSource::CoinMarketCap => 0,
     }
@@ -213,6 +216,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Bybit
         | DataSource::Gate
         | DataSource::Mexc
+        | DataSource::Bitvavo
         | DataSource::Alpaca
         | DataSource::Oanda => 45,
         DataSource::DexScreener => 60,
@@ -310,7 +314,9 @@ pub fn percent_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) 
     format!("{percent:+.2}%")
 }
 
-pub fn volume_text(quote: Option<&WatchlistQuote>) -> String {
+/// The day's volume, shortened. A volume counted in the quote asset is money in the market's
+/// `currency` ([`DataSource::price_currency`]); a count of units carries no currency.
+pub fn volume_text(quote: Option<&WatchlistQuote>, currency: &str) -> String {
     let Some(quote) = quote else {
         return MISSING.to_owned();
     };
@@ -319,7 +325,7 @@ pub fn volume_text(quote: Option<&WatchlistQuote>) -> String {
     };
     let text = compact_number(volume);
     if quote.volume_kind == Some(VolumeKind::QuoteCurrency) {
-        format!("${text}")
+        in_currency(&text, Some(currency))
     } else {
         text
     }
@@ -516,10 +522,12 @@ mod tests {
             percent_text(Some(&quote), Some(DataSource::Binance)),
             "-1.23%"
         );
-        assert_eq!(volume_text(Some(&quote)), "$5.6M");
+        assert_eq!(volume_text(Some(&quote), "USDT"), "$5.6M");
+        assert_eq!(volume_text(Some(&quote), "EUR"), "€5.6M");
+        assert_eq!(volume_text(Some(&quote), "JPY"), "5.6M JPY");
         assert_eq!(direction(Some(&quote)), Direction::Down);
         assert_eq!(last_text(None, None), MISSING);
-        assert_eq!(volume_text(None), MISSING);
+        assert_eq!(volume_text(None, "USD"), MISSING);
         assert_eq!(direction(None), Direction::Flat);
     }
 

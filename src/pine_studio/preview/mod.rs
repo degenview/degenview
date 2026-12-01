@@ -66,6 +66,7 @@ impl PreviewMarket {
                 | DataSource::Bybit
                 | DataSource::Gate
                 | DataSource::Mexc
+                | DataSource::Bitvavo
                 | DataSource::CoinGecko
                 | DataSource::DexScreener
                 | DataSource::Alpaca

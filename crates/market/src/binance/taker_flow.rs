@@ -3,7 +3,7 @@
 //! flow needs.
 
 use super::Binance;
-use crate::venue::flows::{TakerFlowStream, TradeParser};
+use crate::venue::flows::{Heard, TakerFlowStream, TradeParser};
 use crate::venue::socket::{Keepalive, Session};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::taker_flow::{Taker, Trade};
@@ -38,8 +38,8 @@ pub(super) fn trade_socket(market: Market, pair: &str) -> Session {
 
 /// `{"e":"aggTrade","s":"BTCUSDT","p":"16578.5","q":"0.001","T":1672515782136,"m":true,…}`. `m` is
 /// whether the buyer was the market maker: then the taker sold.
-fn parse(venue: ExchangeMarket, text: &str) -> Vec<Trade> {
-    parse_trade(venue, text).into_iter().collect()
+fn parse(venue: ExchangeMarket, text: &str) -> Heard {
+    Heard::Trades(parse_trade(venue, text).into_iter().collect())
 }
 
 fn parse_trade(venue: ExchangeMarket, text: &str) -> Option<Trade> {
@@ -67,6 +67,11 @@ impl TakerFlowStream for Binance {
     fn open(&self, market: Market, asset: &str) -> (Session, TradeParser) {
         (session(market, asset), parse)
     }
+
+    /// The stream is in the URL: nothing is sent, and nothing answers.
+    fn confirms(&self) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]
@@ -76,7 +81,14 @@ mod tests {
     const TRADE: &str = r#"{"e":"aggTrade","E":1672515782136,"s":"BTCUSDT","a":12345,"p":"20000.5","q":"0.25","f":100,"l":105,"T":1672515782130,"m":false}"#;
 
     fn venue() -> ExchangeMarket {
-        ExchangeMarket::ALL[0]
+        ExchangeMarket::TAKER_FLOW[0]
+    }
+
+    fn trades(text: &str) -> Vec<Trade> {
+        match parse(venue(), text) {
+            Heard::Trades(trades) => trades,
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
@@ -95,7 +107,7 @@ mod tests {
 
     #[test]
     fn a_buyer_who_was_not_the_maker_is_a_taker_buy() {
-        let [trade] = parse(venue(), TRADE).try_into().unwrap();
+        let [trade] = trades(TRADE).try_into().unwrap();
         assert_eq!(trade.taker, Taker::Buy);
         assert_eq!(trade.notional, 20000.5 * 0.25);
         assert_eq!(trade.time_ms, 1672515782130);
@@ -105,7 +117,7 @@ mod tests {
     #[test]
     fn a_buyer_who_was_the_maker_means_the_taker_sold() {
         let sold = TRADE.replace(r#""m":false"#, r#""m":true"#);
-        let [trade] = parse(venue(), &sold).try_into().unwrap();
+        let [trade] = trades(&sold).try_into().unwrap();
         assert_eq!(trade.taker, Taker::Sell);
     }
 
@@ -119,7 +131,7 @@ mod tests {
             r#"{"e":"aggTrade","s":"BTCUSDT","p":"0","q":"1","T":1,"m":true}"#,
             r#"{"e":"aggTrade","s":"BTCUSDT","p":"1","q":"1","m":true}"#,
         ] {
-            assert!(parse(venue(), ignored).is_empty(), "{ignored}");
+            assert!(trades(ignored).is_empty(), "{ignored}");
         }
     }
 }

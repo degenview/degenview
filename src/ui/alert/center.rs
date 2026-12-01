@@ -7,9 +7,8 @@ use crate::i18n::{tr, tr_n};
 use crate::model::alert::AlertNotificationPermission;
 use crate::model::alert::feed::day_sections;
 use crate::model::alert::{
-    AlertAsset, AlertCondition, AlertCurrency, AlertDeliveryState, AlertEventOrigin,
-    AlertFrequency, AlertId, AlertRuntimeHealth, AlertServiceState, AlertState, AlertTriggerEvent,
-    PriceAlert,
+    AlertAsset, AlertCondition, AlertDeliveryState, AlertEventOrigin, AlertFrequency, AlertId,
+    AlertRuntimeHealth, AlertServiceState, AlertState, AlertTriggerEvent, PriceAlert, PriceUnit,
 };
 use crate::ui::alert::script_list::{self, ScriptAlertRow};
 use crate::ui::icons::{self, Icon};
@@ -66,7 +65,7 @@ impl AlertTab {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct QuoteSummary {
     pub price: f64,
-    pub currency: AlertCurrency,
+    pub unit: PriceUnit,
     pub fresh: bool,
 }
 
@@ -264,10 +263,10 @@ pub fn toggle_title(state: AlertState) -> &'static str {
     }
 }
 
-/// The market price, when it is fresh and already in the alert's currency.
+/// The market price, when it is fresh and already in the alert's unit.
 pub fn live_price(alert: &PriceAlert, quote: Option<QuoteSummary>) -> Option<f64> {
     quote
-        .filter(|quote| quote.fresh && quote.currency == alert.currency)
+        .filter(|quote| quote.fresh && quote.unit == alert.unit)
         .map(|quote| quote.price)
 }
 
@@ -982,10 +981,10 @@ fn rule_row(
         .on_hover_text(status_help);
     right -= 136.0 + 12.0;
 
-    let target = alert.condition.target().map_or_else(
-        || "—".to_owned(),
-        |target| alert.currency.format_price(target),
-    );
+    let target = alert
+        .condition
+        .target()
+        .map_or_else(|| "—".to_owned(), |target| alert.format_price(target));
     let secondary = secondary_text(alert, last_fired, live, input.now_ms);
     value_column(
         ui,
@@ -1002,10 +1001,7 @@ fn rule_row(
         );
         let _ = ui
             .interact(column, Id::new(("alert-target", alert.id)), Sense::hover())
-            .on_hover_text(tr!(
-                "Now {price}",
-                price = alert.currency.format_price(price)
-            ));
+            .on_hover_text(tr!("Now {price}", price = alert.format_price(price)));
     }
     right -= 132.0 + 12.0;
 
@@ -1167,10 +1163,10 @@ fn history_row(
         ui,
         right,
         center_y,
-        &event.currency.format_price(event.observed_value),
+        &event.format_price(event.observed_value),
         Some(&tr!(
             "Target {price}",
-            price = event.currency.format_price(event.target)
+            price = event.format_price(event.target)
         )),
         kit::SEMIBOLD,
     );
@@ -1323,7 +1319,7 @@ fn clear_dialog(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::alert::{AlertDeliveryRecord, AlertNotificationPermission};
+    use crate::model::alert::{AlertCurrency, AlertDeliveryRecord, AlertNotificationPermission};
     use degenview_market_core::{DataSource, InstrumentId};
 
     fn asset(symbol: &str, name: &str) -> AlertAsset {
@@ -1352,7 +1348,7 @@ mod tests {
             asset: alert.asset.clone(),
             observed_value: 101.0,
             target: 100.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             timestamp_ms: at,
             quote_fingerprint: "f".into(),
             origin: AlertEventOrigin::Live,
@@ -1483,11 +1479,11 @@ mod tests {
     }
 
     #[test]
-    fn the_live_price_is_used_only_when_fresh_and_in_the_alerts_currency() {
+    fn the_live_price_is_used_only_when_fresh_and_in_the_alerts_unit() {
         let a = alert("BTC", "Bitcoin", AlertState::Active, 0);
         let quote = QuoteSummary {
             price: 95.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             fresh: true,
         };
         assert_eq!(live_price(&a, Some(quote)), Some(95.0));
@@ -1505,7 +1501,7 @@ mod tests {
             live_price(
                 &a,
                 Some(QuoteSummary {
-                    currency: AlertCurrency::Eur,
+                    unit: PriceUnit::Converted(AlertCurrency::Eur),
                     ..quote
                 })
             ),

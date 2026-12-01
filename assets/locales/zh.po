@@ -1979,8 +1979,8 @@ msgid "Binance and Bybit announce them as they happen."
 msgstr "Binance 和 Bybit 会在爆仓发生时实时推送。"
 
 #: src/ui/market_flow/flow.rs
-msgid "Binance and Bybit spot and perpetual {asset}USDT. A market they do not list stays empty."
-msgstr "Binance 和 Bybit 的现货与永续 {asset}USDT。它们未上线的市场保持为空。"
+msgid "Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A market they do not list stays empty."
+msgstr "Binance 和 Bybit 的现货与永续 {asset}USDT，以及 Bitvavo 的 {asset}-EUR。它们未上线的市场保持为空。"
 
 #: src/ui/market_flow/mod.rs
 msgid "Binance sends at most the latest liquidation of each market a second, and Bybit's 60 busiest markets are followed, so a busy moment adds up to less than it was."
@@ -1997,6 +1997,10 @@ msgstr "比特币季"
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Bitcoin price"
 msgstr "比特币价格"
+
+#: src/model/watchlist/text.rs
+msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Bitvavo 市场的写法为 基础币-计价币，例如 BTC-EUR"
 
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
@@ -5835,10 +5839,6 @@ msgstr "极度恐惧"
 #: src/ui/chart/cmc_gauge.rs
 msgid "Extreme Greed"
 msgstr "极度贪婪"
-
-#: src/model/paper/mod.rs
-msgid "FX conversion from {from} to {to} is unavailable."
-msgstr "无法进行从 {from} 到 {to} 的外汇换算。"
 
 #: src/mcp/state.rs src/model/mcp/activity.rs src/ui/webhook/settings.rs
 msgid "Failed"
@@ -15228,8 +15228,8 @@ msgid "The number of the line the caret is on."
 msgstr "文本光标所在行的行号。"
 
 #: src/ui/market_flow/book/mod.rs
-msgid "The order book follows the focused chart when it is on Binance or Bybit."
-msgstr "当焦点图表使用 Binance 或 Bybit 时，订单簿会跟随该图表。"
+msgid "The order book follows the focused chart when it is on Binance, Bybit or Bitvavo."
+msgstr "当焦点图表使用 Binance、Bybit 或 Bitvavo 时，订单簿会跟随该图表。"
 
 #: src/model/paper/mod.rs
 msgid "The order can no longer be changed."
@@ -18207,8 +18207,8 @@ msgid "{assets} · {unpriced} unpriced"
 msgstr "{assets} · {unpriced} 项无报价"
 
 #: src/ui/market_flow/flow.rs
-msgid "{asset}USDT, spot and perpetual, on Binance and Bybit. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
-msgstr "{asset}USDT 现货与永续，来自 Binance 和 Bybit。净流量是主动方买入减去卖出：它说明谁更主动，而不是谁判断正确。标有“部分”的数字、灰显的数字和变淡的柱仅涵盖已连接期间：此前的成交不包含在内。"
+msgid "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on Bitvavo, converted to dollars at the day's reference rate. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
+msgstr "{asset}USDT 现货与永续，来自 Binance 和 Bybit；以及 Bitvavo 的 {asset}-EUR，按当日参考汇率换算为美元。净流量是主动方买入减去卖出：它说明谁更主动，而不是谁判断正确。标有“部分”的数字、灰显的数字和变淡的柱仅涵盖已连接期间：此前的成交不包含在内。"
 
 #: src/ui/alert/center.rs
 msgid "{away}% away"
@@ -19867,16 +19867,8 @@ msgid "− Row"
 msgstr "− 行"
 
 #: src/ui/market_flow/book/state.rs
-msgid "≥ $100K"
-msgstr "≥ $100K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $10K"
-msgstr "≥ $10K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $1M"
-msgstr "≥ $1M"
+msgid "≥ {amount}"
+msgstr "≥ {amount}"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "⋯  {count} unchanged line  ·  click to show"
@@ -20822,6 +20814,10 @@ msgid "Prices for {assets} could only be loaded from {date} on, so this history 
 msgid_plural "Prices for {assets} could only be loaded from {date} on, so this history leaves them out before then. DegenView tries again later."
 msgstr[0] "只能加载 {assets} 从 {date} 起的价格，因此这段历史在此之前缺少相应数据。DegenView 稍后会重试。"
 
+#: src/ui/market_flow/flow.rs
+msgid "{venue} does not list this market."
+msgstr "{venue} 未上线此市场。"
+
 msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
 msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
 msgstr[0] "{venue} 没有 {assets} 的日线价格，因此这段历史无法对 {assets} 估值。"
@@ -21719,3 +21715,19 @@ msgstr "盘后"
 msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr "盘前"
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote} and the paper account is in {account}. Use a {needed} paper account to trade it."
+msgstr "此市场以 {quote} 计价，而模拟账户的货币是 {account}。请使用 {needed} 模拟账户交易。"
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded."
+msgstr "此市场以 {quote} 计价。没有 {quote} 模拟账户，因此无法交易。"
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency} 账户无法入账"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"

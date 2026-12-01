@@ -42,7 +42,7 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
     SymbolInfo {
         ticker: symbol.to_owned(),
         ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
-        currency: "USD".to_owned(),
+        currency: source.price_currency(symbol),
         kind: if source == DataSource::Alpaca {
             "stock"
         } else {
@@ -769,11 +769,24 @@ mod tests {
     }
 
     #[test]
+    fn a_scripts_currency_is_the_charts_markets_own() {
+        for (symbol, source, currency) in [
+            ("BTC-EUR", DataSource::Bitvavo, "EUR"),
+            ("BTCUSDT", DataSource::Binance, "USDT"),
+            ("AAPL", DataSource::Alpaca, "USD"),
+        ] {
+            let info = symbol_info(symbol, source, ChartType::Candles);
+            assert_eq!(info.currency, currency, "{symbol}");
+        }
+    }
+
+    #[test]
     fn the_ticker_id_is_the_sources_slug_and_the_symbol() {
         let info = symbol_info("BTCUSDT", DataSource::Binance, ChartType::Candles);
         assert_eq!(info.ticker, "BTCUSDT");
         assert_eq!(info.ticker_id, "BINANCE:BTCUSDT");
-        assert_eq!(info.currency, "USD");
+        // As TradingView says it: the pair's own quote.
+        assert_eq!(info.currency, "USDT");
         assert_eq!(info.base_currency, None);
     }
 
