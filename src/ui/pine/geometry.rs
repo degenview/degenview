@@ -363,14 +363,22 @@ pub fn label_room(labels: impl IntoIterator<Item = ShownLabel>, slot: f32) -> Sc
         .fold(ScriptRoom::default(), ScriptRoom::max)
 }
 
-/// The labels of one script on the bars `visible`.
+/// The labels of one script on screen, over the bars `visible`: at a price also those in the empty
+/// slots past the newest bar; hung off a candle only where there is a candle to hang from.
 pub fn shown_labels(pine: &VisualOutput, visible: VisibleBars) -> impl Iterator<Item = ShownLabel> {
     let span = visible.bar_span(pine.bar_count);
+    let newest = pine.bar_count as i64 - 1 - visible.tail as i64;
     pine.labels
         .iter()
         .filter(move |label| {
             label.is_complete()
-                && span.is_some_and(|(first, last)| (first..=last).contains(&label.x))
+                && span.is_some_and(|(first, last)| {
+                    let last = match label.yloc {
+                        YLocation::Price => last,
+                        YLocation::AboveBar | YLocation::BelowBar => newest,
+                    };
+                    (first..=last).contains(&label.x)
+                })
         })
         .map(|label| ShownLabel {
             style: label.style,
@@ -2907,6 +2915,23 @@ mod tests {
         overlay.labels = vec![label_at(10, 1.0), label_at(98, 1.0), hung];
         let extent = overlay_extent([&overlay], newest(20), 0);
         assert_eq!(extent.labels.len(), 2, "the one on bar 10 is off screen");
+        // In the empty slots on screen a label at a price is drawn; one hung off a candle has
+        // no candle there.
+        let mut ahead = overlay.clone();
+        ahead.labels = vec![label_at(101, 1.0)];
+        let mut hung_ahead = label_at(101, 1.0);
+        hung_ahead.yloc = YLocation::BelowBar;
+        ahead.labels.push(hung_ahead);
+        let slots = VisibleBars {
+            future: 3,
+            ..newest(20)
+        };
+        let asking: Vec<YLocation> = overlay_extent([&ahead], slots, 3)
+            .labels
+            .iter()
+            .map(|label| label.yloc)
+            .collect();
+        assert_eq!(asking, [YLocation::Price]);
         overlay.scale_none = true;
         let extent = overlay_extent([&overlay], newest(20), 0);
         let hanging: Vec<YLocation> = extent.labels.iter().map(|label| label.yloc).collect();

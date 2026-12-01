@@ -151,7 +151,8 @@ A `label.new` bubble on a bar in view asks for room too, at a price or off its b
 measured): its size in points (8, 10, 12, 18, 24, or the number given) and a twenty-fourth, a
 quarter of the bar spacing for `size.auto`, above for `label_down` and `lower_*`, below for
 `label_up` and `upper_*`, both for `left`, `right` and `center`; bare text and the shape styles ask
-for none. Beside markers the larger counts on each side.
+for none. Beside markers the larger counts on each side. A `yloc` label past the newest bar has
+no candle to hang from, is not drawn and asks for nothing.
 
 In a script pane, what hangs off a bar (`abovebar` and `belowbar` markers, `yloc` labels,
 `plotarrow`) stands at the chart bar's high or low, read on the pane's own scale, and the scale
@@ -167,7 +168,7 @@ script (`split_forced_overlays`) and is on the price scale, which reaches it (as
 `ui/chart/card/scripts.rs`: `pane_value_range` over the same `VisibleBars` the panes use (so it
 reaches `location.absolute` markers and the plots a `fill()` spans, hidden ones included, and no
 chart price), widened by the chart's own top and bottom margins, with room for its
-`location.absolute` markers, and laid across the band the price scale uses (below the
+`location.absolute` markers and its labels at a price, and laid across the band the price scale uses (below the
 header). It is linear whatever the price axis is (Percent, Log), ignores a manual price range, and
 nothing on screen reads it: no axis labels, no last-value tag. Each overlay's `PineLayer` gets its
 own `y_for` for the values the script wrote (plots, drawings, `yloc.price`, `location.absolute`),
