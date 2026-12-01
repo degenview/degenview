@@ -38,8 +38,8 @@ cargo clippy --locked --workspace --all-targets --features alloc-count,dev-unsea
 - Branch from `main` and keep one change per pull request.
 - Say what changed, why, and how you checked it. Add a screenshot for a visible change.
 - Fix the cause of a bug, not its symptom, and add a test that fails without the fix.
-- A new feature or a bug fix that people using the app would notice gets a line in `changes/`
-  (`new:` or `fixed:`): see [changes/README.md](changes/README.md).
+- A new feature or a bug fix that people using the app would notice gets an entry in `changes/`
+  (a JSON file, ranked and in every language): see [changes/README.md](changes/README.md).
 - Write user-facing text with `tr!`, and translate new or reworded messages in every
   `assets/locales/*.po`: see [Localization](docs/localization.md).
 

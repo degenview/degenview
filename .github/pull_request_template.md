@@ -19,7 +19,7 @@ This comment is not shown in the pull request.
 ## Checklist
 
 - [ ] Tests, `cargo fmt` and Clippy pass
-- [ ] Added a line in `changes/` for a new feature or bug fix that people using the app would notice
+- [ ] Added an entry in `changes/` for a new feature or bug fix that people using the app would notice
 - [ ] New or reworded text uses `tr!` and is translated in every `assets/locales/*.po`
 - [ ] The layout does not break in any language (run with `DEGENVIEW_LOCALE=<tag>`; `en-XA` shows
       clipped text)

@@ -33,6 +33,9 @@ mod version;
 
 #[cfg(test)]
 mod tests;
+// The release script is a shell script, so these run where `sh` does.
+#[cfg(all(test, unix))]
+mod pipeline_tests;
 
 pub use version::{Stability, Version};
 
