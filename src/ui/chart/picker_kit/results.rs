@@ -62,7 +62,10 @@ pub(crate) fn result_row(
     right = check.left() - 10.0;
     if let Some(price) = result.price {
         let label = painter.layout_no_wrap(
-            format!("${}", crate::format::price(price)),
+            crate::format::in_currency(
+                &crate::format::price(price),
+                Some(&result.source.price_currency(&result.full_symbol)),
+            ),
             FontId::monospace(size::CALLOUT - 0.5),
             theme::text_secondary(),
         );

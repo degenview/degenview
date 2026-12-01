@@ -68,6 +68,7 @@ fn source_of(prefix: &str) -> Option<DataSource> {
         DataSource::Bybit,
         DataSource::Gate,
         DataSource::Mexc,
+        DataSource::Bitvavo,
         DataSource::CoinGecko,
         DataSource::DexScreener,
         DataSource::Alpaca,

@@ -6,6 +6,8 @@
 //! the price axis stretches the price range, the time axis stretches the bars, and a script pane
 //! pans through time with the main chart.
 
+mod wheel;
+
 use super::ChartCard;
 use crate::model::chart::viewport::{
     ChartViewport, MIN_VISIBLE, PanGesture, PriceRange, VerticalViewport,
@@ -195,29 +197,54 @@ impl ChartCard {
     }
 
     /// The wheel zooms the bars about the right edge; Ctrl/⌘ with the wheel, and a pinch, zoom
-    /// them about the pointer; either over the price axis stretches the price range, as dragging
-    /// the axis does. A sideways swipe scrolls through time.
+    /// them about the pointer; either over the price axis stretches the price range. A sideways
+    /// swipe scrolls through time.
     fn scroll_and_zoom(&mut self, ui: &egui::Ui, nav: &Navigation<'_>) {
-        let (delta, pinch) = ui.input(|input| (input.smooth_scroll_delta, input.zoom_delta()));
+        let zoom_modifier = ui
+            .ctx()
+            .options(|options| options.input_options.zoom_modifier);
+        let (scroll, wheel, pinch) = ui.input(|input| {
+            (
+                input.smooth_scroll_delta,
+                wheel::steps(
+                    &input.events,
+                    zoom_modifier,
+                    crate::service::system::mouse::wheel_line_pixels,
+                ),
+                wheel::pinch(input),
+            )
+        });
         let pointer = nav.response.hover_pos();
         let on_price_axis = nav.shown.is_some()
             && pointer.is_some_and(|point| nav.regions.of(point) == Region::PriceAxis);
-        if delta.x.abs() > delta.y.abs() {
+        if scroll.x.abs() > scroll.y.abs() {
             // Swiping right moves the chart right, as dragging does.
-            let bars = f64::from(delta.x) / f64::from(nav.slot_width.max(1.0));
+            let bars = f64::from(scroll.x) / f64::from(nav.slot_width.max(1.0));
             self.viewport.horizontal.scroll_by(bars, nav.total);
-        } else if delta.y != 0.0 {
-            let factor = (1.0 - delta.y * 0.004).clamp(0.5, 2.0);
-            if on_price_axis {
-                self.stretch_prices(factor, nav);
-            } else {
-                self.zoom_by(factor, 1.0, nav);
+        }
+        // Each wheel event is a step of its own, applied at once: egui's smoothed delta would
+        // spread a notch over several frames and lose where one ends and the next begins.
+        for step in wheel {
+            match pointer.filter(|_| on_price_axis) {
+                Some(point) => {
+                    let plot = nav.regions.plot;
+                    let factor =
+                        wheel::price_factor(step.pixels, plot.bottom() - point.y, plot.height());
+                    self.stretch_prices(factor, nav);
+                }
+                None => {
+                    let anchor = if step.about_pointer {
+                        self.pointer_anchor(pointer, nav)
+                    } else {
+                        1.0
+                    };
+                    self.zoom_by(wheel::time_factor(step.pixels), anchor, nav);
+                }
             }
         }
-        // egui reads Ctrl/⌘ with the wheel, and a trackpad pinch, as a zoom factor and leaves the
-        // scroll delta empty: spreading (above 1) shows fewer bars.
+        // A pinch spreading the fingers (above 1) shows fewer bars.
         if pinch.is_finite() && pinch > 0.0 && pinch != 1.0 {
-            let factor = (1.0 / pinch).clamp(0.5, 2.0);
+            let factor = f64::from((1.0 / pinch).clamp(0.5, 2.0));
             if on_price_axis {
                 self.stretch_prices(factor, nav);
             } else {
@@ -237,7 +264,7 @@ impl ChartCard {
 
     /// Shows `factor` times the bars, the slot at `anchor` (a fraction of the plot's width)
     /// staying where it is.
-    fn zoom_by(&mut self, factor: f32, anchor: f64, nav: &Navigation<'_>) {
+    fn zoom_by(&mut self, factor: f64, anchor: f64, nav: &Navigation<'_>) {
         let horizontal = &mut self.viewport.horizontal;
         // The bars shown are whole, so a smooth scroll of less than one bar a frame would round
         // away: the unrounded count is kept while it still is the one shown.
@@ -246,7 +273,7 @@ impl ChartCard {
         } else {
             horizontal.visible as f64
         };
-        let wanted = from * f64::from(factor);
+        let wanted = from * factor;
         horizontal.zoom_at(wanted.round() as usize, anchor, nav.reserved, nav.total);
         self.zoom_exact = if wanted.round() as usize == horizontal.visible {
             wanted
@@ -256,11 +283,11 @@ impl ChartCard {
     }
 
     /// Shows `factor` times the price range about its centre, as dragging the price axis does.
-    fn stretch_prices(&mut self, factor: f32, nav: &Navigation<'_>) {
+    fn stretch_prices(&mut self, factor: f64, nav: &Navigation<'_>) {
         let from = self.viewport.vertical;
         self.viewport
             .vertical
-            .stretch(&from, f64::from(factor), nav.logarithmic);
+            .stretch(&from, factor, nav.logarithmic);
     }
 
     fn begin_gesture(&mut self, nav: &Navigation<'_>, region: Region) {
@@ -354,17 +381,10 @@ impl ChartCard {
                     // A click here answers the point being asked: the hand, as TradingView shows.
                     Region::Plot | Region::Pane if nav.picking => Some(CursorIcon::PointingHand),
                     // A drawing or its tool chose a cursor already: it keeps it.
-                    Region::Plot
+                    Region::Plot | Region::Pane
                         if ui.ctx().output(|output| output.cursor_icon) == CursorIcon::Default =>
                     {
                         plot_pointer(self.cursor.caps().pointer)
-                    }
-                    // A pane carries no crosshair of its own, so the dot has nothing to mark.
-                    Region::Pane
-                        if ui.ctx().output(|output| output.cursor_icon) == CursorIcon::Default =>
-                    {
-                        plot_pointer(self.cursor.caps().pointer)
-                            .filter(|icon| *icon != CursorIcon::None)
                     }
                     Region::PriceAxis => Some(CursorIcon::ResizeVertical),
                     Region::TimeAxis => Some(CursorIcon::ResizeHorizontal),

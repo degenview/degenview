@@ -6,6 +6,7 @@ mod fonts_tests;
 #[cfg(test)]
 pub(crate) use coverage::covers;
 
+use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +47,9 @@ pub const THEME_KEY: &str = "appTheme";
 struct Palette {
     background: Color32,
     chrome: Color32,
+    /// Behind the window's tabs, set apart from `chrome` so the showing tab reads as one with
+    /// the bar under it.
+    tab_strip: Color32,
     surface: Color32,
     surface_selected: Color32,
     border: Color32,
@@ -62,6 +66,7 @@ struct Palette {
 const DARK: Palette = Palette {
     background: Color32::from_rgb(18, 22, 25),
     chrome: Color32::from_rgb(24, 29, 32),
+    tab_strip: Color32::from_rgb(21, 25, 28),
     surface: Color32::from_rgb(20, 26, 28),
     surface_selected: Color32::from_rgb(34, 41, 44),
     border: Color32::from_rgb(44, 53, 57),
@@ -79,6 +84,7 @@ const DARK: Palette = Palette {
 const LIGHT: Palette = Palette {
     background: Color32::from_rgb(246, 246, 247),
     chrome: Color32::from_rgb(236, 236, 238),
+    tab_strip: Color32::from_rgb(219, 220, 224),
     surface: Color32::from_rgb(255, 255, 255),
     surface_selected: Color32::from_rgb(226, 228, 232),
     border: Color32::from_rgb(208, 209, 213),
@@ -189,6 +195,9 @@ pub fn background() -> Color32 {
 }
 pub fn chrome() -> Color32 {
     palette().chrome
+}
+pub fn tab_strip() -> Color32 {
+    palette().tab_strip
 }
 pub fn surface() -> Color32 {
     palette().surface
@@ -460,6 +469,17 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
 
 pub const YELLOW: Color32 = Color32::from_rgb(255, 214, 10);
 pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
+/// The pre market (TradingView's orange) and the post market (violet: this app uses no blue).
+pub const PRE_MARKET: Color32 = ORANGE;
+pub const POST_MARKET: Color32 = Color32::from_rgb(171, 112, 255);
+
+/// The colour of a price traded outside the regular session.
+pub fn extended_session(session: ExtendedSession) -> Color32 {
+    match session {
+        ExtendedSession::Pre => PRE_MARKET,
+        ExtendedSession::Post => POST_MARKET,
+    }
+}
 pub const WIN: Color32 = Color32::from_rgb(0x26, 0xA6, 0x9A);
 pub const LOSS: Color32 = Color32::from_rgb(0xEF, 0x53, 0x50);
 

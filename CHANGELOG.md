@@ -4,6 +4,42 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.41 (2026-12-01)
+
+### New
+
+- Bitvavo markets can be charted and watched, with their order book, and Bitvavo trades count in the taker flow.
+- The window can be moved by dragging any empty space in the top toolbar, not only in the tab bar.
+- DegenView has a new app icon.
+- US stocks (Alpaca) show their pre-market and post-market price outside market hours: a second price tag on charts, a badge by the name, and the extended price in the watchlist details. It comes from the consolidated tape, 15 minutes late.
+
+### Fixed
+
+- Pine scripts read the market's own currency in syminfo.currency, such as EUR on a euro market, instead of always USD.
+- The window no longer jumps sideways when you drag it right after switching to the app.
+- On Linux, dragging the window now works every time, not only every second time.
+- While an indicator pane is maximized, the other panes show their name instead of a squashed chart
+- the crosshair has its horizontal line and value tag in indicator panes below the price chart too
+- Paper trading no longer books euro, yen and other non-dollar prices as dollars. A market now trades only in a paper account of its currency; working orders and positions that do not match their account are canceled or removed, with no profit or loss.
+- `fill()` between two `hline()` levels is drawn, such as the shaded range of the RSI, Stochastic, CCI, Williams %R and Money Flow Index indicators.
+- A script's shapes and `plotchar` characters are as large as on TradingView at every `size`, follow the zoom when the script names none, and the price axis makes room for large ones
+- In an indicator's own pane, `abovebar` and `belowbar` signals sit at the candle's high or low price as on TradingView, not at the edges of the pane
+- The price axis and indicator panes make room for a script's `label.new` bubbles at the highest and lowest bars, as on TradingView
+- Text beside a script's shapes is no longer tiny: it is the size TradingView uses, and larger shapes stand further from their candle
+- A script's shapes at `location.top` and `location.bottom` sit at the top and bottom of the chart, not on the candles
+- Script text over several lines is centred, and a label's text follows its `textalign`
+- A script's "Buy" or "Sell" labels placed above or below a candle are no longer printed on top of the arrow there
+- Stock charts use far less of your Alpaca request limit while the market is shut.
+- The mouse wheel and trackpad zoom a chart at the same speed as TradingView instead of several times faster.
+
+### Fixed in release candidates
+
+- Price alerts on markets quoted in euros, yen and other currencies show and check prices in that currency instead of calling them dollars.
+- The order book writes what a trade or order is worth in the market's currency instead of dollars.
+- Order book sizes in the millions and billions are shortened, so the columns of a very cheap coin no longer overlap.
+- Prices in euros, pounds, yen and other currencies are no longer shown with a dollar sign.
+- Maximizing an indicator pane no longer puts the chart header over the time labels and the pane
+
 ## 0.6.0-rc.40 (2026-12-01)
 
 ### New

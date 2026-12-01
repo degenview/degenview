@@ -54,8 +54,8 @@ plot, by whether a drawing gesture claimed it (`DrawingLayer::claims_drag`, chec
 | Reset button | Both of the above. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
-| Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). egui turns both into one zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
-| Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range as dragging the axis does (`VerticalViewport::stretch`, applied to the current range each frame; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
+| Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
+| Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
 | Sideways trackpad swipe | Scrolls through time (swiping right shows older bars). Mostly vertical swipes still zoom. |
 | Escape during a drag | The view returns to where the press found it; the rest of the drag is ignored. The Escape is reported as consumed so nothing else answers it. |
 | Cursor | The chosen cursor's pointer over the plot (crosshair for Cross, hidden for Dot, the platform arrow for Arrow, unless a drawing chose one; [Chart cursors](chart-cursors.md)), a grabbing hand while panning, resize arrows on the axes. |
@@ -69,6 +69,27 @@ A drag ends with the button: if egui reports the button up (released outside the
 focus) the gesture is dropped, so there is no stuck drag.
 
 Linking the charts of a workspace is built on this viewport: see [linked charts](chart-sync.md).
+
+## Wheel speed
+
+Measured on tradingview.com (Chrome, macOS) with wheel events of known size, reading the time
+scale's bar spacing and the price scale's range before and after; the rules are in
+`chart_card/navigation/wheel.rs`.
+
+- A wheel is read in browser pixels. A trackpad's points are pixels. A line (a mouse wheel) is 40
+  pixels on macOS, where a slow notch is a tenth of a line, 100 on Linux, where a notch is one line,
+  and on Windows a third of 100 for each line of the "lines to scroll at a time" setting (120 for
+  "one screen at a time"), which winit does not apply (`service::system::mouse`).
+- Over the chart, bar spacing changes by `pixels / 100`, clamped to ±1, times a tenth, for each
+  event. Ctrl/⌘ changes only the anchor, not the speed.
+- Over the price axis, the range is scaled by `s / (s + 0.15 × pixels)`, `s` being the pointer's
+  height over the bottom of the scale plus a fifth of the scale's height.
+
+Checked in virtual machines: Edge and tradingview.com on Windows 11 (100% and 150% display scale,
+lines settings 0 to "one screen": no correction for the scale), and Firefox on Fedora (Wayland,
+132 pixels a notch, a full step). Not compared: trackpads on Windows and Linux, X11, Chromium on
+Linux, the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here it is
+100). Bars are whole here, so a single slow macOS notch may only show with the next one.
 
 ## Zoom In
 
@@ -209,6 +230,7 @@ page was cut by the request, so a bar is never split across two pages.
 | Binance | Yes, every timeframe (3M / 1Y fold monthly klines). |
 | Coinbase | Yes, every timeframe (daily or hourly pages of 290, folded). Not verified live. 1m to 4h (for Pine's requests, not the chart) were fetched live once: no gaps, bars on UTC boundaries. |
 | MEXC | Yes, in windows: its `/klines` ignores an `endTime` alone, so an older page is a `startTime` + `endTime` window of up to 500 candles, up to 20,000 base candles a request. One-minute candles reach back about a month, 5- to 30-minute ones at least 320 days, hours and up years. Its oldest days, weeks and months (before about 2018-12) are cut at UTC+8 midnight and are left out, so daily history starts where it is on the grid. Bucket opens match Binance's (`live_sources_cut_the_same_buckets`). |
+| Bitvavo | Yes, every timeframe (pages of 1,440 with an `end`, the moment by which a candle has closed, spaced 100 ms, at most 20,000 base candles a request). Back to the market's first candle (2019). |
 | Gate.io | Yes, to a limit: it refuses a request that reaches 10,000 points back in the interval asked for, so a chart holds the newest 8,900 candles of an interval (a week of 1m, a month of 5m, a year of 1h, 24 years of 1D), then an older page is empty. Pages of 1,000 with a `to` cursor, folded. Bucket opens match Binance's (`live_sources_cut_the_same_buckets`). |
 | Bybit | Yes, every timeframe (`kline` pages of 1,000 with an `end` cursor, folded, at most 60 pages = 60,000 base candles). Bucket opens match Binance's (`live_sources_cut_the_same_buckets`). Weeks and months reach back only to the 2021 listing. |
 | Kraken | Once. Its `OHLC` always answers the newest 720 candles of an interval (`since` cannot page back), so a chart holds 12 hours of 1m, 30 days of 1h, 120 days of 4h and 2 years of 1D: the first 500 load with the chart, the first older page brings the other 220 and the next one is empty. 1W / 1M / 1Y fold from those days, and a fold's first fragment is dropped. |

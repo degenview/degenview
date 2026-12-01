@@ -319,7 +319,8 @@ impl DegenViewApp {
         };
         let actions = Arc::new(Mutex::new(Vec::new()));
         let notifier = macos_notifications::default_notifier();
-        let alerts = AlertCoordinator::new(alert_host, Arc::clone(&notifier), fx_rates);
+        let alerts =
+            AlertCoordinator::new(alert_host, Arc::clone(&notifier), Arc::clone(&fx_rates));
 
         let (saved_tabs, saved_next_id) = {
             let store = lock(&store);
@@ -424,7 +425,9 @@ impl DegenViewApp {
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,
             financials: Default::default(),
-            taker_flow: crate::host::taker_flow::TakerFlowHost::default(),
+            taker_flow: crate::host::taker_flow::TakerFlowHost::new(
+                crate::service::taker_flow::euro_rate(fx_rates),
+            ),
             depth: crate::host::depth::DepthHost::default(),
             editor_themes,
             mcp,

@@ -65,7 +65,9 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 
 impl QuoteStream for Coinbase {
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (session(products), parse_tick)
+        (session(products), |text| {
+            parse_tick(text).into_iter().collect()
+        })
     }
 }
 

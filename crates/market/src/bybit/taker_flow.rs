@@ -1,9 +1,8 @@
 //! Bybit's `publicTrade.<SYMBOL>` topic on the public spot and linear sockets. One subscribe
-//! request names the one market; an unknown symbol is refused with an ordinary reply the parser
-//! skips.
+//! request names the one market, and its reply says whether the topic was taken.
 
 use super::{Bybit, KEEPALIVE};
-use crate::venue::flows::{TakerFlowStream, TradeParser};
+use crate::venue::flows::{Heard, TakerFlowStream, TradeParser};
 use crate::venue::socket::Session;
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::taker_flow::{Taker, Trade};
@@ -33,10 +32,35 @@ fn session(market: Market, asset: &str) -> Session {
 
 /// `{"topic":"publicTrade.BTCUSDT","type":"snapshot","ts":…,"data":[{"T":…,"s":"BTCUSDT",
 /// "S":"Buy","v":"0.001","p":"16578.50",…}]}`. `S` is the side of the taker.
-fn parse(venue: ExchangeMarket, text: &str) -> Vec<Trade> {
+fn parse(venue: ExchangeMarket, text: &str) -> Heard {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
+        return Heard::Trades(Vec::new());
     };
+    match reply(&value) {
+        Some(heard) => heard,
+        None => Heard::Trades(trades(venue, &value)),
+    }
+}
+
+/// The answer to the subscribe request: `{"success":true,"op":"subscribe",…}`, or a `success` of
+/// false with `ret_msg` naming the topic Bybit does not have (`Invalid symbol :[…]` on spot,
+/// `error:handler not found,…` on linear). Another refusal says nothing: the market stays not
+/// followed.
+fn reply(value: &Value) -> Option<Heard> {
+    if value.get("op").and_then(Value::as_str) != Some("subscribe") {
+        return None;
+    }
+    if value.get("success").and_then(Value::as_bool) == Some(true) {
+        return Some(Heard::Subscribed);
+    }
+    let message = value.get("ret_msg").and_then(Value::as_str)?;
+    ["Invalid symbol", "error:handler not found"]
+        .iter()
+        .any(|unknown| message.starts_with(unknown))
+        .then_some(Heard::Unlisted)
+}
+
+fn trades(venue: ExchangeMarket, value: &Value) -> Vec<Trade> {
     let is_trade = value
         .get("topic")
         .and_then(Value::as_str)
@@ -74,6 +98,10 @@ impl TakerFlowStream for Bybit {
     fn open(&self, market: Market, asset: &str) -> (Session, TradeParser) {
         (session(market, asset), parse)
     }
+
+    fn confirms(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]
@@ -83,7 +111,7 @@ mod tests {
     const PUSH: &str = r#"{"topic":"publicTrade.BTCUSDT","type":"snapshot","ts":1672304486868,"data":[{"T":1672304486865,"s":"BTCUSDT","S":"Buy","v":"0.001","p":"16578.50","L":"PlusTick","i":"x","BT":false},{"T":1672304486866,"s":"BTCUSDT","S":"Sell","v":"0.5","p":"16578.00","i":"y","BT":false}]}"#;
 
     fn venue() -> ExchangeMarket {
-        ExchangeMarket::ALL[2]
+        ExchangeMarket::TAKER_FLOW[2]
     }
 
     #[test]
@@ -101,9 +129,34 @@ mod tests {
         assert_eq!(perp.keepalive, KEEPALIVE);
     }
 
+    fn heard_trades(text: &str) -> Vec<Trade> {
+        match parse(venue(), text) {
+            Heard::Trades(trades) => trades,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_subscribe_reply_says_whether_the_market_is_followed() {
+        for taken in [
+            r#"{"success":true,"ret_msg":"subscribe","op":"subscribe"}"#,
+            r#"{"success":true,"ret_msg":"","req_id":"","op":"subscribe"}"#,
+        ] {
+            assert_eq!(parse(venue(), taken), Heard::Subscribed, "{taken}");
+        }
+        for unknown in [
+            r#"{"success":false,"ret_msg":"Invalid symbol :[publicTrade.NOPEUSDT]","op":"subscribe"}"#,
+            r#"{"success":false,"ret_msg":"error:handler not found,topic:publicTrade.NOPEUSDT","op":"subscribe"}"#,
+        ] {
+            assert_eq!(parse(venue(), unknown), Heard::Unlisted, "{unknown}");
+        }
+        let refused = r#"{"success":false,"ret_msg":"too many requests","op":"subscribe"}"#;
+        assert!(heard_trades(refused).is_empty());
+    }
+
     #[test]
     fn the_side_is_the_takers_and_the_size_is_in_the_base_coin() {
-        let trades = parse(venue(), PUSH);
+        let trades = heard_trades(PUSH);
         assert_eq!(trades.len(), 2);
         assert_eq!(trades[0].taker, Taker::Buy);
         assert_eq!(trades[0].notional, 16578.50 * 0.001);
@@ -113,18 +166,16 @@ mod tests {
     }
 
     #[test]
-    fn acks_pongs_refusals_and_bad_rows_are_ignored() {
+    fn pongs_other_topics_and_bad_rows_are_no_news() {
         for ignored in [
             "not json",
-            r#"{"success":true,"ret_msg":"","op":"subscribe"}"#,
-            r#"{"success":false,"ret_msg":"error:handler not found,topic:publicTrade.NOPEUSDT","op":"subscribe"}"#,
             r#"{"success":true,"ret_msg":"pong","op":"ping"}"#,
             r#"{"topic":"kline.1.BTCUSDT","data":[{"T":1,"S":"Buy","v":"1","p":"1"}]}"#,
             r#"{"topic":"publicTrade.BTCUSDT","data":[]}"#,
             r#"{"topic":"publicTrade.BTCUSDT","data":[{"T":1,"S":"None","v":"1","p":"1"}]}"#,
             r#"{"topic":"publicTrade.BTCUSDT","data":[{"T":1,"S":"Buy","v":"0","p":"1"}]}"#,
         ] {
-            assert!(parse(venue(), ignored).is_empty(), "{ignored}");
+            assert!(heard_trades(ignored).is_empty(), "{ignored}");
         }
     }
 }

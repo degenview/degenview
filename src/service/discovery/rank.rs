@@ -20,23 +20,8 @@
 use degenview_market::venue::search::{Cut, Found, Order, SearchResult};
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::currency::{DOLLAR_QUOTES, dollar_rank, is_dollar_quote};
 use degenview_market_core::market::search_text::normalize;
-
-/// Quotes that read as US dollars, in the order they sort.
-const DOLLAR_QUOTES: [&str; 9] = [
-    "USD", "USDT", "USDC", "USDS", "FDUSD", "BUSD", "TUSD", "USDP", "DAI",
-];
-
-/// Whether `quote` is a dollar or a dollar-pegged coin.
-pub fn is_dollar_quote(quote: &str) -> bool {
-    dollar_rank(quote).is_some()
-}
-
-fn dollar_rank(quote: &str) -> Option<usize> {
-    DOLLAR_QUOTES
-        .iter()
-        .position(|dollar| dollar.eq_ignore_ascii_case(quote))
-}
 
 /// What a venue found, in the order and as many as it says: its own order stands, or the hits are
 /// ranked by what it looked for, and the first `n` kept (of each market, for a venue whose list
@@ -122,22 +107,28 @@ impl Key {
     }
 }
 
-/// An exchange's main dollar quote first (USDT on Binance, OKX, Bybit, Gate.io and MEXC, USD on Coinbase and Kraken), then the other dollar
+/// What most of an exchange's markets are priced in.
+fn is_home_quote(source: DataSource, quote: &str) -> bool {
+    let home = match source {
+        DataSource::Binance => "USDT",
+        DataSource::Coinbase => "USD",
+        DataSource::Okx => "USDT",
+        DataSource::Kraken => "USD",
+        DataSource::Bybit => "USDT",
+        DataSource::Gate => "USDT",
+        DataSource::Mexc => "USDT",
+        DataSource::Bitvavo => "EUR",
+        _ => return false,
+    };
+    home.eq_ignore_ascii_case(quote)
+}
+
+/// An exchange's main quote first (EUR on Bitvavo, USDT on Binance, OKX, Bybit, Gate.io and MEXC, USD on Coinbase and Kraken), then the other dollar
 /// quotes in their own order; a hit with no quote (a coin, a share) after the exchange pairs;
 /// other quotes last.
 fn quote_order(result: &SearchResult) -> usize {
-    let home = match result.source {
-        DataSource::Binance => Some("USDT"),
-        DataSource::Coinbase => Some("USD"),
-        DataSource::Okx => Some("USDT"),
-        DataSource::Kraken => Some("USD"),
-        DataSource::Bybit => Some("USDT"),
-        DataSource::Gate => Some("USDT"),
-        DataSource::Mexc => Some("USDT"),
-        _ => None,
-    };
     match result.quote.as_deref() {
-        Some(quote) if home.is_some_and(|home| home.eq_ignore_ascii_case(quote)) => 0,
+        Some(quote) if is_home_quote(result.source, quote) => 0,
         Some(quote) => dollar_rank(quote).map_or(DOLLAR_QUOTES.len() + 2, |rank| rank + 1),
         None => DOLLAR_QUOTES.len() + 1,
     }
@@ -151,12 +142,16 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
         None => ticker.clone(),
     };
     let company = result.company().map(normalize).unwrap_or_default();
-    // A coin or a share has no quote; it is priced in dollars.
-    let dollar = result.quote.as_deref().is_none_or(is_dollar_quote);
+    // A coin or a share has no quote; it is priced in dollars. An exchange's own main quote is
+    // as much what a ticker alone means there: euros on Bitvavo.
+    let main = result
+        .quote
+        .as_deref()
+        .is_none_or(|quote| is_dollar_quote(quote) || is_home_quote(result.source, quote));
 
-    if pair == needle || ticker == needle || (base == needle && dollar) {
+    if pair == needle || ticker == needle || (base == needle && main) {
         0
-    } else if dollar && needle.starts_with(&base) && pair.starts_with(needle) {
+    } else if main && needle.starts_with(&base) && pair.starts_with(needle) {
         1
     } else if base == needle {
         2
@@ -337,14 +332,6 @@ mod tests {
             " ",
         );
         assert_eq!(symbols(&results), ["ETHBTC", "BTCUSDT"]);
-    }
-
-    #[test]
-    fn dollar_quotes_are_recognised_in_any_case() {
-        assert!(is_dollar_quote("usdt"));
-        assert!(is_dollar_quote("USD"));
-        assert!(!is_dollar_quote("EUR"));
-        assert!(!is_dollar_quote("BTC"));
     }
 
     #[test]

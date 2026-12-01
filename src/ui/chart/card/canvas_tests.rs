@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::model::chart::canvas::{
-    BackgroundMode, ButtonVisibility, ChartMargins, ScaleTextSize, WatermarkMode,
+    BackgroundMode, ButtonVisibility, COLLAPSED_PANE_HEIGHT, ChartMargins, ScaleTextSize,
+    WatermarkMode,
 };
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
@@ -1188,7 +1189,7 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (drawn, _) = harness.draw();
     let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
@@ -1205,7 +1206,7 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
         owner_id: 99,
         x_fraction: 0.5,
         time: Some(harness.candles[250].open_time as f64),
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (other, _) = harness.draw();
     assert_eq!(
@@ -1230,7 +1231,7 @@ fn crosshair_time_on(mut harness: Harness, time: Option<f64>) -> Option<f64> {
         owner_id: 99,
         x_fraction: 0.5,
         time,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (drawn, _) = harness.draw();
     let probe = harness.card.probe.expect("a frame was drawn");
@@ -1294,7 +1295,7 @@ fn a_price_based_chart_still_draws_its_own_column_under_the_pointer() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (drawn, _) = renko.draw();
     let own = Color32::from_gray(135).gamma_multiply(0.6);
@@ -1337,7 +1338,7 @@ fn a_dashed_crosshair_is_the_default_and_a_style_change_keeps_the_position() {
         owner_id: 1,
         x_fraction: 0.25,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let (dashed, _) = harness.draw();
     harness.card.appearance_mut().canvas.crosshair.dash = LineDash::Solid;
@@ -1371,7 +1372,7 @@ fn the_ohlc_readout_hides_without_touching_the_crosshair() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: Some(230.0),
+        level: Some(HoverLevel::Price(230.0)),
     });
     let crosshair_lines = |drawn: &Drawn| {
         let colour = Color32::from_gray(135).gamma_multiply(0.6);
@@ -1434,7 +1435,7 @@ fn each_cursor_keeps_only_its_own_parts_of_the_crosshair() {
             owner_id: 1,
             x_fraction: 0.5,
             time: None,
-            price: Some(230.0),
+            level: Some(HoverLevel::Price(230.0)),
         });
         let (drawn, _) = harness.draw();
         let drawn_lines = drawn
@@ -2033,6 +2034,229 @@ fn rsi_gets_a_pane_of_its_own_with_its_own_scale() {
     );
 }
 
+/// Issue #893: the pointer on an oscillator's pane had the crosshair's column but no horizontal
+/// line, since a hover only ever carried a price of the price chart.
+#[test]
+fn the_crosshair_is_level_with_the_pointer_in_a_script_pane() {
+    use crate::model::CursorMode;
+    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
+    for (mode, lines) in [(CursorMode::Cross, true), (CursorMode::Dot, false)] {
+        let mut harness = with_bundled("rsi");
+        let canvas = &mut harness.card.appearance_mut().canvas;
+        canvas.crosshair.color = Some([255, 128, 0, 200]);
+        canvas.crosshair.dash = LineDash::Solid;
+        harness.card.set_cursor_mode(mode);
+        harness.draw();
+        let plot = harness.card.probe.expect("a plot").plot;
+        let at = Pos2::new(plot.center().x, plot.bottom() + 60.0);
+
+        harness.pointer = Some(at);
+        let (_, pointer) = harness.draw();
+        let Some(HoverLevel::Pane { value, .. }) = pointer.hover_level else {
+            panic!("a level in the pane: {:?}", pointer.hover_level);
+        };
+        assert!(
+            (0.0..=100.0).contains(&value),
+            "on the RSI's scale: {value}"
+        );
+        assert_eq!(pointer.hover_anchor, None, "no price under the pointer");
+
+        harness.crosshair = Some(CrosshairInfo {
+            frozen: false,
+            owner_id: 1,
+            x_fraction: pointer.hover_x_fraction.expect("a column"),
+            time: pointer.hover_time,
+            level: pointer.hover_level,
+        });
+        let (drawn, _) = harness.draw();
+        let horizontal: Vec<_> = drawn
+            .segments
+            .iter()
+            .filter(|([a, b], stroke)| stroke.color == colour && a.y == b.y)
+            .collect();
+        assert_eq!(horizontal.len(), usize::from(lines), "{mode:?}");
+        assert!(
+            horizontal
+                .iter()
+                .all(|([a, _], _)| (a.y - at.y).abs() <= 1.0),
+            "{mode:?}: {horizontal:?} at {at:?}"
+        );
+        assert!(
+            !value_tags(&drawn, plot.right(), at.y, value).is_empty(),
+            "{mode:?}: the value {value} is tagged on the pane's axis"
+        );
+        assert_eq!(
+            drawn.circles.iter().any(|(centre, _)| *centre == at),
+            mode == CursorMode::Dot,
+            "{mode:?}: the dot marks the pointer in a pane too"
+        );
+    }
+}
+
+/// The tag at height `y` on the axis right of `left` that reads as `value`, to the places a pane
+/// writes.
+pub(super) fn value_tags(drawn: &Drawn, left: f32, y: f32, value: f64) -> Vec<(Pos2, String, f32)> {
+    drawn
+        .texts
+        .iter()
+        .filter(|(at, ..)| at.x > left && (at.y - y).abs() <= 1.5)
+        .filter(|(_, text, _)| {
+            let places = text.split_once('.').map_or(0, |(_, after)| after.len());
+            text.replace(',', "")
+                .parse::<f64>()
+                .is_ok_and(|read| (read - value).abs() <= 0.51 * 10f64.powi(-(places as i32)))
+        })
+        .cloned()
+        .collect()
+}
+
+/// A chart with the RSI and MACD panes, hovered at `y` in the middle of the plot's width. Returns
+/// the pointer's report and the frame drawn with the crosshair it made, `owner` holding it.
+fn hovered_panes(harness: &mut Harness, y: f32, owner: u64) -> (ChartPointer, Drawn) {
+    let x = harness.card.probe.expect("a plot").plot.center().x;
+    harness.crosshair = None;
+    harness.pointer = Some(Pos2::new(x, y));
+    let (_, pointer) = harness.draw();
+    harness.crosshair = pointer.hover_x_fraction.map(|x_fraction| CrosshairInfo {
+        frozen: false,
+        owner_id: owner,
+        x_fraction,
+        time: pointer.hover_time,
+        level: pointer.hover_level,
+    });
+    let (drawn, _) = harness.draw();
+    (pointer, drawn)
+}
+
+fn two_panes() -> Harness {
+    let mut harness = with_bundled("rsi");
+    add_bundled(&mut harness, "macd");
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some([255, 128, 0, 200]);
+    canvas.crosshair.dash = LineDash::Solid;
+    harness.draw();
+    harness
+}
+
+/// The heights of the crosshair's horizontal lines.
+fn level_lines(drawn: &Drawn) -> Vec<f32> {
+    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
+    drawn
+        .segments
+        .iter()
+        .filter(|([a, b], stroke)| stroke.color == colour && a.y == b.y)
+        .map(|([a, _], _)| a.y)
+        .collect()
+}
+
+/// Sweeps the whole chart: wherever a pane gives a level, the one line is at the pointer, and the
+/// tag fits the price axis.
+#[test]
+fn every_pane_gives_one_level_at_the_pointer_on_its_own_scale() {
+    let mut harness = two_panes();
+    let plot = harness.card.probe.expect("a plot").plot;
+    let mut panes = std::collections::BTreeSet::new();
+    let mut y = plot.bottom() + 1.0;
+    while y < harness.size.y {
+        let (pointer, drawn) = hovered_panes(&mut harness, y, 1);
+        if let Some(HoverLevel::Pane { id, value }) = pointer.hover_level {
+            panes.insert(id);
+            let lines = level_lines(&drawn);
+            assert_eq!(lines.len(), 1, "at {y}: {lines:?}");
+            assert!((lines[0] - y).abs() <= 1.0, "at {y}: {lines:?}");
+            let tags = value_tags(&drawn, plot.right(), y, value);
+            let (at, text, size) = tags
+                .first()
+                .unwrap_or_else(|| panic!("no tag for {value} at {y}"));
+            // Monospaced: a character is about 0.6 of the size.
+            let half = text.chars().count() as f32 * size * 0.6 / 2.0;
+            assert!(
+                at.x - half >= plot.right() && at.x + half <= harness.size.x,
+                "{text} at {at:?} does not fit the axis from {}",
+                plot.right()
+            );
+        }
+        y += 5.0;
+    }
+    assert_eq!(panes.len(), 2, "both panes answered: {panes:?}");
+}
+
+/// A pane's tag takes its places from the range, not from each value: near zero it does not grow
+/// into digits nobody can aim at, and the axis measured for the range's ends holds every tag.
+#[test]
+fn a_pane_tag_keeps_its_ranges_places_and_is_longest_at_an_end() {
+    for (low, high, value, expected) in [
+        (0.0, 80.0, 48.0412, "48.04"),
+        (-5_000.0, 5_000.0, -2_306.4, "-2,306"),
+        (-5_000.0, 5_000.0, -0.0055, "0"),
+        (-1.2, 1.2, 0.0586, "0.059"),
+        (-1.2, 1.2, -0.0000001, "0.000"),
+        (-0.002, 0.003, 0.0012345, "0.001234"),
+    ] {
+        let scale = PriceScale::linear(low, high, 0.0, 100.0);
+        assert_eq!(pane_tag_label(&scale, value), expected, "{low}..{high}");
+    }
+    for (low, high) in [
+        (-1.2, 1.2),
+        (0.0, 100.0),
+        (-0.002, 0.003),
+        (-2_500.0, 40.0),
+        (0.4, 0.9),
+        (-0.0000004, 0.0000004),
+        (1_000_000.0, 9_000_000.0),
+    ] {
+        let scale = PriceScale::linear(low, high, 0.0, 100.0);
+        let length = |value| pane_tag_label(&scale, value).chars().count();
+        let longest = length(low).max(length(high));
+        for step in 0..=20_000 {
+            let value = low + (high - low) * f64::from(step) / 20_000.0;
+            assert!(length(value) <= longest, "{value} in {low}..{high}");
+        }
+    }
+}
+
+#[test]
+fn a_pane_level_is_the_owners_alone_and_goes_with_a_folded_pane() {
+    let mut harness = two_panes();
+    let plot = harness.card.probe.expect("a plot").plot;
+    let y = plot.bottom() + 60.0;
+    let (pointer, _) = hovered_panes(&mut harness, y, 1);
+    let Some(HoverLevel::Pane { id, .. }) = pointer.hover_level else {
+        panic!("{:?}", pointer.hover_level);
+    };
+
+    // Another chart's crosshair shares only the column.
+    let (_, drawn) = hovered_panes(&mut harness, y, 99);
+    assert!(level_lines(&drawn).is_empty());
+
+    // Maximized, the pane covers the price chart and still has its level.
+    harness.pane_button(id, PaneAction::ToggleMaximize);
+    harness.draw();
+    let middle = harness.size.y / 2.0;
+    let (pointer, drawn) = hovered_panes(&mut harness, middle, 1);
+    assert!(
+        matches!(pointer.hover_level, Some(HoverLevel::Pane { id: pane, .. }) if pane == id),
+        "{:?}",
+        pointer.hover_level
+    );
+    assert_eq!(level_lines(&drawn).len(), 1);
+
+    // Folded, no pointer position in it is a value.
+    harness.pane_button(id, PaneAction::ToggleMaximize);
+    harness.pane_button(id, PaneAction::ToggleCollapse);
+    harness.draw();
+    let plot = harness.card.probe.expect("a plot").plot;
+    let mut y = plot.bottom() + 1.0;
+    while y < harness.size.y {
+        let (pointer, _) = hovered_panes(&mut harness, y, 1);
+        assert!(
+            !matches!(pointer.hover_level, Some(HoverLevel::Pane { id: pane, .. }) if pane == id),
+            "at {y}"
+        );
+        y += 3.0;
+    }
+}
+
 #[test]
 fn a_bundled_indicator_gets_the_placement_it_declares() {
     for indicator in &crate::model::pine::bundled::ALL {
@@ -2283,6 +2507,68 @@ fn a_drag_ends_when_the_panes_change_under_it() {
     );
 }
 
+/// The header is drawn over the card's top whatever is under it: a maximized pane starts below
+/// the header and the time axis, whichever pane it is.
+#[test]
+fn a_maximized_pane_stays_clear_of_the_header() {
+    const HEADER: f32 = 53.0;
+    let mut harness = with_panes(ChartCanvas::default());
+    harness.card.set_top_inset(HEADER);
+    for id in harness.card.pane_ids.clone() {
+        harness.pane_button(id, PaneAction::ToggleMaximize);
+        harness.pointer = Some(Pos2::new(300.0, 10.0));
+        let (drawn, pointer) = harness.draw();
+        let top = pointer.rect.expect("chart").top();
+        let under_header: Vec<_> = drawn
+            .texts
+            .iter()
+            .filter(|(at, _, size)| at.y - size / 2.0 < top + HEADER)
+            .collect();
+        assert!(
+            under_header.is_empty(),
+            "under the header: {under_header:?}"
+        );
+        assert!(
+            drawn
+                .texts
+                .iter()
+                .any(|(at, text, _)| at.y < top + HEADER + 24.0 && text.contains(':')),
+            "the time axis stays, under the header"
+        );
+        assert_eq!(
+            pointer.hover_anchor, None,
+            "no price chart under the header"
+        );
+        harness.pane_button(id, PaneAction::ToggleMaximize);
+    }
+}
+
+/// A pane squeezed to a strip beside a maximized one has no room for its chart: it shows its
+/// name alone, as a folded pane does.
+#[test]
+fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_name() {
+    let mut harness = with_panes(ChartCanvas::default());
+    let ids = harness.card.pane_ids.clone();
+    // The first maximized leaves the second a strip at the bottom of the chart.
+    harness.pane_button(ids[0], PaneAction::ToggleMaximize);
+    let (drawn, pointer) = harness.draw();
+    let bottom = pointer.rect.expect("chart").bottom();
+    let strip = bottom - COLLAPSED_PANE_HEIGHT;
+    let names: Vec<&str> = drawn
+        .texts
+        .iter()
+        .filter(|(at, ..)| at.y > strip)
+        .map(|(_, text, _)| text.as_str())
+        .collect();
+    assert_eq!(names, [harness.card.script_name(ids[1])]);
+    let lines = drawn
+        .paths
+        .iter()
+        .filter(|path| path.iter().all(|point| point.y > strip))
+        .count();
+    assert_eq!(lines, 0, "no series in the strip");
+}
+
 #[test]
 fn a_maximized_pane_leaves_the_time_axis_and_a_vanished_one_restores_the_chart() {
     let mut harness = with_panes(ChartCanvas::default());
@@ -2424,7 +2710,7 @@ fn a_failed_load_with_no_candles_shows_only_the_message() {
     let rect = pointer.rect.expect("the chart still reports its rectangle");
     let (centre, _, _) = &drawn.texts[0];
     assert!((centre.x - rect.center().x).abs() < 1.0 && (centre.y - rect.center().y).abs() < 1.0);
-    assert!(pointer.hover_price.is_none() && pointer.context.is_none());
+    assert!(pointer.hover_level.is_none() && pointer.context.is_none());
 }
 
 #[test]
@@ -2435,7 +2721,7 @@ fn no_candles_and_no_error_draws_an_empty_chart_without_panicking() {
     let (drawn, pointer) = harness.draw();
     assert!(drawn.texts.is_empty() && drawn.segments.is_empty());
     assert!(pointer.rect.is_some());
-    assert!(pointer.hover_price.is_none() && pointer.hover_anchor.is_none());
+    assert!(pointer.hover_level.is_none() && pointer.hover_anchor.is_none());
 }
 
 #[test]

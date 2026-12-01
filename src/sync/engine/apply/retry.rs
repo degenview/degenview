@@ -2,23 +2,40 @@
 //! those whose table can now be rewritten, and those whose category was switched back on.
 
 use super::{
-    DELETE_PENDING, EntityKind, InboxRecord, LOCAL_UNREADABLE, NEWER_SCHEMA, RecordName,
-    RemoteRecord, UNKNOWN_TYPE, Work, category_of, remote_from_inbox, table_of,
+    DELETE_PENDING, EntityKind, INVALID, INVALID_SEEN_BY, InboxRecord, LOCAL_UNREADABLE,
+    NEWER_SCHEMA, RecordName, RemoteRecord, UNKNOWN_TYPE, Work, category_of, remote_from_inbox,
+    table_of,
 };
 use crate::sync::engine::SyncError;
 use crate::sync::record::validate::{Verdict, validate};
 
 impl Work<'_> {
     /// Records this version could not read when they arrived (a kind it did not know, a schema
-    /// newer than it) are looked at again: an update may have taught it to read them. Whatever it
-    /// still cannot read stays where it is, untouched.
+    /// newer than it, a value it could make no row of) are looked at again: an update may have
+    /// taught it to read them. Whatever it still cannot read stays where it is, untouched.
+    ///
+    /// A row-less value is looked at once by each version, not on every batch: applying one
+    /// merges before it finds the row unreadable, and only another version can find otherwise.
     pub(super) fn retry_set_aside(&mut self) -> Result<(), SyncError> {
+        // First what has been overtaken since it was kept: builds that did not drop a kept copy
+        // when a newer one was applied left such records behind.
+        self.store
+            .remove_superseded_inbox(&[UNKNOWN_TYPE, NEWER_SCHEMA, INVALID])?;
+        let version = env!("CARGO_PKG_VERSION");
+        let updated = self.store.setting::<String>(INVALID_SEEN_BY).as_deref() != Some(version);
         let waiting: Vec<InboxRecord> = self
             .store
             .inbox()?
             .into_iter()
-            .filter(|entry| matches!(entry.reason.as_str(), UNKNOWN_TYPE | NEWER_SCHEMA))
+            .filter(|entry| match entry.reason.as_str() {
+                UNKNOWN_TYPE | NEWER_SCHEMA => true,
+                INVALID => updated,
+                _ => false,
+            })
             .collect();
+        if updated {
+            self.store.set_setting(INVALID_SEEN_BY, &version)?;
+        }
         for entry in waiting {
             let Some(name) = RecordName::parse(&entry.record_name) else {
                 continue;

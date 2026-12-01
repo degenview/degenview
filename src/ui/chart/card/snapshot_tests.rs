@@ -21,6 +21,7 @@ pub(super) fn input(harness: &Harness, include_trading: bool) -> SnapshotInput<'
         hide_all_drawings: false,
         replay_active: harness.replay_active,
         countdown: harness.card.countdown,
+        extended: harness.card.shown_extended_quote(),
         include_trading,
         frame: SnapshotFrame::default(),
     }
@@ -652,7 +653,7 @@ fn the_crosshair_a_hover_and_the_replay_badge_never_reach_a_snapshot() {
         owner_id: 1,
         x_fraction: 0.4,
         time: None,
-        price: Some(240.0),
+        level: Some(HoverLevel::Price(240.0)),
     });
     pointed.pointer = Some(Pos2::new(300.0, 200.0));
     let (live, _) = settled(&mut pointed);

@@ -43,7 +43,7 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 ## Navigation
 
 - `model::chart::viewport::ChartViewport` is the only view state (bars, fractional offset from
-  newest bar, manual price range), edited by gestures in `ui/chart/card/navigation.rs`. Never keep
+  newest bar, manual price range), edited by gestures in `ui/chart/card/navigation/`. Never keep
   another offset or range in a painter, the drawing layer or Pine rendering.
 - Continuous window, edge bars may be cut: clip to the plot, place bars with `Window::lead`, never
   an integer count of blank slots.

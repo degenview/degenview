@@ -7,6 +7,7 @@
 //! at the top.
 
 use crate::i18n::{tr, tr_c};
+use crate::native_bridge;
 use crate::ui::theme;
 use eframe::egui::{
     self, Color32, CursorIcon, Id, Pos2, Rect, Sense, Stroke, Ui, Vec2, ViewportBuilder, pos2,
@@ -150,6 +151,74 @@ pub const fn resizes_itself() -> bool {
     cfg!(not(target_os = "macos"))
 }
 
+/// Makes `rect` work as the window's title bar: a drag moves the window and a double-click
+/// maximizes or restores it. Call it before the widgets inside are added, so they take the
+/// pointer where they are.
+pub fn title_bar(ui: &Ui, rect: Rect, id: Id) {
+    let response = ui.interact(rect, id, Sense::click_and_drag());
+    if response.drag_started_by(egui::PointerButton::Primary) {
+        start_window_drag(ui.ctx(), ui.ctx().viewport_id());
+    }
+    if response.double_clicked() {
+        let maximized = ui.input(|input| input.viewport().maximized == Some(true));
+        ui.ctx()
+            .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+    }
+}
+
+/// Hands the drag of `viewport`'s window to the window system, with the pointer's button held.
+/// Every such drag goes through here.
+pub fn start_window_drag(ctx: &egui::Context, viewport: egui::ViewportId) {
+    // macOS drags from the press itself, and the release still reaches the app.
+    if native_bridge::drag_window() {
+        return;
+    }
+    let at = ctx.input_for(viewport, |input| input.pointer.latest_pos());
+    ctx.plugin_or_default::<HandedDrags>()
+        .lock()
+        .released
+        .insert(viewport, at.unwrap_or_default());
+    ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::StartDrag);
+    ctx.request_repaint_of(viewport);
+}
+
+/// Windows whose drag the window system took, with where the pointer was. Wayland and X11 keep
+/// the release for themselves, and egui, still seeing the button down, would take the next press
+/// for the same one and ignore that drag. So the release is told to it in the next frame.
+#[derive(Default)]
+struct HandedDrags {
+    released: egui::ViewportIdMap<Pos2>,
+}
+
+impl egui::Plugin for HandedDrags {
+    fn debug_name(&self) -> &'static str {
+        "HandedDrags"
+    }
+
+    fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        let Some(pos) = self.released.remove(&input.viewport_id) else {
+            return;
+        };
+        // First: it happened before anything else the frame heard of. A release that does
+        // arrive later is of a button already up, which egui ignores.
+        input.events.insert(
+            0,
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            },
+        );
+    }
+}
+
+/// What a button over a [`title_bar`] senses. It claims drags it has no use for: egui hands a
+/// drag on a click-only widget to the one under it, which would move the window.
+pub fn title_bar_button() -> Sense {
+    Sense::click_and_drag()
+}
+
 /// Draws the window buttons in `strip` (the whole strip) and reports a click.
 pub fn window_controls(ui: &mut Ui, strip: Rect, maximized: bool) -> Option<Control> {
     if trailing_inset() == 0.0 {
@@ -180,7 +249,7 @@ pub fn window_controls(ui: &mut Ui, strip: Rect, maximized: bool) -> Option<Cont
             pos2(left, strip.top()),
             vec2(CONTROL_WIDTH, strip.height() - 1.0),
         );
-        let response = ui.interact(rect, Id::new(("window-control", key)), Sense::click());
+        let response = ui.interact(rect, Id::new(("window-control", key)), title_bar_button());
         let response = crate::ui::accessibility::label(response, name).on_hover_text(name);
         let danger = control == Control::Close;
         if response.hovered() {
@@ -656,6 +725,40 @@ mod tests {
             let mut output = ctx.run_ui(input, |ui| resize_borders(ui.ctx()));
             output.textures_delta.clear();
             assert_eq!(ctx.memory(|memory| memory.focused()), None);
+        }
+    }
+
+    /// One frame of a window whose top band is a title bar; says whether it asked to be moved.
+    fn title_frame(ctx: &egui::Context, events: Vec<egui::Event>) -> bool {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, WINDOW)),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let band = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 44.0));
+            title_bar(ui, band, Id::new("title"));
+        });
+        output.textures_delta.clear();
+        output.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .contains(&egui::ViewportCommand::StartDrag)
+    }
+
+    /// Wayland and X11 keep the release of a drag they take over, so the app never hears of it.
+    #[test]
+    fn a_drag_the_window_system_took_does_not_swallow_the_next_one() {
+        let ctx = egui::Context::default();
+        title_frame(&ctx, Vec::new());
+        for from in [pos2(100.0, 20.0), pos2(300.0, 20.0), pos2(500.0, 20.0)] {
+            title_frame(&ctx, vec![moved(from)]);
+            title_frame(&ctx, vec![button(from, true)]);
+            assert!(
+                title_frame(&ctx, vec![moved(from + vec2(40.0, 0.0))]),
+                "{from:?}"
+            );
+            // No release: the window system has the pointer now.
+            title_frame(&ctx, vec![egui::Event::PointerGone]);
         }
     }
 
