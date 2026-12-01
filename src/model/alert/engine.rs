@@ -9,10 +9,10 @@
 
 use crate::model::alert::AlertCondition;
 use crate::model::alert::{
-    AlertAsset, AlertCommandRejection, AlertCurrency, AlertDeliveryRecord, AlertEventOrigin,
-    AlertFrequency, AlertId, AlertNotificationSettings, AlertPersistenceSnapshot,
-    AlertPrecondition, AlertRejectReason, AlertRuntimeCommand, AlertRuntimeCommandPayload,
-    AlertRuntimeHealth, AlertState, AlertTriggerEvent, MarketQuote, PriceAlert,
+    AlertAsset, AlertCommandRejection, AlertDeliveryRecord, AlertEventOrigin, AlertFrequency,
+    AlertId, AlertNotificationSettings, AlertPersistenceSnapshot, AlertPrecondition,
+    AlertRejectReason, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertRuntimeHealth,
+    AlertState, AlertTriggerEvent, MarketQuote, PriceAlert, PriceUnit,
 };
 use crate::model::watchlist::new_id;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -271,14 +271,14 @@ impl AlertEngine {
         self.touch();
     }
 
-    /// An alert of the same asset, condition, currency and frequency as `candidate`, so a caller
+    /// An alert of the same asset, condition, unit and frequency as `candidate`, so a caller
     /// can hand it back instead of adding a duplicate.
     pub fn find_identical(&self, candidate: &PriceAlert) -> Option<&PriceAlert> {
         self.snapshot.alerts.iter().find(|alert| {
             alert.id != candidate.id
                 && alert.asset.key() == candidate.asset.key()
                 && alert.condition == candidate.condition
-                && alert.currency == candidate.currency
+                && alert.unit == candidate.unit
                 && alert.frequency == candidate.frequency
         })
     }
@@ -286,13 +286,13 @@ impl AlertEngine {
     // MARK: Evaluation
 
     /// Judges one quote against every active alert on its asset. `converted_price` and
-    /// `currency` carry a quote already converted into an alert currency; alerts in a
-    /// different currency are skipped.
+    /// `unit` carry a quote already converted into an alert's unit; alerts in a different unit
+    /// are skipped.
     pub fn process(
         &mut self,
         quote: &MarketQuote,
         converted_price: Option<f64>,
-        currency: Option<AlertCurrency>,
+        unit: Option<PriceUnit>,
     ) -> Vec<AlertTriggerEvent> {
         if !quote.is_fresh() {
             return Vec::new();
@@ -311,12 +311,21 @@ impl AlertEngine {
                 continue;
             };
             let mut alert = self.snapshot.alerts[position].clone();
-            if currency.is_some_and(|currency| alert.currency != currency) {
+            if unit.is_some_and(|unit| alert.unit != unit) {
                 continue;
             }
-            let fingerprint = format!("{}:{}", quote.fingerprint, alert.currency.code());
+            let tag = alert.unit.fingerprint_tag(&alert.asset);
+            let fingerprint = format!("{}:{tag}", quote.fingerprint);
             if alert.last_fingerprint.as_deref() == Some(fingerprint.as_str()) {
                 continue;
+            }
+            // A price judged in another unit says nothing about a crossing in this one.
+            if alert
+                .last_fingerprint
+                .as_deref()
+                .is_some_and(|last| !last.ends_with(&format!(":{tag}")))
+            {
+                alert.previous_value = None;
             }
             let current = converted_price.unwrap_or(quote.price);
             let Some(target) = alert.condition.target() else {
@@ -345,7 +354,7 @@ impl AlertEngine {
                             asset: alert.asset.clone(),
                             observed_value: current,
                             target,
-                            currency: alert.currency,
+                            unit: alert.unit,
                             timestamp_ms: quote.received_at_ms,
                             quote_fingerprint: quote.fingerprint.clone(),
                             origin: AlertEventOrigin::Live,
@@ -379,6 +388,7 @@ impl AlertEngine {
 mod tests {
     use super::*;
     use crate::model::alert::AlertCondition;
+    use crate::model::alert::AlertCurrency;
     use degenview_market_core::{DataSource, InstrumentId};
 
     const T0: i64 = 1_700_000_000_000;
@@ -395,7 +405,7 @@ mod tests {
         MarketQuote {
             asset: asset(symbol),
             price,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             source_timestamp_ms: at,
             received_at_ms: at,
             maximum_age_secs: 60.0,
@@ -544,6 +554,55 @@ mod tests {
         assert_eq!(again.len(), 1);
     }
 
+    /// Earlier builds multiplied a euro market's price by the dollar to euro rate for a euro
+    /// alert. The price they stored must not be compared with the euro price judged now.
+    #[test]
+    fn a_price_judged_in_another_unit_is_no_crossing() {
+        let euros = AlertAsset::new(
+            InstrumentId::new(DataSource::Coinbase, "BTC-EUR"),
+            "BTC",
+            "Bitcoin",
+        );
+        let unit = PriceUnit::Converted(AlertCurrency::Eur);
+        let mut alert = PriceAlert::new(
+            euros.clone(),
+            AlertCondition::CrossesAbove { target: 100.0 },
+            T0,
+        );
+        alert.unit = unit;
+        alert.previous_value = Some(80.0);
+        alert.last_fingerprint = Some("old:EUR".into());
+        let mut engine = AlertEngine::new(Some(AlertPersistenceSnapshot {
+            alerts: vec![alert],
+            ..AlertPersistenceSnapshot::default()
+        }));
+        let judge = |engine: &mut AlertEngine, price, at, print: &str| {
+            let mut quote = quote("BTC-EUR", price, at, print);
+            quote.asset = euros.clone();
+            quote.unit = unit;
+            engine.process(&quote, None, Some(unit)).len()
+        };
+        assert_eq!(judge(&mut engine, 105.0, T0, "a"), 0, "no crossing from 80");
+        assert_eq!(judge(&mut engine, 90.0, T0 + 1_000, "b"), 0);
+        assert_eq!(judge(&mut engine, 101.0, T0 + 2_000, "c"), 1);
+    }
+
+    /// An alert saved before units were told apart keeps what it last saw.
+    #[test]
+    fn a_quote_alert_keeps_its_last_price_across_the_update() {
+        let (mut engine, _) = engine_with(
+            AlertCondition::CrossesAbove { target: 100.0 },
+            AlertFrequency::Once,
+        );
+        let mut snapshot = engine.snapshot().clone();
+        snapshot.alerts[0].previous_value = Some(90.0);
+        snapshot.alerts[0].last_fingerprint = Some("old:USD".into());
+        snapshot.alerts[0].armed = true;
+        engine = AlertEngine::new(Some(snapshot));
+        let events = engine.process(&quote("BTCUSDT", 105.0, T0, "a"), None, None);
+        assert_eq!(events.len(), 1);
+    }
+
     #[test]
     fn alerts_in_another_currency_wait_for_a_matching_conversion() {
         let mut alert = PriceAlert::new(
@@ -551,7 +610,7 @@ mod tests {
             AlertCondition::CrossesAbove { target: 100.0 },
             T0,
         );
-        alert.currency = AlertCurrency::Eur;
+        alert.unit = PriceUnit::Converted(AlertCurrency::Eur);
         let mut engine = AlertEngine::new(None);
         engine.save_alert(alert, Some(90.0), T0);
         // A USD-converted quote is not for this alert.
@@ -560,7 +619,7 @@ mod tests {
                 .process(
                     &quote("BTCUSDT", 105.0, T0, "x"),
                     Some(105.0),
-                    Some(AlertCurrency::Usd)
+                    Some(PriceUnit::Quote)
                 )
                 .is_empty()
         );
@@ -568,11 +627,11 @@ mod tests {
         let events = engine.process(
             &quote("BTCUSDT", 500.0, T0 + 1_000, "x2"),
             Some(101.0),
-            Some(AlertCurrency::Eur),
+            Some(PriceUnit::Converted(AlertCurrency::Eur)),
         );
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].observed_value, 101.0);
-        assert_eq!(events[0].currency, AlertCurrency::Eur);
+        assert_eq!(events[0].unit, PriceUnit::Converted(AlertCurrency::Eur));
     }
 
     #[test]

@@ -13,8 +13,8 @@ use crate::model::alert::notification::{
 };
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::alert::{
-    AlertCurrency, AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth,
-    AlertTriggerEvent, MarketQuote,
+    AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth, AlertTriggerEvent,
+    FxRates, MarketQuote, PriceUnit,
 };
 use crate::model::watchlist::quote::maximum_age_secs;
 use crate::model::webhook::WebhookDeliverySource;
@@ -260,14 +260,15 @@ impl AlertHost {
         }
     }
 
-    /// Builds a `MarketQuote` per active alert asset (and per alert currency) from the shared quote
-    /// book and runs them through the engine. Source quotes are USD; other currencies are converted
-    /// with the FX service. A currency that cannot be converted is skipped, never zero-filled.
+    /// Builds a `MarketQuote` per active alert asset (and per alert unit) from the shared quote
+    /// book and runs them through the engine. A source quote is in its market's quote; other units
+    /// are converted with the FX rates. A unit that cannot be converted is skipped, never
+    /// zero-filled.
     /// Uses an already fetched FX snapshot so the UI frame never waits on a rate request.
     pub fn evaluate_from_book_with_rates(
         &mut self,
         book: &WatchlistQuoteBook,
-        mut rate: impl FnMut(AlertCurrency) -> Option<f64>,
+        rates: &FxRates,
         now_ms: i64,
     ) -> Vec<AlertTriggerEvent> {
         let mut events = Vec::new();
@@ -277,40 +278,34 @@ impl AlertHost {
             let Some(quote) = book.get_by_key(&key) else {
                 continue;
             };
-            let (Some(usd_price), Some(source_timestamp_ms)) = (quote.last, quote.timestamp_ms)
-            else {
+            let (Some(last), Some(source_timestamp_ms)) = (quote.last, quote.timestamp_ms) else {
                 continue;
             };
-            let currencies: Vec<AlertCurrency> = self
+            let units: Vec<PriceUnit> = self
                 .engine
                 .snapshot()
                 .alerts
                 .iter()
                 .filter(|alert| alert.asset.key() == key && self.engine.evaluates(alert))
-                .map(|alert| alert.currency)
+                .map(|alert| alert.unit)
                 .collect::<HashSet<_>>()
                 .into_iter()
                 .collect();
-            for currency in currencies {
-                let price = if currency == AlertCurrency::Usd {
-                    usd_price
-                } else {
-                    match rate(currency) {
-                        Some(rate) => usd_price * rate,
-                        None => continue,
-                    }
+            for unit in units {
+                let Some(price) = unit.rate(&asset, rates).map(|rate| last * rate) else {
+                    continue;
                 };
                 let market = MarketQuote {
                     asset: asset.clone(),
                     price,
-                    currency,
+                    unit,
                     source_timestamp_ms,
                     received_at_ms: now_ms,
                     maximum_age_secs: maximum_age_secs(source) as f64,
                     fingerprint: source_timestamp_ms.to_string(),
                     candle: None,
                 };
-                events.extend(self.engine.process(&market, None, Some(currency)));
+                events.extend(self.engine.process(&market, None, Some(unit)));
             }
         }
         if !events.is_empty() {

@@ -1218,7 +1218,7 @@ mod tests {
 
     fn sendable_trigger(origin: AlertEventOrigin, timestamp_ms: i64) -> AlertTriggerEvent {
         use crate::model::alert::{
-            AlertAsset, AlertCandleSnapshot, AlertCurrency, AlertDeliveryRecord,
+            AlertAsset, AlertCandleSnapshot, AlertDeliveryRecord, PriceUnit,
         };
         use degenview_market_core::{DataSource, InstrumentId};
         AlertTriggerEvent {
@@ -1231,7 +1231,7 @@ mod tests {
             ),
             observed_value: 70_050.0,
             target: 70_000.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             timestamp_ms,
             quote_fingerprint: "f".into(),
             origin,

@@ -146,8 +146,8 @@ number (`152.345 JPY`). A DEX search hit's own quote (`WETH`) names the pool, no
 are in, so use the source's rule, not `SearchResult::quote_asset`. Figures that are dollars by
 their source (liquidations, taker flow, CoinMarketCap, prediction-market statistics) stay `$`.
 
-Not yet true of price alerts: `AlertCurrency::Usd` also stands for "the market's own price", so an
-alert on a euro market still reads `$` (the quote is never converted).
+Price alerts follow the same rule through `model::alert::PriceUnit`
+([Alerts and webhooks](alerts-webhooks.md)).
 
 ## Timeframes
 
