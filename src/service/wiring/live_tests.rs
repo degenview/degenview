@@ -271,6 +271,61 @@ fn live_bitvavo_serves_candles_pairs_and_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
+/// The socket takes every candle length up to a day (one it does not know refuses the whole
+/// subscribe, so each has to be accepted), and the forming bar arrives on it.
+#[test]
+#[ignore = "needs the network"]
+fn live_bitvavo_streams_the_forming_candle_of_every_streamed_length() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use std::time::{Duration, Instant};
+
+    let stream = venues().bitvavo.candle_stream().expect("a candle stream");
+    let listing = Listing::spot(DataSource::Bitvavo);
+    let streamed: Vec<Timeframe> = DataSource::Bitvavo
+        .natives()
+        .iter()
+        .copied()
+        .filter(|native| *native <= Timeframe::DAY_1)
+        .collect();
+    let feeds: Vec<_> = streamed
+        .iter()
+        .map(|base| {
+            let symbols = ["BTC-EUR", "ETH-EUR"]
+                .map(|text| symbol(DataSource::Bitvavo, text))
+                .to_vec();
+            let feed = LiveFeed::connect(stream, listing, symbols, *base, Notify::new(|| {}));
+            (*base, feed.expect("a feed"))
+        })
+        .collect();
+    let mut waiting: Vec<_> = feeds.iter().collect();
+    let deadline = Instant::now() + Duration::from_secs(120);
+    while !waiting.is_empty() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(500));
+        waiting.retain(|(base, feed)| {
+            let updates = feed.inbox.drain();
+            for (symbol, kline) in &updates {
+                let now = crate::clock::now_ms();
+                assert!(
+                    kline.close_time >= now - 5_000,
+                    "{base} {symbol}: {kline:?}"
+                );
+                assert!(kline.low <= kline.high, "{base} {symbol}: {kline:?}");
+                println!("{base:>4} {symbol} close {}", kline.close);
+            }
+            updates.is_empty()
+        });
+    }
+    let silent: Vec<_> = waiting.iter().map(|(base, _)| base.to_string()).collect();
+    assert!(silent.is_empty(), "no candle for {silent:?}");
+    for weekly in [Timeframe::WEEK_1, Timeframe::MONTH_1] {
+        let symbols = vec![symbol(DataSource::Bitvavo, "BTC-EUR")];
+        assert!(LiveFeed::connect(stream, listing, symbols, weekly, Notify::new(|| {})).is_none());
+    }
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_kraken_serves_candles_pairs_and_every_native() {
