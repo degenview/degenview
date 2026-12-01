@@ -249,6 +249,7 @@ impl ChartWorkspace {
         let id = self.fresh_id();
         let chart = self.new_chart(id, symbol, source, ctx);
         self.charts.push(chart);
+        self.sync_drawings_to_chart(id);
         self.place_in_grid(id);
         self.focused = Some(id);
     }
@@ -468,6 +469,7 @@ impl ChartWorkspace {
             chart.fetch(timeframe, ctx);
         }
         self.tools.forget_chart(chart_id);
+        self.sync_drawings_to_chart(chart_id);
         self.link_state.series_changed();
         self.forget_views(Some(chart_id));
         self.focus_chart(chart_id);

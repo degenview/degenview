@@ -48,6 +48,8 @@ pub struct ToolSidebarInput {
     pub magnet: MagnetMode,
     pub keep_drawing: bool,
     pub hide_all: bool,
+    /// Drawings on the same market are mirrored across the charts of this tab.
+    pub sync_drawings: bool,
     /// Every drawing on the tab is locked (and there is at least one).
     pub all_locked: bool,
     /// There is at least one drawing to lock or hide.
@@ -79,6 +81,8 @@ pub enum ToolSidebarAction {
     ToggleKeepDrawing,
     ToggleLockAll,
     ToggleHideAll,
+    /// Mirror drawings across the charts of the same market in this tab, or stop.
+    ToggleSyncDrawings,
     TogglePaper,
     OpenAlerts,
     SetSync(ChartSyncSettings),
@@ -534,6 +538,18 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
                 None,
             ),
             ToolSidebarAction::ToggleHideAll,
+        ),
+        (
+            toggle(
+                Icon::Globe,
+                tr!("Sync drawings across charts"),
+                tr!("Sync drawings across all charts"),
+                "sync_drawings",
+                input.sync_drawings,
+                true,
+                None,
+            ),
+            ToolSidebarAction::ToggleSyncDrawings,
         ),
     ];
     let mut all_options_fit = true;
@@ -1305,6 +1321,7 @@ mod tests {
                 magnet: MagnetMode::Weak,
                 keep_drawing: true,
                 hide_all: false,
+                sync_drawings: false,
                 all_locked: false,
                 has_drawings: true,
                 paper_open: paper,
@@ -1346,6 +1363,7 @@ mod tests {
             magnet: MagnetMode::Off,
             keep_drawing: true,
             hide_all: false,
+            sync_drawings: false,
             all_locked: false,
             has_drawings: true,
             paper_open: false,

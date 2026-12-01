@@ -16434,6 +16434,14 @@ msgstr ""
 msgid "Sync Now"
 msgstr ""
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync drawings across all charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync drawings across charts"
+msgstr ""
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync horizontal position"
 msgstr ""
