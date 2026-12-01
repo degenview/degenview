@@ -281,6 +281,7 @@ impl ChartCard {
             reserved: frame
                 .reserved
                 .unwrap_or_else(|| self.reserved_slots_with(&extent)),
+            extended: input.extended.map(|extended| extended.price),
         };
         let data = FrameData {
             symbol: input.symbol,

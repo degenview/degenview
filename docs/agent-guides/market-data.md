@@ -265,7 +265,11 @@ watchlists.
   unchanged); what a watchlist shows is `WatchlistQuote::shown()`, the regular session's close
   and change, with the extended price in the details card, a dot on the row, and on a chart a
   `Pre`/`Post` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only
-  while the session is shut). Post market is violet where TradingView is blue (never blue).
+  while the session is shut). Post market is violet where TradingView is blue (never blue). The picker's detail pane and the Financials window show
+  `shown()` too; alerts, paper pricing, portfolio valuation and MCP quotes stay on `last`. The
+  chart's automatic range fits the extended price while the newest bar is on screen (not compared
+  with TradingView), and a price is dropped once the next session opens
+  (`ExtendedQuote::holds_at`).
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):

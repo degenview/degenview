@@ -141,7 +141,9 @@ pub(super) fn show(
                 let quote = facts.quote.as_ref();
                 let wanted = summary::Input {
                     snapshot,
-                    price: quote.and_then(|quote| quote.last).map(|last| (last, "USD")),
+                    price: quote
+                        .and_then(|quote| quote.shown().last)
+                        .map(|last| (last, "USD")),
                     today: input.today,
                 };
                 match summary::show(ui, &mut state.summary, &wanted) {

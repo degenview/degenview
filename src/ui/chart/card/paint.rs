@@ -1,7 +1,7 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
-use super::overlays::on_color;
+use super::overlays::{SessionTag, on_color};
 use super::*;
 use crate::i18n::tr_c;
 use crate::ui::chart::series::snap_column;
@@ -453,77 +453,38 @@ impl ChartCard {
         Some(TagBand { top, bottom })
     }
 
-    /// The pre or post market price, as TradingView shows it beside a stock's own: a dotted line
-    /// in the session's colour, a tag on the axis and "Pre" or "Post" beside the tag. The tag
-    /// steps aside from the last price's (`last_tag`). Returns the room both tags take on the
-    /// axis when they touch, else the last price's, for what else sits there to keep clear of.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn draw_extended_price(
+    /// The dotted line of a pre or post market price, in the session's colour. Returns the tag
+    /// it wants on the axis, which is placed with the others ([`Self::paint_overlay_tags`]).
+    pub(super) fn draw_extended_line(
         &self,
         painter: &egui::Painter,
         plot: Rect,
-        rect: Rect,
         scale: &PriceScale,
         extended: Option<ExtendedQuote>,
-        style: &CanvasStyle,
-        last_tag: Option<TagBand>,
-    ) -> Option<TagBand> {
-        let Some(extended) = extended else {
-            return last_tag;
-        };
-        let line_y = scale.y(extended.price);
-        if !plot.y_range().contains(line_y) {
-            return last_tag;
+    ) -> Option<SessionTag> {
+        let extended = extended?;
+        let y = scale.y(extended.price);
+        if !plot.y_range().contains(y) {
+            return None;
         }
         let color = theme::extended_session(extended.session);
         canvas::horizontal(
             painter,
             (plot.left(), plot.right()),
-            line_y,
+            y,
             canvas::LineStyle {
                 stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
                 dash: crate::model::chart::kind::LineDash::Dotted,
             },
         );
-        let half = style.tag_half_height();
-        let y = beside(line_y, half, last_tag);
-        let tag = Rect::from_min_max(
-            Pos2::new(plot.right() + 3.0, y - half),
-            Pos2::new(rect.right() - 3.0, y + half),
-        );
-        painter.rect_filled(tag, 3.0, color);
-        let ink = on_color(color);
-        price_text::paint(
-            painter,
-            tag.center(),
-            Align2::CENTER_CENTER,
-            &scale.tag_label(self.appearance.price_format(), extended.price),
-            style.price_font(),
-            ink,
-        );
-        let name = match extended.session {
-            ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
-            ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
-        };
-        let name = painter.layout_no_wrap(name.to_owned(), style.price_font(), ink);
-        let chip = Rect::from_min_max(
-            Pos2::new(plot.right() - name.size().x - 7.0, y - half),
-            Pos2::new(plot.right() + 1.0, y + half),
-        );
-        painter.rect_filled(chip, 3.0, color);
-        painter.galley(chip.center() - name.size() / 2.0, name, ink);
-
-        let own = TagBand {
-            top: y - half,
-            bottom: y + half,
-        };
-        Some(match last_tag {
-            Some(last) if own.top <= last.bottom + 2.0 && own.bottom >= last.top - 2.0 => TagBand {
-                top: own.top.min(last.top),
-                bottom: own.bottom.max(last.bottom),
+        Some(SessionTag {
+            y,
+            color,
+            price: scale.tag_label(self.appearance.price_format(), extended.price),
+            name: match extended.session {
+                ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
+                ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
             },
-            Some(last) => last,
-            None => own,
         })
     }
 
@@ -584,21 +545,6 @@ impl ChartCard {
             let at = Pos2::new(x, y) - galley.size() / 2.0;
             painter.galley(at, galley, style.text_color);
         }
-    }
-}
-
-/// Where a tag of half height `half` for a line at `y` stands beside the tag `taken`: on its line
-/// when clear of it, else against the side of it the line is on.
-fn beside(y: f32, half: f32, taken: Option<TagBand>) -> f32 {
-    match taken {
-        Some(band) if y + half > band.top && y - half < band.bottom => {
-            if y < (band.top + band.bottom) / 2.0 {
-                band.top - half - 1.0
-            } else {
-                band.bottom + half + 1.0
-            }
-        }
-        _ => y,
     }
 }
 

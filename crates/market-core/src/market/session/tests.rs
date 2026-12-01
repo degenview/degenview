@@ -223,3 +223,25 @@ fn a_trade_before_the_open_is_pre_market_and_one_from_the_close_on_post_market()
     assert_eq!(at("2026-11-26T12:00:00Z"), None);
     assert!(!is_trading(parse_iso8601("2026-11-26T16:00:00Z").unwrap()));
 }
+
+#[test]
+fn an_extended_price_holds_until_the_next_session_opens() {
+    use crate::calendar::parse_iso8601;
+    use crate::market::quote::{ExtendedQuote, ExtendedSession};
+    let at = |text: &str| parse_iso8601(text).unwrap();
+    // The close of Wednesday 25 November 2026; Thursday is a holiday.
+    let quote = ExtendedQuote {
+        session: ExtendedSession::Post,
+        price: 1.0,
+        timestamp_ms: 0,
+        regular_close: 1.0,
+        previous_close: None,
+        regular_close_ms: at("2026-11-25T21:00:00Z"),
+    };
+    assert!(
+        quote.holds_at(at("2026-11-26T15:00:00Z")),
+        "through the holiday"
+    );
+    assert!(quote.holds_at(at("2026-11-27T14:29:59Z")));
+    assert!(!quote.holds_at(at("2026-11-27T14:30:00Z")), "the next open");
+}

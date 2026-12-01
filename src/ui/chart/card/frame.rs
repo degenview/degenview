@@ -585,15 +585,7 @@ impl ChartCard {
             style,
             colors,
         );
-        let tags_taken = self.draw_extended_price(
-            &main_painter,
-            plot,
-            rect,
-            scale,
-            data.extended,
-            style,
-            last_price_tag,
-        );
+        let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
         self.paint_overlay_tags(
             &main_painter,
             &clipped,
@@ -602,7 +594,8 @@ impl ChartCard {
             &overlay_frame,
             view,
             style,
-            tags_taken,
+            last_price_tag,
+            session_tag,
         );
         self.draw_time_axis(painter, rect, shown, &ticks, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'

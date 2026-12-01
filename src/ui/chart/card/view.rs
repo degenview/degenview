@@ -42,6 +42,9 @@ pub(super) struct Framing<'a> {
     /// The free slots past the newest bar. The viewport's offset counts from them, so a
     /// snapshot framed against a view's slots keeps them whatever it leaves out.
     pub(super) reserved: usize,
+    /// A pre or post market price, which has to fit while the newest bar is on screen: an
+    /// earnings move is the one most worth seeing, and the furthest from the candles.
+    pub(super) extended: Option<f64>,
 }
 
 /// Where a view's bars and prices lie on its plot, in points: what a rectangle drawn over the
@@ -219,6 +222,7 @@ impl ChartCard {
             viewport: &self.viewport,
             extent: &self.script_extent,
             reserved: self.reserved_slots(),
+            extended: self.shown_extended_quote().map(|extended| extended.price),
         }
     }
 
@@ -251,6 +255,12 @@ impl ChartCard {
                 low = low.min(candle.low);
                 high = high.max(candle.high);
             }
+        }
+        if end == candles.len()
+            && let Some(price) = framing.extended
+        {
+            low = low.min(price);
+            high = high.max(price);
         }
         // So does every comparison line drawn on the chart's own scale, rebased as it will be drawn.
         let reference = chart::price_scale::reference_from(shown[0].close);

@@ -215,6 +215,15 @@ pub fn is_trading(t_ms: i64) -> bool {
     is_open(t_ms) && is_trading_day(local_day(t_ms))
 }
 
+/// The first regular session that opens after `t_ms`, in UTC milliseconds.
+pub fn next_open_ms(t_ms: i64) -> i64 {
+    let mut day = local_day(t_ms);
+    while !is_trading_day(day) || open_ms(day) <= t_ms {
+        day += 1;
+    }
+    open_ms(day)
+}
+
 /// UTC milliseconds of the New York wall-clock time `ms_of_day` on `day`. The offset is the one in
 /// force at noon that day: a clock change happens at 02:00, never during the session.
 fn local_instant(day: i64, ms_of_day: i64) -> i64 {

@@ -1,5 +1,7 @@
 //! What a venue says about one market's price, before the app turns it into a watchlist row.
 
+use crate::market::session;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VolumeKind {
     QuoteCurrency,
@@ -32,6 +34,12 @@ pub struct ExtendedQuote {
 }
 
 impl ExtendedQuote {
+    /// Whether the price is still of the break it was traded in at `now_ms`: no regular session
+    /// has opened since the close it moves from. A price kept across one is yesterday's.
+    pub fn holds_at(&self, now_ms: i64) -> bool {
+        now_ms < session::next_open_ms(self.regular_close_ms)
+    }
+
     /// The move from the regular close, as a price and in percent.
     pub fn change(&self) -> (f64, f64) {
         let change = self.price - self.regular_close;
