@@ -17,6 +17,7 @@
 //! window.
 
 use crate::i18n::{tr, tr_c};
+use crate::model::chart::events::EventMarkers;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::pine::instance::PaneLayout;
 use serde::{Deserialize, Serialize};
@@ -321,6 +322,14 @@ pub struct ChartCanvas {
     /// reads and writes the same row back.
     #[serde(skip_serializing_if = "is_default_countdown")]
     pub bar_countdown: bool,
+    /// Which corporate events are marked on a stock's chart. Written only when changed, for the
+    /// same reason.
+    #[serde(skip_serializing_if = "is_default_events")]
+    pub events: EventMarkers,
+}
+
+fn is_default_events(events: &EventMarkers) -> bool {
+    *events == EventMarkers::default()
 }
 
 fn is_default_countdown(on: &bool) -> bool {
@@ -342,6 +351,7 @@ impl Default for ChartCanvas {
             margins: ChartMargins::default(),
             ohlc_readout: true,
             bar_countdown: true,
+            events: EventMarkers::default(),
         }
     }
 }

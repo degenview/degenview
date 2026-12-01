@@ -639,3 +639,70 @@ fn the_dialog_draws_in_the_pseudo_locale() {
         }
     });
 }
+
+#[test]
+fn escape_in_the_text_box_leaves_the_box_before_the_dialog() {
+    use crate::ui::kit::focus::testing::type_into;
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Text;
+
+    type_into(&ctx, Id::new("drawing-text"), Some("note"), |events| {
+        frame(&ctx, &mut dialog, &mut store, events);
+    });
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(frame(&ctx, &mut dialog, &mut store, escape), Outcome::Open);
+    assert_eq!(dialog.draft.text(), "note");
+}
+
+#[test]
+fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
+    use crate::ui::kit::focus::testing::type_into;
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Coordinates;
+    let before = dialog.draft.anchors()[0].price;
+    let edit = Id::new(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
+
+    type_into(&ctx, edit, Some("5"), |events| {
+        frame(&ctx, &mut dialog, &mut store, events);
+    });
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(frame(&ctx, &mut dialog, &mut store, escape), Outcome::Open);
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, Vec::new()),
+        Outcome::Open
+    );
+    assert_eq!(dialog.draft.anchors()[0].price, before);
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, escape),
+        Outcome::Cancel
+    );
+}
+
+#[test]
+fn escape_closes_an_open_popup_before_the_dialog() {
+    use crate::ui::render_tests::Clicker;
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Style;
+    let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
+    let mut outcomes = Vec::new();
+    let mut body = |ui: &mut eframe::egui::Ui| match dialog.show(ui.ctx(), &mut store) {
+        Outcome::Open => {}
+        ended => outcomes.push(ended),
+    };
+    screen.frame(Vec::new(), &mut body);
+    screen.frame(Vec::new(), &mut body);
+    screen.click(tr!("Fill color"), &mut body);
+    assert!(screen.popup_open());
+
+    screen.frame(vec![key(Key::Escape)], &mut body);
+    screen.frame(Vec::new(), &mut body);
+    assert!(!screen.popup_open(), "Esc closes the picker");
+    screen.frame(vec![key(Key::Escape)], &mut body);
+    assert_eq!(outcomes, [Outcome::Cancel], "only the second Esc cancels");
+}

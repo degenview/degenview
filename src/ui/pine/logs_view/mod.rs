@@ -429,10 +429,6 @@ fn search_field(ui: &mut Ui, state: &mut LogsState, width: f32) {
     if invalid {
         hover.on_hover_text(tr!("Not a regular expression this search can read."));
     }
-    // Escape leaves the field, and keeps what was typed.
-    if focused && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
-        ui.memory_mut(|memory| memory.surrender_focus(id));
-    }
 }
 
 // MARK: Bar range

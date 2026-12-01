@@ -9,9 +9,8 @@
 
 use crate::i18n::tr;
 use crate::model::paper::ticket::parse_decimal;
-use crate::model::portfolio::csv::parse_iso8601;
 use crate::model::portfolio::{PortfolioCurrency, PortfolioTransaction, PortfolioTransactionType};
-use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::calendar::{civil_from_days, parse_iso8601};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

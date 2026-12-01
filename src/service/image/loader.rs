@@ -523,7 +523,7 @@ mod tests {
         let ctx = egui::Context::default();
         assert!(is_pending(&loader.load(&ctx, URL)));
         // The user clears the cache while the download is in flight.
-        loader.inner.disk.clear();
+        loader.inner.disk.clear(None);
         loader.inner.forget_all();
         fixture.run_deferred();
 

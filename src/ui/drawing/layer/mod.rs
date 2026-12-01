@@ -382,6 +382,19 @@ impl Projection<'_> {
         }
     }
 
+    /// The anchor on the bar whose slot holds `point`, at that bar's open (also before the first
+    /// bar and after the last), and whether the magnet took the price from the bar.
+    pub(in crate::ui) fn bar_anchor(&self, point: Pos2, magnet: MagnetMode) -> (Anchor, bool) {
+        if let Some(snapped) = snap::snap(point, self, magnet) {
+            return (snapped, true);
+        }
+        let anchor = Anchor {
+            time_ms: self.times.time_at(self.index_at(point.x).round()),
+            price: self.scale.price(point.y),
+        };
+        (anchor, false)
+    }
+
     fn key(&self) -> ProjectionKey {
         ProjectionKey {
             plot: self.plot,
@@ -807,9 +820,9 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
-        let (escape, enter, delete, backspace) = ui.input(|input| {
+        let escape = crate::ui::kit::focus::escape_below_popups(ui.ctx());
+        let (enter, delete, backspace) = ui.input(|input| {
             (
-                input.key_pressed(egui::Key::Escape),
                 input.key_pressed(egui::Key::Enter),
                 input.key_pressed(egui::Key::Delete),
                 input.key_pressed(egui::Key::Backspace),

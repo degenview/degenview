@@ -5,6 +5,7 @@ use super::*;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::viewport::zoom::{self, Selection, Slots};
 use crate::model::chart::viewport::{HorizontalViewport, VerticalViewport};
+use degenview_market_core::market::bucket::Calendar;
 
 /// The geometry of the last frame, as a test needs it to aim a pointer.
 #[cfg(test)]
@@ -167,6 +168,7 @@ impl View {
         bars: &'a [Kline],
         market: &'a [Kline],
         format: PriceFormat,
+        calendar: Option<Calendar>,
         ctx: &egui::Context,
     ) -> Projection<'a> {
         Projection {
@@ -175,7 +177,7 @@ impl View {
             measure: TextMeasure::new(ctx),
             format,
             scale: &self.scale,
-            times: TimeIndex::new(bars),
+            times: TimeIndex::new(bars, calendar),
             market,
             start: self.start,
             slot_width: self.slot_width,
@@ -185,6 +187,20 @@ impl View {
 }
 
 impl ChartCard {
+    /// The clock the bars a frame draws follow; `None` for a price-based chart, a series whose
+    /// times no grid tells (`DataSource::bar_clock`) and before a timeframe is set.
+    pub(super) fn bar_calendar(
+        &self,
+        chart_type: ChartType,
+        source: DataSource,
+    ) -> Option<Calendar> {
+        let timeframe = self.timeframe?;
+        let grid = source.bar_clock()?;
+        chart_type
+            .is_time_based()
+            .then_some(Calendar { grid, timeframe })
+    }
+
     /// Tells the card how much of the plot's top the header covers (zero when there is none). The
     /// plot reaches the card's top edge; the price scale starts below the header.
     pub fn set_top_inset(&mut self, inset: f32) {
@@ -363,6 +379,8 @@ impl ChartCard {
     pub fn abort_drawing(&mut self) {
         self.layer.abandon();
         self.demo.clear();
+        self.event_pin = None;
+        self.event_hits.clear();
     }
 
     /// Whether the price axis follows the bars on screen (no range placed by dragging).

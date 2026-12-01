@@ -5,6 +5,7 @@ pub mod canvas;
 pub mod clipboard;
 pub mod context;
 pub mod countdown;
+pub mod events;
 pub mod kind;
 pub(in crate::model) mod layout;
 pub mod look;

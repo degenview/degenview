@@ -5,6 +5,7 @@
 //! again, builds the constructed bars without keeping them, and draws drawings and markers with
 //! nothing to point at: no crosshair, selection, hover, drag, button or tooltip.
 
+use super::events::Placed as PlacedEvent;
 use super::frame::{
     Decor, FrameData, FrameLayout, Overlays, PaneSlot, Placed, paint_pane_title,
     split_forced_overlays,
@@ -149,6 +150,7 @@ impl Overlays for SnapshotOverlays<'_> {
         layout: &FrameLayout,
         view: &View,
         _overlays: &OverlayFrame,
+        _events: &[PlacedEvent],
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
         lines::paint(

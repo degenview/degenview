@@ -128,6 +128,25 @@ impl PriceFormat {
         10f64.powi(-(places as i32))
     }
 
+    /// A price read off the chart by a click: kept to two places past the ones this chart prints
+    /// it with, so it holds what was clicked without the digits no click can mean. A small price
+    /// keeps at least the digits that tell it apart, however many zeros stand before them: it is
+    /// never rounded away to nothing.
+    pub fn picked(self, price: f64) -> f64 {
+        if !price.is_finite() || price == 0.0 {
+            return price;
+        }
+        let printed = (-self.tick_size(price).log10()).round().max(0.0) as usize;
+        let zeros = (-decade(price.abs()) - 1).max(0) as usize;
+        let telling = if price.abs() < 1.0 {
+            zeros + SMALL_DIGITS
+        } else {
+            0
+        };
+        let places = (printed + 2).max(telling);
+        format!("{price:.places$}").parse().unwrap_or(price)
+    }
+
     fn format_at(self, value: f64, step: Option<f64>) -> String {
         if !value.is_finite() {
             return "—".to_owned();
@@ -528,5 +547,26 @@ mod tests {
             small: SmallPrices::ZeroCount,
         };
         assert_eq!(none.tick_size(12.34), 1.0);
+    }
+
+    #[test]
+    fn a_picked_price_keeps_two_places_past_the_printed_ones() {
+        assert_eq!(PriceFormat::AUTO.picked(327.110_234_5), 327.1102);
+        assert_eq!(PriceFormat::AUTO.picked(77_058.041_234), 77_058.04);
+        assert_eq!(PriceFormat::AUTO.picked(0.003_142_789_123), 0.003_142_79);
+    }
+
+    #[test]
+    fn a_picked_price_is_never_rounded_away_to_nothing() {
+        // Printed with counted zeros, past the 16 decimals a price is written out to.
+        assert_eq!(PriceFormat::AUTO.picked(2.78e-19), 2.78e-19);
+        assert_eq!(PriceFormat::AUTO.picked(-2.78e-19), -2.78e-19);
+        // A chart pinned to fewer places than the price needs.
+        let pinned = PriceFormat {
+            decimals: Some(2),
+            ..PriceFormat::AUTO
+        };
+        assert_eq!(pinned.picked(0.002), 0.002);
+        assert_eq!(pinned.picked(0.0), 0.0);
     }
 }

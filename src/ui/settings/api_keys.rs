@@ -64,6 +64,8 @@ pub trait CredentialFormCopy: CredentialPair + PartialEq + Send + 'static {
     fn saved_label() -> &'static str;
     fn removed_message() -> &'static str;
     fn remove_error(error: String) -> String;
+    /// The stored credentials were saved or removed.
+    fn stored_changed() {}
 }
 
 impl CredentialFormCopy for AlpacaCredentials {
@@ -79,6 +81,10 @@ impl CredentialFormCopy for AlpacaCredentials {
 
     fn remove_error(error: String) -> String {
         tr!("Could not remove the keys: {error}", error = error)
+    }
+
+    fn stored_changed() {
+        crate::service::fundamentals::keys_changed();
     }
 }
 
@@ -126,6 +132,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
         self.status = Some(match store.save(&self.credentials) {
             Ok(()) => {
                 self.is_saved = self.can_save();
+                C::stored_changed();
                 StatusMessage::saved_securely()
             }
             Err(error) => StatusMessage::error(tr!("Could not save: {error}", error = error.0)),
@@ -175,6 +182,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
             Ok(()) => {
                 self.credentials = C::default();
                 self.is_saved = false;
+                C::stored_changed();
                 StatusMessage::ok(C::removed_message())
             }
             Err(error) => StatusMessage::error(C::remove_error(error.0)),

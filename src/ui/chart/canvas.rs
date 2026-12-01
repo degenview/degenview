@@ -23,6 +23,16 @@ pub enum Fill {
     },
 }
 
+impl Fill {
+    /// The colour at the foot of the plot.
+    pub fn foot(self) -> Color32 {
+        match self {
+            Self::Solid(color) => color,
+            Self::Gradient { bottom, .. } => bottom,
+        }
+    }
+}
+
 /// One kind of line, resolved: its stroke and how it is broken up.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineStyle {

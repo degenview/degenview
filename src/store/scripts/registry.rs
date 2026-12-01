@@ -9,9 +9,13 @@
 use crate::model::pine::script::{LocalScript, ScriptType};
 use crate::pine::compiler::LibraryResolver;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{OnceLock, RwLock};
 
-#[derive(Default)]
+/// How many times the catalog has changed.
+static REVISION: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Default, PartialEq)]
 struct Catalog {
     by_name: HashMap<String, String>,
     by_title: HashMap<String, String>,
@@ -43,9 +47,18 @@ impl LibraryRegistry {
                     .or_insert_with(|| script.source.clone());
             }
         }
-        if let Ok(mut guard) = catalog().write() {
+        if let Ok(mut guard) = catalog().write()
+            && *guard != next
+        {
             *guard = next;
+            REVISION.fetch_add(1, Ordering::Release);
         }
+    }
+
+    /// Moves when a library appears, changes or goes: what was compiled against the catalog
+    /// before may compile differently now.
+    pub fn revision() -> u64 {
+        REVISION.load(Ordering::Acquire)
     }
 }
 

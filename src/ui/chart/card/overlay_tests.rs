@@ -268,7 +268,7 @@ fn crosshair_at(_chart: &Harness, x_fraction: f64) -> CrosshairInfo {
         frozen: false,
         x_fraction,
         time: None,
-        price: 120.0,
+        price: Some(120.0),
         owner_id: 1,
     }
 }
@@ -293,13 +293,13 @@ fn grid_frame(chart: &mut Harness) -> (bool, ChartPointer) {
             ..crosshair
         });
     }
-    if let (Some(x_fraction), Some(price)) = (pointer.hover_x_fraction, pointer.hover_price) {
+    if let Some(x_fraction) = pointer.hover_x_fraction {
         next = Some(CrosshairInfo {
             frozen: false,
             owner_id: 1,
             x_fraction,
             time: pointer.hover_time,
-            price,
+            price: pointer.hover_price,
         });
     }
     chart.crosshair = next;

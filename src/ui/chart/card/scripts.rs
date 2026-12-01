@@ -2,16 +2,51 @@
 //! hand back, the pane buttons, and the own pane an `overlay=false` script draws in.
 
 use super::*;
+use crate::model::pine::command::ScriptCommand;
 
 impl ChartCard {
     pub fn pine_instances(&self) -> &[PineInstance] {
         &self.instances
     }
 
+    /// An instance id this card has not given out, so a script waiting to be added, or one undo
+    /// brings back, never shares another's.
+    pub fn reserve_instance_id(&mut self) -> u64 {
+        let held = self.instances.iter().map(|i| i.id).max().unwrap_or(0);
+        self.last_instance_id = self.last_instance_id.max(held) + 1;
+        self.last_instance_id
+    }
+
+    /// Puts an instance with its own reserved id on the chart, after the ones already there.
+    pub fn insert_pine_instance(&mut self, instance: PineInstance) {
+        self.instances.push(instance);
+    }
+
+    /// Brings a pane that fills the chart back down, so every pane and the price chart show.
+    pub fn restore_panes(&mut self) {
+        self.maximized_pane = None;
+    }
+
+    /// Opens a script's own pane if it is folded to its title strip.
+    pub fn unfold_pane(&mut self, id: u64) {
+        if let Some(instance) = self.instances.iter_mut().find(|i| i.id == id) {
+            instance.pane.collapsed = false;
+        }
+    }
+
     /// Replaces every instance (restoring a saved chart).
+    /// Replaces the chart's scripts. A script that stays as it was written keeps its run, its
+    /// outputs and its logs: only those that go, or come back with another source, start over.
     pub fn set_pine_instances(&mut self, instances: Vec<PineInstance>) {
+        let stays = |old: &PineInstance| {
+            instances
+                .iter()
+                .any(|new| new.id == old.id && new.source == old.source)
+        };
+        for old in self.instances.iter().filter(|old| !stays(old)) {
+            self.pine.remove(old.id);
+        }
         self.instances = instances;
-        self.pine.reset();
     }
 
     /// Applies a script to the chart, after the ones already there. Returns the new instance's id.
@@ -21,20 +56,57 @@ impl ChartCard {
         name: &str,
         source: &str,
     ) -> u64 {
-        let id = self
-            .instances
-            .iter()
-            .map(|i| i.id)
-            .max()
-            .map_or(1, |max| max + 1);
-        self.instances
-            .push(PineInstance::new(id, script_id, name, source));
+        let id = self.reserve_instance_id();
+        self.insert_pine_instance(PineInstance::new(id, script_id, name, source));
         id
     }
 
     pub fn remove_pine_instance(&mut self, id: u64) {
         self.instances.retain(|instance| instance.id != id);
         self.pine.remove(id);
+    }
+
+    /// Makes the change a person or an agent asked for. Returns whether any script differs.
+    pub fn apply_script_command(&mut self, command: &ScriptCommand) -> bool {
+        let before = self.instances.clone();
+        match command {
+            ScriptCommand::Remove(id) => {
+                self.remove_pine_instance(*id);
+                if self.maximized_pane == Some(*id) {
+                    self.maximized_pane = None;
+                }
+            }
+            ScriptCommand::MoveTo(id, index) => self.move_pine_instance(*id, *index),
+            ScriptCommand::Change(id, change) => {
+                if let Some(inputs) = &change.inputs {
+                    self.set_pine_instance_inputs(*id, inputs);
+                }
+                if let Some(style) = &change.style {
+                    self.set_pine_instance_style(*id, style.clone());
+                }
+                if let Some(visible) = change.visible {
+                    self.set_pine_visible(*id, visible);
+                }
+                if let Some(order) = change.order {
+                    self.set_pine_visual_order(*id, order);
+                }
+            }
+        }
+        self.instances != before
+    }
+
+    /// The changes the card's own controls asked for since the last call, for the workspace to
+    /// make as undo steps.
+    pub fn take_script_commands(&mut self) -> Vec<ScriptCommand> {
+        std::mem::take(&mut self.script_commands)
+    }
+
+    /// Does what the card's own controls asked for, at once: for a card no workspace owns, which
+    /// keeps no history (the Pine Studio's preview).
+    pub fn run_script_commands(&mut self) {
+        for command in self.take_script_commands() {
+            self.apply_script_command(&command);
+        }
     }
 
     /// Moves an instance to `index` (clamped); draw order follows list order.
@@ -212,11 +284,20 @@ impl ChartCard {
             },
             visible_range: self.visible_open_range(bars),
         };
-        self.pine.update(ctx, &chart, &self.instances)
+        let mut outputs = self.pine.update(ctx, &chart, &self.instances);
+        // A script waiting for its inputs that draws under the chart has its pane already, empty.
+        outputs.extend(
+            self.setup
+                .pending
+                .iter()
+                .filter(|pending| !pending.overlay)
+                .map(|pending| (Arc::default(), VisualOrder::Script, pending.id)),
+        );
+        outputs
     }
 
-    /// Applies a pane button. Order, collapse and removal act on the script's own instance, so
-    /// there is one list of what is on the chart and in what order.
+    /// Takes a pane button. Order and removal change the chart's scripts, which the workspace does
+    /// (`take_script_commands`); folding and maximizing are the pane's own layout.
     pub(super) fn apply_pane_action(&mut self, id: u64, action: PaneAction) {
         match action {
             PaneAction::MoveUp | PaneAction::MoveDown => {
@@ -234,7 +315,7 @@ impl ChartCard {
                 if let Some(other) = neighbour
                     && let Some(index) = self.instances.iter().position(|i| i.id == other)
                 {
-                    self.move_pine_instance(id, index);
+                    self.script_commands.push(ScriptCommand::MoveTo(id, index));
                     // The next click, before the next frame, sees the new order.
                     if let Some(at) = self.pane_ids.iter().position(|pane| *pane == other) {
                         self.pane_ids.swap(position, at);
@@ -260,14 +341,14 @@ impl ChartCard {
                     self.maximized_pane = Some(id);
                 }
             }
-            PaneAction::Remove => {
-                self.remove_pine_instance(id);
-                if self.maximized_pane == Some(id) {
-                    self.maximized_pane = None;
-                }
-            }
+            PaneAction::Remove => self.script_commands.push(ScriptCommand::Remove(id)),
         }
     }
+}
+
+/// Whether a script pane drawn in `rect` shows its values, and is not shrunk to its title strip.
+pub(super) fn shows_values(rect: egui::Rect) -> bool {
+    rect.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT
 }
 
 /// The hidden scale of an overlay with `scale = scale.none`: fitted to the values it has on the
@@ -312,6 +393,21 @@ pub(super) fn pane_labels(
         .collect()
 }
 
+/// The part of a script pane its values are drawn in: top and bottom leave just enough room for
+/// the outermost axis labels.
+pub(super) fn pane_plot(price_plot: Rect, pane: Rect) -> Rect {
+    Rect::from_min_max(
+        Pos2::new(price_plot.left(), pane.top() + 8.0),
+        Pos2::new(price_plot.right(), pane.bottom() - 8.0),
+    )
+}
+
+/// The value scale of a script pane, fitted to what the script draws over the `visible` bars.
+pub(super) fn pane_scale(pine: &VisualOutput, visible: VisibleBars, plot: Rect) -> PriceScale {
+    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.1);
+    PriceScale::linear(low, high, plot.top(), plot.height())
+}
+
 /// The own pane under the candles for `overlay=false` scripts, ported from `PineScriptPaneView`:
 /// a value axis fitted to the script's outputs, sharing the price chart's horizontal layout so
 /// bar slots line up with the candles above (the time axis stays up there). The pane takes the
@@ -330,17 +426,12 @@ pub(super) fn draw_script_pane(
     tick_xs: &[f32],
     pointer: Option<Pos2>,
 ) -> Option<HoverTarget> {
-    // Top and bottom leave just enough room for the outermost axis labels.
-    let plot = Rect::from_min_max(
-        Pos2::new(price_plot.left(), pane.top() + 8.0),
-        Pos2::new(price_plot.right(), pane.bottom() - 8.0),
-    );
+    let plot = pane_plot(price_plot, pane);
     if plot.height() <= 1.0 {
         return None;
     }
-    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.1);
-    let span = (high - low).max(f64::EPSILON);
-    let y_for = |value: f64| plot.bottom() - ((value - low) / span) as f32 * plot.height();
+    let scale = pane_scale(pine, visible, plot);
+    let y_for = |value: f64| scale.y(value);
     let labels = pane_labels(pine, visible, plot.height(), style);
     if let Some(grid) = style.vertical_grid {
         for x in tick_xs {

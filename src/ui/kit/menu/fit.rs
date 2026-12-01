@@ -106,17 +106,17 @@ pub fn fitted_menu_rows<R>(
         return None;
     }
     let width = menu_width_for_rows(ui, rows, 0.0);
-    egui::Popup::menu(response)
+    let popup = egui::Popup::menu(response)
         .frame(menu_frame())
         .align(align)
         .gap(4.0)
-        .width(width)
-        .show(|ui| {
-            ui.set_width(width - MENU_FRAME_MARGIN);
-            ui.spacing_mut().item_spacing = Vec2::ZERO;
-            body(ui)
-        })
-        .map(|shown| shown.inner)
+        .width(width);
+    super::show_popup(response, popup, |ui| {
+        ui.set_width(width - MENU_FRAME_MARGIN);
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        body(ui)
+    })
+    .map(|shown| shown.inner)
 }
 
 /// `fitted_menu_rows` for a right-click on `response`, opening at the pointer.

@@ -1120,7 +1120,11 @@ pub(super) fn paint_tag(
             let width = 116.0 * style.time_size / 9.0;
             let height = style.time_axis_height() - 6.0;
             // Kept on the chart, so a line at its edge still shows a whole tag.
-            let x = x.clamp(plot.left() + width / 2.0, plot.right() - width / 2.0);
+            let x = crate::ui::kit::fit::keep_within(
+                x,
+                plot.left() + width / 2.0,
+                plot.right() - width / 2.0,
+            );
             let area = Rect::from_center_size(
                 Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
                 vec2(width, height),
