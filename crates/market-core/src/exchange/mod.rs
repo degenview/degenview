@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 pub enum Exchange {
     Binance,
     Bybit,
+    Bitvavo,
 }
 
 impl Exchange {
@@ -17,6 +18,7 @@ impl Exchange {
         match self {
             Self::Binance => "Binance",
             Self::Bybit => "Bybit",
+            Self::Bitvavo => "Bitvavo",
         }
     }
 
@@ -25,6 +27,7 @@ impl Exchange {
         match source {
             DataSource::Binance => Some(Self::Binance),
             DataSource::Bybit => Some(Self::Bybit),
+            DataSource::Bitvavo => Some(Self::Bitvavo),
             _ => None,
         }
     }
@@ -38,6 +41,15 @@ pub enum Market {
     Perpetual,
 }
 
+/// What a taker flow market's trades are priced in.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FlowCurrency {
+    /// A dollar coin (USDT), taken as dollars.
+    Dollar,
+    /// Euros, converted to dollars before they are added up.
+    Euro,
+}
+
 /// One market of an asset on one exchange.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ExchangeMarket {
@@ -46,15 +58,25 @@ pub struct ExchangeMarket {
 }
 
 impl ExchangeMarket {
-    /// Every venue, in the order a panel lists them.
-    pub const ALL: [Self; 4] = [
+    /// The markets whose trades are added into an asset's taker flow, in the order a panel lists
+    /// them.
+    pub const TAKER_FLOW: [Self; 5] = [
         Self::new(Exchange::Binance, Market::Spot),
         Self::new(Exchange::Binance, Market::Perpetual),
         Self::new(Exchange::Bybit, Market::Spot),
         Self::new(Exchange::Bybit, Market::Perpetual),
+        Self::new(Exchange::Bitvavo, Market::Spot),
     ];
 
     pub const fn new(exchange: Exchange, market: Market) -> Self {
         Self { exchange, market }
+    }
+
+    /// What the market's trades are priced in.
+    pub const fn flow_currency(self) -> FlowCurrency {
+        match self.exchange {
+            Exchange::Binance | Exchange::Bybit => FlowCurrency::Dollar,
+            Exchange::Bitvavo => FlowCurrency::Euro,
+        }
     }
 }

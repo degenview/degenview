@@ -2184,12 +2184,8 @@ msgid "Binance and Bybit announce them as they happen."
 msgstr "Binance и Bybit сообщают о них по мере возникновения."
 
 #: src/ui/market_flow/flow.rs
-msgid ""
-"Binance and Bybit spot and perpetual {asset}USDT. A market they do not list "
-"stays empty."
-msgstr ""
-"Спотовые и бессрочные пары {asset}USDT на Binance и Bybit. Рынок, где они не "
-"торгуются, остаётся пустым."
+msgid "Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A market they do not list stays empty."
+msgstr "Спотовые и бессрочные пары {asset}USDT на Binance и Bybit и {asset}-EUR на Bitvavo. Рынок, где они не торгуются, остаётся пустым."
 
 #: src/ui/market_flow/mod.rs
 msgid ""
@@ -2212,6 +2208,10 @@ msgstr "Сезон биткоина"
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Bitcoin price"
 msgstr "Цена Bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Рынки Bitvavo записываются как БАЗОВАЯ-КОТИРУЕМАЯ, например BTC-EUR"
 
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
@@ -6317,10 +6317,6 @@ msgstr "Крайний страх"
 #: src/ui/chart/cmc_gauge.rs
 msgid "Extreme Greed"
 msgstr "Крайняя жадность"
-
-#: src/model/paper/mod.rs
-msgid "FX conversion from {from} to {to} is unavailable."
-msgstr "Конвертация валюты из {from} в {to} недоступна."
 
 #: src/mcp/state.rs src/model/mcp/activity.rs src/ui/webhook/settings.rs
 msgid "Failed"
@@ -16374,11 +16370,8 @@ msgid "The number of the line the caret is on."
 msgstr "Номер строки, на которой находится курсор."
 
 #: src/ui/market_flow/book/mod.rs
-msgid ""
-"The order book follows the focused chart when it is on Binance or Bybit."
-msgstr ""
-"Стакан ордеров следует за активным графиком, если он открыт на Binance или "
-"Bybit."
+msgid "The order book follows the focused chart when it is on Binance, Bybit or Bitvavo."
+msgstr "Стакан ордеров следует за активным графиком, если он открыт на Binance, Bybit или Bitvavo."
 
 #: src/model/paper/mod.rs
 msgid "The order can no longer be changed."
@@ -19683,17 +19676,8 @@ msgid "{assets} · {unpriced} unpriced"
 msgstr "{assets} · {unpriced} без цены"
 
 #: src/ui/market_flow/flow.rs
-msgid ""
-"{asset}USDT, spot and perpetual, on Binance and Bybit. Net flow is what "
-"takers bought minus what they sold: it says who was aggressive, not who was "
-"right. Figures marked partial, muted figures and faded bars cover only the "
-"time the sockets were connected: a trade from before is not in them."
-msgstr ""
-"{asset}USDT, спот и бессрочные контракты, на Binance и Bybit. Чистый поток — "
-"разница между покупками и продажами тейкеров: показывает, кто был "
-"агрессивнее, а не кто оказался прав. Значения с пометкой «частично», "
-"приглушённые числа и блёклые бары охватывают только время подключения "
-"сокетов: более ранние сделки в них не входят."
+msgid "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on Bitvavo, converted to dollars at the day's reference rate. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
+msgstr "{asset}USDT, спот и бессрочные контракты, на Binance и Bybit, а также {asset}-EUR на Bitvavo с пересчётом в доллары по справочному курсу дня. Чистый поток — разница между покупками и продажами тейкеров: показывает, кто был агрессивнее, а не кто оказался прав. Значения с пометкой «частично», приглушённые числа и блёклые бары охватывают только время подключения сокетов: более ранние сделки в них не входят."
 
 #: src/ui/alert/center.rs
 msgid "{away}% away"
@@ -21689,16 +21673,8 @@ msgid "− Row"
 msgstr "− Строка"
 
 #: src/ui/market_flow/book/state.rs
-msgid "≥ $100K"
-msgstr "≥ $100K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $10K"
-msgstr "≥ $10K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $1M"
-msgstr "≥ $1M"
+msgid "≥ {amount}"
+msgstr "≥ {amount}"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "⋯  {count} unchanged line  ·  click to show"
@@ -22766,6 +22742,10 @@ msgstr[0] "Цены для {assets} удалось загрузить тольк
 msgstr[1] "Цены для {assets} удалось загрузить только с {date}, поэтому до этой даты эта история неполная. DegenView повторит попытку позже."
 msgstr[2] "Цены для {assets} удалось загрузить только с {date}, поэтому до этой даты эта история неполная. DegenView повторит попытку позже."
 
+#: src/ui/market_flow/flow.rs
+msgid "{venue} does not list this market."
+msgstr "{venue} не торгует этой парой."
+
 msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
 msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
 msgstr[0] "На {venue} нет дневных цен для {assets}, поэтому эта история не может оценить {assets}."
@@ -23643,3 +23623,45 @@ msgstr "В данных SEC пока нет отчёта {form}, поданно�
 #: src/ui/fundamentals/message.rs
 msgid "The SEC's figures reach {reached}. The {form} filed {date} is not in them yet."
 msgstr "Данные SEC доходят до {reached}. Отчёта {form}, поданного {date}, в них пока нет."
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Post-market"
+msgstr "Постмаркет"
+
+#: src/ui/watchlist/rows.rs
+msgid "Post-market {price} ({percent})"
+msgstr "Постмаркет {price} ({percent})"
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Pre-market"
+msgstr "Премаркет"
+
+#: src/ui/watchlist/rows.rs
+msgid "Pre-market {price} ({percent})"
+msgstr "Премаркет {price} ({percent})"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "post-market price tag"
+msgid "Post"
+msgstr "Пост"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "pre-market price tag"
+msgid "Pre"
+msgstr "Пре"
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote} and the paper account is in {account}. Use a {needed} paper account to trade it."
+msgstr "Цены этого рынка указаны в {quote}, а бумажный счёт ведётся в {account}. Для торговли используйте бумажный счёт в {needed}."
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded."
+msgstr "Цены этого рынка указаны в {quote}. Бумажных счетов в {quote} нет, поэтому торговать им нельзя."
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "PAPER-ордер по {symbol} отменён: цены указаны в {quote}, а счёт в {currency} не может их учесть"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: цены указаны в {quote}, а счёт в {currency} не может их учесть"

@@ -56,6 +56,15 @@ faint tint on hover, hairline separators between groups, small corner radius.
 
 ## Layout
 
+Empty space in the bar is part of the window's title bar (`window::chrome::title_bar`, shared
+with the tab strip): a drag moves the window, a double-click maximizes or restores it. On macOS
+the drag is started from the press itself (`native_bridge::drag_window`), not by
+`ViewportCommand::StartDrag`, whose winit side passes the latest event and could make the window
+jump sideways. Elsewhere every drag goes through
+`chrome::start_window_drag`, which also tells egui the button was released: Wayland and X11 keep
+that release, and egui would ignore the next drag. That holds
+for every tab kind's bar, since they all go through `kit::bar::show`.
+
 Left to right: symbol (the focused chart's market, opens the [symbol picker](symbol-picker.md)) and a
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |

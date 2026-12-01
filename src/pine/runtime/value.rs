@@ -11,6 +11,8 @@ pub enum RefKind {
     Box,
     Table,
     Plot,
+    /// What `hline()` returns; only `fill()` takes it.
+    Hline,
     Object,
     Linefill,
     Map,

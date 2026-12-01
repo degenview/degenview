@@ -24,6 +24,9 @@ Limit restyling to the requested screens.
 - **Colour means state or data.** Selected row `theme::selected_tint`, status `kit::status_badge`,
   a series or price its own colour. Chrome, icons, controls neutral. Never blue; see
   Buttons and Links below.
+- **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, the showing tab
+  `theme::chrome()` like the bar below, with curved feet. A hairline runs under the strip and round the
+  showing tab, never between it and the bar (`paint_outline`; the panel has no separator of its own).
 - **Native window controls.** Secondary windows (Settings, Alerts) keep the platform title bar and
   close / minimise / zoom. Only tab windows draw their own strip (`ui::window::chrome`). Never draw an
   in-window title bar, gear-and-title header or close button in a window that has one.

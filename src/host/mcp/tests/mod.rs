@@ -13,7 +13,7 @@ use crate::mcp::types::{
     ScriptAlertState, TradeDirection,
 };
 use crate::model::alert::{
-    AlertCondition, AlertCurrency, AlertFrequency, AlertId, AlertState, PriceAlert,
+    AlertCondition, AlertCurrency, AlertFrequency, AlertId, AlertState, PriceAlert, PriceUnit,
 };
 use crate::model::mcp::{
     AUDIT_LOG_LIMIT, BindMode, Cidr, MAX_CIDRS, McpAction, McpAuditEntry, McpAuditKind, McpClient,

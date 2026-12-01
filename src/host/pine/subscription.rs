@@ -552,7 +552,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
     SymbolInfo {
         ticker: ticker.to_owned(),
         ticker_id: symbol_key.to_owned(),
-        currency: "USD".to_owned(),
+        currency: source.map_or_else(|| "USD".to_owned(), |source| source.price_currency(ticker)),
         kind: "crypto".to_owned(),
         base_currency: None,
         grid: source.map_or(Grid::Utc, |source| source.grid()),
@@ -1444,5 +1444,18 @@ mod tests {
         let mut run = |now: i64| host.run_active_on(&feed, now).len();
         assert_eq!(run(LIVE_NOW), 0);
         assert_eq!(run(18_000_000), 1);
+    }
+
+    #[test]
+    fn a_scripts_currency_is_the_markets_own() {
+        for (key, currency) in [
+            ("BITVAVO:BTC-EUR", "EUR"),
+            ("COINBASE:ETH-GBP", "GBP"),
+            ("BINANCE:BTCUSDT", "USDT"),
+            ("COINGECKO:bitcoin", "USD"),
+            ("NOWHERE:THING", "USD"),
+        ] {
+            assert_eq!(symbol_info(key).currency, currency, "{key}");
+        }
     }
 }

@@ -268,7 +268,7 @@ fn crosshair_at(_chart: &Harness, x_fraction: f64) -> CrosshairInfo {
         frozen: false,
         x_fraction,
         time: None,
-        price: Some(120.0),
+        level: Some(HoverLevel::Price(120.0)),
         owner_id: 1,
     }
 }
@@ -299,7 +299,7 @@ fn grid_frame(chart: &mut Harness) -> (bool, ChartPointer) {
             owner_id: 1,
             x_fraction,
             time: pointer.hover_time,
-            price: pointer.hover_price,
+            level: pointer.hover_level,
         });
     }
     chart.crosshair = next;

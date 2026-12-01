@@ -11,10 +11,10 @@ use crate::ports::fakes::Rig;
 use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
-    Alpaca, Binance, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate, Kalshi, Kraken,
-    Mexc, Oanda, Okx, Polymarket,
+    Alpaca, Binance, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate, Kalshi,
+    Kraken, Mexc, Oanda, Okx, Polymarket,
 };
-use degenview_market_core::exchange::{Exchange, Market};
+use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
 use std::time::Duration;
 
@@ -41,7 +41,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_ten_venues() {
+fn a_time_range_of_candles_is_asked_of_eleven_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -52,6 +52,7 @@ fn a_time_range_of_candles_is_asked_of_ten_venues() {
             Bybit,
             Gate,
             Mexc,
+            Bitvavo,
             DexScreener,
             Alpaca,
             Oanda
@@ -80,10 +81,10 @@ fn a_venue_without_a_time_range_refuses_one_asked_of_it_directly_and_makes_no_re
 }
 
 #[test]
-fn a_chart_takes_its_forming_candle_from_a_socket_on_six_venues_and_seven_listings() {
+fn a_chart_takes_its_forming_candle_from_a_socket_on_seven_venues_and_eight_listings() {
     assert_eq!(
         having(|venue| venue.candle_stream().is_some()),
-        [Binance, Okx, Kraken, Bybit, Gate, Mexc]
+        [Binance, Okx, Kraken, Bybit, Gate, Mexc, Bitvavo]
     );
     let listings: Vec<Listing> = venues()
         .all()
@@ -100,15 +101,16 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_six_venues_and_seven_listin
             Listing::spot(Bybit),
             Listing::spot(Gate),
             Listing::spot(Mexc),
+            Listing::spot(Bitvavo),
         ]
     );
 }
 
 #[test]
-fn watchlist_prices_come_from_a_ticker_socket_on_five_venues() {
+fn watchlist_prices_come_from_a_ticker_socket_on_six_venues() {
     assert_eq!(
         having(|venue| venue.quote_stream().is_some()),
-        [Coinbase, Okx, Kraken, Bybit, Gate]
+        [Coinbase, Okx, Kraken, Bybit, Gate, Bitvavo]
     );
 }
 
@@ -134,6 +136,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Bybit, Some(2_000)),
         (Gate, Some(2_500)),
         (Mexc, Some(2_500)),
+        (Bitvavo, Some(2_500)),
         (CoinGecko, Some(250)),
         (DexScreener, Some(30)),
         (Alpaca, Some(200)),
@@ -166,8 +169,11 @@ fn only_coingecko_ranks_coins_by_market_cap() {
 }
 
 #[test]
-fn gate_and_mexc_name_the_assets_they_list() {
-    assert_eq!(having(|venue| venue.asset_names().is_some()), [Gate, Mexc]);
+fn gate_mexc_and_bitvavo_name_the_assets_they_list() {
+    assert_eq!(
+        having(|venue| venue.asset_names().is_some()),
+        [Gate, Mexc, Bitvavo]
+    );
 }
 
 #[test]
@@ -195,7 +201,7 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
     for source in [Coinbase, Okx, Alpaca] {
         assert_eq!(held(source), always(0), "{source:?}");
     }
-    for source in [Binance, Bybit, Gate, Mexc] {
+    for source in [Binance, Bybit, Gate, Mexc, Bitvavo] {
         assert_eq!(held(source), Caching::WhenFolded, "{source:?}");
     }
     for source in [Kraken, Oanda, Polymarket, Kalshi, CoinMarketCap] {
@@ -206,7 +212,10 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
 #[test]
 fn an_exchange_is_a_venue_that_says_so_and_the_model_names_the_same_ones() {
     let venues = venues();
-    assert_eq!(having(|venue| venue.exchange().is_some()), [Binance, Bybit]);
+    assert_eq!(
+        having(|venue| venue.exchange().is_some()),
+        [Binance, Bybit, Bitvavo]
+    );
     for source in DataSource::ALL {
         let venue = venues.venue(source).exchange();
         let Some(exchange) = Exchange::of(source) else {
@@ -217,6 +226,24 @@ fn an_exchange_is_a_venue_that_says_so_and_the_model_names_the_same_ones() {
         assert!(
             std::ptr::addr_eq(venue, venues.exchange(exchange)),
             "{exchange:?} is found the same way by its source and by itself"
+        );
+    }
+}
+
+#[test]
+fn the_taker_flow_follows_the_markets_the_model_lists_and_only_derivative_exchanges_liquidate() {
+    let venues = venues();
+    for exchange in [Exchange::Binance, Exchange::Bybit, Exchange::Bitvavo] {
+        let listed = ExchangeMarket::TAKER_FLOW
+            .iter()
+            .any(|market| market.exchange == exchange);
+        let venue = venues.exchange(exchange);
+        assert_eq!(venue.taker_flow().is_some(), listed, "{exchange:?}");
+        assert!(listed, "{exchange:?} is in the taker flow");
+        assert_eq!(
+            venue.liquidations().is_some(),
+            exchange != Exchange::Bitvavo,
+            "{exchange:?}"
         );
     }
 }

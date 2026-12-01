@@ -232,6 +232,7 @@ mod tests {
                 "Bybit",
                 "Gate.io",
                 "MEXC",
+                "Bitvavo",
                 "DEXScreener",
                 "CoinGecko",
                 "Alpaca",

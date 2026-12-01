@@ -175,16 +175,19 @@ mod menu_titles {
 #[cfg(target_os = "macos")]
 mod platform {
     use super::{NativeCommand, menu_titles};
+    use block2::RcBlock;
     use eframe::egui;
     use objc2::ffi;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, Bool, ProtocolObject, Sel};
     use objc2::sel;
     use objc2_app_kit::{
-        NSAccessibility, NSApplication, NSApplicationDelegate, NSEventModifierFlags, NSMenu,
-        NSMenuItem, NSWindow,
+        NSAccessibility, NSApplication, NSApplicationDelegate, NSEvent, NSEventMask,
+        NSEventModifierFlags, NSMenu, NSMenuItem, NSWindow,
     };
     use objc2_foundation::{MainThreadMarker, NSString, ns_string};
+    use std::cell::RefCell;
+    use std::ptr::NonNull;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::{Mutex, OnceLock};
 
@@ -226,6 +229,52 @@ mod platform {
             ctx.request_repaint();
         }
         TERMINATE_CANCEL
+    }
+
+    thread_local! {
+        /// The latest press of the primary button, which a window drag starts from. Main thread
+        /// only, where AppKit delivers events.
+        static LAST_PRESS: RefCell<Option<Retained<NSEvent>>> = const { RefCell::new(None) };
+    }
+
+    fn remember_presses() {
+        let remember = RcBlock::new(|event: NonNull<NSEvent>| {
+            // SAFETY: AppKit hands the monitor a live event; retaining it keeps it so.
+            let press = unsafe { Retained::retain(event.as_ptr()) };
+            LAST_PRESS.with(|last| *last.borrow_mut() = press);
+            // Passed on untouched.
+            event.as_ptr()
+        });
+        // SAFETY: the block returns the event it was given, which is valid to dispatch.
+        let monitor = unsafe {
+            NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+                NSEventMask::LeftMouseDown,
+                &remember,
+            )
+        };
+        // Watches for as long as the app runs.
+        std::mem::forget(monitor);
+    }
+
+    /// Hands AppKit the drag of the window that was pressed, from the press itself. winit's own
+    /// `drag_window` passes whatever event came last, and AppKit reads the pointer's place in the
+    /// window from it: after an app activation that place is its left edge, and the window jumps
+    /// sideways by as far as the pointer was from there. `false` if no press was seen.
+    pub fn drag_window() -> bool {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return false;
+        };
+        let Some(press) = LAST_PRESS.with(|last| last.borrow().clone()) else {
+            return false;
+        };
+        let Some(window) = press.window(mtm) else {
+            return false;
+        };
+        // Let go before the drag was recognised: there is nothing left to move.
+        if NSEvent::pressedMouseButtons() & 1 != 0 {
+            window.performWindowDragWithEvent(&press);
+        }
+        true
     }
 
     pub fn intercept_quit(on: bool) {
@@ -490,6 +539,7 @@ mod platform {
             install_menus(&app, mtm, delegate_object);
             // Tabs are drawn by the app (`ui::window::tab_bar`); keep AppKit from adding its own.
             NSWindow::setAllowsAutomaticWindowTabbing(false, mtm);
+            remember_presses();
         });
     }
 
@@ -832,6 +882,10 @@ mod platform {
 
     pub fn intercept_quit(_on: bool) {}
 
+    pub fn drag_window() -> bool {
+        false
+    }
+
     pub fn center_traffic_lights(_height: f64) {}
 
     pub fn main_work_area() -> Option<[f32; 4]> {
@@ -872,6 +926,13 @@ fn top_left_frame(frame: [f64; 4], primary_height: f64) -> [f32; 4] {
 /// `platform::center_traffic_lights`); nothing to do elsewhere.
 pub fn center_traffic_lights(height: f32) {
     platform::center_traffic_lights(f64::from(height));
+}
+
+/// Moves the pressed window with the pointer, where the platform needs more than
+/// `ViewportCommand::StartDrag` to do it right (see `platform::drag_window`). `false` leaves the
+/// drag to the caller.
+pub fn drag_window() -> bool {
+    platform::drag_window()
 }
 
 pub fn install(ctx: &egui::Context) {

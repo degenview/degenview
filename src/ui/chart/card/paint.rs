@@ -1,8 +1,9 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
-use super::overlays::on_color;
+use super::overlays::{SessionTag, on_color};
 use super::*;
+use crate::i18n::tr_c;
 use crate::ui::chart::series::snap_column;
 
 impl ChartCard {
@@ -450,6 +451,41 @@ impl ChartCard {
             text.paint(painter, Align2::LEFT_CENTER, Pos2::new(left, *row_y));
         }
         Some(TagBand { top, bottom })
+    }
+
+    /// The dotted line of a pre or post market price, in the session's colour. Returns the tag
+    /// it wants on the axis, which is placed with the others ([`Self::paint_overlay_tags`]).
+    pub(super) fn draw_extended_line(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        extended: Option<ExtendedQuote>,
+    ) -> Option<SessionTag> {
+        let extended = extended?;
+        let y = scale.y(extended.price);
+        if !plot.y_range().contains(y) {
+            return None;
+        }
+        let color = theme::extended_session(extended.session);
+        canvas::horizontal(
+            painter,
+            (plot.left(), plot.right()),
+            y,
+            canvas::LineStyle {
+                stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
+                dash: crate::model::chart::kind::LineDash::Dotted,
+            },
+        );
+        Some(SessionTag {
+            y,
+            color,
+            price: scale.tag_label(self.appearance.price_format(), extended.price),
+            name: match extended.session {
+                ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
+                ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
+            },
+        })
     }
 
     /// A bar's time as the chart writes it: to the second on a candle shorter than a minute.

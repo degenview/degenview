@@ -139,6 +139,26 @@ Screenshot Studio, Select portion and the MCP snapshot all read this through
 the plot they make. Not counted: the quad of a linefill, which is drawn but adds no price of its
 own.
 
+### Room for script markers
+
+The price axis and every script pane keep room past their values for the markers on bars in view,
+as large as the largest on each side asks (`marker_room` in `ui::pine::geometry`, measured on
+TradingView). Room that does not fit is cut on both sides in proportion, to `MARKER_ROOM_SHARE` of
+what the margins leave (in a pane, its padding). A marker that still does not fit is not moved: it
+stands at its distance and is cut. `location.top` and `bottom` add nothing.
+
+A `label.new` bubble on a bar in view asks for room too, at a price or off its bar (`label_room`,
+measured): its size in points (8, 10, 12, 18, 24, or the number given) and a twenty-fourth, a
+quarter of the bar spacing for `size.auto`, above for `label_down` and `lower_*`, below for
+`label_up` and `upper_*`, both for `left`, `right` and `center`; bare text and the shape styles ask
+for none. Beside markers the larger counts on each side. A `yloc` label past the newest bar has
+no candle to hang from, is not drawn and asks for nothing.
+
+In a script pane, what hangs off a bar (`abovebar` and `belowbar` markers, `yloc` labels,
+`plotarrow`) stands at the chart bar's high or low, read on the pane's own scale, and the scale
+stretches to hold those prices (`pane_domain`, `bar_anchors`), as on TradingView: an RSI pane with
+`belowbar` signals flattens its line. A label whose bar is not on screen is not drawn.
+
 ### Overlays on `scale.none`
 
 An overlay declared `indicator(..., overlay = true, scale = scale.none)` leaves the price axis
@@ -146,8 +166,9 @@ alone: `overlay_extent` takes none of its values, hlines or drawings (it still a
 `future_bars`). What it sends to the chart with `force_overlay = true` is split off as for a pane
 script (`split_forced_overlays`) and is on the price scale, which reaches it (as on TradingView). The renderer maps it on a hidden scale of its own, `own_scale` in
 `ui/chart/card/scripts.rs`: `pane_value_range` over the same `VisibleBars` the panes use (so it
-reaches `location.absolute` markers and the plots a `fill()` spans, hidden ones included), widened by
-the chart's own top and bottom margins and laid across the band the price scale uses (below the
+reaches `location.absolute` markers and the plots a `fill()` spans, hidden ones included, and no
+chart price), widened by the chart's own top and bottom margins, with room for its
+`location.absolute` markers and its labels at a price, and laid across the band the price scale uses (below the
 header). It is linear whatever the price axis is (Percent, Log), ignores a manual price range, and
 nothing on screen reads it: no axis labels, no last-value tag. Each overlay's `PineLayer` gets its
 own `y_for` for the values the script wrote (plots, drawings, `yloc.price`, `location.absolute`),
@@ -177,8 +198,10 @@ not saved. Remove is the same removal as Scripts ▸ Remove from Chart. Layout i
 `model::chart::canvas::split_panes`: an expanded pane has the height it was dragged to
 (`PaneLayout::share`, a fraction of the chart's height), or else its
 part of the default 30 % of the height divided by the number of expanded panes; a collapsed one is a 24 pt strip, and a
-maximized pane takes everything but the strips and the time axis; the price chart then draws nothing
-but its time axis. The main chart takes what the panes leave and keeps at least 90 pt (60 % of a
+maximized pane takes everything but the strips and what the main area keeps: the header, drawn over
+the card's top, and the time axis under it. The price chart then has no height, so it draws nothing
+but that time axis and takes no input. A pane with room only for its strip, folded or squeezed
+beside a maximized one, draws its name and nothing of its chart (`scripts::shows_values`). The main chart takes what the panes leave and keeps at least 90 pt (60 % of a
 very short chart). Every expanded pane, dragged or not, keeps at least 48 pt, enough for its plot
 and its buttons; a chart without room for that gives its panes less, never under 24 pt (the
 buttons' height) while their strips fit, and the main chart yields last. What the panes want beyond those floors is cut

@@ -1997,8 +1997,8 @@ msgid "Binance and Bybit announce them as they happen."
 msgstr "Binance und Bybit melden sie, sobald sie stattfinden."
 
 #: src/ui/market_flow/flow.rs
-msgid "Binance and Bybit spot and perpetual {asset}USDT. A market they do not list stays empty."
-msgstr "{asset}USDT als Spot und Perpetual bei Binance und Bybit. Ein Markt, den sie nicht listen, bleibt leer."
+msgid "Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A market they do not list stays empty."
+msgstr "{asset}USDT als Spot und Perpetual bei Binance und Bybit sowie {asset}-EUR bei Bitvavo. Ein Markt, den sie nicht listen, bleibt leer."
 
 #: src/ui/market_flow/mod.rs
 msgid "Binance sends at most the latest liquidation of each market a second, and Bybit's 60 busiest markets are followed, so a busy moment adds up to less than it was."
@@ -2015,6 +2015,10 @@ msgstr "Bitcoin-Season"
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Bitcoin price"
 msgstr "Bitcoin-Preis"
+
+#: src/model/watchlist/text.rs
+msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Bitvavo-Märkte werden BASIS-QUOTE geschrieben, wie BTC-EUR"
 
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
@@ -5869,10 +5873,6 @@ msgstr "Extreme Angst"
 #: src/ui/chart/cmc_gauge.rs
 msgid "Extreme Greed"
 msgstr "Extreme Gier"
-
-#: src/model/paper/mod.rs
-msgid "FX conversion from {from} to {to} is unavailable."
-msgstr "Die Währungsumrechnung von {from} in {to} ist nicht verfügbar."
 
 #: src/mcp/state.rs src/model/mcp/activity.rs src/ui/webhook/settings.rs
 msgid "Failed"
@@ -15279,8 +15279,8 @@ msgid "The number of the line the caret is on."
 msgstr "Die Nummer der Zeile mit dem Textcursor."
 
 #: src/ui/market_flow/book/mod.rs
-msgid "The order book follows the focused chart when it is on Binance or Bybit."
-msgstr "Das Orderbuch folgt dem fokussierten Chart, wenn er von Binance oder Bybit stammt."
+msgid "The order book follows the focused chart when it is on Binance, Bybit or Bitvavo."
+msgstr "Das Orderbuch folgt dem fokussierten Chart, wenn er von Binance, Bybit oder Bitvavo stammt."
 
 #: src/model/paper/mod.rs
 msgid "The order can no longer be changed."
@@ -18267,8 +18267,8 @@ msgid "{assets} · {unpriced} unpriced"
 msgstr "{assets} · {unpriced} ohne Preis"
 
 #: src/ui/market_flow/flow.rs
-msgid "{asset}USDT, spot and perpetual, on Binance and Bybit. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
-msgstr "{asset}USDT, Spot und Perpetual, bei Binance und Bybit. Der Netto-Flow ist das, was Taker gekauft haben, minus das, was sie verkauft haben: Er zeigt, wer aggressiv war, nicht wer recht hatte. Als teilweise markierte Werte, gedämpfte Werte und blasse Balken decken nur die Zeit ab, in der die Sockets verbunden waren: Ein Trade von davor ist darin nicht enthalten."
+msgid "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on Bitvavo, converted to dollars at the day's reference rate. Net flow is what takers bought minus what they sold: it says who was aggressive, not who was right. Figures marked partial, muted figures and faded bars cover only the time the sockets were connected: a trade from before is not in them."
+msgstr "{asset}USDT, Spot und Perpetual, bei Binance und Bybit sowie {asset}-EUR bei Bitvavo, zum Referenzkurs des Tages in Dollar umgerechnet. Der Netto-Flow ist das, was Taker gekauft haben, minus das, was sie verkauft haben: Er zeigt, wer aggressiv war, nicht wer recht hatte. Als teilweise markierte Werte, gedämpfte Werte und blasse Balken decken nur die Zeit ab, in der die Sockets verbunden waren: Ein Trade von davor ist darin nicht enthalten."
 
 #: src/ui/alert/center.rs
 msgid "{away}% away"
@@ -20037,16 +20037,8 @@ msgid "− Row"
 msgstr "− Zeile"
 
 #: src/ui/market_flow/book/state.rs
-msgid "≥ $100K"
-msgstr "≥ $100K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $10K"
-msgstr "≥ $10K"
-
-#: src/ui/market_flow/book/state.rs
-msgid "≥ $1M"
-msgstr "≥ $1M"
+msgid "≥ {amount}"
+msgstr "≥ {amount}"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "⋯  {count} unchanged line  ·  click to show"
@@ -21081,6 +21073,10 @@ msgid_plural "Prices for {assets} could only be loaded from {date} on, so this h
 msgstr[0] "Die Kurse für {assets} konnten nur ab {date} geladen werden, daher fehlt es in diesem Verlauf davor. DegenView versucht es später erneut."
 msgstr[1] "Die Kurse für {assets} konnten nur ab {date} geladen werden, daher fehlen sie in diesem Verlauf davor. DegenView versucht es später erneut."
 
+#: src/ui/market_flow/flow.rs
+msgid "{venue} does not list this market."
+msgstr "{venue} listet diesen Markt nicht."
+
 msgid "{venue} has no daily prices for {assets}, so this history cannot value it."
 msgid_plural "{venue} has no daily prices for {assets}, so this history cannot value them."
 msgstr[0] "{venue} hat keine Tageskurse für {assets}, daher kann dieser Verlauf es nicht bewerten."
@@ -21955,3 +21951,45 @@ msgstr "Die Zahlen der SEC enthalten den am {date} eingereichten {form} noch nic
 #: src/ui/fundamentals/message.rs
 msgid "The SEC's figures reach {reached}. The {form} filed {date} is not in them yet."
 msgstr "Die Zahlen der SEC reichen bis {reached}. Der am {date} eingereichte {form} fehlt noch darin."
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Post-market"
+msgstr "Nachbörse"
+
+#: src/ui/watchlist/rows.rs
+msgid "Post-market {price} ({percent})"
+msgstr "Nachbörse {price} ({percent})"
+
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Pre-market"
+msgstr "Vorbörse"
+
+#: src/ui/watchlist/rows.rs
+msgid "Pre-market {price} ({percent})"
+msgstr "Vorbörse {price} ({percent})"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "post-market price tag"
+msgid "Post"
+msgstr "Nachb."
+
+#: src/ui/chart/card/paint.rs
+msgctxt "pre-market price tag"
+msgid "Pre"
+msgstr "Vorb."
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote} and the paper account is in {account}. Use a {needed} paper account to trade it."
+msgstr "Dieser Markt notiert in {quote}, das Paper-Konto läuft in {account}. Zum Handeln ein Paper-Konto in {needed} verwenden."
+
+#: src/model/paper/mod.rs
+msgid "This market is priced in {quote}. There is no {quote} paper account, so it cannot be traded."
+msgstr "Dieser Markt notiert in {quote}. Es gibt kein Paper-Konto in {quote}, daher ist er nicht handelbar."
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "PAPER-Order für {symbol} storniert: Der Markt notiert in {quote}, was ein Konto in {currency} nicht buchen kann"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
+msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Der Markt notiert in {quote}, was ein Konto in {currency} nicht buchen kann"

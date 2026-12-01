@@ -40,9 +40,14 @@ mod retry;
 mod script;
 mod simple;
 
-/// Why a fetched record was kept in the inbox, for the two reasons an update can fix.
+/// Why a fetched record was kept in the inbox, for the reasons an update can fix.
 pub const UNKNOWN_TYPE: &str = "unknown_type";
 pub const NEWER_SCHEMA: &str = "newer_schema";
+/// A record this version cannot make a row of. Often it is one a newer version wrote under the
+/// same schema number, naming something this one does not have (a new data source).
+pub const INVALID: &str = "invalid";
+/// The setting naming the version that last looked at the [`INVALID`] records again.
+pub const INVALID_SEEN_BY: &str = "sync.invalid_seen_by";
 /// A record kept because a table holds a row this version cannot read, so it cannot be rewritten.
 pub const LOCAL_UNREADABLE: &str = "local_unreadable";
 /// A deletion kept for the same reason. Its payload is empty; only the name matters.
@@ -353,6 +358,10 @@ impl<'a> Work<'a> {
     // MARK: Records
 
     fn apply_record(&mut self, record: &RemoteRecord) -> Result<(), SyncError> {
+        // What was kept of this record is out of date: this copy replaces it, and is kept in
+        // turn if it cannot be applied either. A stale one left behind would be applied by a
+        // later update over what came after it.
+        self.store.remove_inbox(&record.record.name.render())?;
         // A category the user switched off waits in the inbox, to be applied if it is switched on.
         let name = &record.record.name;
         if self.disabled.contains(&category_of(name.kind, &name.id)) {

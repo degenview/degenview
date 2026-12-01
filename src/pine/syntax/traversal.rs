@@ -306,14 +306,15 @@ fn held_statements(expression: &mut Expression, visit: &mut impl FnMut(&mut Stat
     }
 }
 
-/// Names that are the target of `:=` or a compound assignment anywhere in `statements`.
+/// Names that are the target of `:=` or a compound assignment anywhere in `statements`, blocks
+/// used as values (`x = if …`) included.
 pub fn assigned_names(statements: &[Statement]) -> std::collections::HashSet<String> {
     let mut names = std::collections::HashSet::new();
     for statement in statements {
         if let Statement::Assignment { name, .. } = statement {
             names.insert(name.clone());
         }
-        for block in nested_blocks(statement) {
+        for block in blocks_within(statement) {
             names.extend(assigned_names(block));
         }
     }
@@ -605,10 +606,24 @@ switch
     true => e := 3
 h() =>
     f := 4
+j = 0
+k = 0
+l = 0
+x = if true
+    j := 5
+    j
+y = switch
+    true =>
+        k += 1
+        k
+if true
+    z = if true
+        l := 6
+        l
 ",
         );
         let names = assigned_names(&statements);
-        for name in ["a", "b", "c", "d", "e", "f"] {
+        for name in ["a", "b", "c", "d", "e", "f", "j", "k", "l"] {
             assert!(names.contains(name), "{name} missing from {names:?}");
         }
         assert!(!names.contains("g"));

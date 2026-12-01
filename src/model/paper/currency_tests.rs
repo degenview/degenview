@@ -1,0 +1,202 @@
+//! Paper converts nothing: an account books only prices in its own money.
+
+use degenview_market_core::DataSource;
+
+use super::engine::PaperTradingEngine;
+use super::*;
+use crate::clock::now_ms;
+
+fn engine_with(currency: PaperCurrency) -> (PaperTradingEngine, u64) {
+    let mut engine = PaperTradingEngine::new(PaperTradingSnapshot::default());
+    let id = engine
+        .create_account("Test", currency, 10_000_000.0, Default::default())
+        .unwrap();
+    (engine, id)
+}
+
+fn instrument(source: DataSource, symbol: &str) -> PaperInstrument {
+    PaperInstrument::chart(symbol, symbol, source)
+}
+
+fn quote(instrument: &PaperInstrument, last: f64) -> PaperQuote {
+    PaperQuote {
+        instrument_key: instrument.key.clone(),
+        bid: None,
+        ask: None,
+        last: Some(last),
+        timestamp: now_ms(),
+        is_market_open: true,
+    }
+}
+
+fn buy(account_id: u64, instrument: PaperInstrument, kind: PaperOrderType) -> PaperOrderRequest {
+    PaperOrderRequest {
+        account_id,
+        instrument,
+        side: PaperOrderSide::Buy,
+        kind,
+        quantity: 1.0,
+        limit_price: (kind == PaperOrderType::Limit).then_some(100.0),
+        stop_price: None,
+        time_in_force: PaperTimeInForce::GoodTilCanceled,
+        take_profit: None,
+        stop_loss: None,
+    }
+}
+
+fn refusal(quote: &str, account: PaperCurrency) -> PaperTradingError {
+    PaperTradingError::CurrencyMismatch {
+        quote: quote.to_owned(),
+        account,
+    }
+}
+
+#[test]
+fn a_dollar_account_refuses_euro_and_yen_markets_and_records_nothing() {
+    let (mut engine, id) = engine_with(PaperCurrency::Usd);
+    for (market, quote_asset) in [
+        (instrument(DataSource::Coinbase, "BTC-EUR"), "EUR"),
+        (instrument(DataSource::Bitvavo, "BTC-EUR"), "EUR"),
+        (instrument(DataSource::Binance, "BTCEUR"), "EUR"),
+        (instrument(DataSource::Oanda, "USD_JPY"), "JPY"),
+        (instrument(DataSource::Binance, "BTCTRY"), "TRY"),
+    ] {
+        engine.process(quote(&market, 55_197.0)).unwrap();
+        for kind in [PaperOrderType::Market, PaperOrderType::Limit] {
+            assert_eq!(
+                engine.submit(buy(id, market.clone(), kind)),
+                Err(refusal(quote_asset, PaperCurrency::Usd)),
+                "{}",
+                market.key
+            );
+        }
+    }
+    assert!(engine.snapshot().orders.is_empty());
+    assert!(engine.snapshot().positions.is_empty());
+    assert_eq!(engine.metrics(id).position_margin, 0.0);
+}
+
+#[test]
+fn an_account_in_the_markets_money_books_the_price_as_it_is() {
+    for (currency, source, symbol) in [
+        (PaperCurrency::Eur, DataSource::Coinbase, "BTC-EUR"),
+        (PaperCurrency::Jpy, DataSource::Oanda, "USD_JPY"),
+        (PaperCurrency::Usd, DataSource::Binance, "BTCUSDT"),
+        (PaperCurrency::Usd, DataSource::Binance, "BTCFDUSD"),
+        (PaperCurrency::Usdt, DataSource::Alpaca, "AAPL"),
+        (PaperCurrency::Usdc, DataSource::Okx, "BTC-USDT"),
+    ] {
+        let (mut engine, id) = engine_with(currency);
+        let market = instrument(source, symbol);
+        engine.process(quote(&market, 150.0)).unwrap();
+        engine
+            .submit(buy(id, market, PaperOrderType::Market))
+            .unwrap_or_else(|error| panic!("{symbol} in {currency:?}: {error:?}"));
+        assert_eq!(engine.metrics(id).position_margin, 150.0, "{symbol}");
+    }
+}
+
+#[test]
+fn a_euro_account_refuses_a_dollar_market() {
+    let (mut engine, id) = engine_with(PaperCurrency::Eur);
+    let market = instrument(DataSource::Binance, "BTCUSDT");
+    assert_eq!(
+        engine.submit(buy(id, market, PaperOrderType::Limit)),
+        Err(refusal("USDT", PaperCurrency::Eur))
+    );
+}
+
+#[test]
+fn the_refusal_names_the_account_that_would_trade_the_market() {
+    assert_eq!(
+        refusal("EUR", PaperCurrency::Usd).message(),
+        "This market is priced in EUR and the paper account is in USD. Use a EUR paper account to trade it."
+    );
+    assert_eq!(
+        refusal("TRY", PaperCurrency::Usd).message(),
+        "This market is priced in TRY. There is no TRY paper account, so it cannot be traded."
+    );
+}
+
+/// What a build that priced every market in dollars left behind: a euro position with a bracket
+/// and a resting limit order, in a dollar account.
+fn stored_by_an_earlier_build() -> (PaperTradingSnapshot, u64) {
+    let (mut engine, id) = engine_with(PaperCurrency::Eur);
+    let market = instrument(DataSource::Coinbase, "BTC-EUR");
+    engine.process(quote(&market, 55_197.0)).unwrap();
+    let mut entry = buy(id, market.clone(), PaperOrderType::Market);
+    entry.take_profit = Some(60_000.0);
+    entry.stop_loss = Some(50_000.0);
+    engine.submit(entry).unwrap();
+    engine
+        .submit(buy(id, market, PaperOrderType::Limit))
+        .unwrap();
+    let mut snapshot = engine.snapshot().clone();
+    snapshot.accounts[0].base_currency = PaperCurrency::Usd;
+    (snapshot, id)
+}
+
+#[test]
+fn stored_rows_in_another_currency_are_retired_without_profit_or_loss() {
+    let (snapshot, id) = stored_by_an_earlier_build();
+    let cash = snapshot.accounts[0].cash_balance;
+    let fills = snapshot.fills.clone();
+    let mut engine = PaperTradingEngine::new(snapshot);
+    assert!(engine.has_unbookable(id));
+
+    engine.retire_unbookable(id);
+
+    let after = engine.snapshot();
+    assert!(!engine.has_unbookable(id));
+    assert!(after.positions.is_empty());
+    assert!(after.orders.iter().all(|order| !order.status.is_working()));
+    assert!(
+        after
+            .orders
+            .iter()
+            .all(|order| order.reserved_margin == 0.0)
+    );
+    assert_eq!(after.accounts[0].cash_balance, cash);
+    assert_eq!(after.fills, fills);
+    assert!(after.closed_trades.is_empty());
+    assert!(after.integrity_issues().is_empty());
+    let retired = |note: &Option<PaperNote>| {
+        matches!(
+            note,
+            Some(PaperNote::OrderRetired { quote, .. } | PaperNote::PositionRetired { quote, .. })
+                if quote == "EUR"
+        )
+    };
+    // Take profit, stop loss, resting limit and the position.
+    assert_eq!(after.journal.iter().filter(|e| retired(&e.note)).count(), 4);
+}
+
+#[test]
+fn a_stored_order_in_another_currency_never_fills() {
+    let (snapshot, _) = stored_by_an_earlier_build();
+    let fills = snapshot.fills.len();
+    let mut engine = PaperTradingEngine::new(snapshot);
+    let market = instrument(DataSource::Coinbase, "BTC-EUR");
+
+    engine.process(quote(&market, 1.0)).unwrap();
+
+    assert_eq!(engine.snapshot().fills.len(), fills);
+}
+
+#[test]
+fn a_row_that_still_names_its_currency_is_read_and_the_market_decides() {
+    let stored = serde_json::json!({
+        "key": "Coinbase:BTC-EUR",
+        "symbol": "BTC-EUR",
+        "source": DataSource::Coinbase,
+        "quote_currency": "usd",
+    });
+    let instrument: PaperInstrument = serde_json::from_value(stored).unwrap();
+    assert_eq!(instrument.quote_currency(), "EUR");
+    assert!(
+        serde_json::to_value(&instrument)
+            .unwrap()
+            .get("quote_currency")
+            .is_none()
+    );
+}

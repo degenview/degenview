@@ -1,5 +1,11 @@
 //! Alpaca's prices for a watchlist. `/v2/stocks/snapshots` answers every symbol asked for in one
 //! request, signed with the user's keys.
+//!
+//! While the regular session is shut a second round asks the consolidated tape 15 minutes late
+//! (`feed=delayed_sip`, served on every plan) for the pre or post market price and the official
+//! closes it moves from. IEX holds almost no extended-hours trade and its daily close is its own.
+//! Its answers are held for half a minute: the tape is late anyway, and the account's limit of
+//! requests a minute is shared with the charts.
 
 use super::wire::MARKET_STATUSES;
 use super::{Alpaca, BARS_URL};
@@ -10,7 +16,10 @@ use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::quote::{
+    ExtendedQuote, ExtendedSession, SourceQuote, VolumeKind,
+};
 use degenview_market_core::market::session;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -27,17 +36,141 @@ impl QuoteSource for Alpaca {
             .map(|request| request.symbol.as_str())
             .collect::<Vec<_>>()
             .join(",");
-        let url = format!("{BARS_URL}/snapshots?symbols={symbols}&feed=iex");
-        // The caller owns backoff: a refused round is not asked again.
-        let body = self.http.fetch(
-            DataSource::Alpaca,
-            &Request::get(&url)
-                .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
-                .retry(Retry::Never)
-                .statuses(MARKET_STATUSES),
-        )?;
-        parse(&body, requests).map(Fetched::from_quotes)
+        let snapshots = |feed: &str| {
+            let url = format!("{BARS_URL}/snapshots?symbols={symbols}&feed={feed}");
+            // The caller owns backoff: a refused round is not asked again.
+            self.http.fetch(
+                DataSource::Alpaca,
+                &Request::get(&url)
+                    .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
+                    .retry(Retry::Never)
+                    .statuses(MARKET_STATUSES),
+            )
+        };
+        let mut quotes = parse(&snapshots("iex")?, requests)?;
+        let now = self.clock.now_ms();
+        if !session::is_trading(now) {
+            let extended = self.extended_quotes(requests, now, || snapshots("delayed_sip"));
+            for (symbol, extended) in extended {
+                if let Some(quote) = quotes.get_mut(&symbol) {
+                    quote.extended = Some(extended);
+                }
+            }
+        }
+        Ok(Fetched::from_quotes(quotes))
     }
+}
+
+/// How long an answer of the delayed tape is used before it is asked again.
+const EXTENDED_HOLD_MS: i64 = 30_000;
+/// How long a price outlasts the last answer while the tape cannot be asked.
+const EXTENDED_KEPT_MS: i64 = 5 * 60_000;
+
+/// What the delayed tape last said of one symbol, and when.
+pub(super) struct HeldExtended {
+    asked_ms: i64,
+    /// The last time it answered: a refused or unreadable round does not move this.
+    answered_ms: i64,
+    /// `None` where it answered with no extended-hours trade, or never answered.
+    quote: Option<ExtendedQuote>,
+}
+
+impl Alpaca {
+    /// The extended-hours prices of the requested symbols. They are held per symbol, so rounds
+    /// that name different symbols (a second page, a split batch) do not ask again for each
+    /// other's; `ask` fetches this round's when any of them is not young. A refusal is not
+    /// repeated before then, and says nothing about the prices: they stay as they were until
+    /// [`EXTENDED_KEPT_MS`] passes without an answer.
+    fn extended_quotes(
+        &self,
+        requests: &[QuoteRequest],
+        now_ms: i64,
+        ask: impl FnOnce() -> Result<String, ProviderError>,
+    ) -> HashMap<String, ExtendedQuote> {
+        let mut held = lock(&self.extended);
+        // Symbols nobody has asked for in a while, a session ago among them, are forgotten.
+        held.retain(|_, held| (0..EXTENDED_KEPT_MS).contains(&(now_ms - held.asked_ms)));
+        let symbols = || requests.iter().map(|request| request.symbol.as_str());
+        let young = symbols().all(|symbol| {
+            held.get(symbol)
+                .is_some_and(|held| now_ms - held.asked_ms < EXTENDED_HOLD_MS)
+        });
+        if !young {
+            let answer = ask().and_then(|body| parse_extended(&body, requests));
+            for symbol in symbols() {
+                let held = held.entry(symbol.to_owned()).or_insert(HeldExtended {
+                    asked_ms: now_ms,
+                    answered_ms: now_ms,
+                    quote: None,
+                });
+                held.asked_ms = now_ms;
+                match &answer {
+                    Ok(quotes) => {
+                        held.answered_ms = now_ms;
+                        held.quote = quotes.get(symbol).copied();
+                    }
+                    Err(_) if now_ms - held.answered_ms >= EXTENDED_KEPT_MS => held.quote = None,
+                    Err(_) => {}
+                }
+            }
+        }
+        symbols()
+            .filter_map(|symbol| Some((symbol.to_owned(), held.get(symbol)?.quote?)))
+            .collect()
+    }
+}
+
+/// The pre or post market price of each symbol of a consolidated snapshot, where its latest trade
+/// is one.
+fn parse_extended(
+    body: &str,
+    requests: &[QuoteRequest],
+) -> Result<HashMap<String, ExtendedQuote>, ProviderError> {
+    let value = json(DataSource::Alpaca, body)?;
+    let mut extended = HashMap::new();
+    for request in requests {
+        let symbol = request.symbol.as_str();
+        if let Some(quote) = value.get(symbol).and_then(extended_quote) {
+            extended.insert(symbol.to_owned(), quote);
+        }
+    }
+    Ok(extended)
+}
+
+/// The latest trade of a snapshot as an extended-hours price: one made before the open or from the
+/// close on, with no session that traded since. A pre-market price moves from the daily bar before
+/// its day, a post-market one from its own day's.
+fn extended_quote(snapshot: &Value) -> Option<ExtendedQuote> {
+    let timestamp_ms = time(snapshot.pointer("/latestTrade"))?;
+    let price = number(snapshot.pointer("/latestTrade/p")).filter(|price| *price > 0.0)?;
+    let session = session::extended_session(timestamp_ms)?;
+    let day = session::local_day(timestamp_ms);
+    // Newest first; a daily bar is stamped at New York midnight.
+    let bars: Vec<(i64, f64)> = ["/dailyBar", "/prevDailyBar"]
+        .into_iter()
+        .filter_map(|name| {
+            let bar = snapshot.pointer(name)?;
+            Some((session::local_day(time(Some(bar))?), number(bar.get("c"))?))
+        })
+        .collect();
+    let newest = bars.first()?.0;
+    let regular = match session {
+        ExtendedSession::Pre if newest >= day => return None,
+        ExtendedSession::Post if newest > day => return None,
+        ExtendedSession::Pre => 0,
+        // The day's own bar, or the trade's session has not been counted yet.
+        ExtendedSession::Post if newest == day => 0,
+        ExtendedSession::Post => return None,
+    };
+    let (regular_day, regular_close) = *bars.get(regular).filter(|(_, close)| *close > 0.0)?;
+    Some(ExtendedQuote {
+        session,
+        price,
+        timestamp_ms,
+        regular_close,
+        previous_close: bars.get(regular + 1).map(|(_, close)| *close),
+        regular_close_ms: session::close_ms(regular_day),
+    })
 }
 
 /// `/v2/stocks/snapshots`: the latest trade, and the close of the session before its day as the
@@ -75,6 +208,7 @@ fn parse(
                 volume_24h: volume,
                 volume_kind: volume.map(|_| VolumeKind::Shares),
                 timestamp_ms: trade_ms,
+                extended: None,
             },
         );
     }
@@ -204,6 +338,8 @@ mod tests {
         let rig = Rig::new();
         rig.credentials.save_alpaca("key-id", "secret");
         rig.http.on("/v2/stocks/snapshots", SNAPSHOTS);
+        // 11:00 New York, in the session.
+        rig.clock.advance(std::time::Duration::from_secs(4 * 3_600));
         let outcome = fetch(&rig).expect("priced");
         assert_eq!(outcome.quotes["AAPL"].price, 190.5);
         assert_eq!(
@@ -243,5 +379,202 @@ mod tests {
         assert_eq!(kind(403), ErrorKind::Unauthorized);
         assert_eq!(kind(429), ErrorKind::RateLimited);
         assert_eq!(kind(404).scope(), Scope::Source);
+    }
+}
+
+#[cfg(test)]
+mod extended_tests {
+    use super::*;
+    use crate::ports::clock::Clock;
+    use crate::ports::fakes::Rig;
+
+    /// `/snapshots?feed=delayed_sip` of AAPL, taken 05:38 New York on 1 December 2026, cut to what
+    /// is read. TradingView showed 354.00 (-1.27%) and a pre-market 352.47 then.
+    const PRE: &str = r#"{"AAPL":{"latestTrade":{"p":352.455,"t":"2026-12-01T10:21:31.671971509Z"},
+        "dailyBar":{"c":354,"t":"2026-11-30T05:00:00Z"},
+        "prevDailyBar":{"c":358.54,"t":"2026-11-27T05:00:00Z"}}}"#;
+
+    fn aapl() -> Vec<QuoteRequest> {
+        vec![QuoteRequest::plain(DataSource::Alpaca, "AAPL")]
+    }
+
+    fn extended(trade: &str, daily: &str, previous: &str) -> Option<ExtendedQuote> {
+        let body = format!(
+            r#"{{"AAPL":{{"latestTrade":{{"p":10,"t":"{trade}"}},
+                "dailyBar":{{"c":9,"t":"{daily}"}},
+                "prevDailyBar":{{"c":8,"t":"{previous}"}}}}}}"#
+        );
+        parse_extended(&body, &aapl()).unwrap().remove("AAPL")
+    }
+
+    #[test]
+    fn a_pre_market_trade_moves_from_the_last_regular_close() {
+        let quote = parse_extended(PRE, &aapl()).unwrap()["AAPL"];
+        assert_eq!(quote.session, ExtendedSession::Pre);
+        assert_eq!((quote.price, quote.regular_close), (352.455, 354.0));
+        assert_eq!(quote.previous_close, Some(358.54));
+        // Monday's close, 16:00 New York.
+        assert_eq!(
+            Some(quote.regular_close_ms),
+            parse_iso8601("2026-11-30T21:00:00Z")
+        );
+        let (change, percent) = quote.change();
+        assert!((change + 1.545).abs() < 1e-9 && (percent + 0.4364).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_post_market_trade_moves_from_its_own_days_close() {
+        // 17:00 New York on the 30th.
+        let quote = extended(
+            "2026-11-30T22:00:00Z",
+            "2026-11-30T05:00:00Z",
+            "2026-11-27T05:00:00Z",
+        )
+        .unwrap();
+        assert_eq!(quote.session, ExtendedSession::Post);
+        assert_eq!(
+            (quote.regular_close, quote.previous_close),
+            (9.0, Some(8.0))
+        );
+    }
+
+    #[test]
+    fn a_trade_of_the_session_or_an_older_one_than_a_session_is_no_extended_price() {
+        let days = ["2026-11-30T05:00:00Z", "2026-11-27T05:00:00Z"];
+        // 11:00 New York, in the session.
+        assert_eq!(extended("2026-11-30T16:00:00Z", days[0], days[1]), None);
+        // A pre-market trade of a day whose session has its bar already.
+        assert_eq!(extended("2026-11-30T10:00:00Z", days[0], days[1]), None);
+        // A post-market trade of a day before the newest bar's.
+        assert_eq!(extended("2026-11-27T23:00:00Z", days[0], days[1]), None);
+        // A post-market trade whose own session has no bar yet.
+        assert_eq!(extended("2026-12-01T22:00:00Z", days[0], days[1]), None);
+    }
+
+    fn fetch_at(rig: &Rig) -> (HashMap<String, SourceQuote>, Vec<String>) {
+        rig.credentials.save_alpaca("key-id", "secret");
+        rig.http.on(
+            "feed=iex",
+            r#"{"AAPL":{"latestTrade":{"p":352.57,"t":"2026-11-30T20:59:59Z"}}}"#,
+        );
+        rig.http.on("feed=delayed_sip", PRE);
+        let outcome = Alpaca::new(&rig.context())
+            .fetch_quotes(Market::Spot, &aapl())
+            .expect("quotes")
+            .outcome;
+        (outcome.quotes, rig.http.urls())
+    }
+
+    #[test]
+    fn the_delayed_tape_is_asked_once_in_half_a_minute() {
+        let rig = Rig::new();
+        rig.credentials.save_alpaca("key-id", "secret");
+        // Each recorded reply is given once.
+        for _ in 0..7 {
+            rig.http
+                .on("feed=iex", r#"{"AAPL":{"latestTrade":{"p":352.57}}}"#);
+        }
+        for _ in 0..2 {
+            rig.http.on("feed=delayed_sip", PRE);
+        }
+        let alpaca = Alpaca::new(&rig.context());
+        let round = || {
+            let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            assert!(fetched.outcome.quotes["AAPL"].extended.is_some());
+            rig.clock.advance(std::time::Duration::from_secs(5));
+        };
+        let delayed = || {
+            let asked = rig.http.urls();
+            asked
+                .iter()
+                .filter(|url| url.ends_with("feed=delayed_sip"))
+                .count()
+        };
+        for _ in 0..6 {
+            round();
+        }
+        assert_eq!(delayed(), 1);
+        round();
+        assert_eq!(delayed(), 2);
+    }
+
+    const IEX: &str = r#"{"AAPL":{"latestTrade":{"p":352.57}},"TSLA":{"latestTrade":{"p":413}}}"#;
+
+    fn delayed_asks(rig: &Rig) -> usize {
+        let asked = rig.http.urls();
+        asked
+            .iter()
+            .filter(|url| url.ends_with("feed=delayed_sip"))
+            .count()
+    }
+
+    #[test]
+    fn a_refused_round_keeps_the_price_for_a_while_and_is_not_repeated_at_once() {
+        let rig = Rig::new();
+        rig.credentials.save_alpaca("key-id", "secret");
+        for _ in 0..80 {
+            rig.http.on("feed=iex", IEX);
+        }
+        // One answer; every later request for the tape fails.
+        rig.http.on("feed=delayed_sip", PRE);
+        let alpaca = Alpaca::new(&rig.context());
+        let round = || {
+            let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            rig.clock.advance(std::time::Duration::from_secs(5));
+            fetched.outcome.quotes["AAPL"]
+                .extended
+                .map(|quote| quote.price)
+        };
+        // Five minutes of rounds, one every five seconds.
+        for number in 0..60 {
+            assert_eq!(round(), Some(352.455), "round {number}");
+        }
+        assert_eq!(
+            delayed_asks(&rig),
+            10,
+            "once in half a minute, refused or not"
+        );
+        assert_eq!(round(), None, "too long without an answer");
+    }
+
+    #[test]
+    fn two_pages_of_symbols_do_not_ask_again_for_each_other() {
+        let rig = Rig::new();
+        rig.credentials.save_alpaca("key-id", "secret");
+        for _ in 0..6 {
+            rig.http.on("feed=iex", IEX);
+        }
+        for _ in 0..2 {
+            rig.http.on("feed=delayed_sip", PRE);
+        }
+        let alpaca = Alpaca::new(&rig.context());
+        let tesla = vec![QuoteRequest::plain(DataSource::Alpaca, "TSLA")];
+        for _ in 0..3 {
+            let first = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            alpaca.fetch_quotes(Market::Spot, &tesla).expect("quotes");
+            assert!(first.outcome.quotes["AAPL"].extended.is_some());
+            rig.clock.advance(std::time::Duration::from_secs(5));
+        }
+        assert_eq!(delayed_asks(&rig), 2, "one for each page");
+    }
+
+    #[test]
+    fn a_shut_session_asks_the_delayed_tape_and_an_open_one_does_not() {
+        let rig = Rig::new();
+        // The rig stands at 07:00 New York on Monday 16 November 2026.
+        assert!(!session::is_trading(rig.clock.now_ms()));
+        let (quotes, urls) = fetch_at(&rig);
+        assert_eq!(urls.len(), 2);
+        assert!(urls[1].ends_with("feed=delayed_sip"), "{urls:?}");
+        assert_eq!(quotes["AAPL"].price, 352.57, "the IEX price stays");
+        assert_eq!(quotes["AAPL"].extended.unwrap().price, 352.455);
+
+        let open = Rig::new();
+        // 11:00 New York.
+        open.clock
+            .advance(std::time::Duration::from_secs(4 * 3_600));
+        let (quotes, urls) = fetch_at(&open);
+        assert_eq!(urls.len(), 1);
+        assert_eq!(quotes["AAPL"].extended, None);
     }
 }

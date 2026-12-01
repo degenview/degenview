@@ -6,14 +6,13 @@
 
 use crate::i18n::tr;
 use crate::model::alert::draft::{Direction, HintTone, PriceAlertDraft};
-use crate::model::alert::{AlertAsset, AlertCurrency, AlertFrequency, PriceAlert};
+use crate::model::alert::{AlertAsset, AlertFrequency, FxRates, PriceAlert, PriceUnit};
 use crate::model::webhook::WebhookEndpoint;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
 use crate::ui::{theme, webhook::picker};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
-use std::collections::HashMap;
 
 pub const PERCENT_OPTIONS: [u32; 5] = [1, 2, 5, 10, 20];
 
@@ -27,25 +26,16 @@ pub struct PriceAlertEditorState {
 }
 
 impl PriceAlertEditorState {
-    /// `default_currency` is the asset's own quote currency when it is one an alert can use.
-    pub fn new(
-        asset: AlertAsset,
-        existing: Option<PriceAlert>,
-        default_currency: Option<AlertCurrency>,
-    ) -> Self {
+    pub fn new(asset: AlertAsset, existing: Option<PriceAlert>) -> Self {
         Self {
-            draft: PriceAlertDraft::new(asset, existing, default_currency),
+            draft: PriceAlertDraft::new(asset, existing),
             identical: false,
             focus_value: true,
         }
     }
 
     /// Reads the market from the shared quote book.
-    pub fn feed_from_book(
-        &mut self,
-        book: &WatchlistQuoteBook,
-        rates: &HashMap<AlertCurrency, f64>,
-    ) {
+    pub fn feed_from_book(&mut self, book: &WatchlistQuoteBook, rates: &FxRates) {
         let quote = book.get_by_key(&self.draft.asset().key());
         self.draft.feed_quote(quote.as_ref(), rates);
     }
@@ -355,10 +345,10 @@ fn price_card(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
     );
     let value = kit::digits(
         ui,
-        &state.draft.current_price().map_or_else(
-            || "—".to_owned(),
-            |price| state.draft.currency().format_price(price),
-        ),
+        &state
+            .draft
+            .current_price()
+            .map_or_else(|| "—".to_owned(), |price| state.draft.format_price(price)),
         size::TITLE2 + 1.0,
         SEMIBOLD,
         theme::text_primary(),
@@ -461,10 +451,7 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
             ui.add_space(8.0);
             hint(
                 ui,
-                &tr!(
-                    "Fires at {price}",
-                    price = state.draft.currency().format_price(level)
-                ),
+                &tr!("Fires at {price}", price = state.draft.format_price(level)),
                 theme::text_secondary(),
             );
         }
@@ -472,10 +459,11 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
     }
 
     let id = Id::new("price-alert-target");
-    let mut currency = state.draft.currency();
+    let mut unit = state.draft.unit();
+    let asset = state.draft.asset().clone();
     value_field(ui, id, tr!("Target price"), |ui, _| {
         ui.label(kit::text(
-            currency.glyph(),
+            unit.glyph(&asset),
             15.0,
             kit::REGULAR,
             theme::text_secondary(),
@@ -494,10 +482,10 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
             response.request_focus();
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            currency_menu(ui, &mut currency);
+            currency_menu(ui, &asset, &mut unit);
         });
     });
-    state.draft.set_currency(currency);
+    state.draft.set_unit(unit);
     let offsets = state.draft.offset_options();
     if !offsets.is_empty() {
         ui.add_space(8.0);
@@ -530,10 +518,10 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
 }
 
 /// The currency the alert is checked in, as a borderless menu at the end of the price field.
-fn currency_menu(ui: &mut egui::Ui, currency: &mut AlertCurrency) {
+fn currency_menu(ui: &mut egui::Ui, asset: &AlertAsset, unit: &mut PriceUnit) {
     let label = kit::galley(
         ui,
-        currency.code(),
+        &unit.code(asset),
         size::BODY - 0.5,
         SEMIBOLD,
         theme::text_primary(),
@@ -561,20 +549,21 @@ fn currency_menu(ui: &mut egui::Ui, currency: &mut AlertCurrency) {
         Icon::ChevronUpDown,
         theme::text_secondary(),
     );
-    let labels: Vec<String> = AlertCurrency::ALL
-        .into_iter()
-        .map(|option| format!("{} \u{2014} {}", option.code(), option.display_name()))
+    let choices = PriceUnit::choices(asset);
+    let labels: Vec<String> = choices
+        .iter()
+        .map(|choice| choice.menu_label(asset))
         .collect();
     kit::fitted_menu(ui, &response, egui::RectAlign::BOTTOM_END, &labels, |ui| {
-        for (option, label) in AlertCurrency::ALL.into_iter().zip(&labels) {
-            let icon = if option == *currency {
+        for (option, label) in choices.iter().copied().zip(&labels) {
+            let icon = if option == *unit {
                 Icon::Check
             } else {
                 Icon::Circle
             };
             // Only the chosen one carries a mark.
-            if kit::menu_item_marked(ui, icon, label, option == *currency) {
-                *currency = option;
+            if kit::menu_item_marked(ui, icon, label, option == *unit) {
+                *unit = option;
                 ui.close();
             }
         }

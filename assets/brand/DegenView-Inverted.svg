@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" role="img" aria-labelledby="title">
+  <title id="title">DegenView</title>
+  <rect width="1254" height="1254" fill="#fff"/>
+  <g fill="#000" transform="translate(627 627) scale(1.24) translate(-635 -648)">
+    <path d="M245 455 533 454C573 454 610 474 635 506 648 522 659 540 668 556L528 804C513 830 493 842 461 842L293 841V622H410V725H484C523 725 548 694 548 651 548 605 516 571 462 571H245Z"/>
+    <path d="M549 841C590 760 640 655 687 580 712 616 736 667 754 706L886 454H1025L815 841Z"/>
+  </g>
+</svg>

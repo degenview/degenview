@@ -9,6 +9,7 @@ pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use crate::service::venues;
 use degenview_market::venue::Venue;
+use degenview_market::venue::exchange::ExchangeVenue;
 use degenview_market::venue::flows::LiquidationParser;
 use degenview_market::venue::socket::Session;
 use degenview_market_core::liquidation::{Liquidation, Tape};
@@ -29,10 +30,12 @@ impl LiquidationFeed {
     /// Starts every exchange's stream, adding what they announce to `tape`.
     pub fn start(tape: Arc<Mutex<Tape>>, lease: Lease, repaint: Notify) -> Self {
         let stream = Stream::new(lease, repaint);
-        for exchange in venues().filter_map(Venue::exchange) {
+        for liquidations in venues()
+            .filter_map(Venue::exchange)
+            .filter_map(ExchangeVenue::liquidations)
+        {
             let tape = Arc::clone(&tape);
             stream.spawn(move |worker| {
-                let liquidations = exchange.liquidations();
                 let Some((session, parse)) = worker.retry(RETRY_AFTER, || liquidations.open())
                 else {
                     return;

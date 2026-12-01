@@ -20,7 +20,13 @@
 - New-alert sheets opened from charts/watchlists belong to the requesting `ChartWorkspace` and send
   save/webhook actions back as `WorkspaceAction`s; only Alerts-window edits host the sheet there.
 - An open sheet holds `alert_editor::quote_owner` demand and gets the current quote each frame,
-  converted by app FX for non-USD currencies.
+  converted by app FX when the alert's unit is a conversion.
+- **An alert's prices are in a `model::alert::PriceUnit`.** `Quote` (the default) is the market's
+  own price: euros on `BTC-EUR`, never labelled USD unless the quote is a dollar or dollar coin.
+  `Converted` is a fiat currency converted from that quote, offered only where the quote is a
+  dollar, EUR, GBP, JPY or CHF. Take rates from `PriceUnit::rate(asset, rates)` for every value
+  that crosses between chart prices and alert prices (evaluation, sheet, lines, drag, baselines);
+  format with `PriceAlert::format_price`. Stored and synced as `unit`.
 - The Create Script Alert and script alert webhooks sheets (`ui::alert::pine_editor`) follow the
   price alert sheet's layout: header, armed-item card, row cards, `webhook_picker` for endpoints
   (`send_section` without message for a script alert, `endpoint_picker` alone), hairline,

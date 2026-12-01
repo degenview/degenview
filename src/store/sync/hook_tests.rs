@@ -341,7 +341,7 @@ fn deleting_a_small_collection_entirely_is_not_held() {
 fn alert(state: &str, armed: bool, previous: f64, updated: i64) -> Raw {
     Raw(json!({
         "id": 5, "asset": {"symbol": "BTC"}, "condition": {"Above": 100.0},
-        "currency": "USD", "frequency": "Once", "state": state, "note": "",
+        "unit": "Quote", "frequency": "Once", "state": state, "note": "",
         "armed": armed, "previous_value": previous, "last_fingerprint": "f",
         "created_at_ms": 1, "updated_at_ms": updated,
         "webhook_endpoint_ids": [], "webhook_message": null

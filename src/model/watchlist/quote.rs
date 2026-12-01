@@ -1,10 +1,11 @@
 //! What a watchlist row shows for one market. Transient: never stored with a
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
+use crate::format::in_currency;
 use crate::i18n::tr;
 use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
-use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
+use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session;
 
 /// Text for a value the provider did not supply.
@@ -27,6 +28,7 @@ impl ChangeBasis {
             | DataSource::Bybit
             | DataSource::Gate
             | DataSource::Mexc
+            | DataSource::Bitvavo
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda => Self::Rolling24h,
@@ -82,6 +84,18 @@ pub struct WatchlistQuote {
     pub freshness: Freshness,
     /// Why a quote is missing, when the provider said ("Add your Alpaca API key in Settings").
     pub note: Option<String>,
+    /// The pre or post market price, while a stock's regular session is shut. `last` stays the
+    /// latest trade the source gave; what a watchlist shows beside this is [`Self::shown`].
+    pub extended: Option<ExtendedQuote>,
+}
+
+/// The price and move a watchlist shows as the market's own: the regular session's while an
+/// extended-hours price stands beside it, as TradingView lists a stock, else the latest.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ShownFigures {
+    pub last: Option<f64>,
+    pub change: Option<f64>,
+    pub change_percent: Option<f64>,
 }
 
 impl Default for WatchlistQuote {
@@ -96,11 +110,31 @@ impl Default for WatchlistQuote {
             timestamp_ms: None,
             freshness: Freshness::Unavailable,
             note: None,
+            extended: None,
         }
     }
 }
 
 impl WatchlistQuote {
+    pub fn shown(&self) -> ShownFigures {
+        let Some(extended) = &self.extended else {
+            return ShownFigures {
+                last: self.last,
+                change: self.change,
+                change_percent: self.change_percent,
+            };
+        };
+        let (last, previous) = (
+            extended.regular_close,
+            extended.previous_close.filter(|close| *close > 0.0),
+        );
+        ShownFigures {
+            last: Some(last),
+            change: previous.map(|previous| last - previous),
+            change_percent: previous.map(|previous| (last / previous - 1.0) * 100.0),
+        }
+    }
+
     pub fn unsupported(note: Option<String>) -> Self {
         Self {
             freshness: Freshness::Unsupported,
@@ -146,6 +180,7 @@ impl WatchlistQuote {
             timestamp_ms: quote.timestamp_ms.or(Some(received_at_ms)),
             freshness: evaluate_freshness(source, received_at_ms, received_at_ms),
             note: None,
+            extended: quote.extended,
         }
     }
 }
@@ -164,7 +199,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Mexc
         | DataSource::Alpaca
         | DataSource::Oanda => 5,
-        DataSource::DexScreener => 10,
+        // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
+        DataSource::Bitvavo | DataSource::DexScreener => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         DataSource::CoinMarketCap => 0,
     }
@@ -180,6 +216,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Bybit
         | DataSource::Gate
         | DataSource::Mexc
+        | DataSource::Bitvavo
         | DataSource::Alpaca
         | DataSource::Oanda => 45,
         DataSource::DexScreener => 60,
@@ -213,7 +250,9 @@ pub enum Direction {
 }
 
 pub fn direction(quote: Option<&WatchlistQuote>) -> Direction {
-    let value = quote.and_then(|quote| quote.change_percent.or(quote.change));
+    let value = quote
+        .map(WatchlistQuote::shown)
+        .and_then(|shown| shown.change_percent.or(shown.change));
     match value {
         Some(value) if value > 0.0 => Direction::Up,
         Some(value) if value < 0.0 => Direction::Down,
@@ -231,7 +270,7 @@ fn probability_text(value: f64) -> String {
 }
 
 pub fn last_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> String {
-    quote.and_then(|quote| quote.last).map_or_else(
+    quote.and_then(|quote| quote.shown().last).map_or_else(
         || MISSING.to_owned(),
         |last| {
             if is_probability(source) {
@@ -246,7 +285,7 @@ pub fn last_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> 
 /// "+12.50" / "-0.0031": signed, at the precision the last price is shown with; "+7.0 pp" for
 /// probabilities.
 pub fn change_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> String {
-    quote.and_then(|quote| quote.change).map_or_else(
+    quote.and_then(|quote| quote.shown().change).map_or_else(
         || MISSING.to_owned(),
         |change| signed_change(change, source),
     )
@@ -263,19 +302,21 @@ fn signed_change(value: f64, source: Option<DataSource>) -> String {
 
 /// Prediction markets move in percentage points of probability, not percent of a price.
 pub fn percent_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> String {
-    let Some(quote) = quote else {
+    let Some(shown) = quote.map(WatchlistQuote::shown) else {
         return MISSING.to_owned();
     };
-    let Some(percent) = quote.change_percent else {
+    let Some(percent) = shown.change_percent else {
         return MISSING.to_owned();
     };
-    if let (true, Some(change)) = (is_probability(source), quote.change) {
+    if let (true, Some(change)) = (is_probability(source), shown.change) {
         return signed_change(change, source);
     }
     format!("{percent:+.2}%")
 }
 
-pub fn volume_text(quote: Option<&WatchlistQuote>) -> String {
+/// The day's volume, shortened. A volume counted in the quote asset is money in the market's
+/// `currency` ([`DataSource::price_currency`]); a count of units carries no currency.
+pub fn volume_text(quote: Option<&WatchlistQuote>, currency: &str) -> String {
     let Some(quote) = quote else {
         return MISSING.to_owned();
     };
@@ -284,7 +325,7 @@ pub fn volume_text(quote: Option<&WatchlistQuote>) -> String {
     };
     let text = compact_number(volume);
     if quote.volume_kind == Some(VolumeKind::QuoteCurrency) {
-        format!("${text}")
+        in_currency(&text, Some(currency))
     } else {
         text
     }
@@ -330,6 +371,7 @@ fn trimmed(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::market::quote::ExtendedSession;
 
     // 2024-01-15 (Monday) 15:00 UTC = 10:00 EST.
     const MONDAY_10AM_EST: i64 = 1_705_330_800_000;
@@ -340,6 +382,15 @@ mod tests {
             previous_day_price: previous,
             ..SourceQuote::default()
         }
+    }
+
+    #[test]
+    fn data_asked_for_at_the_settled_pace_still_counts_as_current() {
+        let settled = degenview_market_core::market::feed::SETTLED_POLL.as_secs() as i64;
+        // Paper trading refuses an order on a price older than the first, and drops a stock's
+        // price altogether past the second. Five seconds are left for the request itself.
+        assert!(settled + 5 <= crate::model::paper::engine::QUOTE_MAX_AGE_MS / 1_000);
+        assert!(settled + 5 <= maximum_age_secs(DataSource::Alpaca));
     }
 
     #[test]
@@ -471,10 +522,12 @@ mod tests {
             percent_text(Some(&quote), Some(DataSource::Binance)),
             "-1.23%"
         );
-        assert_eq!(volume_text(Some(&quote)), "$5.6M");
+        assert_eq!(volume_text(Some(&quote), "USDT"), "$5.6M");
+        assert_eq!(volume_text(Some(&quote), "EUR"), "€5.6M");
+        assert_eq!(volume_text(Some(&quote), "JPY"), "5.6M JPY");
         assert_eq!(direction(Some(&quote)), Direction::Down);
         assert_eq!(last_text(None, None), MISSING);
-        assert_eq!(volume_text(None), MISSING);
+        assert_eq!(volume_text(None, "USD"), MISSING);
         assert_eq!(direction(None), Direction::Flat);
     }
 
@@ -488,5 +541,32 @@ mod tests {
         assert_eq!(spaced_number(22_680_000.0), "22.68 M");
         assert_eq!(spaced_number(250_200_000_000.0), "250.20 B");
         assert_eq!(spaced_number(12.5), "12.5");
+    }
+
+    #[test]
+    fn beside_an_extended_price_the_row_shows_the_regular_session() {
+        let source = SourceQuote {
+            price: 352.57,
+            previous_day_price: Some(354.0),
+            extended: Some(ExtendedQuote {
+                session: ExtendedSession::Pre,
+                price: 352.455,
+                timestamp_ms: 0,
+                regular_close: 354.0,
+                previous_close: Some(358.54),
+                regular_close_ms: 0,
+            }),
+            ..SourceQuote::default()
+        };
+        let quote = WatchlistQuote::from_source(DataSource::Alpaca, &source, 0);
+        // The latest trade is kept for whoever prices with it.
+        assert_eq!(quote.last, Some(352.57));
+        let shown = quote.shown();
+        assert_eq!(shown.last, Some(354.0));
+        assert_eq!(
+            percent_text(Some(&quote), Some(DataSource::Alpaca)),
+            "-1.27%"
+        );
+        assert_eq!(direction(Some(&quote)), Direction::Down);
     }
 }
