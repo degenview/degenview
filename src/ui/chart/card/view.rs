@@ -283,7 +283,7 @@ impl ChartCard {
         let height = (plot.height() - top_inset).max(1.0);
         let slot_width = self.slot_width(framing, plot);
         let room = marker_room(framing.extent.markers.iter().copied(), slot_width);
-        let (minimum, maximum) = chart::canvas::price_range_with_room(
+        let (minimum, maximum) = chart::canvas::price_range(
             low,
             high,
             self.appearance.canvas.margins,

@@ -411,8 +411,15 @@ impl ChartCard {
             .overlay_outputs
             .iter()
             .map(|(pine, _)| {
-                pine.scale_none
-                    .then(|| own_scale(pine, view.visible, self.appearance.canvas.margins, scale))
+                pine.scale_none.then(|| {
+                    own_scale(
+                        pine,
+                        view.visible,
+                        self.appearance.canvas.margins,
+                        scale,
+                        view.slot_width,
+                    )
+                })
             })
             .collect();
         let y_fors: Vec<_> = own_scales

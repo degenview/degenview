@@ -530,14 +530,11 @@ pub fn time_tick_step(slot_width: f32, label_width: f32) -> usize {
 /// `margins.bottom` percent of the plot's height above and below it. Margins change where the
 /// data sits in the plot, never the prices themselves. A logarithmic scale leaves them in log
 /// space, so they are the same share of the height at every price.
-pub fn price_range(low: f64, high: f64, margins: ChartMargins, logarithmic: bool) -> (f64, f64) {
-    price_range_with_room(low, high, margins, (0.0, 0.0), logarithmic)
-}
-
-/// [`price_range`] with `room` kept free beyond the margins: shares of the plot's height over the
-/// data and under it, which a script's markers ask for. Margins and room together still leave the
-/// price a fifth of the plot, the room giving way.
-pub fn price_range_with_room(
+///
+/// `room` is kept free beyond the margins: shares of the plot's height over the data and under
+/// it, which a script's markers ask for. Margins and room together still leave the price a fifth
+/// of the plot, the room giving way.
+pub fn price_range(
     low: f64,
     high: f64,
     margins: ChartMargins,

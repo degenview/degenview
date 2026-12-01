@@ -357,15 +357,18 @@ pub(super) fn shows_values(rect: egui::Rect) -> bool {
 /// The hidden scale of an overlay with `scale = scale.none`: fitted to the values it has on the
 /// bars `visible` shows, and laid across the band of the price scale `band` with the chart's own
 /// margins, so the overlay sits where a second price scale would put it. It is linear whatever
-/// the price axis does, and nothing on screen reads it.
+/// the price axis does, and nothing on screen reads it. Its `location.absolute` markers get
+/// their room here, as the rest of its markers do on the price axis.
 pub(super) fn own_scale(
     pine: &VisualOutput,
     visible: VisibleBars,
     margins: chart::canvas::ChartMargins,
     band: &PriceScale,
+    slot: f32,
 ) -> PriceScale {
     let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.0);
-    let (minimum, maximum) = chart::canvas::price_range(low, high, margins, false);
+    let (above, below) = absolute_room(pine, visible, band.height, slot);
+    let (minimum, maximum) = chart::canvas::price_range(low, high, margins, (above, below), false);
     PriceScale::linear(minimum, maximum, band.top, band.height)
 }
 
@@ -406,21 +409,27 @@ pub(super) fn pane_plot(price_plot: Rect, pane: Rect) -> Rect {
     )
 }
 
-/// The values at the bottom and top of a script pane `height` points high with `slot` points
-/// from bar to bar: what the script draws, padded, with room past it for its `location.absolute`
-/// markers. Those hanging off a bar are pinned inside the pane and need none.
-fn pane_range(pine: &VisualOutput, visible: VisibleBars, height: f32, slot: f32) -> (f64, f64) {
-    use crate::ui::pine::geometry::{marker_room, pane_value_range, shown_markers};
-    let (low, high) = pane_value_range(pine, visible, 0.1);
+/// The room a script's `location.absolute` markers need over and under its values, as shares of
+/// a scale `height` points high.
+fn absolute_room(pine: &VisualOutput, visible: VisibleBars, height: f32, slot: f32) -> (f64, f64) {
+    use crate::ui::pine::geometry::{marker_room, shown_markers};
     let room = marker_room(
         shown_markers(pine, visible).filter(|m| m.location == MarkerLocation::Absolute),
         slot,
     );
     let height = f64::from(height.max(1.0));
-    let (above, below) = (
+    (
         f64::from(room.above) / height,
         f64::from(room.below) / height,
-    );
+    )
+}
+
+/// The values at the bottom and top of a script pane `height` points high with `slot` points
+/// from bar to bar: what the script draws, padded, with room past it for its `location.absolute`
+/// markers. Those hanging off a bar are pinned inside the pane and need none.
+fn pane_range(pine: &VisualOutput, visible: VisibleBars, height: f32, slot: f32) -> (f64, f64) {
+    let (low, high) = crate::ui::pine::geometry::pane_value_range(pine, visible, 0.1);
+    let (above, below) = absolute_room(pine, visible, height, slot);
     // The values keep at least two fifths of the pane, however large the markers.
     let fit = (0.6 / (above + below)).min(1.0);
     let (above, below) = (above * fit, below * fit);

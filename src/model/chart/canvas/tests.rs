@@ -211,7 +211,7 @@ fn margins_place_the_data_by_their_share_of_the_height() {
         bottom: 20,
         right: 0,
     };
-    let (minimum, maximum) = price_range(100.0, 200.0, margins, false);
+    let (minimum, maximum) = price_range(100.0, 200.0, margins, (0.0, 0.0), false);
     let total = maximum - minimum;
     // The data spans 70% of the plot, 20% sits below it and 10% above.
     assert!(close((100.0 - minimum) / total, 0.20));
@@ -226,7 +226,10 @@ fn zero_margins_fit_the_data_edge_to_edge() {
         bottom: 0,
         right: 0,
     };
-    assert_eq!(price_range(5.0, 9.0, margins, false), (5.0, 9.0));
+    assert_eq!(
+        price_range(5.0, 9.0, margins, (0.0, 0.0), false),
+        (5.0, 9.0)
+    );
 }
 
 #[test]
@@ -236,7 +239,7 @@ fn logarithmic_margins_are_the_same_share_of_the_height() {
         bottom: 10,
         right: 0,
     };
-    let (minimum, maximum) = price_range(10.0, 1000.0, margins, true);
+    let (minimum, maximum) = price_range(10.0, 1000.0, margins, (0.0, 0.0), true);
     let (low, high) = (minimum.ln(), maximum.ln());
     assert!(close((10f64.ln() - low) / (high - low), 0.10));
     assert!(close((high - 1000f64.ln()) / (high - low), 0.10));
@@ -246,10 +249,11 @@ fn logarithmic_margins_are_the_same_share_of_the_height() {
 #[test]
 fn a_flat_series_still_gets_a_scale_around_it() {
     for logarithmic in [false, true] {
-        let (minimum, maximum) = price_range(42.0, 42.0, ChartMargins::default(), logarithmic);
+        let (minimum, maximum) =
+            price_range(42.0, 42.0, ChartMargins::default(), (0.0, 0.0), logarithmic);
         assert!(minimum < 42.0 && 42.0 < maximum, "{logarithmic}");
     }
-    let (minimum, maximum) = price_range(0.0, 0.0, ChartMargins::default(), false);
+    let (minimum, maximum) = price_range(0.0, 0.0, ChartMargins::default(), (0.0, 0.0), false);
     assert!(minimum < 0.0 && 0.0 < maximum);
 }
 
@@ -266,7 +270,8 @@ fn the_price_range_stays_finite_for_extreme_and_bad_input() {
     ];
     for (low, high) in cases {
         for logarithmic in [false, true] {
-            let (minimum, maximum) = price_range(low, high, ChartMargins::default(), logarithmic);
+            let (minimum, maximum) =
+                price_range(low, high, ChartMargins::default(), (0.0, 0.0), logarithmic);
             assert!(
                 minimum.is_finite() && maximum.is_finite() && minimum < maximum,
                 "{low} {high} {logarithmic}: {minimum} {maximum}"

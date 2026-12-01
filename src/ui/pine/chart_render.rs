@@ -1140,14 +1140,20 @@ impl PineLayer<'_> {
                 let past = stand.text - stand.shape;
                 let mut y = self.marker_y(marker.location, &marker.prices, i, stand.shape);
                 // Under a pane's top edge or over its bottom one, text that goes towards the edge
-                // needs its room there: the marker moves in rather than push it out of sight.
-                if self.in_pane && text.is_some() && marker.location.hangs_off_bar() {
-                    let room = past + line / 2.0 + TEXT_GAP;
+                // needs its room there, every line of it: the marker moves in rather than push
+                // it out of sight.
+                if self.in_pane && marker.location.hangs_off_bar() && text.is_some() {
+                    let height = text.map_or(0.0, |text| measure(painter, text, font.clone()).y);
+                    let room = past - line / 2.0 + height + TEXT_GAP;
                     y = if below {
                         y.min(self.plot.max.y - room)
                     } else {
                         y.max(self.plot.min.y + room)
                     };
+                }
+                if self.pinned(marker.location) {
+                    let (up, down) = geometry::marker_extent(marker, slot);
+                    y = self.on_the_plot(y, up, down);
                 }
                 let color = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
                 match &marker.character {
@@ -1206,10 +1212,27 @@ impl PineLayer<'_> {
         } else {
             measure(painter, text, font.clone()) + metrics.padding
         };
-        let tip = Pos2::new(
-            x,
-            self.marker_y(marker.location, &marker.prices, i, metrics.gap),
-        );
+        // In a pane, a bubble that grows from its tip towards the pane's edge moves in far
+        // enough to stay on it.
+        let towards_the_edge = self.in_pane
+            && marker.location.hangs_off_bar()
+            && marker.style.points_down() != marker.location.text_below();
+        let distance = if towards_the_edge {
+            metrics.gap.max(metrics.pointer + body.y + TEXT_GAP)
+        } else {
+            metrics.gap
+        };
+        let mut y = self.marker_y(marker.location, &marker.prices, i, distance);
+        if self.pinned(marker.location) {
+            let reach = metrics.pointer + body.y;
+            let (up, down) = if marker.style.points_down() {
+                (reach, 0.0)
+            } else {
+                (0.0, reach)
+            };
+            y = self.on_the_plot(y, up, down);
+        }
+        let tip = Pos2::new(x, y);
         let style = if marker.style.points_down() {
             LabelStyle::LabelDown
         } else {
@@ -1232,6 +1255,24 @@ impl PineLayer<'_> {
                 Align2::CENTER_CENTER,
                 Align::Center,
             );
+        }
+    }
+
+    /// Whether a marker at `location` stands off an edge or a line of the plot rather than a
+    /// price: `top` and `bottom`, and in a pane `abovebar` and `belowbar` too.
+    fn pinned(&self, location: MarkerLocation) -> bool {
+        location != MarkerLocation::Absolute && (self.in_pane || !location.hangs_off_bar())
+    }
+
+    /// `y` moved, if it has to be, so that a marker reaching `up` over it and `down` under it is
+    /// on the plot: a short pane or chart is smaller than the distances large markers stand at.
+    /// One too large for the plot sits in its middle.
+    fn on_the_plot(&self, y: f32, up: f32, down: f32) -> f32 {
+        let (highest, lowest) = (self.plot.min.y + up, self.plot.max.y - down);
+        if highest <= lowest {
+            y.clamp(highest, lowest)
+        } else {
+            (highest + lowest) / 2.0
         }
     }
 
@@ -2516,6 +2557,71 @@ mod tests {
                 margins,
             );
             assert!((drawn.size() - bubble).length() < 0.1, "{size:?} {drawn:?}");
+        }
+    }
+
+    /// A pane pins `abovebar` and `belowbar` markers inside its edges, whole: both lines of a
+    /// text, and a bubble that grows from its tip towards the edge.
+    #[test]
+    fn markers_pinned_in_a_pane_stay_on_it() {
+        let candles = candles(3);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        for (location, style) in [
+            (MarkerLocation::AboveBar, MarkerShape::LabelDown),
+            (MarkerLocation::BelowBar, MarkerShape::LabelUp),
+            (MarkerLocation::AboveBar, MarkerShape::Xcross),
+            (MarkerLocation::BelowBar, MarkerShape::Xcross),
+            (MarkerLocation::Top, MarkerShape::Square),
+            (MarkerLocation::Bottom, MarkerShape::Flag),
+        ] {
+            for size in [Size::Auto, Size::Tiny, Size::Normal, Size::Huge] {
+                for text in ["", "Sell\nnow"] {
+                    let mut output = VisualOutput {
+                        bar_count: 3,
+                        ..empty()
+                    };
+                    output.markers.push(MarkerOutput {
+                        id: 0,
+                        kind: MarkerKind::Shape,
+                        title: None,
+                        values: vec![false, true, false],
+                        character: None,
+                        color: 0xFF00_00FF,
+                        location,
+                        style,
+                        prices: Vec::new(),
+                        colors: Vec::new(),
+                        size,
+                        texts: vec![None, (!text.is_empty()).then(|| text.to_owned()), None],
+                        text_colors: Vec::new(),
+                        offset: 0,
+                        show_last: None,
+                        display: DISPLAY_PANE,
+                        force_overlay: false,
+                    });
+                    let mut layer = layer(&output, &candles, &x, &y);
+                    layer.in_pane = true;
+                    // The layer's pane is 100 points high: less than a huge marker stands off
+                    // its edge. Its text may be cut there, the marker never.
+                    let huge = size == Size::Huge;
+                    for shape in shapes_of(|painter| layer.draw_markers(painter))
+                        .into_iter()
+                        .filter(|shape| !(huge && matches!(shape, Shape::Text(_))))
+                    {
+                        let drawn = match &shape {
+                            Shape::Text(text) => {
+                                text.galley.mesh_bounds.translate(text.pos.to_vec2())
+                            }
+                            shape => shape.visual_bounding_rect(),
+                        };
+                        assert!(
+                            drawn.top() >= layer.plot.top() - 1.0
+                                && drawn.bottom() <= layer.plot.bottom() + 1.0,
+                            "{location:?} {style:?} {size:?} {text:?}: {drawn:?}"
+                        );
+                    }
+                }
+            }
         }
     }
 

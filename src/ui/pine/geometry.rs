@@ -9,8 +9,8 @@ use crate::model::chart::viewport::MIN_VISIBLE;
 use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{
     DISPLAY_PANE, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput, LineStyle,
-    MarkerLocation, MarkerShape, PlotStyle, Size, TableCell, TableOutput, TablePosition, TextAlign,
-    Vertical, YLocation, index_is_known,
+    MarkerLocation, MarkerOutput, MarkerShape, PlotStyle, Size, TableCell, TableOutput,
+    TablePosition, TextAlign, Vertical, YLocation, index_is_known,
 };
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2};
 use std::cmp::Ordering;
@@ -52,7 +52,9 @@ pub fn marker_size(size: Size, slot: f32) -> f32 {
         Size::Small => 16.0,
         Size::Large => 38.5,
         Size::Huge => 51.0,
-        Size::Auto => (slot / 2.0 + 1.0).round(),
+        // Stops at `size.huge`: a chart of a few bars would otherwise ask for a shape (and a
+        // glyph) wider than any texture.
+        Size::Auto => (slot / 2.0 + 1.0).round().min(51.0),
         // Only `size.*` names size a marker; a number reads as the default.
         Size::Normal | Size::Points(_) => 26.0,
     }
@@ -92,7 +94,7 @@ pub fn char_font_size(size: Size, slot: f32) -> f32 {
         Size::Small => 30.0,
         Size::Large => 75.0,
         Size::Huge => 100.0,
-        Size::Auto => slot.round().max(1.0),
+        Size::Auto => slot.round().clamp(1.0, 100.0),
         Size::Normal | Size::Points(_) => 50.0,
     }
 }
@@ -182,7 +184,7 @@ pub fn shape_label(size: Size, slot: f32) -> ShapeLabel {
         Size::Auto => {
             // An even width, two thirds of the side of the other auto shapes and a point.
             let side = marker_size(size, slot);
-            let width = 2.0 * ((2.0 * side / 3.0 + 1.0) / 2.0).round();
+            let width = (2.0 * ((2.0 * side / 3.0 + 1.0) / 2.0).round()).min(34.0);
             (width, 1.5 * side - 1.5)
         }
         Size::Normal | Size::Points(_) => (18.0, 38.0),
@@ -270,6 +272,23 @@ pub fn char_lift(size: Size, slot: f32) -> f32 {
         Size::Huge => 3.25,
         Size::Auto => 0.03 * char_font_size(size, slot),
     }
+}
+
+/// How far a shape or glyph reaches over and under the point it is placed at.
+pub fn marker_extent(marker: &MarkerOutput, slot: f32) -> (f32, f32) {
+    if marker.character.is_some() {
+        let half = char_font_size(marker.size, slot) / 2.0;
+        return (half, half);
+    }
+    let side = marker_size(marker.size, slot);
+    let offset = apex_offset(marker.style, marker.size, slot);
+    // A flag's cloth stands over its box.
+    let over = if marker.style == MarkerShape::Flag {
+        0.575 * side
+    } else {
+        side / 2.0
+    };
+    (over - offset, side / 2.0 + offset)
 }
 
 // MARK: Room for markers
@@ -396,13 +415,19 @@ fn room_of(marker: ShownMarker, slot: f32) -> MarkerRoom {
     };
     let offset = apex_offset(shape, size, slot);
     let (up, down) = (over - offset, half + offset);
+    let stand = marker_stand(size, slot);
     if location == Absolute {
+        // The text of a shape at its price goes over it, as far past it as over a bar.
+        let text = if lines == 0 {
+            0.0
+        } else {
+            stand.text - stand.shape + MARKER_LINE / 2.0 + extra_lines + ROOM_PAD
+        };
         return MarkerRoom {
-            above: up + ROOM_PAD,
+            above: (up + ROOM_PAD).max(text),
             below: down + ROOM_PAD,
         };
     }
-    let stand = marker_stand(size, slot);
     let reach = stand.shape + if below { down } else { up } + ROOM_PAD;
     let drawn = one_side(reach);
     if lines == 0 {
@@ -419,6 +444,19 @@ pub fn marker_room(markers: impl IntoIterator<Item = ShownMarker>, slot: f32) ->
         .fold(MarkerRoom::default(), MarkerRoom::max)
 }
 
+/// Whether the marker on `bar` puts anything on screen: not a see-through one, nor the
+/// `plotchar(x, "name", "")` that only feeds the data window, unless its text shows.
+fn draws_something(marker: &MarkerOutput, bar: usize) -> bool {
+    let of = |series: &[Option<u32>]| series.get(bar).copied().flatten().unwrap_or(marker.color);
+    let shape = marker.character.as_deref() != Some("") && is_visible(of(&marker.colors));
+    let text = marker
+        .texts
+        .get(bar)
+        .and_then(Option::as_deref)
+        .is_some_and(|text| !text.is_empty() && is_visible(of(&marker.text_colors)));
+    shape || text
+}
+
 /// The plots of markers of one script with a marker on any of the bars `visible`.
 pub fn shown_markers(
     pine: &VisualOutput,
@@ -430,7 +468,7 @@ pub fn shown_markers(
         .filter_map(move |marker| {
             let lines = visible
                 .series_range(marker.values.len())
-                .filter(|&bar| marker.values[bar])
+                .filter(|&bar| marker.values[bar] && draws_something(marker, bar))
                 .map(|bar| {
                     marker
                         .texts
@@ -2642,6 +2680,50 @@ mod tests {
         assert!((room_for(vec![marker.clone()]).above - 14.0).abs() <= 0.5);
         marker.texts = vec![None, Some("0123".to_owned()), None];
         assert!((room_for(vec![marker]).above - 27.0).abs() <= 0.5);
+    }
+
+    #[test]
+    fn an_absolute_shapes_text_asks_for_room_over_its_price() {
+        let mut marker = single(MarkerLocation::Absolute, MarkerShape::Square, Size::Huge);
+        let bare = room_for(vec![marker.clone()]);
+        marker.texts = vec![None, Some("A\nB".to_owned()), None];
+        let room = room_for(vec![marker]);
+        let past = 131.5 - 75.0;
+        assert_eq!(room.above, past + 1.5 * MARKER_LINE + ROOM_PAD);
+        assert_eq!(room.below, bare.below);
+    }
+
+    #[test]
+    fn markers_that_draw_nothing_ask_for_no_room() {
+        let marker = single(MarkerLocation::AboveBar, MarkerShape::Square, Size::Huge);
+        let mut see_through = marker.clone();
+        see_through.colors = vec![None, Some(0xFF00_0000), None];
+        assert_eq!(room_for(vec![see_through.clone()]), MarkerRoom::default());
+        // `plotchar(x, "name", "")`, which only feeds the data window.
+        let mut hidden = marker.clone();
+        hidden.character = Some(String::new());
+        assert_eq!(room_for(vec![hidden]), MarkerRoom::default());
+        // Its text shows, so it needs room.
+        see_through.texts = vec![None, Some("A".to_owned()), None];
+        see_through.text_colors = vec![None, Some(0xFF00_00FF), None];
+        assert!(room_for(vec![see_through]).above > 0.0);
+    }
+
+    #[test]
+    fn auto_sizes_stop_at_the_largest_named_ones() {
+        // A picture of a handful of bars is hundreds of points a bar.
+        assert_eq!(
+            marker_size(Size::Auto, 1_600.0),
+            marker_size(Size::Huge, 6.0)
+        );
+        assert_eq!(
+            char_font_size(Size::Auto, 1_600.0),
+            char_font_size(Size::Huge, 6.0)
+        );
+        assert_eq!(
+            shape_label(Size::Auto, 1_600.0).empty.x,
+            shape_label(Size::Huge, 6.0).empty.x
+        );
     }
 
     #[test]
