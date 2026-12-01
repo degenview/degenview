@@ -20,7 +20,11 @@ mod art;
 #[cfg(test)]
 mod tests;
 
-const WIDTH: f32 = 500.0;
+/// How wide the sheet is when the window has room. The versions' rows and the changes' lines read
+/// better wide; a window too narrow for it gets the sheet at its width less the margins.
+const WIDTH: f32 = 640.0;
+/// The narrowest the sheet gets, whatever the window.
+const MIN_WIDTH: f32 = 440.0;
 /// The notes scroll beyond what the window leaves them, and never grow past `MAX_LIST`.
 const MAX_LIST: f32 = 400.0;
 /// The least the notes keep when the window is too short for everything else, so a list is never
@@ -126,7 +130,8 @@ pub fn show(ctx: &egui::Context, view: &UpdateView, installed: &str) -> Option<O
     let ring = kit::focus::start_on(ctx, id, Some(primary_id));
     let mut outcome = None;
     let list_height = list_height(ctx.content_rect().height(), remembered_chrome(ctx, id));
-    let ((), outside) = sheet::show_dismissable(ctx, id, WIDTH, |ui| {
+    let width = sheet_width(ctx.content_rect().width());
+    let ((), outside) = sheet::show_dismissable(ctx, id, width, |ui| {
         ui.add_space(TOP_SPACE);
         sheet::inset(ui, |ui| {
             sheet::header_picture(
@@ -182,6 +187,11 @@ pub fn show(ctx: &egui::Context, view: &UpdateView, installed: &str) -> Option<O
         outcome = Some(Outcome::Cancel);
     }
     outcome
+}
+
+/// The sheet's width in a window `window` points wide: `WIDTH`, or what the margins leave.
+fn sheet_width(window: f32) -> f32 {
+    (window - 2.0 * EDGE_MARGIN).clamp(MIN_WIDTH, WIDTH)
 }
 
 /// How tall the notes may be in a window `window` points high, when everything else in the sheet
