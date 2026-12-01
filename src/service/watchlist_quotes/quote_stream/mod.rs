@@ -26,7 +26,9 @@ impl QuoteSocket {
         let thread_shutdown = Arc::clone(&shutdown);
         std::thread::spawn(move || {
             ws::run(&session, &thread_shutdown, |text| {
-                parse(text).is_none_or(|tick| sender.send(tick).is_ok())
+                parse(text)
+                    .into_iter()
+                    .all(|tick| sender.send(tick).is_ok())
             });
         });
         Self { shutdown, products }
@@ -57,6 +59,33 @@ mod tests {
             .map(|product| VenueSymbol::new(source, product))
             .collect();
         QuoteSocket::connect(stream, products, sender)
+    }
+
+    /// Run with `cargo test --lib quote_stream::tests::live_bitvavo -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_bitvavo_streams_every_subscribed_ticker_and_again() {
+        use std::collections::HashMap;
+        use std::time::{Duration, Instant};
+        let products = ["BTC-EUR", "ETH-EUR", "PEPE-EUR"];
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let _socket = connect(DataSource::Bitvavo, &products, sender);
+        let mut heard: HashMap<String, usize> = HashMap::new();
+        let deadline = Instant::now() + Duration::from_secs(90);
+        // Twice each: a first answer and then updates.
+        while Instant::now() < deadline
+            && products.iter().any(|id| heard.get(*id).copied() < Some(2))
+        {
+            if let Ok(tick) = receiver.recv_timeout(Duration::from_secs(1)) {
+                assert!(tick.quote.price > 0.0, "{tick:?}");
+                assert!(tick.quote.previous_day_price.is_some(), "{tick:?}");
+                *heard.entry(tick.product_id).or_default() += 1;
+            }
+        }
+        println!("ticks {heard:?}");
+        for id in products {
+            assert!(heard.get(id).copied() >= Some(2), "{id}: {heard:?}");
+        }
     }
 
     /// Run with `cargo test --lib quote_stream::tests::live_okx -- --ignored --nocapture`.

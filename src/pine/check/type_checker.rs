@@ -8,8 +8,8 @@ use super::callables::{Callables, Given, NoFit, Resolution};
 use super::types::{Ty, TyId, Types};
 use crate::pine::compiler::registry;
 use crate::pine::syntax::ast::{
-    Argument, AssignmentOperator, BinaryOperator, DeclarationMode, Expression, FunctionKind,
-    Literal, Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
+    Argument, AssignmentOperator, BinaryOperator, Expression, FunctionKind, Literal, Qualifier,
+    Statement, TypeAnnotation, TypeRef, UnaryOperator,
 };
 use crate::pine::syntax::scopes;
 use crate::pine::syntax::traversal::assigned_names;
@@ -73,6 +73,8 @@ pub struct Checked {
     /// The names (by source offset) whose history is read while they hold a value of a user type,
     /// an object or an enum.
     pub user_type_histories: HashSet<usize>,
+    /// The `fill()` call sites whose colours are all `const`.
+    pub constant_fills: HashSet<usize>,
 }
 
 type Scope = HashMap<String, Inferred>;
@@ -105,6 +107,7 @@ pub struct TypeChecker {
     candidates: HashMap<usize, Vec<usize>>,
     maybe_builtin: HashSet<usize>,
     user_type_histories: HashSet<usize>,
+    constant_fills: HashSet<usize>,
     /// The parameters without a type of the function being checked.
     untyped_parameters: HashSet<String>,
     /// The value of the statement just checked, which a function returns when it is the last.
@@ -166,6 +169,7 @@ impl TypeChecker {
             candidates: HashMap::new(),
             maybe_builtin: HashSet::new(),
             user_type_histories: HashSet::new(),
+            constant_fills: HashSet::new(),
             untyped_parameters: HashSet::new(),
             last: Inferred::Unknown,
             imports,
@@ -191,6 +195,7 @@ impl TypeChecker {
             candidates: checker.candidates,
             maybe_builtin: checker.maybe_builtin,
             user_type_histories: checker.user_type_histories,
+            constant_fills: checker.constant_fills,
         }
     }
 
@@ -218,11 +223,10 @@ impl TypeChecker {
                     name,
                     annotation,
                     type_ref,
-                    mode,
                     value,
                     ..
                 } => {
-                    self.declare(name, *annotation, type_ref.as_ref(), *mode, value, scope);
+                    self.declare(name, *annotation, type_ref.as_ref(), value, scope);
                     let declared = scope.get(name).copied().unwrap_or(Inferred::Unknown);
                     self.last = declared;
                 }
@@ -446,12 +450,13 @@ impl TypeChecker {
         name: &str,
         annotation: TypeAnnotation,
         type_ref: Option<&TypeRef>,
-        mode: DeclarationMode,
         expression: &Expression,
         scope: &mut Scope,
     ) {
         let value = self.infer(expression, scope);
-        let series = mode != DeclarationMode::Ordinary || self.reassigned.contains(name);
+        // `var` and `varip` keep their value's qualifier: only a reassignment makes a variable
+        // series, as TradingView's compiler has it.
+        let series = self.reassigned.contains(name);
 
         if let Some(wanted) = annotation.qualifier
             && let Some(actual) = value.qualifier()
@@ -991,6 +996,12 @@ impl TypeChecker {
         if name == "array.from" {
             self.check_array_elements(arguments, &values);
         }
+        match name {
+            "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
+            "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
+            "fill" => self.check_fill(arguments, &values, site),
+            _ => {}
+        }
         let result = builtin_types::call(name, arguments, &values, qualifier);
         if let Some(member) = name.strip_prefix("map.")
             && let Some((map, written)) = values.split_first()
@@ -1026,11 +1037,13 @@ impl TypeChecker {
                 kind: Some(ValueType::Array),
                 qualifier,
             },
-            Ty::Matrix(_) | Ty::Map(..) | Ty::Udt(_) | Ty::Enum(_) => Inferred::Typed {
-                ty: self.types.intern(ty.clone()),
-                kind: None,
-                qualifier,
-            },
+            Ty::Matrix(_) | Ty::Map(..) | Ty::Udt(_) | Ty::Enum(_) | Ty::Plot | Ty::Hline => {
+                Inferred::Typed {
+                    ty: self.types.intern(ty.clone()),
+                    kind: None,
+                    qualifier,
+                }
+            }
         }
     }
 
@@ -1078,6 +1091,98 @@ impl TypeChecker {
         match builtin_types::identifier(path) {
             Inferred::Unknown => None,
             known => Some(known),
+        }
+    }
+
+    /// Checks a `fill()` call's handles and notes whether its colours are all `const`.
+    ///
+    /// The handles are two plots or two hlines, never one of each (CE10123 on TradingView). Which
+    /// of the two it asks for follows the form the call is written in: the parameter names, else
+    /// whether the handles agree, else the third argument (a gradient is a form of plots).
+    ///
+    /// The colours' qualifier decides how a band between hlines is drawn: a `const` one belongs to
+    /// no bar, while an `input`, `simple` or `series` one is drawn bar by bar, even when it holds
+    /// the same value throughout (measured on TradingView).
+    fn check_fill(&mut self, arguments: &[Argument], values: &[Inferred], site: usize) {
+        let named = |wanted: &[&str]| {
+            arguments.iter().any(|argument| {
+                argument
+                    .name
+                    .as_deref()
+                    .is_some_and(|name| wanted.contains(&name))
+            })
+        };
+        let positional = |index: usize| {
+            arguments
+                .iter()
+                .zip(values)
+                .filter(|(argument, _)| argument.name.is_none())
+                .nth(index)
+        };
+        let handle = |slot: usize| {
+            let names = [format!("plot{}", slot + 1), format!("hline{}", slot + 1)];
+            arguments
+                .iter()
+                .zip(values)
+                .find(|(argument, _)| {
+                    argument
+                        .name
+                        .as_ref()
+                        .is_some_and(|name| names.contains(name))
+                })
+                .or_else(|| positional(slot))
+                .map(|(argument, value)| (self.ty_of(*value), argument.value.range()))
+        };
+        let gradient = named(&["top_value"])
+            || positional(2).is_some_and(|(_, value)| {
+                matches!(value.kind(), Some(ValueType::Int | ValueType::Float))
+            });
+        let handles = [handle(0), handle(1)];
+        // The colour (or a gradient's two values and two colours) by position, after the handles.
+        let colors = if gradient { 2..6 } else { 2..3 };
+        let constant = colors
+            .filter_map(&positional)
+            .chain(arguments.iter().zip(values).filter(|(argument, _)| {
+                argument.name.as_deref().is_some_and(|name| {
+                    [
+                        "color",
+                        "top_value",
+                        "bottom_value",
+                        "top_color",
+                        "bottom_color",
+                    ]
+                    .contains(&name)
+                })
+            }))
+            .all(|(_, value)| value.qualifier() == Some(Qualifier::Constant));
+        if constant {
+            self.constant_fills.insert(site);
+        } else {
+            self.constant_fills.remove(&site);
+        }
+        let expected = if named(&["hline1", "hline2"]) {
+            Ty::Hline
+        } else if named(&["plot1", "plot2", "show_last"]) {
+            Ty::Plot
+        } else {
+            match &handles {
+                [Some((first, _)), Some((second, _))] if first == second => return,
+                _ => {}
+            }
+            if gradient { Ty::Plot } else { Ty::Hline }
+        };
+        let wrong = handles.into_iter().enumerate().find_map(|(slot, handle)| {
+            let (given, range) = handle?;
+            (matches!(given, Ty::Plot | Ty::Hline) && given != expected)
+                .then_some((slot, given, range))
+        });
+        if let Some((slot, given, range)) = wrong {
+            let (given, expected) = (given.describe(), expected.describe());
+            let message = format!(
+                "Cannot call \"fill\" with argument \"{expected}{}\". An argument of \"{given}\" type was used but a \"{expected}\" is expected.",
+                slot + 1
+            );
+            self.error("CE10123", message, range);
         }
     }
 
@@ -1340,7 +1445,7 @@ impl TypeChecker {
                     }
                 });
             }
-            Ty::Scalar(_) | Ty::Enum(_) => {
+            Ty::Scalar(_) | Ty::Enum(_) | Ty::Plot | Ty::Hline => {
                 return self.imports.then_some(Inferred::Unknown);
             }
             Ty::Any => return Some(Inferred::Unknown),

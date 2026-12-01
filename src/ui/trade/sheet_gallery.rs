@@ -75,6 +75,21 @@ impl Rig {
         });
     }
 
+    /// Paper with a euro account chosen: a dollar account does not trade a euro market.
+    fn enable_euro_paper(&self) {
+        self.enable_paper();
+        self.paper
+            .lock()
+            .unwrap()
+            .create_account(
+                "Euro",
+                crate::model::paper::PaperCurrency::Eur,
+                100_000.0,
+                Default::default(),
+            )
+            .expect("a euro account");
+    }
+
     fn connect_broker(&self) {
         self.brokers
             .adopt(COINBASE, credentials(&generate_key_pem()))
@@ -658,7 +673,7 @@ fn a_euro_market_is_counted_in_euros() {
     use crate::trading::model::MarketAccess;
     let _restore = theme::RestoreDefaultTheme;
     let rig = rig();
-    rig.enable_paper();
+    rig.enable_euro_paper();
     *rig.symbol.borrow_mut() = "ADA-EUR".to_owned();
     let venue = Some(TradingVenue::Paper);
     let backend = rig.hub.backend(TradingVenue::Paper).expect("paper backend");
@@ -686,7 +701,7 @@ fn a_euro_market_is_counted_in_euros() {
 fn a_price_clicked_on_the_chart_lands_on_the_tick() {
     let _restore = theme::RestoreDefaultTheme;
     let rig = rig();
-    rig.enable_paper();
+    rig.enable_euro_paper();
     *rig.symbol.borrow_mut() = "ADA-EUR".to_owned();
     let venue = Some(TradingVenue::Paper);
     let mut screen = Screen::new(Vec2::new(340.0, 900.0));

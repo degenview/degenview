@@ -197,7 +197,7 @@ pub fn show(ui: &mut Ui, layout: &Layout, right: f32, top: f32, height: f32) -> 
         vec2(layout.width, HEIGHT),
     );
     let sense = if look.clickable {
-        Sense::click()
+        crate::ui::window::chrome::title_bar_button()
     } else {
         Sense::hover()
     };

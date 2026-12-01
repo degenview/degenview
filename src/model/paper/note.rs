@@ -56,6 +56,19 @@ pub enum PaperNote {
     Rejected {
         error: PaperTradingError,
     },
+    /// A working order canceled because the account cannot book the market's currency.
+    OrderRetired {
+        symbol: String,
+        quote: String,
+        currency: PaperCurrency,
+    },
+    /// A position removed for the same reason, with no profit or loss.
+    PositionRetired {
+        quantity: f64,
+        symbol: String,
+        quote: String,
+        currency: PaperCurrency,
+    },
 }
 
 impl PaperNote {
@@ -142,6 +155,28 @@ impl PaperNote {
                 size = size
             ),
             Self::Rejected { error } => error.text(),
+            Self::OrderRetired {
+                symbol,
+                quote,
+                currency,
+            } => tr!(
+                "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book",
+                symbol = symbol,
+                quote = quote,
+                currency = currency.code()
+            ),
+            Self::PositionRetired {
+                quantity,
+                symbol,
+                quote,
+                currency,
+            } => tr!(
+                "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book",
+                quantity = quantity,
+                symbol = symbol,
+                quote = quote,
+                currency = currency.code()
+            ),
         }
     }
 }

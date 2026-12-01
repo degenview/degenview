@@ -955,7 +955,7 @@ fn an_alert_in_another_currency_is_saved_in_that_currency() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
     let mut euro = alert_at(1, "BTCUSDT", AlertCondition::CrossesAbove { target: 108.0 });
-    euro.currency = AlertCurrency::Eur;
+    euro.unit = crate::model::alert::PriceUnit::Converted(AlertCurrency::Eur);
     rig.workspace.set_price_alerts(&[euro]);
 
     // Without a rate there is no level to save, and the user is told.
@@ -974,7 +974,10 @@ fn an_alert_in_another_currency_is_saved_in_that_currency() {
         alert.condition,
         AlertCondition::CrossesAbove { target: 117.0 }
     );
-    assert_eq!(alert.currency, AlertCurrency::Eur);
+    assert_eq!(
+        alert.unit,
+        crate::model::alert::PriceUnit::Converted(AlertCurrency::Eur)
+    );
     assert_eq!(baseline, Some(90.0));
 }
 

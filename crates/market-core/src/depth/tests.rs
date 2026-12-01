@@ -101,12 +101,17 @@ fn row_at(ladder: &Ladder, text: &str) -> Row {
 fn prices_parse_exactly_and_reject_what_is_not_a_decimal() {
     assert_eq!(
         Price::parse("58884.13000000").unwrap().units(),
-        5_888_413_000_000
+        58_884_130_000_000_000
     );
-    assert_eq!(Price::parse("0.00001234").unwrap().units(), 1_234);
-    assert_eq!(Price::parse("100").unwrap().units(), 10_000_000_000);
-    assert_eq!(Price::parse(".5").unwrap().units(), 50_000_000);
-    assert_eq!(Price::parse("1.500000000").unwrap().units(), 150_000_000);
+    assert_eq!(Price::parse("0.00001234").unwrap().units(), 12_340_000);
+    assert_eq!(Price::parse("100").unwrap().units(), 100_000_000_000_000);
+    assert_eq!(Price::parse(".5").unwrap().units(), 500_000_000_000);
+    assert_eq!(
+        Price::parse("1.500000000").unwrap().units(),
+        1_500_000_000_000
+    );
+    // Bitvavo's finest: eleven places.
+    assert_eq!(Price::parse("0.00000027689").unwrap().units(), 276_890);
     for bad in [
         "",
         ".",
@@ -116,9 +121,9 @@ fn prices_parse_exactly_and_reject_what_is_not_a_decimal() {
         "1,5",
         "abc",
         "1.2.3",
-        "1.000000001",
+        "1.0000000000001",
         " 1",
-        "99999999999999999999",
+        "999999999999999999999999999999999999999",
     ] {
         assert_eq!(Price::parse(bad), None, "{bad:?}");
     }
@@ -344,7 +349,7 @@ fn the_tape_keeps_the_latest_trades_and_prunes_far_prices() {
     for index in 0..(TAPE_ROWS as i64 + 50) {
         tape.push(Trade {
             time_ms: index,
-            price: Price::from_units(100_000_000 + index),
+            price: Price::from_units(100_000_000 + i128::from(index)),
             size: 1.0,
             taker: Taker::Buy,
         });
@@ -364,7 +369,7 @@ fn the_tape_keeps_the_latest_trades_and_prunes_far_prices() {
     for index in 0..(3 * PRICES_KEPT as i64) {
         tape.push(Trade {
             time_ms: index,
-            price: Price::from_units(200_000_000 + index * 1_000),
+            price: Price::from_units(200_000_000 + i128::from(index) * 1_000),
             size: 1.0,
             taker: Taker::Sell,
         });
@@ -377,7 +382,7 @@ fn the_tape_keeps_the_latest_trades_and_prunes_far_prices() {
         "the nearest stay"
     );
     let farthest = tape.traded().map(|(price, _)| price).max().unwrap();
-    assert!(farthest < Price::from_units(200_000_000 + 3_000 * PRICES_KEPT as i64));
+    assert!(farthest < Price::from_units(200_000_000 + 3_000 * PRICES_KEPT as i128));
 }
 
 #[test]
@@ -595,36 +600,39 @@ fn only_what_changes_a_ladder_moves_the_revision() {
 fn the_book_keeps_the_nearest_levels_and_drops_zero_sizes() {
     let mut book = Book::default();
     let levels = Levels {
-        bids: (1..=(MAX_LEVELS as i64 + 10))
+        bids: (1..=(MAX_LEVELS as i128 + 10))
             .map(|n| (Price::from_units(n * 1_000_000), 1.0))
             .collect(),
-        asks: (1..=(MAX_LEVELS as i64 + 10))
+        asks: (1..=(MAX_LEVELS as i128 + 10))
             .map(|n| (Price::from_units((1_000_000 + n) * 1_000_000), 1.0))
             .collect(),
     };
     book.apply(&levels);
     assert_eq!(
         book.best_bid(),
-        Some(Price::from_units((MAX_LEVELS as i64 + 10) * 1_000_000))
+        Some(Price::from_units((MAX_LEVELS as i128 + 10) * 1_000_000))
     );
     assert_eq!(
         book.best_ask(),
         Some(Price::from_units(1_000_001 * 1_000_000))
     );
     let furthest_bid = book
-        .bids_between(Price::ZERO, Price::from_units(i64::MAX))
+        .bids_between(Price::ZERO, Price::from_units(i128::MAX))
         .next();
     assert_eq!(
         furthest_bid.map(|(p, _)| p),
         Some(Price::from_units(11 * 1_000_000))
     );
     book.apply(&Levels {
-        bids: vec![(Price::from_units((MAX_LEVELS as i64 + 10) * 1_000_000), 0.0)],
+        bids: vec![(
+            Price::from_units((MAX_LEVELS as i128 + 10) * 1_000_000),
+            0.0,
+        )],
         asks: Vec::new(),
     });
     assert_eq!(
         book.best_bid(),
-        Some(Price::from_units((MAX_LEVELS as i64 + 9) * 1_000_000))
+        Some(Price::from_units((MAX_LEVELS as i128 + 9) * 1_000_000))
     );
 }
 

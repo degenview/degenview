@@ -77,7 +77,7 @@ pub trait Venue: Send + Sync {
     }
 
     /// Its public sockets beyond candles and prices, when it is one of the exchanges the app
-    /// follows: order book, liquidations and trades together.
+    /// follows: its order book, and the liquidations and trades it has.
     fn exchange(&self) -> Option<&dyn ExchangeVenue> {
         None
     }

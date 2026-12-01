@@ -2,19 +2,21 @@
 
 use std::ops::{Add, Sub};
 
-/// Prices are kept in units of 1e-8: the finest an exchange quotes (Binance spot has 8 decimals).
-const SCALE: i64 = 100_000_000;
-const DECIMALS: usize = 8;
+/// Prices are kept in units of 1e-12: Bitvavo quotes its cheapest coins to 11 places, and a chart
+/// prints at most 12. An `i64` would then end below ten million, which a bitcoin priced in a weak
+/// currency passes, hence `i128`.
+const SCALE: i128 = 1_000_000_000_000;
+const DECIMALS: usize = 12;
 
-/// A price, or a step between two (a tick, a row size), in units of 1e-8.
+/// A price, or a step between two (a tick, a row size), in units of 1e-12.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct Price(i64);
+pub struct Price(i128);
 
 impl Price {
     pub const ZERO: Self = Self(0);
 
     /// Exactly the decimal `text` says (`"58884.13000000"`). `None` for anything that is not a
-    /// plain non-negative decimal, that needs more than eight places, or that does not fit.
+    /// plain non-negative decimal, that needs more than twelve places, or that does not fit.
     pub fn parse(text: &str) -> Option<Self> {
         let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
         let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
@@ -25,12 +27,12 @@ impl Price {
         if extra.bytes().any(|byte| byte != b'0') {
             return None;
         }
-        let whole: i64 = if whole.is_empty() {
+        let whole: i128 = if whole.is_empty() {
             0
         } else {
             whole.parse().ok()?
         };
-        let fraction: i64 = if kept.is_empty() {
+        let fraction: i128 = if kept.is_empty() {
             0
         } else {
             kept.parse().ok()?
@@ -38,15 +40,15 @@ impl Price {
         let places = DECIMALS - kept.len();
         let units = whole
             .checked_mul(SCALE)?
-            .checked_add(fraction.checked_mul(10_i64.pow(places as u32))?)?;
+            .checked_add(fraction.checked_mul(10_i128.pow(places as u32))?)?;
         Some(Self(units))
     }
 
-    pub const fn from_units(units: i64) -> Self {
+    pub const fn from_units(units: i128) -> Self {
         Self(units)
     }
 
-    pub const fn units(self) -> i64 {
+    pub const fn units(self) -> i128 {
         self.0
     }
 
@@ -78,12 +80,13 @@ impl Price {
 
     /// This price times a whole number (a step times a count of rows).
     pub fn times(self, count: i64) -> Self {
-        Self(self.0.saturating_mul(count))
+        Self(self.0.saturating_mul(i128::from(count)))
     }
 
     /// How many whole `step`s fit between zero and this price.
     pub fn steps_of(self, step: Self) -> i64 {
-        self.0.div_euclid(step.0)
+        let steps = self.0.div_euclid(step.0);
+        i64::try_from(steps).unwrap_or(if steps < 0 { i64::MIN } else { i64::MAX })
     }
 }
 

@@ -116,12 +116,13 @@ impl AlertCoordinator {
         banner::show(ctx, &mut self.banner, now);
     }
 
-    /// An active alert is priced in a currency other than the dollar.
+    /// An active alert is converted from its market's quote.
     fn alerts_need_fx_rates(&self) -> bool {
         self.host.lock().is_ok_and(|host| {
-            host.snapshot().alerts.iter().any(|alert| {
-                alert.state == AlertState::Active && alert.currency != AlertCurrency::Usd
-            })
+            host.snapshot()
+                .alerts
+                .iter()
+                .any(|alert| alert.state == AlertState::Active && alert.unit.needs_rates())
         })
     }
 

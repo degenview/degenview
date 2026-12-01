@@ -57,6 +57,11 @@ fn amounts_are_short_and_keep_their_magnitude() {
     assert_eq!(usd(2_500_000_000.0), "$2.50B");
     assert_eq!(usd(-5_000.0), "$5.0K");
     assert_eq!(usd(0.0), "$0");
+    assert_eq!(money(34_600.0, Some("USDC")), "$35K");
+    assert_eq!(money(34_600.0, Some("EUR")), "€35K");
+    assert_eq!(money(850.0, Some("GBP")), "£850");
+    assert_eq!(money(1_234.0, Some("BTC")), "1.2K BTC");
+    assert_eq!(money(850.0, None), "850");
 }
 
 #[test]
@@ -68,11 +73,11 @@ fn longs_read_red_and_shorts_green() {
 /// Half an hour of trades on every venue, the buyers ahead early and the sellers late.
 fn busy_flow() -> taker_flow::Snapshot {
     let mut flow = Flow::default();
-    for venue in ExchangeMarket::ALL {
+    for venue in ExchangeMarket::TAKER_FLOW {
         flow.link(venue, true, NOW - 3_600_000);
     }
     for second in 0..1_800_i64 {
-        for (index, venue) in ExchangeMarket::ALL.iter().enumerate() {
+        for (index, venue) in ExchangeMarket::TAKER_FLOW.iter().enumerate() {
             let leaning_up = second > 900;
             let taker = if (second + index as i64) % 5 < if leaning_up { 3 } else { 2 } {
                 Taker::Buy
@@ -97,17 +102,17 @@ fn busy_flow() -> taker_flow::Snapshot {
 /// connected, and an outage left a hole in the bars.
 fn partial_flow() -> taker_flow::Snapshot {
     let mut flow = Flow::default();
-    flow.link(ExchangeMarket::ALL[0], true, NOW - 5 * 60_000);
-    flow.link(ExchangeMarket::ALL[0], false, NOW - 3 * 60_000);
-    flow.link(ExchangeMarket::ALL[0], true, NOW - 2 * 60_000);
-    flow.link(ExchangeMarket::ALL[1], true, NOW - 20_000);
+    flow.link(ExchangeMarket::TAKER_FLOW[0], true, NOW - 5 * 60_000);
+    flow.link(ExchangeMarket::TAKER_FLOW[0], false, NOW - 3 * 60_000);
+    flow.link(ExchangeMarket::TAKER_FLOW[0], true, NOW - 2 * 60_000);
+    flow.link(ExchangeMarket::TAKER_FLOW[1], true, NOW - 20_000);
     for (index, age) in [(0, 150_000), (0, 30_000), (1, 5_000)]
         .into_iter()
         .enumerate()
     {
         flow.push(
             Trade {
-                venue: ExchangeMarket::ALL[age.0],
+                venue: ExchangeMarket::TAKER_FLOW[age.0],
                 notional: 80_000.0 + 40_000.0 * index as f64,
                 taker: if index == 1 { Taker::Buy } else { Taker::Sell },
                 time_ms: NOW - age.1,
@@ -134,11 +139,11 @@ pub(in crate::ui::market_flow) fn live_book() -> DepthRecord {
     record.link(true);
     let sized = |index: i64, seed: i64| 0.05 + ((index * 37 + seed * 11) % 23) as f64 * 0.31;
     // Levels thin out away from the market: a cent apart at first, then a few dollars.
-    let away = |index: i64| index * 1_000_000 + index * index * 40_000;
+    let away = |index: i64| index * 10_000_000_000 + index * index * 400_000_000;
     let bids: Vec<_> = (0..1_500_i64)
         .map(|index| {
             (
-                Price::from_units(5_817_151_000_000 - away(index)),
+                Price::from_units(58_171_510_000_000_000 - i128::from(away(index))),
                 sized(index, 1),
             )
         })
@@ -146,7 +151,7 @@ pub(in crate::ui::market_flow) fn live_book() -> DepthRecord {
     let asks: Vec<_> = (0..1_500_i64)
         .map(|index| {
             (
-                Price::from_units(5_817_152_000_000 + away(index)),
+                Price::from_units(58_171_520_000_000_000 + i128::from(away(index))),
                 sized(index, 5),
             )
         })
@@ -162,10 +167,10 @@ pub(in crate::ui::market_flow) fn live_book() -> DepthRecord {
         let buy = second % 3 != 0;
         let offset = (second * 7) % 9 - 4;
         let at = if buy {
-            5_817_152_000_000
+            58_171_520_000_000_000
         } else {
-            5_817_151_000_000
-        } + offset * 1_000_000;
+            58_171_510_000_000_000
+        } + i128::from(offset * 10_000_000_000_i64);
         let size = if second % 13 == 5 {
             2.4
         } else {
@@ -227,6 +232,7 @@ pub(in crate::ui::market_flow) fn feed(snapshot: &DepthSnapshot) -> BookFeed<'_>
             market: degenview_market_core::exchange::Market::Spot,
         },
         symbol: "BTCUSDT",
+        quote: Some("USDT"),
         snapshot,
     }
 }
@@ -428,14 +434,14 @@ fn the_labels_of_the_panel_follow_the_language() {
     assert_eq!(side_name(Side::Long), "Long");
     assert_eq!(labels::min_size(MinSize::HundredThousand), "$100K and up");
     assert_eq!(
-        labels::exchange_market(ExchangeMarket::ALL[1]),
+        labels::exchange_market(ExchangeMarket::TAKER_FLOW[1]),
         "Binance perp"
     );
     with_locale(Locale::PSEUDO, || {
         assert_ne!(side_name(Side::Short), "Short");
         assert_ne!(labels::min_size(MinSize::Any), "Any size");
         assert_ne!(
-            labels::exchange_market(ExchangeMarket::ALL[2]),
+            labels::exchange_market(ExchangeMarket::TAKER_FLOW[2]),
             "Bybit spot"
         );
     });

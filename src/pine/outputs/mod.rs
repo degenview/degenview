@@ -252,8 +252,21 @@ impl MarkerLocation {
         }
     }
 
+    /// Whether the marker stands at the low side: under its bar or on the pane's bottom edge.
     pub fn is_below(self) -> bool {
         matches!(self, Self::BelowBar | Self::Bottom)
+    }
+
+    /// Whether the marker stands off its bar's high or low, not off an edge of the pane or at a
+    /// price.
+    pub fn hangs_off_bar(self) -> bool {
+        matches!(self, Self::AboveBar | Self::BelowBar)
+    }
+
+    /// Whether a marker's `text` goes under its shape: past it, away from the bar, under a bar, and
+    /// towards the inside of the pane at an edge. Above it otherwise.
+    pub fn text_below(self) -> bool {
+        matches!(self, Self::BelowBar | Self::Top)
     }
 }
 
@@ -529,6 +542,8 @@ pub struct HorizontalLine {
     pub title: Option<String>,
     /// `hline.style_*`: solid, dotted or dashed (TradingView's default).
     pub style: LineStyle,
+    /// A hidden level stays in the output, as a hidden plot does: a `fill()` may span it.
+    pub display: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -586,11 +601,30 @@ pub struct FillGradient {
     pub bottom_color: u32,
 }
 
+/// The two outputs a `fill()` spans, by id: two plots or two hlines, never one of each.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FillAnchors {
+    Plots(usize, usize),
+    Hlines(usize, usize),
+}
+
+impl FillAnchors {
+    pub fn has_plot(self, id: usize) -> bool {
+        matches!(self, Self::Plots(a, b) if a == id || b == id)
+    }
+
+    pub fn has_hline(self, id: usize) -> bool {
+        matches!(self, Self::Hlines(a, b) if a == id || b == id)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct FillOutput {
     pub id: usize,
-    pub plot_a: usize,
-    pub plot_b: usize,
+    pub anchors: FillAnchors,
+    /// Every colour of the call is a `const`: a band between hlines then belongs to no bar and
+    /// spans the pane. Set when the run's output is read.
+    pub constant: bool,
     pub colors: Vec<Option<u32>>,
     pub title: Option<String>,
     pub gradients: Vec<Option<FillGradient>>,
@@ -799,6 +833,9 @@ mod tests {
         assert!(!MarkerShape::Circle.points_down());
         assert!(MarkerLocation::BelowBar.is_below());
         assert!(!MarkerLocation::AboveBar.is_below());
+        assert!(MarkerLocation::BelowBar.text_below() && MarkerLocation::Top.text_below());
+        assert!(!MarkerLocation::AboveBar.text_below() && !MarkerLocation::Bottom.text_below());
+        assert!(!MarkerLocation::Top.hangs_off_bar() && !MarkerLocation::Bottom.hangs_off_bar());
         assert!(LineExtend::Both.extends_left() && LineExtend::Both.extends_right());
         assert!(!LineExtend::Right.extends_left());
         use LineExtend::{Both, Left, None, Right};

@@ -18,6 +18,10 @@ pub enum Ty {
     /// A user-defined (or library, or `chart.point`) type, by its short name.
     Udt(String),
     Enum(String),
+    /// What `plot()` returns. No script can write the type; only `fill()` takes the value.
+    Plot,
+    /// What `hline()` returns, likewise.
+    Hline,
     Any,
 }
 
@@ -60,6 +64,7 @@ impl Ty {
     pub fn accepts(&self, argument: &Self) -> Option<Fit> {
         match (self, argument) {
             (Self::Any, _) | (_, Self::Any) => Some(Fit::Loose),
+            (Self::Plot, Self::Plot) | (Self::Hline, Self::Hline) => Some(Fit::Exact),
             (Self::Scalar(declared), Self::Scalar(given)) => {
                 if declared == given {
                     Some(Fit::Exact)
@@ -110,6 +115,8 @@ impl Ty {
             Self::Matrix(element) => format!("matrix<{}>", element.describe()),
             Self::Map(key, value) => format!("map<{}, {}>", key.describe(), value.describe()),
             Self::Udt(name) | Self::Enum(name) => name.clone(),
+            Self::Plot => "plot".to_owned(),
+            Self::Hline => "hline".to_owned(),
             Self::Any => "unknown".to_owned(),
         }
     }

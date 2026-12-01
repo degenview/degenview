@@ -115,6 +115,7 @@ impl ChartWorkspace {
                     .map(|(market, snapshot)| BookFeed {
                         venue: market.venue,
                         symbol: &market.symbol,
+                        quote: market.quote.as_deref(),
                         snapshot,
                     });
                 dock(ui, id, &mut pane.view, &Body::Book(BookBody { feed }))
