@@ -4,8 +4,9 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::pine::outputs::{
-    ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DISPLAY_PANE, FillOutput, HorizontalLine,
-    LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput, TableOutput,
+    ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DISPLAY_PANE, FillAnchors, FillOutput,
+    HorizontalLine, LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput,
+    PolylineOutput, TableOutput,
 };
 use crate::pine::runtime::state::AlertEvent;
 use crate::pine::strategy::{StrategyReport, StrategySettings};
@@ -351,10 +352,11 @@ impl VisualOutput {
             }
         }
         let is_forced = |id: usize| forced.plots.iter().any(|plot| plot.id == id);
-        let (on_chart, in_pane) = pane
-            .fills
-            .into_iter()
-            .partition(|fill| is_forced(fill.plot_a) && is_forced(fill.plot_b));
+        let (on_chart, in_pane) = pane.fills.into_iter().partition(|fill| match fill.anchors {
+            FillAnchors::Plots(a, b) => is_forced(a) && is_forced(b),
+            // `hline` has no `force_overlay`: its fill stays with it.
+            FillAnchors::Hlines(..) => false,
+        });
         pane.fills = in_pane;
         forced.fills = on_chart;
         (forced.lines, pane.lines) = pane.lines.into_iter().partition(|line| line.force_overlay);
@@ -448,7 +450,9 @@ mod tests {
 
     #[test]
     fn forced_overlay_visuals_split_off_a_pane_script() {
-        use crate::pine::outputs::{CandleOutput, DISPLAY_ALL, FillOutput, PlotOutput, PlotStyle};
+        use crate::pine::outputs::{
+            CandleOutput, DISPLAY_ALL, FillAnchors, FillOutput, PlotOutput, PlotStyle,
+        };
         let plot = |id: usize, force_overlay: bool| PlotOutput {
             id,
             title: None,
@@ -464,8 +468,7 @@ mod tests {
         };
         let fill = |id: usize, plot_a: usize, plot_b: usize| FillOutput {
             id,
-            plot_a,
-            plot_b,
+            anchors: FillAnchors::Plots(plot_a, plot_b),
             colors: vec![Some(0)],
             title: None,
             gradients: Vec::new(),

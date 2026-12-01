@@ -15,8 +15,9 @@
 use crate::model::chart::look::drawn_extremes;
 use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{
-    DISPLAY_PANE, FontFamily, LabelOutput, LabelStyle, LineExtend, LineOutput, MarkerLocation,
-    MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size, TableOutput, YLocation,
+    DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
+    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
+    TableOutput, YLocation,
 };
 use crate::pine::strategy::StrategyReport;
 use crate::ui::chart::canvas;
@@ -136,6 +137,15 @@ fn vertex(pos: Pos2, color: Color32) -> Vertex {
         uv: WHITE_UV,
         color,
     }
+}
+
+/// The one value every bar of a series holds; `None` when they differ or any is missing.
+fn uniform<T: Copy + PartialEq>(series: &[Option<T>]) -> Option<T> {
+    let first = (*series.first()?)?;
+    series
+        .iter()
+        .all(|value| *value == Some(first))
+        .then_some(first)
 }
 
 /// A filled quad `a, b, c, d` (in order around the outline).
@@ -623,33 +633,79 @@ impl PineLayer<'_> {
 
     // MARK: fill and hline
 
-    /// `fill()` between two plots: one strip per run of bars where both plots have values and
-    /// the fill colour stays the same (or per-bar gradient quads).
+    /// `fill()` between two plots or two hlines: one strip per run of bars where both have values
+    /// and the fill colour stays the same (or per-bar gradient quads).
     pub fn draw_fills(&self, painter: &Painter) {
         for fill in &self.pine.fills {
-            let (Some(a), Some(b)) = (
-                self.pine.plots.iter().find(|p| p.id == fill.plot_a),
-                self.pine.plots.iter().find(|p| p.id == fill.plot_b),
-            ) else {
-                continue;
-            };
-            let pair = |i: usize| -> Option<(f32, f32, f32)> {
-                let top = self.visible_opt(&a.values, i)?;
-                let bottom = self.visible_opt(&b.values, i)?;
-                Some((self.x_at(i), self.y(top), self.y(bottom)))
-            };
-            if fill.gradients.is_empty() {
-                self.draw_flat_fill(painter, &fill.colors, &pair);
-            } else {
-                self.draw_gradient_fill(painter, &fill.gradients, &pair);
+            match fill.anchors {
+                FillAnchors::Plots(a, b) => self.draw_plot_fill(painter, fill, a, b),
+                FillAnchors::Hlines(a, b) => self.draw_hline_fill(painter, fill, a, b),
             }
+        }
+    }
+
+    fn draw_plot_fill(&self, painter: &Painter, fill: &FillOutput, a: usize, b: usize) {
+        let plot = |id| self.pine.plots.iter().find(|p| p.id == id);
+        let (Some(a), Some(b)) = (plot(a), plot(b)) else {
+            return;
+        };
+        let pair = |i: usize| -> Option<(f32, f32, f32)> {
+            let top = self.visible_opt(&a.values, i)?;
+            let bottom = self.visible_opt(&b.values, i)?;
+            Some((self.x_at(i), self.y(top), self.y(bottom)))
+        };
+        self.draw_fill_strips(painter, fill, &pair);
+    }
+
+    /// The band between two levels. In one colour it belongs to no bar and spans the plot, as the
+    /// levels' lines do; a colour that changes from bar to bar is drawn over the bars.
+    fn draw_hline_fill(&self, painter: &Painter, fill: &FillOutput, a: usize, b: usize) {
+        let level = |id| self.pine.hlines.iter().find(|line| line.id == id);
+        // A level without a price (`na`) is not in the output.
+        let (Some(a), Some(b)) = (level(a), level(b)) else {
+            return;
+        };
+        let (top, bottom) = (self.y(a.value), self.y(b.value));
+        let left = (self.plot.min.x, top, bottom);
+        let right = (self.plot.max.x, top, bottom);
+        let mut mesh = Mesh::default();
+        if let Some(gradient) = uniform(&fill.gradients) {
+            self.gradient_quad(&mut mesh, gradient, left, right);
+        } else if let Some(color) = uniform(&fill.colors) {
+            quad(
+                &mut mesh,
+                [
+                    Pos2::new(left.0, top),
+                    Pos2::new(right.0, top),
+                    Pos2::new(right.0, bottom),
+                    Pos2::new(left.0, bottom),
+                ],
+                [rgba(color); 4],
+            );
+        } else {
+            let pair = |i: usize| Some((self.x_at(i), top, bottom));
+            return self.draw_fill_strips(painter, fill, &pair);
+        }
+        paint_mesh(painter, mesh);
+    }
+
+    fn draw_fill_strips(
+        &self,
+        painter: &Painter,
+        fill: &FillOutput,
+        pair: &dyn Fn(usize) -> Option<(f32, f32, f32)>,
+    ) {
+        if fill.gradients.is_empty() {
+            self.draw_flat_fill(painter, &fill.colors, pair);
+        } else {
+            self.draw_gradient_fill(painter, &fill.gradients, pair);
         }
     }
 
     fn draw_gradient_fill(
         &self,
         painter: &Painter,
-        gradients: &[Option<crate::pine::outputs::FillGradient>],
+        gradients: &[Option<FillGradient>],
         pair: &dyn Fn(usize) -> Option<(f32, f32, f32)>,
     ) {
         let mut mesh = Mesh::default();
@@ -660,36 +716,48 @@ impl PineLayer<'_> {
             let Some(gradient) = self.visible_opt(gradients, i + 1) else {
                 continue;
             };
-            let (top_y, bottom_y) = (self.y(gradient.top), self.y(gradient.bottom));
-            let color_at = |y: f32| {
-                let span = bottom_y - top_y;
-                let t = if span.abs() < f32::EPSILON {
-                    0.0
-                } else {
-                    ((y - top_y) / span).clamp(0.0, 1.0)
-                };
-                let (a, b) = (rgba(gradient.top_color), rgba(gradient.bottom_color));
-                let mix =
-                    |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
-                Color32::from_rgba_premultiplied(
-                    mix(a.r(), b.r()),
-                    mix(a.g(), b.g()),
-                    mix(a.b(), b.b()),
-                    mix(a.a(), b.a()),
-                )
-            };
-            quad(
-                &mut mesh,
-                [
-                    Pos2::new(p.0, p.1),
-                    Pos2::new(q.0, q.1),
-                    Pos2::new(q.0, q.2),
-                    Pos2::new(p.0, p.2),
-                ],
-                [color_at(p.1), color_at(q.1), color_at(q.2), color_at(p.2)],
-            );
+            self.gradient_quad(&mut mesh, gradient, p, q);
         }
         paint_mesh(painter, mesh);
+    }
+
+    /// One piece of a gradient fill, from `p` to `q`, each `(x, top y, bottom y)`: the colour
+    /// runs with the height, between the gradient's two values.
+    fn gradient_quad(
+        &self,
+        mesh: &mut Mesh,
+        gradient: FillGradient,
+        p: (f32, f32, f32),
+        q: (f32, f32, f32),
+    ) {
+        let (top_y, bottom_y) = (self.y(gradient.top), self.y(gradient.bottom));
+        let color_at = |y: f32| {
+            let span = bottom_y - top_y;
+            let t = if span.abs() < f32::EPSILON {
+                0.0
+            } else {
+                ((y - top_y) / span).clamp(0.0, 1.0)
+            };
+            let (a, b) = (rgba(gradient.top_color), rgba(gradient.bottom_color));
+            let mix =
+                |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
+            Color32::from_rgba_premultiplied(
+                mix(a.r(), b.r()),
+                mix(a.g(), b.g()),
+                mix(a.b(), b.b()),
+                mix(a.a(), b.a()),
+            )
+        };
+        quad(
+            mesh,
+            [
+                Pos2::new(p.0, p.1),
+                Pos2::new(q.0, q.1),
+                Pos2::new(q.0, q.2),
+                Pos2::new(p.0, p.2),
+            ],
+            [color_at(p.1), color_at(q.1), color_at(q.2), color_at(p.2)],
+        );
     }
 
     fn draw_flat_fill(
@@ -736,7 +804,12 @@ impl PineLayer<'_> {
     }
 
     pub fn draw_horizontal_lines(&self, painter: &Painter) {
-        for line in &self.pine.hlines {
+        for line in self
+            .pine
+            .hlines
+            .iter()
+            .filter(|l| l.display & DISPLAY_PANE != 0)
+        {
             let y = self.y(line.value);
             stroke_path(
                 painter,
@@ -2476,6 +2549,7 @@ mod tests {
             color: given,
             title: None,
             style: LineStyle::Dashed,
+            display: DISPLAY_PANE,
         });
         let layer = layer(&output, &candles, &x, &y);
         let shapes = shapes_of(|painter| layer.draw_horizontal_lines(painter));
@@ -2522,6 +2596,7 @@ mod tests {
             color: 0x8080_80FF,
             title: None,
             style: LineStyle::Dashed,
+            display: DISPLAY_PANE,
         });
         output.backgrounds.push(ColorOutput {
             id: 0,
@@ -2602,8 +2677,7 @@ mod tests {
         output.plots.extend([a, b]);
         output.fills.push(FillOutput {
             id: 0,
-            plot_a: 1,
-            plot_b: 2,
+            anchors: FillAnchors::Plots(1, 2),
             colors: vec![Some(0x00FF_0040); 4],
             title: None,
             gradients: Vec::new(),
@@ -2611,13 +2685,62 @@ mod tests {
         let layer = layer(&output, &candles, &x, &y);
         // Bars 0-1 form a run; bar 2 has no second plot; bar 3 alone is too short to fill.
         assert_eq!(shapes_drawn(|painter| layer.draw_fills(painter)), 1);
-        output.fills[0].plot_b = 99;
+        output.fills[0].anchors = FillAnchors::Plots(1, 99);
         let layer = self::layer(&output, &candles, &x, &y);
         assert_eq!(
             shapes_drawn(|painter| layer.draw_fills(painter)),
             0,
             "unknown plot"
         );
+    }
+
+    #[test]
+    fn a_band_between_hlines_spans_the_plot_unless_its_colour_changes() {
+        let candles = candles(3);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut output = VisualOutput {
+            bar_count: 3,
+            ..empty()
+        };
+        for (id, value) in [(1, 80.0), (2, 20.0)] {
+            output.hlines.push(HorizontalLine {
+                id,
+                value,
+                color: 0x8080_80FF,
+                title: None,
+                style: LineStyle::Dashed,
+                // A hidden level still bounds its band.
+                display: 0,
+            });
+        }
+        output.fills.push(FillOutput {
+            id: 3,
+            anchors: FillAnchors::Hlines(1, 2),
+            colors: vec![Some(0x00FF_0040); 3],
+            title: None,
+            gradients: Vec::new(),
+        });
+        let width = |output: &VisualOutput| {
+            let layer = layer(output, &candles, &x, &y);
+            let shapes = shapes_of(|painter| layer.draw_fills(painter));
+            let bounds = shapes
+                .iter()
+                .map(|shape| match shape {
+                    Shape::Mesh(mesh) => mesh.calc_bounds(),
+                    other => panic!("a mesh, got {other:?}"),
+                })
+                .reduce(Rect::union)
+                .expect("a band");
+            assert_eq!((bounds.min.y, bounds.max.y), (y_of(80.0), y_of(20.0)));
+            (bounds.min.x, bounds.max.x)
+        };
+        assert_eq!(width(&output), (0.0, 200.0), "the whole plot");
+        output.fills[0].colors = vec![Some(0x00FF_0040), Some(0x00FF_0040), Some(0xFF00_0040)];
+        assert_eq!(width(&output), (x_of(0), x_of(2)), "over the bars");
+        // `hline(na)` leaves no level, and no band.
+        output.hlines.pop();
+        let layer = layer(&output, &candles, &x, &y);
+        assert_eq!(shapes_drawn(|painter| layer.draw_fills(painter)), 0);
     }
 
     #[test]

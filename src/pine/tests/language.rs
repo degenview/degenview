@@ -1343,6 +1343,39 @@ fn a_reserved_word_inside_a_block_used_as_a_value_is_ce10150() {
     );
 }
 
+/// Every form below was compiled on TradingView (2026-12-01).
+#[test]
+fn fill_takes_two_plots_or_two_hlines() {
+    let head = "p = plot(close)\nq = plot(open)\nh = hline(80)\ng = hline(20)\n";
+    for (call, parameter) in [
+        ("fill(h, p)", "hline2"),
+        ("fill(p, h)", "hline1"),
+        ("fill(h, p, 80, 20, color.red, color.green)", "plot1"),
+        ("fill(h, g, show_last = 5)", "plot1"),
+        ("fill(plot1 = h, plot2 = g)", "plot1"),
+    ] {
+        let found = error_messages(&format!("{head}{call}"), "CE10123");
+        assert_eq!(found.len(), 1, "{call}: {found:?}");
+        assert!(
+            found[0].contains(&format!("argument \"{parameter}\"")),
+            "{call}: {found:?}"
+        );
+    }
+    for call in [
+        "fill(p, q)",
+        "fill(h, g)",
+        "fill(p, q, show_last = 5)",
+        "fill(h, g, 80, 20, color.red, color.green)",
+        "fill(hline1 = h, hline2 = g, color = close > open ? color.red : color.green)",
+        "fill(plot(high), plot(low))",
+        "fill(hline(1), h, color.red, \"t\", true)",
+    ] {
+        // `show_last` still warns that it is not honoured, so only errors count.
+        let found = error_messages(&format!("{head}{call}"), "CE10123");
+        assert!(found.is_empty(), "{call}: {found:?}");
+    }
+}
+
 #[test]
 fn array_from_cannot_be_given_a_collection() {
     for body in [

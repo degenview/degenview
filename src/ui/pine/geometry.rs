@@ -850,10 +850,7 @@ fn hidden_fill_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
     for plot in pine.plots.iter().filter(|plot| {
         plot.display & DISPLAY_PANE == 0
             && (pine.on_price_scale() || !plot.force_overlay)
-            && pine
-                .fills
-                .iter()
-                .any(|fill| fill.plot_a == plot.id || fill.plot_b == plot.id)
+            && pine.fills.iter().any(|fill| fill.anchors.has_plot(plot.id))
     }) {
         values.extend(
             plot.values[visible.series_range(plot.values.len())]
@@ -940,11 +937,25 @@ pub fn drawing_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
     values
 }
 
+/// The levels a scale has to reach: the drawn ones, and the hidden ones a `fill()` spans.
+fn shown_hline_values(pine: &VisualOutput) -> impl Iterator<Item = f64> + '_ {
+    pine.hlines
+        .iter()
+        .filter(|line| {
+            line.display & DISPLAY_PANE != 0
+                || pine
+                    .fills
+                    .iter()
+                    .any(|fill| fill.anchors.has_hline(line.id))
+        })
+        .map(|line| line.value)
+}
+
 /// Every value a script pane's scale has to hold, over the `visible` bars.
 fn pane_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
     let mut values = series_values(pine, visible);
     values.extend(drawing_values(pine, visible));
-    values.extend(pine.hlines.iter().map(|line| line.value));
+    values.extend(shown_hline_values(pine));
     values.retain(|value| value.is_finite());
     values
 }
@@ -1051,7 +1062,7 @@ pub fn overlay_extent<'a>(
     }
     for output in outputs.into_iter().filter(|o| o.on_price_scale()) {
         let mut values = series_values_in_pane(output, visible);
-        values.extend(output.hlines.iter().map(|line| line.value));
+        values.extend(shown_hline_values(output));
         values.extend(drawing_values(output, visible));
         values.retain(|value| value.is_finite());
         extent.values.extend(values);
@@ -1096,8 +1107,8 @@ mod tests {
     use super::*;
     use crate::pine::outputs::rebase::BarMap;
     use crate::pine::outputs::{
-        BoxOutput, CandleBar, CandleOutput, FillOutput, HorizontalLine, LabelOutput, MISSING_INDEX,
-        MarkerKind, MarkerOutput, PlotOutput, PolylineOutput, PolylinePoint,
+        BoxOutput, CandleBar, CandleOutput, FillAnchors, FillOutput, HorizontalLine, LabelOutput,
+        MISSING_INDEX, MarkerKind, MarkerOutput, PlotOutput, PolylineOutput, PolylinePoint,
     };
     use degenview_market_core::Kline;
 
@@ -1697,6 +1708,7 @@ mod tests {
             color: 0,
             title: None,
             style: LineStyle::Dashed,
+            display: DISPLAY_PANE,
         });
         let (low, high) = pane_value_range(&output, newest(3), 0.1);
         // The plot's last three values (nan, 20, 15) plus the hline at 30.
@@ -2168,8 +2180,7 @@ mod tests {
         assert_eq!(reach(&overlay), [900.0], "hidden and spanned by nothing");
         overlay.fills.push(FillOutput {
             id: 0,
-            plot_a: 1,
-            plot_b: 2,
+            anchors: FillAnchors::Plots(1, 2),
             colors: Vec::new(),
             title: None,
             gradients: Vec::new(),
@@ -2223,8 +2234,7 @@ mod tests {
         };
         let fill = FillOutput {
             id: 0,
-            plot_a: 1,
-            plot_b: 2,
+            anchors: FillAnchors::Plots(1, 2),
             colors: Vec::new(),
             title: None,
             gradients: Vec::new(),
@@ -2301,6 +2311,7 @@ mod tests {
             color: 0,
             title: None,
             style: LineStyle::Dashed,
+            display: DISPLAY_PANE,
         });
         let mut hidden = visual(10);
         hidden.scale_none = true;
@@ -2314,6 +2325,7 @@ mod tests {
             color: 0,
             title: None,
             style: LineStyle::Dashed,
+            display: DISPLAY_PANE,
         });
         let outputs = [free, hidden];
         let future = overlay_future_bars(&outputs);

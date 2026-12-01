@@ -517,4 +517,40 @@ mod tests {
         }
         assert!(problems.is_empty(), "{problems:#?}");
     }
+
+    /// `fill()` between two plots or two hlines: each call in a bundled script reaches the output.
+    #[test]
+    fn every_fill_a_bundled_script_asks_for_is_produced() {
+        use crate::pine::outputs::FillAnchors;
+
+        let mut problems = Vec::new();
+        for indicator in &ALL {
+            let asked = indicator.source.matches("\nfill(").count();
+            let (output, _) = crate::host::pine::run_script_checked(
+                indicator.source,
+                &bars(300),
+                &symbol(),
+                &std::collections::HashMap::new(),
+            );
+            let resolved = output.fills.iter().all(|fill| match fill.anchors {
+                FillAnchors::Plots(a, b) => [a, b]
+                    .iter()
+                    .all(|id| output.plots.iter().any(|plot| plot.id == *id)),
+                FillAnchors::Hlines(a, b) => [a, b]
+                    .iter()
+                    .all(|id| output.hlines.iter().any(|line| line.id == *id)),
+            });
+            if !resolved {
+                problems.push(format!("{}: a fill spans nothing", indicator.name.msgid()));
+            }
+            if output.fills.len() != asked {
+                problems.push(format!(
+                    "{}: {} of {asked} fills",
+                    indicator.name.msgid(),
+                    output.fills.len()
+                ));
+            }
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+    }
 }

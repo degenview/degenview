@@ -8,9 +8,9 @@ use std::collections::HashMap;
 
 use super::drawings::{Arg, DEFAULT_COLOR, FromName, bind, parse};
 use super::{
-    ArrowOutput, CandleBar, CandleOutput, ColorOutput, DISPLAY_ALL, FillGradient, FillOutput,
-    HorizontalLine, LineStyle, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput,
-    PlotStyle, Size,
+    ArrowOutput, CandleBar, CandleOutput, ColorOutput, DISPLAY_ALL, FillAnchors, FillGradient,
+    FillOutput, HorizontalLine, LineStyle, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape,
+    PlotOutput, PlotStyle, Size,
 };
 use crate::pine::builtins;
 use crate::pine::runtime::state::RuntimeState;
@@ -194,7 +194,18 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
 }
 
 fn hline(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeValue, Diagnostic> {
-    let b = bind(args, &["price", "title", "color", "linestyle"]);
+    let b = bind(
+        args,
+        &[
+            "price",
+            "title",
+            "color",
+            "linestyle",
+            "linewidth",
+            "editable",
+            "display",
+        ],
+    );
     if let Some(price) = b.get("price").and_then(RuntimeValue::number) {
         state.hlines.insert(
             site,
@@ -204,10 +215,12 @@ fn hline(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeV
                 color: color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0),
                 title: text(&b, "title"),
                 style: hline_style(b.get("linestyle").and_then(RuntimeValue::text_value)),
+                display: display_mask(b.get("display")),
             },
         );
     }
-    Ok(RuntimeValue::Void)
+    // The handle exists even without a level (`na` price): a `fill()` on it draws nothing.
+    Ok(RuntimeValue::Ref(RefKind::Hline, site))
 }
 
 /// `hline.style_*`; a line without one, or with a name this does not list, is dashed like
@@ -371,10 +384,19 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         .iter()
         .any(|arg| arg.name.as_deref() == Some("top_value"))
         || args.iter().filter(|arg| arg.name.is_none()).count() >= 5;
-    let parameters: &[&str] = if is_gradient {
+    // `fill(plot1, plot2, …)` or `fill(hline1, hline2, …)`: the two forms name their handles
+    // differently and lay out the rest alike.
+    let hlines = args.iter().any(|arg| {
+        arg.name.as_deref() == Some("hline1")
+            || (arg.name.is_none() && matches!(arg.value, RuntimeValue::Ref(RefKind::Hline, _)))
+    });
+    let handles = if hlines {
+        ["hline1", "hline2"]
+    } else {
+        ["plot1", "plot2"]
+    };
+    let rest: &[&str] = if is_gradient {
         &[
-            "plot1",
-            "plot2",
             "top_value",
             "bottom_value",
             "top_color",
@@ -382,22 +404,24 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
             "title",
         ]
     } else {
-        &["plot1", "plot2", "color", "title"]
+        &["color", "title"]
     };
-    let b = bind(args, parameters);
-    let (Some(plot1), Some(plot2)) = (b.get("plot1"), b.get("plot2")) else {
-        return Ok(RuntimeValue::Void);
+    let b = bind(args, &[&handles[..], rest].concat());
+    // One of each is a compile error (the type checker's), so it draws nothing here.
+    let anchors = match (b.get(handles[0]), b.get(handles[1])) {
+        (
+            Some(&RuntimeValue::Ref(RefKind::Plot, first)),
+            Some(&RuntimeValue::Ref(RefKind::Plot, second)),
+        ) => FillAnchors::Plots(first, second),
+        (
+            Some(&RuntimeValue::Ref(RefKind::Hline, first)),
+            Some(&RuntimeValue::Ref(RefKind::Hline, second)),
+        ) => FillAnchors::Hlines(first, second),
+        _ => return Ok(RuntimeValue::Void),
     };
-    let (RuntimeValue::Ref(RefKind::Plot, first), RuntimeValue::Ref(RefKind::Plot, second)) =
-        (plot1, plot2)
-    else {
-        return Ok(RuntimeValue::Void);
-    };
-    let (first, second) = (*first, *second);
     let output = state.fills.entry(site).or_insert_with(|| FillOutput {
         id: site,
-        plot_a: first,
-        plot_b: second,
+        anchors,
         colors: Vec::new(),
         title: text(&b, "title"),
         gradients: Vec::new(),
@@ -654,6 +678,30 @@ mod tests {
         assert_eq!(plot_style(Some("plot.style_areabr")), PlotStyle::Area);
         assert_eq!(plot_style(Some("plot.style_linebr")), PlotStyle::Line);
         assert_eq!(plot_style(None), PlotStyle::Line);
+    }
+
+    #[test]
+    fn fill_spans_two_hlines_and_never_one_of_each() {
+        let mut state = RuntimeState::default();
+        let top = run(&mut state, "hline", 0, &[arg(Float(80.0))]).unwrap();
+        // A level without a price still has a handle; its fill draws nothing.
+        let bottom = run(&mut state, "hline", 1, &[arg(Na)]).unwrap();
+        assert_eq!(top, RuntimeValue::Ref(RefKind::Hline, 0));
+        assert_eq!(bottom, RuntimeValue::Ref(RefKind::Hline, 1));
+        run(
+            &mut state,
+            "fill",
+            2,
+            &[arg(top.clone()), arg(bottom.clone())],
+        )
+        .unwrap();
+        assert_eq!(state.fills[&2].anchors, FillAnchors::Hlines(0, 1));
+        let by_name = [named("hline1", bottom), named("hline2", top.clone())];
+        run(&mut state, "fill", 3, &by_name).unwrap();
+        assert_eq!(state.fills[&3].anchors, FillAnchors::Hlines(1, 0));
+        let plot = run(&mut state, "plot", 4, &[arg(Float(1.0))]).unwrap();
+        run(&mut state, "fill", 5, &[arg(top), arg(plot)]).unwrap();
+        assert!(!state.fills.contains_key(&5));
     }
 
     #[test]

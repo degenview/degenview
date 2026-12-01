@@ -529,6 +529,8 @@ pub struct HorizontalLine {
     pub title: Option<String>,
     /// `hline.style_*`: solid, dotted or dashed (TradingView's default).
     pub style: LineStyle,
+    /// A hidden level stays in the output, as a hidden plot does: a `fill()` may span it.
+    pub display: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -586,11 +588,27 @@ pub struct FillGradient {
     pub bottom_color: u32,
 }
 
+/// The two outputs a `fill()` spans, by id: two plots or two hlines, never one of each.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FillAnchors {
+    Plots(usize, usize),
+    Hlines(usize, usize),
+}
+
+impl FillAnchors {
+    pub fn has_plot(self, id: usize) -> bool {
+        matches!(self, Self::Plots(a, b) if a == id || b == id)
+    }
+
+    pub fn has_hline(self, id: usize) -> bool {
+        matches!(self, Self::Hlines(a, b) if a == id || b == id)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct FillOutput {
     pub id: usize,
-    pub plot_a: usize,
-    pub plot_b: usize,
+    pub anchors: FillAnchors,
     pub colors: Vec<Option<u32>>,
     pub title: Option<String>,
     pub gradients: Vec<Option<FillGradient>>,

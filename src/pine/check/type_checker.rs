@@ -991,6 +991,12 @@ impl TypeChecker {
         if name == "array.from" {
             self.check_array_elements(arguments, &values);
         }
+        match name {
+            "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
+            "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
+            "fill" => self.check_fill_handles(arguments, &values),
+            _ => {}
+        }
         let result = builtin_types::call(name, arguments, &values, qualifier);
         if let Some(member) = name.strip_prefix("map.")
             && let Some((map, written)) = values.split_first()
@@ -1026,11 +1032,13 @@ impl TypeChecker {
                 kind: Some(ValueType::Array),
                 qualifier,
             },
-            Ty::Matrix(_) | Ty::Map(..) | Ty::Udt(_) | Ty::Enum(_) => Inferred::Typed {
-                ty: self.types.intern(ty.clone()),
-                kind: None,
-                qualifier,
-            },
+            Ty::Matrix(_) | Ty::Map(..) | Ty::Udt(_) | Ty::Enum(_) | Ty::Plot | Ty::Hline => {
+                Inferred::Typed {
+                    ty: self.types.intern(ty.clone()),
+                    kind: None,
+                    qualifier,
+                }
+            }
         }
     }
 
@@ -1078,6 +1086,70 @@ impl TypeChecker {
         match builtin_types::identifier(path) {
             Inferred::Unknown => None,
             known => Some(known),
+        }
+    }
+
+    /// `fill()` spans two plots or two hlines, never one of each (CE10123 on TradingView). Which
+    /// of the two it asks for follows the form the call is written in: the parameter names, else
+    /// whether the handles agree, else the third argument (a gradient is a form of plots).
+    fn check_fill_handles(&mut self, arguments: &[Argument], values: &[Inferred]) {
+        let named = |wanted: &[&str]| {
+            arguments.iter().any(|argument| {
+                argument
+                    .name
+                    .as_deref()
+                    .is_some_and(|name| wanted.contains(&name))
+            })
+        };
+        let positional = |index: usize| {
+            arguments
+                .iter()
+                .zip(values)
+                .filter(|(argument, _)| argument.name.is_none())
+                .nth(index)
+        };
+        let handle = |slot: usize| {
+            let names = [format!("plot{}", slot + 1), format!("hline{}", slot + 1)];
+            arguments
+                .iter()
+                .zip(values)
+                .find(|(argument, _)| {
+                    argument
+                        .name
+                        .as_ref()
+                        .is_some_and(|name| names.contains(name))
+                })
+                .or_else(|| positional(slot))
+                .map(|(argument, value)| (self.ty_of(*value), argument.value.range()))
+        };
+        let handles = [handle(0), handle(1)];
+        let expected = if named(&["hline1", "hline2"]) {
+            Ty::Hline
+        } else if named(&["plot1", "plot2", "show_last"]) {
+            Ty::Plot
+        } else {
+            match &handles {
+                [Some((first, _)), Some((second, _))] if first == second => return,
+                _ => {}
+            }
+            let gradient = named(&["top_value"])
+                || positional(2).is_some_and(|(_, value)| {
+                    matches!(value.kind(), Some(ValueType::Int | ValueType::Float))
+                });
+            if gradient { Ty::Plot } else { Ty::Hline }
+        };
+        let wrong = handles.into_iter().enumerate().find_map(|(slot, handle)| {
+            let (given, range) = handle?;
+            (matches!(given, Ty::Plot | Ty::Hline) && given != expected)
+                .then_some((slot, given, range))
+        });
+        if let Some((slot, given, range)) = wrong {
+            let (given, expected) = (given.describe(), expected.describe());
+            let message = format!(
+                "Cannot call \"fill\" with argument \"{expected}{}\". An argument of \"{given}\" type was used but a \"{expected}\" is expected.",
+                slot + 1
+            );
+            self.error("CE10123", message, range);
         }
     }
 
@@ -1340,7 +1412,7 @@ impl TypeChecker {
                     }
                 });
             }
-            Ty::Scalar(_) | Ty::Enum(_) => {
+            Ty::Scalar(_) | Ty::Enum(_) | Ty::Plot | Ty::Hline => {
                 return self.imports.then_some(Inferred::Unknown);
             }
             Ty::Any => return Some(Inferred::Unknown),
