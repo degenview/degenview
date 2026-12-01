@@ -156,7 +156,7 @@ impl ChartWorkspace {
 mod tests {
     use super::*;
     use crate::workspace::chart::Chart;
-    use crate::workspace::test_support::{candle, empty_workspace};
+    use crate::workspace::test_support::{candle, empty_workspace, inbox_of};
     use degenview_market::error::{ErrorKind, ProviderError};
     use degenview_market_core::DataSource;
 
@@ -174,7 +174,7 @@ mod tests {
                 series: Vec::new(),
             }))
             .expect("send");
-        chart.inbox = Some(receiver);
+        chart.inbox = Some(inbox_of(&chart, workspace.shared_timeframe, receiver));
         workspace.charts.push(chart);
 
         workspace.update_market_data(&egui::Context::default());
@@ -560,7 +560,7 @@ mod tests {
                 series: Vec::new(),
             }))
             .unwrap();
-        chart.inbox = Some(receiver);
+        chart.inbox = Some(inbox_of(chart, workspace.shared_timeframe, receiver));
         chart.receive_fetch(workspace.shared_timeframe);
 
         // The bar already counted in the refresh's volume adds only what it trades from here.
@@ -623,7 +623,7 @@ mod tests {
                 series: Vec::new(),
             }))
             .unwrap();
-        chart.inbox = Some(receiver);
+        chart.inbox = Some(inbox_of(chart, workspace.shared_timeframe, receiver));
         chart.live = Some(LiveMark::new(0, Instant::now()));
         chart.receive_fetch(workspace.shared_timeframe);
 
