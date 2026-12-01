@@ -106,36 +106,25 @@ impl ChartCard {
                             - if show_replay_badge { 72.0 } else { 0.0 }
                             - if session_badge.is_some() { 104.0 } else { 0.0 })
                         .max(20.0);
-                        // The timeframe and exchange follow the name when both fit; the name
-                        // alone otherwise, never a name cut short to make room for them.
+                        // What follows the name is dropped step by step (exchange, then
+                        // timeframe) before the name itself is cut short to make room.
                         let name = self.header_name(symbol, source);
-                        let context = self.header_context(source).map(|context| {
-                            egui::RichText::new(context)
-                                .size(12.0)
-                                .color(theme::text_secondary())
-                        });
-                        let name_width = ui
-                            .painter()
-                            .layout_no_wrap(
-                                name.clone(),
-                                egui::FontId::proportional(13.0),
-                                theme::text_primary(),
-                            )
-                            .size()
-                            .x;
-                        let context_width = context.as_ref().map_or(0.0, |context| {
+                        let measure = |ui: &egui::Ui, text: &str, size: f32| {
                             ui.painter()
                                 .layout_no_wrap(
-                                    format!("· {}", context.text()),
-                                    egui::FontId::proportional(12.0),
-                                    theme::text_secondary(),
+                                    text.to_owned(),
+                                    egui::FontId::proportional(size),
+                                    theme::text_primary(),
                                 )
                                 .size()
                                 .x
-                                + ui.spacing().item_spacing.x
-                        });
-                        let context = context.filter(|_| {
-                            name_width + ui.spacing().item_spacing.x + context_width
+                        };
+                        let name_width = measure(ui, &name, 13.0);
+                        let gap = ui.spacing().item_spacing.x;
+                        // The dot is a label of its own, so each part costs a gap.
+                        let dot_width = measure(ui, "·", 12.0) + gap;
+                        let context = self.header_contexts(source).into_iter().find(|context| {
+                            name_width + gap + dot_width + measure(ui, context, 12.0)
                                 <= title_max_width
                         });
                         let name_max_width = match context {
@@ -163,7 +152,11 @@ impl ChartCard {
                                     .size(12.0)
                                     .color(theme::text_secondary()),
                             );
-                            ui.label(context);
+                            ui.label(
+                                egui::RichText::new(context)
+                                    .size(12.0)
+                                    .color(theme::text_secondary()),
+                            );
                         }
                         if show_replay_badge {
                             // The size and fill of an indicator pill (chart_indicator_strip).

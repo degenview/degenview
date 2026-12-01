@@ -41,9 +41,9 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   exchange where the provider names one (`Apple Inc. · 1D · NASDAQ`; `ChartCard::header_name` and
   `header_context`). A stock's company and exchange (`StockListing`, Alpaca's asset list) reach the
   card through the workspace's `StockListings` book (`workspace/chart/listing.rs`), fetched on a
-  worker and held for the session; until it answers the header shows the ticker and timeframe. The
-  timeframe and exchange are dropped before the name is cut, and a prediction market or index has
-  neither. Other providers list no exchange, so only Alpaca's stocks show one.
+  worker and held for the session; until it answers the header shows the ticker and timeframe. As the card narrows the
+  exchange goes first, then the timeframe, and only then is the name cut (`header_contexts`, longest
+  first); a prediction market or index has neither. Other providers list no exchange, so only Alpaca's stocks show one.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
 

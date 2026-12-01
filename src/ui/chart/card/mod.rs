@@ -622,29 +622,31 @@ impl ChartCard {
         }
     }
 
-    /// What follows the name in the header, as on TradingView: the timeframe, then the exchange
-    /// where the provider names one. A prediction market's title is a question and an index has
-    /// no timeframe, so neither has it.
-    fn header_context(&self, source: DataSource) -> Option<String> {
+    /// What may follow the name in the header, as on TradingView, longest first: the timeframe and
+    /// the exchange where the provider names one (`1D · NASDAQ`), then the timeframe alone. A
+    /// prediction market's title is a question and an index has no timeframe, so neither has any.
+    fn header_contexts(&self, source: DataSource) -> Vec<String> {
         if source.is_prediction_market() || source == DataSource::CoinMarketCap {
-            return None;
+            return Vec::new();
         }
-        let timeframe = self.timeframe?.label();
-        Some(
-            match self
-                .listing
-                .as_ref()
-                .and_then(|listing| listing.exchange.as_deref())
-                .filter(|_| source == DataSource::Alpaca)
-            {
-                Some(exchange) => tr!(
-                    "{timeframe} · {source}",
-                    timeframe = timeframe,
-                    source = exchange
-                ),
-                None => timeframe.to_string(),
-            },
-        )
+        let Some(timeframe) = self.timeframe.map(Timeframe::label) else {
+            return Vec::new();
+        };
+        let exchange = self
+            .listing
+            .as_ref()
+            .and_then(|listing| listing.exchange.as_deref())
+            .filter(|_| source == DataSource::Alpaca);
+        let mut contexts = Vec::new();
+        if let Some(exchange) = exchange {
+            contexts.push(tr!(
+                "{timeframe} · {source}",
+                timeframe = timeframe,
+                source = exchange
+            ));
+        }
+        contexts.push(timeframe);
+        contexts
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
