@@ -727,3 +727,85 @@ fn a_held_point_whose_input_changes_under_it_is_let_go() {
         );
     }
 }
+
+/// What the pane under `plot` says the price at height `y` is, read off its own axis labels.
+fn pane_price_by_ticks(drawn: &Drawn, plot: Rect, y: f32) -> f64 {
+    let ticks: Vec<(f32, f64)> = drawn
+        .texts
+        .iter()
+        .filter(|(pos, ..)| pos.x > plot.right() && pos.y > plot.bottom() + 20.0)
+        .filter_map(|(pos, text, _)| Some((pos.y, text.replace(',', "").parse().ok()?)))
+        .collect();
+    let (first, last) = (ticks[0], ticks[ticks.len() - 1]);
+    assert!(ticks.len() >= 2 && first != last, "{ticks:?}");
+    first.1 + (last.1 - first.1) * f64::from((y - first.0) / (last.0 - first.0))
+}
+
+/// A pane's scale reaches the candle prices its script hangs markers off. Whatever reads a value
+/// off the pane has to read that scale: the axis, the crosshair, a picked point, a dragged one.
+#[test]
+fn a_pane_stretched_by_its_markers_has_one_scale_for_everything() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let source = "//@version=6\nindicator(\"Anchored\")\n\
+        level = input.price(50.0, \"Level\")\nplot(level)\n\
+        plotshape(true, location = location.belowbar)";
+    let id = harness.card.add_pine_instance(None, "Anchored", source);
+    for _ in 0..200 {
+        harness.frame();
+        if harness.card.pine_status(id).is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let (drawn, _) = harness.draw();
+    let plot = harness.card.probe.expect("a plot").plot;
+    let at = Pos2::new(plot.center().x, plot.bottom() + 60.0);
+    let expected = pane_price_by_ticks(&drawn, plot, at.y);
+    let span = (expected - pane_price_by_ticks(&drawn, plot, at.y + 20.0)).abs();
+    // The values alone (a flat 50) would give a scale a hundredth of this.
+    assert!(span > 10.0, "the candles' prices are in the pane: {span}");
+    let near = |got: f64, wanted: f64, what: &str| {
+        assert!(
+            (got - wanted).abs() < span * 0.15,
+            "{what}: {got}, the axis says {wanted}"
+        );
+    };
+
+    harness.pointer = Some(at);
+    let (_, pointer) = harness.draw();
+    let Some(HoverLevel::Pane { value, .. }) = pointer.hover_level else {
+        panic!("{:?}", pointer.hover_level);
+    };
+    near(value, expected, "crosshair");
+
+    harness.card.set_setup_view(asking(Some(id)));
+    let (drawn, _) = harness.draw();
+    let expected = pane_price_by_ticks(&drawn, plot, at.y);
+    click(&mut harness, at);
+    let events = picked(&mut harness);
+    let [(_, price)] = events[..] else {
+        panic!("{events:?}");
+    };
+    near(price, expected, "picked point");
+
+    harness.card.set_setup_view(SetupView::default());
+    harness.card.set_marked_script(Some(id));
+    let (drawn, _) = harness.draw();
+    // The level's line, at 50 on the pane's own axis, dragged up by 30 points.
+    let per_point = (pane_price_by_ticks(&drawn, plot, at.y)
+        - pane_price_by_ticks(&drawn, plot, at.y + 1.0))
+    .abs();
+    let line = at.y + ((pane_price_by_ticks(&drawn, plot, at.y) - 50.0) / per_point) as f32;
+    let up = Pos2::new(at.x, line - 30.0);
+    let expected = pane_price_by_ticks(&drawn, plot, up.y);
+    drag(
+        &mut harness,
+        Pos2::new(at.x, line),
+        up - Pos2::new(at.x, line),
+    );
+    let moves = harness.card.take_point_moves();
+    let [moved] = moves[..] else {
+        panic!("line at {line}: {moves:?}");
+    };
+    near(moved.price, expected, "dragged line");
+}
