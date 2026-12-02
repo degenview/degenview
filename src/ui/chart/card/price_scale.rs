@@ -83,7 +83,7 @@ impl PriceScale {
                 bottom: self.price(bottom),
                 height: self.height,
                 min_gap: gap,
-                decimals: Some(price_decimals(self.minimum, self.maximum)),
+                decimals: None,
                 logarithmic: self.logarithmic,
                 y: &|price| self.y(price) - self.top,
             });
@@ -167,18 +167,6 @@ impl PriceScale {
             projected
         }
     }
-}
-
-/// The decimals a price in `minimum..=maximum` is quoted to, which TradingView reads from the symbol
-/// (two for a stock or a coin above 1) and which fixes the grid its round labels stand on: a quote
-/// of 0.00031 has seven, so its labels never come finer than that. The app's prices carry no tick
-/// size, so this is what a price of that size is written with.
-pub(super) fn price_decimals(minimum: f64, maximum: f64) -> u32 {
-    let largest = minimum.abs().max(maximum.abs());
-    if !(largest.is_finite() && largest > 0.0) || largest >= 1.0 {
-        return 2;
-    }
-    (3 - largest.log10().floor() as i32).clamp(2, 12) as u32
 }
 
 /// The smallest distance between two neighbouring grid ticks, `0.0` when there are fewer than

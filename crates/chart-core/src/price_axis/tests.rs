@@ -99,6 +99,60 @@ const TRADINGVIEW: &[(f64, f64, &str)] = &[
     ),
 ];
 
+/// Binance BTCUSDT, quoted to two decimals, on a plot 321 points high, read back the same way
+/// (2026-12-02): the first and last price of the plot, then the labels.
+const TRADINGVIEW_BTC: &[(f64, f64, &str)] = &[
+    (
+        13014.873007398368,
+        -26011.898405918695,
+        "12000 8000 4000 0* -4000 -8000 -12000 -16000 -20000 -24000",
+    ),
+    (
+        112051.86484631227,
+        -24041.491877049808,
+        "100000 80000 60000 40000 20000 0* -20000",
+    ),
+    (
+        12006.483105789033,
+        -5005.1864846312255,
+        "12000 10000 8000 6000 4000 2000 0* -2000 -4000",
+    ),
+    (
+        40.02669514148426,
+        -30.021356113187398,
+        "40 30 20 10 0* -10 -20 -30",
+    ),
+    (
+        1.0007627183281218,
+        -1.0006101746624971,
+        "1 0.8 0.6 0.4 0.2 0* -0.2 -0.4 -0.6 -0.8 -1",
+    ),
+    (
+        0.30030508733124855,
+        -0.5002440698649988,
+        "0.3 0.2 0.1 0* -0.1 -0.2 -0.3 -0.4 -0.5*",
+    ),
+    (
+        900438.56303867,
+        -250350.85043093585,
+        "800000 600000 400000 200000 0 -200000",
+    ),
+];
+
+#[test]
+fn a_scale_through_zero_is_labelled_and_bolded_as_tradingview_does() {
+    let mut wrong = Vec::new();
+    for (top, bottom, expected) in TRADINGVIEW_BTC {
+        let got = labels(*top, *bottom, 321.0, None, false);
+        if got != *expected {
+            wrong.push(format!(
+                "{top} to {bottom}\n  ours {got}\n  tv   {expected}"
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
 #[test]
 fn the_labels_and_the_bold_ones_are_those_tradingview_draws() {
     for (top, bottom, expected) in TRADINGVIEW {
@@ -159,16 +213,13 @@ fn a_degenerate_scale_has_no_labels() {
 }
 
 #[test]
-fn a_wide_step_still_has_its_round_labels_bold() {
-    // Bitcoin between 34,000 and 112,000 on a tall plot: a step of 2,500, quoted to two decimals.
-    let text = labels(112_000.0, 34_000.0, 1_000.0, Some(2), false);
-    let bold: Vec<&str> = text
-        .split(' ')
-        .filter(|label| label.ends_with('*'))
-        .collect();
+fn bold_is_as_uneven_as_tradingviews_when_a_step_is_wide() {
+    // TradingView reads the round labels on a grid made from the step itself, so on a wide step it
+    // rounds: only the roundest labels are bold, and not every multiple of 10,000.
+    let text = labels(112_000.0, 34_000.0, 985.0, None, false);
     assert!(
-        bold.contains(&"100000*") && bold.contains(&"50000*"),
+        text.contains("100000*") && text.contains("50000*"),
         "{text}"
     );
-    assert!(bold.len() * 2 <= text.split(' ').count() + 1, "{text}");
+    assert!(!text.contains("97500*"), "{text}");
 }

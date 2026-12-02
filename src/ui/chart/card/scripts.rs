@@ -399,7 +399,7 @@ pub(super) fn pane_labels(
                 bottom: low,
                 height: plot_height,
                 min_gap: gap,
-                decimals: Some(super::price_scale::price_decimals(low, high)),
+                decimals: None,
                 logarithmic: false,
                 y: &y,
             });
