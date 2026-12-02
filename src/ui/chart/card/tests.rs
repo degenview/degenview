@@ -739,14 +739,37 @@ fn only_a_price_series_has_a_timeframe_after_its_name() {
     assert_eq!(card.header_contexts(DataSource::Binance), ["1h"]);
 }
 
+/// Pictures of a stock's header from wide to tight, to look at by hand: `DEGENVIEW_GALLERY_DIR`
+/// names the folder.
+#[test]
+#[ignore = "writes pictures"]
+fn gallery_of_the_stock_header() {
+    use crate::ui::render_tests::Screen;
+    for width in [900, 450, 400, 360, 320, 260] {
+        let (screen, output) = stock_header_frame(width as f32, "MSFT", "Microsoft Corporation");
+        let mut screen = screen;
+        screen.save(&format!("stock-header-{width}"), output);
+    }
+}
+
 /// The words the header paints for a stock whose company is known, in a card `width` wide.
 fn stock_header_words(width: f32) -> (Vec<String>, Vec<String>) {
+    use crate::ui::render_tests::Screen;
+    let (_, output) = stock_header_frame(width, "MSFT", "Microsoft Corporation");
+    (Screen::words(&output), Screen::truncated_text(&output))
+}
+
+fn stock_header_frame(
+    width: f32,
+    ticker: &str,
+    company: &str,
+) -> (crate::ui::render_tests::Screen, egui::FullOutput) {
     use crate::ui::render_tests::Screen;
     use degenview_market::venue::search::StockListing;
     let mut card = ChartCard::default();
     card.set_timeframe(Timeframe::DAY_1);
     card.set_listing(Some(StockListing {
-        company: "Microsoft Corporation".to_owned(),
+        company: company.to_owned(),
         exchange: Some("NASDAQ".to_owned()),
     }));
     let mut screen = Screen::new(egui::vec2(width, 60.0));
@@ -755,7 +778,7 @@ fn stock_header_words(width: f32) -> (Vec<String>, Vec<String>) {
         output = Some(screen.run(Vec::new(), |ui| {
             card.header(
                 ui,
-                "MSFT",
+                ticker,
                 DataSource::Alpaca,
                 &IndicatorConfig::default(),
                 &[],
@@ -767,8 +790,7 @@ fn stock_header_words(width: f32) -> (Vec<String>, Vec<String>) {
             );
         }));
     }
-    let output = output.expect("ran");
-    (Screen::words(&output), Screen::truncated_text(&output))
+    (screen, output.expect("ran"))
 }
 
 #[test]
