@@ -199,13 +199,18 @@ impl Session {
     }
 
     /// The value an `input.*` call stands for: the user's override, or the declared default, of
-    /// its input. A call that isn't a plain declaration reads `na`.
+    /// its input. Every call is one (`InputCollector`); only one the collector never saw reads `na`.
     pub(crate) fn input_value(
         &mut self,
         site: usize,
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
+        // The settings are the script's. A library's call sites are numbered from zero like the
+        // script's own, so a call run for a library (its scope is set) finds none of them.
+        if context.scope.is_some() {
+            return Ok(RuntimeValue::Na);
+        }
         let Some(id) = self.input_ids.get(&site) else {
             return Ok(RuntimeValue::Na);
         };

@@ -104,9 +104,11 @@ fn compile_internal(
         ids: InputIds::default(),
         schema: InputSchema::default(),
         sites: HashMap::new(),
+        positions: Vec::new(),
         diagnostics: &mut diagnostics,
     };
     collector.collect(&statements, Scope::Global);
+    collector.sort_by_source();
     let InputCollector {
         schema,
         sites: input_sites,
@@ -683,13 +685,16 @@ fn constant_number(
 #[derive(Clone, Copy)]
 enum Scope {
     Global,
+    /// A block of an `if` or `switch`.
     Block,
+    /// The body of a function, loop or `once`, and what stands in it.
+    Nested,
 }
 
-/// A variable declared with an `input.*` call.
+/// An `input.*` call, and the variable it declares if it is a declaration's whole value.
 #[derive(Clone, Copy)]
 struct InputDeclaration<'a> {
-    variable: &'a str,
+    variable: Option<&'a str>,
     function: &'a str,
     arguments: &'a [Argument],
     range: SourceRange,
@@ -712,8 +717,8 @@ fn input_declaration(statement: &Statement) -> Option<InputDeclaration<'_>> {
     else {
         return None;
     };
-    (function.starts_with("input.") || function == "input").then_some(InputDeclaration {
-        variable,
+    is_input_function(function).then_some(InputDeclaration {
+        variable: Some(variable),
         function,
         arguments,
         range: *range,
@@ -721,22 +726,64 @@ fn input_declaration(statement: &Statement) -> Option<InputDeclaration<'_>> {
     })
 }
 
+fn is_input_function(function: &str) -> bool {
+    function.starts_with("input.") || function == "input"
+}
+
+/// Every `input.*` call written inside `expression`, outermost and leftmost first. The calls
+/// inside an input's own arguments are not looked at: its arguments are constants.
+fn inline_inputs<'a>(expression: &'a Expression, found: &mut Vec<InputDeclaration<'a>>) {
+    if let Expression::Call {
+        name,
+        arguments,
+        range,
+        site,
+        ..
+    } = expression
+        && is_input_function(name)
+    {
+        found.push(InputDeclaration {
+            variable: None,
+            function: name,
+            arguments,
+            range: *range,
+            site: *site,
+        });
+        return;
+    }
+    for child in super::syntax::traversal::children(expression) {
+        inline_inputs(child, found);
+    }
+}
+
 /// What inputs are called in the settings and in saved values: the variable declared with the
 /// call. A block may declare a name again, and TradingView keeps those as separate inputs, so a
 /// block's input is numbered among the blocks' ones of its name (`len#1`; no variable can be
 /// written that way). A global's plain name and a block's numbered one never meet: declaring one
-/// moves no saved value of the other.
+/// moves no saved value of the other. A call that declares nothing (`plot(input.int(3))`) has no
+/// name, so it is numbered among the calls of its function (`input.int#1`; no variable can have a
+/// dot either).
 #[derive(Default)]
 struct InputIds {
     blocks: HashMap<String, usize>,
+    nested: HashMap<String, usize>,
 }
 
 impl InputIds {
-    /// The id of a block's input declared as `variable`, taken in source order.
-    fn block(&mut self, variable: &str) -> String {
-        let count = self.blocks.entry(variable.to_owned()).or_default();
+    /// The id of an input declared as `variable` in a block, or of an inline call of `function`,
+    /// taken in source order.
+    fn numbered(&mut self, name: &str) -> String {
+        let count = self.blocks.entry(name.to_owned()).or_default();
         *count += 1;
-        format!("{variable}{}{count}", super::syntax::rename::MARK)
+        format!("{name}{}{count}", super::syntax::rename::MARK)
+    }
+
+    /// The id of an input declared as `variable` in the body of a function, loop or `once`: its
+    /// own count (`len#f1`), so that these never move the saved value of an input an `if` declares.
+    fn nested(&mut self, variable: &str) -> String {
+        let count = self.nested.entry(variable.to_owned()).or_default();
+        *count += 1;
+        format!("{variable}{}f{count}", super::syntax::rename::MARK)
     }
 }
 
@@ -751,43 +798,103 @@ struct InputCollector<'a, 's> {
     schema: InputSchema,
     /// Each call's site to the id of its input.
     sites: HashMap<usize, String>,
+    /// Where each input of the schema is called, for putting them in source order.
+    positions: Vec<usize>,
     diagnostics: &'a mut Vec<Diagnostic>,
 }
 
 impl<'s> InputCollector<'_, 's> {
-    /// Inputs stand at the script's level and in the blocks of `if` and `switch`, also of one used
-    /// for its value.
+    /// Inputs stand anywhere in the script: declared as a variable, or called inside another
+    /// expression. Each, in source order, is one setting.
     fn collect(&mut self, statements: &'s [Statement], scope: Scope) {
         for statement in statements {
             if let Some(declared) = input_declaration(statement) {
+                let variable = declared.variable.unwrap_or_default();
                 let id = match scope {
-                    Scope::Global => declared.variable.to_owned(),
-                    Scope::Block => self.ids.block(declared.variable),
+                    Scope::Global => variable.to_owned(),
+                    Scope::Block => self.ids.numbered(variable),
+                    Scope::Nested => self.ids.nested(variable),
                 };
                 self.sites.insert(declared.site, id.clone());
                 self.define(&declared, id.clone());
                 if let Some(binding) = self.bindings.declaration(statement) {
                     self.declared.insert(binding, id);
                 }
+            } else {
+                let mut inline = Vec::new();
+                for expression in super::syntax::traversal::expressions(statement) {
+                    inline_inputs(expression, &mut inline);
+                }
+                // An input called alone on a line of the script's own level is refused by
+                // TradingView (measured 2026-12-02; inside a block, loop or function it compiles).
+                let alone = matches!(scope, Scope::Global)
+                    && matches!(statement, Statement::Expression(Expression::Call { name, .. }) if is_input_function(name));
+                for call in inline {
+                    let id = self.ids.numbered(call.function);
+                    self.sites.insert(call.site, id.clone());
+                    let errors = self.error_count();
+                    self.define(&call, id);
+                    // A call with no default is told so first, as there.
+                    if alone && self.error_count() == errors {
+                        self.diagnostics.push(Diagnostic::error(
+                            "PINE3049",
+                            DiagnosticCategory::Syntax,
+                            "Incorrect usage of input function. Use it like this: 'my_var = input(title='MyVar', ...)'.".to_owned(),
+                            call.range,
+                        ));
+                    }
+                }
             }
-            if matches!(
-                statement,
-                Statement::ForRange { .. }
+            let inside = match (statement, scope) {
+                (_, Scope::Nested)
+                | (
+                    Statement::ForRange { .. }
                     | Statement::ForIn { .. }
                     | Statement::WhileLoop { .. }
                     | Statement::Once { .. }
-                    | Statement::Function { .. }
-            ) {
-                continue;
-            }
+                    | Statement::Function { .. },
+                    _,
+                ) => Scope::Nested,
+                _ => Scope::Block,
+            };
             for block in super::syntax::traversal::blocks_within(statement) {
-                self.collect(block, Scope::Block);
+                self.collect(block, inside);
             }
         }
     }
 
+    fn error_count(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == crate::pine::DiagnosticSeverity::Error)
+            .count()
+    }
+
+    /// Puts the schema's inputs in the order they are written in: the walk takes a statement's own
+    /// expressions before its blocks, which is not the order of a `switch`'s arms.
+    fn sort_by_source(&mut self) {
+        let mut order: Vec<usize> = (0..self.schema.inputs.len()).collect();
+        order.sort_by_key(|at| self.positions[*at]);
+        let mut inputs: Vec<Option<InputDefinition>> = std::mem::take(&mut self.schema.inputs)
+            .into_iter()
+            .map(Some)
+            .collect();
+        self.schema.inputs = order
+            .into_iter()
+            .filter_map(|at| inputs[at].take())
+            .collect();
+    }
+
     /// Adds the input `declared` describes, or says why it cannot be one.
     fn define(&mut self, declared: &InputDeclaration<'_>, id: String) {
+        let before = self.schema.inputs.len();
+        self.define_input(declared, id);
+        if self.schema.inputs.len() > before {
+            self.positions.push(declared.range.start.offset);
+        }
+    }
+
+    fn define_input(&mut self, declared: &InputDeclaration<'_>, id: String) {
         let InputDeclaration {
             function: fn_name,
             arguments,
@@ -797,6 +904,15 @@ impl<'s> InputCollector<'_, 's> {
         let environment = self.environment;
         let error = |message: String| {
             Diagnostic::error("PINE3010", DiagnosticCategory::Semantic, message, range)
+        };
+        // TradingView's words (measured 2026-12-02): the same error for a call that is declared, used
+        // inside another expression or alone, in any scope.
+        let inputs = InputArguments::new(fn_name, arguments);
+        let Some(default) = inputs.find("defval") else {
+            self.diagnostics.push(error(format!(
+                "No value assigned to the \"defval\" parameter in {fn_name}()."
+            )));
+            return;
         };
         if fn_name == "input.enum" {
             if let Some(mut input) = enum_input(&id, arguments, &self.enums, environment) {
@@ -820,12 +936,8 @@ impl<'s> InputCollector<'_, 's> {
             }
             return;
         }
-        let inputs = InputArguments::new(fn_name, arguments);
         let constant = |expression: &Expression| constant_value(expression, environment);
-        let Some(default_value) = inputs
-            .find("defval")
-            .and_then(|default| input_value(&default.value, fn_name, environment))
-        else {
+        let Some(default_value) = input_value(&default.value, fn_name, environment) else {
             self.diagnostics.push(error(format!(
                 "{fn_name} requires a constant default value."
             )));
