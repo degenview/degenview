@@ -58,7 +58,8 @@ impl Span {
 }
 
 /// How the end of a window follows elements taken out through it. The two differ only where the
-/// window reaches past its parent's end, and TradingView tells them apart there.
+/// window reaches past its parent's end, and TradingView tells them apart there. `End` is a rule
+/// of the window it was asked of alone: those it looks through see an element removed.
 #[derive(Clone, Copy, Debug)]
 pub enum Removal {
     /// `array.pop` and `array.shift`: the stored end moves by what was taken.
@@ -238,10 +239,10 @@ impl Table<Array> {
             return None;
         };
         let first = items.drain(at..at + count).next();
-        for link in chain.windows {
+        for (above, link) in chain.windows.into_iter().enumerate() {
             let end = match removal {
-                Removal::End => link.window.len,
-                Removal::Index => link.window.len.min(link.parent_size),
+                Removal::End if above == 0 => link.window.len,
+                _ => link.window.len.min(link.parent_size),
             };
             self.set_window_len(link.id, end.saturating_sub(count));
         }

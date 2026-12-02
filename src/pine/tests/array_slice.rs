@@ -504,6 +504,20 @@ fn a_slice_rolls_back_with_its_array() {
     );
 }
 
+/// TradingView: `pop` on a slice of a slice of a shrunk array. The slice above sees a removed
+/// element, so its stored end comes back to the array's size, then moves by one.
+#[test]
+fn popping_a_nested_slice_removes_from_the_one_above() {
+    check([(
+        "nested pop",
+        "w = array.from(1, 2, 3, 4, 5, 6, 7, 8)\na = w.slice(1, 7)\nb = a.slice(0, 4)\n\
+         for i = 1 to 4\n    w.pop()\nb.pop()\n\
+         w.push(11)\nw.push(12)\nw.push(13)\nw.push(14)\nout = both(w, a) + \" b=\" + s(b)"
+            .to_owned(),
+        "w=[1, 2, 3, 11, 12, 13, 14]#7 z=[2, 3, 11]#3 b=[2, 3, 11]#3",
+    )]);
+}
+
 /// TradingView: `sort` and `reverse` on a slice of a slice reorder the whole outermost slice;
 /// `set` and `fill` stay within the slice they are called on.
 #[test]
@@ -663,8 +677,8 @@ fn a_request_hands_out_copies() {
          both() =>\n    w = array.from(1, 2, 3)\n    [w, w.slice(0, 2)]\n\
          chart = array.from(1, 2, 3)\n\
          cz = chart.slice(0, 2)\n\
-         [w, z] = request.security(syminfo.tickerid, timeframe.period, both())\n\
-         asked = request.security(syminfo.tickerid, timeframe.period, cz)\n\
+         [w, z] = request.security(syminfo.tickerid, \"1\", both())\n\
+         asked = request.security(syminfo.tickerid, \"1\", cz)\n\
          z.set(0, 9)\n\
          asked.set(0, 7)\n\
          out = s(w) + s(z) + s(chart) + s(asked)\n"
