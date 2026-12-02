@@ -7,12 +7,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::pine::syntax::ast::{
-    Expression, FunctionKind, Parameter, Qualifier, Statement, TypeRef,
-};
-use crate::pine::syntax::traversal::{
-    blocks_within, for_each_call_site, for_each_identifier, nested_blocks,
-};
+use crate::pine::syntax::ast::{FunctionKind, Parameter, Qualifier, Statement, TypeRef};
+use crate::pine::syntax::traversal::nested_blocks;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 
 /// What tells two declarations of one name apart: the type and qualifier of every required parameter.
@@ -106,7 +102,7 @@ fn local_names(parameters: &[Parameter], body: &[Statement]) -> HashSet<String> 
                 }
                 _ => {}
             }
-            for block in blocks_within(statement) {
+            for block in crate::pine::syntax::traversal::blocks_within(statement) {
                 walk(block, names);
             }
         }
@@ -126,6 +122,8 @@ fn exported_inputs(
     exported: &HashSet<String>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    use crate::pine::syntax::ast::Expression;
+    use crate::pine::syntax::traversal::{for_each_call_site, for_each_identifier};
     let input_variables: HashSet<&str> = statements
         .iter()
         .filter_map(|statement| match statement {
