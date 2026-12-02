@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Chart axes label like TradingView: dates read as days, months and years that never overlap however far you zoom out, the boldest labels mark the biggest change, and price lines are spaced the same with the round prices in bold.",
+      "de": "Die Achsen im Chart beschriften wie bei TradingView: Daten erscheinen als Tage, Monate und Jahre, die sich bei keiner Zoomstufe überlappen, die fettesten Beschriftungen markieren den größten Wechsel, und die Preislinien haben denselben Abstand, die runden Preise in Fett.",
+      "es": "Los ejes del gráfico se rotulan como en TradingView: las fechas se leen como días, meses y años que no se superponen por mucho que alejes el zoom, las etiquetas en negrita marcan el cambio mayor y las líneas de precio guardan la misma separación, con los precios redondos en negrita.",
+      "ru": "Оси графика подписаны как в TradingView: даты читаются как дни, месяцы и годы, которые не налезают друг на друга при любом масштабе, жирные подписи отмечают самую крупную смену, а линии цен расставлены так же, с круглыми ценами жирным шрифтом.",
+      "zh": "图表坐标轴的标注与 TradingView 一致：日期显示为日、月、年，无论怎样缩小都不会重叠，加粗的标签标出最大的变化，价格线间距相同，整数价格以粗体显示。"
+    }
+  }
+]

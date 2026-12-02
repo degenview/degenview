@@ -376,8 +376,9 @@ pub(super) fn own_scale(
     PriceScale::linear(minimum, maximum, band.top, band.height)
 }
 
-/// The value labels a script pane writes on its axis, with the value each stands at. The painter
-/// and the axis width both read this, so the axis is as wide as the labels it draws.
+/// The value labels a script pane writes on its axis, with the value each stands at and whether it
+/// is bold. The painter and the axis width both read this, so the axis is as wide as the labels it
+/// draws.
 pub(super) fn pane_labels(
     pine: &VisualOutput,
     visible: VisibleBars,
@@ -385,22 +386,41 @@ pub(super) fn pane_labels(
     plot_height: f32,
     slot: f32,
     style: &CanvasStyle,
-) -> Vec<(f64, String)> {
+) -> Vec<(f64, String, bool)> {
     let (low, high) = pane_range(pine, visible, shown, plot_height, slot);
-    // A pane is short: its labels sit closer than the price chart's, and it keeps at least two.
-    let budget = chart::canvas::tick_budget(plot_height, style.pane_tick_spacing()).max(2);
-    let ticks = chart::canvas::price_ticks(low, high, false, budget);
+    let y = |value: f64| (f64::from(plot_height) * (high - value) / (high - low)) as f32;
+    // A pane is short: it keeps at least two labels, closer together if it must.
+    let mut gap = style.price_label_gap();
+    let mut marks = Vec::new();
+    for _ in 0..4 {
+        marks = degenview_chart_core::axis::price::marks(
+            &degenview_chart_core::axis::price::PriceAxis {
+                top: high,
+                bottom: low,
+                height: plot_height,
+                min_gap: gap,
+                decimals: None,
+                logarithmic: false,
+                y: &y,
+            },
+        );
+        if marks.len() >= 2 {
+            break;
+        }
+        gap /= 2.0;
+    }
+    let ticks: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
     let step = tick_step(&ticks);
-    ticks
+    marks
         .into_iter()
-        .map(|value| {
+        .map(|mark| {
             // A tick that is zero up to rounding reads "0", not eight decimals of nothing.
-            let label = if value.abs() < (high - low).abs() * 1e-9 {
+            let label = if mark.value.abs() < (high - low).abs() * 1e-9 {
                 "0".to_owned()
             } else {
-                PriceFormat::AUTO.format_tick(value, step)
+                PriceFormat::AUTO.format_tick(mark.value, step)
             };
-            (value, label)
+            (mark.value, label, mark.bold)
         })
         .collect()
 }
@@ -522,7 +542,7 @@ pub(super) fn draw_script_pane(
             }
         }
     }
-    for (value, label) in labels {
+    for (value, label, bold) in labels {
         let y = y_for(value);
         if !y.is_finite() || y < plot.top() - 0.5 || y > plot.bottom() + 0.5 {
             continue;
@@ -530,13 +550,14 @@ pub(super) fn draw_script_pane(
         if let Some(grid) = style.horizontal_grid {
             canvas::horizontal(painter, (plot.left(), plot.right()), y, grid);
         }
-        price_text::paint(
+        price_text::paint_weighted(
             painter,
             Pos2::new(pane.right() - 7.0, y),
             Align2::RIGHT_CENTER,
             &label,
             style.price_font(),
             style.text_color,
+            bold,
         );
     }
     let layer = PineLayer {
