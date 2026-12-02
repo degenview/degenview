@@ -7,8 +7,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::pine::syntax::ast::{FunctionKind, Parameter, Qualifier, Statement, TypeRef};
-use crate::pine::syntax::traversal::nested_blocks;
+use crate::pine::syntax::ast::{
+    Expression, FunctionKind, Parameter, Qualifier, Statement, TypeRef,
+};
+use crate::pine::syntax::traversal::{for_each_call_site, for_each_identifier, nested_blocks};
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 
 /// What tells two declarations of one name apart: the type and qualifier of every required parameter.
@@ -56,7 +58,135 @@ pub fn validate(statements: &[Statement], exported: &HashSet<String>) -> Vec<Dia
         }
     }
     overloads(&declarations, &mut diagnostics);
+    if !exported.is_empty() {
+        exported_inputs(statements, exported, &mut diagnostics);
+    }
     diagnostics
+}
+
+fn is_input_call(name: &str) -> bool {
+    name == "input" || name.starts_with("input.")
+}
+
+/// A library's exported function may not contain an input call, directly or through a function it
+/// calls, nor read a variable declared with one (TradingView, probed 2026-12-02; its words).
+fn exported_inputs(
+    statements: &[Statement],
+    exported: &HashSet<String>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let functions: HashMap<&str, (&[Statement], SourceRange)> = statements
+        .iter()
+        .filter_map(|statement| match statement {
+            Statement::Function {
+                name, body, range, ..
+            } => Some((name.as_str(), (body.as_slice(), *range))),
+            _ => None,
+        })
+        .collect();
+    let input_variables: HashSet<&str> = statements
+        .iter()
+        .filter_map(|statement| match statement {
+            Statement::Declaration {
+                name,
+                value: Expression::Call { name: function, .. },
+                ..
+            } if is_input_call(function) => Some(name.as_str()),
+            _ => None,
+        })
+        .collect();
+
+    /// Whether `body` calls an input, or a library function that does.
+    fn reaches_input(
+        body: &[Statement],
+        functions: &HashMap<&str, (&[Statement], SourceRange)>,
+        visited: &mut HashSet<String>,
+    ) -> bool {
+        let mut found = false;
+        let mut helpers = Vec::new();
+        for_each_call_site(body, &mut |site| {
+            if is_input_call(site.name) {
+                found = true;
+            } else if functions.contains_key(site.name) {
+                helpers.push(site.name.to_owned());
+            }
+        });
+        found
+            || helpers.into_iter().any(|helper| {
+                visited.insert(helper.clone())
+                    && functions
+                        .get(helper.as_str())
+                        .is_some_and(|(body, _)| reaches_input(body, functions, visited))
+            })
+    }
+
+    for statement in statements {
+        let Statement::Function {
+            name, body, range, ..
+        } = statement
+        else {
+            continue;
+        };
+        if !exported.contains(name) {
+            continue;
+        }
+        // Each call in the function's own body that is, or leads to, an input.
+        let mut offending = Vec::new();
+        let mut calls = Vec::new();
+        for_each_call_site(body, &mut |site| {
+            calls.push((site.name.to_owned(), site.range))
+        });
+        for (callee, call_range) in calls {
+            let mut visited = HashSet::from([name.clone()]);
+            let leads = is_input_call(&callee)
+                || (functions.contains_key(callee.as_str())
+                    && visited.insert(callee.clone())
+                    && functions
+                        .get(callee.as_str())
+                        .is_some_and(|(body, _)| reaches_input(body, &functions, &mut visited)));
+            if leads {
+                offending.push(call_range);
+            }
+        }
+        for call_range in offending {
+            diagnostics.push(error(
+                "PINE3076",
+                format!("Exported function \"{name}\" contains input call."),
+                call_range,
+            ));
+        }
+        // A variable declared with an input, read by the function or by one it calls.
+        let mut read: Vec<String> = Vec::new();
+        let mut reached = vec![body.as_slice()];
+        let mut seen = HashSet::from([name.as_str()]);
+        let mut at = 0;
+        while at < reached.len() {
+            let current = reached[at];
+            at += 1;
+            for_each_identifier(current, &mut |identifier, _| {
+                read.push(identifier.to_owned())
+            });
+            for_each_call_site(current, &mut |site| {
+                if let Some((helper, _)) = functions.get(site.name)
+                    && seen.insert(site.name)
+                {
+                    reached.push(helper);
+                }
+            });
+        }
+        if let Some(variable) = read
+            .iter()
+            .find(|read| input_variables.contains(read.as_str()))
+        {
+            diagnostics.push(error(
+                "PINE3076",
+                format!(
+                    "The exported function \"{name}\" depends on the \"{variable}\" input variable, which is not allowed."
+                ),
+                *range,
+            ));
+        }
+    }
 }
 
 fn error(code: &str, message: String, range: SourceRange) -> Diagnostic {

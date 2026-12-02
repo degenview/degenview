@@ -401,13 +401,18 @@
   is a float), in defaults, `options` and stored overrides alike. `CompiledProgram::input_sites`
   maps each `input.*` call to its id, from the same walk that builds the schema; never find
   inputs a second way. Every call is a setting wherever it stands: a declaration's value (id = the
-  variable; `len#N` in a block, function or loop, numbered among those of its name), or inside
+  variable; `len#N` in an `if` or `switch` block, `len#fN` in the body of a function, loop or `once`: each
+  numbered among those of its name, so a function's never moves an `if`'s saved value), or inside
   another expression (`plot(ta.sma(close, input.int(3, "Length")))`; id `input.int#N`, numbered
   among the inline calls of its function, titled by `title`, else labelled `input.int`). A call
   with no setting would read `na` silently, so none is left out. TradingView's rules for the call
   (probed 2026-12-02): no `defval` is an error wherever the call stands (`PINE3010`, its words); an
   input alone on a line of the script's own level is a syntax error (`PINE3049`), while alone in a
-  block, loop or function, or as a block's last line, it compiles. Value overrides and edits: `pine::inputs::values`.
+  block, loop or function, or as a block's last line, it compiles. A library may not export a
+  function that contains an input call, directly or through a function it calls, or reads a variable
+  declared with an input (`PINE3076`, `declaration_rules::exported_inputs`; TradingView's words).
+  Settings are sorted by where their call is written (`InputCollector::sort_by_source`); a library's
+  call sites never match a setting (`Session::input_value` goes through `site_key`). Value overrides and edits: `pine::inputs::values`.
   `pine::inputs::points` pairs `input.time` / `input.price` into chart points; `confirm = true`
   and "Reset points" are in [Interactive inputs](../interactive-inputs.md).
 - `active`: compiled by `pine::inputs::activity` into `InputDefinition::active`, an expression over

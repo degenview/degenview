@@ -5530,3 +5530,96 @@ fn input_calls_without_a_default_or_alone_are_refused_as_on_tradingview() {
     let schema = input_schema("if close > 0\n    input.int(4, \"Alone\")\nplot(close)");
     assert_eq!(schema.inputs.len(), 1);
 }
+
+fn error_list(source: &str) -> Vec<(String, String)> {
+    compiler::compile(source, Limits::default(), &NoLibraries)
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == crate::pine::syntax::token::DiagnosticSeverity::Error)
+        .map(|d| (d.code.clone(), d.message.clone()))
+        .collect()
+}
+
+/// TradingView (probed 2026-12-02) refuses an exported function that contains an input call,
+/// directly or through a function it calls, and one that reads a variable declared with an input.
+#[test]
+fn a_library_may_not_export_a_function_that_uses_an_input() {
+    let library = |body: &str| error_list(&format!("//@version=6\nlibrary(\"L\")\n{body}"));
+    assert_eq!(
+        library("export f() =>\n    input.int(5, \"n\")\n"),
+        [(
+            "PINE3076".to_owned(),
+            "Exported function \"f\" contains input call.".to_owned()
+        )]
+    );
+    assert_eq!(
+        library("h() =>\n    input.int(5, \"n\")\nexport g() =>\n    h()\n"),
+        [(
+            "PINE3076".to_owned(),
+            "Exported function \"g\" contains input call.".to_owned()
+        )]
+    );
+    assert_eq!(
+        library("x = input.int(5, \"n\")\nexport g() =>\n    x\n"),
+        [(
+            "PINE3076".to_owned(),
+            "The exported function \"g\" depends on the \"x\" input variable, which is not allowed."
+                .to_owned()
+        )]
+    );
+    // What uses no input is fine.
+    assert_eq!(library("export f(float a) =>\n    a * 2\n"), []);
+}
+
+/// Settings are listed in the order their calls are written, also where the walk meets them in
+/// another order (a `switch`'s conditions before its bodies).
+#[test]
+fn inputs_are_listed_in_source_order() {
+    let schema = input_schema(
+        "switch\n    close > input.float(1.0, \"A\") => input.int(10, \"B\")\n    \
+         close > input.float(2.0, \"C\") => input.int(20, \"D\")\nplot(close)",
+    );
+    let titles: Vec<&str> = schema
+        .inputs
+        .iter()
+        .map(|input| input.title.as_deref().unwrap_or(""))
+        .collect();
+    assert_eq!(titles, ["A", "B", "C", "D"]);
+}
+
+/// An input declared in the body of a function or loop has an id of its own kind, so it moves the
+/// saved value of none that an `if` declares (those ids were all there was before).
+#[test]
+fn a_function_body_input_does_not_renumber_the_ifs() {
+    let schema = input_schema(
+        "f() =>\n    len = input.int(5, \"InFn\")\n    len\n\
+         if close > 0\n    len = input.int(14, \"InIf\")\nplot(f())",
+    );
+    let ids: Vec<(&str, &str)> = schema
+        .inputs
+        .iter()
+        .map(|input| (input.id.as_str(), input.title.as_deref().unwrap_or("")))
+        .collect();
+    assert_eq!(ids, [("len#f1", "InFn"), ("len#1", "InIf")]);
+}
+
+#[test]
+fn a_bare_input_is_refused_also_when_it_has_a_warning_of_its_own() {
+    let found = error_list(
+        "//@version=6\nindicator(\"T\")\ninput.int(5, \"L\", active = close > open)\nplot(close)",
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "PINE3049");
+}
+
+#[test]
+fn an_enum_input_without_a_default_says_so_like_the_others() {
+    let found = error_list("//@version=6\nindicator(\"T\")\nx = input.enum()\nplot(close)");
+    assert_eq!(
+        found,
+        [(
+            "PINE3010".to_owned(),
+            "No value assigned to the \"defval\" parameter in input.enum().".to_owned()
+        )]
+    );
+}

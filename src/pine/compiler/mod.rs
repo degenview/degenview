@@ -104,9 +104,11 @@ fn compile_internal(
         ids: InputIds::default(),
         schema: InputSchema::default(),
         sites: HashMap::new(),
+        positions: Vec::new(),
         diagnostics: &mut diagnostics,
     };
     collector.collect(&statements, Scope::Global);
+    collector.sort_by_source();
     let InputCollector {
         schema,
         sites: input_sites,
@@ -668,7 +670,10 @@ fn constant_number(
 #[derive(Clone, Copy)]
 enum Scope {
     Global,
+    /// A block of an `if` or `switch`.
     Block,
+    /// The body of a function, loop or `once`, and what stands in it.
+    Nested,
 }
 
 /// An `input.*` call, and the variable it declares if it is a declaration's whole value.
@@ -746,6 +751,7 @@ fn inline_inputs<'a>(expression: &'a Expression, found: &mut Vec<InputDeclaratio
 #[derive(Default)]
 struct InputIds {
     blocks: HashMap<String, usize>,
+    nested: HashMap<String, usize>,
 }
 
 impl InputIds {
@@ -755,6 +761,14 @@ impl InputIds {
         let count = self.blocks.entry(name.to_owned()).or_default();
         *count += 1;
         format!("{name}{}{count}", super::syntax::rename::MARK)
+    }
+
+    /// The id of an input declared as `variable` in the body of a function, loop or `once`: its
+    /// own count (`len#f1`), so that these never move the saved value of an input an `if` declares.
+    fn nested(&mut self, variable: &str) -> String {
+        let count = self.nested.entry(variable.to_owned()).or_default();
+        *count += 1;
+        format!("{variable}{}f{count}", super::syntax::rename::MARK)
     }
 }
 
@@ -769,6 +783,8 @@ struct InputCollector<'a, 's> {
     schema: InputSchema,
     /// Each call's site to the id of its input.
     sites: HashMap<usize, String>,
+    /// Where each input of the schema is called, for putting them in source order.
+    positions: Vec<usize>,
     diagnostics: &'a mut Vec<Diagnostic>,
 }
 
@@ -782,6 +798,7 @@ impl<'s> InputCollector<'_, 's> {
                 let id = match scope {
                     Scope::Global => variable.to_owned(),
                     Scope::Block => self.ids.numbered(variable),
+                    Scope::Nested => self.ids.nested(variable),
                 };
                 self.sites.insert(declared.site, id.clone());
                 self.define(&declared, id.clone());
@@ -800,10 +817,10 @@ impl<'s> InputCollector<'_, 's> {
                 for call in inline {
                     let id = self.ids.numbered(call.function);
                     self.sites.insert(call.site, id.clone());
-                    let errors = self.diagnostics.len();
+                    let errors = self.error_count();
                     self.define(&call, id);
                     // A call with no default is told so first, as there.
-                    if alone && self.diagnostics.len() == errors {
+                    if alone && self.error_count() == errors {
                         self.diagnostics.push(Diagnostic::error(
                             "PINE3049",
                             DiagnosticCategory::Syntax,
@@ -813,14 +830,56 @@ impl<'s> InputCollector<'_, 's> {
                     }
                 }
             }
+            let inside = match (statement, scope) {
+                (_, Scope::Nested)
+                | (
+                    Statement::ForRange { .. }
+                    | Statement::ForIn { .. }
+                    | Statement::WhileLoop { .. }
+                    | Statement::Once { .. }
+                    | Statement::Function { .. },
+                    _,
+                ) => Scope::Nested,
+                _ => Scope::Block,
+            };
             for block in super::syntax::traversal::blocks_within(statement) {
-                self.collect(block, Scope::Block);
+                self.collect(block, inside);
             }
         }
     }
 
+    fn error_count(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == crate::pine::DiagnosticSeverity::Error)
+            .count()
+    }
+
+    /// Puts the schema's inputs in the order they are written in: the walk takes a statement's own
+    /// expressions before its blocks, which is not the order of a `switch`'s arms.
+    fn sort_by_source(&mut self) {
+        let mut order: Vec<usize> = (0..self.schema.inputs.len()).collect();
+        order.sort_by_key(|at| self.positions[*at]);
+        let mut inputs: Vec<Option<InputDefinition>> = std::mem::take(&mut self.schema.inputs)
+            .into_iter()
+            .map(Some)
+            .collect();
+        self.schema.inputs = order
+            .into_iter()
+            .filter_map(|at| inputs[at].take())
+            .collect();
+    }
+
     /// Adds the input `declared` describes, or says why it cannot be one.
     fn define(&mut self, declared: &InputDeclaration<'_>, id: String) {
+        let before = self.schema.inputs.len();
+        self.define_input(declared, id);
+        if self.schema.inputs.len() > before {
+            self.positions.push(declared.range.start.offset);
+        }
+    }
+
+    fn define_input(&mut self, declared: &InputDeclaration<'_>, id: String) {
         let InputDeclaration {
             function: fn_name,
             arguments,
@@ -830,6 +889,15 @@ impl<'s> InputCollector<'_, 's> {
         let environment = self.environment;
         let error = |message: String| {
             Diagnostic::error("PINE3010", DiagnosticCategory::Semantic, message, range)
+        };
+        // TradingView's words (measured 2026-12-02): the same error for a call that is declared, used
+        // inside another expression or alone, in any scope.
+        let inputs = InputArguments::new(fn_name, arguments);
+        let Some(default) = inputs.find("defval") else {
+            self.diagnostics.push(error(format!(
+                "No value assigned to the \"defval\" parameter in {fn_name}()."
+            )));
+            return;
         };
         if fn_name == "input.enum" {
             if let Some(mut input) = enum_input(&id, arguments, &self.enums, environment) {
@@ -853,16 +921,7 @@ impl<'s> InputCollector<'_, 's> {
             }
             return;
         }
-        let inputs = InputArguments::new(fn_name, arguments);
         let constant = |expression: &Expression| constant_value(expression, environment);
-        // TradingView's words (measured 2026-12-02): the same error for a call that is declared, used
-        // inside another expression or alone, in any scope.
-        let Some(default) = inputs.find("defval") else {
-            self.diagnostics.push(error(format!(
-                "No value assigned to the \"defval\" parameter in {fn_name}()."
-            )));
-            return;
-        };
         let Some(default_value) = input_value(&default.value, fn_name, environment) else {
             self.diagnostics.push(error(format!(
                 "{fn_name} requires a constant default value."
