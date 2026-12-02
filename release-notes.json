@@ -1,3 +1,230 @@
 {
-  "versions": []
+  "versions": [
+    {
+      "version": "0.6.0-rc.42",
+      "date": "2026-12-03",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "US stocks and ETFs can now be charted, searched and watched with Yahoo Finance, no API key needed.",
+            "de": "US-Aktien und ETFs lassen sich jetzt mit Yahoo Finance darstellen, suchen und beobachten, ganz ohne API-Schlüssel.",
+            "es": "Las acciones y los ETF de EE. UU. ya se pueden graficar, buscar y seguir con Yahoo Finance, sin clave de API.",
+            "ru": "Акции и ETF США теперь можно смотреть на графике, искать и отслеживать через Yahoo Finance — ключ API не нужен.",
+            "zh": "现在可以通过 Yahoo Finance 绘制、搜索和关注美股与 ETF，无需 API 密钥。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "The update window lists every version since yours, newest first, each in a fold you can open, in your language and with the most important changes first.",
+            "de": "Das Update-Fenster listet jede Version seit deiner auf, die neueste zuerst, jeweils zum Aufklappen, in deiner Sprache und mit den wichtigsten Änderungen zuerst.",
+            "es": "La ventana de actualización muestra cada versión desde la tuya, la más reciente primero, cada una en un bloque que se abre, en tu idioma y con los cambios más importantes primero.",
+            "ru": "Окно обновления показывает все версии после вашей, от новой к старой, каждую в раскрывающемся блоке, на вашем языке и с самыми важными изменениями вверху.",
+            "zh": "更新窗口按从新到旧的顺序列出你当前版本之后的每个版本，每个版本可展开查看，使用你的语言，最重要的更改排在最前。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "A new drawing starts with the thickness and colour you last gave that kind of drawing, as on TradingView.",
+            "de": "Eine neue Zeichnung beginnt mit der Dicke und Farbe, die du dieser Art von Zeichnung zuletzt gegeben hast, wie bei TradingView.",
+            "es": "Un dibujo nuevo empieza con el grosor y el color que diste por última vez a ese tipo de dibujo, como en TradingView.",
+            "ru": "Новый рисунок начинается с толщины и цвета, которые вы в последний раз задали рисункам этого вида, как в TradingView.",
+            "zh": "新绘图会沿用你上次为该类绘图设置的粗细和颜色，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Pine scripts that remove items from an array while looping over it with for…in now behave as on TradingView, so indicators that clean up their lists mid-loop (such as order-flow support and resistance zones) keep the same items.",
+            "de": "Pine-Skripte, die beim Durchlaufen eines Arrays mit for…in Einträge daraus entfernen, verhalten sich jetzt wie bei TradingView; Indikatoren, die ihre Listen mitten in der Schleife aufräumen (etwa Orderflow-Unterstützungs- und Widerstandszonen), behalten dieselben Einträge.",
+            "es": "Los scripts de Pine que quitan elementos de un array mientras lo recorren con for…in ahora se comportan como en TradingView, así que los indicadores que limpian sus listas a mitad del bucle (como las zonas de soporte y resistencia de order flow) conservan los mismos elementos.",
+            "ru": "Скрипты Pine, которые удаляют элементы массива во время обхода через for…in, теперь ведут себя как в TradingView, поэтому индикаторы, очищающие свои списки прямо в цикле (например, зоны поддержки и сопротивления по ордерфлоу), сохраняют те же элементы.",
+            "zh": "在用 for…in 遍历数组时删除元素的 Pine 脚本，现在与 TradingView 的行为一致，因此在循环中清理列表的指标（例如订单流支撑与阻力区）会保留相同的元素。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Pine scripts that call an input inside another expression, like `plot(ta.sma(close, input.int(3, \"Length\")))`, now show that input in their settings and plot instead of showing nothing.",
+            "de": "Pine-Skripte, die eine Eingabe innerhalb eines anderen Ausdrucks aufrufen, etwa `plot(ta.sma(close, input.int(3, \"Length\")))`, zeigen diese Eingabe jetzt in ihren Einstellungen und zeichnen sich, statt nichts anzuzeigen.",
+            "es": "Los scripts de Pine que llaman a una entrada dentro de otra expresión, como `plot(ta.sma(close, input.int(3, \"Length\")))`, ahora muestran esa entrada en sus ajustes y se dibujan, en lugar de no mostrar nada.",
+            "ru": "Скрипты Pine, вызывающие input внутри другого выражения, например `plot(ta.sma(close, input.int(3, \"Length\")))`, теперь показывают этот input в настройках и рисуют график, а не остаются пустыми.",
+            "zh": "在其他表达式中调用输入的 Pine 脚本，例如 `plot(ta.sma(close, input.int(3, \"Length\")))`，现在会在设置中显示该输入并正常绘图，而不是什么都不显示。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Pine scripts can use a `for` or `while` loop as a value (`x = for ...`), as on TradingView.",
+            "de": "Pine-Skripte können eine `for`- oder `while`-Schleife als Wert verwenden (`x = for ...`), wie auf TradingView.",
+            "es": "Los scripts de Pine pueden usar un bucle `for` o `while` como valor (`x = for ...`), como en TradingView.",
+            "ru": "Скрипты Pine могут использовать цикл `for` или `while` как значение (`x = for ...`), как на TradingView.",
+            "zh": "Pine 脚本现在可以像 TradingView 一样，把 `for` 或 `while` 循环用作值（`x = for ...`）。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Pine scripts now write numbers and lists as on TradingView: format.volume shortens large values (551.083K, 1.235M), and str.tostring on an array shows its items instead of NaN.",
+            "de": "Pine-Skripte schreiben Zahlen und Listen jetzt wie TradingView: format.volume kürzt große Werte (551.083K, 1.235M), und str.tostring auf ein Array zeigt dessen Einträge statt NaN.",
+            "es": "Los scripts de Pine ahora escriben números y listas como en TradingView: format.volume abrevia los valores grandes (551.083K, 1.235M) y str.tostring sobre un array muestra sus elementos en lugar de NaN.",
+            "ru": "Скрипты Pine теперь выводят числа и списки как в TradingView: format.volume сокращает большие значения (551.083K, 1.235M), а str.tostring для массива показывает его элементы вместо NaN.",
+            "zh": "Pine 脚本现在与 TradingView 一样输出数字和列表：format.volume 会缩写大数值（551.083K、1.235M），对数组使用 str.tostring 会显示其元素，而不是 NaN。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "DegenView opens its window where you left it: same size, same screen, and still maximized or full screen if it was.",
+            "de": "DegenView öffnet sein Fenster dort, wo du es verlassen hast: gleiche Größe, gleicher Bildschirm, und weiterhin maximiert oder im Vollbild, falls es das war.",
+            "es": "DegenView abre su ventana donde la dejaste: mismo tamaño, misma pantalla, y sigue maximizada o a pantalla completa si lo estaba.",
+            "ru": "DegenView открывает окно там, где вы его оставили: тот же размер, тот же экран, и по-прежнему развёрнутое или на весь экран, если оно было таким.",
+            "zh": "DegenView 会在你上次离开的位置打开窗口：大小相同、屏幕相同，如果上次是最大化或全屏，也会保持。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Chart axes label like TradingView: dates read as days, months and years that never overlap however far you zoom out, the boldest labels mark the biggest change, and price lines are spaced the same with the round prices in bold.",
+            "de": "Die Achsen im Chart beschriften wie bei TradingView: Daten erscheinen als Tage, Monate und Jahre, die sich bei keiner Zoomstufe überlappen, die fettesten Beschriftungen markieren den größten Wechsel, und die Preislinien haben denselben Abstand, die runden Preise in Fett.",
+            "es": "Los ejes del gráfico se rotulan como en TradingView: las fechas se leen como días, meses y años que no se superponen por mucho que alejes el zoom, las etiquetas en negrita marcan el cambio mayor y las líneas de precio guardan la misma separación, con los precios redondos en negrita.",
+            "ru": "Оси графика подписаны как в TradingView: даты читаются как дни, месяцы и годы, которые не налезают друг на друга при любом масштабе, жирные подписи отмечают самую крупную смену, а линии цен расставлены так же, с круглыми ценами жирным шрифтом.",
+            "zh": "图表坐标轴的标注与 TradingView 一致：日期显示为日、月、年，无论怎样缩小都不会重叠，加粗的标签标出最大的变化，价格线间距相同，整数价格以粗体显示。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A Pine bool read from past history, a new array or matrix, a missing map key or an unset field with no value is now `false`, as on TradingView, instead of `na`.",
+            "de": "Ein Pine-Bool, das aus der Vergangenheit, einem neuen Array oder einer neuen Matrix, einem fehlenden Map-Schlüssel oder einem nicht gesetzten Feld gelesen wird und keinen Wert hat, ist jetzt wie auf TradingView `false` statt `na`.",
+            "es": "Un bool de Pine leído del historial anterior, de un nuevo array o matriz, de una clave de mapa que falta o de un campo sin asignar y sin valor ahora es `false`, como en TradingView, en lugar de `na`.",
+            "ru": "Булево значение Pine, прочитанное из прошлой истории, нового массива или матрицы, отсутствующего ключа map или незаданного поля и не имеющее значения, теперь равно `false`, как на TradingView, а не `na`.",
+            "zh": "从历史数据、新数组或矩阵、缺失的 map 键或未设置的字段中读取、且没有值的 Pine 布尔值，现在与 TradingView 一样为 `false`，而不是 `na`。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine scripts can now loop over the rows of a matrix with for…in, as on TradingView, instead of stopping with an error.",
+            "de": "Pine-Skripte können jetzt wie bei TradingView mit for…in über die Zeilen einer Matrix laufen, statt mit einem Fehler abzubrechen.",
+            "es": "Los scripts de Pine ya pueden recorrer las filas de una matriz con for…in, como en TradingView, en lugar de detenerse con un error.",
+            "ru": "Скрипты Pine теперь могут обходить строки матрицы с помощью for…in, как в TradingView, а не завершаться с ошибкой.",
+            "zh": "Pine 脚本现在可以像在 TradingView 上一样用 for…in 遍历矩阵的各行，而不再报错停止。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A Pine `if`, loop or function whose last line gives no value now gives `na` (`false` for a bool), as on TradingView, instead of the value of an earlier line.",
+            "de": "Ein Pine-`if`, eine Schleife oder Funktion, deren letzte Zeile keinen Wert liefert, ergibt jetzt wie auf TradingView `na` (bei einem Bool `false`) statt den Wert einer früheren Zeile.",
+            "es": "Un `if`, bucle o función de Pine cuya última línea no da ningún valor ahora da `na` (`false` para un bool), como en TradingView, en lugar del valor de una línea anterior.",
+            "ru": "`if`, цикл или функция Pine, последняя строка которых не даёт значения, теперь возвращают `na` (`false` для булева значения), как на TradingView, а не значение более ранней строки.",
+            "zh": "最后一行没有值的 Pine `if`、循环或函数，现在与 TradingView 一样返回 `na`（布尔值则为 `false`），而不是前面某一行的值。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Stocks added to a watchlist from a chart, a typed list or an assistant now show the company's name instead of just the ticker, and newer listings such as Anthropic get their logo.",
+            "de": "Aktien, die über ein Chart, eine eingegebene Liste oder einen Assistenten in eine Watchlist kommen, zeigen jetzt den Firmennamen statt nur des Tickers, und neuere Werte wie Anthropic erhalten ihr Logo.",
+            "es": "Las acciones añadidas a una lista de seguimiento desde un gráfico, una lista escrita o un asistente ahora muestran el nombre de la empresa en lugar de solo el ticker, y las empresas más recientes, como Anthropic, tienen su logotipo.",
+            "ru": "Акции, добавленные в список наблюдения из графика, набранного списка или помощника, теперь показываются с названием компании, а не только с тикером, а у новых бумаг, например Anthropic, появился логотип.",
+            "zh": "从图表、输入的列表或助手添加到自选列表的股票，现在显示公司名称而不只是代码，Anthropic 等较新的上市公司也有了标志。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine scripts can set the thickness of a horizontal line with the linewidth argument of hline().",
+            "de": "Pine-Skripte können die Dicke einer horizontalen Linie jetzt mit dem Argument linewidth von hline() festlegen.",
+            "es": "Los scripts de Pine pueden fijar el grosor de una línea horizontal con el argumento linewidth de hline().",
+            "ru": "Скрипты Pine могут задавать толщину горизонтальной линии аргументом linewidth функции hline().",
+            "zh": "Pine 脚本现在可以通过 hline() 的 linewidth 参数设置水平线的粗细。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A Pine `var x = for ...` (or `while`) now runs only until its first full pass, as on TradingView.",
+            "de": "Ein Pine-`var x = for ...` (oder `while`) läuft jetzt wie auf TradingView nur bis zum ersten vollständigen Durchlauf.",
+            "es": "Un `var x = for ...` (o `while`) de Pine ahora se ejecuta solo hasta su primera pasada completa, como en TradingView.",
+            "ru": "`var x = for ...` (или `while`) в Pine теперь выполняется только до первого полного прохода, как на TradingView.",
+            "zh": "Pine 的 `var x = for ...`（或 `while`）现在与 TradingView 一样，只运行到第一次完整循环为止。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A Pine script with a value alone on a line inside a block compiles, as on TradingView, instead of reporting an invalid statement.",
+            "de": "Ein Pine-Skript mit einem einzelnen Wert in einer Zeile innerhalb eines Blocks wird jetzt wie auf TradingView kompiliert, statt eine ungültige Anweisung zu melden.",
+            "es": "Un script de Pine con un valor solo en una línea dentro de un bloque ahora compila, como en TradingView, en lugar de indicar una instrucción no válida.",
+            "ru": "Скрипт Pine со значением в одиночной строке внутри блока теперь компилируется, как на TradingView, а не сообщает о недопустимой инструкции.",
+            "zh": "在代码块内单独一行写一个值的 Pine 脚本，现在与 TradingView 一样可以编译，而不是报告无效语句。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A Pine `break` or `continue` inside an `if` or `switch` used as a value now leaves or continues the loop, as on TradingView, instead of being ignored.",
+            "de": "Ein Pine-`break` oder `continue` in einem als Wert verwendeten `if` oder `switch` verlässt bzw. setzt die Schleife jetzt wie auf TradingView fort, statt ignoriert zu werden.",
+            "es": "Un `break` o `continue` de Pine dentro de un `if` o `switch` usado como valor ahora sale del bucle o continúa con él, como en TradingView, en lugar de ignorarse.",
+            "ru": "`break` или `continue` Pine внутри `if` или `switch`, используемого как значение, теперь выходит из цикла или продолжает его, как на TradingView, а не игнорируется.",
+            "zh": "用作值的 Pine `if` 或 `switch` 中的 `break` 或 `continue`，现在与 TradingView 一样会退出或继续循环，而不是被忽略。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine `ta.change` of a bool now says whether it changed, instead of always giving `na`.",
+            "de": "Pine-`ta.change` eines Bool gibt jetzt an, ob es sich geändert hat, statt immer `na` zu liefern.",
+            "es": "En Pine, `ta.change` de un bool ahora indica si cambió, en lugar de dar siempre `na`.",
+            "ru": "`ta.change` от булева значения в Pine теперь показывает, изменилось ли оно, а не всегда возвращает `na`.",
+            "zh": "Pine 中对布尔值使用 `ta.change` 现在会告诉你它是否发生变化，而不是始终返回 `na`。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine `map.put` now gives the key's previous value, and `matrix.remove_row` and `matrix.remove_col` the removed elements, as on TradingView, instead of nothing.",
+            "de": "Pine-`map.put` liefert jetzt wie auf TradingView den vorherigen Wert des Schlüssels, `matrix.remove_row` und `matrix.remove_col` die entfernten Elemente, statt nichts.",
+            "es": "En Pine, `map.put` ahora devuelve el valor anterior de la clave, y `matrix.remove_row` y `matrix.remove_col` los elementos eliminados, como en TradingView, en lugar de nada.",
+            "ru": "В Pine `map.put` теперь возвращает прежнее значение ключа, а `matrix.remove_row` и `matrix.remove_col` — удалённые элементы, как на TradingView, а не ничего.",
+            "zh": "Pine 的 `map.put` 现在与 TradingView 一样返回键的原有值，`matrix.remove_row` 和 `matrix.remove_col` 返回被移除的元素，而不是空。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 1,
+          "text": {
+            "en": "A Pine function declared inside a block used as a value is now reported as an error, as in any other block.",
+            "de": "Eine Pine-Funktion, die in einem als Wert verwendeten Block deklariert wird, wird jetzt wie in jedem anderen Block als Fehler gemeldet.",
+            "es": "Una función de Pine declarada dentro de un bloque usado como valor ahora se señala como error, igual que en cualquier otro bloque.",
+            "ru": "Функция Pine, объявленная внутри блока, используемого как значение, теперь считается ошибкой, как и в любом другом блоке.",
+            "zh": "在用作值的代码块中声明的 Pine 函数，现在与其他任何代码块一样会被报告为错误。"
+          }
+        }
+      ]
+    }
+  ]
 }
