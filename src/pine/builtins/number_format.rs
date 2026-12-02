@@ -55,8 +55,9 @@ fn written(x: f64, pattern: &str) -> String {
 }
 
 /// `format.mintick`: the nearest tick, with the mintick's decimals. `x / mintick` decides a tie,
-/// so with a 0.01 tick `1.005` is `1.00` and `2.675` is `2.68`, as on TradingView. (Its
-/// `math.round_to_mintick` is another rule: `1.005` is `1.01` there.)
+/// so with a 0.01 tick `1.005` is `1.00` and `2.675` is `2.68`, as on TradingView. With a tick of
+/// 1 or more a whole number is written as it is (on a tick of 5, `3` is `3` and `3.2` is `5`).
+/// (`math.round_to_mintick` is another rule there: `1.005` is `1.01`.)
 fn on_tick(x: f64, mintick: f64) -> String {
     let (value, decimals) = if mintick > 0.0 && mintick.is_finite() {
         let decimals = mintick
@@ -66,7 +67,12 @@ fn on_tick(x: f64, mintick: f64) -> String {
         // The quotient of a huge value overflows, where floats are spaced far wider than a
         // tick: the value stays as it is.
         let rounded = (x / mintick).round() * mintick;
-        let value = if rounded.is_finite() { rounded } else { x };
+        let whole_stays = mintick >= 1.0 && x.fract() == 0.0;
+        let value = if rounded.is_finite() && !whole_stays {
+            rounded
+        } else {
+            x
+        };
         (value, decimals.min(MAX_MINTICK_DECIMALS))
     } else {
         (x, FALLBACK_DECIMALS)
@@ -374,6 +380,25 @@ mod tests {
             assert_eq!(fmt(Float(value), Some("format.mintick")), text, "{value}");
         }
         assert_eq!(format(&Float(1.13), Some("format.mintick"), 0.25), "1.25");
+        // Read off TradingView on 2026-12-02: ticks of 0.25 (ES1!) and 5 (BTC1!).
+        for (value, tick, text) in [
+            (0.1, 0.25, "0.00"),
+            (0.4, 0.25, "0.50"),
+            (3.0, 5.0, "3"),
+            (3.2, 5.0, "5"),
+            (2.4999, 5.0, "0"),
+            (8.0, 5.0, "8"),
+            (8.1, 5.0, "10"),
+            (59_518.0, 5.0, "59518"),
+            (59_518.3, 5.0, "59520"),
+            (-3.2, 5.0, "-5"),
+        ] {
+            assert_eq!(
+                format(&Float(value), Some("format.mintick"), tick),
+                text,
+                "{value} on {tick}"
+            );
+        }
         let huge = fmt(Float(1e307), Some("format.mintick"));
         assert_eq!(huge.parse::<f64>(), Ok(1e307), "the quotient overflows");
         assert_eq!(fmt(Float(-2.675), Some("format.percent")), "-2.68%");
