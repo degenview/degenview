@@ -164,6 +164,18 @@ struct State {
     remembered_at: u64,
     /// What the store holds.
     persisted: Option<SavedWindow>,
+    /// A window that opened maximized or fullscreen, and the frame it goes back to when the user
+    /// leaves that mode: the OS would otherwise leave it at the size of the screen.
+    leave_to: Option<LeaveTo>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct LeaveTo {
+    window: WindowId,
+    position: Option<Pos2>,
+    size: Vec2,
+    /// The window has been seen in the mode, so a normal one is the user leaving it.
+    seen_mode: bool,
 }
 
 impl State {
@@ -204,6 +216,25 @@ impl State {
             })
             .collect();
         hover_slot(&candidates, &self.focus, cursor)
+    }
+
+    /// The frame to put a window back to, once it left the mode it opened in.
+    fn leaving(&mut self) -> Option<LeaveTo> {
+        let leave = self.leave_to.as_mut()?;
+        let Some(geometry) = self.geometry.get(&leave.window) else {
+            if self.windows.window(leave.window).is_none() {
+                self.leave_to = None;
+            }
+            return None;
+        };
+        match geometry.state {
+            WindowState::Maximized | WindowState::Fullscreen => {
+                leave.seen_mode = true;
+                None
+            }
+            WindowState::Normal if leave.seen_mode => self.leave_to.take(),
+            WindowState::Normal | WindowState::Minimized => None,
+        }
     }
 
     /// Notes how the focused window is shown, for the next launch. A window that is minimized,
@@ -258,6 +289,14 @@ impl TabWindowHost {
             let ids: Vec<WindowId> = state.windows.windows().iter().map(|w| w.id).collect();
             for id in ids {
                 state.place(id, first);
+            }
+            if first.mode != WindowMode::Normal {
+                state.leave_to = state.windows.windows().first().map(|window| LeaveTo {
+                    window: window.id,
+                    position: first.position,
+                    size: first.size,
+                    seen_mode: false,
+                });
             }
         }
         host
@@ -559,7 +598,16 @@ impl TabWindowHost {
             .collect();
         let moves = state.frames.observe(now, layout.clone(), &samples);
         state.remember(&layout, now);
+        let leaving = state.leaving();
         drop(state);
+        if let Some(leave) = leaving {
+            let viewport = Self::viewport_id(leave.window);
+            if let Some(position) = leave.position {
+                ctx.send_viewport_cmd_to(viewport, ViewportCommand::OuterPosition(position));
+            }
+            ctx.send_viewport_cmd_to(viewport, ViewportCommand::InnerSize(leave.size));
+            ctx.request_repaint_of(viewport);
+        }
         for (window, frame) in moves {
             let viewport = Self::viewport_id(window);
             ctx.send_viewport_cmd_to(
@@ -1299,6 +1347,27 @@ mod tests {
             .find(|(window, _)| window.id == detached)
             .unwrap();
         assert_eq!(placement.mode, WindowMode::Normal);
+    }
+
+    #[test]
+    fn leaving_the_mode_a_window_opened_in_returns_it_to_its_frame_once() {
+        let first = Placement {
+            position: Some(pos2(120.0, 80.0)),
+            size: vec2(1300.0, 800.0),
+            mode: WindowMode::Fullscreen,
+        };
+        let host = TabWindowHost::restore([1], first);
+        let window = host.focused_window().unwrap();
+        // Not seen in the mode yet: a normal window is just opening.
+        show(&host, window, 0.0, WindowState::Normal);
+        assert!(host.lock().leaving().is_none());
+        show(&host, window, 0.0, WindowState::Fullscreen);
+        assert!(host.lock().leaving().is_none());
+        show(&host, window, 0.0, WindowState::Normal);
+        let leave = host.lock().leaving().expect("left the mode");
+        assert_eq!(leave.size, vec2(1300.0, 800.0));
+        assert_eq!(leave.position, Some(pos2(120.0, 80.0)));
+        assert!(host.lock().leaving().is_none(), "only once");
     }
 
     #[test]
