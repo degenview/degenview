@@ -138,9 +138,30 @@ impl Callables {
     /// Selects among the declarations of `name` for a call with these arguments. `method_syntax`
     /// (`x.name(…)`) only considers methods.
     pub fn resolve(&self, name: &str, given: &[Given], method_syntax: bool) -> Resolution {
+        self.resolve_among(self.declared(name), given, method_syntax)
+    }
+
+    /// The declarations of `name` a call at source offset `at` can mean, where `name` is also a
+    /// builtin function's: those written above the call, not counting `current`, whose body the
+    /// call is in. Until a declaration ends, the name is still the builtin's.
+    pub fn above(&self, name: &str, at: usize, current: Option<usize>) -> Vec<usize> {
+        let mut ids: Vec<usize> = self
+            .by_position
+            .iter()
+            .filter(|&(&start, &id)| {
+                start < at && Some(id) != current && self.items[id].name == name
+            })
+            .map(|(_, &id)| id)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    /// `resolve` over these callables only.
+    pub fn resolve_among(&self, ids: &[usize], given: &[Given], method_syntax: bool) -> Resolution {
         let mut fitting: Vec<(usize, u32, bool)> = Vec::new();
         let mut refused = Vec::new();
-        for &id in self.declared(name) {
+        for &id in ids {
             let callable = &self.items[id];
             if method_syntax && callable.kind != FunctionKind::Method {
                 continue;

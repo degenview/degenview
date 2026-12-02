@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
 use super::types::{Ty, TyId, Types};
-use crate::pine::compiler::registry;
+use crate::pine::compiler::{registry, symbol_catalog};
 use crate::pine::syntax::ast::{
     Argument, AssignmentOperator, BinaryOperator, Blank, Expression, FunctionKind, Literal,
     Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
@@ -1133,7 +1133,12 @@ impl TypeChecker {
             }
         }
         if !self.callables.declared(name).is_empty() {
-            return self.plain_call(name, arguments, &values, site, range);
+            if !symbol_catalog::is_function(name) {
+                return self.plain_call(name, arguments, &values, site, range);
+            }
+            if let Some(result) = self.overload_of_builtin(name, arguments, &values, site, range) {
+                return result;
+            }
         }
         if let Some(object) = name.strip_suffix(".new")
             && self.udts.contains_key(object)
@@ -1576,6 +1581,31 @@ impl TypeChecker {
                 }
                 Inferred::Unknown
             }
+        }
+    }
+
+    /// `name(a, b)` where the script declares a function with a builtin function's name: one more
+    /// overload of it. The script's runs when it takes the call; None leaves the call to the
+    /// builtin, which the run takes for any call of such a name without a resolution. So where
+    /// only the values could pick among the script's own overloads, the first declared is chosen.
+    fn overload_of_builtin(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        values: &[Inferred],
+        site: usize,
+        range: SourceRange,
+    ) -> Option<Inferred> {
+        let ids = self.callables.above(name, range.start.offset, self.current);
+        let given = self.given(None, arguments, values);
+        match self.callables.resolve_among(&ids, &given, false) {
+            Resolution::Selected(id) => Some(self.select(id, site, range)),
+            Resolution::Dynamic(ids) => Some(self.select(ids[0], site, range)),
+            Resolution::Ambiguous(ids) => {
+                self.ambiguous(name, &ids, range);
+                Some(Inferred::Unknown)
+            }
+            Resolution::NoFit(_) => None,
         }
     }
 
