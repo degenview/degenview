@@ -108,7 +108,7 @@ pub(super) fn content(
                         );
                         let more = crate::ui::accessibility::label(
                             more,
-                            tr!("Actions for {name}", name = item.name),
+                            tr!("Actions for {name}", name = item.shown_name()),
                         );
                         let popup = kit::menu_popup(&more).width(menu_width(ui, &more));
                         let open = popup.is_open();

@@ -159,7 +159,7 @@ fn favorites(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
                     canonical_symbol: &item.instrument.canonical_symbol(),
                     source: item.instrument.source,
                     title: &item.label,
-                    subtitle: Some(&item.name),
+                    subtitle: Some(item.shown_name()),
                     badged: true,
                 },
                 frame,
@@ -279,6 +279,7 @@ mod tests {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 

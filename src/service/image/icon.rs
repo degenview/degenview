@@ -30,7 +30,11 @@ use std::time::{Duration, Instant};
 
 const STATIC_CDN: &str =
     "https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color";
-const STOCK_CDN: &str = "https://raw.githubusercontent.com/nvstly/icons/main/ticker_icons";
+/// Company artwork by ticker, widest first (ETFs, share classes and newer listings such as
+/// Anthropic's `ANT`; 41 of 41 sampled tickers, 2026-12-02). A 404 for a ticker it does not know.
+const STOCK_CDN: &str = "https://financialmodelingprep.com/image-stock";
+/// What `STOCK_CDN` lacks or if it goes away: 29 of the same 41, no ETF or share class.
+const STOCK_FALLBACK_CDN: &str = "https://raw.githubusercontent.com/nvstly/icons/main/ticker_icons";
 const DEXSCREENER: &str = "https://api.dexscreener.com/latest/dex";
 
 /// Persisted answers: `(source, ticker) → artwork URL`.
@@ -214,7 +218,7 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
         return (None, false);
     }
     if source.is_stock() {
-        return (stock_icon(ticker), false);
+        return stock_icon(ticker);
     }
     let mut symbol = base.to_owned();
     let mut failed = false;
@@ -343,13 +347,61 @@ fn static_icon(symbol: &str) -> Option<String> {
     verified(format!("{STATIC_CDN}/{}.png", symbol.to_lowercase()))
 }
 
-/// Company artwork for equities of any stock source, keyed by uppercase exchange ticker.
-fn stock_icon(ticker: &str) -> Option<String> {
+/// Company artwork for equities of any stock source, keyed by uppercase exchange ticker: the first
+/// of two public sets that has one. The answer says whether a set could not be asked (or answered
+/// with an error) and none had it, so that miss is retried soon rather than remembered for a day.
+fn stock_icon(ticker: &str) -> (Option<String>, bool) {
     let ticker = ticker.trim().to_uppercase();
-    if !is_plausible_symbol(&ticker) {
-        return None;
+    if !is_stock_ticker(&ticker) {
+        return (None, false);
     }
-    verified(format!("{STOCK_CDN}/{ticker}.png"))
+    first_found(
+        [STOCK_CDN, STOCK_FALLBACK_CDN]
+            .into_iter()
+            .map(|cdn| probe(format!("{cdn}/{ticker}.png"))),
+    )
+}
+
+/// The first artwork found, asking no further once there is one, and whether a probe failed on
+/// the way (which matters only when none was found).
+fn first_found(
+    answers: impl IntoIterator<Item = Result<Option<String>, ()>>,
+) -> (Option<String>, bool) {
+    let mut failed = false;
+    for answer in answers {
+        match answer {
+            Ok(Some(url)) => return (Some(url), false),
+            Ok(None) => {}
+            Err(()) => failed = true,
+        }
+    }
+    (None, failed)
+}
+
+/// A US stock ticker, as listed: letters and digits, with a share class after a `.` or `-`
+/// (`BRK.B`, `BRK-B`). Stricter than `is_plausible_symbol`, which would refuse the class.
+fn is_stock_ticker(ticker: &str) -> bool {
+    let (head, class) = match ticker.split_once(['.', '-']) {
+        Some((head, class)) => (head, Some(class)),
+        None => (ticker, None),
+    };
+    let word = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric());
+    word(head) && class.is_none_or(word) && ticker.len() <= MAX_SYMBOL_LENGTH
+}
+
+/// Whether `url` serves an image: the URL if so, nothing for an answer that says there is none
+/// (404, or 410 for one taken down), an error for anything else (a 403 that refuses the request,
+/// a 5xx, a rate limit, no connection), which says nothing about the ticker.
+fn probe(url: String) -> Result<Option<String>, ()> {
+    verdict(crate::service::net::http::head_status(&url).ok(), url)
+}
+
+fn verdict(status: Option<u16>, url: String) -> Result<Option<String>, ()> {
+    match status {
+        Some(200) => Ok(Some(url)),
+        Some(404 | 410) => Ok(None),
+        _ => Err(()),
+    }
 }
 
 fn verified(url: String) -> Option<String> {
@@ -594,5 +646,57 @@ mod tests {
         assert!(!is_plausible_symbol(""));
         assert!(!is_plausible_symbol("5zpyutju9ee6jfymdgok"));
         assert!(!is_plausible_symbol("so-l"));
+    }
+
+    #[test]
+    fn a_share_class_is_a_stock_ticker_and_odd_text_is_not() {
+        for ticker in ["AAPL", "BRK.B", "BRK-B", "CRWV", "BF.A"] {
+            assert!(is_stock_ticker(ticker), "{ticker}");
+        }
+        for ticker in [
+            "",
+            ".B",
+            "BRK.",
+            "BRK.B.C",
+            "BRK B",
+            "BRK/B",
+            "../x",
+            "AAAAAAAAAAAAA",
+        ] {
+            assert!(!is_stock_ticker(ticker), "{ticker}");
+        }
+    }
+
+    #[test]
+    fn a_miss_is_final_only_when_no_set_failed() {
+        let url = || Some("https://example.test/ANT.png".to_owned());
+        assert_eq!(first_found([Ok(None), Ok(None)]), (None, false));
+        // A set that could not answer, with the other saying none: retried soon, not cached.
+        assert_eq!(first_found([Err(()), Ok(None)]), (None, true));
+        assert_eq!(first_found([Ok(None), Err(())]), (None, true));
+        // Any set having it is the answer, whatever the other did.
+        assert_eq!(first_found([Err(()), Ok(url())]), (url(), false));
+        let mut asked = 0;
+        let found = first_found(std::iter::from_fn(|| {
+            asked += 1;
+            Some(Ok(url()))
+        }));
+        assert_eq!(found, (url(), false));
+        assert_eq!(
+            asked, 1,
+            "the second set is not asked once the first has it"
+        );
+    }
+
+    #[test]
+    fn only_a_404_or_410_says_there_is_no_artwork() {
+        let url = || "https://example.test/ANT.png".to_owned();
+        assert_eq!(verdict(Some(200), url()), Ok(Some(url())));
+        assert_eq!(verdict(Some(404), url()), Ok(None));
+        assert_eq!(verdict(Some(410), url()), Ok(None));
+        // A refusal, a server fault, a rate limit and no answer at all say nothing of the ticker.
+        for status in [Some(403), Some(429), Some(500), Some(503), None] {
+            assert_eq!(verdict(status, url()), Err(()), "{status:?}");
+        }
     }
 }
