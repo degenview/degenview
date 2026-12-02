@@ -135,6 +135,10 @@ pub struct DecimalPattern<'a> {
 }
 
 const PERMILLE: char = '\u{2030}';
+/// Up to this many places, below [`PLAIN_BELOW`], rounding the binary value and dropping the
+/// trailing zeros is all there is to do.
+const PLAIN_PLACES: usize = 4;
+const PLAIN_BELOW: f64 = 1e9;
 /// Significant digits of an `E0` pattern that names no places: all an `f64` has.
 const ALL_DIGITS: usize = 17;
 
@@ -362,19 +366,29 @@ impl<'a> DecimalPattern<'a> {
 
     /// A finite magnitude as plain decimal text, rounded to the pattern's places.
     fn digits(&self, magnitude: f64, rounding: Rounding) -> String {
-        let shortest = magnitude.to_string();
         match rounding {
-            Rounding::Written => round_half_up(shortest, self.max_fraction),
+            Rounding::Written => round_half_up(magnitude.to_string(), self.max_fraction),
             // Java rounds the binary value, but writes no digit the shortest form lacks: `0.1`
             // with twenty places is `0.1`, and `1e22` has no stray ones.
             Rounding::Binary => {
+                // A whole number keeps its shortest digits (`1e22` has no stray ones).
+                if magnitude.fract() == 0.0 {
+                    return magnitude.to_string();
+                }
+                let rounded = format!("{magnitude:.*}", self.max_fraction);
+                // Floats this small are spaced far finer than the last place, so the shortest
+                // digits cannot disagree.
+                if self.max_fraction <= PLAIN_PLACES && magnitude < PLAIN_BELOW {
+                    return rounded;
+                }
+                let shortest = magnitude.to_string();
                 let places = shortest
                     .split_once('.')
                     .map_or(0, |(_, fraction)| fraction.len());
                 if places <= self.max_fraction {
                     shortest
                 } else {
-                    format!("{magnitude:.*}", self.max_fraction)
+                    rounded
                 }
             }
         }
@@ -473,7 +487,8 @@ fn round_half_up(text: String, places: usize) -> String {
             bytes.insert(0, b'1');
         }
     }
-    bytes.into_iter().map(char::from).collect()
+    // Only ASCII digits and a point were changed, so this keeps the buffer.
+    String::from_utf8(bytes).unwrap_or_default()
 }
 
 #[cfg(test)]

@@ -70,7 +70,7 @@ fn on_tick(x: f64, mintick: f64) -> String {
         } else {
             x
         };
-        (value, decimals.min(MAX_MINTICK_DECIMALS))
+        (value, decimals)
     } else {
         (x, FALLBACK_DECIMALS)
     };
@@ -81,28 +81,16 @@ fn on_tick(x: f64, mintick: f64) -> String {
     }
 }
 
-/// How many fraction digits `x` prints with, counted without building the text.
-fn decimals_of(x: f64) -> usize {
-    #[derive(Default)]
-    struct Fraction {
-        point: bool,
-        digits: usize,
+/// The fraction digits of a mintick (2 for `0.01` and `0.25`), found by arithmetic, which costs
+/// far less per call than printing it.
+fn decimals_of(mintick: f64) -> usize {
+    let mut scaled = mintick;
+    let mut decimals = 0;
+    while decimals < MAX_MINTICK_DECIMALS && (scaled - scaled.round()).abs() > scaled * 1e-9 {
+        scaled *= 10.0;
+        decimals += 1;
     }
-    impl std::fmt::Write for Fraction {
-        fn write_str(&mut self, text: &str) -> std::fmt::Result {
-            for c in text.chars() {
-                if self.point {
-                    self.digits += 1;
-                }
-                self.point |= c == '.';
-            }
-            Ok(())
-        }
-    }
-    let mut fraction = Fraction::default();
-    // Writing into the counter cannot fail.
-    let _ = std::fmt::Write::write_fmt(&mut fraction, format_args!("{x}"));
-    fraction.digits
+    decimals
 }
 
 /// A value as `str.format()` and `log.*()` write it with a plain `{0}`.
@@ -469,6 +457,19 @@ mod tests {
         assert_eq!(message_number(&Float(-5.5), "Currency "), "-$5.50");
         assert_eq!(message_number(&Float(1235.5), "integer"), "1,236");
         assert_eq!(message_number(&Float(1234.5678), "percent"), "123,457%");
+    }
+
+    #[test]
+    fn a_mintick_has_the_decimals_it_prints_with() {
+        for tick in [
+            5.0, 1.0, 0.5, 0.25, 0.1, 0.01, 0.005, 0.00001, 1e-8, 0.03125, 1e-10,
+        ] {
+            let printed = tick.to_string();
+            let places = printed
+                .split_once('.')
+                .map_or(0, |(_, digits)| digits.len());
+            assert_eq!(decimals_of(tick), places, "{tick}");
+        }
     }
 
     #[test]
