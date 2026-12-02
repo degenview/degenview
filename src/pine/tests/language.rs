@@ -5665,3 +5665,38 @@ fn the_library_input_rule_follows_scope_and_names_the_function_once() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].0, "PINE3076");
 }
+
+/// An edited value reaches an input inside a function and one inside a loop.
+#[test]
+fn an_edited_value_reaches_inputs_inside_functions_and_loops() {
+    use crate::pine::compiler::program::InputValue;
+    let body = "f() =>\n    len = input.int(5, \"InFn\")\n    len\n\
+                a = f()\nc = input.int(7, \"Out\")\n\
+                for i = 1 to 2\n    c += input.int(1, \"InLoop\")";
+    let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(close)");
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let ids: Vec<&str> = program
+        .input_schema
+        .inputs
+        .iter()
+        .map(|input| input.id.as_str())
+        .collect();
+    assert_eq!(ids, ["len#f1", "c", "input.int#1"]);
+    let edited = HashMap::from([
+        ("len#f1".to_owned(), InputValue::Int(9)),
+        ("input.int#1".to_owned(), InputValue::Int(4)),
+    ]);
+    let mut session = Session::new(
+        program,
+        edited,
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(3)).unwrap();
+    assert_eq!(value(&session, "a"), RuntimeValue::Int(9));
+    assert_eq!(value(&session, "c"), RuntimeValue::Int(15));
+}
