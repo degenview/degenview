@@ -82,12 +82,16 @@ opacity. Every row writes straight into the chart, which repaints at once.
   the plot, sized to the plot (at most 72 pt, never above 70 % of its width or 24 % of its height
   for the title) and left out when it would be under 16 pt. It is painted behind everything the
   chart draws and takes no input.
-- **Scales.** Text size, text colour and line colour. The size drives both axes (the time axis is
+- **Scales.** Text size, text colour and line colour. The axes are set in the app's font (Inter),
+  12 pt by default: smaller, its glyphs crowd on a display of one pixel per point, and a canvas saved
+  before the default moved keeps the size it stored. The size drives both axes (the time axis is
   one point smaller), the price axis' width, the time axis' height, the price tag height and the
   label spacing, so the geometry follows the font. It does not touch menus or Pine tables.
   The price axis is as wide as the widest label it paints now (grid ticks, the tags' prices and
   every script pane's ticks, measured by `ChartCard::body` before the plot is laid out), plus a
-  margin, rounded up to 4 pt (`canvas::axis_width`) and never under 44 pt scaled by the text size.
+  margin, rounded up to 4 pt (`canvas::axis_width`) and never under 44 pt scaled by the text size. Inter's digits differ in width, so every width and tick
+  spacing is measured with each digit written as the widest (`price_text::widest_digits`): it depends
+  on a label's shape, not its digits, and a live price or countdown does not move the plot.
   Only the visible range counts, so an old high out of view does not widen it. The width changes
   by a step when the range crosses a digit boundary. The 44 pt floor and the 4 pt step are
   inferred, not taken from TradingView.

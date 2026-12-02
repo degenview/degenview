@@ -815,8 +815,8 @@ fn the_scale_text_size_reaches_both_axes_and_widens_the_axis() {
             })
             .map(|(_, _, size)| *size)
     };
-    assert_eq!(size_of(&small_drawn, true), Some(10.0));
-    assert_eq!(size_of(&small_drawn, false), Some(9.0));
+    assert_eq!(size_of(&small_drawn, true), Some(12.0));
+    assert_eq!(size_of(&small_drawn, false), Some(11.0));
     assert_eq!(size_of(&large_drawn, true), Some(16.0));
     assert_eq!(size_of(&large_drawn, false), Some(15.0));
     let _ = (small_pointer, large_pointer);
@@ -2168,7 +2168,7 @@ fn every_pane_gives_one_level_at_the_pointer_on_its_own_scale() {
             let (at, text, size) = tags
                 .first()
                 .unwrap_or_else(|| panic!("no tag for {value} at {y}"));
-            // Monospaced: a character is about 0.6 of the size.
+            // A character is at most about 0.6 of the size.
             let half = text.chars().count() as f32 * size * 0.6 / 2.0;
             assert!(
                 at.x - half >= plot.right() && at.x + half <= harness.size.x,

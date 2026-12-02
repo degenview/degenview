@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "The update window lists every version since yours, newest first, each in a fold you can open, in your language and with the most important changes first.",
+      "de": "Das Update-Fenster listet jede Version seit deiner auf, die neueste zuerst, jeweils zum Aufklappen, in deiner Sprache und mit den wichtigsten Änderungen zuerst.",
+      "es": "La ventana de actualización muestra cada versión desde la tuya, la más reciente primero, cada una en un bloque que se abre, en tu idioma y con los cambios más importantes primero.",
+      "ru": "Окно обновления показывает все версии после вашей, от новой к старой, каждую в раскрывающемся блоке, на вашем языке и с самыми важными изменениями вверху.",
+      "zh": "更新窗口按从新到旧的顺序列出你当前版本之后的每个版本，每个版本可展开查看，使用你的语言，最重要的更改排在最前。"
+    }
+  }
+]
