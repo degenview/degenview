@@ -331,6 +331,8 @@ impl TypeChecker {
                     let collection = self.infer(collection, scope);
                     let (first, element) = match self.ty_of(collection) {
                         Ty::Array(element) => (Ty::Scalar(ValueType::Int), *element),
+                        // A matrix is walked row by row, each row an array of its own.
+                        Ty::Matrix(element) => (Ty::Scalar(ValueType::Int), Ty::Array(element)),
                         Ty::Map(key, element) => {
                             if index.is_none() {
                                 self.error(

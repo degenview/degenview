@@ -145,6 +145,10 @@
     outer variable's type, which is what runs. Not copied: TradingView refuses a use that does not
     type-check for both the loop's type and the variable's (we check the variable's), and `name[1]`
     on a `for ... in` name (CE10070).
+  - **`for row in matrix`** (TradingView, measured 2026-12-02; `tests/matrix_for_in.rs`) walks the
+    live matrix: the row count is read again before every step, and each row is copied into an
+    array of its own as its step starts (`row.set` leaves the matrix alone). `[i, row]` gives the
+    row index. Reassigning the matrix variable does not change what is walked.
   - **`for x in array` walks the live array** (TradingView, measured 2026-12-02 on BINANCE:BTCUSDT
     1W; `run_for_in`). The length is read again before every step: removing the element under the
     cursor skips its successor (`[1,2,3,4,5]` removing `v <= 3` leaves `[2,4,5]`), an element
