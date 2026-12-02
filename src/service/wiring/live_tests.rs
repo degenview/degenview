@@ -376,6 +376,88 @@ fn live_yahoo_newest_bars() {
     }
 }
 
+/// A heavy session: a 50 stock watchlist (one request) and eight charts of mixed timeframes, all
+/// refreshed every 5 seconds for `DEGENVIEW_SOAK_SECS`, with the charts asked in parallel as the
+/// app's workers do.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_heavy_session() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let secs: u64 = std::env::var("DEGENVIEW_SOAK_SECS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(120);
+    let tickers = [
+        "AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "AMD", "NFLX", "INTC", "SPY",
+        "QQQ", "BA", "DIS", "KO", "PEP", "WMT", "COST", "JPM", "BAC", "V", "MA", "XOM", "CVX",
+        "PFE", "MRK", "ABBV", "T", "VZ", "CSCO", "ORCL", "CRM", "ADBE", "QCOM", "TXN", "IBM",
+        "UBER", "SHOP", "PYPL", "SQ", "COIN", "MSTR", "PLTR", "SNOW", "F", "GM", "GE", "NKE",
+        "SBUX", "MCD",
+    ];
+    let requests: Vec<_> = tickers
+        .iter()
+        .map(|t| QuoteRequest::plain(DataSource::Yahoo, t))
+        .collect();
+    let charts = [
+        ("AAPL", "1m"),
+        ("MSFT", "5m"),
+        ("NVDA", "15m"),
+        ("TSLA", "1h"),
+        ("AMD", "1D"),
+        ("SPY", "3m"),
+        ("QQQ", "22m"),
+        ("META", "2h"),
+    ];
+    let started = std::time::Instant::now();
+    let (mut ok, mut failed) = (0usize, Vec::new());
+    while started.elapsed().as_secs() < secs {
+        let round = std::time::Instant::now();
+        let mut results: Vec<(String, Result<usize, String>)> = Vec::new();
+        std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            handles.push(scope.spawn(|| {
+                (
+                    "quotes 50".to_owned(),
+                    venues()
+                        .yahoo
+                        .fetch_quotes(Market::Spot, &requests)
+                        .map(|f| f.outcome.quotes.len())
+                        .map_err(|e| format!("{:?}", e.kind)),
+                )
+            }));
+            for (ticker, tf) in charts {
+                handles.push(scope.spawn(move || {
+                    let timeframe = Timeframe::parse(tf).unwrap();
+                    let bars = fetch_klines(DataSource::Yahoo, ticker, timeframe, 300);
+                    (
+                        format!("{ticker} {tf}"),
+                        bars.map(|b| b.len()).map_err(|e| format!("{:?}", e.kind)),
+                    )
+                }));
+            }
+            for handle in handles {
+                results.push(handle.join().unwrap());
+            }
+        });
+        for (what, result) in results {
+            match result {
+                Ok(n) if n > 0 => ok += 1,
+                Ok(_) => failed.push(format!("{}s {what}: empty", started.elapsed().as_secs())),
+                Err(error) => {
+                    failed.push(format!("{}s {what}: {error}", started.elapsed().as_secs()))
+                }
+            }
+        }
+        let spent = round.elapsed();
+        if spent < std::time::Duration::from_secs(5) {
+            std::thread::sleep(std::time::Duration::from_secs(5) - spent);
+        }
+    }
+    println!("HEAVY {secs}s: {ok} ok, {} failed {failed:?}", failed.len());
+    assert!(failed.is_empty(), "{failed:?}");
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_bybit_serves_candles_pairs_and_every_native() {

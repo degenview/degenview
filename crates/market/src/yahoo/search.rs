@@ -47,7 +47,7 @@ impl Yahoo {
             crate::url::encode_component(ticker)
         );
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
-        Ok(parse_listing(&body, ticker)?)
+        parse_listing(&body, ticker)
     }
 }
 
