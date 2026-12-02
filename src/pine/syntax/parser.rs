@@ -416,6 +416,7 @@ impl Parser {
             when_false,
             else_if,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -427,6 +428,7 @@ impl Parser {
             condition,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -477,6 +479,7 @@ impl Parser {
             subject,
             arms,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -513,6 +516,7 @@ impl Parser {
             collection,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -564,6 +568,7 @@ impl Parser {
             step,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -664,6 +669,7 @@ impl Parser {
             parameters,
             body,
             range,
+            blank: Default::default(),
         })
     }
 
@@ -714,12 +720,16 @@ impl Parser {
         }
         let token = self.current().clone();
         self.advance();
-        if token.kind == TokenKind::If || token.kind == TokenKind::Switch {
-            let block = if token.kind == TokenKind::If {
-                self.if_statement()
-            } else {
-                self.switch_statement()
-            }?;
+        // A structure used for its value: `x = if …`, `x = for …`.
+        let held = match token.kind {
+            TokenKind::If => Some(self.if_statement()),
+            TokenKind::Switch => Some(self.switch_statement()),
+            TokenKind::For => Some(self.for_statement()),
+            TokenKind::While => Some(self.while_statement()),
+            _ => None,
+        };
+        if let Some(held) = held {
+            let block = held?;
             self.record_end(&block);
             return Some(Expression::Statement(Box::new(block), token.range));
         }
@@ -921,13 +931,32 @@ impl Parser {
 
     fn generic_matrix_constructor(&mut self, lhs: Expression) -> Extension {
         self.advance();
-        let _ = self.type_argument();
+        let element = self.type_argument();
         self.expect(TokenKind::Greater, "Expected '>'.");
         if !self.take(TokenKind::LeftParen) {
             self.error("PINE2008", "Expected '('.", self.current().range);
             return Extension::Finished(lhs);
         }
-        self.call_suffix(lhs)
+        let range = lhs.range();
+        let mut call = self.call_suffix(lhs);
+        // A bool matrix nothing was put in holds `false`, so it is built as if given that: v6 has
+        // no `na` bool.
+        if element.as_deref() == Some("bool")
+            && let Extension::Extended(Expression::Call { arguments, .. }) = &mut call
+        {
+            let positional = arguments.iter().filter(|a| a.name.is_none()).count();
+            let named = arguments
+                .iter()
+                .any(|a| a.name.as_deref() == Some("initial_value"));
+            if positional < 3 && !named {
+                arguments.push(Argument {
+                    name: Some("initial_value".to_owned()),
+                    value: Expression::Literal(Literal::Bool(false), range),
+                    name_range: None,
+                });
+            }
+        }
+        call
     }
 
     fn call_suffix(&mut self, lhs: Expression) -> Extension {

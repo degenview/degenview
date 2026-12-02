@@ -79,7 +79,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source == DataSource::Alpaca {
+        } else if source.is_stock() {
             &Self::ALL
         } else {
             &[

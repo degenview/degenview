@@ -2173,6 +2173,7 @@ mod tests {
             color: 0,
             title: None,
             style: LineStyle::Dashed,
+            width: 1,
             display: DISPLAY_PANE,
         });
         let (low, high) = pane_value_range(&output, newest(3), 0.1);
@@ -3227,6 +3228,7 @@ mod tests {
             color: 0,
             title: None,
             style: LineStyle::Dashed,
+            width: 1,
             display: DISPLAY_PANE,
         });
         let mut hidden = visual(10);
@@ -3241,6 +3243,7 @@ mod tests {
             color: 0,
             title: None,
             style: LineStyle::Dashed,
+            width: 1,
             display: DISPLAY_PANE,
         });
         let outputs = [free, hidden];

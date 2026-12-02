@@ -321,6 +321,7 @@ fn source_for_slug(slug: &str) -> Option<DataSource> {
         "COINGECKO" => Some(DataSource::CoinGecko),
         "DEXSCREENER" => Some(DataSource::DexScreener),
         "ALPACA" => Some(DataSource::Alpaca),
+        "YAHOO" => Some(DataSource::Yahoo),
         "OANDA" => Some(DataSource::Oanda),
         "POLYMARKET" => Some(DataSource::Polymarket),
         "KALSHI" => Some(DataSource::Kalshi),
@@ -389,6 +390,18 @@ pub fn run_script_checked_in_range(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_script_can_ask_for_a_yahoo_stock_by_its_slug() {
+        assert_eq!(
+            resolve_symbol("yahoo:MSFT"),
+            Some((DataSource::Yahoo, "MSFT".to_owned()))
+        );
+        assert_eq!(
+            resolve_symbol("ALPACA:MSFT"),
+            Some((DataSource::Alpaca, "MSFT".to_owned()))
+        );
+    }
+
     use super::*;
 
     fn bar(open_time: i64) -> Kline {

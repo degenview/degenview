@@ -4662,6 +4662,74 @@ fn a_global_input_keeps_its_name_when_a_block_declares_it_first() {
     assert_eq!(ids, [("len#1", Some("Block")), ("len", Some("Global"))]);
 }
 
+/// An `input.*` call inside another call or expression is a setting too, in source order beside
+/// the declared ones, and reads its value (it used to give `na` and no setting).
+#[test]
+fn an_input_called_inside_an_expression_is_a_setting() {
+    use crate::pine::compiler::program::InputValue;
+    let body = "a = input.int(2, \"First\")\n\
+                smooth = ta.sma(close, input.int(3, \"Length\"))\n\
+                shown = math.abs(input.float(-1.5)) + a\n\
+                plot(smooth * input.float(2.0, \"Scale\"))";
+    let schema = input_schema(body);
+    let inputs: Vec<(&str, Option<&str>, &str)> = schema
+        .inputs
+        .iter()
+        .map(|input| (input.id.as_str(), input.title.as_deref(), input.label()))
+        .collect();
+    assert_eq!(
+        inputs,
+        [
+            ("a", Some("First"), "First"),
+            ("input.int#1", Some("Length"), "Length"),
+            ("input.float#1", None, "input.float"),
+            ("input.float#2", Some("Scale"), "Scale"),
+        ]
+    );
+
+    let session = run(body, 5);
+    assert_eq!(value(&session, "shown"), RuntimeValue::Float(3.5));
+    let plotted =
+        &super::ta_reference::plots(&format!("//@version=6\nindicator(\"T\")\n{body}"), 5)[0];
+    assert!(
+        plotted[4].is_some_and(f64::is_finite),
+        "the plot holds a value: {plotted:?}"
+    );
+
+    let source = format!("//@version=6\nindicator(\"T\")\n{body}");
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    let edited = HashMap::from([("input.float#1".to_owned(), InputValue::Float(-10.0))]);
+    let mut session = Session::new(
+        program,
+        edited,
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(5)).unwrap();
+    assert_eq!(value(&session, "shown"), RuntimeValue::Float(12.0));
+}
+
+/// Inputs called in a function, a loop or a block are settings too, numbered among their kind.
+#[test]
+fn an_input_in_a_function_or_loop_is_a_setting() {
+    let body = "scaled(x) => x * input.int(4, \"Factor\")\n\
+                total = 0\n\
+                for i = 1 to 2\n    total += input.int(10, \"Step\")\n\
+                plot(scaled(1))";
+    let schema = input_schema(body);
+    let ids: Vec<&str> = schema
+        .inputs
+        .iter()
+        .map(|input| input.id.as_str())
+        .collect();
+    assert_eq!(ids, ["input.int#1", "input.int#2"]);
+    let session = run(&format!("{body}\n"), 3);
+    assert_eq!(value(&session, "total"), RuntimeValue::Int(20));
+}
+
 fn active_inputs(body: &str) -> crate::pine::compiler::program::InputSchema {
     input_schema(&format!("{body}\nplot(1)"))
 }
@@ -4910,6 +4978,23 @@ fn with_scale(declaration: &str) -> (compiler::program::CompiledProgram, Session
     (program, session)
 }
 
+#[test]
+fn hline_linewidth_is_not_reported_as_ignored() {
+    let program = compiler::compile(
+        "//@version=6\nindicator(\"T\")\n\
+         hline(0, \"L\", color = color.green, linestyle = hline.style_solid, linewidth = 3)",
+        Limits::default(),
+        &NoLibraries,
+    );
+    assert!(
+        program
+            .diagnostics
+            .iter()
+            .all(|d| !d.message.contains("linewidth")),
+        "{:?}",
+        program.diagnostics
+    );
+}
 #[test]
 fn scale_none_is_honoured_and_the_other_scales_are_still_warned_about() {
     let (program, session) = with_scale(", overlay = true, scale = scale.none");
@@ -5420,4 +5505,243 @@ fn arrays_and_volume_format_print_as_on_tradingview() {
             "{name}"
         );
     }
+}
+
+/// What TradingView does with an `input.*` call that has no default, or that stands alone
+/// (measured 2026-12-02, one probe each): a call without `defval` is an error wherever it is, and
+/// one alone on a line of the script's own level is a syntax error; inside a block, loop or
+/// function, or used for its value, it compiles.
+#[test]
+fn input_calls_without_a_default_or_alone_are_refused_as_on_tradingview() {
+    let problems = |body: &str| -> Vec<(String, String)> {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}");
+        compiler::compile(&source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .iter()
+            .filter(|d| d.severity == crate::pine::syntax::token::DiagnosticSeverity::Error)
+            .map(|d| (d.code.clone(), d.message.clone()))
+            .collect()
+    };
+    let missing = |function: &str| {
+        vec![(
+            "PINE3010".to_owned(),
+            format!("No value assigned to the \"defval\" parameter in {function}()."),
+        )]
+    };
+    // Without a default: bare, declared, inside another call, and in a block.
+    assert_eq!(
+        problems("input.source()\nplot(close)"),
+        missing("input.source")
+    );
+    assert_eq!(
+        problems("x = input.source()\nplot(x)"),
+        missing("input.source")
+    );
+    assert_eq!(problems("plot(input.source())"), missing("input.source"));
+    assert_eq!(problems("input.int()\nplot(close)"), missing("input.int"));
+    assert_eq!(
+        problems("plot(ta.sma(close, input.int()))"),
+        missing("input.int")
+    );
+    assert_eq!(
+        problems("if close > 0\n    input.int()\nplot(close)"),
+        missing("input.int")
+    );
+    // A default that is not a constant.
+    let series = problems("n = bar_index\nx = input.int(n)\nplot(x)");
+    assert_eq!(series.len(), 1, "{series:?}");
+    assert_eq!(series[0].0, "PINE3010");
+    // Alone at the script's level, with a default: a syntax error.
+    for body in [
+        "input.int(5)\nplot(close)",
+        "input.int(5, \"L\")\nplot(close)",
+    ] {
+        let found = problems(body);
+        assert_eq!(found.len(), 1, "{body}: {found:?}");
+        assert_eq!(found[0].0, "PINE3049", "{body}");
+        assert!(found[0].1.starts_with("Incorrect usage of input function"));
+    }
+    // Compiles: used in an expression, alone in a block, loop or function, or as a block's value.
+    for body in [
+        "plot(close * input.float(1.5))",
+        "if close > 0\n    input.int(4)\nplot(close)",
+        "f() =>\n    input.int(5)\n    1\nplot(f())",
+        "for i = 0 to 1\n    input.int(4)\nplot(close)",
+        "x = 0\nx := if close > 0\n    input.int(4)\nplot(x)",
+    ] {
+        assert_eq!(problems(body), vec![], "{body}");
+    }
+    // An input alone in a block is still a setting.
+    let schema = input_schema("if close > 0\n    input.int(4, \"Alone\")\nplot(close)");
+    assert_eq!(schema.inputs.len(), 1);
+}
+
+fn error_list(source: &str) -> Vec<(String, String)> {
+    compiler::compile(source, Limits::default(), &NoLibraries)
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == crate::pine::syntax::token::DiagnosticSeverity::Error)
+        .map(|d| (d.code.clone(), d.message.clone()))
+        .collect()
+}
+
+/// TradingView (probed 2026-12-02) refuses an exported function that contains an input call,
+/// directly or through a function it calls, and one that reads a variable declared with an input.
+#[test]
+fn a_library_may_not_export_a_function_that_uses_an_input() {
+    let library = |body: &str| error_list(&format!("//@version=6\nlibrary(\"L\")\n{body}"));
+    assert_eq!(
+        library("export f() =>\n    input.int(5, \"n\")\n"),
+        [(
+            "PINE3076".to_owned(),
+            "Exported function \"f\" contains input call.".to_owned()
+        )]
+    );
+    assert_eq!(
+        library("h() =>\n    input.int(5, \"n\")\nexport g() =>\n    h()\n"),
+        [(
+            "PINE3076".to_owned(),
+            "Exported function \"g\" contains input call.".to_owned()
+        )]
+    );
+    assert_eq!(
+        library("x = input.int(5, \"n\")\nexport g() =>\n    x\n"),
+        [(
+            "PINE3076".to_owned(),
+            "The exported function \"g\" depends on the \"x\" input variable, which is not allowed."
+                .to_owned()
+        )]
+    );
+    // What uses no input is fine.
+    assert_eq!(library("export f(float a) =>\n    a * 2\n"), []);
+}
+
+/// Settings are listed in the order their calls are written, also where the walk meets them in
+/// another order (a `switch`'s conditions before its bodies).
+#[test]
+fn inputs_are_listed_in_source_order() {
+    let schema = input_schema(
+        "switch\n    close > input.float(1.0, \"A\") => input.int(10, \"B\")\n    \
+         close > input.float(2.0, \"C\") => input.int(20, \"D\")\nplot(close)",
+    );
+    let titles: Vec<&str> = schema
+        .inputs
+        .iter()
+        .map(|input| input.title.as_deref().unwrap_or(""))
+        .collect();
+    assert_eq!(titles, ["A", "B", "C", "D"]);
+}
+
+/// An input declared in the body of a function or loop has an id of its own kind, so it moves the
+/// saved value of none that an `if` declares (those ids were all there was before).
+#[test]
+fn a_function_body_input_does_not_renumber_the_ifs() {
+    let schema = input_schema(
+        "f() =>\n    len = input.int(5, \"InFn\")\n    len\n\
+         if close > 0\n    len = input.int(14, \"InIf\")\nplot(f())",
+    );
+    let ids: Vec<(&str, &str)> = schema
+        .inputs
+        .iter()
+        .map(|input| (input.id.as_str(), input.title.as_deref().unwrap_or("")))
+        .collect();
+    assert_eq!(ids, [("len#f1", "InFn"), ("len#1", "InIf")]);
+}
+
+#[test]
+fn a_bare_input_is_refused_also_when_it_has_a_warning_of_its_own() {
+    let found = error_list(
+        "//@version=6\nindicator(\"T\")\ninput.int(5, \"L\", active = close > open)\nplot(close)",
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "PINE3049");
+}
+
+#[test]
+fn an_enum_input_without_a_default_says_so_like_the_others() {
+    let found = error_list("//@version=6\nindicator(\"T\")\nx = input.enum()\nplot(close)");
+    assert_eq!(
+        found,
+        [(
+            "PINE3010".to_owned(),
+            "No value assigned to the \"defval\" parameter in input.enum().".to_owned()
+        )]
+    );
+}
+
+/// An input called inside the script's own function reads its value, as one called outside it does.
+#[test]
+fn an_input_inside_a_function_reads_its_value() {
+    let session = run(
+        "f() =>\n    len = input.int(5, \"InFn\")\n    len\n\
+         g() =>\n    ta.sma(close, input.int(3, \"InSma\"))\n\
+         a = f()\nb = g()\nc = input.int(7, \"Out\")\n\
+         for i = 1 to 2\n    c += input.int(1, \"InLoop\")",
+        6,
+    );
+    assert_eq!(value(&session, "a"), RuntimeValue::Int(5));
+    assert!(matches!(value(&session, "b"), RuntimeValue::Float(_)));
+    assert_eq!(value(&session, "c"), RuntimeValue::Int(9));
+}
+
+#[test]
+fn the_library_input_rule_follows_scope_and_names_the_function_once() {
+    let library = |body: &str| error_list(&format!("//@version=6\nlibrary(\"L\")\n{body}"));
+    // A parameter or a local named like a global input variable is not that variable.
+    assert_eq!(
+        library(
+            "length = input.int(14, \"Length\")\nexport sma2(float src, int length) =>\n    ta.sma(src, length)\n"
+        ),
+        []
+    );
+    assert_eq!(
+        library(
+            "length = input.int(14, \"Length\")\nh() =>\n    length = 3\n    length\nexport g() =>\n    h()\n"
+        ),
+        []
+    );
+    // One error for a function that calls a helper with an input three times.
+    let found = library("h() =>\n    input.int(5, \"n\")\nexport g() =>\n    h() + h() + h()\n");
+    assert_eq!(found.len(), 1, "{found:?}");
+    // A method called with dot syntax leads to its input.
+    let found = library(
+        "method helper(array<int> this) =>\n    input.int(5, \"n\")\nexport method m(array<int> a) =>\n    a.helper()\n",
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "PINE3076");
+}
+
+/// An edited value reaches an input inside a function and one inside a loop.
+#[test]
+fn an_edited_value_reaches_inputs_inside_functions_and_loops() {
+    use crate::pine::compiler::program::InputValue;
+    let body = "f() =>\n    len = input.int(5, \"InFn\")\n    len\n\
+                a = f()\nc = input.int(7, \"Out\")\n\
+                for i = 1 to 2\n    c += input.int(1, \"InLoop\")";
+    let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(close)");
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let ids: Vec<&str> = program
+        .input_schema
+        .inputs
+        .iter()
+        .map(|input| input.id.as_str())
+        .collect();
+    assert_eq!(ids, ["len#f1", "c", "input.int#1"]);
+    let edited = HashMap::from([
+        ("len#f1".to_owned(), InputValue::Int(9)),
+        ("input.int#1".to_owned(), InputValue::Int(4)),
+    ]);
+    let mut session = Session::new(
+        program,
+        edited,
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(3)).unwrap();
+    assert_eq!(value(&session, "a"), RuntimeValue::Int(9));
+    assert_eq!(value(&session, "c"), RuntimeValue::Int(15));
 }

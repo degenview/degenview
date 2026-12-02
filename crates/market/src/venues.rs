@@ -18,6 +18,7 @@ use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
 use super::venue::Venue;
 use super::venue::exchange::ExchangeVenue;
+use super::yahoo::Yahoo;
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Exchange;
 
@@ -37,6 +38,7 @@ pub struct Venues {
     pub oanda: Oanda,
     pub okx: Okx,
     pub polymarket: Polymarket,
+    pub yahoo: Yahoo,
 }
 
 impl Venues {
@@ -59,6 +61,7 @@ impl Venues {
             oanda: Oanda::new(context),
             okx: Okx::new(context),
             polymarket: Polymarket::new(context),
+            yahoo: Yahoo::new(context),
         }
     }
 
@@ -94,6 +97,7 @@ impl Venues {
             DataSource::Oanda => &self.oanda,
             DataSource::Okx => &self.okx,
             DataSource::Polymarket => &self.polymarket,
+            DataSource::Yahoo => &self.yahoo,
         }
     }
 }

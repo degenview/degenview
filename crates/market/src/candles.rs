@@ -150,6 +150,7 @@ mod tests {
             DataSource::Mexc,
             DataSource::Bitvavo,
             DataSource::Alpaca,
+            DataSource::Yahoo,
             DataSource::Oanda,
             DataSource::DexScreener,
         ] {

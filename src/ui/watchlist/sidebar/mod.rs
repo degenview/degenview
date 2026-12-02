@@ -202,7 +202,7 @@ impl PromptKind {
             Self::NewListWith(item) => {
                 tr!(
                     "Name the new watchlist. {name} will be added to it.",
-                    name = item.name
+                    name = item.shown_name()
                 )
             }
             Self::RenameList(_) => tr!("Enter a new name.").to_owned(),

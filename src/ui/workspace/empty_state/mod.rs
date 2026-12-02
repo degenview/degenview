@@ -270,6 +270,7 @@ mod tests {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 

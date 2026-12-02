@@ -8,8 +8,8 @@ use super::callables::{Callables, Given, NoFit, Resolution};
 use super::types::{Ty, TyId, Types};
 use crate::pine::compiler::registry;
 use crate::pine::syntax::ast::{
-    Argument, AssignmentOperator, BinaryOperator, Expression, FunctionKind, Literal, Qualifier,
-    Statement, TypeAnnotation, TypeRef, UnaryOperator,
+    Argument, AssignmentOperator, BinaryOperator, Blank, Expression, FunctionKind, Literal,
+    Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
 };
 use crate::pine::syntax::scopes;
 use crate::pine::syntax::traversal::assigned_names;
@@ -75,6 +75,12 @@ pub struct Checked {
     pub user_type_histories: HashSet<usize>,
     /// The `fill()` call sites whose colours are all `const`.
     pub constant_fills: HashSet<usize>,
+    /// The structures and functions that give something other than `na` where their last line
+    /// gives nothing, by the source offset they start at (see [`Blank`]).
+    pub blanks: HashMap<usize, Blank>,
+    /// The same for `request.security` calls, by call-site number: what one gives before its
+    /// expression has a value.
+    pub request_blanks: HashMap<usize, Blank>,
 }
 
 type Scope = HashMap<String, Inferred>;
@@ -108,8 +114,18 @@ pub struct TypeChecker {
     maybe_builtin: HashSet<usize>,
     user_type_histories: HashSet<usize>,
     constant_fills: HashSet<usize>,
+    blanks: HashMap<usize, Blank>,
+    request_blanks: HashMap<usize, Blank>,
+    /// What each callable gives where its body's last line gives nothing, like `returns`.
+    returns_blank: Vec<Blank>,
+    /// The [`Blank`] of the statement just checked, which a block gives when it is the last.
+    gives: Blank,
     /// The parameters without a type of the function being checked.
     untyped_parameters: HashSet<String>,
+    /// The names of the parameters of the function being checked, in order.
+    parameter_names: Vec<String>,
+    /// For a call site, the positional arguments that are bools, by position.
+    bool_arguments: HashMap<usize, u32>,
     /// The value of the statement just checked, which a function returns when it is the last.
     last: Inferred,
     /// Whether the script imports a library, whose methods this checker cannot see.
@@ -146,6 +162,7 @@ impl TypeChecker {
             })
             .collect();
         let callables = Callables::collect(statements, &enums);
+        let callables_len = callables.len();
         let mut checker = Self {
             diagnostics: Vec::new(),
             reassigned: assigned_names(statements),
@@ -170,7 +187,13 @@ impl TypeChecker {
             maybe_builtin: HashSet::new(),
             user_type_histories: HashSet::new(),
             constant_fills: HashSet::new(),
+            blanks: HashMap::new(),
+            request_blanks: HashMap::new(),
+            returns_blank: vec![Blank::Na; callables_len],
+            gives: Blank::Na,
             untyped_parameters: HashSet::new(),
+            parameter_names: Vec::new(),
+            bool_arguments: HashMap::new(),
             last: Inferred::Unknown,
             imports,
         };
@@ -182,10 +205,10 @@ impl TypeChecker {
         let mut again = checker.read_unsettled;
         while again && passes <= checker.returns.len() {
             passes += 1;
-            let before = checker.returns.clone();
+            let before = (checker.returns.clone(), checker.returns_blank.clone());
             checker.reset_pass();
             checker.check_statements(statements, &mut Scope::new());
-            again = checker.returns != before;
+            again = (&checker.returns, &checker.returns_blank) != (&before.0, &before.1);
         }
         checker.report_recursion();
         Checked {
@@ -196,6 +219,8 @@ impl TypeChecker {
             maybe_builtin: checker.maybe_builtin,
             user_type_histories: checker.user_type_histories,
             constant_fills: checker.constant_fills,
+            blanks: checker.blanks,
+            request_blanks: checker.request_blanks,
         }
     }
 
@@ -208,6 +233,10 @@ impl TypeChecker {
         self.candidates.clear();
         self.maybe_builtin.clear();
         self.user_type_histories.clear();
+        self.blanks.clear();
+        self.request_blanks.clear();
+        self.bool_arguments.clear();
+        self.gives = Blank::Na;
         self.last = Inferred::Unknown;
         self.current = None;
         self.read_unsettled = false;
@@ -216,8 +245,10 @@ impl TypeChecker {
     // MARK: Statements
 
     fn check_statements(&mut self, statements: &[Statement], scope: &mut Scope) {
+        self.gives = Blank::Na;
         for statement in statements {
             self.last = Inferred::Unknown;
+            let mut gives = Blank::Na;
             match statement {
                 Statement::Declaration {
                     name,
@@ -229,15 +260,22 @@ impl TypeChecker {
                     self.declare(name, *annotation, type_ref.as_ref(), value, scope);
                     let declared = scope.get(name).copied().unwrap_or(Inferred::Unknown);
                     self.last = declared;
+                    gives = self.last_line(declared, Some(name), false);
                 }
                 Statement::Assignment {
                     name, op, value, ..
                 } => {
                     self.assign(name, *op, value, scope);
+                    let held = scope.get(name).copied().unwrap_or(Inferred::Unknown);
+                    gives = self.last_line(held, Some(name), false);
                 }
                 Statement::Expression(expression) => {
                     let value = self.infer_result(expression, scope);
                     self.last = value;
+                    gives = match expression {
+                        Expression::Identifier(name, _) => self.last_line(value, Some(name), true),
+                        _ => self.value_blank(expression, value),
+                    };
                 }
                 Statement::Conditional {
                     condition,
@@ -248,7 +286,10 @@ impl TypeChecker {
                     let value = self.infer(condition, scope);
                     self.require_bool(value, "if condition", condition.range());
                     self.block(when_true, scope);
+                    let taken = std::mem::take(&mut self.gives);
                     self.block(when_false, scope);
+                    let both = taken.join(std::mem::take(&mut self.gives));
+                    gives = self.record_blank(statement, both);
                 }
                 Statement::ForRange {
                     variable,
@@ -276,6 +317,8 @@ impl TypeChecker {
                         },
                     );
                     self.check_statements(body, &mut inner);
+                    let body_gives = std::mem::take(&mut self.gives);
+                    gives = self.record_blank(statement, body_gives);
                 }
                 Statement::ForIn {
                     index,
@@ -323,6 +366,8 @@ impl TypeChecker {
                         }
                     }
                     self.check_statements(body, &mut inner);
+                    let body_gives = std::mem::take(&mut self.gives);
+                    gives = self.record_blank(statement, body_gives);
                 }
                 Statement::WhileLoop {
                     condition, body, ..
@@ -330,6 +375,8 @@ impl TypeChecker {
                     let value = self.infer(condition, scope);
                     self.require_bool(value, "while condition", condition.range());
                     self.block(body, scope);
+                    let body_gives = std::mem::take(&mut self.gives);
+                    gives = self.record_blank(statement, body_gives);
                 }
                 Statement::Once {
                     condition, body, ..
@@ -344,6 +391,7 @@ impl TypeChecker {
                     if let Some(subject) = subject {
                         self.infer(subject, scope);
                     }
+                    let mut taken = Blank::Na;
                     for arm in arms {
                         if let Some(condition) = &arm.condition {
                             let value = self.infer(condition, scope);
@@ -352,7 +400,9 @@ impl TypeChecker {
                             }
                         }
                         self.block(&arm.body, scope);
+                        taken = taken.join(std::mem::take(&mut self.gives));
                     }
+                    gives = self.record_blank(statement, taken);
                 }
                 Statement::TupleDeclaration {
                     names,
@@ -378,8 +428,14 @@ impl TypeChecker {
                             *range,
                         );
                     }
-                    for name in names {
-                        scope.insert(name.clone(), Inferred::Unknown);
+                    gives = self.value_blank(value, Inferred::Unknown);
+                    for (position, name) in names.iter().enumerate() {
+                        let value = if gives.is_bool_at(position) {
+                            Inferred::Known(ValueType::Bool, None)
+                        } else {
+                            Inferred::Unknown
+                        };
+                        scope.insert(name.clone(), value);
                     }
                 }
                 Statement::Function {
@@ -411,20 +467,31 @@ impl TypeChecker {
                         .filter(|parameter| parameter.type_ref.is_none())
                         .map(|parameter| parameter.name.clone())
                         .collect();
+                    self.parameter_names = parameters.iter().map(|p| p.name.clone()).collect();
                     let outer = self.current;
                     self.current = self.callables.at(range.start.offset);
                     self.check_statements(body, &mut inner);
                     self.untyped_parameters.clear();
+                    self.parameter_names.clear();
+                    let body_gives = std::mem::take(&mut self.gives);
+                    let body_gives = self.record_blank(statement, body_gives);
                     if let Some(id) = self.current {
-                        self.returns[id] = self.last;
+                        // A bool body is a bool call, whichever of its lines gives it.
+                        self.returns[id] = if body_gives == Blank::False {
+                            Inferred::Known(ValueType::Bool, None)
+                        } else {
+                            self.last
+                        };
+                        self.returns_blank[id] = body_gives;
                         self.settled[id] = true;
                     }
                     self.current = outer;
                     scope.insert(name.clone(), Inferred::Unknown);
                 }
                 Statement::FieldAssignment { target, value, .. } => {
-                    self.infer(target, scope);
+                    let field = self.infer(target, scope);
                     self.infer(value, scope);
+                    gives = blank_of(field);
                 }
                 Statement::LoopControl(_, _)
                 | Statement::TypeDeclaration { .. }
@@ -437,6 +504,70 @@ impl TypeChecker {
             ) {
                 self.last = Inferred::Unknown;
             }
+            self.gives = gives;
+        }
+    }
+
+    /// Notes what `statement` gives where its last line gives nothing, and hands it back.
+    fn record_blank(&mut self, statement: &Statement, blank: Blank) -> Blank {
+        if blank != Blank::Na {
+            self.blanks.insert(statement.range().start.offset, blank);
+        }
+        blank
+    }
+
+    /// The [`Blank`] of a last line that is the name `name` of a value inferred as `value`: a bool
+    /// is one, a type the checker does not know is left to run time. `by_name` says the name is
+    /// read (not declared) there, so it may be a parameter.
+    fn last_line(&self, value: Inferred, name: Option<&str>, by_name: bool) -> Blank {
+        if blank_of(value) == Blank::False {
+            return Blank::False;
+        }
+        match (value, name) {
+            (Inferred::Unknown, Some(name)) => {
+                let params = by_name
+                    .then(|| {
+                        self.parameter_names
+                            .iter()
+                            .position(|parameter| parameter == name)
+                            .filter(|at| *at < 32 && self.untyped_parameters.contains(name))
+                    })
+                    .flatten()
+                    .map_or(0, |at| 1u32 << at);
+                Blank::Dynamic { params }
+            }
+            _ => Blank::Na,
+        }
+    }
+
+    /// The [`Blank`] of what `expression`, just inferred as `value`, gives.
+    fn value_blank(&self, expression: &Expression, value: Inferred) -> Blank {
+        let noted = |at: usize| self.blanks.get(&at).copied().unwrap_or_default();
+        match expression {
+            Expression::Statement(statement, _) => noted(statement.range().start.offset),
+            Expression::Tuple(_, range) => noted(range.start.offset),
+            Expression::Call { name, site, .. } if name == "request.security" => {
+                self.request_blanks.get(site).copied().unwrap_or_default()
+            }
+            Expression::Call { site, .. } | Expression::MethodCall { site, .. } => {
+                match self.resolutions.get(site) {
+                    // What a call gives is a bool when the argument it hands to the parameter
+                    // that is the callee's last line is one.
+                    Some(id) => match self.returns_blank[*id] {
+                        Blank::Dynamic { params } => {
+                            let bools = self.bool_arguments.get(site).copied().unwrap_or(0);
+                            if params & bools != 0 {
+                                Blank::False
+                            } else {
+                                Blank::Na
+                            }
+                        }
+                        known => known,
+                    },
+                    None => blank_of(value),
+                }
+            }
+            _ => blank_of(value),
         }
     }
 
@@ -759,9 +890,13 @@ impl TypeChecker {
                 }
                 Inferred::Unknown
             }
-            Expression::Tuple(items, _) => {
-                for item in items {
-                    self.infer(item, scope);
+            Expression::Tuple(items, range) => {
+                let values: Vec<Inferred> =
+                    items.iter().map(|item| self.infer(item, scope)).collect();
+                let blank =
+                    Blank::tuple(values.iter().map(|value| blank_of(*value) == Blank::False));
+                if blank != Blank::Na {
+                    self.blanks.insert(range.start.offset, blank);
                 }
                 Inferred::Unknown
             }
@@ -790,7 +925,12 @@ impl TypeChecker {
             }
             Expression::Statement(statement, _) => {
                 self.block(std::slice::from_ref(statement.as_ref()), scope);
-                Inferred::Unknown
+                // Only a bool is named here: it is what changes how an empty value reads.
+                if self.gives == Blank::False {
+                    Inferred::Known(ValueType::Bool, None)
+                } else {
+                    Inferred::Unknown
+                }
             }
         }
     }
@@ -810,13 +950,14 @@ impl TypeChecker {
     }
 
     fn unary(&mut self, op: UnaryOperator, operand: Inferred, range: SourceRange) -> Inferred {
-        let (Some(kind), qualifier) = (operand.kind(), operand.qualifier()) else {
-            return Inferred::Unknown;
-        };
+        // `not` gives a bool whatever it is applied to, also to what is not known yet.
         if op == UnaryOperator::Not {
             self.require_bool(operand, "Operand of 'not'", range);
-            return Inferred::Known(ValueType::Bool, qualifier);
+            return Inferred::Known(ValueType::Bool, operand.qualifier());
         }
+        let Some(kind) = operand.kind() else {
+            return Inferred::Unknown;
+        };
         if !is_numeric(kind) {
             let symbol = if op == UnaryOperator::Negate {
                 "-"
@@ -849,6 +990,19 @@ impl TypeChecker {
             return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
         }
         let (Some(x), Some(y)) = (a.kind(), b.kind()) else {
+            // A comparison, `and` and `or` give a bool whatever their operands are, also when one
+            // is not known yet: it is what makes a last line of one read false, not na, when empty.
+            if op.is_comparison() || matches!(op, BinaryOperator::And | BinaryOperator::Or) {
+                if !op.is_comparison() {
+                    let symbol = op.symbol();
+                    self.require_bool(a, &format!("Operand of '{symbol}'"), left);
+                    self.require_bool(b, &format!("Operand of '{symbol}'"), right);
+                }
+                return Inferred::Known(
+                    ValueType::Bool,
+                    max_qualifier(a.qualifier(), b.qualifier()),
+                );
+            }
             return Inferred::Unknown;
         };
         let qualifier = max_qualifier(a.qualifier(), b.qualifier());
@@ -946,6 +1100,7 @@ impl TypeChecker {
                 }
             })
             .collect();
+        self.note_bool_arguments(site, None, arguments, &values);
         // `levels.push(x)` reads as one dotted name: a variable (or a builtin series) and a method.
         if let Some((path, member)) = name.rsplit_once('.') {
             // A variable named like a namespace (`timeframe.change(timeframe)` with a `timeframe`
@@ -983,6 +1138,21 @@ impl TypeChecker {
                 },
             );
         }
+        if name == "request.security"
+            && let Some((_, (argument, value))) = arguments
+                .iter()
+                .zip(&values)
+                .enumerate()
+                .find(|(position, (argument, _))| evaluates_expression(name, *position, argument))
+        {
+            let blank = self.value_blank(&argument.value, *value);
+            if blank != Blank::Na {
+                self.request_blanks.insert(site, blank);
+            }
+            if blank == Blank::False {
+                return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+            }
+        }
         if name == "alert" || name == "alertcondition" {
             self.check_alert_message(name, arguments, &values, range);
         }
@@ -995,6 +1165,15 @@ impl TypeChecker {
         }
         if name == "array.from" {
             self.check_array_elements(arguments, &values);
+        }
+        // A matrix built from a bool is typed, so what is read from it is a bool.
+        if name == "matrix.new"
+            && builtin_types::given(arguments, &values, "initial_value", 2)
+                .and_then(|value| value.kind())
+                == Some(ValueType::Bool)
+        {
+            let ty = Ty::Matrix(Box::new(Ty::Scalar(ValueType::Bool)));
+            return self.inferred_of(&ty, Some(Qualifier::Series));
         }
         match name {
             "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
@@ -1256,6 +1435,32 @@ impl TypeChecker {
         receiver: &Ty,
     ) -> Option<Inferred> {
         let ty = match (namespace, receiver, member) {
+            // The same members as `builtin_types` names, called on the collection.
+            ("array", Ty::Array(_), "includes" | "every" | "some")
+            | ("map", Ty::Map(..), "contains") => Ty::Scalar(ValueType::Bool),
+            ("matrix", Ty::Matrix(_), member) if member.starts_with("is_") => {
+                Ty::Scalar(ValueType::Bool)
+            }
+            // A bool matrix gives bools back, singly or as arrays and matrices of them.
+            ("matrix", Ty::Matrix(element), "get") if **element == Ty::Scalar(ValueType::Bool) => {
+                (**element).clone()
+            }
+            ("matrix", Ty::Matrix(element), "row" | "col" | "remove_row" | "remove_col")
+                if **element == Ty::Scalar(ValueType::Bool) =>
+            {
+                Ty::Array(element.clone())
+            }
+            ("matrix", Ty::Matrix(element), "submatrix" | "transpose")
+                if **element == Ty::Scalar(ValueType::Bool) =>
+            {
+                receiver.clone()
+            }
+            // A bool map gives bools back.
+            ("map", Ty::Map(_, element), "get" | "put" | "remove")
+                if **element == Ty::Scalar(ValueType::Bool) =>
+            {
+                (**element).clone()
+            }
             (
                 "array",
                 Ty::Array(element),
@@ -1350,6 +1555,33 @@ impl TypeChecker {
         }
     }
 
+    /// Notes which of the parameters the call at `site` gives a bool: the receiver of a method is
+    /// its first parameter, so the arguments of a method call stand one place later than they are
+    /// written. An argument given by name is left out.
+    fn note_bool_arguments(
+        &mut self,
+        site: usize,
+        receiver: Option<Inferred>,
+        arguments: &[Argument],
+        values: &[Inferred],
+    ) {
+        let shift = usize::from(receiver.is_some());
+        let mut bools = 0u32;
+        if receiver.is_some_and(|receiver| receiver.kind() == Some(ValueType::Bool)) {
+            bools |= 1;
+        }
+        for (at, (value, argument)) in values.iter().zip(arguments).enumerate() {
+            if argument.name.is_none() && value.kind() == Some(ValueType::Bool) && at + shift < 32 {
+                bools |= 1 << (at + shift);
+            }
+        }
+        if bools == 0 {
+            self.bool_arguments.remove(&site);
+        } else {
+            self.bool_arguments.insert(site, bools);
+        }
+    }
+
     /// `receiver.member(a, b)`.
     /// `untyped_parameter`: the receiver is a parameter declared without a type.
     #[allow(clippy::too_many_arguments)]
@@ -1363,6 +1595,7 @@ impl TypeChecker {
         site: usize,
         range: SourceRange,
     ) -> Inferred {
+        self.note_bool_arguments(site, Some(receiver), arguments, values);
         let receiver_ty = self.ty_of(receiver);
         // Nothing is known of the receiver, so which method runs is for the run to say.
         if receiver_ty == Ty::Any {
@@ -1732,6 +1965,15 @@ impl TypeChecker {
 }
 
 // MARK: Helpers
+
+/// The [`Blank`] of one value.
+fn blank_of(value: Inferred) -> Blank {
+    if value.kind() == Some(ValueType::Bool) {
+        Blank::False
+    } else {
+        Blank::Na
+    }
+}
 
 fn is_numeric(kind: ValueType) -> bool {
     matches!(kind, ValueType::Int | ValueType::Float)

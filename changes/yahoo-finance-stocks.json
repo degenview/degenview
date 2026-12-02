@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "US stocks and ETFs can now be charted, searched and watched with Yahoo Finance, no API key needed.",
+      "de": "US-Aktien und ETFs lassen sich jetzt mit Yahoo Finance darstellen, suchen und beobachten, ganz ohne API-Schlüssel.",
+      "es": "Las acciones y los ETF de EE. UU. ya se pueden graficar, buscar y seguir con Yahoo Finance, sin clave de API.",
+      "ru": "Акции и ETF США теперь можно смотреть на графике, искать и отслеживать через Yahoo Finance — ключ API не нужен.",
+      "zh": "现在可以通过 Yahoo Finance 绘制、搜索和关注美股与 ETF，无需 API 密钥。"
+    }
+  }
+]

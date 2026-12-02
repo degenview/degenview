@@ -32,7 +32,7 @@ impl ChangeBasis {
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda => Self::Rolling24h,
-            DataSource::Alpaca => Self::PreviousClose,
+            DataSource::Alpaca | DataSource::Yahoo => Self::PreviousClose,
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
     }
@@ -198,6 +198,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Alpaca
+        | DataSource::Yahoo
         | DataSource::Oanda => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         DataSource::Bitvavo | DataSource::DexScreener => 10,
@@ -218,6 +219,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Alpaca
+        | DataSource::Yahoo
         | DataSource::Oanda => 45,
         DataSource::DexScreener => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
@@ -233,7 +235,7 @@ pub fn evaluate_freshness(source: DataSource, received_at_ms: i64, now_ms: i64) 
     if now_ms - received_at_ms > maximum_age_secs(source) * 1_000 {
         return Freshness::Stale;
     }
-    if source == DataSource::Alpaca && !session::is_open(now_ms) {
+    if source.is_stock() && !session::is_open(now_ms) {
         return Freshness::MarketClosed;
     }
     Freshness::Live

@@ -502,8 +502,18 @@ impl ChartWorkspace {
                 .map_or_else(Vec::new, PortfolioCardEnv::portfolios);
             return WatchlistInstrument::for_card(card, &card.scope_name(&scope));
         }
-        let mut item =
-            WatchlistInstrument::from_market(chart.source, &chart.display_title(), &chart.symbol);
+        let title = chart.display_title();
+        // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
+        let title = match crate::service::discovery::names::stock_company(&chart.symbol)
+            .filter(|_| chart.source.is_stock() && chart.chart.title().is_none())
+        {
+            Some(company) => format!(
+                "{title}{}{company}",
+                degenview_market::venue::search::NAME_SEPARATOR
+            ),
+            None => title,
+        };
+        let mut item = WatchlistInstrument::from_market(chart.source, &title, &chart.symbol);
         item.image_url = chart.image_url.clone();
         item
     }

@@ -186,10 +186,11 @@ pub fn call(
             .get("size")
             .and_then(RuntimeValue::int_value)
             .map_or(0, |size| size.max(0) as usize);
-        let initial = bound
-            .get("initial_value")
-            .cloned()
-            .unwrap_or(RuntimeValue::Na);
+        // An element nothing set is `na`, or `false` in a bool array: v6 has no `na` bool.
+        let initial = match bound.get("initial_value") {
+            None | Some(RuntimeValue::Na) if name == "array.new_bool" => RuntimeValue::Bool(false),
+            given => given.cloned().unwrap_or(RuntimeValue::Na),
+        };
         return Ok(new_array(state, vec![initial; size]));
     }
     if name == "array.from" {

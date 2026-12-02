@@ -829,7 +829,7 @@ impl PineLayer<'_> {
             stroke_path(
                 painter,
                 &[Pos2::new(self.plot.min.x, y), Pos2::new(self.plot.max.x, y)],
-                Stroke::new(1.0, rgba(line.color)),
+                Stroke::new(line.width as f32, rgba(line.color)),
                 dash_pattern(line.style),
             );
         }
@@ -2940,6 +2940,7 @@ mod tests {
             color: given,
             title: None,
             style: LineStyle::Dashed,
+            width: 1,
             display: DISPLAY_PANE,
         });
         let layer = layer(&output, &candles, &x, &y);
@@ -2987,6 +2988,7 @@ mod tests {
             color: 0x8080_80FF,
             title: None,
             style: LineStyle::Dashed,
+            width: 1,
             display: DISPLAY_PANE,
         });
         output.backgrounds.push(ColorOutput {
@@ -3096,6 +3098,7 @@ mod tests {
                 color: 0x8080_80FF,
                 title: None,
                 style: LineStyle::Dashed,
+                width: 1,
                 // A hidden level still bounds its band.
                 display: 0,
             });

@@ -280,3 +280,69 @@ fn varip_references_that_point_at_each_other_do_not_loop() {
     );
     assert_eq!(seen, [vec![3.0], vec![4.0], vec![5.0], vec![6.0]]);
 }
+
+#[test]
+fn a_var_loop_filled_on_the_live_bar_is_rolled_back_with_the_tick() {
+    // No pass finishes before the live bar. There the first tick fills both; `var` is rolled back
+    // and filled again by each tick, `varip` keeps the first tick's value.
+    let seen = live_bar(
+        "var int tries = 0\n\
+         var a = for i = 0 to 2\n    tries += 1\n    if bar_index < 3\n        break\n    close\n\
+         varip b = for i = 0 to 2\n    if bar_index < 3\n        break\n    close\n\
+         plot(nz(a))\nplot(tries)\nplot(nz(b))",
+    );
+    let live = bars(HISTORY + 1, 60_000)[HISTORY].close;
+    let changed = live * 1.001;
+    assert_eq!(
+        seen,
+        [
+            vec![0.0, 3.0, 0.0],
+            vec![live, 4.0, live],
+            vec![changed, 4.0, live],
+            vec![changed, 4.0, live]
+        ]
+    );
+}
+
+#[test]
+fn a_librarys_own_request_of_a_bool_is_false_before_it_has_a_value() {
+    struct Library;
+    impl LibraryResolver for Library {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "user/Mine/1").then(|| {
+                "//@version=6\nlibrary(\"Mine\")\n\
+                 export daily() =>\n    \
+                 request.security(syminfo.tickerid, \"60\", close < 0)\n"
+                    .to_owned()
+            })
+        }
+    }
+    let seen = live_bar_with(
+        "import user/Mine/1 as mine\n\
+         plot(str.tostring(mine.daily()) == \"false\" ? 1 : 0)",
+        &Library,
+    );
+    assert_eq!(seen, vec![vec![1.0]; 4]);
+}
+
+#[test]
+fn a_librarys_bool_and_var_loop_behave_as_the_scripts_do() {
+    struct Library;
+    impl LibraryResolver for Library {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "user/Mine/1").then(|| {
+                "//@version=6\nlibrary(\"Mine\")\n\
+                 export below(float x) =>\n    if x < 0\n        x > -1\n\
+                 export first(int n) =>\n    var v = for i = 0 to n\n        bar_index * 10 + i\n    v\n"
+                    .to_owned()
+            })
+        }
+    }
+    let seen = live_bar_with(
+        "import user/Mine/1 as mine\n\
+         plot(mine.below(close) == false ? 1 : 0)\n\
+         plot(mine.first(3))",
+        &Library,
+    );
+    assert_eq!(seen, vec![vec![1.0, 0.0]; 4]);
+}

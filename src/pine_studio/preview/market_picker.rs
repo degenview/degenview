@@ -59,7 +59,7 @@ pub(super) struct Picker {
 impl Picker {
     fn new(current: &PreviewMarket) -> Self {
         Self {
-            asset: if current.source == DataSource::Alpaca {
+            asset: if current.source.is_stock() {
                 AssetType::Stock
             } else {
                 AssetType::Crypto
@@ -180,7 +180,9 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let recents: Vec<PreviewMarket> = preview
         .recents
         .iter()
-        .filter(|m| (m.source == DataSource::Alpaca) == (picker.asset == AssetType::Stock))
+        .filter(|m| m.source.is_stock() == (picker.asset == AssetType::Stock))
+        // An Alpaca market needs its keys; a Yahoo one does not.
+        .filter(|m| m.source != DataSource::Alpaca || alpaca_configured())
         .cloned()
         .collect();
     let query_empty = picker.text().trim().is_empty();
@@ -275,19 +277,6 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
         |ui| {
             ui.set_min_height(BODY_HEIGHT);
             ui.spacing_mut().item_spacing.y = 0.0;
-            if picker.asset == AssetType::Stock && !alpaca_configured() {
-                if kit::notice_card(
-                    ui,
-                    Icon::TriangleFill,
-                    theme::YELLOW,
-                    tr!("Stocks need Alpaca market data"),
-                    Some(tr!("Add your Alpaca API keys in Settings.")),
-                    Some(tr!("Open Settings")),
-                ) {
-                    preview.pending_settings = true;
-                }
-                return;
-            }
             let rows_width = ui.available_width();
             if query_empty && recents.is_empty() {
                 body_message(
@@ -512,7 +501,8 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
     }
     let sources: Vec<DataSource> = match picker.asset {
         AssetType::Crypto => CRYPTO_SOURCES.to_vec(),
-        AssetType::Stock => vec![DataSource::Alpaca],
+        AssetType::Stock if alpaca_configured() => vec![DataSource::Alpaca, DataSource::Yahoo],
+        AssetType::Stock => vec![DataSource::Yahoo],
     };
     let searches = sources.into_iter().map(|source| {
         let query = query.clone();

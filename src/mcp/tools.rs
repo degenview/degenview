@@ -142,6 +142,7 @@ pub enum McpSource {
     Coingecko,
     Dexscreener,
     Alpaca,
+    Yahoo,
     Oanda,
 }
 
@@ -159,6 +160,7 @@ impl McpSource {
             Self::Coingecko => DataSource::CoinGecko,
             Self::Dexscreener => DataSource::DexScreener,
             Self::Alpaca => DataSource::Alpaca,
+            Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
         }
     }

@@ -186,13 +186,7 @@ fn plotarrow() -> HashMap<&'static str, &'static str> {
 }
 
 fn hline() -> HashMap<&'static str, &'static str> {
-    HashMap::from([
-        (
-            "linewidth",
-            "The line is always drawn at the default width.",
-        ),
-        ("editable", "The line cannot be edited from the chart."),
-    ])
+    HashMap::from([("editable", "The line cannot be edited from the chart.")])
 }
 
 fn color_series() -> HashMap<&'static str, &'static str> {

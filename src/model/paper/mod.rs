@@ -267,7 +267,7 @@ impl PaperInstrument {
         display_name: impl Into<String>,
         source: DataSource,
     ) -> Self {
-        let asset_class = if source == DataSource::Alpaca {
+        let asset_class = if source.is_stock() {
             PaperAssetClass::Stock
         } else if source.is_prediction_market() {
             PaperAssetClass::Prediction
@@ -279,7 +279,7 @@ impl PaperInstrument {
             DataSource::Kalshi => 0.01,
             _ => 0.000_000_01,
         };
-        let (minimum_quantity, quantity_increment) = if source == DataSource::Alpaca {
+        let (minimum_quantity, quantity_increment) = if source.is_stock() {
             (1.0, 1.0)
         } else {
             (0.000_000_01, 0.000_000_01)
