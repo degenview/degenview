@@ -953,10 +953,6 @@ msgstr "Добавить вершину здесь"
 msgid "Add your Alpaca API key in Settings to see stock quotes"
 msgstr "Укажите ваш API-ключ Alpaca в Настройках, чтобы видеть котировки акций"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Add your Alpaca API keys in Settings."
-msgstr "Укажите ваши API-ключи Alpaca в Настройках."
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "Укажите ваш API-ключ ImgBB в Настройки ▸ Снимки, чтобы делиться ими."
@@ -970,8 +966,8 @@ msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "Укажите учётные данные Oanda, чтобы искать форекс, металлы и индексные CFD."
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid "Add your free Alpaca API keys to search and chart US stocks."
-msgstr "Укажите бесплатные API-ключи Alpaca, чтобы искать и открывать графики акций США."
+msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
+msgstr "Акции уже работают через Yahoo Finance. Бесплатные ключи API Alpaca добавляют годы внутридневной истории и официальный источник данных."
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -15158,13 +15154,9 @@ msgstr "Акции и форекс"
 msgid "Stocks could not be searched"
 msgstr "Не удалось выполнить поиск акций"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Stocks need Alpaca market data"
-msgstr "Для акций требуются рыночные данные Alpaca"
-
 #: src/ui/chart/symbol_picker/mod.rs
-msgid "Stocks need an Alpaca key"
-msgstr "Для акций требуется ключ Alpaca"
+msgid "Get deeper stock history with Alpaca"
+msgstr "Больше истории акций с Alpaca"
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs

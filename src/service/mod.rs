@@ -246,9 +246,9 @@ pub fn fetch_choices(
 /// Search one provider: its hits best first, as many as it keeps. The venue lists its markets and
 /// says what it looked for; which comes first is the app's to say (`discovery::rank`).
 pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
-    Ok(discovery::rank::settle(
-        for_source(source).search().search_tickers(query)?,
-    ))
+    let hits = discovery::rank::settle(for_source(source).search().search_tickers(query)?);
+    discovery::names::remember_stock_companies(&hits);
+    Ok(hits)
 }
 
 /// What Alpaca lists a US stock as, company and exchange, for a chart's header. Reads the asset

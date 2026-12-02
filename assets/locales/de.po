@@ -848,10 +848,6 @@ msgstr "Hier Eckpunkt hinzufügen"
 msgid "Add your Alpaca API key in Settings to see stock quotes"
 msgstr "Hinterlege deinen Alpaca-API-Schlüssel in den Einstellungen, um Aktienkurse zu sehen"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Add your Alpaca API keys in Settings."
-msgstr "Hinterlege deine Alpaca-API-Schlüssel in den Einstellungen."
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "Hinterlege zum Teilen deinen ImgBB-API-Schlüssel unter Einstellungen ▸ Snapshots."
@@ -865,8 +861,8 @@ msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "Trage deine Oanda-Zugangsdaten ein, um Devisen, Metalle und Index-CFDs zu suchen."
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid "Add your free Alpaca API keys to search and chart US stocks."
-msgstr "Trage deine kostenlosen Alpaca-API-Schlüssel ein, um US-Aktien zu suchen und als Chart anzuzeigen."
+msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
+msgstr "Aktien funktionieren bereits über Yahoo Finance. Kostenlose Alpaca-API-Schlüssel bieten jahrelange Intraday-Historie und einen offiziellen Datenfeed."
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -14178,13 +14174,9 @@ msgstr "Aktien & Devisen"
 msgid "Stocks could not be searched"
 msgstr "Aktien konnten nicht durchsucht werden"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Stocks need Alpaca market data"
-msgstr "Aktien brauchen Alpaca-Marktdaten"
-
 #: src/ui/chart/symbol_picker/mod.rs
-msgid "Stocks need an Alpaca key"
-msgstr "Für Aktien ist ein Alpaca-Schlüssel nötig"
+msgid "Get deeper stock history with Alpaca"
+msgstr "Mehr Aktienhistorie mit Alpaca"
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs

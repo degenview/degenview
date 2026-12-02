@@ -845,10 +845,6 @@ msgstr "在此添加顶点"
 msgid "Add your Alpaca API key in Settings to see stock quotes"
 msgstr "在设置中添加 Alpaca API 密钥后即可查看股票报价"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Add your Alpaca API keys in Settings."
-msgstr "在设置中添加你的 Alpaca API 密钥。"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "在设置 ▸ 快照中添加 ImgBB API 密钥后即可分享。"
@@ -862,8 +858,8 @@ msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "添加 Oanda 凭据，即可搜索外汇、金属和指数差价合约。"
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid "Add your free Alpaca API keys to search and chart US stocks."
-msgstr "添加你的免费 Alpaca API 密钥，即可搜索美股并绘制图表。"
+msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
+msgstr "股票已可通过 Yahoo Finance 使用。免费的 Alpaca API 密钥可提供数年的日内历史数据和官方数据源。"
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -14126,13 +14122,9 @@ msgstr "股票与外汇"
 msgid "Stocks could not be searched"
 msgstr "无法搜索股票"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Stocks need Alpaca market data"
-msgstr "股票需要 Alpaca 行情数据"
-
 #: src/ui/chart/symbol_picker/mod.rs
-msgid "Stocks need an Alpaca key"
-msgstr "股票需要 Alpaca 密钥"
+msgid "Get deeper stock history with Alpaca"
+msgstr "用 Alpaca 获取更长的股票历史"
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs

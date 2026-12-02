@@ -12,6 +12,81 @@ use degenview_market_core::market::well_known;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+/// The companies stock searches have named this run, by upper-case ticker. A chart carries only its
+/// ticker, so adding it to a watchlist asks here for the company a search once gave it.
+static STOCK_COMPANIES: std::sync::LazyLock<std::sync::Mutex<HashMap<String, String>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Keeps the company of every stock among `hits`.
+pub fn remember_stock_companies(hits: &[SearchResult]) {
+    let mut held = degenview_market_core::lock::lock(&STOCK_COMPANIES);
+    for hit in hits.iter().filter(|hit| hit.source.is_stock()) {
+        if let Some(company) = hit.company() {
+            held.insert(hit.ticker().to_uppercase(), company.to_owned());
+        }
+    }
+}
+
+/// The company trading as `ticker`: one a search named, else a well-known one.
+pub fn stock_company(ticker: &str) -> Option<String> {
+    let ticker = ticker.trim().to_uppercase();
+    degenview_market_core::lock::lock(&STOCK_COMPANIES)
+        .get(&ticker)
+        .cloned()
+        .or_else(|| well_known::company(&ticker).map(str::to_owned))
+}
+
+/// What a lookup for a stock's company stands at: asked and not answered, or answered without one
+/// (or failed) until `retry`.
+enum Lookup {
+    Asking,
+    Missing { retry: std::time::Instant },
+}
+
+static LOOKUPS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Lookup>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// How long a stock nobody could name waits before it is asked about again.
+const LOOKUP_RETRY: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// The company trading as `ticker`, for a chart that carries only the ticker: what a search once
+/// named, else a well-known one, else a search for the ticker itself, started here (once, on the
+/// workers) and heard of through `notify`. `None` until it answers, so a caller draws what it has
+/// and draws again.
+pub fn stock_company_or_lookup(
+    ticker: &str,
+    notify: Option<crate::service::notify::Notify>,
+) -> Option<String> {
+    if let Some(company) = stock_company(ticker) {
+        return Some(company);
+    }
+    let ticker = ticker.trim().to_uppercase();
+    {
+        let mut lookups = degenview_market_core::lock::lock(&LOOKUPS);
+        match lookups.get(&ticker) {
+            Some(Lookup::Asking) => return None,
+            Some(Lookup::Missing { retry }) if std::time::Instant::now() < *retry => return None,
+            _ => {}
+        }
+        lookups.insert(ticker.clone(), Lookup::Asking);
+    }
+    drop(crate::service::work_queue::start(notify, move || {
+        let found = crate::service::search(DataSource::Yahoo, &ticker);
+        let named = found.as_ref().is_ok_and(|hits| {
+            hits.iter()
+                .any(|hit| hit.ticker().eq_ignore_ascii_case(&ticker) && hit.company().is_some())
+        });
+        let mut lookups = degenview_market_core::lock::lock(&LOOKUPS);
+        if named {
+            lookups.remove(&ticker);
+        } else {
+            let retry = std::time::Instant::now() + LOOKUP_RETRY;
+            lookups.insert(ticker, Lookup::Missing { retry });
+        }
+    }));
+    None
+}
+
 /// Asset names by upper-case ticker, as the exchanges that publish them list their markets.
 pub type Listed = HashMap<String, String>;
 
@@ -55,7 +130,7 @@ impl Directory {
             },
             // A pool's tokens name themselves; a ticker would name a different token.
             DataSource::DexScreener => own,
-            DataSource::Alpaca => AssetNames {
+            DataSource::Alpaca | DataSource::Yahoo => AssetNames {
                 base: result
                     .company()
                     .map(company_name)
@@ -217,5 +292,31 @@ mod tests {
             .0,
             some("Wrapped Bitcoin")
         );
+    }
+
+    #[test]
+    fn a_stock_searched_for_keeps_its_company_for_the_chart_that_later_carries_only_its_ticker() {
+        remember_stock_companies(&[
+            SearchResult::new(DataSource::Yahoo, "ZZQX — Zed Quartz Inc.", "ZZQX"),
+            SearchResult::new(DataSource::Binance, "ZZBTC — Not A Stock", "ZZBTC"),
+        ]);
+        assert_eq!(stock_company("zzqx").as_deref(), Some("Zed Quartz Inc."));
+        assert_eq!(stock_company("ZZBTC"), None);
+        // Without a search, a well-known company still has its name.
+        assert_eq!(stock_company("aapl").as_deref(), Some("Apple Inc."));
+    }
+
+    #[test]
+    fn a_stock_already_named_is_answered_at_once_and_asks_nothing() {
+        remember_stock_companies(&[SearchResult::new(
+            DataSource::Yahoo,
+            "ZZNM — Zed Named Inc.",
+            "ZZNM",
+        )]);
+        assert_eq!(
+            stock_company_or_lookup("zznm", None).as_deref(),
+            Some("Zed Named Inc.")
+        );
+        assert!(degenview_market_core::lock::lock(&LOOKUPS).is_empty());
     }
 }

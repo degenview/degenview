@@ -14,7 +14,7 @@
 //! background; a *failed* lookup is never stored. The image bytes behind a URL are cached
 //! separately (`image::loader`).
 //!
-//! Equities (Alpaca) are kept out of every coin-oriented step: an absent logo must become a
+//! Equities (every stock source: Alpaca, Yahoo) are kept out of every coin-oriented step: an absent logo must become a
 //! monogram, never a plausible but wrong crypto match. Polymarket artwork is looked up by
 //! token; the other prediction markets have none. Callers draw a monogram until `get_url` has an answer.
 
@@ -213,7 +213,7 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     if source.is_prediction_market() || source == DataSource::CoinMarketCap {
         return (None, false);
     }
-    if source == DataSource::Alpaca {
+    if source.is_stock() {
         return (stock_icon(ticker), false);
     }
     let mut symbol = base.to_owned();
@@ -343,7 +343,7 @@ fn static_icon(symbol: &str) -> Option<String> {
     verified(format!("{STATIC_CDN}/{}.png", symbol.to_lowercase()))
 }
 
-/// Company artwork for Alpaca equities, keyed by uppercase exchange ticker.
+/// Company artwork for equities of any stock source, keyed by uppercase exchange ticker.
 fn stock_icon(ticker: &str) -> Option<String> {
     let ticker = ticker.trim().to_uppercase();
     if !is_plausible_symbol(&ticker) {

@@ -30,6 +30,7 @@ mod polymarket;
 pub mod symbol;
 #[cfg(test)]
 mod tests;
+mod yahoo;
 
 use crate::DataSource;
 use crate::exchange::Market;
@@ -117,6 +118,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Kraken => &kraken::Grammar,
         DataSource::Mexc => &mexc::Grammar,
         DataSource::Oanda => &oanda::Grammar,
+        DataSource::Yahoo => &yahoo::Grammar,
         DataSource::Okx => &okx::Grammar,
         DataSource::Polymarket => &polymarket::Grammar,
     }

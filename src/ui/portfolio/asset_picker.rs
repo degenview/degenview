@@ -35,7 +35,7 @@ pub const CRYPTO_SOURCES: [DataSource; 10] = [
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
-pub const STOCK_SOURCES: [DataSource; 1] = [DataSource::Alpaca];
+pub const STOCK_SOURCES: [DataSource; 2] = [DataSource::Alpaca, DataSource::Yahoo];
 
 /// A provider's ticker search: results, or why there are none.
 pub type SearchFn =
@@ -223,7 +223,7 @@ impl AssetPickerState {
 
     /// Selects a recent market on the section that owns its source, switching to it.
     fn pick_recent(&mut self, result: SearchResult) {
-        self.select_tab(if result.source == DataSource::Alpaca {
+        self.select_tab(if result.source.is_stock() {
             PickerTab::Stocks
         } else {
             PickerTab::Crypto
@@ -766,13 +766,18 @@ mod tests {
         assert!(state.is_due(Instant::now() + Duration::from_secs(1)));
         state.start(&egui::Context::default());
         wait(&mut state);
+        let mut asked = calls.lock().unwrap().clone();
+        asked.sort_by_key(|(source, _)| format!("{source:?}"));
         assert_eq!(
-            *calls.lock().unwrap(),
-            vec![(DataSource::Alpaca, "aapl".to_owned())]
+            asked,
+            vec![
+                (DataSource::Alpaca, "aapl".to_owned()),
+                (DataSource::Yahoo, "aapl".to_owned())
+            ]
         );
         state.select_tab(PickerTab::Stocks);
         assert!(
-            state.results().len() == 1,
+            state.results().len() == 2,
             "re-selecting the same tab changes nothing"
         );
         assert_eq!(state.sources(), STOCK_SOURCES);

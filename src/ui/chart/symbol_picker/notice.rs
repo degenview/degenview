@@ -104,9 +104,11 @@ impl SettingsPage {
                 if for_pick {
                     tr!("Set up Alpaca to open a stock")
                 } else {
-                    tr!("Stocks need an Alpaca key")
+                    tr!("Get deeper stock history with Alpaca")
                 },
-                tr!("Add your free Alpaca API keys to search and chart US stocks."),
+                tr!(
+                    "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
+                ),
             ),
             Self::Oanda => (
                 tr!("Set up Oanda to search forex"),

@@ -161,10 +161,17 @@ impl AlpacaCredentialsStore {
     }
 
     pub fn shared() -> &'static Self {
-        static STORE: OnceLock<AlpacaCredentialsStore> = OnceLock::new();
         STORE.get_or_init(|| Self::with_backend(default_backend()))
     }
+
+    /// The shared store if something has already made it: never makes it, never waits for one
+    /// being made (making it opens the Keychain, which a frame must not wait on).
+    pub fn shared_if_made() -> Option<&'static Self> {
+        STORE.get()
+    }
 }
+
+static STORE: OnceLock<AlpacaCredentialsStore> = OnceLock::new();
 
 // MARK: Oanda
 
@@ -538,6 +545,20 @@ pub fn sample_key(source: DataSource) -> Option<KeyStamp> {
 /// Whether Alpaca credentials are saved, for anything that only needs to know (a chart picker,
 /// the MCP server). The first answer reads the Keychain item's attributes, never its secret, so
 /// it never prompts; the store keeps it, so asking again costs nothing.
+/// The source a stock shortcut (a popular row, a starter tile) opens on: Alpaca once its keys are
+/// known to be saved, else Yahoo, which needs none. Atomics only and never makes the store, so a
+/// frame may ask; a key the app has not looked at yet counts as not saved.
+pub fn stock_source() -> DataSource {
+    // The store is not made here: a first frame that made it would wait on the Keychain.
+    if AlpacaCredentialsStore::shared_if_made()
+        .is_some_and(|store| store.stamp().configured == Some(true))
+    {
+        DataSource::Alpaca
+    } else {
+        DataSource::Yahoo
+    }
+}
+
 pub fn alpaca_configured() -> bool {
     AlpacaCredentialsStore::shared().is_configured()
 }

@@ -96,7 +96,7 @@ pub enum WorkspaceAction {
     OpenWebhookSettings,
     /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
     OpenSecSettings,
-    /// Open Settings on the Alpaca page (the symbol picker's "Stocks need an Alpaca key" notice).
+    /// Open Settings on the Alpaca page (the symbol picker's "Get deeper stock history with Alpaca" notice).
     OpenAlpacaSettings,
     /// Open Settings on the Oanda page (the symbol picker's "Set up Oanda to search forex" notice).
     OpenOandaSettings,

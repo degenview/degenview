@@ -369,7 +369,8 @@ pub enum MarketHours {
 impl MarketHours {
     pub fn for_source(source: degenview_market_core::DataSource) -> Self {
         match source {
-            degenview_market_core::DataSource::Alpaca => Self::UsStock,
+            degenview_market_core::DataSource::Alpaca
+            | degenview_market_core::DataSource::Yahoo => Self::UsStock,
             _ => Self::Continuous,
         }
     }

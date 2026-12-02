@@ -404,7 +404,7 @@ impl WatchlistInstrument {
             (symbol.to_owned(), String::new(), Some(symbol.to_owned()))
         } else {
             match source {
-                DataSource::Alpaca => {
+                DataSource::Alpaca | DataSource::Yahoo => {
                     let name = match symbol.split_once(" — ") {
                         Some((_, company)) => company.to_owned(),
                         None => symbol.to_owned(),
