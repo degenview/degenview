@@ -165,7 +165,7 @@ fn button_visibility_decides_by_hover() {
 fn scale_text_sizes_ascend_and_the_time_axis_is_one_point_smaller() {
     let points = ScaleTextSize::ALL.map(ScaleTextSize::points);
     assert!(points.windows(2).all(|pair| pair[0] < pair[1]));
-    assert_eq!(ScaleTextSize::default().points(), 10.0);
+    assert_eq!(ScaleTextSize::default().points(), 12.0);
     assert_eq!(ScaleTextSize::Pt14.time_points(), 13.0);
     assert_eq!(ScaleTextSize::Pt12.label(), "12 pt");
 }
