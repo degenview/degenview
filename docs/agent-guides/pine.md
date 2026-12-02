@@ -145,6 +145,13 @@
     outer variable's type, which is what runs. Not copied: TradingView refuses a use that does not
     type-check for both the loop's type and the variable's (we check the variable's), and `name[1]`
     on a `for ... in` name (CE10070).
+  - **`for x in array` walks the live array** (TradingView, measured 2026-12-02 on BINANCE:BTCUSDT
+    1W; `run_for_in`). The length is read again before every step: removing the element under the
+    cursor skips its successor (`[1,2,3,4,5]` removing `v <= 3` leaves `[2,4,5]`), an element
+    pushed meanwhile is visited, and `clear()` ends the loop. A snapshot loop made BigBeluga's
+    OrderFlow Volume S/R keep a different `topFlow`. Maps still refuse key changes (PINE4039).
+    The walked array is the one the loop started on, also if its variable is reassigned. Open:
+    TradingView's `array.slice()` is a window onto its parent, ours a copy.
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**
     `call_binding::is_declared_call` says which, mirroring the chain's order: a builtin
     (`is_builtin_call`: `route_of`, plus the by-value names in `is_by_value`: `request.*`, `log.*`,
