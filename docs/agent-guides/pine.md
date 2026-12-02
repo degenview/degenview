@@ -404,7 +404,10 @@
   variable; `len#N` in a block, function or loop, numbered among those of its name), or inside
   another expression (`plot(ta.sma(close, input.int(3, "Length")))`; id `input.int#N`, numbered
   among the inline calls of its function, titled by `title`, else labelled `input.int`). A call
-  with no setting would read `na` silently, so none is left out. Value overrides and edits: `pine::inputs::values`.
+  with no setting would read `na` silently, so none is left out. TradingView's rules for the call
+  (probed 2026-12-02): no `defval` is an error wherever the call stands (`PINE3010`, its words); an
+  input alone on a line of the script's own level is a syntax error (`PINE3049`), while alone in a
+  block, loop or function, or as a block's last line, it compiles. Value overrides and edits: `pine::inputs::values`.
   `pine::inputs::points` pairs `input.time` / `input.price` into chart points; `confirm = true`
   and "Reset points" are in [Interactive inputs](../interactive-inputs.md).
 - `active`: compiled by `pine::inputs::activity` into `InputDefinition::active`, an expression over

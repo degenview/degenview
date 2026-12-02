@@ -793,10 +793,24 @@ impl<'s> InputCollector<'_, 's> {
                 for expression in super::syntax::traversal::expressions(statement) {
                     inline_inputs(expression, &mut inline);
                 }
+                // An input called alone on a line of the script's own level is refused by
+                // TradingView (measured 2026-12-02; inside a block, loop or function it compiles).
+                let alone = matches!(scope, Scope::Global)
+                    && matches!(statement, Statement::Expression(Expression::Call { name, .. }) if is_input_function(name));
                 for call in inline {
                     let id = self.ids.numbered(call.function);
                     self.sites.insert(call.site, id.clone());
+                    let errors = self.diagnostics.len();
                     self.define(&call, id);
+                    // A call with no default is told so first, as there.
+                    if alone && self.diagnostics.len() == errors {
+                        self.diagnostics.push(Diagnostic::error(
+                            "PINE3049",
+                            DiagnosticCategory::Syntax,
+                            "Incorrect usage of input function. Use it like this: 'my_var = input(title='MyVar', ...)'.".to_owned(),
+                            call.range,
+                        ));
+                    }
                 }
             }
             for block in super::syntax::traversal::blocks_within(statement) {
@@ -841,10 +855,15 @@ impl<'s> InputCollector<'_, 's> {
         }
         let inputs = InputArguments::new(fn_name, arguments);
         let constant = |expression: &Expression| constant_value(expression, environment);
-        let Some(default_value) = inputs
-            .find("defval")
-            .and_then(|default| input_value(&default.value, fn_name, environment))
-        else {
+        // TradingView's words (measured 2026-12-02): the same error for a call that is declared, used
+        // inside another expression or alone, in any scope.
+        let Some(default) = inputs.find("defval") else {
+            self.diagnostics.push(error(format!(
+                "No value assigned to the \"defval\" parameter in {fn_name}()."
+            )));
+            return;
+        };
+        let Some(default_value) = input_value(&default.value, fn_name, environment) else {
             self.diagnostics.push(error(format!(
                 "{fn_name} requires a constant default value."
             )));

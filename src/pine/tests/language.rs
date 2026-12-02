@@ -5461,3 +5461,72 @@ fn an_infinity_through_orderings_and_math_functions_matches_probe_v7() {
     assert_eq!(flags("u5c"), "TTTT");
     assert_eq!(flags("u8"), "TT");
 }
+
+/// What TradingView does with an `input.*` call that has no default, or that stands alone
+/// (measured 2026-12-02, one probe each): a call without `defval` is an error wherever it is, and
+/// one alone on a line of the script's own level is a syntax error; inside a block, loop or
+/// function, or used for its value, it compiles.
+#[test]
+fn input_calls_without_a_default_or_alone_are_refused_as_on_tradingview() {
+    let problems = |body: &str| -> Vec<(String, String)> {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}");
+        compiler::compile(&source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .iter()
+            .filter(|d| d.severity == crate::pine::syntax::token::DiagnosticSeverity::Error)
+            .map(|d| (d.code.clone(), d.message.clone()))
+            .collect()
+    };
+    let missing = |function: &str| {
+        vec![(
+            "PINE3010".to_owned(),
+            format!("No value assigned to the \"defval\" parameter in {function}()."),
+        )]
+    };
+    // Without a default: bare, declared, inside another call, and in a block.
+    assert_eq!(
+        problems("input.source()\nplot(close)"),
+        missing("input.source")
+    );
+    assert_eq!(
+        problems("x = input.source()\nplot(x)"),
+        missing("input.source")
+    );
+    assert_eq!(problems("plot(input.source())"), missing("input.source"));
+    assert_eq!(problems("input.int()\nplot(close)"), missing("input.int"));
+    assert_eq!(
+        problems("plot(ta.sma(close, input.int()))"),
+        missing("input.int")
+    );
+    assert_eq!(
+        problems("if close > 0\n    input.int()\nplot(close)"),
+        missing("input.int")
+    );
+    // A default that is not a constant.
+    let series = problems("n = bar_index\nx = input.int(n)\nplot(x)");
+    assert_eq!(series.len(), 1, "{series:?}");
+    assert_eq!(series[0].0, "PINE3010");
+    // Alone at the script's level, with a default: a syntax error.
+    for body in [
+        "input.int(5)\nplot(close)",
+        "input.int(5, \"L\")\nplot(close)",
+    ] {
+        let found = problems(body);
+        assert_eq!(found.len(), 1, "{body}: {found:?}");
+        assert_eq!(found[0].0, "PINE3049", "{body}");
+        assert!(found[0].1.starts_with("Incorrect usage of input function"));
+    }
+    // Compiles: used in an expression, alone in a block, loop or function, or as a block's value.
+    for body in [
+        "plot(close * input.float(1.5))",
+        "if close > 0\n    input.int(4)\nplot(close)",
+        "f() =>\n    input.int(5)\n    1\nplot(f())",
+        "for i = 0 to 1\n    input.int(4)\nplot(close)",
+        "x = 0\nx := if close > 0\n    input.int(4)\nplot(x)",
+    ] {
+        assert_eq!(problems(body), vec![], "{body}");
+    }
+    // An input alone in a block is still a setting.
+    let schema = input_schema("if close > 0\n    input.int(4, \"Alone\")\nplot(close)");
+    assert_eq!(schema.inputs.len(), 1);
+}
