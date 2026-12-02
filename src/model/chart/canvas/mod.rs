@@ -147,9 +147,11 @@ pub struct WatermarkAppearance {
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScaleTextSize {
-    #[default]
     Pt10,
     Pt11,
+    /// The default: the app's font is proportional, and set smaller than this it is crowded on a
+    /// display of one pixel per point.
+    #[default]
     Pt12,
     Pt13,
     Pt14,

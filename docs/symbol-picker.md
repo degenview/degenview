@@ -166,9 +166,13 @@ The Description column and the line under the preview's ticker come from
 | Binance, Coinbase, OKX, Bybit, Kraken | none in the lists used | coin ranking, Gate.io/MEXC/Bitvavo names, currency table |
 | CoinGecko | `/search` `name` | coin ranking by id, the title-cased id |
 | DEXScreener | `baseToken.name`, `quoteToken.name` | nothing: a ticker would name another token |
-| Alpaca | the company, without "Common Stock" and the like | the well-known companies (`degenview_market_core::market::well_known`) |
+| Alpaca | the company, without "Common Stock" and the like (cut once, in the catalog's hit label) | the well-known companies (`degenview_market_core::market::well_known`) |
 | Oanda | `displayName`, when it says more than the id | currency table only |
 | Polymarket, Kalshi | the event's title | |
+
+A watchlist row keeps its own name (`WatchlistInstrument::from_market`): a stock's is the company the
+same way, and a stock added without one (from a chart, an import) takes the well-known company's name,
+else stays the ticker. `Watchlist::repair`, run when lists load, renames rows saved before this.
 
 The coin ranking is the top 250 by market cap (`service::discovery::coin_index`, shared with the icon
 resolver, asked of CoinGecko's `CoinDirectory` once a day); the biggest coin owns a ticker. A long-tail ticker that means different coins on two

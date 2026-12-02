@@ -5,8 +5,9 @@ use super::wire::ACCOUNT_STATUSES;
 use crate::catalog::search::WIDE_HITS;
 use crate::error::ProviderError;
 use crate::ports::http::Request;
-use crate::venue::search::{Cut, Found, SearchResult, SymbolSearch};
+use crate::venue::search::{Cut, Found, SearchResult, StockListing, SymbolSearch};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::company_name;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -30,7 +31,7 @@ impl SymbolSearch for Alpaca {
                         "{}{}{}",
                         asset.symbol,
                         crate::venue::search::NAME_SEPARATOR,
-                        asset.name
+                        company_name(&asset.name)
                     ),
                     asset.symbol.clone(),
                 )
@@ -40,14 +41,46 @@ impl SymbolSearch for Alpaca {
     }
 }
 
-/// One tradable US equity from `/v2/assets`: all the search needs of it.
+/// One tradable US equity from `/v2/assets`: all the search and a chart's header need of it.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(super) struct Asset {
     symbol: String,
     name: String,
+    /// Alpaca's code for the exchange (`NASDAQ`, `ARCA`). A list cached before it was kept has none
+    /// until it is next downloaded.
+    #[serde(default)]
+    exchange: Option<String>,
+}
+
+/// How TradingView names the exchange behind one of Alpaca's codes (measured on its legend:
+/// SPY, Alpaca's `ARCA`, and B2Gold, Alpaca's `AMEX`, both read `AMEX`; `NASDAQ`, `NYSE` and
+/// `OTC` read as they are).
+fn exchange_name(code: &str) -> String {
+    match code.trim().to_ascii_uppercase().as_str() {
+        "ARCA" => "AMEX".to_owned(),
+        other => other.to_owned(),
+    }
 }
 
 impl Alpaca {
+    /// What Alpaca lists `ticker` as, from the asset list searches use (downloaded at most once a
+    /// day). `None` for a ticker it does not list.
+    pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
+        let (key, secret) = self.keys()?;
+        let assets = self.catalog.get(|| self.download_assets(&key, &secret))?;
+        Ok(assets
+            .iter()
+            .find(|asset| asset.symbol.eq_ignore_ascii_case(ticker.trim()))
+            .map(|asset| StockListing {
+                company: company_name(&asset.name),
+                exchange: asset
+                    .exchange
+                    .as_deref()
+                    .filter(|code| !code.trim().is_empty())
+                    .map(exchange_name),
+            }))
+    }
+
     fn download_assets(&self, key: &str, secret: &str) -> Result<Vec<Asset>, ProviderError> {
         let url = "https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity";
         let body = self.http.fetch(
@@ -74,6 +107,10 @@ fn parse_assets(body: &str) -> Result<Vec<Asset>, ProviderError> {
             Some(Asset {
                 symbol: asset.get("symbol")?.as_str()?.to_owned(),
                 name: asset.get("name")?.as_str()?.to_owned(),
+                exchange: asset
+                    .get("exchange")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
             })
         })
         .collect())
@@ -135,5 +172,55 @@ mod tests {
         assert_eq!(found.order, Order::ranked("APPLE"));
         assert_eq!(found.cut, Cut::First(WIDE_HITS));
         assert_eq!(found.hits.len(), 2);
+    }
+
+    #[test]
+    fn a_stock_is_listed_as_its_company_and_exchange() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/v2/assets?",
+            r#"[{"symbol":"AAPL","name":"Apple Inc. Common Stock","exchange":"NASDAQ","tradable":true},
+                {"symbol":"SPY","name":"SPDR S&P 500 ETF Trust","exchange":"ARCA","tradable":true},
+                {"symbol":"OLD","name":"Old Corp Common Stock","tradable":true}]"#,
+        );
+        let alpaca = venue(&rig);
+        let listing = |ticker| alpaca.stock_listing(ticker).expect("answers");
+        assert_eq!(
+            listing("aapl"),
+            Some(StockListing {
+                company: "Apple Inc.".to_owned(),
+                exchange: Some("NASDAQ".to_owned()),
+            })
+        );
+        assert_eq!(
+            listing("SPY").and_then(|stock| stock.exchange).as_deref(),
+            Some("AMEX"),
+            "NYSE Arca is AMEX on TradingView"
+        );
+        assert_eq!(listing("OLD").map(|stock| stock.exchange), Some(None));
+        assert_eq!(listing("ZZZZ"), None);
+        assert_eq!(rig.http.sent().len(), 1, "one download serves every ticker");
+    }
+
+    #[test]
+    fn without_keys_a_stock_has_no_listing() {
+        let rig = Rig::new();
+        let error = Alpaca::new(&rig.context())
+            .stock_listing("AAPL")
+            .expect_err("keys are needed");
+        assert_eq!(error.kind, crate::error::ErrorKind::MissingKey);
+        assert!(rig.http.sent().is_empty());
+    }
+
+    #[test]
+    fn a_hit_names_the_company_without_its_security_kind() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/v2/assets?",
+            r#"[{"symbol":"TSLA","name":"Tesla, Inc. Common Stock","tradable":true}]"#,
+        );
+        let found = venue(&rig).search_tickers("tsla").expect("hits").hits;
+        assert_eq!(found[0].symbol, "TSLA — Tesla, Inc.");
+        assert_eq!(found[0].company(), Some("Tesla, Inc."));
     }
 }

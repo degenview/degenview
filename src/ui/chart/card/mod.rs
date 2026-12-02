@@ -44,6 +44,7 @@ use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, over
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
 use degenview_market::error::ProviderError;
+use degenview_market::venue::search::StockListing;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use eframe::egui::{
@@ -366,6 +367,9 @@ pub struct ChartCard {
     /// The pre or post market price of a stock, which the workspace reads from the quote book.
     /// Drawn as a second price tag; not part of a replayed chart.
     extended: Option<ExtendedQuote>,
+    /// What a stock is listed as (company, exchange), which the workspace reads from its listing
+    /// book. Names the market in the header, as TradingView does.
+    listing: Option<StockListing>,
     /// The script pane that fills the chart, if one does. View state, not saved.
     maximized_pane: Option<u64>,
     /// The scripts that had a pane at the last frame, top to bottom.
@@ -497,6 +501,7 @@ impl Default for ChartCard {
             timeframe: None,
             countdown: None,
             extended: None,
+            listing: None,
             maximized_pane: None,
             pane_ids: Vec::new(),
             pane_drag: None,
@@ -601,6 +606,47 @@ impl ChartCard {
     /// session and for a market without one.
     pub fn set_extended_quote(&mut self, extended: Option<ExtendedQuote>) {
         self.extended = extended;
+    }
+
+    /// What the chart's stock is listed as, once the workspace knows.
+    pub fn set_listing(&mut self, listing: Option<StockListing>) {
+        self.listing = listing;
+    }
+
+    /// The market's name in the header: an explicit title, else a stock's company, else the
+    /// market's own symbol.
+    fn header_name(&self, symbol: &str, source: DataSource) -> String {
+        match (&self.title, &self.listing) {
+            (None, Some(listing)) if source == DataSource::Alpaca => listing.company.clone(),
+            _ => self.display_title(symbol, source),
+        }
+    }
+
+    /// What may follow the name in the header, as on TradingView, longest first: the timeframe and
+    /// the exchange where the provider names one (`1D · NASDAQ`), then the timeframe alone. A
+    /// prediction market's title is a question and an index has no timeframe, so neither has any.
+    fn header_contexts(&self, source: DataSource) -> Vec<String> {
+        if source.is_prediction_market() || source == DataSource::CoinMarketCap {
+            return Vec::new();
+        }
+        let Some(timeframe) = self.timeframe.map(Timeframe::label) else {
+            return Vec::new();
+        };
+        let exchange = self
+            .listing
+            .as_ref()
+            .and_then(|listing| listing.exchange.as_deref())
+            .filter(|_| source == DataSource::Alpaca);
+        let mut contexts = Vec::new();
+        if let Some(exchange) = exchange {
+            contexts.push(tr!(
+                "{timeframe} · {source}",
+                timeframe = timeframe,
+                source = exchange
+            ));
+        }
+        contexts.push(timeframe);
+        contexts
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.

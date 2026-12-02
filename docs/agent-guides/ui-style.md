@@ -38,6 +38,7 @@ Limit restyling to the requested screens.
   an empty pane and 48 pt above progress-toast text.
 
 - **Lists that scroll say so.** A scrolling list in a sheet keeps its bar in view (`kit::scroll::keep_bars_visible` around the `ScrollArea`) and fades the edge that has more past it (`kit::scroll::Beyond::of` from the area's offset, content and viewport, then `fade_edges`), so a cut list never looks finished. The update sheet is the reference.
+- **Folding rows.** A group that opens and closes is a `kit::disclosure::row` (bare chevron, title, date or detail, notes at the right; gray; hover plate and focus ring inset from the card's corners), with its body under it inside a `CollapsingState`. Return and Space toggle it; give the state a stable id and key it by what it is about, not by its label. The update sheet is the reference.
 - **Localization.** Use `tr!` for text and stable `egui::Id`s independent of labels. Allow
   wrapping or icon fallback and check `DEGENVIEW_LOCALE=en-XA`. See [Localization](../localization.md).
 

@@ -67,7 +67,9 @@ runtime rules. Spanish (`assets/locales/es.po`, PR #741) is the worked example.
 | `packaging/windows/degenview.iss` | `[Languages]` entry and translated `[CustomMessages]` / shortcut names. |
 | `packaging/flatpak/es.nico.degenview.metainfo.xml` and `.desktop` | `xml:lang` summary and description, `Comment[<tag>]`. |
 | `docs/localization.md` | The State paragraph, and the language's subsection (wording decisions, what is unverified). |
-| `changes/<slug>.md` | `new: DegenView is available in <language>. …` ([changelog rules](releases-updates.md#release-notes-and-the-changelog)). |
+| `changes/<slug>.json` | An entry announcing the language ([changelog rules](releases-updates.md#release-notes-and-the-changelog)). |
+| `changes/*.json` | The new language in every pending entry, or `check` fails. |
+| `tools/changelog.sh` | The language's own name in `native_name`. |
 
 No code is written per language beyond the row: plural rules and date patterns come from the catalog's
 header and CLDR. Right-to-left languages are not supported yet (see "Not done yet" in the
