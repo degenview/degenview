@@ -19,10 +19,9 @@ impl ChartCard {
         style: &CanvasStyle,
         tick_xs: &[f32],
     ) {
-        let budget = chart::canvas::tick_budget(plot.height(), style.price_tick_spacing());
-        let AxisTicks { prices, step } = scale.axis_ticks(budget);
+        let AxisTicks { prices, bold, step } = scale.axis_ticks(style.price_label_gap());
         let half = style.tag_half_height();
-        for price in prices {
+        for (price, bold) in prices.into_iter().zip(bold) {
             let y = scale.y(price);
             if !y.is_finite() || y < plot.top() || y > plot.bottom() {
                 continue;
@@ -32,13 +31,14 @@ impl ChartCard {
             }
             // A label that would hang over the plot's edge waits for the scale to move.
             if y - half >= plot.top() - half && y + half <= plot.bottom() + half {
-                price_text::paint(
+                price_text::paint_weighted(
                     painter,
                     Pos2::new(rect.right() - 7.0, y),
                     Align2::RIGHT_CENTER,
                     &scale.tick_label(self.appearance.price_format(), price, step),
                     style.price_font(),
                     style.text_color,
+                    bold,
                 );
             }
         }
@@ -514,36 +514,34 @@ impl ChartCard {
         116.0 * style.time_size / 9.0 * characters / 16.0
     }
 
-    /// The time labels, on the bars the vertical grid stands on.
-    #[allow(clippy::too_many_arguments)]
+    /// The time labels, on the bars the vertical grid stands on: the heaviest on screen bold.
     pub(super) fn draw_time_axis(
         &self,
         painter: &egui::Painter,
         rect: Rect,
-        candles: &[Kline],
-        ticks: &[usize],
+        labels: &[TimeLabel],
         x_for: &dyn Fn(usize) -> f32,
         plot_right: f32,
         style: &CanvasStyle,
     ) {
         let y = rect.bottom() - style.time_axis_height() / 2.0;
-        for index in ticks {
-            let Some(candle) = candles.get(*index) else {
-                continue;
-            };
-            let label = self.time_text(candle.open_time);
-            let x = x_for(*index);
+        for label in labels {
+            let x = x_for(label.index);
             // A label that would hang over the plot's right edge waits for the chart to move, as a
             // price label does at the plot's top and bottom: it would run into the price axis and
             // the scale button in the corner. So does one cut by the left edge.
-            let galley =
-                painter.layout_no_wrap(label[5..].to_owned(), style.time_font(), style.text_color);
-            let half = galley.size().x / 2.0;
+            let text = price_text::PriceText::weighted(
+                painter,
+                &label.text,
+                style.time_font(),
+                style.text_color,
+                label.bold,
+            );
+            let half = text.size().x / 2.0;
             if x + half > plot_right || x - half < rect.left() {
                 continue;
             }
-            let at = Pos2::new(x, y) - galley.size() / 2.0;
-            painter.galley(at, galley, style.text_color);
+            text.paint(painter, Align2::CENTER_CENTER, Pos2::new(x, y));
         }
     }
 }

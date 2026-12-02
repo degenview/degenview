@@ -118,8 +118,8 @@ Nothing reaches a release that was not reviewed, pinned and built from a signed 
 When touching `.github/`, `tools/`, `packaging/`, `build.rs`, `Cargo.toml`/`Cargo.lock` or the
 updater (`src/service/update/`): pin every `uses:` to a commit,
 keep job permissions minimal, never run third-party code on a macOS release job after the signing
-certificate is imported, use `--locked`, add no git or non-crates.io dependency (the two workspace crates, `degenview-market-core` and
-`degenview-market`, are path dependencies with `publish = false`; the dependencies they share
+certificate is imported, use `--locked`, add no git or non-crates.io dependency (the three workspace crates, `degenview-market-core`,
+`degenview-market` and `degenview-chart-core`, are path dependencies with `publish = false`; the dependencies they share
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
