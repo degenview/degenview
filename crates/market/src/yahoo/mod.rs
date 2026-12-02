@@ -33,6 +33,9 @@ pub struct Yahoo {
     session: Mutex<Option<Arc<auth::Session>>>,
     /// Held while a handshake is made, so requests refused together share one new session.
     refresh: Mutex<()>,
+    /// Until when a handshake that failed is not tried again, in the clock's milliseconds: a
+    /// refused host is not asked twice for every request that wants a session.
+    handshake_barred_until: std::sync::atomic::AtomicI64,
 }
 
 impl Yahoo {
@@ -42,6 +45,7 @@ impl Yahoo {
             clock: context.clock.clone(),
             session: Mutex::default(),
             refresh: Mutex::default(),
+            handshake_barred_until: std::sync::atomic::AtomicI64::new(i64::MIN),
         }
     }
 }

@@ -43,7 +43,7 @@ impl Yahoo {
             return Ok(None);
         }
         let url = format!(
-            "{SEARCH_URL}?q={}&quotesCount=5&newsCount=0&listsCount=0",
+            "{SEARCH_URL}?q={}&quotesCount=10&newsCount=0&listsCount=0",
             crate::url::encode_component(ticker)
         );
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;

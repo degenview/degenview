@@ -14,12 +14,17 @@ use crate::ports::http::{Answer, Request, Retry};
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 const COOKIE_URL: &str = "https://fc.yahoo.com/consent";
 const CRUMB_URL: &str = "https://query1.finance.yahoo.com/v1/test/getcrumb";
 
 /// What Yahoo's servers expect of a browser; a bare client is answered with 429.
 const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+
+/// How long a failed handshake is left alone: longer when Yahoo said too many requests.
+const HANDSHAKE_PAUSE_MS: i64 = 10_000;
+const HANDSHAKE_PAUSE_RATE_LIMITED_MS: i64 = 60_000;
 
 /// The most a crumb may hold.
 const MAX_CRUMB_BYTES: usize = 128;
@@ -93,7 +98,23 @@ impl Yahoo {
         {
             return Ok(current);
         }
-        let session = self.handshake()?;
+        let now = self.clock.now_ms();
+        if now < self.handshake_barred_until.load(Ordering::SeqCst) {
+            // The host just refused one: the same refusal, without asking it again.
+            return Err(ProviderError::new(
+                DataSource::Yahoo,
+                ErrorKind::RateLimited,
+            ));
+        }
+        let session = self.handshake().inspect_err(|error| {
+            let wait = if error.is_rate_limited() {
+                HANDSHAKE_PAUSE_RATE_LIMITED_MS
+            } else {
+                HANDSHAKE_PAUSE_MS
+            };
+            self.handshake_barred_until
+                .store(now + wait, Ordering::SeqCst);
+        })?;
         *lock(&self.session) = Some(Arc::clone(&session));
         Ok(session)
     }
@@ -319,5 +340,34 @@ mod tests {
         );
         yahoo.forget(&current);
         assert!(lock(&yahoo.session).is_none());
+    }
+
+    #[test]
+    fn a_handshake_the_host_refused_is_not_repeated_for_every_request_that_follows() {
+        use crate::venue::quotes::{QuoteRequest, QuoteSource};
+        use degenview_market_core::exchange::Market;
+        let rig = crate::ports::fakes::Rig::new();
+        let yahoo = Yahoo::new(&rig.context());
+        let requests = [QuoteRequest::plain(DataSource::Yahoo, "AAPL")];
+        // Every request is refused for want of a session, and the cookie answer is a 429.
+        for _ in 0..3 {
+            rig.http.on_raw("/v7/finance/quote?", 401, "", &[]);
+        }
+        rig.http
+            .on_raw("fc.yahoo.com", 429, "Too Many Requests", &[]);
+        let first = yahoo.fetch_quotes(Market::Spot, &requests).unwrap_err();
+        assert!(first.is_rate_limited());
+        let asked = rig.http.urls().len();
+        let second = yahoo.fetch_quotes(Market::Spot, &requests).unwrap_err();
+        assert!(second.is_rate_limited());
+        // The second round made its one request and no handshake.
+        assert_eq!(rig.http.urls().len(), asked + 1, "{:?}", rig.http.urls());
+        // A minute and a bit later it tries again.
+        rig.clock.advance(std::time::Duration::from_secs(61));
+        rig.http.on_raw("fc.yahoo.com", 404, "", &["A3=x; Path=/"]);
+        rig.http.on("getcrumb", "crumb1");
+        rig.http
+            .on("/v7/finance/quote?", "{\"quoteResponse\":{\"result\":[]}}");
+        assert!(yahoo.fetch_quotes(Market::Spot, &requests).is_ok());
     }
 }

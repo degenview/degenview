@@ -284,6 +284,77 @@ fn live_yahoo_burst_of_requests() {
     );
 }
 
+/// What a busy session asks of Yahoo, at the pace the app does: a watchlist round (50 symbols is
+/// one request) every 5 seconds and a chart refresh every 5 seconds, for `DEGENVIEW_SOAK_SECS`.
+/// Prints each failure; nothing but successes is the pass.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_soak_at_the_apps_own_pace() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let secs: u64 = std::env::var("DEGENVIEW_SOAK_SECS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(120);
+    let yahoo = &venues().yahoo;
+    let tickers = [
+        "AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "AMD", "NFLX", "INTC", "SPY",
+        "QQQ",
+    ];
+    let requests: Vec<_> = tickers
+        .iter()
+        .map(|t| QuoteRequest::plain(DataSource::Yahoo, t))
+        .collect();
+    let started = std::time::Instant::now();
+    let (mut ok, mut failed) = (0, Vec::new());
+    let mut round = 0usize;
+    while started.elapsed().as_secs() < secs {
+        let quotes = yahoo
+            .fetch_quotes(Market::Spot, &requests)
+            .map(|f| f.outcome.quotes.len());
+        let ticker = tickers[round % tickers.len()];
+        let chart = yahoo.fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Yahoo, ticker),
+            Timeframe::MINUTE_1,
+            4,
+        ));
+        for (what, result) in [
+            (
+                "quotes",
+                quotes.map(|_| ()).map_err(|e| format!("{:?}", e.kind)),
+            ),
+            (
+                "chart",
+                chart.map(|_| ()).map_err(|e| format!("{:?}", e.kind)),
+            ),
+        ] {
+            match result {
+                Ok(()) => ok += 1,
+                Err(error) => failed.push(format!(
+                    "{}s {what} {ticker}: {error}",
+                    started.elapsed().as_secs()
+                )),
+            }
+        }
+        round += 1;
+        std::thread::sleep(std::time::Duration::from_secs(5));
+    }
+    println!("SOAK {secs}s: {ok} ok, {} failed {failed:?}", failed.len());
+    assert!(failed.is_empty(), "{failed:?}");
+}
+
+/// Short tickers are the ones a search may not put among its first hits.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_names_short_tickers() {
+    for ticker in ["T", "F", "A", "GE", "X", "C", "V", "BRK-B", "SPY"] {
+        println!(
+            "LISTING {ticker}: {:?}",
+            venues().yahoo.stock_listing(ticker)
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_bybit_serves_candles_pairs_and_every_native() {

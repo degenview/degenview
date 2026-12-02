@@ -390,6 +390,18 @@ pub fn run_script_checked_in_range(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_script_can_ask_for_a_yahoo_stock_by_its_slug() {
+        assert_eq!(
+            resolve_symbol("yahoo:MSFT"),
+            Some((DataSource::Yahoo, "MSFT".to_owned()))
+        );
+        assert_eq!(
+            resolve_symbol("ALPACA:MSFT"),
+            Some((DataSource::Alpaca, "MSFT".to_owned()))
+        );
+    }
+
     use super::*;
 
     fn bar(open_time: i64) -> Kline {

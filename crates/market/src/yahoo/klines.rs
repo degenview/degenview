@@ -59,13 +59,10 @@ fn gap_factor(timeframe: Timeframe) -> f64 {
     if timeframe.is_intraday() { 6.0 } else { 2.0 }
 }
 
-/// The shortest window worth asking for: a long weekend or a holiday holds no intraday bar.
-fn min_lookback_ms(timeframe: Timeframe) -> i64 {
-    if timeframe.is_intraday() {
-        7 * DAY_MS
-    } else {
-        0
-    }
+/// The shortest window worth asking for: a long weekend or a holiday holds no bar, a day's
+/// included (the newest daily bar, asked for after a Monday holiday, is a Friday's).
+fn min_lookback_ms(_: Timeframe) -> i64 {
+    7 * DAY_MS
 }
 
 /// 1970-01-01: Yahoo's days begin well after it, and an earlier `period1` costs it nothing.
@@ -334,12 +331,12 @@ mod tests {
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
         let now_s = Rig::NOON / 1000;
-        // Three bars, looked for two days a bar back (the weekends between sessions).
+        // Three bars, looked for at least a week back (the weekends and holidays between sessions).
         assert_eq!(
             sent[0].url,
             format!(
                 "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&period1={}&period2={}&includePrePost=false",
-                now_s - 6 * 86_400,
+                now_s - 7 * 86_400,
                 now_s
             )
         );
