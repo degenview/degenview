@@ -553,6 +553,7 @@ mod tests {
             color: 0xFF0000FF,
             title: None,
             style: LineStyle::Dashed,
+            width: 1,
             display: DISPLAY_ALL,
         });
         let raw = HashMap::from([(
