@@ -281,6 +281,175 @@ fn varip_references_that_point_at_each_other_do_not_loop() {
     assert_eq!(seen, [vec![3.0], vec![4.0], vec![5.0], vec![6.0]]);
 }
 
+/// A type holding a count and an array, and a function that moves both, for the tests below.
+const HELD: &str = "type H\n    array<int> items\n    int n = 0\n\
+    h() => H.new(array.new_int(1, 0), 0)\n\
+    bump(H x) =>\n    x.n += 1\n    x.items.set(0, x.items.get(0) + 1)\n";
+
+/// Asserts that `x` goes on counting through the live bar's executions (3 bars, then 4, 5, 6).
+fn assert_kept(seen: &[Vec<f64>], plot: usize) {
+    let counts: Vec<f64> = seen.iter().map(|row| row[plot]).collect();
+    assert_eq!(counts, [3.0, 4.0, 5.0, 6.0], "plot {plot} is kept");
+}
+
+/// Asserts that every execution of the live bar starts again from the confirmed 3.
+fn assert_rolled_back(seen: &[Vec<f64>], plot: usize) {
+    let counts: Vec<f64> = seen.iter().map(|row| row[plot]).collect();
+    assert_eq!(counts, [3.0, 4.0, 4.0, 4.0], "plot {plot} rolls back");
+}
+
+/// TradingView (2026-12-02, #967): `varip` on a variable keeps which object it names, not what
+/// the object's own fields hold, whatever the depth.
+#[test]
+fn the_plain_fields_of_an_object_a_varip_variable_holds_roll_back() {
+    let seen = live_bar(&format!(
+        "{HELD}type O\n    H inner\n    int n = 0\n\
+         varip whole = h()\n\
+         bump(whole)\n\
+         varip other = h()\n\
+         other.n += 1\n\
+         varip o = O.new(h())\n\
+         o.n += 1\n\
+         bump(o.inner)\n\
+         plot(whole.items.get(0))\nplot(whole.n)\nplot(other.n)\n\
+         plot(o.n)\nplot(o.inner.n)\nplot(o.inner.items.get(0))"
+    ));
+    for plot in 0..6 {
+        assert_rolled_back(&seen, plot);
+    }
+}
+
+/// TradingView: an object in a `varip` array, map or matrix keeps everything, and so does what
+/// hangs under it. A plain variable or a loop naming it changes nothing.
+#[test]
+fn an_object_in_a_varip_collection_keeps_its_fields() {
+    let seen = live_bar(&format!(
+        "{HELD}type O\n    H inner\n\
+         varip rows = array.from(h())\n\
+         named = rows.get(0)\n\
+         bump(named)\n\
+         varip walked = array.from(h())\n\
+         for row in walked\n    bump(row)\n\
+         varip byName = map.new<string, H>()\n\
+         if not byName.contains(\"a\")\n    byName.put(\"a\", h())\n\
+         bump(byName.get(\"a\"))\n\
+         varip grid = matrix.new<H>(1, 1)\n\
+         if na(grid.get(0, 0))\n    grid.set(0, 0, h())\n\
+         bump(grid.get(0, 0))\n\
+         varip nested = array.from(O.new(h()))\n\
+         bump(nested.get(0).inner)\n\
+         plot(rows.get(0).n)\nplot(rows.get(0).items.get(0))\n\
+         plot(walked.get(0).n)\nplot(byName.get(\"a\").n)\n\
+         plot(grid.get(0, 0).n)\nplot(nested.get(0).inner.items.get(0))"
+    ));
+    for plot in 0..6 {
+        assert_kept(&seen, plot);
+    }
+}
+
+/// TradingView: an object a `varip` array holds rolls back all the same where a variable names it
+/// as a `var` or `varip`, or a `var` collection holds it. A field naming it does not count.
+#[test]
+fn what_holds_an_object_directly_decides_whether_it_rolls_back() {
+    let seen = live_bar(&format!(
+        "{HELD}type W\n    H held\n\
+         var byVar = h()\n\
+         varip a = array.from(byVar)\n\
+         varip byVarip = h()\n\
+         varip b = array.from(byVarip)\n\
+         var inArray = array.from(h())\n\
+         varip c = array.from(inArray.get(0))\n\
+         var inMap = map.new<string, H>()\n\
+         if bar_index == 0\n    inMap.put(\"a\", h())\n\
+         varip d = array.from(inMap.get(\"a\"))\n\
+         local() =>\n    var kept = h()\n    kept\n\
+         varip e = array.from(local())\n\
+         var wrapper = W.new(h())\n\
+         varip f = array.from(wrapper.held)\n\
+         varip H let = h()\n\
+         varip g = array.from(let)\n\
+         if bar_index == 1\n    let := na\n\
+         bump(a.get(0))\nbump(b.get(0))\nbump(c.get(0))\nbump(d.get(0))\n\
+         bump(e.get(0))\nbump(f.get(0))\nbump(g.get(0))\n\
+         plot(a.get(0).n)\nplot(b.get(0).n)\nplot(c.get(0).n)\nplot(d.get(0).n)\n\
+         plot(e.get(0).n)\nplot(f.get(0).n)\nplot(g.get(0).n)"
+    ));
+    for plot in 0..5 {
+        assert_rolled_back(&seen, plot);
+    }
+    for plot in 5..7 {
+        assert_kept(&seen, plot);
+    }
+}
+
+/// TradingView: a `varip` field holding an object keeps which one, as a `varip` variable does.
+#[test]
+fn the_plain_fields_of_an_object_in_a_varip_field_roll_back() {
+    let seen = live_bar(&format!(
+        "{HELD}type B\n    varip H kept\n\
+         var b = B.new(h())\n\
+         bump(b.kept)\n\
+         plot(b.kept.n)\nplot(b.kept.items.get(0))"
+    ));
+    assert_rolled_back(&seen, 0);
+    assert_rolled_back(&seen, 1);
+}
+
+/// TradingView: a `chart.point` held by a `varip` variable keeps its fields; behind a plain field
+/// of a `varip` object it rolls back with that field.
+#[test]
+fn a_chart_point_keeps_its_fields_only_where_varip_names_it() {
+    let seen = live_bar(
+        "type P\n    chart.point pt\n\
+         varip named = chart.point.new(0, 0, 0.0)\n\
+         named.price += 1\n\
+         varip behind = P.new(chart.point.new(0, 0, 0.0))\n\
+         behind.pt.price += 1\n\
+         plot(named.price)\nplot(behind.pt.price)",
+    );
+    assert_kept(&seen, 0);
+    assert_rolled_back(&seen, 1);
+}
+
+/// TradingView: an object made on a tick lives on through that bar's ticks, and rolls back like
+/// any other once a bar has confirmed it.
+#[test]
+fn an_object_made_on_a_tick_keeps_its_fields_until_the_bar_confirms() {
+    let seen = live_bar(&format!(
+        "{HELD}varip H r = na\n\
+         if barstate.isrealtime and na(r)\n    r := h()\n\
+         if not na(r)\n    bump(r)\n\
+         plot(na(r) ? 0 : r.n)\nplot(na(r) ? 0 : r.items.get(0))"
+    ));
+    assert_eq!(seen, [[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]);
+}
+
+/// TradingView: a `varip` slice of an array in a plain field of a `varip` object rolls back.
+#[test]
+fn a_varip_slice_of_an_array_in_a_varip_objects_field_rolls_back() {
+    let seen = live_bar(&format!(
+        "{HELD}varip held = h()\n\
+         varip view = held.items.slice(0, 1)\n\
+         view.set(0, view.get(0) + 1)\n\
+         plot(view.get(0))\nplot(held.items.get(0))"
+    ));
+    assert_rolled_back(&seen, 0);
+    assert_rolled_back(&seen, 1);
+}
+
+/// A plain global with the name of a function's `var` is no `var` itself.
+#[test]
+fn a_plain_global_named_like_a_functions_var_does_not_roll_an_object_back() {
+    let seen = live_bar(&format!(
+        "{HELD}varip rows = array.from(h())\n\
+         f() =>\n    var item = h()\n    item.n\n\
+         item = rows.get(0)\n\
+         bump(item)\n\
+         plot(item.n)\nplot(f())"
+    ));
+    assert_kept(&seen, 0);
+}
+
 #[test]
 fn a_var_loop_filled_on_the_live_bar_is_rolled_back_with_the_tick() {
     // No pass finishes before the live bar. There the first tick fills both; `var` is rolled back

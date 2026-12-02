@@ -210,6 +210,18 @@
   imported types' `varip` fields indexed too); the bar's next tick gets them back. `intrabar`
   cleared at a new bar and at the close. Keep these out of `RuntimeState`: it is rolled back, and
   one extra set there once measured 11% slower with four sessions (`simultaneous_x4`).
+  - **`varip` keeps which object is named, not its fields** (TradingView, measured 2026-12-02/03,
+    #967; expected values in `tests/varip.rs`). The plain fields of an object named by a `varip`
+    variable or `varip` field, and what hangs under them, roll back. So does an object a `var`
+    names or a `var` collection holds, also where a `varip` collection holds it too
+    (`objects_held_directly`). An object only `varip` collections hold keeps everything, whatever a
+    plain variable, a loop or a field calls it. A `chart.point` named by `varip` keeps its fields.
+    An object made on a tick keeps them until a bar confirms it.
+  - Not matched: TradingView restores lazily. An array in a plain field rolls back there only on
+    executions that read its object, and so does an object reached through a field while also in a
+    `varip` array. We roll the first back always and keep the second.
+  - Not matched (open): TradingView gives every `var` and object field its own copy of an array,
+    map or matrix once a bar confirms, with no `varip` involved; we keep sharing one.
 - Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed

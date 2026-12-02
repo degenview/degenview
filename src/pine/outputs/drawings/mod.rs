@@ -40,7 +40,7 @@ use table::{clear_table_cells, merge_table_cells, new_table, set_table_cell};
 pub const DEFAULT_COLOR: u32 = 0x2196_f3ff;
 const OPAQUE_BLACK: u32 = 0x0000_00ff;
 const DEFAULT_DRAWING_LIMIT: usize = 50;
-const CHART_POINT_TYPE: &str = "chart.point";
+pub(crate) const CHART_POINT_TYPE: &str = "chart.point";
 
 /// One evaluated argument, in source order (positional and named interleaved).
 pub struct Arg {

@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use super::{INTERNAL_PREFIX, IntrabarObject, RunError, STRATEGY_SERIES, Session};
+use crate::pine::outputs::drawings::CHART_POINT_TYPE;
 use crate::pine::runtime::arrays::Array;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::types::RuntimeContext;
@@ -15,9 +16,13 @@ use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use degenview_market_core::Kline;
 
 impl Session {
-    /// Keeps what a `varip` variable points at, the `varip` fields of every object, and everything
+    /// Keeps what a `varip` variable points at, the `varip` fields of every object, and what is
     /// reachable from either through arrays, maps, matrices and objects, so the next tick of this
-    /// bar can have them back after the rollback. Costs nothing for a script with neither.
+    /// bar can have it back after the rollback. Costs nothing for a script with neither.
+    ///
+    /// `varip` keeps which object a variable or field names, not that object's own fields
+    /// (TradingView, #967): an object named like that, or by a `var`, is left to the rollback,
+    /// unless this bar made it. One that only `varip` collections hold is kept whole.
     pub(super) fn capture_intrabar_objects(&mut self) {
         self.intrabar_objects.clear();
         // The references still to follow; `seen` keeps a cycle from being followed twice.
@@ -53,7 +58,8 @@ impl Session {
             }
         }
         let mut seen: HashSet<(RefKind, usize)> = HashSet::new();
-        // Worked out for the first slice met, which most scripts never are.
+        // Worked out for the first object or slice met, which most scripts never are.
+        let mut named: Option<HashSet<usize>> = None;
         let mut ordinary: Option<HashSet<usize>> = None;
         while let Some((kind, id)) = pending.pop() {
             if !seen.insert((kind, id)) {
@@ -67,7 +73,8 @@ impl Session {
                         // not where an ordinary variable holds it. A parent made on this tick
                         // is kept in any case, or the slice would be left looking at nothing.
                         Array::Window(window) => {
-                            let held = ordinary.get_or_insert_with(|| self.held_ordinarily());
+                            let named = named.get_or_insert_with(|| self.objects_held_directly());
+                            let held = ordinary.get_or_insert_with(|| self.held_ordinarily(named));
                             if !held.contains(&window.parent)
                                 || window.parent > self.working.committed_reference()
                             {
@@ -85,6 +92,14 @@ impl Session {
                     push_references(matrix.all_elements().iter(), &mut pending);
                     IntrabarObject::Matrix(id, matrix.clone())
                 }),
+                RefKind::Object
+                    if id <= self.working.committed_reference()
+                        && named
+                            .get_or_insert_with(|| self.objects_held_directly())
+                            .contains(&id) =>
+                {
+                    None
+                }
                 RefKind::Object => self.working.instances.get(&id).map(|object| {
                     push_references(object.fields.values(), &mut pending);
                     IntrabarObject::Object(id, object.clone())
@@ -97,9 +112,70 @@ impl Session {
         }
     }
 
-    /// The handles a variable that is not `varip` holds, itself or inside a collection or an
-    /// object. A slice of one does not hold it.
-    fn held_ordinarily(&self) -> HashSet<usize> {
+    /// The objects whose own fields a tick's changes are taken back from, wherever else they are
+    /// held: those a `var` or `varip` variable or a `varip` field names, and those a `var`
+    /// collection holds. A plain variable and a plain field do not count. A `chart.point` named
+    /// by `varip` keeps its fields, as if each were declared `varip`.
+    fn objects_held_directly(&self) -> HashSet<usize> {
+        let mut held = HashSet::new();
+        for (name, value) in &self.working.variables {
+            let RuntimeValue::Ref(kind, id) = value else {
+                continue;
+            };
+            if !self.var_names.holds(name) {
+                continue;
+            }
+            let mut elements = Vec::new();
+            match kind {
+                RefKind::Object => {
+                    held.insert(*id);
+                }
+                RefKind::Array => {
+                    if let Some(array) = self.working.arrays.get(id) {
+                        push_references(array.own().iter(), &mut elements);
+                    }
+                }
+                RefKind::Map => {
+                    if let Some(map) = self.working.maps.get(id) {
+                        push_references(map.values().iter(), &mut elements);
+                    }
+                }
+                RefKind::Matrix => {
+                    if let Some(matrix) = self.working.matrices.get(id) {
+                        push_references(matrix.all_elements().iter(), &mut elements);
+                    }
+                }
+                _ => {}
+            }
+            held.extend(
+                elements
+                    .into_iter()
+                    .filter(|(kind, _)| *kind == RefKind::Object)
+                    .map(|(_, id)| id),
+            );
+        }
+        let fields = self.intrabar_objects.iter().flat_map(|kept| match kept {
+            IntrabarObject::Fields { fields, .. } => fields.as_slice(),
+            _ => &[],
+        });
+        for value in self.intrabar.values().chain(fields.map(|(_, value)| value)) {
+            if let RuntimeValue::Ref(RefKind::Object, id) = value
+                && self
+                    .working
+                    .instances
+                    .get(id)
+                    .is_some_and(|object| object.type_name != CHART_POINT_TYPE)
+            {
+                held.insert(*id);
+            }
+        }
+        held
+    }
+
+    /// The handles that go back with a tick: what a variable that is not `varip` holds, itself or
+    /// inside a collection or an object, and what hangs under the plain fields of the objects in
+    /// `named` (`objects_held_directly`). A slice of one does not hold it.
+    fn held_ordinarily(&self, named: &HashSet<usize>) -> HashSet<usize> {
         let mut pending: Vec<(RefKind, usize)> = Vec::new();
         let ordinary = self
             .working
@@ -108,6 +184,18 @@ impl Session {
             .filter(|(name, _)| !self.intrabar.contains_key(name.as_str()))
             .map(|(_, value)| value);
         push_references(ordinary, &mut pending);
+        for object in named.iter().filter_map(|id| self.working.instances.get(id)) {
+            let varip = self
+                .varip_fields
+                .iter()
+                .find(|(type_name, _)| *type_name == object.type_name);
+            let plain = object
+                .fields
+                .iter()
+                .filter(|(field, _)| !varip.is_some_and(|(_, names)| names.contains(field)))
+                .map(|(_, value)| value);
+            push_references(plain, &mut pending);
+        }
         let mut held = HashSet::new();
         while let Some((kind, id)) = pending.pop() {
             if !held.insert(id) {

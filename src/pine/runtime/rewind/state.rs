@@ -51,7 +51,6 @@ pub struct StateMark {
 }
 
 impl RuntimeState {
-    /// Marks the state so `rewind` can put it back as it is now.
     /// The last handle given out before the oldest checkpoint: a higher one names something made
     /// since, which taking the checkpoints back would lose.
     pub fn committed_reference(&self) -> usize {
@@ -60,6 +59,7 @@ impl RuntimeState {
             .map_or(self.next_reference, |mark| mark.next_reference)
     }
 
+    /// Marks the state so `rewind` can put it back as it is now.
     pub fn checkpoint(&mut self) {
         let Self {
             variables,

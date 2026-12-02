@@ -241,6 +241,19 @@ fn varip_collections_survive_live_ticks() {
          plot(array.sum(held.seen))\n\
          plot(array.sum(held.closed) + array.sum(fresh.seen) + array.sum(fresh.closed))",
     );
+    // Objects a `varip` variable names (left to the rollback, their `varip` fields aside) beside
+    // one a `varip` array holds (kept whole).
+    same_when_freed_live(
+        "type Held\n    array<float> values\n    varip array<float> seen\n\
+         varip Held named = Held.new(array.from(close), array.from(high))\n\
+         array.push(named.values, close)\n\
+         array.push(named.seen, close)\n\
+         varip kept = array.from(Held.new(array.from(low), array.from(open)))\n\
+         array.push(array.get(kept, 0).values, close)\n\
+         dropped = array.from(open)\n\
+         plot(array.sum(named.values) + array.sum(named.seen))\n\
+         plot(array.sum(array.get(kept, 0).values) + array.get(dropped, 0))",
+    );
     // A `varip` local of a function, one per call site.
     same_when_freed_live(
         "count(x) =>\n    varip array<float> n = array.new_float()\n    array.push(n, x)\n    \
