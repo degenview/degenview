@@ -456,7 +456,11 @@
   imports it) it stays `na`. A last line that is a name of unknown type, an untyped parameter
   most often, is decided when the call runs (`Blank::Dynamic`, `Session::finish_empty`): a bool
   there makes the empty value `false`. A call of such a function as the last line of a structure
-  that did not run is a bool when an argument it hands to that parameter is (positional only).
+  that did not run is a bool when an argument it hands to that parameter is (positional only; a
+  method's receiver is its first parameter, so `b.m(x)` hands `x` to the second). A comparison,
+  `and`, `or` and `not` are bools whatever their operands are, known or not. Known gaps, left at
+  `na`: a bool handed through a call chain (`g(f(true))` where `f` returns its parameter), through
+  a tuple, by name (`h(x = true)`), or as a default value of the parameter.
 - `var x = for …` (also `while`, `for … in`, `varip`) stops at the first pass that reaches the end of
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)

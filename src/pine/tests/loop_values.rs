@@ -712,3 +712,50 @@ fn a_bool_through_an_untyped_parameter_reads_false_where_nothing_is_given() {
         ],
     );
 }
+
+#[test]
+fn a_method_reads_its_bool_arguments_one_place_after_the_receiver() {
+    // The receiver is the method's first parameter: `b.m(true)` hands `true` to `y`, the second.
+    // Counted from the written arguments, a bool for `y` read as na and a bool for the receiver
+    // took the place of the parameter after it.
+    let no = || RuntimeValue::Bool(false);
+    gives(
+        "method m(bool x, y) =>\n    if close < 0\n        y\n\
+         b = close > open\n\
+         r1 = if close < 0\n    b.m(true)\n\
+         r2 = if close < 0\n    b.m(1.5)\n\
+         r3 = if close < 0\n    (close > open).m(true)\n\
+         method k(bool x, y, c) =>\n    if c\n        y\n\
+         u = if close < 0\n    x = true\n    x.k(2.5, false)\n\
+         w = if close < 0\n    x = true\n    x.k(false, false)",
+        &[
+            ("r1", no()),
+            ("r2", Na),
+            ("r3", no()),
+            ("u", Na),
+            ("w", no()),
+        ],
+    );
+}
+
+#[test]
+fn a_comparison_and_or_not_give_a_bool_also_of_what_is_not_known() {
+    // Whatever the operands are, they are a bool: an empty last line of one reads false.
+    let no = || RuntimeValue::Bool(false);
+    gives(
+        "gt(x, y) =>\n    if close < 0\n        x > y\n\
+         eq(x, y) =>\n    if close < 0\n        x == y\n\
+         both(x, y) =>\n    if close < 0\n        x and y\n\
+         either(x, y) =>\n    if close < 0\n        x or y\n\
+         neg(x) =>\n    if close < 0\n        not x\n\
+         a = gt(1, 2)\nb = eq(\"s\", \"t\")\nc = both(true, false)\nd = either(false, true)\n\
+         e = neg(true)",
+        &[
+            ("a", no()),
+            ("b", no()),
+            ("c", no()),
+            ("d", no()),
+            ("e", no()),
+        ],
+    );
+}

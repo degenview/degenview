@@ -950,13 +950,14 @@ impl TypeChecker {
     }
 
     fn unary(&mut self, op: UnaryOperator, operand: Inferred, range: SourceRange) -> Inferred {
-        let (Some(kind), qualifier) = (operand.kind(), operand.qualifier()) else {
-            return Inferred::Unknown;
-        };
+        // `not` gives a bool whatever it is applied to, also to what is not known yet.
         if op == UnaryOperator::Not {
             self.require_bool(operand, "Operand of 'not'", range);
-            return Inferred::Known(ValueType::Bool, qualifier);
+            return Inferred::Known(ValueType::Bool, operand.qualifier());
         }
+        let Some(kind) = operand.kind() else {
+            return Inferred::Unknown;
+        };
         if !is_numeric(kind) {
             let symbol = if op == UnaryOperator::Negate {
                 "-"
@@ -989,6 +990,19 @@ impl TypeChecker {
             return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
         }
         let (Some(x), Some(y)) = (a.kind(), b.kind()) else {
+            // A comparison, `and` and `or` give a bool whatever their operands are, also when one
+            // is not known yet: it is what makes a last line of one read false, not na, when empty.
+            if op.is_comparison() || matches!(op, BinaryOperator::And | BinaryOperator::Or) {
+                if !op.is_comparison() {
+                    let symbol = op.symbol();
+                    self.require_bool(a, &format!("Operand of '{symbol}'"), left);
+                    self.require_bool(b, &format!("Operand of '{symbol}'"), right);
+                }
+                return Inferred::Known(
+                    ValueType::Bool,
+                    max_qualifier(a.qualifier(), b.qualifier()),
+                );
+            }
             return Inferred::Unknown;
         };
         let qualifier = max_qualifier(a.qualifier(), b.qualifier());
@@ -1086,20 +1100,7 @@ impl TypeChecker {
                 }
             })
             .collect();
-        if arguments.iter().any(|argument| argument.name.is_none()) {
-            let bools = values
-                .iter()
-                .zip(arguments)
-                .take(32)
-                .enumerate()
-                .filter(|(_, (value, argument))| {
-                    argument.name.is_none() && value.kind() == Some(ValueType::Bool)
-                })
-                .fold(0u32, |mask, (at, _)| mask | 1 << at);
-            if bools != 0 {
-                self.bool_arguments.insert(site, bools);
-            }
-        }
+        self.note_bool_arguments(site, None, arguments, &values);
         // `levels.push(x)` reads as one dotted name: a variable (or a builtin series) and a method.
         if let Some((path, member)) = name.rsplit_once('.') {
             // A variable named like a namespace (`timeframe.change(timeframe)` with a `timeframe`
@@ -1554,6 +1555,33 @@ impl TypeChecker {
         }
     }
 
+    /// Notes which of the parameters the call at `site` gives a bool: the receiver of a method is
+    /// its first parameter, so the arguments of a method call stand one place later than they are
+    /// written. An argument given by name is left out.
+    fn note_bool_arguments(
+        &mut self,
+        site: usize,
+        receiver: Option<Inferred>,
+        arguments: &[Argument],
+        values: &[Inferred],
+    ) {
+        let shift = usize::from(receiver.is_some());
+        let mut bools = 0u32;
+        if receiver.is_some_and(|receiver| receiver.kind() == Some(ValueType::Bool)) {
+            bools |= 1;
+        }
+        for (at, (value, argument)) in values.iter().zip(arguments).enumerate() {
+            if argument.name.is_none() && value.kind() == Some(ValueType::Bool) && at + shift < 32 {
+                bools |= 1 << (at + shift);
+            }
+        }
+        if bools == 0 {
+            self.bool_arguments.remove(&site);
+        } else {
+            self.bool_arguments.insert(site, bools);
+        }
+    }
+
     /// `receiver.member(a, b)`.
     /// `untyped_parameter`: the receiver is a parameter declared without a type.
     #[allow(clippy::too_many_arguments)]
@@ -1567,6 +1595,7 @@ impl TypeChecker {
         site: usize,
         range: SourceRange,
     ) -> Inferred {
+        self.note_bool_arguments(site, Some(receiver), arguments, values);
         let receiver_ty = self.ty_of(receiver);
         // Nothing is known of the receiver, so which method runs is for the run to say.
         if receiver_ty == Ty::Any {
