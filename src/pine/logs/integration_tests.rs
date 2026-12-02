@@ -435,9 +435,9 @@ fn requested_data_writes_each_bar_once_and_says_where_it_came_from() {
 #[test]
 fn an_array_argument_is_written_out_in_brackets() {
     let events = history_of(
-        "if bar_index == 0\n    log.info(\"{0} {1}\", array.from(1, 2), array.new_float(0))\n\
+        "if bar_index == 0\n    log.info(\"{0} {1} {2}\", array.from(1, 2), array.new_float(0), array.from(1.0 / 3.0))\n\
          \x20   log.info(str.tostring(array.from(\"a\")))",
         1,
     );
-    assert_eq!(messages(&events), ["[1, 2] []", "[a]"]);
+    assert_eq!(messages(&events), ["[1, 2] [] [0.3333333333333333]", "[a]"]);
 }

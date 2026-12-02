@@ -27,19 +27,26 @@ pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> Stri
     let Some(x) = value.number().filter(|x| x.is_finite()) else {
         return "NaN".to_owned();
     };
-    if pattern == Some("format.volume") {
-        return volume(x);
+    match pattern {
+        None | Some("format.inherit") => plain(x),
+        Some("format.volume") => volume(x),
+        Some(pattern) => {
+            let style = digit_style(pattern, mintick);
+            let text = format!("{x:.*}", style.max_digits);
+            trimmed(text, style.max_digits - style.min_digits) + style.suffix
+        }
     }
-    if x.abs() >= EXPONENT_FROM && matches!(pattern, None | Some("format.inherit")) {
-        return format!("{x:E}");
-    }
-    let style = digit_style(pattern, mintick);
-    let mut text = format!("{x:.*}", style.max_digits);
-    if style.max_digits > style.min_digits && text.contains('.') {
-        let mut trimmable = style.max_digits - style.min_digits;
-        while trimmable > 0 && text.ends_with('0') {
+}
+
+/// Drops up to `trimmable` trailing zeros of the fraction, then a bare point and the sign of a
+/// zero.
+fn trimmed(mut text: String, trimmable: usize) -> String {
+    if text.contains('.') {
+        for _ in 0..trimmable {
+            if !text.ends_with('0') {
+                break;
+            }
             text.pop();
-            trimmable -= 1;
         }
         if text.ends_with('.') {
             text.pop();
@@ -48,7 +55,25 @@ pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> Stri
     if text == "-0" {
         text = "0".to_owned();
     }
-    text + style.suffix
+    text
+}
+
+/// A number with no format: the shortest digits that read back as the same value
+/// (`123456789.12345679`), or the value rounded to ten fraction digits when there are more. The
+/// rounding is of the exact binary value, as on TradingView (`1.5e-10` is `0.0000000001`,
+/// `2.5e-10` is `0.0000000003`).
+fn plain(x: f64) -> String {
+    if x.abs() >= EXPONENT_FROM {
+        return format!("{x:E}");
+    }
+    let shortest = x.to_string();
+    let fraction = shortest
+        .split_once('.')
+        .map_or(0, |(_, digits)| digits.len());
+    if fraction <= DEFAULT_MAX_DIGITS {
+        return trimmed(shortest, 0);
+    }
+    trimmed(format!("{x:.DEFAULT_MAX_DIGITS$}"), DEFAULT_MAX_DIGITS)
 }
 
 /// An array as `[a, b, c]`, each item formatted as `str.tostring` would (`pattern` applies to
@@ -59,6 +84,42 @@ pub fn format_items(items: &[RuntimeValue], pattern: Option<&str>, mintick: f64)
         .map(|item| format(item, pattern, mintick))
         .collect();
     format!("[{}]", parts.join(", "))
+}
+
+/// An array as `str.format()` and `log.*()` write it, which is not how `str.tostring` does
+/// (TradingView, measured 2026-12-02): every float keeps all its digits, as Java prints a double.
+pub fn message_items(items: &[RuntimeValue]) -> String {
+    let parts: Vec<String> = items
+        .iter()
+        .map(|item| match item {
+            RuntimeValue::Float(x) if x.is_finite() => java_double(*x),
+            other => format(other, None, 0.0),
+        })
+        .collect();
+    format!("[{}]", parts.join(", "))
+}
+
+/// Java's `Double.toString`: at least one fraction digit from 1e-3 up to 1e7 (`2.0`), otherwise
+/// an exponent (`1.0E7`, `9.999E-4`).
+fn java_double(x: f64) -> String {
+    if x == 0.0 {
+        return "0.0".to_owned();
+    }
+    if (1e-3..1e7).contains(&x.abs()) {
+        let text = x.to_string();
+        return if text.contains('.') {
+            text
+        } else {
+            text + ".0"
+        };
+    }
+    let text = format!("{x:E}");
+    match text.split_once('E') {
+        Some((mantissa, exponent)) if !mantissa.contains('.') => {
+            format!("{mantissa}.0E{exponent}")
+        }
+        _ => text,
+    }
 }
 
 /// `format.volume`, measured on TradingView (2026-12-02): below 1000 a whole number (halves
@@ -94,31 +155,26 @@ fn volume(x: f64) -> String {
     text + suffix
 }
 
-fn digit_style(pattern: Option<&str>, mintick: f64) -> DigitStyle {
+fn digit_style(pattern: &str, mintick: f64) -> DigitStyle {
     let fixed = |digits: usize| DigitStyle {
         min_digits: digits,
         max_digits: digits,
         suffix: "",
     };
     match pattern {
-        None | Some("format.volume" | "format.inherit") => DigitStyle {
-            min_digits: 0,
-            max_digits: DEFAULT_MAX_DIGITS,
-            suffix: "",
-        },
-        Some("format.mintick") => {
+        "format.mintick" => {
             if mintick > 0.0 && mintick.is_finite() {
                 fixed((-mintick.log10()).ceil().max(0.0) as usize)
             } else {
                 fixed(FALLBACK_DECIMALS)
             }
         }
-        Some("format.percent") => DigitStyle {
+        "format.percent" => DigitStyle {
             min_digits: 2,
             max_digits: 2,
             suffix: "%",
         },
-        Some(pattern) => {
+        pattern => {
             let Some(dot) = pattern.find('.') else {
                 return fixed(0);
             };
@@ -298,5 +354,58 @@ mod tests {
             format_items(&[Float(1.0), Float(2.0)], Some("format.percent"), 0.01),
             "[1.00%, 2.00%]"
         );
+    }
+
+    /// Read off TradingView on 2026-12-02: `str.tostring` of long numbers.
+    #[test]
+    fn long_numbers_keep_no_false_digits() {
+        for (value, text) in [
+            (1234.567_891_234_567, "1234.5678912346"),
+            (59_448.123_456_789, "59448.123456789"),
+            (123_456_789.123_456_79, "123456789.12345679"),
+            (12_345_678_901_234.568, "12345678901234.568"),
+            (0.000_012_345_678_912_345, "0.0000123457"),
+            (-1.0 / 3.0, "-0.3333333333"),
+            (5e-11, "0.0000000001"),
+            (-5e-11, "-0.0000000001"),
+            (1.5e-10, "0.0000000001"),
+            (2.5e-10, "0.0000000003"),
+            (1e-11, "0"),
+            (2.000_000_000_05, "2.0000000001"),
+        ] {
+            assert_eq!(fmt(Float(value), None), text, "{value}");
+        }
+    }
+
+    /// Read off TradingView's `log.info("{0}", array.from(...))` on 2026-12-02.
+    #[test]
+    fn message_arrays_print_every_digit() {
+        let floats = [
+            2.0,
+            1.5,
+            1e10,
+            1e-7,
+            1e21,
+            1e7,
+            9_999_999.0,
+            0.001,
+            0.000_999_9,
+            -12_345_678.9,
+            0.1 + 0.2,
+            123_456.789_012_345,
+            -0.5,
+            0.0,
+        ]
+        .map(Float);
+        assert_eq!(
+            message_items(&floats),
+            "[2.0, 1.5, 1.0E10, 1.0E-7, 1.0E21, 1.0E7, 9999999.0, 0.001, 9.999E-4, \
+             -1.23456789E7, 0.30000000000000004, 123456.789012345, -0.5, 0.0]"
+        );
+        assert_eq!(
+            message_items(&[Int(1_234_567), Na, Bool(true)]),
+            "[1234567, NaN, true]"
+        );
+        assert_eq!(message_items(&[]), "[]");
     }
 }

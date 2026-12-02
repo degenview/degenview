@@ -348,17 +348,15 @@ impl Session {
 }
 
 impl Session {
-    /// Arguments of `str.format()` and `log.*()` with each array as the text `str.tostring` gives
-    /// it (`[1, 2, 3]`), the way TradingView prints one there.
+    /// Arguments of `str.format()` and `log.*()` with each array as the text TradingView writes
+    /// there (`[2.0, 0.3333333333333333]`, see [`number_format::message_items`]).
     pub(crate) fn arrays_as_text(&self, values: Vec<RuntimeValue>) -> Vec<RuntimeValue> {
         values
             .into_iter()
             .map(|value| match value {
                 RuntimeValue::Ref(RefKind::Array, id) => {
-                    RuntimeValue::String(number_format::format_items(
+                    RuntimeValue::String(number_format::message_items(
                         self.working.arrays.get(&id).map_or(&[], Vec::as_slice),
-                        None,
-                        self.mintick,
                     ))
                 }
                 other => other,

@@ -5412,7 +5412,7 @@ fn arrays_and_volume_format_print_as_on_tradingview() {
         ("patterned", "[1.23, 2]"),
         ("empty", "[]"),
         ("volume", "551.083K"),
-        ("templated", "[1.5, 2, 3.25] / [x, y]"),
+        ("templated", "[1.5, 2.0, 3.25] / [x, y]"),
     ] {
         assert_eq!(
             value(&session, name),
