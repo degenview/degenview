@@ -542,6 +542,8 @@ pub struct HorizontalLine {
     pub title: Option<String>,
     /// `hline.style_*`: solid, dotted or dashed (TradingView's default).
     pub style: LineStyle,
+    /// `linewidth`, in pixels: at least 1, 1 when the script gives none (TradingView's default).
+    pub width: usize,
     /// A hidden level stays in the output, as a hidden plot does: a `fill()` may span it.
     pub display: u32,
 }

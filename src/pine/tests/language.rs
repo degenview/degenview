@@ -4910,6 +4910,24 @@ fn with_scale(declaration: &str) -> (compiler::program::CompiledProgram, Session
     (program, session)
 }
 
+
+#[test]
+fn hline_linewidth_is_not_reported_as_ignored() {
+    let program = compiler::compile(
+        "//@version=6\nindicator(\"T\")\n\
+         hline(0, \"L\", color = color.green, linestyle = hline.style_solid, linewidth = 3)",
+        Limits::default(),
+        &NoLibraries,
+    );
+    assert!(
+        program
+            .diagnostics
+            .iter()
+            .all(|d| !d.message.contains("linewidth")),
+        "{:?}",
+        program.diagnostics
+    );
+}
 #[test]
 fn scale_none_is_honoured_and_the_other_scales_are_still_warned_about() {
     let (program, session) = with_scale(", overlay = true, scale = scale.none");
