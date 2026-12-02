@@ -130,8 +130,15 @@ impl Session {
                         [key.kind, value.kind],
                     ));
                 }
+                // A function with a builtin's name is only reached through its target.
                 #[cfg(any(test, feature = "corpus"))]
-                let target = if self.ignore_routes { &None } else { target };
+                let target = if self.ignore_routes
+                    && !crate::pine::compiler::symbol_catalog::is_function(name)
+                {
+                    &None
+                } else {
+                    target
+                };
                 if let Some(id) = target {
                     return self.call_target(*id, name, arguments, *site, *range, context);
                 }

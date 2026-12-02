@@ -450,14 +450,117 @@ fn strategy_counters_have_a_history() {
 }
 
 #[test]
-fn a_parameter_may_reuse_a_builtin_function_name_with_a_warning() {
-    let codes = diagnostic_codes("f(color fill) =>\n    fill\nplot(close)");
-    assert_eq!(codes, ["PINE7006"]);
-    // A parameter named like a builtin variable is a warning too; a builtin function's name as a variable is not allowed.
+fn a_builtin_functions_name_is_free_for_a_declaration() {
+    // TradingView compiles each of these without a warning (measured 2026-12-02).
+    for body in [
+        "plot = 1.0\nindicator_value = plot",
+        "indicator = 1\nx = indicator",
+        "int = 1\nx = int",
+        "float = 1.0\nx = float",
+        "color = 1\nx = color",
+        "input = 1\nx = input",
+        "timestamp = 1\nx = timestamp",
+        "s = 0\nfor fill = 0 to 2\n    s += fill",
+        "s = 0\nfor nz in array.from(1, 2)\n    s += nz",
+        "f() => [1, 2]\n[fill, nz] = f()\nx = fill + nz",
+        "f(fill) => fill\nx = f(1)",
+        "f(float plot) => plot\nx = f(1.0)",
+        "type fill\n    float x\na = fill.new(1.0)\nx = a.x",
+        "enum nz\n    a\n    b\nx = nz.a == nz.a ? 1 : 0",
+        "type T\n    float plot\nx = T.new(1).plot",
+        "f() =>\n    plot = 2\n    plot\nx = f()",
+        "fill(x) => x + 1\ny = fill(2)",
+        "method fill(float x) => x\ny = close.fill()",
+    ] {
+        let source = format!("{body}\nplot(close)");
+        // A variable named `plot` hides nothing: the call below is still the builtin.
+        let codes = diagnostic_codes(&source);
+        assert!(codes.is_empty(), "{body:?}: {codes:?}");
+    }
     let variable = diagnostic_codes("f(float close) =>\n    close\nplot(f(1.0))");
     assert_eq!(variable, ["PINE7006"]);
-    let reserved = diagnostic_codes("plot = 1\nplot(close)");
-    assert!(reserved.contains(&"CE10190".to_owned()), "{reserved:?}");
+}
+
+#[test]
+fn a_variable_named_like_a_builtin_function_leaves_the_calls_to_the_builtin() {
+    let session = run(
+        "nz = 5.0\nfloat gap = na\nx = nz(gap, 7) + nz\n\
+         fill = 1\np1 = plot(high)\np2 = plot(low)\nfill(p1, p2)\ny = fill",
+        3,
+    );
+    assert_eq!(value(&session, "x"), RuntimeValue::Float(12.0));
+    assert_eq!(value(&session, "y"), RuntimeValue::Int(1));
+}
+
+#[test]
+fn a_function_named_like_a_builtin_is_one_more_overload_of_it() {
+    // Every value is what TradingView showed for the same lines (2026-12-02).
+    let session = run(
+        "float gap = na\n\
+         before = nz(1)\n\
+         nz(x) => 100\n\
+         fixnan(string s) => \"user\"\n\
+         int(x) => 77\n\
+         timestamp(x) => 55\n\
+         inner() => nz(2)\n\
+         a = nz(1)\n\
+         b = nz(gap, 7)\n\
+         c = nz(gap)\n\
+         d = fixnan(2.0)\n\
+         e = fixnan(\"a\")\n\
+         f = int(2.9)\n\
+         g = inner()\n\
+         h = timestamp(1)\n\
+         i = timestamp(2020, 1, 1)",
+        3,
+    );
+    for (name, expected) in [
+        ("before", 1),
+        ("a", 100),
+        ("b", 7),
+        ("c", 100),
+        ("f", 77),
+        ("g", 100),
+        ("h", 55),
+    ] {
+        assert_eq!(
+            value(&session, name).number(),
+            Some(f64::from(expected)),
+            "{name}"
+        );
+    }
+    assert_eq!(value(&session, "d").number(), Some(2.0));
+    assert_eq!(
+        value(&session, "e"),
+        RuntimeValue::String("user".to_owned())
+    );
+    assert_eq!(value(&session, "i").number(), Some(1_577_836_800_000.0));
+}
+
+#[test]
+fn a_call_inside_a_function_of_its_own_builtin_name_is_the_builtin() {
+    let session = run(
+        "nz(float x) => nz(x) + 1000\n\
+         method abs(float x) => x + 1\n\
+         a = nz(2.0)\n\
+         b = abs(2.0)\n\
+         c = nz(3.0, 4.0)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(1002.0));
+    assert_eq!(value(&session, "b").number(), Some(3.0));
+    assert_eq!(value(&session, "c").number(), Some(3.0));
+}
+
+#[test]
+fn a_function_named_like_a_drawing_builtin_leaves_other_calls_to_it() {
+    let session = run(
+        "fill(x) => x\np1 = plot(high)\np2 = plot(low)\nfill(p1, p2)\ny = 0.0\n\
+         if bar_index > 0\n    y := fill(3.0)",
+        3,
+    );
+    assert_eq!(value(&session, "y").number(), Some(3.0));
+    assert_eq!(session.output().fills.len(), 1);
 }
 
 #[test]

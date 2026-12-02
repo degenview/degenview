@@ -4,6 +4,7 @@
 use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
 use crate::pine::builtins::array::Bound;
 use crate::pine::compiler::program::InputValue;
+use crate::pine::compiler::symbol_catalog;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{RuntimeContext, RuntimeFunction};
@@ -40,8 +41,13 @@ impl Session {
         if let Some(object) = self.constructor_call(name, arguments, range, context)? {
             return Ok(object);
         }
+        // A script function with a builtin function's name runs only where the checker resolved
+        // the call to it, which never comes here: such a call is never found by name. A library's
+        // calls are not resolved, so they still are.
+        let by_name = context.scope.is_some() || !symbol_catalog::is_function(name);
         // `area(rect)`: a method called as a function runs the overload that fits its first argument.
-        if self.methods.contains_key(name)
+        if by_name
+            && self.methods.contains_key(name)
             && let Some(first) = arguments.first().filter(|argument| argument.name.is_none())
         {
             let receiver = self.eval(&first.value, context)?;
@@ -52,13 +58,15 @@ impl Session {
             }
         }
         // A function declared several times with different parameter types picks one per call.
-        if let Some(key) = self.scoped_function_key(name, range, context)?
+        if by_name
+            && let Some(key) = self.scoped_function_key(name, range, context)?
             && let Some(candidates) = self.overloads.get(&key).cloned()
         {
             return self.call_overloaded(name, &candidates, arguments, site, range, context);
         }
         // User function (own, or a library's via an import alias).
-        if let Some(function) = self.scoped_function(name, range, context)?
+        if by_name
+            && let Some(function) = self.scoped_function(name, range, context)?
             && self.methods.get(name).is_none_or(|m| m.len() <= 1)
         {
             return self.invoke(function, name, arguments, site, range, context);

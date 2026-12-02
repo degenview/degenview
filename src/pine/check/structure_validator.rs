@@ -256,7 +256,7 @@ impl Validator<'_> {
             self.check_name(name, range, None);
         }
         for parameter in parameters {
-            self.check_parameter_name(&parameter.name, range);
+            self.check_name(&parameter.name, range, None);
         }
         let parameters: HashSet<String> = parameters
             .iter()
@@ -422,24 +422,6 @@ impl Validator<'_> {
                 range,
             );
         }
-    }
-
-    /// A parameter may reuse a builtin function's name (`color fill`): inside the function the name is
-    /// the parameter, which is a warning rather than an error. So is a builtin variable's name.
-    fn check_parameter_name(&mut self, name: &str, range: SourceRange) {
-        if symbol_catalog::is_function(name) && !symbol_catalog::is_variable(name) {
-            self.diagnostics.push(Diagnostic {
-                code: "PINE7006".to_owned(),
-                severity: DiagnosticSeverity::Warning,
-                category: DiagnosticCategory::Semantic,
-                message: format!(
-                    "Parameter '{name}' shadows the built-in function '{name}' inside this function."
-                ),
-                range,
-            });
-            return;
-        }
-        self.check_name(name, range, None);
     }
 
     fn report(
