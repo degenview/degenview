@@ -138,7 +138,7 @@ pub struct ThemeColors {
 impl ThemeColors {
     pub fn current() -> Self {
         Self {
-            surface: theme::surface(),
+            surface: theme::chart_surface(),
             grid: theme::grid(),
             text: theme::text_secondary(),
             border: theme::border(),
@@ -539,7 +539,7 @@ mod tests {
         let Fill::Gradient { top, bottom } = CanvasStyle::resolve(&canvas).fill else {
             panic!("a gradient");
         };
-        assert_eq!(top, theme::surface());
+        assert_eq!(top, theme::chart_surface());
         assert_ne!(bottom, top);
     }
 
