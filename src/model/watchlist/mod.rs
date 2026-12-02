@@ -367,6 +367,11 @@ pub struct WatchlistInstrument {
     /// identity (`PortfolioCard::instrument_id`) and nothing is quoted.
     #[serde(default)]
     pub card: Option<crate::model::portfolio::card::PortfolioCard>,
+    /// The company a stock saved by its ticker alone is shown as, once the provider's list says.
+    /// Only what this run learned: never saved and never synced, so it cannot count as an edit of
+    /// the row (an edit beats another Mac's removal of it). `shown_name` reads it.
+    #[serde(skip)]
+    pub resolved_name: Option<String>,
 }
 
 impl WatchlistInstrument {
@@ -391,6 +396,7 @@ impl WatchlistInstrument {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 
@@ -439,6 +445,25 @@ impl WatchlistInstrument {
             display_name,
             ..Self::new(InstrumentId::new(source, full_symbol), name, label)
         }
+    }
+
+    /// The name to show: the row's own, or the company this run resolved for a stock saved by
+    /// its ticker alone.
+    pub fn shown_name(&self) -> &str {
+        self.resolved_name
+            .as_deref()
+            .filter(|_| self.is_named_by_ticker())
+            .unwrap_or(&self.name)
+    }
+
+    /// A stock whose name is only its ticker: it was saved before anything said the company.
+    pub fn is_named_by_ticker(&self) -> bool {
+        self.card.is_none()
+            && self.instrument.source.is_stock()
+            && self
+                .name
+                .trim()
+                .eq_ignore_ascii_case(&self.instrument.symbol)
     }
 
     /// A copy under a new identity, for duplicated lists.
@@ -523,6 +548,28 @@ impl Watchlist {
 
     pub fn instruments(&self) -> impl Iterator<Item = &WatchlistInstrument> {
         self.entries.iter().filter_map(WatchlistEntry::instrument)
+    }
+
+    /// Shows the stocks saved under their ticker alone (from a chart's star, a typed or imported
+    /// list, an assistant) as the company `company` knows for it, without changing the rows: see
+    /// `WatchlistInstrument::resolved_name`. A name someone or a search gave is left as it is.
+    /// Returns whether a row's shown name changed.
+    pub fn resolve_companies(&mut self, company: &dyn Fn(&InstrumentId) -> Option<String>) -> bool {
+        let mut changed = false;
+        for entry in &mut self.entries {
+            let WatchlistEntry::Instrument(item) = entry else {
+                continue;
+            };
+            if !item.is_named_by_ticker() {
+                continue;
+            }
+            let name = company(&item.instrument);
+            if name.is_some() && item.resolved_name != name {
+                item.resolved_name = name;
+                changed = true;
+            }
+        }
+        changed
     }
 
     pub fn sections(&self) -> impl Iterator<Item = &WatchlistSection> {
@@ -988,6 +1035,64 @@ mod tests {
             symbol,
             symbol.trim_end_matches("USDT"),
         )
+    }
+
+    #[test]
+    fn a_stock_saved_by_its_ticker_is_shown_as_its_company_without_the_row_changing() {
+        let stock = |symbol: &str, name: &str| {
+            WatchlistInstrument::new(InstrumentId::new(DataSource::Alpaca, symbol), name, symbol)
+        };
+        let mut list = Watchlist::new("Stocks");
+        for row in [
+            stock("ANT", "ANT"),
+            stock("AAPL", "My Apple"),
+            stock("MSFT", "msft"),
+            stock("NOPE", "NOPE"),
+        ] {
+            list.add(row, None).unwrap();
+        }
+        // A coin that happens to share a ticker with a company is not a stock.
+        list.add(item("ANTUSDT"), None).unwrap();
+        let company = |instrument: &InstrumentId| match instrument.symbol.as_str() {
+            "ANT" => Some("Anthropic, PBC Class A".to_owned()),
+            "AAPL" => Some("Apple Inc.".to_owned()),
+            "MSFT" => Some("Microsoft Corporation".to_owned()),
+            _ => None,
+        };
+        let saved = serde_json::to_string(&list).unwrap();
+        assert!(list.resolve_companies(&company));
+        // What is saved and synced is what it was: the company is not an edit of the row.
+        assert_eq!(serde_json::to_string(&list).unwrap(), saved);
+        let names: Vec<_> = list
+            .instruments()
+            .map(WatchlistInstrument::shown_name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Anthropic, PBC Class A",
+                "My Apple",
+                "Microsoft Corporation",
+                "NOPE",
+                "ANTUSDT"
+            ]
+        );
+        assert!(
+            !list.resolve_companies(&company),
+            "a second pass changes nothing"
+        );
+        // A row renamed afterwards shows its own name, not the company found for the old one.
+        let ant = list.instruments().next().unwrap().id;
+        let renamed = list
+            .entries
+            .iter_mut()
+            .find_map(|entry| match entry {
+                WatchlistEntry::Instrument(row) if row.id == ant => Some(row),
+                _ => None,
+            })
+            .unwrap();
+        renamed.name = "Claude Corp".to_owned();
+        assert_eq!(renamed.shown_name(), "Claude Corp");
     }
 
     #[test]

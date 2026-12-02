@@ -384,9 +384,9 @@ pub(super) fn detail_panel(
     y += LOGO + DETAIL_GAP;
 
     let venue = source.display_name();
-    let name = Some(&item.name)
-        .filter(|name| **name != short)
-        .or(facts.company.as_ref());
+    let name = Some(item.shown_name())
+        .filter(|name| *name != short)
+        .or(facts.company.as_deref());
     let full = match name {
         Some(name) => format!("{name} · {venue}"),
         None => venue.to_owned(),

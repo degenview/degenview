@@ -93,7 +93,7 @@ pub fn subtitle(item: &WatchlistInstrument) -> String {
     // dropped still carry it), so only the provider names the row.
     if item.instrument.source.is_prediction_market()
         || item.label.is_empty()
-        || item.label.eq_ignore_ascii_case(&item.name)
+        || item.label.eq_ignore_ascii_case(item.shown_name())
     {
         source.to_owned()
     } else {
@@ -390,7 +390,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let marker = quote.and_then(|quote| quote.extended);
     let name = kit::galley(
         ui,
-        &item.name,
+        item.shown_name(),
         size::BODY + 1.0,
         kit::SEMIBOLD,
         text_color,
@@ -437,7 +437,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         None => {
             let mut text = format!(
                 "{}\n{}:{}",
-                item.name,
+                item.shown_name(),
                 item.instrument.source.watchlist_slug(),
                 item.instrument.symbol
             );
@@ -468,11 +468,11 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         }
     };
     let spoken = if item.card.is_some() {
-        format!("{} {}", item.name, item.label)
+        format!("{} {}", item.shown_name(), item.label)
     } else {
         format!(
             "{} {}:{}",
-            item.name,
+            item.shown_name(),
             item.instrument.source.watchlist_slug(),
             item.instrument.symbol
         )

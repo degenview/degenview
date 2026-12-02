@@ -388,6 +388,12 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   files. New caches join `cache::control::clear`; writes use `DiskCache::write(..., generation)` so an
   in-flight write cannot undo a clear. Tests use `cache::disk::testing::TempCache`; the global cache is
   disabled in tests.
+- A stock's logo (Alpaca, Yahoo) is the first of two public ticker-keyed sets with a 200: Financial
+  Modeling Prep's `image-stock` (ETFs, share classes, newer listings such as Anthropic's `ANT`: 41
+  of 41 sampled tickers, 2026-12-02), then `nvstly/icons` (29 of them) in case it goes away. Neither
+  has it: the monogram. A 404 or 410 is "none"; any other answer (a 403 too: it refuses, it does not say the ticker has none) or a network error is a
+  failure, and a miss with a failure in it is retried after minutes, not cached for a day. A share
+  class (`BRK.B`, `BRK-B`) is a ticker here (`is_stock_ticker`).
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
 - Use one `service::live::LiveFeed` per workspace and streamed source. Protocols live with the
@@ -483,6 +489,17 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   early stops; export name is `export_file_name(name)`.
 - On load `WatchlistStore::repair` demotes a second Favorites list, re-ids repeated row ids,
   collapses repeated markets; nothing else is deleted.
+- A stock saved by its ticker alone (a chart's star: charts carry no company; a typed or imported
+  list; MCP) is shown as its company, not renamed. The workspace's `StockListings` book (the one
+  that gives a stock chart its header company, per source and ticker: Alpaca's asset list, which
+  needs the account's keys, or a Yahoo search, which needs none; retried after 5 minutes or at once when the Alpaca key's `KeyStamp` changes) is
+  asked for every `WatchlistInstrument::is_named_by_ticker` row each frame (looked through at most
+  every second), drawn sidebar or not, and `WatchlistStore::resolve_companies` sets
+  `WatchlistInstrument::resolved_name`. That field is `#[serde(skip)]`: nothing is saved or synced,
+  because a saved name would be an edit of the row and an edit beats another Mac's removal of it in
+  the iCloud merge. Read names with `shown_name()`. A name a search or a person gave is never
+  replaced or asked for. Not shared with `listed_asset_names`: a ticker means a different thing on a
+  coin exchange.
 - Selecting a row focuses or opens its market in that workspace; highlighting mirrors the focused
   chart.
 - Rows chart the market's last month (`WatchlistDisplaySettings::shows_chart`, per list, on by
