@@ -7,7 +7,6 @@ use degenview_market_core::Kline;
 
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::compiler::{self, NoLibraries};
-use crate::pine::runtime::arrays::Array;
 use crate::pine::runtime::session::{RunError, Session};
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::Limits;
@@ -505,24 +504,6 @@ fn a_slice_rolls_back_with_its_array() {
     );
 }
 
-/// Slicing a slice bar after bar makes a window as long as the history; it is walked, not recursed.
-#[test]
-fn a_slice_of_a_slice_of_a_slice_for_every_bar() {
-    let session = run(
-        "var window = array.new_float(1, 0)\n\
-         window.push(bar_index)\n\
-         window := window.slice(1, window.size())\n\
-         window.set(0, bar_index)\n\
-         out = s(array.from(int(window.get(0)))) + str.tostring(window.size())",
-        &bars(3_000, MINUTE_MS),
-    )
-    .expect("runs");
-    assert_eq!(
-        session.working.variables.get("out"),
-        Some(&RuntimeValue::String("[2999]#11".into()))
-    );
-}
-
 #[test]
 fn a_slice_prints_as_the_elements_it_shows() {
     check([(
@@ -532,40 +513,37 @@ fn a_slice_prints_as_the_elements_it_shows() {
     )]);
 }
 
-/// The links of `name`'s chain of slices.
-fn links(session: &Session, name: &str) -> usize {
-    let Some(RuntimeValue::Ref(_, mut id)) = session.working.variables.get(name).cloned() else {
-        panic!("{name} holds no array");
-    };
-    let mut links = 0;
-    while let Some(Array::Window(window)) = session.working.arrays.get(&id) {
-        id = window.parent;
-        links += 1;
-    }
-    links
-}
-
-/// A slice nothing else refers to any more is no link a later slice has to walk through.
+/// TradingView: `Cannot perform a slice operation on an array more than 10 times.` Eleven slices
+/// of a slice run, the twelfth does not, whether made in one loop or on bars of their own (there
+/// the script stops on bar 11). Slices taken side by side and copies do not count.
 #[test]
-fn slicing_a_slice_every_bar_keeps_the_chain_short() {
+fn slices_nest_only_so_deep() {
+    let looped = |count: usize| {
+        format!("v = array.from(1, 2)\nfor i = 1 to {count}\n    v := v.slice(0, 1)\nout = s(v)")
+    };
+    assert_eq!(out(&looped(11)).as_deref(), Ok("[1]#1"));
+    let error = out(&looped(12)).expect_err("the twelfth");
+    assert!(error.contains("more than 10 times"), "{error}");
+    check([
+        (
+            "side by side",
+            "a = array.from(1, 2)\nfor i = 1 to 50\n    x = a.slice(0, 1)\nout = s(a)".to_owned(),
+            "[1, 2]#2",
+        ),
+        (
+            "copied",
+            "v = array.from(1, 2)\nfor i = 1 to 50\n    v := v.slice(0, 1).copy()\nout = s(v)"
+                .to_owned(),
+            "[1]#1",
+        ),
+    ]);
     for body in [
-        "var view = array.new_float(1, 0)\n\
-         view := view.slice(0, 1)\n\
-         view.set(0, bar_index)\n\
-         out = str.tostring(view.get(0)) + \" \" + str.tostring(view.size())",
-        // A rolling window.
-        "var view = array.new_float(3, 0)\n\
-         view.push(bar_index)\n\
-         view := view.slice(1, view.size())\n\
-         out = str.tostring(view.get(2)) + \" \" + str.tostring(view.size())",
+        "var v = array.new_float(1, 0)\nv := v.slice(0, 1)\nout = \"\"",
+        "var v = array.new_float(3, 0)\nv.push(bar_index)\nv := v.slice(1, v.size())\nout = \"\"",
     ] {
-        let session = run(body, &bars(3_000, MINUTE_MS)).expect("runs");
-        let Some(RuntimeValue::String(out)) = session.working.variables.get("out") else {
-            panic!("no out");
-        };
-        assert!(out.starts_with("2999"), "{body}: {out}");
-        let links = links(&session, "view");
-        assert!(links <= 128, "{body}: {links} links");
+        assert!(run(body, &bars(11, MINUTE_MS)).is_ok(), "{body}");
+        let error = run(body, &bars(12, MINUTE_MS)).err().expect("the twelfth");
+        assert!(error.contains("more than 10 times"), "{body}: {error}");
     }
 }
 

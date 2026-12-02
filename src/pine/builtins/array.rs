@@ -6,7 +6,7 @@
 use std::cmp::Ordering;
 
 use super::number_format;
-use crate::pine::runtime::arrays::{Array, OutOfBounds, Removal, Window};
+use crate::pine::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -547,6 +547,14 @@ impl Context<'_> {
         }
         if to as usize > size {
             return Err(self.out_of_bounds(&to.to_string(), size));
+        }
+        if state.arrays.depth(self.id) >= MAX_SLICE_DEPTH {
+            return Err(runtime_error(
+                "PINE4010",
+                "array.slice: cannot perform a slice operation on an array more than 10 times."
+                    .to_owned(),
+                self.range,
+            ));
         }
         let window = Window {
             parent: self.id,

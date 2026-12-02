@@ -102,9 +102,6 @@ impl<'a> ReferenceExport<'a> {
     }
 
     fn copy(&mut self, kind: RefKind, id: usize, target: &mut RuntimeState) -> RuntimeValue {
-        if kind == RefKind::Array {
-            self.copy_parents(id, target);
-        }
         if let Some(&handle) = self.copies.get(&(kind, id)) {
             return RuntimeValue::Ref(kind, handle);
         }
@@ -159,23 +156,6 @@ impl<'a> ReferenceExport<'a> {
             _ => return RuntimeValue::Na,
         };
         RuntimeValue::Ref(kind, handle)
-    }
-
-    /// Copies the arrays a slice looks through, outermost first, so a long chain of slices is not
-    /// one call deep for each.
-    fn copy_parents(&mut self, id: usize, target: &mut RuntimeState) {
-        let mut parents = Vec::new();
-        let mut next = id;
-        while let Some(Array::Window(window)) = self.source.arrays.get(&next) {
-            if self.copies.contains_key(&(RefKind::Array, window.parent)) {
-                break;
-            }
-            next = window.parent;
-            parents.push(next);
-        }
-        for parent in parents.into_iter().rev() {
-            self.copy(RefKind::Array, parent, target);
-        }
     }
 
     fn register(&mut self, kind: RefKind, id: usize, target: &mut RuntimeState) -> usize {
@@ -290,33 +270,6 @@ mod tests {
         assert_eq!(
             chart.arrays.items(parent),
             Some(&[RuntimeValue::Int(9)][..])
-        );
-    }
-
-    #[test]
-    fn a_long_chain_of_slices_is_captured_without_recursing_along_it() {
-        let (mut source, array) = state_with_array(vec![RuntimeValue::Int(3)]);
-        let RuntimeValue::Ref(_, mut parent) = array else {
-            unreachable!()
-        };
-        for _ in 0..100_000 {
-            source.next_reference += 1;
-            let window = Window {
-                parent,
-                from: 0,
-                len: 1,
-            };
-            parent = source.next_reference;
-            source.arrays.insert(parent, Array::Window(window));
-        }
-        let kept = SiteValue::capture(RuntimeValue::Ref(RefKind::Array, parent), &source);
-        let mut chart = RuntimeState::default();
-        let RuntimeValue::Ref(_, handed) = kept.hand_out(&mut chart) else {
-            panic!("an array");
-        };
-        assert_eq!(
-            chart.arrays.items(handed),
-            Some(&[RuntimeValue::Int(3)][..])
         );
     }
 

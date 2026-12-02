@@ -168,13 +168,10 @@
       `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to
       the elements visible); `pop`, `shift` and reads do not; `concat` appends at the stored end
       and so fails. Parent shrunk below `from`: reads as empty; `copy`, `push`, `get` fail.
-    - Slicing a slice every bar chains one window per bar and every access walks the chain: walk
-      it in loops (`Table::chain`), never recurse. `reclaim` splices out a window that no value
-      names and only one window looks through, and a chain past `SPARE_LINKS` makes a state due.
-      The array underneath keeps every element. Not covered: thousands of re-slices within one
-      bar, and debugging sessions, which are never swept. Splicing is exact while the inner window
-      lies within the outer; if the array then shrinks under a spliced window and is written
-      through it, its stored end can differ from the shrunk-parent rule above.
+    - Slices nest only so deep (`MAX_SLICE_DEPTH`): eleven slices of a slice run, the twelfth is a
+      runtime error (TradingView: "more than 10 times"), also across bars, so
+      `a := a.slice(1, a.size())` stops on bar 11. Slices side by side and `copy()` do not count.
+      This is what keeps a chain of windows short.
     - Not matched: TradingView answers `sort`/`reverse` on a shrunk slice with "Internal server
       study error"; we sort or reverse what it shows.
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**

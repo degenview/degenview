@@ -7,11 +7,14 @@
 //! looks through. Where the parent no longer reaches that end, writing through the window brings
 //! the end back to it, while reading leaves it where it was.
 //!
-//! A script that slices a slice bar after bar chains one window per bar. `reclaim` takes the ones
-//! nothing names out of the chain.
+//! TradingView refuses to nest slices past [`MAX_SLICE_DEPTH`], so a chain of windows is short.
 
 use crate::pine::runtime::rewind::Table;
 use crate::pine::runtime::value::RuntimeValue;
+
+/// The most windows a slice may look through, itself included. A script that slices its slice bar
+/// after bar stops at the twelfth, also when each was made on a bar of its own.
+pub const MAX_SLICE_DEPTH: usize = 11;
 
 /// What an array handle holds.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,9 +84,7 @@ impl Array {
     }
 }
 
-/// The windows an array looks through, outermost last, and the array that owns the elements. A
-/// script that keeps slicing its slice (`a := a.slice(1, a.size())`) makes one as long as its
-/// history, so every walk along it is a loop, never a recursion.
+/// The windows an array looks through, outermost last, and the array that owns the elements.
 struct Chain {
     windows: Vec<Link>,
     root: usize,
@@ -247,16 +248,14 @@ impl Table<Array> {
         }
     }
 
-    /// The windows `id` looks through, itself included, counted no further than `limit`.
-    pub fn links(&self, mut id: usize, limit: usize) -> usize {
-        let mut links = 0;
-        while links < limit
-            && let Some(Array::Window(window)) = self.get(&id)
-        {
+    /// The windows `id` looks through, itself included.
+    pub fn depth(&self, mut id: usize) -> usize {
+        let mut depth = 0;
+        while let Some(Array::Window(window)) = self.get(&id) {
             id = window.parent;
-            links += 1;
+            depth += 1;
         }
-        links
+        depth
     }
 
     /// `id`'s chain, with each parent's size as it is now. Free for an array of its own.

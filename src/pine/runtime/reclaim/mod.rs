@@ -32,7 +32,7 @@ mod tests;
 
 use history_reads::HistoryReads;
 
-use super::arrays::{Array, Window};
+use super::arrays::Array;
 use super::containers::{Map, Matrix, Object};
 use super::fast_hash::{FastMap, FastSet};
 use super::rewind::{Log, Table};
@@ -54,10 +54,6 @@ const QUIET_BARS: usize = 128;
 /// that a state which does make things is swept for those first.
 const ELEMENTS_PER_BAR: usize = 128;
 
-/// The longest chain of slices a state lets build up before it is swept to shorten it, however
-/// little it holds: every use of a slice walks its chain.
-const SPARE_LINKS: usize = 64;
-
 /// When a state is next swept. Part of the state, so a rolled-back tick leaves no trace in it.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Schedule {
@@ -69,11 +65,6 @@ pub(crate) struct Schedule {
     walked: usize,
     /// The bar from which the state is swept whatever it made.
     due_bar: i64,
-    /// The longest chain of a slice made since the last sweep, counted just past `links_due`.
-    links: usize,
-    /// A chain longer than this makes the state due. At least twice what the last sweep could not
-    /// shorten, and in proportion to what it walked.
-    links_due: usize,
 }
 
 pub(crate) struct Reclaimer {
@@ -223,7 +214,6 @@ impl Reclaimer {
 
         // A state with no collection has nothing to walk for.
         let mut marks = Marks::default();
-        let mut longest = 0;
         if heap.len() > 0 {
             for value in variables.values().chain(expression_values.values()) {
                 marks.add(value);
@@ -235,7 +225,6 @@ impl Reclaimer {
                 }
             }
             heap.trace(&mut marks);
-            longest = heap.splice(&mut marks);
             heap.retain(&marks.reached);
         }
 
@@ -247,8 +236,6 @@ impl Reclaimer {
         sweep.walked = marks.walked + marks.reached.len() * CONTAINER_WEIGHT;
         let bars = (sweep.walked / ELEMENTS_PER_BAR).max(QUIET_BARS);
         sweep.due_bar = *bar_index + bars as i64;
-        sweep.links = 0;
-        sweep.links_due = (longest * 2).max(sweep.walked / ELEMENTS_PER_BAR);
     }
 
     fn is_due(&self, state: &RuntimeState) -> bool {
@@ -258,7 +245,6 @@ impl Reclaimer {
         }
         state.sweep.made >= state.sweep.walked.max(SPARE_WEIGHT)
             || state.bar_index >= state.sweep.due_bar
-            || state.sweep.links > state.sweep.links_due.max(SPARE_LINKS)
     }
 
     fn mark_histories(&self, histories: &FastMap<String, Log<RuntimeValue>>, marks: &mut Marks) {
@@ -279,7 +265,6 @@ impl Reclaimer {
 
 /// Adds what the collections made since the last look weigh, as they stand now.
 fn weigh_new(state: &mut RuntimeState) {
-    let past_due = state.sweep.links_due.max(SPARE_LINKS) + 1;
     // Handles are numbered in order, drawings and alerts among them.
     for id in state.sweep.weighed_to + 1..=state.next_reference {
         let elements = state
@@ -292,8 +277,6 @@ fn weigh_new(state: &mut RuntimeState) {
         if let Some(elements) = elements {
             state.sweep.made += elements + CONTAINER_WEIGHT;
         }
-        let links = state.arrays.links(id, past_due);
-        state.sweep.links = state.sweep.links.max(links);
     }
     state.sweep.weighed_to = state.next_reference;
 }
@@ -318,7 +301,9 @@ impl Heap<'_> {
                 RefKind::Array => match self.arrays.get(&id) {
                     Some(Array::Own(items)) => marks.add_all(items),
                     // A window keeps its parent, whose elements it shows.
-                    Some(Array::Window(window)) => marks.follow(window.parent),
+                    Some(Array::Window(window)) => {
+                        marks.add(&RuntimeValue::Ref(RefKind::Array, window.parent))
+                    }
                     None => {}
                 },
                 RefKind::Map => {
@@ -345,81 +330,6 @@ impl Heap<'_> {
         }
     }
 
-    /// Takes out of the chains of slices every window that no value names and only one other
-    /// window looks through, which then looks straight at what that one looked at. Only where the
-    /// inner window lies within it, so what it shows, and what resizing through it does, stay the
-    /// same. Returns the longest chain left.
-    fn splice(&mut self, marks: &mut Marks) -> usize {
-        let arrays = &mut *self.arrays;
-        let window_of = |arrays: &Table<Array>, id: usize| match arrays.get(&id) {
-            Some(Array::Window(window)) => Some(*window),
-            _ => None,
-        };
-        let windows: Vec<usize> = marks
-            .reached
-            .iter()
-            .copied()
-            .filter(|id| window_of(arrays, *id).is_some())
-            .collect();
-        let mut looking: FastMap<usize, usize> = FastMap::default();
-        for id in &windows {
-            if let Some(window) = window_of(arrays, *id) {
-                *looking.entry(window.parent).or_default() += 1;
-            }
-        }
-        for &id in &windows {
-            if !marks.reached.contains(&id) {
-                continue;
-            }
-            while let Some(window) = window_of(arrays, id) {
-                let parent = window.parent;
-                if marks.named.contains(&parent) || looking.get(&parent) != Some(&1) {
-                    break;
-                }
-                let Some(outer) = window_of(arrays, parent) else {
-                    break;
-                };
-                if window.from + window.len > outer.len {
-                    break;
-                }
-                marks.reached.remove(&parent);
-                let joined = Window {
-                    parent: outer.parent,
-                    from: outer.from + window.from,
-                    len: window.len,
-                };
-                arrays.insert(id, Array::Window(joined));
-            }
-        }
-        // Each chain is walked only up to a window whose length is already known.
-        let mut lengths: FastMap<usize, usize> = FastMap::default();
-        let mut longest = 0;
-        for &id in &windows {
-            let mut path = Vec::new();
-            let mut next = id;
-            let mut below = loop {
-                if let Some(&length) = lengths.get(&next) {
-                    break length;
-                }
-                match window_of(arrays, next) {
-                    Some(window) => {
-                        path.push(next);
-                        next = window.parent;
-                    }
-                    None => break 0,
-                }
-            };
-            while let Some(id) = path.pop() {
-                below += 1;
-                lengths.insert(id, below);
-            }
-            if marks.reached.contains(&id) {
-                longest = longest.max(below);
-            }
-        }
-        longest
-    }
-
     fn retain(&mut self, reached: &FastSet<usize>) {
         self.arrays.retain(|id, _| reached.contains(id));
         self.maps.retain(|id, _| reached.contains(id));
@@ -433,8 +343,6 @@ impl Heap<'_> {
 struct Marks {
     /// Handles are numbered across the kinds, so the number alone names one.
     reached: FastSet<usize>,
-    /// The arrays a value names, as against those only a window looks through.
-    named: FastSet<usize>,
     pending: Vec<(RefKind, usize)>,
     /// The values looked at.
     walked: usize,
@@ -448,26 +356,13 @@ impl Marks {
                 kind @ (RefKind::Array | RefKind::Map | RefKind::Matrix | RefKind::Object),
                 id,
             ) => {
-                if *kind == RefKind::Array {
-                    self.named.insert(*id);
+                // A history can name one collection on every bar: it is queued once.
+                if self.reached.insert(*id) {
+                    self.pending.push((*kind, *id));
                 }
-                self.queue(*kind, *id);
             }
             RuntimeValue::Tuple(items) => self.add_all(items),
             _ => {}
-        }
-    }
-
-    /// The array a window looks at: kept, but not named by that.
-    fn follow(&mut self, parent: usize) {
-        self.walked += 1;
-        self.queue(RefKind::Array, parent);
-    }
-
-    fn queue(&mut self, kind: RefKind, id: usize) {
-        // A history can name one collection on every bar: it is queued once.
-        if self.reached.insert(id) {
-            self.pending.push((kind, id));
         }
     }
 
