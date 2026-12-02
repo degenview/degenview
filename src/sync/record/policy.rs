@@ -381,6 +381,8 @@ mod tests {
             "language",
             // Where the favorite drawing tools' bar sits suits this screen, not another Mac's.
             "drawing.favoritesBar",
+            // The last window's frame names this Mac's displays.
+            "window.frame",
         ] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }
