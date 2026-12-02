@@ -6,6 +6,7 @@ use crate::error::ErrorKind;
 use crate::ports::archive::{CandleArchive, Coverage};
 use crate::ports::fakes::Rig;
 use crate::ports::http::{Answer, Http, Request};
+use crate::ports::ledger::RequestLedger;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::SymbolSearch;
@@ -237,7 +238,7 @@ fn the_background_fill_takes_the_core_pairs_first_and_stops_at_the_months_budget
         }
     );
     assert!(rig.http.urls()[0].contains("/eurusd/prices"));
-    rig.archive
+    rig.ledger
         .record_download(DataSource::Tiingo, Rig::NOON, 7_000_000)
         .unwrap();
     assert_eq!(tiingo.fill_history().unwrap(), Filled::MonthSpent);
@@ -249,7 +250,7 @@ fn the_fill_leaves_a_share_of_the_hour_to_what_a_person_opens() {
     let rig = Rig::new();
     let tiingo = venue(&rig);
     for minute in 0..30 {
-        rig.archive
+        rig.ledger
             .record_request(DataSource::Tiingo, Rig::NOON - minute * 60_000)
             .unwrap();
     }
@@ -282,7 +283,7 @@ fn the_hours_budget_is_the_archives_so_another_process_or_a_relaunch_counts_too(
     let rig = Rig::new();
     // Another process (the alert agent, or this app before a relaunch) made 45 requests this hour.
     for minute in 0..45 {
-        rig.archive
+        rig.ledger
             .record_request(DataSource::Tiingo, Rig::NOON - minute * 60_000)
             .unwrap();
     }
@@ -659,7 +660,7 @@ fn the_plans_bytes_count_the_rows_that_are_not_kept() {
         .on("/eurusd/prices", &rows(at(2026, 11, 14, 0), 48));
     let _ = tiingo.fetch_candles(&CandleRequest::latest(&eurusd(), Timeframe::MINUTE_30, 4));
     assert_eq!(
-        rig.archive.downloaded_since(DataSource::Tiingo, 0).unwrap(),
+        rig.ledger.downloaded_since(DataSource::Tiingo, 0).unwrap(),
         48
     );
 }

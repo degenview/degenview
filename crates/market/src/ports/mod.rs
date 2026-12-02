@@ -1,5 +1,6 @@
 //! What the venues need of the world outside them, as traits: the network, the clock, the user's
-//! credentials, the lookup cache and the archive of candles kept for good. A venue is built with the ports it uses and calls nothing
+//! credentials, the lookup cache, the archive of candles kept for good and the ledger of what a rationed plan
+//! has spent. A venue is built with the ports it uses and calls nothing
 //! global, so its paging, retries and error handling run in a test on recorded answers.
 //!
 //! A port speaks in its own types (`http::Request`, `http::Error`, `http::Retry`,
@@ -23,6 +24,7 @@ pub mod clock;
 pub mod context;
 pub mod credentials;
 pub mod http;
+pub mod ledger;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod fakes;

@@ -1,10 +1,12 @@
-//! The archive of candles kept for good (`degenview_market::ports::archive`), on the app's
+//! The archive of candles kept for good (`degenview_market::ports::archive`) and the ledger of
+//! what a rationed plan has spent (`ports::ledger`), on the app's
 //! `store::candle_archive`: `candle-archive.sqlite` in the data directory, opened on first use.
 //! A file that cannot be opened is tried again on the next use, and says why until then. Tests
 //! keep it in memory, so they never touch a person's archive.
 
 use crate::store::candle_archive::{CandleArchiveStore, SeriesKey, Span};
 use degenview_market::ports::archive::{CandleArchive, Coverage, Error, Series};
+use degenview_market::ports::ledger::RequestLedger;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline};
 use std::sync::Mutex;
@@ -84,7 +86,10 @@ impl CandleArchive for ArchiveFile {
             end_ms: span.end_ms,
         }))
     }
+}
 
+/// The ledger is a table of the same file.
+impl RequestLedger for ArchiveFile {
     fn record_request(&self, source: DataSource, at_ms: i64) -> Result<(), Error> {
         self.with(|store| store.record_request(source, at_ms))
     }

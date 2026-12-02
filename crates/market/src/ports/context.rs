@@ -5,6 +5,7 @@ use super::cache::CacheStore;
 use super::clock::Clock;
 use super::credentials::Credentials;
 use super::http::Http;
+use super::ledger::RequestLedger;
 use crate::catalog::registry::Registry;
 use std::sync::Arc;
 
@@ -16,6 +17,8 @@ pub struct MarketContext {
     pub cache: Arc<dyn CacheStore>,
     /// Candles a rationed provider downloaded, kept for good.
     pub archive: Arc<dyn CandleArchive>,
+    /// The requests and rows a rationed provider's plan has been asked for.
+    pub ledger: Arc<dyn RequestLedger>,
     /// The catalogs built from this context, which forget their lists when the cache is cleared.
     pub catalogs: Arc<Registry>,
 }

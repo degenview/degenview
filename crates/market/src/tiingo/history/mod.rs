@@ -39,6 +39,7 @@ use super::wire::Api;
 use crate::error::ProviderError;
 use crate::ports::archive::{CandleArchive, Coverage, Series};
 use crate::ports::clock::Clock;
+use crate::ports::ledger::RequestLedger;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::session::forex;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -91,12 +92,13 @@ impl History {
         api: Api,
         clock: Arc<dyn Clock>,
         archive: Arc<dyn CandleArchive>,
+        ledger: Arc<dyn RequestLedger>,
         ticks: Arc<Ticks>,
     ) -> Self {
         Self {
             api,
             clock,
-            budget: Budget::new(archive.clone()),
+            budget: Budget::new(ledger),
             archive,
             retries: Arc::default(),
             ticks,

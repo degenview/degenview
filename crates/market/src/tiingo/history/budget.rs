@@ -6,7 +6,7 @@
 //! than its pace's gap.
 
 use crate::error::{ErrorKind, ProviderError};
-use crate::ports::archive::CandleArchive;
+use crate::ports::ledger::RequestLedger;
 use degenview_market_core::DataSource;
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use std::sync::Arc;
@@ -28,12 +28,12 @@ pub(in crate::tiingo) const MONTHLY_CANDLES: u64 = 7_000_000;
 
 /// What has been spent of the plan, and what is left.
 pub(super) struct Budget {
-    records: Arc<dyn CandleArchive>,
+    ledger: Arc<dyn RequestLedger>,
 }
 
 impl Budget {
-    pub(super) fn new(records: Arc<dyn CandleArchive>) -> Self {
-        Self { records }
+    pub(super) fn new(ledger: Arc<dyn RequestLedger>) -> Self {
+        Self { ledger }
     }
 
     fn recorded<T>(result: Result<T, crate::ports::archive::Error>) -> Result<T, ProviderError> {
@@ -42,7 +42,7 @@ impl Budget {
 
     /// The requests made since `since_ms`, by this process or another.
     fn requests_since(&self, since_ms: i64) -> Result<u64, ProviderError> {
-        Self::recorded(self.records.requests_since(DataSource::Tiingo, since_ms))
+        Self::recorded(self.ledger.requests_since(DataSource::Tiingo, since_ms))
     }
 
     /// Records a request about to be made at `now_ms`, or refuses it when the hour or the day has
@@ -56,13 +56,13 @@ impl Budget {
                 ErrorKind::RateLimited,
             ));
         }
-        Self::recorded(self.records.record_request(DataSource::Tiingo, now_ms))
+        Self::recorded(self.ledger.record_request(DataSource::Tiingo, now_ms))
     }
 
     /// Counts `rows` rows Tiingo sent at `now_ms`.
     pub(super) fn record_download(&self, now_ms: i64, rows: usize) -> Result<(), ProviderError> {
         Self::recorded(
-            self.records
+            self.ledger
                 .record_download(DataSource::Tiingo, now_ms, rows),
         )
     }
@@ -70,7 +70,7 @@ impl Budget {
     /// Whether the month of `now_ms` has no bytes left for the background fill.
     pub(super) fn month_spent(&self, now_ms: i64) -> Result<bool, ProviderError> {
         let month = Self::recorded(
-            self.records
+            self.ledger
                 .downloaded_since(DataSource::Tiingo, month_start_ms(now_ms)),
         )?;
         Ok(month >= MONTHLY_CANDLES)

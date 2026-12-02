@@ -59,6 +59,7 @@ impl Tiingo {
                 Api::new(context.http.clone()),
                 context.clock.clone(),
                 context.archive.clone(),
+                context.ledger.clone(),
                 ticks.clone(),
             )),
             ticks,

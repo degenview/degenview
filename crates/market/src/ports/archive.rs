@@ -67,19 +67,6 @@ pub trait CandleArchive: Send + Sync {
 
     /// What has been downloaded of `series`, if anything.
     fn coverage(&self, series: &Series) -> Result<Option<Coverage>, Error>;
-
-    /// Records a request to `source` made at `at_ms`, by this process or another: a provider's
-    /// plan counts the account's requests, so the count is kept where every process sees it.
-    fn record_request(&self, source: DataSource, at_ms: i64) -> Result<(), Error>;
-
-    /// How many requests to `source` were recorded from `since_ms` on.
-    fn requests_since(&self, source: DataSource, since_ms: i64) -> Result<u64, Error>;
-
-    /// Records that `candles` candles of `source` were downloaded at `at_ms`.
-    fn record_download(&self, source: DataSource, at_ms: i64, candles: usize) -> Result<(), Error>;
-
-    /// How many candles of `source` were downloaded from `since_ms` on.
-    fn downloaded_since(&self, source: DataSource, since_ms: i64) -> Result<u64, Error>;
 }
 
 #[cfg(test)]

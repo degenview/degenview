@@ -7,6 +7,7 @@ use super::clock::Clock;
 use super::context::MarketContext;
 use super::credentials::Credentials;
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
+use super::ledger::RequestLedger;
 use crate::catalog::registry::Registry;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
@@ -262,6 +263,7 @@ pub struct Rig {
     pub credentials: Arc<FakeCredentials>,
     pub cache: Arc<MemoryCache>,
     pub archive: Arc<MemoryArchive>,
+    pub ledger: Arc<MemoryLedger>,
     pub catalogs: Arc<Registry>,
 }
 
@@ -274,6 +276,7 @@ impl Default for Rig {
             clock,
             credentials: Arc::default(),
             archive: Arc::default(),
+            ledger: Arc::default(),
             catalogs: Arc::default(),
         }
     }
@@ -294,6 +297,7 @@ impl Rig {
             credentials: self.credentials.clone(),
             cache: self.cache.clone(),
             archive: self.archive.clone(),
+            ledger: self.ledger.clone(),
             catalogs: self.catalogs.clone(),
         }
     }
@@ -304,8 +308,6 @@ impl Rig {
 pub struct MemoryArchive {
     candles: Mutex<HashMap<Series, BTreeMap<i64, Kline>>>,
     coverage: Mutex<HashMap<Series, Coverage>>,
-    downloads: Mutex<Vec<(DataSource, i64, usize)>>,
-    requests: Mutex<Vec<(DataSource, i64)>>,
 }
 
 impl CandleArchive for MemoryArchive {
@@ -352,7 +354,16 @@ impl CandleArchive for MemoryArchive {
     fn coverage(&self, series: &Series) -> Result<Option<Coverage>, ArchiveError> {
         Ok(lock(&self.coverage).get(series).copied())
     }
+}
 
+/// A ledger in memory.
+#[derive(Default)]
+pub struct MemoryLedger {
+    downloads: Mutex<Vec<(DataSource, i64, usize)>>,
+    requests: Mutex<Vec<(DataSource, i64)>>,
+}
+
+impl RequestLedger for MemoryLedger {
     fn record_request(&self, source: DataSource, at_ms: i64) -> Result<(), ArchiveError> {
         lock(&self.requests).push((source, at_ms));
         Ok(())

@@ -22,12 +22,14 @@ use std::sync::{Arc, OnceLock};
 
 /// The ports of the running app, and the registry its catalogs are added to.
 fn context() -> MarketContext {
+    let archive_file = Arc::new(archive::ArchiveFile::default());
     MarketContext {
         http: Arc::new(http::NetHttp),
         clock: Arc::new(clock::SystemClock),
         credentials: Arc::new(credentials::KeychainCredentials::app()),
         cache: Arc::new(cache::SharedLookups),
-        archive: Arc::new(archive::ArchiveFile::default()),
+        archive: archive_file.clone(),
+        ledger: archive_file,
         catalogs: Arc::default(),
     }
 }
