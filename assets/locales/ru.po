@@ -13449,14 +13449,6 @@ msgstr "Соотношение риск/прибыль: {ratio}"
 msgid "Rotated rectangle"
 msgstr "Повёрнутый прямоугольник"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid ""
-"Route DegenView's connections through a proxy, such as the one your VPN or "
-"network sets."
-msgstr ""
-"Направлять подключения DegenView через прокси, например заданный вашим VPN "
-"или сетью."
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Размер строки"
@@ -23665,3 +23657,30 @@ msgstr "PAPER-ордер по {symbol} отменён: цены указаны �
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: цены указаны в {quote}, а счёт в {currency} не может их учесть"
+
+#: src/ui/settings/window.rs
+msgid "Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "Настройте прокси и DNS-резолвер, которые DegenView использует для сетевых подключений."
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS over HTTPS"
+msgstr "DNS через HTTPS"
+
+#: src/ui/settings/network/mod.rs
+msgid "Use DNS over HTTPS"
+msgstr "Использовать DNS через HTTPS"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS server URL"
+msgstr "URL DNS-сервера"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter a DNS server URL."
+msgstr "Введите URL DNS-сервера."
+
+#: src/ui/settings/network/mod.rs
+msgid "The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "URL DNS-сервера должен использовать HTTPS и не содержать учетные данные или строку запроса."
+#: src/ui/settings/network/mod.rs
+msgid "Uses an RFC 8484 URL for direct connections. The resolver's hostname is reached with system DNS."
+msgstr "Используется URL RFC 8484 для прямых подключений. Имя узла резолвера определяется через системный DNS."

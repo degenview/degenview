@@ -6,7 +6,7 @@
 use super::{Resolved, refresh_if_stale, route};
 use crate::model::encoding::base64_encode;
 use std::io::{self, Read, Write};
-use std::net::{IpAddr, TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, TcpStream};
 use std::time::Duration;
 use ureq::ProxyProtocol;
 
@@ -68,9 +68,10 @@ pub fn open(
 /// A plain TCP connection with `timeout` for the connect and for each read and write after.
 fn connect(host: &str, port: u16, timeout: Duration) -> io::Result<TcpStream> {
     let mut last = None;
-    // A URL's IPv6 host has brackets, a socket address does not.
-    let host = super::spec::bare_host(host);
-    for address in (host, port).to_socket_addrs()?.take(4) {
+    for address in crate::service::net::doh::resolve_addresses(host, port, timeout)?
+        .into_iter()
+        .take(4)
+    {
         match TcpStream::connect_timeout(&address, timeout) {
             Ok(stream) => {
                 stream.set_read_timeout(Some(timeout))?;

@@ -1,10 +1,11 @@
 use super::*;
+use crate::service::net::doh::DohConfig;
 use crate::ui::settings::window::{SIDEBAR_WIDTH, SettingsSection, WINDOW_SIZE, page_shell};
 use eframe::egui::Vec2;
 
 fn manual(host: &str, port: &str) -> NetworkState {
     let mut state = NetworkState::default();
-    state.load(&ProxyConfig::default());
+    state.load(&ProxyConfig::default(), &DohConfig::default());
     state.draft.mode = ProxyMode::Manual;
     state.draft.host = host.to_owned();
     state.port_text = port.to_owned();
@@ -31,11 +32,11 @@ fn the_draft_follows_the_saved_setting_when_it_changes_elsewhere() {
         port: Some(8080),
         ..ProxyConfig::default()
     };
-    state.load(&saved);
+    state.load(&saved, &DohConfig::default());
     assert_eq!(state.draft, saved);
     assert_eq!(state.port_text, "8080");
     state.draft.host = "typing".to_owned();
-    state.load(&saved);
+    state.load(&saved, &DohConfig::default());
     assert_eq!(
         state.draft.host, "typing",
         "an unchanged setting leaves the draft alone"
@@ -44,7 +45,7 @@ fn the_draft_follows_the_saved_setting_when_it_changes_elsewhere() {
         mode: ProxyMode::Off,
         ..saved
     };
-    state.load(&other);
+    state.load(&other, &DohConfig::default());
     assert_eq!(state.draft, other);
 }
 
@@ -107,7 +108,7 @@ fn a_bad_port_only_matters_while_the_proxy_is_manual() {
 #[test]
 fn the_no_proxy_list_is_checked_where_its_field_is_shown() {
     let mut state = NetworkState::default();
-    state.load(&ProxyConfig::default());
+    state.load(&ProxyConfig::default(), &DohConfig::default());
     state.draft.no_proxy = "10.0.0.0/8".to_owned();
     for mode in [ProxyMode::System, ProxyMode::Manual] {
         state.draft.mode = mode;
@@ -125,10 +126,13 @@ fn the_no_proxy_list_is_checked_where_its_field_is_shown() {
 #[test]
 fn system_and_off_save_straight_away() {
     let mut state = NetworkState::default();
-    state.load(&ProxyConfig::default());
+    state.load(&ProxyConfig::default(), &DohConfig::default());
     for mode in [ProxyMode::System, ProxyMode::Off] {
         state.draft.mode = mode;
-        let Some(NetworkAction::Save { config, password }) = state.save() else {
+        let Some(NetworkAction::Save {
+            config, password, ..
+        }) = state.save()
+        else {
             panic!("{mode:?} should save");
         };
         assert_eq!(config.mode, mode);
@@ -264,12 +268,16 @@ fn the_network_page_draws_in_every_mode_and_both_themes() {
                     page_shell(
                         &mut page,
                         SettingsSection::Network,
-                        "Route DegenView's connections through a proxy.",
+                        crate::i18n::tr!("Configure the proxy and DNS resolver DegenView uses for network connections."),
                         |ui| {
                             body(
                                 ui,
                                 &mut state,
-                                &NetworkInput { config, status },
+                                &NetworkInput {
+                                    config,
+                                    doh: &DohConfig::default(),
+                                    status,
+                                },
                                 &mut actions,
                             )
                         },
@@ -327,7 +335,7 @@ fn the_network_page_draws_in_the_pseudo_locale() {
                         &mut page,
                         SettingsSection::Network,
                         crate::i18n::tr!(
-                            "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
+                            "Configure the proxy and DNS resolver DegenView uses for network connections."
                         ),
                         |ui| {
                             body(
@@ -335,6 +343,7 @@ fn the_network_page_draws_in_the_pseudo_locale() {
                                 &mut state,
                                 &NetworkInput {
                                     config: &config,
+                                    doh: &DohConfig::default(),
                                     status: &status,
                                 },
                                 &mut actions,

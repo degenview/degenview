@@ -47,8 +47,8 @@ pub fn run_gui_with(
     crash_report::note("opening the database");
     let store = store::open_default()?;
     crash_report::note("database open");
-    // Before the first request: every agent and live feed follows this proxy setting.
-    service::net::proxy::init(&degenview_market_core::lock::lock(&store));
+    // Before the first request: every agent and live feed follows the saved network settings.
+    service::net::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
     host::language::init(&degenview_market_core::lock::lock(&store));
     // Register the system time-zone offset provider and load the saved chart time zone.
