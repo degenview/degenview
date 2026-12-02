@@ -744,7 +744,6 @@ fn only_a_price_series_has_a_timeframe_after_its_name() {
 #[test]
 #[ignore = "writes pictures"]
 fn gallery_of_the_stock_header() {
-    use crate::ui::render_tests::Screen;
     for width in [900, 450, 400, 360, 320, 260] {
         let (screen, output) = stock_header_frame(width as f32, "MSFT", "Microsoft Corporation");
         let mut screen = screen;
