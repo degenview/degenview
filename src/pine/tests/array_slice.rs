@@ -10,7 +10,7 @@ use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::{RunError, Session};
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::Limits;
-use crate::pine::tests::bench::{MINUTE_MS, bars};
+use crate::pine::tests::bench::{MINUTE_MS, bars, run_script};
 
 /// `s(a)` prints an array as TradingView's `str.tostring(a)` does, with its size.
 const HELPERS: &str = r#"s(array<int> a) => "[" + array.join(a, ", ") + "]#" + str.tostring(array.size(a))
@@ -504,6 +504,38 @@ fn a_slice_rolls_back_with_its_array() {
     );
 }
 
+/// TradingView: `sort` and `reverse` on a slice of a slice reorder the whole outermost slice;
+/// `set` and `fill` stay within the slice they are called on.
+#[test]
+fn sorting_a_nested_slice_reorders_the_outermost_one() {
+    let nested = |name, op: &str, expected| {
+        let body = format!(
+            "w = array.from(90, 80, 70, 60, 50, 40, 30, 20, 10, 5)\na = w.slice(1, 9)\nb = a.slice(1, 6)\nc = b.slice(1, 3)\n{op}\nout = s(w)"
+        );
+        (name, body, expected)
+    };
+    let ascending = "[90, 10, 20, 30, 40, 50, 60, 70, 80, 5]#10";
+    let untouched = "[90, 80, 70, 60, 50, 40, 30, 20, 10, 5]#10";
+    check([
+        nested("a.sort", "a.sort()", ascending),
+        nested("b.sort", "b.sort()", ascending),
+        nested("c.sort", "c.sort()", ascending),
+        nested("c.sort descending", "c.sort(order.descending)", untouched),
+        nested("b.reverse", "b.reverse()", ascending),
+        nested("c.reverse", "c.reverse()", ascending),
+        nested(
+            "c.fill",
+            "c.fill(7)",
+            "[90, 80, 70, 7, 7, 40, 30, 20, 10, 5]#10",
+        ),
+        nested(
+            "c.set",
+            "c.set(0, 7)",
+            "[90, 80, 70, 7, 50, 40, 30, 20, 10, 5]#10",
+        ),
+    ]);
+}
+
 #[test]
 fn a_slice_prints_as_the_elements_it_shows() {
     check([(
@@ -626,18 +658,18 @@ fn varip_follows_the_elements_not_the_slice() {
 /// TradingView: what a request returns is a copy, of a slice and of the array under it alike.
 #[test]
 fn a_request_hands_out_copies() {
-    let session = run(
-        "both() =>\n    w = array.from(1, 2, 3)\n    [w, w.slice(0, 2)]\n\
+    let source = format!(
+        "//@version=6\nindicator(\"T\")\n{HELPERS}\
+         both() =>\n    w = array.from(1, 2, 3)\n    [w, w.slice(0, 2)]\n\
          chart = array.from(1, 2, 3)\n\
          cz = chart.slice(0, 2)\n\
          [w, z] = request.security(syminfo.tickerid, timeframe.period, both())\n\
          asked = request.security(syminfo.tickerid, timeframe.period, cz)\n\
          z.set(0, 9)\n\
          asked.set(0, 7)\n\
-         out = s(w) + s(z) + s(chart) + s(asked)",
-        &bars(1, MINUTE_MS),
-    )
-    .expect("runs");
+         out = s(w) + s(z) + s(chart) + s(asked)\n"
+    );
+    let session = run_script(&source, &bars(1, MINUTE_MS), true, |_| {});
     assert_eq!(
         session.working.variables.get("out"),
         Some(&RuntimeValue::String(

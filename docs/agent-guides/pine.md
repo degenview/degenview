@@ -176,6 +176,8 @@
       runtime error (TradingView: "more than 10 times"), also across bars, so
       `a := a.slice(1, a.size())` stops on bar 11. Slices side by side and `copy()` do not count.
       This is what keeps a chain of windows short.
+    - `sort`/`reverse` on a slice of a slice, however deep, reorder the whole outermost slice
+      (`Table::reordered`); `set`, `fill` and the resizing members stay within their own slice.
     - Not matched: TradingView answers `sort`/`reverse` on a shrunk slice with "Internal server
       study error"; we sort or reverse what it shows.
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**

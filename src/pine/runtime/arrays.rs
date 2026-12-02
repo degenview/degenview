@@ -139,6 +139,17 @@ impl Table<Array> {
         Some(span.of(self.get(&span.root)?.own()))
     }
 
+    /// The array whose elements `sort` and `reverse` reorder for `id`. On TradingView a slice of
+    /// a slice, however deep, takes them to the outermost slice, whose whole range they reorder.
+    pub fn reordered(&self, mut id: usize) -> usize {
+        while let Some(Array::Window(window)) = self.get(&id)
+            && matches!(self.get(&window.parent), Some(Array::Window(_)))
+        {
+            id = window.parent;
+        }
+        id
+    }
+
     /// `items`, to be written in place.
     pub fn items_mut(&mut self, id: usize) -> Option<&mut [RuntimeValue]> {
         let span = self.span(id)?;

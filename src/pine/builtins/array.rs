@@ -391,11 +391,13 @@ impl Context<'_> {
                 state.arrays.clamp_ends(id);
             }
             "array.reverse" => {
+                let id = state.arrays.reordered(id);
                 if let Some(items) = state.arrays.items_mut(id) {
                     items.reverse();
                 }
             }
             "array.sort" => {
+                let id = state.arrays.reordered(id);
                 if let Some(items) = state.arrays.items_mut(id) {
                     sort(items, self.descending(), self.mintick);
                 }
