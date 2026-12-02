@@ -191,6 +191,11 @@ impl History {
             .or_else(|| self.retries.recent(&series.symbol, now, retry)?.failure))
     }
 
+    /// Forgets every pair's attempts, so each is looked at afresh. A pause of Tiingo's stays.
+    pub(super) fn forget(&self) {
+        self.retries.forget_attempts();
+    }
+
     /// Claims those of `symbols` no handed-back download is already bringing up to date.
     pub(super) fn claim(&self, symbols: Vec<String>) -> Option<Claim> {
         self.retries.claim(symbols)

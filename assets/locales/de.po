@@ -24,6 +24,18 @@ msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, w
 msgstr "Verbinde den kostenlosen Tiingo-Tarif, um Devisenpaare, Metalle und Index-CFDs im Chart anzuzeigen. Ihr Verlauf wird auf diesem Computer gespeichert."
 
 #: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "Verlauf löschen"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "Verlauf löschen …"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "Kursverlauf löschen?"
+
+#: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "Verlauf im Hintergrund herunterladen"
 
@@ -34,6 +46,10 @@ msgstr "Die 30-Minuten-Kerzen jedes Paares werden einmal heruntergeladen und in 
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "Der Verlauf wird auf diesem Computer gespeichert"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "Kursverlauf"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
@@ -46,6 +62,14 @@ msgstr "Richte deinen Tiingo-API-Schlüssel in den Einstellungen ein, bevor du T
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
 msgstr "Die 30 wichtigsten Paare bis Januar 2020 zurück, Stück für Stück, solange die App läuft: etwa 170 MB auf der Festplatte und mehr an Download. Charts laden in jedem Fall, was sie anzeigen."
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Die von Tiingo gesendeten Kerzen werden von diesem Computer gelöscht. Charts laden erneut herunter, was sie anzeigen, ebenso der Hintergrund-Download, falls er eingeschaltet ist. Das verbraucht Anfragen deines Tarifs."
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "Der Verlauf konnte nicht gelöscht werden: {error}"
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"
@@ -19763,6 +19787,10 @@ msgstr "{signed} zum aktuellen Preis. Der Preis liegt bereits unter diesem Nivea
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
 msgstr "{signed} zum aktuellen Preis"
+
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "{size} auf diesem Computer"
 
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"

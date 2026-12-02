@@ -3,6 +3,8 @@
 
 use crate::i18n::tr;
 use crate::ui::icons::Icon;
+use crate::ui::settings::storage::format_bytes;
+use crate::ui::settings::window::status_message;
 use crate::ui::{kit, settings::card, theme};
 use eframe::egui;
 
@@ -12,6 +14,11 @@ pub struct TiingoState {
     pub history: Option<History>,
     /// The history was asked for on this visit to the page.
     requested: bool,
+    /// "Delete the history?" is waiting for an answer.
+    confirming: bool,
+    pub deleting: bool,
+    /// Why the last deletion failed.
+    pub error: Option<String>,
 }
 
 /// What the page shows of the history.
@@ -21,12 +28,16 @@ pub struct History {
     pub background: bool,
     /// The file it is kept in.
     pub location: String,
+    /// What it takes on disk.
+    pub bytes: u64,
 }
 
 impl TiingoState {
     /// The page is no longer showing: the next visit reads the history again.
     pub fn leave(&mut self) {
         self.requested = false;
+        self.confirming = false;
+        self.error = None;
     }
 }
 
@@ -36,6 +47,8 @@ pub enum TiingoAction {
     Refresh,
     /// Switch the background download on or off.
     SetBackground(bool),
+    /// Delete the history kept on this computer.
+    Delete,
 }
 
 pub fn history_body(ui: &mut egui::Ui, state: &mut TiingoState, actions: &mut Vec<TiingoAction>) {
@@ -71,4 +84,54 @@ pub fn history_body(ui: &mut egui::Ui, state: &mut TiingoState, actions: &mut Ve
             }
         },
     );
+    let size = tr!(
+        "{size} on this computer",
+        size = format_bytes(history.bytes)
+    );
+    let button = tr!("Delete History…");
+    let enabled = !state.deleting && history.bytes > 0;
+    let reserve = kit::push_button_width(ui, None, button);
+    card::card_reserving(
+        ui,
+        Icon::Trash,
+        tr!("Price history"),
+        Some(&size),
+        reserve,
+        |ui| {
+            if kit::push_button(ui, None, button, enabled).clicked() {
+                state.confirming = true;
+            }
+        },
+    );
+    if let Some(error) = &state.error {
+        status_message(ui, error, true);
+    }
+    confirm_delete(ui.ctx(), state, actions);
+}
+
+fn confirm_delete(ctx: &egui::Context, state: &mut TiingoState, actions: &mut Vec<TiingoAction>) {
+    if !state.confirming {
+        return;
+    }
+    match kit::confirm(
+        ctx,
+        egui::Id::new("settings-delete-tiingo-history"),
+        &kit::Confirm {
+            icon: Icon::Trash,
+            title: tr!("Delete the price history?"),
+            message: tr!(
+                "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+            ),
+            destructive: tr!("Delete History"),
+        },
+    ) {
+        Some(kit::ConfirmOutcome::Confirmed) => {
+            state.confirming = false;
+            state.deleting = true;
+            state.error = None;
+            actions.push(TiingoAction::Delete);
+        }
+        Some(kit::ConfirmOutcome::Cancelled) => state.confirming = false,
+        None => {}
+    }
 }

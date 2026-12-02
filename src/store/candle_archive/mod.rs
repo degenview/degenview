@@ -208,6 +208,19 @@ impl CandleArchiveStore {
         transaction.commit()
     }
 
+    /// Deletes every candle and span and gives the space back. What was requested and downloaded
+    /// stays: the plan was spent whether or not its answers are kept.
+    pub fn delete_candles(&mut self) -> rusqlite::Result<()> {
+        let transaction = self.connection.transaction()?;
+        transaction.execute("DELETE FROM candle", [])?;
+        transaction.execute("DELETE FROM series", [])?;
+        transaction.commit()?;
+        self.connection.execute_batch("VACUUM")?;
+        // The rewrite went through the write-ahead log: empty that too.
+        self.connection
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+    }
+
     /// The span downloaded of `key`, if any.
     pub fn coverage(&self, key: &SeriesKey) -> rusqlite::Result<Option<Span>> {
         let span: Option<(Option<i64>, Option<i64>)> = self

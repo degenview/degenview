@@ -30,6 +30,26 @@ const START_DELAY: Duration = Duration::from_secs(30);
 const MINUTE: Duration = Duration::from_secs(60);
 const HOUR: Duration = Duration::from_secs(3_600);
 
+/// The bytes the history takes on this computer.
+pub fn bytes_on_disk() -> u64 {
+    wiring::archive::bytes_on_disk()
+}
+
+/// Deletes the history kept on this computer, off the caller's thread: rewriting a large file
+/// takes a while. The venue forgets what it knew of it, so the charts that show it download it
+/// again.
+pub fn delete_history_in_background(done: impl FnOnce(Result<(), String>) + Send + 'static) {
+    std::thread::spawn(move || done(delete_history()));
+}
+
+fn delete_history() -> Result<(), String> {
+    wiring::archive::shared()
+        .delete_candles()
+        .map_err(|error| error.to_string())?;
+    wiring::venues().tiingo.history_deleted();
+    Ok(())
+}
+
 /// Switches the background download on or off; the thread follows within [`TICK`].
 pub fn set_enabled(enabled: bool) {
     ENABLED.store(enabled, Ordering::Relaxed);

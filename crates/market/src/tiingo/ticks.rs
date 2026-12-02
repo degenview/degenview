@@ -168,6 +168,11 @@ impl Ticks {
         candle
     }
 
+    /// Forgets what is held of every pair, for an archive that was emptied.
+    pub(super) fn forget(&self) {
+        lock(&self.pairs).clear();
+    }
+
     /// When the newest price written from a quote of `symbol` was quoted.
     pub(super) fn priced_at(&self, symbol: &str) -> Option<i64> {
         lock(&self.pairs).get(symbol)?.priced_at

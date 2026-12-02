@@ -24,6 +24,18 @@ msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, w
 msgstr "Conecta el plan gratuito de Tiingo para ver en gráficos pares de divisas, metales y CFD sobre índices, con su historial guardado en este ordenador."
 
 #: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "Eliminar historial"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "Eliminar historial…"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "¿Eliminar el historial de precios?"
+
+#: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "Descargar el historial en segundo plano"
 
@@ -34,6 +46,10 @@ msgstr "Las velas de media hora de cada par se descargan una sola vez y se guard
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "El historial se guarda en este ordenador"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "Historial de precios"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
@@ -46,6 +62,14 @@ msgstr "Configura tu clave de API de Tiingo en Ajustes antes de usar sus gráfic
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
 msgstr "Los 30 pares principales desde enero de 2020, por partes mientras la aplicación está abierta: unos 170 MB en disco y más de descarga. Los gráficos descargan lo que muestran en cualquier caso."
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Las velas que envió Tiingo se eliminan de este ordenador. Los gráficos vuelven a descargar lo que muestran, igual que la descarga en segundo plano si está activada, lo que gasta solicitudes de tu plan."
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "No se pudo eliminar el historial: {error}"
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"
@@ -19767,6 +19791,10 @@ msgstr "{signed} desde ahora. El precio ya está por debajo de este nivel; se ac
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
 msgstr "{signed} desde el precio actual"
+
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "{size} en este ordenador"
 
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"

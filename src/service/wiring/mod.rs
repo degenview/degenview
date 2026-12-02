@@ -23,7 +23,7 @@ use std::sync::{Arc, OnceLock};
 
 /// The ports of the running app, and the registry its catalogs are added to.
 fn context() -> MarketContext {
-    let archive_file = Arc::new(archive::ArchiveFile::default());
+    let archive_file = archive::shared();
     MarketContext {
         http: Arc::new(http::NetHttp),
         clock: Arc::new(clock::SystemClock),

@@ -28,6 +28,18 @@ msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, w
 msgstr "Подключите бесплатный тариф Tiingo, чтобы строить графики валютных пар, металлов и индексных CFD. Их история хранится на этом компьютере."
 
 #: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "Удалить историю"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "Удалить историю…"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "Удалить историю цен?"
+
+#: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "Загружать историю в фоне"
 
@@ -51,6 +63,10 @@ msgstr "Его скрипт добавлен на график нескольк�
 msgid "Line {line}: {message}"
 msgstr "Строка {line}: {message}"
 
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "История цен"
+
 #: src/ui/alert/script_list.rs
 msgid "Script doesn't compile"
 msgstr "Скрипт не компилируется"
@@ -70,6 +86,14 @@ msgstr "Настройте API-ключ Tiingo в Настройках пере�
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
 msgstr "30 основных пар с января 2020 года, по частям, пока приложение работает: около 170 МБ на диске и больше трафика. Графики в любом случае загружают то, что показывают."
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Свечи, полученные от Tiingo, будут удалены с этого компьютера. Графики снова загрузят то, что показывают, как и фоновая загрузка, если она включена. Это расходует запросы вашего тарифа."
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "Не удалось удалить историю: {error}"
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"
@@ -21388,6 +21412,10 @@ msgstr ""
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
 msgstr "{signed} от текущей цены"
+
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "{size} на этом компьютере"
 
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"

@@ -24,6 +24,18 @@ msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, w
 msgstr "连接 Tiingo 免费套餐，即可查看货币对、金属和指数差价合约的图表，其历史数据保存在这台电脑上。"
 
 #: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "删除历史数据"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "删除历史数据…"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "删除价格历史？"
+
+#: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "在后台下载历史数据"
 
@@ -34,6 +46,10 @@ msgstr "每个货币对的 30 分钟K线只下载一次，并保存在 {path}。
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "历史数据保存在这台电脑上"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "价格历史"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
@@ -46,6 +62,14 @@ msgstr "使用 Tiingo 图表前，先在设置中配置 Tiingo API 密钥。"
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
 msgstr "30 个主要货币对自 2020 年 1 月以来的数据，应用运行时分批下载：占用约 170 MB 磁盘空间，下载量更大。无论是否开启，图表都会下载其显示的数据。"
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Tiingo 发送的K线将从本机删除。图表会重新下载其显示的数据；如果开启了后台下载，它也会重新下载。这会消耗您套餐的请求次数。"
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "无法删除历史数据：{error}"
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"
@@ -19594,6 +19618,10 @@ msgstr "较当前 {signed}。价格已低于该价位，需先升破再重新下
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
 msgstr "较当前价格 {signed}"
+
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "本机占用 {size}"
 
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"

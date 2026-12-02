@@ -9,10 +9,28 @@ use degenview_market::ports::archive::{CandleArchive, Coverage, Error, Series};
 use degenview_market::ports::ledger::RequestLedger;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline};
-use std::sync::Mutex;
+use std::sync::{Arc, LazyLock, Mutex};
 
 /// The archive's file name in the data directory.
 pub const FILE_NAME: &str = "candle-archive.sqlite";
+
+/// The app's one open archive: the venues write it and Settings measures and empties it.
+pub fn shared() -> Arc<ArchiveFile> {
+    static SHARED: LazyLock<Arc<ArchiveFile>> = LazyLock::new(Arc::default);
+    SHARED.clone()
+}
+
+/// The bytes the archive takes on disk, its write-ahead log included.
+pub fn bytes_on_disk() -> u64 {
+    let Some(dir) = crate::paths::data_dir() else {
+        return 0;
+    };
+    ["", "-wal", "-shm"]
+        .iter()
+        .filter_map(|suffix| std::fs::metadata(dir.join(format!("{FILE_NAME}{suffix}"))).ok())
+        .map(|file| file.len())
+        .sum()
+}
 
 #[derive(Default)]
 pub struct ArchiveFile {
@@ -20,6 +38,11 @@ pub struct ArchiveFile {
 }
 
 impl ArchiveFile {
+    /// Deletes the candles kept, not the ledger (`CandleArchiveStore::delete_candles`).
+    pub fn delete_candles(&self) -> Result<(), Error> {
+        self.with(CandleArchiveStore::delete_candles)
+    }
+
     /// Runs `work` on the open archive, opening it first if it is not.
     fn with<T>(
         &self,

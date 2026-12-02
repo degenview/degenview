@@ -314,6 +314,14 @@ pub struct MemoryArchive {
     coverage: Mutex<HashMap<Series, Coverage>>,
 }
 
+impl MemoryArchive {
+    /// Empties it, as deleting the history does.
+    pub fn clear(&self) {
+        lock(&self.candles).clear();
+        lock(&self.coverage).clear();
+    }
+}
+
 impl CandleArchive for MemoryArchive {
     fn candles(
         &self,

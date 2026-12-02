@@ -131,3 +131,27 @@ fn the_file_says_its_layout_and_a_newer_one_is_left_alone() {
         .unwrap();
     assert!(CandleArchiveStore::with(newer).is_err());
 }
+
+#[test]
+fn deleting_the_candles_keeps_what_was_spent() {
+    let mut archive = CandleArchiveStore::in_memory().unwrap();
+    let span = Span {
+        start_ms: 0,
+        end_ms: 1_800_000,
+    };
+    archive
+        .store(&key("eurusd"), &[candle(0, 1.0)], Some(span))
+        .unwrap();
+    archive.record_request(DataSource::Tiingo, 10).unwrap();
+    archive.record_download(DataSource::Tiingo, 10, 1).unwrap();
+    archive.delete_candles().unwrap();
+    assert!(
+        archive
+            .candles(&key("eurusd"), 0, i64::MAX, 9)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(archive.coverage(&key("eurusd")).unwrap(), None);
+    assert_eq!(archive.requests_since(DataSource::Tiingo, 0).unwrap(), 1);
+    assert_eq!(archive.downloaded_since(DataSource::Tiingo, 0).unwrap(), 1);
+}

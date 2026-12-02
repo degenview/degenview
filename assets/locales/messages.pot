@@ -4,18 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/ui/settings/tiingo.rs
-msgid "Download history in the background"
-msgstr ""
-
-#: src/ui/settings/tiingo.rs
-msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
-msgstr ""
-
-#: src/ui/settings/tiingo.rs
-msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
-msgstr ""
-
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr ""
@@ -5203,6 +5191,14 @@ msgstr ""
 msgid "Delete Everywhere"
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr ""
+
 #: src/ui/portfolio/sheets.rs
 msgid "Delete Portfolio"
 msgstr ""
@@ -5270,6 +5266,10 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Delete template"
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -5695,6 +5695,10 @@ msgstr ""
 msgid "Download PNG"
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr ""
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
 msgstr ""
@@ -5950,6 +5954,13 @@ msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Each level is drawn on both sides of the median."
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid ""
+"Each pair's half-hour candles are downloaded once and kept in {path}. Charts "
+"from 30 minutes to a month are built from them, and the socket keeps them "
+"current. The free plan allows 50 requests an hour."
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -7846,7 +7857,7 @@ msgstr ""
 msgid "History builds from transaction dates and market candles."
 msgstr ""
 
-#: src/ui/settings/api_keys.rs
+#: src/ui/settings/tiingo.rs
 msgid "History is kept on this computer"
 msgstr ""
 
@@ -12882,6 +12893,10 @@ msgstr ""
 msgid "Price change"
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "Price is at the market"
 msgstr ""
@@ -16845,6 +16860,13 @@ msgstr ""
 msgid "That word is reserved."
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid ""
+"The 30 main pairs back to January 2020, a part at a time while the app runs: "
+"about 170 MB on disk, and more to download. Charts download what they show "
+"either way."
+msgstr ""
+
 #: src/model/portfolio/csv.rs
 msgid "The CSV is empty."
 msgstr ""
@@ -17037,6 +17059,13 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "The cancel was sent but the answer was lost. The order is being checked."
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid ""
+"The candles Tiingo sent are deleted from this computer. Charts download what "
+"they show again, and so does the background download if it is on, which spends"
+" requests of your plan."
 msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
@@ -17279,6 +17308,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
+msgstr ""
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
 msgstr ""
 
 #: src/model/portfolio/card.rs
@@ -22438,6 +22471,10 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
 msgstr ""
 
 #: src/ui/portfolio/transactions.rs

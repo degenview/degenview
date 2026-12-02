@@ -86,6 +86,14 @@ impl Retries {
         *lock(&self.paused) = None;
     }
 
+    /// Forgets how each pair's attempts ended; who is downloading or claimed one stays.
+    pub(super) fn forget_attempts(&self) {
+        for pair in lock(&self.pairs).values_mut() {
+            pair.newest = None;
+            pair.older = None;
+        }
+    }
+
     /// The lock held while `symbol` is downloaded.
     pub(super) fn turn(&self, symbol: &str) -> Arc<Mutex<()>> {
         self.pair(symbol, |pair| pair.turn.clone())

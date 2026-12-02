@@ -741,3 +741,17 @@ fn a_failed_download_is_written_down_once() {
     assert!(lines[0].contains("eurusd"), "{lines:?}");
     assert!(!lines[0].contains("t0k"), "no credential: {lines:?}");
 }
+
+#[test]
+fn a_deleted_history_is_downloaded_again_at_once() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    feed(&rig, 2, &rows(Rig::NOON - 4 * HOUR_MS, 8));
+    let symbol = eurusd();
+    let chart = CandleRequest::latest(&symbol, Timeframe::MINUTE_30, 4);
+    tiingo.fetch_candles(&chart).unwrap();
+    rig.archive.clear();
+    tiingo.history_deleted();
+    assert_eq!(tiingo.fetch_candles(&chart).unwrap().len(), 4);
+    assert_eq!(rig.http.sent().len(), 2);
+}

@@ -76,6 +76,12 @@ impl Tiingo {
         self.history.test_connection(&self.token()?)
     }
 
+    /// The archived candles were deleted: what was remembered about them no longer holds.
+    pub fn history_deleted(&self) {
+        self.history.forget();
+        self.ticks.forget();
+    }
+
     /// One step of the background fill of the main pairs' history (`history`).
     pub fn fill_history(&self) -> Result<Filled, ProviderError> {
         self.history.fill(&self.token()?)
