@@ -663,6 +663,14 @@ impl TabWindowHost {
             .then(|| remembered.clone())
     }
 
+    /// What the store held at launch: the frame to keep while the window opens maximized or
+    /// fullscreen, which shows nothing of the one to return to.
+    pub fn seed_saved(&self, saved: SavedWindow) {
+        let mut state = self.lock();
+        state.remembered = Some(saved.clone());
+        state.persisted = Some(saved);
+    }
+
     /// The store holds `saved`: it is not offered again until the window changes.
     pub fn mark_saved(&self, saved: SavedWindow) {
         self.lock().persisted = Some(saved);
@@ -1361,6 +1369,28 @@ mod tests {
         let saved = host.unsaved_frame(10_000, 0).expect("noted");
         assert_eq!(saved.position, None);
         assert_eq!(saved.size, [1100.0, 700.0]);
+    }
+
+    #[test]
+    fn a_window_that_opens_in_a_mode_keeps_the_saved_frame_to_return_to() {
+        let saved = SavedWindow {
+            position: Some([120.0, 80.0]),
+            size: [1300.0, 800.0],
+            mode: WindowMode::Maximized,
+            screens: vec![[0, 0, 1512, 982]],
+        };
+        let host = TabWindowHost::restore([1], Placement::default());
+        host.seed_saved(saved.clone());
+        let window = host.focused_window().unwrap();
+        show(&host, window, 0.0, WindowState::Maximized);
+        tick(&host, 10_000);
+        assert_eq!(host.unsaved_frame(10_000, 0), None, "nothing new to write");
+        show(&host, window, 300.0, WindowState::Normal);
+        tick(&host, 10_250);
+        assert_eq!(
+            host.unsaved_frame(10_250, 0).unwrap().position,
+            Some([300.0, 100.0])
+        );
     }
 
     #[test]
