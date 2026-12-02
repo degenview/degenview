@@ -1142,6 +1142,7 @@ dependencies = [
  "block2 0.6.2",
  "brotli-decompressor",
  "degenview-brokers",
+ "degenview-chart-core",
  "degenview-eframe",
  "degenview-fundamentals",
  "degenview-market",
@@ -1214,6 +1215,13 @@ dependencies = [
  "serde_json",
  "tungstenite",
  "ureq",
+]
+
+[[package]]
+name = "degenview-chart-core"
+version = "0.0.0"
+dependencies = [
+ "degenview-market-core",
 ]
 
 [[package]]
