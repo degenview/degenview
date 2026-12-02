@@ -148,7 +148,7 @@ fn a_daily_chart_rolls_over_at_five_in_new_york_and_has_no_sunday_candle() {
     // Friday 13 Nov 22:00 UTC is the close; Tiingo has nothing until Sunday 15 Nov 22:00 UTC.
     let mut candles: Vec<Kline> = Vec::new();
     for (start, hours) in [(at(2026, 11, 12, 22), 24), (at(2026, 11, 15, 22), 14)] {
-        candles.extend(super::wire::parse_prices(&rows(start, hours * 2)).unwrap());
+        candles.extend(super::wire::parse_prices("eurusd", &rows(start, hours * 2)).unwrap());
     }
     rig.archive
         .store(
