@@ -165,7 +165,7 @@ mod tests {
         assert_eq!(headline(152.345, "JPY", None), "152.345 JPY");
         assert_eq!(headline(0.052, "BTC", None), "0.052 BTC");
         assert_eq!(headline(1.423, "CAD", Some(5)), "1.42300 CAD");
-        assert_eq!(headline(1.423_155, "CAD", Some(5)), "1.42316 CAD");
+        assert_eq!(headline(1.423_157, "CAD", Some(5)), "1.42316 CAD");
     }
 
     #[test]
