@@ -54,11 +54,35 @@ opacity. Every row writes straight into the chart, which repaints at once.
   `chart.bg_color` still reads the theme's, not the custom backdrop.
 - **Vertical / horizontal grid lines.** On/off, colour (with opacity) and solid/dashed/dotted.
   The horizontal lines stand on the price axis' labels and the vertical lines on the time axis'
-  labels: one tick list each, from `model::chart::canvas::price_ticks` and `time_ticks`. Prices are
-  1/2/2.5/5 × 10ⁿ on a linear scale and 1/2/3/5/7 × 10ⁿ decades on a log scale (thinned to fit).
-  Time labels are on every n-th bar counted from the start of the series, so a label stays on its
-  bar while the chart pans. The grid is drawn from the scale and never feeds back into it.
-  Each script pane has its own price grid on its own scale and shares the vertical one.
+  labels: one tick list each, from `degenview_chart_core::axis::{price, time}` (below). The
+  grid is drawn from the scale and never feeds back into it. Each script pane has its own price grid
+  on its own scale and shares the vertical one.
+- **Axis labels, as TradingView's** (measured on its live chart, 2026-12-02; the crate
+  `degenview-chart-core` is pure arithmetic and runs anywhere, a browser included):
+  - *Time axis.* Every bar is weighed by the biggest calendar unit that changed since the bar
+    before it, in the chart's time zone: year 70, month 60, ISO week 50, day 40, then the roundest
+    hour boundary it crossed (30, 31 for a multiple of 3, 32 for a multiple of 6) or minute boundary
+    (20, 21 for a multiple of 5, 22 for :30). A label says `HH:MM` (with seconds under a minute), a
+    day of the month, a month name (`ui::chart::card::time_axis` takes it from `i18n::datetime`) or
+    a year; **never a weekday**, and a daily, weekly or monthly chart has no `HH:MM`. Labels are
+    picked from the heaviest level down: a lighter mark is kept only if it touches no mark already
+    kept (padding 5/14 of the font, at least 50/14 wide), and a level that loses more than its share
+    of marks is dropped with everything lighter (so zoomed out you read months, then years, never an
+    overlap). Days spaced under 230 pt apart need no hours between them. The labels of the
+    heaviest weight on screen are **bold**, the others regular. The app's font has no bold face, so
+    a bold label is drawn twice, one device pixel apart (`price_text::faux_bold_offset`), and measured that much wider. The bars are weighed once per set
+    of bars (`TimeAxisCache`) and the labels picked once per zoom.
+  - *Price axis.* Labels are at least 2.5 font sizes apart (`CanvasStyle::price_label_gap`). The
+    step is the smallest of three ladders (10, 5, 4, 2.5, 2, 1 × 10ⁿ above 1; 0.5, 0.2, 0.1, 0.05…
+    below, never 0.25) that is not under what that distance is worth in prices; a logarithmic
+    scale works it out again after every label, so labels crowd toward the low prices. The **round
+    labels are bold**: those on a coarser grid (350 and 300 at a step of 10, every fifth at a step
+    of 1), none when there are seven labels or fewer. Percent and Indexed read to two decimals.
+  - Verified against TradingView: the label selection on 1h and daily bars at six and five zoom
+    levels (`crates/chart-core/tests/tradingview_time_axis.rs`), the bar weights on every timeframe
+    from 1 minute to 1 month (0 differences), and ten price ranges (`price_axis/tests.rs`).
+    Not verified: seconds charts' weights, pre- and post-market bars, a 12-hour clock, and
+    TradingView's fade when labels change.
 - **Pane separators.** The line above each script pane: on/off, colour, thickness, style. Shown
   only when the chart has a pane; with none, the row says so. The line is also the handle that
   resizes the pane below it (see Panes).

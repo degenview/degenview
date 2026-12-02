@@ -22,7 +22,9 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   (`0.9999` is in the tenths). Axis ticks add places their spacing needs, and below 1 take the
   same places across the whole axis (`0.1100`, `0.0900`; a step of 0.1 reads `0.80`, `0.90`,
   `1.00`). The spacing is `tick_step`, kept to nine digits so float error in a difference of
-  ticks never changes a label. Grid ticks: `format_tick`; `ui::chart::price_text`
+  ticks never changes a label. Grid ticks: `format_tick` (the ticks themselves come from
+  `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
+  the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
@@ -104,7 +106,7 @@ Read [chart overlays](../chart-overlays.md) first.
 - `ChartAppearance::canvas` is presentation-only: never alters candles, rebuilds constructed bars,
   or reruns indicators/Pine. New colors: `Option<Rgba>` (`None` follows theme).
 - Resolve canvas/theme once per frame with `CanvasStyle::resolve`; painters never read canvas colors
-  from `theme::*`. Grid and axis labels share `canvas::{price_ticks,time_ticks}`. Price range,
+  from `theme::*`. Grid and axis labels share `degenview_chart_core::axis::{price,time}` (via `PriceScale::axis_ticks` and `ChartCard::time_labels`). Price range,
   visible-window, pane-split geometry stay pure in `model/chart/canvas/mod.rs`.
 - Pane order lives in the `PineInstance` list, collapse and dragged height in `PineInstance::pane`
   (`PaneLayout`); maximize is card view state. Buttons report clicks, `ChartCard` applies them.

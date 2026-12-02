@@ -269,12 +269,19 @@ impl ChartCard {
             let font = style.price_font();
             // By the shape of the label, not its digits, so a price that ticks does not move
             // the plot.
-            let measure = |text: &str| {
+            let measure_as = |text: &str, bold: bool| {
                 let text = price_text::widest_digits(painter, text, &font);
-                price_text::PriceText::new(painter, &text, font.clone(), style.text_color)
-                    .size()
-                    .x
+                price_text::PriceText::weighted(
+                    painter,
+                    &text,
+                    font.clone(),
+                    style.text_color,
+                    bold,
+                )
+                .size()
+                .x
             };
+            let measure = |text: &str| measure_as(text, false);
             let mut widest = 0.0f32;
             // The countdown's width comes from what the chart could show, not from what it shows
             // now, so the axis keeps its width as the digits change and as the countdown comes
@@ -295,12 +302,10 @@ impl ChartCard {
                 chart_type,
             ) {
                 let scale = &view.scale;
-                let budget =
-                    chart::canvas::tick_budget(provisional.height(), style.price_tick_spacing());
-                let AxisTicks { prices, step } = scale.axis_ticks(budget);
+                let AxisTicks { prices, bold, step } = scale.axis_ticks(style.price_label_gap());
                 let format = self.appearance.price_format();
-                for price in &prices {
-                    widest = widest.max(measure(&scale.tick_label(format, *price, step)));
+                for (price, bold) in prices.iter().zip(&bold) {
+                    widest = widest.max(measure_as(&scale.tick_label(format, *price, step), *bold));
                 }
                 // The tags: the range's ends bound the crosshair's price, and the last closes
                 // sit in the range or off it, but are written in full wherever they are.
@@ -318,7 +323,7 @@ impl ChartCard {
                 }
                 for (pane_rect, (_, pine)) in pane_rects.iter().zip(&pane_outputs) {
                     let height = (pane_rect.height() - 16.0).max(0.0);
-                    for (_, label) in pane_labels(
+                    for (_, label, bold) in pane_labels(
                         pine,
                         view.visible,
                         &bars[view.start..view.end],
@@ -326,7 +331,7 @@ impl ChartCard {
                         view.slot_width,
                         style,
                     ) {
-                        widest = widest.max(measure(&label));
+                        widest = widest.max(measure_as(&label, bold));
                     }
                     // The crosshair's tag has more places than a tick, and is longest at an end of
                     // the range. Only widths matter, so the provisional plot serves.
@@ -466,23 +471,9 @@ impl ChartCard {
             })
             .collect();
 
-        // Room for any time label: the same eleven (fourteen with seconds) characters, their
-        // digits the widest.
-        let label_shape = if self.shows_seconds() {
-            "00-00 00:00:00"
-        } else {
-            "00-00 00:00"
-        };
-        let label_width = painter
-            .layout_no_wrap(
-                price_text::widest_digits(painter, label_shape, &style.time_font()),
-                style.time_font(),
-                style.text_color,
-            )
-            .size()
-            .x;
-        let ticks = chart::canvas::time_ticks(view.start, shown.len(), slot_width, label_width);
-        let tick_xs: Vec<f32> = ticks.iter().map(|index| x_for(*index)).collect();
+        // The time labels, and the vertical grid that stands on them.
+        let time_labels = self.time_labels(painter, style, bars, view.start, view.end, slot_width);
+        let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
         canvas::paint_scale_lines(
             painter,
@@ -647,7 +638,7 @@ impl ChartCard {
             last_price_tag,
             session_tag,
         );
-        self.draw_time_axis(painter, rect, shown, &ticks, &x_for, plot.right(), style);
+        self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
         if main_visible {
