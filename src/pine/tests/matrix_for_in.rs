@@ -104,3 +104,23 @@ fn a_for_in_over_a_matrix_matches_tradingview() {
         .collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// The loop's row is typed by the matrix's element, so a call on it picks the overload for that
+/// type, however the matrix's type was written.
+#[test]
+fn a_row_picks_the_overload_for_the_matrix_s_element() {
+    let overloads = "kind(array<string> a) => \"string\"\nkind(array<int> a) => \"int\"\n";
+    for declaration in [
+        "m = matrix.new<int>(1, 1, 7)",
+        "var m = matrix.new<int>(1, 1)",
+        "matrix<int> m = matrix.new<int>(1, 1, 7)",
+        "made() => matrix.new<int>(1, 1, 7)\nmatrix<int> m = made()",
+    ] {
+        let body =
+            format!("{overloads}{declaration}\nout = \"\"\nfor row in m\n    out += kind(row)");
+        assert_eq!(out(&body), "int", "{declaration}");
+    }
+    // The same goes for an array whose declared element the initializer does not show.
+    let body = format!("{overloads}made() => array.from(7)\narray<int> a = made()\nout = kind(a)");
+    assert_eq!(out(&body), "int", "a declared array");
+}
