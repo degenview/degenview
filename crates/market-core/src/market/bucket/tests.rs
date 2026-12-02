@@ -1355,39 +1355,23 @@ mod forex {
     #[test]
     fn a_bar_is_dated_by_the_trading_day_it_opens_the_evening_before() {
         // Monday's daily candle opens on Sunday 22:00 UTC; March's monthly on 28 Feb 22:00 UTC.
-        assert_eq!(
-            GRID.trading_date_ms(at(2026, 11, 29, 22, 0)),
-            day(2026, 11, 30)
-        );
-        assert_eq!(
-            GRID.trading_date_ms(at(2026, 2, 28, 22, 0)),
-            day(2026, 3, 1)
-        );
-        assert_eq!(
-            GRID.trading_date_ms(at(2026, 11, 30, 12, 0)),
-            day(2026, 11, 30)
-        );
-        // The UTC and session grids date a bar by its UTC day.
-        assert_eq!(
-            Grid::Utc.trading_date_ms(at(2026, 11, 29, 22, 0)),
-            day(2026, 11, 29)
-        );
+        assert_eq!(GRID.dated_ms(at(2026, 11, 29, 22, 0)), day(2026, 11, 30));
+        assert_eq!(GRID.dated_ms(at(2026, 2, 28, 22, 0)), day(2026, 3, 1));
+        assert_eq!(GRID.dated_ms(at(2026, 11, 30, 12, 0)), day(2026, 11, 30));
     }
 
     #[test]
-    fn a_stocks_bar_keeps_its_date_however_it_is_stamped() {
-        // At UTC midnight (a folded length, Yahoo's day), at New York midnight (Alpaca's day) and
-        // inside the session: all Monday 30 Nov, though UTC midnight is Sunday evening there.
-        for stamp in [
-            at(2026, 11, 30, 0, 0),
-            at(2026, 11, 30, 5, 0),
-            at(2026, 11, 30, 14, 30),
-        ] {
-            assert_eq!(
-                Grid::UsEquities.trading_date_ms(stamp),
-                day(2026, 11, 30),
-                "{stamp}"
-            );
+    fn the_other_grids_write_a_bar_as_it_opens() {
+        // A stock's day stamped at UTC midnight (a folded length, Yahoo's) is still the evening
+        // before in New York: it is written as it is stamped, never moved there.
+        for grid in [Grid::Utc, Grid::UsEquities] {
+            for stamp in [
+                at(2026, 11, 30, 0, 0),
+                at(2026, 11, 30, 5, 0),
+                at(2026, 11, 30, 14, 30),
+            ] {
+                assert_eq!(grid.dated_ms(stamp), stamp, "{grid:?} {stamp}");
+            }
         }
     }
 

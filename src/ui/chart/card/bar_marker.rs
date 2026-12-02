@@ -37,7 +37,7 @@ pub fn marker_label(open_time_ms: i64, timeframe: Option<Timeframe>, grid: Grid)
     match timeframe {
         Some(timeframe) if !timeframe.is_intraday() => {
             // Keep the session date for calendar-period labels (daily and longer).
-            let full = format::timestamp(grid.trading_date_ms(open_time_ms));
+            let full = format::timestamp(grid.dated_ms(open_time_ms));
             full.split(' ').next().unwrap_or(&full).to_owned()
         }
         Some(timeframe) if timeframe.is_subminute() => {

@@ -13,6 +13,8 @@ use crate::pine::time;
 use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
 
+const MILLIS_PER_DAY: i64 = 86_400_000;
+
 /// What [`read`] needs from the session to resolve a market identifier.
 pub struct MarketContext<'a> {
     pub state: &'a RuntimeState,
@@ -35,7 +37,12 @@ pub struct MarketContext<'a> {
 pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
     match name {
         "time_tradingday" => Some(RuntimeValue::Int(
-            context.symbol.grid.trading_date_ms(context.bar.open_time),
+            context
+                .symbol
+                .grid
+                .dated_ms(context.bar.open_time)
+                .div_euclid(MILLIS_PER_DAY)
+                * MILLIS_PER_DAY,
         )),
         "timenow" => Some(RuntimeValue::Int(now_ms())),
         "ta.tr" => Some(

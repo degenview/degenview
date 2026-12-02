@@ -185,7 +185,7 @@ fn local_seconds(bars: &[Kline], calendar: bool, grid: Grid) -> Vec<i64> {
     bars.iter()
         .map(|bar| {
             if calendar {
-                return grid.trading_date_ms(bar.open_time).div_euclid(1_000);
+                return grid.dated_ms(bar.open_time).div_euclid(1_000);
             }
             let seconds = bar.open_time.div_euclid(1_000);
             let hour = bar.open_time.div_euclid(3_600_000);

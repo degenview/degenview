@@ -142,7 +142,7 @@ impl TableFeed {
             Column::Time => {
                 let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
                 if is_calendar {
-                    format::timestamp(self.grid.trading_date_ms(kline.open_time))
+                    format::timestamp(self.grid.dated_ms(kline.open_time))
                 } else {
                     let offset_secs =
                         crate::model::timezone::effective_offset_secs(kline.open_time);

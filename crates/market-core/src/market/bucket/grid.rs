@@ -230,16 +230,14 @@ impl Grid {
         out
     }
 
-    /// Midnight UTC of the date a bar opening at `t_ms` trades on, which is the date a bar of a day
-    /// or longer is written as and Pine's `time_tradingday`: the UTC date on the UTC and session
-    /// grids ([`session::bar_day`]), and on the forex grid the trading day, whose bars open the
-    /// evening before it (Monday's daily candle opens on Sunday at 17:00 New York).
-    pub fn trading_date_ms(self, t_ms: i64) -> i64 {
-        let day = match self {
-            Self::Utc | Self::UsEquities => session::bar_day(t_ms),
-            Self::Forex => forex::trading_day(t_ms),
-        };
-        day * DAY_MS
+    /// The instant a bar of a day or longer that opens at `t_ms` is written as. A bar's own open,
+    /// except on the forex grid, where a bar opens the evening before the day it trades on
+    /// (Monday's daily candle on Sunday at 17:00 New York): midnight UTC of that day.
+    pub fn dated_ms(self, t_ms: i64) -> i64 {
+        match self {
+            Self::Forex => forex::trading_day(t_ms) * DAY_MS,
+            Self::Utc | Self::UsEquities => t_ms,
+        }
     }
 
     /// `candles` without the ones that open outside the session, on the session and forex grids,
