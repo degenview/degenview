@@ -5,7 +5,7 @@ See [iCloud Sync](../icloud-sync.md) and [Tabs and state](tabs-state.md) for fea
 - **SQLite.** All user data through `store::Store` with bundled `rusqlite`. Market data kept for good (a
   rationed provider's downloaded history) is not user data and has a file of its own,
   `candle-archive.sqlite` beside the store (`store::candle_archive`, reached by venues through
-  `degenview_market::ports::archive`); it is neither synced nor cleared with the caches. Document tables hold ordered `id/position/payload` JSON rows; `setting` and `window_group` hold keyed values.
+  `degenview_market::ports::archive`); it is neither synced nor cleared with the caches. It is kept across builds, so its layout is stamped in `PRAGMA user_version` and a newer layout is refused untouched. Document tables hold ordered `id/position/payload` JSON rows; `setting` and `window_group` hold keyed values.
 - **Schema.** `Store::create_schema` is idempotent. No versioned migrations or legacy readers. Never overwrite a collection with empty data if any row fails to decode.
 - **Derived state.** Decode entries individually with `Store::setting_entries`. Keep user-entered
   data strict. For an unreadable portfolio mark or stale-day entry, request a rebuild from

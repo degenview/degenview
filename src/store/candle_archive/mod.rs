@@ -16,6 +16,9 @@ use std::path::Path;
 use std::time::Duration;
 
 const DAY_MS: i64 = 86_400_000;
+/// The layout of the file's tables, stamped in `PRAGMA user_version`. A file kept for good outlives
+/// builds: raise this when a table changes, and bring an older file up to it in `with`.
+const SCHEMA_VERSION: i64 = 1;
 /// How long a request is remembered: a day, the longest budget a plan counts, and a margin.
 const REQUESTS_KEPT_MS: i64 = 2 * DAY_MS;
 
@@ -54,6 +57,16 @@ impl CandleArchiveStore {
     }
 
     fn with(connection: Connection) -> rusqlite::Result<Self> {
+        let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version > SCHEMA_VERSION {
+            // Written by a newer DegenView, in a layout this one does not know: left as it is.
+            return Err(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_SCHEMA),
+                Some(format!(
+                    "the file has layout {version}, this version of DegenView knows {SCHEMA_VERSION}"
+                )),
+            ));
+        }
         connection.execute_batch(
             "CREATE TABLE IF NOT EXISTS series (
                  id INTEGER PRIMARY KEY,
@@ -87,6 +100,7 @@ impl CandleArchiveStore {
                  PRIMARY KEY (source, day)
              ) WITHOUT ROWID;",
         )?;
+        connection.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         Ok(Self { connection })
     }
 

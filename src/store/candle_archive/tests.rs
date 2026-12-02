@@ -115,3 +115,19 @@ fn the_archive_on_disk_keeps_its_candles_across_opens() {
     drop(archive);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_file_says_its_layout_and_a_newer_one_is_left_alone() {
+    let archive = CandleArchiveStore::in_memory().unwrap();
+    let version: i64 = archive
+        .connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, SCHEMA_VERSION);
+
+    let newer = Connection::open_in_memory().unwrap();
+    newer
+        .pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+        .unwrap();
+    assert!(CandleArchiveStore::with(newer).is_err());
+}
