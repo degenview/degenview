@@ -3,18 +3,22 @@
 //! read and extend that copy. What is downloaded is decided here, within the free plan:
 //!
 //! - **A pair's first look** downloads its newest window ([`WINDOW_DAYS`], one request).
-//! - **Catching up** (the app was closed, or the socket missed a stretch): when what was downloaded
-//!   ends more than [`CATCH_UP_AFTER`] ago, the days since are asked for again, whole. The socket
-//!   keeps an open pair current in between.
+//! - **Catching up** (the app was closed, or the socket missed a stretch): what is kept of a pair is
+//!   known up to the end of its download, or further where the socket's quotes have continued it
+//!   without a break (`ticks`). When the market has traded for a while since, the days since the
+//!   download are asked for again, whole: a chart tolerates [`CHART_GAP`], a watchlist round,
+//!   which only needs prices, [`QUOTE_GAP`].
 //! - **Every attempt is remembered** with how it ended: a pair is not asked again within
-//!   [`FIRST_LOOK_RETRY`] of a first look or [`CATCH_UP_AFTER`] of a catch-up, and whoever asks
+//!   [`FIRST_LOOK_RETRY`] of a first look or [`CATCH_UP_RETRY`] of a catch-up, and whoever asks
 //!   meanwhile is told why the last attempt failed. A failure that is Tiingo's as a whole (the key,
 //!   the network, the budget) is not the pair's: it pauses every download for [`SOURCE_RETRY`],
 //!   once, so a wrong key or a dead network costs one request, not one per pair or per refresh. A
-//!   connection test that succeeds ends the pause.
+//!   connection test that succeeds ends the pause. One download of a pair runs at a time, and
+//!   whoever else wants that pair waits for it.
 //! - **Older history**, one window a request, back to [`HISTORY_START_MS`] (Tiingo's intraday
-//!   history begins in January 2020): for a chart that scrolls past what is kept, at once; for the
-//!   [`CORE_PAIRS`], in the background ([`History::fill`]), while a share of the hour's requests is
+//!   history begins in January 2020): for a chart that scrolls past what is kept, as many windows
+//!   as it takes to show it something older (a request that names its start gets them back to
+//!   there); for the [`CORE_PAIRS`], in the background ([`History::fill`]), while a share of the hour's requests is
 //!   left and the month's downloads stay under [`MONTHLY_CANDLES`].
 //!
 //! **The plan's budget** (50 requests an hour, 1,000 a day) belongs to the account, not to a
@@ -28,6 +32,7 @@
 //! quotes while the market is closed (all of Sunday UTC and the hours after Friday's close, from
 //! 2026 on): those half hours are no candles of a currency pair and are not kept.
 
+use super::ticks::Ticks;
 use super::wire::Api;
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::archive::{CandleArchive, Coverage, Series};
@@ -49,9 +54,14 @@ pub(super) const WINDOW_DAYS: i64 = 200;
 /// 2020-01-01, where Tiingo's intraday forex history begins.
 pub(super) const HISTORY_START_MS: i64 = 1_577_836_800_000;
 
-/// How old the end of a pair's download may grow before the days since are asked for again, and
-/// how long after one attempt the next may be made.
-pub(super) const CATCH_UP_AFTER: Duration = Duration::from_secs(2 * 3_600);
+/// How much trading a chart may lack of a pair before the days since its download are asked for.
+pub(super) const CHART_GAP: Duration = Duration::from_secs(5 * 60);
+
+/// The same for a watchlist round, which needs a price, not every half hour.
+pub(super) const QUOTE_GAP: Duration = Duration::from_secs(2 * 3_600);
+
+/// How long after a catch-up the next may be made.
+pub(super) const CATCH_UP_RETRY: Duration = Duration::from_secs(30 * 60);
 
 /// The requests made in any hour and any day, a margin under the free plan's 50 and 1,000.
 pub(super) const HOURLY_REQUESTS: u64 = 45;
@@ -72,7 +82,7 @@ pub(super) const FIRST_LOOK_RETRY: Duration = Duration::from_secs(5 * 60);
 pub(super) const SOURCE_RETRY: Duration = Duration::from_secs(5 * 60);
 
 /// How long the fill leaves a pair whose download failed on its own before trying it again.
-const SKIP_AFTER_FAILURE_MS: i64 = 6 * HOUR_MS;
+const SKIP_AFTER_FAILURE: Duration = Duration::from_secs(6 * 3_600);
 
 /// The pairs whose whole history is downloaded in the background: the seven majors, the 21
 /// crosses between them, gold and silver. Any other pair reaches back as its chart is scrolled.
@@ -120,8 +130,12 @@ pub(super) struct History {
     pending: Mutex<HashSet<String>>,
     /// The last failure that was Tiingo's as a whole, and when: every download waits it out.
     paused: Mutex<Option<Attempt>>,
-    /// The pairs the fill set aside after a failure of their own, and until when.
-    skipped: Mutex<HashMap<String, i64>>,
+    /// The pairs whose older history failed to download for a reason of their own: when, and how.
+    skipped: Mutex<HashMap<String, Attempt>>,
+    /// One lock a pair, held while it is downloaded.
+    turns: Mutex<HashMap<String, Arc<Mutex<()>>>>,
+    /// The socket's quotes, which keep a pair current between downloads.
+    ticks: Arc<Ticks>,
 }
 
 /// A download attempt of a pair: when, and the failure it ended in, if it did.
@@ -148,7 +162,12 @@ impl Drop for Claim {
 }
 
 impl History {
-    pub(super) fn new(api: Api, clock: Arc<dyn Clock>, archive: Arc<dyn CandleArchive>) -> Self {
+    pub(super) fn new(
+        api: Api,
+        clock: Arc<dyn Clock>,
+        archive: Arc<dyn CandleArchive>,
+        ticks: Arc<Ticks>,
+    ) -> Self {
         Self {
             api,
             clock,
@@ -157,6 +176,8 @@ impl History {
             pending: Mutex::default(),
             paused: Mutex::default(),
             skipped: Mutex::default(),
+            turns: Mutex::default(),
+            ticks,
         }
     }
 
@@ -224,8 +245,29 @@ impl History {
     }
 
     /// Downloads the half hours of `series` on the UTC days `first_day` to `last_day`, as of
-    /// `now_ms`, and stores them with the span they cover.
+    /// `now_ms`, and stores them with the span they cover. Every download goes through here, so
+    /// none is made while Tiingo is paused, and one that fails for Tiingo's sake pauses it.
     fn download(
+        &self,
+        token: &str,
+        series: &Series,
+        first_day: i64,
+        last_day: i64,
+        now_ms: i64,
+    ) -> Result<(), ProviderError> {
+        if let Some(paused) = self.pause(now_ms) {
+            return Err(paused);
+        }
+        let result = self.request(token, series, first_day, last_day, now_ms);
+        if let Err(failure) = &result
+            && !is_the_pairs_own(failure)
+        {
+            self.pause_for(failure, now_ms);
+        }
+        result
+    }
+
+    fn request(
         &self,
         token: &str,
         series: &Series,
@@ -237,6 +279,8 @@ impl History {
         let mut candles = self
             .api
             .half_hours(token, &series.symbol, first_day, last_day)?;
+        // The plan counts every row that was sent, the ones not kept included.
+        let rows = candles.len();
         candles.retain(|candle| forex::is_open(candle.open_time));
         let covered = Coverage {
             start_ms: first_day * DAY_MS,
@@ -245,18 +289,34 @@ impl History {
         self.archived(self.archive.store(series, &candles, Some(covered)))?;
         self.archived(
             self.archive
-                .record_download(DataSource::Tiingo, now_ms, candles.len()),
+                .record_download(DataSource::Tiingo, now_ms, rows),
         )
     }
 
-    /// What bringing `series` up to date asks for at `now_ms`: `None` when nothing (it is current),
-    /// else how long after an attempt the next may be made (a first look's or a catch-up's wait).
-    fn due(&self, series: &Series, now_ms: i64) -> Result<Option<Duration>, ProviderError> {
-        Ok(match self.coverage(series)? {
-            None => Some(FIRST_LOOK_RETRY),
-            Some(coverage) => (now_ms - coverage.end_ms >= CATCH_UP_AFTER.as_millis() as i64)
-                .then_some(CATCH_UP_AFTER),
-        })
+    /// What bringing `series` up to date asks for at `now_ms`, for a caller that tolerates
+    /// `tolerated` of trading missing: `None` when nothing (it is current), else how long after an
+    /// attempt the next may be made (a first look's or a catch-up's wait).
+    fn due(
+        &self,
+        series: &Series,
+        now_ms: i64,
+        tolerated: Duration,
+    ) -> Result<Option<Duration>, ProviderError> {
+        let Some(coverage) = self.coverage(series)? else {
+            return Ok(Some(FIRST_LOOK_RETRY));
+        };
+        let followed = self.ticks.followed_to(&series.symbol);
+        let known_to = coverage.end_ms.max(followed.unwrap_or(coverage.end_ms));
+        let missing = forex::open_between(known_to, now_ms);
+        Ok((missing >= tolerated.as_millis() as i64).then_some(CATCH_UP_RETRY))
+    }
+
+    /// The lock held while `symbol` is downloaded.
+    fn turn(&self, symbol: &str) -> Arc<Mutex<()>> {
+        lock(&self.turns)
+            .entry(symbol.to_owned())
+            .or_default()
+            .clone()
     }
 
     /// The attempt of `symbol` made within `retry` of `now_ms`, if any.
@@ -267,20 +327,20 @@ impl History {
             .cloned()
     }
 
-    /// Whether bringing `series` up to date would download now: it is not current and no attempt
-    /// was made within the wait. Claims nothing.
+    /// Whether a watchlist round should have `series` brought up to date now: it is not current
+    /// and no attempt was made within the wait. Claims nothing.
     pub(super) fn is_due(&self, series: &Series) -> Result<bool, ProviderError> {
         let now = self.clock.now_ms();
         Ok(self.pause(now).is_none()
             && self
-                .due(series, now)?
+                .due(series, now, QUOTE_GAP)?
                 .is_some_and(|retry| self.recent_attempt(&series.symbol, now, retry).is_none()))
     }
 
     /// Why the last attempt to download `symbol` failed, while it is not to be tried again.
     pub(super) fn failure(&self, series: &Series) -> Result<Option<ProviderError>, ProviderError> {
         let now = self.clock.now_ms();
-        let Some(retry) = self.due(series, now)? else {
+        let Some(retry) = self.due(series, now, QUOTE_GAP)? else {
             return Ok(None);
         };
         Ok(self
@@ -302,16 +362,23 @@ impl History {
     }
 
     /// Brings `series` up to now: its newest window when nothing of it is kept, the days since
-    /// its download ended when that is more than [`CATCH_UP_AFTER`] ago. Nothing to do costs no
-    /// request, and neither does asking again within the wait after an attempt: that answers what
-    /// the attempt ended in.
+    /// its download ended when the market has traded for `tolerated` since what is kept of it
+    /// ([`CHART_GAP`], [`QUOTE_GAP`]). Nothing to do costs no request, and neither does asking
+    /// again within the wait after an attempt: that answers what the attempt ended in.
     pub(super) fn bring_up_to_date(
         &self,
         token: &str,
         series: &Series,
+        tolerated: Duration,
     ) -> Result<(), ProviderError> {
+        if self.due(series, self.clock.now_ms(), tolerated)?.is_none() {
+            return Ok(());
+        }
+        let turn = self.turn(&series.symbol);
+        let _turn = lock(&turn);
+        // Whoever held the turn may have done it.
         let now = self.clock.now_ms();
-        let Some(retry) = self.due(series, now)? else {
+        let Some(retry) = self.due(series, now, tolerated)? else {
             return Ok(());
         };
         if let Some(paused) = self.pause(now) {
@@ -337,8 +404,6 @@ impl History {
             } else {
                 // Not the pair's doing: it is asked again as soon as Tiingo may be.
                 attempts.remove(&series.symbol);
-                drop(attempts);
-                self.pause_for(failure, now);
             }
         }
         result
@@ -373,25 +438,59 @@ impl History {
         Ok(())
     }
 
-    /// Downloads older windows of `series` until `wanted` half hours open before `end_ms` or its
-    /// history is all kept.
+    /// Downloads older windows of `series` until `enough` says the half hours kept before
+    /// `end_ms` (the newest `wanted`, and where the download begins) will do, `wanted` of them are
+    /// kept, or the history is all kept.
     pub(super) fn reach_back(
         &self,
         token: &str,
         series: &Series,
         end_ms: i64,
         wanted: usize,
+        enough: impl Fn(Vec<Kline>, i64) -> bool,
     ) -> Result<(), ProviderError> {
+        let turn = self.turn(&series.symbol);
+        let _turn = lock(&turn);
         loop {
             let Some(coverage) = self.coverage(series)? else {
                 return Ok(());
             };
-            let held = self.stored(series, HISTORY_START_MS, end_ms, wanted)?.len();
-            if held >= wanted || coverage.start_ms <= HISTORY_START_MS {
+            if coverage.start_ms <= HISTORY_START_MS {
                 return Ok(());
             }
-            self.download_older(token, series, coverage)?;
+            let held = self.stored(series, HISTORY_START_MS, end_ms, wanted)?;
+            if held.len() >= wanted || enough(held, coverage.start_ms) {
+                return Ok(());
+            }
+            let now = self.clock.now_ms();
+            if let Some(failure) = self.set_aside(&series.symbol, now, FIRST_LOOK_RETRY) {
+                return Err(failure);
+            }
+            if let Err(failure) = self.download_older(token, series, coverage) {
+                if is_the_pairs_own(&failure) {
+                    self.set_older_aside(&series.symbol, now, &failure);
+                }
+                return Err(failure);
+            }
         }
+    }
+
+    /// The failure of its own that `symbol`'s older history ended in within `wait` of `now_ms`.
+    fn set_aside(&self, symbol: &str, now_ms: i64, wait: Duration) -> Option<ProviderError> {
+        lock(&self.skipped)
+            .get(symbol)
+            .filter(|attempt| now_ms - attempt.at_ms < wait.as_millis() as i64)
+            .and_then(|attempt| attempt.failure.clone())
+    }
+
+    fn set_older_aside(&self, symbol: &str, now_ms: i64, failure: &ProviderError) {
+        lock(&self.skipped).insert(
+            symbol.to_owned(),
+            Attempt {
+                at_ms: now_ms,
+                failure: Some(failure.clone()),
+            },
+        );
     }
 
     /// The window of `series` just before what `coverage` holds, back to the start of history.
@@ -424,13 +523,12 @@ impl History {
             return Ok(Filled::HourSpent);
         }
         for symbol in CORE_PAIRS {
-            if lock(&self.skipped)
-                .get(symbol)
-                .is_some_and(|until| now < *until)
-            {
+            if self.set_aside(symbol, now, SKIP_AFTER_FAILURE).is_some() {
                 continue;
             }
             let series = series(symbol);
+            let turn = self.turn(symbol);
+            let _turn = lock(&turn);
             let step = match self.coverage(&series)? {
                 None => {
                     let today = now.div_euclid(DAY_MS);
@@ -446,15 +544,12 @@ impl History {
                     symbol: symbol.to_owned(),
                 }),
                 Err(error) if is_the_pairs_own(&error) => {
-                    lock(&self.skipped).insert(symbol.to_owned(), now + SKIP_AFTER_FAILURE_MS);
+                    self.set_older_aside(symbol, now, &error);
                     Ok(Filled::Skipped {
                         symbol: symbol.to_owned(),
                     })
                 }
-                Err(error) => {
-                    self.pause_for(&error, now);
-                    Err(error)
-                }
+                Err(error) => Err(error),
             };
         }
         Ok(Filled::Complete)

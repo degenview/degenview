@@ -2,9 +2,18 @@
 //! taken into the half hour it falls in, and that half hour is the archive's own: the first quote
 //! of a half hour starts from what the archive holds of it (downloaded, or built from earlier
 //! quotes), so the candle a chart is sent keeps the open, high and low of the whole half hour even
-//! when the socket connected halfway through. The half hour is written back to the archive when the
-//! next one begins and every [`STORE_EVERY_MS`] in between, so a quote is never kept only in
-//! memory for long; a download of those days later replaces the candles quotes built.
+//! when the socket connected halfway through.
+//!
+//! The archive is the one copy of a candle. What is held here is only the quotes not yet written,
+//! which are **merged into** what the archive holds by then, never put in its place: a half hour a
+//! download has covered whole is the provider's own and is left alone, and one it covered in part
+//! keeps its close if the download is newer than the quotes. Quotes are written when the half hour
+//! ends, when the socket was silent for [`UNBROKEN_MS`], and every [`STORE_EVERY_MS`] in between,
+//! so a quote is never kept only in memory for long.
+//!
+//! This also remembers how far the quotes have followed each pair: when its newest written price
+//! was quoted (a watchlist price is only as new as that), and up to when the quotes have continued
+//! a download without a break (a pair so followed needs no catching up, `history`).
 //!
 //! The price a day ago that a watchlist row measures its change against is read from the archive
 //! too, once per half hour per pair.
@@ -16,11 +25,19 @@ use degenview_market_core::Kline;
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::session::forex;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// How long the half hour a quote changed may stay unwritten.
 const STORE_EVERY_MS: i64 = 10_000;
+
+/// The longest silence quotes may hold and still follow a pair without a break.
+pub(super) const UNBROKEN_MS: i64 = 5 * 60_000;
+
+/// The most open market there may be between a kept price and the instant a day ago it stands in
+/// for. A weekend is closed, so Friday's close still answers for Sunday.
+const DAY_AGO_SLACK_MS: i64 = 4 * 3_600_000;
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -32,10 +49,71 @@ pub(super) struct Ticks {
 
 #[derive(Default)]
 struct Pair {
-    forming: Option<Kline>,
+    forming: Option<Forming>,
     stored_at: i64,
+    /// When the newest price written from a quote was quoted.
+    priced_at: Option<i64>,
+    /// Up to when quotes have continued a download without a break.
+    followed_to: Option<i64>,
     /// The half hour a day before the one the price a day ago was read for, and that price.
-    day_ago: Option<(i64, Option<f64>)>,
+    day_ago: Option<(i64, f64)>,
+}
+
+/// The half hour being quoted.
+struct Forming {
+    open_time: i64,
+    /// What the archive held of it when last read.
+    held: Option<Kline>,
+    /// The quotes taken since.
+    unwritten: Option<Quotes>,
+}
+
+#[derive(Clone, Copy)]
+struct Quotes {
+    first_at: i64,
+    last_at: i64,
+    open: f64,
+    high: f64,
+    low: f64,
+    close: f64,
+}
+
+impl Quotes {
+    fn first(at_ms: i64, price: f64) -> Self {
+        Self {
+            first_at: at_ms,
+            last_at: at_ms,
+            open: price,
+            high: price,
+            low: price,
+            close: price,
+        }
+    }
+
+    fn add(&mut self, at_ms: i64, price: f64) {
+        self.first_at = self.first_at.min(at_ms);
+        self.last_at = self.last_at.max(at_ms);
+        self.high = self.high.max(price);
+        self.low = self.low.min(price);
+        self.close = price;
+    }
+
+    /// The half hour that opens at `open_time` with these quotes taken into `held`.
+    fn into_candle(self, open_time: i64, held: Option<&Kline>) -> Kline {
+        let mut candle = held.cloned().unwrap_or(Kline {
+            open_time,
+            close_time: open_time + HALF_HOUR_MS - 1,
+            open: self.open,
+            high: self.high,
+            low: self.low,
+            close: self.close,
+            volume: 0.0,
+        });
+        candle.high = candle.high.max(self.high);
+        candle.low = candle.low.min(self.low);
+        candle.close = self.close;
+        candle
+    }
 }
 
 impl Ticks {
@@ -52,36 +130,49 @@ impl Ticks {
         let open_time = Grid::Forex.bucket_start_ms(Timeframe::MINUTE_30, at_ms);
         let mut pairs = lock(&self.pairs);
         let pair = pairs.entry(symbol.to_owned()).or_default();
-        let finished = pair
-            .forming
-            .take_if(|forming| forming.open_time != open_time);
-        if let Some(finished) = finished {
-            self.keep(symbol, &finished);
+        let over = pair.forming.as_ref().is_some_and(|forming| {
+            forming.open_time != open_time
+                || forming
+                    .unwritten
+                    .is_some_and(|quotes| at_ms - quotes.last_at > UNBROKEN_MS)
+        });
+        if over {
+            self.write(symbol, pair);
+            pair.forming = None;
         }
-        let mut candle = match pair.forming.take() {
-            Some(forming) => forming,
-            None => self.held(symbol, open_time).unwrap_or(Kline {
-                open_time,
-                close_time: open_time + HALF_HOUR_MS - 1,
-                open: price,
-                high: price,
-                low: price,
-                close: price,
-                volume: 0.0,
-            }),
+        let forming = pair.forming.get_or_insert_with(|| Forming {
+            open_time,
+            held: self.held(symbol, open_time),
+            unwritten: None,
+        });
+        let quotes = match forming.unwritten {
+            Some(mut quotes) => {
+                quotes.add(at_ms, price);
+                quotes
+            }
+            None => Quotes::first(at_ms, price),
         };
-        candle.high = candle.high.max(price);
-        candle.low = candle.low.min(price);
-        candle.close = price;
+        forming.unwritten = Some(quotes);
+        let candle = quotes.into_candle(open_time, forming.held.as_ref());
         if at_ms - pair.stored_at >= STORE_EVERY_MS {
-            self.keep(symbol, &candle);
+            self.write(symbol, pair);
             pair.stored_at = at_ms;
         }
-        pair.forming = Some(candle.clone());
         candle
     }
 
-    /// The close of `symbol` a day before `at_ms`: the newest kept half hour that opens before then.
+    /// When the newest price written from a quote of `symbol` was quoted.
+    pub(super) fn priced_at(&self, symbol: &str) -> Option<i64> {
+        lock(&self.pairs).get(symbol)?.priced_at
+    }
+
+    /// Up to when quotes have continued a download of `symbol` without a break.
+    pub(super) fn followed_to(&self, symbol: &str) -> Option<i64> {
+        lock(&self.pairs).get(symbol)?.followed_to
+    }
+
+    /// The close of `symbol` a day before `at_ms`: the newest kept half hour that opens before
+    /// then, unless the market traded for long between it and then (the archive has a hole there).
     pub(super) fn day_ago(&self, symbol: &str, at_ms: i64) -> Option<f64> {
         let then = at_ms - DAY_MS;
         let bucket = Grid::Forex.bucket_start_ms(Timeframe::MINUTE_30, then);
@@ -90,14 +181,17 @@ impl Ticks {
         if let Some((read_for, price)) = pair.day_ago
             && read_for == bucket
         {
-            return price;
+            return Some(price);
         }
         let price = self
             .archive
             .candles(&series(symbol), 0, then + 1, 1)
             .ok()
-            .and_then(|candles| candles.last().map(|candle| candle.close));
-        pair.day_ago = Some((bucket, price));
+            .and_then(|candles| candles.into_iter().next_back())
+            .filter(|candle| forex::open_between(candle.close_time + 1, then) <= DAY_AGO_SLACK_MS)
+            .map(|candle| candle.close);
+        // Only a price is remembered: a download may yet fill the hole.
+        pair.day_ago = price.map(|price| (bucket, price));
         price
     }
 
@@ -109,11 +203,47 @@ impl Ticks {
             .pop()
     }
 
-    /// Writes a half hour built from quotes to the archive. A failure costs only those quotes,
-    /// which a later download replaces: a chart that reads the archive is told of the failure.
-    fn keep(&self, symbol: &str, candle: &Kline) {
-        let _ = self
+    /// Merges the unwritten quotes of `pair`'s half hour into what the archive holds of it now. A
+    /// failure keeps them for the next write; a chart that reads the archive is told of it.
+    fn write(&self, symbol: &str, pair: &mut Pair) {
+        let Some(forming) = &mut pair.forming else {
+            return;
+        };
+        let Some(quotes) = forming.unwritten else {
+            return;
+        };
+        let series = series(symbol);
+        let Ok(coverage) = self.archive.coverage(&series) else {
+            return;
+        };
+        let downloaded_to = coverage.map(|coverage| coverage.end_ms);
+        let held = self.held(symbol, forming.open_time);
+        // A half hour downloaded whole is the provider's own: quotes add nothing to it.
+        if downloaded_to.is_some_and(|end| end >= forming.open_time + HALF_HOUR_MS) {
+            forming.held = held;
+            forming.unwritten = None;
+            return;
+        }
+        let mut candle = quotes.into_candle(forming.open_time, held.as_ref());
+        if let Some(held) = &held
+            && downloaded_to.is_some_and(|end| end > quotes.last_at)
+        {
+            candle.close = held.close;
+        }
+        if self
             .archive
-            .store(&series(symbol), std::slice::from_ref(candle), None);
+            .store(&series, std::slice::from_ref(&candle), None)
+            .is_err()
+        {
+            return;
+        }
+        forming.held = Some(candle);
+        forming.unwritten = None;
+        pair.priced_at = pair.priced_at.max(Some(quotes.last_at));
+        // Quotes follow a pair only from where a download, or the quotes before, left off.
+        let known_to = downloaded_to.map(|end| end.max(pair.followed_to.unwrap_or(end)));
+        if known_to.is_some_and(|known| quotes.first_at - known <= UNBROKEN_MS) {
+            pair.followed_to = pair.followed_to.max(Some(quotes.last_at));
+        }
     }
 }

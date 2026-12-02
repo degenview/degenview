@@ -1,10 +1,11 @@
 //! Tiingo on the test rig: what is downloaded, when, and what charts are drawn from.
 
 use super::Tiingo;
-use super::history::{CATCH_UP_AFTER, Filled, HISTORY_START_MS, WINDOW_DAYS, series};
+use super::history::{CATCH_UP_RETRY, Filled, HISTORY_START_MS, WINDOW_DAYS, series};
 use crate::error::ErrorKind;
-use crate::ports::archive::CandleArchive;
+use crate::ports::archive::{CandleArchive, Coverage};
 use crate::ports::fakes::Rig;
+use crate::ports::http::{Answer, Http, Request};
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::SymbolSearch;
@@ -107,10 +108,10 @@ fn a_pair_is_caught_up_only_once_its_download_is_old_and_not_more_often() {
     let symbol = eurusd();
     let chart = CandleRequest::latest(&symbol, Timeframe::MINUTE_30, 4);
     tiingo.fetch_candles(&chart).unwrap();
-    rig.clock.advance(CATCH_UP_AFTER / 2);
+    rig.clock.advance(CATCH_UP_RETRY / 2);
     tiingo.fetch_candles(&chart).unwrap();
     assert_eq!(rig.http.sent().len(), 1, "not yet old");
-    rig.clock.advance(CATCH_UP_AFTER);
+    rig.clock.advance(CATCH_UP_RETRY);
     rig.http.on("/eurusd/prices", "[]");
     tiingo.fetch_candles(&chart).unwrap();
     assert_eq!(rig.http.sent().len(), 2, "caught up");
@@ -133,7 +134,7 @@ fn a_failed_download_still_draws_what_is_kept() {
     let symbol = eurusd();
     let chart = CandleRequest::latest(&symbol, Timeframe::MINUTE_30, 4);
     tiingo.fetch_candles(&chart).unwrap();
-    rig.clock.advance(CATCH_UP_AFTER * 2);
+    rig.clock.advance(CATCH_UP_RETRY * 2);
     rig.http
         .fail("/eurusd/prices", crate::ports::http::Error::Status(429));
     assert_eq!(tiingo.fetch_candles(&chart).unwrap().len(), 4);
@@ -454,5 +455,272 @@ fn a_glance_draws_what_is_kept_and_downloads_nothing() {
         .fetch_candles(&CandleRequest::latest(&eurusd(), Timeframe::MINUTE_30, 2))
         .unwrap();
     assert!(!tiingo.kept_candles(&glance).unwrap().is_empty());
+    assert_eq!(rig.http.sent().len(), 1);
+}
+
+/// Queues `body` as the answer to the next `count` price requests.
+fn feed(rig: &Rig, count: usize, body: &str) {
+    for _ in 0..count {
+        rig.http.on("/eurusd/prices", body);
+    }
+}
+
+fn kept(rig: &Rig, open_time: i64) -> Kline {
+    rig.archive
+        .candles(&series("eurusd"), open_time, open_time + 1, 1)
+        .unwrap()
+        .pop()
+        .unwrap()
+}
+
+#[test]
+fn opening_a_daily_chart_and_its_first_older_page_costs_two_requests() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    rig.http
+        .on("/eurusd/prices", &rows(Rig::NOON - 96 * HOUR_MS, 192));
+    rig.http.on("/eurusd/prices", &rows(at(2026, 4, 6, 0), 96));
+    feed(&rig, 20, "[]");
+    let symbol = eurusd();
+    let first = tiingo
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 500))
+        .unwrap();
+    let end = first[0].open_time;
+    let older = tiingo
+        .fetch_candles(&CandleRequest::between(
+            &symbol,
+            Timeframe::DAY_1,
+            0,
+            end,
+            1_000,
+        ))
+        .unwrap();
+    assert!(!older.is_empty());
+    assert_eq!(rig.http.sent().len(), 2);
+}
+
+#[test]
+fn a_range_that_names_its_start_is_downloaded_back_to_it() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    rig.http
+        .on("/eurusd/prices", &rows(Rig::NOON - 96 * HOUR_MS, 192));
+    feed(&rig, 20, "[]");
+    let start = Rig::NOON - 500 * DAY_MS;
+    tiingo
+        .fetch_candles(&CandleRequest::between(
+            &eurusd(),
+            Timeframe::DAY_1,
+            start,
+            Rig::NOON,
+            1_000,
+        ))
+        .unwrap();
+    let covered = rig.archive.coverage(&series("eurusd")).unwrap().unwrap();
+    assert!(covered.start_ms <= start);
+    assert_eq!(rig.http.sent().len(), 3, "the newest window and two older");
+}
+
+#[test]
+fn scrolling_back_with_a_refused_key_costs_one_request() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    let start = Rig::NOON - 4 * HOUR_MS;
+    rig.http.on("/eurusd/prices", &rows(start, 8));
+    let symbol = eurusd();
+    tiingo
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::MINUTE_30, 4))
+        .unwrap();
+    for _ in 0..5 {
+        rig.http
+            .fail("/eurusd/prices", crate::ports::http::Error::Status(401));
+    }
+    for _ in 0..5 {
+        let older = CandleRequest::between(&symbol, Timeframe::MINUTE_30, 0, start, 1_000);
+        let error = tiingo.fetch_candles(&older).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Unauthorized);
+        rig.clock.advance(std::time::Duration::from_secs(15));
+    }
+    assert_eq!(rig.http.sent().len(), 2);
+}
+
+#[test]
+fn quotes_never_take_a_downloaded_half_hours_place() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    let open = Rig::NOON;
+    // The first quote of the half hour is written, the second is not yet.
+    tiingo.ticks.take("eurusd", open + 60_000, 1.10);
+    tiingo.ticks.take("eurusd", open + 61_000, 1.11);
+    // A later download covers it whole.
+    let downloaded = Kline {
+        open_time: open,
+        close_time: open + HALF_HOUR_MS - 1,
+        open: 1.10,
+        high: 1.20,
+        low: 1.00,
+        close: 1.15,
+        volume: 0.0,
+    };
+    rig.archive
+        .store(
+            &series("eurusd"),
+            std::slice::from_ref(&downloaded),
+            Some(Coverage {
+                start_ms: open - DAY_MS,
+                end_ms: open + HOUR_MS,
+            }),
+        )
+        .unwrap();
+    // Hours later the socket is back.
+    tiingo.ticks.take("eurusd", open + 5 * HOUR_MS, 1.30);
+    assert_eq!(kept(&rig, open), downloaded);
+}
+
+#[test]
+fn quotes_are_merged_into_a_half_hour_downloaded_in_part() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    let open = Rig::NOON;
+    tiingo.ticks.take("eurusd", open + 60_000, 1.10);
+    tiingo.ticks.take("eurusd", open + 61_000, 1.05);
+    let downloaded = Kline {
+        open_time: open,
+        close_time: open + HALF_HOUR_MS - 1,
+        open: 1.10,
+        high: 1.20,
+        low: 1.08,
+        close: 1.15,
+        volume: 0.0,
+    };
+    rig.archive
+        .store(
+            &series("eurusd"),
+            std::slice::from_ref(&downloaded),
+            Some(Coverage {
+                start_ms: open - DAY_MS,
+                end_ms: open + 600_000,
+            }),
+        )
+        .unwrap();
+    tiingo.ticks.take("eurusd", open + HALF_HOUR_MS, 1.30);
+    let merged = kept(&rig, open);
+    assert_eq!((merged.high, merged.low), (1.20, 1.05));
+    assert_eq!(merged.close, 1.15, "the download is newer than the quote");
+}
+
+#[test]
+fn a_kept_price_is_stamped_with_when_it_was_got() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    rig.http
+        .on("/eurusd/prices", &rows(Rig::NOON - 4 * HOUR_MS, 9));
+    tiingo
+        .fetch_candles(&CandleRequest::latest(&eurusd(), Timeframe::MINUTE_30, 4))
+        .unwrap();
+    rig.clock.advance(std::time::Duration::from_secs(25 * 60));
+    let pairs = [QuoteRequest::plain(DataSource::Tiingo, "eurusd")];
+    let fetched = tiingo.fetch_quotes(Market::Spot, &pairs).unwrap();
+    assert_eq!(
+        fetched.outcome.quotes["eurusd"].timestamp_ms,
+        Some(Rig::NOON)
+    );
+}
+
+#[test]
+fn a_chart_is_not_left_with_a_hole_and_a_followed_pair_is_not_asked_again() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    feed(&rig, 10, &rows(Rig::NOON - 4 * HOUR_MS, 8));
+    let symbol = eurusd();
+    let chart = CandleRequest::latest(&symbol, Timeframe::MINUTE_30, 4);
+    tiingo.fetch_candles(&chart).unwrap();
+    // The socket follows the pair without a break for an hour.
+    for minute in 0..60 {
+        rig.clock.advance(std::time::Duration::from_secs(60));
+        tiingo
+            .ticks
+            .take("eurusd", Rig::NOON + (minute + 1) * 60_000, 1.1);
+    }
+    tiingo.fetch_candles(&chart).unwrap();
+    assert_eq!(rig.http.sent().len(), 1, "nothing is missing");
+    // It falls silent, and ten minutes of trading are missing.
+    rig.clock.advance(std::time::Duration::from_secs(10 * 60));
+    tiingo.fetch_candles(&chart).unwrap();
+    assert_eq!(rig.http.sent().len(), 2);
+}
+
+#[test]
+fn the_plans_bytes_count_the_rows_that_are_not_kept() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    // Saturday: Tiingo quotes it, the archive does not keep it.
+    rig.http
+        .on("/eurusd/prices", &rows(at(2026, 11, 14, 0), 48));
+    let _ = tiingo.fetch_candles(&CandleRequest::latest(&eurusd(), Timeframe::MINUTE_30, 4));
+    assert_eq!(
+        rig.archive.downloaded_since(DataSource::Tiingo, 0).unwrap(),
+        48
+    );
+}
+
+#[test]
+fn a_price_from_long_before_is_no_price_a_day_ago() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    let candle = Kline {
+        open_time: Rig::NOON - 7 * DAY_MS,
+        close_time: Rig::NOON - 7 * DAY_MS + HALF_HOUR_MS - 1,
+        open: 1.0,
+        high: 1.0,
+        low: 1.0,
+        close: 1.0,
+        volume: 0.0,
+    };
+    rig.archive
+        .store(&series("eurusd"), std::slice::from_ref(&candle), None)
+        .unwrap();
+    assert_eq!(tiingo.ticks.day_ago("eurusd", Rig::NOON), None);
+}
+
+/// The rig's HTTP, answering late and saying when it was first asked.
+struct SlowHttp {
+    inner: std::sync::Arc<crate::ports::fakes::FakeHttp>,
+    asked: std::sync::mpsc::SyncSender<()>,
+}
+
+impl Http for SlowHttp {
+    fn get(&self, request: &Request<'_>) -> Result<String, crate::ports::http::Error> {
+        let _ = self.asked.try_send(());
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        self.inner.get(request)
+    }
+
+    fn get_raw(&self, request: &Request<'_>) -> Result<Answer, crate::ports::http::Error> {
+        self.inner.get_raw(request)
+    }
+}
+
+#[test]
+fn whoever_asks_during_a_first_look_waits_for_it() {
+    let rig = Rig::new();
+    rig.credentials.save_tiingo("t0k");
+    rig.http
+        .on("/eurusd/prices", &rows(Rig::NOON - 4 * HOUR_MS, 8));
+    let (asked, first_asked) = std::sync::mpsc::sync_channel(1);
+    let mut context = rig.context();
+    context.http = std::sync::Arc::new(SlowHttp {
+        inner: rig.http.clone(),
+        asked,
+    });
+    let tiingo = Tiingo::new(&context);
+    let symbol = eurusd();
+    let chart = CandleRequest::latest(&symbol, Timeframe::MINUTE_30, 4);
+    std::thread::scope(|scope| {
+        let first = scope.spawn(|| tiingo.fetch_candles(&chart));
+        first_asked.recv().unwrap();
+        assert_eq!(tiingo.fetch_candles(&chart).unwrap().len(), 4);
+        assert_eq!(first.join().unwrap().unwrap().len(), 4);
+    });
     assert_eq!(rig.http.sent().len(), 1);
 }

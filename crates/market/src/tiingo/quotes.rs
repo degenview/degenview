@@ -1,5 +1,5 @@
-//! Watchlist prices, read from the archive: the newest kept half hour's close and the close a day
-//! before it. A round never downloads: a pair with nothing kept, or whose download ended long ago,
+//! Watchlist prices, read from the archive: the newest kept half hour's close, stamped with when it
+//! was downloaded or quoted, and the close a day before it. A round never downloads: a pair with nothing kept, or whose download ended long ago,
 //! is brought up to date by a job the round hands back (`Fetched::background`), which runs on
 //! Tiingo's lane once the round is in, so the other sources' prices never wait on Tiingo. The
 //! socket (`quote_stream`) keeps an open watchlist current in between. A pair with nothing kept
@@ -7,7 +7,7 @@
 //! answered with nothing at all is a market it does not know.
 
 use super::Tiingo;
-use super::history::series;
+use super::history::{QUOTE_GAP, series};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Background, Fetched, Outcome, QuoteRequest, QuoteSource};
 use degenview_market_core::exchange::Market;
@@ -46,7 +46,11 @@ impl QuoteSource for Tiingo {
                 }
                 continue;
             };
-            let at = newest.close_time.min(history.now_ms());
+            // The price is as new as the download or the quote it came from, not as new as the
+            // half hour it stands in.
+            let downloaded_to = history.coverage(&series)?.map(|coverage| coverage.end_ms);
+            let known_at = downloaded_to.max(self.ticks.priced_at(symbol)).unwrap_or(0);
+            let at = newest.close_time.min(known_at).min(history.now_ms());
             quotes.insert(
                 symbol.to_owned(),
                 SourceQuote {
@@ -64,7 +68,7 @@ impl QuoteSource for Tiingo {
             Background::new(move || {
                 for symbol in &claim.symbols {
                     // A failure is remembered with the attempt: the next round reports it.
-                    let _ = history.bring_up_to_date(&token, &series(symbol));
+                    let _ = history.bring_up_to_date(&token, &series(symbol), QUOTE_GAP);
                 }
             })
         });

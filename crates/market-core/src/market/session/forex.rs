@@ -35,6 +35,23 @@ pub fn is_open(t_ms: i64) -> bool {
     is_trading_day(trading_day(t_ms))
 }
 
+/// How long the market traded between `from_ms` and `to_ms`, counted over a week at the most
+/// (callers ask whether hours are missing). The week opens and closes on a half hour.
+pub fn open_between(from_ms: i64, to_ms: i64) -> i64 {
+    const STEP_MS: i64 = HOUR_MS / 2;
+    let to_ms = to_ms.min(from_ms.saturating_add(7 * DAY_MS));
+    let mut at = from_ms;
+    let mut open = 0;
+    while at < to_ms {
+        let next = ((at.div_euclid(STEP_MS) + 1) * STEP_MS).min(to_ms);
+        if is_open(at) {
+            open += next - at;
+        }
+        at = next;
+    }
+    open
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,6 +84,15 @@ mod tests {
         assert!(!is_open(utc(2026, 11, 28, 12, 0)));
         assert!(!is_open(utc(2026, 11, 29, 21, 59)));
         assert!(is_open(utc(2026, 11, 29, 22, 0)));
+    }
+
+    #[test]
+    fn a_weekend_is_no_time_the_market_traded() {
+        let friday = utc(2026, 11, 27, 21, 50);
+        assert_eq!(open_between(friday, utc(2026, 11, 29, 22, 0)), 10 * 60_000);
+        assert_eq!(open_between(friday, utc(2026, 11, 29, 22, 5)), 15 * 60_000);
+        assert_eq!(open_between(friday, friday), 0);
+        assert_eq!(open_between(friday, friday - HOUR_MS), 0);
     }
 
     #[test]

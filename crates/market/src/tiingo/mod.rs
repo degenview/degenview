@@ -52,14 +52,16 @@ pub struct Tiingo {
 
 impl Tiingo {
     pub fn new(context: &MarketContext) -> Self {
+        let ticks = Arc::new(Ticks::new(context.archive.clone()));
         Self {
             credentials: context.credentials.clone(),
             history: Arc::new(History::new(
                 Api::new(context.http.clone()),
                 context.clock.clone(),
                 context.archive.clone(),
+                ticks.clone(),
             )),
-            ticks: Arc::new(Ticks::new(context.archive.clone())),
+            ticks,
         }
     }
 
