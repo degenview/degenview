@@ -874,6 +874,7 @@ const VIEWS_MAY_NAME_OF_THE_MARKET: &[&[&str]] = &[
     &["degenview_market", "venue", "search", "EventStats"],
     &["degenview_market", "venue", "search", "NAME_SEPARATOR"],
     &["degenview_market", "venue", "search", "SearchResult"],
+    &["degenview_market", "venue", "search", "StockListing"],
 ];
 
 /// Whether `path` is `allowed` or something inside it (a glob counts only when it is inside).
