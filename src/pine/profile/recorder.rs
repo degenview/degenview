@@ -112,10 +112,10 @@ pub struct ProfileRuntime {
 }
 
 impl ProfileRuntime {
-    /// A recorder on the operating system's clock, with the cost of measuring calibrated on this
-    /// machine now. That takes a few milliseconds.
-    pub fn new(table: Arc<RegionTable>) -> Self {
-        let mut runtime = Self::with_clock(table, Box::new(MonotonicClock::new()));
+    /// A recorder on `clock`, with the cost of measuring calibrated on this machine now, on the
+    /// operating system's clock. That takes a few milliseconds.
+    pub fn new(table: Arc<RegionTable>, clock: Box<dyn Clock>) -> Self {
+        let mut runtime = Self::with_clock(table, clock);
         runtime.statement_cost_ns = calibrate(RegionTable::single(), |runtime| {
             runtime.enter_statement(0);
         });
