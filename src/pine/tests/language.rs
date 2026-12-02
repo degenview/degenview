@@ -2636,16 +2636,22 @@ fn a_request_replays_a_write_through_a_slice_that_has_no_name() {
 
 #[test]
 fn a_request_replays_a_write_through_a_named_slice_of_a_field() {
-    for slice in [
-        "holder.items.slice(0, 1)",
-        "array.slice(holder.items, 0, 1)",
-        "holder.items.slice(0, 2).slice(0, 1)",
-        "array.from(holder).get(0).items.slice(0, 1)",
+    for (slice, read) in [
+        ("holder.items.slice(0, 1)", "holder.items"),
+        ("array.slice(holder.items, 0, 1)", "holder.items"),
+        ("holder.items.slice(0, 2).slice(0, 1)", "holder.items"),
+        ("outer.holder.items.slice(0, 1)", "outer.holder.items"),
+        (
+            "array.slice(outer.holder.items, 0, 1)",
+            "outer.holder.items",
+        ),
     ] {
         let source = format!(
-            "type Holder\n    array<float> items\nholder = Holder.new(array.new_float(2, 0.0))\n\
+            "type Holder\n    array<float> items\ntype Outer\n    Holder holder\n\
+             holder = Holder.new(array.new_float(2, 0.0))\n\
+             outer = Outer.new(Holder.new(array.new_float(2, 0.0)))\n\
              view = {slice}\nview.set(0, close)\n\
-             y = request.security(syminfo.tickerid, timeframe.period, array.sum(holder.items))\n\
+             y = request.security(syminfo.tickerid, timeframe.period, array.sum({read}))\n\
              plot(close, \"x\")\nplot(y, \"y\")"
         );
         let x = plot_values(&source, 20, "x");
