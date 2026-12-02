@@ -6,6 +6,9 @@
 //! under it. What goes in or out through the window moves its end, and the end of every window it
 //! looks through. Where the parent no longer reaches that end, writing through the window brings
 //! the end back to it, while reading leaves it where it was.
+//!
+//! A script that slices a slice bar after bar chains one window per bar. `reclaim` takes the ones
+//! nothing names out of the chain.
 
 use crate::pine::runtime::rewind::Table;
 use crate::pine::runtime::value::RuntimeValue;
@@ -165,8 +168,9 @@ impl Table<Array> {
         matches!(self.get(&id), Some(Array::Window(window)) if window.from > self.size(window.parent))
     }
 
-    /// Puts `values` in at `at`. Through a window they go into the array it looks at, which refuses
-    /// a position it does not reach.
+    /// Puts `values` in at `at`. Through a window they go into the array it looks at, and so on
+    /// down the chain; each refuses a position it does not reach, the nearest one first, and
+    /// nothing is written then.
     pub fn insert_at<V>(&mut self, id: usize, at: usize, values: V) -> Result<(), OutOfBounds>
     where
         V: IntoIterator<Item = RuntimeValue>,
@@ -180,17 +184,27 @@ impl Table<Array> {
         let Some(chain) = self.chain(id) else {
             return Ok(());
         };
-        let at = chain.in_root(at);
+        let mut position = at;
+        for link in &chain.windows {
+            position += link.window.from;
+            if position > link.parent_size {
+                return Err(OutOfBounds {
+                    index: position,
+                    size: link.parent_size,
+                });
+            }
+        }
         let Some(Array::Own(items)) = self.get_mut(&chain.root) else {
             return Ok(());
         };
-        if at > items.len() {
+        // An array of its own has no link to have checked the position.
+        if position > items.len() {
             return Err(OutOfBounds {
-                index: at,
+                index: position,
                 size: items.len(),
             });
         }
-        items.splice(at..at, values);
+        items.splice(position..position, values);
         for link in chain.windows {
             self.set_window_len(link.id, link.window.len.min(link.parent_size) + count);
         }
@@ -231,6 +245,18 @@ impl Table<Array> {
         for link in chain.windows {
             self.set_window_len(link.id, link.window.len.min(link.parent_size));
         }
+    }
+
+    /// The windows `id` looks through, itself included, counted no further than `limit`.
+    pub fn links(&self, mut id: usize, limit: usize) -> usize {
+        let mut links = 0;
+        while links < limit
+            && let Some(Array::Window(window)) = self.get(&id)
+        {
+            id = window.parent;
+            links += 1;
+        }
+        links
     }
 
     /// `id`'s chain, with each parent's size as it is now. Free for an array of its own.

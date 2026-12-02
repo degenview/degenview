@@ -2618,6 +2618,23 @@ fn a_request_reading_a_variable_with_a_lazy_history_replays_the_hoisted_call() {
 }
 
 #[test]
+fn a_request_replays_a_write_through_a_slice_that_has_no_name() {
+    for write in [
+        "array.set(array.slice(samples, 0, 1), 0, close)",
+        "array.slice(samples, 0, 1).set(0, close)",
+        "store(array.slice(samples, 0, 1))",
+    ] {
+        let source = format!(
+            "store(array<float> a) =>\n    a.set(0, close)\nsamples = array.new_float(2, 0.0)\n{write}\n\
+             y = request.security(syminfo.tickerid, timeframe.period, array.sum(samples))\n\
+             plot(close, \"x\")\nplot(y, \"y\")"
+        );
+        let x = plot_values(&source, 20, "x");
+        assert_eq!(plot_values(&source, 20, "y"), x, "{write}");
+    }
+}
+
+#[test]
 fn a_lazy_history_inside_a_request_expression_still_runs() {
     let source = "y = request.security(syminfo.tickerid, timeframe.period, int(close) % 2 == 1 ? ta.sma(close, 3)[1] : na)\nplot(y, \"y\")";
     assert_eq!(plot_values(source, 12, "y").len(), 12);

@@ -570,6 +570,26 @@ fn a_write_through_a_slice_is_a_write_of_its_array() {
         let statements = 3 + window.lines().count() - 1;
         assert_eq!(slice_sizes(&source), [statements], "{window}");
     }
+    // Written to where it is taken, without a name of its own.
+    for write in [
+        "array.set(array.slice(samples, 0, 1), 0, close)",
+        "array.slice(samples, 0, 1).set(0, close)",
+        "samples.slice(0, 1).set(0, close)",
+        "array.set(samples.slice(0, 1), 0, close)",
+        "array.set(array.slice(array.slice(samples, 0, 2), 0, 1), 0, close)",
+        "array.slice(samples, 0, 2).slice(0, 1).set(0, close)",
+        "put(array.slice(samples, 0, 1))",
+        "array.slice(samples, 0, 1).put()",
+    ] {
+        let source = format!(
+            "//@version=6\nindicator(\"T\")\nput(array<float> a) =>\n    a.set(0, close)\nsamples = array.new_float(3, 0.0)\n{write}\n{request}"
+        );
+        assert_eq!(
+            slice_sizes(&source),
+            [3],
+            "`samples`, the write, `n`: {write}"
+        );
+    }
     // Inside a block the window is a local, followed all the same.
     let source = format!(
         "//@version=6\nindicator(\"T\")\nsamples = array.new_float(3, 0.0)\nif close > 0\n    window = samples.slice(0, 2)\n    window.set(0, close)\n{request}"

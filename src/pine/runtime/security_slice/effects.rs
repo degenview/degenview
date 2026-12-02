@@ -243,7 +243,7 @@ impl<'w, 'a> Walker<'w, 'a> {
                 }
             }
             Statement::FieldAssignment { target, .. } => {
-                if let Some(root) = self.bindings.root(target) {
+                if let Some(root) = written_root(self.bindings, target) {
                     self.mutate(root);
                 }
             }
@@ -366,7 +366,7 @@ impl<'w, 'a> Walker<'w, 'a> {
                 target,
                 ..
             } => {
-                let root = self.bindings.root(receiver);
+                let root = written_root(self.bindings, receiver);
                 // A method the type checker resolved to the script's own definition has that
                 // definition's effects, whatever it is called.
                 if target.is_none()
@@ -404,7 +404,7 @@ impl<'w, 'a> Walker<'w, 'a> {
             Some(namespace) if COLLECTION_NAMESPACES.contains(&namespace) => {
                 if changes
                     && let Some(collection) = collection_argument(arguments)
-                    && let Some(root) = self.bindings.root(collection)
+                    && let Some(root) = written_root(self.bindings, collection)
                 {
                     self.mutate(root);
                 }
@@ -459,12 +459,31 @@ impl<'w, 'a> Walker<'w, 'a> {
                     }
                 };
                 if index.is_some_and(|index| changed.contains(&index))
-                    && let Some(root) = self.bindings.root(&argument.value)
+                    && let Some(root) = written_root(self.bindings, &argument.value)
                 {
                     self.mutate(root);
                 }
             }
         }
+    }
+}
+
+/// The variable a write to `value` changes: the one `value` starts at, looking through slices,
+/// since what is written to a slice is written to its array. `Bindings::root` does not see past
+/// `array.slice(samples, …)`, whose name begins with the namespace and not the array.
+fn written_root<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
+    match value {
+        Expression::Member { base, .. } | Expression::History { base, .. } => {
+            written_root(bindings, base)
+        }
+        Expression::MethodCall { receiver, .. } => written_root(bindings, receiver),
+        Expression::Call {
+            name,
+            arguments,
+            target: None,
+            ..
+        } if name == "array.slice" => written_root(bindings, collection_argument(arguments)?),
+        _ => bindings.root(value),
     }
 }
 

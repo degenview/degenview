@@ -7,6 +7,7 @@ use degenview_market_core::Kline;
 
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::compiler::{self, NoLibraries};
+use crate::pine::runtime::arrays::Array;
 use crate::pine::runtime::session::{RunError, Session};
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::Limits;
@@ -422,6 +423,20 @@ fn a_slice_refuses_what_tradingview_refuses() {
             "z = w.slice(1, 4)\nb = z.slice(0, 4)",
             "index 4 is out of bounds (size 3)",
         ),
+        // Each array a slice looks through checks its own position (TradingView: `array.insert()`,
+        // index 3, size 2), though the elements underneath would still take it.
+        (
+            "z = w.slice(0, 4)\nb = z.slice(3, 4)\nz.pop()\nz.pop()\nb.push(99)",
+            "index 3 is out of bounds (size 2)",
+        ),
+        (
+            "z = w.slice(0, 4)\nb = z.slice(3, 4)\nz.pop()\nz.pop()\nb.insert(0, 99)",
+            "index 3 is out of bounds (size 2)",
+        ),
+        (
+            "z = w.slice(0, 4)\nb = z.slice(3, 4)\nz.pop()\nz.pop()\nb.concat(array.from(99))",
+            "index 4 is out of bounds (size 2)",
+        ),
         // `concat` appends at the slice's stored end, which a shrunk array no longer reaches.
         (
             "z = w.slice(1, 4)\nw.pop()\nw.pop()\nw.pop()\nz.concat(array.from(80, 90))",
@@ -515,4 +530,83 @@ fn a_slice_prints_as_the_elements_it_shows() {
         "w = array.from(1, 2, 3, 4)\nz = w.slice(1, 3)\nw.set(1, 7)\nout = str.tostring(z) + \" \" + str.format(\"{0}\", z)".to_owned(),
         "[7, 3] [7, 3]",
     )]);
+}
+
+/// The links of `name`'s chain of slices.
+fn links(session: &Session, name: &str) -> usize {
+    let Some(RuntimeValue::Ref(_, mut id)) = session.working.variables.get(name).cloned() else {
+        panic!("{name} holds no array");
+    };
+    let mut links = 0;
+    while let Some(Array::Window(window)) = session.working.arrays.get(&id) {
+        id = window.parent;
+        links += 1;
+    }
+    links
+}
+
+/// A slice nothing else refers to any more is no link a later slice has to walk through.
+#[test]
+fn slicing_a_slice_every_bar_keeps_the_chain_short() {
+    for body in [
+        "var view = array.new_float(1, 0)\n\
+         view := view.slice(0, 1)\n\
+         view.set(0, bar_index)\n\
+         out = str.tostring(view.get(0)) + \" \" + str.tostring(view.size())",
+        // A rolling window.
+        "var view = array.new_float(3, 0)\n\
+         view.push(bar_index)\n\
+         view := view.slice(1, view.size())\n\
+         out = str.tostring(view.get(2)) + \" \" + str.tostring(view.size())",
+    ] {
+        let session = run(body, &bars(3_000, MINUTE_MS)).expect("runs");
+        let Some(RuntimeValue::String(out)) = session.working.variables.get("out") else {
+            panic!("no out");
+        };
+        assert!(out.starts_with("2999"), "{body}: {out}");
+        let links = links(&session, "view");
+        assert!(links <= 128, "{body}: {links} links");
+    }
+}
+
+/// What the script can still reach keeps its place in the chain: slices behave the same whether or
+/// not a sweep ran between the bars that make them and the bars that use them.
+#[test]
+fn sweeping_between_bars_changes_nothing_a_slice_shows() {
+    let body = "var w = array.from(1, 2, 3, 4, 5, 6, 7, 8)\n\
+         var kept = w.slice(0, 7)\n\
+         var one = kept.slice(1, 6)\n\
+         var two = one.slice(1, 4)\n\
+         var fork = w.slice(0, 6).slice(1, 5)\n\
+         var left = fork.slice(0, 2)\n\
+         var right = fork.slice(1, 3)\n\
+         var lone = w.slice(1, 8).slice(1, 6).slice(1, 4)\n\
+         if bar_index == 1\n    one := na\n    fork := na\n\
+         if bar_index == 3\n    two.push(20)\n\
+         if bar_index == 4\n    lone.push(30)\n    lone.remove(0)\n\
+         if bar_index == 5\n    left.push(40)\n\
+         if bar_index == 6\n    w.insert(2, 50)\n    lone.set(0, 60)\n\
+         if bar_index == 7\n    right.pop()\n    kept.unshift(70)\n\
+         out = both(w, kept) + \" \" + s(two) + \" \" + s(left) + \" \" + s(right) + \" \" + s(lone)";
+    let source = format!("//@version=6\nindicator(\"T\")\n{HELPERS}{body}\n");
+    let mut outs = Vec::new();
+    for sweeping in [false, true] {
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        if sweeping {
+            session.reclaim.collect_every_time();
+        }
+        session.evaluate(&bars(10, MINUTE_MS)).expect("runs");
+        outs.push(session.working.variables.get("out").cloned());
+    }
+    assert_eq!(outs[0], outs[1]);
 }
