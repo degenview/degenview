@@ -111,7 +111,12 @@
   `unsaved_frame` offers it once it held still 1 s, and quit flushes it. The position is used only
   when `native_bridge::screen_layout` equals the one saved; otherwise size and mode are kept,
   clamped to the work area and centered. Without a layout (Windows/Linux) only size and mode return.
-  Only one window is remembered because grouping is not persisted. No saved frame, or an unusable
+  Where the platform hides the position (Wayland) it is saved as `null` and only size and mode
+  return (`publish_view` reports the window without it). A window that opens maximized or
+  fullscreen is seeded with the stored frame and sent back to it when the mode ends
+  (`LeaveTo`): the OS would leave it at screen size. Verified live on macOS, Fedora (Wayland) and
+  Windows 11; GNOME auto-maximizes windows near a small screen's size. Only one window is
+  remembered because grouping is not persisted. No saved frame, or an unusable
   one: below.
 - Default first window: 80% width, 90% height of the main screen's usable area (`NSScreen.visibleFrame`,
   `native_bridge::main_work_area`), min 960x620, max 2000x1300, never bigger than the area,
