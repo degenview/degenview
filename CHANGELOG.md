@@ -4,6 +4,34 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.42 (2026-12-03)
+
+### New
+
+- US stocks and ETFs can now be charted, searched and watched with Yahoo Finance, no API key needed.
+- The update window lists every version since yours, newest first, each in a fold you can open, in your language and with the most important changes first.
+- A new drawing starts with the thickness and colour you last gave that kind of drawing, as on TradingView.
+- Pine scripts can use a `for` or `while` loop as a value (`x = for ...`), as on TradingView.
+- Chart axes label like TradingView: dates read as days, months and years that never overlap however far you zoom out, the boldest labels mark the biggest change, and price lines are spaced the same with the round prices in bold.
+
+### Fixed
+
+- Pine scripts that remove items from an array while looping over it with for…in now behave as on TradingView, so indicators that clean up their lists mid-loop (such as order-flow support and resistance zones) keep the same items.
+- Pine scripts that call an input inside another expression, like `plot(ta.sma(close, input.int(3, "Length")))`, now show that input in their settings and plot instead of showing nothing.
+- Pine scripts now write numbers and lists as on TradingView: format.volume shortens large values (551.083K, 1.235M), and str.tostring on an array shows its items instead of NaN.
+- DegenView opens its window where you left it: same size, same screen, and still maximized or full screen if it was.
+- A Pine bool read from past history, a new array or matrix, a missing map key or an unset field with no value is now `false`, as on TradingView, instead of `na`.
+- Pine scripts can now loop over the rows of a matrix with for…in, as on TradingView, instead of stopping with an error.
+- A Pine `if`, loop or function whose last line gives no value now gives `na` (`false` for a bool), as on TradingView, instead of the value of an earlier line.
+- Stocks added to a watchlist from a chart, a typed list or an assistant now show the company's name instead of just the ticker, and newer listings such as Anthropic get their logo.
+- Pine scripts can set the thickness of a horizontal line with the linewidth argument of hline().
+- A Pine `var x = for ...` (or `while`) now runs only until its first full pass, as on TradingView.
+- A Pine script with a value alone on a line inside a block compiles, as on TradingView, instead of reporting an invalid statement.
+- A Pine `break` or `continue` inside an `if` or `switch` used as a value now leaves or continues the loop, as on TradingView, instead of being ignored.
+- Pine `ta.change` of a bool now says whether it changed, instead of always giving `na`.
+- Pine `map.put` now gives the key's previous value, and `matrix.remove_row` and `matrix.remove_col` the removed elements, as on TradingView, instead of nothing.
+- A Pine function declared inside a block used as a value is now reported as an error, as in any other block.
+
 ## 0.6.0-rc.41 (2026-12-01)
 
 ### New
