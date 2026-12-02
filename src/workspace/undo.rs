@@ -706,28 +706,6 @@ mod tests {
         assert!(other.drawing_templates().defaults().is_empty());
     }
 
-    #[test]
-    fn the_dialog_remembers_a_new_look_but_not_a_move() {
-        let mut workspace = empty_workspace(13);
-        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
-        workspace.remember_dialog_look(chart, &rectangle(1, 900));
-        assert!(
-            workspace.drawing_templates().defaults().is_empty(),
-            "same look, other anchors: nothing to remember"
-        );
-        let mut thick = rectangle(1, 100);
-        let mut style = *thick.style().expect("style");
-        style.stroke.width = 3.0;
-        thick.set_style(style);
-        workspace.remember_dialog_look(chart, &thick);
-        assert_eq!(
-            workspace.drawing_templates().defaults()[&Tool::Rectangle]
-                .stroke
-                .width,
-            3.0
-        );
-    }
-
     // MARK: Zoom steps
 
     /// What the grid does when a card reports a zoom: record the view it left.

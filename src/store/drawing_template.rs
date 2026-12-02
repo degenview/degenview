@@ -10,7 +10,7 @@
 use crate::clock::now_ms;
 use crate::model::CursorMode;
 use crate::model::chart::template::{TemplateError, TemplateId, new_user_id};
-use crate::model::drawings::template::{DrawingTemplate, TemplateBook};
+use crate::model::drawings::template::{DrawingTemplate, TemplateBook, style_for};
 use crate::model::{DrawingStyle, Tool};
 use crate::store::{Document, SharedStore, Store};
 use degenview_market_core::lock::lock;
@@ -305,6 +305,18 @@ impl DrawingTemplateStore {
         })
     }
 
+    /// Makes `style` the look of `tool`'s next drawing, as a restyle does. Whether that differs
+    /// is judged against the stored defaults, never this store's copy, which another tab may
+    /// have outdated. A look the next drawing would have anyway stores nothing.
+    pub fn remember(&mut self, tool: Tool, style: &DrawingStyle) -> Result<(), String> {
+        let style = style.sanitized();
+        self.write_defaults(|defaults| {
+            if style_for(tool, defaults) != style {
+                defaults.insert(tool, style);
+            }
+        })
+    }
+
     /// Goes back to the built-in look for `tool`.
     pub fn reset_default(&mut self, tool: Tool) -> Result<(), String> {
         self.write_defaults(|defaults| {
@@ -332,10 +344,13 @@ impl DrawingTemplateStore {
                 ));
             }
         };
+        let stored = defaults.clone();
         change(&mut defaults);
-        store
-            .set_setting(DEFAULTS_KEY, &defaults)
-            .map_err(|error| format!("Could not save the default: {error}"))?;
+        if defaults != stored {
+            store
+                .set_setting(DEFAULTS_KEY, &defaults)
+                .map_err(|error| format!("Could not save the default: {error}"))?;
+        }
         self.defaults = defaults;
         Ok(())
     }
@@ -463,6 +478,28 @@ mod tests {
         let error = templates.save("New", Tool::Arc, &style(1.0)).unwrap_err();
         assert!(error.contains("could not be read"), "{error}");
         assert!(store.lock().unwrap().drawing_templates_strict().is_err());
+    }
+
+    #[test]
+    fn a_remembered_look_is_judged_against_the_store_not_a_stale_copy() {
+        let store = shared();
+        let mut here = DrawingTemplateStore::new(store.clone());
+        here.set_default(Tool::Rectangle, &style(2.0)).unwrap();
+        let mut there = DrawingTemplateStore::new(store.clone());
+        there.remember(Tool::Rectangle, &style(4.0)).unwrap();
+        // `here` still holds 2 px, and the user picks 2 px in its tab.
+        here.remember(Tool::Rectangle, &style(2.0)).unwrap();
+        let reread = DrawingTemplateStore::new(store);
+        assert_eq!(reread.defaults()[&Tool::Rectangle].stroke.width, 2.0);
+    }
+
+    #[test]
+    fn remembering_the_built_in_look_stores_nothing() {
+        let mut templates = DrawingTemplateStore::new(shared());
+        templates
+            .remember(Tool::Rectangle, &Tool::Rectangle.default_style())
+            .unwrap();
+        assert!(templates.defaults().is_empty());
     }
 
     #[test]

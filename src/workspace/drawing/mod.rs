@@ -10,7 +10,6 @@ use super::ChartWorkspace;
 use crate::i18n::{tr, tr_n};
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::{Drawing, DrawingCommand};
-use crate::model::drawings::template::style_for;
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::drawing::properties::{self, DrawingProperties};
 use eframe::egui;
@@ -182,26 +181,7 @@ impl ChartWorkspace {
             let (Some(tool), Some(style)) = (drawing.tool(), drawing.style()) else {
                 continue;
             };
-            let style = style.sanitized();
-            let templates = self.drawing_templates();
-            if style_for(tool, templates.defaults()) != style {
-                let _ = templates.set_default(tool, &style);
-            }
-        }
-    }
-
-    /// [`Self::remember_restyle`] for a drawing the properties dialog applied, when its look
-    /// differs from the one on the chart: moving an anchor or editing the text leaves the
-    /// tool's default alone.
-    pub(super) fn remember_dialog_look(&mut self, chart_id: u64, applied: &Drawing) {
-        let changed = self
-            .charts
-            .iter()
-            .find(|chart| chart.id == chart_id)
-            .and_then(|chart| chart.drawings.iter().find(|d| d.id() == applied.id()))
-            .is_some_and(|before| before.style() != applied.style());
-        if changed {
-            self.remember_restyle([applied]);
+            let _ = self.drawing_templates().remember(tool, style);
         }
     }
 
@@ -309,7 +289,10 @@ impl ChartWorkspace {
             properties::Outcome::Open => self.tools.properties = Some(dialog),
             properties::Outcome::Cancel => {}
             properties::Outcome::Apply(drawing) => {
-                self.remember_dialog_look(chart_id, &drawing);
+                // Moving an anchor or editing the text leaves the tool's default alone.
+                if dialog.has_new_look() {
+                    self.remember_restyle([&*drawing]);
+                }
                 self.apply_drawing_commands(
                     chart_id,
                     vec![DrawingCommand::Replace {

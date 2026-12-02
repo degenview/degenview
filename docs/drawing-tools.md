@@ -335,8 +335,11 @@ tab, makes the next trend line 4 px; the colour stuck the same way. It is per to
 its own 2 px until its thickness was changed, then kept the 3 px picked), leaves drawings already on
 the chart as they are and survives a reload. Here `ChartWorkspace::remember_restyle` writes the
 restyled drawing's whole `DrawingStyle` as the tool's default: from the toolbar and Paste style
-(`DrawingCommand::Style`) and from the dialog when its look changed (`remember_dialog_look`; moving
-an anchor or editing the text does not). **Inferred, not probed:** that every other style field
+(`DrawingCommand::Style`) and from the dialog on OK when its user chose a look there
+(`DrawingProperties::has_new_look`; moving an anchor or editing the text is none, and after Forget
+default only a later change counts). `DrawingTemplateStore::remember` compares with the stored
+defaults, not a tab's copy of them.
+**Inferred, not probed:** that every other style field
 (dash, extension, heads, text style) is kept the same way, which follows from TradingView saving the
 drawing's properties; Reset and Forget default in the dialog's template menu still work.
 
