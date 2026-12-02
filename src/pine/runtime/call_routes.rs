@@ -77,7 +77,10 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let values = self.eval_all(arguments, context)?;
+        let mut values = self.eval_all(arguments, context)?;
+        if name == "str.format" {
+            values = self.arrays_as_text(values);
+        }
         strings::call(name, &values, range, self.mintick)
     }
 

@@ -88,7 +88,7 @@ impl Session {
                 if let Some(level) =
                     LogLevel::from_function(name).filter(|_| self.logs.is_enabled())
                 {
-                    let message = log_message(&values, self.mintick);
+                    let message = log_message(&self.arrays_as_text(values), self.mintick);
                     self.logs
                         .record(level, message, context.scope.clone(), range);
                 }

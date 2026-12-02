@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use super::Session;
 use crate::pine::builtins::{number_format, ta};
 use crate::pine::runtime::types::RuntimeContext;
-use crate::pine::runtime::value::RuntimeValue;
+use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use degenview_market_core::market::bucket::Grid;
 
@@ -332,13 +332,35 @@ impl Session {
                     .arg_value(arguments, 1, Some("format"), context)?
                     .text_value()
                     .map(str::to_owned);
-                Ok(Some(RuntimeValue::String(number_format::format(
-                    &v,
-                    pattern.as_deref(),
-                    self.mintick,
-                ))))
+                let text = match &v {
+                    RuntimeValue::Ref(RefKind::Array, id) => number_format::format_items(
+                        self.working.arrays.get(id).map_or(&[], Vec::as_slice),
+                        pattern.as_deref(),
+                        self.mintick,
+                    ),
+                    _ => number_format::format(&v, pattern.as_deref(), self.mintick),
+                };
+                Ok(Some(RuntimeValue::String(text)))
             }
             _ => Ok(None),
         }
+    }
+}
+
+impl Session {
+    /// Arguments of `str.format()` and `log.*()` with each array as the text TradingView writes
+    /// there (`[2.0, 0.3333333333333333]`, see [`number_format::message_items`]).
+    pub(crate) fn arrays_as_text(&self, values: Vec<RuntimeValue>) -> Vec<RuntimeValue> {
+        values
+            .into_iter()
+            .map(|value| match value {
+                RuntimeValue::Ref(RefKind::Array, id) => {
+                    RuntimeValue::String(number_format::message_items(
+                        self.working.arrays.get(&id).map_or(&[], Vec::as_slice),
+                    ))
+                }
+                other => other,
+            })
+            .collect()
     }
 }
