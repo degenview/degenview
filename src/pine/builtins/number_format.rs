@@ -5,7 +5,10 @@ use crate::pine::runtime::value::RuntimeValue;
 
 /// Fraction digits used for `format.mintick` when the mintick is unusable.
 const FALLBACK_DECIMALS: usize = 2;
-const DEFAULT_MAX_DIGITS: usize = 8;
+/// TradingView prints at most ten fraction digits (`1/3` is `0.3333333333`).
+const DEFAULT_MAX_DIGITS: usize = 10;
+/// From here on TradingView switches to an exponent, as JavaScript does (`1E21`).
+const EXPONENT_FROM: f64 = 1e21;
 
 struct DigitStyle {
     min_digits: usize,
@@ -24,6 +27,12 @@ pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> Stri
     let Some(x) = value.number().filter(|x| x.is_finite()) else {
         return "NaN".to_owned();
     };
+    if pattern == Some("format.volume") {
+        return volume(x);
+    }
+    if x.abs() >= EXPONENT_FROM && matches!(pattern, None | Some("format.inherit")) {
+        return format!("{x:E}");
+    }
     let style = digit_style(pattern, mintick);
     let mut text = format!("{x:.*}", style.max_digits);
     if style.max_digits > style.min_digits && text.contains('.') {
@@ -40,6 +49,49 @@ pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> Stri
         text = "0".to_owned();
     }
     text + style.suffix
+}
+
+/// An array as `[a, b, c]`, each item formatted as `str.tostring` would (`pattern` applies to
+/// every item), the way TradingView prints one.
+pub fn format_items(items: &[RuntimeValue], pattern: Option<&str>, mintick: f64) -> String {
+    let parts: Vec<String> = items
+        .iter()
+        .map(|item| format(item, pattern, mintick))
+        .collect();
+    format!("[{}]", parts.join(", "))
+}
+
+/// `format.volume`, measured on TradingView (2026-12-02): below 1000 a whole number (halves
+/// round away from zero, `-0.49` is `0`); from there the value is divided by 1e3, 1e6, 1e9 or
+/// 1e12 and written with up to three fraction digits and a `K`, `M`, `B` or `T`. The suffix is
+/// chosen before rounding and never moves up, so `999999.9` is `1000K` and `1e15` is `1000T`.
+fn volume(x: f64) -> String {
+    let magnitude = x.abs();
+    let (scale, suffix) = if magnitude >= 1e12 {
+        (1e12, "T")
+    } else if magnitude >= 1e9 {
+        (1e9, "B")
+    } else if magnitude >= 1e6 {
+        (1e6, "M")
+    } else if magnitude >= 1e3 {
+        (1e3, "K")
+    } else {
+        let whole = x.round();
+        return if whole == 0.0 {
+            "0".to_owned()
+        } else {
+            format!("{whole:.0}")
+        };
+    };
+    let scaled = (x / scale * 1000.0).round() / 1000.0;
+    let mut text = format!("{scaled:.3}");
+    while text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    text + suffix
 }
 
 fn digit_style(pattern: Option<&str>, mintick: f64) -> DigitStyle {
@@ -99,14 +151,14 @@ mod tests {
         assert_eq!(fmt(Float(2.0), None), "2", "trailing zeros are trimmed");
         assert_eq!(
             fmt(Float(0.123_456_789_12), None),
-            "0.12345679",
-            "at most eight digits"
+            "0.1234567891",
+            "at most ten digits"
         );
         assert_eq!(fmt(Na, None), "NaN");
         assert_eq!(fmt(Float(f64::NAN), None), "NaN");
         assert_eq!(fmt(Float(f64::INFINITY), None), "NaN");
         assert_eq!(
-            fmt(Float(-0.000_000_001), None),
+            fmt(Float(-0.000_000_000_01), None),
             "0",
             "negative zero reads as 0"
         );
@@ -152,7 +204,99 @@ mod tests {
             "an exact tie rounds to even, as printf does"
         );
         assert_eq!(fmt(Float(12.3456), Some("format.percent")), "12.35%");
-        assert_eq!(fmt(Float(12.3), Some("format.volume")), "12.3");
+        assert_eq!(fmt(Float(12.3), Some("format.volume")), "12");
         assert_eq!(fmt(Float(12.3), Some("format.inherit")), "12.3");
+    }
+
+    /// Every pair was read off TradingView's `str.tostring(x, format.volume)` on 2026-12-02.
+    #[test]
+    fn format_volume_scales_like_tradingview() {
+        for (value, text) in [
+            (0.0, "0"),
+            (5.0, "5"),
+            (0.5, "1"),
+            (123.456_789, "123"),
+            (999.0, "999"),
+            (999.5, "1000"),
+            (1000.0, "1K"),
+            (1234.0, "1.234K"),
+            (12_345.678, "12.346K"),
+            (99_999.0, "99.999K"),
+            (100_000.0, "100K"),
+            (551_083.2, "551.083K"),
+            (999_999.0, "999.999K"),
+            (999_999.9, "1000K"),
+            (1_000_000.0, "1M"),
+            (1_234_567.0, "1.235M"),
+            (98_765_432.1, "98.765M"),
+            (999_999_999.9, "1000M"),
+            (1.5e9, "1.5B"),
+            (1.2e12, "1.2T"),
+            (3.4e15, "3400T"),
+            (1e18, "1000000T"),
+            (-654_460.0, "-654.46K"),
+            (-1234.0, "-1.234K"),
+            (-0.5, "-1"),
+            (-0.49, "0"),
+            (-999.5, "-1000"),
+            (12.5, "13"),
+            (13.5, "14"),
+            (1.0005e6, "1.001M"),
+        ] {
+            assert_eq!(fmt(Float(value), Some("format.volume")), text, "{value}");
+        }
+        assert_eq!(fmt(Int(1_234_567), Some("format.volume")), "1.235M");
+        assert_eq!(fmt(Int(42), Some("format.volume")), "42");
+        assert_eq!(fmt(Na, Some("format.volume")), "NaN");
+    }
+
+    #[test]
+    fn huge_and_long_values_print_like_tradingview() {
+        assert_eq!(fmt(Float(1.0 / 3.0), None), "0.3333333333");
+        assert_eq!(fmt(Float(0.1 + 0.2), None), "0.3");
+        assert_eq!(fmt(Float(1e-7), None), "0.0000001");
+        assert_eq!(fmt(Float(1e21), None), "1E21");
+        assert_eq!(fmt(Float(1.5e21), None), "1.5E21");
+        assert_eq!(fmt(Float(1e8), None), "100000000");
+    }
+
+    #[test]
+    fn arrays_print_in_brackets_item_by_item() {
+        let items = |values: &[RuntimeValue]| format_items(values, None, 0.01);
+        assert_eq!(
+            items(&[Float(1.5), Float(2.0), Float(3.25)]),
+            "[1.5, 2, 3.25]"
+        );
+        assert_eq!(items(&[Int(1), Int(2), Int(3)]), "[1, 2, 3]");
+        assert_eq!(
+            items(&[
+                RuntimeValue::String("a".into()),
+                RuntimeValue::String("b".into())
+            ]),
+            "[a, b]"
+        );
+        assert_eq!(items(&[Bool(true), Bool(false)]), "[true, false]");
+        assert_eq!(items(&[]), "[]");
+        assert_eq!(items(&[Float(1.5), Na, Float(3.0)]), "[1.5, NaN, 3]");
+        assert_eq!(
+            format_items(&[Float(1.234_567_89), Float(2.0)], Some("#.##"), 0.01),
+            "[1.23, 2]"
+        );
+        assert_eq!(
+            format_items(&[Float(1.0), Float(2.0)], Some("0.00"), 0.01),
+            "[1.00, 2.00]"
+        );
+        assert_eq!(
+            format_items(
+                &[Float(1_234_567.0), Float(0.5), Float(999.5)],
+                Some("format.volume"),
+                0.01
+            ),
+            "[1.235M, 1, 1000]"
+        );
+        assert_eq!(
+            format_items(&[Float(1.0), Float(2.0)], Some("format.percent"), 0.01),
+            "[1.00%, 2.00%]"
+        );
     }
 }

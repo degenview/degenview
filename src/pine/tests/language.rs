@@ -5393,3 +5393,31 @@ fn an_infinity_through_orderings_and_math_functions_matches_probe_v7() {
     assert_eq!(flags("u5c"), "TTTT");
     assert_eq!(flags("u8"), "TT");
 }
+
+#[test]
+fn arrays_and_volume_format_print_as_on_tradingview() {
+    let session = run(
+        "a = array.from(1.5, 2.0, 3.25)\n\
+         as_text = str.tostring(a)\n\
+         formatted = str.tostring(array.from(1234.5, 99.0), format.volume)\n\
+         patterned = str.tostring(array.from(1.23456789, 2.0), \"#.##\")\n\
+         empty = str.tostring(array.new_float(0))\n\
+         volume = str.tostring(551083.2, format.volume)\n\
+         templated = str.format(\"{0} / {1}\", a, array.from(\"x\", \"y\"))\n",
+        2,
+    );
+    for (name, text) in [
+        ("as_text", "[1.5, 2, 3.25]"),
+        ("formatted", "[1.235K, 99]"),
+        ("patterned", "[1.23, 2]"),
+        ("empty", "[]"),
+        ("volume", "551.083K"),
+        ("templated", "[1.5, 2, 3.25] / [x, y]"),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+}
