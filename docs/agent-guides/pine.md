@@ -214,9 +214,12 @@
     or `choice`; `log.*()` formats a typed slot even when nobody reads the logs, so that holds in
     every run.
   - An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as `NaN`;
-    `str.tostring(matrix)` is one such line per row. `str.format()`, `log.*()` and `array.join()`
+    `str.tostring(matrix)` is one such line per row, and stops the script (`PINE4043`) past 40960
+    characters, TradingView's string limit (no other string is bounded here). `str.format()`, `log.*()` and `array.join()`
     write array items differently (`message_item`): floats as Java's `Double.toString` (`2.0`,
     `1.0E7`, `Infinity`, all digits).
+  - Ints keep every digit here. TradingView's are doubles (`2^53 + 1` writes as `…992`), and its
+    `format.mintick` of `1e307` saturates to a wrong number; ours keeps the value.
   - Open: TradingView formats `{0,date,…}` / `{0,time,…}` (ours writes the raw number); refuses
     `str.format()` of a matrix at compile time; stops on `{0,number}` of a `string(na)` (ours `NaN`,
     `na` is untyped here) and on `str.tostring(x, "#,")`; prints an empty float array in a message as

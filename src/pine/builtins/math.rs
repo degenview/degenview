@@ -113,7 +113,10 @@ fn round_half_away(x: f64) -> f64 {
 /// `x` on the nearest multiple of a positive `mintick`: `math.round_to_mintick`, and what
 /// `str.tostring(x, format.mintick)` writes.
 pub(crate) fn to_tick(x: f64, mintick: f64) -> f64 {
-    round_half_away(x / mintick) * mintick
+    let rounded = round_half_away(x / mintick) * mintick;
+    // The quotient of a huge value overflows. Floats that large are spaced far wider than a tick,
+    // so the value stays as it is.
+    if rounded.is_finite() { rounded } else { x }
 }
 
 /// Every value as a number (an infinity included), or None when there are none or any is not

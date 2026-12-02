@@ -339,15 +339,29 @@ impl Session {
                         self.mintick,
                     ),
                     RuntimeValue::Ref(RefKind::Matrix, id) => {
-                        self.working.matrices.get(id).map_or_else(String::new, |m| {
-                            number_format::format_rows(
-                                (0..m.rows()).map(|row| {
-                                    &m.all_elements()[row * m.columns()..][..m.columns()]
-                                }),
-                                pattern.as_deref(),
-                                self.mintick,
+                        let text = self.working.matrices.get(id).map_or_else(
+                            || Some(String::new()),
+                            |m| {
+                                number_format::format_rows(
+                                    (0..m.rows()).map(|row| {
+                                        &m.all_elements()[row * m.columns()..][..m.columns()]
+                                    }),
+                                    pattern.as_deref(),
+                                    self.mintick,
+                                )
+                            },
+                        );
+                        text.ok_or_else(|| {
+                            Diagnostic::error(
+                                "PINE4043",
+                                DiagnosticCategory::Runtime,
+                                format!(
+                                    "String is too long, max allowed length is {}.",
+                                    number_format::MAX_STRING_LENGTH
+                                ),
+                                range,
                             )
-                        })
+                        })?
                     }
                     _ => number_format::format(&v, pattern.as_deref(), self.mintick),
                 };

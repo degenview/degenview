@@ -33,7 +33,7 @@ pub struct DecimalPattern<'a> {
     /// A point with no digit places after it (`#.`) is always written.
     bare_point: bool,
     /// 100 for a `%` pattern, 1000 for `‰`.
-    scale: f64,
+    scale: u32,
 }
 
 const PERMILLE: char = '\u{2030}';
@@ -96,20 +96,20 @@ impl<'a> DecimalPattern<'a> {
                 .filter(|size| *size > 0),
             bare_point: fraction.is_some() && max_fraction == 0,
             scale: if has_mark('%') {
-                100.0
+                100
             } else if has_mark(PERMILLE) {
-                1000.0
+                1000
             } else {
-                1.0
+                1
             },
         }
     }
 
     /// `x` written with this pattern; `x` is not NaN. An infinity is `∞`.
     pub fn format(&self, x: f64, rounding: Rounding) -> String {
-        let scaled = x * self.scale;
+        let scaled = x * f64::from(self.scale);
         let body = if scaled.is_finite() {
-            self.body(scaled.abs(), rounding)
+            self.body(&self.digits(scaled.abs(), rounding))
         } else {
             "\u{221e}".to_owned()
         };
@@ -117,6 +117,16 @@ impl<'a> DecimalPattern<'a> {
             Rounding::Binary => x < 0.0,
             Rounding::Written => x < 0.0 && body.contains(|c: char| c != '0' && c != '.'),
         };
+        self.affixed(negative, &body)
+    }
+
+    /// An int with every one of its digits, which an `f64` would lose past 2^53.
+    pub fn format_int(&self, value: i64) -> String {
+        let digits = u128::from(value.unsigned_abs()) * u128::from(self.scale);
+        self.affixed(value < 0, &self.body(&digits.to_string()))
+    }
+
+    fn affixed(&self, negative: bool, body: &str) -> String {
         let (sign, affixes) = match (negative, self.negative) {
             (true, Some(affixes)) => ("", affixes),
             (true, None) => ("-", self.positive),
@@ -125,17 +135,21 @@ impl<'a> DecimalPattern<'a> {
         format!("{sign}{}{body}{}", affixes.prefix, affixes.suffix)
     }
 
-    /// The digits of a finite magnitude, grouped and padded.
-    fn body(&self, magnitude: f64, rounding: Rounding) -> String {
-        let digits = match rounding {
+    /// A finite magnitude as plain decimal text, rounded to the pattern's places.
+    fn digits(&self, magnitude: f64, rounding: Rounding) -> String {
+        match rounding {
             // A whole number keeps its shortest digits (`1e22` has no stray ones).
             Rounding::Binary if magnitude.fract() != 0.0 => {
                 format!("{magnitude:.*}", self.max_fraction)
             }
             Rounding::Binary => magnitude.to_string(),
             Rounding::Written => round_half_up(&magnitude.to_string(), self.max_fraction),
-        };
-        let (integer, fraction) = digits.split_once('.').unwrap_or((digits.as_str(), ""));
+        }
+    }
+
+    /// Rounded decimal text, padded and grouped.
+    fn body(&self, digits: &str) -> String {
+        let (integer, fraction) = digits.split_once('.').unwrap_or((digits, ""));
         let mut fraction = fraction.trim_end_matches('0').to_owned();
         while fraction.len() < self.min_fraction {
             fraction.push('0');
@@ -161,7 +175,7 @@ impl<'a> DecimalPattern<'a> {
 fn grouped(digits: &str, size: usize) -> String {
     let mut text = String::with_capacity(digits.len() + digits.len() / size);
     for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % size == 0 {
+        if index > 0 && (digits.len() - index).is_multiple_of(size) {
             text.push(',');
         }
         text.push(digit);
@@ -270,6 +284,18 @@ mod tests {
     }
 
     /// Read off TradingView's `str.format("{0,number,pattern}", x)` on 2026-12-02.
+    #[test]
+    fn ints_keep_every_digit() {
+        let format = |value: i64, pattern: &str| DecimalPattern::parse(pattern).format_int(value);
+        assert_eq!(
+            format(9_007_199_254_740_993, "#,##0.###"),
+            "9,007,199,254,740,993"
+        );
+        assert_eq!(format(i64::MIN, "#,##0%"), "-922,337,203,685,477,580,800%");
+        assert_eq!(format(0, "#"), "0");
+        assert_eq!(format(-5, "$0.00"), "-$5.00");
+    }
+
     #[test]
     fn binary_values_round_half_even() {
         check(

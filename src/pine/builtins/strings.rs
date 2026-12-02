@@ -172,45 +172,77 @@ fn fill_slot(value: &RuntimeValue, kind: &str, style: &str) -> Result<String, St
     }
 }
 
+/// A stretch of a template: text as written, then the slot after it, if one has an argument.
+struct Piece<'a> {
+    text: &'a str,
+    /// `{index}`, `{index,type}` or `{index,type,style}`.
+    slot: Option<(usize, &'a str, &'a str)>,
+}
+
+/// The one reading of a template, for writing it and for checking it. `count` is the number of
+/// arguments.
+fn pieces(mut rest: &str, count: usize) -> impl Iterator<Item = Piece<'_>> {
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let braces = rest
+            .find('{')
+            .and_then(|open| Some((open, open + rest[open..].find('}')?)));
+        let Some((open, close)) = braces else {
+            return Some(Piece {
+                text: std::mem::take(&mut rest),
+                slot: None,
+            });
+        };
+        // The style is not trimmed: a space in a pattern is written.
+        let mut parts = rest[open + 1..close].splitn(3, ',');
+        let index = parts
+            .next()
+            .and_then(|index| index.trim().parse::<usize>().ok())
+            .filter(|index| *index < count);
+        let piece = match index {
+            Some(index) => Piece {
+                text: &rest[..open],
+                slot: Some((
+                    index,
+                    parts.next().unwrap_or_default().trim(),
+                    parts.next().unwrap_or_default(),
+                )),
+            },
+            None => Piece {
+                text: &rest[..=close],
+                slot: None,
+            },
+        };
+        rest = &rest[close + 1..];
+        Some(piece)
+    })
+}
+
 /// `str.format("{0} of {1,number,#.##}", a, b)`: `{n}` inserts the n-th argument and
 /// `{n,number,style}` formats it with a style (`integer`, `percent`, `currency`) or a number
 /// pattern. Anything else in braces stays as written.
 pub fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String, String> {
     let mut output = String::new();
-    let mut rest = template;
-    while let Some(open) = rest.find('{') {
-        output.push_str(&rest[..open]);
-        let after = &rest[open + 1..];
-        let Some(close) = after.find('}') else {
-            output.push_str(&rest[open..]);
-            return Ok(output);
-        };
-        // The style is not trimmed: a space in a pattern is written.
-        let mut parts = after[..close].splitn(3, ',');
-        let index = parts
-            .next()
-            .and_then(|index| index.trim().parse::<usize>().ok())
-            .filter(|index| *index < values.len());
-        match index {
-            Some(index) => {
-                let kind = parts.next().unwrap_or_default().trim();
-                let style = parts.next().unwrap_or_default();
-                output.push_str(&fill_slot(&values[index], kind, style)?);
-            }
-            None => output.push_str(&rest[open..open + 1 + close + 1]),
+    for piece in pieces(template, values.len()) {
+        output.push_str(piece.text);
+        if let Some((index, kind, style)) = piece.slot {
+            output.push_str(&fill_slot(&values[index], kind, style)?);
         }
-        rest = &after[close + 1..];
     }
-    output.push_str(rest);
     Ok(output)
 }
 
-/// Whether a template has a slot that names a type, which [`format_template`] may refuse.
-pub fn has_typed_slot(template: &str) -> bool {
-    template.split('{').skip(1).any(|rest| {
-        rest.split_once('}')
-            .is_some_and(|(slot, _)| slot.contains(','))
-    })
+/// What [`format_template`] would refuse, without writing the text. Only a slot that names a type
+/// can be refused, so a plain one costs nothing.
+pub fn check_template(template: &str, values: &[RuntimeValue]) -> Result<(), String> {
+    for (index, kind, style) in pieces(template, values.len()).filter_map(|piece| piece.slot) {
+        if !kind.is_empty() {
+            fill_slot(&values[index], kind, style)?;
+        }
+    }
+    Ok(())
 }
 
 /// The diagnostic of a template [`format_template`] refused.
@@ -397,6 +429,25 @@ mod tests {
             "format1235.percent"
         );
         assert_eq!(format("{0,number,#}", &[RuntimeValue::Na]), "NaN");
+    }
+
+    /// A run that keeps no logs only checks the template, so both must read it alike.
+    #[test]
+    fn checking_a_template_refuses_what_writing_it_does() {
+        for template in [
+            "{0,number,#'{USD}'}",
+            "{ {0,number}",
+            "{0,number} {",
+            "a } {0,integer}",
+            "{0,date} {0} {9,number}",
+        ] {
+            let values = [s("x")];
+            assert_eq!(
+                check_template(template, &values),
+                format_template(template, &values).map(|_| ()),
+                "{template}"
+            );
+        }
     }
 
     #[test]

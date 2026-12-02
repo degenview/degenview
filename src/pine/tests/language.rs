@@ -5936,3 +5936,26 @@ fn number_and_matrix_text_matches_tradingview() {
         );
     }
 }
+
+/// A matrix with no columns holds nothing however many rows it has; its text stops at
+/// TradingView's string limit instead of being built whole.
+#[test]
+fn matrix_text_stops_at_the_string_limit() {
+    let source =
+        "//@version=6\nindicator(\"T\")\nt = str.tostring(matrix.new<float>(1000000000, 0))\n";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let Err(error) = session.evaluate(&bars(1)) else {
+        panic!("the text was built");
+    };
+    assert!(format!("{error:?}").contains("PINE4043"), "{error:?}");
+}

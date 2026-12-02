@@ -14,6 +14,8 @@ const MAX_MINTICK_DECIMALS: usize = 16;
 const DEFAULT_MAX_DIGITS: usize = 10;
 /// From here on TradingView switches to an exponent, as JavaScript does (`1E21`).
 const EXPONENT_FROM: f64 = 1e21;
+/// The most characters TradingView lets a string have.
+pub const MAX_STRING_LENGTH: usize = 40_960;
 /// A number in a message with no style: grouped, at most three fraction digits.
 const MESSAGE_PATTERN: &str = "#,##0.###";
 
@@ -33,9 +35,17 @@ pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> Stri
     match pattern {
         None | Some("" | "format.inherit" | "inherit") => plain(x),
         Some("format.volume" | "volume") => volume(x),
-        Some("format.percent" | "percent") => written(x, "0.00") + "%",
+        Some("format.percent" | "percent") => patterned(value, x, "0.00") + "%",
         Some("format.mintick" | "mintick") => on_tick(x, mintick),
-        Some(pattern) => written(x, pattern),
+        Some(pattern) => patterned(value, x, pattern),
+    }
+}
+
+/// `str.tostring` of the number `x`, which `value` holds, with a number pattern.
+fn patterned(value: &RuntimeValue, x: f64, pattern: &str) -> String {
+    match value {
+        RuntimeValue::Int(integer) => DecimalPattern::parse(pattern).format_int(*integer),
+        _ => written(x, pattern),
     }
 }
 
@@ -83,6 +93,9 @@ pub fn message_number(value: &RuntimeValue, pattern: &str) -> String {
         "currency" => "$#,##0.00",
         _ => pattern,
     };
+    if let RuntimeValue::Int(integer) = value {
+        return DecimalPattern::parse(pattern).format_int(*integer);
+    }
     match value.raw_number().filter(|x| !x.is_nan()) {
         Some(x) => DecimalPattern::parse(pattern).format(x, Rounding::Binary),
         None => "NaN".to_owned(),
@@ -137,16 +150,29 @@ pub fn format_items(items: &[RuntimeValue], pattern: Option<&str>, mintick: f64)
     format!("[{}]", parts.join(", "))
 }
 
-/// A `matrix<T>` as `str.tostring` writes it: one [`format_items`] line per row.
+/// A `matrix<T>` as `str.tostring` writes it: one [`format_items`] line per row. `None` past
+/// [`MAX_STRING_LENGTH`]: a matrix with no columns holds nothing however many rows it has, so the
+/// text is bounded while it is built.
 pub fn format_rows<'a>(
     rows: impl Iterator<Item = &'a [RuntimeValue]>,
     pattern: Option<&str>,
     mintick: f64,
-) -> String {
-    let lines: Vec<String> = rows
-        .map(|row| format_items(row, pattern, mintick))
-        .collect();
-    lines.join("\n")
+) -> Option<String> {
+    let mut text = String::new();
+    let mut length = 0;
+    for (index, row) in rows.enumerate() {
+        if index > 0 {
+            text.push('\n');
+            length += 1;
+        }
+        let line = format_items(row, pattern, mintick);
+        length += line.chars().count();
+        if length > MAX_STRING_LENGTH {
+            return None;
+        }
+        text.push_str(&line);
+    }
+    Some(text)
 }
 
 /// An array as `str.format()` and `log.*()` write it, which is not how `str.tostring` does.
@@ -346,6 +372,8 @@ mod tests {
             assert_eq!(fmt(Float(value), Some("format.mintick")), text, "{value}");
         }
         assert_eq!(format(&Float(1.13), Some("format.mintick"), 0.25), "1.25");
+        let huge = fmt(Float(1e307), Some("format.mintick"));
+        assert_eq!(huge.parse::<f64>(), Ok(1e307), "the quotient overflows");
         assert_eq!(fmt(Float(-2.675), Some("format.percent")), "-2.68%");
         assert_eq!(fmt(Float(1234.5678), Some("percent")), "1234.57%");
         assert_eq!(fmt(Float(12_000.5), Some("format.volume")), "12.001K");
@@ -373,6 +401,15 @@ mod tests {
             assert_eq!(message(&Float(value)), text, "{value}");
         }
         assert_eq!(message(&Int(-1000)), "-1,000");
+        // The engine's ints are exact (TradingView's are doubles), so no digit is dropped.
+        assert_eq!(
+            message(&Int(9_007_199_254_740_993)),
+            "9,007,199,254,740,993"
+        );
+        assert_eq!(
+            fmt(Int(9_007_199_254_740_993), Some("#")),
+            "9007199254740993"
+        );
         assert_eq!(message(&Na), "NaN");
         assert_eq!(message(&Bool(true)), "true");
         assert_eq!(message(&RuntimeValue::String("x".into())), "x");
@@ -387,12 +424,20 @@ mod tests {
         let third = Float(1.0 / 3.0);
         let cells = [third.clone(), third.clone(), third.clone(), Na];
         assert_eq!(
-            format_rows(cells.chunks(2), None, 0.01),
-            "[0.3333333333, 0.3333333333]\n[0.3333333333, NaN]"
+            format_rows(cells.chunks(2), None, 0.01).as_deref(),
+            Some("[0.3333333333, 0.3333333333]\n[0.3333333333, NaN]")
         );
         let empty: [&[RuntimeValue]; 2] = [&[], &[]];
-        assert_eq!(format_rows(empty.into_iter(), None, 0.01), "[]\n[]");
-        assert_eq!(format_rows([].into_iter(), None, 0.01), "");
+        let rows = |count| std::iter::repeat_n(&[] as &[RuntimeValue], count);
+        assert_eq!(
+            format_rows(empty.into_iter(), None, 0.01).as_deref(),
+            Some("[]\n[]")
+        );
+        assert_eq!(format_rows(rows(0), None, 0.01).as_deref(), Some(""));
+        // 13653 empty rows are 40958 characters, one more row is over the limit.
+        assert!(format_rows(rows(13_653), None, 0.01).is_some());
+        assert_eq!(format_rows(rows(13_654), None, 0.01), None);
+        assert_eq!(format_rows(rows(usize::MAX), None, 0.01), None);
     }
 
     #[test]

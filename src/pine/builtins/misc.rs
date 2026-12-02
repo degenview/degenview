@@ -84,18 +84,21 @@ impl Session {
             "log.info" | "log.warning" | "log.error" => {
                 let values = self.eval_all(arguments, context)?;
                 // The arguments are evaluated either way, as they may have effects; only a run
-                // somebody reads keeps the message. A typed slot (`{0,number}`) can stop the
-                // script, so it is formatted in every run.
-                let level = LogLevel::from_function(name).filter(|_| self.logs.is_enabled());
-                let typed =
-                    values.len() > 1 && values[0].text_value().is_some_and(strings::has_typed_slot);
-                if level.is_some() || typed {
+                // somebody reads keeps the message. A template can stop the script, so every run
+                // checks it.
+                if let Some(level) =
+                    LogLevel::from_function(name).filter(|_| self.logs.is_enabled())
+                {
                     let message = log_message(&self.arrays_as_text(values), self.mintick)
                         .map_err(|message| strings::format_error(message, range))?;
-                    if let Some(level) = level {
-                        self.logs
-                            .record(level, message, context.scope.clone(), range);
-                    }
+                    self.logs
+                        .record(level, message, context.scope.clone(), range);
+                } else if let Some((first, rest)) = values.split_first()
+                    && !rest.is_empty()
+                    && let Some(template) = first.text_value()
+                {
+                    strings::check_template(template, rest)
+                        .map_err(|message| strings::format_error(message, range))?;
                 }
                 RuntimeValue::Void
             }
