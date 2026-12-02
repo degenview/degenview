@@ -688,3 +688,39 @@ fn an_unknown_or_ambiguous_section_refuses_the_whole_change() {
         )
         .unwrap();
 }
+
+#[test]
+fn a_resolved_company_is_neither_saved_nor_an_edit_of_the_list() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut store = WatchlistStore::new(shared.clone());
+    let favorites = store.favorites();
+    let ant = WatchlistInstrument::from_market(DataSource::Alpaca, "ANT", "ANT");
+    store.add_to_list(favorites, ant).unwrap();
+    let stored = |shared: &SharedStore| -> Vec<Watchlist> {
+        shared
+            .lock()
+            .unwrap()
+            .documents_strict("watchlist")
+            .unwrap()
+    };
+    let before = stored(&shared);
+    let edited_at = store.lists()[0].updated_at_ms;
+
+    store.resolve_companies(&|_| Some("Anthropic, PBC Class A".to_owned()));
+    let row = store.lists()[0].instruments().next().unwrap();
+    assert_eq!(row.shown_name(), "Anthropic, PBC Class A");
+    // Another Mac removing the row must not lose to an edit that never happened: nothing was
+    // written and the list's edit time is as it was.
+    assert_eq!(stored(&shared), before);
+    assert_eq!(store.lists()[0].updated_at_ms, edited_at);
+    // A change made afterwards still saves, and the company is not part of it.
+    store.add_to_list(favorites, item("BTCUSDT")).unwrap();
+    let saved = stored(&shared);
+    assert!(
+        saved[0]
+            .instruments()
+            .all(|row| row.name != "Anthropic, PBC Class A")
+    );
+}

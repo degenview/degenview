@@ -8,6 +8,7 @@ use super::containers::Object;
 use super::session::Session;
 use super::types::RuntimeContext;
 use super::value::{RefKind, RuntimeValue};
+use crate::pine::ValueType;
 use crate::pine::outputs::drawings;
 use crate::pine::syntax::ast::{Argument, Expression};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -60,6 +61,12 @@ impl Session {
                     field.name.clone(),
                     self.eval_in_library(initial, library.as_deref(), context)?,
                 );
+            } else if field
+                .type_ref
+                .as_ref()
+                .is_some_and(|reference| reference.kind == ValueType::Bool)
+            {
+                values.insert(field.name.clone(), RuntimeValue::Bool(false));
             } else {
                 values.insert(field.name.clone(), RuntimeValue::Na);
             }

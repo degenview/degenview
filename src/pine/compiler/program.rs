@@ -416,6 +416,9 @@ pub struct CompiledProgram {
     pub resolutions: HashMap<usize, usize>,
     /// The `fill()` call sites whose colours are all `const`.
     pub constant_fills: HashSet<usize>,
+    /// What each `request.security` call of the script gives before its expression has a value, by
+    /// call-site number (see [`Blank`](crate::pine::syntax::ast::Blank)).
+    pub request_blanks: HashMap<usize, crate::pine::syntax::ast::Blank>,
     /// Names a library declares with `export`.
     pub exported_names: HashSet<String>,
     /// The libraries this script imports, with the compiled program of each that was found.

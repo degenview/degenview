@@ -491,6 +491,16 @@ impl WatchlistStore {
         Ok((edit, changed))
     }
 
+    /// Shows the stocks every list holds under their ticker alone as their company
+    /// (`Watchlist::resolve_companies`). Held in memory only: nothing is saved, no list is
+    /// touched, so another Mac's sync never sees an edit it could weigh against a removal. A
+    /// reload forgets it and the next call finds it again.
+    pub fn resolve_companies(&mut self, company: &dyn Fn(&InstrumentId) -> Option<String>) {
+        for list in &mut self.lists {
+            list.resolve_companies(company);
+        }
+    }
+
     pub fn remove_entry(&mut self, list: EntryId, entry: EntryId) -> Result<bool, WatchlistError> {
         self.modify(list, true, |list| list.remove_entry(entry))
     }

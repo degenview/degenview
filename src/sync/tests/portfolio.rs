@@ -764,6 +764,7 @@ fn a_portfolio_card_in_a_watchlist_follows_the_portfolio_to_the_other_mac() {
             display_name: None,
             image_url: None,
             card: Some(card),
+            resolved_name: None,
         })],
         display: Default::default(),
         is_favorites: false,

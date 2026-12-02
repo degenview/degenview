@@ -92,7 +92,7 @@ impl Validator<'_> {
         let mut declared = inherited.clone();
         let mut local = own.clone();
         let mut fixed = fixed.clone();
-        for (index, statement) in statements.iter().enumerate() {
+        for statement in statements {
             // An `if`, `switch` or loop used for its value (`x = if …`) holds blocks like any other.
             // They run before the statement declares anything.
             for block in value_blocks(statement) {
@@ -170,8 +170,9 @@ impl Validator<'_> {
                     self.validate_nested(statement, &declared, &fixed, in_loop);
                 }
                 Statement::Expression(expression) => {
-                    // The last statement of a nested block is its value, so it may be any expression.
-                    if !(is_nested && index == statements.len() - 1) {
+                    // A value on a line of its own is refused at global scope only: TradingView
+                    // compiles it anywhere in a block (measured 2026-12-01).
+                    if !is_nested {
                         self.check_statement_expression(expression);
                     }
                 }
