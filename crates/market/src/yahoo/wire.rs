@@ -28,6 +28,17 @@ pub(super) fn is_us_stock(
         && currency == Some("USD")
 }
 
+/// The exchange as TradingView's legend names it ("NASDAQ"), from Yahoo's code. Arca and NYSE
+/// American are both "AMEX" there, as for Alpaca.
+pub(super) fn exchange_name(code: &str) -> &'static str {
+    match code {
+        "NMS" | "NGM" | "NCM" => "NASDAQ",
+        "NYQ" => "NYSE",
+        "ASE" | "PCX" => "AMEX",
+        _ => "BATS",
+    }
+}
+
 /// A chart request names one market: Yahoo answers a 404 when it does not know it.
 pub(super) const CHART_STATUSES: Statuses = &[(404, ErrorKind::UnknownSymbol)];
 /// Search and prices: a list of markets, none of whose statuses names one.

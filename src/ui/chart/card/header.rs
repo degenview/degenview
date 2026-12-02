@@ -141,8 +141,9 @@ impl ChartCard {
                                 )
                             })
                             .inner
-                            .settings_tip(source);
-                        if title.clicked() {
+                            .settings_tip(source)
+                            .clicked()
+                        {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
                         if let Some(context) = context {

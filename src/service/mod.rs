@@ -251,10 +251,17 @@ pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Prov
     Ok(hits)
 }
 
-/// What Alpaca lists a US stock as, company and exchange, for a chart's header. Reads the asset
-/// list searches use, so it may download it: never from a frame.
-pub fn stock_listing(ticker: &str) -> Result<Option<StockListing>, ProviderError> {
-    wiring::venues().alpaca.stock_listing(ticker)
+/// What a stock source lists a US stock as, company and exchange, for a chart's header. Alpaca's
+/// reads the asset list searches use, so it may download it; Yahoo's is a search. Never from a
+/// frame.
+pub fn stock_listing(
+    source: DataSource,
+    ticker: &str,
+) -> Result<Option<StockListing>, ProviderError> {
+    match source {
+        DataSource::Yahoo => wiring::venues().yahoo.stock_listing(ticker),
+        _ => wiring::venues().alpaca.stock_listing(ticker),
+    }
 }
 
 /// Whether a provider can say which markets are busiest right now (Kalshi cannot).

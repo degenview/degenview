@@ -5,10 +5,11 @@
 
 use super::Yahoo;
 use super::auth::Auth;
-use super::wire::{LIST_STATUSES, SEARCH_URL, is_symbol, is_us_stock, json};
+use super::wire::{LIST_STATUSES, SEARCH_URL, exchange_name, is_symbol, is_us_stock, json};
 use crate::error::ProviderError;
-use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, SymbolSearch};
+use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, StockListing, SymbolSearch};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::company_name;
 use serde_json::Value;
 
 /// How many hits one search asks Yahoo for; the app ranks and cuts them.
@@ -31,6 +32,46 @@ impl SymbolSearch for Yahoo {
             Cut::First(HITS),
         ))
     }
+}
+
+impl Yahoo {
+    /// What Yahoo lists `ticker` as, for a chart's header: the company and the exchange as
+    /// TradingView names it. `None` for a ticker that is no US stock or ETF it lists.
+    pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
+        let ticker = ticker.trim();
+        if !is_symbol(ticker) {
+            return Ok(None);
+        }
+        let url = format!(
+            "{SEARCH_URL}?q={}&quotesCount=5&newsCount=0&listsCount=0",
+            crate::url::encode_component(ticker)
+        );
+        let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
+        Ok(parse_listing(&body, ticker)?)
+    }
+}
+
+fn parse_listing(body: &str, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
+    let value = json(body)?;
+    let quotes = value
+        .get("quotes")
+        .and_then(Value::as_array)
+        .ok_or_else(|| ProviderError::malformed(DataSource::Yahoo, "no quotes"))?;
+    Ok(quotes.iter().find_map(|quote| {
+        let text = |name: &str| quote.get(name).and_then(Value::as_str).map(str::trim);
+        if !text("symbol")?.eq_ignore_ascii_case(ticker)
+            || !is_us_stock(text("exchange"), text("quoteType"), Some("USD"))
+        {
+            return None;
+        }
+        let name = text("longname")
+            .or_else(|| text("shortname"))
+            .filter(|name| !name.is_empty())?;
+        Some(StockListing {
+            company: company_name(name),
+            exchange: text("exchange").map(|code| exchange_name(code).to_owned()),
+        })
+    }))
 }
 
 fn parse_hits(body: &str) -> Result<Vec<SearchResult>, ProviderError> {
@@ -106,5 +147,21 @@ mod tests {
                 .hits
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_ticker_is_listed_as_its_company_on_the_exchange_tradingview_names() {
+        let listing = parse_listing(SEARCH, "aapl")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.company, "Apple Inc.");
+        assert_eq!(listing.exchange.as_deref(), Some("NASDAQ"));
+        let spy = parse_listing(SEARCH, "SPY")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(spy.exchange.as_deref(), Some("AMEX"));
+        // A London listing and an unknown ticker are no listing.
+        assert_eq!(parse_listing(SEARCH, "APC.DE").expect("answer"), None);
+        assert_eq!(parse_listing(SEARCH, "NOPE").expect("answer"), None);
     }
 }
