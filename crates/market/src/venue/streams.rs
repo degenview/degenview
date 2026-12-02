@@ -55,13 +55,20 @@ pub struct StreamTick {
 }
 
 /// Turns one text message of a venue's ticker socket into the ticks it carries: none for a
-/// message that is not a price, several where a venue puts many markets in one. A venue may keep
-/// what a tick needs from earlier ones or from its archive (Tiingo's price a day ago), so it is a
-/// closure.
-pub type TickParser = Arc<dyn Fn(&str) -> Vec<StreamTick> + Send + Sync>;
+/// message that is not a price, several where a venue puts many markets in one.
+pub type TickParser = fn(&str) -> Vec<StreamTick>;
+
+/// What a venue adds to a tick its parser read, from what only the venue holds.
+pub type TickFinisher = Arc<dyn Fn(&mut StreamTick) + Send + Sync>;
 
 /// A venue whose watchlist prices come from one shared ticker socket, REST filling in.
 pub trait QuoteStream: Send + Sync {
     /// The ticker of `products` and how to read it.
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser);
+
+    /// For a venue whose tick is more than its message says (Tiingo keeps each quote and adds the
+    /// price a day ago from its archive).
+    fn finisher(&self) -> Option<TickFinisher> {
+        None
+    }
 }

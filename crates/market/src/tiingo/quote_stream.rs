@@ -5,34 +5,44 @@
 use super::candle_stream::session;
 use super::{Tiingo, wire};
 use crate::venue::socket::Session;
-use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
+use crate::venue::streams::{QuoteStream, StreamTick, TickFinisher, TickParser};
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, VenueSymbol};
 use std::sync::Arc;
+
+/// The tick a message names, with what the message says and nothing more.
+fn parse_ticks(text: &str) -> Vec<StreamTick> {
+    wire::parse_tick(text)
+        .map(|tick| StreamTick {
+            source: DataSource::Tiingo,
+            quote: SourceQuote {
+                price: tick.price,
+                previous_day_price: None,
+                volume_24h: None,
+                volume_kind: None,
+                timestamp_ms: Some(tick.at_ms),
+                extended: None,
+            },
+            product_id: tick.symbol,
+        })
+        .into_iter()
+        .collect()
+}
 
 impl QuoteStream for Tiingo {
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
         // Without a token the socket refuses the subscription; the quotes say why (`MissingKey`).
         let token = self.token().unwrap_or_default();
+        (session(&token, products), parse_ticks)
+    }
+
+    fn finisher(&self) -> Option<TickFinisher> {
         let ticks = self.ticks.clone();
-        let parse = move |text: &str| {
-            let Some(tick) = wire::parse_tick(text) else {
-                return Vec::new();
-            };
-            ticks.take(&tick.symbol, tick.at_ms, tick.price);
-            vec![StreamTick {
-                source: DataSource::Tiingo,
-                quote: SourceQuote {
-                    price: tick.price,
-                    previous_day_price: ticks.day_ago(&tick.symbol, tick.at_ms),
-                    volume_24h: None,
-                    volume_kind: None,
-                    timestamp_ms: Some(tick.at_ms),
-                    extended: None,
-                },
-                product_id: tick.symbol,
-            }]
-        };
-        (session(&token, products), Arc::new(parse))
+        Some(Arc::new(move |tick: &mut StreamTick| {
+            if let Some(at_ms) = tick.quote.timestamp_ms {
+                ticks.take(&tick.product_id, at_ms, tick.quote.price);
+                tick.quote.previous_day_price = ticks.day_ago(&tick.product_id, at_ms);
+            }
+        }))
     }
 }

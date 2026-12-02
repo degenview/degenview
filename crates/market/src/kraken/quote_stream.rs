@@ -10,7 +10,6 @@ use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, VenueSymbol};
 use serde_json::{Value, json};
-use std::sync::Arc;
 use std::time::Duration;
 
 const HOST: &str = "ws.kraken.com";
@@ -67,10 +66,9 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 
 impl QuoteStream for Kraken {
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (
-            session(products),
-            Arc::new(|text| parse_tick(text).into_iter().collect()),
-        )
+        (session(products), |text| {
+            parse_tick(text).into_iter().collect()
+        })
     }
 }
 
