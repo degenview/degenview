@@ -393,8 +393,8 @@ pub(super) fn pane_labels(
     let mut gap = style.price_label_gap();
     let mut marks = Vec::new();
     for _ in 0..4 {
-        marks =
-            degenview_chart_core::price_axis::marks(&degenview_chart_core::price_axis::PriceAxis {
+        marks = degenview_chart_core::axis::price::marks(
+            &degenview_chart_core::axis::price::PriceAxis {
                 top: high,
                 bottom: low,
                 height: plot_height,
@@ -402,7 +402,8 @@ pub(super) fn pane_labels(
                 decimals: None,
                 logarithmic: false,
                 y: &y,
-            });
+            },
+        );
         if marks.len() >= 2 {
             break;
         }

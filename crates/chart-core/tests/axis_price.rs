@@ -1,6 +1,6 @@
 //! Properties every price scale must keep, over many ranges, heights and sizes of font.
 
-use degenview_chart_core::price_axis::{PriceAxis, PriceMark, marks, min_gap};
+use degenview_chart_core::axis::price::{PriceAxis, PriceMark, marks, min_gap};
 
 fn run(top: f64, bottom: f64, height: f32, font: f32, logarithmic: bool) -> Vec<PriceMark> {
     let (high, low) = (top.max(bottom), top.min(bottom));

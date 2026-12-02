@@ -245,7 +245,7 @@ impl CanvasStyle {
     /// The least distance between two price labels, which the horizontal grid and the price axis
     /// share: two and a half font sizes, as TradingView keeps them.
     pub fn price_label_gap(&self) -> f32 {
-        degenview_chart_core::price_axis::min_gap(self.price_size)
+        degenview_chart_core::axis::price::min_gap(self.price_size)
     }
 }
 

@@ -1,14 +1,14 @@
 //! The time axis of a chart card: which bars carry a label and a vertical grid line, what the
 //! labels say and which are bold.
 //!
-//! The rules are `degenview_chart_core::time_axis`'s (TradingView's, ported). This keeps what they
+//! The rules are `degenview_chart_core::axis::time`'s (TradingView's, ported). This keeps what they
 //! are worked out from between frames: the bars weighed once per set of bars, and the labels
 //! picked once per zoom.
 
 use super::*;
 use crate::i18n::{self, Locale};
 use crate::model::timezone;
-use degenview_chart_core::time_axis::{Cadence, Selection, TimeAxis};
+use degenview_chart_core::axis::time::{Cadence, Selection, TimeAxis};
 use degenview_market_core::TimeUnit;
 use degenview_market_core::lock::lock;
 

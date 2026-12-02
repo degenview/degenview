@@ -2848,7 +2848,7 @@ fn every_drawing_and_label_survives_a_card_of_any_size() {
 fn ticks_for(minimum: f64, maximum: f64, budget: usize) -> Vec<f64> {
     let height = budget as f32 * 30.0;
     let y = |price: f64| (f64::from(height) * (maximum - price) / (maximum - minimum)) as f32;
-    degenview_chart_core::price_axis::marks(&degenview_chart_core::price_axis::PriceAxis {
+    degenview_chart_core::axis::price::marks(&degenview_chart_core::axis::price::PriceAxis {
         top: maximum,
         bottom: minimum,
         height,

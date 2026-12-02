@@ -54,7 +54,7 @@ opacity. Every row writes straight into the chart, which repaints at once.
   `chart.bg_color` still reads the theme's, not the custom backdrop.
 - **Vertical / horizontal grid lines.** On/off, colour (with opacity) and solid/dashed/dotted.
   The horizontal lines stand on the price axis' labels and the vertical lines on the time axis'
-  labels: one tick list each, from `degenview_chart_core::price_axis` and `time_axis` (below). The
+  labels: one tick list each, from `degenview_chart_core::axis::{price, time}` (below). The
   grid is drawn from the scale and never feeds back into it. Each script pane has its own price grid
   on its own scale and shares the vertical one.
 - **Axis labels, as TradingView's** (measured on its live chart, 2026-12-02; the crate

@@ -55,7 +55,7 @@ series' reference.
 
 `PriceScale::axis_ticks` is the one list the grid lines and the labels come from (the grid and the
 axis-width pass used to build it twice). In a relative mode the ticks are picked **in the value the
-axis shows**, with the same steps as a price axis (`degenview_chart_core::price_axis`, TradingView's;
+axis shows**, with the same steps as a price axis (`degenview_chart_core::axis::price`, TradingView's;
 a change is read to two decimals), then mapped back to prices: `-10%`, `0%`, `+10%` are round, `0%` /
 `100` lie exactly on the reference, and a grid line never sits away from its label. The round labels
 are bold, as on any price axis. Logarithmic works its step out again after every label, as

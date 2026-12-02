@@ -5,7 +5,7 @@
 //! TradingView weighs its first bar from the bar before it, which it does not hand out, so the first
 //! bar is left out of the comparison.
 
-use degenview_chart_core::time_axis::{Cadence, TimeAxis};
+use degenview_chart_core::axis::time::{Cadence, TimeAxis};
 use std::collections::HashMap;
 
 const MONTHS: [&str; 12] = [

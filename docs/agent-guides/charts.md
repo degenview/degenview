@@ -106,7 +106,7 @@ Read [chart overlays](../chart-overlays.md) first.
 - `ChartAppearance::canvas` is presentation-only: never alters candles, rebuilds constructed bars,
   or reruns indicators/Pine. New colors: `Option<Rgba>` (`None` follows theme).
 - Resolve canvas/theme once per frame with `CanvasStyle::resolve`; painters never read canvas colors
-  from `theme::*`. Grid and axis labels share `degenview_chart_core::{price_axis,time_axis}` (via `PriceScale::axis_ticks` and `ChartCard::time_labels`). Price range,
+  from `theme::*`. Grid and axis labels share `degenview_chart_core::axis::{price,time}` (via `PriceScale::axis_ticks` and `ChartCard::time_labels`). Price range,
   visible-window, pane-split geometry stay pure in `model/chart/canvas/mod.rs`.
 - Pane order lives in the `PineInstance` list, collapse and dragged height in `PineInstance::pane`
   (`PaneLayout`); maximize is card view state. Buttons report clicks, `ChartCard` applies them.
