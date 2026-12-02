@@ -390,8 +390,7 @@ mod tests {
             url: "https://example.test".to_owned(),
             installable,
             note: (!installable).then(|| "Download it manually.".to_owned()),
-            notes: Default::default(),
-            coverage: Default::default(),
+            notes: None,
         }
     }
 

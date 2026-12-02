@@ -7,19 +7,26 @@
 
 use crate::build_info::VERSION;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
-use crate::i18n::{tr, tr_c};
-use crate::model::changelog::{Coverage, ReleaseNotes};
-use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
+use crate::i18n::{self, datetime, tr, tr_c, tr_n};
+use crate::model::changelog::{Change, Group, ReleaseNotes};
+use crate::ui::kit::{self, REGULAR, SEMIBOLD, disclosure, sheet, size};
 use crate::ui::theme;
-use eframe::egui::{self, Id, Key, Ui};
+use eframe::egui::{
+    self, Color32, FontId, Id, Key, Margin, Stroke, TextFormat, Ui,
+    collapsing_header::CollapsingState, text::LayoutJob,
+};
 
 mod art;
 #[cfg(test)]
 mod tests;
 
-const WIDTH: f32 = 480.0;
+/// How wide the sheet is when the window has room. The versions' rows and the changes' lines read
+/// better wide; a window too narrow for it gets the sheet at its width less the margins.
+const WIDTH: f32 = 640.0;
+/// The narrowest the sheet gets, whatever the window.
+const MIN_WIDTH: f32 = 440.0;
 /// The notes scroll beyond what the window leaves them, and never grow past `MAX_LIST`.
-const MAX_LIST: f32 = 360.0;
+const MAX_LIST: f32 = 400.0;
 /// The least the notes keep when the window is too short for everything else, so a list is never
 /// squeezed to nothing. The smallest windows the app opens still hold the whole sheet at this.
 const MIN_LIST: f32 = 96.0;
@@ -43,6 +50,17 @@ const TITLE_GAP: f32 = 8.0;
 const ENTRY_GAP: f32 = 7.0;
 /// Between a bullet and its text.
 const BULLET_GAP: f32 = 9.0;
+/// Between the line over the notes and the notes.
+const TOOLBAR_GAP: f32 = 8.0;
+/// Under what a version holds, before the line that ends it.
+const BODY_BOTTOM: f32 = 14.0;
+/// From how many versions on the list keeps one height whichever are open, so the row under the
+/// pointer does not move when it is clicked.
+const FIXED_FROM: usize = 4;
+/// From how many versions on a way to open or close them all is offered.
+const ALL_FROM: usize = 2;
+/// The size of a change written in code.
+const CODE_TEXT: f32 = size::BODY - 1.0;
 /// How far the sheet's height without its list may drift between frames before the next one is laid
 /// out again.
 const CHROME_TOLERANCE: f32 = 0.5;
@@ -103,7 +121,6 @@ pub fn show(ctx: &egui::Context, view: &UpdateView, installed: &str) -> Option<O
         installable,
         note,
         notes,
-        coverage,
     } = &view.phase
     else {
         return None;
@@ -113,7 +130,8 @@ pub fn show(ctx: &egui::Context, view: &UpdateView, installed: &str) -> Option<O
     let ring = kit::focus::start_on(ctx, id, Some(primary_id));
     let mut outcome = None;
     let list_height = list_height(ctx.content_rect().height(), remembered_chrome(ctx, id));
-    let ((), outside) = sheet::show_dismissable(ctx, id, WIDTH, |ui| {
+    let width = sheet_width(ctx.content_rect().width());
+    let ((), outside) = sheet::show_dismissable(ctx, id, width, |ui| {
         ui.add_space(TOP_SPACE);
         sheet::inset(ui, |ui| {
             sheet::header_picture(
@@ -126,7 +144,7 @@ pub fn show(ctx: &egui::Context, view: &UpdateView, installed: &str) -> Option<O
             );
         });
         ui.add_space(HEADER_GAP);
-        let shown_list = notes_list(ui, notes, coverage, list_height);
+        let shown_list = notes_list(ui, id, ring, version, notes.as_deref(), list_height);
         ui.add_space(GROUP_GAP);
         sheet::inset(ui, |ui| {
             if !installable && let Some(note) = note {
@@ -171,6 +189,11 @@ pub fn show(ctx: &egui::Context, view: &UpdateView, installed: &str) -> Option<O
     outcome
 }
 
+/// The sheet's width in a window `window` points wide: `WIDTH`, or what the margins leave.
+fn sheet_width(window: f32) -> f32 {
+    (window - 2.0 * EDGE_MARGIN).clamp(MIN_WIDTH, WIDTH)
+}
+
 /// How tall the notes may be in a window `window` points high, when everything else in the sheet
 /// takes `chrome`: what is left between the margins, never more than `MAX_LIST` and, when even
 /// that is too little, `MIN_LIST` all the same.
@@ -195,90 +218,255 @@ fn remember_chrome(ui: &Ui, id: Id, chrome: f32) {
     }
 }
 
-/// The changes in a list that scrolls past `height`. While there is more above or below the
-/// visible part its edge fades into the sheet and the bar stays in view, so a list never looks
-/// finished where it is only cut. Returns the height the list took.
-fn notes_list(ui: &mut Ui, notes: &ReleaseNotes, coverage: &Coverage, height: f32) -> f32 {
-    let output = ui
-        .scope(|ui| {
-            kit::scroll::keep_bars_visible(ui);
-            egui::ScrollArea::vertical()
-                .id_salt("update-review-notes")
-                .max_height(height)
-                .auto_shrink([false, true])
-                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
-                .show(ui, |ui| sheet::inset(ui, |ui| changes(ui, notes, coverage)))
-        })
-        .inner;
-    let beyond = kit::scroll::Beyond::of(
-        output.state.offset.y,
-        output.content_size.y,
-        output.inner_rect.height(),
-    );
-    kit::scroll::fade_edges(ui.painter(), output.inner_rect, theme::chrome(), beyond);
-    output.inner_rect.height()
+/// The versions the update brings, a card of folded groups that scrolls past `height`; or a calm line
+/// when the notes could not be had. Returns the height the scrolling part took, which the sheet
+/// leaves out of what it remembers of its other parts.
+///
+/// While there is more above or below the visible part its edge fades into the card and the bar
+/// stays in view, so a list never looks finished where it is only cut.
+fn notes_list(
+    ui: &mut Ui,
+    id: Id,
+    ring: bool,
+    offered: &str,
+    notes: Option<&ReleaseNotes>,
+    height: f32,
+) -> f32 {
+    let Some(notes) = notes.filter(|notes| !notes.groups.is_empty()) else {
+        sheet::inset(ui, |ui| {
+            ui.add(
+                egui::Label::new(kit::text(
+                    tr!("The release notes could not be loaded."),
+                    size::BODY,
+                    REGULAR,
+                    theme::text_secondary(),
+                ))
+                .wrap(),
+            );
+        });
+        return 0.0;
+    };
+    let notes_id = id.with(("notes", offered));
+    let locale = i18n::current();
+    let fixed_height = notes.groups.len() >= FIXED_FROM;
+    sheet::inset(ui, |ui| {
+        toolbar(ui, notes_id, notes);
+        let card = egui::Frame::new()
+            .fill(theme::card_fill(false))
+            .stroke(Stroke::new(1.0, theme::card_border(false)))
+            .corner_radius(kit::CARD_RADIUS)
+            .inner_margin(Margin::same(1))
+            .show(ui, |ui| {
+                kit::scroll::keep_bars_visible(ui);
+                let output = egui::ScrollArea::vertical()
+                    .id_salt("update-review-notes")
+                    .max_height(height)
+                    .auto_shrink([false, !fixed_height])
+                    .scroll_bar_visibility(
+                        egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded,
+                    )
+                    .show(ui, |ui| groups(ui, notes_id, ring, notes, locale));
+                let beyond = kit::scroll::Beyond::of(
+                    output.state.offset.y,
+                    output.content_size.y,
+                    output.inner_rect.height(),
+                );
+                // What the card is on: the sheet under the card's faint fill.
+                let ground = theme::chrome().blend(theme::card_fill(false));
+                kit::scroll::fade_edges(
+                    ui.painter(),
+                    output.inner_rect.shrink2(egui::vec2(6.0, 0.0)),
+                    ground,
+                    beyond,
+                );
+                output.inner_rect.height()
+            });
+        card.inner
+    })
 }
 
-/// New, then Fixed, each only when it has entries, then how many more there were (or that there are
-/// more, when a body was cut short and the count would be wrong) and how many releases had no
-/// summary or were never listed; a calm line when there is nothing to list.
-fn changes(ui: &mut Ui, notes: &ReleaseNotes, coverage: &Coverage) {
-    ui.spacing_mut().item_spacing.y = 0.0;
-    if notes.is_empty() {
-        ui.add(
-            egui::Label::new(kit::text(
-                tr!("No summary of changes is available for this version."),
-                size::BODY,
-                REGULAR,
-                theme::text_secondary(),
-            ))
-            .wrap(),
-        );
+/// How many versions there are, and a way to open or close them all.
+fn toolbar(ui: &mut Ui, notes_id: Id, notes: &ReleaseNotes) {
+    let count = notes.groups.len();
+    if count < ALL_FROM {
         return;
     }
-    let groups = [
-        (tr_c!("release notes heading", "New"), &notes.new),
-        (tr_c!("release notes heading", "Fixed"), &notes.fixed),
-    ];
-    for (index, (title, entries)) in groups
-        .into_iter()
-        .filter(|(_, entries)| !entries.is_empty())
-        .enumerate()
-    {
-        if index > 0 {
-            ui.add_space(GROUP_GAP);
-        }
+    let all_open = notes
+        .groups
+        .iter()
+        .all(|group| group_state(ui.ctx(), notes_id, group, false).is_open());
+    ui.horizontal(|ui| {
         ui.label(kit::text(
-            title,
+            tr_n!(count, "{count} new version", "{count} new versions"),
             DETAIL_TEXT,
-            SEMIBOLD,
+            REGULAR,
             theme::text_secondary(),
         ));
-        ui.add_space(TITLE_GAP);
-        for (at, entry) in entries.iter().enumerate() {
-            if at > 0 {
-                ui.add_space(ENTRY_GAP);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let label = if all_open {
+                tr!("Collapse all")
+            } else {
+                tr!("Expand all")
+            };
+            let response = ui
+                .add(
+                    egui::Label::new(
+                        kit::text(label, DETAIL_TEXT, REGULAR, theme::text_secondary()).underline(),
+                    )
+                    .sense(egui::Sense::click()),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if response.clicked() {
+                for group in &notes.groups {
+                    let mut state = group_state(ui.ctx(), notes_id, group, false);
+                    state.set_open(!all_open);
+                    state.store(ui.ctx());
+                }
             }
-            bullet(ui, entry);
+        });
+    });
+    ui.add_space(TOOLBAR_GAP);
+}
+
+/// The id of the state of `version`'s group in the notes of the update to `offered`.
+#[cfg(test)]
+fn state_id(offered: &str, version: &str) -> Id {
+    Id::new("update-review")
+        .with(("notes", offered))
+        .with(version.to_owned())
+}
+
+/// The id of `version`'s row, which keyboard focus can be put on.
+#[cfg(test)]
+fn row_id(offered: &str, version: &str) -> Id {
+    Id::new("update-review")
+        .with(("notes", offered))
+        .with(("row", version.to_owned()))
+}
+
+/// Whether a version of the update is shown open. The newest starts open, the rest closed.
+fn group_state(ctx: &egui::Context, notes_id: Id, group: &Group, newest: bool) -> CollapsingState {
+    CollapsingState::load_with_default_open(ctx, notes_id.with(&group.version), newest)
+}
+
+/// The versions one under another, each a row that opens onto its changes, a hairline between.
+fn groups(ui: &mut Ui, notes_id: Id, ring: bool, notes: &ReleaseNotes, locale: i18n::Locale) {
+    ui.spacing_mut().item_spacing.y = 0.0;
+    for (at, group) in notes.groups.iter().enumerate() {
+        if at > 0 {
+            let (line, _) =
+                ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+            ui.painter()
+                .rect_filled(line, 0.0, theme::card_border(false));
         }
-    }
-    for line in notes.footnotes(coverage) {
-        ui.add_space(GROUP_GAP);
-        ui.add(
-            egui::Label::new(kit::text(
-                line,
-                DETAIL_TEXT,
-                REGULAR,
-                theme::text_secondary(),
-            ))
-            .wrap(),
+        let mut state = group_state(ui.ctx(), notes_id, group, at == 0);
+        let response = disclosure::row(
+            ui,
+            notes_id.with(("row", &group.version)),
+            state.is_open(),
+            &group.version,
+            &group.date.map_or_else(String::new, |(year, month, day)| {
+                datetime::date(year, month, day)
+            }),
+            &counts(group),
+            ring,
         );
+        if response.clicked() {
+            state.toggle(ui);
+        }
+        state.show_body_unindented(ui, |ui| group_body(ui, group, locale));
     }
+    if notes.older_omitted {
+        let (line, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+        ui.painter()
+            .rect_filled(line, 0.0, theme::card_border(false));
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.add_space(disclosure::BODY_INDENT);
+            ui.add(
+                egui::Label::new(kit::text(
+                    tr!("Older versions are not listed here."),
+                    DETAIL_TEXT,
+                    REGULAR,
+                    theme::text_secondary(),
+                ))
+                .wrap(),
+            );
+        });
+        ui.add_space(12.0);
+    }
+}
+
+/// What a closed version still says about itself: how many new and fixed changes it holds.
+fn counts(group: &Group) -> Vec<String> {
+    let mut counts = Vec::new();
+    if !group.new.is_empty() {
+        counts.push(tr_n!(group.new.len(), "{count} new", "{count} new"));
+    }
+    if !group.fixed.is_empty() {
+        counts.push(tr_n!(group.fixed.len(), "{count} fixed", "{count} fixed"));
+    }
+    counts
+}
+
+/// What a version changed: New, then Fixed, each only when it has entries; a calm line when it had
+/// nothing a person would notice.
+fn group_body(ui: &mut Ui, group: &Group, locale: i18n::Locale) {
+    egui::Frame::new()
+        .inner_margin(Margin {
+            left: disclosure::BODY_INDENT as i8,
+            right: 16,
+            top: 2,
+            bottom: BODY_BOTTOM as i8,
+        })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            if group.new.is_empty() && group.fixed.is_empty() {
+                ui.add(
+                    egui::Label::new(kit::text(
+                        tr!("No changes you would notice."),
+                        size::BODY,
+                        REGULAR,
+                        theme::text_secondary(),
+                    ))
+                    .wrap(),
+                );
+                return;
+            }
+            let lists = [
+                (tr_c!("release notes heading", "New"), &group.new),
+                (tr_c!("release notes heading", "Fixed"), &group.fixed),
+            ];
+            for (index, (title, entries)) in lists
+                .into_iter()
+                .filter(|(_, entries)| !entries.is_empty())
+                .enumerate()
+            {
+                if index > 0 {
+                    ui.add_space(GROUP_GAP);
+                }
+                ui.label(kit::text(
+                    title,
+                    DETAIL_TEXT,
+                    SEMIBOLD,
+                    theme::text_secondary(),
+                ));
+                ui.add_space(TITLE_GAP);
+                for (at, entry) in entries.iter().enumerate() {
+                    if at > 0 {
+                        ui.add_space(ENTRY_GAP);
+                    }
+                    bullet(ui, entry, locale);
+                }
+            }
+        });
 }
 
 /// One change: a bullet, and its text wrapped to the width left beside it so a long line hangs
-/// under its first word.
-fn bullet(ui: &mut Ui, text: &str) {
+/// under its first word. What is between backticks is set in code.
+fn bullet(ui: &mut Ui, change: &Change, locale: i18n::Locale) {
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = BULLET_GAP;
         ui.label(kit::text(
@@ -288,9 +476,51 @@ fn bullet(ui: &mut Ui, text: &str) {
             theme::text_secondary(),
         ));
         ui.add(
-            egui::Label::new(kit::text(text, size::BODY, REGULAR, theme::text_primary())).wrap(),
+            egui::Label::new(with_code(
+                change.text(locale),
+                size::BODY,
+                theme::text_primary(),
+            ))
+            .wrap(),
         );
     });
+}
+
+/// `text` with the spans between backticks in code, as they are written in a change.
+fn with_code(text: &str, size: f32, color: Color32) -> LayoutJob {
+    let weight = egui::epaint::text::VariationCoords::new([("wght", REGULAR)]);
+    let plain = TextFormat {
+        font_id: FontId::proportional(size),
+        color,
+        coords: weight.clone(),
+        ..TextFormat::default()
+    };
+    let code = TextFormat {
+        font_id: FontId::monospace(CODE_TEXT),
+        background: theme::ink(24),
+        coords: weight,
+        ..plain.clone()
+    };
+    let mut job = LayoutJob::default();
+    // Backticks that do not pair up are part of the text.
+    if text.matches('`').count() % 2 == 1 {
+        job.append(text, 0.0, plain);
+        return job;
+    }
+    for (at, piece) in text.split('`').enumerate() {
+        if !piece.is_empty() {
+            job.append(
+                piece,
+                0.0,
+                if at % 2 == 1 {
+                    code.clone()
+                } else {
+                    plain.clone()
+                },
+            );
+        }
+    }
+    job
 }
 
 /// "Full release notes", gray and underlined like every link in the app. The sheet stays open.

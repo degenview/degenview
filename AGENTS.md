@@ -91,15 +91,17 @@ cause, or if resolving it requires a user decision.
 ## Changelog
 
 A pull request with a change a person using the app would notice and care about adds
-`changes/<short-slug>.md`: one line per change, `new: ...`, `fixed: ...` or `fixed-rc: ...` (a bug
-only release candidates had; hidden from stable updates), in plain words, what the user sees. Small
-tweaks (spacing, colours, moved or renamed buttons, copy), refactors, tests, CI and docs get none.
-One change, one fragment: look in `changes/` first and edit an existing line for the same change;
-follow-ups to an unreleased change add nothing. `tools/release.sh <v> --dry-run` shows the section
-to review before a release. `tools/release.sh` assembles `CHANGELOG.md` from the fragments; never
-edit its sections by hand except to fix wording before a release. The update sheet and the release
-notes read that shape. Details: [Releases and updates](docs/agent-guides/releases-updates.md#release-notes-and-the-changelog)
-and `changes/README.md`.
+`changes/<short-slug>.json`: a list of changes, each with a `kind` (`new`, `fixed` or `fixed-rc`, a
+bug only release candidates had), a `rank` from 0 to 10 (how important it is; the most important is
+listed first, the number is never shown) and its `text` in English and every language of
+`assets/locales/*.po`, in plain words, what the user sees. Small tweaks (spacing, colours, moved or
+renamed buttons, copy), refactors, tests, CI and docs get none. One change, one entry: look in
+`changes/` first and edit an existing entry for the same change; follow-ups to an unreleased change
+add nothing. `tools/release.sh <v> --dry-run` shows what to review before a release.
+`tools/release.sh` writes `release-notes.json` and `CHANGELOG.md` from the fragments; never edit
+either by hand. The update sheet and the release page are built from them. Format and ranking:
+`changes/README.md`; details:
+[Releases and updates](docs/agent-guides/releases-updates.md#release-notes-and-the-changelog).
 
 ## User documentation
 

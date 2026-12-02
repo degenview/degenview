@@ -469,9 +469,9 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
 
 pub const YELLOW: Color32 = Color32::from_rgb(255, 214, 10);
 pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
-/// The pre market (TradingView's orange) and the post market (violet: this app uses no blue).
+/// The pre market (TradingView's orange) and the post market (TradingView's blue: data colour, the one place blue is used).
 pub const PRE_MARKET: Color32 = ORANGE;
-pub const POST_MARKET: Color32 = Color32::from_rgb(171, 112, 255);
+pub const POST_MARKET: Color32 = Color32::from_rgb(41, 98, 255);
 
 /// The colour of a price traded outside the regular session.
 pub fn extended_session(session: ExtendedSession) -> Color32 {
@@ -813,8 +813,8 @@ mod tests {
         }
     }
 
-    /// A tiny price's zero count (`0.0₅278`) is drawn with these, in the monospace price font
-    /// (SF Mono has none, so a fallback must) and in the proportional one.
+    /// A tiny price's zero count (`0.0₅278`) is drawn with these, in the proportional font of
+    /// the price axis and in the monospace one (SF Mono has none, so a fallback must).
     #[test]
     fn the_zero_count_subscripts_have_a_glyph_in_both_families() {
         if !std::path::Path::new("/System/Library/Fonts/SFNSMono.ttf").exists() {

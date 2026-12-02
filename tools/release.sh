@@ -6,9 +6,9 @@
 #   tools/release.sh 0.1.3 --dry-run  print what would happen, change nothing
 #   tools/release.sh 0.2.0-rc.1       a release candidate: only the Release Candidate channel gets it
 #
-# The release PR also moves the pending changelog fragments (changes/*.md) into CHANGELOG.md as the
-# new version's section, which the Release workflow and the app's update sheet then read; see
-# tools/changelog.sh and changes/README.md.
+# The release PR also moves the pending changelog fragments (changes/*.json) into release-notes.json
+# and CHANGELOG.md as the new version's entry, which the Release workflow turns into the release page
+# and the notes the app shows; see tools/changelog.sh and changes/README.md.
 #
 # Cargo.toml is the single source of the app's version (Settings > About, the update check, the
 # app bundle's Info.plist). Pushing the tag starts the Release workflow, which refuses a tag that
@@ -125,11 +125,12 @@ fi
 # The fragments are checked now, so a malformed one stops the release before anything is touched.
 today=$(date +%Y-%m-%d)
 section=$(tools/changelog.sh render "$version" "$today")
+entry=$(tools/changelog.sh entry "$version" "$today")
 fragments=$(tools/changelog.sh files)
 
 # Everything the release consumes must be in the repository: `files` lists what is on disk, so an
 # untracked or ignored fragment would pass the checks above and then fail `git rm` halfway through,
-# after Cargo.toml and CHANGELOG.md were already edited. An uncommitted change to one would be
+# after Cargo.toml and the changelog were already edited. An uncommitted change to one would be
 # released as text nobody reviewed on main.
 unreleasable=0
 for path in $fragments; do
@@ -143,7 +144,7 @@ for path in $fragments; do
 done
 # Any other untracked note in changes/ would be left behind by the release too.
 listed=$(printf ' %s' $fragments)
-for path in $(git ls-files --others --exclude-standard -- 'changes/*.md'); do
+for path in $(git ls-files --others --exclude-standard -- 'changes/*.json' 'changes/*.md'); do
     case "$listed " in
         *" $path "*) ;;
         *)
@@ -163,7 +164,7 @@ case "$version" in
 esac
 echo "Release $tag ($channel)"
 echo "  1. Cargo.toml / Cargo.lock: $current -> $version"
-echo "  2. CHANGELOG.md: add the section below and delete the fragments in changes/"
+echo "  2. CHANGELOG.md and release-notes.json: add the changes below and delete the fragments in changes/"
 echo "  3. commit 'Release $tag' on branch release/$tag, open a PR, merge it with a merge commit"
 echo "  4. signed tag $tag on the release commit, once main has it (verified locally), then"
 echo "     git push origin $tag"
@@ -173,6 +174,10 @@ echo "$section"
 if [ -z "$fragments" ]; then
     echo
     echo "No user-facing changes: changes/ holds no fragments, so the section is only a heading."
+else
+    echo
+    echo "release-notes.json gets (read the translations):"
+    echo "$entry"
 fi
 echo
 if [ "$dry_run" = 1 ]; then
@@ -213,7 +218,7 @@ if [ -n "$fragments" ]; then
     # shellcheck disable=SC2086 # fragment names are checked slugs, no spaces.
     git rm -q -- $fragments
 fi
-git add Cargo.toml Cargo.lock CHANGELOG.md
+git add Cargo.toml Cargo.lock CHANGELOG.md release-notes.json
 git commit -m "Release $tag"
 # What gets tagged: pull requests merged after this branch was cut are in main's tip but not in the
 # changelog section or the version this commit holds.
@@ -221,7 +226,7 @@ release_sha=$(git rev-parse HEAD)
 git push origin "$branch"
 # A merge commit, never squash/rebase: the release commit's SHA is what the tag will cover.
 pr=$(gh pr create --base main --head "$branch" --title "Release $tag" \
-    --body "Version bump to $version and its changelog section. Merged with a merge commit; tools/release.sh tags main afterwards.")
+    --body "Version bump to $version and its release notes. Merged with a merge commit; tools/release.sh tags main afterwards.")
 gh pr merge "$pr" --merge
 
 # Tag only once main has the bump: a refused merge must not leave a tag (and a running workflow).
