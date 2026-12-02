@@ -202,10 +202,10 @@ pub fn tab_strip() -> Color32 {
 pub fn surface() -> Color32 {
     palette().surface
 }
-/// A chart's background when its canvas sets none: TradingView's default, `#131722` on dark and
+/// A chart's background when its canvas sets none: TradingView's default, black on dark and
 /// white on light. The rest of the app keeps [`surface`].
 pub fn chart_surface() -> Color32 {
-    pick(Color32::from_rgb(19, 23, 34), Color32::WHITE)
+    pick(Color32::BLACK, Color32::WHITE)
 }
 pub fn surface_selected() -> Color32 {
     palette().surface_selected
