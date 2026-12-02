@@ -227,7 +227,10 @@
   - Open: TradingView formats `{0,date,…}` / `{0,time,…}` (ours writes the raw number); refuses
     `str.format()` of a matrix at compile time; stops on `{0,number}` of a `string(na)` (ours `NaN`,
     `na` is untyped here) and on `str.tostring` formats such as `"#,"` or `"it's #"`; prints an empty float array in a message as
-    `[NaN]`; caps some very long fractions (`1/7` with twenty `#`) at sixteen digits; and rounds
+    `[NaN]`; rounds float arithmetic it can work out
+    at compile time to sixteen decimals (the constant `0.1 + 0.2` is `0.3` there, while the same sum
+    of series values is `0.30000000000000004`, as ours always is; tiny results are left alone, and
+    the exact rule is unmeasured), so probe number text with series values; and rounds
     `math.round_to_mintick(1.005)` to `1.01` and gives clean values for large ones (ours `1.00`, and
     `-1234567.8900000001`).
 - Comparisons (`runtime/operators.rs`, one `apply` for the interpreter, switch arms and constant
