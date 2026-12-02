@@ -7,7 +7,7 @@
 
 use crate::build_info::VERSION;
 use crate::i18n::tr;
-use crate::model::changelog::{Coverage, ReleaseNotes};
+use crate::model::changelog::ReleaseNotes;
 use crate::service::update::check::{self, Channel, Release, UpdateOutcome};
 use crate::service::update::install::{self, Prepared, Progress, Stage};
 use crate::service::work_queue;
@@ -138,11 +138,9 @@ pub enum Phase {
         installable: bool,
         /// Why it cannot, when it cannot.
         note: Option<String>,
-        /// What changed after this build, up to this release. Shared: every window clones the view
-        /// each frame.
-        notes: Arc<ReleaseNotes>,
-        /// What those notes could not read: releases they say nothing about.
-        coverage: Coverage,
+        /// What changed after this build, up to this release; none when the release's notes could
+        /// not be had. Shared: every window clones the view each frame.
+        notes: Option<Arc<ReleaseNotes>>,
     },
     Installing(Progress),
     Ready {
@@ -239,7 +237,7 @@ impl UpdateHost {
     /// on offer.
     #[cfg(test)]
     pub(crate) fn stand_at(&self, phase: &Phase) {
-        let release = |installable: bool, notes: Arc<ReleaseNotes>, coverage: Coverage| Release {
+        let release = |installable: bool, notes: Option<Arc<ReleaseNotes>>| Release {
             tag: "v9.9.9".to_owned(),
             version: "9.9.9".to_owned(),
             url: "https://example.test/release".to_owned(),
@@ -250,8 +248,15 @@ impl UpdateHost {
                 sha256: "00".repeat(32),
             }),
             manual_only: None,
+            notes_asset: notes.is_none().then(|| {
+                Box::new(check::ReleaseAsset {
+                    name: "DegenView-9.9.9-notes.json".to_owned(),
+                    url: "https://example.test/notes.json".to_owned(),
+                    size: 10,
+                    sha256: "00".repeat(32),
+                })
+            }),
             notes,
-            coverage,
         };
         {
             let mut state = self.lock();
@@ -266,20 +271,15 @@ impl UpdateHost {
                     version,
                     installable,
                     notes,
-                    coverage,
                     ..
                 } => {
-                    let mut offer = release(*installable, Arc::clone(notes), *coverage);
+                    let mut offer = release(*installable, notes.clone());
                     offer.version.clone_from(version);
                     state.last = Some((UpdateOutcome::Available(offer), Instant::now()));
                 }
                 Phase::Installing(progress) => {
                     state.last = Some((
-                        UpdateOutcome::Available(release(
-                            true,
-                            Arc::default(),
-                            Coverage::default(),
-                        )),
+                        UpdateOutcome::Available(release(true, Some(Arc::default()))),
                         Instant::now(),
                     ));
                     state.install = Install::Working(*progress);
@@ -293,11 +293,7 @@ impl UpdateHost {
                 }
                 Phase::InstallFailed { message, .. } => {
                     state.last = Some((
-                        UpdateOutcome::Available(release(
-                            true,
-                            Arc::default(),
-                            Coverage::default(),
-                        )),
+                        UpdateOutcome::Available(release(true, Some(Arc::default()))),
                         Instant::now(),
                     ));
                     state.install = Install::Failed {
@@ -400,7 +396,7 @@ impl UpdateHost {
     /// `manual`: a check someone asked for. A scheduled one leaves a failed install's error in
     /// place until it finds a different release (`finish_check`), so it is not wiped unseen.
     fn start_check(&self, ctx: &egui::Context, manual: bool) {
-        let channel = {
+        let (channel, previous) = {
             let mut state = self.lock();
             if state.checking || matches!(state.install, Install::Working(_)) {
                 return;
@@ -410,7 +406,11 @@ impl UpdateHost {
             if manual && matches!(state.install, Install::Failed { .. }) {
                 state.install = Install::Idle;
             }
-            state.channel
+            let previous = match &state.last {
+                Some((UpdateOutcome::Available(release), _)) => Some(release.clone()),
+                _ => None,
+            };
+            (state.channel, previous)
         };
         if cfg!(test) {
             return;
@@ -418,7 +418,7 @@ impl UpdateHost {
         let host = self.clone();
         let ctx = ctx.clone();
         work_queue::UPDATES.submit(move || {
-            host.finish_check(check::check(VERSION, channel), channel);
+            host.finish_check(check::check(VERSION, channel, previous.as_ref()), channel);
             host.repaint(&ctx);
         });
     }
@@ -667,8 +667,7 @@ fn available_phase(release: &Release, target: &Result<PathBuf, String>) -> Phase
         url: release.url.clone(),
         installable,
         note,
-        notes: Arc::clone(&release.notes),
-        coverage: release.coverage,
+        notes: release.notes.clone(),
     }
 }
 
@@ -679,10 +678,15 @@ fn check_due(state: &State, now: Instant) -> bool {
     if state.checking || matches!(state.install, Install::Working(_) | Install::Ready { .. }) {
         return false;
     }
+    // An update whose notes could not be had is asked about again soon, as after a failure.
+    let notes_missing = matches!(
+        &state.last,
+        Some((UpdateOutcome::Available(release), _)) if release.notes_missing()
+    );
     match state.last_started {
         None => now.saturating_duration_since(state.born) >= FIRST_CHECK_DELAY,
         Some(started) => {
-            let wait = if state.last_failed {
+            let wait = if state.last_failed || notes_missing {
                 RETRY_INTERVAL
             } else {
                 CHECK_INTERVAL
@@ -695,6 +699,7 @@ fn check_due(state: &State, now: Instant) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::changelog::{Change, Group};
     use crate::service::update::check::ReleaseAsset;
 
     fn release(manual_only: Option<&'static str>, with_asset: bool) -> Release {
@@ -709,15 +714,19 @@ mod tests {
                 sha256: "00".repeat(32),
             }),
             manual_only,
-            notes: Arc::new(notes()),
-            coverage: Coverage::default(),
+            notes_asset: None,
+            notes: Some(Arc::new(notes())),
         }
     }
 
     fn notes() -> ReleaseNotes {
         ReleaseNotes {
-            new: vec!["A new thing.".to_owned()],
-            fixed: vec!["A fixed thing.".to_owned()],
+            groups: vec![Group {
+                version: "9.9.9".to_owned(),
+                new: vec![Change::english("A new thing.")],
+                fixed: vec![Change::english("A fixed thing.")],
+                ..Group::default()
+            }],
             ..ReleaseNotes::default()
         }
     }
@@ -766,8 +775,7 @@ mod tests {
                 url: "https://example.test/release".to_owned(),
                 installable: true,
                 note: None,
-                notes: Arc::new(notes()),
-                coverage: Coverage::default(),
+                notes: Some(Arc::new(notes())),
             }
         );
     }
@@ -970,6 +978,19 @@ mod tests {
         state.last_failed = true;
         assert!(check_due(&state, born + RETRY_INTERVAL));
         state.last_failed = false;
+
+        // So is an update whose notes could not be had.
+        let mut missing = release(None, true);
+        missing.notes = None;
+        missing.notes_asset = missing.asset.clone().map(Box::new);
+        state.last = Some((UpdateOutcome::Available(missing), born));
+        assert!(!check_due(
+            &state,
+            born + RETRY_INTERVAL - Duration::from_secs(1)
+        ));
+        assert!(check_due(&state, born + RETRY_INTERVAL));
+        state.last = Some((UpdateOutcome::Available(release(None, true)), born));
+        assert!(!check_due(&state, born + RETRY_INTERVAL));
 
         // Never while one runs, an install runs, or a restart waits.
         state.checking = true;

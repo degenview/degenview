@@ -9578,8 +9578,39 @@ msgid "No scripts yet"
 msgstr "还没有脚本"
 
 #: src/ui/window/update_sheet/mod.rs
-msgid "No summary of changes is available for this version."
-msgstr "此版本没有可用的更改摘要。"
+msgid "Collapse all"
+msgstr "全部折叠"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "Expand all"
+msgstr "全部展开"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "No changes you would notice."
+msgstr "没有值得注意的更改。"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "Older versions are not listed here."
+msgstr "此处未列出更早的版本。"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "The release notes could not be loaded."
+msgstr "无法加载更新说明。"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} fixed"
+msgid_plural "{count} fixed"
+msgstr[0] "{count} 项修复"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} new"
+msgid_plural "{count} new"
+msgstr[0] "{count} 项新增"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} new version"
+msgid_plural "{count} new versions"
+msgstr[0] "{count} 个新版本"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."

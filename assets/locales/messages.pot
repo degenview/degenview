@@ -3749,6 +3749,10 @@ msgstr ""
 msgid "Collapse Section"
 msgstr ""
 
+#: src/ui/window/update_sheet/mod.rs
+msgid "Collapse all"
+msgstr ""
+
 #: src/ui/chart/buttons.rs
 msgid "Collapse pane"
 msgstr ""
@@ -6544,6 +6548,10 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
+msgstr ""
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "Expand all"
 msgstr ""
 
 #: src/ui/chart/buttons.rs
@@ -10620,6 +10628,10 @@ msgstr ""
 msgid "No call stack"
 msgstr ""
 
+#: src/ui/window/update_sheet/mod.rs
+msgid "No changes you would notice."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/detail/chart.rs
 msgid "No chart for this market"
 msgstr ""
@@ -10928,10 +10940,6 @@ msgstr ""
 #: src/pine_studio/library/empty_library.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
-msgstr ""
-
-#: src/ui/window/update_sheet/mod.rs
-msgid "No summary of changes is available for this version."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -11467,6 +11475,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "Older half {older} · newer half {newer} · the halves differ"
+msgstr ""
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "Older versions are not listed here."
 msgstr ""
 
 #: src/ui/chart/table_view.rs
@@ -17549,6 +17561,10 @@ msgstr ""
 msgid "The provider returned no quote"
 msgstr ""
 
+#: src/ui/window/update_sheet/mod.rs
+msgid "The release notes could not be loaded."
+msgstr ""
+
 #: src/pine_studio/ai/mod.rs
 msgid ""
 "The reply hit the model's length limit, so the script is cut off. Ask for a "
@@ -21034,6 +21050,12 @@ msgid_plural "{count} fills"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} fixed"
+msgid_plural "{count} fixed"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/settings/mcp/clients.rs
 msgid "{count} granted permission held back by the maximum"
 msgid_plural "{count} granted permissions held back by the maximum"
@@ -21254,6 +21276,18 @@ msgstr[1] ""
 #: src/host/mcp/confirmation.rs
 msgid "{count} named order on “{account}”"
 msgid_plural "{count} named orders on “{account}”"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} new"
+msgid_plural "{count} new"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} new version"
+msgid_plural "{count} new versions"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -22024,10 +22058,12 @@ msgstr ""
 msgid "{name}() · {calls} calls"
 msgstr ""
 
+#: src/ui/kit/disclosure.rs
 #: src/ui/settings/brokers.rs
 msgid "{name}, collapsed"
 msgstr ""
 
+#: src/ui/kit/disclosure.rs
 #: src/ui/settings/brokers.rs
 msgid "{name}, expanded"
 msgstr ""

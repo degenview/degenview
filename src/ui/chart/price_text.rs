@@ -27,6 +27,21 @@ fn split_count(text: &str) -> Option<(&str, String, &str)> {
     Some((&text[..start], digits, &rest[len..]))
 }
 
+/// `text` with every digit written as the widest one of `font`. The app's font has digits of
+/// different widths, so room measured for this holds the label whatever its digits are, and
+/// does not change as they do.
+pub fn widest_digits(painter: &Painter, text: &str, font: &FontId) -> String {
+    let widest = painter.ctx().fonts_mut(|fonts| {
+        ('0'..='9')
+            .map(|digit| (digit, fonts.glyph_width(font, digit)))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map_or('0', |(digit, _)| digit)
+    });
+    text.chars()
+        .map(|c| if c.is_ascii_digit() { widest } else { c })
+        .collect()
+}
+
 /// A laid-out label: measure it, then paint it anchored where a `Painter::text` call would.
 pub struct PriceText {
     parts: Vec<Part>,
@@ -155,6 +170,24 @@ mod tests {
             // The pieces run on without gaps or overlaps.
             let widths: f32 = counted.parts.iter().map(|part| part.galley.size().x).sum();
             assert!((widths - counted.size().x).abs() < 0.01);
+        });
+    }
+
+    #[test]
+    fn room_for_the_widest_digits_holds_every_label_of_that_shape() {
+        with_painter(|painter| {
+            let font = FontId::proportional(12.0);
+            let width = |text: &str| {
+                PriceText::new(painter, text, font.clone(), Color32::WHITE)
+                    .size()
+                    .x
+            };
+            let room = |text: &str| width(&widest_digits(painter, text, &font));
+            assert_eq!(room("11:11"), room("00:00"));
+            for digit in '0'..='9' {
+                let label = format!("{digit}{digit},{digit}{digit}{digit}.{digit}");
+                assert!(width(&label) <= room("11,111.1") + 0.5, "{label}");
+            }
         });
     }
 

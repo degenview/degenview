@@ -9614,8 +9614,42 @@ msgid "No scripts yet"
 msgstr "Aún no hay scripts"
 
 #: src/ui/window/update_sheet/mod.rs
-msgid "No summary of changes is available for this version."
-msgstr "No hay un resumen de cambios disponible para esta versión."
+msgid "Collapse all"
+msgstr "Contraer todo"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "Expand all"
+msgstr "Expandir todo"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "No changes you would notice."
+msgstr "Ningún cambio que se note."
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "Older versions are not listed here."
+msgstr "Las versiones anteriores no se muestran aquí."
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "The release notes could not be loaded."
+msgstr "No se pudieron cargar las notas de la versión."
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} fixed"
+msgid_plural "{count} fixed"
+msgstr[0] "{count} corregido"
+msgstr[1] "{count} corregidos"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} new"
+msgid_plural "{count} new"
+msgstr[0] "{count} nuevo"
+msgstr[1] "{count} nuevos"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} new version"
+msgid_plural "{count} new versions"
+msgstr[0] "{count} versión nueva"
+msgstr[1] "{count} versiones nuevas"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
