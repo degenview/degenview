@@ -8,6 +8,9 @@ use crate::ui::settings::window::status_message;
 use crate::ui::{kit, settings::card, theme};
 use eframe::egui;
 
+/// The space between the page's cards, as on the other Settings pages.
+const CARD_GAP: f32 = 10.0;
+
 #[derive(Default)]
 pub struct TiingoState {
     /// What the host read of the history; `None` until it answers.
@@ -56,7 +59,7 @@ pub fn history_body(ui: &mut egui::Ui, state: &mut TiingoState, actions: &mut Ve
         state.requested = true;
         actions.push(TiingoAction::Refresh);
     }
-    let Some(history) = &mut state.history else {
+    let Some(history) = &state.history else {
         return;
     };
     kit::notice_card(
@@ -70,6 +73,7 @@ pub fn history_body(ui: &mut egui::Ui, state: &mut TiingoState, actions: &mut Ve
         )),
         None,
     );
+    ui.add_space(CARD_GAP);
     let title = tr!("Download history in the background");
     card::card(
         ui,
@@ -79,11 +83,15 @@ pub fn history_body(ui: &mut egui::Ui, state: &mut TiingoState, actions: &mut Ve
             "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
         )),
         |ui| {
-            if kit::switch(ui, &mut history.background, title).clicked() {
-                actions.push(TiingoAction::SetBackground(history.background));
+            // From a copy of what was read: the page can see one click twice in a frame, and a
+            // switch that flipped its own state would flip it back.
+            let mut on = history.background;
+            if card::switch(ui, &mut on) {
+                actions.push(TiingoAction::SetBackground(on));
             }
         },
     );
+    ui.add_space(CARD_GAP);
     let size = tr!(
         "{size} on this computer",
         size = format_bytes(history.bytes)
@@ -133,5 +141,61 @@ fn confirm_delete(ctx: &egui::Context, state: &mut TiingoState, actions: &mut Ve
         }
         Some(kit::ConfirmOutcome::Cancelled) => state.confirming = false,
         None => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Rect, vec2};
+
+    /// Draws the history cards once with `events`, and returns what was asked for.
+    fn frame(
+        ctx: &egui::Context,
+        state: &mut TiingoState,
+        events: Vec<Event>,
+    ) -> Vec<TiingoAction> {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(600.0, 600.0))),
+            events,
+            ..RawInput::default()
+        };
+        let mut actions = Vec::new();
+        let mut output = ctx.run_ui(input, |ui| history_body(ui, state, &mut actions));
+        output.textures_delta.clear();
+        actions
+    }
+
+    #[test]
+    fn the_switch_asks_for_the_other_position_and_leaves_what_was_read() {
+        let ctx = egui::Context::default();
+        let mut state = TiingoState {
+            history: Some(History::default()),
+            requested: true,
+            ..TiingoState::default()
+        };
+        // Every spot down the right edge, where the switch sits, until one answers.
+        let asked = (20..300)
+            .step_by(6)
+            .find_map(|y| {
+                let at = Pos2::new(570.0, y as f32);
+                let button = |pressed| Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                frame(&ctx, &mut state, vec![Event::PointerMoved(at)]);
+                let actions = frame(&ctx, &mut state, vec![button(true), button(false)]);
+                (!actions.is_empty()).then_some(actions)
+            })
+            .expect("a switch to click");
+        assert!(
+            asked
+                .iter()
+                .all(|action| *action == TiingoAction::SetBackground(true)),
+            "{asked:?}"
+        );
+        assert_eq!(state.history, Some(History::default()), "the host saves it");
     }
 }
