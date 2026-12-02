@@ -210,7 +210,7 @@ impl ChartCard {
         let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
         // A press on a marked script's point is taken before anything else on the plot.
         if let Some(view) = &view {
-            let format = self.appearance.price_format();
+            let format = self.price_format();
             let calendar = self.bar_calendar(data.chart_type, data.source);
             let projection = view.projection(plot, bars, format, calendar, ui.ctx());
             let allowed = !picking
@@ -242,7 +242,7 @@ impl ChartCard {
                     &view.projection(
                         plot,
                         bars,
-                        self.appearance.price_format(),
+                        self.price_format(),
                         self.bar_calendar(data.chart_type, data.source),
                         ui.ctx(),
                     ),
@@ -267,7 +267,7 @@ impl ChartCard {
                 &view.projection(
                     plot,
                     bars,
-                    self.appearance.price_format(),
+                    self.price_format(),
                     self.bar_calendar(data.chart_type, data.source),
                     ui.ctx(),
                 ),
@@ -434,6 +434,7 @@ impl ChartCard {
             chart_id,
         };
         let _ = loading;
+        self.quoted_decimals = source.quoted_decimals(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
         self.end_sync_frame(source, candles);
         if let (Some(error), false, Some(rect)) = (error, candles.is_empty(), pointer.rect) {
@@ -567,7 +568,7 @@ impl ChartCard {
                 maximum: view.scale.maximum,
             });
         }
-        let format = self.appearance.price_format();
+        let format = self.price_format();
         let calendar = self.bar_calendar(chart_type, source);
         let projection = view.projection(plot, bars, format, calendar, ui.ctx());
         pointer.context = self.context_request(

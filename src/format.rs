@@ -38,12 +38,16 @@ pub fn chance(value: f64) -> String {
 }
 
 /// The chart card's price line, in the market's `currency`: `$68,432.15`, `€55,994.00`,
-/// `152.345 JPY` (two to eight decimals, as many as the price needs).
-pub fn headline(value: f64, currency: &str) -> String {
-    let text = format!("{:.8}", value.abs());
+/// `152.345 JPY` (two to eight decimals, as many as the price needs). A market quoted in
+/// `places` decimals is written with exactly those: `1.42300 CAD`.
+pub fn headline(value: f64, currency: &str, places: Option<u8>) -> String {
+    let written = places.map_or(8, usize::from);
+    let text = format!("{:.written$}", value.abs());
     let (integer, fraction) = text.split_once('.').unwrap_or((&text, ""));
-    let fraction = fraction.trim_end_matches('0');
-    let fraction = format!("{fraction:0<2}");
+    let fraction = match places {
+        Some(_) => fraction.to_owned(),
+        None => format!("{:0<2}", fraction.trim_end_matches('0')),
+    };
     let sign = if value < 0.0 { "-" } else { "" };
     let amount = format!("{}.{fraction}", group_thousands(integer));
     format!("{sign}{}", in_currency(&amount, Some(currency)))
@@ -153,13 +157,15 @@ mod tests {
     #[test]
     fn a_headline_is_written_in_the_markets_currency() {
         use super::headline;
-        assert_eq!(headline(68_432.15, "USD"), "$68,432.15");
-        assert_eq!(headline(2.0, "USDT"), "$2.00");
-        assert_eq!(headline(0.000_012_34, "USDC"), "$0.00001234");
-        assert_eq!(headline(55_994.0, "EUR"), "€55,994.00");
-        assert_eq!(headline(-12.5, "EUR"), "-€12.50");
-        assert_eq!(headline(152.345, "JPY"), "152.345 JPY");
-        assert_eq!(headline(0.052, "BTC"), "0.052 BTC");
+        assert_eq!(headline(68_432.15, "USD", None), "$68,432.15");
+        assert_eq!(headline(2.0, "USDT", None), "$2.00");
+        assert_eq!(headline(0.000_012_34, "USDC", None), "$0.00001234");
+        assert_eq!(headline(55_994.0, "EUR", None), "€55,994.00");
+        assert_eq!(headline(-12.5, "EUR", None), "-€12.50");
+        assert_eq!(headline(152.345, "JPY", None), "152.345 JPY");
+        assert_eq!(headline(0.052, "BTC", None), "0.052 BTC");
+        assert_eq!(headline(1.423, "CAD", Some(5)), "1.42300 CAD");
+        assert_eq!(headline(1.423_155, "CAD", Some(5)), "1.42316 CAD");
     }
 
     #[test]

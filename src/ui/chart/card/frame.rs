@@ -306,7 +306,7 @@ impl ChartCard {
             ) {
                 let scale = &view.scale;
                 let AxisTicks { prices, bold, step } = scale.axis_ticks(style.price_label_gap());
-                let format = self.appearance.price_format();
+                let format = self.price_format();
                 for (price, bold) in prices.iter().zip(&bold) {
                     widest = widest.max(measure_as(&scale.tick_label(format, *price, step), *bold));
                 }
@@ -561,7 +561,7 @@ impl ChartCard {
                 style: &self.appearance.style,
                 chart_type,
                 recolor: bar_color,
-                price_format: self.appearance.price_format(),
+                price_format: self.price_format(),
             });
         }
 
@@ -595,7 +595,7 @@ impl ChartCard {
             }
         }
 
-        let format = self.appearance.price_format();
+        let format = self.price_format();
         let calendar = self.bar_calendar(data.chart_type, data.source);
         let projection = view.projection(plot, bars, format, calendar, painter.ctx());
         // A plot with no room can be inside out, which the drawings' geometry is not made for.

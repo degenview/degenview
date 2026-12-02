@@ -274,14 +274,19 @@ fn probability_text(value: f64) -> String {
     format!("{:.1}%", (value * 100.0).clamp(0.0, 100.0))
 }
 
-pub fn last_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> String {
+/// `places` is what the market is quoted in, where known (`DataSource::quoted_decimals`).
+pub fn last_text(
+    quote: Option<&WatchlistQuote>,
+    source: Option<DataSource>,
+    places: Option<u8>,
+) -> String {
     quote.and_then(|quote| quote.shown().last).map_or_else(
         || MISSING.to_owned(),
         |last| {
             if is_probability(source) {
                 probability_text(last)
             } else {
-                PriceFormat::AUTO.format(last)
+                at_places(places).format(last)
             }
         },
     )
@@ -289,19 +294,30 @@ pub fn last_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> 
 
 /// "+12.50" / "-0.0031": signed, at the precision the last price is shown with; "+7.0 pp" for
 /// probabilities.
-pub fn change_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> String {
+pub fn change_text(
+    quote: Option<&WatchlistQuote>,
+    source: Option<DataSource>,
+    places: Option<u8>,
+) -> String {
     quote.and_then(|quote| quote.shown().change).map_or_else(
         || MISSING.to_owned(),
-        |change| signed_change(change, source),
+        |change| signed_change(change, source, places),
     )
 }
 
-fn signed_change(value: f64, source: Option<DataSource>) -> String {
+fn at_places(places: Option<u8>) -> PriceFormat {
+    PriceFormat {
+        decimals: places,
+        ..PriceFormat::AUTO
+    }
+}
+
+fn signed_change(value: f64, source: Option<DataSource>, places: Option<u8>) -> String {
     let sign = if value < 0.0 { "-" } else { "+" };
     if is_probability(source) {
         format!("{sign}{:.1} pp", value.abs() * 100.0)
     } else {
-        format!("{sign}{}", PriceFormat::AUTO.format(value.abs()))
+        format!("{sign}{}", at_places(places).format(value.abs()))
     }
 }
 
@@ -314,7 +330,7 @@ pub fn percent_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) 
         return MISSING.to_owned();
     };
     if let (true, Some(change)) = (is_probability(source), shown.change) {
-        return signed_change(change, source);
+        return signed_change(change, source, None);
     }
     format!("{percent:+.2}%")
 }
@@ -419,7 +435,7 @@ mod tests {
             MONDAY_10AM_EST,
         );
         assert_eq!((quote.change, quote.change_percent), (None, None));
-        assert_eq!(change_text(Some(&quote), None), MISSING);
+        assert_eq!(change_text(Some(&quote), None, None), MISSING);
         assert_eq!(percent_text(Some(&quote), None), MISSING);
         // A zero previous price is not a usable reference either.
         let zero = WatchlistQuote::from_source(
@@ -444,7 +460,7 @@ mod tests {
             "+7.0 pp"
         );
         assert_eq!(
-            last_text(Some(&quote), Some(DataSource::Polymarket)),
+            last_text(Some(&quote), Some(DataSource::Polymarket), None),
             "62.0%"
         );
         // A drop keeps its sign through the price formatter's magnitude-only rules.
@@ -510,19 +526,19 @@ mod tests {
             freshness: Freshness::Live,
             ..WatchlistQuote::default()
         };
-        assert_eq!(last_text(Some(&quote), None), "67,432");
-        assert_eq!(change_text(Some(&quote), None), "-12.50");
+        assert_eq!(last_text(Some(&quote), None, None), "67,432");
+        assert_eq!(change_text(Some(&quote), None, None), "-12.50");
         // Large moves lose the cents' fourth place, small ones keep four significant digits.
         let big = WatchlistQuote {
             change: Some(792.01),
             ..quote.clone()
         };
-        assert_eq!(change_text(Some(&big), None), "+792.01");
+        assert_eq!(change_text(Some(&big), None, None), "+792.01");
         let small = WatchlistQuote {
             change: Some(-0.003_14),
             ..quote.clone()
         };
-        assert_eq!(change_text(Some(&small), None), "-0.003140");
+        assert_eq!(change_text(Some(&small), None, None), "-0.003140");
         assert_eq!(
             percent_text(Some(&quote), Some(DataSource::Binance)),
             "-1.23%"
@@ -531,7 +547,7 @@ mod tests {
         assert_eq!(volume_text(Some(&quote), "EUR"), "€5.6M");
         assert_eq!(volume_text(Some(&quote), "JPY"), "5.6M JPY");
         assert_eq!(direction(Some(&quote)), Direction::Down);
-        assert_eq!(last_text(None, None), MISSING);
+        assert_eq!(last_text(None, None, None), MISSING);
         assert_eq!(volume_text(None, "USD"), MISSING);
         assert_eq!(direction(None), Direction::Flat);
     }

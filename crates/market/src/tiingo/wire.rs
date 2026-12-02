@@ -96,24 +96,11 @@ fn instant(text: &str) -> Option<i64> {
     parse_timestamp(text.get(..19)?)
 }
 
-/// The decimal places `id` is quoted to, as OANDA and TradingView quote it (their price scales,
-/// read 2026-12-02): pipettes for currency pairs, thousandths for yen and forint pairs, gold,
-/// platinum, palladium and oil, tenths for index CFDs.
-fn quoted_decimals(id: &str) -> i32 {
-    match id {
-        "xauusd" | "xptusd" | "xpdusd" | "usoilusd" | "ukoilusd" => 3,
-        "xagusd" | "copperusd" => 5,
-        // The index CFDs, named for their index: `us500usd`, `jpn225jpy`.
-        _ if id.bytes().any(|byte| byte.is_ascii_digit()) => 1,
-        _ if id.ends_with("jpy") || id.ends_with("huf") => 3,
-        _ => 5,
-    }
-}
-
 /// Tiingo sends the middle of bid and ask, which runs past the places the market is quoted in
 /// (`1.423155` for a pair quoted to `1.42316`): every price is taken in at those places.
 fn quoted(id: &str, price: f64) -> f64 {
-    let scale = 10f64.powi(quoted_decimals(id));
+    let places = DataSource::Tiingo.quoted_decimals(id).unwrap_or(5);
+    let scale = 10f64.powi(i32::from(places));
     (price * scale).round() / scale
 }
 

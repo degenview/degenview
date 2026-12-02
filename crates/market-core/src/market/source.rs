@@ -4,6 +4,12 @@ use serde::{Deserialize, Serialize};
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
 /// on Binance and Bybit (the same name on both: they are still two markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC and `BTC-EUR` on Bitvavo are different
 /// instruments.
+/// The currencies whose pairs [`DataSource::quoted_decimals`] knows.
+const CURRENCIES: [&str; 22] = [
+    "USD", "EUR", "JPY", "GBP", "CHF", "CAD", "AUD", "NZD", "SEK", "NOK", "DKK", "PLN", "HUF",
+    "CZK", "TRY", "ZAR", "MXN", "HKD", "SGD", "CNH", "CNY", "ILS",
+];
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DataSource {
@@ -138,6 +144,36 @@ impl DataSource {
         matches!(self, Self::Oanda | Self::Tiingo)
     }
 
+    /// The decimal places the market `symbol` names is quoted in, where this build knows them: the
+    /// forex sources, as OANDA and TradingView quote them (their price scales, read 2026-12-02).
+    /// Five for currency pairs, three for yen and forint pairs, gold, platinum, palladium and oil,
+    /// five for silver and copper, one for index CFDs. `None` for every other market, whose price
+    /// is written by its size.
+    pub fn quoted_decimals(self, symbol: &str) -> Option<u8> {
+        if !self.is_forex() {
+            return None;
+        }
+        let base = self.base_asset(symbol);
+        let quote = self.quote_asset(symbol)?;
+        Some(match base.as_str() {
+            "XAU" | "XPT" | "XPD" | "USOIL" | "UKOIL" | "WTICO" | "BCO" => 3,
+            "XAG" | "XCU" | "COPPER" => 5,
+            // Index CFDs are named for their index (`US500`, `JPN225`); OANDA's bonds (`USB10Y`)
+            // are not among them.
+            index if index.bytes().any(|byte| byte.is_ascii_digit()) => {
+                if index.ends_with('Y') {
+                    return None;
+                }
+                1
+            }
+            currency if CURRENCIES.contains(&currency) => match quote.as_str() {
+                "JPY" | "HUF" => 3,
+                _ => 5,
+            },
+            _ => return None,
+        })
+    }
+
     /// Whether this source quotes probabilities in 0…1, charted as lines.
     pub fn is_prediction_market(self) -> bool {
         matches!(self, Self::Polymarket | Self::Kalshi)
@@ -212,6 +248,28 @@ impl DataSource {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn forex_markets_say_the_places_they_are_quoted_in() {
+        use DataSource::{Binance, Oanda, Tiingo};
+        for (source, symbol, places) in [
+            (Tiingo, "usdcad", Some(5)),
+            (Tiingo, "usdjpy", Some(3)),
+            (Tiingo, "eurhuf", Some(3)),
+            (Tiingo, "xauusd", Some(3)),
+            (Tiingo, "xagusd", Some(5)),
+            (Tiingo, "usoilusd", Some(3)),
+            (Tiingo, "jpn225jpy", Some(1)),
+            (Oanda, "EUR_USD", Some(5)),
+            (Oanda, "GBP_JPY", Some(3)),
+            (Oanda, "SPX500_USD", Some(1)),
+            (Oanda, "USB10Y_USD", None),
+            (Oanda, "NATGAS_USD", None),
+            (Binance, "BTCUSDT", None),
+        ] {
+            assert_eq!(source.quoted_decimals(symbol), places, "{symbol}");
+        }
+    }
+
     #[test]
     fn a_pair_the_exchange_spells_out_has_a_quote_and_nothing_else_does() {
         use super::DataSource::*;

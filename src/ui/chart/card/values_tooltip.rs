@@ -126,7 +126,7 @@ impl ChartCard {
         previous_close: Option<f64>,
         show_volume: bool,
     ) -> (Vec<(String, String)>, usize) {
-        let price_format = self.appearance.price_format();
+        let price_format = self.price_format();
         let mut rows = self.readout_rows(info, index, candle, show_volume);
         if let Some(previous) = previous_close.filter(|previous| *previous != 0.0) {
             let change = candle.close - previous;

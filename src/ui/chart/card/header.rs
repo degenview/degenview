@@ -23,12 +23,14 @@ impl ChartCard {
     ) {
         let header_width = ui.available_width();
         let currency = source.price_currency(symbol);
+        // The body sets the card's own copy; the header is drawn from the market it is given.
+        let places = source.quoted_decimals(symbol);
         let price_change = self.visible_move(candles);
         // The change sits beside the price now, so the right end holds the star and little else.
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
-                .map(|last| self.appearance.price_format().format(last.close))
+                .map(|last| self.price_format().format(last.close))
         } else {
             None
         };
@@ -228,7 +230,7 @@ impl ChartCard {
                                             } else if source.is_prediction_market() {
                                                 format::chance(last.close)
                                             } else {
-                                                format::headline(last.close, &currency)
+                                                format::headline(last.close, &currency, places)
                                             },
                                         )
                                         .size(11.0)
@@ -265,8 +267,9 @@ impl ChartCard {
                                 let full = change_text(
                                     wide.then_some((amount, currency.as_str())),
                                     percent,
+                                    places,
                                 );
-                                let short = change_text(None, percent);
+                                let short = change_text(None, percent, places);
                                 let text = if measure(&full) <= room {
                                     Some(full)
                                 } else if measure(&short) <= room {
@@ -465,12 +468,12 @@ fn session_pill(ui: &mut egui::Ui, session: ExtendedSession) {
 
 /// `+$67.13 (+0.10%)`, the amount in the market's currency, or `+0.10%` when the amount is left
 /// out (prediction markets quote probabilities, so a price difference means nothing there).
-pub(super) fn change_text(amount: Option<(f64, &str)>, percent: f64) -> String {
+pub(super) fn change_text(amount: Option<(f64, &str)>, percent: f64, places: Option<u8>) -> String {
     let sign = if percent >= 0.0 { "+" } else { "-" };
     match amount {
         Some((amount, currency)) => format!(
             "{sign}{} ({sign}{:.2}%)",
-            format::headline(amount.abs(), currency),
+            format::headline(amount.abs(), currency, places),
             percent.abs()
         ),
         None => format!("{sign}{:.2}%", percent.abs()),
