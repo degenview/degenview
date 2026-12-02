@@ -25,7 +25,7 @@
 //!   completion, and a name it cannot type is left untyped, never guessed.
 
 use crate::i18n::tr;
-use crate::pine::check::builtin_overloads::{self, Choice};
+use crate::pine::check::builtin_overloads::{self, Callee};
 use crate::pine::check::identifier_rules;
 use crate::pine::compiler::symbol_catalog;
 use crate::pine::syntax::lexer::Lexer;
@@ -574,7 +574,7 @@ pub fn analyze(source: &str) -> SymbolTable {
 }
 
 /// [`builtin_overloads::calls`] with the editor's character offsets.
-fn builtin_calls(source: &str) -> HashMap<usize, Option<Choice>> {
+fn builtin_calls(source: &str) -> HashMap<usize, Callee> {
     let by_unit = builtin_overloads::calls(source);
     if by_unit.is_empty() {
         return by_unit;
@@ -661,7 +661,7 @@ struct Builder<'a> {
     /// The `type` whose field lines are being read.
     current_type: Option<usize>,
     /// `builtin_overloads::calls`, by character.
-    builtin_calls: HashMap<usize, Option<Choice>>,
+    builtin_calls: HashMap<usize, Callee>,
 }
 
 impl Builder<'_> {
@@ -775,7 +775,7 @@ impl Builder<'_> {
                         .and_then(|before| {
                             let name = tokens[before].name()?;
                             let at = tokens[before].range.start;
-                            if self.builtin_calls.get(&at) == Some(&None) {
+                            if self.builtin_calls.get(&at) == Some(&Callee::Builtin) {
                                 return None;
                             }
                             self.lookup(scope, name, true, at, false)
@@ -828,12 +828,12 @@ impl Builder<'_> {
                 .get(&token.range.start)
                 .copied()
                 .filter(|_| callable);
-            if choice == Some(None) {
+            if choice == Some(Callee::Builtin) {
                 continue;
             }
             if let Some(symbol) = self.lookup(scope, name, callable, position, false) {
                 self.reference(token.range.clone(), symbol);
-                if choice == Some(Some(Choice::Either)) {
+                if choice == Some(Callee::Either) {
                     self.table.undecided.push(symbol);
                 }
             }

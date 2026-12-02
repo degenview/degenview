@@ -1142,7 +1142,7 @@ impl TypeChecker {
         }
         let (written, marked) = builtin_overloads::split(name);
         if !self.callables.declared(written).is_empty() {
-            if marked.is_none() && !symbol_catalog::is_function(written) {
+            if !marked && !symbol_catalog::is_function(written) {
                 return self.plain_call(name, arguments, &values, site, range);
             }
             if let Some(result) = self.overload_of_builtin(written, arguments, &values, site, range)
@@ -1759,7 +1759,7 @@ impl TypeChecker {
         };
         let exists = !registry::is_closed(namespace)
             || self.imports
-            || registry::is_function(&format!("{namespace}.{member}"));
+            || registry::is_method(namespace, member);
         if !exists {
             return None;
         }

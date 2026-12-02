@@ -158,7 +158,7 @@ impl<'a> Functions<'a> {
             Some(id) => std::slice::from_ref(id),
             // A bare builtin name is the builtin, whatever the script also declares.
             None => match builtin_overloads::split(name) {
-                (written, None) if symbol_catalog::is_function(written) => &[],
+                (written, false) if symbol_catalog::is_function(written) => &[],
                 (written, _) => self.named(written),
             },
         }

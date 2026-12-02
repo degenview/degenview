@@ -69,6 +69,11 @@ A user method wins over a builtin of the same name only when it takes the call a
 name (`nz(x)` where the script declares `nz`) follows the same rule among the declarations above the
 call (`check::builtin_overloads`; see [Pine and scripts](agent-guides/pine.md)).
 
+Which builtin functions are methods is one rule, `registry::is_method`: a function of the type's
+namespace that takes a value of it, never a constructor. The checker and the run both ask it. The
+checker types the collections of drawings (`line.all` is an `array<line>`), so their methods are
+judged as any array's.
+
 ## Calls the checker cannot settle
 
 `call_user_method` / `call_overloaded` still find the function by name, for an untyped receiver

@@ -1000,6 +1000,7 @@ impl Parser {
                     range,
                     route: None,
                     target: None,
+                    overload: None,
                 })
             }
             other => {

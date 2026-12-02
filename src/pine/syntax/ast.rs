@@ -38,6 +38,16 @@ pub enum Route {
     Receiver,
 }
 
+/// What a call of a builtin function's name that is not (only) the builtin's may run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Overload {
+    /// The declarations the type checker found the call can mean, each by the source offset where
+    /// it starts: the ones above the call, in the program that holds it.
+    pub declarations: Vec<usize>,
+    /// Whether the builtin takes the call when the values fit none of them.
+    pub or_builtin: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expression {
     Literal(Literal, SourceRange),
@@ -64,7 +74,8 @@ pub enum Expression {
     /// is set then too, for a call the type checker resolved to one of the script's functions or
     /// methods (its position among the top-level functions): the session runs that function without
     /// looking the name up. For a dotted name (`levels.top()`) the part before the last dot is the
-    /// receiver.
+    /// receiver. `overload` is set on a call that a function of a builtin's name takes
+    /// (`check::builtin_overloads`).
     Call {
         name: String,
         arguments: Vec<Argument>,
@@ -75,6 +86,7 @@ pub enum Expression {
         range: SourceRange,
         route: Option<Route>,
         target: Option<usize>,
+        overload: Option<Box<Overload>>,
     },
     History {
         base: Box<Expression>,

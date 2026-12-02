@@ -637,6 +637,72 @@ fn a_library_function_of_a_builtins_name_calls_the_builtin_inside() {
 }
 
 #[test]
+fn an_earlier_call_never_reaches_an_overload_declared_below_it() {
+    let session = run(
+        "same(x) => x\n\
+         nz(string s) => 1.0\n\
+         early = nz(same(close))\n\
+         nz(float x) => 999.0\n\
+         late = nz(same(close))",
+        3,
+    );
+    assert_eq!(value(&session, "early").number(), Some(103.0));
+    assert_eq!(value(&session, "late").number(), Some(999.0));
+}
+
+#[test]
+fn a_librarys_earlier_call_stays_with_the_overloads_above_it_too() {
+    struct One;
+    impl compiler::LibraryResolver for One {
+        fn source_for_library(&self, _: &str) -> Option<String> {
+            Some(
+                "//@version=6\nlibrary(\"L\")\n\
+                 same(x) => x\n\
+                 nz(string s) => 1.0\n\
+                 export early(float x) => nz(same(x))\n\
+                 nz(float x) => 999.0\n"
+                    .to_owned(),
+            )
+        }
+    }
+    let program = compiler::compile(
+        "//@version=6\nindicator(\"T\")\nimport u/L/1 as l\na = l.early(2.0)",
+        Limits::default(),
+        &One,
+    );
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(2)).expect("runs");
+    assert_eq!(value(&session, "a").number(), Some(2.0));
+}
+
+#[test]
+fn a_constructor_is_not_a_method_however_the_value_is_reached() {
+    for body in [
+        "x = line.all.from()",
+        "array<line> drawings = line.all\nx = drawings.from()",
+        "x = line.all.copy().from()",
+        "a = array.from(1)\nx = a.new_float()",
+        "m = map.new<string, int>()\nx = m.new()",
+        "var l = line.new(0, 1.0, 1, 2.0)\nx = l.new(0, 1.0, 1, 2.0)",
+    ] {
+        let codes = diagnostic_codes(&format!("{body}\nplot(close)"));
+        assert!(
+            codes.contains(&"PINE3064".to_owned()),
+            "{body:?}: {codes:?}"
+        );
+    }
+}
+
+#[test]
 fn ta_supertrend_must_be_declared_as_a_tuple() {
     let scalar = diagnostic_codes("st = ta.supertrend(3, 10)\nplot(st)");
     assert!(scalar.contains(&"PINE3069".to_owned()), "{scalar:?}");

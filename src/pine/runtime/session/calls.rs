@@ -3,9 +3,8 @@
 
 use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
 use crate::pine::builtins::array::Bound;
-use crate::pine::check::builtin_overloads::{self, Choice};
 use crate::pine::compiler::program::InputValue;
-use crate::pine::compiler::symbol_catalog;
+use crate::pine::compiler::{registry, symbol_catalog};
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{RuntimeContext, RuntimeFunction};
@@ -42,13 +41,9 @@ impl Session {
         if let Some(object) = self.constructor_call(name, arguments, range, context)? {
             return Ok(object);
         }
-        // A bare builtin name is the builtin, whatever the script also declares; its own function
-        // of that name is called by a marked one (`builtin_overloads`).
-        let (name, marked) = builtin_overloads::split(name);
-        if marked == Some(Choice::Either) {
-            return self.call_either(name, arguments, site, range, context);
-        }
-        let by_name = marked.is_some() || !symbol_catalog::is_function(name);
+        // A bare builtin name is the builtin, whatever the script also declares: a call that a
+        // function of that name takes never comes here (`call_overload`).
+        let by_name = !symbol_catalog::is_function(name);
         // `area(rect)`: a method called as a function runs the overload that fits its first argument.
         if by_name
             && self.methods.contains_key(name)
@@ -495,7 +490,7 @@ impl Session {
         };
         if let Some(namespace) = drawing {
             let full = format!("{namespace}.{member}");
-            if drawings::handles(&full) {
+            if registry::is_method(namespace, member) && drawings::handles(&full) {
                 let mut args = vec![drawings::Arg {
                     name: None,
                     value: value.clone(),
@@ -541,6 +536,14 @@ impl Session {
                 ));
             }
         };
+        if !registry::is_method(prefix, member) {
+            return Err(Diagnostic::error(
+                "PINE4007",
+                DiagnosticCategory::Runtime,
+                format!("Unknown or unsupported method '{member}'."),
+                range,
+            ));
+        }
         if prefix == "array"
             && let Some(read) = array::Read::of(member)
             && let Some(result) =

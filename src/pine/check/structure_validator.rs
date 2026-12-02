@@ -533,6 +533,7 @@ mod tests {
             site: 0,
             route: None,
             target: None,
+            overload: None,
             range: SourceRange::ZERO,
         })];
         assert!(run(&statements).is_empty());
@@ -553,6 +554,7 @@ mod tests {
             site: 0,
             route: None,
             target: None,
+            overload: None,
             range: SourceRange::ZERO,
         })];
         assert_eq!(codes(&run(&statements)), ["PINE9003"]);
