@@ -14,11 +14,11 @@
     "kind": "fixed",
     "rank": 4,
     "text": {
-      "en": "A Pine `if`, loop or function whose last line gives no value now gives `na`, as on TradingView, instead of the value of an earlier line.",
-      "de": "Ein Pine-`if`, eine Schleife oder Funktion, deren letzte Zeile keinen Wert liefert, ergibt jetzt wie auf TradingView `na` statt den Wert einer früheren Zeile.",
-      "es": "Un `if`, bucle o función de Pine cuya última línea no da ningún valor ahora da `na`, como en TradingView, en lugar del valor de una línea anterior.",
-      "ru": "`if`, цикл или функция Pine, последняя строка которых не даёт значения, теперь возвращают `na`, как на TradingView, а не значение более ранней строки.",
-      "zh": "最后一行没有值的 Pine `if`、循环或函数，现在与 TradingView 一样返回 `na`，而不是前面某一行的值。"
+      "en": "A Pine `if`, loop or function whose last line gives no value now gives `na` (`false` for a bool), as on TradingView, instead of the value of an earlier line.",
+      "de": "Ein Pine-`if`, eine Schleife oder Funktion, deren letzte Zeile keinen Wert liefert, ergibt jetzt wie auf TradingView `na` (bei einem Bool `false`) statt den Wert einer früheren Zeile.",
+      "es": "Un `if`, bucle o función de Pine cuya última línea no da ningún valor ahora da `na` (`false` para un bool), como en TradingView, en lugar del valor de una línea anterior.",
+      "ru": "`if`, цикл или функция Pine, последняя строка которых не даёт значения, теперь возвращают `na` (`false` для булева значения), как на TradingView, а не значение более ранней строки.",
+      "zh": "最后一行没有值的 Pine `if`、循环或函数，现在与 TradingView 一样返回 `na`（布尔值则为 `false`），而不是前面某一行的值。"
     }
   },
   {
