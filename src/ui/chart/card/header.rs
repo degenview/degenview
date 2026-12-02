@@ -106,17 +106,38 @@ impl ChartCard {
                             - if show_replay_badge { 72.0 } else { 0.0 }
                             - if session_badge.is_some() { 104.0 } else { 0.0 })
                         .max(20.0);
+                        // What follows the name is dropped step by step (exchange, then
+                        // timeframe) before the name itself is cut short to make room.
+                        let name = self.header_name(symbol, source);
+                        let measure = |ui: &egui::Ui, text: &str, size: f32| {
+                            ui.painter()
+                                .layout_no_wrap(
+                                    text.to_owned(),
+                                    egui::FontId::proportional(size),
+                                    theme::text_primary(),
+                                )
+                                .size()
+                                .x
+                        };
+                        let name_width = measure(ui, &name, 13.0);
+                        let gap = ui.spacing().item_spacing.x;
+                        // The dot is a label of its own, so each part costs a gap.
+                        let dot_width = measure(ui, "·", 12.0) + gap;
+                        let context = self.header_contexts(source).into_iter().find(|context| {
+                            name_width + gap + dot_width + measure(ui, context, 12.0)
+                                <= title_max_width
+                        });
+                        let name_max_width = match context {
+                            Some(_) => name_width + 4.0,
+                            None => title_max_width,
+                        };
                         if ui
                             .scope(|ui| {
-                                ui.set_max_width(title_max_width);
+                                ui.set_max_width(name_max_width);
                                 ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(self.display_title(symbol, source))
-                                            .size(13.0)
-                                            .strong(),
-                                    )
-                                    .truncate()
-                                    .sense(Sense::click()),
+                                    egui::Label::new(egui::RichText::new(name).size(13.0).strong())
+                                        .truncate()
+                                        .sense(Sense::click()),
                                 )
                             })
                             .inner
@@ -124,6 +145,18 @@ impl ChartCard {
                             .clicked()
                         {
                             action.settings_requested = source != DataSource::CoinMarketCap;
+                        }
+                        if let Some(context) = context {
+                            ui.label(
+                                egui::RichText::new("·")
+                                    .size(12.0)
+                                    .color(theme::text_secondary()),
+                            );
+                            ui.label(
+                                egui::RichText::new(context)
+                                    .size(12.0)
+                                    .color(theme::text_secondary()),
+                            );
                         }
                         if show_replay_badge {
                             // The size and fill of an indicator pill (chart_indicator_strip).
