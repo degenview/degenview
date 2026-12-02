@@ -21,12 +21,13 @@ architecture index; use the topic documents for detail.
 
 ## The market crates
 
-The market code is two workspace crates under `crates/`, beside the app package (`degenview`):
+The market code is two workspace crates under `crates/`, beside the app package (`degenview`), and a third holds the chart's axes:
 
 | Crate | Is | Depends on |
 | --- | --- | --- |
 | `degenview-market-core` (`crates/market-core`) | The pure types of a market: `market` (sources, timeframes, candles and their buckets, symbols, quotes), `exchange`, `depth` (the order book), `liquidation`, `taker_flow`, and the leaves `calendar` (the calendar and ISO-8601 arithmetic) and `lock` (locks that survive a poisoning panic). The names a caller uses most (`DataSource`, `Timeframe`, `Kline`, `Listing`, `InstrumentId`, `PmSeries`, `VenueSymbol`, `TimeUnit`) are re-exported at its root | `serde` and `thiserror` (`serde_json` in its tests) |
 | `degenview-market` (`crates/market`) | The venues, their ports (`Http`, `Clock`, `Credentials`, `CacheStore`), paging, catalogs, the descriptions of a venue's sockets and the capabilities the app's feeds run them through | the core, `serde`, `serde_json` and `thiserror` |
+| `degenview-chart-core` (`crates/chart-core`) | The chart's axes as pure arithmetic: which times and prices are labelled and which labels are bold (`time_axis`, `price_axis`, TradingView's rules). Text widths, month names and the time zone come in as arguments, so it builds for any target | the market core, for its calendar |
 | `degenview` (the app) | Everything else: search ranking (`service::discovery`), the names directory, the trend loader, FX, `service::wiring` (the real network, clock, Keychain and cache behind the ports), the transport that runs a venue's sockets (`service::net::ws`, through the proxy) and the words (`model::labels`, `service::provider_message`) | both, by path dependencies |
 
 Neither crate draws, writes a sentence for a person, opens a socket or reads a file, and the

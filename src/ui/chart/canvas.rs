@@ -242,14 +242,10 @@ impl CanvasStyle {
         base * (self.price_size / 10.0).max(1.0)
     }
 
-    /// The label spacing in a script pane, which is short: closer than the price chart's.
-    pub fn pane_tick_spacing(&self) -> f32 {
-        (self.price_size * 2.8).max(28.0)
-    }
-
-    /// The label spacing the horizontal grid and the price axis share.
-    pub fn price_tick_spacing(&self) -> f32 {
-        (self.price_size * 5.6).max(52.0)
+    /// The least distance between two price labels, which the horizontal grid and the price axis
+    /// share: two and a half font sizes, as TradingView keeps them.
+    pub fn price_label_gap(&self) -> f32 {
+        degenview_chart_core::price_axis::min_gap(self.price_size)
     }
 }
 
@@ -569,7 +565,7 @@ mod tests {
         assert!(large.tag_half_height() > base.tag_half_height());
         assert!(large.time_axis_height() > base.time_axis_height());
         assert!(large.min_axis_width(82.0) > base.min_axis_width(82.0));
-        assert!(large.price_tick_spacing() > base.price_tick_spacing());
+        assert!(large.price_label_gap() > base.price_label_gap());
     }
 
     #[test]

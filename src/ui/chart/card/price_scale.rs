@@ -1,6 +1,7 @@
 //! The price scale: the one map between a price and a height, and what the axis says along it.
 
 use super::*;
+use degenview_chart_core::price_axis::{self, PriceAxis};
 
 /// The one map between a price and a height, and what the axis says at a height.
 ///
@@ -21,10 +22,23 @@ pub(in crate::ui) struct PriceScale {
     pub(in crate::ui) reference: Option<f64>,
 }
 
-/// The labelled prices of an axis, and the distance between two of them as the axis reads it.
+/// The labelled prices of an axis, which of them are bold, and the distance between two of them as
+/// the axis reads it.
 pub(in crate::ui) struct AxisTicks {
     pub(in crate::ui) prices: Vec<f64>,
+    /// Whether each price is a round one, drawn bold.
+    pub(in crate::ui) bold: Vec<bool>,
     pub(in crate::ui) step: f64,
+}
+
+impl AxisTicks {
+    fn none() -> Self {
+        Self {
+            prices: Vec::new(),
+            bold: Vec::new(),
+            step: 0.0,
+        }
+    }
 }
 
 impl PriceScale {
@@ -56,30 +70,57 @@ impl PriceScale {
         self.mode.is_relative().then_some((self.mode, reference))
     }
 
-    /// The prices the axis labels, where the grid is drawn too. A relative mode picks its ticks
-    /// in the change it shows, so they are round there (`-10%`, `0%`, `+10%`) and `0%` sits on
-    /// the reference, and maps them back to prices.
-    pub(in crate::ui) fn axis_ticks(&self, budget: usize) -> AxisTicks {
+    /// The prices the axis labels, where the grid is drawn too, and which are bold: TradingView's
+    /// ticks (`degenview_chart_core::price_axis`), at least `gap` points apart. A relative mode picks
+    /// its ticks in the change it shows, so they are round there (`-10%`, `0%`, `+10%`) and `0%`
+    /// sits on the reference, and maps them back to prices.
+    pub(in crate::ui) fn axis_ticks(&self, gap: f32) -> AxisTicks {
+        // The plot's first and last row, which is what the scale is read at.
+        let (top, bottom) = (self.top, self.top + (self.height - 1.0).max(0.0));
         let Some((mode, reference)) = self.reading() else {
-            let prices =
-                chart::canvas::price_ticks(self.minimum, self.maximum, self.logarithmic, budget);
-            let step = tick_step(&prices);
-            return AxisTicks { prices, step };
-        };
-        let shown = |price| chart::price_scale::display(mode, Some(reference), price);
-        let (Some(low), Some(high)) = (shown(self.minimum), shown(self.maximum)) else {
+            let marks = price_axis::marks(&PriceAxis {
+                top: self.price(top),
+                bottom: self.price(bottom),
+                height: self.height,
+                min_gap: gap,
+                decimals: Some(price_decimals(self.minimum, self.maximum)),
+                logarithmic: self.logarithmic,
+                y: &|price| self.y(price) - self.top,
+            });
+            let prices: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
             return AxisTicks {
-                prices: Vec::new(),
-                step: 0.0,
+                bold: marks.iter().map(|mark| mark.bold).collect(),
+                step: tick_step(&prices),
+                prices,
             };
         };
-        let values = chart::canvas::price_ticks(low, high, false, budget);
+        let shown = |price| chart::price_scale::display(mode, Some(reference), price);
+        let (Some(first), Some(last)) = (shown(self.price(top)), shown(self.price(bottom))) else {
+            return AxisTicks::none();
+        };
+        let marks = price_axis::marks(&PriceAxis {
+            top: first,
+            bottom: last,
+            height: self.height,
+            min_gap: gap,
+            // A change is read to the hundredth.
+            decimals: Some(2),
+            logarithmic: false,
+            y: &|value| {
+                chart::price_scale::from_display(mode, Some(reference), value)
+                    .map_or(f32::NAN, |price| self.y(price) - self.top)
+            },
+        });
+        let values: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
         let step = tick_step(&values);
-        let prices = values
-            .into_iter()
-            .filter_map(|value| chart::price_scale::from_display(mode, Some(reference), value))
-            .collect();
-        AxisTicks { prices, step }
+        let (prices, bold) = marks
+            .iter()
+            .filter_map(|mark| {
+                chart::price_scale::from_display(mode, Some(reference), mark.value)
+                    .map(|price| (price, mark.bold))
+            })
+            .unzip();
+        AxisTicks { prices, bold, step }
     }
 
     /// An axis label for `price`; `step` is the distance between ticks as [`Self::axis_ticks`]
@@ -126,6 +167,18 @@ impl PriceScale {
             projected
         }
     }
+}
+
+/// The decimals a price in `minimum..=maximum` is quoted to, which TradingView reads from the symbol
+/// (two for a stock or a coin above 1) and which fixes the grid its round labels stand on: a quote
+/// of 0.00031 has seven, so its labels never come finer than that. The app's prices carry no tick
+/// size, so this is what a price of that size is written with.
+pub(super) fn price_decimals(minimum: f64, maximum: f64) -> u32 {
+    let largest = minimum.abs().max(maximum.abs());
+    if !(largest.is_finite() && largest > 0.0) || largest >= 1.0 {
+        return 2;
+    }
+    (3 - largest.log10().floor() as i32).clamp(2, 12) as u32
 }
 
 /// The smallest distance between two neighbouring grid ticks, `0.0` when there are fewer than
