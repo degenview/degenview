@@ -159,6 +159,10 @@ pub enum Icon {
     PriceScale,
     /// The X (formerly Twitter) mark.
     XLogo,
+    /// Alpaca's mark: a llama's head and neck, looking left.
+    AlpacaMark,
+    /// OANDA's mark: a check of three leaning bars.
+    OandaMark,
     ChainLinked,
     ChainBroken,
     DocText,
@@ -2303,6 +2307,30 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             fill_poly(vec![p(2.2, 2.4), p(5.4, 2.4), p(13.8, 13.6), p(10.6, 13.6)]);
             line(&[p(13.2, 2.4), p(2.8, 13.6)]);
         }
+        // A llama in profile: muzzle to the left, two ears, the neck running to the foot.
+        Icon::AlpacaMark => {
+            line(&[
+                p(6.4, 14.4),
+                p(6.4, 9.6),
+                p(3.5, 9.3),
+                p(2.6, 8.2),
+                p(2.9, 6.7),
+                p(6.0, 4.9),
+                p(6.3, 1.6),
+                p(8.4, 4.0),
+                p(10.2, 1.6),
+                p(11.3, 4.9),
+                p(12.3, 7.0),
+                p(12.3, 14.4),
+            ]);
+            circle(p(7.6, 7.0), 0.9, true);
+        }
+        // A short bar and a long one meeting at the foot, and a second stroke of the tick
+        // beside it.
+        Icon::OandaMark => {
+            line(&[p(2.0, 6.4), p(6.2, 13.4), p(10.8, 3.4)]);
+            line(&[p(11.8, 8.2), p(14.4, 2.6)]);
+        }
         Icon::Link => {
             line(&[p(6.8, 9.2), p(9.2, 6.8)]);
             line(&[
@@ -2444,6 +2472,8 @@ mod tests {
             ChartLine,
             ChartLineFlat,
             ChartUptrend,
+            AlpacaMark,
+            OandaMark,
             RectLeft,
             RectTop,
             RectBottom,
@@ -2719,6 +2749,60 @@ mod tests {
             }));
         }
         screen.save("magnet", last.expect("a frame"));
+    }
+
+    /// The data provider marks of the Settings sidebar, at its size and large, beside two
+    /// sidebar neighbours, on a dark and a light ground.
+    #[test]
+    #[ignore = "writes images for a person to look at"]
+    fn gallery_of_the_provider_marks() {
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        if gallery_dir().is_none() {
+            return;
+        }
+        let icons = [
+            Icon::AngleBrackets,
+            Icon::AlpacaMark,
+            Icon::OandaMark,
+            Icon::ArrowLeftRight,
+        ];
+        let mut screen = Screen::new(egui::vec2(360.0, 220.0));
+        let mut last = None;
+        for _ in 0..3 {
+            last = Some(screen.run(Vec::new(), |ui| {
+                let painter = ui.painter();
+                for (row, (ground, ink)) in [
+                    (Color32::from_gray(24), Color32::from_gray(190)),
+                    (Color32::from_gray(245), Color32::from_gray(70)),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let top = row as f32 * 110.0;
+                    painter.rect_filled(
+                        Rect::from_min_size(pos2(0.0, top), egui::vec2(360.0, 110.0)),
+                        0.0,
+                        ground,
+                    );
+                    for (k, icon) in icons.into_iter().enumerate() {
+                        let x = 12.0 + k as f32 * 86.0;
+                        paint(
+                            painter,
+                            Rect::from_min_size(pos2(x, top + 12.0), Vec2::splat(16.0)),
+                            icon,
+                            ink,
+                        );
+                        paint(
+                            painter,
+                            Rect::from_min_size(pos2(x, top + 36.0), Vec2::splat(64.0)),
+                            icon,
+                            ink,
+                        );
+                    }
+                }
+            }));
+        }
+        screen.save("provider-marks", last.expect("a frame"));
     }
 
     /// The zoom icons at the sizes they are used, beside the ruler and magnifier they sit with, on
