@@ -278,6 +278,10 @@ pub static UPDATES: WorkQueue = WorkQueue::new(1);
 /// borrow a general worker.
 pub static SNAPSHOTS: WorkQueue = WorkQueue::new(2);
 
+/// IBKR builds a Flex statement when it is asked for, which takes tens of seconds, and the client
+/// pauses a second between its requests: one worker of its own keeps that wait off every chart.
+pub static STATEMENTS: WorkQueue = WorkQueue::new(1);
+
 /// The workers that requests to market providers run on, and everything else without a pool of its
 /// own. The app has one set, [`LANES`]; a test that has to hold workers busy builds its own, so it
 /// never delays the tests that run beside it.

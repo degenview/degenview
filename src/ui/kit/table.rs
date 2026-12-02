@@ -2,7 +2,7 @@
 //! SwiftUI's inset `Table` does. Rows are virtualised; a table narrower than its columns' minimum
 //! widths scrolls sideways instead of clipping.
 
-use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD, size};
+use crate::ui::kit::{self, BOLD, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Layout, Rect, ScrollArea, Sense, Stroke, Ui, UiBuilder,
@@ -10,6 +10,13 @@ use eframe::egui::{
 };
 
 pub const ROW_HEIGHT: f32 = 36.0;
+/// The row height of a table that fills a page of its own (the IBKR positions): a little taller than
+/// [`ROW_HEIGHT`], with the larger cells of `figure_large` and `text_cell_large`, since the page has
+/// the room.
+pub const LARGE_ROW_HEIGHT: f32 = 44.0;
+/// The size of a cell's text, and the point-larger one of a table that fills a page of its own.
+const TEXT_SIZE: f32 = size::CALLOUT;
+const LARGE_TEXT_SIZE: f32 = size::BODY;
 pub const HEADER_HEIGHT: f32 = 28.0;
 /// Space between the panel's edge and the table.
 const MARGIN_X: f32 = 12.0;
@@ -82,7 +89,7 @@ pub fn show(
     let area_height = table_height(ui);
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), area_height), Sense::hover());
     let frame = area.shrink2(vec2(MARGIN_X, MARGIN_Y));
-    draw(ui, frame, scope, cols, rows, cell);
+    draw(ui, frame, scope, cols, rows, ROW_HEIGHT, cell);
 }
 
 /// The same table over all the room that is left, edge to edge with what is above it.
@@ -94,7 +101,20 @@ pub fn fill(
     cell: impl FnMut(&mut Ui, usize, usize),
 ) {
     let (frame, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
-    draw(ui, frame, scope, cols, rows, cell);
+    draw(ui, frame, scope, cols, rows, ROW_HEIGHT, cell);
+}
+
+/// [`fill`] with the taller rows of [`LARGE_ROW_HEIGHT`]: a table that is a page's only content, drawn
+/// with `figure_large` and `text_cell_large`.
+pub fn fill_large(
+    ui: &mut Ui,
+    scope: &str,
+    cols: &[Col],
+    rows: usize,
+    cell: impl FnMut(&mut Ui, usize, usize),
+) {
+    let (frame, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+    draw(ui, frame, scope, cols, rows, LARGE_ROW_HEIGHT, cell);
 }
 
 fn draw(
@@ -103,6 +123,7 @@ fn draw(
     scope: &str,
     cols: &[Col],
     rows: usize,
+    row_height: f32,
     mut cell: impl FnMut(&mut Ui, usize, usize),
 ) {
     // A column is never narrower than its header, which is longer in some languages.
@@ -137,10 +158,19 @@ fn draw(
             ScrollArea::vertical()
                 .id_salt((scope, "y"))
                 .auto_shrink([false, false])
-                .show_rows(ui, ROW_HEIGHT, rows, |ui, range| {
+                .show_rows(ui, row_height, rows, |ui, range| {
                     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                     for index in range {
-                        row(ui, cols, &spans, content_width, index, frame, &mut cell);
+                        row(
+                            ui,
+                            cols,
+                            &spans,
+                            content_width,
+                            row_height,
+                            index,
+                            frame,
+                            &mut cell,
+                        );
                     }
                 });
         });
@@ -177,11 +207,25 @@ pub fn tag_width(ui: &Ui, text: &str) -> f32 {
 /// The width a column needs for the widest of `texts` as [`text_cell`] draws them, never less
 /// than `min`: a column is sized from its words in the language in use.
 pub fn texts_width<'a>(ui: &Ui, min: f32, texts: impl IntoIterator<Item = &'a str>) -> f32 {
+    texts_width_at(ui, min, TEXT_SIZE, texts)
+}
+
+/// [`texts_width`] for the cells of a table that fills a page of its own ([`fill_large`]).
+pub fn texts_width_large<'a>(ui: &Ui, min: f32, texts: impl IntoIterator<Item = &'a str>) -> f32 {
+    texts_width_at(ui, min, LARGE_TEXT_SIZE, texts)
+}
+
+fn texts_width_at<'a>(
+    ui: &Ui,
+    min: f32,
+    cell: f32,
+    texts: impl IntoIterator<Item = &'a str>,
+) -> f32 {
     texts
         .into_iter()
         .map(|text| {
             let colour = theme::text_primary();
-            let galley = kit::galley(ui, text, 12.0, MEDIUM, colour, f32::INFINITY);
+            let galley = kit::galley(ui, text, cell, MEDIUM, colour, f32::INFINITY);
             // The first column is padded a little more.
             galley.size().x + 2.0 * CELL_PAD + 6.0
         })
@@ -249,16 +293,20 @@ fn header(ui: &mut Ui, cols: &[Col], spans: &[(f32, f32)], width: f32, frame_top
     }
 }
 
+/// One row of a table. The layout of the grid comes with it (its columns, their spans and the row
+/// height), so a row is drawn from the table's own measurements rather than from numbers of its own.
+#[allow(clippy::too_many_arguments)]
 fn row(
     ui: &mut Ui,
     cols: &[Col],
     spans: &[(f32, f32)],
     width: f32,
+    row_height: f32,
     index: usize,
     frame: Rect,
     cell: &mut impl FnMut(&mut Ui, usize, usize),
 ) {
-    let (rect, _) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(width, row_height), Sense::hover());
     if !ui.is_rect_visible(rect) {
         return;
     }
@@ -321,19 +369,40 @@ fn row(
 
 // MARK: Cells
 
-/// A figure: the proportional face at 12 pt, cut with an ellipsis rather than overflowing.
+/// A figure at `size` pt and `weight`, cut with an ellipsis rather than overflowing.
+fn figure_at(ui: &mut Ui, size: f32, weight: f32, text: &str, color: Color32) {
+    ui.add(egui::Label::new(kit::text(text, size, weight, color)).truncate());
+}
+
+/// A figure: the proportional face at the table's size, cut with an ellipsis rather than
+/// overflowing.
 pub fn figure(ui: &mut Ui, text: &str, color: Color32) {
-    ui.add(egui::Label::new(kit::text(text, 12.0, kit::REGULAR, color)).truncate());
+    figure_at(ui, TEXT_SIZE, REGULAR, text, color);
+}
+
+/// [`figure`] of a table that fills a page of its own ([`fill_large`]).
+pub fn figure_large(ui: &mut Ui, text: &str, color: Color32) {
+    figure_at(ui, LARGE_TEXT_SIZE, REGULAR, text, color);
 }
 
 /// A figure that carries the row's result: a touch heavier.
 pub fn figure_bold(ui: &mut Ui, text: &str, color: Color32) {
-    ui.add(egui::Label::new(kit::text(text, 12.0, SEMIBOLD, color)).truncate());
+    figure_at(ui, TEXT_SIZE, SEMIBOLD, text, color);
 }
 
-/// Plain 12 pt text, truncated.
+/// [`figure_bold`] of a table that fills a page of its own.
+pub fn figure_bold_large(ui: &mut Ui, text: &str, color: Color32) {
+    figure_at(ui, LARGE_TEXT_SIZE, SEMIBOLD, text, color);
+}
+
+/// Plain text at the table's size, truncated.
 pub fn text_cell(ui: &mut Ui, text: &str, color: Color32) {
-    ui.add(egui::Label::new(kit::text(text, 12.0, MEDIUM, color)).truncate());
+    ui.add(egui::Label::new(kit::text(text, TEXT_SIZE, MEDIUM, color)).truncate());
+}
+
+/// [`text_cell`] of a table that fills a page of its own.
+pub fn text_cell_large(ui: &mut Ui, text: &str, color: Color32) {
+    ui.add(egui::Label::new(kit::text(text, LARGE_TEXT_SIZE, MEDIUM, color)).truncate());
 }
 
 /// `PaperSideChip`: BUY / SELL / LONG / SHORT / TP / SL on a tinted capsule.
@@ -398,6 +467,35 @@ mod tests {
         }
         assert!(cells >= 3, "the cells ran: {cells}");
     }
+    /// A table that fills a page of its own draws its rows `LARGE_ROW_HEIGHT` apart, not at the
+    /// app's own table size: a page with one table has the room to breathe.
+    #[test]
+    fn a_large_table_draws_its_rows_a_large_row_height_apart() {
+        let ctx = egui::Context::default();
+        let tops = std::cell::RefCell::new(Vec::new());
+        for _ in 0..2 {
+            tops.borrow_mut().clear();
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                fill_large(ui, "large-grid", &COLS, 4, |ui, _, column| {
+                    if column == 0 {
+                        tops.borrow_mut().push(ui.max_rect().top());
+                    }
+                    figure_large(ui, "1.00", Color32::WHITE);
+                });
+            });
+            output.textures_delta.clear();
+        }
+        let tops = tops.into_inner();
+        assert!(tops.len() >= 3, "the rows were drawn: {tops:?}");
+        for pair in tops.windows(2) {
+            let gap = pair[1] - pair[0];
+            assert!(
+                (gap - LARGE_ROW_HEIGHT).abs() < 0.01,
+                "a row starts {gap} below the one before it, not {LARGE_ROW_HEIGHT}: {tops:?}"
+            );
+        }
+    }
+
     /// A row whose last cell draws nothing (a finished order has no buttons) must not pull the
     /// rows after it up: every row starts one row height below the one before.
     #[test]

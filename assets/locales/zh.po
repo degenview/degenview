@@ -207,6 +207,10 @@ msgstr "1 周"
 msgid "1 year"
 msgstr "1 年"
 
+#: src/ui/ibkr/mod.rs
+msgid "123456"
+msgstr "123456"
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "180 days"
 msgstr "180 天"
@@ -1650,6 +1654,10 @@ msgstr "按脚本声明"
 #: src/pine_studio/ai/prompt.rs
 msgid "Ask"
 msgstr "询问"
+
+#: src/ui/ibkr/mod.rs
+msgid "Ask IBKR for the Flex statement again"
+msgstr "再次向 IBKR 请求 Flex 报表"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Ask a question about the script"
@@ -3582,6 +3590,10 @@ msgstr "正在使用已保存的密钥连接…"
 msgid "Connecting…"
 msgstr "正在连接…"
 
+#: src/ui/ibkr/mod.rs
+msgid "Connection"
+msgstr "连接"
+
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
 msgstr "连接成功。"
@@ -3822,6 +3834,10 @@ msgstr "版权所有 © 2026 Nico Oelgart。基于 GPL-3.0-only 许可。"
 #: src/ui/portfolio/statistics/mod.rs
 msgid "Cost Basis"
 msgstr "成本基础"
+
+#: src/ui/ibkr/positions.rs
+msgid "Cost basis"
+msgstr "成本"
 
 #: src/ui/portfolio/empty.rs
 msgid "Cost basis, profit and fees are worked out for you."
@@ -5738,6 +5754,12 @@ msgstr "此账户中的所有仓位、订单、成交、历史记录和日志条
 msgid "Every position, order, fill, history and journal entry in this account is removed. This can't be undone."
 msgstr "此账户中的所有仓位、订单、成交、历史记录和日志条目都会被移除。此操作无法撤销。"
 
+#: src/ui/ibkr/mod.rs
+msgid ""
+"Every row it carried is listed at the right, with the reason it cannot be "
+"charted."
+msgstr "其中的每一行都列在右侧，并注明无法绘图的原因。"
+
 #: src/ui/webhook/picker.rs
 msgid "Every selected webhook is turned off in Settings, so nothing will be sent."
 msgstr "所选的 Webhook 在设置中都已关闭，因此不会发送任何内容。"
@@ -6323,6 +6345,14 @@ msgstr "旗标"
 #: src/model/drawings/tool.rs
 msgid "Flat top/bottom"
 msgstr "平顶/平底"
+
+#: src/ui/ibkr/mod.rs
+msgid "Flex query id"
+msgstr "Flex 查询 ID"
+
+#: src/ui/ibkr/mod.rs
+msgid "Flex token"
+msgstr "Flex 令牌"
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Flip the drawing round its anchors."
@@ -7112,6 +7142,38 @@ msgstr "投资组合的表现"
 msgid "Hue"
 msgstr "色相"
 
+#: src/native_bridge.rs
+msgid "IBKR"
+msgstr "IBKR"
+
+#: src/ui/chart/card/cost_basis.rs
+msgid "IBKR cost basis"
+msgstr "IBKR 成本"
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR could not be reached. Check the connection."
+msgstr "无法连接到 IBKR。请检查连接。"
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR is still building the statement. Try again shortly."
+msgstr "IBKR 仍在生成报表。请稍后再试。"
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"IBKR refused the request: {message} (code {code}). Check the Flex token and "
+"the query id, and that the query reads CSV."
+msgstr "IBKR 拒绝了请求：{message}（代码 {code}）。请检查 Flex 令牌和查询 ID，并确认查询输出 CSV。"
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"IBKR sent the statement in the XML format. This app reads the CSV format: "
+"set the query's format to CSV on IBKR's site."
+msgstr "IBKR 以 XML 格式发送了报表。本应用读取 CSV 格式：请在 IBKR 网站上把查询格式设为 CSV。"
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR's answer could not be read. Try again."
+msgstr "无法读取 IBKR 的响应。请重试。"
+
 #: src/ui/chart/object_tree/mod.rs
 msgid "INDICATORS"
 msgstr "指标"
@@ -7462,6 +7524,12 @@ msgstr "找不到项目"
 msgid "Iterations"
 msgstr "迭代次数"
 
+#: src/ui/ibkr/mod.rs
+msgid ""
+"Its Open Positions section has no rows: the account held nothing on the "
+"statement's report date."
+msgstr "其未平仓仓位部分没有任何行：账户在报表日期没有任何持仓。"
+
 #: src/ui/settings/broker_words.rs
 msgid "Its answers are fixed examples. The balances, orders and fills do not change when you place, edit or cancel an order, and it has no live prices."
 msgstr "它的返回是固定的示例。下单、修改或撤单时，余额、订单和成交都不会变化，也没有实时价格。"
@@ -7473,6 +7541,10 @@ msgstr "它的绘图也会一并删除。"
 #: src/pine_studio/drawer/intro.rs
 msgid "Its figures, equity curve and every trade appear here."
 msgstr "数据、权益曲线和每笔交易都会显示在这里。"
+#: src/ui/ibkr/mod.rs
+msgid "Its fills are drawn on the charts of those stocks."
+msgstr "其成交会标在这些股票的图表上。"
+
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Its line was deleted. Remove it, or set it again."
@@ -7607,8 +7679,25 @@ msgid "Kept in Windows Credential Manager and inserted wherever you place it, in
 msgstr "保存在 Windows 凭据管理器中，并插入到你指定的位置：URL 或请求头。"
 
 #: src/platform.rs
+msgid ""
+"Kept in Windows Credential Manager and sent to IBKR only; DegenView writes "
+"it nowhere else."
+msgstr "保存在 Windows 凭据管理器中，仅发送给 IBKR；DegenView 不会写到其他地方。"
+
+#: src/platform.rs
 msgid "Kept in secure storage and inserted wherever you place it, in the URL or a header."
 msgstr "保存在安全存储中，并插入到你指定的位置：URL 或请求头。"
+
+#: src/platform.rs
+msgid ""
+"Kept in secure storage and sent to IBKR only; DegenView writes it nowhere "
+"else."
+msgstr "保存在安全存储中，仅发送给 IBKR；DegenView 不会写到其他地方。"
+
+#: src/platform.rs
+msgid ""
+"Kept in the Keychain and sent to IBKR only; DegenView writes it nowhere else."
+msgstr "保存在钥匙串中，仅发送给 IBKR；DegenView 不会写到其他地方。"
 
 #: src/platform.rs
 msgid "Kept in your Keychain and inserted wherever you place it, in the URL or a header."
@@ -9257,6 +9346,10 @@ msgstr "暂无历史"
 msgid "No Holdings"
 msgstr "暂无持仓"
 
+#: src/ui/ibkr/mod.rs
+msgid "No IBKR Positions"
+msgstr "没有 IBKR 仓位"
+
 #: src/ui/watchlist/sidebar/content.rs
 msgid "No Matches"
 msgstr "无匹配项"
@@ -9645,6 +9738,14 @@ msgstr "此图表上没有脚本"
 msgid "No scripts yet"
 msgstr "还没有脚本"
 
+#: src/ui/ibkr/mod.rs
+msgid "No shares in the statement"
+msgstr "报表中没有股票"
+
+#: src/ui/ibkr/mod.rs
+msgid "No statement has been read yet."
+msgstr "尚未读取任何报表。"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Collapse all"
 msgstr "全部折叠"
@@ -9679,6 +9780,10 @@ msgstr[0] "{count} 项新增"
 msgid "{count} new version"
 msgid_plural "{count} new versions"
 msgstr[0] "{count} 个新版本"
+
+#: src/ui/ibkr/mod.rs
+msgid "No token"
+msgstr "无令牌"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -9764,6 +9869,10 @@ msgstr "多个图表时不可用"
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
 msgstr "此市场不可用。"
+
+#: src/ui/ibkr/positions.rs
+msgid "Not charted"
+msgstr "未绘图"
 
 #: src/pine_studio/editor/status.rs
 msgid "Not compiled"
@@ -10732,6 +10841,10 @@ msgstr "粘贴 X 上帖子的链接。它会放置在发帖的时间点上。"
 msgid "Paste the link of another post on X."
 msgstr "粘贴 X 上另一个帖子的链接。"
 
+#: src/ui/ibkr/mod.rs
+msgid "Paste the token"
+msgstr "粘贴令牌"
+
 #: src/workspace/chart/context/mod.rs
 msgid "Pasted {count} drawing."
 msgid_plural "Pasted {count} drawings."
@@ -11647,6 +11760,14 @@ msgstr[0] "已读取脚本 · {count} 行"
 msgid "Read {name}'s instructions"
 msgstr "阅读 {name} 的说明"
 
+#: src/ui/ibkr/mod.rs
+msgid "Read {when}"
+msgstr "读取于 {when}"
+
+#: src/ui/ibkr/mod.rs
+msgid "Reading a statement changes nothing at IBKR."
+msgstr "读取报表不会更改 IBKR 上的任何内容。"
+
 #: src/ui/broker/panel.rs
 msgid "Reading finished orders from the broker."
 msgstr "正在从券商读取已完成的订单。"
@@ -11678,6 +11799,10 @@ msgstr "正在读取脚本"
 #: src/ui/alert/pine_editor.rs
 msgid "Reading the script…"
 msgstr "正在读取脚本…"
+
+#: src/ui/ibkr/mod.rs
+msgid "Reading the statement…"
+msgstr "正在读取报表…"
 
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
@@ -11782,6 +11907,14 @@ msgstr "仅减仓"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
 msgstr "将形态上下翻转。"
+
+#: src/ui/ibkr/mod.rs
+msgid "Refresh"
+msgstr "刷新"
+
+#: src/ui/ibkr/mod.rs
+msgid "Refresh to read the statement."
+msgstr "刷新以读取报表。"
 
 #: src/ui/settings/window.rs
 msgid "Registration failed"
@@ -13439,6 +13572,28 @@ msgstr "设置价位以创建提醒。"
 msgid "Set by script"
 msgstr "由脚本设定"
 
+#: src/host/ibkr/mod.rs
+msgid ""
+"Set the Flex Web Service token first: IBKR's site shows it under Flex Web "
+"Service configuration."
+msgstr "请先设置 Flex Web Service 令牌：IBKR 网站会在 Flex Web Service 配置中显示它。"
+
+#: src/ui/ibkr/mod.rs
+msgid ""
+"Set the Flex query id and the Flex token, then refresh. Positions appear "
+"here, and charts of those stocks draw a line at what you paid."
+msgstr "设置 Flex 查询 ID 和 Flex 令牌，然后刷新。仓位会显示在这里，这些股票的图表会画出你买入价位的线。"
+
+#: src/ui/ibkr/mod.rs
+msgid "Set the Flex query id and the token first"
+msgstr "请先设置 Flex 查询 ID 和令牌"
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"Set the Flex query id first: it is the number beside the query on IBKR's "
+"site."
+msgstr "请先设置 Flex 查询 ID：它就是 IBKR 网站上查询旁边的编号。"
+
 #: src/ui/settings/brokers.rs src/ui/settings/provider_card.rs
 msgid "Set up"
 msgstr "设置步骤"
@@ -13498,6 +13653,10 @@ msgstr "形状"
 #: src/ui/settings/window.rs
 msgid "Share a picture of a chart, and choose what it shows."
 msgstr "分享图表图片，并选择其中显示的内容。"
+
+#: src/ui/ibkr/positions.rs
+msgid "Shares"
+msgstr "数量"
 
 #: src/ui/settings/snapshots.rs
 msgid "Sharing is off"
@@ -15318,6 +15477,10 @@ msgstr "名称同时也是标签页标题。"
 msgid "The notification could not be delivered."
 msgstr "无法发送通知。"
 
+#: src/ui/ibkr/mod.rs
+msgid "The number beside the query in IBKR's Flex Web Service configuration."
+msgstr "IBKR 的 Flex Web Service 配置中查询旁边的编号。"
+
 #: src/model/editor_theme/roles.rs
 msgid "The number of the line the caret is on."
 msgstr "文本光标所在行的行号。"
@@ -15457,6 +15620,18 @@ msgstr "数据源不识别该市场"
 #: src/service/watchlist_quotes/engine.rs
 msgid "The provider returned no quote"
 msgstr "数据源没有返回报价"
+
+#: src/ui/ibkr/mod.rs
+msgid ""
+"The query carries no section this app reads. Ask for an Open Positions "
+"section, in the CSV format, on IBKR's site, then refresh."
+msgstr "查询不包含本应用可读取的任何部分。请在 IBKR 网站上加入 CSV 格式的未平仓仓位部分，然后刷新。"
+
+#: src/ui/ibkr/mod.rs
+msgid ""
+"The query carries {sections}. Ask for an Open Positions section, in the CSV "
+"format, on IBKR's site, then refresh."
+msgstr "查询包含 {sections}。请在 IBKR 网站上加入 CSV 格式的未平仓仓位部分，然后刷新。"
 
 #: src/pine_studio/ai/mod.rs
 msgid "The reply hit the model's length limit, so the script is cut off. Ask for a smaller change."
@@ -15616,6 +15791,22 @@ msgstr "每行代码占用的空间。"
 msgid "The start is after the end, so nothing matches."
 msgstr "起始时间晚于结束时间，因此没有匹配项。"
 
+#: src/ui/ibkr/mod.rs
+msgid "The statement could not be read"
+msgstr "无法读取报表"
+
+#: src/ui/ibkr/mod.rs
+msgid "The statement has no Open Positions section"
+msgstr "报表没有未平仓仓位部分"
+
+#: src/ui/ibkr/mod.rs
+msgid "The statement holds no open positions"
+msgstr "报表中没有未平仓仓位"
+
+#: src/ui/ibkr/mod.rs
+msgid "The statement's rows could not be read"
+msgstr "无法读取报表的行"
+
 #: src/pine_studio/drawer/simulation.rs
 msgid "The strategy has closed {have}; the simulation takes up to {max} so the tab stays quick."
 msgstr "策略已平仓 {have} 笔；为保持此标签页流畅，模拟最多取 {max} 笔。"
@@ -15642,6 +15833,14 @@ msgid ""
 "Kagi, Line Break, Point & Figure and Range charts, in a replay, or for "
 "markets without clock-cut bars."
 msgstr "在最新价下方显示当前K线收盘前的剩余时间。砖形图、卡吉图、新价线、点数图和区间图不显示倒计时，回放期间或市场没有按时间收盘的K线时也不显示。"
+
+#: src/host/ibkr/mod.rs
+msgid "The token could not be removed: {error}"
+msgstr "无法移除令牌：{error}"
+
+#: src/host/ibkr/mod.rs
+msgid "The token could not be saved: {error}"
+msgstr "无法保存令牌：{error}"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "The two halves' 95% intervals do not overlap: the pattern may have changed."
@@ -16086,6 +16285,10 @@ msgstr "四分之三在"
 msgid "Tick View, and Trade only if you want to place orders from DegenView."
 msgstr "勾选 View；只有想从 DegenView 下单时，才勾选 Trade。"
 
+#: src/ui/ibkr/positions.rs
+msgid "Ticker"
+msgstr "代码"
+
 #: src/ui/portfolio/asset_picker.rs
 msgid "Ticker symbol (e.g. BTC or PEPE)"
 msgstr "代码（例如 BTC 或 PEPE）"
@@ -16179,6 +16382,10 @@ msgstr "今天"
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Toggle Comment"
 msgstr "切换注释"
+
+#: src/ui/ibkr/mod.rs
+msgid "Token saved"
+msgstr "令牌已保存"
 
 #: src/model/watchlist/mod.rs
 msgid "Too Many Watchlists"
@@ -17791,6 +17998,10 @@ msgstr[0] "另有 {count} 个调用位置。"
 msgid "and {rest} more"
 msgstr "另外 {rest} 个"
 
+#: src/ui/ibkr/mod.rs
+msgid "at an unknown time"
+msgstr "时间未知"
+
 #: src/host/mcp/confirmation.rs
 msgid "at market"
 msgstr "按市价"
@@ -18243,6 +18454,10 @@ msgstr "你已批准"
 msgid "you declined it"
 msgstr "你已拒绝"
 
+#: src/ui/ibkr/mod.rs
+msgid "{account} · read {when}"
+msgstr "{account} · 读取于 {when}"
+
 #: src/mcp/confirm.rs
 msgid "{action}: {target}"
 msgstr "{action}：{target}"
@@ -18513,6 +18728,16 @@ msgstr[0] "{count} 个文件 · {size}"
 msgid "{count} fill"
 msgid_plural "{count} fills"
 msgstr[0] "{count} 笔成交"
+#: src/ui/ibkr/mod.rs
+msgid "{count} fill is drawn on the chart of its stock."
+msgid_plural "{count} fills are drawn on the charts of their stocks."
+msgstr[0] "{count} 笔成交标在其股票的图表上。"
+
+#: src/ui/ibkr/mod.rs
+msgid "{count} fill is not a share and has no chart."
+msgid_plural "{count} fills are not shares and have no chart."
+msgstr[0] "{count} 笔成交不是股票，没有图表。"
+
 
 #: src/ui/settings/mcp/clients.rs
 msgid "{count} granted permission held back by the maximum"
@@ -18682,6 +18907,11 @@ msgid "{count} more point: drag it on the chart."
 msgid_plural "{count} more points: drag them on the chart."
 msgstr[0] "还有 {count} 个点：在图表上拖动。"
 
+#: src/ui/ibkr/positions.rs
+msgid "{count} more row"
+msgid_plural "{count} more rows"
+msgstr[0] "还有 {count} 行"
+
 #: src/host/mcp/confirmation.rs
 msgid "{count} named order on “{account}”"
 msgid_plural "{count} named orders on “{account}”"
@@ -18745,6 +18975,20 @@ msgstr[0] "{count} 个问题需要处理"
 msgid "{count} request from {peer} refused within a minute"
 msgid_plural "{count} requests from {peer} refused within a minute"
 msgstr[0] "1 分钟内拒绝了来自 {peer} 的 {count} 个请求"
+
+#: src/ui/ibkr/mod.rs
+msgid ""
+"{count} row came without the header that names its columns, so no share "
+"could be matched to it."
+msgid_plural ""
+"{count} rows came without the header that names their columns, so no share "
+"could be matched to them."
+msgstr[0] "{count} 行没有带列名表头，因此无法匹配到任何股票。"
+
+#: src/ui/ibkr/positions.rs
+msgid "{count} row could not be read"
+msgid_plural "{count} rows could not be read"
+msgstr[0] "{count} 行无法读取"
 
 #: src/ui/mcp/activity.rs
 msgid "{count} row dropped while the app was busy"
@@ -19702,6 +19946,10 @@ msgstr "{symbol}，{venue}。数量以基础币种计。暂无成交。增减为
 #: src/ui/market_flow/book/mod.rs
 msgid "{symbol}, {venue}. Sizes are in the base coin. Traded since {time}. Stack is size added or taken away over the last 10 seconds."
 msgstr "{symbol}，{venue}。数量以基础币种计。自 {time} 起的成交。增减为近 10 秒新增或撤走的挂单量。"
+
+#: src/ui/ibkr/positions.rs
+msgid "{symbol}: {reason}"
+msgstr "{symbol}：{reason}"
 
 #: src/ui/shortcut.rs
 msgid "{text} ({shortcut})"
@@ -21830,3 +22078,32 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
+
+#: src/model/ibkr/mod.rs
+msgid "Only shares and sold options are charted."
+msgstr "仅绘制股票和已卖出的期权。"
+
+#: src/model/ibkr/mod.rs
+msgid "The statement has no strike or expiry for this option."
+msgstr "报表没有该期权的行权价或到期日。"
+
+#: src/ui/ibkr/mod.rs
+msgid "{count} sold option is drawn at its strike on its stock's chart."
+msgid_plural "{count} sold options are drawn at their strikes on their stocks' charts."
+msgstr[0] "{count} 个已卖出的期权绘制在其正股的图表上，位于其行权价处。"
+
+#: src/ui/chart/card/sold_options.rs
+msgid "Sold at {price}"
+msgstr "卖出价 {price}"
+
+#: src/model/ibkr/mod.rs
+msgid "The statement has no ticker for this row."
+msgstr "报表没有这一行的代码。"
+
+#: src/model/ibkr/mod.rs
+msgid "The statement has no cost basis for this row."
+msgstr "报表没有这一行的成本基础。"
+
+#: src/model/ibkr/mod.rs
+msgid "The position is closed."
+msgstr "该持仓已平仓。"

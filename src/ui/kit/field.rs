@@ -170,6 +170,10 @@ pub fn field_hint(ui: &mut egui::Ui, hint: &str) {
     ));
 }
 
+/// What a field holding a saved secret shows while nothing is being typed: that it holds a value,
+/// never the value, its length or its characters.
+pub const SECRET_MASK: &str = "••••••••••••";
+
 /// A labelled text field in the app's field style. A secret field hides its text and offers an
 /// eye button to reveal it, so a pasted key can be checked before saving. `id_salt` names the field
 /// (see [`field_id`]).
@@ -182,12 +186,50 @@ pub fn field(
     value: &mut String,
     secret: bool,
 ) -> egui::Response {
+    labelled(ui, id_salt, title, hint, prompt, value, secret, false)
+}
+
+/// A secret field whose value is already saved elsewhere (a token in the Keychain): while `stored`
+/// and nothing is being typed, it shows [`SECRET_MASK`] in the room the value would take, so the
+/// field says it holds one without ever drawing it. Typing replaces the mask, and the mask returns
+/// once the typed value has been saved and the field emptied. `id_salt` names the field (see
+/// [`field_id`]).
+pub fn stored_secret_field(
+    ui: &mut egui::Ui,
+    id_salt: impl std::hash::Hash + std::fmt::Debug,
+    title: &str,
+    hint: Option<&str>,
+    prompt: &str,
+    value: &mut String,
+    stored: bool,
+) -> egui::Response {
+    labelled(ui, id_salt, title, hint, prompt, value, true, stored)
+}
+
+/// The body of [`field`] and [`stored_secret_field`]: a labelled field, a secret one offering an eye
+/// button to reveal what is typed, and one holding a saved value saying so with a mask.
+#[allow(clippy::too_many_arguments)]
+fn labelled(
+    ui: &mut egui::Ui,
+    id_salt: impl std::hash::Hash + std::fmt::Debug,
+    title: &str,
+    hint: Option<&str>,
+    prompt: &str,
+    value: &mut String,
+    secret: bool,
+    stored: bool,
+) -> egui::Response {
     let id = field_id(id_salt);
     let revealed_id = id.with("revealed");
     let mut revealed: bool = ui.data(|data| data.get_temp(revealed_id)).unwrap_or(false);
     field_title(ui, title);
     let focused = ui.memory(|memory| memory.has_focus(id));
+    // A field that holds a saved value says so with a mask, in the room the value would take, and
+    // its prompt gives way to it. A click to type puts the prompt back, since what is typed is the
+    // field's from then on.
+    let masked = stored && value.is_empty() && !focused;
     let mut edit = None;
+    let mut text_rect = egui::Rect::NOTHING;
     input_frame(focused).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.set_height(FIELD_HEIGHT);
@@ -197,18 +239,23 @@ pub fn field(
             } else {
                 0.0
             };
-            edit = Some(
-                ui.add(
-                    egui::TextEdit::singleline(value)
-                        .id(id)
-                        .frame(egui::Frame::NONE)
-                        .font(egui::FontId::proportional(size::BODY))
-                        .text_color(theme::text_primary())
-                        .hint_text(text(prompt, size::BODY, REGULAR, theme::text_tertiary()))
-                        .password(secret && !revealed)
-                        .desired_width(ui.available_width() - eye),
-                ),
+            let response = ui.add(
+                egui::TextEdit::singleline(value)
+                    .id(id)
+                    .frame(egui::Frame::NONE)
+                    .font(egui::FontId::proportional(size::BODY))
+                    .text_color(theme::text_primary())
+                    .hint_text(text(
+                        if masked { "" } else { prompt },
+                        size::BODY,
+                        REGULAR,
+                        theme::text_tertiary(),
+                    ))
+                    .password(secret && !revealed)
+                    .desired_width(ui.available_width() - eye),
             );
+            text_rect = response.rect;
+            edit = Some(response);
             if secret {
                 let (icon, tip) = if revealed {
                     (Icon::EyeSlash, tr!("Hide {title}", title = title))
@@ -222,6 +269,25 @@ pub fn field(
             }
         });
     });
+    if masked {
+        // Painted over the empty field rather than put in it: the mask is not a value to select,
+        // copy or save, and the field's own text is where what is typed goes.
+        let galley = super::galley(
+            ui,
+            SECRET_MASK,
+            size::BODY,
+            REGULAR,
+            theme::text_primary(),
+            f32::INFINITY,
+        );
+        let left = egui::pos2(
+            text_rect.left(),
+            text_rect.center().y - galley.size().y / 2.0,
+        );
+        ui.painter()
+            .with_clip_rect(text_rect)
+            .galley(left, galley, theme::text_primary());
+    }
     if let Some(hint) = hint {
         field_hint(ui, hint);
     }
@@ -248,6 +314,47 @@ mod tests {
 
     fn focused(screen: &Screen, salt: &'static str) -> bool {
         screen.ctx.memory(|memory| memory.has_focus(field_id(salt)))
+    }
+
+    /// A saved token is never drawn, but the field says it holds one: the mask shows in the room the
+    /// value would take, and only while nothing is typed.
+    #[test]
+    fn a_stored_secret_shows_a_mask_and_never_a_value() {
+        let mut screen = Screen::new(vec2(400.0, 300.0));
+        let mut value = String::new();
+        let mut shown = Vec::new();
+        for stored in [true, false] {
+            let output = screen.run(Vec::new(), |ui| {
+                stored_secret_field(
+                    ui,
+                    "token",
+                    "Flex token",
+                    None,
+                    "Paste the token",
+                    &mut value,
+                    stored,
+                );
+            });
+            shown.push(Screen::words(&output));
+        }
+        let masked = &shown[0];
+        assert!(
+            masked.iter().any(|text| text == SECRET_MASK),
+            "a saved token shows its mask: {masked:?}"
+        );
+        assert!(
+            !masked.iter().any(|text| text.contains("Paste")),
+            "the mask takes the prompt's room: {masked:?}"
+        );
+        let empty = &shown[1];
+        assert!(
+            !empty.iter().any(|text| text == SECRET_MASK),
+            "a field with nothing saved shows no mask: {empty:?}"
+        );
+        assert!(
+            empty.iter().any(|text| text.contains("Paste the token")),
+            "a field with nothing saved shows its prompt: {empty:?}"
+        );
     }
 
     /// A field is the same field when the language changes: it keeps its focus (and its reveal, which

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 #[serde(rename_all = "snake_case")]
 pub(super) enum PersistedSpecialTabKind {
     Portfolio,
+    Ibkr,
     Pine,
 }
 
@@ -180,6 +181,10 @@ fn persisted_session(tabs: &TabState) -> Result<PersistedSession, String> {
                     id: portfolio.id(),
                     kind: PersistedSpecialTabKind::Portfolio,
                 }),
+                TabContent::Ibkr(ibkr) => PersistedTab::Special(PersistedSpecialTab {
+                    id: ibkr.id(),
+                    kind: PersistedSpecialTabKind::Ibkr,
+                }),
                 TabContent::Pine(pine) => PersistedTab::Special(PersistedSpecialTab {
                     id: pine.id(),
                     kind: PersistedSpecialTabKind::Pine,
@@ -250,6 +255,13 @@ mod tests {
             PersistedTab::Special(PersistedSpecialTab {
                 id: 3,
                 kind: PersistedSpecialTabKind::Pine,
+            })
+        );
+        assert_eq!(
+            decode(json!({ "id": 7, "kind": "ibkr" })),
+            PersistedTab::Special(PersistedSpecialTab {
+                id: 7,
+                kind: PersistedSpecialTabKind::Ibkr,
             })
         );
     }

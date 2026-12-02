@@ -66,6 +66,9 @@ pub(super) fn set_window_title(ctx: &egui::Context, title: String) {
 pub(super) struct WindowEnv {
     pub(super) tabs: SharedTabs,
     pub(super) portfolio_host: Arc<Mutex<PortfolioHost>>,
+    /// The IBKR statement the account last read: the IBKR tab lists it, and every chart tab draws
+    /// its cost basis.
+    pub(super) ibkr_host: Arc<Mutex<crate::host::ibkr::IbkrHost>>,
     pub(super) card_env: PortfolioCardEnv,
     pub(super) paper_host: Arc<Mutex<PaperHost>>,
     pub(super) trading_hub: Arc<crate::host::trading::TradingHub>,
@@ -365,6 +368,7 @@ impl DegenViewApp {
         let env = WindowEnv {
             tabs: self.tabs.shared().clone(),
             portfolio_host: Arc::clone(&self.portfolio),
+            ibkr_host: Arc::clone(&self.ibkr),
             card_env: self.card_env.clone(),
             paper_host: Arc::clone(&self.paper),
             trading_hub: Arc::clone(&self.trading_hub),

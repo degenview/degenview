@@ -18,6 +18,7 @@ use crate::model::chart::look::Palette;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
 use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
+use crate::model::ibkr::{SoldOption, Trade};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
@@ -430,6 +431,15 @@ pub struct ChartCard {
     /// The price alerts to draw as lines (the workspace fills them each frame), and the tag
     /// right-clicked since the last request was read.
     alert_lines: Vec<crate::model::alert::line::AlertLine>,
+    /// What a share of this market cost the IBKR account, from the last statement read (the
+    /// workspace fills it each frame): the level the cost-basis line is drawn at.
+    cost_basis: Option<f64>,
+    /// The statement's fills of this market (the workspace fills it each frame): the arrows drawn
+    /// where the account traded.
+    ibkr_trades: Arc<[Trade]>,
+    /// The options the account sold of this market (the workspace fills it each frame): the bands
+    /// drawn from their strikes to where the trade breaks even.
+    sold_options: Arc<[SoldOption]>,
     alert_menu: Option<lines::LineMenu>,
     /// The market the alert tags are dragged on, and the tags dropped on a new level since the
     /// workspace last took them.
@@ -536,6 +546,9 @@ impl Default for ChartCard {
             table_feed: None,
             table_stamp: 0,
             alert_lines: Vec::new(),
+            cost_basis: None,
+            ibkr_trades: Arc::from(Vec::new()),
+            sold_options: Arc::from(Vec::new()),
             alert_menu: None,
             alert_market: lines::Market::default(),
             alert_moves: Vec::new(),
@@ -918,6 +931,7 @@ mod bar_colors;
 mod bar_marker;
 mod body;
 mod context;
+mod cost_basis;
 mod crosshair;
 mod cursor;
 mod demonstration;
@@ -926,8 +940,10 @@ mod events;
 mod events_tests;
 mod frame;
 mod header;
+mod ibkr_trades;
 mod legend_change;
 mod live_overlays;
+mod moment;
 mod navigation;
 mod overlay_card;
 mod overlays;
@@ -938,6 +954,7 @@ mod price_scale;
 mod scripts;
 mod snapshot;
 mod snapshot_select;
+mod sold_options;
 mod sync;
 mod table;
 mod values_tooltip;

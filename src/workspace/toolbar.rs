@@ -131,6 +131,7 @@ impl ChartWorkspace {
                 }
                 ToolbarAction::ToggleMarketFlow => self.market_flow.toggle(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
+                ToolbarAction::OpenIbkr => actions.push(WorkspaceAction::OpenIbkr),
                 ToolbarAction::OpenPineStudio => {
                     actions.push(WorkspaceAction::OpenPineScripts);
                 }

@@ -146,6 +146,32 @@ impl Overlays for LiveOverlays<'_> {
         markers: &[PlacedEvent],
     ) {
         let (plot, scale) = (layout.plot, &view.scale);
+        // The options the account sold of this market, behind the rest: a band and its levels to
+        // read, never targets to point at.
+        let bands = self.card.sold_bands(data, view, plot);
+        if !bands.is_empty() {
+            sold_options::paint(self.ui.painter(), plot, &bands);
+        }
+        // The account's marks, under the alerts: a line and small arrows to read, never targets to
+        // point at.
+        if let Some(price) = self.card.cost_basis {
+            cost_basis::paint(
+                &self.ui.painter().with_clip_rect(plot),
+                plot,
+                scale,
+                price,
+                self.card.appearance.price_format(),
+            );
+        }
+        let arrows = self.card.trade_arrows(data, view, plot);
+        if !arrows.is_empty() {
+            ibkr_trades::paint(
+                self.ui.painter(),
+                plot,
+                &arrows,
+                self.card.appearance.price_format(),
+            );
+        }
         let alerts = lines::show(
             self.ui,
             plot,

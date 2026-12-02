@@ -1,0 +1,666 @@
+//! Tests for reading a Flex statement's Open Positions section.
+
+use super::flex;
+use super::options::{OptionRight, parse_occ, sold_by_market};
+use super::{AssetCategory, SkipReason, TradeSide};
+use degenview_market_core::calendar::{days_from_civil, parse_iso8601};
+use degenview_market_core::market::session;
+
+/// A statement as IBKR's CSV delivery writes it: a `BOF`/`EOF` pair around sections of `Header`
+/// and `Data` rows, each row led by its section name.
+const STATEMENT: &str = "\
+BOF,BOF
+Open Positions,Header,Account ID,Asset Category,Symbol,Description,Conid,Listing Exchange,Currency,Report Date,Position,Mark Price,Position Value,Cost Basis Price,Cost Basis Money
+Open Positions,Data,U1234567,STK,TSLA,Tesla Motors,76792991,NASDAQ,USD,2026-11-30,100,250.5,25050,210.25,21025
+Open Positions,Data,U1234567,OPT,AAPL  260116C00200000,Apple call,720000001,NASDAQ,USD,2026-11-30,2,5.5,1100,4,800
+Open Positions,Data,U1234567,STK,NVDA,NVIDIA,4815747,NASDAQ,USD,2026-11-30,0,180,0,175,0
+EOF,EOF
+";
+
+#[test]
+fn a_stock_position_is_read_with_what_the_line_needs() {
+    let parsed = flex::parse(STATEMENT);
+    assert_eq!(parsed.positions.len(), 1, "{parsed:#?}");
+    let position = &parsed.positions[0];
+    assert_eq!(position.account, "U1234567");
+    assert_eq!(position.symbol, "TSLA");
+    assert_eq!(position.description, "Tesla Motors");
+    assert_eq!(position.conid, Some(76_792_991));
+    assert_eq!(position.category, AssetCategory::Stock);
+    assert_eq!(position.listing_exchange, "NASDAQ");
+    assert_eq!(position.currency, "USD");
+    assert_eq!(position.quantity, 100.0);
+    assert_eq!(position.cost_basis_price, 210.25);
+    assert_eq!(position.cost_basis_money, Some(21_025.0));
+    assert_eq!(position.report_date, parse_iso8601("2026-11-30T00:00:00Z"));
+}
+
+#[test]
+fn rows_that_cannot_be_charted_are_kept_with_their_reason() {
+    let parsed = flex::parse(STATEMENT);
+    assert_eq!(parsed.skipped.len(), 2, "{parsed:#?}");
+    assert_eq!(parsed.skipped[0].reason, SkipReason::NotAChartable);
+    assert_eq!(parsed.skipped[0].symbol, "AAPL  260116C00200000");
+    assert_eq!(
+        parsed.skipped[0].category,
+        AssetCategory::Other("OPT".to_owned())
+    );
+    assert_eq!(parsed.skipped[1].reason, SkipReason::NoQuantity);
+    assert_eq!(parsed.skipped[1].symbol, "NVDA");
+    assert_eq!(parsed.unreadable, 0);
+}
+
+#[test]
+fn a_gain_is_the_mark_against_the_cost_basis() {
+    let parsed = flex::parse(STATEMENT);
+    let position = &parsed.positions[0];
+    let gain = position.unrealized().expect("the statement marks it");
+    assert!((gain - (250.5 - 210.25) * 100.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_short_gains_when_the_mark_falls() {
+    let csv = "Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price,Mark Price,Report Date
+Open Positions,Data,TSLA,STK,-100,300,250,2026-11-30";
+    let parsed = flex::parse(csv);
+    let position = &parsed.positions[0];
+    assert_eq!(position.quantity, -100.0);
+    assert_eq!(position.unrealized(), Some(5_000.0));
+}
+
+#[test]
+fn a_row_without_a_mark_has_no_gain_to_show() {
+    let csv = "Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price
+Open Positions,Data,AAPL,STK,10,190";
+    let position = &flex::parse(csv).positions[0];
+    assert_eq!(position.mark_price, None);
+    assert_eq!(position.unrealized(), None);
+}
+
+/// The same columns under IBKR's XML-style names, which some queries deliver.
+#[test]
+fn an_xml_shaped_header_reads_the_same() {
+    let csv = "\
+Open Positions,Header,accountId,assetCategory,symbol,description,conid,listingExchange,currency,reportDate,position,markPrice,positionValue,costBasisPrice,costBasisMoney
+Open Positions,Data,U1,STK,MSFT,Microsoft,272093,NASDAQ,USD,20261130,10,420,4200,390,3900";
+    let parsed = flex::parse(csv);
+    assert_eq!(parsed.positions.len(), 1, "{parsed:#?}");
+    let position = &parsed.positions[0];
+    assert_eq!(position.symbol, "MSFT");
+    assert_eq!(position.conid, Some(272_093));
+    assert_eq!(position.quantity, 10.0);
+    assert_eq!(position.cost_basis_price, 390.0);
+    assert_eq!(position.mark_price, Some(420.0));
+    assert_eq!(position.report_date, parse_iso8601("2026-11-30T00:00:00Z"));
+}
+
+#[test]
+fn both_date_shapes_read_as_midnight_utc() {
+    let header =
+        "Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price,Report Date\n";
+    let dashed = flex::parse(&format!(
+        "{header}Open Positions,Data,AAPL,STK,1,190,2026-11-30\n"
+    ));
+    let digits = flex::parse(&format!(
+        "{header}Open Positions,Data,AAPL,STK,1,190,20261130\n"
+    ));
+    let expected = parse_iso8601("2026-11-30T00:00:00Z");
+    assert_eq!(dashed.positions[0].report_date, expected);
+    assert_eq!(digits.positions[0].report_date, expected);
+}
+
+#[test]
+fn a_report_date_it_cannot_read_is_no_date() {
+    let csv = "Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price,Report Date
+Open Positions,Data,AAPL,STK,1,190,30/11/2026";
+    let parsed = flex::parse(csv);
+    assert_eq!(parsed.positions[0].report_date, None);
+}
+
+/// Sections arrive one after another, and a query can ask for several: only the positions section
+/// makes positions, whichever way round they come.
+#[test]
+fn another_sections_rows_are_not_positions() {
+    let csv = "\
+Trades,Header,Symbol,Asset Category,Position
+Trades,Data,TSLA,STK,5
+Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price
+Open Positions,Data,AAPL,STK,1,190
+Trades,Data,TSLA,STK,9";
+    let parsed = flex::parse(csv);
+    assert_eq!(parsed.positions.len(), 1, "{parsed:#?}");
+    assert_eq!(parsed.positions[0].symbol, "AAPL");
+    assert!(parsed.skipped.is_empty());
+    assert_eq!(parsed.unreadable, 0);
+    // A section is named once, where it first appeared.
+    assert_eq!(
+        parsed.sections,
+        vec!["Trades".to_owned(), "Open Positions".to_owned()]
+    );
+}
+
+#[test]
+fn a_row_that_stops_short_of_its_header_is_counted_not_guessed() {
+    let csv = "Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price,Report Date
+Open Positions,Data,AAPL,STK,1";
+    let parsed = flex::parse(csv);
+    assert!(parsed.positions.is_empty());
+    assert!(parsed.skipped.is_empty());
+    assert_eq!(parsed.unreadable, 1);
+}
+
+#[test]
+fn a_data_row_before_any_header_is_unreadable() {
+    let csv = "Open Positions,Data,AAPL,STK,1,190";
+    let parsed = flex::parse(csv);
+    assert!(parsed.positions.is_empty());
+    assert_eq!(parsed.unreadable, 1);
+}
+
+#[test]
+fn a_statement_without_a_cost_basis_leaves_the_row_out() {
+    let csv = "Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price
+Open Positions,Data,AAPL,STK,10,
+Open Positions,Data,MSFT,STK,10,0";
+    let parsed = flex::parse(csv);
+    assert!(parsed.positions.is_empty());
+    assert_eq!(parsed.skipped.len(), 2);
+    assert!(
+        parsed
+            .skipped
+            .iter()
+            .all(|row| row.reason == SkipReason::NoCostBasis)
+    );
+}
+
+#[test]
+fn a_row_without_a_ticker_leaves_the_row_out() {
+    let csv = "Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price
+Open Positions,Data,,STK,10,190";
+    let parsed = flex::parse(csv);
+    assert!(parsed.positions.is_empty());
+    assert_eq!(parsed.skipped.len(), 1);
+    assert_eq!(parsed.skipped[0].reason, SkipReason::NoSymbol);
+}
+
+#[test]
+fn blank_figures_are_no_figure_rather_than_zero() {
+    let csv = "Open Positions,Header,Symbol,Asset Category,Position,Cost Basis Price,Cost Basis Money,Mark Price,Conid
+Open Positions,Data,AAPL,STK,10,190,--,\"1,234\",";
+    let parsed = flex::parse(csv);
+    let position = &parsed.positions[0];
+    assert_eq!(position.cost_basis_price, 190.0);
+    assert_eq!(position.cost_basis_money, None);
+    assert_eq!(position.mark_price, Some(1_234.0));
+    assert_eq!(position.conid, None);
+}
+
+#[test]
+fn the_account_sums_the_snapshot_up() {
+    let parsed = flex::parse(STATEMENT);
+    assert_eq!(parsed.account(), Some("U1234567"));
+    let empty = flex::parse("BOF,BOF\nEOF,EOF");
+    assert_eq!(empty.account(), None);
+}
+
+/// A query that asks for trades instead of positions must be named as such, not shown as an
+/// account that holds nothing.
+#[test]
+fn the_sections_the_statement_carried_are_named() {
+    let parsed = flex::parse(STATEMENT);
+    assert_eq!(parsed.sections, vec!["Open Positions".to_owned()]);
+    let trades_only = flex::parse("Trades,Header,Symbol,Position\nTrades,Data,TSLA,5");
+    assert!(trades_only.positions.is_empty());
+    assert_eq!(trades_only.sections, vec!["Trades".to_owned()]);
+}
+
+/// A statement as the Flex Web Service delivers a query that has one section: no `BOF`/`EOF`, no
+/// section name and no `Header`/`Data` marker — the column names are the first row — and its columns
+/// under the other of their two spellings, `Quantity` for `Position` and `AssetClass` for
+/// `Asset Category`.
+const FLAT_STATEMENT: &str = "\
+\"ClientAccountID\",\"AccountAlias\",\"CurrencyPrimary\",\"AssetClass\",\"SubCategory\",\"Symbol\",\"Description\",\"Conid\",\"ListingExchange\",\"ReportDate\",\"Quantity\",\"MarkPrice\",\"PositionValue\",\"OpenPrice\",\"CostBasisPrice\",\"CostBasisMoney\",\"Side\",\"LevelOfDetail\"
+\"U17754834\",\"\",\"USD\",\"STK\",\"COMMON\",\"BULL\",\"WEBULL CORP\",\"776352706\",\"NASDAQ\",\"20261201\",\"100\",\"4.27\",\"427\",\"11.2606074\",\"11.2606074\",\"1126.06074\",\"Long\",\"SUMMARY\"
+\"U17754834\",\"\",\"USD\",\"OPT\",\"C\",\"TSLA  270219C00450000\",\"TSLA 19FEB27 450 C\",\"903740192\",\"CBOE\",\"20261201\",\"-1\",\"25.8521\",\"-2585.21\",\"15.9920174\",\"15.9920174\",\"-1599.20174\",\"Short\",\"SUMMARY\"
+";
+
+#[test]
+fn a_statement_of_one_section_carries_no_section_names_and_reads_all_the_same() {
+    let parsed = flex::parse(FLAT_STATEMENT);
+    assert_eq!(parsed.positions.len(), 1, "{parsed:#?}");
+    let position = &parsed.positions[0];
+    assert_eq!(position.account, "U17754834");
+    assert_eq!(position.symbol, "BULL");
+    assert_eq!(position.description, "WEBULL CORP");
+    assert_eq!(position.conid, Some(776_352_706));
+    assert_eq!(position.category, AssetCategory::Stock);
+    assert_eq!(position.listing_exchange, "NASDAQ");
+    assert_eq!(position.currency, "USD");
+    assert_eq!(position.quantity, 100.0);
+    assert_eq!(position.cost_basis_price, 11.2606074);
+    assert_eq!(position.cost_basis_money, Some(1_126.060_74));
+    assert_eq!(position.mark_price, Some(4.27));
+    assert_eq!(position.report_date, parse_iso8601("2026-12-01T00:00:00Z"));
+    // The option the account is short is not a row without a chart: its own chart is the shares'
+    // and it is drawn there, so nothing is left over and nothing is listed beside the table.
+    assert!(parsed.skipped.is_empty(), "{parsed:#?}");
+    assert_eq!(parsed.unreadable, 0);
+    // The section is named from its columns, so a statement holding shares never reads as one
+    // without the section they come from.
+    assert_eq!(parsed.sections, vec!["Open Positions".to_owned()]);
+    assert!(parsed.has_positions_section());
+}
+
+/// The flat shape names no section, so a query set up for another one is still named as such from
+/// the columns that section alone has.
+#[test]
+fn a_flat_statement_of_trades_is_named_as_trades() {
+    let csv = "\"ClientAccountID\",\"Symbol\",\"Quantity\",\"TradePrice\",\"TradeID\"
+\"U1\",\"AAPL\",\"10\",\"100\",\"1\"";
+    let parsed = flex::parse(csv);
+    assert!(parsed.positions.is_empty());
+    assert_eq!(parsed.sections, vec!["Trades".to_owned()]);
+    assert!(!parsed.has_positions_section());
+    assert_eq!(parsed.unreadable, 0);
+}
+
+/// A flat statement asked for too little to chart a row still reads as a positions table: the rows
+/// then say what they are missing instead of the statement looking like it carried no positions.
+#[test]
+fn a_flat_statement_without_a_cost_basis_says_so_row_by_row() {
+    let csv = "\"Symbol\",\"AssetClass\",\"Quantity\",\"ReportDate\"
+\"AAPL\",\"STK\",\"10\",\"20261130\"";
+    let parsed = flex::parse(csv);
+    assert!(parsed.positions.is_empty());
+    assert_eq!(parsed.skipped.len(), 1);
+    assert_eq!(parsed.skipped[0].reason, SkipReason::NoCostBasis);
+    assert!(parsed.has_positions_section());
+}
+
+/// A statement asked for lot detail lists every lot and then the position's own summary: the
+/// summary is the holding, so the lots it adds up are not listed beside it.
+#[test]
+fn a_lot_is_not_listed_beside_the_summary_that_adds_it_up() {
+    let csv = "\"Symbol\",\"AssetClass\",\"Quantity\",\"CostBasisPrice\",\"LevelOfDetail\"
+\"AAPL\",\"STK\",\"40\",\"200\",\"LOT\"
+\"AAPL\",\"STK\",\"60\",\"200\",\"LOT\"
+\"AAPL\",\"STK\",\"100\",\"200\",\"SUMMARY\"";
+    let parsed = flex::parse(csv);
+    assert_eq!(parsed.positions.len(), 1, "{parsed:#?}");
+    assert_eq!(parsed.positions[0].quantity, 100.0);
+}
+
+/// Executions as a query at `Execution` level delivers them: no section name, no `Header`/`Data`
+/// marker, and — the trap — a symbol, a quantity and a report date, which a positions table has
+/// too. Its own price and side are what make it a trades table.
+const EXECUTIONS: &str = "\
+\"ClientAccountID\",\"CurrencyPrimary\",\"AssetClass\",\"Symbol\",\"Quantity\",\"TradePrice\",\"Buy/Sell\",\"Open/CloseIndicator\",\"DateTime\",\"ReportDate\",\"Conid\",\"CostBasis\"
+\"U17754834\",\"USD\",\"STK\",\"HIMS\",\"100\",\"16\",\"BUY\",\"O\",\"20260203;132255\",\"20260203\",\"700000001\",\"16.42\"
+\"U17754834\",\"USD\",\"STK\",\"HIMS\",\"-40\",\"18.5\",\"SELL\",\"C\",\"20260203;194500\",\"20260203\",\"700000001\",\"16.42\"
+\"U17754834\",\"USD\",\"OPT\",\"AAPL  260116C00200000\",\"1\",\"4.2\",\"BUY\",\"O\",\"20260203;140000\",\"20260203\",\"720000001\",\"4.2\"
+\"U17754834\",\"USD\",\"CASH\",\"EUR.USD\",\"1000\",\"1.08\",\"SELL\",\"C\",\"20260203;042900\",\"20260203\",\"\",\"1.08\"
+";
+
+#[test]
+fn an_executions_table_is_read_as_fills_and_not_as_positions() {
+    let parsed = flex::parse(EXECUTIONS);
+    assert_eq!(parsed.sections, vec!["Trades".to_owned()]);
+    assert!(!parsed.has_positions_section());
+    assert!(parsed.positions.is_empty(), "{parsed:#?}");
+    // Both fill rows used to be read as positions and thrown away as "the position is closed",
+    // which is what made the whole section look empty.
+    assert!(parsed.skipped.is_empty(), "{parsed:#?}");
+    assert_eq!(parsed.unreadable, 0);
+    assert_eq!(parsed.trades.len(), 2, "{parsed:#?}");
+}
+
+#[test]
+fn a_fill_is_read_with_its_side_its_price_and_the_moment_it_was_made() {
+    let parsed = flex::parse(EXECUTIONS);
+    let buy = &parsed.trades[0];
+    assert_eq!(buy.account, "U17754834");
+    assert_eq!(buy.symbol, "HIMS");
+    assert_eq!(buy.conid, Some(700_000_001));
+    assert_eq!(buy.category, AssetCategory::Stock);
+    assert_eq!(buy.currency, "USD");
+    assert_eq!(buy.side, TradeSide::Buy);
+    assert_eq!(buy.quantity, 100.0);
+    // The fill's price, never the lot's cost basis: an arrow sits where the trade happened.
+    assert_eq!(buy.price, 16.0);
+    // 13:22:55 in New York, which is EST in February.
+    assert_eq!(buy.at_ms, parse_iso8601("2026-02-03T18:22:55Z").unwrap());
+    let sell = &parsed.trades[1];
+    assert_eq!(sell.side, TradeSide::Sell);
+    assert_eq!(sell.quantity, 40.0);
+    // A fill after the close is still a fill of that day, at 19:45 New York.
+    assert_eq!(sell.at_ms, parse_iso8601("2026-02-04T00:45:00Z").unwrap());
+}
+
+#[test]
+fn a_fill_of_anything_but_a_share_is_counted_and_not_drawn() {
+    let parsed = flex::parse(EXECUTIONS);
+    assert_eq!(parsed.trades_skipped, 2, "{parsed:#?}");
+    assert!(
+        parsed
+            .trades
+            .iter()
+            .all(|trade| trade.category == AssetCategory::Stock)
+    );
+}
+
+/// A statement asked for lot detail reports each closed lot: the side that closed it, and the price
+/// and moment the lot was opened. Read as the fill it was, not as the exit.
+#[test]
+fn a_closed_lot_is_read_as_the_fill_that_opened_it() {
+    let csv = "\"ClientAccountID\",\"AssetClass\",\"Symbol\",\"Quantity\",\"TradePrice\",\"Buy/Sell\",\"LevelOfDetail\",\"OpenDateTime\",\"DateTime\"
+\"U17754834\",\"STK\",\"HIMS\",\"-100\",\"16.0019\",\"SELL\",\"CLOSED_LOT\",\"20260210;142000\",\"20260305;104609\"";
+    let parsed = flex::parse(csv);
+    assert_eq!(parsed.trades.len(), 1, "{parsed:#?}");
+    let lot = &parsed.trades[0];
+    assert_eq!(lot.side, TradeSide::Buy);
+    assert_eq!(lot.quantity, 100.0);
+    assert_eq!(lot.price, 16.0019);
+    // The entry, not the exit the row also names.
+    assert_eq!(lot.at_ms, parse_iso8601("2026-02-10T19:20:00Z").unwrap());
+}
+
+/// The New York clock of a fill is read with the offset in force that day: the same wall-clock hour
+/// is an hour earlier in UTC in summer than in winter.
+#[test]
+fn a_fill_is_placed_by_new_york_time_through_the_clock_changes() {
+    let csv = |at: &str| {
+        format!(
+            "\"AssetClass\",\"Symbol\",\"Quantity\",\"TradePrice\",\"Buy/Sell\",\"DateTime\"\n\
+             \"STK\",\"AAPL\",\"1\",\"100\",\"BUY\",\"{at}\""
+        )
+    };
+    let winter = flex::parse(&csv("20260115;132255"));
+    assert_eq!(
+        winter.trades[0].at_ms,
+        parse_iso8601("2026-01-15T18:22:55Z").unwrap()
+    );
+    let summer = flex::parse(&csv("20260715;132255"));
+    assert_eq!(
+        summer.trades[0].at_ms,
+        parse_iso8601("2026-07-15T17:22:55Z").unwrap()
+    );
+}
+
+#[test]
+fn a_fill_the_statement_dates_without_an_hour_goes_at_the_open() {
+    let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"TradePrice\",\"Buy/Sell\",\"TradeDate\"
+\"STK\",\"AAPL\",\"1\",\"100\",\"BUY\",\"2026-07-15\"";
+    let parsed = flex::parse(csv);
+    assert_eq!(parsed.trades.len(), 1, "{parsed:#?}");
+    // 09:30 in New York, which is 13:30 UTC in July.
+    assert_eq!(
+        parsed.trades[0].at_ms,
+        parse_iso8601("2026-07-15T13:30:00Z").unwrap()
+    );
+}
+
+#[test]
+fn a_fill_without_a_price_or_a_moment_is_counted_rather_than_placed() {
+    let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"TradePrice\",\"Buy/Sell\",\"DateTime\"
+\"STK\",\"AAPL\",\"1\",\"\",\"BUY\",\"20260715;132255\"
+\"STK\",\"MSFT\",\"1\",\"400\",\"BUY\",\"\"
+\"STK\",\"NVDA\",\"0\",\"180\",\"BUY\",\"20260715;132255\"";
+    let parsed = flex::parse(csv);
+    assert!(parsed.trades.is_empty(), "{parsed:#?}");
+    assert_eq!(parsed.trades_skipped, 3);
+}
+
+/// What a chart is handed: the statement's fills of its own market, in the order the statement
+/// wrote them, matched the way a position is (a share class IBKR spaces is the chart's dotted one).
+#[test]
+fn the_fills_of_a_market_are_gathered_for_its_chart() {
+    let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"TradePrice\",\"Buy/Sell\",\"DateTime\"
+\"STK\",\"BRK B\",\"1\",\"400\",\"BUY\",\"20260715;132255\"
+\"STK\",\"AAPL\",\"2\",\"100\",\"BUY\",\"20260715;132300\"
+\"STK\",\"BRK B\",\"1\",\"410\",\"SELL\",\"20260715;140000\"";
+    let parsed = flex::parse(csv);
+    let by_market = super::trades_by_market(&parsed.trades);
+    let berkshire = by_market
+        .get(&super::market_key("BRK.B"))
+        .expect("the class is matched on its letters");
+    assert_eq!(berkshire.len(), 2, "{by_market:#?}");
+    assert_eq!(berkshire[1].price, 410.0);
+    assert_eq!(
+        by_market
+            .get(&super::market_key("AAPL"))
+            .expect("AAPL's fills")
+            .len(),
+        1
+    );
+}
+
+/// A contract's symbol carries its own parts: the underlying's ticker padded with spaces to six
+/// characters, the expiry, the right and the strike. IBKR writes it with the padding in one
+/// statement and without it in another, and both read.
+#[test]
+fn an_option_symbol_says_which_underlying_and_where_the_contract_sits() {
+    let apple = parse_occ("AAPL  260116C00200000").expect("an Apple call");
+    assert_eq!(apple.underlying, "AAPL");
+    assert_eq!(apple.expiry_day, days_from_civil(2026, 1, 16));
+    assert_eq!(apple.right, OptionRight::Call);
+    assert_eq!(apple.strike, 200.0);
+
+    let berkshire = parse_occ("BRK B 261218P00400000").expect("a class B put");
+    assert_eq!(
+        berkshire.underlying, "BRK B",
+        "a share class keeps its space"
+    );
+    assert_eq!(berkshire.right, OptionRight::Put);
+    assert_eq!(berkshire.strike, 400.0);
+
+    let unpadded = parse_occ("SPY240621C00525000").expect("a symbol IBKR wrote unpadded");
+    assert_eq!(unpadded.underlying, "SPY");
+    assert_eq!(unpadded.expiry_day, days_from_civil(2024, 6, 21));
+    assert_eq!(unpadded.strike, 525.0);
+}
+
+#[test]
+fn a_name_that_is_not_a_contract_has_no_place_on_a_chart() {
+    assert_eq!(parse_occ("TSLA"), None, "no expiry and no strike");
+    assert_eq!(parse_occ("AAPL  260116X00200000"), None, "not a right");
+    assert_eq!(parse_occ("AAPL  261316C00200000"), None, "no such month");
+    assert_eq!(parse_occ("      260116C00200000"), None, "no underlying");
+    assert_eq!(parse_occ(""), None);
+}
+
+/// The option the flat statement is short of: read with what the band on its chart needs, and the
+/// premium the statement's own basis of the short carries.
+#[test]
+fn a_short_option_is_read_with_its_strike_its_expiry_and_its_premium() {
+    let parsed = flex::parse(FLAT_STATEMENT);
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    let option = &parsed.options[0];
+    assert_eq!(option.underlying, "TSLA");
+    assert_eq!(option.symbol, "TSLA  270219C00450000");
+    assert_eq!(option.conid, Some(903_740_192));
+    assert_eq!(option.right, OptionRight::Call);
+    assert_eq!(option.strike, 450.0);
+    // 19 February 2027, at the open of its expiry session.
+    assert_eq!(
+        option.expiry_ms,
+        session::at_local(days_from_civil(2027, 2, 19), session::OPEN_MS)
+    );
+    assert_eq!(option.contracts, 1.0);
+    assert_eq!(option.premium, 15.992_017_4);
+    assert_eq!(option.currency, "USD");
+    assert!((option.breakeven() - 465.992_017_4).abs() < 1e-9);
+    assert_eq!(option.market(), super::market_key("TSLA"));
+    // The statement carries no Trades section: the strike and the band are drawn, no sale is marked.
+    assert_eq!(option.sold_at_ms, None);
+}
+
+/// The premium band runs from the strike to where the trade breaks even: outwards for a call, in for
+/// a put. A statement that names the contract in columns of its own rather than in the symbol reads
+/// the same.
+#[test]
+fn the_band_runs_from_the_strike_to_where_the_trade_breaks_even() {
+    let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"CostBasisPrice\",\"Strike\",\"Put/Call\",\"Expiry\",\"UnderlyingSymbol\"
+\"OPT\",\"SPX 2000\",\"-2\",\"30\",\"5000\",\"P\",\"2027-03-19\",\"SPX\"";
+    let parsed = flex::parse(csv);
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    let put = &parsed.options[0];
+    assert_eq!(put.underlying, "SPX");
+    assert_eq!(put.right, OptionRight::Put);
+    assert_eq!(put.strike, 5_000.0);
+    assert_eq!(put.contracts, 2.0);
+    assert_eq!(put.breakeven(), 4_970.0);
+    assert_eq!(
+        put.expiry_ms,
+        session::at_local(days_from_civil(2027, 3, 19), session::OPEN_MS)
+    );
+}
+
+/// An option the account holds long has no band: its premium is not a level the shares have to
+/// reach. One whose expiry and strike the statement leaves out has no place on a chart either.
+#[test]
+fn a_long_option_and_one_with_no_contract_are_listed_with_their_reason() {
+    let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"CostBasisPrice\"
+\"OPT\",\"AAPL  260116C00200000\",\"2\",\"4.5\"
+\"OPT\",\"TSLA ROCKET\",\"-1\",\"4.5\"
+\"OPT\",\"MSFT  260116C00400000\",\"-1\",\"\"";
+    let parsed = flex::parse(csv);
+    assert!(parsed.options.is_empty(), "{parsed:#?}");
+    let reasons: Vec<SkipReason> = parsed.skipped.iter().map(|row| row.reason).collect();
+    assert_eq!(
+        reasons,
+        vec![
+            SkipReason::NotAChartable,
+            SkipReason::NoContract,
+            SkipReason::NoCostBasis
+        ]
+    );
+}
+
+/// A statement of one short call and the fills the account made in it: what joins a sale to the
+/// option it opened.
+fn sold_statement(fills: &str) -> String {
+    format!(
+        "Open Positions,Header,Account ID,Asset Category,Symbol,Description,Conid,Currency,Report Date,Position,Cost Basis Price,Multiplier\n\
+         Open Positions,Data,U1,OPT,TSLA  270219C00450000,TSLA 19FEB27 450 C,903740192,USD,2026-12-01,-1,15.99,100\n\
+         Trades,Header,Account ID,Asset Category,Symbol,Quantity,TradePrice,Buy/Sell,DateTime,Conid\n{fills}"
+    )
+}
+
+#[test]
+fn a_sale_in_the_statement_dates_the_option_it_opened() {
+    let parsed = flex::parse(&sold_statement(
+        "Trades,Data,U1,OPT,TSLA  270219C00450000,-1,16.4,SELL,20260112;143000,903740192",
+    ));
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    // 14:30 in New York, which is EST in January.
+    assert_eq!(
+        parsed.options[0].sold_at_ms,
+        Some(parse_iso8601("2026-01-12T19:30:00Z").unwrap())
+    );
+    assert!(
+        parsed.trades.is_empty(),
+        "no arrow at a premium: {parsed:#?}"
+    );
+    assert_eq!(
+        parsed.trades_skipped, 0,
+        "the sale is drawn, as the start of the band"
+    );
+}
+
+/// IBKR pads the ticker in one section and not in another, and leaves the id out of a query asked
+/// for fewer columns: the sale still names its contract.
+#[test]
+fn a_sale_with_no_id_is_matched_on_the_symbol_it_names() {
+    let parsed = flex::parse(&sold_statement(
+        "Trades,Data,U1,OPT,TSLA270219C00450000,-1,16.4,SELL,20260112;143000,",
+    ));
+    assert_eq!(
+        parsed.options[0].sold_at_ms,
+        Some(parse_iso8601("2026-01-12T19:30:00Z").unwrap())
+    );
+}
+
+/// An account that sold the same contract twice: the earliest sale is when the position was opened,
+/// which is the moment the chart marks the shares at.
+#[test]
+fn the_earliest_sale_of_a_contract_dates_it() {
+    let parsed = flex::parse(&sold_statement(
+        "Trades,Data,U1,OPT,TSLA  270219C00450000,-1,16.4,SELL,20260211;100000,903740192\n\
+         Trades,Data,U1,OPT,TSLA  270219C00450000,-1,18.2,SELL,20260112;143000,903740192",
+    ));
+    assert_eq!(
+        parsed.options[0].sold_at_ms,
+        Some(parse_iso8601("2026-01-12T19:30:00Z").unwrap())
+    );
+}
+
+/// The premium a band starts from is the position's cost basis, not the price the fill was made at:
+/// the two differ by the fees, and the basis is what the shares have to earn back.
+#[test]
+fn the_band_starts_from_the_basis_and_the_sale_marks_its_moment() {
+    let parsed = flex::parse(&sold_statement(
+        "Trades,Data,U1,OPT,TSLA  270219C00450000,-1,16.4,SELL,20260112;143000,903740192",
+    ));
+    let option = &parsed.options[0];
+    assert_eq!(option.premium, 15.99);
+    assert!((option.breakeven() - 465.99).abs() < 1e-9);
+    assert!(option.sold_at_ms.is_some(), "the sale is in the statement");
+}
+
+/// What a chart is handed: the short options of its own market, matched the way a position is (a
+/// share class IBKR spaces is the chart's dotted one).
+#[test]
+fn the_short_options_of_an_underlying_are_gathered_for_its_chart() {
+    let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"CostBasisPrice\"
+\"OPT\",\"BRK B 261218P00400000\",\"-1\",\"9.5\"
+\"OPT\",\"AAPL  260116C00200000\",\"-2\",\"4.5\"
+\"OPT\",\"AAPL  260116C00210000\",\"-1\",\"3.25\"";
+    let parsed = flex::parse(csv);
+    let by_market = sold_by_market(&parsed.options);
+    let apple = by_market
+        .get(&super::market_key("AAPL"))
+        .expect("Apple's options");
+    assert_eq!(apple.len(), 2, "{by_market:#?}");
+    assert_eq!(apple[1].strike, 210.0);
+    assert_eq!(apple[1].contracts, 1.0);
+    assert_eq!(
+        by_market
+            .get(&super::market_key("BRK.B"))
+            .expect("the class is matched on its letters")
+            .len(),
+        1
+    );
+}
+
+/// The same contract in a lot-level statement is listed once, from the position's own summary row,
+/// and the lots it is made of are not charted beside it.
+#[test]
+fn a_lot_of_a_short_option_is_not_charted_beside_the_summary_that_adds_it_up() {
+    let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"CostBasisPrice\",\"LevelOfDetail\"
+\"OPT\",\"AAPL  260116C00200000\",\"-1\",\"4.5\",\"LOT\"
+\"OPT\",\"AAPL  260116C00200000\",\"-1\",\"3.5\",\"LOT\"
+\"OPT\",\"AAPL  260116C00200000\",\"-2\",\"4\",\"SUMMARY\"";
+    let parsed = flex::parse(csv);
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    assert_eq!(parsed.options[0].contracts, 2.0);
+    assert_eq!(parsed.options[0].premium, 4.0);
+}
+
+/// A statement stored before the option rows were drawn calls a row that has no line `NotAStock`:
+/// it still reads, so an upgrade leaves the IBKR tab as it was until the next refresh.
+#[test]
+fn a_statement_stored_before_sold_options_were_drawn_still_reads() {
+    let stored = r#"{
+        "positions": [],
+        "skipped": [
+            {"symbol": "ES", "category": {"Other": "FUT"}, "reason": "NotAStock"}
+        ],
+        "unreadable": 0,
+        "sections": ["Open Positions"],
+        "trades": [],
+        "trades_skipped": 0
+    }"#;
+    let parsed: flex::ParsedPositions = serde_json::from_str(stored).expect("a stored statement");
+    assert_eq!(parsed.skipped[0].reason, SkipReason::NotAChartable);
+    assert!(parsed.options.is_empty(), "{parsed:#?}");
+}

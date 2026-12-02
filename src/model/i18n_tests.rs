@@ -16,6 +16,7 @@ use crate::model::chart::snapshot::{HostError, SnapshotAction, UploadError};
 use crate::model::chart::template::{ApplyPlan, ApplyScope, TemplateError};
 use crate::model::drawings::tool::Tool;
 use crate::model::editor_theme::SyntaxRole;
+use crate::model::ibkr::SkipReason;
 use crate::model::indicators::BuiltIn;
 use crate::model::labels;
 use crate::model::mcp::activity::{McpActivityRange, McpActivityStatus};
@@ -57,6 +58,19 @@ fn broker_and_order_wording_follows_the_language() {
     follows_the_language(|| status_label(OrderStatus::Open).0.to_owned());
     follows_the_language(|| PaperOrderSide::Buy.label().to_owned());
     follows_the_language(|| PaperOrderType::StopLimit.badge_text().to_owned());
+}
+
+#[test]
+fn ibkr_row_reasons_follow_the_language() {
+    for reason in [
+        SkipReason::NotAChartable,
+        SkipReason::NoSymbol,
+        SkipReason::NoCostBasis,
+        SkipReason::NoQuantity,
+        SkipReason::NoContract,
+    ] {
+        follows_the_language(|| reason.sentence().to_owned());
+    }
 }
 
 #[test]

@@ -11,6 +11,10 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: src/ui/ibkr/mod.rs
+msgid "123456"
+msgstr "123456"
+
 #: src/model/alert/pine.rs
 msgid "Add its script to the chart to re-arm it"
 msgstr "Добавьте его скрипт на график, чтобы снова включить оповещение"
@@ -23,9 +27,21 @@ msgstr "Укажите ваш API-ключ Tiingo в Настройках, чт�
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr "Укажите ваш бесплатный API-ключ Tiingo, чтобы искать форекс, металлы и индексные CFD и строить их графики."
 
+#: src/ui/ibkr/mod.rs
+msgid "Ask IBKR for the Flex statement again"
+msgstr "Запросить отчёт Flex у IBKR ещё раз"
+
 #: src/ui/settings/window.rs
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "Подключите бесплатный тариф Tiingo, чтобы строить графики валютных пар, металлов и индексных CFD. Их история хранится на этом компьютере."
+
+#: src/ui/ibkr/mod.rs
+msgid "Connection"
+msgstr "Подключение"
+
+#: src/ui/ibkr/positions.rs
+msgid "Cost basis"
+msgstr "Себестоимость"
 
 #: src/ui/settings/tiingo.rs
 msgid "Delete History"
@@ -47,25 +63,160 @@ msgstr "Загружать историю в фоне"
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "Получасовые свечи каждой пары загружаются один раз и сохраняются в {path}. Из них строятся графики от 30 минут до месяца, а подключение в реальном времени поддерживает их актуальными. Бесплатный тариф допускает 50 запросов в час."
 
+#: src/ui/ibkr/mod.rs
+msgid ""
+"Every row it carried is listed at the right, with the reason it cannot be "
+"charted."
+msgstr ""
+"Каждая содержащаяся в нём строка указана справа с причиной, по которой её "
+"нельзя отобразить на графике."
+
 #: src/ui/alert/pine_editor.rs
 msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
 msgstr "Срабатывает только пока на этом графике открыты этот символ и таймфрейм с активным потоком данных. Если убрать индикатор с графика, оповещение остановится, пока вы снова не добавите его скрипт и не включите оповещение."
+
+#: src/ui/ibkr/mod.rs
+msgid "Flex query id"
+msgstr "ID запроса Flex"
+
+#: src/ui/ibkr/mod.rs
+msgid "Flex token"
+msgstr "Токен Flex"
 
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "История хранится на этом компьютере"
 
+#: src/native_bridge.rs
+msgid "IBKR"
+msgstr "IBKR"
+
+#: src/ui/chart/card/cost_basis.rs
+msgid "IBKR cost basis"
+msgstr "Себестоимость в IBKR"
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR could not be reached. Check the connection."
+msgstr "Не удалось связаться с IBKR. Проверьте подключение."
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR is still building the statement. Try again shortly."
+msgstr "IBKR всё ещё формирует отчёт. Попробуйте ещё раз чуть позже."
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"IBKR refused the request: {message} (code {code}). Check the Flex token and "
+"the query id, and that the query reads CSV."
+msgstr ""
+"IBKR отклонил запрос: {message} (код {code}). Проверьте токен Flex и ID "
+"запроса, а также что запрос выдаёт CSV."
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"IBKR sent the statement in the XML format. This app reads the CSV format: "
+"set the query's format to CSV on IBKR's site."
+msgstr ""
+"IBKR прислал отчёт в формате XML. Это приложение читает формат CSV: смените "
+"формат запроса на CSV на сайте IBKR."
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR's answer could not be read. Try again."
+msgstr "Не удалось прочитать ответ IBKR. Попробуйте ещё раз."
+
+#: src/ui/ibkr/mod.rs
+msgid ""
+"Its Open Positions section has no rows: the account held nothing on the "
+"statement's report date."
+msgstr ""
+"В его разделе открытых позиций нет строк: на отчётную дату счёт ничего не "
+"держал."
+
+#: src/ui/ibkr/mod.rs
+msgid "Its fills are drawn on the charts of those stocks."
+msgstr "Его исполнения отмечены на графиках этих бумаг."
+
 #: src/model/alert/pine.rs
 msgid "Its script is on the chart more than once. Remove the extra copies to re-arm it."
 msgstr "Его скрипт добавлен на график несколько раз. Уберите лишние копии, чтобы снова включить оповещение."
+
+#: src/platform.rs
+msgid ""
+"Kept in Windows Credential Manager and sent to IBKR only; DegenView writes "
+"it nowhere else."
+msgstr ""
+"Хранится в Диспетчере учётных данных Windows и отправляется только в IBKR; "
+"DegenView больше нигде его не записывает."
+
+#: src/platform.rs
+msgid ""
+"Kept in secure storage and sent to IBKR only; DegenView writes it nowhere "
+"else."
+msgstr ""
+"Хранится в защищённом хранилище и отправляется только в IBKR; DegenView "
+"больше нигде его не записывает."
+
+#: src/platform.rs
+msgid ""
+"Kept in the Keychain and sent to IBKR only; DegenView writes it nowhere else."
+msgstr ""
+"Хранится в Связке ключей и отправляется только в IBKR; DegenView больше "
+"нигде его не записывает."
 
 #: src/ui/alert/script_list.rs
 msgid "Line {line}: {message}"
 msgstr "Строка {line}: {message}"
 
+#: src/ui/ibkr/mod.rs
+msgid "No IBKR Positions"
+msgstr "Нет позиций в IBKR"
+
+#: src/ui/ibkr/mod.rs
+msgid "No shares in the statement"
+msgstr "В отчёте нет акций"
+
+#: src/ui/ibkr/mod.rs
+msgid "No statement has been read yet."
+msgstr "Отчёт ещё не прочитан."
+
+#: src/ui/ibkr/mod.rs
+msgid "No token"
+msgstr "Нет токена"
+
+#: src/ui/ibkr/positions.rs
+msgid "Not charted"
+msgstr "Без графика"
+
+#: src/model/ibkr/mod.rs
+msgid "Only shares and sold options are charted."
+msgstr "На графике отображаются только акции и проданные опционы."
+
+#: src/ui/ibkr/mod.rs
+msgid "Paste the token"
+msgstr "Вставьте токен"
+
 #: src/ui/settings/tiingo.rs
 msgid "Price history"
 msgstr "История цен"
+
+#: src/ui/ibkr/mod.rs
+msgid "Read {when}"
+msgstr "Прочитано {when}"
+
+#: src/ui/ibkr/mod.rs
+msgid "Reading a statement changes nothing at IBKR."
+msgstr "Чтение отчёта ничего не меняет в IBKR."
+
+#: src/ui/ibkr/mod.rs
+msgid "Reading the statement…"
+msgstr "Чтение отчёта…"
+
+#: src/ui/ibkr/mod.rs
+msgid "Refresh"
+msgstr "Обновить"
+
+#: src/ui/ibkr/mod.rs
+msgid "Refresh to read the statement."
+msgstr "Обновите, чтобы прочитать отчёт."
 
 #: src/ui/alert/script_list.rs
 msgid "Script doesn't compile"
@@ -75,6 +226,33 @@ msgstr "Скрипт не компилируется"
 msgid "Script stopped with an error"
 msgstr "Скрипт остановлен из-за ошибки"
 
+#: src/host/ibkr/mod.rs
+msgid ""
+"Set the Flex Web Service token first: IBKR's site shows it under Flex Web "
+"Service configuration."
+msgstr ""
+"Сначала задайте токен Flex Web Service: сайт IBKR показывает его в "
+"настройках Flex Web Service."
+
+#: src/ui/ibkr/mod.rs
+msgid ""
+"Set the Flex query id and the Flex token, then refresh. Positions appear "
+"here, and charts of those stocks draw a line at what you paid."
+msgstr ""
+"Задайте ID запроса Flex и токен Flex, затем обновите. Позиции появятся "
+"здесь, а графики этих бумаг проведут линию на уровне вашей цены покупки."
+
+#: src/ui/ibkr/mod.rs
+msgid "Set the Flex query id and the token first"
+msgstr "Сначала задайте ID запроса Flex и токен"
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"Set the Flex query id first: it is the number beside the query on IBKR's "
+"site."
+msgstr ""
+"Сначала задайте ID запроса Flex: это номер рядом с запросом на сайте IBKR."
+
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
 msgstr "Настройте Tiingo, чтобы искать на форексе"
@@ -82,6 +260,14 @@ msgstr "Настройте Tiingo, чтобы искать на форексе"
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr "Настройте API-ключ Tiingo в Настройках перед использованием графиков Tiingo."
+
+#: src/ui/ibkr/positions.rs
+msgid "Shares"
+msgstr "Кол-во"
+
+#: src/ui/chart/card/sold_options.rs
+msgid "Sold at {price}"
+msgstr "Продан по {price}"
 
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
@@ -99,9 +285,73 @@ msgstr "Не удалось удалить историю: {error}"
 msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr "История удалена, но уменьшить её файл не удалось: {error}"
 
+#: src/ui/ibkr/mod.rs
+msgid "The number beside the query in IBKR's Flex Web Service configuration."
+msgstr "Номер рядом с запросом в настройках Flex Web Service IBKR."
+
+#: src/model/ibkr/mod.rs
+msgid "The position is closed."
+msgstr "Позиция закрыта."
+
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"
 msgstr "Не удалось прочитать или записать историю цен, сохранённую на этом компьютере: {error}"
+
+#: src/ui/ibkr/mod.rs
+msgid ""
+"The query carries no section this app reads. Ask for an Open Positions "
+"section, in the CSV format, on IBKR's site, then refresh."
+msgstr ""
+"Запрос не содержит ни одного раздела, который читает это приложение. "
+"Добавьте на сайте IBKR раздел открытых позиций в формате CSV и обновите."
+
+#: src/ui/ibkr/mod.rs
+msgid ""
+"The query carries {sections}. Ask for an Open Positions section, in the CSV "
+"format, on IBKR's site, then refresh."
+msgstr ""
+"Запрос содержит {sections}. Добавьте на сайте IBKR раздел открытых позиций в "
+"формате CSV и обновите."
+
+#: src/ui/ibkr/mod.rs
+msgid "The statement could not be read"
+msgstr "Не удалось прочитать отчёт"
+
+#: src/ui/ibkr/mod.rs
+msgid "The statement has no Open Positions section"
+msgstr "В отчёте нет раздела открытых позиций"
+
+#: src/model/ibkr/mod.rs
+msgid "The statement has no cost basis for this row."
+msgstr "В отчёте нет себестоимости для этой строки."
+
+#: src/model/ibkr/mod.rs
+msgid "The statement has no strike or expiry for this option."
+msgstr "В отчёте нет цены исполнения или срока истечения для этого опциона."
+
+#: src/model/ibkr/mod.rs
+msgid "The statement has no ticker for this row."
+msgstr "В отчёте нет тикера для этой строки."
+
+#: src/ui/ibkr/mod.rs
+msgid "The statement holds no open positions"
+msgstr "В отчёте нет открытых позиций"
+
+#: src/ui/ibkr/mod.rs
+msgid "The statement's rows could not be read"
+msgstr "Не удалось прочитать строки отчёта"
+
+#: src/host/ibkr/mod.rs
+msgid "The token could not be removed: {error}"
+msgstr "Не удалось удалить токен: {error}"
+
+#: src/host/ibkr/mod.rs
+msgid "The token could not be saved: {error}"
+msgstr "Не удалось сохранить токен: {error}"
+
+#: src/ui/ibkr/positions.rs
+msgid "Ticker"
+msgstr "Тикер"
 
 #: src/model/watchlist/text.rs
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
@@ -10404,12 +10654,45 @@ msgstr "Более старые версии здесь не показаны."
 msgid "The release notes could not be loaded."
 msgstr "Не удалось загрузить примечания к выпуску."
 
+#: src/ui/ibkr/mod.rs
+msgid "Token saved"
+msgstr "Токен сохранён"
+
+#: src/ui/ibkr/mod.rs
+msgid "at an unknown time"
+msgstr "в неизвестное время"
+
+#: src/ui/ibkr/mod.rs
+msgid "{account} · read {when}"
+msgstr "{account} · прочитано {when}"
+
+#: src/ui/ibkr/mod.rs
+msgid "{count} fill is drawn on the chart of its stock."
+msgid_plural "{count} fills are drawn on the charts of their stocks."
+msgstr[0] "{count} исполнение отмечено на графике своей бумаги."
+msgstr[1] "{count} исполнения отмечены на графике своей бумаги."
+msgstr[2] "{count} исполнений отмечено на графике своей бумаги."
+
+#: src/ui/ibkr/mod.rs
+msgid "{count} fill is not a share and has no chart."
+msgid_plural "{count} fills are not shares and have no chart."
+msgstr[0] "{count} исполнение не относится к бумагам, поэтому графика нет."
+msgstr[1] "{count} исполнения не относятся к бумагам, поэтому графиков нет."
+msgstr[2] "{count} исполнений не относятся к бумагам, поэтому графиков нет."
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "{count} fixed"
 msgid_plural "{count} fixed"
 msgstr[0] "Исправлено: {count}"
 msgstr[1] "Исправлено: {count}"
 msgstr[2] "Исправлено: {count}"
+
+#: src/ui/ibkr/positions.rs
+msgid "{count} more row"
+msgid_plural "{count} more rows"
+msgstr[0] "{count} ещё строка"
+msgstr[1] "{count} ещё строки"
+msgstr[2] "{count} ещё строк"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "{count} new"
@@ -20423,6 +20706,30 @@ msgstr[0] "{count} запрос от {peer} отклонён за минуту"
 msgstr[1] "{count} запроса от {peer} отклонено за минуту"
 msgstr[2] "{count} запросов от {peer} отклонено за минуту"
 
+#: src/ui/ibkr/mod.rs
+msgid ""
+"{count} row came without the header that names its columns, so no share "
+"could be matched to it."
+msgid_plural ""
+"{count} rows came without the header that names their columns, so no share "
+"could be matched to them."
+msgstr[0] ""
+"{count} строка пришла без заголовка с именами столбцов, поэтому ни одну "
+"акцию не удалось сопоставить."
+msgstr[1] ""
+"{count} строки пришли без заголовка с именами столбцов, поэтому ни одну "
+"акцию не удалось сопоставить."
+msgstr[2] ""
+"{count} строк пришло без заголовка с именами столбцов, поэтому ни одну акцию "
+"не удалось сопоставить."
+
+#: src/ui/ibkr/positions.rs
+msgid "{count} row could not be read"
+msgid_plural "{count} rows could not be read"
+msgstr[0] "Не удалось прочитать {count} строку"
+msgstr[1] "Не удалось прочитать {count} строки"
+msgstr[2] "Не удалось прочитать {count} строк"
+
 #: src/ui/mcp/activity.rs
 msgid "{count} row dropped while the app was busy"
 msgid_plural "{count} rows dropped while the app was busy"
@@ -20486,6 +20793,13 @@ msgid_plural "{count} skipped"
 msgstr[0] "{count} пропущен"
 msgstr[1] "{count} пропущено"
 msgstr[2] "{count} пропущено"
+
+#: src/ui/ibkr/mod.rs
+msgid "{count} sold option is drawn at its strike on its stock's chart."
+msgid_plural "{count} sold options are drawn at their strikes on their stocks' charts."
+msgstr[0] "{count} проданный опцион отмечен на своей цене исполнения на графике его акции."
+msgstr[1] "{count} проданных опциона отмечены на своих ценах исполнения на графиках их акций."
+msgstr[2] "{count} проданных опционов отмечены на своих ценах исполнения на графиках их акций."
 
 #: src/ui/kit/timeframe_picker/warning.rs
 msgid "{count} source can't chart {timeframe}"
@@ -21496,6 +21810,10 @@ msgstr "{symbol}, {venue}. Размеры указаны в базовой мо�
 #: src/ui/market_flow/book/mod.rs
 msgid "{symbol}, {venue}. Sizes are in the base coin. Traded since {time}. Stack is size added or taken away over the last 10 seconds."
 msgstr "{symbol}, {venue}. Размеры указаны в базовой монете. Торги с {time}. Стек — объём, добавленный или снятый за последние 10 секунд."
+
+#: src/ui/ibkr/positions.rs
+msgid "{symbol}: {reason}"
+msgstr "{symbol}: {reason}"
 
 #: src/ui/shortcut.rs
 msgid "{text} ({shortcut})"

@@ -7,6 +7,7 @@ pub mod discovery;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod fx;
+pub mod ibkr;
 pub mod image;
 pub mod keychain;
 pub mod liquidation;

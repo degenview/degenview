@@ -3,6 +3,7 @@ pub mod broker;
 pub mod depth;
 pub mod editor_theme;
 pub mod fundamentals;
+pub mod ibkr;
 pub mod language;
 pub mod lease_map;
 pub mod liquidation;

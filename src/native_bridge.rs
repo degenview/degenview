@@ -11,6 +11,8 @@ pub enum NativeCommand {
     OpenPineStudio,
     /// View ▸ Portfolio.
     OpenPortfolio,
+    /// View ▸ IBKR.
+    OpenIbkr,
     /// File ▸ Import from TradingView….
     ImportTradingView,
     /// Help ▸ DegenView Documentation.
@@ -152,6 +154,7 @@ mod menu_titles {
             // View.
             "openPineStudio:" => tr!("Pine Studio").to_string(),
             "openPortfolio:" => tr!("Portfolio").to_string(),
+            "openIbkr:" => tr!("IBKR").to_string(),
             // Window.
             "performMiniaturize:" => tr_c!("menu bar", "Minimize").to_string(),
             "moveTabToNewWindow:" => tr!("Move Tab to New Window").to_string(),
@@ -304,6 +307,10 @@ mod platform {
 
     extern "C-unwind" fn open_portfolio(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
         push(NativeCommand::OpenPortfolio);
+    }
+
+    extern "C-unwind" fn open_ibkr(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
+        push(NativeCommand::OpenIbkr);
     }
 
     extern "C-unwind" fn import_tradingview(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
@@ -567,6 +574,7 @@ mod platform {
         install_action(delegate_class, sel!(openSettings:), open_settings);
         install_action(delegate_class, sel!(openPineStudio:), open_pine_studio);
         install_action(delegate_class, sel!(openPortfolio:), open_portfolio);
+        install_action(delegate_class, sel!(openIbkr:), open_ibkr);
         install_action(delegate_class, sel!(openDocs:), open_docs);
         install_action(delegate_class, sel!(importTradingView:), import_tradingview);
         install_action(delegate_class, sel!(openGitHub:), open_github);
@@ -715,10 +723,10 @@ mod platform {
         }
         menubar.addItem(&top_level(mtm, menu_titles::EDIT, &edit_menu));
 
-        // View: the two tabs that are one per app. Each opens its tab, or shows the one that is
-        // open, as the chart toolbar's buttons do.
+        // View: the tabs that are one per app. Each opens its tab, or shows the one that is open, as
+        // the chart toolbar's buttons do.
         let view_menu = submenu(mtm, menu_titles::VIEW);
-        for selector in [sel!(openPineStudio:), sel!(openPortfolio:)] {
+        for selector in [sel!(openPineStudio:), sel!(openPortfolio:), sel!(openIbkr:)] {
             let item = menu_item(mtm, selector, ns_string!(""));
             unsafe { item.setTarget(Some(delegate)) };
             view_menu.addItem(&item);
@@ -1281,7 +1289,7 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 25] = [
+    const ACTIONS: [&str; 26] = [
         "openSettings:",
         "hide:",
         "hideOtherApplications:",
@@ -1298,6 +1306,7 @@ mod menu_title_tests {
         "renameSymbol:",
         "openPineStudio:",
         "openPortfolio:",
+        "openIbkr:",
         "importTradingView:",
         "performMiniaturize:",
         "moveTabToNewWindow:",

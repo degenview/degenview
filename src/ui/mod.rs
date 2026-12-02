@@ -5,6 +5,7 @@ pub mod chart;
 pub mod drawing;
 pub mod editor_appearance;
 pub mod fundamentals;
+pub mod ibkr;
 pub mod icons;
 pub mod kit;
 pub mod market_flow;

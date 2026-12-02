@@ -53,6 +53,32 @@ pub fn headline(value: f64, currency: &str, places: Option<u8>) -> String {
     format!("{sign}{}", in_currency(&amount, Some(currency)))
 }
 
+/// A sum of money in `currency`, to the cent: `$1,204.60`, `-€38.00`, `12.50 SEK`. A sum carries
+/// cents and no more, so the long tail of a float (`4.306069999`) is rounded away, and a sum that
+/// rounds to nothing carries no sign.
+pub fn amount(value: f64, currency: &str) -> String {
+    decimals(value, currency, 2)
+}
+
+/// `value` in `currency`, written with at most `max` decimals and at least cents: `$68,432.15`,
+/// `€55,994.00`, `152.345 JPY`.
+fn decimals(value: f64, currency: &str, max: usize) -> String {
+    let text = format!("{:.max$}", value.abs());
+    let (integer, fraction) = text.split_once('.').unwrap_or((&text, ""));
+    let fraction = fraction.trim_end_matches('0');
+    let fraction = format!("{fraction:0<2}");
+    let body = format!("{}.{fraction}", group_thousands(integer));
+    let rounds_to_nothing = !body
+        .chars()
+        .any(|character| character.is_ascii_digit() && character != '0');
+    let sign = if value < 0.0 && !rounds_to_nothing {
+        "-"
+    } else {
+        ""
+    };
+    format!("{sign}{}", in_currency(&body, Some(currency)))
+}
+
 pub(crate) fn group_thousands(text: &str) -> String {
     let (integer, fraction) = text.split_once('.').unwrap_or((text, ""));
     let (sign, digits) = integer
@@ -166,6 +192,20 @@ mod tests {
         assert_eq!(headline(0.052, "BTC", None), "0.052 BTC");
         assert_eq!(headline(1.423, "CAD", Some(5)), "1.42300 CAD");
         assert_eq!(headline(1.423_157, "CAD", Some(5)), "1.42316 CAD");
+    }
+
+    #[test]
+    fn an_amount_is_written_to_the_cent() {
+        use super::amount;
+        assert_eq!(amount(1_204.6, "USD"), "$1,204.60");
+        assert_eq!(amount(55_994.0, "EUR"), "€55,994.00");
+        assert_eq!(amount(-38.0, "EUR"), "-€38.00");
+        assert_eq!(amount(12.5, "SEK"), "12.50 SEK");
+        // A sum is cents: the long tail a float carries is rounded away.
+        assert_eq!(amount(4.306_069_999, "USD"), "$4.31");
+        assert_eq!(amount(-699.060_74, "USD"), "-$699.06");
+        // A sum that rounds to nothing carries no sign.
+        assert_eq!(amount(-0.001, "USD"), "$0.00");
     }
 
     #[test]

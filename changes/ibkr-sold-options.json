@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Charts of a stock the IBKR account sold options on show each option's strike, the band from the strike to where the trade breaks even, the day it expires, and the price the shares stood at when it was sold.",
+      "de": "Charts einer Aktie, auf die das IBKR-Konto Optionen verkauft hat, zeigen den Basispreis jeder Option, das Band vom Basispreis bis zum Break-even, den Verfallstag und den Kurs der Aktie beim Verkauf.",
+      "es": "Los gráficos de un valor sobre el que la cuenta de IBKR vendió opciones muestran el precio de ejercicio de cada opción, la banda desde el precio de ejercicio hasta el punto de equilibrio, el día de vencimiento y el precio de la acción en el momento de la venta.",
+      "ru": "На графике акции, по которой счёт IBKR продал опционы, видны цена исполнения каждого опциона, полоса от цены исполнения до точки безубыточности, дата истечения и цена акции на момент продажи.",
+      "zh": "在 IBKR 账户卖出期权的股票图表上，显示每个期权的行权价、从行权价到盈亏平衡点的区间、到期日，以及卖出时的股价。"
+    }
+  }
+]

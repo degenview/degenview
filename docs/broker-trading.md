@@ -176,6 +176,53 @@ left alone, and the menu says why instead of trading a similar market. The rules
 * Every window showing the market draws the same lines from the same snapshot; an order placed in
   one appears in all of them, once, and a cancel updates every one.
 
+## IBKR statements (read-only)
+
+Nothing here trades. The IBKR tab (`ui/ibkr/`) reads an Interactive Brokers **Flex statement**, which
+IBKR builds when asked, with the user's own query id and Flex Web Service token.
+
+| Piece | Where |
+| --- | --- |
+| Reading the CSV | `model/ibkr/flex.rs`. Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. |
+| The fetch | `host/ibkr/mod.rs`: the query id, the token (the operating system's secret store) and the statement last read, as the local-only setting `ibkr.statement`, so a restart shows what the account held without asking IBKR again. Never iCloud. |
+| What a chart draws | `workspace/ibkr.rs` hands each market chart the cost basis of its holding, the fills of it and the options sold of it, gathered once per statement; `ui/chart/card/cost_basis.rs` draws the level, `ui/chart/card/ibkr_trades.rs` the arrows, `ui/chart/card/sold_options.rs` the option bands. |
+
+A **Trades** section is read at either level of detail. At `EXECUTION` level each row is a fill: the
+price (`TradePrice`), the side (`Buy/Sell`) and the moment (`DateTime`, `yyyyMMdd;HHmmss` in New York
+time, read with the offset in force that day). At `CLOSED_LOT` level a row names the lot a sale
+closed, and its price and moment are that lot's **entry**, so it is read as the buy or the sell that
+opened it rather than the exit. A lot's `CostBasis` is never used as a fill price.
+
+A fill is an arrow that names it, `[100 x 187.40] --->` — the shares first, then the price: its head stands on the bar of the
+moment, a buy under the price and a sell over it, pointing right either way and coloured with the
+chart's up or down. On a bar shorter than a day the head sits at the fill's point inside the bar; a
+fill before the open or after the close goes at the edge of the session's first or last bar, since
+those hours are not drawn; on a daily or longer bar it goes at the middle. The price stands before
+the arrow, or after its head where another price holds that place already, and is left out only
+where neither side has room — at the plot's edges — so the arrow then marks the fill alone. A fill
+of a currency or a bond is counted and named under the table rather than drawn, and a fill of a day
+the chart has no bar of — data that lags it, or a replay that has not reached it — is not drawn at
+all.
+
+An **option the account has sold** is drawn on its underlying's chart instead of being counted. The
+row is the `OPT` one whose quantity is negative, and its contract is read from the symbol
+(`AAPL  260116C00200000`: the ticker, the expiry, the right and the strike in thousandths, the tail a
+fixed width so a padded ticker and an unpadded one both read) or, where the query asks for the fields
+instead, from `Strike`, `Put/Call`, `Expiry` and `UnderlyingSymbol`. On the chart: the strike as a
+hairline, a band from the strike to where the trade breaks even — the premium on top of a call's
+strike, under a put's — from the bar it was sold on to the close of the day it expires, that day's
+hairline, and a dot at the price the shares stood at when it was sold. An option whose day is past
+the chart's newest bar ends where that day will stand, counted along the market's sessions, so the
+band stops at the option's own expiry rather than running on to the plot's edge. The premium is the
+statement's cost basis of the short, fees included, and the sale is the earliest opening fill of that
+contract in the Trades section: a statement without that section draws the strike, the band and the
+expiry, and no sale. A label that has no room beside its strike — because another option's does — is
+left out; the levels it names are not. An option held long, and one whose expiry and strike the
+statement leaves out, are listed with the rows that have no chart.
+
+Not done: nothing is written to IBKR and its orders are not read. The tab is not a live copy of the
+account: a statement is as fresh as the last refresh, and the tab says how old it is.
+
 ## Trying it without an account
 
 The broker crate ships a mock exchange (the stateful fake its own tests use, built from the
