@@ -19,7 +19,7 @@ use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
-use crate::model::tab::saved_window::{WindowMode, WindowState};
+use crate::model::tab::saved_window::WindowState;
 use crate::model::tab::windows::WindowId;
 use crate::native_bridge;
 use crate::service::alert::background_service::BackgroundAlertService;
@@ -406,11 +406,6 @@ impl DegenViewApp {
             if let Some(position) = placement.position {
                 builder = builder.with_position(position);
             }
-            builder = match placement.mode {
-                WindowMode::Normal => builder,
-                WindowMode::Maximized => builder.with_maximized(true),
-                WindowMode::Fullscreen => builder.with_fullscreen(true),
-            };
             let env = env.clone();
             let chart_info = chart_info.clone();
             let window_id = window.id;

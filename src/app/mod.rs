@@ -565,11 +565,12 @@ impl DegenViewApp {
     /// Writes the window's frame for the next launch once it has held still for `settle_ms`; a
     /// failed write is offered again on the next tick.
     fn save_window_frame(&self, settle_ms: u64) {
-        let Some(saved) = self
-            .tabs
+        let now = now_ms().max(0) as u64;
+        // The windows draw between ticks: read them again, so a change just before Quit is kept.
+        self.tabs
             .windows()
-            .unsaved_frame(now_ms().max(0) as u64, settle_ms)
-        else {
+            .note_views(&native_bridge::screen_layout(), now);
+        let Some(saved) = self.tabs.windows().unsaved_frame(now, settle_ms) else {
             return;
         };
         if lock(&self.store)

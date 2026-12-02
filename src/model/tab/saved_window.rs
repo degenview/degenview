@@ -45,8 +45,10 @@ impl WindowState {
     }
 }
 
-/// The smallest window a chart tab can be, in points.
-const MIN_SIZE: [f32; 2] = [960.0, 620.0];
+/// A saved side below this is garbage, not a window. The tab's own minimum is not applied here:
+/// it depends on the tab the window opens on (a Pine Studio is smaller than a chart), so the
+/// window's `min_inner_size` raises a size that is too small.
+const SANE_SIDE: f32 = 200.0;
 
 /// A window's last ordinary frame and mode. `position` and `size` are those of the window when it
 /// was neither maximized, fullscreen nor minimized: the frame it returns to when the mode is left.
@@ -76,7 +78,7 @@ impl SavedWindow {
             .flatten()
             .chain(&self.size)
             .all(|value| value.is_finite())
-            && self.size.iter().all(|side| *side > 0.0)
+            && self.size.iter().all(|side| *side >= SANE_SIDE)
     }
 
     /// The first window for a launch on `screens`, whose main screen's usable area is `area`
@@ -85,17 +87,20 @@ impl SavedWindow {
         if !self.is_sound() {
             return None;
         }
-        let mut size = [self.size[0].max(MIN_SIZE[0]), self.size[1].max(MIN_SIZE[1])];
-        if let Some([_, _, width, height]) = area {
-            size = [size[0].min(width), size[1].min(height)];
-        }
         let same_displays = !screens.is_empty() && *screens == self.screens;
-        let position = if same_displays {
-            self.position
+        // On the displays it was saved on the window fits where it was, on whichever display that
+        // was: no limit from the main one. On others it is brought within the main display's
+        // usable area and centered, since the old position may lie off every screen.
+        let (size, position) = if same_displays {
+            (self.size, self.position)
         } else {
-            area.map(|[x, y, width, height]| {
+            let size = area.map_or(self.size, |[_, _, width, height]| {
+                [self.size[0].min(width), self.size[1].min(height)]
+            });
+            let position = area.map(|[x, y, width, height]| {
                 [x + (width - size[0]) / 2.0, y + (height - size[1]) / 2.0]
-            })
+            });
+            (size, position)
         };
         Some(Restored {
             position,
@@ -202,13 +207,27 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_size_below_what_a_chart_needs_is_raised() {
-        let tiny = SavedWindow {
-            size: [200.0, 100.0],
+    fn on_the_same_displays_the_size_is_not_limited_to_the_main_one() {
+        // Saved on a large external display: bigger than the main display's usable area.
+        let big = SavedWindow {
+            position: Some([2600.0, 40.0]),
+            size: [2200.0, 1200.0],
+            screens: screens(),
             ..saved()
         };
-        let restored = tiny.restore(&screens(), AREA).expect("usable");
-        assert_eq!(restored.size, MIN_SIZE);
+        let restored = big.restore(&screens(), AREA).expect("usable");
+        assert_eq!(restored.size, [2200.0, 1200.0]);
+        assert_eq!(restored.position, Some([2600.0, 40.0]));
+    }
+
+    #[test]
+    fn a_small_size_is_kept_for_the_tab_to_raise_to_its_own_minimum() {
+        let pine = SavedWindow {
+            size: [700.0, 500.0],
+            ..saved()
+        };
+        let restored = pine.restore(&screens(), AREA).expect("usable");
+        assert_eq!(restored.size, [700.0, 500.0]);
     }
 
     #[test]
@@ -224,6 +243,10 @@ mod tests {
             },
             SavedWindow {
                 size: [0.0, 800.0],
+                ..saved()
+            },
+            SavedWindow {
+                size: [20.0, 20.0],
                 ..saved()
             },
         ] {

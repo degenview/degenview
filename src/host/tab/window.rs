@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 pub struct Placement {
     pub position: Option<Pos2>,
     pub size: Vec2,
-    /// Maximized or fullscreen from the first frame, with `size` the frame to leave it to.
+    /// Maximized or fullscreen once the window has drawn, with `size` the frame to leave it to.
     pub mode: WindowMode,
 }
 
@@ -167,9 +167,11 @@ struct State {
     remembered_at: u64,
     /// What the store holds.
     persisted: Option<SavedWindow>,
-    /// A window that opened maximized or fullscreen, and the frame it goes back to when the user
-    /// leaves that mode: the OS would otherwise leave it at the size of the screen.
-    leave_to: Option<LeaveTo>,
+    /// The last ordinary frame each window had, which the saved frame keeps while the window is
+    /// maximized or fullscreen: one window's frame must never stand in for another's.
+    ordinary: HashMap<WindowId, SavedWindow>,
+    /// The window that opens maximized or fullscreen, until it has gone through that.
+    opening: Option<Opening>,
 }
 
 /// A window as the next launch needs it.
@@ -182,14 +184,27 @@ struct View {
     state: WindowState,
 }
 
+/// A window opened maximized or fullscreen. It is created as an ordinary window at its saved
+/// place, so the OS puts it on the display it was left on (a window made fullscreen from the
+/// start opens on the main display, whatever its position), and then switched into the mode. The
+/// frame it goes back to when the user leaves the mode is sent too: the OS would otherwise leave
+/// it at the size of the screen.
 #[derive(Clone, Copy, Debug)]
-struct LeaveTo {
+struct Opening {
     window: WindowId,
+    mode: WindowMode,
     position: Option<Pos2>,
     size: Vec2,
+    /// When it was first looked at, in wall-clock milliseconds.
+    since: Option<u64>,
+    /// The switch into the mode was sent.
+    entered: bool,
     /// The window has been seen in the mode, so a normal one is the user leaving it.
     seen_mode: bool,
 }
+
+/// How long a window may take to reach the mode it opens in before it is taken as ordinary.
+const OPENING_MS: u64 = 5_000;
 
 impl State {
     fn place(&mut self, window: WindowId, placement: Placement) {
@@ -203,6 +218,7 @@ impl State {
         self.focus.retain(|id| windows.window(*id).is_some());
         self.geometry.retain(|id, _| windows.window(*id).is_some());
         self.views.retain(|id, _| windows.window(*id).is_some());
+        self.ordinary.retain(|id, _| windows.window(*id).is_some());
         if self
             .drag
             .is_some_and(|drag| windows.window(drag.source).is_none())
@@ -232,29 +248,68 @@ impl State {
         hover_slot(&candidates, &self.focus, cursor)
     }
 
+    /// The window to switch into its mode now: it has drawn once, as an ordinary window, in its
+    /// place.
+    fn entering(&mut self, now: u64) -> Option<(WindowId, WindowMode)> {
+        let opening = self.opening.as_mut()?;
+        opening.since.get_or_insert(now);
+        let drawn = self
+            .geometry
+            .get(&opening.window)
+            .is_some_and(|geometry| geometry.state == WindowState::Normal);
+        if opening.entered || !drawn {
+            return None;
+        }
+        opening.entered = true;
+        Some((opening.window, opening.mode))
+    }
+
     /// The frame to put a window back to, once it left the mode it opened in.
-    fn leaving(&mut self) -> Option<LeaveTo> {
-        let leave = self.leave_to.as_mut()?;
-        let Some(geometry) = self.geometry.get(&leave.window) else {
-            if self.windows.window(leave.window).is_none() {
-                self.leave_to = None;
+    fn leaving(&mut self) -> Option<Opening> {
+        let opening = self.opening.as_mut()?;
+        let Some(geometry) = self.geometry.get(&opening.window) else {
+            if self.windows.window(opening.window).is_none() {
+                self.opening = None;
             }
             return None;
         };
         match geometry.state {
             WindowState::Maximized | WindowState::Fullscreen => {
-                leave.seen_mode = true;
+                opening.seen_mode = true;
                 None
             }
-            WindowState::Normal if leave.seen_mode => self.leave_to.take(),
+            WindowState::Normal if opening.seen_mode => self.opening.take(),
             WindowState::Normal | WindowState::Minimized => None,
         }
+    }
+
+    /// Whether the window is on its way into the mode it opened in, when what it shows says
+    /// nothing about what the user chose. Past `OPENING_MS` the mode is taken as refused.
+    fn settling(&mut self, now: u64) -> bool {
+        let Some(opening) = &self.opening else {
+            return false;
+        };
+        if opening.seen_mode {
+            return false;
+        }
+        let waited = opening.since.map_or(0, |since| now.saturating_sub(since));
+        if waited < OPENING_MS {
+            return true;
+        }
+        self.opening = None;
+        false
     }
 
     /// Notes how the focused window is shown, for the next launch. A window that is minimized,
     /// or not reporting yet, leaves what was noted.
     fn remember(&mut self, screens: &Layout, now: u64) {
-        let Some(view) = self.focused().and_then(|id| self.views.get(&id)) else {
+        if self.settling(now) {
+            return;
+        }
+        let Some(window) = self.focused() else {
+            return;
+        };
+        let Some(view) = self.views.get(&window) else {
             return;
         };
         let frame = (
@@ -262,10 +317,13 @@ impl State {
             <[f32; 2]>::from(view.size),
         );
         let Some(saved) =
-            SavedWindow::observe(self.remembered.as_ref(), view.state, frame, screens)
+            SavedWindow::observe(self.ordinary.get(&window), view.state, frame, screens)
         else {
             return;
         };
+        if saved.mode == WindowMode::Normal {
+            self.ordinary.insert(window, saved.clone());
+        }
         if self.remembered.as_ref() != Some(&saved) {
             self.remembered = Some(saved);
             self.remembered_at = now;
@@ -305,10 +363,13 @@ impl TabWindowHost {
                 state.place(id, first);
             }
             if first.mode != WindowMode::Normal {
-                state.leave_to = state.windows.windows().first().map(|window| LeaveTo {
+                state.opening = state.windows.windows().first().map(|window| Opening {
                     window: window.id,
+                    mode: first.mode,
                     position: first.position,
                     size: first.size,
+                    since: None,
+                    entered: false,
                     seen_mode: false,
                 });
             }
@@ -630,9 +691,23 @@ impl TabWindowHost {
             })
             .collect();
         let moves = state.frames.observe(now, layout.clone(), &samples);
-        state.remember(&layout, now);
+        let entering = state.entering(now);
         let leaving = state.leaving();
+        if leaving.is_none() {
+            state.remember(&layout, now);
+        }
         drop(state);
+        if let Some((window, mode)) = entering {
+            let viewport = Self::viewport_id(window);
+            ctx.send_viewport_cmd_to(
+                viewport,
+                match mode {
+                    WindowMode::Fullscreen => ViewportCommand::Fullscreen(true),
+                    _ => ViewportCommand::Maximized(true),
+                },
+            );
+            ctx.request_repaint_of(viewport);
+        }
         if let Some(leave) = leaving {
             let viewport = Self::viewport_id(leave.window);
             if let Some(position) = leave.position {
@@ -667,8 +742,23 @@ impl TabWindowHost {
     /// fullscreen, which shows nothing of the one to return to.
     pub fn seed_saved(&self, saved: SavedWindow) {
         let mut state = self.lock();
+        if let Some(window) = state.windows.windows().first().map(|window| window.id) {
+            state.ordinary.insert(
+                window,
+                SavedWindow {
+                    mode: WindowMode::Normal,
+                    ..saved.clone()
+                },
+            );
+        }
         state.remembered = Some(saved.clone());
         state.persisted = Some(saved);
+    }
+
+    /// Takes what the windows show now. A window draws more often than the app's tick, so
+    /// before the app quits this is read again: a resize just before Quit must not be lost.
+    pub fn note_views(&self, screens: &Layout, now: u64) {
+        self.lock().remember(screens, now);
     }
 
     /// The store holds `saved`: it is not offered again until the window changes.
@@ -1462,5 +1552,105 @@ mod tests {
         assert_eq!(placement.position, Some(pos2(120.0, 80.0)));
         assert_eq!(placement.size, vec2(1300.0, 800.0));
         assert_eq!(placement.mode, WindowMode::Maximized);
+    }
+
+    fn opening_host(mode: WindowMode) -> (TabWindowHost, WindowId) {
+        let first = Placement {
+            position: Some(pos2(120.0, 80.0)),
+            size: vec2(1300.0, 800.0),
+            mode,
+        };
+        let host = TabWindowHost::restore([1], first);
+        let window = host.focused_window().unwrap();
+        (host, window)
+    }
+
+    #[test]
+    fn a_window_is_switched_into_its_mode_once_it_has_drawn_in_its_place() {
+        let (host, window) = opening_host(WindowMode::Fullscreen);
+        assert_eq!(host.lock().entering(1_000), None, "not drawn yet");
+        show(&host, window, 120.0, WindowState::Normal);
+        assert_eq!(
+            host.lock().entering(1_250),
+            Some((window, WindowMode::Fullscreen))
+        );
+        assert_eq!(host.lock().entering(1_500), None, "only once");
+    }
+
+    #[test]
+    fn the_way_into_a_mode_is_not_saved_as_a_choice() {
+        let (host, window) = opening_host(WindowMode::Fullscreen);
+        host.seed_saved(SavedWindow {
+            position: Some([120.0, 80.0]),
+            size: [1300.0, 800.0],
+            mode: WindowMode::Fullscreen,
+            screens: vec![[0, 0, 1512, 982]],
+        });
+        show(&host, window, 120.0, WindowState::Normal);
+        tick(&host, 1_000);
+        // Still ordinary for a moment before the OS makes it fullscreen: nothing to write.
+        show(&host, window, 120.0, WindowState::Normal);
+        tick(&host, 1_250);
+        assert_eq!(host.unsaved_frame(9_000, 0), None);
+        // The mode never arrived: after a while what the window shows is what the user has.
+        show(&host, window, 120.0, WindowState::Normal);
+        tick(&host, 7_000);
+        assert_eq!(
+            host.unsaved_frame(7_000, 0).map(|saved| saved.mode),
+            Some(WindowMode::Normal)
+        );
+    }
+
+    #[test]
+    fn a_maximized_window_keeps_its_own_frame_not_another_windows() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        let a = host.focused_window().unwrap();
+        host.apply(a, vec![TabBarEvent::MoveToNewWindow(2)]);
+        let b = host.window_of(2).unwrap();
+        host.note_focused(a);
+        show(&host, a, 100.0, WindowState::Normal);
+        show(&host, b, 400.0, WindowState::Normal);
+        tick(&host, 10_000);
+        assert_eq!(
+            host.unsaved_frame(10_000, 0).unwrap().position,
+            Some([100.0, 100.0])
+        );
+        // B, last seen ordinary at 400, is maximized and takes the focus before the next tick
+        // sees it ordinary again: it must return to its own frame, not A's.
+        show(&host, a, 100.0, WindowState::Normal);
+        show(&host, b, 0.0, WindowState::Maximized);
+        host.note_focused(b);
+        tick(&host, 10_250);
+        let saved = host.unsaved_frame(10_250, 0).unwrap();
+        assert_eq!(saved.mode, WindowMode::Maximized);
+        // B was never sampled ordinary while focused, so it has no frame of its own yet: its own
+        // (maximized) frame stands in, never A's.
+        assert_ne!(saved.position, Some([100.0, 100.0]));
+    }
+
+    #[test]
+    fn a_change_just_before_quit_is_taken_from_the_windows_not_the_last_tick() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        let window = host.focused_window().unwrap();
+        show(&host, window, 100.0, WindowState::Normal);
+        tick(&host, 10_000);
+        host.mark_saved(host.unsaved_frame(10_000, 0).unwrap());
+        // The window is resized after the tick and Quit comes before the next one.
+        host.publish_view(
+            window,
+            Some(pos2(100.0, 100.0)),
+            vec2(1200.0, 750.0),
+            WindowState::Normal,
+        );
+        assert_eq!(
+            host.unsaved_frame(10_100, 0),
+            None,
+            "the tick has not seen it"
+        );
+        host.note_views(&vec![[0, 0, 1512, 982]], 10_100);
+        assert_eq!(
+            host.unsaved_frame(10_100, 0).map(|saved| saved.size),
+            Some([1200.0, 750.0])
+        );
     }
 }
