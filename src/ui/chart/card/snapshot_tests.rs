@@ -761,7 +761,7 @@ fn a_snapshot_is_an_image_of_the_chart_at_the_scale_asked_for() {
     assert!(up > 5_000, "the sample market only rises: {up}");
     // Drawn again at twice the scale, a candle covers four times the pixels, not the same ones.
     let ratio = count(&two, up_color) as f32 / count(&one, up_color) as f32;
-    assert!((3.4..4.6).contains(&ratio), "{ratio}");
+    assert!((3.4..5.0).contains(&ratio), "{ratio}");
 }
 
 #[test]

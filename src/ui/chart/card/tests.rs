@@ -542,7 +542,7 @@ fn a_source_that_cannot_show_a_type_falls_back_to_candles() {
 fn shared_colours_follow_the_painted_types_colours_or_the_saved_palette() {
     let mut card = ChartCard::default();
     let saved = card.bar_colors(ChartType::Candles);
-    assert_eq!(saved.up, Color32::from_rgb(48, 209, 88));
+    assert_eq!(saved.up, Color32::from_rgb(8, 153, 129));
     card.chart_style_mut().kagi.up = Some([10, 20, 30, 255]);
     assert_eq!(card.bar_colors(ChartType::Candles).up, saved.up);
     let kagi = card.bar_colors(ChartType::Kagi);

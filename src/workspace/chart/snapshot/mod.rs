@@ -275,7 +275,7 @@ impl ChartWorkspace {
             .snapshot_scene(
                 &parts.input(SnapshotFrame::default()),
                 dimensions,
-                ui::theme::surface(),
+                ui::theme::chart_surface(),
             )
             .map(|scene| (scene, dimensions))
             .map_err(CaptureError::Scene)
