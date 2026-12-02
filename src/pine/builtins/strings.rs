@@ -2,6 +2,9 @@
 //! A "character" is a Unicode scalar here; Swift counted grapheme clusters, which only differs for
 //! combining marks and emoji sequences.
 
+use std::borrow::Cow;
+
+use super::decimal_pattern::Gathered;
 use super::number_format;
 use super::regex_lite::Regex;
 use crate::pine::runtime::value::RuntimeValue;
@@ -165,7 +168,7 @@ fn fill_slot(values: &[RuntimeValue], slot: &Slot) -> Result<String, String> {
         SlotKind::Plain => Ok(number_format::message(value)),
         SlotKind::Number => match value {
             RuntimeValue::Int(_) | RuntimeValue::Float(_) | RuntimeValue::Na => {
-                Ok(number_format::message_number(value, &slot.style))
+                Ok(number_format::message_number(value, slot.style))
             }
             _ => Err("Cannot format given Object as a Number".to_owned()),
         },
@@ -183,26 +186,32 @@ enum SlotKind {
 }
 
 /// `{index}`, `{index,type}` or `{index,type,style}`.
-struct Slot {
+struct Slot<'a> {
     index: usize,
     kind: SlotKind,
-    style: String,
+    style: &'a str,
 }
 
-impl Slot {
+impl<'a> Slot<'a> {
     /// From the three parts between the braces.
-    fn read([index, kind, style]: [String; 3]) -> Result<Self, String> {
+    fn read([index, kind, style]: [&'a str; 3]) -> Result<Self, String> {
         let number: i64 = index
             .parse()
             .map_err(|_| format!("can't parse argument number: {index}"))?;
         let number =
             usize::try_from(number).map_err(|_| format!("negative argument number: {number}"))?;
-        let kind = match kind.trim().to_ascii_lowercase().as_str() {
-            "" => SlotKind::Plain,
-            "number" => SlotKind::Number,
-            "date" | "time" | "choice" => SlotKind::Other,
-            _ => return Err(format!("unknown format type: {kind}")),
-        };
+        let named = [
+            ("", SlotKind::Plain),
+            ("number", SlotKind::Number),
+            ("date", SlotKind::Other),
+            ("time", SlotKind::Other),
+            ("choice", SlotKind::Other),
+        ];
+        let kind = named
+            .into_iter()
+            .find(|(name, _)| kind.trim().eq_ignore_ascii_case(name))
+            .map(|(_, kind)| kind)
+            .ok_or_else(|| format!("unknown format type: {kind}"))?;
         Ok(Self {
             index: number,
             kind,
@@ -214,29 +223,35 @@ impl Slot {
 /// A template as TradingView reads it, which is Java's `MessageFormat`: the text before each slot
 /// with the slot, then the text after the last. A `'` starts or ends a stretch where braces are
 /// plain text and is not written itself; `''` writes one.
-struct Template {
-    slots: Vec<(String, Slot)>,
-    tail: String,
+struct Template<'a> {
+    slots: Vec<(Cow<'a, str>, Slot<'a>)>,
+    tail: Cow<'a, str>,
 }
 
-impl Template {
+impl<'a> Template<'a> {
     /// The one reading of a template, for writing it and for checking it.
-    fn read(template: &str) -> Result<Self, String> {
+    fn read(template: &'a str) -> Result<Self, String> {
         let mut slots = Vec::new();
-        let mut text = String::new();
-        // The index, type and style of the slot being read, and which of them: `None` outside one.
-        let mut parts: [String; 3] = Default::default();
+        let mut text = Gathered::new(template);
+        // Where the index, type and style of the slot being read start and end, and which of them
+        // is being read: `None` outside a slot.
+        let mut parts = [(0, 0); 3];
         let mut part = None;
         let mut quoted = false;
         let mut depth = 0;
-        let mut characters = template.chars().peekable();
-        while let Some(c) = characters.next() {
+        let mut characters = template.char_indices().peekable();
+        while let Some((at, c)) = characters.next() {
             let Some(current) = part else {
                 match c {
-                    '\'' if characters.next_if_eq(&'\'').is_some() => text.push('\''),
-                    '\'' => quoted = !quoted,
-                    '{' if !quoted => part = Some(0),
-                    _ => text.push(c),
+                    '\'' => match characters.next_if(|(_, next)| *next == '\'') {
+                        Some((second, quote)) => text.push(second, quote),
+                        None => quoted = !quoted,
+                    },
+                    '{' if !quoted => {
+                        part = Some(0);
+                        parts = [(0, 0); 3];
+                    }
+                    _ => text.push(at, c),
                 }
                 continue;
             };
@@ -250,25 +265,32 @@ impl Template {
                         continue;
                     }
                     '}' if depth == 0 => {
-                        let slot = Slot::read(std::mem::take(&mut parts))?;
-                        slots.push((std::mem::take(&mut text), slot));
+                        let slot = Slot::read(parts.map(|(start, end)| &template[start..end]))?;
+                        slots.push((text.take(), slot));
                         part = None;
                         continue;
                     }
                     '{' => depth += 1,
                     '}' => depth -= 1,
                     // Spaces before the type are dropped; the index and style keep theirs.
-                    ' ' if current == 1 && parts[1].is_empty() => continue,
+                    ' ' if current == 1 && parts[1].0 == parts[1].1 => continue,
                     '\'' => quoted = true,
                     _ => {}
                 }
             }
-            parts[current].push(c);
+            let (start, end) = &mut parts[current];
+            if start == end {
+                *start = at;
+            }
+            *end = at + c.len_utf8();
         }
         if part.is_some() {
             return Err("Unmatched braces in the pattern.".to_owned());
         }
-        Ok(Self { slots, tail: text })
+        Ok(Self {
+            slots,
+            tail: text.take(),
+        })
     }
 }
 
@@ -276,8 +298,8 @@ impl Template {
 /// `{n,number,style}` formats it with a style (`integer`, `percent`, `currency`) or a number
 /// pattern. `Err` is why TradingView stops the script.
 pub fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String, String> {
+    let mut output = String::with_capacity(template.len() + 16);
     let template = Template::read(template)?;
-    let mut output = String::new();
     for (text, slot) in &template.slots {
         output.push_str(text);
         output.push_str(&fill_slot(values, slot)?);

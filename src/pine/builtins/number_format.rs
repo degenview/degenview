@@ -60,10 +60,7 @@ fn written(x: f64, pattern: &str) -> String {
 /// (`math.round_to_mintick` is another rule there: `1.005` is `1.01`.)
 fn on_tick(x: f64, mintick: f64) -> String {
     let (value, decimals) = if mintick > 0.0 && mintick.is_finite() {
-        let decimals = mintick
-            .to_string()
-            .split_once('.')
-            .map_or(0, |(_, digits)| digits.len());
+        let decimals = decimals_of(mintick);
         // The quotient of a huge value overflows, where floats are spaced far wider than a
         // tick: the value stays as it is.
         let rounded = (x / mintick).round() * mintick;
@@ -84,6 +81,30 @@ fn on_tick(x: f64, mintick: f64) -> String {
     }
 }
 
+/// How many fraction digits `x` prints with, counted without building the text.
+fn decimals_of(x: f64) -> usize {
+    #[derive(Default)]
+    struct Fraction {
+        point: bool,
+        digits: usize,
+    }
+    impl std::fmt::Write for Fraction {
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {
+            for c in text.chars() {
+                if self.point {
+                    self.digits += 1;
+                }
+                self.point |= c == '.';
+            }
+            Ok(())
+        }
+    }
+    let mut fraction = Fraction::default();
+    // Writing into the counter cannot fail.
+    let _ = std::fmt::Write::write_fmt(&mut fraction, format_args!("{x}"));
+    fraction.digits
+}
+
 /// A value as `str.format()` and `log.*()` write it with a plain `{0}`.
 pub fn message(value: &RuntimeValue) -> String {
     match value {
@@ -94,13 +115,17 @@ pub fn message(value: &RuntimeValue) -> String {
 
 /// A number or `na` as `{0,number,pattern}` writes it.
 pub fn message_number(value: &RuntimeValue, pattern: &str) -> String {
-    let pattern = match pattern.trim().to_ascii_lowercase().as_str() {
-        "" => MESSAGE_PATTERN,
-        "integer" => "#,##0",
-        "percent" => "#,##0%",
-        "currency" => "$#,##0.00",
-        _ => pattern,
-    };
+    let style = pattern.trim();
+    let named = [
+        ("", MESSAGE_PATTERN),
+        ("integer", "#,##0"),
+        ("percent", "#,##0%"),
+        ("currency", "$#,##0.00"),
+    ];
+    let pattern = named
+        .into_iter()
+        .find(|(name, _)| style.eq_ignore_ascii_case(name))
+        .map_or(pattern, |(_, pattern)| pattern);
     if let RuntimeValue::Int(integer) = value {
         return DecimalPattern::parse(pattern).format_int(*integer, Rounding::Binary);
     }

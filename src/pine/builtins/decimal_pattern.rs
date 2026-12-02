@@ -3,6 +3,53 @@
 //! round (measured on TradingView, 2026-12-02). A pattern TradingView refuses (an unclosed quote
 //! in `str.tostring`) is not refused here.
 
+use std::borrow::Cow;
+
+/// Characters picked out of a pattern or template, in order. It stays a slice of the source while
+/// they are next to each other, so reading one allocates only where quotes cut it.
+pub(super) struct Gathered<'a> {
+    source: &'a str,
+    start: usize,
+    end: usize,
+    owned: Option<String>,
+}
+
+impl<'a> Gathered<'a> {
+    pub(super) fn new(source: &'a str) -> Self {
+        Self {
+            source,
+            start: 0,
+            end: 0,
+            owned: None,
+        }
+    }
+
+    /// Adds `c`, found at byte `at` of the source.
+    pub(super) fn push(&mut self, at: usize, c: char) {
+        if let Some(owned) = &mut self.owned {
+            owned.push(c);
+        } else if self.start == self.end {
+            (self.start, self.end) = (at, at + c.len_utf8());
+        } else if self.end == at {
+            self.end += c.len_utf8();
+        } else {
+            let mut owned = self.source[self.start..self.end].to_owned();
+            owned.push(c);
+            self.owned = Some(owned);
+        }
+    }
+
+    /// What was gathered so far, leaving nothing.
+    pub(super) fn take(&mut self) -> Cow<'a, str> {
+        let text = match self.owned.take() {
+            Some(owned) => Cow::Owned(owned),
+            None => Cow::Borrowed(&self.source[self.start..self.end]),
+        };
+        (self.start, self.end) = (0, 0);
+        text
+    }
+}
+
 /// Which digits a value is rounded from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rounding {
@@ -18,17 +65,51 @@ pub enum Rounding {
 
 /// The text before and after the digits, without its quotes.
 #[derive(Clone, Debug, Default)]
-struct Affixes {
-    prefix: String,
-    suffix: String,
+struct Affixes<'a> {
+    prefix: Cow<'a, str>,
+    suffix: Cow<'a, str>,
+}
+
+/// The digit places of one side of a `;`, counted as they are read.
+#[derive(Default)]
+struct Places {
+    any: bool,
+    point: bool,
+    integer_zeros: usize,
+    integer_hashes: usize,
+    fraction_zeros: usize,
+    fraction_hashes: usize,
+    /// Places since the last `,` of the integer part.
+    since_comma: Option<usize>,
+}
+
+impl Places {
+    fn read(&mut self, c: char) {
+        self.any = true;
+        match (c, self.point) {
+            ('.', _) => self.point = true,
+            (',', false) => self.since_comma = Some(0),
+            ('0' | '#', false) => {
+                if c == '0' {
+                    self.integer_zeros += 1;
+                } else {
+                    self.integer_hashes += 1;
+                }
+                if let Some(places) = &mut self.since_comma {
+                    *places += 1;
+                }
+            }
+            ('0', true) => self.fraction_zeros += 1,
+            ('#', true) => self.fraction_hashes += 1,
+            _ => {}
+        }
+    }
 }
 
 /// One side of a `;`.
-#[derive(Default)]
-struct Subpattern {
-    affixes: Affixes,
-    /// The digit places: `#`, `0`, `,` and `.`.
-    places: String,
+struct Subpattern<'a> {
+    affixes: Affixes<'a>,
+    places: Places,
     /// The fewest exponent digits of an `E0` pattern.
     exponent: Option<usize>,
     /// 100 for a `%` outside quotes, 1000 for `‰`.
@@ -36,10 +117,10 @@ struct Subpattern {
 }
 
 #[derive(Clone, Debug)]
-pub struct DecimalPattern {
-    positive: Affixes,
+pub struct DecimalPattern<'a> {
+    positive: Affixes<'a>,
     /// The affixes after a `;`; without them a negative number is `-` and the positive ones.
-    negative: Option<Affixes>,
+    negative: Option<Affixes<'a>>,
     min_integer: usize,
     /// Integer places, which decide the exponent's step in an `E0` pattern.
     max_integer: usize,
@@ -67,97 +148,97 @@ fn is_number_character(c: char) -> bool {
 }
 
 /// Reads a pattern up to a `;` outside quotes, and returns what follows it.
-fn subpattern(pattern: &str) -> (Subpattern, Option<&str>) {
-    let mut part = Subpattern {
-        scale: 1,
-        ..Subpattern::default()
-    };
+fn subpattern(pattern: &str) -> (Subpattern<'_>, Option<&str>) {
+    let mut places = Places::default();
+    let mut prefix = Gathered::new(pattern);
+    let mut suffix = Gathered::new(pattern);
+    let mut exponent = None;
+    let mut scale = 1;
+    let mut rest = None;
     let mut quoted = false;
     let mut after_digits = false;
     let mut characters = pattern.char_indices().peekable();
-    while let Some((at, c)) = characters.next() {
+    while let Some((mut at, c)) = characters.next() {
         let literal = if c == '\'' {
-            if characters.next_if(|(_, next)| *next == '\'').is_none() {
+            let Some((second, _)) = characters.next_if(|(_, next)| *next == '\'') else {
                 quoted = !quoted;
                 continue;
-            }
+            };
+            at = second;
             true
         } else {
             quoted
         };
         if !literal {
             if c == ';' {
-                return (part, Some(&pattern[at + 1..]));
+                rest = Some(&pattern[at + 1..]);
+                break;
             }
             if is_number_character(c) && !after_digits {
-                part.places.push(c);
+                places.read(c);
                 continue;
             }
-            if c == 'E' && !after_digits && !part.places.is_empty() {
+            if c == 'E' && !after_digits && places.any {
                 let mut zeros = 0;
                 while characters.next_if(|(_, next)| *next == '0').is_some() {
                     zeros += 1;
                 }
                 after_digits = true;
                 if zeros > 0 {
-                    part.exponent = Some(zeros);
+                    exponent = Some(zeros);
                     continue;
                 }
             }
             match c {
-                '%' => part.scale = 100,
-                PERMILLE => part.scale = 1000,
+                '%' => scale = 100,
+                PERMILLE => scale = 1000,
                 _ => {}
             }
         }
-        if part.places.is_empty() {
-            part.affixes.prefix.push(c);
-        } else {
+        if places.any {
             after_digits = true;
-            part.affixes.suffix.push(c);
+            suffix.push(at, c);
+        } else {
+            prefix.push(at, c);
         }
     }
-    (part, None)
+    let affixes = Affixes {
+        prefix: prefix.take(),
+        suffix: suffix.take(),
+    };
+    let part = Subpattern {
+        affixes,
+        places,
+        exponent,
+        scale,
+    };
+    (part, rest)
 }
 
-impl DecimalPattern {
-    pub fn parse(pattern: &str) -> Self {
+impl<'a> DecimalPattern<'a> {
+    pub fn parse(pattern: &'a str) -> Self {
         let (positive, rest) = subpattern(pattern);
-        let places = positive.places.as_str();
-        let (integer, fraction) = match places.split_once('.') {
-            Some((integer, fraction)) => (integer, Some(fraction)),
-            None => (places, None),
-        };
-        let count = |text: &str, wanted: char| text.chars().filter(|c| *c == wanted).count();
-        let integer_hashes = count(integer, '#');
-        let fraction_text = fraction.unwrap_or_default();
-        let fraction_hashes = count(fraction_text, '#');
-        let mut min_integer = count(integer, '0');
-        let max_integer = min_integer + integer_hashes;
-        let mut min_fraction = count(fraction_text, '0');
-        let max_fraction = min_fraction + fraction_hashes;
+        let places = positive.places;
+        let mut min_integer = places.integer_zeros;
+        let mut min_fraction = places.fraction_zeros;
+        let max_fraction = min_fraction + places.fraction_hashes;
         // A pattern with a point and no `0` still asks for one digit: `#.##` writes `0.5`, and
         // `.##` writes `5.0`.
-        if min_integer + min_fraction == 0 && fraction.is_some() {
-            if integer_hashes > 0 {
+        if min_integer + min_fraction == 0 && places.point {
+            if places.integer_hashes > 0 {
                 min_integer = 1;
-            } else if fraction_hashes > 0 {
+            } else if places.fraction_hashes > 0 {
                 min_fraction = 1;
             }
         }
-        let group = integer
-            .rfind(',')
-            .map(|comma| integer.len() - comma - 1)
-            .filter(|size| *size > 0);
-        let bare_point = fraction.is_some() && max_fraction == 0;
         Self {
             negative: rest.map(|rest| subpattern(rest).0.affixes),
             min_integer,
-            max_integer,
+            max_integer: places.integer_zeros + places.integer_hashes,
             min_fraction,
             max_fraction,
-            group,
-            bare_point,
+            group: places.since_comma.filter(|size| *size > 0),
+            bare_point: places.point && max_fraction == 0,
             exponent: positive.exponent,
             scale: positive.scale,
             positive: positive.affixes,
@@ -174,24 +255,31 @@ impl DecimalPattern {
             && self.scale != 100
             && self.exponent.is_none()
             && magnitude.is_finite();
+        let mut rounded = None;
         if rounds_first {
-            let rounded = round_half_up(&magnitude.to_string(), self.max_fraction);
-            magnitude = rounded.parse().unwrap_or(magnitude);
-            negative &= magnitude != 0.0;
+            let digits = round_half_up(magnitude.to_string(), self.max_fraction);
+            negative &= digits.bytes().any(|b| b.is_ascii_digit() && b != b'0');
+            if self.scale == 1 {
+                rounded = Some(digits);
+            } else {
+                magnitude = digits.parse().unwrap_or(magnitude);
+            }
         }
         let scaled = magnitude * f64::from(self.scale);
-        let body = if !scaled.is_finite() {
-            "\u{221e}".to_owned()
+        let mut text = self.opening(negative);
+        if !scaled.is_finite() {
+            text.push('\u{221e}');
         } else if let Some(width) = self.exponent {
-            self.scientific(scaled, rounding, width)
+            text.push_str(&self.scientific(scaled, rounding, width));
         } else {
-            self.body(&self.digits(scaled, rounding))
-        };
-        let text = self.affixed(negative, &body);
-        match text.strip_prefix('-') {
-            Some(rest) if rounding == Rounding::Written && is_bare_zero(rest) => rest.to_owned(),
-            _ => text,
+            let digits = rounded.unwrap_or_else(|| self.digits(scaled, rounding));
+            self.push_number(&mut text, &digits);
         }
+        self.close(&mut text, negative);
+        if rounding == Rounding::Written && text.strip_prefix('-').is_some_and(is_bare_zero) {
+            text.remove(0);
+        }
+        text
     }
 
     /// An int with every one of its digits, which an `f64` would lose past 2^53. An `E0` pattern
@@ -201,16 +289,32 @@ impl DecimalPattern {
             return self.format(value as f64, rounding);
         }
         let digits = u128::from(value.unsigned_abs()) * u128::from(self.scale);
-        self.affixed(value < 0, &self.body(&digits.to_string()))
+        let mut text = self.opening(value < 0);
+        self.push_number(&mut text, &digits.to_string());
+        self.close(&mut text, value < 0);
+        text
     }
 
-    fn affixed(&self, negative: bool, body: &str) -> String {
-        let (sign, affixes) = match (negative, &self.negative) {
-            (true, Some(affixes)) => ("", affixes),
-            (true, None) => ("-", &self.positive),
-            (false, _) => ("", &self.positive),
-        };
-        format!("{sign}{}{body}{}", affixes.prefix, affixes.suffix)
+    fn affixes(&self, negative: bool) -> &Affixes<'a> {
+        self.negative
+            .as_ref()
+            .filter(|_| negative)
+            .unwrap_or(&self.positive)
+    }
+
+    /// What goes before the digits.
+    fn opening(&self, negative: bool) -> String {
+        let mut text = String::with_capacity(32);
+        if negative && self.negative.is_none() {
+            text.push('-');
+        }
+        text.push_str(&self.affixes(negative).prefix);
+        text
+    }
+
+    /// What goes after them.
+    fn close(&self, text: &mut String, negative: bool) {
+        text.push_str(&self.affixes(negative).suffix);
     }
 
     /// A finite magnitude as `digits E exponent`, as Java writes it: with more integer places than
@@ -260,7 +364,7 @@ impl DecimalPattern {
     fn digits(&self, magnitude: f64, rounding: Rounding) -> String {
         let shortest = magnitude.to_string();
         match rounding {
-            Rounding::Written => round_half_up(&shortest, self.max_fraction),
+            Rounding::Written => round_half_up(shortest, self.max_fraction),
             // Java rounds the binary value, but writes no digit the shortest form lacks: `0.1`
             // with twenty places is `0.1`, and `1e22` has no stray ones.
             Rounding::Binary => {
@@ -276,40 +380,35 @@ impl DecimalPattern {
         }
     }
 
-    /// Rounded decimal text, padded and grouped.
-    fn body(&self, digits: &str) -> String {
+    /// Writes rounded decimal text, padded and grouped.
+    fn push_number(&self, text: &mut String, digits: &str) {
         let (integer, fraction) = digits.split_once('.').unwrap_or((digits, ""));
-        let mut fraction = fraction.trim_end_matches('0').to_owned();
-        while fraction.len() < self.min_fraction {
-            fraction.push('0');
-        }
+        let fraction = fraction.trim_end_matches('0');
+        let decimals = fraction.len().max(self.min_fraction);
         // With no integer digit asked for, `0.5` is `.5`; a lone zero stays.
-        let integer = if integer == "0" && self.min_integer == 0 && !fraction.is_empty() {
-            String::new()
+        let integer = if integer == "0" && self.min_integer == 0 && decimals > 0 {
+            ""
         } else {
-            format!("{integer:0>width$}", width = self.min_integer)
+            integer
         };
-        let mut text = match self.group {
-            Some(size) => grouped(&integer, size),
-            None => integer,
-        };
-        if !fraction.is_empty() || self.bare_point {
+        let width = integer.len().max(self.min_integer);
+        let padding = width - integer.len();
+        for index in 0..width {
+            if let Some(size) = self.group
+                && index > 0
+                && (width - index).is_multiple_of(size)
+            {
+                text.push(',');
+            }
+            let digit = index.checked_sub(padding);
+            text.push(digit.map_or('0', |at| char::from(integer.as_bytes()[at])));
+        }
+        if decimals > 0 || self.bare_point {
             text.push('.');
-            text.push_str(&fraction);
+            text.push_str(fraction);
+            text.extend(std::iter::repeat_n('0', decimals - fraction.len()));
         }
-        text
     }
-}
-
-fn grouped(digits: &str, size: usize) -> String {
-    let mut text = String::with_capacity(digits.len() + digits.len() / size);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(size) {
-            text.push(',');
-        }
-        text.push(digit);
-    }
-    text
 }
 
 /// The first `places` significant digits of a magnitude, without trailing zeros, and where the
@@ -333,7 +432,7 @@ fn significant(magnitude: f64, places: usize, rounding: Rounding) -> (String, i6
             let point = integer.len() as i64 - (all.len() - digits.len()) as i64;
             let kept = digits.len().min(places);
             // Rounded as a fraction of one, so a carry shows as a new integer digit.
-            let rounded = round_half_up(&format!("0.{digits}"), kept);
+            let rounded = round_half_up(format!("0.{digits}"), kept);
             match rounded.split_once('.') {
                 Some(("0", fraction)) => (fraction.to_owned(), point),
                 _ => ("1".to_owned(), point + 1),
@@ -344,37 +443,37 @@ fn significant(magnitude: f64, places: usize, rounding: Rounding) -> (String, i6
 }
 
 /// Rounds plain decimal text (`"1.005"`) to `places` fraction digits, a following 5 or more
-/// going up.
-fn round_half_up(text: &str, places: usize) -> String {
-    let (integer, fraction) = text.split_once('.').unwrap_or((text, ""));
-    if fraction.len() <= places {
-        return text.to_owned();
+/// going up. Works in the text it was given.
+fn round_half_up(text: String, places: usize) -> String {
+    let Some(point) = text.find('.') else {
+        return text;
+    };
+    if text.len() - point - 1 <= places {
+        return text;
     }
-    let mut digits: Vec<u8> = integer
-        .bytes()
-        .chain(fraction.bytes().take(places))
-        .collect();
-    if fraction.as_bytes()[places] >= b'5' {
+    let mut bytes = text.into_bytes();
+    let up = bytes[point + 1 + places] >= b'5';
+    bytes.truncate(if places == 0 {
+        point
+    } else {
+        point + 1 + places
+    });
+    if up {
         let mut carry = true;
-        for digit in digits.iter_mut().rev() {
-            if *digit == b'9' {
-                *digit = b'0';
+        for byte in bytes.iter_mut().rev().filter(|byte| **byte != b'.') {
+            if *byte == b'9' {
+                *byte = b'0';
             } else {
-                *digit += 1;
+                *byte += 1;
                 carry = false;
                 break;
             }
         }
         if carry {
-            digits.insert(0, b'1');
+            bytes.insert(0, b'1');
         }
     }
-    let point = digits.len() - places;
-    let mut out: String = digits.iter().map(|&digit| char::from(digit)).collect();
-    if places > 0 {
-        out.insert(point, '.');
-    }
-    out
+    bytes.into_iter().map(char::from).collect()
 }
 
 #[cfg(test)]
