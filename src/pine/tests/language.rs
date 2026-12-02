@@ -5879,3 +5879,30 @@ fn an_edited_value_reaches_inputs_inside_functions_and_loops() {
     assert_eq!(value(&session, "a"), RuntimeValue::Int(9));
     assert_eq!(value(&session, "c"), RuntimeValue::Int(15));
 }
+
+/// Read off TradingView's `array.join` on 2026-12-02.
+#[test]
+fn array_join_writes_floats_as_tradingview_does() {
+    let session = run(
+        "floats = array.join(array.from(2.0, 1.0 / 3.0, 1234567.891, 1e10, 1e-7, float(na), -0.5, 123456789.123456789), \";\")\n\
+         ints = array.join(array.from(1234567, 2, int(na)), \";\")\n\
+         words = array.join(array.from(\"a\", \"b\"), \";\")\n\
+         none = array.join(array.new_float(0), \";\")\n",
+        1,
+    );
+    for (name, text) in [
+        (
+            "floats",
+            "2.0;0.3333333333333333;1234567.891;1.0E10;1.0E-7;NaN;-0.5;1.2345678912345679E8",
+        ),
+        ("ints", "1234567;2;NaN"),
+        ("words", "a;b"),
+        ("none", ""),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+}

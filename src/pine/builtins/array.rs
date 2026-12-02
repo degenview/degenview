@@ -438,7 +438,7 @@ impl Context<'_> {
                 RuntimeValue::String(
                     items
                         .iter()
-                        .map(|item| number_format::format(item, None, self.mintick))
+                        .map(number_format::message_item)
                         .collect::<Vec<_>>()
                         .join(separator),
                 )

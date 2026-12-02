@@ -200,9 +200,10 @@
   number below 1000 (halves away from zero), then `K`/`M`/`B`/`T` with up to three digits; the
   suffix is picked before rounding (`999999.9` is `1000K`). `format.percent` does not multiply by
   100. An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as
-  `NaN`. `str.format()` and `log.*()` write arrays differently (`arrays_as_text`): floats as
+  `NaN`. `str.format()`, `log.*()` and `array.join()` write array items differently (`message_item`): floats as
   Java's `Double.toString` (`2.0`, `1.0E7`, all digits). Not copied: TradingView prints an empty
-  float array there as `[NaN]`. Open: a plain `{0}` number there should be grouped with up to three
+  float array there as `[NaN]`. Open: it refuses `{0,number,...}` on an array (ours writes the
+  array), and `str.tostring(matrix)` prints one bracketed row per line (ours `NaN`). Open: a plain `{0}` number there should be grouped with up to three
   digits (`1,234.568`), and `str.tostring` patterns should round halves up (`2.5` with `#` is `3`).
 - Comparisons (`runtime/operators.rs`, one `apply` for the interpreter, switch arms and constant
   folding): floats are equal when they are at most 1e-10 apart (`floats_equal`, absolute, whatever

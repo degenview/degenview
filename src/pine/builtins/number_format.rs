@@ -86,17 +86,19 @@ pub fn format_items(items: &[RuntimeValue], pattern: Option<&str>, mintick: f64)
     format!("[{}]", parts.join(", "))
 }
 
-/// An array as `str.format()` and `log.*()` write it, which is not how `str.tostring` does
-/// (TradingView, measured 2026-12-02): every float keeps all its digits, as Java prints a double.
+/// An array as `str.format()` and `log.*()` write it, which is not how `str.tostring` does.
 pub fn message_items(items: &[RuntimeValue]) -> String {
-    let parts: Vec<String> = items
-        .iter()
-        .map(|item| match item {
-            RuntimeValue::Float(x) if x.is_finite() => java_double(*x),
-            other => format(other, None, 0.0),
-        })
-        .collect();
+    let parts: Vec<String> = items.iter().map(message_item).collect();
     format!("[{}]", parts.join(", "))
+}
+
+/// One array item as `str.format()`, `log.*()` and `array.join()` write it (TradingView, measured
+/// 2026-12-02): a float keeps all its digits, as Java prints a double.
+pub fn message_item(item: &RuntimeValue) -> String {
+    match item {
+        RuntimeValue::Float(x) if x.is_finite() => java_double(*x),
+        other => format(other, None, 0.0),
+    }
 }
 
 /// Java's `Double.toString`: at least one fraction digit from 1e-3 up to 1e7 (`2.0`), otherwise
