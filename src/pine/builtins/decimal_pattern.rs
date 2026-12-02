@@ -258,13 +258,21 @@ impl DecimalPattern {
 
     /// A finite magnitude as plain decimal text, rounded to the pattern's places.
     fn digits(&self, magnitude: f64, rounding: Rounding) -> String {
+        let shortest = magnitude.to_string();
         match rounding {
-            // A whole number keeps its shortest digits (`1e22` has no stray ones).
-            Rounding::Binary if magnitude.fract() != 0.0 => {
-                format!("{magnitude:.*}", self.max_fraction)
+            Rounding::Written => round_half_up(&shortest, self.max_fraction),
+            // Java rounds the binary value, but writes no digit the shortest form lacks: `0.1`
+            // with twenty places is `0.1`, and `1e22` has no stray ones.
+            Rounding::Binary => {
+                let places = shortest
+                    .split_once('.')
+                    .map_or(0, |(_, fraction)| fraction.len());
+                if places <= self.max_fraction {
+                    shortest
+                } else {
+                    format!("{magnitude:.*}", self.max_fraction)
+                }
             }
-            Rounding::Binary => magnitude.to_string(),
-            Rounding::Written => round_half_up(&magnitude.to_string(), self.max_fraction),
         }
     }
 
@@ -529,6 +537,10 @@ mod tests {
                 (-5.5, "$#.##", "-$5.5"),
                 (-1234.5678, "#;(#)", "(1235)"),
                 (5.0, "#.", "5."),
+                (0.1, "#.####################", "0.1"),
+                (59_000.015, "#.##################", "59000.015"),
+                (0.1 + 0.2, "#.####################", "0.30000000000000004"),
+                (0.1, "0.000000000000000000", "0.100000000000000000"),
                 (1234.5678, "format.mintick", "format1235.mintick"),
                 (1234.5678, " #.##", " 1234.57"),
                 (f64::INFINITY, "#.##", "\u{221e}"),
