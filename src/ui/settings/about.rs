@@ -1103,8 +1103,7 @@ mod tests {
             url: "https://example.test/r".to_owned(),
             installable,
             note: (!installable).then(|| "Download it manually.".to_owned()),
-            notes: Arc::default(),
-            coverage: Default::default(),
+            notes: Some(Arc::default()),
         }
     }
 
