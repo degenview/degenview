@@ -52,11 +52,12 @@ pub(super) struct Asset {
     exchange: Option<String>,
 }
 
-/// How people name the exchange behind one of Alpaca's codes: most are the name itself.
+/// How TradingView names the exchange behind one of Alpaca's codes (measured on its legend:
+/// SPY, Alpaca's `ARCA`, and B2Gold, Alpaca's `AMEX`, both read `AMEX`; `NASDAQ`, `NYSE` and
+/// `OTC` read as they are).
 fn exchange_name(code: &str) -> String {
     match code.trim().to_ascii_uppercase().as_str() {
-        "ARCA" => "NYSE Arca".to_owned(),
-        "AMEX" => "NYSE American".to_owned(),
+        "ARCA" => "AMEX".to_owned(),
         other => other.to_owned(),
     }
 }
@@ -193,7 +194,8 @@ mod tests {
         );
         assert_eq!(
             listing("SPY").and_then(|stock| stock.exchange).as_deref(),
-            Some("NYSE Arca")
+            Some("AMEX"),
+            "NYSE Arca is AMEX on TradingView"
         );
         assert_eq!(listing("OLD").map(|stock| stock.exchange), Some(None));
         assert_eq!(listing("ZZZZ"), None);

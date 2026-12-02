@@ -33,7 +33,7 @@ pub struct SearchResult {
 pub struct StockListing {
     /// The company without the security its listing appends ("Apple Inc.").
     pub company: String,
-    /// The exchange as people name it ("NASDAQ", "NYSE Arca").
+    /// The exchange as TradingView names it ("NASDAQ", "AMEX").
     pub exchange: Option<String>,
 }
 
