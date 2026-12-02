@@ -1367,15 +1367,28 @@ mod forex {
             GRID.trading_date_ms(at(2026, 11, 30, 12, 0)),
             day(2026, 11, 30)
         );
-        // The UTC grid dates a bar by its UTC day, the session grid by its New York day.
+        // The UTC and session grids date a bar by its UTC day.
         assert_eq!(
             Grid::Utc.trading_date_ms(at(2026, 11, 29, 22, 0)),
             day(2026, 11, 29)
         );
-        assert_eq!(
-            Grid::UsEquities.trading_date_ms(at(2026, 11, 30, 2, 0)),
-            day(2026, 11, 29)
-        );
+    }
+
+    #[test]
+    fn a_stocks_bar_keeps_its_date_however_it_is_stamped() {
+        // At UTC midnight (a folded length, Yahoo's day), at New York midnight (Alpaca's day) and
+        // inside the session: all Monday 30 Nov, though UTC midnight is Sunday evening there.
+        for stamp in [
+            at(2026, 11, 30, 0, 0),
+            at(2026, 11, 30, 5, 0),
+            at(2026, 11, 30, 14, 30),
+        ] {
+            assert_eq!(
+                Grid::UsEquities.trading_date_ms(stamp),
+                day(2026, 11, 30),
+                "{stamp}"
+            );
+        }
     }
 
     #[test]
