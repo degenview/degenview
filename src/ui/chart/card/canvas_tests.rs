@@ -66,11 +66,15 @@ fn collect(shape: &Shape, out: &mut Drawn) {
                 .first()
                 .map_or(0.0, |section| section.format.font_id.size);
             // The centre of the text, which is where a label anchored on its middle sits.
-            out.texts.push((
-                text.pos + text.galley.size() / 2.0,
-                text.galley.text().to_owned(),
-                size,
-            ));
+            let centre = text.pos + text.galley.size() / 2.0;
+            // A bold label is its text drawn twice, a device pixel apart: one label.
+            let twin = out.texts.last().is_some_and(|(at, label, _)| {
+                label == text.galley.text() && at.y == centre.y && (centre.x - at.x).abs() <= 1.5
+            });
+            if !twin {
+                out.texts
+                    .push((centre, text.galley.text().to_owned(), size));
+            }
         }
         Shape::Mesh(mesh) => out.meshes.push(Arc::clone(mesh)),
         Shape::Rect(rect) => out.rects.push((rect.rect, rect.fill)),
