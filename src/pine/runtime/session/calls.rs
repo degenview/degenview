@@ -195,10 +195,12 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        // A library's call sites are numbered from zero like the script's own, and the settings are the
-        // script's: a call inside a library function finds none.
-        let key = self.site_key(site, context);
-        let Some(id) = self.input_ids.get(&key) else {
+        // The settings are the script's. A library's call sites are numbered from zero like the
+        // script's own, so a call run for a library (its scope is set) finds none of them.
+        if context.scope.is_some() {
+            return Ok(RuntimeValue::Na);
+        }
+        let Some(id) = self.input_ids.get(&site) else {
             return Ok(RuntimeValue::Na);
         };
         Ok(match self.inputs.get(id).cloned() {

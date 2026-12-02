@@ -5623,3 +5623,45 @@ fn an_enum_input_without_a_default_says_so_like_the_others() {
         )]
     );
 }
+
+/// An input called inside the script's own function reads its value, as one called outside it does.
+#[test]
+fn an_input_inside_a_function_reads_its_value() {
+    let session = run(
+        "f() =>\n    len = input.int(5, \"InFn\")\n    len\n\
+         g() =>\n    ta.sma(close, input.int(3, \"InSma\"))\n\
+         a = f()\nb = g()\nc = input.int(7, \"Out\")\n\
+         for i = 1 to 2\n    c += input.int(1, \"InLoop\")",
+        6,
+    );
+    assert_eq!(value(&session, "a"), RuntimeValue::Int(5));
+    assert!(matches!(value(&session, "b"), RuntimeValue::Float(_)));
+    assert_eq!(value(&session, "c"), RuntimeValue::Int(9));
+}
+
+#[test]
+fn the_library_input_rule_follows_scope_and_names_the_function_once() {
+    let library = |body: &str| error_list(&format!("//@version=6\nlibrary(\"L\")\n{body}"));
+    // A parameter or a local named like a global input variable is not that variable.
+    assert_eq!(
+        library(
+            "length = input.int(14, \"Length\")\nexport sma2(float src, int length) =>\n    ta.sma(src, length)\n"
+        ),
+        []
+    );
+    assert_eq!(
+        library(
+            "length = input.int(14, \"Length\")\nh() =>\n    length = 3\n    length\nexport g() =>\n    h()\n"
+        ),
+        []
+    );
+    // One error for a function that calls a helper with an input three times.
+    let found = library("h() =>\n    input.int(5, \"n\")\nexport g() =>\n    h() + h() + h()\n");
+    assert_eq!(found.len(), 1, "{found:?}");
+    // A method called with dot syntax leads to its input.
+    let found = library(
+        "method helper(array<int> this) =>\n    input.int(5, \"n\")\nexport method m(array<int> a) =>\n    a.helper()\n",
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "PINE3076");
+}
