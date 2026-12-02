@@ -62,7 +62,7 @@ pub fn validate(
         }
     });
     for_each_call(statements, &mut |name, range| {
-        let (name, _) = builtin_overloads::split(name);
+        let name = builtin_overloads::split(name).0;
         if !function_is_defined(name, &declared) {
             diagnostics.push(error(
                 UNDEFINED_FUNCTION,

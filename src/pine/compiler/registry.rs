@@ -186,11 +186,19 @@ const METHOD_NAMESPACES: [&str; 10] = [
     "array", "map", "matrix", "line", "label", "box", "table", "linefill", "polyline", "str",
 ];
 
+/// Whether `namespace.member` can be called on a value of that builtin type: a function of the
+/// namespace that takes one, so not a constructor (`array.from`, `array.new_float`, `map.new`,
+/// `line.new`), which `x.new()` would hand no receiver. Every judge of a method asks this.
+pub fn is_method(namespace: &str, member: &str) -> bool {
+    let constructor = member.starts_with("new") || (namespace == "array" && member == "from");
+    !constructor && is_function(&format!("{namespace}.{member}"))
+}
+
 /// Whether some builtin type has a method called `member`.
 pub fn is_builtin_method(member: &str) -> bool {
     METHOD_NAMESPACES
         .iter()
-        .any(|namespace| is_function(&format!("{namespace}.{member}")))
+        .any(|namespace| is_method(namespace, member))
 }
 
 /// The registered functions of `namespace`, for suggesting the name that was meant.

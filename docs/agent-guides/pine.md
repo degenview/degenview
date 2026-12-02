@@ -647,11 +647,12 @@
   no warning, and a variable of it leaves calls to the builtin. A function or method of it is one
   more overload (measured 2026-12-02): it counts only after its own end (a call inside its body is
   the builtin), runs when it takes the call, and otherwise the builtin runs. Which one a call means
-  is decided once, right after parsing, and written on the call's name
-  (`check::builtin_overloads`: `nz` the builtin, `nz#own` the script's, `nz#either` where a value
-  of a type the checker cannot tell decides at run time). Keep it that way: whatever reads a call by
-  spelling may then trust a bare builtin name, and code that looks up the script's functions by a
-  call's name goes through `builtin_overloads::split`.
+  is decided once, right after parsing (`check::builtin_overloads`): a call the script's
+  declarations take is renamed `nz#own`, and its node (`ast::Overload`) lists the declarations the
+  checker found and whether the builtin takes it when a value of a type the checker cannot tell
+  fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
+  way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
+  the script's functions by a call's name goes through `builtin_overloads::split`.
   Known gaps: TradingView gives `nz(source = 3)` to a user `nz(x)`, here the builtin takes it; a
   `na` of a type the checker cannot tell goes to the script's function; a type keyword (`int`) names
   a variable or a function but not a tuple element or loop counter, and the editor lists no

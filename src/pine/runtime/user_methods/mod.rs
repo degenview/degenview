@@ -12,7 +12,8 @@ pub(in crate::pine) mod tests;
 use super::session::{INTERNAL_PREFIX, Session};
 use super::types::{RuntimeContext, RuntimeFunction};
 use super::value::{RefKind, RuntimeValue};
-use crate::pine::syntax::ast::{Argument, Expression, Parameter};
+use crate::pine::check::builtin_overloads;
+use crate::pine::syntax::ast::{Argument, Expression, Overload, Parameter};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange, ValueType};
 
 /// What a call gives a function's parameters.
@@ -155,31 +156,44 @@ impl Session {
         )
     }
 
-    /// A call of `name` that is the script's if the values fit its function and else the builtin's
-    /// (`builtin_overloads`). The arguments are read once, whichever takes them.
-    pub(crate) fn call_either(
+    /// A call that functions of a builtin's name take (`builtin_overloads`), where the checker
+    /// left no one `target`: those of `overload` are the only ones it can run. With one of them
+    /// and no builtin to fall to it runs as any function; else the values choose, and the
+    /// arguments are read once, whichever takes them.
+    pub(crate) fn call_overload(
         &mut self,
+        overload: &Overload,
         name: &str,
         arguments: &[Argument],
         site: usize,
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
+        let (written, _) = builtin_overloads::split(name);
+        let mut candidates: Vec<RuntimeFunction> =
+            match self.scoped_function_key(written, range, context)? {
+                Some(key) => self
+                    .overloads
+                    .get(&key)
+                    .cloned()
+                    .unwrap_or_else(|| self.functions.get(&key).cloned().into_iter().collect()),
+                None => Vec::new(),
+            };
+        candidates.retain(|function| overload.declarations.contains(&function.declared_at));
+        if !overload.or_builtin && candidates.len() == 1 {
+            let function = candidates.remove(0);
+            return self.invoke(function, name, arguments, site, range, context);
+        }
         let mut values = Vec::with_capacity(arguments.len());
         for argument in arguments {
             values.push((argument.name.clone(), self.eval(&argument.value, context)?));
         }
-        let candidates = match self.scoped_function_key(name, range, context)? {
-            Some(key) => self
-                .overloads
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| self.functions.get(&key).cloned().into_iter().collect()),
-            None => Vec::new(),
-        };
         if let Some(function) = self.best_fit(candidates, &values) {
             let supplied = Supplied::Values(values);
             return self.invoke_with(function, name, supplied, site, range, context);
+        }
+        if !overload.or_builtin {
+            return Err(no_overload(written, range));
         }
         // The builtin takes expressions: give it each value under a name no script can write.
         let mut held = Vec::with_capacity(values.len());
@@ -194,7 +208,7 @@ impl Session {
                 name_range: argument.name_range,
             });
         }
-        let result = self.call(name, &named, None, site, range, context);
+        let result = self.call(written, &named, None, site, range, context);
         for slot in held {
             self.working.variables.remove(&slot);
         }

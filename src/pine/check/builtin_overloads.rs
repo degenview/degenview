@@ -5,9 +5,9 @@
 //! builtin's bare name only on a call of the builtin:
 //!
 //! - `nz`: the builtin, even where the script declares an `nz`;
-//! - `nz#own`: the script's;
-//! - `nz#either`: the script's overload takes it only if a value of a type the checker could not
-//!   tell turns out to fit, so the run looks at the values and else calls the builtin.
+//! - `nz#own`: a call the script's declarations take. The node's [`Overload`] lists which of them
+//!   the checker found, and whether the builtin takes it when a value of a type the checker could
+//!   not tell fits none. The run chooses among those and no others.
 //!
 //! The mark starts with `rename::MARK`, so what a person reads (`rename::display_text`) is `nz`.
 
@@ -15,29 +15,19 @@ use std::collections::{HashMap, HashSet};
 
 use super::type_checker::TypeChecker;
 use crate::pine::compiler::symbol_catalog;
-use crate::pine::syntax::ast::{Expression, Statement};
+use crate::pine::syntax::ast::{Expression, Overload, Statement};
 use crate::pine::syntax::lexer::Lexer;
 use crate::pine::syntax::parser::Parser;
 use crate::pine::syntax::token::{DiagnosticCategory, Limits};
 use crate::pine::syntax::traversal;
 
 const OWN: &str = "#own";
-const EITHER: &str = "#either";
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Choice {
-    Own,
-    Either,
-}
-
-/// The name a call was written with, and what [`mark`] wrote on it.
-pub fn split(name: &str) -> (&str, Option<Choice>) {
-    if let Some(written) = name.strip_suffix(OWN) {
-        (written, Some(Choice::Own))
-    } else if let Some(written) = name.strip_suffix(EITHER) {
-        (written, Some(Choice::Either))
-    } else {
-        (name, None)
+/// The name a call was written with, and whether [`mark`] marked it as the script's.
+pub fn split(name: &str) -> (&str, bool) {
+    match name.strip_suffix(OWN) {
+        Some(written) => (written, true),
+        None => (name, false),
     }
 }
 
@@ -62,18 +52,40 @@ pub fn mark(statements: &mut [Statement], imports: bool) {
         return;
     }
     let checked = TypeChecker::check_program(statements, imports);
+    // A callable's id is its position among the top-level functions (`Callables`).
+    let declared_at: Vec<usize> = statements
+        .iter()
+        .filter(|statement| matches!(statement, Statement::Function { .. }))
+        .map(|statement| statement.range().start.offset)
+        .collect();
     let mut write = |expression: &mut Expression| {
-        let Expression::Call { name, site, .. } = expression else {
+        let Expression::Call {
+            name,
+            site,
+            overload,
+            ..
+        } = expression
+        else {
             return;
         };
         if !symbol_catalog::is_function(name) {
             return;
         }
-        if checked.either.contains(site) {
-            name.push_str(EITHER);
-        } else if checked.resolutions.contains_key(site) {
-            name.push_str(OWN);
-        }
+        let (ids, or_builtin) = if checked.either.contains(site) {
+            (
+                checked.candidates.get(site).cloned().unwrap_or_default(),
+                true,
+            )
+        } else if let Some(&id) = checked.resolutions.get(site) {
+            (vec![id], false)
+        } else {
+            return;
+        };
+        *overload = Some(Box::new(Overload {
+            declarations: ids.iter().map(|&id| declared_at[id]).collect(),
+            or_builtin,
+        }));
+        name.push_str(OWN);
     };
     traversal::for_each_expression_mut(statements, &mut write);
     // A parameter's default is no statement's own expression.
@@ -89,10 +101,18 @@ pub fn mark(statements: &mut [Statement], imports: bool) {
     });
 }
 
-/// For the editor: where `source` calls a name that is both a builtin's and one of its own
-/// functions', by the UTF-16 offset of the name. None: the builtin. Empty for a script with no
-/// such function, or one that does not parse yet.
-pub fn calls(source: &str) -> HashMap<usize, Option<Choice>> {
+/// Whose a call of a name that is both a builtin's and a script function's is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Callee {
+    Builtin,
+    Own,
+    /// The run decides by the values.
+    Either,
+}
+
+/// For the editor: where `source` calls such a name, by the UTF-16 offset of the name. Empty for a
+/// script with no function of a builtin's name, or one that does not parse yet.
+pub fn calls(source: &str) -> HashMap<usize, Callee> {
     let lexed = Lexer::new(source).lex();
     let mut parser = Parser::new(lexed.tokens, Limits::default(), HashSet::new());
     let (mut statements, diagnostics) = parser.parse();
@@ -115,11 +135,20 @@ pub fn calls(source: &str) -> HashMap<usize, Option<Choice>> {
     mark(&mut statements, false);
     let mut found = HashMap::new();
     traversal::for_each_expression_mut(&mut statements, &mut |expression| {
-        if let Expression::Call { name, range, .. } = expression {
-            let (written, choice) = split(name);
-            if declared.contains(written) {
-                found.insert(range.start.offset, choice);
-            }
+        if let Expression::Call {
+            name,
+            range,
+            overload,
+            ..
+        } = expression
+            && declared.contains(split(name).0)
+        {
+            let callee = match overload {
+                None => Callee::Builtin,
+                Some(overload) if overload.or_builtin => Callee::Either,
+                Some(_) => Callee::Own,
+            };
+            found.insert(range.start.offset, callee);
         }
     });
     found
