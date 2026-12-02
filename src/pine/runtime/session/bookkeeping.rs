@@ -53,6 +53,8 @@ impl Session {
             }
         }
         let mut seen: HashSet<(RefKind, usize)> = HashSet::new();
+        // Worked out for the first slice met, which most scripts never are.
+        let mut ordinary: Option<HashSet<usize>> = None;
         while let Some((kind, id)) = pending.pop() {
             if !seen.insert((kind, id)) {
                 continue;
@@ -62,9 +64,10 @@ impl Session {
                     match array {
                         Array::Own(items) => push_references(items.iter(), &mut pending),
                         // The elements are the parent's, and survive the tick as the parent does:
-                        // not where an ordinary variable names it.
+                        // not where an ordinary variable holds it.
                         Array::Window(window) => {
-                            if !self.named_by_an_ordinary_variable(window.parent) {
+                            let held = ordinary.get_or_insert_with(|| self.held_ordinarily());
+                            if !held.contains(&window.parent) {
                                 pending.push((RefKind::Array, window.parent));
                             }
                         }
@@ -91,11 +94,47 @@ impl Session {
         }
     }
 
-    /// Whether the array `id` is held by a variable that is not `varip`.
-    fn named_by_an_ordinary_variable(&self, id: usize) -> bool {
-        let array = RuntimeValue::Ref(RefKind::Array, id);
-        !self.intrabar.values().any(|value| *value == array)
-            && self.working.variables.values().any(|value| *value == array)
+    /// The handles a variable that is not `varip` holds, itself or inside a collection or an
+    /// object. A slice of one does not hold it.
+    fn held_ordinarily(&self) -> HashSet<usize> {
+        let mut pending: Vec<(RefKind, usize)> = Vec::new();
+        let ordinary = self
+            .working
+            .variables
+            .iter()
+            .filter(|(name, _)| !self.intrabar.contains_key(name.as_str()))
+            .map(|(_, value)| value);
+        push_references(ordinary, &mut pending);
+        let mut held = HashSet::new();
+        while let Some((kind, id)) = pending.pop() {
+            if !held.insert(id) {
+                continue;
+            }
+            match kind {
+                RefKind::Array => {
+                    if let Some(array) = self.working.arrays.get(&id) {
+                        push_references(array.own().iter(), &mut pending);
+                    }
+                }
+                RefKind::Map => {
+                    if let Some(map) = self.working.maps.get(&id) {
+                        push_references(map.values().iter(), &mut pending);
+                    }
+                }
+                RefKind::Matrix => {
+                    if let Some(matrix) = self.working.matrices.get(&id) {
+                        push_references(matrix.all_elements().iter(), &mut pending);
+                    }
+                }
+                RefKind::Object => {
+                    if let Some(object) = self.working.instances.get(&id) {
+                        push_references(object.fields.values(), &mut pending);
+                    }
+                }
+                _ => {}
+            }
+        }
+        held
     }
 
     /// Puts back what `capture_intrabar_objects` kept. The fields of an object only go back into an

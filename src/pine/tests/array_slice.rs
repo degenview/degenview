@@ -710,3 +710,16 @@ fn a_request_hands_out_copies() {
         ))
     );
 }
+
+/// TradingView: a `varip` slice of an array an object's field holds rolls back with that array.
+#[test]
+fn a_varip_slice_of_an_array_in_an_object_rolls_back() {
+    let seen = super::varip::live_bar(
+        "type Holder\n    array<int> items\n\
+         var held = Holder.new(array.new_int(1, 0))\n\
+         varip view = held.items.slice(0, 1)\n\
+         view.set(0, view.get(0) + 1)\n\
+         plot(held.items.get(0))",
+    );
+    assert_eq!(seen, [[3.0], [4.0], [4.0], [4.0]]);
+}
