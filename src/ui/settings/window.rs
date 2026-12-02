@@ -19,6 +19,7 @@ use crate::ui::kit::{Tone, time_text::relative_time};
 use crate::ui::settings::api_keys::{self, ApiKeysState};
 use crate::ui::settings::mcp::{self, McpSettingsInput, McpSettingsState};
 use crate::ui::settings::storage::{self, StorageAction, StorageState};
+use crate::ui::settings::tiingo::{self, TiingoAction, TiingoState};
 use crate::ui::webhook::settings::{
     self, WebhookSettingsAction, WebhookSettingsInput, WebhookSettingsState,
 };
@@ -156,6 +157,8 @@ pub enum SettingsAction {
     Webhook(WebhookSettingsAction),
     /// A request from the Storage page: read the cache sizes, or clear the cache.
     Storage(StorageAction),
+    /// A request from the Tiingo page about the history kept on this computer.
+    Tiingo(TiingoAction),
     /// A theme tile on the Appearance page was picked.
     SetTheme(crate::ui::theme::AppTheme),
     /// A tab title style on the Appearance page was picked (or restored to the default).
@@ -219,6 +222,7 @@ pub struct SettingsState {
     pub network: crate::ui::settings::network::NetworkState,
     pub sec_edgar: crate::ui::settings::sec_edgar::SecEdgarState,
     pub storage: StorageState,
+    pub tiingo: TiingoState,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
@@ -445,6 +449,9 @@ pub fn show(
         // Coming back to the page reads the sizes again.
         state.storage.leave();
     }
+    if section != SettingsSection::Tiingo {
+        state.tiingo.leave();
+    }
     if section != SettingsSection::PineStudio {
         // Coming back to the page starts at the themes, not in the middle of an edit.
         state.pine_studio.leave();
@@ -511,14 +518,19 @@ pub fn show(
         }
         SettingsSection::Tiingo => {
             let store = ApiKeyStore::tiingo();
+            let mut tiingo_actions = Vec::new();
             page_shell(
                 &mut page,
                 section,
                 tr!(
                     "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
                 ),
-                |ui| api_keys::tiingo_body(ui, &mut state.api_keys, store),
+                |ui| {
+                    api_keys::tiingo_body(ui, &mut state.api_keys, store);
+                    tiingo::history_body(ui, &mut state.tiingo, &mut tiingo_actions);
+                },
             );
+            actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
         }
         SettingsSection::Brokers => {
             page_shell(

@@ -27,9 +27,13 @@ msgstr "Укажите ваш бесплатный API-ключ Tiingo, чтоб
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "Подключите бесплатный тариф Tiingo, чтобы строить графики валютных пар, металлов и индексных CFD. Их история хранится на этом компьютере."
 
-#: src/ui/settings/api_keys.rs
-msgid "Each pair's half-hour candles are downloaded once, back to January 2020, and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour, so the history of the 28 major and cross pairs, gold and silver fills in over several hours in the background."
-msgstr "Получасовые свечи каждой пары загружаются один раз, начиная с января 2020 года, и хранятся в {path}. Из них строятся графики от 30 минут до месяца, а соединение в реальном времени поддерживает их актуальными. Бесплатный тариф допускает 50 запросов в час, поэтому история 28 основных и кросс-пар, золота и серебра заполняется в фоне за несколько часов."
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "Загружать историю в фоне"
+
+#: src/ui/settings/tiingo.rs
+msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
+msgstr "Получасовые свечи каждой пары загружаются один раз и сохраняются в {path}. Из них строятся графики от 30 минут до месяца, а подключение в реальном времени поддерживает их актуальными. Бесплатный тариф допускает 50 запросов в час."
 
 #: src/ui/alert/pine_editor.rs
 msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
@@ -62,6 +66,10 @@ msgstr "Настройте Tiingo, чтобы искать на форексе"
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr "Настройте API-ключ Tiingo в Настройках перед использованием графиков Tiingo."
+
+#: src/ui/settings/tiingo.rs
+msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
+msgstr "30 основных пар с января 2020 года, по частям, пока приложение работает: около 170 МБ на диске и больше трафика. Графики в любом случае загружают то, что показывают."
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"

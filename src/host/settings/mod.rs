@@ -7,6 +7,7 @@
 use crate::i18n::tr;
 use crate::model::alert::{AlertNotificationSettings, AlertRuntimeHealth};
 use crate::model::webhook::{EndpointId, WebhookDeliveryResult, WebhookEndpoint};
+use crate::service::archive;
 use crate::service::cache::control;
 use crate::service::cache::disk::{CacheStats, ClearOutcome};
 use crate::service::fundamentals;
@@ -22,6 +23,7 @@ use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
+use crate::ui::settings::tiingo::{History, TiingoAction};
 use crate::ui::settings::window::{SettingsAction, SettingsInput, SettingsState};
 use crate::ui::webhook::settings::{WebhookSettingsAction, WebhookSettingsInput};
 use eframe::egui;
@@ -262,6 +264,7 @@ impl SettingsHost {
                     self.apply_webhook(action, store, &endpoints, now_ms, &mut out);
                 }
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
+                SettingsAction::Tiingo(action) => self.apply_tiingo(action, store),
                 SettingsAction::Snapshots(action) => self.apply_snapshots(action, store),
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
                 SettingsAction::SetSecContact(contact) => {
@@ -496,6 +499,26 @@ impl SettingsHost {
                 repaint.request_repaint();
             }),
         }
+    }
+
+    fn apply_tiingo(&mut self, action: TiingoAction, store: &Store) {
+        match action {
+            TiingoAction::Refresh => {}
+            TiingoAction::SetBackground(on) => {
+                // The switch shows what is read back, so a write that failed puts it back.
+                if let Err(error) = store.set_setting(archive::SETTING_KEY, &on) {
+                    eprintln!("DegenView: could not save the Tiingo download switch: {error}");
+                } else {
+                    archive::set_enabled(on);
+                }
+            }
+        }
+        self.state.tiingo.history = Some(History {
+            background: store.setting(archive::SETTING_KEY).unwrap_or(false),
+            location: crate::service::candle_archive_path()
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
+        });
     }
 
     fn apply_webhook(

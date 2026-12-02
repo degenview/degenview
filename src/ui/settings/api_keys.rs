@@ -568,20 +568,6 @@ pub fn tiingo_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &ApiKeySt
         crate::service::tiingo_test_connection,
         "https://www.tiingo.com/account/api/token",
     );
-    let kept_at = crate::service::candle_archive_path()
-        .map(|path| path.display().to_string())
-        .unwrap_or_default();
-    kit::notice_card(
-        ui,
-        Icon::InfoCircle,
-        theme::text_secondary(),
-        tr!("History is kept on this computer"),
-        Some(&tr!(
-            "Each pair's half-hour candles are downloaded once, back to January 2020, and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour, so the history of the 28 major and cross pairs, gold and silver fills in over several hours in the background.",
-            path = kept_at
-        )),
-        None,
-    );
 }
 
 /// The badge, the key field, Test Connection, the link to get a key and Remove Key of a

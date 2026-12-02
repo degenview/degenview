@@ -23,9 +23,13 @@ msgstr "Añade tu clave de API gratuita de Tiingo para buscar divisas, metales y
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "Conecta el plan gratuito de Tiingo para ver en gráficos pares de divisas, metales y CFD sobre índices, con su historial guardado en este ordenador."
 
-#: src/ui/settings/api_keys.rs
-msgid "Each pair's half-hour candles are downloaded once, back to January 2020, and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour, so the history of the 28 major and cross pairs, gold and silver fills in over several hours in the background."
-msgstr "Las velas de media hora de cada par se descargan una sola vez, hasta enero de 2020, y se guardan en {path}. Los gráficos de 30 minutos a un mes se construyen a partir de ellas, y la conexión en directo las mantiene al día. El plan gratuito permite 50 solicitudes por hora, así que el historial de los 28 pares principales y cruzados, el oro y la plata se completa en segundo plano a lo largo de varias horas."
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "Descargar el historial en segundo plano"
+
+#: src/ui/settings/tiingo.rs
+msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
+msgstr "Las velas de media hora de cada par se descargan una sola vez y se guardan en {path}. Los gráficos de 30 minutos a un mes se construyen a partir de ellas, y la conexión en directo las mantiene al día. El plan gratuito permite 50 solicitudes por hora."
 
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
@@ -38,6 +42,10 @@ msgstr "Configura Tiingo para buscar divisas"
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr "Configura tu clave de API de Tiingo en Ajustes antes de usar sus gráficos."
+
+#: src/ui/settings/tiingo.rs
+msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
+msgstr "Los 30 pares principales desde enero de 2020, por partes mientras la aplicación está abierta: unos 170 MB en disco y más de descarga. Los gráficos descargan lo que muestran en cualquier caso."
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"

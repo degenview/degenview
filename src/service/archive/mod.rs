@@ -1,16 +1,26 @@
 //! The background fill of the candles kept for good (`degenview_market::ports::archive`): while the
-//! app runs, the history of Tiingo's main pairs is downloaded one window at a time
+//! app runs and the person has switched it on (Settings ▸ Tiingo, off until then), the history of Tiingo's main pairs is downloaded one window at a time
 //! (`Tiingo::fill_history`) back to January 2020. The venue keeps the step inside the free plan (it
 //! leaves a share of the hour's requests to what a person opens and stops for the month once the
 //! month's share of the bytes is spent); this thread only paces the steps, at most one every
-//! [`STEP`].
+//! [`STEP`], and takes none while the switch is off.
 //!
 //! The thread runs in the app, not in the alert agent, and stops with it.
 
 use crate::service::wiring;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::tiingo::Filled;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+/// The `setting` key that says whether this computer downloads the history in the background.
+pub const SETTING_KEY: &str = "tiingo.backgroundFill";
+
+/// What the thread reads: the setting, as the app last read or saved it.
+static ENABLED: AtomicBool = AtomicBool::new(false);
+
+/// How often the thread looks whether it is wanted and whether the next step is due.
+const TICK: Duration = Duration::from_secs(5);
 
 /// The wait between two windows: at most 40 an hour.
 const STEP: Duration = Duration::from_secs(90);
@@ -20,16 +30,35 @@ const START_DELAY: Duration = Duration::from_secs(30);
 const MINUTE: Duration = Duration::from_secs(60);
 const HOUR: Duration = Duration::from_secs(3_600);
 
-/// Starts the fill on a thread of its own.
+/// Switches the background download on or off; the thread follows within [`TICK`].
+pub fn set_enabled(enabled: bool) {
+    ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+/// Starts the fill's thread, which waits for the switch.
 pub fn launch() {
     let _ = std::thread::Builder::new()
         .name("candle-archive-fill".to_owned())
         .spawn(|| {
             std::thread::sleep(START_DELAY);
+            let mut wait = Duration::ZERO;
             loop {
-                std::thread::sleep(pause_after(&wiring::venues().tiingo.fill_history()));
+                wait = turn(ENABLED.load(Ordering::Relaxed), wait, || {
+                    pause_after(&wiring::venues().tiingo.fill_history())
+                });
+                std::thread::sleep(TICK);
             }
         });
+}
+
+/// One look of the thread: takes a step when the fill is on and `wait` is over, and returns how
+/// much is left to wait after this [`TICK`]. Switching it on again starts at once.
+fn turn(enabled: bool, wait: Duration, step: impl FnOnce() -> Duration) -> Duration {
+    if !enabled {
+        return Duration::ZERO;
+    }
+    let wait = if wait.is_zero() { step() } else { wait };
+    wait.saturating_sub(TICK)
 }
 
 /// How long to wait after a step that ended in `outcome`.
@@ -50,6 +79,15 @@ fn pause_after(outcome: &Result<Filled, ProviderError>) -> Duration {
 mod tests {
     use super::*;
     use degenview_market_core::DataSource;
+
+    #[test]
+    fn nothing_is_downloaded_while_the_fill_is_off() {
+        let off = turn(false, Duration::ZERO, || panic!("no step while off"));
+        assert_eq!(off, Duration::ZERO);
+        assert_eq!(turn(true, off, || STEP), STEP - TICK);
+        let waiting = turn(true, STEP, || panic!("not due yet"));
+        assert_eq!(waiting, STEP - TICK);
+    }
 
     #[test]
     fn the_fill_paces_itself_by_what_the_last_step_said() {
