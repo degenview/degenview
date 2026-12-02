@@ -3,6 +3,7 @@
 
 use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
 use crate::pine::builtins::array::Bound;
+use crate::pine::check::builtin_overloads::{self, Choice};
 use crate::pine::compiler::program::InputValue;
 use crate::pine::compiler::symbol_catalog;
 use crate::pine::runtime::fast_hash::FastMap;
@@ -41,10 +42,13 @@ impl Session {
         if let Some(object) = self.constructor_call(name, arguments, range, context)? {
             return Ok(object);
         }
-        // A script function with a builtin function's name runs only where the checker resolved
-        // the call to it, which never comes here: such a call is never found by name. A library's
-        // calls are not resolved, so they still are.
-        let by_name = context.scope.is_some() || !symbol_catalog::is_function(name);
+        // A bare builtin name is the builtin, whatever the script also declares; its own function
+        // of that name is called by a marked one (`builtin_overloads`).
+        let (name, marked) = builtin_overloads::split(name);
+        if marked == Some(Choice::Either) {
+            return self.call_either(name, arguments, site, range, context);
+        }
+        let by_name = marked.is_some() || !symbol_catalog::is_function(name);
         // `area(rect)`: a method called as a function runs the overload that fits its first argument.
         if by_name
             && self.methods.contains_key(name)
