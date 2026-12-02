@@ -19,6 +19,7 @@ use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
+use crate::model::tab::saved_window::WindowState;
 use crate::model::tab::windows::WindowId;
 use crate::native_bridge;
 use crate::service::alert::background_service::BackgroundAlertService;
@@ -163,19 +164,32 @@ fn show_window(
             .show(ui)
         })
         .inner;
-    let (outer, inner, transient) = ui.input(|input| {
+    let (outer, inner, state) = ui.input(|input| {
         let viewport = input.viewport();
-        let transient =
-            [viewport.minimized, viewport.maximized, viewport.fullscreen].contains(&Some(true));
-        (viewport.outer_rect, viewport.inner_rect, transient)
+        let state = if viewport.minimized == Some(true) {
+            WindowState::Minimized
+        } else if viewport.fullscreen == Some(true) {
+            WindowState::Fullscreen
+        } else if viewport.maximized == Some(true) {
+            WindowState::Maximized
+        } else {
+            WindowState::Normal
+        };
+        (viewport.outer_rect, viewport.inner_rect, state)
     });
+    env.tabs.windows().publish_view(
+        window_id,
+        outer.map(|outer| outer.min),
+        inner.map_or_else(|| ui.ctx().content_rect().size(), |inner| inner.size()),
+        state,
+    );
     env.tabs.windows().publish_geometry(
         window_id,
         outer,
         inner,
         output.strip,
         output.scroll,
-        transient,
+        state,
     );
 
     let mut events = output.events;

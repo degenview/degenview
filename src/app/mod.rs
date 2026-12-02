@@ -1,3 +1,6 @@
+/// How long the window must hold still before its frame is written: a drag changes it every tick.
+const WINDOW_FRAME_SETTLE_MS: u64 = 1_000;
+
 mod alert;
 mod background;
 mod commands;
@@ -35,6 +38,7 @@ use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::UpdateHost;
 use crate::model::alert::AlertState;
 use crate::model::alert::pine::ChartKey;
+use crate::model::tab::saved_window::{self, SavedWindow};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::native_bridge;
 use crate::pine_studio::PineStudio;
@@ -397,12 +401,21 @@ impl DegenViewApp {
             (tabs, next_id)
         };
 
-        let first_window = Placement::for_work_area(native_bridge::main_work_area().map(
-            |[x, y, width, height]| {
-                egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, height))
-            },
-        ));
+        let work_area = native_bridge::main_work_area().map(|[x, y, width, height]| {
+            egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, height))
+        });
+        // Where the user left the window, if that still fits these displays.
+        let saved_window = lock(&store).setting::<SavedWindow>(saved_window::KEY);
+        let first_window = saved_window
+            .as_ref()
+            .and_then(|saved| {
+                Placement::from_saved(saved, &native_bridge::screen_layout(), work_area)
+            })
+            .unwrap_or_else(|| Placement::for_work_area(work_area));
         let tabs = TabState::restore(slots, next_id, first_window, tab_title_host, tab_link_host);
+        if let Some(saved) = saved_window {
+            tabs.windows().seed_saved(saved);
+        }
         let sec_contact = lock(&store)
             .setting::<String>(crate::service::fundamentals::CONTACT_KEY)
             .unwrap_or_default();
@@ -497,6 +510,7 @@ impl eframe::App for DegenViewApp {
             native_bridge::screen_layout(),
             now_ms().max(0) as u64,
         );
+        self.save_window_frame(WINDOW_FRAME_SETTLE_MS);
         if self.session.is_due() {
             self.save_session();
         }
@@ -542,7 +556,29 @@ impl eframe::App for DegenViewApp {
         self.tabs.each_chart(|workspace| {
             workspace.flush_autosave();
         });
+        self.save_window_frame(0);
         self.save_session();
+    }
+}
+
+impl DegenViewApp {
+    /// Writes the window's frame for the next launch once it has held still for `settle_ms`; a
+    /// failed write is offered again on the next tick.
+    fn save_window_frame(&self, settle_ms: u64) {
+        let now = now_ms().max(0) as u64;
+        // The windows draw between ticks: read them again, so a change just before Quit is kept.
+        self.tabs
+            .windows()
+            .note_views(&native_bridge::screen_layout(), now);
+        let Some(saved) = self.tabs.windows().unsaved_frame(now, settle_ms) else {
+            return;
+        };
+        if lock(&self.store)
+            .set_setting(saved_window::KEY, &saved)
+            .is_ok()
+        {
+            self.tabs.windows().mark_saved(saved);
+        }
     }
 }
 

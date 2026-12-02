@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "DegenView opens its window where you left it: same size, same screen, and still maximized or full screen if it was.",
+      "de": "DegenView öffnet sein Fenster dort, wo du es verlassen hast: gleiche Größe, gleicher Bildschirm, und weiterhin maximiert oder im Vollbild, falls es das war.",
+      "es": "DegenView abre su ventana donde la dejaste: mismo tamaño, misma pantalla, y sigue maximizada o a pantalla completa si lo estaba.",
+      "ru": "DegenView открывает окно там, где вы его оставили: тот же размер, тот же экран, и по-прежнему развёрнутое или на весь экран, если оно было таким.",
+      "zh": "DegenView 会在你上次离开的位置打开窗口：大小相同、屏幕相同，如果上次是最大化或全屏，也会保持。"
+    }
+  }
+]
