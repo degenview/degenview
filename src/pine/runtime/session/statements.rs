@@ -556,22 +556,30 @@ impl Session {
         }
         let value = match target {
             RuntimeValue::Ref(RefKind::Array, id) => {
-                let items = self.working.arrays.get(&id).cloned().unwrap_or_default();
-                let mut indexed = items.into_iter().enumerate();
+                // TradingView walks the live array: the length is read again before every
+                // step, so an element removed ahead of the cursor shifts the rest down (and is
+                // skipped), an element pushed meanwhile is visited, and `clear()` ends the loop.
+                // Measured 2026-12-02 on BINANCE:BTCUSDT 1W; `docs/agent-guides/pine.md`.
+                let mut cursor = 0usize;
                 self.iterate(
                     range.start.offset,
                     index_name,
                     value_name,
                     body,
                     context,
-                    |_, stopped| {
-                        Ok(if stopped {
-                            None
-                        } else {
-                            indexed
-                                .next()
-                                .map(|(index, item)| (RuntimeValue::Int(index as i64), item))
-                        })
+                    |session, stopped| {
+                        if stopped {
+                            return Ok(None);
+                        }
+                        let item = session
+                            .working
+                            .arrays
+                            .get(&id)
+                            .and_then(|items| items.get(cursor))
+                            .cloned();
+                        let index = cursor as i64;
+                        cursor += 1;
+                        Ok(item.map(|item| (RuntimeValue::Int(index), item)))
                     },
                 )
             }
