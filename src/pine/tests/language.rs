@@ -4910,7 +4910,6 @@ fn with_scale(declaration: &str) -> (compiler::program::CompiledProgram, Session
     (program, session)
 }
 
-
 #[test]
 fn hline_linewidth_is_not_reported_as_ignored() {
     let program = compiler::compile(
