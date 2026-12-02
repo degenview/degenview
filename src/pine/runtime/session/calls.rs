@@ -123,7 +123,18 @@ impl Session {
             return self.alert_call(name, arguments, site, range, context);
         }
         if name == "request.security" {
-            return self.security_call(arguments, site, range, context);
+            // Sites are numbered per source: a library's are looked up under the library.
+            let blank = match &context.scope {
+                None => self.program.request_blanks.get(&site),
+                Some(library) => self
+                    .linkage
+                    .request_blanks
+                    .get(library)
+                    .and_then(|blanks| blanks.get(&site)),
+            }
+            .copied();
+            let value = self.security_call(arguments, site, range, context)?;
+            return Ok(value.or_blank(blank.unwrap_or_default()));
         }
         if name == "request.security_lower_tf" {
             return self.security_lower_tf_call(arguments, site, range, context);
@@ -583,9 +594,10 @@ impl Session {
             }
         };
         if let Some(object) = self.working.instances.get_mut(&id) {
-            object.fields.insert(name.clone(), assigned);
+            object.fields.insert(name.clone(), assigned.clone());
         }
-        Ok(Step::normal(RuntimeValue::Void))
+        // As a variable's reassignment, the line's value is what it stored.
+        Ok(Step::normal(assigned))
     }
 
     pub(crate) fn site_key(&self, site: usize, context: &RuntimeContext) -> usize {
@@ -719,7 +731,8 @@ impl Session {
             }
         }
         let value = match result {
-            Ok((_, value)) => value,
+            // Before the locals are put back: what they hold says whether a name is a bool.
+            Ok((_, value)) => self.finish_empty(value, function.blank, &function.body),
             Err(error) => {
                 self.restore_saved(saved);
                 return Err(error);

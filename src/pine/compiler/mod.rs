@@ -72,7 +72,7 @@ fn compile_internal(
         .map(|d| d.alias.clone())
         .collect();
     let mut parser = Parser::new(lexed.tokens, limits, import_aliases.clone());
-    let (statements, parse_diagnostics) = parser.parse();
+    let (mut statements, parse_diagnostics) = parser.parse();
     diagnostics.extend(parse_diagnostics);
 
     let linked = link_imports(&scanned.declarations, libraries, limits, import_stack);
@@ -129,6 +129,8 @@ fn compile_internal(
     });
     let mut resolutions = HashMap::new();
     let mut constant_fills = HashSet::new();
+    let mut blanks = HashMap::new();
+    let mut request_blanks = HashMap::new();
     if !has_early_error {
         let mut checked = super::check::type_checker::TypeChecker::check_program(
             &statements,
@@ -150,6 +152,8 @@ fn compile_internal(
         ));
         resolutions = checked.resolutions;
         constant_fills = checked.constant_fills;
+        blanks = checked.blanks;
+        request_blanks = checked.request_blanks;
         diagnostics.extend(super::check::constant_division::validate(&statements));
         diagnostics.extend(super::check::name_check::validate(
             &statements,
@@ -157,6 +161,16 @@ fn compile_internal(
             &method_names,
         ));
     }
+
+    // Written on the tree, where the runtime reads it, and where a library's travels with it.
+    super::syntax::traversal::for_each_statement_mut(&mut statements, &mut |statement| {
+        let at = statement.range().start.offset;
+        if let Some(blank) = statement.blank_mut()
+            && let Some(known) = blanks.get(&at)
+        {
+            *blank = *known;
+        }
+    });
 
     CompiledProgram {
         source: normalized,
@@ -168,6 +182,7 @@ fn compile_internal(
         method_names,
         resolutions,
         constant_fills,
+        request_blanks,
         exported_names: parser.exported_names().clone(),
         imports: linked.imports,
         statement_ends: parser.statement_ends(),

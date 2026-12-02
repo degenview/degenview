@@ -376,8 +376,7 @@ fn apply(
                 name,
                 range,
             )?;
-            matrix.remove_row(at);
-            RuntimeValue::Void
+            new_array(state, matrix.remove_row(at))
         }
         "remove_col" => {
             if matrix.columns() == 0 {
@@ -392,8 +391,7 @@ fn apply(
                 name,
                 range,
             )?;
-            matrix.remove_column(at);
-            RuntimeValue::Void
+            new_array(state, matrix.remove_column(at))
         }
         "fill" => {
             let rows = span(call, matrix.rows(), "from_row", "to_row", "row")?;
