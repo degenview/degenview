@@ -155,91 +155,143 @@ fn substring(
     ))
 }
 
-/// The text of one slot's value (`{n}`, `{n,type}` or `{n,type,style}`), or why TradingView stops
-/// the script instead.
-fn fill_slot(value: &RuntimeValue, kind: &str, style: &str) -> Result<String, String> {
-    match kind.to_ascii_lowercase().as_str() {
-        "" => Ok(number_format::message(value)),
-        "number" => match value {
+/// The text of one slot's value, or why TradingView stops the script instead.
+fn fill_slot(values: &[RuntimeValue], slot: &Slot) -> Result<String, String> {
+    // A slot with no argument is written as its number alone.
+    let Some(value) = values.get(slot.index) else {
+        return Ok(format!("{{{}}}", slot.index));
+    };
+    match slot.kind {
+        SlotKind::Plain => Ok(number_format::message(value)),
+        SlotKind::Number => match value {
             RuntimeValue::Int(_) | RuntimeValue::Float(_) | RuntimeValue::Na => {
-                Ok(number_format::message_number(value, style))
+                Ok(number_format::message_number(value, &slot.style))
             }
             _ => Err("Cannot format given Object as a Number".to_owned()),
         },
         // Not modelled: the value is written as it is.
-        "date" | "time" | "choice" => Ok(number_format::format(value, None, 0.0)),
-        _ => Err(format!("unknown format type: {kind}")),
+        SlotKind::Other => Ok(number_format::format(value, None, 0.0)),
     }
 }
 
-/// A stretch of a template: text as written, then the slot after it, if one has an argument.
-struct Piece<'a> {
-    text: &'a str,
-    /// `{index}`, `{index,type}` or `{index,type,style}`.
-    slot: Option<(usize, &'a str, &'a str)>,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SlotKind {
+    Plain,
+    Number,
+    /// `date`, `time` and `choice`.
+    Other,
 }
 
-/// The one reading of a template, for writing it and for checking it. `count` is the number of
-/// arguments.
-fn pieces(mut rest: &str, count: usize) -> impl Iterator<Item = Piece<'_>> {
-    std::iter::from_fn(move || {
-        if rest.is_empty() {
-            return None;
+/// `{index}`, `{index,type}` or `{index,type,style}`.
+struct Slot {
+    index: usize,
+    kind: SlotKind,
+    style: String,
+}
+
+impl Slot {
+    /// From the three parts between the braces.
+    fn read([index, kind, style]: [String; 3]) -> Result<Self, String> {
+        let number: i64 = index
+            .parse()
+            .map_err(|_| format!("can't parse argument number: {index}"))?;
+        let number =
+            usize::try_from(number).map_err(|_| format!("negative argument number: {number}"))?;
+        let kind = match kind.trim().to_ascii_lowercase().as_str() {
+            "" => SlotKind::Plain,
+            "number" => SlotKind::Number,
+            "date" | "time" | "choice" => SlotKind::Other,
+            _ => return Err(format!("unknown format type: {kind}")),
+        };
+        Ok(Self {
+            index: number,
+            kind,
+            style,
+        })
+    }
+}
+
+/// A template as TradingView reads it, which is Java's `MessageFormat`: the text before each slot
+/// with the slot, then the text after the last. A `'` starts or ends a stretch where braces are
+/// plain text and is not written itself; `''` writes one.
+struct Template {
+    slots: Vec<(String, Slot)>,
+    tail: String,
+}
+
+impl Template {
+    /// The one reading of a template, for writing it and for checking it.
+    fn read(template: &str) -> Result<Self, String> {
+        let mut slots = Vec::new();
+        let mut text = String::new();
+        // The index, type and style of the slot being read, and which of them: `None` outside one.
+        let mut parts: [String; 3] = Default::default();
+        let mut part = None;
+        let mut quoted = false;
+        let mut depth = 0;
+        let mut characters = template.chars().peekable();
+        while let Some(c) = characters.next() {
+            let Some(current) = part else {
+                match c {
+                    '\'' if characters.next_if_eq(&'\'').is_some() => text.push('\''),
+                    '\'' => quoted = !quoted,
+                    '{' if !quoted => part = Some(0),
+                    _ => text.push(c),
+                }
+                continue;
+            };
+            // Inside a slot the quotes stay: the style is a pattern, which reads them itself.
+            if quoted {
+                quoted = c != '\'';
+            } else {
+                match c {
+                    ',' if current < 2 => {
+                        part = Some(current + 1);
+                        continue;
+                    }
+                    '}' if depth == 0 => {
+                        let slot = Slot::read(std::mem::take(&mut parts))?;
+                        slots.push((std::mem::take(&mut text), slot));
+                        part = None;
+                        continue;
+                    }
+                    '{' => depth += 1,
+                    '}' => depth -= 1,
+                    // Spaces before the type are dropped; the index and style keep theirs.
+                    ' ' if current == 1 && parts[1].is_empty() => continue,
+                    '\'' => quoted = true,
+                    _ => {}
+                }
+            }
+            parts[current].push(c);
         }
-        let braces = rest
-            .find('{')
-            .and_then(|open| Some((open, open + rest[open..].find('}')?)));
-        let Some((open, close)) = braces else {
-            return Some(Piece {
-                text: std::mem::take(&mut rest),
-                slot: None,
-            });
-        };
-        // The style is not trimmed: a space in a pattern is written.
-        let mut parts = rest[open + 1..close].splitn(3, ',');
-        let index = parts
-            .next()
-            .and_then(|index| index.trim().parse::<usize>().ok())
-            .filter(|index| *index < count);
-        let piece = match index {
-            Some(index) => Piece {
-                text: &rest[..open],
-                slot: Some((
-                    index,
-                    parts.next().unwrap_or_default().trim(),
-                    parts.next().unwrap_or_default(),
-                )),
-            },
-            None => Piece {
-                text: &rest[..=close],
-                slot: None,
-            },
-        };
-        rest = &rest[close + 1..];
-        Some(piece)
-    })
+        if part.is_some() {
+            return Err("Unmatched braces in the pattern.".to_owned());
+        }
+        Ok(Self { slots, tail: text })
+    }
 }
 
 /// `str.format("{0} of {1,number,#.##}", a, b)`: `{n}` inserts the n-th argument and
 /// `{n,number,style}` formats it with a style (`integer`, `percent`, `currency`) or a number
-/// pattern. Anything else in braces stays as written.
+/// pattern. `Err` is why TradingView stops the script.
 pub fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String, String> {
+    let template = Template::read(template)?;
     let mut output = String::new();
-    for piece in pieces(template, values.len()) {
-        output.push_str(piece.text);
-        if let Some((index, kind, style)) = piece.slot {
-            output.push_str(&fill_slot(&values[index], kind, style)?);
-        }
+    for (text, slot) in &template.slots {
+        output.push_str(text);
+        output.push_str(&fill_slot(values, slot)?);
     }
+    output.push_str(&template.tail);
     Ok(output)
 }
 
 /// What [`format_template`] would refuse, without writing the text. Only a slot that names a type
-/// can be refused, so a plain one costs nothing.
+/// can be refused for its value, so a plain one costs nothing more.
 pub fn check_template(template: &str, values: &[RuntimeValue]) -> Result<(), String> {
-    for (index, kind, style) in pieces(template, values.len()).filter_map(|piece| piece.slot) {
-        if !kind.is_empty() {
-            fill_slot(&values[index], kind, style)?;
+    for (_, slot) in Template::read(template)?.slots {
+        if slot.kind != SlotKind::Plain {
+            fill_slot(values, &slot)?;
         }
     }
     Ok(())
@@ -415,11 +467,8 @@ mod tests {
         assert_eq!(format("{1,number,0.00}", &values), "7.00");
         assert_eq!(format("{2}{2}", &values), "xx");
         assert_eq!(format("{9} stays", &values), "{9} stays");
-        assert_eq!(format("{x} stays", &values), "{x} stays");
-        assert_eq!(
-            format("open { never closed", &values),
-            "open { never closed"
-        );
+        assert_eq!(format("{9,number,#.#}", &values), "{9}");
+        assert_eq!(format("} {0} }", &values), "} 7.457 }");
         assert_eq!(format("no slots", &values), "no slots");
         assert_eq!(format("{0, NUMBER, #.##}", &values), " 7.46");
         assert_eq!(format("{0,number,}|{0,}", &values), "7.457|7.457");
@@ -429,6 +478,56 @@ mod tests {
             "format1235.percent"
         );
         assert_eq!(format("{0,number,#}", &[RuntimeValue::Na]), "NaN");
+    }
+
+    /// Each pair was read off TradingView's `str.format(template, 1234.5, 2)` on 2026-12-02.
+    #[test]
+    fn quotes_work_as_on_tradingview() {
+        for (template, text) in [
+            ("it's {0}", "its {0}"),
+            ("''{0}''", "'1,234.5'"),
+            ("'{0}'", "{0}"),
+            ("a '' b {0}", "a ' b 1,234.5"),
+            ("{0} isn't {1}", "1,234.5 isnt {1}"),
+            ("'{'{0}'}'", "{1,234.5}"),
+            ("x ' y", "x  y"),
+            ("{0,number,'#'#}", "#1234"),
+            ("{0,number,#'%'}", "1234%"),
+            ("{0,number,''#}", "'1234"),
+            ("{0,number,#' items'}", "1234 items"),
+            ("{0,number,#'{USD}'}", "1234{USD}"),
+            ("{0,number,'$'#.##}", "$1234.5"),
+            ("{1}{0}", "21,234.5"),
+            ("{0,number,#.#}}", "1234.5}"),
+            ("{0,number,0.##E0}", "1.23E3"),
+            ("{0,number,##0.##E0}", "1.2345E3"),
+        ] {
+            assert_eq!(
+                format_template(template, &[Float(1234.5), Int(2)]).as_deref(),
+                Ok(text),
+                "{template}"
+            );
+        }
+    }
+
+    /// The templates TradingView stops a script on, with its words (2026-12-02).
+    #[test]
+    fn bad_templates_stop_as_on_tradingview() {
+        for (template, message) in [
+            ("{ 0 }", "can't parse argument number:  0 "),
+            ("{0 }", "can't parse argument number: 0 "),
+            ("{{0}}", "can't parse argument number: {0}"),
+            ("{a}", "can't parse argument number: a"),
+            ("{}", "can't parse argument number: "),
+            ("x {0", "Unmatched braces in the pattern."),
+            ("{-1}", "negative argument number: -1"),
+        ] {
+            assert_eq!(
+                format_template(template, &[Int(1)]),
+                Err(message.to_owned()),
+                "{template}"
+            );
+        }
     }
 
     /// A run that keeps no logs only checks the template, so both must read it alike.

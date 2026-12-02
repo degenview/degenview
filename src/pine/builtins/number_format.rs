@@ -3,7 +3,6 @@
 //! Patterns support `format.mintick` / `format.percent` / `format.volume`.
 
 use super::decimal_pattern::{DecimalPattern, Rounding};
-use super::math;
 use crate::pine::runtime::value::RuntimeValue;
 
 /// Fraction digits used for `format.mintick` when the mintick is unusable.
@@ -44,7 +43,9 @@ pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> Stri
 /// `str.tostring` of the number `x`, which `value` holds, with a number pattern.
 fn patterned(value: &RuntimeValue, x: f64, pattern: &str) -> String {
     match value {
-        RuntimeValue::Int(integer) => DecimalPattern::parse(pattern).format_int(*integer),
+        RuntimeValue::Int(integer) => {
+            DecimalPattern::parse(pattern).format_int(*integer, Rounding::Written)
+        }
         _ => written(x, pattern),
     }
 }
@@ -53,19 +54,20 @@ fn written(x: f64, pattern: &str) -> String {
     DecimalPattern::parse(pattern).format(x, Rounding::Written)
 }
 
-/// `format.mintick`: the nearest tick as `math.round_to_mintick` finds it, with the mintick's
-/// decimals. `x / mintick` decides a tie, so with a 0.01 tick `1.005` is `1.00` and `2.675` is
-/// `2.68`, as on TradingView.
+/// `format.mintick`: the nearest tick, with the mintick's decimals. `x / mintick` decides a tie,
+/// so with a 0.01 tick `1.005` is `1.00` and `2.675` is `2.68`, as on TradingView. (Its
+/// `math.round_to_mintick` is another rule: `1.005` is `1.01` there.)
 fn on_tick(x: f64, mintick: f64) -> String {
     let (value, decimals) = if mintick > 0.0 && mintick.is_finite() {
         let decimals = mintick
             .to_string()
             .split_once('.')
             .map_or(0, |(_, digits)| digits.len());
-        (
-            math::to_tick(x, mintick),
-            decimals.min(MAX_MINTICK_DECIMALS),
-        )
+        // The quotient of a huge value overflows, where floats are spaced far wider than a
+        // tick: the value stays as it is.
+        let rounded = (x / mintick).round() * mintick;
+        let value = if rounded.is_finite() { rounded } else { x };
+        (value, decimals.min(MAX_MINTICK_DECIMALS))
     } else {
         (x, FALLBACK_DECIMALS)
     };
@@ -94,7 +96,7 @@ pub fn message_number(value: &RuntimeValue, pattern: &str) -> String {
         _ => pattern,
     };
     if let RuntimeValue::Int(integer) = value {
-        return DecimalPattern::parse(pattern).format_int(*integer);
+        return DecimalPattern::parse(pattern).format_int(*integer, Rounding::Binary);
     }
     match value.raw_number().filter(|x| !x.is_nan()) {
         Some(x) => DecimalPattern::parse(pattern).format(x, Rounding::Binary),

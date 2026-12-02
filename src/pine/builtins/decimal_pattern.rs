@@ -1,6 +1,7 @@
 //! Number patterns (`#,##0.00`, `$#.##;($#.##)`, `#.#%`) as TradingView reads them. `str.tostring`
 //! and `str.format()` share the syntax, which is Java's `DecimalFormat`, and differ in how they
-//! round (measured on TradingView, 2026-12-02). Quoting and exponents (`0.##E0`) are not read.
+//! round (measured on TradingView, 2026-12-02). A pattern TradingView refuses (an unclosed quote
+//! in `str.tostring`) is not refused here.
 
 /// Which digits a value is rounded from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,59 +10,120 @@ pub enum Rounding {
     /// is `1`. A negative value keeps its sign even when it rounds to zero (`-0`).
     Binary,
     /// `str.tostring()`: the shortest digits that read back as the value, halves away from zero,
-    /// so `1.005` with `#.##` is `1.01`. A zero has no sign.
+    /// so `1.005` with `#.##` is `1.01`. A pattern with decimals rounds the value to them first
+    /// (before a `‰` multiplies it), so what rounds away is a zero with no sign. Otherwise the
+    /// sign stays (`-0%`, `-$0`, `(0)`) unless the text would be a bare `-0`.
     Written,
 }
 
-/// The text before and after the digits.
-#[derive(Clone, Copy, Debug)]
-struct Affixes<'a> {
-    prefix: &'a str,
-    suffix: &'a str,
+/// The text before and after the digits, without its quotes.
+#[derive(Clone, Debug, Default)]
+struct Affixes {
+    prefix: String,
+    suffix: String,
+}
+
+/// One side of a `;`.
+#[derive(Default)]
+struct Subpattern {
+    affixes: Affixes,
+    /// The digit places: `#`, `0`, `,` and `.`.
+    places: String,
+    /// The fewest exponent digits of an `E0` pattern.
+    exponent: Option<usize>,
+    /// 100 for a `%` outside quotes, 1000 for `‰`.
+    scale: u32,
 }
 
 #[derive(Clone, Debug)]
-pub struct DecimalPattern<'a> {
-    positive: Affixes<'a>,
+pub struct DecimalPattern {
+    positive: Affixes,
     /// The affixes after a `;`; without them a negative number is `-` and the positive ones.
-    negative: Option<Affixes<'a>>,
+    negative: Option<Affixes>,
     min_integer: usize,
+    /// Integer places, which decide the exponent's step in an `E0` pattern.
+    max_integer: usize,
     min_fraction: usize,
     max_fraction: usize,
     /// Digits between two commas of the integer part.
     group: Option<usize>,
     /// A point with no digit places after it (`#.`) is always written.
     bare_point: bool,
-    /// 100 for a `%` pattern, 1000 for `‰`.
+    exponent: Option<usize>,
     scale: u32,
 }
 
 const PERMILLE: char = '\u{2030}';
+/// Significant digits of an `E0` pattern that names no places: all an `f64` has.
+const ALL_DIGITS: usize = 17;
+
+/// A zero with nothing around it: `0`, `000`, `.00`, `0.`.
+fn is_bare_zero(text: &str) -> bool {
+    text.bytes().all(|b| b == b'0' || b == b'.')
+}
 
 fn is_number_character(c: char) -> bool {
     matches!(c, '#' | '0' | ',' | '.')
 }
 
-/// A subpattern as its affixes and the digit places between them.
-fn split(part: &str) -> (Affixes<'_>, &str) {
-    let start = part.find(is_number_character).unwrap_or(part.len());
-    let end = part[start..]
-        .find(|c| !is_number_character(c))
-        .map_or(part.len(), |length| start + length);
-    let affixes = Affixes {
-        prefix: &part[..start],
-        suffix: &part[end..],
+/// Reads a pattern up to a `;` outside quotes, and returns what follows it.
+fn subpattern(pattern: &str) -> (Subpattern, Option<&str>) {
+    let mut part = Subpattern {
+        scale: 1,
+        ..Subpattern::default()
     };
-    (affixes, &part[start..end])
+    let mut quoted = false;
+    let mut after_digits = false;
+    let mut characters = pattern.char_indices().peekable();
+    while let Some((at, c)) = characters.next() {
+        let literal = if c == '\'' {
+            if characters.next_if(|(_, next)| *next == '\'').is_none() {
+                quoted = !quoted;
+                continue;
+            }
+            true
+        } else {
+            quoted
+        };
+        if !literal {
+            if c == ';' {
+                return (part, Some(&pattern[at + 1..]));
+            }
+            if is_number_character(c) && !after_digits {
+                part.places.push(c);
+                continue;
+            }
+            if c == 'E' && !after_digits && !part.places.is_empty() {
+                let mut zeros = 0;
+                while characters.next_if(|(_, next)| *next == '0').is_some() {
+                    zeros += 1;
+                }
+                after_digits = true;
+                if zeros > 0 {
+                    part.exponent = Some(zeros);
+                    continue;
+                }
+            }
+            match c {
+                '%' => part.scale = 100,
+                PERMILLE => part.scale = 1000,
+                _ => {}
+            }
+        }
+        if part.places.is_empty() {
+            part.affixes.prefix.push(c);
+        } else {
+            after_digits = true;
+            part.affixes.suffix.push(c);
+        }
+    }
+    (part, None)
 }
 
-impl<'a> DecimalPattern<'a> {
-    pub fn parse(pattern: &'a str) -> Self {
-        let (first, second) = match pattern.split_once(';') {
-            Some((first, second)) => (first, Some(second)),
-            None => (pattern, None),
-        };
-        let (positive, places) = split(first);
+impl DecimalPattern {
+    pub fn parse(pattern: &str) -> Self {
+        let (positive, rest) = subpattern(pattern);
+        let places = positive.places.as_str();
         let (integer, fraction) = match places.split_once('.') {
             Some((integer, fraction)) => (integer, Some(fraction)),
             None => (places, None),
@@ -71,6 +133,7 @@ impl<'a> DecimalPattern<'a> {
         let fraction_text = fraction.unwrap_or_default();
         let fraction_hashes = count(fraction_text, '#');
         let mut min_integer = count(integer, '0');
+        let max_integer = min_integer + integer_hashes;
         let mut min_fraction = count(fraction_text, '0');
         let max_fraction = min_fraction + fraction_hashes;
         // A pattern with a point and no `0` still asks for one digit: `#.##` writes `0.5`, and
@@ -82,57 +145,115 @@ impl<'a> DecimalPattern<'a> {
                 min_fraction = 1;
             }
         }
-        let has_mark =
-            |mark: char| positive.prefix.contains(mark) || positive.suffix.contains(mark);
+        let group = integer
+            .rfind(',')
+            .map(|comma| integer.len() - comma - 1)
+            .filter(|size| *size > 0);
+        let bare_point = fraction.is_some() && max_fraction == 0;
         Self {
-            positive,
-            negative: second.map(|part| split(part).0),
+            negative: rest.map(|rest| subpattern(rest).0.affixes),
             min_integer,
+            max_integer,
             min_fraction,
             max_fraction,
-            group: integer
-                .rfind(',')
-                .map(|comma| integer.len() - comma - 1)
-                .filter(|size| *size > 0),
-            bare_point: fraction.is_some() && max_fraction == 0,
-            scale: if has_mark('%') {
-                100
-            } else if has_mark(PERMILLE) {
-                1000
-            } else {
-                1
-            },
+            group,
+            bare_point,
+            exponent: positive.exponent,
+            scale: positive.scale,
+            positive: positive.affixes,
         }
     }
 
     /// `x` written with this pattern; `x` is not NaN. An infinity is `∞`.
     pub fn format(&self, x: f64, rounding: Rounding) -> String {
-        let scaled = x * f64::from(self.scale);
-        let body = if scaled.is_finite() {
-            self.body(&self.digits(scaled.abs(), rounding))
-        } else {
+        let mut magnitude = x.abs();
+        let mut negative = x < 0.0;
+        // Not for `%`, nor for an exponent, which counts digits from the first one.
+        let rounds_first = rounding == Rounding::Written
+            && self.max_fraction > 0
+            && self.scale != 100
+            && self.exponent.is_none()
+            && magnitude.is_finite();
+        if rounds_first {
+            let rounded = round_half_up(&magnitude.to_string(), self.max_fraction);
+            magnitude = rounded.parse().unwrap_or(magnitude);
+            negative &= magnitude != 0.0;
+        }
+        let scaled = magnitude * f64::from(self.scale);
+        let body = if !scaled.is_finite() {
             "\u{221e}".to_owned()
+        } else if let Some(width) = self.exponent {
+            self.scientific(scaled, rounding, width)
+        } else {
+            self.body(&self.digits(scaled, rounding))
         };
-        let negative = match rounding {
-            Rounding::Binary => x < 0.0,
-            Rounding::Written => x < 0.0 && body.contains(|c: char| c != '0' && c != '.'),
-        };
-        self.affixed(negative, &body)
+        let text = self.affixed(negative, &body);
+        match text.strip_prefix('-') {
+            Some(rest) if rounding == Rounding::Written && is_bare_zero(rest) => rest.to_owned(),
+            _ => text,
+        }
     }
 
-    /// An int with every one of its digits, which an `f64` would lose past 2^53.
-    pub fn format_int(&self, value: i64) -> String {
+    /// An int with every one of its digits, which an `f64` would lose past 2^53. An `E0` pattern
+    /// shows few of them, and takes the `f64`.
+    pub fn format_int(&self, value: i64, rounding: Rounding) -> String {
+        if self.exponent.is_some() {
+            return self.format(value as f64, rounding);
+        }
         let digits = u128::from(value.unsigned_abs()) * u128::from(self.scale);
         self.affixed(value < 0, &self.body(&digits.to_string()))
     }
 
     fn affixed(&self, negative: bool, body: &str) -> String {
-        let (sign, affixes) = match (negative, self.negative) {
+        let (sign, affixes) = match (negative, &self.negative) {
             (true, Some(affixes)) => ("", affixes),
-            (true, None) => ("-", self.positive),
-            (false, _) => ("", self.positive),
+            (true, None) => ("-", &self.positive),
+            (false, _) => ("", &self.positive),
         };
         format!("{sign}{}{body}{}", affixes.prefix, affixes.suffix)
+    }
+
+    /// A finite magnitude as `digits E exponent`, as Java writes it: with more integer places than
+    /// `0`s the exponent is a multiple of their count (`##0.##E0` is engineering notation).
+    fn scientific(&self, magnitude: f64, rounding: Rounding, width: usize) -> String {
+        let places = match self.max_integer + self.max_fraction {
+            0 => ALL_DIGITS,
+            places => places,
+        };
+        let (digits, point) = significant(magnitude, places, rounding);
+        let step = self.max_integer as i64;
+        let mut min_integer = self.min_integer as i64;
+        let exponent = if digits.is_empty() {
+            0
+        } else if step > 1 && step > min_integer {
+            min_integer = 1;
+            let below = if point >= 1 { point - 1 } else { point - step };
+            below / step * step
+        } else {
+            point - min_integer
+        };
+        let integer = if digits.is_empty() {
+            min_integer
+        } else {
+            (point - exponent).max(min_integer)
+        }
+        .max(0) as usize;
+        let total = digits
+            .len()
+            .max(min_integer as usize + self.min_fraction)
+            .max(integer);
+        let mut text = String::new();
+        for index in 0..total {
+            if index == integer {
+                text.push('.');
+            }
+            text.push(digits.as_bytes().get(index).map_or('0', |&d| char::from(d)));
+        }
+        if total == integer && self.bare_point {
+            text.push('.');
+        }
+        let sign = if exponent < 0 { "-" } else { "" };
+        format!("{text}E{sign}{:0width$}", exponent.unsigned_abs())
     }
 
     /// A finite magnitude as plain decimal text, rounded to the pattern's places.
@@ -181,6 +302,37 @@ fn grouped(digits: &str, size: usize) -> String {
         text.push(digit);
     }
     text
+}
+
+/// The first `places` significant digits of a magnitude, without trailing zeros, and where the
+/// point stands among them (`1234.5` is `("12345", 4)`, `0.05` is `("5", -1)`). Zero has none.
+fn significant(magnitude: f64, places: usize, rounding: Rounding) -> (String, i64) {
+    if magnitude == 0.0 {
+        return (String::new(), 0);
+    }
+    let (digits, point) = match rounding {
+        Rounding::Binary => {
+            let text = format!("{magnitude:.*e}", places - 1);
+            let (mantissa, exponent) = text.split_once('e').unwrap_or((text.as_str(), "0"));
+            let point = exponent.parse::<i64>().unwrap_or(0) + 1;
+            (mantissa.replace('.', ""), point)
+        }
+        Rounding::Written => {
+            let text = magnitude.to_string();
+            let (integer, fraction) = text.split_once('.').unwrap_or((text.as_str(), ""));
+            let all = format!("{integer}{fraction}");
+            let digits = all.trim_start_matches('0');
+            let point = integer.len() as i64 - (all.len() - digits.len()) as i64;
+            let kept = digits.len().min(places);
+            // Rounded as a fraction of one, so a carry shows as a new integer digit.
+            let rounded = round_half_up(&format!("0.{digits}"), kept);
+            match rounded.split_once('.') {
+                Some(("0", fraction)) => (fraction.to_owned(), point),
+                _ => ("1".to_owned(), point + 1),
+            }
+        }
+    };
+    (digits.trim_end_matches('0').to_owned(), point)
 }
 
 /// Rounds plain decimal text (`"1.005"`) to `places` fraction digits, a following 5 or more
@@ -284,9 +436,66 @@ mod tests {
     }
 
     /// Read off TradingView's `str.format("{0,number,pattern}", x)` on 2026-12-02.
+    /// Read off TradingView on 2026-12-02: quoted text and exponents in `str.tostring` patterns.
+    #[test]
+    fn quotes_and_exponents_read_as_on_tradingview() {
+        check(
+            Rounding::Written,
+            &[
+                (1234.5, "'#'#", "#1235"),
+                (-0.5, "'#'#", "-#1"),
+                (1234.5, "#'%'", "1235%"),
+                (-0.5, "#'%'", "-1%"),
+                (1234.5, "''#", "'1235"),
+                (-0.5, "''#", "-'1"),
+                (1234.5, "#' items'", "1235 items"),
+                (-0.5, "'$'#.##", "-$0.5"),
+                (1234.5, "0.##E0", "1.23E3"),
+                (-0.5, "0.##E0", "-5E-1"),
+                (1234.5, "##0.##E0", "1.2345E3"),
+                (-0.5, "##0.##E0", "-500E-3"),
+                (1234.5, "#E0", ".1E4"),
+                (-0.5, "#E0", "-.5E0"),
+                (9.999, "0.#E00", "1E01"),
+                (0.0, "0.##E0", "0E0"),
+                (5.0, "# EUR", "5 EUR"),
+            ],
+        );
+    }
+
+    /// Read off TradingView on 2026-12-02: the sign of what rounds to zero, and `‰`.
+    #[test]
+    fn the_sign_of_a_zero_follows_tradingview() {
+        check(
+            Rounding::Written,
+            &[
+                (-0.0001, "$#", "-$0"),
+                (-0.0001, "#K", "-0K"),
+                (-0.0001, "0", "0"),
+                (-0.005, "000", "000"),
+                (-0.0001, "0%", "-0%"),
+                (-0.0001, "#;(#)", "(0)"),
+                (-0.0001, "$0.0", "$0.0"),
+                (-0.0001, "0.0%", "-0.0%"),
+                (-0.0001, "#.#%", "-0%"),
+                (-0.0001, "x.", "-x0."),
+                (-0.0001, "x", "-x0"),
+                (-0.0001, "#.##;-#.##", "0"),
+                (-0.0, "#;(#)", "0"),
+                (-0.0, "0%", "0%"),
+                (0.005, "#.##\u{2030}", "10\u{2030}"),
+                (1.005, "#.##\u{2030}", "1010\u{2030}"),
+                (-0.0001, "#.##\u{2030}", "0\u{2030}"),
+                (1.005, "#%", "100%"),
+            ],
+        );
+    }
+
     #[test]
     fn ints_keep_every_digit() {
-        let format = |value: i64, pattern: &str| DecimalPattern::parse(pattern).format_int(value);
+        let format = |value: i64, pattern: &str| {
+            DecimalPattern::parse(pattern).format_int(value, Rounding::Binary)
+        };
         assert_eq!(
             format(9_007_199_254_740_993, "#,##0.###"),
             "9,007,199,254,740,993"
