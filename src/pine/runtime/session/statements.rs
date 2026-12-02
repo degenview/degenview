@@ -574,7 +574,7 @@ impl Session {
                         let item = session
                             .working
                             .arrays
-                            .get(&id)
+                            .items(id)
                             .and_then(|items| items.get(cursor))
                             .cloned();
                         let index = cursor as i64;

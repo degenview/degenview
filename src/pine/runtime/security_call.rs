@@ -376,7 +376,7 @@ impl Session {
             RuntimeValue::Ref(RefKind::Array, id) => self
                 .working
                 .arrays
-                .get(&id)
+                .items(id)
                 .and_then(|values| if first { values.first() } else { values.last() })
                 .cloned()
                 .unwrap_or(RuntimeValue::Na),

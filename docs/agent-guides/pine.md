@@ -150,8 +150,28 @@
     cursor skips its successor (`[1,2,3,4,5]` removing `v <= 3` leaves `[2,4,5]`), an element
     pushed meanwhile is visited, and `clear()` ends the loop. A snapshot loop made BigBeluga's
     OrderFlow Volume S/R keep a different `topFlow`. Maps still refuse key changes (PINE4039).
-    The walked array is the one the loop started on, also if its variable is reassigned. Open:
-    TradingView's `array.slice()` is a window onto its parent, ours a copy.
+    The walked array is the one the loop started on, also if its variable is reassigned.
+  - **`array.slice()` is a window onto its array** (TradingView, measured 2026-12-02;
+    `runtime::arrays`, expected values in `tests/array_slice.rs`). It is the only function probed
+    that shares data: `copy`, `abs`, `sort_indices`, `matrix.row/col/submatrix/copy/transpose/
+    remove_row`, `matrix.add_row/add_col/concat` (their argument), `map.keys/values/copy/put_all`
+    are independent on TradingView too, and element objects are shared everywhere (shallow).
+    A handle in `RuntimeState::arrays` is `Array::Own` or `Array::Window { parent, from, len }`;
+    read and write only through `Table<Array>`'s methods, never by matching `Own` alone. A window
+    keeps its parent alive (`reclaim`), is exported with it (`site_value`) and counts as an alias
+    of it for request slices (`security_slice`, `shared_with`).
+    - The positions are fixed: inserting into or removing from the parent slides elements under
+      the window. A resize through the window resizes the parent and moves the window's end, and
+      the end of every window it looks through. A slice of a slice looks through the first.
+    - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
+    - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
+      `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to
+      the elements visible); `pop`, `shift` and reads do not; `concat` appends at the stored end
+      and so fails. Parent shrunk below `from`: reads as empty; `copy`, `push`, `get` fail.
+    - Slicing a slice every bar chains one window per bar, each access walking the chain and the
+      array underneath keeping every element: walk chains in loops (`Table::chain`), never recurse.
+    - Not matched: TradingView answers `sort`/`reverse` on a shrunk slice with "Internal server
+      study error"; we sort or reverse what it shows.
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**
     `call_binding::is_declared_call` says which, mirroring the chain's order: a builtin
     (`is_builtin_call`: `route_of`, plus the by-value names in `is_by_value`: `request.*`, `log.*`,

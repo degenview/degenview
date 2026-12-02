@@ -164,7 +164,7 @@ impl<'a> Functions<'a> {
 /// collection, for which any method that is not read-only counts as a change.
 ///
 /// A local that is a plain copy of another name (`alias = samples`) stands for what it was copied
-/// from, so changing it changes that. What a local was copied from (`sources`) changes as the walk
+/// from, so changing it changes that; so does one holding a slice of it. What a local was copied from (`sources`) changes as the walk
 /// goes: a reassignment (`alias := other`) adds a source. One in a block counts for the rest of the
 /// block and, once the statement the block belongs to is done, for the enclosing one, never for a
 /// sibling block.
@@ -319,16 +319,12 @@ impl<'w, 'a> Walker<'w, 'a> {
 
     /// The outer names `value` stands for when it is copied: itself, or what a local it names was
     /// copied from.
-    fn copied_from(&self, value: &Expression) -> Vec<Origin<'a>> {
-        match (value, self.bindings.occurrence(value)) {
-            (Expression::Identifier(name, _), Some(binding)) if !name.contains('.') => {
-                match binding {
-                    Binding::Local(id) => self.sources[id].clone(),
-                    Binding::Parameter { position, .. } => vec![Origin::Parameter(position)],
-                    Binding::Global(name) | Binding::Free(name) => vec![Origin::Name(name)],
-                }
-            }
-            _ => Vec::new(),
+    fn copied_from(&self, value: &'a Expression) -> Vec<Origin<'a>> {
+        match shared_with(self.bindings, value) {
+            Some(Binding::Local(id)) => self.sources[id].clone(),
+            Some(Binding::Parameter { position, .. }) => vec![Origin::Parameter(position)],
+            Some(Binding::Global(name) | Binding::Free(name)) => vec![Origin::Name(name)],
+            None => Vec::new(),
         }
     }
 
@@ -472,7 +468,36 @@ impl<'w, 'a> Walker<'w, 'a> {
     }
 }
 
-/// One copy of a script global into another: `into = from` or `into := from`.
+/// The name whose elements `value` shares when it is kept under another: a plain name itself, or
+/// the array a slice looks into (`samples.slice(0, 2)`, `array.slice(samples, 0, 2)`).
+fn shared_with<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
+    match value {
+        Expression::Identifier(name, _) if !name.contains('.') => bindings.occurrence(value),
+        // A call the type checker resolved to the script's own `slice` is no window.
+        Expression::Call {
+            name,
+            arguments,
+            target: None,
+            ..
+        } => match name.rsplit_once('.')? {
+            ("array", "slice") => shared_with(bindings, collection_argument(arguments)?),
+            (receiver, "slice") if !receiver.contains('.') && !is_builtin_namespace(receiver) => {
+                bindings.occurrence(value)
+            }
+            _ => None,
+        },
+        Expression::MethodCall {
+            receiver,
+            name,
+            target: None,
+            ..
+        } if name == "slice" => shared_with(bindings, receiver),
+        _ => None,
+    }
+}
+
+/// One copy of a script global into another: `into = from` or `into := from`, `from` itself or a
+/// slice of it.
 struct Copy<'a> {
     into: &'a str,
     from: &'a str,
@@ -542,10 +567,8 @@ fn copies_in<'a>(bindings: &Bindings<'a>, statements: &'a [Statement], found: &m
             _ => (None, None),
         };
         if let Some(value) = value
-            && let Expression::Identifier(other, _) = value
-            && !other.contains('.')
             && let Some(Binding::Global(into)) = target
-            && let Some(Binding::Global(from)) = bindings.occurrence(value)
+            && let Some(Binding::Global(from)) = shared_with(bindings, value)
         {
             found.push(Copy {
                 into,

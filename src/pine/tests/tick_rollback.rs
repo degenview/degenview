@@ -183,7 +183,7 @@ plot(array.get(values, 0) + ta.sma(close, 5))
             state.histories["close"].as_ptr(),
             ta.inputs.as_ptr(),
             plot.values.as_ptr(),
-            array.as_ptr(),
+            array.own().as_ptr(),
         )
     };
     let before = places(&session);

@@ -5,6 +5,7 @@ use degenview_market_core::Kline;
 use crate::pine::compiler::program::{BarEvent, BarPhase, SymbolInfo};
 use crate::pine::compiler::{self, LibraryResolver};
 use crate::pine::outputs::PlotOutput;
+use crate::pine::runtime::arrays::Array;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
@@ -286,7 +287,12 @@ fn request_collections_survive_live_ticks() {
 
 /// The elements every array of the state holds.
 fn elements(session: &Session) -> usize {
-    session.working.arrays.values().map(Vec::len).sum()
+    session
+        .working
+        .arrays
+        .values()
+        .map(|array| array.own().len())
+        .sum()
 }
 
 #[test]
@@ -438,7 +444,9 @@ fn a_checkpointed_state_keeps_what_its_checkpoint_holds_aside() {
         next_reference: 1,
         ..RuntimeState::default()
     };
-    state.arrays.insert(1, vec![RuntimeValue::Int(7)]);
+    state
+        .arrays
+        .insert(1, Array::Own(vec![RuntimeValue::Int(7)]));
     state.variables.insert("a".to_owned(), array.clone());
     // An evaluation that will be thrown away, and one nested inside it, let go of the array.
     state.checkpoint();
@@ -449,7 +457,7 @@ fn a_checkpointed_state_keeps_what_its_checkpoint_holds_aside() {
     assert!(state.rewind());
     assert!(state.rewind());
     assert_eq!(state.variables["a"], array);
-    assert_eq!(state.arrays[&1], vec![RuntimeValue::Int(7)]);
+    assert_eq!(state.arrays[&1].own(), [RuntimeValue::Int(7)]);
     // With no checkpoint left, the same state is swept.
     state.variables.insert("a".to_owned(), RuntimeValue::Na);
     session.reclaim.collect(&mut state);

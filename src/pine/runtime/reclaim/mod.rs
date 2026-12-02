@@ -32,6 +32,7 @@ mod tests;
 
 use history_reads::HistoryReads;
 
+use super::arrays::Array;
 use super::containers::{Map, Matrix, Object};
 use super::fast_hash::{FastMap, FastSet};
 use super::rewind::{Log, Table};
@@ -269,7 +270,7 @@ fn weigh_new(state: &mut RuntimeState) {
         let elements = state
             .arrays
             .get(&id)
-            .map(Vec::len)
+            .map(|array| array.own().len())
             .or_else(|| state.maps.get(&id).map(Map::count))
             .or_else(|| state.matrices.get(&id).map(Matrix::count))
             .or_else(|| state.instances.get(&id).map(|o| o.fields.len()));
@@ -282,7 +283,7 @@ fn weigh_new(state: &mut RuntimeState) {
 
 /// The collections of one state.
 struct Heap<'a> {
-    arrays: &'a mut Table<Vec<RuntimeValue>>,
+    arrays: &'a mut Table<Array>,
     maps: &'a mut Table<Map>,
     matrices: &'a mut Table<Matrix>,
     instances: &'a mut Table<Object>,
@@ -297,11 +298,14 @@ impl Heap<'_> {
     fn trace(&self, marks: &mut Marks) {
         while let Some((kind, id)) = marks.pending.pop() {
             match kind {
-                RefKind::Array => {
-                    if let Some(items) = self.arrays.get(&id) {
-                        marks.add_all(items);
+                RefKind::Array => match self.arrays.get(&id) {
+                    Some(Array::Own(items)) => marks.add_all(items),
+                    // A window keeps its parent, whose elements it shows.
+                    Some(Array::Window(window)) => {
+                        marks.add(&RuntimeValue::Ref(RefKind::Array, window.parent))
                     }
-                }
+                    None => {}
+                },
                 RefKind::Map => {
                     if let Some(map) = self.maps.get(&id) {
                         for value in map.stored_values() {

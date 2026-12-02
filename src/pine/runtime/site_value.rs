@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::arrays::Array;
 use super::state::RuntimeState;
 use super::value::{RefKind, RuntimeValue};
 
@@ -101,17 +102,31 @@ impl<'a> ReferenceExport<'a> {
     }
 
     fn copy(&mut self, kind: RefKind, id: usize, target: &mut RuntimeState) -> RuntimeValue {
+        if kind == RefKind::Array {
+            self.copy_parents(id, target);
+        }
         if let Some(&handle) = self.copies.get(&(kind, id)) {
             return RuntimeValue::Ref(kind, handle);
         }
         let handle = match kind {
             RefKind::Array => {
-                let Some(mut items) = self.source.arrays.get(&id).cloned() else {
+                let Some(mut array) = self.source.arrays.get(&id).cloned() else {
                     return RuntimeValue::Na;
                 };
                 let handle = self.register(kind, id, target);
-                self.export_values(&mut items, target);
-                target.arrays.insert(handle, items);
+                match &mut array {
+                    Array::Own(items) => self.export_values(items, target),
+                    // A window goes with its parent, and still looks at it where it lands.
+                    Array::Window(window) => {
+                        let RuntimeValue::Ref(_, parent) =
+                            self.copy(RefKind::Array, window.parent, target)
+                        else {
+                            return RuntimeValue::Na;
+                        };
+                        window.parent = parent;
+                    }
+                }
+                target.arrays.insert(handle, array);
                 handle
             }
             RefKind::Object => {
@@ -146,6 +161,23 @@ impl<'a> ReferenceExport<'a> {
         RuntimeValue::Ref(kind, handle)
     }
 
+    /// Copies the arrays a slice looks through, outermost first, so a long chain of slices is not
+    /// one call deep for each.
+    fn copy_parents(&mut self, id: usize, target: &mut RuntimeState) {
+        let mut parents = Vec::new();
+        let mut next = id;
+        while let Some(Array::Window(window)) = self.source.arrays.get(&next) {
+            if self.copies.contains_key(&(RefKind::Array, window.parent)) {
+                break;
+            }
+            next = window.parent;
+            parents.push(next);
+        }
+        for parent in parents.into_iter().rev() {
+            self.copy(RefKind::Array, parent, target);
+        }
+    }
+
     fn register(&mut self, kind: RefKind, id: usize, target: &mut RuntimeState) -> usize {
         target.next_reference += 1;
         let handle = target.next_reference;
@@ -157,13 +189,14 @@ impl<'a> ReferenceExport<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pine::runtime::arrays::Window;
     use crate::pine::runtime::containers::{Map, Matrix, Object};
 
     fn state_with_array(items: Vec<RuntimeValue>) -> (RuntimeState, RuntimeValue) {
         let mut state = RuntimeState::default();
         state.next_reference += 1;
         let id = state.next_reference;
-        state.arrays.insert(id, items);
+        state.arrays.insert(id, Array::Own(items));
         (state, RuntimeValue::Ref(RefKind::Array, id))
     }
 
@@ -171,7 +204,7 @@ mod tests {
         let RuntimeValue::Ref(RefKind::Array, id) = value else {
             panic!("{value:?}");
         };
-        state.arrays[id].clone()
+        state.arrays[id].own().to_vec()
     }
 
     #[test]
@@ -202,7 +235,10 @@ mod tests {
         let RuntimeValue::Ref(RefKind::Array, id) = &first else {
             panic!("{first:?}");
         };
-        chart.arrays.get_mut(id).unwrap().push(RuntimeValue::Int(8));
+        chart
+            .arrays
+            .insert_at(*id, 1, [RuntimeValue::Int(8)])
+            .unwrap();
         assert_eq!(items(&chart, &first).len(), 2);
         assert_eq!(items(&chart, &second), vec![RuntimeValue::Int(7)]);
         let third = kept.hand_out(&mut chart);
@@ -218,12 +254,70 @@ mod tests {
         };
         source
             .arrays
-            .get_mut(id)
-            .unwrap()
-            .push(RuntimeValue::Int(2));
+            .insert_at(*id, 1, [RuntimeValue::Int(2)])
+            .unwrap();
         let mut chart = RuntimeState::default();
         let value = kept.hand_out(&mut chart);
         assert_eq!(items(&chart, &value), vec![RuntimeValue::Int(1)]);
+    }
+
+    /// A slice goes with its array and still looks at the copy of it, also when both are handed
+    /// out together.
+    #[test]
+    fn a_slice_is_captured_with_the_array_it_looks_at() {
+        let (mut source, array) = state_with_array(vec![RuntimeValue::Int(1)]);
+        let RuntimeValue::Ref(_, parent) = array else {
+            unreachable!()
+        };
+        source.next_reference += 1;
+        let slice = source.next_reference;
+        let window = Window {
+            parent,
+            from: 0,
+            len: 1,
+        };
+        source.arrays.insert(slice, Array::Window(window));
+        let tuple = RuntimeValue::Tuple(vec![RuntimeValue::Ref(RefKind::Array, slice), array]);
+        let kept = SiteValue::capture(tuple, &source);
+        let mut chart = RuntimeState::default();
+        let RuntimeValue::Tuple(handed) = kept.hand_out(&mut chart) else {
+            panic!("a tuple");
+        };
+        let [RuntimeValue::Ref(_, slice), RuntimeValue::Ref(_, parent)] = handed[..] else {
+            panic!("{handed:?}");
+        };
+        chart.arrays.items_mut(slice).expect("slice")[0] = RuntimeValue::Int(9);
+        assert_eq!(
+            chart.arrays.items(parent),
+            Some(&[RuntimeValue::Int(9)][..])
+        );
+    }
+
+    #[test]
+    fn a_long_chain_of_slices_is_captured_without_recursing_along_it() {
+        let (mut source, array) = state_with_array(vec![RuntimeValue::Int(3)]);
+        let RuntimeValue::Ref(_, mut parent) = array else {
+            unreachable!()
+        };
+        for _ in 0..100_000 {
+            source.next_reference += 1;
+            let window = Window {
+                parent,
+                from: 0,
+                len: 1,
+            };
+            parent = source.next_reference;
+            source.arrays.insert(parent, Array::Window(window));
+        }
+        let kept = SiteValue::capture(RuntimeValue::Ref(RefKind::Array, parent), &source);
+        let mut chart = RuntimeState::default();
+        let RuntimeValue::Ref(_, handed) = kept.hand_out(&mut chart) else {
+            panic!("an array");
+        };
+        assert_eq!(
+            chart.arrays.items(handed),
+            Some(&[RuntimeValue::Int(3)][..])
+        );
     }
 
     #[test]
@@ -245,7 +339,9 @@ mod tests {
     fn reference_export_copies_arrays_across_the_boundary() {
         let mut source = RuntimeState::default();
         source.next_reference += 1;
-        source.arrays.insert(1, vec![RuntimeValue::Int(5)]);
+        source
+            .arrays
+            .insert(1, Array::Own(vec![RuntimeValue::Int(5)]));
         let mut exporter = ReferenceExport::new(&source);
 
         let mut target = RuntimeState::default();
@@ -253,7 +349,7 @@ mod tests {
         let RuntimeValue::Ref(RefKind::Array, handle) = value else {
             panic!("{value:?}");
         };
-        assert_eq!(target.arrays[&handle], vec![RuntimeValue::Int(5)]);
+        assert_eq!(target.arrays[&handle].own(), [RuntimeValue::Int(5)]);
     }
 
     #[test]
@@ -261,7 +357,9 @@ mod tests {
         let mut source = RuntimeState::default();
         source.next_reference += 1;
         let array_id = source.next_reference;
-        source.arrays.insert(array_id, vec![RuntimeValue::Int(7)]);
+        source
+            .arrays
+            .insert(array_id, Array::Own(vec![RuntimeValue::Int(7)]));
         source.next_reference += 1;
         let object_id = source.next_reference;
         source.instances.insert(
@@ -282,9 +380,10 @@ mod tests {
         // A self-referential array (a cycle), to check handles reached twice copy once.
         source.next_reference += 1;
         let cycle_id = source.next_reference;
-        source
-            .arrays
-            .insert(cycle_id, vec![RuntimeValue::Ref(RefKind::Array, cycle_id)]);
+        source.arrays.insert(
+            cycle_id,
+            Array::Own(vec![RuntimeValue::Ref(RefKind::Array, cycle_id)]),
+        );
 
         let mut exporter = ReferenceExport::new(&source);
         let mut target = RuntimeState::default();
@@ -297,7 +396,7 @@ mod tests {
         let RuntimeValue::Ref(RefKind::Array, arr_handle) = &object.fields["arr"] else {
             panic!();
         };
-        assert_eq!(target.arrays[arr_handle], vec![RuntimeValue::Int(7)]);
+        assert_eq!(target.arrays[arr_handle].own(), [RuntimeValue::Int(7)]);
         assert_eq!(
             object.fields["line"],
             RuntimeValue::Na,
@@ -309,8 +408,8 @@ mod tests {
             panic!("{cycle:?}");
         };
         assert_eq!(
-            target.arrays[&cycle_handle],
-            vec![RuntimeValue::Ref(RefKind::Array, cycle_handle)],
+            target.arrays[&cycle_handle].own(),
+            [RuntimeValue::Ref(RefKind::Array, cycle_handle)],
             "a cycle survives the copy"
         );
     }

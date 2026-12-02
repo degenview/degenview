@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use super::arrays::Array;
 use super::fast_hash::FastMap;
 use super::rewind::{Log, SiteMark, StateMark, Table};
 
@@ -136,7 +137,7 @@ pub struct RuntimeState {
     // Reference-typed objects live in the state so realtime rollback restores them
     // together with the variables that point at them. The collections and objects among them are
     // freed once nothing reaches them (`runtime::reclaim`).
-    pub arrays: Table<Vec<RuntimeValue>>,
+    pub arrays: Table<Array>,
     pub maps: Table<Map>,
     pub matrices: Table<Matrix>,
     /// Instances of script-defined types, by handle.

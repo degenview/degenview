@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use super::{INTERNAL_PREFIX, IntrabarObject, RunError, STRATEGY_SERIES, Session};
+use crate::pine::runtime::arrays::Array;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
@@ -57,9 +58,12 @@ impl Session {
                 continue;
             }
             let captured = match kind {
-                RefKind::Array => self.working.arrays.get(&id).map(|items| {
-                    push_references(items.iter(), &mut pending);
-                    IntrabarObject::Array(id, items.clone())
+                RefKind::Array => self.working.arrays.get(&id).map(|array| {
+                    match array {
+                        Array::Own(items) => push_references(items.iter(), &mut pending),
+                        Array::Window(window) => pending.push((RefKind::Array, window.parent)),
+                    }
+                    IntrabarObject::Array(id, array.clone())
                 }),
                 RefKind::Map => self.working.maps.get(&id).map(|map| {
                     push_references(map.values().iter(), &mut pending);

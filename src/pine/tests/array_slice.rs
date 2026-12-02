@@ -1,0 +1,518 @@
+//! `array.slice()` is a window onto its array. Every expected text was read off TradingView's Pine
+//! logs (BINANCE:BTCUSDT 1W, probed 2026-12-02); `docs/agent-guides/pine.md` states the rules.
+
+use std::collections::HashMap;
+
+use degenview_market_core::Kline;
+
+use crate::pine::compiler::program::SymbolInfo;
+use crate::pine::compiler::{self, NoLibraries};
+use crate::pine::runtime::session::{RunError, Session};
+use crate::pine::runtime::value::RuntimeValue;
+use crate::pine::syntax::token::Limits;
+use crate::pine::tests::bench::{MINUTE_MS, bars};
+
+/// `s(a)` prints an array as TradingView's `str.tostring(a)` does, with its size.
+const HELPERS: &str = r#"s(array<int> a) => "[" + array.join(a, ", ") + "]#" + str.tostring(array.size(a))
+both(array<int> w, array<int> z) => "w=" + s(w) + " z=" + s(z)
+"#;
+
+fn run(body: &str, history: &[Kline]) -> Result<Session, String> {
+    let source = format!("//@version=6\nindicator(\"T\")\n{HELPERS}{body}\n");
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{body}: {:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    match session.evaluate(history) {
+        Ok(_) => Ok(session),
+        Err(RunError::Script(error)) => Err(error.message),
+        Err(other) => panic!("{body}: {other:?}"),
+    }
+}
+
+/// The text `body` leaves in `out`.
+fn out(body: &str) -> Result<String, String> {
+    let session = run(body, &bars(1, MINUTE_MS))?;
+    match session.working.variables.get("out") {
+        Some(RuntimeValue::String(text)) => Ok(text.clone()),
+        other => panic!("{body}: out is {other:?}"),
+    }
+}
+
+fn check(cases: impl IntoIterator<Item = (&'static str, String, &'static str)>) {
+    let wrong: Vec<String> = cases
+        .into_iter()
+        .filter_map(|(name, body, expected)| {
+            let got = out(&body);
+            (got.as_deref() != Ok(expected))
+                .then(|| format!("{name}: {got:?}, expected {expected:?}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// `w = array.from(1, 2, 3, 4, 5)`, `z = w.slice(from, to)`, `ops`, then both arrays.
+fn sliced(from: usize, to: usize, ops: &str) -> String {
+    format!("w = array.from(1, 2, 3, 4, 5)\nz = w.slice({from}, {to})\n{ops}\nout = both(w, z)")
+}
+
+#[test]
+fn writes_reach_through_a_slice_in_both_directions() {
+    let case = |name, ops: &str, expected| (name, sliced(1, 4, ops), expected);
+    check([
+        case("S01", "w.set(1, 70)", "w=[1, 70, 3, 4, 5]#5 z=[70, 3, 4]#3"),
+        case("S02", "z.set(0, 90)", "w=[1, 90, 3, 4, 5]#5 z=[90, 3, 4]#3"),
+        case(
+            "S21",
+            "w.set(1, 30)\nw.set(2, 10)\nw.set(3, 20)\nz.sort()",
+            "w=[1, 10, 20, 30, 5]#5 z=[10, 20, 30]#3",
+        ),
+        case("S22", "z.reverse()", "w=[1, 4, 3, 2, 5]#5 z=[4, 3, 2]#3"),
+        case("S23", "z.fill(0)", "w=[1, 0, 0, 0, 5]#5 z=[0, 0, 0]#3"),
+        case("S24", "w.reverse()", "w=[5, 4, 3, 2, 1]#5 z=[4, 3, 2]#3"),
+    ]);
+}
+
+/// The positions are fixed: what the array itself gains or loses slides under the slice.
+#[test]
+fn a_slice_keeps_its_positions_when_the_array_changes() {
+    let case = |name, ops: &str, expected| (name, sliced(1, 4, ops), expected);
+    check([
+        case("S04", "w.push(60)", "w=[1, 2, 3, 4, 5, 60]#6 z=[2, 3, 4]#3"),
+        case(
+            "S05",
+            "w.unshift(0)",
+            "w=[0, 1, 2, 3, 4, 5]#6 z=[1, 2, 3]#3",
+        ),
+        case(
+            "S06",
+            "w.insert(2, 99)",
+            "w=[1, 2, 99, 3, 4, 5]#6 z=[2, 99, 3]#3",
+        ),
+        case(
+            "S07",
+            "w.insert(1, 99)",
+            "w=[1, 99, 2, 3, 4, 5]#6 z=[99, 2, 3]#3",
+        ),
+        case(
+            "S08",
+            "w.insert(4, 99)",
+            "w=[1, 2, 3, 4, 99, 5]#6 z=[2, 3, 4]#3",
+        ),
+        case("S09", "w.remove(0)", "w=[2, 3, 4, 5]#4 z=[3, 4, 5]#3"),
+        case("S10", "w.remove(2)", "w=[1, 2, 4, 5]#4 z=[2, 4, 5]#3"),
+        case("S11", "w.remove(4)", "w=[1, 2, 3, 4]#4 z=[2, 3, 4]#3"),
+        case(
+            "S34",
+            "w.concat(array.from(60))",
+            "w=[1, 2, 3, 4, 5, 60]#6 z=[2, 3, 4]#3",
+        ),
+        case("S36", "w.shift()", "w=[2, 3, 4, 5]#4 z=[3, 4, 5]#3"),
+        case(
+            "S38",
+            "w.remove(0)\nz.set(0, 90)",
+            "w=[2, 90, 4, 5]#4 z=[90, 4, 5]#3",
+        ),
+        case(
+            "T15",
+            "w.concat(z)",
+            "w=[1, 2, 3, 4, 5, 2, 3, 4]#8 z=[2, 3, 4]#3",
+        ),
+        (
+            "S37",
+            sliced(0, 5, "w.push(60)"),
+            "w=[1, 2, 3, 4, 5, 60]#6 z=[1, 2, 3, 4, 5]#5",
+        ),
+    ]);
+}
+
+/// What goes in or out through the slice changes the array and moves the slice's end.
+#[test]
+fn a_slice_that_is_resized_resizes_its_array() {
+    let case = |name, ops: &str, expected| (name, sliced(1, 4, ops), expected);
+    check([
+        case(
+            "S03",
+            "z.push(90)",
+            "w=[1, 2, 3, 4, 90, 5]#6 z=[2, 3, 4, 90]#4",
+        ),
+        case("S12", "z.remove(1)", "w=[1, 2, 4, 5]#4 z=[2, 4]#2"),
+        case("S13", "z.shift()\nz.pop()", "w=[1, 3, 5]#3 z=[3]#1"),
+        case(
+            "S14",
+            "z.insert(1, 99)",
+            "w=[1, 2, 99, 3, 4, 5]#6 z=[2, 99, 3, 4]#4",
+        ),
+        case(
+            "S15",
+            "z.insert(3, 99)",
+            "w=[1, 2, 3, 4, 99, 5]#6 z=[2, 3, 4, 99]#4",
+        ),
+        case(
+            "S16",
+            "z.unshift(99)",
+            "w=[1, 99, 2, 3, 4, 5]#6 z=[99, 2, 3, 4]#4",
+        ),
+        case("S17", "z.clear()", "w=[1, 5]#2 z=[]#0"),
+        case("S18", "z.clear()\nz.push(50)", "w=[1, 50, 5]#3 z=[50]#1"),
+        case(
+            "S19",
+            "z.concat(array.from(80, 90))",
+            "w=[1, 2, 3, 4, 80, 90, 5]#7 z=[2, 3, 4, 80, 90]#5",
+        ),
+        case(
+            "S35",
+            "z.concat(z)",
+            "w=[1, 2, 3, 4, 2, 3, 4, 5]#8 z=[2, 3, 4, 2, 3, 4]#6",
+        ),
+        (
+            "S20",
+            sliced(2, 2, "z.push(50)"),
+            "w=[1, 2, 50, 3, 4, 5]#6 z=[50]#1",
+        ),
+        (
+            "E24",
+            sliced(2, 2, "z.push(7)\nw.insert(0, 0)"),
+            "w=[0, 1, 2, 7, 3, 4, 5]#7 z=[2]#1",
+        ),
+    ]);
+}
+
+#[test]
+fn a_slice_of_a_slice_looks_through_it_and_a_copy_does_not() {
+    let nested = |name, from: usize, to: usize, ops: &str, expected| {
+        let body = format!(
+            "w = array.from(1, 2, 3, 4, 5)\nz = w.slice(1, 4)\nb = z.slice({from}, {to})\n{ops}\nout = both(w, z) + \" b=\" + s(b)"
+        );
+        (name, body, expected)
+    };
+    check([
+        nested(
+            "S26",
+            1,
+            3,
+            "w.set(2, 50)\nb.set(1, 60)",
+            "w=[1, 2, 50, 60, 5]#5 z=[2, 50, 60]#3 b=[50, 60]#2",
+        ),
+        nested(
+            "S27",
+            0,
+            2,
+            "b.push(70)",
+            "w=[1, 2, 3, 70, 4, 5]#6 z=[2, 3, 70, 4]#4 b=[2, 3, 70]#3",
+        ),
+        nested(
+            "S28",
+            0,
+            2,
+            "z.push(70)",
+            "w=[1, 2, 3, 4, 70, 5]#6 z=[2, 3, 4, 70]#4 b=[2, 3]#2",
+        ),
+        nested(
+            "S29",
+            0,
+            2,
+            "w.insert(1, 70)",
+            "w=[1, 70, 2, 3, 4, 5]#6 z=[70, 2, 3]#3 b=[70, 2]#2",
+        ),
+        nested(
+            "T09",
+            0,
+            3,
+            "z.pop()",
+            "w=[1, 2, 3, 5]#4 z=[2, 3]#2 b=[2, 3]#2",
+        ),
+        nested(
+            "T10",
+            0,
+            3,
+            "z.pop()\nz.push(70)",
+            "w=[1, 2, 3, 70, 5]#5 z=[2, 3, 70]#3 b=[2, 3, 70]#3",
+        ),
+        nested(
+            "T11",
+            0,
+            2,
+            "b.pop()",
+            "w=[1, 2, 4, 5]#4 z=[2, 4]#2 b=[2]#1",
+        ),
+        nested(
+            "T12",
+            0,
+            2,
+            "b.pop()\nb.clear()",
+            "w=[1, 4, 5]#3 z=[4]#1 b=[]#0",
+        ),
+    ]);
+    check([
+        (
+            "S30",
+            "w = array.from(1, 2, 3, 4, 5)\nz = w.slice(1, 4)\nb = w.slice(2, 5)\nz.push(70)\nout = both(w, z) + \" b=\" + s(b)".to_owned(),
+            "w=[1, 2, 3, 4, 70, 5]#6 z=[2, 3, 4, 70]#4 b=[3, 4, 70]#3",
+        ),
+        (
+            "S25",
+            "w = array.from(1, 2, 3, 4, 5)\nz = w.slice(1, 4)\nc = z.copy()\nw.set(1, 70)\nc.set(1, 80)\nout = both(w, z) + \" c=\" + s(c)".to_owned(),
+            "w=[1, 70, 3, 4, 5]#5 z=[70, 3, 4]#3 c=[2, 80, 4]#3",
+        ),
+        (
+            "S33",
+            "w = array.from(1, 2, 3, 4, 5)\nz = w.slice(1, 4)\nout = str.tostring(z.sum()) + \" \" + str.tostring(z.max()) + \" \" + str.tostring(z.indexof(3)) + \" \" + str.tostring(z.includes(5)) + \" \" + array.join(z, \"/\") + \" \" + str.tostring(z.first()) + \" \" + str.tostring(z.last())".to_owned(),
+            "9 4 1 false 2/3/4 2 4",
+        ),
+        (
+            "for in",
+            "w = array.from(1, 2, 3, 4)\nz = w.slice(0, 3)\nout = \"\"\nfor v in z\n    out += str.tostring(v) + \" \"\n    if v == 1\n        w.set(1, 7)".to_owned(),
+            "1 7 3 ",
+        ),
+    ]);
+}
+
+/// The array shrinks below the slice's end: the slice shows what is left, grows back with the
+/// array, and a resize through it moves its stored end in TradingView's own way.
+#[test]
+fn a_slice_of_a_shrunk_array() {
+    // `pops` elements off the array, `ops` on the slice, both; then five more elements on the array.
+    let shrunk = |name, from: usize, to: usize, pops: usize, ops: &str, expected| {
+        let body = format!(
+            "w = array.from(1, 2, 3, 4, 5)\nz = w.slice({from}, {to})\n{}{ops}\nbefore = both(w, z)\nw.push(11)\nw.push(12)\nw.push(13)\nw.push(14)\nw.push(15)\nout = before + \" | \" + s(z)",
+            "w.pop()\n".repeat(pops),
+        );
+        (name, body, expected)
+    };
+    let case = |name, pops, ops, expected| shrunk(name, 1, 4, pops, ops, expected);
+    check([
+        case("T00", 3, "", "w=[1, 2]#2 z=[2]#1 | [2, 11, 12]#3"),
+        case(
+            "T01",
+            3,
+            "z.push(90)",
+            "w=[1, 2, 90]#3 z=[2, 90]#2 | [2, 90, 11]#3",
+        ),
+        case(
+            "T02",
+            3,
+            "z.push(90)\nz.push(91)",
+            "w=[1, 2, 90, 91]#4 z=[2, 90, 91]#3 | [2, 90, 91, 11]#4",
+        ),
+        case(
+            "T03",
+            3,
+            "z.insert(0, 90)",
+            "w=[1, 90, 2]#3 z=[90, 2]#2 | [90, 2, 11]#3",
+        ),
+        case("T04", 3, "z.remove(0)", "w=[1]#1 z=[]#0 | [11]#1"),
+        case(
+            "T05",
+            2,
+            "z.push(90)",
+            "w=[1, 2, 3, 90]#4 z=[2, 3, 90]#3 | [2, 3, 90, 11]#4",
+        ),
+        case("T06", 2, "z.pop()", "w=[1, 2]#2 z=[2]#1 | [2, 11]#2"),
+        case(
+            "T07",
+            2,
+            "z.insert(0, 90)",
+            "w=[1, 90, 2, 3]#4 z=[90, 2, 3]#3 | [90, 2, 3, 11]#4",
+        ),
+        case("T08", 4, "z.push(90)", "w=[1, 90]#2 z=[90]#1 | [90, 11]#2"),
+        case("T09", 4, "", "w=[1]#1 z=[]#0 | [11, 12, 13]#3"),
+        // Writing brings the stored end back to the array's; reading does not.
+        case(
+            "T12",
+            3,
+            "z.set(0, 90)",
+            "w=[1, 90]#2 z=[90]#1 | [90, 11]#2",
+        ),
+        case("fill", 3, "z.fill(7)", "w=[1, 7]#2 z=[7]#1 | [7, 11]#2"),
+        case(
+            "get",
+            3,
+            "v = z.get(0)",
+            "w=[1, 2]#2 z=[2]#1 | [2, 11, 12]#3",
+        ),
+        case(
+            "T13",
+            3,
+            "z.push(90)\nz.pop()",
+            "w=[1, 2]#2 z=[2]#1 | [2, 11]#2",
+        ),
+        case(
+            "T14",
+            3,
+            "b = z.slice(0, 1)\nb.push(90)",
+            "w=[1, 2, 90]#3 z=[2, 90]#2 | [2, 90, 11]#3",
+        ),
+        case("U01", 3, "z.shift()", "w=[1]#1 z=[]#0 | [11, 12]#2"),
+        case("T07c", 3, "z.clear()", "w=[1]#1 z=[]#0 | []#0"),
+        shrunk(
+            "T10",
+            0,
+            5,
+            1,
+            "z.push(90)",
+            "w=[1, 2, 3, 4, 90]#5 z=[1, 2, 3, 4, 90]#5 | [1, 2, 3, 4, 90]#5",
+        ),
+    ]);
+}
+
+/// A slice that starts after its array ends holds nothing; it reads as empty but cannot be copied
+/// or written to.
+#[test]
+fn a_slice_past_the_end_of_its_array() {
+    let past =
+        "w = array.from(1, 2, 3, 4, 5)\nz = w.slice(3, 5)\nw.pop()\nw.pop()\nw.pop()\nw.pop()\n";
+    check([
+        (
+            "read",
+            format!("{past}out = s(z) + \" \" + str.tostring(z.sum())"),
+            "[]#0 0",
+        ),
+        (
+            "loop",
+            format!("{past}visits = 0\nfor v in z\n    visits += 1\nout = str.tostring(visits)"),
+            "0",
+        ),
+        // Starting just at the end is still inside.
+        (
+            "copy at the end",
+            "w = array.from(1, 2, 3, 4, 5)\nz = w.slice(3, 5)\nw.pop()\nw.pop()\nout = s(z.copy())"
+                .to_owned(),
+            "[]#0",
+        ),
+    ]);
+    for (op, message) in [
+        ("v = z.get(0)", "out of bounds"),
+        ("z.push(1)", "out of bounds"),
+        ("c = z.copy()", "Slice is out of bounds of the parent array"),
+        ("b = z.slice(0, 0)", "out of bounds"),
+    ] {
+        let error = out(&format!("{past}{op}\nout = \"ran\"")).expect_err(op);
+        assert!(error.contains(message), "{op}: {error}");
+    }
+}
+
+#[test]
+fn a_slice_refuses_what_tradingview_refuses() {
+    for (ops, message) in [
+        ("z = w.slice(3, 1)", "'from' should be less than index 'to'"),
+        ("z = w.slice(0, 9)", "index 9 is out of bounds (size 5)"),
+        ("z = w.slice(5, 5)", "index 5 is out of bounds (size 5)"),
+        ("z = w.slice(-2, 5)", "index -2 is out of bounds (size 5)"),
+        (
+            "e = array.new_int(0)\nz = e.slice(0, 0)",
+            "index 0 is out of bounds (size 0)",
+        ),
+        (
+            "z = w.slice(1, 4)\nv = z.get(3)",
+            "index 3 is out of bounds (size 3)",
+        ),
+        (
+            "z = w.slice(1, 4)\nz.insert(4, 9)",
+            "index 4 is out of bounds (size 3)",
+        ),
+        (
+            "z = w.slice(1, 4)\nb = z.slice(0, 4)",
+            "index 4 is out of bounds (size 3)",
+        ),
+        // `concat` appends at the slice's stored end, which a shrunk array no longer reaches.
+        (
+            "z = w.slice(1, 4)\nw.pop()\nw.pop()\nw.pop()\nz.concat(array.from(80, 90))",
+            "index 4 is out of bounds (size 2)",
+        ),
+    ] {
+        let body = format!("w = array.from(1, 2, 3, 4, 5)\n{ops}\nout = \"ran\"");
+        let error = out(&body).expect_err(ops);
+        assert!(error.contains(message), "{ops}: {error}");
+    }
+}
+
+/// A `var` slice stays linked from bar to bar, through the sweeps that free what nothing reaches,
+/// also when the slice is all that is left of its array.
+#[test]
+fn a_slice_outlives_the_bar_and_keeps_its_array() {
+    let session = run(
+        "var vw = array.from(1, 2, 3, 4)\n\
+         var vz = vw.slice(1, 3)\n\
+         if barstate.isfirst\n    vw.set(1, 22)\n\
+         if bar_index == 5\n    vw.set(2, 33)\n\
+         linked = both(vw, vz)\n\
+         make() => array.from(7, 8, 9)\n\
+         var only = make().slice(0, 2)\n\
+         var seen = array.new_string()\n\
+         only.push(bar_index)\n\
+         if only.size() > 3\n    only.remove(0)\n\
+         garbage = array.new_float(20000, close)\n\
+         out = linked + \" only=\" + s(only)",
+        &bars(60, MINUTE_MS),
+    )
+    .expect("runs");
+    assert_eq!(
+        session.working.variables.get("out"),
+        Some(&RuntimeValue::String(
+            "w=[1, 22, 33, 4]#4 z=[22, 33]#2 only=[57, 58, 59]#3".into()
+        ))
+    );
+}
+
+/// A live tick that is rolled back takes its writes through a slice with it, the array's and the
+/// slice's end alike; a `varip` array and its slice keep theirs.
+#[test]
+fn a_slice_rolls_back_with_its_array() {
+    let seen = super::varip::live_bar(
+        "var kept = array.new_int(1, 0)\n\
+         var view = kept.slice(0, 1)\n\
+         view.set(0, view.get(0) + 1)\n\
+         view.push(1)\n\
+         varip ticks = array.new_int(1, 0)\n\
+         varip counter = ticks.slice(0, 1)\n\
+         counter.set(0, counter.get(0) + 1)\n\
+         plot(kept.get(0))\n\
+         plot(kept.size())\n\
+         plot(view.size())\n\
+         plot(ticks.get(0))",
+    );
+    assert_eq!(
+        seen,
+        [
+            [3.0, 4.0, 4.0, 3.0],
+            [4.0, 5.0, 5.0, 4.0],
+            [4.0, 5.0, 5.0, 5.0],
+            [4.0, 5.0, 5.0, 6.0],
+        ]
+    );
+}
+
+/// Slicing a slice bar after bar makes a window as long as the history; it is walked, not recursed.
+#[test]
+fn a_slice_of_a_slice_of_a_slice_for_every_bar() {
+    let session = run(
+        "var window = array.new_float(1, 0)\n\
+         window.push(bar_index)\n\
+         window := window.slice(1, window.size())\n\
+         window.set(0, bar_index)\n\
+         out = s(array.from(int(window.get(0)))) + str.tostring(window.size())",
+        &bars(3_000, MINUTE_MS),
+    )
+    .expect("runs");
+    assert_eq!(
+        session.working.variables.get("out"),
+        Some(&RuntimeValue::String("[2999]#11".into()))
+    );
+}
+
+#[test]
+fn a_slice_prints_as_the_elements_it_shows() {
+    check([(
+        "text",
+        "w = array.from(1, 2, 3, 4)\nz = w.slice(1, 3)\nw.set(1, 7)\nout = str.tostring(z) + \" \" + str.format(\"{0}\", z)".to_owned(),
+        "[7, 3] [7, 3]",
+    )]);
+}

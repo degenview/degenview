@@ -2887,9 +2887,8 @@ fn a_for_in_over_an_array_walks_the_live_array() {
 }
 
 /// Every expected text was read off TradingView (probed 2026-12-02): the elements a `for ... in`
-/// visits while the array changes under it, then the array afterwards.
-/// Not here: a loop over `w.slice()` that sees `w` change. TradingView's slice is a window onto
-/// its parent; ours is a copy, with or without a loop.
+/// visits while the array changes under it, then the array afterwards. A loop over a slice is in
+/// `array_slice.rs`.
 #[test]
 fn a_for_in_over_a_changing_array_matches_tradingview() {
     let cases = [
