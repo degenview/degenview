@@ -158,8 +158,12 @@
     are independent on TradingView too, and element objects are shared everywhere (shallow).
     A handle in `RuntimeState::arrays` is `Array::Own` or `Array::Window { parent, from, len }`;
     read and write only through `Table<Array>`'s methods, never by matching `Own` alone. A window
-    keeps its parent alive (`reclaim`), is exported with it (`site_value`) and counts as an alias
-    of it for request slices (`security_slice`, `shared_with`).
+    keeps its parent alive (`reclaim`) and counts as an alias of it for request slices
+    (`security_slice`, `shared_with`). What a `request.*` returns is a copy of what it shows
+    (`site_value`).
+    - On live ticks the array that holds the elements decides: a write through a `varip` slice of
+      an ordinary array rolls back, one through an ordinary slice of a `varip` array stays. A
+      slice's end always rolls back.
     - The positions are fixed: inserting into or removing from the parent slides elements under
       the window. A resize through the window resizes the parent and moves the window's end, and
       the end of every window it looks through. A slice of a slice looks through the first.

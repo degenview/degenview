@@ -107,23 +107,14 @@ impl<'a> ReferenceExport<'a> {
         }
         let handle = match kind {
             RefKind::Array => {
-                let Some(mut array) = self.source.arrays.get(&id).cloned() else {
+                // The elements it shows: a slice comes out as an array of its own, no longer
+                // looking at anything, as TradingView hands out a request's result.
+                let Some(mut items) = self.source.arrays.items(id).map(<[_]>::to_vec) else {
                     return RuntimeValue::Na;
                 };
                 let handle = self.register(kind, id, target);
-                match &mut array {
-                    Array::Own(items) => self.export_values(items, target),
-                    // A window goes with its parent, and still looks at it where it lands.
-                    Array::Window(window) => {
-                        let RuntimeValue::Ref(_, parent) =
-                            self.copy(RefKind::Array, window.parent, target)
-                        else {
-                            return RuntimeValue::Na;
-                        };
-                        window.parent = parent;
-                    }
-                }
-                target.arrays.insert(handle, array);
+                self.export_values(&mut items, target);
+                target.arrays.insert(handle, Array::Own(items));
                 handle
             }
             RefKind::Object => {
@@ -241,10 +232,8 @@ mod tests {
         assert_eq!(items(&chart, &value), vec![RuntimeValue::Int(1)]);
     }
 
-    /// A slice goes with its array and still looks at the copy of it, also when both are handed
-    /// out together.
     #[test]
-    fn a_slice_is_captured_with_the_array_it_looks_at() {
+    fn a_slice_is_captured_as_an_array_of_its_own() {
         let (mut source, array) = state_with_array(vec![RuntimeValue::Int(1)]);
         let RuntimeValue::Ref(_, parent) = array else {
             unreachable!()
@@ -269,7 +258,7 @@ mod tests {
         chart.arrays.items_mut(slice).expect("slice")[0] = RuntimeValue::Int(9);
         assert_eq!(
             chart.arrays.items(parent),
-            Some(&[RuntimeValue::Int(9)][..])
+            Some(&[RuntimeValue::Int(1)][..])
         );
     }
 

@@ -588,3 +588,60 @@ fn sweeping_between_bars_changes_nothing_a_slice_shows() {
     }
     assert_eq!(outs[0], outs[1]);
 }
+
+/// TradingView, live ticks (2026-12-02): the array that holds the elements decides whether a write
+/// survives a tick, not the slice it went through, and a slice's end always rolls back.
+#[test]
+fn varip_follows_the_elements_not_the_slice() {
+    let seen = super::varip::live_bar(
+        "var plain = array.new_int(1, 0)\n\
+         varip held = plain.slice(0, 1)\n\
+         held.set(0, held.get(0) + 1)\n\
+         varip alone = array.from(0).slice(0, 1)\n\
+         alone.set(0, alone.get(0) + 1)\n\
+         var p = array.new_int(1, 0)\n\
+         varip v = p.slice(0, 1)\n\
+         v.push(1)\n\
+         varip q = array.new_int(1, 0)\n\
+         var kw = q.slice(0, 1)\n\
+         kw.push(1)\n\
+         plot(plain.get(0))\n\
+         plot(alone.get(0))\n\
+         plot(p.size())\n\
+         plot(v.size())\n\
+         plot(q.size())\n\
+         plot(kw.size())",
+    );
+    assert_eq!(
+        seen,
+        [
+            [3.0, 3.0, 4.0, 4.0, 4.0, 4.0],
+            [4.0, 4.0, 5.0, 5.0, 5.0, 5.0],
+            [4.0, 5.0, 5.0, 5.0, 6.0, 5.0],
+            [4.0, 6.0, 5.0, 5.0, 7.0, 5.0],
+        ]
+    );
+}
+
+/// TradingView: what a request returns is a copy, of a slice and of the array under it alike.
+#[test]
+fn a_request_hands_out_copies() {
+    let session = run(
+        "both() =>\n    w = array.from(1, 2, 3)\n    [w, w.slice(0, 2)]\n\
+         chart = array.from(1, 2, 3)\n\
+         cz = chart.slice(0, 2)\n\
+         [w, z] = request.security(syminfo.tickerid, timeframe.period, both())\n\
+         asked = request.security(syminfo.tickerid, timeframe.period, cz)\n\
+         z.set(0, 9)\n\
+         asked.set(0, 7)\n\
+         out = s(w) + s(z) + s(chart) + s(asked)",
+        &bars(1, MINUTE_MS),
+    )
+    .expect("runs");
+    assert_eq!(
+        session.working.variables.get("out"),
+        Some(&RuntimeValue::String(
+            "[1, 2, 3]#3[9, 2]#2[1, 2, 3]#3[7, 2]#2".into()
+        ))
+    );
+}

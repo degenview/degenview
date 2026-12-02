@@ -61,7 +61,13 @@ impl Session {
                 RefKind::Array => self.working.arrays.get(&id).map(|array| {
                     match array {
                         Array::Own(items) => push_references(items.iter(), &mut pending),
-                        Array::Window(window) => pending.push((RefKind::Array, window.parent)),
+                        // The elements are the parent's, and survive the tick as the parent does:
+                        // not where an ordinary variable names it.
+                        Array::Window(window) => {
+                            if !self.named_by_an_ordinary_variable(window.parent) {
+                                pending.push((RefKind::Array, window.parent));
+                            }
+                        }
                     }
                     IntrabarObject::Array(id, array.clone())
                 }),
@@ -85,6 +91,13 @@ impl Session {
         }
     }
 
+    /// Whether the array `id` is held by a variable that is not `varip`.
+    fn named_by_an_ordinary_variable(&self, id: usize) -> bool {
+        let array = RuntimeValue::Ref(RefKind::Array, id);
+        !self.intrabar.values().any(|value| *value == array)
+            && self.working.variables.values().any(|value| *value == array)
+    }
+
     /// Puts back what `capture_intrabar_objects` kept. The fields of an object only go back into an
     /// object the committed state has: one made on the tick that was rolled back is gone, as it is
     /// in TradingView, and its handle may by now belong to another object.
@@ -92,7 +105,12 @@ impl Session {
         for captured in std::mem::take(&mut self.intrabar_objects) {
             match captured {
                 IntrabarObject::Array(id, items) => {
-                    self.working.arrays.insert(id, items);
+                    // A slice's end is committed state and rolls back: only a slice made on the
+                    // tick, which the committed state has not, is put back.
+                    if !matches!(items, Array::Window(_)) || !self.working.arrays.contains_key(&id)
+                    {
+                        self.working.arrays.insert(id, items);
+                    }
                     self.working.next_reference = self.working.next_reference.max(id + 1);
                 }
                 IntrabarObject::Map(id, map) => {
