@@ -8,6 +8,8 @@ pub mod text;
 
 use crate::clock::now_ms;
 use crate::i18n::{tr, tr_c};
+use degenview_market_core::market::asset_name::company_name;
+use degenview_market_core::market::well_known;
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -334,6 +336,17 @@ impl WatchlistSection {
     }
 }
 
+/// What a stock's row is called: the company without the security its listing appends
+/// ("Apple Inc. Common Stock" is "Apple Inc."). A listing that is only the ticker takes the name
+/// of a well-known company, else stays the ticker.
+fn stock_name(listed: &str, ticker: &str) -> String {
+    let listed = listed.trim();
+    if listed.is_empty() || listed.eq_ignore_ascii_case(ticker) {
+        return well_known::company(ticker).map_or_else(|| listed.to_owned(), str::to_owned);
+    }
+    company_name(listed)
+}
+
 /// One market in a watchlist. Carries only what is needed to find the market again
 /// and to label it before a quote arrives; prices are transient and never stored.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -392,13 +405,15 @@ impl WatchlistInstrument {
         } else {
             match source {
                 DataSource::Alpaca => {
-                    let parts: Vec<&str> = symbol.split(" — ").collect();
-                    let name = if parts.len() > 1 {
-                        parts[1..].join(" — ")
-                    } else {
-                        symbol.to_owned()
+                    let name = match symbol.split_once(" — ") {
+                        Some((_, company)) => company.to_owned(),
+                        None => symbol.to_owned(),
                     };
-                    (name, full_symbol.to_uppercase(), None)
+                    (
+                        stock_name(&name, full_symbol),
+                        full_symbol.to_uppercase(),
+                        None,
+                    )
                 }
                 DataSource::CoinGecko => {
                     let name = full_symbol
@@ -546,6 +561,7 @@ impl Watchlist {
     /// stays) and a repeated row id gets a fresh one. Returns whether anything changed.
     pub fn repair(&mut self) -> bool {
         let mut changed = self.collapse_duplicate_markets();
+        changed |= self.rename_stocks();
         let mut ids = std::collections::HashSet::new();
         for entry in &mut self.entries {
             if !ids.insert(entry.id()) {
@@ -555,6 +571,26 @@ impl Watchlist {
                     WatchlistEntry::Section(section) => section.id = fresh,
                 }
                 ids.insert(fresh);
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Gives a stock row the name `stock_name` would give it today: rows saved with the listing's
+    /// "Common Stock", or with the bare ticker of a well-known company. Returns whether any changed.
+    fn rename_stocks(&mut self) -> bool {
+        let mut changed = false;
+        for entry in &mut self.entries {
+            let WatchlistEntry::Instrument(item) = entry else {
+                continue;
+            };
+            if item.instrument.source != DataSource::Alpaca || item.card.is_some() {
+                continue;
+            }
+            let name = stock_name(&item.name, &item.instrument.symbol);
+            if name != item.name {
+                item.name = name;
                 changed = true;
             }
         }
@@ -1105,6 +1141,36 @@ mod tests {
     }
 
     #[test]
+    fn repair_renames_stocks_saved_with_their_security_kind_or_only_a_ticker() {
+        let stock = |ticker: &str, name: &str| {
+            WatchlistInstrument::new(InstrumentId::new(DataSource::Alpaca, ticker), name, ticker)
+        };
+        let mut list = Watchlist::new("L");
+        list.entries.push(WatchlistEntry::Instrument(stock(
+            "NVDA",
+            "NVIDIA Corporation Common Stock",
+        )));
+        list.entries
+            .push(WatchlistEntry::Instrument(stock("MSFT", "MSFT")));
+        list.entries
+            .push(WatchlistEntry::Instrument(stock("ZZZZ", "ZZZZ")));
+        list.entries
+            .push(WatchlistEntry::Instrument(item("BTCUSDT")));
+        assert!(list.repair());
+        let names: Vec<&str> = list.instruments().map(|item| item.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "NVIDIA Corporation",
+                "Microsoft Corporation",
+                "ZZZZ",
+                "BTCUSDT"
+            ]
+        );
+        assert!(!list.repair(), "a second pass changes nothing");
+    }
+
+    #[test]
     fn names_are_cleaned_then_checked() {
         assert_eq!(Watchlist::validated("  a \n b\t"), Ok("a b".to_owned()));
         assert_eq!(Watchlist::validated(" \n "), Err(WatchlistError::EmptyName));
@@ -1357,6 +1423,22 @@ mod tests {
             ("Apple Inc.", "AAPL")
         );
         assert_eq!(stock.instrument.symbol, "aapl");
+
+        // The listing's security kind is not part of the name, and a bare ticker of a
+        // well-known company is named for it.
+        let listed = WatchlistInstrument::from_market(
+            DataSource::Alpaca,
+            "TSLA — Tesla, Inc. Common Stock",
+            "TSLA",
+        );
+        assert_eq!(listed.name, "Tesla, Inc.");
+        let bare = WatchlistInstrument::from_market(DataSource::Alpaca, "MSFT", "MSFT");
+        assert_eq!(
+            (bare.name.as_str(), bare.label.as_str()),
+            ("Microsoft Corporation", "MSFT")
+        );
+        let unknown = WatchlistInstrument::from_market(DataSource::Alpaca, "ZZZZ", "ZZZZ");
+        assert_eq!(unknown.name, "ZZZZ");
 
         let market =
             WatchlistInstrument::from_market(DataSource::Polymarket, "Will it rain?", "9876");

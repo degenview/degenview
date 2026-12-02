@@ -27,6 +27,16 @@ pub struct SearchResult {
     pub names: Box<AssetNames>,
 }
 
+/// What a provider lists a US stock as: the company, and the exchange it trades on when the
+/// provider says. Market data, so never translated.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StockListing {
+    /// The company without the security its listing appends ("Apple Inc.").
+    pub company: String,
+    /// The exchange as TradingView names it ("NASDAQ", "AMEX").
+    pub exchange: Option<String>,
+}
+
 /// What separates an equity's ticker from its company name in [`SearchResult::symbol`].
 pub const NAME_SEPARATOR: &str = " — ";
 

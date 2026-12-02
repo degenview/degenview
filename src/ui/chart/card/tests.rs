@@ -694,3 +694,132 @@ fn a_card_with_no_workspace_does_what_its_pane_buttons_ask() {
     card.run_script_commands();
     assert!(card.pine_instances().is_empty());
 }
+
+#[test]
+fn a_stock_header_reads_company_timeframe_and_exchange() {
+    use degenview_market::venue::search::StockListing;
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::DAY_1);
+    // Until the listing is known the header is the ticker and the timeframe.
+    assert_eq!(card.header_name("AAPL", DataSource::Alpaca), "AAPL");
+    assert_eq!(card.header_contexts(DataSource::Alpaca), ["1D"]);
+    card.set_listing(Some(StockListing {
+        company: "Apple Inc.".to_owned(),
+        exchange: Some("NASDAQ".to_owned()),
+    }));
+    assert_eq!(card.header_name("AAPL", DataSource::Alpaca), "Apple Inc.");
+    assert_eq!(
+        card.header_contexts(DataSource::Alpaca),
+        ["1D · NASDAQ", "1D"],
+        "the exchange goes first when room is short"
+    );
+    // A listing without an exchange, or an explicit title, changes only what it names.
+    card.set_listing(Some(StockListing {
+        company: "Old Corp".to_owned(),
+        exchange: None,
+    }));
+    assert_eq!(card.header_contexts(DataSource::Alpaca), ["1D"]);
+    card.set_title(Some("My title".to_owned()));
+    assert_eq!(card.header_name("OLD", DataSource::Alpaca), "My title");
+}
+
+#[test]
+fn only_a_price_series_has_a_timeframe_after_its_name() {
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::HOUR_1);
+    assert_eq!(card.header_contexts(DataSource::Binance), ["1h"]);
+    assert!(card.header_contexts(DataSource::Polymarket).is_empty());
+    assert!(card.header_contexts(DataSource::CoinMarketCap).is_empty());
+    // A stock's listing never names another venue's market.
+    card.set_listing(Some(degenview_market::venue::search::StockListing {
+        company: "Apple Inc.".to_owned(),
+        exchange: Some("NASDAQ".to_owned()),
+    }));
+    assert_eq!(card.header_name("BTCUSDT", DataSource::Binance), "BTCUSDT");
+    assert_eq!(card.header_contexts(DataSource::Binance), ["1h"]);
+}
+
+/// Pictures of a stock's header from wide to tight, to look at by hand: `DEGENVIEW_GALLERY_DIR`
+/// names the folder.
+#[test]
+#[ignore = "writes pictures"]
+fn gallery_of_the_stock_header() {
+    for width in [900, 450, 400, 360, 320, 260] {
+        let (screen, output) = stock_header_frame(width as f32, "MSFT", "Microsoft Corporation");
+        let mut screen = screen;
+        screen.save(&format!("stock-header-{width}"), output);
+    }
+}
+
+/// The words the header paints for a stock whose company is known, in a card `width` wide.
+fn stock_header_words(width: f32) -> (Vec<String>, Vec<String>) {
+    use crate::ui::render_tests::Screen;
+    let (_, output) = stock_header_frame(width, "MSFT", "Microsoft Corporation");
+    (Screen::words(&output), Screen::truncated_text(&output))
+}
+
+fn stock_header_frame(
+    width: f32,
+    ticker: &str,
+    company: &str,
+) -> (crate::ui::render_tests::Screen, egui::FullOutput) {
+    use crate::ui::render_tests::Screen;
+    use degenview_market::venue::search::StockListing;
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::DAY_1);
+    card.set_listing(Some(StockListing {
+        company: company.to_owned(),
+        exchange: Some("NASDAQ".to_owned()),
+    }));
+    let mut screen = Screen::new(egui::vec2(width, 60.0));
+    let mut output = None;
+    for _ in 0..3 {
+        output = Some(screen.run(Vec::new(), |ui| {
+            card.header(
+                ui,
+                ticker,
+                DataSource::Alpaca,
+                &IndicatorConfig::default(),
+                &[],
+                false,
+                false,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        }));
+    }
+    (screen, output.expect("ran"))
+}
+
+#[test]
+fn a_stock_headers_suffix_gives_way_before_its_name_is_cut() {
+    // Narrowing the card: the full suffix, then the timeframe alone, then nothing, and the name is
+    // cut only once nothing follows it.
+    let mut stage = 0;
+    let mut seen = [false; 4];
+    for width in (200..=900).rev().step_by(10) {
+        let (words, cut) = stock_header_words(width as f32);
+        let has = |text: &str| words.iter().any(|word| word == text);
+        let now = if has("1D · NASDAQ") {
+            0
+        } else if has("1D") {
+            1
+        } else {
+            2
+        };
+        assert!(now >= stage, "the suffix came back at {width}: {words:?}");
+        stage = now;
+        seen[now] = true;
+        if now < 2 {
+            assert!(
+                cut.is_empty(),
+                "the name was cut beside its suffix at {width}"
+            );
+        }
+        if !cut.is_empty() {
+            seen[3] = true;
+        }
+    }
+    assert_eq!(seen, [true; 4], "every stage shows at some width: {seen:?}");
+}
