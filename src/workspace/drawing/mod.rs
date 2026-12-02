@@ -168,6 +168,23 @@ impl ChartWorkspace {
         templates
     }
 
+    /// Makes the look the user just gave drawings the look new drawings of the same tool start
+    /// with, as TradingView does: pick 4 px on a trend line and the next trend line is 4 px, with
+    /// the colour, dash and the rest of what was set. It is per tool (a ray keeps its own look),
+    /// reaches only drawings made afterwards and survives a restart. Measured on TradingView
+    /// for the toolbar's thickness menu and the Settings dialog alike.
+    ///
+    /// A save failure is dropped: the drawing is restyled all the same, and the explicit
+    /// "Make default" in the dialog reports such an error.
+    pub(super) fn remember_restyle<'a>(&mut self, drawings: impl IntoIterator<Item = &'a Drawing>) {
+        for drawing in drawings {
+            let (Some(tool), Some(style)) = (drawing.tool(), drawing.style()) else {
+                continue;
+            };
+            let _ = self.drawing_templates().remember(tool, style);
+        }
+    }
+
     /// Saves the strip's options when they changed.
     pub(super) fn save_drawing_prefs(&mut self) {
         let prefs = self.tools.prefs;
@@ -272,6 +289,10 @@ impl ChartWorkspace {
             properties::Outcome::Open => self.tools.properties = Some(dialog),
             properties::Outcome::Cancel => {}
             properties::Outcome::Apply(drawing) => {
+                // Moving an anchor or editing the text leaves the tool's default alone.
+                if dialog.has_new_look() {
+                    self.remember_restyle([&*drawing]);
+                }
                 self.apply_drawing_commands(
                     chart_id,
                     vec![DrawingCommand::Replace {

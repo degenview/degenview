@@ -706,3 +706,33 @@ fn escape_closes_an_open_popup_before_the_dialog() {
     screen.frame(vec![key(Key::Escape)], &mut body);
     assert_eq!(outcomes, [Outcome::Cancel], "only the second Esc cancels");
 }
+
+#[test]
+fn only_a_look_chosen_in_the_dialog_is_new() {
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.draft.set_text("edited");
+    assert!(!dialog.has_new_look(), "text is no look");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    assert!(dialog.has_new_look());
+}
+
+#[test]
+fn forgetting_the_default_is_not_undone_by_ok() {
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    store.set_default(Tool::Rectangle, &style).expect("set");
+
+    dialog.forget_default(&mut store).expect("forget");
+    assert!(store.defaults().is_empty());
+    assert!(!dialog.has_new_look(), "OK must not bring it back");
+
+    // A look chosen after forgetting is a new choice.
+    style.stroke.width = 3.0;
+    dialog.set_style(style);
+    assert!(dialog.has_new_look());
+}

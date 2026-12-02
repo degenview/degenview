@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "A new drawing starts with the thickness and colour you last gave that kind of drawing, as on TradingView.",
+      "de": "Eine neue Zeichnung beginnt mit der Dicke und Farbe, die du dieser Art von Zeichnung zuletzt gegeben hast, wie bei TradingView.",
+      "es": "Un dibujo nuevo empieza con el grosor y el color que diste por última vez a ese tipo de dibujo, como en TradingView.",
+      "ru": "Новый рисунок начинается с толщины и цвета, которые вы в последний раз задали рисункам этого вида, как в TradingView.",
+      "zh": "新绘图会沿用你上次为该类绘图设置的粗细和颜色，与 TradingView 一致。"
+    }
+  }
+]

@@ -329,6 +329,20 @@ the `drawing.defaults` setting. They are separate from chart appearance template
 the naming rules. Like the chart templates, the store re-reads the table before every write and
 refuses to write over a row it cannot decode.
 
+**The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
+in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style
+tab, makes the next trend line 4 px; the colour stuck the same way. It is per tool (a ray stayed at
+its own 2 px until its thickness was changed, then kept the 3 px picked), leaves drawings already on
+the chart as they are and survives a reload. Here `ChartWorkspace::remember_restyle` writes the
+restyled drawing's whole `DrawingStyle` as the tool's default: from the toolbar and Paste style
+(`DrawingCommand::Style`) and from the dialog on OK when its user chose a look there
+(`DrawingProperties::has_new_look`; moving an anchor or editing the text is none, and after Forget
+default only a later change counts). `DrawingTemplateStore::remember` compares with the stored
+defaults, not a tab's copy of them.
+**Inferred, not probed:** that every other style field
+(dash, extension, heads, text style) is kept the same way, which follows from TradingView saving the
+drawing's properties; Reset and Forget default in the dialog's template menu still work.
+
 The properties dialog follows the chart settings pages: every card of a page sits 8 px apart,
 a page with more than one group of controls titles each group (Line, Arrowheads, Shape, Extend,
 Details, Statistics; Text, Font, Alignment), and the right-hand inputs share one 24 px height and
