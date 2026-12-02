@@ -142,7 +142,7 @@ impl ExecutionController {
             &self.session.program,
         ));
         self.session.attach_profiler(
-            crate::pine::profile::ProfileRuntime::calibrated(table, clock)
+            crate::pine::profile::ProfileRuntime::new(table, clock)
                 .report_progress_to(progress)
                 .exclude_waiting(waited),
         );

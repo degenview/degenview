@@ -604,7 +604,7 @@ fn shares_are_of_the_script_total_and_an_empty_profile_has_none() {
 #[test]
 fn calibration_reports_what_measuring_costs_and_never_subtracts_it() {
     let table = Arc::new(RegionTable::single());
-    let mut runtime = ProfileRuntime::new(Arc::clone(&table));
+    let mut runtime = ProfileRuntime::new(Arc::clone(&table), Box::new(MonotonicClock::new()));
     runtime.begin_bar();
     for _ in 0..1000 {
         runtime.enter_statement(0);
@@ -1362,7 +1362,10 @@ fn a_panic_inside_a_security_fetch_leaves_a_consistent_failed_report() {
 
 #[test]
 fn statements_and_calls_are_calibrated_and_charged_separately() {
-    let mut runtime = ProfileRuntime::new(Arc::new(RegionTable::single_function()));
+    let mut runtime = ProfileRuntime::new(
+        Arc::new(RegionTable::single_function()),
+        Box::new(MonotonicClock::new()),
+    );
     runtime.begin_bar();
     for _ in 0..300 {
         runtime.enter_function(0, 1);
