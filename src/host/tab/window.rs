@@ -6,6 +6,7 @@
 //! tab contents (new tab, close with an unsaved-script prompt) is queued as a [`TabRequest`] for
 //! `DegenViewApp::process_commands`.
 
+use crate::model::tab::saved_window::{SavedWindow, WindowMode, WindowState};
 use crate::model::tab::window_frames::{Frame, FrameMemory, Layout, Sample};
 use crate::model::tab::windows::{
     LAST_WINDOW_QUITS, TabId, TabWindow, TabWindows, WindowClose, WindowId,
@@ -23,6 +24,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 pub struct Placement {
     pub position: Option<Pos2>,
     pub size: Vec2,
+    /// Maximized or fullscreen from the first frame, with `size` the frame to leave it to.
+    pub mode: WindowMode,
 }
 
 impl Placement {
@@ -48,7 +51,19 @@ impl Placement {
         Self {
             position: Some(area.center() - wanted / 2.0),
             size: wanted,
+            mode: WindowMode::Normal,
         }
+    }
+
+    /// The first window as the user last left it, where that can be used on these displays.
+    pub fn from_saved(saved: &SavedWindow, screens: &Layout, area: Option<Rect>) -> Option<Self> {
+        let area = area.map(|area| [area.min.x, area.min.y, area.width(), area.height()]);
+        let restored = saved.restore(screens, area)?;
+        Some(Self {
+            position: restored.position.map(Pos2::from),
+            size: Vec2::from(restored.size),
+            mode: restored.mode,
+        })
     }
 }
 
@@ -57,6 +72,7 @@ impl Default for Placement {
         Self {
             position: None,
             size: Self::DEFAULT_SIZE,
+            mode: WindowMode::Normal,
         }
     }
 }
@@ -95,8 +111,8 @@ struct Geometry {
     /// How far the strip's tabs are scrolled: a point `x` in the strip is over content at
     /// `x + scroll`, where the tabs' slots are laid out.
     scroll: f32,
-    /// Minimized, maximized or fullscreen: not a frame to remember.
-    transient: bool,
+    /// Minimized, maximized or fullscreen: not a frame to move windows back to.
+    state: WindowState,
 }
 
 impl Geometry {
@@ -142,13 +158,21 @@ struct State {
     /// Where the first window opens, and a window created when none is left.
     first: Placement,
     frames: FrameMemory,
+    /// The window the user last worked in, as it will be written for the next launch.
+    remembered: Option<SavedWindow>,
+    /// When `remembered` last changed, in wall-clock milliseconds.
+    remembered_at: u64,
+    /// What the store holds.
+    persisted: Option<SavedWindow>,
 }
 
 impl State {
     fn place(&mut self, window: WindowId, position: Option<Pos2>, size: Vec2) {
-        self.placement
-            .entry(window)
-            .or_insert(Placement { position, size });
+        self.placement.entry(window).or_insert(Placement {
+            position,
+            size,
+            mode: WindowMode::Normal,
+        });
     }
 
     /// Drops state of windows the model no longer has.
@@ -184,6 +208,27 @@ impl State {
             })
             .collect();
         hover_slot(&candidates, &self.focus, cursor)
+    }
+
+    /// Notes how the focused window is shown, for the next launch. A window that is minimized,
+    /// or not reporting yet, leaves what was noted.
+    fn remember(&mut self, screens: &Layout, now: u64) {
+        let Some(geometry) = self.focused().and_then(|id| self.geometry.get(&id)) else {
+            return;
+        };
+        let frame = (
+            <[f32; 2]>::from(geometry.outer.min),
+            <[f32; 2]>::from(geometry.inner.size()),
+        );
+        let Some(saved) =
+            SavedWindow::observe(self.remembered.as_ref(), geometry.state, frame, screens)
+        else {
+            return;
+        };
+        if self.remembered.as_ref() != Some(&saved) {
+            self.remembered = Some(saved);
+            self.remembered_at = now;
+        }
     }
 
     fn size_of(&self, window: WindowId) -> Vec2 {
@@ -233,14 +278,7 @@ impl TabWindowHost {
             .windows()
             .iter()
             .map(|window| {
-                let placement = state
-                    .placement
-                    .get(&window.id)
-                    .copied()
-                    .unwrap_or(Placement {
-                        position: None,
-                        size: Placement::DEFAULT_SIZE,
-                    });
+                let placement = state.placement.get(&window.id).copied().unwrap_or_default();
                 (window.clone(), placement)
             })
             .collect()
@@ -463,7 +501,7 @@ impl TabWindowHost {
         inner: Option<Rect>,
         strip: Rect,
         scroll: f32,
-        transient: bool,
+        window_state: WindowState,
     ) {
         let mut state = self.lock();
         match (outer, inner) {
@@ -475,7 +513,7 @@ impl TabWindowHost {
                         inner,
                         strip,
                         scroll,
-                        transient,
+                        state: window_state,
                     },
                 );
             }
@@ -505,11 +543,12 @@ impl TabWindowHost {
                         position: geometry.outer.min.into(),
                         size: geometry.inner.size().into(),
                     },
-                    transient: geometry.transient,
+                    transient: geometry.state != WindowState::Normal,
                 })
             })
             .collect();
-        let moves = state.frames.observe(now, layout, &samples);
+        let moves = state.frames.observe(now, layout.clone(), &samples);
+        state.remember(&layout, now);
         drop(state);
         for (window, frame) in moves {
             let viewport = Self::viewport_id(window);
@@ -521,6 +560,21 @@ impl TabWindowHost {
             // A window hidden through the sleep draws nothing until asked.
             ctx.request_repaint_of(viewport);
         }
+    }
+
+    /// The window frame to write for the next launch, once it has held still for `settle_ms`
+    /// (a window being dragged changes every tick). `mark_saved` follows a successful write.
+    pub fn unsaved_frame(&self, now: u64, settle_ms: u64) -> Option<SavedWindow> {
+        let state = self.lock();
+        let remembered = state.remembered.as_ref()?;
+        (state.persisted.as_ref() != Some(remembered)
+            && now.saturating_sub(state.remembered_at) >= settle_ms)
+            .then(|| remembered.clone())
+    }
+
+    /// The store holds `saved`: it is not offered again until the window changes.
+    pub fn mark_saved(&self, saved: SavedWindow) {
+        self.lock().persisted = Some(saved);
     }
 
     /// What `window`'s strip shows of a drag: a tab of its own following the pointer, or a tab
@@ -997,7 +1051,14 @@ mod tests {
         let strip = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, tab_bar::HEIGHT));
         let inner = Rect::from_min_size(pos2(100.0, 128.0), vec2(800.0, 600.0));
         let outer = Rect::from_min_size(pos2(100.0, 100.0), vec2(800.0, 628.0));
-        host.publish_geometry(window, Some(outer), Some(inner), strip, 0.0, false);
+        host.publish_geometry(
+            window,
+            Some(outer),
+            Some(inner),
+            strip,
+            0.0,
+            WindowState::Normal,
+        );
         host.apply(
             window,
             vec![TabBarEvent::DragStarted {
@@ -1041,7 +1102,14 @@ mod tests {
         let outer = Rect::from_min_size(pos2(100.0, 100.0), vec2(400.0, 628.0));
         let scroll = tab_bar::max_scroll(12, 400.0);
         assert!(scroll > 0.0);
-        host.publish_geometry(window, Some(outer), Some(inner), strip, scroll, false);
+        host.publish_geometry(
+            window,
+            Some(outer),
+            Some(inner),
+            strip,
+            scroll,
+            WindowState::Normal,
+        );
         host.apply(
             window,
             vec![TabBarEvent::DragStarted {
@@ -1133,5 +1201,86 @@ mod tests {
         let host = TabWindowHost::restore([1], first);
         let (_, placement) = host.snapshot().remove(0);
         assert_eq!(placement, first);
+    }
+    fn show(host: &TabWindowHost, window: WindowId, outer_x: f32, state: WindowState) {
+        let strip = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, tab_bar::HEIGHT));
+        let inner = Rect::from_min_size(pos2(outer_x, 128.0), vec2(800.0, 600.0));
+        let outer = Rect::from_min_size(pos2(outer_x, 100.0), vec2(800.0, 628.0));
+        host.publish_geometry(window, Some(outer), Some(inner), strip, 0.0, state);
+    }
+
+    fn tick(host: &TabWindowHost, now: u64) {
+        host.restore_frames(&egui::Context::default(), vec![[0, 0, 1512, 982]], now);
+    }
+
+    #[test]
+    fn a_window_is_offered_for_saving_once_it_holds_still() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        let window = host.focused_window().unwrap();
+        show(&host, window, 100.0, WindowState::Normal);
+        tick(&host, 10_000);
+        assert_eq!(host.unsaved_frame(10_500, 1_000), None);
+        // Dragged: the clock restarts.
+        show(&host, window, 140.0, WindowState::Normal);
+        tick(&host, 10_800);
+        assert_eq!(host.unsaved_frame(11_500, 1_000), None);
+        let saved = host.unsaved_frame(11_900, 1_000).expect("held still");
+        assert_eq!(saved.position, [140.0, 100.0]);
+        assert_eq!(saved.size, [800.0, 600.0]);
+        host.mark_saved(saved);
+        assert_eq!(host.unsaved_frame(20_000, 0), None);
+    }
+
+    #[test]
+    fn quitting_does_not_wait_for_the_window_to_settle() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        let window = host.focused_window().unwrap();
+        show(&host, window, 100.0, WindowState::Normal);
+        tick(&host, 10_000);
+        assert!(host.unsaved_frame(10_000, 0).is_some());
+    }
+
+    #[test]
+    fn fullscreen_is_saved_as_a_mode_over_the_frame_it_leaves_to() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        let window = host.focused_window().unwrap();
+        show(&host, window, 100.0, WindowState::Normal);
+        tick(&host, 10_000);
+        show(&host, window, 0.0, WindowState::Fullscreen);
+        tick(&host, 10_250);
+        let saved = host.unsaved_frame(10_250, 0).expect("changed");
+        assert_eq!(saved.mode, WindowMode::Fullscreen);
+        assert_eq!(saved.position, [100.0, 100.0]);
+    }
+
+    #[test]
+    fn a_minimized_window_leaves_the_saved_frame_alone() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        let window = host.focused_window().unwrap();
+        show(&host, window, 100.0, WindowState::Normal);
+        tick(&host, 10_000);
+        let before = host.unsaved_frame(10_000, 0);
+        show(&host, window, -32_000.0, WindowState::Minimized);
+        tick(&host, 10_250);
+        assert_eq!(host.unsaved_frame(10_250, 0), before);
+    }
+
+    #[test]
+    fn the_saved_window_becomes_the_first_placement() {
+        let saved = SavedWindow {
+            position: [120.0, 80.0],
+            size: [1300.0, 800.0],
+            mode: WindowMode::Maximized,
+            screens: vec![[0, 0, 1512, 982]],
+        };
+        let placement = Placement::from_saved(
+            &saved,
+            &vec![[0, 0, 1512, 982]],
+            Some(area(0.0, 38.0, 1512.0, 944.0)),
+        )
+        .expect("usable");
+        assert_eq!(placement.position, Some(pos2(120.0, 80.0)));
+        assert_eq!(placement.size, vec2(1300.0, 800.0));
+        assert_eq!(placement.mode, WindowMode::Maximized);
     }
 }

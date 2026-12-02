@@ -19,6 +19,7 @@ use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
+use crate::model::tab::saved_window::{WindowMode, WindowState};
 use crate::model::tab::windows::WindowId;
 use crate::native_bridge;
 use crate::service::alert::background_service::BackgroundAlertService;
@@ -163,11 +164,18 @@ fn show_window(
             .show(ui)
         })
         .inner;
-    let (outer, inner, transient) = ui.input(|input| {
+    let (outer, inner, state) = ui.input(|input| {
         let viewport = input.viewport();
-        let transient =
-            [viewport.minimized, viewport.maximized, viewport.fullscreen].contains(&Some(true));
-        (viewport.outer_rect, viewport.inner_rect, transient)
+        let state = if viewport.minimized == Some(true) {
+            WindowState::Minimized
+        } else if viewport.fullscreen == Some(true) {
+            WindowState::Fullscreen
+        } else if viewport.maximized == Some(true) {
+            WindowState::Maximized
+        } else {
+            WindowState::Normal
+        };
+        (viewport.outer_rect, viewport.inner_rect, state)
     });
     env.tabs.windows().publish_geometry(
         window_id,
@@ -175,7 +183,7 @@ fn show_window(
         inner,
         output.strip,
         output.scroll,
-        transient,
+        state,
     );
 
     let mut events = output.events;
@@ -392,6 +400,11 @@ impl DegenViewApp {
             if let Some(position) = placement.position {
                 builder = builder.with_position(position);
             }
+            builder = match placement.mode {
+                WindowMode::Normal => builder,
+                WindowMode::Maximized => builder.with_maximized(true),
+                WindowMode::Fullscreen => builder.with_fullscreen(true),
+            };
             let env = env.clone();
             let chart_info = chart_info.clone();
             let window_id = window.id;
