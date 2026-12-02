@@ -125,9 +125,34 @@ impl<'a> Request<'a> {
     }
 }
 
+/// An answer of any status, with what a plain [`Http::get`] leaves out. Its `Debug` counts the
+/// cookies and leaves their values out: a host sets them to identify the caller.
+#[derive(Clone, Eq, PartialEq)]
+pub struct Answer {
+    pub status: u16,
+    pub body: String,
+    /// Every `Set-Cookie` header of the answer, as the host wrote it (`name=value; Path=/; …`).
+    pub set_cookies: Vec<String>,
+}
+
+impl std::fmt::Debug for Answer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Answer")
+            .field("status", &self.status)
+            .field("body", &self.body)
+            .field("set_cookies", &self.set_cookies.len())
+            .finish()
+    }
+}
+
 pub trait Http: Send + Sync {
     /// The body of a successful answer.
     fn get(&self, request: &Request<'_>) -> Result<String, Error>;
+
+    /// The answer, whatever its status, for a host whose refusal carries what the caller needs
+    /// (Yahoo hands out its cookie on a 404). Only a request that got no answer is an `Err`;
+    /// reading the status is the caller's, and `request.retry` and `request.statuses` do not apply.
+    fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error>;
 }
 
 impl dyn Http + '_ {

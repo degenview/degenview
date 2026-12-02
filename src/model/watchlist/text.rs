@@ -333,7 +333,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             let symbol = InstrumentId::new(source, rest.as_str()).canonical_symbol();
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Alpaca => stock(&rest),
+        DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
             let name = id
@@ -390,7 +390,7 @@ fn capitalized(word: &str) -> String {
     })
 }
 
-fn stock(symbol: &str) -> Result<WatchlistInstrument, String> {
+fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String> {
     let upper = symbol.to_uppercase();
     // 1-5 letters, optionally followed by `.` or `-` and one letter (BRK.B).
     let (head, class) = match upper.split_once(['.', '-']) {
@@ -404,7 +404,7 @@ fn stock(symbol: &str) -> Result<WatchlistInstrument, String> {
     if !valid {
         return Err("Not a US stock ticker".to_owned());
     }
-    Ok(item(DataSource::Alpaca, &upper, &upper, &upper))
+    Ok(item(source, &upper, &upper, &upper))
 }
 
 fn item(source: DataSource, symbol: &str, name: &str, label: &str) -> WatchlistInstrument {

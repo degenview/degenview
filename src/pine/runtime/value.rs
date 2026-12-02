@@ -1,6 +1,7 @@
 //! Runtime values, ported from `PineRuntimeValue.swift` + `PineRefKind.swift`. These are the
 //! leaf types every other runtime module builds on.
 
+use crate::pine::syntax::ast::Blank;
 use crate::pine::syntax::token::ValueType;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -135,6 +136,29 @@ impl RuntimeValue {
         match self {
             Self::String(text) => Some(text),
             _ => None,
+        }
+    }
+
+    /// What a block or a call gives where a value is expected: when its last line has none, `na`,
+    /// or `false` for what `blank` says is a bool.
+    pub fn or_blank(self, blank: Blank) -> Self {
+        let empty = |value: &Self| matches!(value, Self::Void | Self::Na);
+        match blank {
+            Blank::Na | Blank::Dynamic { .. } if self == Self::Void => Self::Na,
+            Blank::False if empty(&self) => Self::Bool(false),
+            Blank::Na | Blank::False | Blank::Dynamic { .. } => self,
+            Blank::Tuple { len, .. } => {
+                let mut items = match self {
+                    Self::Tuple(items) => items,
+                    _ => vec![Self::Na; usize::from(len)],
+                };
+                for (index, item) in items.iter_mut().enumerate() {
+                    if blank.is_bool_at(index) && empty(item) {
+                        *item = Self::Bool(false);
+                    }
+                }
+                Self::Tuple(items)
+            }
         }
     }
 

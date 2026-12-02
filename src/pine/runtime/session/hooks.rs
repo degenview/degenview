@@ -89,6 +89,15 @@ impl Session {
         }
     }
 
+    /// The statement was left unfinished by a `break` or `continue`: it declares nothing.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn hook_cut(&mut self) {
+        if let Some(Hooks::Profile(profile)) = self.hooks.as_deref_mut() {
+            profile.exit();
+        }
+    }
+
     /// Passes a failure of `statement` through the hooks on its way up, and hands it back. `entered`
     /// is whether `hook_before` ran for the statement (it did not if the budget was spent first).
     #[cold]

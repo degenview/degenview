@@ -42,10 +42,20 @@ pub fn widest_digits(painter: &Painter, text: &str, font: &FontId) -> String {
         .collect()
 }
 
+/// How far right a bold label's second pass is drawn: one device pixel. The app's font has no bold
+/// face (Inter ships regular only), so a bold label is the regular one drawn twice that far apart: the
+/// strokes thicken by a pixel, which at axis sizes reads as semibold. Less than a pixel would land on
+/// the same one for some positions, and the label would not look bold at all.
+pub fn faux_bold_offset(painter: &Painter) -> f32 {
+    1.0 / painter.ctx().pixels_per_point().max(1.0)
+}
+
 /// A laid-out label: measure it, then paint it anchored where a `Painter::text` call would.
 pub struct PriceText {
     parts: Vec<Part>,
     size: Vec2,
+    /// How far right a second pass is drawn (a bold label), 0 for a regular one.
+    bold: f32,
 }
 
 struct Part {
@@ -56,15 +66,28 @@ struct Part {
 
 impl PriceText {
     pub fn new(painter: &Painter, text: &str, font: FontId, color: Color32) -> Self {
+        Self::weighted(painter, text, font, color, false)
+    }
+
+    /// [`Self::new`], bold if `bold` (see [`faux_bold_offset`]).
+    pub fn weighted(
+        painter: &Painter,
+        text: &str,
+        font: FontId,
+        color: Color32,
+        bold: bool,
+    ) -> Self {
         let Some((before, count, after)) = split_count(text) else {
             let galley = painter.layout_no_wrap(text.to_owned(), font, color);
-            let size = galley.size();
+            let bold = if bold { faux_bold_offset(painter) } else { 0.0 };
+            let size = galley.size() + Vec2::new(bold, 0.0);
             return Self {
                 parts: vec![Part {
                     galley,
                     offset: Vec2::ZERO,
                 }],
                 size,
+                bold,
             };
         };
         let small = FontId::new(font.size * SUBSCRIPT_SCALE, font.family.clone());
@@ -90,9 +113,11 @@ impl PriceText {
             });
             x += width;
         }
+        let bold = if bold { faux_bold_offset(painter) } else { 0.0 };
         Self {
             parts,
-            size: Vec2::new(x, height),
+            size: Vec2::new(x + bold, height),
+            bold,
         }
     }
 
@@ -110,6 +135,13 @@ impl PriceText {
                 Arc::clone(&part.galley),
                 Color32::WHITE,
             );
+            if self.bold > 0.0 {
+                painter.galley(
+                    rect.min + part.offset + Vec2::new(self.bold, 0.0),
+                    Arc::clone(&part.galley),
+                    Color32::WHITE,
+                );
+            }
         }
         rect
     }
@@ -124,7 +156,20 @@ pub fn paint(
     font: FontId,
     color: Color32,
 ) -> Rect {
-    PriceText::new(painter, text, font, color).paint(painter, anchor, pos)
+    paint_weighted(painter, pos, anchor, text, font, color, false)
+}
+
+/// [`paint`], bold if `bold` (see [`faux_bold_offset`]).
+pub fn paint_weighted(
+    painter: &Painter,
+    pos: Pos2,
+    anchor: Align2,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    bold: bool,
+) -> Rect {
+    PriceText::weighted(painter, text, font, color, bold).paint(painter, anchor, pos)
 }
 
 #[cfg(test)]
@@ -153,6 +198,18 @@ mod tests {
             }
         });
         output.textures_delta.clear();
+    }
+
+    #[test]
+    fn a_bold_label_is_a_little_wider_and_drawn_twice() {
+        with_painter(|painter| {
+            let font = FontId::monospace(12.0);
+            let regular =
+                PriceText::weighted(painter, "100,000", font.clone(), Color32::WHITE, false);
+            let bold = PriceText::weighted(painter, "100,000", font, Color32::WHITE, true);
+            assert!((bold.size().x - regular.size().x - faux_bold_offset(painter)).abs() < 1e-4);
+            assert_eq!(bold.size().y, regular.size().y);
+        });
     }
 
     #[test]

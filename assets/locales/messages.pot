@@ -984,10 +984,6 @@ msgstr ""
 msgid "Add your Alpaca API key in Settings to see stock quotes"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Add your Alpaca API keys in Settings."
-msgstr ""
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr ""
@@ -1003,10 +999,6 @@ msgstr ""
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr ""
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Add your free Alpaca API keys to search and chart US stocks."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -7384,6 +7376,10 @@ msgstr ""
 msgid "Get an ImgBB API key"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Get deeper stock history with Alpaca"
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Getting ready"
 msgstr ""
@@ -11694,7 +11690,6 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/preview/chart.rs
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
 #: src/ui/chart/symbol_picker/notice.rs
@@ -16149,15 +16144,13 @@ msgid "Stocks & forex"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks could not be searched"
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Stocks need Alpaca market data"
+msgid ""
+"Stocks already work through Yahoo Finance. Free Alpaca API keys add years of "
+"intraday history and an official data feed."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks need an Alpaca key"
+msgid "Stocks could not be searched"
 msgstr ""
 
 #: src/ui/tradingview/words.rs

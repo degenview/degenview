@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A Pine `var x = for ...` (or `while`) now runs only until its first full pass, as on TradingView.",
+      "de": "Ein Pine-`var x = for ...` (oder `while`) läuft jetzt wie auf TradingView nur bis zum ersten vollständigen Durchlauf.",
+      "es": "Un `var x = for ...` (o `while`) de Pine ahora se ejecuta solo hasta su primera pasada completa, como en TradingView.",
+      "ru": "`var x = for ...` (или `while`) в Pine теперь выполняется только до первого полного прохода, как на TradingView.",
+      "zh": "Pine 的 `var x = for ...`（或 `while`）现在与 TradingView 一样，只运行到第一次完整循环为止。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A Pine bool read from past history, a new array or matrix, a missing map key or an unset field with no value is now `false`, as on TradingView, instead of `na`.",
+      "de": "Ein Pine-Bool, das aus der Vergangenheit, einem neuen Array oder einer neuen Matrix, einem fehlenden Map-Schlüssel oder einem nicht gesetzten Feld gelesen wird und keinen Wert hat, ist jetzt wie auf TradingView `false` statt `na`.",
+      "es": "Un bool de Pine leído del historial anterior, de un nuevo array o matriz, de una clave de mapa que falta o de un campo sin asignar y sin valor ahora es `false`, como en TradingView, en lugar de `na`.",
+      "ru": "Булево значение Pine, прочитанное из прошлой истории, нового массива или матрицы, отсутствующего ключа map или незаданного поля и не имеющее значения, теперь равно `false`, как на TradingView, а не `na`.",
+      "zh": "从历史数据、新数组或矩阵、缺失的 map 键或未设置的字段中读取、且没有值的 Pine 布尔值，现在与 TradingView 一样为 `false`，而不是 `na`。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine `ta.change` of a bool now says whether it changed, instead of always giving `na`.",
+      "de": "Pine-`ta.change` eines Bool gibt jetzt an, ob es sich geändert hat, statt immer `na` zu liefern.",
+      "es": "En Pine, `ta.change` de un bool ahora indica si cambió, en lugar de dar siempre `na`.",
+      "ru": "`ta.change` от булева значения в Pine теперь показывает, изменилось ли оно, а не всегда возвращает `na`.",
+      "zh": "Pine 中对布尔值使用 `ta.change` 现在会告诉你它是否发生变化，而不是始终返回 `na`。"
+    }
+  }
+]

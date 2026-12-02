@@ -215,6 +215,7 @@ fn hline(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeV
                 color: color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0),
                 title: text(&b, "title"),
                 style: hline_style(b.get("linestyle").and_then(RuntimeValue::text_value)),
+                width: width(b.get("linewidth"), 1).max(1),
                 display: display_mask(b.get("display")),
             },
         );
@@ -740,6 +741,18 @@ mod tests {
                 LineStyle::Dashed
             ]
         );
+    }
+
+    #[test]
+    fn hline_reads_its_linewidth() {
+        let mut state = RuntimeState::default();
+        run(&mut state, "hline", 0, &[arg(Float(1.0))]).unwrap();
+        let wide = [arg(Float(1.0)), named("linewidth", RuntimeValue::Int(3))];
+        run(&mut state, "hline", 1, &wide).unwrap();
+        let none = [arg(Float(1.0)), named("linewidth", RuntimeValue::Int(0))];
+        run(&mut state, "hline", 2, &none).unwrap();
+        let widths: Vec<usize> = (0..3).map(|site| state.hlines[&site].width).collect();
+        assert_eq!(widths, [1, 3, 1], "default 1, as given, never below 1");
     }
 
     #[test]

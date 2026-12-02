@@ -78,7 +78,15 @@ pub(super) const READ_ONLY_MEMBERS: [&str; 62] = [
     "is_zero",
 ];
 /// Members, besides `new…`, that return a collection of their own.
-const COLLECTION_RETURNING_MEMBERS: [&str; 5] = ["from", "copy", "slice", "keys", "values"];
+const COLLECTION_RETURNING_MEMBERS: [&str; 7] = [
+    "from",
+    "copy",
+    "slice",
+    "keys",
+    "values",
+    "remove_row",
+    "remove_col",
+];
 /// Methods that change the variable they are called on, whatever it is declared from (a collection
 /// a script function returned, say).
 pub(crate) const MUTATING_METHODS: [&str; 21] = [

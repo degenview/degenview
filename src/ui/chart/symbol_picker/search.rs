@@ -34,7 +34,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 12] = [
+pub const PROVIDERS: [DataSource; 13] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -46,6 +46,7 @@ pub const PROVIDERS: [DataSource; 12] = [
     DataSource::DexScreener,
     DataSource::CoinGecko,
     DataSource::Alpaca,
+    DataSource::Yahoo,
     DataSource::Oanda,
 ];
 
@@ -95,12 +96,10 @@ impl Scope {
     pub fn includes(self, source: DataSource) -> bool {
         match self {
             Self::All | Self::Watchlists => PROVIDERS.contains(&source),
-            Self::Stocks => source == DataSource::Alpaca,
+            Self::Stocks => source.is_stock(),
             Self::Forex => source == DataSource::Oanda,
             Self::Crypto => {
-                PROVIDERS.contains(&source)
-                    && source != DataSource::Alpaca
-                    && source != DataSource::Oanda
+                PROVIDERS.contains(&source) && !source.is_stock() && source != DataSource::Oanda
             }
             Self::Predictions => PREDICTION_PROVIDERS.contains(&source),
             Self::Dashboards => source == DataSource::CoinMarketCap,
@@ -160,16 +159,17 @@ pub fn popular() -> Vec<SearchResult> {
         let symbol = format!("{}USDT", coin.ticker);
         SearchResult::new(DataSource::Binance, symbol.clone(), symbol).pair(coin.ticker, "USDT")
     });
+    let source = crate::service::keychain::api_keys::stock_source();
     let stocks = well_known::STOCKS
         .iter()
-        .map(|stock| SearchResult::new(DataSource::Alpaca, stock.ticker, stock.ticker));
+        .map(|stock| SearchResult::new(source, stock.ticker, stock.ticker));
     crypto.chain(stocks).collect()
 }
 
 /// What kind of market a provider lists, as the list's right-hand column says it.
 pub fn market_kind(source: DataSource) -> &'static str {
     match source {
-        DataSource::Alpaca => tr!("Stock"),
+        DataSource::Alpaca | DataSource::Yahoo => tr!("Stock"),
         DataSource::Oanda => tr!("Forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap => tr!("Index"),
@@ -197,7 +197,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Mexc
         | DataSource::Bitvavo => tr!("Crypto exchanges"),
         DataSource::DexScreener | DataSource::CoinGecko => tr!("DEX & aggregators"),
-        DataSource::Alpaca | DataSource::Oanda => tr!("Stocks & forex"),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Oanda => tr!("Stocks & forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
         DataSource::CoinMarketCap => tr!("Index"),
     }
@@ -219,7 +219,7 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Bitvavo => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
-        DataSource::Alpaca => tr!("Stock"),
+        DataSource::Alpaca | DataSource::Yahoo => tr!("Stock"),
         _ => "",
     }
 }
@@ -415,7 +415,7 @@ impl Related {
             found.insert(asset.clone(), answer);
             false
         });
-        if !PROVIDERS.contains(&of.source) || of.source == DataSource::Alpaca {
+        if !PROVIDERS.contains(&of.source) || of.source.is_stock() {
             return Some(Vec::new());
         }
         let asset = of.base_asset();
@@ -539,8 +539,22 @@ mod tests {
     }
 
     #[test]
+    fn the_popular_stocks_open_on_yahoo_until_alpaca_keys_are_known_to_be_saved() {
+        // Tests never see a saved key.
+        let stocks: Vec<_> = popular()
+            .into_iter()
+            .filter(|hit| hit.source.is_stock())
+            .collect();
+        assert!(!stocks.is_empty());
+        assert!(stocks.iter().all(|hit| hit.source == DataSource::Yahoo));
+    }
+
+    #[test]
     fn a_scope_offers_only_its_own_venues() {
-        assert_eq!(Scope::Stocks.venues(), [DataSource::Alpaca]);
+        assert_eq!(
+            Scope::Stocks.venues(),
+            [DataSource::Alpaca, DataSource::Yahoo]
+        );
         assert_eq!(Scope::Forex.venues(), [DataSource::Oanda]);
         assert!(!Scope::Crypto.venues().contains(&DataSource::Alpaca));
         assert!(!Scope::Crypto.venues().contains(&DataSource::Oanda));
@@ -575,6 +589,7 @@ mod tests {
             DataSource::Bitvavo,
             DataSource::DexScreener,
             DataSource::CoinGecko,
+            DataSource::Yahoo,
             DataSource::Oanda,
         ] {
             search

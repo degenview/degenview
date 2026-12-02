@@ -92,6 +92,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",
+        DataSource::Yahoo => "yahoo",
         DataSource::Oanda => "oanda",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
@@ -323,7 +324,7 @@ fn market_entry(
         title: item
             .display_name
             .clone()
-            .unwrap_or_else(|| item.name.clone()),
+            .unwrap_or_else(|| item.shown_name().to_owned()),
         label: (!item.label.is_empty()).then(|| item.label.clone()),
         source: Some(source_id(instrument.source).to_owned()),
         symbol: Some(instrument.symbol.clone()),

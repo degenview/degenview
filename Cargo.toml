@@ -1,9 +1,10 @@
-# The app and the two crates of market code it is built on (crates/market-core, crates/market).
+# The app and the crates it is built on: the market code (crates/market-core, crates/market) and the
+# axes of a chart (crates/chart-core).
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market"]
-default-members = [".", "crates/market-core", "crates/market"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
 
 [workspace.package]
 edition = "2024"
@@ -22,6 +23,8 @@ thiserror = "2.0.21"
 # (`publish = false`): without one, `cargo deny` counts a path dependency as a wildcard.
 degenview-market-core = { path = "crates/market-core", version = "0.0.0" }
 degenview-market = { path = "crates/market", version = "0.0.0" }
+# The chart axes: which times and prices a chart labels and which labels are bold (docs/chart-canvas.md).
+degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
 
 [package]
 name = "degenview"
@@ -126,6 +129,7 @@ degenview-brokers = { version = "=0.4.0", features = ["coinbase"] }
 # implements (the network, the clock, the credentials, the cache).
 degenview-market-core.workspace = true
 degenview-market.workspace = true
+degenview-chart-core.workspace = true
 # Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
 # follows the proxy setting.

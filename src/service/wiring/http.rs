@@ -1,6 +1,6 @@
 use crate::service::net::http::{self, MAX_BODY_BYTES};
 use crate::service::net::rate_limit::{self, RateLimiter};
-use degenview_market::ports::http::{Error, Http, Pace, Request, Retry};
+use degenview_market::ports::http::{Answer, Error, Http, Pace, Request, Retry};
 
 /// `service::net::http`: its agent, proxy setting, timeout, body limit and retry, and the hosts'
 /// schedules in `service::net::rate_limit`.
@@ -13,6 +13,23 @@ impl Http for NetHttp {
             |pace| limiter(pace).wait_for_slot(),
             http::get_text_with_limit,
         )
+    }
+
+    fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
+        if let Some(pace) = request.pace {
+            limiter(pace).wait_for_slot();
+        }
+        http::get_raw(
+            request.url,
+            request.headers,
+            request.max_body_bytes.unwrap_or(MAX_BODY_BYTES),
+        )
+        .map(|raw| Answer {
+            status: raw.status,
+            body: raw.body,
+            set_cookies: raw.set_cookies,
+        })
+        .map_err(Error::from)
     }
 }
 

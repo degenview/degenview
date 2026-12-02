@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Stocks added to a watchlist from a chart, a typed list or an assistant now show the company's name instead of just the ticker, and newer listings such as Anthropic get their logo.",
+      "de": "Aktien, die über ein Chart, eine eingegebene Liste oder einen Assistenten in eine Watchlist kommen, zeigen jetzt den Firmennamen statt nur des Tickers, und neuere Werte wie Anthropic erhalten ihr Logo.",
+      "es": "Las acciones añadidas a una lista de seguimiento desde un gráfico, una lista escrita o un asistente ahora muestran el nombre de la empresa en lugar de solo el ticker, y las empresas más recientes, como Anthropic, tienen su logotipo.",
+      "ru": "Акции, добавленные в список наблюдения из графика, набранного списка или помощника, теперь показываются с названием компании, а не только с тикером, а у новых бумаг, например Anthropic, появился логотип.",
+      "zh": "从图表、输入的列表或助手添加到自选列表的股票，现在显示公司名称而不只是代码，Anthropic 等较新的上市公司也有了标志。"
+    }
+  }
+]

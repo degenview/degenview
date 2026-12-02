@@ -926,6 +926,11 @@ fn extremum(inputs: &[RuntimeValue], length: usize, pick: fn(f64, f64) -> f64) -
 }
 
 fn change(inputs: &[RuntimeValue], offset: usize) -> RuntimeValue {
+    // Of a bool: whether it differs from the one `offset` bars ago, `false` where there is none.
+    if let Some(RuntimeValue::Bool(now)) = inputs.last() {
+        let before = inputs.len().checked_sub(offset + 1).map(|at| &inputs[at]);
+        return RuntimeValue::Bool(matches!(before, Some(RuntimeValue::Bool(then)) if then != now));
+    }
     if inputs.len() <= offset {
         return RuntimeValue::Na;
     }

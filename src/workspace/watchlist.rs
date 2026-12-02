@@ -260,7 +260,7 @@ impl ChartWorkspace {
                             item.instrument.clone(),
                             item.instrument
                                 .short_name(&crate::ui::watchlist::rows::icon_base_symbol(&item)),
-                            item.name.clone(),
+                            item.shown_name().to_owned(),
                         )));
                     }
                     WatchlistAction::CreateList { name, with } => {

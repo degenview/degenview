@@ -30,9 +30,6 @@ pub fn chart(
     ui.painter().rect_filled(area, 0.0, theme::background());
     preview.source_changed(input);
     preview.maybe_apply(input);
-    if std::mem::take(&mut preview.pending_settings) {
-        cmds.borrow_mut().push(Cmd::OpenAlpacaSettings);
-    }
 
     if input.script_type == ScriptType::Library {
         message(

@@ -506,6 +506,7 @@ mod tests {
             (DataSource::CoinGecko, Some(120)),
             (DataSource::DexScreener, Some(30)),
             (DataSource::Alpaca, Some(0)),
+            (DataSource::Yahoo, Some(0)),
             (DataSource::Oanda, None),
             (DataSource::Polymarket, None),
             (DataSource::Kalshi, None),

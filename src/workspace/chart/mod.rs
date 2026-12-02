@@ -218,6 +218,7 @@ impl Chart {
             | DataSource::Bitvavo
             | DataSource::CoinGecko
             | DataSource::Alpaca
+            | DataSource::Yahoo
             | DataSource::Oanda => self.source.display_symbol(&self.symbol),
             DataSource::DexScreener => self.source.base_asset(&self.display_title()),
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => {

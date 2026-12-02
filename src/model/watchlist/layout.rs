@@ -167,6 +167,7 @@ pub fn matches(item: &WatchlistInstrument, filter: &Filter, flags: &Flags) -> bo
     }
     [
         item.name.as_str(),
+        item.shown_name(),
         item.label.as_str(),
         item.instrument.symbol.as_str(),
         item.display_name.as_deref().unwrap_or(""),
