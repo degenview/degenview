@@ -17,7 +17,7 @@ use super::{
     next_bucket_start_ms as utc_next_bucket_start_ms,
 };
 use crate::market::session::{self, forex};
-use crate::{Kline, Timeframe};
+use crate::{Kline, TimeUnit, Timeframe};
 
 /// How many times more base candles than the session holds a request asks for, see
 /// [`Grid::fetch_slack`].
@@ -254,7 +254,8 @@ impl Grid {
 /// Intraday buckets count from the trading day's open and the last one ends at the rollover.
 /// Longer ones are cut as the UTC grid cuts days, with trading days for days (so weeks start on
 /// Monday's trading day, Sunday 17:00, and a month holds the trading days that close in it), and
-/// each opens when its first trading day does.
+/// each opens when its first trading day does: a month that begins on a weekend opens with its
+/// Monday (TradingView, `OANDA:EURUSD`: February 2026 opens on Sunday 1 February at 17:00).
 fn forex_bucket(timeframe: Timeframe, t_ms: i64) -> (i64, i64) {
     let day = forex::trading_day(t_ms);
     if timeframe.is_intraday() {
@@ -265,9 +266,21 @@ fn forex_bucket(timeframe: Timeframe, t_ms: i64) -> (i64, i64) {
         return (start, next);
     }
     let as_utc = day * DAY_MS;
-    let first = utc_bucket_start_ms(timeframe, as_utc).div_euclid(DAY_MS);
-    let after = utc_next_bucket_start_ms(timeframe, as_utc).div_euclid(DAY_MS);
+    let mut first = utc_bucket_start_ms(timeframe, as_utc).div_euclid(DAY_MS);
+    let mut after = utc_next_bucket_start_ms(timeframe, as_utc).div_euclid(DAY_MS);
+    // Weeks begin on a Monday; only a month can begin on a day that holds no prices.
+    if timeframe.unit() == TimeUnit::Month {
+        first = first_trading_day(first);
+        after = first_trading_day(after);
+    }
     (forex::day_open_ms(first), forex::day_open_ms(after))
+}
+
+fn first_trading_day(mut day: i64) -> i64 {
+    while !forex::is_trading_day(day) {
+        day += 1;
+    }
+    day
 }
 
 /// Whether any day of `start_ms..end_ms` (UTC days) is a weekday.

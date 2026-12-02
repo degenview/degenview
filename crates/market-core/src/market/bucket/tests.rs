@@ -1345,16 +1345,41 @@ mod forex {
             GRID.bucket_start_ms(Timeframe::MONTH_1, at(2026, 11, 30, 22, 30)),
             at(2026, 11, 30, 22, 0)
         );
+        // November 2026 begins on a Sunday: it opens with Monday 2 November's trading day.
         assert_eq!(
             GRID.bucket_start_ms(Timeframe::MONTH_1, at(2026, 11, 30, 21, 30)),
-            at(2026, 10, 31, 21, 0),
-            "November opened on 31 October at 17:00 EDT"
+            at(2026, 11, 1, 22, 0)
+        );
+    }
+
+    #[test]
+    fn a_month_that_begins_on_a_weekend_opens_with_its_monday() {
+        // The opens TradingView gives OANDA:EURUSD's months: 1 February and 1 March 2026 are
+        // Sundays, 1 August 2026 a Saturday.
+        for (in_month, open) in [
+            (at(2026, 2, 10, 12, 0), at(2026, 2, 1, 22, 0)),
+            (at(2026, 3, 10, 12, 0), at(2026, 3, 1, 22, 0)),
+            (at(2026, 8, 10, 12, 0), at(2026, 8, 2, 21, 0)),
+        ] {
+            let start = GRID.bucket_start_ms(Timeframe::MONTH_1, in_month);
+            assert_eq!(start, open);
+            assert!(GRID.is_traded(Timeframe::MONTH_1, start));
+        }
+        // The month before one ends where that one opens, and stops trading on its Friday.
+        let january = GRID.bucket_start_ms(Timeframe::MONTH_1, at(2026, 1, 10, 12, 0));
+        assert_eq!(
+            GRID.next_bucket_start_ms(Timeframe::MONTH_1, january),
+            at(2026, 2, 1, 22, 0)
+        );
+        assert_eq!(
+            GRID.session_end_ms(Timeframe::MONTH_1, january),
+            at(2026, 1, 30, 22, 0)
         );
     }
 
     #[test]
     fn a_bar_is_dated_by_the_trading_day_it_opens_the_evening_before() {
-        // Monday's daily candle opens on Sunday 22:00 UTC; March's monthly on 28 Feb 22:00 UTC.
+        // Monday's daily candle opens on Sunday 22:00 UTC; Saturday evening is Sunday's day.
         assert_eq!(GRID.dated_ms(at(2026, 11, 29, 22, 0)), day(2026, 11, 30));
         assert_eq!(GRID.dated_ms(at(2026, 2, 28, 22, 0)), day(2026, 3, 1));
         assert_eq!(GRID.dated_ms(at(2026, 11, 30, 12, 0)), day(2026, 11, 30));
