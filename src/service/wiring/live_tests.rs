@@ -194,7 +194,7 @@ fn live_yahoo_prints_raw_answers() {
                 "RAW {} {} {}",
                 url,
                 raw.status,
-                &raw.body[..raw.body.len().min(700)]
+                &raw.body[raw.body.len().saturating_sub(1500)..]
             ),
             Err(error) => println!("RAW {url} ERR {error}"),
         }
@@ -351,6 +351,27 @@ fn live_yahoo_names_short_tickers() {
         println!(
             "LISTING {ticker}: {:?}",
             venues().yahoo.stock_listing(ticker)
+        );
+    }
+}
+
+/// The newest bars of a timeframe as a chart asks for them.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_newest_bars() {
+    let tf =
+        Timeframe::parse(&std::env::var("DEGENVIEW_TF").unwrap_or_else(|_| "1m".into())).unwrap();
+    let bars = fetch_klines(DataSource::Yahoo, "AAPL", tf, 500).expect("bars");
+    println!("BARS {} total", bars.len());
+    for bar in bars.iter().rev().take(14).rev() {
+        println!(
+            "BAR {} o{} h{} l{} c{} v{}",
+            bar.open_time / 1000,
+            bar.open,
+            bar.high,
+            bar.low,
+            bar.close,
+            bar.volume
         );
     }
 }

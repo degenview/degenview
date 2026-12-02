@@ -190,9 +190,13 @@ fn close_ms(timeframe: Timeframe, open_ms: i64) -> i64 {
 
 /// Where Yahoo's bar stamped `stamp_ms` opens here: an intraday bar where it is stamped, a day's at
 /// the UTC midnight of its trading date (Yahoo stamps it at the session's open, 09:30 New York).
+///
+/// While a session trades, Yahoo ends an intraday answer with the price now, stamped at the moment
+/// it was read (not on a bar's boundary) with no volume. It is the forming bar's only figure, so it
+/// is put in the bar it falls in, and the next answer's finished bar takes its place.
 fn open_ms(timeframe: Timeframe, stamp_ms: i64) -> i64 {
     if timeframe.is_intraday() {
-        stamp_ms
+        stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
     } else {
         session::local_day(stamp_ms) * DAY_MS
     }
@@ -295,6 +299,21 @@ mod tests {
         assert_eq!(bars[0].volume, 1000.0);
         // A null volume is none traded.
         assert_eq!(bars[1].volume, 0.0);
+    }
+
+    #[test]
+    fn the_price_now_that_ends_an_intraday_answer_is_the_forming_bar_not_a_bar_of_its_own() {
+        // 1796222829 is nine seconds into the minute that opens at 1796222820.
+        let body = r#"{"chart":{"result":[{"meta":{"currency":"USD","exchangeName":"NMS",
+        "instrumentType":"EQUITY"},"timestamp":[1796222760,1796222829],
+        "indicators":{"quote":[{"open":[350.12,350.99],"high":[350.87,350.99],"low":[350.12,350.99],
+        "close":[350.795,350.99],"volume":[151098,0]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::MINUTE_1).expect("bars");
+        assert_eq!(bars.len(), 2);
+        assert_eq!(bars[1].open_time, 1_796_222_820_000);
+        assert_eq!(bars[1].close_time, 1_796_222_820_000 + 60_000 - 1);
+        assert_eq!(bars[1].close, 350.99);
+        assert_eq!(bars[0].open_time % 60_000, 0);
     }
 
     #[test]
