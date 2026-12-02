@@ -104,12 +104,30 @@
 - GitHub/Buy Me a Coffee (`tab_bar::GITHUB_URL`/`COFFEE_URL`): gray icons at the strip's far right,
   left of the window buttons, every platform; also in macOS's Help menu. User guide
   (`tab_bar::DOCS_URL`): first Help item on macOS, Documentation row in Settings ▸ About everywhere.
-- First window: 80% width, 90% height of the main screen's usable area (`NSScreen.visibleFrame`,
+- First window: the last one the user worked in, as it was left (`model::tab::saved_window`, setting
+  `window.frame`, device-local): ordinary frame, display layout and mode (normal, maximized,
+  fullscreen). `TabWindowHost::restore_frames` notes the focused window every root tick
+  (minimized changes nothing; maximized/fullscreen keep the last ordinary frame to leave to);
+  `unsaved_frame` offers it once it held still 1 s, and quit flushes it. The position is used only
+  when `native_bridge::screen_layout` equals the one saved; otherwise size and mode are kept,
+  clamped to the work area and centered. Without a layout (Windows/Linux) only size and mode return.
+  Where the platform hides the position (Wayland) it is saved as `null` and only size and mode
+  return (`publish_view` reports the window without it). A window that opens maximized or
+  fullscreen is created ordinary at its saved place (fullscreen from creation opens on the main
+  display on macOS, whatever the position), then switched into the mode after its first frame
+  (`Opening`), and sent back to the stored frame when the user leaves it: the OS would leave it
+  at screen size. Each window keeps its own last ordinary frame; Quit samples the windows again
+  (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to
+  the window's `min_inner_size`. Verified live on macOS, Fedora (Wayland) and
+  Windows 11; GNOME auto-maximizes windows near a small screen's size. Only one window is
+  remembered because grouping is not persisted. No saved frame, or an unusable
+  one: below.
+- Default first window: 80% width, 90% height of the main screen's usable area (`NSScreen.visibleFrame`,
   `native_bridge::main_work_area`), min 960x620, max 2000x1300, never bigger than the area,
   centered (`Placement::for_work_area`). Windows/Linux lack screen lookup: fixed
   `Placement::DEFAULT_SIZE`. Torn-off windows keep the source's size. Share and limits are taste,
-  not measured. Frames are not saved across restarts.
-- macOS `FrameMemory` saves frames per stable `native_bridge::screen_layout`, excluding
+  not measured.
+- macOS `FrameMemory` (in memory only) saves frames per stable `native_bridge::screen_layout`, excluding
   OS-forced placement during a change (empty layout disables this elsewhere). On restoring a
   layout or detecting sleep via the 250 ms root tick, `TabWindowHost::restore_frames` sends
   `OuterPosition`/ `InnerSize` for differences over 1 pt, up to 6 s. Skip during drag and for
