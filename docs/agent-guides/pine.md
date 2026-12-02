@@ -173,6 +173,7 @@
       the elements visible); `pop`, `shift` and reads do not (the windows above the one popped do,
       as for a `remove`); `concat` appends at the stored end
       and so fails. Parent shrunk below `from`: reads as empty; `copy`, `push`, `get` fail.
+      `copy` also fails when a slice further up the chain starts past its own parent.
     - Slices nest only so deep (`MAX_SLICE_DEPTH`): eleven slices of a slice run, the twelfth is a
       runtime error (TradingView: "more than 10 times"), also across bars, so
       `a := a.slice(1, a.size())` stops on bar 11. Slices side by side and `copy()` do not count.

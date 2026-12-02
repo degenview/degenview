@@ -399,6 +399,23 @@ fn a_slice_past_the_end_of_its_array() {
     }
 }
 
+/// TradingView refuses to copy a slice that looks through one starting past its parent, though it
+/// starts within its own; reading and clearing it still work.
+#[test]
+fn a_slice_through_a_slice_past_the_end() {
+    let past = "w = array.from(1, 2, 3, 4)\na = w.slice(1, 4)\nb = a.slice(0, 2)\nw.clear()\n";
+    check([(
+        "read and clear",
+        format!("{past}x = b.sort_indices()\nb.clear()\nout = s(a) + s(b) + s(w)"),
+        "[]#0[]#0[]#0",
+    )]);
+    let error = out(&format!("{past}c = b.copy()\nout = \"ran\"")).expect_err("copy");
+    assert!(
+        error.contains("Slice is out of bounds of the parent array"),
+        "{error}"
+    );
+}
+
 #[test]
 fn a_slice_refuses_what_tradingview_refuses() {
     for (ops, message) in [
@@ -674,16 +691,18 @@ fn varip_follows_the_elements_not_the_slice() {
 fn a_request_hands_out_copies() {
     let source = format!(
         "//@version=6\nindicator(\"T\")\n{HELPERS}\
-         both() =>\n    w = array.from(1, 2, 3)\n    [w, w.slice(0, 2)]\n\
+         pair() =>\n    base = array.from(1, 2, 3)\n    [base, base.slice(0, 2)]\n\
          chart = array.from(1, 2, 3)\n\
          cz = chart.slice(0, 2)\n\
-         [w, z] = request.security(syminfo.tickerid, \"1\", both())\n\
+         [whole, part] = request.security(syminfo.tickerid, \"1\", pair())\n\
          asked = request.security(syminfo.tickerid, \"1\", cz)\n\
-         z.set(0, 9)\n\
-         asked.set(0, 7)\n\
-         out = s(w) + s(z) + s(chart) + s(asked)\n"
+         out = \"\"\n\
+         if barstate.islast\n    \
+             part.set(0, 9)\n    \
+             asked.set(0, 7)\n    \
+             out := s(whole) + s(part) + s(chart) + s(asked)\n"
     );
-    let session = run_script(&source, &bars(1, MINUTE_MS), true, |_| {});
+    let session = run_script(&source, &bars(5, MINUTE_MS), true, |_| {});
     assert_eq!(
         session.working.variables.get("out"),
         Some(&RuntimeValue::String(

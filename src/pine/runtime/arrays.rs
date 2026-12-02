@@ -176,9 +176,15 @@ impl Table<Array> {
         }
     }
 
-    /// Whether `id` is a window that begins after its parent ends.
-    pub fn starts_past_parent(&self, id: usize) -> bool {
-        matches!(self.get(&id), Some(Array::Window(window)) if window.from > self.size(window.parent))
+    /// Whether `id`, or an array it looks through, is a window that begins after its parent ends.
+    pub fn starts_past_parent(&self, mut id: usize) -> bool {
+        while let Some(Array::Window(window)) = self.get(&id) {
+            if window.from > self.size(window.parent) {
+                return true;
+            }
+            id = window.parent;
+        }
+        false
     }
 
     /// Puts `values` in at `at`. Through a window they go into the array it looks at, and so on
