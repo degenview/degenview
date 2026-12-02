@@ -148,6 +148,9 @@ struct Drag {
 #[derive(Default)]
 struct State {
     geometry: HashMap<WindowId, Geometry>,
+    /// How each window is shown, for the next launch. Unlike `geometry` it exists where the
+    /// platform hides window positions.
+    views: HashMap<WindowId, View>,
     drag: Option<Drag>,
     windows: TabWindows,
     placement: HashMap<WindowId, Placement>,
@@ -167,6 +170,16 @@ struct State {
     /// A window that opened maximized or fullscreen, and the frame it goes back to when the user
     /// leaves that mode: the OS would otherwise leave it at the size of the screen.
     leave_to: Option<LeaveTo>,
+}
+
+/// A window as the next launch needs it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct View {
+    /// The outer rect's top-left, where the platform says.
+    position: Option<Pos2>,
+    /// The content's size.
+    size: Vec2,
+    state: WindowState,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -189,6 +202,7 @@ impl State {
         self.placement.retain(|id, _| windows.window(*id).is_some());
         self.focus.retain(|id| windows.window(*id).is_some());
         self.geometry.retain(|id, _| windows.window(*id).is_some());
+        self.views.retain(|id, _| windows.window(*id).is_some());
         if self
             .drag
             .is_some_and(|drag| windows.window(drag.source).is_none())
@@ -240,15 +254,15 @@ impl State {
     /// Notes how the focused window is shown, for the next launch. A window that is minimized,
     /// or not reporting yet, leaves what was noted.
     fn remember(&mut self, screens: &Layout, now: u64) {
-        let Some(geometry) = self.focused().and_then(|id| self.geometry.get(&id)) else {
+        let Some(view) = self.focused().and_then(|id| self.views.get(&id)) else {
             return;
         };
         let frame = (
-            <[f32; 2]>::from(geometry.outer.min),
-            <[f32; 2]>::from(geometry.inner.size()),
+            view.position.map(<[f32; 2]>::from),
+            <[f32; 2]>::from(view.size),
         );
         let Some(saved) =
-            SavedWindow::observe(self.remembered.as_ref(), geometry.state, frame, screens)
+            SavedWindow::observe(self.remembered.as_ref(), view.state, frame, screens)
         else {
             return;
         };
@@ -540,6 +554,25 @@ impl TabWindowHost {
 
     pub fn viewport_id(window: WindowId) -> ViewportId {
         ViewportId::from_hash_of(("degenview-window", window))
+    }
+
+    /// What a window reports every frame for the next launch: where it is (not on Wayland), how
+    /// big its content is and how it is shown.
+    pub fn publish_view(
+        &self,
+        window: WindowId,
+        position: Option<Pos2>,
+        size: Vec2,
+        state: WindowState,
+    ) {
+        self.lock().views.insert(
+            window,
+            View {
+                position,
+                size,
+                state,
+            },
+        );
     }
 
     /// What a window reports every frame: where it is and where its tab strip is.
@@ -1272,6 +1305,7 @@ mod tests {
         let inner = Rect::from_min_size(pos2(outer_x, 128.0), vec2(800.0, 600.0));
         let outer = Rect::from_min_size(pos2(outer_x, 100.0), vec2(800.0, 628.0));
         host.publish_geometry(window, Some(outer), Some(inner), strip, 0.0, state);
+        host.publish_view(window, Some(outer.min), inner.size(), state);
     }
 
     fn tick(host: &TabWindowHost, now: u64) {
@@ -1290,7 +1324,7 @@ mod tests {
         tick(&host, 10_800);
         assert_eq!(host.unsaved_frame(11_500, 1_000), None);
         let saved = host.unsaved_frame(11_900, 1_000).expect("held still");
-        assert_eq!(saved.position, [140.0, 100.0]);
+        assert_eq!(saved.position, Some([140.0, 100.0]));
         assert_eq!(saved.size, [800.0, 600.0]);
         host.mark_saved(saved);
         assert_eq!(host.unsaved_frame(20_000, 0), None);
@@ -1315,7 +1349,18 @@ mod tests {
         tick(&host, 10_250);
         let saved = host.unsaved_frame(10_250, 0).expect("changed");
         assert_eq!(saved.mode, WindowMode::Fullscreen);
-        assert_eq!(saved.position, [100.0, 100.0]);
+        assert_eq!(saved.position, Some([100.0, 100.0]));
+    }
+
+    #[test]
+    fn a_window_that_hides_its_position_is_still_remembered() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        let window = host.focused_window().unwrap();
+        host.publish_view(window, None, vec2(1100.0, 700.0), WindowState::Normal);
+        host.restore_frames(&egui::Context::default(), Vec::new(), 10_000);
+        let saved = host.unsaved_frame(10_000, 0).expect("noted");
+        assert_eq!(saved.position, None);
+        assert_eq!(saved.size, [1100.0, 700.0]);
     }
 
     #[test]
@@ -1373,7 +1418,7 @@ mod tests {
     #[test]
     fn the_saved_window_becomes_the_first_placement() {
         let saved = SavedWindow {
-            position: [120.0, 80.0],
+            position: Some([120.0, 80.0]),
             size: [1300.0, 800.0],
             mode: WindowMode::Maximized,
             screens: vec![[0, 0, 1512, 982]],

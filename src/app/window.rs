@@ -177,6 +177,12 @@ fn show_window(
         };
         (viewport.outer_rect, viewport.inner_rect, state)
     });
+    env.tabs.windows().publish_view(
+        window_id,
+        outer.map(|outer| outer.min),
+        inner.map_or_else(|| ui.ctx().content_rect().size(), |inner| inner.size()),
+        state,
+    );
     env.tabs.windows().publish_geometry(
         window_id,
         outer,

@@ -52,8 +52,8 @@ const MIN_SIZE: [f32; 2] = [960.0, 620.0];
 /// was neither maximized, fullscreen nor minimized: the frame it returns to when the mode is left.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedWindow {
-    /// The outer rect's top-left, in points.
-    pub position: [f32; 2],
+    /// The outer rect's top-left, in points. Missing where the platform hides it (Wayland).
+    pub position: Option<[f32; 2]>,
     /// The content's size, in points.
     pub size: [f32; 2],
     pub mode: WindowMode,
@@ -73,6 +73,7 @@ impl SavedWindow {
     fn is_sound(&self) -> bool {
         self.position
             .iter()
+            .flatten()
             .chain(&self.size)
             .all(|value| value.is_finite())
             && self.size.iter().all(|side| *side > 0.0)
@@ -90,7 +91,7 @@ impl SavedWindow {
         }
         let same_displays = !screens.is_empty() && *screens == self.screens;
         let position = if same_displays {
-            Some(self.position)
+            self.position
         } else {
             area.map(|[x, y, width, height]| {
                 [x + (width - size[0]) / 2.0, y + (height - size[1]) / 2.0]
@@ -109,7 +110,7 @@ impl SavedWindow {
     pub fn observe(
         previous: Option<&Self>,
         state: WindowState,
-        frame: ([f32; 2], [f32; 2]),
+        frame: (Option<[f32; 2]>, [f32; 2]),
         screens: &Layout,
     ) -> Option<Self> {
         let mode = state.mode()?;
@@ -146,7 +147,7 @@ mod tests {
 
     fn saved() -> SavedWindow {
         SavedWindow {
-            position: [120.0, 80.0],
+            position: Some([120.0, 80.0]),
             size: [1300.0, 800.0],
             mode: WindowMode::Normal,
             screens: screens(),
@@ -186,6 +187,21 @@ mod tests {
     }
 
     #[test]
+    fn a_window_whose_position_is_hidden_keeps_its_size_and_mode() {
+        let wayland = SavedWindow::observe(
+            None,
+            WindowState::Normal,
+            (None, [1300.0, 800.0]),
+            &Vec::new(),
+        )
+        .expect("normal");
+        assert_eq!(wayland.position, None);
+        let restored = wayland.restore(&Vec::new(), None).expect("usable");
+        assert_eq!(restored.position, None);
+        assert_eq!(restored.size, [1300.0, 800.0]);
+    }
+
+    #[test]
     fn a_saved_size_below_what_a_chart_needs_is_raised() {
         let tiny = SavedWindow {
             size: [200.0, 100.0],
@@ -203,7 +219,7 @@ mod tests {
                 ..saved()
             },
             SavedWindow {
-                position: [f32::INFINITY, 0.0],
+                position: Some([f32::INFINITY, 0.0]),
                 ..saved()
             },
             SavedWindow {
@@ -220,19 +236,19 @@ mod tests {
         let normal = SavedWindow::observe(
             None,
             WindowState::Normal,
-            ([120.0, 80.0], [1300.0, 800.0]),
+            (Some([120.0, 80.0]), [1300.0, 800.0]),
             &screens(),
         )
         .expect("normal");
         let full = SavedWindow::observe(
             Some(&normal),
             WindowState::Fullscreen,
-            ([0.0, 0.0], [1512.0, 982.0]),
+            (Some([0.0, 0.0]), [1512.0, 982.0]),
             &screens(),
         )
         .expect("fullscreen");
         assert_eq!(full.mode, WindowMode::Fullscreen);
-        assert_eq!(full.position, [120.0, 80.0]);
+        assert_eq!(full.position, Some([120.0, 80.0]));
         assert_eq!(full.size, [1300.0, 800.0]);
     }
 
@@ -245,7 +261,7 @@ mod tests {
         let back = SavedWindow::observe(
             Some(&full),
             WindowState::Normal,
-            ([10.0, 20.0], [1000.0, 700.0]),
+            (Some([10.0, 20.0]), [1000.0, 700.0]),
             &screens(),
         )
         .expect("normal");
@@ -260,7 +276,7 @@ mod tests {
             SavedWindow::observe(
                 Some(&kept),
                 WindowState::Minimized,
-                ([0.0, 0.0], [10.0, 10.0]),
+                (Some([0.0, 0.0]), [10.0, 10.0]),
                 &screens()
             ),
             None
@@ -272,7 +288,7 @@ mod tests {
         let seen = SavedWindow::observe(
             None,
             WindowState::Maximized,
-            ([0.0, 38.0], [1512.0, 944.0]),
+            (Some([0.0, 38.0]), [1512.0, 944.0]),
             &screens(),
         )
         .expect("maximized");
