@@ -33,6 +33,10 @@ Not stated by TradingView's documentation, so **inferred**, not claimed as Tradi
 - The defaults: top margin 10 %, bottom 8 %, right margin 10 bars, crosshair dashed, buttons
   "visible on mouse over". They match what the TradingView UI ships with as far as is known;
   there is no authoritative source.
+- The default colours: candles up `#089981`, down `#F23645`; background `#1A1A1A` on dark and white
+  on light (`theme::chart_surface`, only what a canvas leaves unset; the app's own `surface` is
+  unchanged). Candles sampled from a screenshot of TradingView's dark chart (logged out, 2026-12-02), within anti-aliasing. That chart was pure black; `#1A1A1A` is the default chosen for dark by the user, greyer than it. The light theme is recalled, not measured.
+  A saved chart or template keeps the colours it stored.
 - The option names "Always visible / Visible on mouse over / Never visible" and their meaning.
 - The scale text sizes (10, 11, 12, 13, 14, 16, 18 pt) and the margin limits (a margin is at most
   45 %, both together at most 80 %; right margin at most 200 bars).

@@ -130,17 +130,19 @@ impl ExecutionController {
 
     /// Makes the run a profiling session: each statement, user function call and bar is timed.
     /// Nothing else installs the hooks, so a controller built without this runs the code it always
-    /// did. The recorder reports the bars it has finished to `progress`.
+    /// did. The recorder times the run on `clock` and reports the bars it has finished to
+    /// `progress`.
     pub fn with_profiler(
         mut self,
         progress: Arc<std::sync::atomic::AtomicU64>,
         waited: Arc<std::sync::atomic::AtomicU64>,
+        clock: Box<dyn crate::pine::profile::Clock>,
     ) -> Self {
         let table = Arc::new(crate::pine::profile::RegionTable::build(
             &self.session.program,
         ));
         self.session.attach_profiler(
-            crate::pine::profile::ProfileRuntime::new(table)
+            crate::pine::profile::ProfileRuntime::new(table, clock)
                 .report_progress_to(progress)
                 .exclude_waiting(waited),
         );

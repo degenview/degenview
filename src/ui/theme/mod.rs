@@ -202,6 +202,11 @@ pub fn tab_strip() -> Color32 {
 pub fn surface() -> Color32 {
     palette().surface
 }
+/// A chart's background when its canvas sets none: `#1A1A1A` on dark and
+/// white on light. The rest of the app keeps [`surface`].
+pub fn chart_surface() -> Color32 {
+    pick(Color32::from_rgb(26, 26, 26), Color32::WHITE)
+}
 pub fn surface_selected() -> Color32 {
     palette().surface_selected
 }

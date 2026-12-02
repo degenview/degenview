@@ -10,7 +10,7 @@ use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::{self, bars, run_script};
 use degenview_market_core::Kline;
 
-use super::clock::SteppingClock;
+use super::clock::{Clock, MonotonicClock, SteppingClock};
 use super::session::StartError;
 use super::wait::WaitMeter;
 use super::*;
@@ -620,7 +620,7 @@ fn shares_are_of_the_script_total_and_an_empty_profile_has_none() {
 #[test]
 fn calibration_reports_what_measuring_costs_and_never_subtracts_it() {
     let table = Arc::new(RegionTable::single());
-    let mut runtime = ProfileRuntime::new(Arc::clone(&table));
+    let mut runtime = ProfileRuntime::new(Arc::clone(&table), Box::new(MonotonicClock::new()));
     runtime.begin_bar();
     for _ in 0..1000 {
         runtime.enter_statement(0);
@@ -1095,48 +1095,86 @@ fn time_spent_waiting_for_data_is_in_no_region_and_not_in_the_total() {
     );
 }
 
+/// A clock that moves only when told to: time passes for whoever reads it exactly when a test
+/// says something took time.
+#[derive(Clone, Default)]
+struct ManualClock(Arc<std::sync::atomic::AtomicU64>);
+
+impl ManualClock {
+    fn advance(&self, ns: u64) {
+        self.0.fetch_add(ns, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl Clock for ManualClock {
+    fn now_ns(&mut self) -> u64 {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// How long [`SlowFetch`] takes on its clock.
+const FETCH_NS: u64 = 60_000_000;
+
+/// A provider whose every fetch takes [`FETCH_NS`] and counts itself.
+struct SlowFetch {
+    clock: ManualClock,
+    fetches: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl crate::pine::runtime::support::SecurityDataProvider for SlowFetch {
+    fn candles(&self, key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+        self.clock.advance(FETCH_NS);
+        self.fetches
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(bars(40, (key.interval * 1000.0) as i64))
+    }
+
+    fn grid(&self, _symbol: &str) -> degenview_market_core::market::bucket::Grid {
+        degenview_market_core::market::bucket::Grid::UsEquities
+    }
+}
+
 #[test]
 fn the_meter_forwards_every_request_and_counts_the_time() {
     use crate::pine::runtime::support::{
         ChartSpan, SecurityDataProvider, SecurityKey, SeriesDepth,
     };
 
-    struct Slow;
-    impl SecurityDataProvider for Slow {
-        fn candles(&self, _: &SecurityKey) -> Option<Vec<Kline>> {
-            std::thread::sleep(std::time::Duration::from_millis(15));
-            Some(bars(3, 60_000))
-        }
-    }
+    let clock = ManualClock::default();
+    let slow = SlowFetch {
+        clock: clock.clone(),
+        fetches: Default::default(),
+    };
     let waited = Arc::new(std::sync::atomic::AtomicU64::new(0));
-    let meter = WaitMeter::new(Box::new(Slow), Arc::clone(&waited));
+    let meter = WaitMeter::new(Box::new(slow), Arc::clone(&waited), Box::new(clock));
     let key = SecurityKey {
         symbol: "X".into(),
         interval: 60.0,
         depth: SeriesDepth::Chart,
     };
-    assert_eq!(meter.candles(&key).map(|c| c.len()), Some(3));
+    assert_eq!(meter.candles(&key).map(|c| c.len()), Some(40));
     // `candles_over` falls back to `candles` for a provider that does not care about the span.
     let span = ChartSpan {
         start_ms: 0,
         end_ms: 1,
         spacing_ms: 1,
     };
-    assert_eq!(meter.candles_over(&key, span).map(|c| c.len()), Some(3));
-    assert!(waited.load(std::sync::atomic::Ordering::Relaxed) >= 30_000_000);
+    assert_eq!(meter.candles_over(&key, span).map(|c| c.len()), Some(40));
+    assert_eq!(
+        waited.load(std::sync::atomic::Ordering::Relaxed),
+        2 * FETCH_NS
+    );
+    // A profiled run cuts a market's buckets where the provider says, as any other run does.
+    assert_eq!(
+        meter.grid("X"),
+        degenview_market_core::market::bucket::Grid::UsEquities
+    );
 }
 
 #[test]
 fn a_slow_fetch_is_not_charged_to_the_line_that_asked_for_it() {
-    use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
-
-    struct Slow;
-    impl SecurityDataProvider for Slow {
-        fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
-            std::thread::sleep(std::time::Duration::from_millis(60));
-            Some(bars(40, (key.interval * 1000.0) as i64))
-        }
-    }
+    let clock = ManualClock::default();
+    let fetches = Arc::new(std::sync::atomic::AtomicU64::new(0));
     let data = bars(20, 60_000);
     let now = data.last().unwrap().close_time + 1;
     let mut config = config(
@@ -1144,21 +1182,19 @@ fn a_slow_fetch_is_not_charged_to_the_line_that_asked_for_it() {
         data,
     );
     config.now_ms = now;
-    config.security_data = Some(Box::new(Slow));
+    config.security_data = Some(Box::new(SlowFetch {
+        clock: clock.clone(),
+        fetches: Arc::clone(&fetches),
+    }));
+    config.clock = Arc::new(move || Box::new(clock.clone()));
     let mut session = ProfileSession::start(config, Arc::new(|| {})).unwrap();
     let report = wait(&mut session).result.expect("a profile");
-    assert!(
-        report.summary.waited_ns >= 60_000_000,
-        "the fetch was timed"
-    );
-    let request = line(&report, FIRST_LINE);
-    assert!(
-        request.time_ns < report.summary.waited_ns / 4,
-        "the line took {} ns of a {} ns wait",
-        request.time_ns,
-        report.summary.waited_ns
-    );
-    assert!(report.summary.total_ns < report.summary.waited_ns);
+    let fetches = fetches.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(fetches > 0, "the line fetched");
+    assert_eq!(report.summary.waited_ns, fetches * FETCH_NS);
+    // Only fetches move this clock, so any time at all in a line or the total is a wait charged.
+    assert_eq!(line(&report, FIRST_LINE).time_ns, 0);
+    assert_eq!(report.summary.total_ns, 0);
     assert_consistent(&report);
 }
 
@@ -1190,7 +1226,11 @@ fn controller_run(
         Some(Arc::clone(cancel)),
     )
     .expect("compiles")
-    .with_profiler(Arc::clone(&progress), waited);
+    .with_profiler(
+        Arc::clone(&progress),
+        waited,
+        Box::new(MonotonicClock::new()),
+    );
     let now = data.last().unwrap().close_time + 1;
     let mut last = controller.update(&data[..0], None, now);
     for &count in steps {
@@ -1347,7 +1387,10 @@ fn a_panic_inside_a_security_fetch_leaves_a_consistent_failed_report() {
 
 #[test]
 fn statements_and_calls_are_calibrated_and_charged_separately() {
-    let mut runtime = ProfileRuntime::new(Arc::new(RegionTable::single_function()));
+    let mut runtime = ProfileRuntime::new(
+        Arc::new(RegionTable::single_function()),
+        Box::new(MonotonicClock::new()),
+    );
     runtime.begin_bar();
     for _ in 0..300 {
         runtime.enter_function(0, 1);

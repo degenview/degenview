@@ -2857,6 +2857,140 @@ fn a_for_in_named_like_globals_reads_them_and_leaves_them() {
     assert_eq!(value(&session, "lagged_k"), RuntimeValue::Int(40));
 }
 
+/// TradingView walks the live array (probed 2026-12-02): removing the element under the cursor
+/// skips its successor, a pushed element is visited, and `clear()` ends the loop.
+#[test]
+fn a_for_in_over_an_array_walks_the_live_array() {
+    let session = run(
+        "a = array.from(1, 2, 3, 4, 5)\n\
+         for v in a\n    if v <= 3\n        a.remove(a.indexof(v))\n\
+         removed_size = a.size()\n\
+         removed_first = a.get(0)\n\
+         removed_second = a.get(1)\n\
+         b = array.from(1, 2, 3, 4, 5)\n\
+         visits = 0\n\
+         for v in b\n    visits += 1\n    if v == 1\n        b.remove(0)\n\
+         g = array.from(1, 2)\n\
+         grown = 0\n\
+         for v in g\n    grown += 1\n    if v <= 2\n        g.push(v + 10)\n\
+         c = array.from(1, 2, 3)\n\
+         cleared = 0\n\
+         for [i, v] in c\n    cleared += 1\n    if i == 0\n        c.clear()\n",
+        2,
+    );
+    assert_eq!(value(&session, "removed_size"), RuntimeValue::Int(3));
+    assert_eq!(value(&session, "removed_first"), RuntimeValue::Int(2));
+    assert_eq!(value(&session, "removed_second"), RuntimeValue::Int(4));
+    assert_eq!(value(&session, "visits"), RuntimeValue::Int(4));
+    assert_eq!(value(&session, "grown"), RuntimeValue::Int(4));
+    assert_eq!(value(&session, "cleared"), RuntimeValue::Int(1));
+}
+
+/// Every expected text was read off TradingView (probed 2026-12-02): the elements a `for ... in`
+/// visits while the array changes under it, then the array afterwards.
+/// Not here: a loop over `w.slice()` that sees `w` change. TradingView's slice is a window onto
+/// its parent; ours is a copy, with or without a loop.
+#[test]
+fn a_for_in_over_a_changing_array_matches_tradingview() {
+    let cases = [
+        (
+            "m01",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if a.size() < 5 and v == 2\n        a.insert(0, 9)\nout = s + \"| \" + array.join(a, \",\")",
+            "1 2 2 2 3 | 9,9,1,2,3",
+        ),
+        (
+            "m02",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if v == 1\n        a.insert(1, 9)\nout = s + \"| \" + array.join(a, \",\")",
+            "1 9 2 3 | 1,9,2,3",
+        ),
+        (
+            "m03",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if a.size() < 5\n        a.unshift(0)\nout = s + \"| \" + array.join(a, \",\")",
+            "1 1 1 2 3 | 0,0,1,2,3",
+        ),
+        (
+            "m04",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3, 4)\nfor v in a\n    s += str.tostring(v) + \" \"\n    a.shift()\nout = s + \"| \" + array.join(a, \",\")",
+            "1 3 | 3,4",
+        ),
+        (
+            "m05",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3, 4)\nfor v in a\n    s += str.tostring(v) + \" \"\n    a.pop()\nout = s + \"| \" + array.join(a, \",\")",
+            "1 2 | 1,2",
+        ),
+        (
+            "m06",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if v == 1\n        a.set(2, 7)\nout = s + \"| \" + array.join(a, \",\")",
+            "1 2 7 | 1,2,7",
+        ),
+        (
+            "m07",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(2, 1, 3)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if v == 2\n        a.sort(order.descending)\nout = s + \"| \" + array.join(a, \",\")",
+            "2 2 1 | 3,2,1",
+        ),
+        (
+            "m08",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if v == 1\n        a.reverse()\nout = s + \"| \" + array.join(a, \",\")",
+            "1 2 1 | 1,2,3",
+        ),
+        (
+            "m09",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if v == 1\n        a := array.from(8, 9)\nout = s + \"| \" + array.join(a, \",\")",
+            "1 2 3 | 8,9",
+        ),
+        (
+            "m10",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3, 4)\nfor v in a\n    for w in a\n        s += str.tostring(v) + str.tostring(w) + \" \"\n        if w == 2 and a.size() == 4\n            a.remove(0)\nout = s + \"| \" + array.join(a, \",\")",
+            "11 12 14 32 33 34 42 43 44 | 2,3,4",
+        ),
+        (
+            "m11",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3, 4, 5)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if v == 1\n        a.remove(0)\n        continue\n    if v == 4\n        a.push(6)\n        break\nout = s + \"| \" + array.join(a, \",\")",
+            "1 3 4 | 2,3,4,5,6",
+        ),
+        (
+            "m12",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3, 4)\nfor v in a\n    s += str.tostring(v) + \" \"\n    drop(a)\nout = s + \"| \" + array.join(a, \",\")",
+            "1 3 | 3,4",
+        ),
+        (
+            "m13",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3)\nq = a\nfor v in a\n    s += str.tostring(v) + \" \"\n    if q.size() < 5\n        q.push(v + 10)\nout = s + \"| \" + array.join(a, \",\")",
+            "1 2 3 11 12 | 1,2,3,11,12",
+        ),
+        (
+            "m14",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if a.size() < 4\n        a.concat(array.from(5, 6))\nout = s + \"| \" + array.join(a, \",\")",
+            "1 2 5 6 | 1,2,5,6",
+        ),
+        (
+            "m15",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3, 4)\nlast = for v in a\n    a.pop()\n    v * 10\ns := str.tostring(last) + \" \"\nout = s + \"| \" + array.join(a, \",\")",
+            "20 | 1,2",
+        ),
+        (
+            "m16",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2, 3, 4, 5)\nfor [i, v] in a\n    s += str.tostring(i) + \":\" + str.tostring(v) + \" \"\n    if v == 2\n        a.remove(i)\nout = s + \"| \" + array.join(a, \",\")",
+            "0:1 1:2 2:4 3:5 | 1,3,4,5",
+        ),
+        (
+            "m18",
+            "drop(array<int> x) =>\n    x.remove(0)\n    x\ns = \"\"\na = array.from(1, 2)\nfor v in a\n    s += str.tostring(v) + \" \"\n    if v == 1\n        a.clear()\n        a.push(5)\n        a.push(6)\nout = s + \"| \" + array.join(a, \",\")",
+            "1 6 | 5,6",
+        ),
+    ];
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter_map(|(name, body, expected)| {
+            let session = run(body, 1);
+            let got = value(&session, "out");
+            (got != RuntimeValue::String((*expected).into()))
+                .then(|| format!("{name}: {got:?}, expected {expected:?}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn a_for_in_over_an_empty_map_does_not_enter_the_body() {
     let session = run(

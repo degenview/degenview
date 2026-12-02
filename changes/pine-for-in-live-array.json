@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine scripts that remove items from an array while looping over it with for…in now behave as on TradingView, so indicators that clean up their lists mid-loop (such as order-flow support and resistance zones) keep the same items.",
+      "de": "Pine-Skripte, die beim Durchlaufen eines Arrays mit for…in Einträge daraus entfernen, verhalten sich jetzt wie bei TradingView; Indikatoren, die ihre Listen mitten in der Schleife aufräumen (etwa Orderflow-Unterstützungs- und Widerstandszonen), behalten dieselben Einträge.",
+      "es": "Los scripts de Pine que quitan elementos de un array mientras lo recorren con for…in ahora se comportan como en TradingView, así que los indicadores que limpian sus listas a mitad del bucle (como las zonas de soporte y resistencia de order flow) conservan los mismos elementos.",
+      "ru": "Скрипты Pine, которые удаляют элементы массива во время обхода через for…in, теперь ведут себя как в TradingView, поэтому индикаторы, очищающие свои списки прямо в цикле (например, зоны поддержки и сопротивления по ордерфлоу), сохраняют те же элементы.",
+      "zh": "在用 for…in 遍历数组时删除元素的 Pine 脚本，现在与 TradingView 的行为一致，因此在循环中清理列表的指标（例如订单流支撑与阻力区）会保留相同的元素。"
+    }
+  }
+]

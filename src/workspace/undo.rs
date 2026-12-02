@@ -311,6 +311,14 @@ impl ChartWorkspace {
         if commands.is_empty() {
             return;
         }
+        if !self.charts.iter().any(|chart| chart.id == chart_id) {
+            return;
+        }
+        // The toolbar's restyle (and Paste style) sets what the tool's next drawing looks like.
+        self.remember_restyle(commands.iter().filter_map(|command| match command {
+            DrawingCommand::Style { drawing, .. } => Some(drawing),
+            _ => None,
+        }));
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return;
         };
@@ -665,6 +673,37 @@ mod tests {
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(2, 300))]);
         workspace.apply_drawing_commands(chart, vec![restyle(10.0)]);
         assert_eq!(workspace.history.undo.len(), 3);
+    }
+
+    /// TradingView makes the last thickness a user picked on a tool the thickness of that tool's
+    /// next drawing, per tool and not for drawings that exist already.
+    #[test]
+    fn a_restyle_becomes_the_tools_default_for_the_next_drawing() {
+        let mut workspace = empty_workspace(11);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
+        let mut drawing = rectangle(1, 100);
+        let mut style = *drawing.style().expect("style");
+        style.stroke.width = 4.0;
+        drawing.set_style(style);
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Style { id: 1, drawing }]);
+
+        let defaults = workspace.drawing_templates().defaults().clone();
+        assert_eq!(defaults[&Tool::Rectangle].stroke.width, 4.0);
+        assert!(
+            !defaults.contains_key(&Tool::Ellipse),
+            "another tool keeps its own look"
+        );
+        // A restyle that matches the built-in look stores nothing new.
+        let mut other = empty_workspace(12);
+        let chart = chart_with_drawings(&mut other, "BTCUSDT", &[1]);
+        other.apply_drawing_commands(
+            chart,
+            vec![DrawingCommand::Style {
+                id: 1,
+                drawing: rectangle(1, 100),
+            }],
+        );
+        assert!(other.drawing_templates().defaults().is_empty());
     }
 
     // MARK: Zoom steps
