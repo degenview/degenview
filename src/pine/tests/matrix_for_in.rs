@@ -124,3 +124,39 @@ fn a_row_picks_the_overload_for_the_matrix_s_element() {
     let body = format!("{overloads}made() => array.from(7)\narray<int> a = made()\nout = kind(a)");
     assert_eq!(out(&body), "int", "a declared array");
 }
+
+/// TradingView: loops over one matrix nest, and a row holds the matrix's objects themselves.
+#[test]
+fn nested_loops_and_a_matrix_of_objects() {
+    let nested = "m = matrix.new<int>(2, 2, 1)\nm.set(1, 0, 2)\nm.set(1, 1, 3)\nout = \"\"\nfor a in m\n    for [j, b] in m\n        out += s(a) + str.tostring(j) + s(b) + \" \"";
+    assert_eq!(
+        out(nested),
+        "[1 1]0[1 1] [1 1]1[2 3] [2 3]0[1 1] [2 3]1[2 3] "
+    );
+    // Three cells share one object, so it is counted up three times.
+    let objects = "type Box\n    int n\nom = matrix.new<Box>(2, 2, Box.new(5))\nom.set(1, 1, Box.new(6))\nfor row in om\n    for item in row\n        item.n += 100\nfirst = om.get(0, 0)\nlast = om.get(1, 1)\nout = str.tostring(first.n) + \" \" + str.tostring(last.n)";
+    assert_eq!(out(objects), "305 106");
+}
+
+/// Each pass makes a row array; a long history of loops must not keep them all.
+#[test]
+fn the_rows_of_past_bars_are_freed() {
+    let source = format!(
+        "//@version=6\nindicator(\"T\")\n{HELPERS}var m = filled(50, 4)\ntotal = 0\nfor row in m\n    total += row.get(0)\nplot(total)\n"
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(2_000, MINUTE_MS)).expect("runs");
+    // 100 000 rows were made; what is left is what the last sweep had not reached yet.
+    let left = session.working.arrays.len();
+    assert!(left < 20_000, "{left} arrays left");
+}
