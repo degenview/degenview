@@ -105,7 +105,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     symbol is searched on every venue of the tab (a venue picked in the pull-down does not narrow it,
     as the prefix overrides it) and listed under "KUCOIN isn't supported · matches from
     other venues", and with no match the card reads "KUCOIN isn't supported. Searched: Binance,
-    Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Oanda." A plain miss reads
+    Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Oanda." A plain miss reads
     "Nothing matches “zzz”. Searched:
     …" with the venues asked (the pull-down's one, or the tab's). Return on no result does nothing.
     Two sources are never merged into one row.
@@ -198,7 +198,7 @@ is read as `BTC`, so `xbtusd` finds its `BTC/USD` and ranks it as `btcusd` does)
 5. the rest.
 
 A prediction market has no pair to rank: the Predictions tab keeps each provider's own order,
-Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca), then quote (the
+Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance), then quote (the
 exchange's main quote first: EUR on Bitvavo, USDT on Binance, OKX, Bybit, Gate.io and MEXC, USD on Coinbase and Kraken; then USD, USDT, USDC...), then
 a pair before its perpetual (Binance lists `BTCUSDT`, then `BTCUSDT.P`, labelled "Perpetual"), then
 the provider's own order. A coin or a share has no quote and counts as dollars. Each provider still

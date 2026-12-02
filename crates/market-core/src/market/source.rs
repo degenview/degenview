@@ -18,6 +18,7 @@ pub enum DataSource {
     CoinGecko,
     DexScreener,
     Alpaca,
+    Yahoo,
     Oanda,
     Polymarket,
     Kalshi,
@@ -38,6 +39,7 @@ impl DataSource {
             Self::CoinGecko => "CoinGecko",
             Self::DexScreener => "DEXScreener",
             Self::Alpaca => "Alpaca (IEX)",
+            Self::Yahoo => "Yahoo Finance",
             Self::Oanda => "Oanda",
             Self::Polymarket => "Polymarket",
             Self::Kalshi => "Kalshi",
@@ -59,6 +61,7 @@ impl DataSource {
             Self::CoinGecko => "COINGECKO",
             Self::DexScreener => "DEXSCREENER",
             Self::Alpaca => "ALPACA",
+            Self::Yahoo => "YAHOO",
             Self::Oanda => "OANDA",
             Self::Polymarket => "POLYMARKET",
             Self::Kalshi => "KALSHI",
@@ -67,7 +70,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 15] = [
+    pub const ALL: [DataSource; 16] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -79,6 +82,7 @@ impl DataSource {
         DataSource::CoinGecko,
         DataSource::DexScreener,
         DataSource::Alpaca,
+        DataSource::Yahoo,
         DataSource::Oanda,
         DataSource::Polymarket,
         DataSource::Kalshi,
@@ -114,9 +118,12 @@ impl DataSource {
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo => Some(30 * SECOND),
-            Self::Alpaca | Self::Oanda | Self::Polymarket | Self::Kalshi | Self::CoinMarketCap => {
-                Some(60 * SECOND)
-            }
+            Self::Alpaca
+            | Self::Yahoo
+            | Self::Oanda
+            | Self::Polymarket
+            | Self::Kalshi
+            | Self::CoinMarketCap => Some(60 * SECOND),
         }
     }
 
@@ -140,8 +147,16 @@ impl DataSource {
                 | Self::Bitvavo
                 | Self::DexScreener
                 | Self::Alpaca
+                | Self::Yahoo
                 | Self::Oanda
         )
+    }
+
+    /// Whether this source lists US stocks and ETFs: the US session's sources (Alpaca and Yahoo),
+    /// whose markets are priced in dollars, have a pre and post market, and take no API key
+    /// beyond the one Alpaca asks for.
+    pub fn is_stock(self) -> bool {
+        matches!(self, Self::Alpaca | Self::Yahoo)
     }
 
     /// Whether this source's data is drawn as a line rather than candles.
@@ -283,5 +298,16 @@ mod tests {
         assert!(!DataSource::CoinGecko.provides_volume());
         assert!(!DataSource::Polymarket.provides_volume());
         assert!(!DataSource::CoinMarketCap.provides_volume());
+    }
+
+    #[test]
+    fn the_stock_sources_are_alpaca_and_yahoo() {
+        let stocks: Vec<_> = DataSource::ALL
+            .into_iter()
+            .filter(|source| source.is_stock())
+            .collect();
+        assert_eq!(stocks, [DataSource::Alpaca, DataSource::Yahoo]);
+        // Their markets share the US session, which is what makes a source a stock's.
+        assert!(stocks.iter().all(|source| source.has_extended_hours()));
     }
 }

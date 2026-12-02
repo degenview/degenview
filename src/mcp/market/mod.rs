@@ -92,6 +92,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",
+        DataSource::Yahoo => "yahoo",
         DataSource::Oanda => "oanda",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",

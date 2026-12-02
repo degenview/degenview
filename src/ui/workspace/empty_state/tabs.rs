@@ -177,7 +177,13 @@ fn suggestions(ui: &mut Ui, frame: &mut Frame) {
     starters(ui, &coins, DataSource::Binance, "empty-crypto", frame);
     tiles::separator(ui);
     let stocks = well_known::STOCKS.map(|stock| (stock.ticker, stock.name));
-    starters(ui, &stocks, DataSource::Alpaca, "empty-stock", frame);
+    starters(
+        ui,
+        &stocks,
+        crate::service::keychain::api_keys::stock_source(),
+        "empty-stock",
+        frame,
+    );
 }
 
 /// A grid of starter markets from one provider: crypto is quoted in USDT, stocks by ticker.

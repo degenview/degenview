@@ -13,7 +13,6 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use crate::ui::watchlist::{rows, style};
-use degenview_market_core::DataSource;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::trend::DayVolume;
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
@@ -427,7 +426,7 @@ pub(super) fn detail_panel(
     ui.painter()
         .galley(Pos2::new(left, y), price, theme::text_primary());
     // Only a stock's currency is known: other venues quote in whatever the pair names.
-    if source == DataSource::Alpaca && shown.is_some_and(|shown| shown.shown().last.is_some()) {
+    if source.is_stock() && shown.is_some_and(|shown| shown.shown().last.is_some()) {
         x = line(
             ui,
             Pos2::new(x, baseline - 17.0),

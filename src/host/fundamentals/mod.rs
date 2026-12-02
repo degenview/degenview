@@ -3,8 +3,8 @@
 //! repaints the windows that asked since the last one.
 
 use degenview_fundamentals::{Fundamentals, Part, Priority, Snapshot, Symbol};
+use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
-use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -72,9 +72,11 @@ impl FundamentalsHost {
     }
 }
 
-/// The security behind a market, if it is one: only Alpaca's markets are securities.
+/// The security behind a market, if it is one: only the stock sources' markets are securities.
 pub fn security(instrument: &InstrumentId) -> Option<Symbol> {
-    (instrument.source == DataSource::Alpaca)
+    instrument
+        .source
+        .is_stock()
         .then(|| Symbol::new(&instrument.symbol))
         .flatten()
 }
@@ -82,6 +84,7 @@ pub fn security(instrument: &InstrumentId) -> Option<Symbol> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::DataSource;
 
     #[test]
     fn only_a_us_stock_has_a_security_behind_it() {

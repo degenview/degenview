@@ -1,0 +1,167 @@
+//! Symbol search: `v1/finance/search?q=` answers `{"quotes":[{"symbol","shortname","longname",
+//! "quoteType","exchange"}]}`. Only US stocks and ETFs are kept, the markets the venue charts (a
+//! `.L` or `.DE` listing, a currency, a future and a crypto asset are others' to chart, and sit on
+//! other time grids). Adapted from yfinance-rs (MIT), see `NOTICE.md`.
+
+use super::Yahoo;
+use super::auth::Auth;
+use super::wire::{LIST_STATUSES, SEARCH_URL, exchange_name, is_symbol, is_us_stock, json};
+use crate::error::ProviderError;
+use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, StockListing, SymbolSearch};
+use degenview_market_core::DataSource;
+use degenview_market_core::market::asset_name::company_name;
+use serde_json::Value;
+
+/// How many hits one search asks Yahoo for; the app ranks and cuts them.
+const HITS: usize = 30;
+
+impl SymbolSearch for Yahoo {
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
+        let query = query.trim();
+        if query.is_empty() {
+            return Ok(Found::none());
+        }
+        let url = format!(
+            "{SEARCH_URL}?q={}&quotesCount={HITS}&newsCount=0&listsCount=0",
+            crate::url::encode_component(query)
+        );
+        let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
+        Ok(Found::ranked(
+            parse_hits(&body)?,
+            query.to_uppercase(),
+            Cut::First(HITS),
+        ))
+    }
+}
+
+impl Yahoo {
+    /// What Yahoo lists `ticker` as, for a chart's header: the company and the exchange as
+    /// TradingView names it. `None` for a ticker that is no US stock or ETF it lists.
+    pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
+        let ticker = ticker.trim();
+        if !is_symbol(ticker) {
+            return Ok(None);
+        }
+        let url = format!(
+            "{SEARCH_URL}?q={}&quotesCount=10&newsCount=0&listsCount=0",
+            crate::url::encode_component(ticker)
+        );
+        let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
+        parse_listing(&body, ticker)
+    }
+}
+
+fn parse_listing(body: &str, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
+    let value = json(body)?;
+    let quotes = value
+        .get("quotes")
+        .and_then(Value::as_array)
+        .ok_or_else(|| ProviderError::malformed(DataSource::Yahoo, "no quotes"))?;
+    Ok(quotes.iter().find_map(|quote| {
+        let text = |name: &str| quote.get(name).and_then(Value::as_str).map(str::trim);
+        if !text("symbol")?.eq_ignore_ascii_case(ticker)
+            || !is_us_stock(text("exchange"), text("quoteType"), Some("USD"))
+        {
+            return None;
+        }
+        let name = text("longname")
+            .or_else(|| text("shortname"))
+            .filter(|name| !name.is_empty())?;
+        Some(StockListing {
+            company: company_name(name),
+            exchange: text("exchange").map(|code| exchange_name(code).to_owned()),
+        })
+    }))
+}
+
+fn parse_hits(body: &str) -> Result<Vec<SearchResult>, ProviderError> {
+    let value = json(body)?;
+    let quotes = value
+        .get("quotes")
+        .and_then(Value::as_array)
+        .ok_or_else(|| ProviderError::malformed(DataSource::Yahoo, "no quotes"))?;
+    Ok(quotes.iter().filter_map(hit).collect())
+}
+
+/// One quote as a hit: a US equity or ETF with a ticker, named by its long name, else its short.
+fn hit(quote: &Value) -> Option<SearchResult> {
+    let text = |name: &str| quote.get(name).and_then(Value::as_str).map(str::trim);
+    let symbol = text("symbol").filter(|symbol| is_symbol(symbol))?;
+    // A hit names no currency: dollars follow from the exchange, and the chart checks it.
+    if !is_us_stock(text("exchange"), text("quoteType"), Some("USD")) {
+        return None;
+    }
+    let symbol = symbol.to_uppercase();
+    let label = match text("longname")
+        .or_else(|| text("shortname"))
+        .filter(|name| !name.is_empty())
+    {
+        Some(name) => format!("{symbol}{NAME_SEPARATOR}{name}"),
+        None => symbol.clone(),
+    };
+    Some(SearchResult::new(DataSource::Yahoo, label, symbol))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::fakes::Rig;
+    use crate::yahoo::tests::{SEARCH, venue};
+
+    #[test]
+    fn only_us_stocks_and_etfs_are_hits_named_by_their_company() {
+        let hits = parse_hits(SEARCH).expect("hits");
+        let labels: Vec<_> = hits
+            .iter()
+            .map(|hit| (hit.symbol.as_str(), hit.full_symbol.as_str()))
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                ("AAPL — Apple Inc.", "AAPL"),
+                ("SPY — SPDR S&P 500 ETF Trust", "SPY")
+            ]
+        );
+        assert!(hits.iter().all(|hit| hit.source == DataSource::Yahoo));
+    }
+
+    #[test]
+    fn a_search_is_one_request_with_the_text_escaped_and_ranked_by_the_app() {
+        let rig = Rig::new();
+        rig.http.on("/v1/finance/search?", SEARCH);
+        let found = venue(&rig).search_tickers("  apple inc ").expect("found");
+        assert_eq!(
+            found.order,
+            crate::venue::search::Order::ranked("APPLE INC")
+        );
+        assert_eq!(found.cut, Cut::First(HITS));
+        let sent = rig.http.sent();
+        assert_eq!(
+            sent[0].url,
+            "https://query2.finance.yahoo.com/v1/finance/search?q=apple%20inc&quotesCount=30&newsCount=0&listsCount=0"
+        );
+        assert!(
+            venue(&rig)
+                .search_tickers("   ")
+                .expect("none")
+                .hits
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_ticker_is_listed_as_its_company_on_the_exchange_tradingview_names() {
+        let listing = parse_listing(SEARCH, "aapl")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.company, "Apple Inc.");
+        assert_eq!(listing.exchange.as_deref(), Some("NASDAQ"));
+        let spy = parse_listing(SEARCH, "SPY")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(spy.exchange.as_deref(), Some("AMEX"));
+        // A London listing and an unknown ticker are no listing.
+        assert_eq!(parse_listing(SEARCH, "APC.DE").expect("answer"), None);
+        assert_eq!(parse_listing(SEARCH, "NOPE").expect("answer"), None);
+    }
+}

@@ -199,6 +199,19 @@ const ALPACA: [Timeframe; 8] = [
     Timeframe::MONTH_1,
 ];
 
+/// Yahoo Finance's chart API (`interval=`) also serves 2m, 90m, 1h, 5d, 1wk, 1mo and 3mo. Only the
+/// lengths that nest in a stock's session are native here, and the rest fold: its hours and
+/// multi-minute bars fold from the 30 minute ones (so their cut is this app's, not Yahoo's), and
+/// weeks, months, quarters and years from days, whose stamps (09:30 New York) are put on the trading
+/// day's UTC midnight when read. The 1m bars reach back 30 days, 5m to 30m 60 days.
+const YAHOO: [Timeframe; 5] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    Timeframe::DAY_1,
+];
+
 /// Oanda's granularities: S5, S10, S15, S30, M1, M2, M4, M5, M10, M15, M30, H1, H2, H4, H6, H8,
 /// H12, D and W. Every request asks Oanda for UTC alignment (`alignmentTimezone=UTC`,
 /// `dailyAlignment=0`, `weeklyAlignment=Monday`), so these bars open on the UTC grid like every
@@ -257,6 +270,7 @@ impl DataSource {
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
             Self::Alpaca => &ALPACA,
+            Self::Yahoo => &YAHOO,
             Self::Oanda => &OANDA,
             Self::DexScreener => &GECKOTERMINAL,
             Self::CoinGecko | Self::Polymarket | Self::Kalshi | Self::CoinMarketCap => &[],
@@ -267,7 +281,7 @@ impl DataSource {
     /// session, everything else the UTC day.
     pub fn grid(self) -> Grid {
         match self {
-            Self::Alpaca => Grid::UsEquities,
+            Self::Alpaca | Self::Yahoo => Grid::UsEquities,
             _ => Grid::Utc,
         }
     }
@@ -311,6 +325,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Alpaca
+            | Self::Yahoo
             | Self::Oanda
             | Self::DexScreener => self.plan(timeframe).is_some(),
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),

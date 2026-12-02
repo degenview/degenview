@@ -32,7 +32,7 @@ No account. No subscription.
 
 - **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, CoinGecko and on-chain DEX pairs, searchable side by side.
 - **Binance perpetual futures** (USDⓈ-M) next to spot, written `BTCUSDT.P`, with their own history, live candles and order book.
-- **US stocks and ETFs** through Alpaca. A free key is all you need.
+- **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Forex, metals and index CFDs** through Oanda, in charts, symbol search and watchlists. Needs your Oanda account ID and access token, of a live or a practice account.
 - **Prediction markets** from Polymarket and Kalshi, charted as probabilities.
 - **Market-wide gauges** such as Crypto Fear and Greed and Altcoin Season.
