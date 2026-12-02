@@ -113,8 +113,12 @@
   clamped to the work area and centered. Without a layout (Windows/Linux) only size and mode return.
   Where the platform hides the position (Wayland) it is saved as `null` and only size and mode
   return (`publish_view` reports the window without it). A window that opens maximized or
-  fullscreen is seeded with the stored frame and sent back to it when the mode ends
-  (`LeaveTo`): the OS would leave it at screen size. Verified live on macOS, Fedora (Wayland) and
+  fullscreen is created ordinary at its saved place (fullscreen from creation opens on the main
+  display on macOS, whatever the position), then switched into the mode after its first frame
+  (`Opening`), and sent back to the stored frame when the user leaves it: the OS would leave it
+  at screen size. Each window keeps its own last ordinary frame; Quit samples the windows again
+  (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to
+  the window's `min_inner_size`. Verified live on macOS, Fedora (Wayland) and
   Windows 11; GNOME auto-maximizes windows near a small screen's size. Only one window is
   remembered because grouping is not persisted. No saved frame, or an unusable
   one: below.
