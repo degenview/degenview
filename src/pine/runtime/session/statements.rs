@@ -2,6 +2,7 @@
 //! control flow (`if`, `once`, `for`, `for ... in`, `while`, `switch`).
 
 use super::{FirstPass, INTERNAL_PREFIX, Session, Step};
+use crate::pine::builtins::array;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{Flow, RuntimeContext};
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
@@ -583,6 +584,35 @@ impl Session {
                     },
                 )
             }
+            RuntimeValue::Ref(RefKind::Matrix, id) => {
+                // Like an array, the live matrix is walked: the row count is read again before
+                // every step and each row as its step starts, into an array of its own.
+                let mut cursor = 0usize;
+                self.iterate(
+                    range.start.offset,
+                    index_name,
+                    value_name,
+                    body,
+                    context,
+                    |session, stopped| {
+                        if stopped {
+                            return Ok(None);
+                        }
+                        let row = session
+                            .working
+                            .matrices
+                            .get(&id)
+                            .filter(|matrix| cursor < matrix.rows())
+                            .map(|matrix| matrix.row(cursor));
+                        let index = cursor as i64;
+                        cursor += 1;
+                        Ok(row.map(|row| {
+                            let row = array::new_array(&mut session.working, row);
+                            (RuntimeValue::Int(index), row)
+                        }))
+                    },
+                )
+            }
             RuntimeValue::Ref(RefKind::Map, id) => {
                 let Some(index_name) = index_name else {
                     return Err(Diagnostic::error(
@@ -639,7 +669,7 @@ impl Session {
                 return Err(Diagnostic::error(
                     "PINE4011",
                     DiagnosticCategory::Runtime,
-                    "for...in requires an array or a map.",
+                    "for...in requires an array, a map or a matrix.",
                     range,
                 ));
             }
@@ -656,7 +686,7 @@ impl Session {
         body: &[Statement],
         context: &mut RuntimeContext,
         mut next_pair: impl FnMut(
-            &Self,
+            &mut Self,
             bool,
         ) -> Result<Option<(RuntimeValue, RuntimeValue)>, Diagnostic>,
     ) -> Result<RuntimeValue, Diagnostic> {

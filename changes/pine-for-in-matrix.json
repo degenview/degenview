@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts can now loop over the rows of a matrix with for…in, as on TradingView, instead of stopping with an error.",
+      "de": "Pine-Skripte können jetzt wie bei TradingView mit for…in über die Zeilen einer Matrix laufen, statt mit einem Fehler abzubrechen.",
+      "es": "Los scripts de Pine ya pueden recorrer las filas de una matriz con for…in, como en TradingView, en lugar de detenerse con un error.",
+      "ru": "Скрипты Pine теперь могут обходить строки матрицы с помощью for…in, как в TradingView, а не завершаться с ошибкой.",
+      "zh": "Pine 脚本现在可以像在 TradingView 上一样用 for…in 遍历矩阵的各行，而不再报错停止。"
+    }
+  }
+]
