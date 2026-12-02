@@ -1128,6 +1128,10 @@ impl crate::pine::runtime::support::SecurityDataProvider for SlowFetch {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Some(bars(40, (key.interval * 1000.0) as i64))
     }
+
+    fn grid(&self, _symbol: &str) -> degenview_market_core::market::bucket::Grid {
+        degenview_market_core::market::bucket::Grid::UsEquities
+    }
 }
 
 #[test]
@@ -1159,6 +1163,11 @@ fn the_meter_forwards_every_request_and_counts_the_time() {
     assert_eq!(
         waited.load(std::sync::atomic::Ordering::Relaxed),
         2 * FETCH_NS
+    );
+    // A profiled run cuts a market's buckets where the provider says, as any other run does.
+    assert_eq!(
+        meter.grid("X"),
+        degenview_market_core::market::bucket::Grid::UsEquities
     );
 }
 

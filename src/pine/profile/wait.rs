@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::clock::Clock;
 use crate::pine::runtime::support::{ChartSpan, SecurityDataProvider, SecurityKey};
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 pub struct WaitMeter {
     inner: Box<dyn SecurityDataProvider>,
@@ -44,6 +45,8 @@ impl WaitMeter {
     }
 }
 
+// A method left to the trait's default would answer for the provider this one stands in front of.
+#[deny(clippy::missing_trait_methods)]
 impl SecurityDataProvider for WaitMeter {
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
         self.timed(|inner| inner.candles(key))
@@ -51,5 +54,10 @@ impl SecurityDataProvider for WaitMeter {
 
     fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
         self.timed(|inner| inner.candles_over(key, chart))
+    }
+
+    /// Not a fetch, so not a wait.
+    fn grid(&self, symbol: &str) -> Grid {
+        self.inner.grid(symbol)
     }
 }
