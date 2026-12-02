@@ -167,12 +167,8 @@ struct State {
 }
 
 impl State {
-    fn place(&mut self, window: WindowId, position: Option<Pos2>, size: Vec2) {
-        self.placement.entry(window).or_insert(Placement {
-            position,
-            size,
-            mode: WindowMode::Normal,
-        });
+    fn place(&mut self, window: WindowId, placement: Placement) {
+        self.placement.entry(window).or_insert(placement);
     }
 
     /// Drops state of windows the model no longer has.
@@ -261,7 +257,7 @@ impl TabWindowHost {
             state.windows = TabWindows::from_tabs(tabs);
             let ids: Vec<WindowId> = state.windows.windows().iter().map(|w| w.id).collect();
             for id in ids {
-                state.place(id, first.position, first.size);
+                state.place(id, first);
             }
         }
         host
@@ -315,7 +311,14 @@ impl TabWindowHost {
         let target = state.focused();
         let window = state.windows.add_tab(target, tab);
         let first = state.first;
-        state.place(window, first.position, first.size);
+        // Only the launch's window opens maximized or fullscreen; one made later is ordinary.
+        state.place(
+            window,
+            Placement {
+                mode: WindowMode::Normal,
+                ..first
+            },
+        );
         window
     }
 
@@ -453,7 +456,14 @@ impl TabWindowHost {
         let source = state.windows.window_of(tab)?;
         let size = state.size_of(source);
         let window = state.windows.detach(tab)?;
-        state.place(window, position, size);
+        state.place(
+            window,
+            Placement {
+                position,
+                size,
+                mode: WindowMode::Normal,
+            },
+        );
         Some(window)
     }
 
@@ -814,7 +824,14 @@ impl TabWindowHost {
         size: Vec2,
     ) -> Option<WindowId> {
         let window = state.windows.detach(tab)?;
-        state.place(window, position, size);
+        state.place(
+            window,
+            Placement {
+                position,
+                size,
+                mode: WindowMode::Normal,
+            },
+        );
         Some(window)
     }
 
@@ -1263,6 +1280,25 @@ mod tests {
         show(&host, window, -32_000.0, WindowState::Minimized);
         tick(&host, 10_250);
         assert_eq!(host.unsaved_frame(10_250, 0), before);
+    }
+
+    #[test]
+    fn the_first_window_opens_in_the_saved_mode_and_later_ones_do_not() {
+        let first = Placement {
+            mode: WindowMode::Fullscreen,
+            ..Placement::default()
+        };
+        let host = TabWindowHost::restore([1, 2], first);
+        let (home, placement) = host.snapshot().remove(0);
+        assert_eq!(placement.mode, WindowMode::Fullscreen);
+        host.apply(home.id, vec![TabBarEvent::MoveToNewWindow(2)]);
+        let detached = host.window_of(2).unwrap();
+        let (_, placement) = host
+            .snapshot()
+            .into_iter()
+            .find(|(window, _)| window.id == detached)
+            .unwrap();
+        assert_eq!(placement.mode, WindowMode::Normal);
     }
 
     #[test]
