@@ -13,6 +13,7 @@ pub mod archive;
 mod cache;
 mod clock;
 mod credentials;
+mod diagnostics;
 mod http;
 
 use degenview_market::catalog::registry::Registry;
@@ -30,6 +31,7 @@ fn context() -> MarketContext {
         cache: Arc::new(cache::SharedLookups),
         archive: archive_file.clone(),
         ledger: archive_file,
+        diagnostics: Arc::new(diagnostics::LogFile::default()),
         catalogs: Arc::default(),
     }
 }

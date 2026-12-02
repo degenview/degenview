@@ -39,6 +39,7 @@ use super::wire::Api;
 use crate::error::ProviderError;
 use crate::ports::archive::{CandleArchive, Coverage, Series};
 use crate::ports::clock::Clock;
+use crate::ports::diagnostics::Diagnostics;
 use crate::ports::ledger::RequestLedger;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::session::forex;
@@ -83,6 +84,7 @@ pub(super) struct History {
     pub(super) archive: Arc<dyn CandleArchive>,
     budget: Budget,
     retries: Arc<Retries>,
+    diagnostics: Arc<dyn Diagnostics>,
     /// The socket's quotes, which keep a pair current between downloads.
     ticks: Arc<Ticks>,
 }
@@ -93,6 +95,7 @@ impl History {
         clock: Arc<dyn Clock>,
         archive: Arc<dyn CandleArchive>,
         ledger: Arc<dyn RequestLedger>,
+        diagnostics: Arc<dyn Diagnostics>,
         ticks: Arc<Ticks>,
     ) -> Self {
         Self {
@@ -101,6 +104,7 @@ impl History {
             budget: Budget::new(ledger),
             archive,
             retries: Arc::default(),
+            diagnostics,
             ticks,
         }
     }
@@ -110,6 +114,10 @@ impl History {
         result: Result<T, crate::ports::archive::Error>,
     ) -> Result<T, ProviderError> {
         result.map_err(|error| ProviderError::archive(DataSource::Tiingo, error))
+    }
+
+    fn note(&self, line: &str) {
+        self.diagnostics.note(DataSource::Tiingo, line);
     }
 
     pub(super) fn now_ms(&self) -> i64 {
@@ -135,7 +143,10 @@ impl History {
     /// put right.
     pub(super) fn test_connection(&self, token: &str) -> Result<(), ProviderError> {
         self.budget.spend_request(self.clock.now_ms())?;
-        self.api.top(token, "eurusd")?;
+        if let Err(failure) = self.api.top(token, "eurusd") {
+            self.note(&format!("connection test failed: {failure:?}"));
+            return Err(failure);
+        }
         self.retries.resume();
         Ok(())
     }

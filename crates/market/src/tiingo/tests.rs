@@ -725,3 +725,19 @@ fn whoever_asks_during_a_first_look_waits_for_it() {
     });
     assert_eq!(rig.http.sent().len(), 1);
 }
+
+#[test]
+fn a_failed_download_is_written_down_once() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    rig.http
+        .fail("/eurusd/prices", crate::ports::http::Error::Status(401));
+    let symbol = eurusd();
+    let chart = CandleRequest::latest(&symbol, Timeframe::MINUTE_30, 4);
+    tiingo.fetch_candles(&chart).unwrap_err();
+    tiingo.fetch_candles(&chart).unwrap_err();
+    let lines = rig.diagnostics.lines();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("eurusd"), "{lines:?}");
+    assert!(!lines[0].contains("t0k"), "no credential: {lines:?}");
+}

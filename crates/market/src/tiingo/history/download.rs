@@ -10,6 +10,7 @@ use super::retries::is_the_pairs_own;
 use super::{DAY_MS, HISTORY_START_MS, History, WINDOW_DAYS};
 use crate::error::ProviderError;
 use crate::ports::archive::{Coverage, Series};
+use degenview_market_core::calendar::iso8601;
 use degenview_market_core::market::session::forex;
 
 impl History {
@@ -28,10 +29,18 @@ impl History {
             return Err(paused);
         }
         let result = self.request(token, series, first_day, last_day, now_ms);
-        if let Err(failure) = &result
-            && !is_the_pairs_own(failure)
-        {
-            self.retries.pause_for(failure, now_ms);
+        if let Err(failure) = &result {
+            let paused = !is_the_pairs_own(failure);
+            // A pause keeps this to one line, however many ask while it lasts.
+            self.note(&format!(
+                "download of {} ({}) failed: {failure:?}{}",
+                series.symbol,
+                span(first_day, last_day),
+                if paused { "; downloads paused" } else { "" },
+            ));
+            if paused {
+                self.retries.pause_for(failure, now_ms);
+            }
         }
         result
     }
@@ -91,4 +100,10 @@ impl History {
         let first = (last - WINDOW_DAYS + 1).max(HISTORY_START_MS.div_euclid(DAY_MS));
         self.download(token, series, first, last, self.clock.now_ms())
     }
+}
+
+/// `2026-05-01 to 2026-11-16`, the days `first_day` to `last_day` since the epoch.
+fn span(first_day: i64, last_day: i64) -> String {
+    let date = |day: i64| iso8601(day * DAY_MS)[..10].to_owned();
+    format!("{} to {}", date(first_day), date(last_day))
 }

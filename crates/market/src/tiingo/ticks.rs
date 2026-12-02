@@ -21,12 +21,14 @@
 use super::HALF_HOUR_MS;
 use super::history::series;
 use crate::ports::archive::CandleArchive;
-use degenview_market_core::Kline;
+use crate::ports::diagnostics::Diagnostics;
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::forex;
+use degenview_market_core::{DataSource, Kline};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// How long the half hour a quote changed may stay unwritten.
@@ -45,6 +47,9 @@ const DAY_MS: i64 = 86_400_000;
 pub(super) struct Ticks {
     archive: Arc<dyn CandleArchive>,
     pairs: Mutex<HashMap<String, Pair>>,
+    diagnostics: Arc<dyn Diagnostics>,
+    /// Whether the last write failed: said once, not at every quote.
+    failing: AtomicBool,
 }
 
 #[derive(Default)]
@@ -117,10 +122,12 @@ impl Quotes {
 }
 
 impl Ticks {
-    pub(super) fn new(archive: Arc<dyn CandleArchive>) -> Self {
+    pub(super) fn new(archive: Arc<dyn CandleArchive>, diagnostics: Arc<dyn Diagnostics>) -> Self {
         Self {
             archive,
             pairs: Mutex::default(),
+            diagnostics,
+            failing: AtomicBool::new(false),
         }
     }
 
@@ -230,13 +237,19 @@ impl Ticks {
         {
             candle.close = held.close;
         }
-        if self
+        if let Err(error) = self
             .archive
             .store(&series, std::slice::from_ref(&candle), None)
-            .is_err()
         {
+            if !self.failing.swap(true, Ordering::Relaxed) {
+                self.diagnostics.note(
+                    DataSource::Tiingo,
+                    &format!("quotes of {symbol} could not be kept: {error}"),
+                );
+            }
             return;
         }
+        self.failing.store(false, Ordering::Relaxed);
         forming.held = Some(candle);
         forming.unwritten = None;
         pair.priced_at = pair.priced_at.max(Some(quotes.last_at));
