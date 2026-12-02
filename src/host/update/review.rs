@@ -71,7 +71,6 @@ impl ReviewState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::changelog::{Coverage, ReleaseNotes};
     use std::sync::Arc;
 
     const MAIN: egui::ViewportId = egui::ViewportId::ROOT;
@@ -86,8 +85,7 @@ mod tests {
             url: "https://example.test/release".to_owned(),
             installable: true,
             note: None,
-            notes: Arc::new(ReleaseNotes::default()),
-            coverage: Coverage::default(),
+            notes: Some(Arc::new(crate::model::changelog::ReleaseNotes::default())),
         }
     }
 

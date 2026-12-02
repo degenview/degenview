@@ -22,7 +22,7 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
   tags (so it moves on to `0.6.0`). Nothing saved: a build starts on its own channel.
 - `update::check::check` reads `releases?per_page=30`, up to three pages (`/releases/latest` omits
   prereleases; the list is ordered by creation, so RCs can push the newest stable past page one).
-  Stops after the first page holding an accepted release not newer than the running build; skips
+  Stops after the page holding the running build's own release (or a short page); skips
   drafts and unaccepted/unparseable tags; takes the highest version. Strict SemVer: only dotted `rc.N`
   is an RC (`rc1`, `RC.1` offered nowhere). Never offers anything not newer than the running build, so
   a channel switch cannot downgrade. Every trust rule below applies to RCs.
@@ -43,8 +43,8 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
    `main` contains that commit, Cargo's version matches and only `changes/README.md` remains.
    Never squash or rebase the release PR, or reuse or move a published tag. Fix a bad release
    with a new version and rerun a failed tagged build through the Release workflow dispatch.
-3. Watch with `gh run watch` and verify all twelve assets: macOS arm64/x64 zip and disk image,
-   Windows x64/ARM64 zip and installer, Linux x64/arm64 tarball and Flatpak. Hyphenated versions
+3. Watch with `gh run watch` and verify all thirteen assets: macOS arm64/x64 zip and disk image,
+   Windows x64/ARM64 zip and installer, Linux x64/arm64 tarball and Flatpak, and the notes file. Hyphenated versions
    publish as GitHub prereleases. The workflow uses the tagged commit, including its notes step.
 
 - Releases build without a cache. CI caches from pushes to `main` only, and PRs can restore
@@ -60,47 +60,56 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
 ## Release notes and the changelog
 
 1. **Fragments.** Follow [changes/README.md](../../changes/README.md) and the
-   [changelog rules](../../AGENTS.md#changelog). `fixed:` is for bugs that reached stable;
-   `fixed-rc:` marks candidate-only fixes. `tools/changelog.sh check` is the format validator
-   used by CI and Rust tests. It names both locations for duplicate change text and rejects
-   comment delimiters (`<!--`, `-->`).
-2. **Archive.** `tools/release.sh` calls `tools/changelog.sh render|insert` and commits
-   `CHANGELOG.md` newest first, the removed fragments and the version bump together. Preview
-   with `--dry-run`. Invalid, untracked, ignored or modified fragments fail before edits.
-   Empty releases still get a heading. Candidate-only fixes get `### Fixed in release candidates`
-   after `### Fixed` if present. Reword fragments in a normal PR before the release.
-3. **Release body.** `tools/changelog.sh notes <tag> <prev>` copies archive sections since
-   the previous stable (stable release) or previous tag (RC), then folds the commit list
-   in `<details><summary>All commits</summary>` and appends Full diff and Downloads. A missing
-   section yields only the latter material. Stable bodies wrap candidate-only fixes in
-   `<!-- release-candidate fixes` / `-->`, including their version heading if it has nothing else.
-   GitHub hides them while the app can still show them to someone updating from an RC.
+   [changelog rules](../../AGENTS.md#changelog): `changes/<slug>.json`, each change with a kind, a
+   rank 0-10 and its text in every language. `tools/changelog.sh check` is the format validator
+   used by CI and Rust tests; it needs `jq`.
+2. **Archive.** `tools/release.sh` calls `tools/changelog.sh insert`, which writes
+   `release-notes.json` (`{"versions": [{"version", "date", "changes"}]}`, newest first, each holding
+   only what first shipped in it) and the English `CHANGELOG.md` section, both by rank, and commits
+   them with the removed fragments and the version bump. Preview with `--dry-run`. Invalid,
+   untracked, ignored or modified fragments fail before edits. Empty releases still get a heading and
+   an entry. Candidate releases up to 0.6.0-rc.41 are in `CHANGELOG.md` only.
+3. **Release page.** `tools/changelog.sh notes <tag> <prev>`:
+   - A candidate: its `CHANGELOG.md` section, then one folded `<details>` block per language.
+   - A stable release: everything since the previous stable release under `# Changes since <prev>`,
+     by rank, without candidate-only fixes, then the language blocks. Its own section comes first,
+     inside an HTML comment: apps up to rc.41 read it, and would list the rest twice. Changes from
+     before `release-notes.json` are listed last, in English only.
+   The workflow appends Full diff and Downloads. GitHub takes 125,000 characters, so there is no
+   commit list, the lists drop their least important changes past their share, and the job fails
+   before publishing if the body is still over.
+4. **Notes asset.** `tools/changelog.sh asset <tag>` is the archive from that version down, at most
+   1 MiB (then `"older_omitted": true`), published as `DegenView-<tag>-notes.json`.
 
-The format is an updater contract. `model::changelog::parse` opens sections at
-`## <version> ...` (optional `v`) and reads `- ` bullets under `### New`, `### Fixed` and
-`### Fixed in release candidates`. Other `#`/ `##` headings end a section. It skips `<details>`
-and reads content inside the comment markers. Older commit-list bodies yield no changes.
+### What the app reads
 
-`service::update::check` maps GitHub replies to `ListedRelease`; pure
-`model::changelog::notes_for_range` reads workflow-authored, published bodies, selects versions
-after the installed build up to the offered one and deduplicates newest first (the release for
-a version wins over repeated sections). Shared `Version` / `Stability` define SemVer order for
-both channels and the notes range. `ReleaseNotes::from_sections` includes candidate-only
-fixes and `omitted_rc` only when the installed build is a prerelease.
+The app reads the release's notes **file**, not its page (`model::changelog`). The page is for
+people and for apps up to 0.6.0-rc.41, whose contract (`## <version>` sections with `### New` /
+`### Fixed` / `### Fixed in release candidates` bullets; other `#`/`##` headings end a section;
+`<details>` skipped; comment contents read) the workflow still honours. `model/changelog/body.rs`
+keeps that parser as a test helper, and `pipeline_tests.rs` pins what a page must give it.
 
-`Coverage` travels beside `ReleaseNotes`. `unsummarized` counts published in-range releases,
-regardless of author, missing a trusted section. `history_incomplete` is set when the three-page
-cap is reached without a short page, 404 or reaching the installed version. Unfetched releases
-are excluded from `unsummarized`. The sheet draws `ReleaseNotes::footnotes(&Coverage)` for
-omitted entries, unsummarized releases and unread older releases. With empty lists it shows
-only the no-summary message.
+- `service::update::check` offers a release, selects `DegenView-<tag>-notes.json` with
+  `select_sized` (exact name, GitHub's digest, at most `MAX_NOTES_BYTES`) and only from an immutable
+  release the workflow published (a manual-download release has no assets selected, so no notes).
+  `with_notes` downloads it with `download::get_within` (HTTPS, GitHub hosts only, 20 s), checks
+  size and SHA-256, and reads it. The previous check's notes are kept while the asset is unchanged.
+  A failed download never hides the update: `Release::notes_missing` makes the schedule retry in
+  30 minutes, and the sheet says the notes could not be loaded.
+- `ReleaseNotes::read(file, running, offered)` groups the versions in `(running, offered]`, newest
+  first, each by rank. A stable build folds each candidate into the stable version after it and
+  hides candidate-only fixes; a candidate build lists every version and shows those fixes with the
+  fixes. Language is chosen when drawing (`Change::text(i18n::current())`, English as fallback). The
+  file is bounded (2 MiB, 500 versions, 500 changes per version, 1,000 characters per text) and an
+  entry it cannot read is skipped, not fatal. A file without the offered version is no notes.
+- Releases before 0.6.0-rc.42 have no such file; an app with this code never offers one. Shared
+  `Version` / `Stability` define SemVer order for both channels and the notes range.
 
-Limits per body: 64 KiB, 64 sections, 100 entries per list per section, 400 characters per
-entry, 300 per merged list. Cut oversize bodies at the last whole line and mark the active
-section truncated so the footnote omits a misleading count. Tests exercise fragment
-validation, render/insert/notes round trips and archive sections (caps apply per body, not
-to the archive), plus policy in `model/changelog/tests.rs`. Live GitHub body and sheet checks
-remain unverified in this guide.
+Tests exercise fragment validation, render/insert/notes/asset round trips and the page contract
+(`pipeline_tests.rs`, unix only: they run `tools/changelog.sh`), the reading and folding of the file
+(`tests.rs`), the fetch rules with an injected downloader (`service/update/check.rs`) and the sheet
+(`ui/window/update_sheet/tests.rs`). Live GitHub replies and the first real download are unverified
+until a candidate updates to the next one.
 
 ## Trust and packaging
 
@@ -120,7 +129,7 @@ remain unverified in this guide.
 - Keep suffixes `-macos-arm64.zip`/`-macos-x64.zip` with the `DegenView.app` layout, and
   `-windows-x64.zip` with `degenview.exe` at the zip root. The updater takes only the asset named
   exactly `DegenView-<tag><suffix>` and checks GitHub's digest. The release job requires `dist/` to
-  hold exactly the twelve expected names; `gh release create "$TAG" dist/*` drafts, uploads and
+  hold exactly the thirteen expected names; `gh release create "$TAG" dist/*` drafts, uploads and
   publishes; the workflow verifies release and assets last.
 - macOS signing: Developer ID Application certificate in a throwaway keychain, sign via
   `tools/bundle.sh`, notarize with `notarytool` (App Store Connect API key), staple the `.app`, then
@@ -470,13 +479,22 @@ executables). Deploy Production's CloudKit schema before a release that changes 
   `kit::focus::start_on` focuses on the frame after opening. The sheet reads no Return itself,
   so the opening keypress cannot confirm it. `UpdateHost::install(ctx, version)` targets the
   version the user saw; `note_shown` prevents confirming a replacement in its first frame.
-  Cancel always counts. The list gets the remaining height (96–360 pt), measured against
+  Cancel always counts. The list gets the remaining height (96–400 pt), measured against
   last frame's chrome to keep the footer visible.
+- The sheet lists one folded group per version (`kit::disclosure::row`, a card inside the sheet):
+  the newest open, the rest closed, each row showing its date and how many new and fixed changes
+  it holds. From two versions on, a line above the card says how many there are and opens or closes
+  them all. Four versions or more keep the card at one height whichever are open, so a row does
+  not move under the pointer. Rows are focusable (Return and Space toggle, never install). Open
+  state is egui's `CollapsingState`, keyed by the offered version, so a new offer starts fresh.
+  Code between backticks in a change is drawn in monospace. Pictures:
+  `update_sheet_gallery` (ignored test); only English was looked at.
 - Review state lives in `host::update::review::ReviewState` (memory, one window).
   `review_open_in` is read-only. Closing windows call `close_review_in` before reuse of a
   viewport id. `State::settle` closes reviews on a changed offer or leaving `Available`.
-  Retry a failed install from the mark without a sheet. `Phase::Available` carries notes
-  (`Arc`) and coverage from the same check. Real window and live reply checks are unverified.
+  Retry a failed install from the mark without a sheet. `Phase::Available` carries the notes
+  (`Option<Arc>`, none when they could not be had) from the same check. Real window and live reply
+  checks are unverified.
 
 - Tab-bar indicator and About card render `UpdateView::Phase`; UI never reads host internals. The
   indicator reserves strip space. Progress: 0–5% signature, 5–90% download, 90–100% unpack. Workers

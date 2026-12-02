@@ -53,8 +53,8 @@ fn the_price_and_the_countdown_start_at_one_left_edge() {
         .map(|(_, text, _)| text.chars().count())
         .expect("the price");
     assert!(price_text > 5, "the price is the wider row: {price_text}");
-    // Centres of two monospace texts in one face: with equal left edges, the centres differ by
-    // half the difference of their widths.
+    // Centres of two texts in one face: with equal left edges, the centres differ by half the
+    // difference of their widths, which per extra character is about a glyph.
     let glyph = 2.0 * (price.x - count.x) / (price_text as f32 - 5.0);
     assert!(
         glyph > size * 0.4 && glyph < size * 0.8,

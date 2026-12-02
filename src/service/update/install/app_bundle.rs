@@ -436,7 +436,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     fn the_latest_release_downloads_and_unpacks() {
         use crate::service::update::check::{Channel, UpdateOutcome, check};
-        let UpdateOutcome::Available(release) = check("0.0.1", Channel::Stable) else {
+        let UpdateOutcome::Available(release) = check("0.0.1", Channel::Stable, None) else {
             panic!("no release found");
         };
         if let Some(reason) = release.manual_only {
