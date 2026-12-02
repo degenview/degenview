@@ -2635,6 +2635,25 @@ fn a_request_replays_a_write_through_a_slice_that_has_no_name() {
 }
 
 #[test]
+fn a_request_replays_a_write_through_a_named_slice_of_a_field() {
+    for slice in [
+        "holder.items.slice(0, 1)",
+        "array.slice(holder.items, 0, 1)",
+        "holder.items.slice(0, 2).slice(0, 1)",
+        "array.from(holder).get(0).items.slice(0, 1)",
+    ] {
+        let source = format!(
+            "type Holder\n    array<float> items\nholder = Holder.new(array.new_float(2, 0.0))\n\
+             view = {slice}\nview.set(0, close)\n\
+             y = request.security(syminfo.tickerid, timeframe.period, array.sum(holder.items))\n\
+             plot(close, \"x\")\nplot(y, \"y\")"
+        );
+        let x = plot_values(&source, 20, "x");
+        assert_eq!(plot_values(&source, 20, "y"), x, "{slice}");
+    }
+}
+
+#[test]
 fn a_lazy_history_inside_a_request_expression_still_runs() {
     let source = "y = request.security(syminfo.tickerid, timeframe.period, int(close) % 2 == 1 ? ta.sma(close, 3)[1] : na)\nplot(y, \"y\")";
     assert_eq!(plot_values(source, 12, "y").len(), 12);

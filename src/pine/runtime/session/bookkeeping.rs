@@ -64,10 +64,13 @@ impl Session {
                     match array {
                         Array::Own(items) => push_references(items.iter(), &mut pending),
                         // The elements are the parent's, and survive the tick as the parent does:
-                        // not where an ordinary variable holds it.
+                        // not where an ordinary variable holds it. A parent made on this tick
+                        // is kept in any case, or the slice would be left looking at nothing.
                         Array::Window(window) => {
                             let held = ordinary.get_or_insert_with(|| self.held_ordinarily());
-                            if !held.contains(&window.parent) {
+                            if !held.contains(&window.parent)
+                                || window.parent > self.working.committed_reference()
+                            {
                                 pending.push((RefKind::Array, window.parent));
                             }
                         }

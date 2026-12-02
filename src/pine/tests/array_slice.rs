@@ -723,3 +723,18 @@ fn a_varip_slice_of_an_array_in_an_object_rolls_back() {
     );
     assert_eq!(seen, [[3.0], [4.0], [4.0], [4.0]]);
 }
+
+/// The array under a `varip` slice was made on the tick, in a local the next tick no longer makes:
+/// it has to stay while the slice does.
+#[test]
+fn a_varip_slice_keeps_an_array_made_on_the_tick() {
+    let seen = super::varip::live_bar(
+        "varip array<int> view = na\n\
+         if barstate.isnew\n    \
+             local = array.new_int(1, 0)\n    \
+             view := local.slice(0, 1)\n\
+         view.set(0, view.get(0) + 1)\n\
+         plot(view.get(0))",
+    );
+    assert_eq!(seen, [[1.0], [1.0], [2.0], [3.0]]);
+}

@@ -159,7 +159,7 @@
     A handle in `RuntimeState::arrays` is `Array::Own` or `Array::Window { parent, from, len }`;
     read and write only through `Table<Array>`'s methods, never by matching `Own` alone. A window
     keeps its parent alive (`reclaim`) and counts as an alias of it for request slices
-    (`security_slice`, `shared_with`). What a `request.*` returns is a copy of what it shows
+    (`security_slice`, `shared_with`; a slice of a field counts as an alias of the object). What a `request.*` returns is a copy of what it shows
     (`site_value`).
     - On live ticks the array that holds the elements decides: a write through a `varip` slice of
       an ordinary array rolls back, one through an ordinary slice of a `varip` array stays. A

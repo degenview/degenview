@@ -488,7 +488,8 @@ fn written_root<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Bi
 }
 
 /// The name whose elements `value` shares when it is kept under another: a plain name itself, or
-/// the array a slice looks into (`samples.slice(0, 2)`, `array.slice(samples, 0, 2)`).
+/// what a slice looks into (`samples.slice(0, 2)`, `array.slice(samples, 0, 2)`, and the object of
+/// a slice of its field, `holder.items.slice(0, 2)`).
 fn shared_with<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
     match value {
         Expression::Identifier(name, _) if !name.contains('.') => bindings.occurrence(value),
@@ -499,8 +500,9 @@ fn shared_with<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Bin
             target: None,
             ..
         } => match name.rsplit_once('.')? {
-            ("array", "slice") => shared_with(bindings, collection_argument(arguments)?),
-            (receiver, "slice") if !receiver.contains('.') && !is_builtin_namespace(receiver) => {
+            ("array", "slice") => sliced(bindings, collection_argument(arguments)?),
+            // The call's binding is that of the variable its receiver starts at.
+            (receiver, "slice") if !is_builtin_namespace(head(receiver)) => {
                 bindings.occurrence(value)
             }
             _ => None,
@@ -510,9 +512,20 @@ fn shared_with<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Bin
             name,
             target: None,
             ..
-        } if name == "slice" => shared_with(bindings, receiver),
+        } if name == "slice" => sliced(bindings, receiver),
         _ => None,
     }
+}
+
+/// What a slice of `value` shares its elements with: what `value` itself shares, or the variable it
+/// reads the array out of (`holder.items`, `holders.get(0).items`).
+fn sliced<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
+    shared_with(bindings, value).or_else(|| match value {
+        Expression::Identifier(..) | Expression::Member { .. } | Expression::History { .. } => {
+            bindings.root(value)
+        }
+        _ => None,
+    })
 }
 
 /// One copy of a script global into another: `into = from` or `into := from`, `from` itself or a
