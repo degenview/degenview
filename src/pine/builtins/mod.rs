@@ -3,6 +3,7 @@
 
 pub mod alert;
 pub mod array;
+mod decimal_pattern;
 pub mod map;
 pub mod market_values;
 pub mod math;

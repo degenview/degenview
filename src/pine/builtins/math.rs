@@ -91,9 +91,7 @@ pub fn call(name: &str, values: &[RuntimeValue], mintick: f64) -> RuntimeValue {
             RuntimeValue::ieee(numbers.iter().sum::<f64>() / numbers.len() as f64)
         }),
         "math.round_to_mintick" => match first.number() {
-            Some(x) if x.is_finite() && mintick > 0.0 => {
-                RuntimeValue::Float(round_half_away(x / mintick) * mintick)
-            }
+            Some(x) if x.is_finite() && mintick > 0.0 => RuntimeValue::Float(to_tick(x, mintick)),
             _ => RuntimeValue::Na,
         },
         "math.pow" => match (
@@ -110,6 +108,12 @@ pub fn call(name: &str, values: &[RuntimeValue], mintick: f64) -> RuntimeValue {
 /// Swift's `.rounded()`: halves round away from zero (Rust's `round` does the same).
 fn round_half_away(x: f64) -> f64 {
     x.round()
+}
+
+/// `x` on the nearest multiple of a positive `mintick`: `math.round_to_mintick`, and what
+/// `str.tostring(x, format.mintick)` writes.
+pub(crate) fn to_tick(x: f64, mintick: f64) -> f64 {
+    round_half_away(x / mintick) * mintick
 }
 
 /// Every value as a number (an infinity included), or None when there are none or any is not

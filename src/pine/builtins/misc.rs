@@ -45,18 +45,18 @@ fn drawing_kind(name: &str) -> Option<RefKind> {
 
 /// The text of a `log.*()` call: the message as given, or the format string filled with the
 /// arguments after it, as `str.format()` does.
-fn log_message(values: &[RuntimeValue], mintick: f64) -> String {
+fn log_message(values: &[RuntimeValue], mintick: f64) -> Result<String, String> {
     let Some(first) = values.first() else {
-        return String::new();
+        return Ok(String::new());
     };
     let template = match first.text_value() {
         Some(text) => text.to_owned(),
         None => number_format::format(first, None, mintick),
     };
     if values.len() == 1 {
-        template
+        Ok(template)
     } else {
-        strings::format_template(&template, &values[1..], mintick)
+        strings::format_template(&template, &values[1..])
     }
 }
 
@@ -84,13 +84,18 @@ impl Session {
             "log.info" | "log.warning" | "log.error" => {
                 let values = self.eval_all(arguments, context)?;
                 // The arguments are evaluated either way, as they may have effects; only a run
-                // somebody reads keeps the message.
-                if let Some(level) =
-                    LogLevel::from_function(name).filter(|_| self.logs.is_enabled())
-                {
-                    let message = log_message(&self.arrays_as_text(values), self.mintick);
-                    self.logs
-                        .record(level, message, context.scope.clone(), range);
+                // somebody reads keeps the message. A typed slot (`{0,number}`) can stop the
+                // script, so it is formatted in every run.
+                let level = LogLevel::from_function(name).filter(|_| self.logs.is_enabled());
+                let typed =
+                    values.len() > 1 && values[0].text_value().is_some_and(strings::has_typed_slot);
+                if level.is_some() || typed {
+                    let message = log_message(&self.arrays_as_text(values), self.mintick)
+                        .map_err(|message| strings::format_error(message, range))?;
+                    if let Some(level) = level {
+                        self.logs
+                            .record(level, message, context.scope.clone(), range);
+                    }
                 }
                 RuntimeValue::Void
             }

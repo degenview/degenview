@@ -34,7 +34,6 @@ pub fn call(
     name: &str,
     values: &[RuntimeValue],
     range: SourceRange,
-    mintick: f64,
 ) -> Result<RuntimeValue, Diagnostic> {
     let text = |index: usize| values.get(index).and_then(RuntimeValue::text_value);
     let Some(subject) = text(0) else {
@@ -109,7 +108,10 @@ pub fn call(
             .parse::<f64>()
             .ok()
             .map_or(RuntimeValue::Na, RuntimeValue::Float),
-        "str.format" => RuntimeValue::String(format_template(subject, &values[1..], mintick)),
+        "str.format" => RuntimeValue::String(
+            format_template(subject, &values[1..])
+                .map_err(|message| format_error(message, range))?,
+        ),
         _ => {
             return Err(Diagnostic::error(
                 "PINE4007",
@@ -153,9 +155,27 @@ fn substring(
     ))
 }
 
-/// `str.format("{0} of {1,number,#.##}", a, b)`: `{n}` inserts the n-th argument,
-/// `{n,number,pattern}` formats it with a `str.tostring` pattern.
-pub fn format_template(template: &str, values: &[RuntimeValue], mintick: f64) -> String {
+/// The text of one slot's value (`{n}`, `{n,type}` or `{n,type,style}`), or why TradingView stops
+/// the script instead.
+fn fill_slot(value: &RuntimeValue, kind: &str, style: &str) -> Result<String, String> {
+    match kind.to_ascii_lowercase().as_str() {
+        "" => Ok(number_format::message(value)),
+        "number" => match value {
+            RuntimeValue::Int(_) | RuntimeValue::Float(_) | RuntimeValue::Na => {
+                Ok(number_format::message_number(value, style))
+            }
+            _ => Err("Cannot format given Object as a Number".to_owned()),
+        },
+        // Not modelled: the value is written as it is.
+        "date" | "time" | "choice" => Ok(number_format::format(value, None, 0.0)),
+        _ => Err(format!("unknown format type: {kind}")),
+    }
+}
+
+/// `str.format("{0} of {1,number,#.##}", a, b)`: `{n}` inserts the n-th argument and
+/// `{n,number,style}` formats it with a style (`integer`, `percent`, `currency`) or a number
+/// pattern. Anything else in braces stays as written.
+pub fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String, String> {
     let mut output = String::new();
     let mut rest = template;
     while let Some(open) = rest.find('{') {
@@ -163,24 +183,39 @@ pub fn format_template(template: &str, values: &[RuntimeValue], mintick: f64) ->
         let after = &rest[open + 1..];
         let Some(close) = after.find('}') else {
             output.push_str(&rest[open..]);
-            return output;
+            return Ok(output);
         };
-        let parts: Vec<&str> = after[..close].splitn(3, ',').map(str::trim).collect();
-        match parts
-            .first()
-            .and_then(|slot| slot.parse::<usize>().ok())
-            .filter(|slot| *slot < values.len())
-        {
-            Some(slot) => {
-                let pattern = (parts.len() > 2 && parts[1] == "number").then(|| parts[2]);
-                output.push_str(&number_format::format(&values[slot], pattern, mintick));
+        // The style is not trimmed: a space in a pattern is written.
+        let mut parts = after[..close].splitn(3, ',');
+        let index = parts
+            .next()
+            .and_then(|index| index.trim().parse::<usize>().ok())
+            .filter(|index| *index < values.len());
+        match index {
+            Some(index) => {
+                let kind = parts.next().unwrap_or_default().trim();
+                let style = parts.next().unwrap_or_default();
+                output.push_str(&fill_slot(&values[index], kind, style)?);
             }
             None => output.push_str(&rest[open..open + 1 + close + 1]),
         }
         rest = &after[close + 1..];
     }
     output.push_str(rest);
-    output
+    Ok(output)
+}
+
+/// Whether a template has a slot that names a type, which [`format_template`] may refuse.
+pub fn has_typed_slot(template: &str) -> bool {
+    template.split('{').skip(1).any(|rest| {
+        rest.split_once('}')
+            .is_some_and(|(slot, _)| slot.contains(','))
+    })
+}
+
+/// The diagnostic of a template [`format_template`] refused.
+pub fn format_error(message: String, range: SourceRange) -> Diagnostic {
+    Diagnostic::error("PINE4042", DiagnosticCategory::Runtime, message, range)
 }
 
 /// `str.match(source, regex)`: the first substring the regular expression matches, or an empty
@@ -211,7 +246,7 @@ mod tests {
     }
 
     fn run(name: &str, values: &[RuntimeValue]) -> RuntimeValue {
-        call(name, values, SourceRange::ZERO, 0.01).expect("no diagnostic")
+        call(name, values, SourceRange::ZERO).expect("no diagnostic")
     }
 
     #[test]
@@ -306,20 +341,13 @@ mod tests {
             s("本")
         );
         assert_eq!(run("str.substring", &[s("hello"), Int(5)]), s(""));
-        let error = call(
-            "str.substring",
-            &[s("hello"), Int(6)],
-            SourceRange::ZERO,
-            0.01,
-        )
-        .unwrap_err();
+        let error = call("str.substring", &[s("hello"), Int(6)], SourceRange::ZERO).unwrap_err();
         assert_eq!(error.code, "PINE4016");
         assert!(error.message.contains("begin"));
         let error = call(
             "str.substring",
             &[s("hello"), Int(3), Int(2)],
             SourceRange::ZERO,
-            0.01,
         )
         .unwrap_err();
         assert!(error.message.contains("end"));
@@ -327,50 +355,65 @@ mod tests {
             call(
                 "str.substring",
                 &[s("hello"), Int(0), Int(9)],
-                SourceRange::ZERO,
-                0.01
+                SourceRange::ZERO
             )
             .is_err()
         );
         assert!(
-            call("str.substring", &[s("hello")], SourceRange::ZERO, 0.01).is_err(),
+            call("str.substring", &[s("hello")], SourceRange::ZERO).is_err(),
             "begin is required"
         );
     }
 
     #[test]
     fn unknown_functions_are_a_diagnostic() {
-        let error = call("str.nope", &[s("x")], SourceRange::ZERO, 0.01).unwrap_err();
+        let error = call("str.nope", &[s("x")], SourceRange::ZERO).unwrap_err();
         assert_eq!(error.code, "PINE4007");
         assert!(error.message.contains("str.nope"));
     }
 
     #[test]
     fn format_fills_numbered_slots_with_optional_patterns() {
+        let format = |template: &str, values: &[RuntimeValue]| {
+            format_template(template, values).expect("a valid template")
+        };
         let values = [Float(7.45678), Int(7), s("x")];
+        assert_eq!(format("{0} and {1}", &values), "7.457 and 7");
+        assert_eq!(format("{0,number,#.##}", &values), "7.46");
+        assert_eq!(format("{1,number,0.00}", &values), "7.00");
+        assert_eq!(format("{2}{2}", &values), "xx");
+        assert_eq!(format("{9} stays", &values), "{9} stays");
+        assert_eq!(format("{x} stays", &values), "{x} stays");
         assert_eq!(
-            format_template("{0} and {1}", &values, 0.01),
-            "7.45678 and 7"
-        );
-        assert_eq!(format_template("{0,number,#.##}", &values, 0.01), "7.46");
-        assert_eq!(format_template("{1,number,0.00}", &values, 0.01), "7.00");
-        assert_eq!(format_template("{2}{2}", &values, 0.01), "xx");
-        assert_eq!(
-            format_template("{9} stays", &values, 0.01),
-            "{9} stays",
-            "unknown slot is kept"
-        );
-        assert_eq!(format_template("{x} stays", &values, 0.01), "{x} stays");
-        assert_eq!(
-            format_template("open { never closed", &values, 0.01),
+            format("open { never closed", &values),
             "open { never closed"
         );
-        assert_eq!(format_template("no slots", &values, 0.01), "no slots");
-        assert_eq!(run("str.format", &[s("{0}-{1}"), Int(1), Int(2)]), s("1-2"));
+        assert_eq!(format("no slots", &values), "no slots");
+        assert_eq!(format("{0, NUMBER, #.##}", &values), " 7.46");
+        assert_eq!(format("{0,number,}|{0,}", &values), "7.457|7.457");
+        // As on TradingView: the words are pattern text there, not the constant.
         assert_eq!(
-            format_template("{0,number,format.percent}", &[Float(5.0)], 0.01),
-            "5.00%"
+            format("{0,number,format.percent}", &[Float(1234.5678)]),
+            "format1235.percent"
         );
+        assert_eq!(format("{0,number,#}", &[RuntimeValue::Na]), "NaN");
+    }
+
+    #[test]
+    fn format_refuses_what_tradingview_stops_on() {
+        for value in [s("x"), RuntimeValue::Bool(true)] {
+            let error = format_template("{0,number,#}", &[value]).unwrap_err();
+            assert_eq!(error, "Cannot format given Object as a Number");
+        }
+        let error = format_template("{0,integer}", &[Int(1)]).unwrap_err();
+        assert_eq!(error, "unknown format type: integer");
+        let error = call(
+            "str.format",
+            &[s("{0,number}"), s("[1.0]")],
+            SourceRange::ZERO,
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "PINE4042");
     }
 
     #[test]

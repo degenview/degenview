@@ -441,3 +441,31 @@ fn an_array_argument_is_written_out_in_brackets() {
     );
     assert_eq!(messages(&events), ["[1, 2] [] [0.3333333333333333]", "[a]"]);
 }
+
+/// TradingView stops the script there; a run nobody reads the logs of stops too.
+#[test]
+fn a_number_style_on_an_array_stops_the_script() {
+    let source = script("log.info(\"{0,number,#.##}\", array.from(1.23456, 2.0))");
+    for logs in [true, false] {
+        let mut controller = ExecutionController::new(
+            &source,
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .unwrap();
+        if logs {
+            controller = controller.with_logs();
+        }
+        let error = controller.update(&bars(3), None, after(3)).error;
+        assert_eq!(
+            error.map(|diagnostic| diagnostic.code),
+            Some("PINE4042".to_owned()),
+            "logs: {logs}"
+        );
+    }
+}

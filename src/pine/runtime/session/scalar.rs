@@ -338,6 +338,17 @@ impl Session {
                         pattern.as_deref(),
                         self.mintick,
                     ),
+                    RuntimeValue::Ref(RefKind::Matrix, id) => {
+                        self.working.matrices.get(id).map_or_else(String::new, |m| {
+                            number_format::format_rows(
+                                (0..m.rows()).map(|row| {
+                                    &m.all_elements()[row * m.columns()..][..m.columns()]
+                                }),
+                                pattern.as_deref(),
+                                self.mintick,
+                            )
+                        })
+                    }
                     _ => number_format::format(&v, pattern.as_deref(), self.mintick),
                 };
                 Ok(Some(RuntimeValue::String(text)))

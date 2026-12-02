@@ -195,16 +195,32 @@
   and `strategy.long`/`strategy.short` are fine. Do not "fix" a quirk without compiling the case on
   TradingView first; a stricter rule breaks working scripts. When probing, compile every case with a
   fresh message timestamp: an earlier rule here was measured from stale ones and was wrong.
-- Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02):
-  `str.tostring` prints the shortest digits, rounded to ten fraction digits, and `1E21` from 1e21. `format.volume` is a whole
-  number below 1000 (halves away from zero), then `K`/`M`/`B`/`T` with up to three digits; the
-  suffix is picked before rounding (`999999.9` is `1000K`). `format.percent` does not multiply by
-  100. An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as
-  `NaN`. `str.format()`, `log.*()` and `array.join()` write array items differently (`message_item`): floats as
-  Java's `Double.toString` (`2.0`, `1.0E7`, all digits). Not copied: TradingView prints an empty
-  float array there as `[NaN]`. Open: it refuses `{0,number,...}` on an array (ours writes the
-  array), and `str.tostring(matrix)` prints one bracketed row per line (ours `NaN`). Open: a plain `{0}` number there should be grouped with up to three
-  digits (`1,234.568`), and `str.tostring` patterns should round halves up (`2.5` with `#` is `3`).
+- Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
+  formatters and they must not borrow from each other. Both read the pattern syntax of Java's
+  `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, `$`/text affixes, `%`, a `;` negative
+  form; no quoting or exponents) and differ in rounding:
+  - `str.tostring`: no format prints the shortest digits, rounded to ten fraction digits, and `1E21`
+    from 1e21. A pattern rounds halves up on the written digits (`1.005` with `#.##` is `1.01`) and a
+    zero has no sign. `format.mintick` is `math.round_to_mintick`'s tick (`x / mintick` decides a tie:
+    `1.005` is `1.00`, `2.675` is `2.68`). `format.percent` is two fixed digits and does not multiply
+    by 100. `format.volume` is a whole number below 1000, then `K`/`M`/`B`/`T` with up to three
+    digits; the suffix is picked before rounding (`999999.9` is `1000K`). The constants' values there
+    are the bare words, so `"percent"` means `format.percent`.
+  - `str.format()` and `log.*()`: Java's `MessageFormat`. A plain `{0}` number (ints too) is
+    `#,##0.###`, ties to even on the binary value, `-0` for a negative that rounds away, `∞`.
+    `{0,number,…}` takes `integer`, `percent`, `currency` or a pattern (not trimmed, and not the
+    `format.*` words: `{0,number,format.percent}` writes `format1235.percent`). It stops the script
+    (`PINE4042`) on a value that is not a number, as does a type other than `number`, `date`, `time`
+    or `choice`; `log.*()` formats a typed slot even when nobody reads the logs, so that holds in
+    every run.
+  - An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as `NaN`;
+    `str.tostring(matrix)` is one such line per row. `str.format()`, `log.*()` and `array.join()`
+    write array items differently (`message_item`): floats as Java's `Double.toString` (`2.0`,
+    `1.0E7`, `Infinity`, all digits).
+  - Open: TradingView formats `{0,date,…}` / `{0,time,…}` (ours writes the raw number); refuses
+    `str.format()` of a matrix at compile time; stops on `{0,number}` of a `string(na)` (ours `NaN`,
+    `na` is untyped here) and on `str.tostring(x, "#,")`; prints an empty float array in a message as
+    `[NaN]`; and caps some very long fractions (`1/7` with twenty `#`) at sixteen digits.
 - Comparisons (`runtime/operators.rs`, one `apply` for the interpreter, switch arms and constant
   folding): floats are equal when they are at most 1e-10 apart (`floats_equal`, absolute, whatever
   the magnitude) and every operator goes through it: `<` and `>` are false for equal floats, `<=` and

@@ -5906,3 +5906,33 @@ fn array_join_writes_floats_as_tradingview_does() {
         );
     }
 }
+
+/// Issue #954, each text read off TradingView on 2026-12-02: `str.format`, `str.tostring` and
+/// matrices do not write numbers alike.
+#[test]
+fn number_and_matrix_text_matches_tradingview() {
+    let session = run(
+        "grouped = str.format(\"{0}\", 1234.5678)\n\
+         half = str.tostring(2.5, \"#\")\n\
+         written = str.tostring(1.005, \"#.##\")\n\
+         binary = str.format(\"{0,number,#.##}\", 1.005)\n\
+         grid = str.tostring(matrix.new<float>(2, 2, 1.0 / 3.0))\n",
+        2,
+    );
+    for (name, text) in [
+        ("grouped", "1,234.568"),
+        ("half", "3"),
+        ("written", "1.01"),
+        ("binary", "1"),
+        (
+            "grid",
+            "[0.3333333333, 0.3333333333]\n[0.3333333333, 0.3333333333]",
+        ),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+}
