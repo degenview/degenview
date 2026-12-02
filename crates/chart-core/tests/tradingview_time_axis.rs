@@ -70,7 +70,7 @@ fn check(fixture: &Fixture) {
         let drawn: Vec<String> = axis
             .labels(&selection, 0, bars.len() - 1, &MONTHS)
             .into_iter()
-            .filter(|label| label.index > 0 && label.index + fixture.edge <= bars.len() - 1)
+            .filter(|label| label.index > 0 && label.index + fixture.edge < bars.len())
             .map(|label| format!("{}:{}", label.index, label.text))
             .collect();
         assert_eq!(
