@@ -643,15 +643,19 @@
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
   (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). TradingView's
   message text is undocumented.
-- A builtin *function's* name (`fill`, `nz`, `plot`, `timestamp`) is free for any declaration, with
+- A builtin *function's* name (`fill`, `nz`, `plot`, `timestamp`) is free for a declaration, with
   no warning, and a variable of it leaves calls to the builtin. A function or method of it is one
-  more overload (`type_checker::overload_of_builtin`, measured 2026-12-02): it counts only after its
-  own end (a call inside its body is the builtin), runs when it takes the call, and otherwise the
-  builtin runs. The run never finds such a function by name: only a resolved `target` reaches it.
-  Known gaps: TradingView gives `nz(source = 3)` to a user `nz(x)`, here the builtin takes it; where
-  only the values could pick among the script's own overloads of such a name, the first declared
-  runs; a library's own calls are still found by name; checks that read calls by name (global-scope
-  rules for `plot`, input and alert collection) still see the builtin's.
+  more overload (measured 2026-12-02): it counts only after its own end (a call inside its body is
+  the builtin), runs when it takes the call, and otherwise the builtin runs. Which one a call means
+  is decided once, right after parsing, and written on the call's name
+  (`check::builtin_overloads`: `nz` the builtin, `nz#own` the script's, `nz#either` where a value
+  of a type the checker cannot tell decides at run time). Keep it that way: whatever reads a call by
+  spelling may then trust a bare builtin name, and code that looks up the script's functions by a
+  call's name goes through `builtin_overloads::split`.
+  Known gaps: TradingView gives `nz(source = 3)` to a user `nz(x)`, here the builtin takes it; a
+  `na` of a type the checker cannot tell goes to the script's function; a type keyword (`int`) names
+  a variable or a function but not a tuple element or loop counter, and the editor lists no
+  symbol for a function so named.
 - Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
   separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
   (but not in the condition of a ternary written there, nor in a method's or field's receiver);

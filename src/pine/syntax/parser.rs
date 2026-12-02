@@ -615,8 +615,18 @@ impl Parser {
         })
     }
 
+    /// The name the token at the cursor gives a function: an identifier, or a type's keyword,
+    /// which is a builtin function's name too (`int(x) => …`).
+    fn function_name(&self) -> Option<String> {
+        match &self.current().kind {
+            TokenKind::Identifier(name) => Some(name.clone()),
+            TokenKind::TypeKeyword(kind) => Some(value_type_name(*kind).to_owned()),
+            _ => None,
+        }
+    }
+
     fn is_function_definition(&self) -> bool {
-        if !matches!(&self.current().kind, TokenKind::Identifier(_)) {
+        if self.function_name().is_none() {
             return false;
         }
         if self.peek(1).is_none_or(|t| t.kind != TokenKind::LeftParen) {
@@ -643,10 +653,7 @@ impl Parser {
     }
 
     fn function_definition(&mut self, kind: FunctionKind) -> Option<Statement> {
-        let TokenKind::Identifier(name) = &self.current().kind else {
-            return None;
-        };
-        let name = name.clone();
+        let name = self.function_name()?;
         let range = self.current().range;
         self.advance();
         self.expect(TokenKind::LeftParen, "Expected '('.");

@@ -564,6 +564,79 @@ fn a_function_named_like_a_drawing_builtin_leaves_other_calls_to_it() {
 }
 
 #[test]
+fn an_argument_of_unknown_type_picks_the_overload_by_its_value() {
+    // `same` has an untyped parameter, so nothing tells what it returns before it runs.
+    let session = run(
+        "same(x) => x\n\
+         fixnan(string s) => 123.0\n\
+         a = fixnan(same(close))\n\
+         b = fixnan(same(\"text\"))\n\
+         var calls = array.new_int()\n\
+         counted(x) =>\n    array.push(calls, 1)\n    x\n\
+         c = fixnan(counted(close))\n\
+         d = array.size(calls)",
+        3,
+    );
+    assert_eq!(value(&session, "a"), value(&session, "c"));
+    assert_eq!(value(&session, "a").number(), Some(103.0));
+    assert_eq!(value(&session, "b").number(), Some(123.0));
+    // Whichever takes the call, its argument is read once on each bar.
+    assert_eq!(value(&session, "d").number(), Some(3.0));
+}
+
+#[test]
+fn a_function_of_an_input_or_alert_name_is_not_held_to_the_builtins_rules() {
+    let session = run(
+        "input() => 5\n\
+         alert(a, b, c) => a + b + c\n\
+         plotshape(x) => x\n\
+         x = input()\n\
+         y = alert(1, 2, 3)\n\
+         z = 0\n\
+         if bar_index > 0\n    z := plotshape(4)",
+        3,
+    );
+    assert_eq!(value(&session, "x").number(), Some(5.0));
+    assert_eq!(value(&session, "y").number(), Some(6.0));
+    assert_eq!(value(&session, "z").number(), Some(4.0));
+    assert!(session.program.input_schema.inputs.is_empty());
+}
+
+#[test]
+fn a_library_function_of_a_builtins_name_calls_the_builtin_inside() {
+    struct One;
+    impl compiler::LibraryResolver for One {
+        fn source_for_library(&self, _: &str) -> Option<String> {
+            Some(
+                "//@version=6\nlibrary(\"L\")\n\
+                 nz(float x) => nz(x) + 10\n\
+                 export wrap(float x) => nz(x)\n"
+                    .to_owned(),
+            )
+        }
+    }
+    let program = compiler::compile(
+        "//@version=6\nindicator(\"T\")\nimport u/L/1 as l\nfloat gap = na\n\
+         a = l.wrap(2.0)\nb = nz(gap, 7)",
+        Limits::default(),
+        &One,
+    );
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(2)).expect("runs");
+    assert_eq!(value(&session, "a").number(), Some(12.0));
+    assert_eq!(value(&session, "b").number(), Some(7.0));
+}
+
+#[test]
 fn ta_supertrend_must_be_declared_as_a_tuple() {
     let scalar = diagnostic_codes("st = ta.supertrend(3, 10)\nplot(st)");
     assert!(scalar.contains(&"PINE3069".to_owned()), "{scalar:?}");

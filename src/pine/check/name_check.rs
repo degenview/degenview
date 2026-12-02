@@ -17,6 +17,7 @@
 
 use std::collections::HashSet;
 
+use super::builtin_overloads;
 use super::builtin_types;
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::syntax::traversal::{
@@ -61,6 +62,7 @@ pub fn validate(
         }
     });
     for_each_call(statements, &mut |name, range| {
+        let (name, _) = builtin_overloads::split(name);
         if !function_is_defined(name, &declared) {
             diagnostics.push(error(
                 UNDEFINED_FUNCTION,

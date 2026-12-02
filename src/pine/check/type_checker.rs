@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
 use super::types::{Ty, TyId, Types};
@@ -70,6 +71,9 @@ pub struct Checked {
     pub candidates: HashMap<usize, Vec<usize>>,
     /// The call sites of `candidates` that may also run the builtin method of that name.
     pub maybe_builtin: HashSet<usize>,
+    /// The calls of a builtin function's name that only the values can give to the script's own
+    /// function or to the builtin (see `builtin_overloads`).
+    pub either: HashSet<usize>,
     /// The names (by source offset) whose history is read while they hold a value of a user type,
     /// an object or an enum.
     pub user_type_histories: HashSet<usize>,
@@ -112,6 +116,7 @@ pub struct TypeChecker {
     builtin_methods: HashMap<usize, String>,
     candidates: HashMap<usize, Vec<usize>>,
     maybe_builtin: HashSet<usize>,
+    either: HashSet<usize>,
     user_type_histories: HashSet<usize>,
     constant_fills: HashSet<usize>,
     blanks: HashMap<usize, Blank>,
@@ -185,6 +190,7 @@ impl TypeChecker {
             builtin_methods: HashMap::new(),
             candidates: HashMap::new(),
             maybe_builtin: HashSet::new(),
+            either: HashSet::new(),
             user_type_histories: HashSet::new(),
             constant_fills: HashSet::new(),
             blanks: HashMap::new(),
@@ -217,6 +223,7 @@ impl TypeChecker {
             builtin_methods: checker.builtin_methods,
             candidates: checker.candidates,
             maybe_builtin: checker.maybe_builtin,
+            either: checker.either,
             user_type_histories: checker.user_type_histories,
             constant_fills: checker.constant_fills,
             blanks: checker.blanks,
@@ -232,6 +239,7 @@ impl TypeChecker {
         self.builtin_methods.clear();
         self.candidates.clear();
         self.maybe_builtin.clear();
+        self.either.clear();
         self.user_type_histories.clear();
         self.blanks.clear();
         self.request_blanks.clear();
@@ -1132,11 +1140,13 @@ impl TypeChecker {
                 return Inferred::Unknown;
             }
         }
-        if !self.callables.declared(name).is_empty() {
-            if !symbol_catalog::is_function(name) {
+        let (written, marked) = builtin_overloads::split(name);
+        if !self.callables.declared(written).is_empty() {
+            if marked.is_none() && !symbol_catalog::is_function(written) {
                 return self.plain_call(name, arguments, &values, site, range);
             }
-            if let Some(result) = self.overload_of_builtin(name, arguments, &values, site, range) {
+            if let Some(result) = self.overload_of_builtin(written, arguments, &values, site, range)
+            {
                 return result;
             }
         }
@@ -1586,8 +1596,7 @@ impl TypeChecker {
 
     /// `name(a, b)` where the script declares a function with a builtin function's name: one more
     /// overload of it. The script's runs when it takes the call; None leaves the call to the
-    /// builtin, which the run takes for any call of such a name without a resolution. So where
-    /// only the values could pick among the script's own overloads, the first declared is chosen.
+    /// builtin. Where that rests on a value of a type nothing here can tell, the run decides.
     fn overload_of_builtin(
         &mut self,
         name: &str,
@@ -1598,15 +1607,26 @@ impl TypeChecker {
     ) -> Option<Inferred> {
         let ids = self.callables.above(name, range.start.offset, self.current);
         let given = self.given(None, arguments, values);
-        match self.callables.resolve_among(&ids, &given, false) {
-            Resolution::Selected(id) => Some(self.select(id, site, range)),
-            Resolution::Dynamic(ids) => Some(self.select(ids[0], site, range)),
+        let candidates = match self.callables.resolve_among(&ids, &given, false) {
+            Resolution::Selected(id) if self.callables.get(id).proves(&given) => {
+                return Some(self.select(id, site, range));
+            }
+            Resolution::Selected(id) => vec![id],
+            Resolution::Dynamic(ids) => ids,
             Resolution::Ambiguous(ids) => {
                 self.ambiguous(name, &ids, range);
-                Some(Inferred::Unknown)
+                return Some(Inferred::Unknown);
             }
-            Resolution::NoFit(_) => None,
+            Resolution::NoFit(_) => return None,
+        };
+        if let Some(from) = self.current {
+            self.edges
+                .extend(candidates.iter().map(|&id| (from, id, range)));
         }
+        self.either.insert(site);
+        self.maybe_builtin.insert(site);
+        self.candidates.insert(site, candidates);
+        Some(Inferred::Unknown)
     }
 
     /// Notes which of the parameters the call at `site` gives a bool: the receiver of a method is

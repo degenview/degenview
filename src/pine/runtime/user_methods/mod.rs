@@ -9,7 +9,7 @@
 #[cfg(test)]
 pub(in crate::pine) mod tests;
 
-use super::session::Session;
+use super::session::{INTERNAL_PREFIX, Session};
 use super::types::{RuntimeContext, RuntimeFunction};
 use super::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::{Argument, Expression, Parameter};
@@ -153,6 +153,52 @@ impl Session {
             range,
             context,
         )
+    }
+
+    /// A call of `name` that is the script's if the values fit its function and else the builtin's
+    /// (`builtin_overloads`). The arguments are read once, whichever takes them.
+    pub(crate) fn call_either(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        site: usize,
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let mut values = Vec::with_capacity(arguments.len());
+        for argument in arguments {
+            values.push((argument.name.clone(), self.eval(&argument.value, context)?));
+        }
+        let candidates = match self.scoped_function_key(name, range, context)? {
+            Some(key) => self
+                .overloads
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| self.functions.get(&key).cloned().into_iter().collect()),
+            None => Vec::new(),
+        };
+        if let Some(function) = self.best_fit(candidates, &values) {
+            let supplied = Supplied::Values(values);
+            return self.invoke_with(function, name, supplied, site, range, context);
+        }
+        // The builtin takes expressions: give it each value under a name no script can write.
+        let mut held = Vec::with_capacity(values.len());
+        let mut named = Vec::with_capacity(values.len());
+        for (index, ((label, value), argument)) in values.into_iter().zip(arguments).enumerate() {
+            let slot = format!("{INTERNAL_PREFIX}arg:{site}:{index}");
+            self.working.variables.insert(slot.clone(), value);
+            held.push(slot.clone());
+            named.push(Argument {
+                name: label,
+                value: Expression::Identifier(slot, argument.value.range()),
+                name_range: argument.name_range,
+            });
+        }
+        let result = self.call(name, &named, None, site, range, context);
+        for slot in held {
+            self.working.variables.remove(&slot);
+        }
+        result
     }
 
     /// The overload that fits these evaluated arguments best, as the checker ranks them when it

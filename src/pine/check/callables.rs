@@ -188,6 +188,29 @@ impl Callables {
 }
 
 impl Callable {
+    /// Whether the fit of these arguments rests on nothing unknown: no argument for a typed
+    /// parameter is of a type the checker could not tell.
+    pub fn proves(&self, given: &[Given]) -> bool {
+        let mut position = 0;
+        given.iter().all(|argument| {
+            let slot = match &argument.label {
+                Some(label) => self.params.iter().position(|p| &p.name == label),
+                None => {
+                    position += 1;
+                    Some(position - 1)
+                }
+            };
+            slot.and_then(|slot| self.params.get(slot))
+                .and_then(|parameter| parameter.ty.as_ref())
+                .is_none_or(|expected| {
+                    matches!(
+                        expected.accepts(&argument.ty),
+                        Some(Fit::Exact | Fit::Widened)
+                    )
+                })
+        })
+    }
+
     /// How well the arguments fit: a rank to compare overloads by (lower is better) and whether any
     /// part of the fit rests on something unknown.
     fn fit(&self, given: &[Given]) -> Result<(u32, bool), NoFit> {
