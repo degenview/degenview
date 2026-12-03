@@ -4,81 +4,82 @@
 use std::collections::HashMap;
 
 use super::{Arg, CHART_POINT_TYPE, bind_slots, parameters, runtime_error};
+use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{MISSING_INDEX, index_is_known, price_is_known};
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
-use degenview_market_core::Kline;
-
-/// `value` as a bar index when the drawing is anchored to time, else unchanged.
-pub(super) fn x_index(
-    value: RuntimeValue,
-    anchored_to_time: bool,
-    bar: &Kline,
-    bar_seconds: f64,
-    state: &RuntimeState,
-) -> RuntimeValue {
-    x_coordinate(&value, anchored_to_time, bar, bar_seconds, state).map_or(value, RuntimeValue::Int)
-}
-
-/// The bar index a horizontal-coordinate argument stands for: a whole number as given, or, when the
-/// drawing is anchored to time, the bar index of that time. `None` when it is not a whole number.
-/// Only a setter that writes an x coordinate calls this, so no other argument is read as a time.
-pub(super) fn x_coordinate(
-    value: &RuntimeValue,
-    anchored_to_time: bool,
-    bar: &Kline,
-    bar_seconds: f64,
-    state: &RuntimeState,
-) -> Option<i64> {
-    let whole = value.int_value()?;
-    Some(if anchored_to_time {
-        bar_index_for_time(whole, bar, bar_seconds, state)
-    } else {
-        whole
-    })
-}
 
 pub(super) fn is_time_anchored(bound: &HashMap<String, RuntimeValue>) -> bool {
     bound.get("xloc").and_then(RuntimeValue::text_value) == Some("xloc.bar_time")
 }
 
-/// The bar index a time-anchored coordinate stands for, mirroring `PineRuntimeSession.barIndex`.
-pub(super) fn bar_index_for_time(
-    millis: i64,
-    bar: &Kline,
-    bar_seconds: f64,
-    state: &RuntimeState,
-) -> i64 {
-    let current_time = bar.open_time;
+/// An argument as a drawing's x, a bar index or a time as the drawing's `xloc` says. `na` is a
+/// missing x.
+pub(super) fn x_value(value: &RuntimeValue) -> i64 {
+    value.int_value().unwrap_or(MISSING_INDEX)
+}
+
+/// An argument as a drawing's price. `na` is a missing price.
+pub(super) fn y_value(value: &RuntimeValue) -> f64 {
+    value.number().unwrap_or(f64::NAN)
+}
+
+/// The bar index `millis` falls on, given the open time of every bar of the run, oldest first. A
+/// time before the first bar or after the last is counted on from it in bar lengths.
+fn index_for_time(millis: i64, times: &[RuntimeValue], bar_seconds: f64) -> i64 {
     let step = (bar_seconds * 1000.0).round() as i64;
-    let current = state.bar_index;
-    if millis >= current_time {
+    let newest = times.len() as i64 - 1;
+    let open = |bar: Option<&RuntimeValue>| bar.and_then(RuntimeValue::int_value);
+    if let Some(last) = open(times.last())
+        && millis >= last
+    {
         if step <= 0 {
-            return current;
+            return newest;
         }
-        return current + (((millis - current_time) as f64 / step as f64).round() as i64);
+        return newest + (((millis - last) as f64 / step as f64).round() as i64);
     }
+    let started = times.partition_point(|time| time.int_value().is_some_and(|time| time <= millis));
+    if started > 0 {
+        return started as i64 - 1;
+    }
+    match open(times.first()) {
+        Some(first) if step > 0 => -(((first - millis) as f64 / step as f64).ceil() as i64),
+        _ => 0,
+    }
+}
+
+/// Puts the drawings a script placed by time (`xloc.bar_time`) on the bars of its run. The
+/// runtime's state keeps their x as the script wrote it, which is what the getters return; what
+/// draws an output reads bar indexes. Done as the output is read, so a time that was ahead of the
+/// script when it drew lands on its bar once that bar is there.
+pub fn place_by_time(output: &mut VisualOutput, state: &RuntimeState, bar_seconds: f64) {
     let times = state.histories.get("time").map_or(&[][..], |times| times);
-    let mut low = 0usize;
-    let mut high = times.len();
-    while low < high {
-        let middle = (low + high) / 2;
-        match times[middle].int_value() {
-            Some(time) if time <= millis => low = middle + 1,
-            _ => high = middle,
+    let place = |x: &mut i64| {
+        if index_is_known(*x) {
+            *x = index_for_time(*x, times, bar_seconds);
+        }
+    };
+    for line in output.lines.iter_mut().filter(|line| line.time_anchored) {
+        place(&mut line.x1);
+        place(&mut line.x2);
+    }
+    for label in output.labels.iter_mut().filter(|label| label.time_anchored) {
+        place(&mut label.x);
+    }
+    for boxed in output.boxes.iter_mut().filter(|boxed| boxed.time_anchored) {
+        place(&mut boxed.left);
+        place(&mut boxed.right);
+    }
+    for polyline in output
+        .polylines
+        .iter_mut()
+        .filter(|line| line.time_anchored)
+    {
+        for point in &mut polyline.points {
+            place(&mut point.index);
         }
     }
-    if low > 0 {
-        return low as i64 - 1;
-    }
-    if step <= 0 {
-        return 0;
-    }
-    let Some(first) = times.first().and_then(RuntimeValue::int_value) else {
-        return 0;
-    };
-    -(((first - millis) as f64 / step as f64).ceil() as i64)
 }
 
 /// Whether `value` is a `chart.point` object.
@@ -87,12 +88,11 @@ pub(super) fn is_chart_point(value: &RuntimeValue, state: &RuntimeState) -> bool
         if state.instances.get(id).is_some_and(|object| object.type_name == CHART_POINT_TYPE))
 }
 
-/// The bar index and price of a `chart.point`, resolving its `time` when time-anchored.
+/// The x and price of a `chart.point` for a drawing placed as `anchored_to_time` says: its `time`
+/// when the drawing is placed by time, else its `index`. Neither stands in for the other.
 pub(super) fn point_coordinates(
     value: &RuntimeValue,
     anchored_to_time: bool,
-    bar: &Kline,
-    bar_seconds: f64,
     state: &RuntimeState,
 ) -> Option<(i64, f64)> {
     let RuntimeValue::Ref(RefKind::Object, id) = value else {
@@ -102,20 +102,9 @@ pub(super) fn point_coordinates(
     if object.type_name != CHART_POINT_TYPE {
         return None;
     }
-    let price = object
-        .fields
-        .get("price")
-        .and_then(RuntimeValue::number)
-        .unwrap_or(f64::NAN);
-    let time = object.fields.get("time").and_then(RuntimeValue::int_value);
-    let index = object.fields.get("index").and_then(RuntimeValue::int_value);
-    let from_time = time.map(|t| bar_index_for_time(t, bar, bar_seconds, state));
-    let resolved = if anchored_to_time {
-        from_time.or(index)
-    } else {
-        index.or(from_time)
-    };
-    Some((resolved.unwrap_or(MISSING_INDEX), price))
+    let field = |name: &str| object.fields.get(name).unwrap_or(&RuntimeValue::Na);
+    let x = if anchored_to_time { "time" } else { "index" };
+    Some((x_value(field(x)), y_value(field("price"))))
 }
 
 pub(super) fn known_index(index: i64) -> RuntimeValue {
@@ -167,41 +156,34 @@ pub(super) fn line_price(
 }
 
 /// `line.set_xloc(id, x1, x2, xloc)`, `box.set_xloc(id, left, right, xloc)` and
-/// `label.set_xloc(id, x, xloc)`: new x coordinates read as bar indexes or times as `xloc` says,
-/// which is also how the drawing is placed from then on.
+/// `label.set_xloc(id, x, xloc)`: new x coordinates, bar indexes or times as `xloc` says, which is
+/// also how the drawing is placed from then on.
 pub(super) fn set_xloc(
     name: &str,
     args: &[Arg],
     state: &mut RuntimeState,
-    bar: &Kline,
-    bar_seconds: f64,
 ) -> Result<RuntimeValue, Diagnostic> {
     let parameters = parameters(name);
     let slots: [RuntimeValue; 4] = bind_slots(args, parameters);
     let xloc = slots[parameters.len().saturating_sub(1)].clone();
     let [target, first, second, _] = slots;
     let timed = xloc.text_value() == Some("xloc.bar_time");
-    let resolve =
-        |state: &RuntimeState, x: RuntimeValue| x_index(x, timed, bar, bar_seconds, state);
-    let (first, second) = (resolve(state, first), resolve(state, second));
     match target {
         RuntimeValue::Ref(RefKind::Line, id) => {
             if let Some(line) = state.lines.get_mut(&id) {
-                line.x1 = first.int_value().unwrap_or(line.x1);
-                line.x2 = second.int_value().unwrap_or(line.x2);
+                (line.x1, line.x2) = (x_value(&first), x_value(&second));
                 line.time_anchored = timed;
             }
         }
         RuntimeValue::Ref(RefKind::Box, id) => {
             if let Some(boxed) = state.boxes.get_mut(&id) {
-                boxed.left = first.int_value().unwrap_or(boxed.left);
-                boxed.right = second.int_value().unwrap_or(boxed.right);
+                (boxed.left, boxed.right) = (x_value(&first), x_value(&second));
                 boxed.time_anchored = timed;
             }
         }
         RuntimeValue::Ref(RefKind::Label, id) => {
             if let Some(label) = state.labels.get_mut(&id) {
-                label.x = first.int_value().unwrap_or(label.x);
+                label.x = x_value(&first);
                 label.time_anchored = timed;
             }
         }
