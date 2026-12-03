@@ -133,9 +133,11 @@ same value on a shorter chart), `request.security` over a source with holes, odd
 than the chart) and a source that never has a value, and a real window on live BTC weekly bars
 (`ta.ema`, `ta.rma`, `ta.stdev` equal their definitions over 264 bars with 8 holes).
 
-**`ta.correlation` where a series does not move over its window** is `na` here. TradingView gives 0
-when the numerator is 0 as well (the usual case) and nothing otherwise. Seen in
-`tradingview-stress.log`, whose test leaves out lengths 1 and 2.
+**`ta.correlation` where a series does not move over its window** is 0 when the numerator is 0 as
+well, which it is while the four windows cover the same bars, and `na` otherwise
+(`tradingview-stress.log` and an in-TradingView count over 578 bars). One difference is left: on a
+flat stretch of one large price series against another, TradingView's numerator can be a rounding
+error instead of 0, giving `na` on some bars where the engine gives 0.
 
 **`ta.vwap(source, anchor)` is `na` until the first `anchor == true`**, bands included. A call
 without an anchor restarts each UTC day and has a value from the first bar.

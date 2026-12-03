@@ -71,10 +71,6 @@ fn small_windows_over_ties_and_gaps_match_tradingview() {
             columns.push("ta.cum(g)".into());
             columns.push("ta.vwap(g, anchor)".into());
         }
-        // Lengths 1 and 2 have windows where a series does not move (`docs/pine-ta-parity.md`).
-        let compared: Vec<usize> = (0..columns.len())
-            .filter(|&index| !(columns[index].starts_with("ta.correlation") && lengths[0] == 1))
-            .collect();
         let mut source = String::from(
             "//@version=6
 indicator(\"Stress\")
@@ -84,24 +80,49 @@ o = float((bar_index * 5) % 7)
 anchor = bar_index % 17 == 9
 ",
         );
-        for index in &compared {
+        for index in 0..columns.len() {
             source.push_str(&format!("float v{index} = na\n"));
         }
         source.push_str(&format!("if {condition}\n"));
-        for &index in &compared {
-            source.push_str(&format!("    v{index} := {}\n", columns[index]));
+        for (index, column) in columns.iter().enumerate() {
+            source.push_str(&format!("    v{index} := {column}\n"));
         }
-        for index in &compared {
+        for index in 0..columns.len() {
             source.push_str(&format!("plot(v{index})\n"));
         }
-        let names: Vec<(&str, &str)> = compared
-            .iter()
-            .map(|&index| (columns[index].as_str(), ""))
-            .collect();
-        let rows: Vec<(usize, Vec<f64>)> = logged_rows(text, tag)
-            .into_iter()
-            .map(|(bar, values)| (bar, compared.iter().map(|&index| values[index]).collect()))
-            .collect();
+        let names: Vec<(&str, &str)> = columns.iter().map(|column| (column.as_str(), "")).collect();
+        let rows = logged_rows(text, tag);
         assert_matches_log(&source, &data, &names, &rows);
+    }
+}
+
+/// A series that does not move: 0 against any other, also where its value or the mean of equal
+/// values is not exact in binary (all 578 compared bars on TradingView, lengths 2, 3 and 7).
+#[test]
+fn correlation_with_a_flat_series_is_zero_while_the_windows_cover_the_same_bars() {
+    let flat = [
+        "ta.correlation(5.0, vary, 3)",
+        "ta.correlation(0.1, vary, 3)",
+        "ta.correlation(78454.97, vary, 7)",
+        "ta.correlation(1.0 / 3, vary, 7)",
+        "ta.correlation(vary, 5.0, 2)",
+        "ta.correlation(0.1, 0.7, 3)",
+        "ta.correlation(0.0, gappy, 3)",
+    ];
+    let mut source = String::from(
+        "//@version=6
+indicator(\"Flat\")
+vary = float((bar_index * 5) % 7)
+gappy = bar_index % 4 == 0 ? na : vary
+",
+    );
+    for call in flat {
+        source.push_str(&format!("plot({call})\n"));
+    }
+    for (call, values) in flat.iter().zip(plots(&source, 60)) {
+        assert!(
+            values.iter().skip(10).all(|value| *value == Some(0.0)),
+            "{call}: {values:?}"
+        );
     }
 }

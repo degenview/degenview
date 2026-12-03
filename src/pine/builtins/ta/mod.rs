@@ -857,8 +857,9 @@ pub fn evaluate_dmi(
 
 /// `ta.correlation(source1, source2, length)`: `(sma(x·y) - sma(x)·sma(y)) / (stdev(x)·stdev(y))`,
 /// each of the four over the last `length` values of its own series that exist, so a missing value
-/// leaves the windows covering different bars (TradingView). `na` until each has `length`, or when
-/// either series is flat.
+/// leaves the windows covering different bars (TradingView). `na` until each has `length`. Where a
+/// series is flat the denominator is 0: the answer is then 0 if the numerator is 0 too, which it is
+/// while the windows cover the same bars, and `na` otherwise (TradingView).
 pub fn evaluate_correlation(
     first: &RuntimeValue,
     second: &RuntimeValue,
@@ -899,7 +900,11 @@ pub fn evaluate_correlation(
             + (sum_u / n - mean_u) * (y0 + mean_v)
             + (sum_v / n - mean_v) * (x0 + mean_u);
         let denominator = (variance(&us) * variance(&vs)).sqrt();
-        (denominator > 0.0).then(|| covariance / denominator)
+        if denominator > 0.0 {
+            Some(covariance / denominator)
+        } else {
+            (covariance == 0.0).then_some(0.0)
+        }
     })();
     let result = optional(result);
     state.results.push(result.clone());
@@ -2284,7 +2289,11 @@ mod tests {
         for x in xs {
             last = evaluate_correlation(&float(x), &float(5.0), 4, &mut flat);
         }
-        assert_eq!(last, RuntimeValue::Na, "a flat series has no correlation");
+        assert_eq!(
+            last,
+            float(0.0),
+            "a flat series: 0 / 0 is 0, as TradingView has it"
+        );
         let early = evaluate_correlation(&float(1.0), &float(2.0), 4, &mut State::default());
         assert_eq!(early, RuntimeValue::Na);
     }
