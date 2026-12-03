@@ -98,6 +98,13 @@ impl Validator<'_> {
             for block in value_blocks(statement) {
                 self.validate(block, &declared, &HashSet::new(), &fixed, in_loop, true);
             }
+            // What a declaration's own value reads is read before the name is the script's.
+            let own_reads = match statement {
+                Statement::Declaration { .. } | Statement::TupleDeclaration { .. } => {
+                    first_reads(std::slice::from_ref(statement))
+                }
+                _ => HashMap::new(),
+            };
             match statement {
                 Statement::Declaration {
                     name,
@@ -108,7 +115,7 @@ impl Validator<'_> {
                 } => {
                     self.declare(name, &mut declared, &mut local, *range);
                     fixed.remove(name);
-                    self.check_name(name, *range);
+                    self.check_name(name, *range, own_reads.contains_key(name));
                     if annotation.kind == Some(ValueType::Bool)
                         && matches!(value, Expression::Literal(Literal::Na, _))
                     {
@@ -141,7 +148,7 @@ impl Validator<'_> {
                     for name in names.iter().filter(|name| name.as_str() != "_") {
                         self.declare(name, &mut declared, &mut local, *range);
                         fixed.remove(name);
-                        self.check_name(name, *range);
+                        self.check_name(name, *range, own_reads.contains_key(name));
                     }
                 }
                 Statement::LoopControl(_, range) => {
@@ -214,7 +221,7 @@ impl Validator<'_> {
         if self.methods.contains(name) {
             self.check_reserved(name, range);
         } else {
-            self.check_name(name, range);
+            self.check_name(name, range, false);
         }
         for parameter in parameters {
             self.check_parameter_name(&parameter.name, range);
@@ -241,7 +248,7 @@ impl Validator<'_> {
             Statement::ForRange {
                 variable, range, ..
             } => {
-                self.check_name(variable, *range);
+                self.check_name(variable, *range, false);
                 fixed.remove(variable);
                 inherited.insert(variable.clone());
                 own.insert(variable.clone());
@@ -254,7 +261,7 @@ impl Validator<'_> {
                 ..
             } => {
                 for name in [index.as_ref(), Some(value)].into_iter().flatten() {
-                    self.check_name(name, *range);
+                    self.check_name(name, *range, false);
                 }
                 if let Some(index) = index {
                     inherited.insert(index.clone());
@@ -332,17 +339,20 @@ impl Validator<'_> {
         }
     }
 
-    fn check_name(&mut self, name: &str, range: SourceRange) {
+    /// `read_by_own_value`: the declaration being checked reads `name` itself.
+    fn check_name(&mut self, name: &str, range: SourceRange, read_by_own_value: bool) {
         // Pine lets a script declare a name that a builtin variable has (`low = shareZ < limit`): from
         // that line on the name is the script's, which is worth a warning but not a refusal.
         if symbol_catalog::is_variable(name) {
             // TradingView refuses it once the script has read the builtin above the declaration:
             // the name would mean two things. The manual says "anywhere", but published scripts read
-            // the builtin below a local shadow, so only a read before the declaration counts.
-            if self
-                .first_reads
-                .get(name)
-                .is_some_and(|&read| read < range.start.offset)
+            // the builtin below a local shadow, so only a read before the declaration counts, and
+            // one in its own value (`var low = low`).
+            if read_by_own_value
+                || self
+                    .first_reads
+                    .get(name)
+                    .is_some_and(|&read| read < range.start.offset)
             {
                 self.report(
                     "CE10190",
@@ -390,7 +400,7 @@ impl Validator<'_> {
             });
             return;
         }
-        self.check_name(name, range);
+        self.check_name(name, range, false);
     }
 
     fn report(

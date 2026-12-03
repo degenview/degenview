@@ -444,6 +444,10 @@
   ignore it.
 - Declaring a builtin variable's name (`open = 1`, local `float hl2 = ...`, loop counter):
   `PINE7006` warning; `CE10190` if the builtin was read above it (`structure_validator::check_name`).
+  A declaration's own value counts as above (`var low = low`, `open = open * 2`; TradingView,
+  measured 2026-12-03, locals and tuples included). So no accepted script reads the builtin where
+  the script's own variable is in scope, and the session keeps such a variable like any other. It
+  used to remove it before each bar, which reset a `var second` every time.
   Neither "always an error" nor the manual's "any read anywhere": the corpus accepts a read below a
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
   (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). Parameters may reuse the name with a warning. TradingView's

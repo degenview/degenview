@@ -1168,6 +1168,61 @@ fn a_builtin_variable_read_above_its_declaration_cannot_be_shadowed() {
 }
 
 #[test]
+fn a_declaration_whose_own_value_reads_the_builtin_cannot_shadow_it() {
+    // TradingView (measured 2026-12-03): the declaration's own value counts as a read above it,
+    // for every kind of declaration and in every scope.
+    for body in [
+        "open = open * 2",
+        "var low = low",
+        "varip low = low",
+        "var close = close[1]",
+        "open = math.max(1.0, open)",
+        "if barstate.isfirst\n    low = low\n    low := low",
+        "f() =>\n    hl2 = hl2 * 2\n    hl2\nx = f()",
+        "g(a) => [a, a]\n[high, other] = g(high)",
+        "low = if barstate.isfirst\n    low",
+    ] {
+        assert!(
+            diagnostic_codes(body).contains(&"CE10190".to_owned()),
+            "{body}: {:?}",
+            diagnostic_codes(body)
+        );
+    }
+    // Reading the name after the declaration reads the script's own: only the warning.
+    assert_eq!(
+        diagnostic_codes("open = 1\nopen := open + 1\nplot(open)"),
+        ["PINE7006"]
+    );
+}
+
+#[test]
+fn a_variable_named_like_a_builtin_keeps_its_value_between_bars() {
+    // TradingView (measured 2026-12-03): `var` and `varip` count on, an ordinary one starts over,
+    // and `second[1]` reads the script's own previous value.
+    let session = run(
+        "var second = 0\nsecond += 1\n\
+         varip minute = 0\nminute += 1\n\
+         hour = 0\nhour += 1\n\
+         f() =>\n    var dayofweek = 0\n    dayofweek += 1\n    dayofweek\n\
+         inFunction = f()\n\
+         var month = 0\nif bar_index % 2 == 0\n    month += 1\n\
+         counted = second\nvariped = minute\nordinary = hour\n\
+         before = second[1]\nsometimes = month",
+        5,
+    );
+    for (name, expected) in [
+        ("counted", 5),
+        ("variped", 5),
+        ("ordinary", 1),
+        ("inFunction", 5),
+        ("before", 4),
+        ("sometimes", 3),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+}
+
+#[test]
 fn shadowing_a_builtin_variable_follows_the_manual_and_the_published_scripts() {
     // Pine manual, Variable declarations > Scopes > Shadowing: shadowing a built-in variable is a
     // compiler warning, and a compilation error once the script uses the built-in. The corpus shows how
