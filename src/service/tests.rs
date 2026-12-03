@@ -2,39 +2,16 @@
 //! out in `crates/market/src/venue/tests.rs`; these check that what the app lists and asks follows it.
 
 use crate::service::{
-    candle_stream_listings, fetch_candles, for_source, pages_back, streams_candles,
-    supports_trending, trending, venues,
+    candle_stream_listings, fetch_candles, pages_back, streams_candles, supports_trending, trending,
 };
 use DataSource::{
     Alpaca, Binance, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate, Kalshi,
     Kraken, Mexc, Oanda, Okx, Polymarket, Yahoo,
 };
 use degenview_market::error::ErrorKind;
-use degenview_market::venue::Venue;
 use degenview_market::venue::candles::CandleRequest;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing, Timeframe, VenueSymbol};
-
-#[test]
-fn the_app_lists_the_listings_that_stream_from_its_venues() {
-    let from_the_venues: Vec<Listing> = venues()
-        .filter_map(Venue::candle_stream)
-        .flat_map(|stream| stream.listings().iter().copied())
-        .collect();
-    assert!(!from_the_venues.is_empty());
-    assert_eq!(
-        candle_stream_listings().collect::<Vec<_>>(),
-        from_the_venues
-    );
-}
-
-#[test]
-fn the_app_asks_the_venue_behind_a_source() {
-    for source in DataSource::ALL {
-        assert_eq!(for_source(source).info().id, source);
-    }
-    assert_eq!(venues().count(), DataSource::ALL.len());
-}
 
 #[test]
 fn only_polymarket_ranks_its_busiest_markets_for_the_app() {

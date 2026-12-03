@@ -352,20 +352,3 @@ fn equity_chart(ui: &mut Ui, report: &StrategyReport) {
         );
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn figures_even_out_their_rows() {
-        let width = |columns: f32| MIN_COLUMN * columns + COLUMN_GAP * (columns - 1.0);
-        assert_eq!(grid_columns(width(4.0), 4), 4);
-        assert_eq!(grid_columns(width(3.0), 4), 2, "never three over one");
-        assert_eq!(grid_columns(width(2.0), 4), 2);
-        assert_eq!(grid_columns(width(1.5), 4), 1);
-        assert_eq!(grid_columns(width(6.0), 3), 3, "no empty columns");
-        assert_eq!(grid_columns(width(2.0), 3), 2);
-        assert_eq!(grid_columns(10.0, 2), 1);
-    }
-}

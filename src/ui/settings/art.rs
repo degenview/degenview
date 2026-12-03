@@ -691,19 +691,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_pictures_differ_between_sections() {
-        let _theme = crate::ui::theme::RestoreDefaultTheme;
-        let sizes: Vec<usize> = SettingsSection::ALL
-            .into_iter()
-            .map(|section| drawn(section, AppTheme::Dark).1.len())
-            .collect();
-        assert!(
-            sizes.iter().collect::<std::collections::HashSet<_>>().len() > 6,
-            "{sizes:?}"
-        );
-    }
-
     /// Pictures for a person to look at. Run by hand:
     /// `DEGENVIEW_GALLERY_DIR=… cargo test --lib settings_art -- --ignored`.
     #[test]

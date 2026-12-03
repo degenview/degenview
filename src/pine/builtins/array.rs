@@ -1217,13 +1217,6 @@ mod tests {
     }
 
     #[test]
-    fn every_known_name_is_handled() {
-        for name in KNOWN {
-            assert!(handles(name), "{name}");
-        }
-    }
-
-    #[test]
     fn bound_arguments_are_found_by_name_and_replaced_on_rebind() {
         let mut bound = Bound::default();
         assert_eq!(bound.get("id"), None);

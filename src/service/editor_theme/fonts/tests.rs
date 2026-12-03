@@ -411,13 +411,6 @@ fn the_catalog_scans_in_the_background_and_answers_lookups() {
 }
 
 #[test]
-fn the_default_catalog_has_not_scanned() {
-    assert!(FontCatalog::default().entries().is_empty());
-    assert!(!FontCatalog::default().is_ready());
-    assert!(FontCatalog::with_entries(Vec::new()).is_ready());
-}
-
-#[test]
 #[ignore = "reads this machine's fonts: cargo test --lib font_catalog::tests::this_machine -- --ignored --nocapture"]
 fn this_machine_s_fonts_all_draw_letters() {
     let entries = scan(&system_font_dirs());

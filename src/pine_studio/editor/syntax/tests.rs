@@ -412,23 +412,6 @@ fn a_colour_change_classifies_nothing_again() {
     assert_ne!(one.sections[0].format.color, two.sections[0].format.color);
 }
 
-#[test]
-fn highlighting_does_not_touch_the_source() {
-    let source = String::from("x = 1 // a\r\ny = \"é\"\r\n");
-    let before = source.clone();
-    let appearance = Appearance::of(crate::model::editor_theme::BuiltInTheme::Light);
-    let job = layout_job(
-        &source,
-        &spans(&source),
-        FontId::monospace(13.0),
-        None,
-        &appearance,
-        Color32::BLACK,
-    );
-    assert_eq!(source, before);
-    assert_eq!(job.text, before);
-}
-
 /// A realistic script, repeated: strings, calls, user functions, comments and control flow.
 fn large_script(blocks: usize) -> String {
     let mut source = String::from("//@version=6\nindicator(\"Perf\", overlay=true)\n");

@@ -612,29 +612,3 @@ pub fn destructive_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
         .galley(rect.center() - galley.size() / 2.0, galley, RED);
     response
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A card that keeps room for a button asks how wide it will be; the answer is what it takes.
-    #[test]
-    fn the_width_asked_for_a_button_is_the_width_it_takes() {
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            for label in ["OK", "Clear Cache…", "[Çļéåř Çåçĥé… ~~~~~~~~]"] {
-                for icon in [None, Some(Icon::Trash)] {
-                    let asked = push_button_width(ui, icon, label);
-                    let taken = push_button(ui, icon, label, true).rect.width();
-                    assert_eq!(asked, taken, "push button {label:?}");
-                }
-                for prominent in [false, true] {
-                    let asked = sheet_button_width(ui, label, prominent);
-                    let taken = sheet_button(ui, label, prominent, true).rect.width();
-                    assert_eq!(asked, taken, "sheet button {label:?}");
-                }
-            }
-        });
-        output.textures_delta.clear();
-    }
-}

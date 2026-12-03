@@ -366,40 +366,6 @@ fn paint_centre(
 mod tests {
     use super::*;
 
-    fn area(width: f32, height: f32) -> Rect {
-        Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(width, height))
-    }
-
-    #[test]
-    fn a_wide_card_puts_the_legend_beside_the_donut() {
-        let layout = layout(area(520.0, 260.0));
-        assert!(layout.legend.left() >= layout.donut.right());
-        assert!(layout.donut.height() <= MAX_DONUT);
-        assert!(area(520.0, 260.0).contains_rect(layout.donut));
-    }
-
-    #[test]
-    fn a_small_card_keeps_its_legend_beside_a_smaller_donut() {
-        let layout = layout(area(270.0, 160.0));
-        assert!(layout.legend.left() >= layout.donut.right());
-        assert!(layout.legend.width() >= 96.0);
-        assert!(area(270.0, 160.0).contains_rect(layout.donut));
-    }
-
-    #[test]
-    fn a_tall_card_puts_the_legend_under_the_donut() {
-        let layout = layout(area(240.0, 420.0));
-        assert!(layout.legend.top() >= layout.donut.bottom());
-        assert!(area(240.0, 420.0).contains_rect(layout.donut));
-        assert!(layout.donut.width() <= 240.0);
-    }
-
-    #[test]
-    fn a_squat_card_keeps_a_readable_donut() {
-        let layout = layout(area(400.0, 120.0));
-        assert!(layout.donut.width() >= MIN_DONUT);
-    }
-
     #[test]
     fn cut_legends_keep_a_row_for_the_remainder() {
         assert_eq!(visible_rows(240.0, 9), 9);

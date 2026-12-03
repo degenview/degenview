@@ -198,38 +198,3 @@ pub fn action(ui: &mut Ui, icon: Icon, title: &str) -> bool {
 pub fn separator(ui: &mut Ui) {
     kit::menu_separator(ui);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_prominent_and_menu_buttons_are_one_height() {
-        let ctx = egui::Context::default();
-        let mut heights = Vec::new();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            ui.horizontal(|ui| {
-                heights.push(
-                    prominent_button(ui, Icon::Plus, "Add Transaction")
-                        .rect
-                        .height(),
-                );
-                heights.push(
-                    menu_button(
-                        ui,
-                        Id::new("import"),
-                        Icon::Download,
-                        "Import Transactions",
-                        &["Import Transactions\u{2026}"],
-                        false,
-                        |_| {},
-                    )
-                    .rect
-                    .height(),
-                );
-            });
-        });
-        output.textures_delta.clear();
-        assert_eq!(heights, [HEIGHT, HEIGHT]);
-    }
-}

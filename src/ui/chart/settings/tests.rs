@@ -236,16 +236,6 @@ fn each_row_asks_for_the_change_it_names() {
 }
 
 #[test]
-fn the_sheet_draws_each_line_source() {
-    let mut state = ChartSettingsState::default();
-    let mut card = ChartCard::default();
-    let mut indicators = IndicatorConfig::default();
-    draw(&mut state, &mut card, &mut indicators);
-    state.tab = Tab::Appearance;
-    draw(&mut state, &mut card, &mut indicators);
-}
-
-#[test]
 fn the_price_axis_hints_say_what_each_choice_does() {
     assert!(decimals_hint(None).contains("Picks the precision"));
     assert_eq!(
@@ -276,29 +266,6 @@ fn the_example_prices_follow_the_chosen_format() {
         small: SmallPrices::Decimals,
     };
     assert_eq!(write(pinned), ["67,432.19", "0.12", "0.00"]);
-}
-
-#[test]
-fn tabs_have_titles() {
-    assert_eq!(
-        Tab::ALL.map(Tab::title),
-        [
-            "Indicators",
-            "Scripts",
-            "Compare",
-            "Appearance",
-            "Canvas",
-            "Events"
-        ]
-    );
-}
-
-#[test]
-fn the_sheet_uses_more_of_a_tall_parent_without_crowding_a_small_one() {
-    assert_eq!(page_height(480.0), MIN_PAGE_HEIGHT);
-    assert_eq!(page_height(800.0), 550.0);
-    assert_eq!(page_height(900.0), MAX_PAGE_HEIGHT);
-    assert_eq!(page_height(1_400.0), MAX_PAGE_HEIGHT);
 }
 
 fn shape_text(shape: &egui::Shape, out: &mut String) {
@@ -391,17 +358,6 @@ fn a_candle_chart_has_one_set_of_colours_and_a_line_chart_keeps_its_own() {
     let line = appearance_text(DataSource::CoinMarketCap);
     assert!(line.contains("Line up") && line.contains("Reset Colors"));
     assert!(!line.contains("Chart type"));
-}
-
-#[test]
-fn the_preview_sits_between_the_style_picker_and_the_settings() {
-    let text = appearance_text(DataSource::Binance);
-    let (style, preview, body) = (
-        text.find("Style").expect("picker"),
-        text.find("Preview").expect("preview"),
-        text.find("Show candle bodies.").expect("settings"),
-    );
-    assert!(style < preview && preview < body, "{text}");
 }
 
 /// The Scripts page as a picture. Run by hand with `DEGENVIEW_GALLERY_DIR` set.

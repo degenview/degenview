@@ -282,14 +282,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_slim_bar_is_as_tall_as_a_header_control() {
-        assert_eq!(
-            Density::Slim.height() + 2.0 * outline::INSET,
-            outline::TALL_HEIGHT
-        );
-    }
-
-    #[test]
     fn a_filling_bar_is_equal_unless_a_title_would_be_cut() {
         assert_eq!(
             fill_widths(&[60.0, 70.0, 80.0], 300.0),

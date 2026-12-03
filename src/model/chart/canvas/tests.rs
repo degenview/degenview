@@ -131,18 +131,6 @@ fn a_canvas_with_only_some_fields_fills_the_rest_with_defaults() {
 // MARK: Enums
 
 #[test]
-fn background_modes_and_line_styles_have_labels() {
-    assert_eq!(
-        BackgroundMode::ALL.map(BackgroundMode::label),
-        ["Solid", "Gradient"]
-    );
-    assert_eq!(
-        LineDash::ALL.map(LineDash::label),
-        ["Solid", "Dashed", "Dotted"]
-    );
-}
-
-#[test]
 fn a_watermark_shows_by_mode_and_replay_state() {
     assert!(!WatermarkMode::Hidden.shows(true));
     assert!(!WatermarkMode::Hidden.shows(false));

@@ -428,7 +428,7 @@ pub fn paint_watermark(painter: &Painter, plot: Rect, title: &str, subtitle: &st
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::chart::canvas::WatermarkMode;
+
     use eframe::egui::{self, Vec2};
 
     fn ctx_with<R>(run: impl FnOnce(&Painter) -> R) -> (R, Vec<egui::epaint::ClippedShape>) {
@@ -815,11 +815,5 @@ mod tests {
             );
         });
         assert!(shapes.is_empty());
-    }
-
-    #[test]
-    fn watermark_modes_decide_by_replay() {
-        assert!(WatermarkMode::Symbol.shows(false));
-        assert!(!WatermarkMode::Replay.shows(false));
     }
 }

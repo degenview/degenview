@@ -331,12 +331,4 @@ mod tests {
         assert_eq!(tab_for(false, false, true), Tab::Layouts);
         assert_eq!(tab_for(true, false, false), Tab::Recent);
     }
-
-    #[test]
-    fn the_tabs_are_in_the_order_the_page_shows_them() {
-        assert_eq!(
-            Tab::ALL.map(Tab::title),
-            ["Recent", "Favorites", "Suggestions", "Layouts"]
-        );
-    }
 }

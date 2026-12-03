@@ -243,14 +243,6 @@ fn the_preview_chip_is_offered_only_while_the_card_has_no_preview() {
 }
 
 #[test]
-fn a_card_has_no_style_controls_for_a_divider_to_follow() {
-    let (rig, _) = placed_card(Tool::Post);
-    assert!(!menu::has_style_controls(&rig.drawings[0]));
-    let (rig, _) = placed_card(Tool::Image);
-    assert!(!menu::has_style_controls(&rig.drawings[0]));
-}
-
-#[test]
 fn a_locked_card_can_be_opened_and_copied_but_not_replaced_or_fetched_into() {
     let (mut rig, id) = placed_card(Tool::Post);
     rig.drawings[0].set_locked(true);

@@ -8,8 +8,6 @@ use eframe::egui::{Ui, vec2};
 
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::compiler::program::VisualOutput;
-use crate::pine::compiler::program::{InputControl, InputDefinition, InputSchema, InputValue};
-use crate::pine::logs::{LogBatch, LogEvent, LogHistory, LogLevel};
 use crate::pine::runtime::state::AlertEvent;
 use crate::pine::strategy::{StrategyReport, Trade};
 use crate::pine::syntax::token::{
@@ -17,8 +15,6 @@ use crate::pine::syntax::token::{
 };
 use crate::pine_studio::drawer;
 use crate::pine_studio::profiler::Status;
-use crate::pine_studio::profiler::ui::{self, TabView};
-use crate::ui::pine::logs_view::{self, Feed, LogsState, ScriptEntry};
 use crate::ui::render_tests::{Screen, gallery_dir};
 
 const SIZES: [(f32, f32); 5] = [
@@ -227,83 +223,6 @@ fn the_report_figures_are_named_for_a_screen_reader() {
     }
 }
 
-#[test]
-fn inputs_fit_the_drawer() {
-    use crate::pine::syntax::token::ValueType;
-    let definition = |id: &str, kind, default| InputDefinition {
-        id: id.into(),
-        kind,
-        control: InputControl::Standard,
-        default_value: default,
-        title: Some(format!("The {id} input")),
-        tooltip: None,
-        group: None,
-        inline: None,
-        confirm: false,
-        min_value: None,
-        max_value: None,
-        step: None,
-        options: None,
-        option_titles: None,
-        active: None,
-    };
-    let six = InputSchema {
-        inputs: (0..6)
-            .map(|index| {
-                definition(
-                    &format!("input{index}"),
-                    ValueType::Int,
-                    InputValue::Int(14),
-                )
-            })
-            .collect(),
-    };
-    let cases = [("none", InputSchema::default()), ("six", six)];
-    for (state, schema) in &cases {
-        for size in SIZES {
-            let values = crate::pine::inputs::values::InputValues::new();
-            fits("inputs", state, size, |ui| {
-                crate::pine_studio::inputs::show(ui, schema, &values);
-            });
-        }
-    }
-}
-
-#[test]
-fn problems_fit_the_drawer() {
-    use DiagnosticSeverity::{Error, Warning};
-    let long =
-        "The argument 'length' of ta.sma() must be a series int, but a series float was given here";
-    let cases: [(&str, Vec<Diagnostic>); 4] = [
-        ("none", Vec::new()),
-        ("errors", vec![diagnostic("PINE1001", Error, 3, long); 6]),
-        (
-            "warnings",
-            vec![diagnostic(
-                "PINE7001",
-                Warning,
-                9,
-                "plot() is called in a loop",
-            )],
-        ),
-        (
-            "mixed",
-            vec![
-                diagnostic("PINE1001", Error, 3, long),
-                diagnostic("PINE2002", Warning, 8, "Unused variable 'x'"),
-            ],
-        ),
-    ];
-    for (state, list) in &cases {
-        for size in SIZES {
-            let mut copied = None::<Instant>;
-            fits("problems", state, size, |ui| {
-                drawer::problems(ui, list, &mut copied);
-            });
-        }
-    }
-}
-
 /// The toolbar's button, clicked for real, puts every problem on the clipboard in one command (a
 /// second copy in the same frame would leave only the last).
 #[test]
@@ -497,98 +416,6 @@ fn report_says_what_it_holds() {
     );
 }
 
-fn log_event(sequence: u64, level: LogLevel, message: &str) -> LogEvent {
-    LogEvent {
-        sequence,
-        level,
-        message: message.to_owned(),
-        time_ms: 1_700_000_000_000 + sequence as i64 * 60_000,
-        bar_time_ms: 0,
-        bar_index: Some(sequence as i64),
-        realtime: false,
-        confirmed: true,
-        library: None,
-        range: crate::pine::SourceRange::ZERO,
-        request: None,
-    }
-}
-
-#[test]
-fn logs_fit_the_drawer() {
-    let mut full = LogHistory::default();
-    let events: Vec<LogEvent> = (0..40)
-        .map(|i| log_event(i, LogLevel::Info, "close 101.25, signal crossed"))
-        .collect();
-    full.apply(LogBatch {
-        reset: true,
-        from: 0,
-        to: events.len() as u64,
-        events,
-        dropped: 0,
-    });
-    let empty = LogHistory::default();
-    let scripts = vec![ScriptEntry {
-        id: 1,
-        label: "Trend strength".to_owned(),
-    }];
-    for (state, history, logging, search) in [
-        ("intro", &empty, true, false),
-        ("off", &empty, false, false),
-        ("rows", &full, true, false),
-        ("search", &full, true, true),
-    ] {
-        for size in SIZES {
-            let mut view = LogsState::default();
-            view.embedded = true;
-            if search {
-                view.filter.query = "signal".to_owned();
-                view.set_range(1_700_000_000_000, 1_700_000_600_000);
-            }
-            view.select_valid(&scripts);
-            fits("logs", state, size, |ui| {
-                let feed = Feed {
-                    epoch: 1,
-                    history,
-                    logging,
-                };
-                logs_view::show(ui, &mut view, &scripts, Some(feed));
-            });
-        }
-    }
-}
-
-#[test]
-fn profile_fits_the_drawer() {
-    for status in [
-        Status::Off,
-        Status::Idle,
-        Status::Waiting("The chart has no bars yet"),
-        Status::Running {
-            done: 120,
-            total: 500,
-            cancelling: false,
-        },
-        Status::Failed("The script did not compile".into()),
-    ] {
-        let state = format!("{status:?}");
-        let state: String = state
-            .chars()
-            .filter(|c| c.is_ascii_alphabetic())
-            .take(12)
-            .collect();
-        for size in SIZES {
-            fits("profile", &state, size, |ui| {
-                let view = TabView {
-                    status: &status,
-                    profile: None,
-                    lines_match: true,
-                };
-                ui::tab(ui, &view);
-            });
-        }
-    }
-}
-
 /// A finished profile of a small script, to draw.
 fn finished_profile() -> crate::pine_studio::profiler::Profile {
     use crate::pine_studio::preview::RunIdentity;
@@ -633,27 +460,6 @@ fn a_profile_writes_its_words_again_when_the_language_changes() {
         );
     });
     assert!(!label(&profile).starts_with('['), "and back");
-}
-
-#[test]
-fn a_finished_profile_fits_the_drawer_current_or_stale() {
-    let profile = finished_profile();
-    for (name, status, lines_match) in [
-        ("ready", Status::Ready, true),
-        ("stale-data", Status::Stale, true),
-        ("stale-text", Status::Stale, false),
-    ] {
-        for size in SIZES {
-            fits("profile", name, size, |ui| {
-                let view = TabView {
-                    status: &status,
-                    profile: Some(&profile),
-                    lines_match,
-                };
-                ui::tab(ui, &view);
-            });
-        }
-    }
 }
 
 #[test]

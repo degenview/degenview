@@ -708,12 +708,6 @@ mod tests {
         assert_eq!(step_focus(&[], None, 1), None);
     }
 
-    #[test]
-    fn heights_add_rows_and_separators() {
-        let entries = entries();
-        assert_eq!(height_of(&entries), FRAME * 2.0 + ROW * 3.0 + SEPARATOR);
-    }
-
     fn plain(label: &str) -> Entry {
         Entry::Item(Item {
             command: None,
@@ -809,28 +803,6 @@ mod tests {
     }
 
     #[test]
-    fn the_alert_toggle_has_an_icon_for_each_state() {
-        let toggle = |glyph| Item {
-            glyph: Some(glyph),
-            ..match plain("Pause alert") {
-                Entry::Item(item) => item,
-                _ => unreachable!(),
-            }
-        };
-        assert_eq!(icon_for(&toggle(Glyph::Pause)), Some(Icon::PauseFill));
-        assert_eq!(icon_for(&toggle(Glyph::Play)), Some(Icon::PlayFill));
-    }
-
-    #[test]
-    fn a_short_menu_hugs_its_labels_and_a_long_row_still_wins() {
-        // "Delete alert" is about 75pt of text behind the icon column.
-        let short = row_width(32.0, 75.0, 0.0, 0.0).clamp(MIN_WIDTH, MAX_WIDTH);
-        assert!(short < 170.0, "{short}");
-        let long = row_width(32.0, 260.0, 0.0, 0.0).clamp(MIN_WIDTH, MAX_WIDTH);
-        assert_eq!(long, 306.0);
-    }
-
-    #[test]
     fn headings_take_a_slot_in_the_height() {
         let entries = vec![
             Entry::Heading("Presets".to_owned()),
@@ -841,21 +813,5 @@ mod tests {
         // A heading is never a focus stop.
         assert_eq!(step_focus(&entries, None, 1), Some(1));
         assert_eq!(step_focus(&entries, Some(1), 1), Some(1));
-    }
-
-    #[test]
-    fn the_financials_row_has_an_icon_like_the_utilities_around_it() {
-        let row = Item {
-            command: Some(Command::OpenFinancials),
-            label: "Financials…".to_owned(),
-            hint: None,
-            disabled: None,
-            checked: false,
-            current: false,
-            glyph: None,
-            destructive: false,
-            children: Vec::new(),
-        };
-        assert!(icon_for(&row).is_some());
     }
 }

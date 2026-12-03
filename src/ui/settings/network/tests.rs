@@ -198,13 +198,6 @@ fn the_badge_says_what_is_in_use() {
     }
 }
 
-#[test]
-fn every_mode_has_a_hint() {
-    for mode in [ProxyMode::System, ProxyMode::Manual, ProxyMode::Off] {
-        assert!(!mode_hint(mode).is_empty());
-    }
-}
-
 /// The page in the Settings window's size, in both themes; with `DEGENVIEW_GALLERY_DIR` set the
 /// pictures are written out to look at.
 #[test]

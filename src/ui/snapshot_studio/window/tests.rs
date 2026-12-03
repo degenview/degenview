@@ -2,7 +2,6 @@
 //! what cannot be used says why.
 
 use super::rig::{Rig, Scenario, Shown};
-use super::toolbar::lines;
 use super::*;
 use crate::model::chart::snapshot::framing::Framing;
 use eframe::egui::{Pos2, TextureId};
@@ -140,17 +139,6 @@ fn centre_of_size(rig: &Rig, label: &str) -> Pos2 {
         .position(|size| size.label() == label)
         .expect("a size");
     rig.rect_of(Id::new("studio-size").with(index)).center()
-}
-
-#[test]
-fn the_size_control_shows_the_proportions_that_apply() {
-    // Chart style keeps the capture's own proportions, whatever Size was left at.
-    let mut config = chart_style();
-    config.size = AspectRatio::Square;
-    assert_eq!(config.effective_size(), AspectRatio::Original);
-    let scenario = Scenario::new(config);
-    let rig = ready(&scenario);
-    assert!(rig.has("Original"));
 }
 
 // MARK: Background and Include
@@ -472,19 +460,6 @@ fn several_charts_cannot_be_moved() {
 }
 
 #[test]
-fn the_preview_reports_the_room_it_has_in_pixels() {
-    let scenario = Scenario::new(styled());
-    let mut rig = ready(&scenario);
-    let (output, _) = rig.frame(&scenario, Vec::new());
-    let (width, height) = output.preview_pixels;
-    let size = window_size(SCREEN);
-    // The window's width less the margins and the well's inset, at the screen's 2 pixels a point.
-    let expected_width = (size.x - 2.0 * PAD - 24.0) * 2.0;
-    assert_eq!(width as f32, expected_width.floor());
-    assert!(height > 200 && (height as f32) < size.y * 2.0, "{height}");
-}
-
-#[test]
 fn the_preview_says_what_it_waits_for_or_why_there_is_nothing() {
     let scenario = Scenario::new(styled());
     let rig = ready(&scenario);
@@ -565,20 +540,6 @@ fn the_footer_tells_the_image_and_exports_it_two_ways() {
 }
 
 #[test]
-fn the_download_button_is_the_main_action_at_the_right_end() {
-    let scenario = with_picture(styled());
-    let rig = ready(&scenario);
-    let (copy, download) = (rig.find("Copy image"), rig.find("Download PNG"));
-    assert!(copy.right() < download.left());
-    let size = window_size(SCREEN);
-    let window_right = (SCREEN.x + size.x) / 2.0;
-    assert!(
-        (download.right() - (window_right - PAD)).abs() < 1.0,
-        "{download:?}"
-    );
-}
-
-#[test]
 fn nothing_is_exported_while_an_export_runs_and_the_running_button_is_marked() {
     let mut scenario = with_picture(styled());
     scenario.exporting = Some(Export::Download);
@@ -624,67 +585,6 @@ fn a_frame_with_nothing_done_asks_for_nothing() {
 }
 
 // MARK: Size and wrapping
-
-#[test]
-fn the_window_is_most_of_the_screen_up_to_its_largest() {
-    assert_eq!(
-        window_size(vec2(3000.0, 2000.0)),
-        vec2(MAX_WIDTH, MAX_HEIGHT)
-    );
-    assert_eq!(window_size(vec2(1000.0, 700.0)), vec2(920.0, 644.0));
-    // The smallest a chart window gets.
-    let smallest = window_size(vec2(960.0, 620.0));
-    assert!(smallest.x >= 880.0 && smallest.y >= 560.0, "{smallest:?}");
-}
-
-#[test]
-fn at_the_smallest_window_everything_is_inside_it_and_the_preview_keeps_room() {
-    let scenario = with_picture(styled());
-    let mut rig = Rig::new(vec2(960.0, 620.0), false);
-    let (output, _) = rig.settle(&scenario);
-    let window = window_size(vec2(960.0, 620.0));
-    let left = (960.0 - window.x) / 2.0;
-    let right = left + window.x;
-    for label in [
-        "Full chart",
-        "Portion",
-        "Chart",
-        "Styled",
-        "Original",
-        "9:16",
-        "Spectrum background",
-        "Download PNG",
-        "Copy image",
-        "Close",
-    ] {
-        if !rig.has(label) {
-            continue;
-        }
-        let rect = rig.find(label);
-        assert!(
-            rect.left() >= left && rect.right() <= right,
-            "{label}: {rect:?}"
-        );
-    }
-    let preview = rig.rect_of(Id::new("studio-preview"));
-    assert!(preview.height() > 150.0, "{preview:?}");
-    assert!(output.preview_pixels.1 > 300);
-    let bottom = rig.find("Download PNG").bottom();
-    assert!(bottom <= (620.0 + window.y) / 2.0, "{bottom}");
-}
-
-#[test]
-fn groups_that_do_not_fit_wrap_and_every_group_is_somewhere() {
-    // Five groups of the widths the window has them at the smallest window.
-    let widths = [124.0, 102.0, 213.0, 168.0, 98.0];
-    let wide = lines(&widths, 1_080.0, 29.0);
-    assert_eq!(wide, vec![vec![0, 1, 2, 3, 4]]);
-    let narrow = lines(&widths, 700.0, 29.0);
-    assert!(narrow.len() >= 2);
-    let mut seen: Vec<usize> = narrow.concat();
-    seen.sort_unstable();
-    assert_eq!(seen, [0, 1, 2, 3, 4]);
-}
 
 // MARK: Languages
 

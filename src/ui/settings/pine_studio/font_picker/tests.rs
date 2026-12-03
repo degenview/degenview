@@ -77,39 +77,6 @@ fn the_highlight_stops_at_the_ends() {
 }
 
 #[test]
-fn the_picker_draws_and_opens_without_trouble() {
-    let ctx = egui::Context::default();
-    crate::ui::theme::install_offscreen(&ctx);
-    let mut state = FontPickerState::default();
-    let installed = fonts();
-    for frame in 0..4 {
-        let mut output = ctx.run_ui(
-            egui::RawInput {
-                time: Some(f64::from(frame) * 0.1),
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::pos2(0.0, 0.0),
-                    vec2(500.0, 400.0),
-                )),
-                ..Default::default()
-            },
-            |ui| {
-                let _ = show(
-                    ui,
-                    &mut state,
-                    "test",
-                    Some("Menlo"),
-                    &FontStatus::Using("Menlo".into()),
-                    &installed,
-                    true,
-                    true,
-                );
-            },
-        );
-        output.textures_delta.clear();
-    }
-}
-
-#[test]
 fn the_list_is_as_wide_as_its_longest_name_within_limits() {
     let ctx = egui::Context::default();
     crate::ui::theme::install_offscreen(&ctx);

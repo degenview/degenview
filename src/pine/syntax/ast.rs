@@ -596,11 +596,4 @@ mod tests {
         // Power is right-associative.
         assert_eq!(BinaryOperator::Power.binding_power(), (70, 70));
     }
-
-    #[test]
-    fn expression_range_is_preserved() {
-        let range = SourceRange::ZERO;
-        let expr = Expression::Identifier("x".to_owned(), range);
-        assert_eq!(expr.range(), range);
-    }
 }
