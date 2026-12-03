@@ -3,11 +3,11 @@
     "kind": "fixed",
     "rank": 5,
     "text": {
-      "en": "OANDA forex prices show all their decimals on the price axis, in watchlists and on tabs, such as 1.08372 instead of 1.08.",
-      "de": "Devisenkurse von OANDA zeigen auf der Preisachse, in Watchlists und in Tabs alle Nachkommastellen, etwa 1,08372 statt 1,08.",
-      "es": "Los precios de divisas de OANDA muestran todos sus decimales en el eje de precios, en las listas de seguimiento y en las pestañas, por ejemplo 1,08372 en lugar de 1,08.",
-      "ru": "Котировки валют OANDA показывают все знаки после запятой на шкале цен, в списках наблюдения и на вкладках, например 1,08372 вместо 1,08.",
-      "zh": "OANDA 外汇价格在价格轴、自选列表和标签页上显示全部小数位，例如显示 1.08372 而不是 1.08。"
+      "en": "OANDA forex prices show all their decimals on the price axis, in watchlists, on tabs, in price alerts and in paper trading, such as 1.08372 instead of 1.08.",
+      "de": "Devisenkurse von OANDA zeigen auf der Preisachse, in Watchlists, in Tabs, in Preisalarmen und im Paper-Trading alle Nachkommastellen, etwa 1,08372 statt 1,08.",
+      "es": "Los precios de divisas de OANDA muestran todos sus decimales en el eje de precios, en las listas de seguimiento, en las pestañas, en las alertas de precio y en el trading simulado, por ejemplo 1,08372 en lugar de 1,08.",
+      "ru": "Котировки валют OANDA показывают все знаки после запятой на шкале цен, в списках наблюдения, на вкладках, в ценовых оповещениях и в демо-торговле, например 1,08372 вместо 1,08.",
+      "zh": "OANDA 外汇价格在价格轴、自选列表、标签页、价格提醒和模拟交易中显示全部小数位，例如显示 1.08372 而不是 1.08。"
     }
   }
 ]

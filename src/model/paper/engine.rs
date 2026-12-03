@@ -1561,6 +1561,15 @@ mod tests {
     }
 
     #[test]
+    fn a_currency_pair_is_counted_in_the_places_it_is_quoted_in() {
+        let tick = |symbol, source| PaperInstrument::chart(symbol, symbol, source).tick_size;
+        use degenview_market_core::DataSource::{Binance, Tiingo};
+        assert_eq!(tick("eurusd", Tiingo), 0.000_01);
+        assert_eq!(tick("usdjpy", Tiingo), 0.001);
+        assert_eq!(tick("BTCUSDT", Binance), 0.000_000_01);
+    }
+
+    #[test]
     fn counter_ignores_ids_that_arrived_from_another_mac() {
         let (engine, _) = engine_with_account();
         let mut snapshot = engine.snapshot().clone();
