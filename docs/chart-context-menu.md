@@ -86,8 +86,9 @@ before the panel has ever been opened); **nothing is submitted by the menu**.
 
 Copying drawings (menu, Cmd/Ctrl+C) writes `degenview-clipboard/v1` and a JSON body to the
 system clipboard and keeps the copy for the menu's Paste. Pasting (menu or Cmd/Ctrl+V) accepts
-only that format: at most 256 KiB and 500 drawings, every drawing decoded and checked the way a
-saved chart's rows are, no rulers, no unreadable rows. Anything else on the clipboard is ignored
+only that format: at most 4 MiB, 500 drawings and twice a brush's points, every drawing decoded
+and checked the way a saved chart's rows are, no rulers, no unreadable rows. Copy checks the same
+limits first (`DrawingClip::encode`) and puts nothing on either clipboard when they are passed. Anything else on the clipboard is ignored
 silently; a damaged DegenView payload is reported. A paste gets fresh ids, is unlocked and shown,
 moves every anchor by one time shift and one price shift (one price ratio on a log scale) so the
 first point lands on the click and the shapes keep their relationships, and is one undo step. A
@@ -129,6 +130,14 @@ clicked, and a group selects all it holds. A right-click on a row outside the se
 first. The row menu then acts on the whole selection: Create a group of drawings, Duplicate, Copy,
 Lock, Hide, Delete (locked drawings stay). Delete and Backspace work on the selection too.
 
+**Groups and drawings are picked apart.** A group is one only when it was picked itself: its row
+clicked, or a Shift range that takes the whole of it. The tree remembers that (`TreeState::picked`,
+`object_tree::targets`) while it is still the selection. Selecting every drawing of a group one by
+one, in the tree or on the chart, selects drawings: the header is not lit, and a drag, Create a
+group and Copy take the drawings out of the group. What is lit is what moves; the drop line and the
+move use the same list. Bring forward and Send backward still move a group selected whole as one
+block, since they change no membership.
+
 ### Groups
 
 Behaviour follows TradingView's Object Tree (checked live and in its own code, December 2026):
@@ -136,8 +145,8 @@ Behaviour follows TradingView's Object Tree (checked live and in its own code, D
 - Select drawings or groups, then the header's folder button or "Create a group of drawings". The
   new group takes the place of the topmost of them, in its group, and is called "Group N" (the
   first number free).
-- Groups nest, up to 50 deep; a move or a new group that would go deeper is refused whole. A group
-  left with nothing in it is gone.
+- Groups nest, up to 50 deep; a move or a new group that would go deeper is refused whole: no drop
+  line is drawn for it, and Create a group says why. A group left with nothing in it is gone.
 - A group's eye is struck out and its lock closed only when everything in it is. Its eye hides all
   unless all is hidden already; its lock locks all unless all is locked already.
 - Double-click or Rename renames a group; a drawing is renamed from its menu (an empty name takes
@@ -156,11 +165,21 @@ Behaviour follows TradingView's Object Tree (checked live and in its own code, D
   its neighbours in its group and step over a whole group; a group selected whole moves as one
   block (`groups::restack`). A drawing that arrives apart from its group (another computer's, by
   iCloud) joins it where the group's lowest drawing is; the lists are normalized on load and merge.
-- A copy of a whole group pastes as a new group; part of a group pastes loose. Duplicate stays in
-  the group.
+- A copy of a picked group pastes as a new group; drawings picked one by one paste loose.
+  Duplicate stays in the group.
 
 A group is not stored by itself: each drawing carries the groups it is in
-(`model/drawings/filing.rs`), and `model/drawings/groups.rs` reads and rewrites the tree. So undo,
+(`model/drawings/filing.rs`), and `model/drawings/groups/mod.rs` reads and rewrites the tree. The
+tree is changed only through `DrawingCommand::{Group, Move, RenameGroup, RenameDrawing}`.
+
+**Drawings that disagree.** Merged drawings can say different things of one group. Its parent and
+name are one claim, and each carries `rev`, which an edit that changes the claim sets above every
+one it saw (`groups::supersede`, called by `apply_commands` and by undo and redo). The highest
+`rev` wins; a tie goes to the smallest (parent, name). Stacking order and drawing ids, which differ
+between computers, are not asked. Merging never raises `rev`: a merged list is written back and
+uploaded, so a rule that counted drawings could undo an edit that had arrived in part. Groups put
+inside each other keep both, the smallest id on top; parents that add up past 50 are cut at the
+inner end. A rename on one computer and a move of the same group on another keep only one of them. So undo,
 per-market sets, layouts and iCloud need nothing of their own. Only a drawing that has a name or a
 group is written as drawing format 3.
 

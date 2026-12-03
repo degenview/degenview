@@ -7092,6 +7092,10 @@ msgstr "Группируйте транзакции и отслеживайте 
 msgid "Group {number}"
 msgstr "Группа {number}"
 
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Группы можно вкладывать не глубже {number} уровней."
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Поле номеров строк"

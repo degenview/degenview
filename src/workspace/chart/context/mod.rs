@@ -19,7 +19,7 @@ use crate::model::chart::context::{
 use crate::model::chart::object_tree::{IndicatorKey, Key as TreeKey};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::template::ApplyScope;
-use crate::model::drawings::filing::{clean_name, new_group_id};
+use crate::model::drawings::filing::{MAX_GROUP_DEPTH, new_group_id};
 use crate::model::drawings::groups;
 use crate::model::overlay::{Move, OverlayCommand};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
@@ -716,13 +716,27 @@ impl ChartWorkspace {
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return;
         };
-        // A group copied whole is pasted as a group; part of one is pasted loose.
-        let selected = crate::model::drawings::groups::carried(&chart.drawings, &ids);
+        // A group picked as a group in the Object tree is pasted as one; drawings picked as
+        // drawings are pasted loose.
+        let picked: &[groups::Item] = if self.context.tree_chart == Some(chart_id) {
+            &self.context.tree.picked
+        } else {
+            &[]
+        };
+        let selected = groups::carried(&chart.drawings, &ids, picked);
         let Some(clip) = DrawingClip::copy(&chart.symbol, &selected) else {
             return;
         };
         let count = clip.count();
-        ctx.copy_text(clip.encode());
+        // What Paste would refuse is not put on either clipboard.
+        let text = match clip.encode() {
+            Ok(text) => text,
+            Err(error) => {
+                self.say(error.to_string(), true);
+                return;
+            }
+        };
+        ctx.copy_text(text);
         ctx.data_mut(|data| data.insert_temp(clip_id(), clip));
         self.say(
             tr_n!(count, "Copied {count} drawing.", "Copied {count} drawings."),
@@ -1066,13 +1080,9 @@ impl ChartWorkspace {
             drawings: &chart.drawings,
             price: chart.chart.appearance().price_format(),
         };
-        let rows = chart::object_tree::rows(&inputs, &self.context.tree.filter);
-        // The menu speaks of the whole selection, rows the filter leaves out included.
-        let every = if self.context.tree.filter.trim().is_empty() {
-            rows.clone()
-        } else {
-            chart::object_tree::rows(&inputs, "")
-        };
+        // The menu and the selection speak of every row, those the filter leaves out included.
+        let every = chart::object_tree::every(&inputs);
+        let rows = chart::object_tree::matching(&every, &self.context.tree.filter);
         let selected = self.tools.selected_on(chart_id);
         let actions = tree_view::show(ui, &mut self.context.tree, &title, &rows, &every, &selected);
         for action in actions {
@@ -1143,47 +1153,40 @@ impl ChartWorkspace {
                 }
             }
             TreeAction::DeleteDrawings(ids) => self.remove_drawings(chart_id, ids),
-            TreeAction::Group(item) => {
-                let selected = self.tools.selected_on(chart_id);
+            // Nothing to group is not a refusal to explain.
+            TreeAction::Group(items) if items.is_empty() => {}
+            TreeAction::Group(items) => {
                 let drawings = &self.charts[index].drawings;
-                let items =
-                    item.map_or_else(|| groups::items_of(drawings, &selected), |item| vec![item]);
                 let name = groups::free_name(drawings, |n| tr!("Group {number}", number = n));
                 let id = new_group_id();
-                if let Some(grouped) = groups::create(drawings, &items, id, &name) {
-                    let members = groups::group(&groups::build(&grouped), id)
-                        .map(groups::Group::members)
-                        .unwrap_or_default();
-                    // A group just made is shown with what it holds.
-                    self.context.tree.opened.insert(id);
-                    self.arrange_drawings(chart_id, grouped);
-                    self.select_drawings(chart_id, members);
-                }
+                let command = DrawingCommand::Group { items, id, name };
+                self.apply_drawing_commands(chart_id, vec![command]);
+                let tree = groups::build(&self.charts[index].drawings);
+                let Some(group) = groups::group(&tree, id) else {
+                    let number = MAX_GROUP_DEPTH;
+                    self.say(
+                        tr!("Groups nest up to {number} deep.", number = number),
+                        true,
+                    );
+                    return;
+                };
+                let members = group.members();
+                // A group just made is shown with what it holds.
+                self.context.tree.opened.insert(id);
+                self.context.tree.picked = vec![groups::Item::Group(id)];
+                self.select_drawings(chart_id, members);
             }
-            TreeAction::Move { item, place } => {
-                let drawings = &self.charts[index].drawings;
-                let items = item.map_or_else(
-                    || groups::items_of(drawings, &self.tools.selected_on(chart_id)),
-                    |item| vec![item],
-                );
-                if let Some(moved) = groups::move_to(drawings, &items, place) {
-                    self.arrange_drawings(chart_id, moved);
-                }
+            TreeAction::Move { items, place } => {
+                let command = DrawingCommand::Move { items, place };
+                self.apply_drawing_commands(chart_id, vec![command]);
             }
             TreeAction::Rename(TreeKey::Group(id), name) => {
-                let renamed = groups::rename(&self.charts[index].drawings, id, &name);
-                self.arrange_drawings(chart_id, renamed);
+                let command = DrawingCommand::RenameGroup { id, name };
+                self.apply_drawing_commands(chart_id, vec![command]);
             }
             TreeAction::Rename(TreeKey::Drawing(id), name) => {
-                let mut drawings = self.charts[index].drawings.clone();
-                if let Some(filing) = drawings
-                    .iter_mut()
-                    .find(|candidate| candidate.stored_id() == id)
-                    .and_then(Drawing::filing_mut)
-                {
-                    filing.name = clean_name(&name);
-                }
-                self.arrange_drawings(chart_id, drawings);
+                let command = DrawingCommand::RenameDrawing { id, name };
+                self.apply_drawing_commands(chart_id, vec![command]);
             }
             TreeAction::Rename(..) => {}
             TreeAction::Clone(ids) => {
@@ -1257,11 +1260,6 @@ impl ChartWorkspace {
             })
             .collect();
         self.apply_drawing_commands(chart_id, commands);
-    }
-
-    /// The Object tree's order, groups and names, as one undo step.
-    fn arrange_drawings(&mut self, chart_id: u64, drawings: Vec<Drawing>) {
-        self.apply_drawing_commands(chart_id, vec![DrawingCommand::Arrange(drawings)]);
     }
 
     // MARK: Removing indicators

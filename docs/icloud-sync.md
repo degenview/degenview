@@ -197,6 +197,11 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (The fallback is then what this build saves.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
 | A default style (`drawing.defaults`) or a template for a new tool | **Not read at all**: both are read whole, so one entry for a tool this build lacks leaves them unreadable. The build then refuses to change defaults or templates ("Default styles could not be read ...") and leaves them as written. Drawings are unaffected. Every new tool has this effect, once a default or a template is saved for it. |
 
+Groups have no record of their own. Every drawing record carries the claims about its groups, and
+records are last-writer-wins one by one, so a merge can leave drawings disagreeing. Which claim
+counts is the one with the highest `rev` ([Object tree](chart-context-menu.md#groups)); every Mac
+holding the same records reads the same groups.
+
 The rule: **a new tool is a new `Geometry` variant. A change to an existing tool's stored form that an
 older build would lose (a new field it ignores) must write `"since": N` in the drawing's body, with
 `DRAWING_FORMAT` in `model/drawings/mod.rs` raised to N.** A field that only some drawings use can be left

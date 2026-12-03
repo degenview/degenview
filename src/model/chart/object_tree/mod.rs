@@ -12,10 +12,12 @@
 use crate::i18n::tr;
 use crate::model::PriceFormat;
 use crate::model::drawings::Drawing;
+use crate::model::drawings::filing::MAX_GROUP_DEPTH;
 use crate::model::drawings::groups::{self, Item, Node, Place};
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::model::pine::instance::PineInstance;
 use crate::model::{BuiltIn, IndicatorConfig, Tool};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 /// An indicator row's identity.
@@ -87,6 +89,8 @@ pub struct Row {
     pub count: usize,
     /// How many groups the row is inside.
     pub depth: u8,
+    /// How many groups deep a group row is itself: 1 with no group in it. 0 for every other row.
+    pub height: u8,
     /// The drawings the row stands for: itself, or all a group holds. Empty for every other row.
     pub members: Vec<u64>,
 }
@@ -103,6 +107,7 @@ impl Row {
             tool: None,
             count: 0,
             depth: 0,
+            height: 0,
             members: Vec::new(),
         }
     }
@@ -121,20 +126,9 @@ pub struct Inputs<'a> {
     pub price: PriceFormat,
 }
 
-/// The rows for `filter` (empty lists everything; otherwise a case-insensitive match on the
-/// label, the detail or the tool's name, with only the headings and groups that still have
-/// rows). A group that matches is listed with all it holds. Every row of a group is listed
-/// whether or not the group is folded: folding is the panel's.
-pub fn rows(inputs: &Inputs, filter: &str) -> Vec<Row> {
-    let needle = filter.trim().to_lowercase();
-    let matches = |row: &Row| {
-        needle.is_empty()
-            || row.label.to_lowercase().contains(&needle)
-            || row.detail.to_lowercase().contains(&needle)
-            || row
-                .tool
-                .is_some_and(|tool| tool.label().to_lowercase().contains(&needle))
-    };
+/// Every row, each written and each group summed up once. Every row of a group is listed whether
+/// or not the group is folded: folding is the panel's.
+pub fn every(inputs: &Inputs) -> Vec<Row> {
     let heading = |section: Section, count: usize| Row {
         count,
         ..Row::plain(Key::Heading(section), section.title().to_owned())
@@ -189,22 +183,80 @@ pub fn rows(inputs: &Inputs, filter: &str) -> Vec<Row> {
 
     let mut out = Vec::new();
     for (section, rows) in sections {
-        let total = rows.len();
-        let rows: Vec<Row> = rows.into_iter().filter(|row| matches(row)).collect();
         if rows.is_empty() {
             continue;
         }
-        out.push(heading(section, total));
+        out.push(heading(section, rows.len()));
         out.extend(rows);
     }
 
     let tree = groups::build(inputs.drawings);
-    let drawings = drawing_rows(&tree, &Writer::new(inputs), &matches, 0);
-    if !drawings.rows.is_empty() {
-        out.push(heading(Section::Drawings, drawings.total));
-        out.extend(drawings.rows);
+    let at = out.len();
+    out.push(heading(Section::Drawings, 0));
+    let total = drawing_rows(&tree, &Writer::new(inputs), 0, &mut out).total;
+    if out.len() == at + 1 {
+        out.pop();
+    } else {
+        out[at].count = total;
     }
     out
+}
+
+/// The rows of [`every`] that `filter` lists (empty lists everything; otherwise a case-insensitive
+/// match on the label, the detail or the tool's name, with only the headings and groups that still
+/// have rows). A group that matches is listed with all it holds.
+pub fn matching<'a>(every: &'a [Row], filter: &str) -> Cow<'a, [Row]> {
+    let needle = filter.trim().to_lowercase();
+    if needle.is_empty() {
+        return Cow::Borrowed(every);
+    }
+    let matches = |row: &Row| {
+        row.label.to_lowercase().contains(&needle)
+            || row.detail.to_lowercase().contains(&needle)
+            || row
+                .tool
+                .is_some_and(|tool| tool.label().to_lowercase().contains(&needle))
+    };
+    let mut out = Vec::new();
+    // The heading and group rows above the one looked at that are not listed yet: they are once
+    // something under them is.
+    let mut waiting: Vec<&Row> = Vec::new();
+    // The depth of the matching group the walk is inside.
+    let mut whole: Option<u8> = None;
+    for row in every {
+        if let Key::Heading(_) = row.key {
+            waiting.clear();
+            waiting.push(row);
+            whole = None;
+            continue;
+        }
+        while waiting
+            .last()
+            .is_some_and(|above| matches!(above.key, Key::Group(_)) && above.depth >= row.depth)
+        {
+            waiting.pop();
+        }
+        if whole.is_some_and(|depth| row.depth > depth) {
+            out.push(row.clone());
+            continue;
+        }
+        whole = None;
+        let group = matches!(row.key, Key::Group(_));
+        if matches(row) {
+            out.extend(waiting.drain(..).cloned());
+            out.push(row.clone());
+            whole = group.then_some(row.depth);
+        } else if group {
+            waiting.push(row);
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// [`matching`] over [`every`], for tests that need the listed rows alone.
+#[cfg(test)]
+pub fn rows(inputs: &Inputs, filter: &str) -> Vec<Row> {
+    matching(&every(inputs), filter).into_owned()
 }
 
 /// What writing a drawing's row needs.
@@ -313,64 +365,66 @@ fn date_of(time_ms: i64) -> String {
     text
 }
 
-struct DrawingRows {
-    rows: Vec<Row>,
-    /// The drawings among them and under them, before any filter.
+/// What a run of rows adds up to, for the row of the group holding it.
+struct Held {
+    /// The drawings among them and under them.
     total: usize,
+    /// The ids of those the panel can change.
+    members: Vec<u64>,
+    /// Whether any of those shows, and whether all are locked.
+    shown: bool,
+    locked: bool,
+    /// How many groups one inside another.
+    height: u8,
 }
 
-fn drawing_rows(
-    nodes: &[Node],
-    writer: &Writer,
-    matches: &dyn Fn(&Row) -> bool,
-    depth: u8,
-) -> DrawingRows {
-    let mut out = DrawingRows {
-        rows: Vec::new(),
+/// Appends the rows of `nodes` to `out`, each group's before what it holds.
+fn drawing_rows(nodes: &[Node], writer: &Writer, depth: u8, out: &mut Vec<Row>) -> Held {
+    let mut held = Held {
         total: 0,
+        members: Vec::new(),
+        shown: false,
+        locked: true,
+        height: 0,
     };
     for node in nodes {
         match node {
             Node::Drawing(drawing) => {
-                if let Some(row) = writer.row(drawing, depth) {
-                    out.total += 1;
-                    if matches(&row) {
-                        out.rows.push(row);
-                    }
+                let Some(row) = writer.row(drawing, depth) else {
+                    continue;
+                };
+                held.total += 1;
+                if row.tool.is_some() {
+                    held.members.extend(&row.members);
+                    held.shown |= row.shown == Some(true);
+                    held.locked &= row.locked == Some(true);
                 }
+                out.push(row);
             }
             Node::Group(group) => {
-                let all = drawing_rows(&group.children, writer, &|_| true, depth + 1);
-                // The drawings of this group that the panel can change.
-                let readable: Vec<&Row> = all
-                    .rows
-                    .iter()
-                    .filter(|row| matches!(row.key, Key::Drawing(_)) && row.tool.is_some())
-                    .collect();
-                let header = Row {
+                let at = out.len();
+                out.push(Row {
                     name: group.name.clone(),
-                    // As on TradingView: hidden or locked only when all of it is.
-                    shown: Some(readable.iter().any(|row| row.shown == Some(true))),
-                    locked: Some(readable.iter().all(|row| row.locked == Some(true))),
-                    count: all.total,
                     depth,
-                    members: readable.iter().map(|row| row.members[0]).collect(),
                     ..Row::plain(Key::Group(group.id), group.name.clone())
-                };
-                out.total += all.total;
-                let children = if matches(&header) {
-                    all.rows
-                } else {
-                    drawing_rows(&group.children, writer, matches, depth + 1).rows
-                };
-                if !children.is_empty() || matches(&header) {
-                    out.rows.push(header);
-                    out.rows.extend(children);
-                }
+                });
+                let inner = drawing_rows(&group.children, writer, depth + 1, out);
+                held.total += inner.total;
+                held.members.extend(&inner.members);
+                held.shown |= inner.shown;
+                held.locked &= inner.locked;
+                held.height = held.height.max(inner.height + 1);
+                let header = &mut out[at];
+                // As on TradingView: hidden or locked only when all of it is.
+                header.shown = Some(inner.shown);
+                header.locked = Some(inner.locked);
+                header.count = inner.total;
+                header.height = inner.height + 1;
+                header.members = inner.members;
             }
         }
     }
-    out
+    held
 }
 
 /// The rows to list: everything but what the folded sections and groups hold. A filter lists
@@ -409,6 +463,125 @@ pub fn unfolded<'a>(
         .collect()
 }
 
+// MARK: What is selected
+
+/// What the selected drawings stand for when something is done to the tree's shape: what was
+/// picked in the tree, a group picked by its own row as the group, while that still is the
+/// selection; else the drawings themselves. A group never counts for being full of selected
+/// drawings. `picked` that no longer is the selection is forgotten. Topmost first.
+pub fn targets(every: &[Row], selected: &[u64], picked: &mut Vec<Item>) -> Vec<Item> {
+    let selected: HashSet<u64> = selected.iter().copied().collect();
+    if !picked.is_empty() {
+        let chosen: HashSet<Item> = picked.iter().copied().collect();
+        let (items, ids) = outermost(every, |row| {
+            row.key.item().is_some_and(|item| chosen.contains(&item))
+        });
+        if !items.is_empty() && ids == selected {
+            return items;
+        }
+        picked.clear();
+    }
+    outermost(
+        every,
+        |row| matches!(row.key, Key::Drawing(id) if selected.contains(&id)),
+    )
+    .0
+}
+
+/// The rows `wanted` that no other wanted row holds, and the drawings they stand for.
+fn outermost(every: &[Row], wanted: impl Fn(&Row) -> bool) -> (Vec<Item>, HashSet<u64>) {
+    let mut items = Vec::new();
+    let mut ids = HashSet::new();
+    // The depth of the group already taken that the walk is inside.
+    let mut inside: Option<u8> = None;
+    for row in every {
+        let Some(item) = row.key.item() else {
+            continue;
+        };
+        if inside.is_some_and(|depth| row.depth > depth) {
+            continue;
+        }
+        inside = None;
+        if wanted(row) {
+            items.push(item);
+            ids.extend(&row.members);
+            inside = matches!(item, Item::Group(_)).then_some(row.depth);
+        }
+    }
+    (items, ids)
+}
+
+/// The rows `targets` take along: their own and all they hold.
+pub fn covered(every: &[Row], targets: &[Item]) -> HashSet<Key> {
+    let targets: HashSet<Item> = targets.iter().copied().collect();
+    let mut keys = HashSet::new();
+    let mut inside: Option<u8> = None;
+    for row in every {
+        let Some(item) = row.key.item() else {
+            continue;
+        };
+        if inside.is_none_or(|depth| row.depth <= depth) {
+            inside = None;
+            if !targets.contains(&item) {
+                continue;
+            }
+            inside = Some(row.depth);
+        }
+        keys.insert(row.key);
+    }
+    keys
+}
+
+/// The rows under the group row at `index`.
+fn inside(every: &[Row], index: usize) -> impl Iterator<Item = (usize, &Row)> {
+    let depth = every[index].depth;
+    every
+        .iter()
+        .enumerate()
+        .skip(index + 1)
+        .take_while(move |(_, row)| row.key.item().is_some() && row.depth > depth)
+}
+
+/// `targets` without the row `key`: a group holding it gives way to the rest of what it holds,
+/// its own groups still groups.
+pub fn without(every: &[Row], targets: &[Item], key: Key) -> Vec<Item> {
+    let held = covered(every, targets);
+    let removed = every.iter().position(|row| row.key == key);
+    let gone: HashSet<Key> = removed
+        .map(|index| {
+            std::iter::once(key)
+                .chain(inside(every, index).map(|(_, row)| row.key))
+                .collect()
+        })
+        .unwrap_or_default();
+    let holds_it: HashSet<Key> = (0..every.len())
+        .filter(|index| inside(every, *index).any(|(_, row)| row.key == key))
+        .map(|index| every[index].key)
+        .collect();
+    outermost(every, |row| {
+        held.contains(&row.key) && !gone.contains(&row.key) && !holds_it.contains(&row.key)
+    })
+    .0
+}
+
+/// Whether the rows `taken` include all of the group row at `index`: itself and, unless it is
+/// folded, everything it holds.
+pub fn wholly_in(every: &[Row], index: usize, taken: &HashSet<Key>, folded: &HashSet<u64>) -> bool {
+    let row = &every[index];
+    if !taken.contains(&row.key) {
+        return false;
+    }
+    if matches!(row.key, Key::Group(id) if folded.contains(&id)) {
+        return true;
+    }
+    inside(every, index)
+        .filter(|(_, child)| child.depth == row.depth + 1)
+        .all(|(at, child)| match child.key {
+            Key::Group(_) => wholly_in(every, at, taken, folded),
+            _ => taken.contains(&child.key),
+        })
+}
+
 // MARK: Moving drawings and groups
 
 /// Where on screen a carried drawing or group would go, as the panel draws it.
@@ -436,12 +609,14 @@ fn chain(list: &[&Row], index: usize) -> impl Iterator<Item = Item> {
 /// Where `carried` lands with the pointer `fraction` of the way down list row `index`
 /// (`list.len()` or past it is below the list). As on TradingView, a drop on a group's header
 /// puts it at the top of the group, folded or not. `None` where there is nothing to land on: a
-/// row that is not a drawing's or a group's, or one of the carried ones or inside it.
+/// row that is not a drawing's or a group's, one of the carried ones or inside it, or a place so
+/// deep that the `height` groups carried would pass the limit.
 pub fn landing(
     list: &[&Row],
     index: usize,
     fraction: f32,
     carried: &HashSet<Item>,
+    height: u8,
     folded: &HashSet<u64>,
 ) -> Option<(Place, Mark)> {
     let first = list.iter().position(|row| row.key.item().is_some())?;
@@ -480,13 +655,18 @@ pub fn landing(
             depth: row.depth,
         },
     );
-    Some(match item {
+    let place = match item {
         Item::Drawing(_) if fraction < 0.5 => above,
         Item::Drawing(_) => below,
         Item::Group(_) if fraction < 0.3 => above,
         Item::Group(id) if fraction > 0.7 && folded.contains(&id) => below,
         Item::Group(id) => (Place::Into(id), Mark::Into { index }),
-    })
+    };
+    let depth = match place.1 {
+        Mark::Line { depth, .. } => depth,
+        Mark::Into { .. } => row.depth + 1,
+    };
+    (usize::from(depth) + usize::from(height) <= MAX_GROUP_DEPTH).then_some(place)
 }
 
 /// What a row can be moved among: rows of one kind are one stack. Built-in indicators have a fixed

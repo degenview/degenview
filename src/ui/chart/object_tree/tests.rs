@@ -17,6 +17,7 @@ fn row(key: Key, label: &str, shown: Option<bool>, locked: Option<bool>) -> Row 
         tool: None,
         count: 0,
         depth: 0,
+        height: u8::from(matches!(key, Key::Group(_))),
         members: match key {
             Key::Drawing(id) => vec![id],
             _ => Vec::new(),
@@ -26,14 +27,14 @@ fn row(key: Key, label: &str, shown: Option<bool>, locked: Option<bool>) -> Row 
 
 fn above(id: u64, over: u64) -> TreeAction {
     TreeAction::Move {
-        item: Some(Item::Drawing(id)),
+        items: vec![Item::Drawing(id)],
         place: Place::Above(Item::Drawing(over)),
     }
 }
 
 fn below(id: u64, under: u64) -> TreeAction {
     TreeAction::Move {
-        item: Some(Item::Drawing(id)),
+        items: vec![Item::Drawing(id)],
         place: Place::Below(Item::Drawing(under)),
     }
 }
@@ -775,7 +776,7 @@ fn dragging_onto_a_group_s_header_moves_into_it() {
     assert_eq!(
         rig.actions,
         [TreeAction::Move {
-            item: Some(Item::Drawing(2)),
+            items: vec![Item::Drawing(2)],
             place: Place::Into(10),
         }]
     );
@@ -790,7 +791,7 @@ fn dragging_one_of_several_selected_carries_them_all() {
     assert_eq!(
         rig.actions,
         [TreeAction::Move {
-            item: None,
+            items: vec![Item::Drawing(5), Item::Drawing(2)],
             place: Place::Into(10),
         }]
     );
@@ -799,14 +800,17 @@ fn dragging_one_of_several_selected_carries_them_all() {
 #[test]
 fn the_toolbar_and_menu_offer_what_a_row_is_about() {
     let rows = grouped_rows();
-    let view = |selected: &'static [u64]| View {
-        rows: &rows,
-        list: &[],
-        selected,
-        filtering: false,
-    };
-    let words = |row: &Row, selected| {
-        menu_entries(row, &view(selected))
+    let folded = HashSet::new();
+    let words = |row: &Row, selected: &[u64]| {
+        let selection = Selection::new(&rows, selected, &mut Vec::new());
+        let view = View {
+            rows: &rows,
+            list: &[],
+            selection: &selection,
+            folded: &folded,
+            filtering: false,
+        };
+        menu_entries(row, &view)
             .into_iter()
             .map(|group| group.into_iter().map(|e| e.label).collect::<Vec<_>>())
             .collect::<Vec<_>>()
@@ -895,10 +899,13 @@ fn a_menu_under_a_filter_speaks_of_the_whole_selection() {
     let mut rows = grouped_rows();
     // 5 is unlocked, 2 locked; only 2 is listed.
     rows[5].locked = Some(true);
+    let selection = Selection::new(&rows, &[5, 2], &mut Vec::new());
+    let folded = HashSet::new();
     let view = View {
         rows: &rows,
         list: &[],
-        selected: &[5, 2],
+        selection: &selection,
+        folded: &folded,
         filtering: true,
     };
     let words: Vec<&str> = menu_entries(&rows[5], &view)

@@ -310,7 +310,7 @@ fn a_carried_row_lands_beside_a_drawing_or_in_a_group() {
     let at = |label: &str| list.iter().position(|row| row.label == label).unwrap();
     let none = HashSet::new();
     let carried: HashSet<Item> = [Item::Drawing(1)].into();
-    let land = |index, fraction| landing(&list, index, fraction, &carried, &none).map(|l| l.0);
+    let land = |index, fraction| landing(&list, index, fraction, &carried, 0, &none).map(|l| l.0);
     assert_eq!(land(at("three"), 0.2), Some(Place::Above(Item::Drawing(3))));
     assert_eq!(land(at("three"), 0.8), Some(Place::Below(Item::Drawing(3))));
     assert_eq!(land(at("A"), 0.1), Some(Place::Above(Item::Group(10))));
@@ -318,7 +318,7 @@ fn a_carried_row_lands_beside_a_drawing_or_in_a_group() {
     assert_eq!(land(at("A"), 0.9), Some(Place::Into(10)), "open: inside it");
     let folded: HashSet<u64> = [10].into();
     assert_eq!(
-        landing(&list, at("A"), 0.9, &carried, &folded).map(|l| l.0),
+        landing(&list, at("A"), 0.9, &carried, 0, &folded).map(|l| l.0),
         Some(Place::Below(Item::Group(10)))
     );
     assert_eq!(land(list.len(), 0.5), Some(Place::Bottom));
@@ -332,11 +332,46 @@ fn a_carried_row_lands_beside_a_drawing_or_in_a_group() {
     let group: HashSet<Item> = [Item::Group(10)].into();
     for label in ["A", "three", "B", "two"] {
         assert_eq!(
-            landing(&list, at(label), 0.5, &group, &none),
+            landing(&list, at(label), 0.5, &group, 1, &none),
             None,
             "{label}"
         );
     }
+}
+
+/// A drop that would take the carried groups past the limit shows no place to land.
+#[test]
+fn nothing_lands_where_it_would_nest_too_deep() {
+    let config = IndicatorConfig::default();
+    let drawings = nested();
+    let rows = rows(&inputs(&config, &[], &drawings), "");
+    let list: Vec<&Row> = rows.iter().collect();
+    let into = list.iter().position(|row| row.label == "B").unwrap();
+    let carried: HashSet<Item> = [Item::Drawing(1)].into();
+    let none = HashSet::new();
+    let land = |height| landing(&list, into, 0.5, &carried, height, &none).map(|l| l.0);
+    // `B` is inside `A`, so what is put into it is two groups deep already.
+    let room = MAX_GROUP_DEPTH as u8 - 2;
+    assert_eq!(land(room), Some(Place::Into(20)));
+    assert_eq!(land(room + 1), None);
+}
+
+#[test]
+fn only_what_was_picked_as_a_group_is_one() {
+    let config = IndicatorConfig::default();
+    let drawings = nested();
+    let every = rows(&inputs(&config, &[], &drawings), "");
+    // `B` holds one drawing, 2. Selected from the chart it is the drawing.
+    let mut picked = Vec::new();
+    assert_eq!(targets(&every, &[2], &mut picked), [Item::Drawing(2)]);
+    let mut picked = vec![Item::Group(20)];
+    assert_eq!(targets(&every, &[2], &mut picked), [Item::Group(20)]);
+    // Another selection forgets what was picked.
+    assert_eq!(targets(&every, &[1], &mut picked), [Item::Drawing(1)]);
+    assert!(picked.is_empty());
+    // Taking one drawing out of a picked group leaves the rest, its groups still groups.
+    let outer = [Item::Group(10)];
+    assert_eq!(without(&every, &outer, Key::Drawing(3)), [Item::Group(20)]);
 }
 
 #[test]

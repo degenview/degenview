@@ -12,7 +12,8 @@
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::BuiltIn;
 use crate::model::chart::object_tree::{
-    IndicatorKey, Key, Mark, Row, Section, draggable, drop_over, landing, siblings, unfolded,
+    IndicatorKey, Key, Mark, Row, Section, covered, draggable, drop_over, landing, siblings,
+    targets, unfolded, wholly_in, without,
 };
 use crate::model::drawings::groups::{Item, Place};
 use crate::ui::icons::{self, Icon};
@@ -47,6 +48,9 @@ pub struct TreeState {
     pub anchor: Option<Key>,
     /// The name being typed in a row.
     pub renaming: Option<Renaming>,
+    /// What the last click in the tree picked, a group clicked itself as the group
+    /// (`object_tree::targets`).
+    pub picked: Vec<Item>,
 }
 
 impl TreeState {
@@ -55,6 +59,7 @@ impl TreeState {
         self.renaming = None;
         self.dragging = None;
         self.anchor = None;
+        self.picked.clear();
     }
 }
 
@@ -81,17 +86,17 @@ pub enum TreeAction {
     Delete(Key),
     /// Delete these drawings, but for the locked ones.
     DeleteDrawings(Vec<u64>),
-    /// A new group of this item; `None` for everything selected.
-    Group(Option<Item>),
+    /// A new group of these.
+    Group(Vec<Item>),
     Clone(Vec<u64>),
     Copy(Vec<u64>),
     /// A drawing's or a group's new name.
     Rename(Key, String),
     /// Move a drawing in the stack: positive toward the front.
     Reorder(u64, i32),
-    /// Drawings and groups were dragged to a place; `None` for everything selected.
+    /// Drawings and groups were dragged to a place.
     Move {
-        item: Option<Item>,
+        items: Vec<Item>,
         place: Place,
     },
     /// A row was dropped into another's place: `key` takes the place of `over`, both of the same
@@ -110,15 +115,31 @@ fn only_the_symbol(rows: &[Row]) -> bool {
         .all(|row| matches!(row.key, Key::Heading(_) | Key::Symbol))
 }
 
-/// Whether every drawing a row stands for is selected.
-fn is_picked(row: &Row, selected: &[u64]) -> bool {
-    !row.members.is_empty() && row.members.iter().all(|id| selected.contains(id))
+/// What every row of a frame knows of the selection.
+struct Selection {
+    ids: Vec<u64>,
+    /// What it stands for in an edit of the tree's shape (`object_tree::targets`).
+    targets: Vec<Item>,
+    /// The rows lit: the targets and all they hold.
+    lit: HashSet<Key>,
 }
 
-/// Whether the row is one of several things selected, so that what is done to it is done to all
-/// of them.
-fn one_of_several(row: &Row, selected: &[u64]) -> bool {
-    is_picked(row, selected) && selected.iter().any(|id| !row.members.contains(id))
+impl Selection {
+    fn new(every: &[Row], ids: &[u64], picked: &mut Vec<Item>) -> Self {
+        let targets = targets(every, ids, picked);
+        let lit = covered(every, &targets);
+        Self {
+            ids: ids.to_vec(),
+            targets,
+            lit,
+        }
+    }
+
+    /// Whether the row is one of several things selected, or part of one, so that what is done to
+    /// it is done to all that is selected.
+    fn one_of_several(&self, row: &Row) -> bool {
+        self.lit.contains(&row.key) && !row.key.item().is_some_and(|item| self.targets == [item])
+    }
 }
 
 /// The groups of `rows` that are folded: all but the opened ones.
@@ -147,7 +168,8 @@ pub fn show(
     let mut actions = Vec::new();
     // The content fills the panel however short the list is.
     ui.set_min_height(ui.available_height());
-    toolbar(ui, title, selected, &mut actions);
+    let selection = Selection::new(every, selected, &mut state.picked);
+    toolbar(ui, title, &selection, &mut actions);
     kit::divider(ui);
     ui.add_space(10.0);
     search(ui, state);
@@ -186,7 +208,8 @@ pub fn show(
                     let view = View {
                         rows: every,
                         list: &list,
-                        selected,
+                        selection: &selection,
+                        folded: &folded,
                         filtering,
                     };
                     for row in &list[range] {
@@ -205,7 +228,16 @@ pub fn show(
             scrolled: area.state.offset.y,
         };
         let going = if key.item().is_some() {
-            carry_drawings(ui, &rows_area, &list, key, state, selected, &mut actions)
+            carry_drawings(
+                ui,
+                &rows_area,
+                every,
+                &list,
+                key,
+                state,
+                &selection,
+                &mut actions,
+            )
         } else {
             carry(ui, &rows_area, rows, &list, key, &mut actions)
         };
@@ -240,7 +272,7 @@ fn tool_button(ui: &mut Ui, icon: Icon, tip: &str, enabled: bool) -> bool {
     false
 }
 
-fn toolbar(ui: &mut Ui, title: &str, selected: &[u64], actions: &mut Vec<TreeAction>) {
+fn toolbar(ui: &mut Ui, title: &str, selection: &Selection, actions: &mut Vec<TreeAction>) {
     let width = ui.available_width();
     ui.allocate_ui_with_layout(
         vec2(width, TOOLBAR_HEIGHT),
@@ -267,9 +299,9 @@ fn toolbar(ui: &mut Ui, title: &str, selected: &[u64], actions: &mut Vec<TreeAct
                     actions.push(TreeAction::Close);
                 }
                 ui.spacing_mut().item_spacing.x = 2.0;
-                let some = !selected.is_empty();
+                let some = !selection.ids.is_empty();
                 if tool_button(ui, Icon::CopyDoc, tr!("Duplicate"), some) {
-                    actions.push(TreeAction::Clone(selected.to_vec()));
+                    actions.push(TreeAction::Clone(selection.ids.clone()));
                 }
                 if tool_button(
                     ui,
@@ -277,7 +309,7 @@ fn toolbar(ui: &mut Ui, title: &str, selected: &[u64], actions: &mut Vec<TreeAct
                     tr!("Create a group of drawings"),
                     some,
                 ) {
-                    actions.push(TreeAction::Group(None));
+                    actions.push(TreeAction::Group(selection.targets.clone()));
                 }
                 ui.add_space(6.0);
                 // What the tree is of, quietly, in the space between.
@@ -654,34 +686,45 @@ fn carry(
 
 /// `carry` for drawings and groups, which move anywhere in the tree: a line shows where they
 /// would land, or the group that would take them lights up.
+#[allow(clippy::too_many_arguments)]
 fn carry_drawings(
     ui: &Ui,
     area: &RowsArea,
+    every: &[Row],
     list: &[&Row],
     key: Key,
     state: &TreeState,
-    selected: &[u64],
+    selection: &Selection,
     actions: &mut Vec<TreeAction>,
 ) -> bool {
-    let Some(row) = list.iter().find(|row| row.key == key) else {
+    if !list.iter().any(|row| row.key == key) {
         // The row went away, or was folded away, under the pointer.
         return false;
-    };
-    let several = one_of_several(row, selected);
-    let carried: HashSet<Item> = if several {
-        list.iter()
-            .filter(|row| is_picked(row, selected))
-            .filter_map(|row| row.key.item())
-            .collect()
+    }
+    // A row that is selected, or inside something selected, takes the selection with it. What the
+    // line is drawn for and what is moved are this one list.
+    let items: Vec<Item> = if selection.lit.contains(&key) {
+        selection.targets.clone()
     } else {
         key.item().into_iter().collect()
     };
+    let carried: HashSet<Item> = covered(every, &items)
+        .into_iter()
+        .filter_map(Key::item)
+        .collect();
+    let moved: HashSet<Item> = items.iter().copied().collect();
+    let height = every
+        .iter()
+        .filter(|row| row.key.item().is_some_and(|item| moved.contains(&item)))
+        .map(|row| row.height)
+        .max()
+        .unwrap_or(0);
     ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
     let target = pointer_of(ui)
         .and_then(|pointer| area.row_at(pointer, list.len()))
         .and_then(|(index, fraction)| {
             let folded = folded_groups(list.iter().copied(), &state.opened);
-            landing(list, index, fraction, &carried, &folded)
+            landing(list, index, fraction, &carried, height, &folded)
         });
     let painter = ui.painter_at(area.rect.expand2(vec2(0.0, 2.0)));
     match target {
@@ -713,10 +756,7 @@ fn carry_drawings(
         return true;
     }
     if let Some((place, _)) = target {
-        actions.push(TreeAction::Move {
-            item: if several { None } else { key.item() },
-            place,
-        });
+        actions.push(TreeAction::Move { items, place });
     }
     false
 }
@@ -789,54 +829,68 @@ struct View<'a> {
     rows: &'a [Row],
     /// The rows listed.
     list: &'a [&'a Row],
-    selected: &'a [u64],
+    selection: &'a Selection,
+    /// The groups folded.
+    folded: &'a HashSet<u64>,
     filtering: bool,
 }
 
 /// What a click on a drawing's or a group's row selects: with Ctrl/⌘ the row joins or leaves the
-/// selection, with Shift everything from the last row clicked, else the row alone.
-fn picked(
+/// selection, with Shift everything from the last row clicked, else the row alone. Returns the
+/// drawings and what they were picked as.
+fn pick(
     row: &Row,
     view: &View,
     anchor: &mut Option<Key>,
     modifiers: egui::Modifiers,
-) -> Vec<u64> {
+) -> (Vec<u64>, Vec<Item>) {
     let place = |key: Key| view.list.iter().position(|other| other.key == key);
     if modifiers.shift
         && let Some((from, to)) = anchor.and_then(place).zip(place(row.key))
     {
+        let range = &view.list[from.min(to)..=from.max(to)];
+        let taken: HashSet<Key> = range.iter().map(|row| row.key).collect();
         let mut ids = Vec::new();
-        let (first, last) = (from.min(to), from.max(to));
-        for index in first..=last {
-            let listed = view.list[index];
-            // An open group's header inside the range stands for nothing of its own: the rows
-            // under it are there to be in the range or not. At either end it was clicked.
-            let open = view
-                .list
-                .get(index + 1)
-                .is_some_and(|next| next.depth > listed.depth);
-            if open && index != from && index != to {
+        let mut items = Vec::new();
+        let mut seen = HashSet::new();
+        for listed in range {
+            let Some(item) = listed.key.item() else {
+                continue;
+            };
+            // A group's header inside the range counts when all the group holds is in the range
+            // too; else the rows under it are there to be in the range or not. At either end it
+            // was clicked.
+            let end = listed.key == row.key || Some(listed.key) == *anchor;
+            if matches!(item, Item::Group(_))
+                && !end
+                && !view
+                    .rows
+                    .iter()
+                    .position(|other| other.key == listed.key)
+                    .is_some_and(|at| wholly_in(view.rows, at, &taken, view.folded))
+            {
                 continue;
             }
-            for id in &listed.members {
-                if !ids.contains(id) {
-                    ids.push(*id);
-                }
-            }
+            items.push(item);
+            ids.extend(listed.members.iter().filter(|id| seen.insert(**id)));
         }
-        return ids;
+        return (ids, items);
     }
     *anchor = Some(row.key);
+    let own: Vec<Item> = row.key.item().into_iter().collect();
     if !modifiers.command {
-        return row.members.clone();
+        return (row.members.clone(), own);
     }
-    let mut ids = view.selected.to_vec();
-    if is_picked(row, view.selected) {
+    let selection = view.selection;
+    let mut ids = selection.ids.clone();
+    let items = if selection.lit.contains(&row.key) {
         ids.retain(|id| !row.members.contains(id));
+        without(view.rows, &selection.targets, row.key)
     } else {
-        ids.extend(row.members.iter().filter(|id| !view.selected.contains(id)));
-    }
-    ids
+        ids.extend(row.members.iter().filter(|id| !selection.ids.contains(id)));
+        selection.targets.iter().copied().chain(own).collect()
+    };
+    (ids, items)
 }
 
 fn row_ui(
@@ -847,7 +901,7 @@ fn row_ui(
     actions: &mut Vec<TreeAction>,
 ) {
     let width = ui.available_width();
-    let is_selected = is_picked(row, view.selected);
+    let is_selected = view.selection.lit.contains(&row.key);
     let renaming = state
         .renaming
         .as_ref()
@@ -1055,17 +1109,15 @@ fn row_ui(
             actions.push(TreeAction::Select(row.key));
         } else {
             let modifiers = ui.input(|input| input.modifiers);
-            actions.push(TreeAction::Pick(picked(
-                row,
-                view,
-                &mut state.anchor,
-                modifiers,
-            )));
+            let (ids, items) = pick(row, view, &mut state.anchor, modifiers);
+            state.picked = items;
+            actions.push(TreeAction::Pick(ids));
         }
     }
     // A right-click selects what it is about, unless that is selected already.
     if response.secondary_clicked() && !row.members.is_empty() && !is_selected {
         state.anchor = Some(row.key);
+        state.picked = row.key.item().into_iter().collect();
         actions.push(TreeAction::Pick(row.members.clone()));
     }
     // A row held down to be carried is not asking for its menu, which a long touch would open.
@@ -1199,9 +1251,9 @@ fn menu_entries(row: &Row, view: &View) -> Vec<Vec<Entry>> {
         };
     }
 
-    let several = one_of_several(row, view.selected);
+    let several = view.selection.one_of_several(row);
     let ids: Vec<u64> = if several {
-        view.selected.to_vec()
+        view.selection.ids.clone()
     } else {
         row.members.clone()
     };
@@ -1230,7 +1282,10 @@ fn menu_entries(row: &Row, view: &View) -> Vec<Vec<Entry>> {
     let mut make = vec![Entry::new(
         Icon::FolderPlus,
         tr!("Create a group of drawings"),
-        TreeAction::Group(single.and_then(Key::item)),
+        TreeAction::Group(match single.and_then(Key::item) {
+            Some(item) => vec![item],
+            None => view.selection.targets.clone(),
+        }),
     )];
     if !matches!(single, Some(Key::Group(_))) {
         make.push(Entry::new(

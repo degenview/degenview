@@ -6563,6 +6563,10 @@ msgstr "将交易记录归组，一起追踪。"
 msgid "Group {number}"
 msgstr "分组 {number}"
 
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "分组最多嵌套 {number} 层。"
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "行号栏"

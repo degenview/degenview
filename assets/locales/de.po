@@ -6597,6 +6597,10 @@ msgstr "Gruppiere Transaktionen und verfolge sie gemeinsam."
 msgid "Group {number}"
 msgstr "Gruppe {number}"
 
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Gruppen lassen sich bis zu {number} Ebenen tief verschachteln."
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Randleiste"

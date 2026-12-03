@@ -414,3 +414,57 @@ fn a_duplicate_asked_for_while_the_chart_loads_is_not_made_later() {
     app.rest();
     assert_eq!(app.tree(), "Gamma Beta Alpha");
 }
+
+/// Alpha is the only drawing of its group; picking it is not picking the group.
+#[test]
+fn the_only_drawing_of_a_group_moves_as_a_drawing_with_others() {
+    let mut app = App::new();
+    app.click(app.row("Alpha"));
+    app.click(app.find("Create a group of drawings", None));
+    app.click(app.row("Alpha"));
+    app.button(app.row("Gamma"), PointerButton::Primary, primary());
+    let above = app.row("Beta") - egui::vec2(0.0, 10.0);
+    app.drag(app.row("Gamma"), above);
+    assert_eq!(app.tree(), "Gamma Alpha Beta");
+}
+
+#[test]
+fn a_group_picked_by_its_row_moves_as_a_group_with_others() {
+    let mut app = App::new();
+    app.click(app.row("Alpha"));
+    app.click(app.find("Create a group of drawings", None));
+    app.click(app.row("Group 1"));
+    app.button(app.row("Gamma"), PointerButton::Primary, primary());
+    let above = app.row("Beta") - egui::vec2(0.0, 10.0);
+    app.drag(app.row("Gamma"), above);
+    assert_eq!(app.tree(), "Gamma Group 1[Alpha] Beta");
+}
+
+#[test]
+fn a_shift_range_over_a_group_takes_the_group() {
+    let mut app = App::new();
+    app.click(app.row("Beta"));
+    app.click(app.find("Create a group of drawings", None));
+    app.click(app.row("Gamma"));
+    app.button(app.row("Alpha"), PointerButton::Primary, Modifiers::SHIFT);
+    app.click(app.find("Create a group of drawings", None));
+    assert!(
+        app.tree().starts_with("Group 2[Gamma Group 1[Beta] Alpha]"),
+        "{}",
+        app.tree()
+    );
+}
+
+#[test]
+fn a_selection_made_elsewhere_is_of_drawings() {
+    let mut app = App::new();
+    app.click(app.row("Alpha"));
+    app.click(app.find("Create a group of drawings", None));
+    // As clicks on the chart: another drawing, then the grouped one.
+    for ids in [vec![2], vec![1]] {
+        app.workspace.select_drawings(app.chart, ids);
+        app.rest();
+    }
+    app.click(app.find("Create a group of drawings", None));
+    assert_eq!(app.tree(), "Gamma Beta Group 1[Group 2[Alpha]]");
+}

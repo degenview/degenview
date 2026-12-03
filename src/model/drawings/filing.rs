@@ -12,11 +12,21 @@ pub const MAX_GROUP_DEPTH: usize = 50;
 /// The most characters of a drawing's or a group's name.
 pub const MAX_NAME_CHARS: usize = 100;
 
-/// One group a drawing is in.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+/// One group a drawing is in, and what the drawing says about it: its name, and by its place in
+/// the path the group it is in. Drawings merged from two computers can disagree; `groups` then
+/// takes the newest.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct GroupTag {
     pub id: u64,
     pub name: String,
+    /// How many times an edit here changed the group's name or place ([`super::groups::supersede`]).
+    /// The highest is the one that counts.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rev: u32,
+}
+
+fn is_zero(rev: &u32) -> bool {
+    *rev == 0
 }
 
 /// A drawing's name and groups. Empty for a drawing the user never filed, and then not saved, so

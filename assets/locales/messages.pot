@@ -7528,6 +7528,10 @@ msgstr ""
 msgid "Group {number}"
 msgstr ""
 
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr ""
+
 #: src/ui/fundamentals/financials/dividends.rs
 msgid "Growth, last full year"
 msgstr ""

@@ -4,11 +4,18 @@
 //! A chart's list runs bottom first and a tree topmost first. A group is one block of the stack,
 //! which [`normalize`] restores after any change: a drawing that stands apart from its group
 //! (appended by another computer, say) joins the block where the group's lowest drawing is.
+//!
+//! What a group is called and which group it is in are one claim, and drawings merged from two
+//! computers can carry different ones. The claim with the highest `rev` wins, a tie going to the
+//! smallest (parent, name). Nothing about the stack or the drawings' ids is asked, so every
+//! computer holding the same drawings reads the same groups. An edit marks what it changes as the
+//! newest ([`supersede`]); merging only reads.
 //! Pure.
 
 use super::Drawing;
 use super::filing::{GroupTag, MAX_GROUP_DEPTH, clean_name};
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// One entry of the tree, or of a group.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +28,7 @@ pub enum Node {
 pub struct Group {
     pub id: u64,
     pub name: String,
+    pub rev: u32,
     /// Topmost first.
     pub children: Vec<Node>,
 }
@@ -74,27 +82,140 @@ fn collect_ids(nodes: &[Node], ids: &mut Vec<u64>) {
 
 // MARK: Reading and writing the list
 
+/// What is said of one group: the group it is in, its name, and how new that is.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Claim {
+    parent: Option<u64>,
+    name: String,
+    rev: u32,
+}
+
+/// Each group of a list and what counts for it, parents free of loops.
+#[derive(Debug, Default)]
+pub struct Claims(BTreeMap<u64, Claim>);
+
+/// The tags of a drawing's path as they count: a group named twice once, nothing past the limit.
+fn path(drawing: &Drawing) -> Vec<&GroupTag> {
+    let mut seen = HashSet::new();
+    drawing
+        .filing()
+        .map(|filing| {
+            filing
+                .groups
+                .iter()
+                .filter(|group| seen.insert(group.id))
+                .take(MAX_GROUP_DEPTH)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// A claim as claims are compared: the greatest wins.
+type Said<'a> = (u32, Reverse<(Option<u64>, &'a str)>);
+
+/// What `drawings` say of their groups, the winner of each ([module docs](self)).
+pub fn claims(drawings: &[Drawing]) -> Claims {
+    let mut best: BTreeMap<u64, Said> = BTreeMap::new();
+    for drawing in drawings {
+        let mut parent = None;
+        for tag in path(drawing) {
+            let said = (tag.rev, Reverse((parent, tag.name.as_str())));
+            let kept = best.entry(tag.id).or_insert(said);
+            *kept = said.max(*kept);
+            parent = Some(tag.id);
+        }
+    }
+    let mut claims: BTreeMap<u64, Claim> = best
+        .into_iter()
+        .map(|(id, (rev, Reverse((parent, name))))| {
+            let name = name.to_owned();
+            (id, Claim { parent, name, rev })
+        })
+        .collect();
+    unloop(&mut claims);
+    Claims(claims)
+}
+
+/// Two computers can put two groups inside each other. In every such loop the group with the
+/// smallest id goes to the top of the tree.
+fn unloop(claims: &mut BTreeMap<u64, Claim>) {
+    let ids: Vec<u64> = claims.keys().copied().collect();
+    let mut sound: HashSet<u64> = HashSet::new();
+    for id in ids {
+        let mut walked = vec![id];
+        let mut seen: HashSet<u64> = [id].into();
+        let mut next = claims[&id].parent;
+        while let Some(parent) = next.filter(|parent| !sound.contains(parent)) {
+            if !seen.insert(parent) {
+                let from = walked.iter().position(|other| *other == parent);
+                let smallest = from.and_then(|from| walked[from..].iter().min().copied());
+                if let Some(claim) = smallest.and_then(|id| claims.get_mut(&id)) {
+                    claim.parent = None;
+                }
+                break;
+            }
+            walked.push(parent);
+            next = claims.get(&parent).and_then(|claim| claim.parent);
+        }
+        sound.extend(walked);
+    }
+}
+
+impl Claims {
+    /// The groups from the top of the tree down to `id`. Parents resolved one by one can add up to
+    /// more than the limit; the groups past it are gone, their drawings in the last that fits.
+    fn chain(&self, id: u64) -> Vec<u64> {
+        let mut chain = Vec::new();
+        let mut next = Some(id);
+        while let Some(id) = next {
+            chain.push(id);
+            next = self.0.get(&id).and_then(|claim| claim.parent);
+        }
+        chain.reverse();
+        chain.truncate(MAX_GROUP_DEPTH);
+        chain
+    }
+}
+
+/// After an edit of `drawings`, marks every group whose name or place is not what `was` said as
+/// newer than both, so a computer that still holds the old claim takes the edit.
+pub fn supersede(was: &Claims, drawings: &mut [Drawing]) {
+    let now = claims(drawings);
+    let revs: HashMap<u64, u32> = now
+        .0
+        .iter()
+        .filter_map(|(id, claim)| {
+            let old = was.0.get(id)?;
+            let newest = old.rev.max(claim.rev);
+            let changed = (old.parent, &old.name) != (claim.parent, &claim.name);
+            Some((*id, newest.saturating_add(u32::from(changed))))
+        })
+        .collect();
+    for filing in drawings.iter_mut().filter_map(Drawing::filing_mut) {
+        for tag in &mut filing.groups {
+            if let Some(rev) = revs.get(&tag.id) {
+                tag.rev = *rev;
+            }
+        }
+    }
+}
+
 /// The tree of `drawings` (bottom first), topmost first. A group is where its lowest drawing is,
-/// so one added on top of it elsewhere does not carry the whole group to the front. Drawings that
-/// disagree about a group's name (two computers' edits merged) follow the topmost.
+/// so one added on top of it elsewhere does not carry the whole group to the front. A drawing is
+/// in the innermost group it names, wherever that group is by now.
 pub fn build(drawings: &[Drawing]) -> Vec<Node> {
+    let claims = claims(drawings);
     let mut roots = Vec::new();
     // Where each group seen so far is: the index at every level down to it.
     let mut places: HashMap<u64, Vec<usize>> = HashMap::new();
     for drawing in drawings {
-        let mut seen = HashSet::new();
-        let path: Vec<&GroupTag> = drawing
-            .filing()
-            .map(|filing| {
-                filing
-                    .groups
-                    .iter()
-                    .filter(|group| seen.insert(group.id))
-                    .take(MAX_GROUP_DEPTH)
-                    .collect()
+        let at = path(drawing).last().map_or_else(Vec::new, |innermost| {
+            // A group met before has its place; only a new one's chain is walked.
+            places.get(&innermost.id).cloned().unwrap_or_else(|| {
+                let chain = claims.chain(innermost.id);
+                ensure(&mut roots, &mut places, &claims, &chain)
             })
-            .unwrap_or_default();
-        let at = ensure(&mut roots, &mut places, &path);
+        });
         children_at(&mut roots, &at).push(Node::Drawing(Box::new(drawing.clone())));
     }
     topmost_first(&mut roots);
@@ -111,33 +232,30 @@ fn topmost_first(nodes: &mut [Node]) {
     }
 }
 
-/// The place of the innermost group of `path`, making the groups that are not there yet.
+/// The place of the innermost group of `chain`, making the groups that are not there yet.
 fn ensure(
     roots: &mut Vec<Node>,
     places: &mut HashMap<u64, Vec<usize>>,
-    path: &[&GroupTag],
+    claims: &Claims,
+    chain: &[u64],
 ) -> Vec<usize> {
-    let Some((tag, parents)) = path.split_last() else {
+    let Some((id, parents)) = chain.split_last() else {
         return Vec::new();
     };
-    if let Some(at) = places.get(&tag.id).cloned() {
-        // A higher drawing says what the group is called.
-        let (index, up) = at.split_last().expect("a group has a place");
-        if let Node::Group(group) = &mut children_at(roots, up)[*index] {
-            group.name.clone_from(&tag.name);
-        }
-        ensure(roots, places, parents);
-        return at;
+    if let Some(at) = places.get(id) {
+        return at.clone();
     }
-    let mut at = ensure(roots, places, parents);
+    let mut at = ensure(roots, places, claims, parents);
     let children = children_at(roots, &at);
     at.push(children.len());
+    let claim = &claims.0[id];
     children.push(Node::Group(Group {
-        id: tag.id,
-        name: tag.name.clone(),
+        id: *id,
+        name: claim.name.clone(),
+        rev: claim.rev,
         children: Vec::new(),
     }));
-    places.insert(tag.id, at.clone());
+    places.insert(*id, at.clone());
     at
 }
 
@@ -164,14 +282,14 @@ pub fn flatten(nodes: Vec<Node>) -> Vec<Drawing> {
                     out.push(*drawing);
                 }
                 Node::Group(group) => {
-                    // [`create`] and [`move_to`] refuse to go past the limit. Only filings that
-                    // disagree about where a group is can still add up to more; the groups past it
-                    // join the one above.
+                    // [`create`] and [`move_to`] refuse to go past the limit, and [`build`] cuts
+                    // what merged claims add up to.
                     let deeper = path.len() < MAX_GROUP_DEPTH;
                     if deeper {
                         path.push(GroupTag {
                             id: group.id,
                             name: group.name,
+                            rev: group.rev,
                         });
                     }
                     walk(group.children, path, out);
@@ -266,16 +384,40 @@ pub fn free_name(drawings: &[Drawing], name: impl Fn(usize) -> String) -> String
         .unwrap_or_default()
 }
 
-/// The drawings of `selected` as a copy carries them: with the groups the selection holds whole,
-/// without those it holds part of.
-pub fn carried(drawings: &[Drawing], selected: &[u64]) -> Vec<Drawing> {
+/// The drawings of `selected` as a copy carries them: with the groups the user picked as groups
+/// (`picked`, while it still is the selection), and those inside them; with no group otherwise.
+pub fn carried(drawings: &[Drawing], selected: &[u64], picked: &[Item]) -> Vec<Drawing> {
+    fn walk(
+        nodes: &[Node],
+        picked: &HashSet<Item>,
+        taken: bool,
+        groups: &mut HashSet<u64>,
+        ids: &mut HashSet<u64>,
+    ) {
+        for node in nodes {
+            let taken = taken || picked.contains(&node.item());
+            match node {
+                Node::Drawing(drawing) => {
+                    if taken && drawing.tool().is_some() {
+                        ids.insert(drawing.id());
+                    }
+                }
+                Node::Group(group) => {
+                    if taken {
+                        groups.insert(group.id);
+                    }
+                    walk(&group.children, picked, taken, groups, ids);
+                }
+            }
+        }
+    }
     let selected: HashSet<u64> = selected.iter().copied().collect();
-    let mut partial: HashSet<u64> = HashSet::new();
-    for drawing in drawings {
-        if !selected.contains(&drawing.id())
-            && let Some(filing) = drawing.filing()
-        {
-            partial.extend(filing.groups.iter().map(|group| group.id));
+    let (mut groups, mut ids) = (HashSet::new(), HashSet::new());
+    if !picked.is_empty() {
+        let picked = picked.iter().copied().collect();
+        walk(&build(drawings), &picked, false, &mut groups, &mut ids);
+        if ids != selected {
+            groups.clear();
         }
     }
     drawings
@@ -284,7 +426,7 @@ pub fn carried(drawings: &[Drawing], selected: &[u64]) -> Vec<Drawing> {
         .cloned()
         .map(|mut drawing| {
             if let Some(filing) = drawing.filing_mut() {
-                filing.groups.retain(|group| !partial.contains(&group.id));
+                filing.groups.retain(|group| groups.contains(&group.id));
             }
             drawing
         })
@@ -372,6 +514,7 @@ pub fn create(drawings: &[Drawing], items: &[Item], id: u64, name: &str) -> Opti
     let new = vec![Node::Group(Group {
         id,
         name: clean_name(name),
+        rev: 0,
         children: taken,
     })];
     if depth_in(&tree, parent) + height(&new) > MAX_GROUP_DEPTH {

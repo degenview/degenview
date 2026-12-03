@@ -130,13 +130,17 @@ fn a_selection_stands_for_the_groups_it_holds_whole() {
 }
 
 #[test]
-fn a_copy_carries_only_the_groups_it_takes_whole() {
+fn a_copy_carries_only_the_groups_picked_as_groups() {
     let inner = create(&lines(3), &[drawing(3), drawing(2)], 10, "A").unwrap();
     let outer = create(&inner, &[Item::Group(10), drawing(1)], 20, "B").unwrap();
-    let part = carried(&outer, &[3, 2]);
-    assert_eq!(shape(&part), "A[3 2]");
-    assert_eq!(shape(&carried(&outer, &[3])), "3");
-    assert_eq!(shape(&carried(&outer, &[3, 2, 1])), "B[A[3 2] 1]");
+    let copy = |ids: &[u64], picked: &[Item]| shape(&carried(&outer, ids, picked));
+    assert_eq!(copy(&[3, 2], &[Item::Group(10)]), "A[3 2]");
+    assert_eq!(copy(&[3, 2, 1], &[Item::Group(20)]), "B[A[3 2] 1]");
+    // Every drawing of a group, picked one by one, is drawings.
+    assert_eq!(copy(&[3, 2], &[drawing(3), drawing(2)]), "3 2");
+    assert_eq!(copy(&[3, 2], &[]), "3 2");
+    // What was picked is not the selection any more.
+    assert_eq!(copy(&[3], &[Item::Group(10)]), "3");
 }
 
 #[test]
@@ -158,28 +162,6 @@ fn renaming_a_group_renames_it_on_every_drawing_in_it() {
         renamed,
         "an empty name keeps it"
     );
-}
-
-#[test]
-fn drawings_that_disagree_about_a_group_follow_the_topmost() {
-    // As two computers' edits merge: one renamed the group, the other added to it.
-    let mut list = create(&lines(3), &[drawing(3), drawing(1)], 10, "Old").unwrap();
-    list.iter_mut()
-        .find(|d| d.id() == 3)
-        .and_then(Drawing::filing_mut)
-        .unwrap()
-        .groups[0]
-        .name = "New".into();
-    // One member sits apart, as an appended record would.
-    list.sort_by_key(Drawing::id);
-    normalize(&mut list);
-    assert_eq!(shape(&list), "2 New[3 1]");
-    let names: Vec<&str> = list
-        .iter()
-        .filter_map(Drawing::filing)
-        .flat_map(|filing| filing.groups.iter().map(|g| g.name.as_str()))
-        .collect();
-    assert_eq!(names, ["New", "New"]);
 }
 
 #[test]
@@ -492,4 +474,192 @@ fn nothing_is_nested_past_the_limit() {
     let full = move_to(&list, &[Item::Group(300)], Place::Into(100)).expect("the fiftieth level");
     assert_eq!(depth_of(&full, 3), MAX_GROUP_DEPTH);
     assert_eq!(create(&full, &[drawing(3)], 401, "G"), None);
+}
+
+fn tag(id: u64, name: &str, rev: u32) -> GroupTag {
+    GroupTag {
+        id,
+        name: name.to_owned(),
+        rev,
+    }
+}
+
+/// Drawing `id` saying it is in `path`, as a record merged from another computer may.
+fn filed(id: u64, path: &[GroupTag]) -> Drawing {
+    let mut filed = line(id);
+    filed.filing_mut().expect("filing").groups = path.to_vec();
+    filed
+}
+
+/// Which group names lead to each drawing, by id: what must not depend on the stack.
+fn paths(drawings: &[Drawing]) -> Vec<(u64, String)> {
+    let mut list = drawings.to_vec();
+    normalize(&mut list);
+    let mut paths: Vec<(u64, String)> = list
+        .iter()
+        .map(|d| {
+            let groups = &d.filing().expect("filing").groups;
+            let names: Vec<&str> = groups.iter().map(|g| g.name.as_str()).collect();
+            (d.id(), names.join("/"))
+        })
+        .collect();
+    paths.sort();
+    paths
+}
+
+#[test]
+fn drawings_that_disagree_about_a_group_read_the_same_in_any_order() {
+    let a = filed(1, &[tag(20, "Outer", 0), tag(10, "Levels", 0)]);
+    let b = filed(2, &[tag(10, "Zones", 0)]);
+    let one = paths(&[a.clone(), b.clone()]);
+    assert_eq!(one, paths(&[b, a]));
+    // As new as each other: the smaller (parent, name), the top of the tree first.
+    assert_eq!(one, [(1, "Zones".to_owned()), (2, "Zones".to_owned())]);
+}
+
+#[test]
+fn what_a_computer_added_with_an_old_name_does_not_undo_a_rename_or_a_move() {
+    let mut list = create(&lines(3), &[drawing(3)], 10, "Old").unwrap();
+    assert!(apply_commands(
+        &mut list,
+        vec![DrawingCommand::RenameGroup {
+            id: 10,
+            name: "New".into(),
+        }],
+    ));
+    // Two additions made before the rename arrived, outnumbering it.
+    list.push(filed(8, &[tag(10, "Old", 0)]));
+    list.push(filed(9, &[tag(10, "Old", 0)]));
+    normalize(&mut list);
+    assert_eq!(shape(&list), "New[9 8 3] 2 1");
+
+    let mut list = create(&lines(3), &[drawing(3)], 10, "A").unwrap();
+    list = create(&list, &[drawing(2)], 20, "B").unwrap();
+    assert!(apply_commands(
+        &mut list,
+        vec![DrawingCommand::Move {
+            items: vec![Item::Group(10)],
+            place: Place::Into(20),
+        }],
+    ));
+    list.push(filed(9, &[tag(10, "A", 0)]));
+    normalize(&mut list);
+    assert_eq!(shape(&list), "B[A[9 3] 2] 1");
+}
+
+#[test]
+fn a_rename_that_arrived_in_part_is_completed_not_undone() {
+    let new = |id| filed(id, &[tag(10, "New", 1)]);
+    let old = |id| filed(id, &[tag(10, "Zed", 0)]);
+    let mut list = vec![old(1), old(2), old(3), new(4)];
+    normalize(&mut list);
+    assert_eq!(shape(&list), "New[4 3 2 1]");
+    assert!(
+        list.iter()
+            .all(|d| d.filing().unwrap().groups[0] == tag(10, "New", 1))
+    );
+}
+
+/// Undo is an edit: the claim it goes back to must beat the one still on the other computer.
+#[test]
+fn going_back_is_newer_than_what_it_undoes() {
+    let before = create(&lines(2), &[drawing(2), drawing(1)], 10, "A").unwrap();
+    let mut after = before.clone();
+    apply_commands(
+        &mut after,
+        vec![DrawingCommand::RenameGroup {
+            id: 10,
+            name: "B".into(),
+        }],
+    );
+    let was = claims(&after);
+    let mut undone = before;
+    supersede(&was, &mut undone);
+    // Half of the other computer's copy still says what was undone.
+    undone[0] = after[0].clone();
+    normalize(&mut undone);
+    assert_eq!(shape(&undone), "A[2 1]");
+}
+
+#[test]
+fn groups_put_inside_each_other_by_two_computers_are_both_kept() {
+    let a = filed(1, &[tag(20, "B", 0), tag(10, "A", 1)]);
+    let b = filed(2, &[tag(10, "A", 0), tag(20, "B", 1)]);
+    let one = paths(&[a.clone(), b.clone()]);
+    assert_eq!(one, paths(&[b.clone(), a.clone()]));
+    assert_eq!(one, [(1, "A".to_owned()), (2, "A/B".to_owned())]);
+    let mut list = vec![a, b];
+    normalize(&mut list);
+    assert_eq!(paths(&list), one, "and it settles");
+}
+
+/// Each path is within the limit; joined by what is newest they are not.
+#[test]
+fn paths_joined_past_the_limit_are_cut_at_the_inner_end() {
+    let half =
+        |from: u64| -> Vec<GroupTag> { (from..from + 30).map(|id| tag(id, "G", 0)).collect() };
+    let deep = filed(1, &half(100));
+    // The top of the second chain was moved to the bottom of the first.
+    let mut joint = half(100);
+    joint.push(tag(200, "G", 1));
+    let mover = filed(2, &joint);
+    let inner = filed(3, &half(200));
+    let mut list = vec![deep, mover, inner];
+    normalize(&mut list);
+    assert_eq!(depth_of(&list, 1), 30);
+    assert_eq!(depth_of(&list, 3), MAX_GROUP_DEPTH);
+    let tree = build(&list);
+    assert_eq!(group(&tree, 200).expect("kept").members(), [3, 2]);
+}
+
+#[test]
+fn the_commands_group_move_and_rename_and_refuse_what_cannot_be() {
+    let mut list = lines(3);
+    let group_command = |id, items| DrawingCommand::Group {
+        items,
+        id,
+        name: "A".into(),
+    };
+    assert!(apply_commands(
+        &mut list,
+        vec![group_command(10, vec![drawing(3)])]
+    ));
+    assert!(apply_commands(
+        &mut list,
+        vec![DrawingCommand::Move {
+            items: vec![drawing(1)],
+            place: Place::Into(10),
+        }],
+    ));
+    assert!(apply_commands(
+        &mut list,
+        vec![DrawingCommand::RenameDrawing {
+            id: 1,
+            name: " High\n".into(),
+        }],
+    ));
+    assert_eq!(shape(&list), "A[1 3] 2");
+    assert_eq!(list[2].filing().unwrap().name, "High");
+    let kept = list.clone();
+    for refused in [
+        group_command(11, vec![drawing(77)]),
+        DrawingCommand::Move {
+            items: vec![Item::Group(10)],
+            place: Place::Into(10),
+        },
+        DrawingCommand::RenameGroup {
+            id: 10,
+            name: "A".into(),
+        },
+        DrawingCommand::RenameDrawing {
+            id: 1,
+            name: "High".into(),
+        },
+    ] {
+        assert!(
+            !apply_commands(&mut list, vec![refused.clone()]),
+            "{refused:?}"
+        );
+        assert_eq!(list, kept);
+    }
 }
