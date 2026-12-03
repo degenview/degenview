@@ -2046,8 +2046,8 @@ plot(pearson(a, b, 20))",
     assert_same("returns", &plotted[2], &plotted[3]);
 }
 
-/// Large prices a cent apart: the coefficient of a series with itself is 1, and a series that does
-/// not move has none. Terms that are zero when the windows cover the same bars must stay zero, not
+/// Large prices a cent apart: the coefficient of a series with itself is 1, and with a series that
+/// does not move it is 0. Terms that are zero when the windows cover the same bars must stay zero, not
 /// become rounding errors times the prices.
 #[test]
 fn correlation_keeps_its_precision_on_large_prices_close_together() {
@@ -2067,7 +2067,7 @@ plot(ta.correlation(x, 1000000.1, 3))",
             (mirrored.unwrap() + 1.0).abs() < 1e-6,
             "{bar}: {mirrored:?}"
         );
-        assert_eq!(*flat, None, "{bar}");
+        assert_eq!(*flat, Some(0.0), "{bar}");
     }
 }
 

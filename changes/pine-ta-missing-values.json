@@ -31,5 +31,16 @@
       "ru": "Привязанный VWAP в скрипте Pine теперь остаётся пустым до первой привязки и после пропущенной цены, как в TradingView.",
       "zh": "Pine 脚本中的锚定 VWAP 现在在首个锚点之前以及价格缺失之后保持空白，与 TradingView 一致。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine correlation is now 0, as on TradingView, when one of the two series does not move.",
+      "de": "Die Pine-Korrelation ist jetzt wie bei TradingView 0, wenn sich eine der beiden Reihen nicht bewegt.",
+      "es": "La correlación de Pine es ahora 0, como en TradingView, cuando una de las dos series no se mueve.",
+      "ru": "Корреляция в Pine теперь равна 0, как в TradingView, когда один из двух рядов не меняется.",
+      "zh": "当两个序列之一没有变化时，Pine 相关系数现在为 0，与 TradingView 一致。"
+    }
   }
 ]
