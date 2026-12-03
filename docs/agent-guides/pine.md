@@ -844,9 +844,11 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   cost ~100 string tests before `ta.sma`, 180 before `plot`). At session build `call_binding::bind`
   sets `Expression::Call::route` on every call nothing in the program can capture (no function,
   method, type or import alias of that name or head); `call_routed` (`call_routes.rs`) goes straight
-  to the family. The chain handles the rest (user functions/methods, variable receivers like
-  `levels.push`, `request.*`, `log.*`, `ticker.*`, debugger watch expressions, parsed separately and
-  never bound) and is the backstop raising `PINE4007`. Each family is one method both entrances call.
+  to the family. A dotted call no builtin answers (`levels.push`) gets `Route::Receiver` and goes
+  straight to the variable at its head (`receiver_call`). The chain handles the rest (user functions,
+  constructors, library calls, `request.*`, `log.*`, `ticker.*`, debugger watch expressions, parsed
+  separately and never bound) and is the backstop raising `PINE4007`. Each family is one method both
+  entrances call.
   - **New builtin → a family. New family → a `Route`, an arm in `route_of` in chain order, an arm in
     `call_routed`.**
   - Fail-safe: a family returning `None` hands back to the chain (wrong route costs time, not
