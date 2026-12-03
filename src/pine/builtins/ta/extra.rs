@@ -227,7 +227,8 @@ impl PivotPeriod {
 /// `ta.pivot_point_levels(type, anchor, developing)`: `[P, R1, S1, R2, S2, R3, S3, R4, S4, R5, S5]`
 /// for the period that ran from the previous anchor to this one, with `na` for a level the `type`
 /// has none of. A period starts at each bar where `anchor` is true (and at the first bar); the
-/// levels set when one ends hold until the next ends, and are `na` before the first. With
+/// levels set when one ends hold until the next ends, and are `na` before the first. Its high and
+/// low are those of the bars the call ran on; its close is `previous_close`, the chart's. With
 /// `developing` they are instead worked out from the bars of the running period so far, this bar
 /// included. Woodie's pivot weighs the open of the period that follows, which a running period does
 /// not have, so the call refuses `developing` for it (`call.rs`, as TradingView does).
@@ -238,6 +239,7 @@ pub fn pivot_point_levels(
     anchor: bool,
     developing: bool,
     bar: &Kline,
+    previous_close: Option<f64>,
     state: &mut State,
 ) -> Option<[Option<f64>; 11]> {
     if !PIVOT_TYPES.contains(&kind) {
@@ -245,6 +247,8 @@ pub fn pivot_point_levels(
     }
     match state.pivot.as_mut() {
         Some(period) if anchor => {
+            // The period closed on the chart's previous bar, whether or not the call ran there.
+            period.close = previous_close.unwrap_or(period.close);
             let levels = pivot_levels(kind, period, bar.open);
             let mut next = PivotPeriod::starting_with(bar);
             next.levels = levels;
@@ -426,10 +430,6 @@ fn window(inputs: &[RuntimeValue], length: usize) -> Option<Vec<f64>> {
         .iter()
         .map(RuntimeValue::number)
         .collect()
-}
-
-fn last_n(values: &[f64], length: usize) -> Option<&[f64]> {
-    (length > 0 && length <= values.len()).then(|| &values[values.len() - length..])
 }
 
 /// `ta.alma(series, length, offset, sigma, floor)`: the Arnaud Legoux moving average. Weight `i` is
@@ -653,24 +653,18 @@ pub fn stoch(
     value
 }
 
-/// The highest high and lowest low of the last `length` bars, from the bars this call site saw.
-fn range(state: &State, length: usize) -> Option<(f64, f64)> {
-    let highs = last_n(&state.highs, length)?;
-    let lows = last_n(&state.lows, length)?;
-    Some((
-        highs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
-        lows.iter().copied().fold(f64::INFINITY, f64::min),
-    ))
-}
-
-/// `ta.wpr(length)`: Williams %R, from the bar's own high, low and close.
+/// `ta.wpr(length)`: Williams %R, from the bar's own high, low and close, over the extremes
+/// `ta.stoch` takes.
 pub fn wpr(length: i64, bar: &Kline, state: &mut State) -> RuntimeValue {
-    state.highs.push(bar.high);
-    state.lows.push(bar.low);
-    let Some((highest, lowest)) = range(state, count(length)) else {
+    let at = state.advance();
+    let length = count(length);
+    let highest = ta::extremum(state.keep(0, at, Some(bar.high)), length, at, true);
+    let lowest = ta::extremum(state.keep(1, at, Some(bar.low)), length, at, false);
+    let (Some(highest), Some(lowest)) = (highest, lowest) else {
         return RuntimeValue::Na;
     };
-    out((highest != lowest).then(|| 100.0 * (bar.close - highest) / (highest - lowest)))
+    let range = highest.value - lowest.value;
+    out((range != 0.0).then(|| 100.0 * (bar.close - highest.value) / range))
 }
 
 /// `ta.kc(series, length, mult, useTrueRange)` as `[basis, upper, lower]`.
@@ -1095,6 +1089,7 @@ mod pivot_and_rank_tests {
                 false,
                 false,
                 &kline(100.0, 105.0, 95.0, 102.0),
+                None,
                 &mut state
             ),
             Some([None; 11]),
@@ -1105,6 +1100,7 @@ mod pivot_and_rank_tests {
             false,
             false,
             &kline(102.0, 110.0, 90.0, 100.0),
+            None,
             &mut state,
         );
         pivot_point_levels(
@@ -1112,6 +1108,7 @@ mod pivot_and_rank_tests {
             true,
             false,
             &kline(104.0, 106.0, 101.0, 105.0),
+            None,
             &mut state,
         )
         .expect("a known type")
@@ -1229,10 +1226,11 @@ mod pivot_and_rank_tests {
             false,
             false,
             &kline(100.0, 110.0, 90.0, 108.0),
+            None,
             &mut up,
         );
-        let up =
-            pivot_point_levels("DM", true, false, &kline(0.0, 0.0, 0.0, 0.0), &mut up).unwrap();
+        let up = pivot_point_levels("DM", true, false, &kline(0.0, 0.0, 0.0, 0.0), None, &mut up)
+            .unwrap();
         // Close above open: X = 2H + L + C = 418.
         assert_eq!(up[0], Some(418.0 / 4.0));
         let mut down = State::default();
@@ -1241,10 +1239,18 @@ mod pivot_and_rank_tests {
             false,
             false,
             &kline(108.0, 110.0, 90.0, 100.0),
+            None,
             &mut down,
         );
-        let down =
-            pivot_point_levels("DM", true, false, &kline(0.0, 0.0, 0.0, 0.0), &mut down).unwrap();
+        let down = pivot_point_levels(
+            "DM",
+            true,
+            false,
+            &kline(0.0, 0.0, 0.0, 0.0),
+            None,
+            &mut down,
+        )
+        .unwrap();
         // Close below open: X = H + 2L + C = 390.
         assert_eq!(down[0], Some(390.0 / 4.0));
     }
@@ -1253,7 +1259,7 @@ mod pivot_and_rank_tests {
     fn levels_hold_between_anchors_and_developing_levels_follow_the_bars() {
         let mut state = State::default();
         let at = |state: &mut State, anchor, developing, bar: Kline| {
-            pivot_point_levels("Traditional", anchor, developing, &bar, state).unwrap()[0]
+            pivot_point_levels("Traditional", anchor, developing, &bar, None, state).unwrap()[0]
         };
         assert_eq!(
             at(&mut state, true, false, kline(100.0, 110.0, 90.0, 100.0)),
@@ -1287,6 +1293,7 @@ mod pivot_and_rank_tests {
                 true,
                 false,
                 &kline(1.0, 2.0, 0.5, 1.5),
+                None,
                 &mut state
             ),
             None

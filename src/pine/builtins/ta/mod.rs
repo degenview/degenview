@@ -222,17 +222,18 @@ impl State {
     /// The input of the last evaluation up to chart bar `bar`: what a bar holds for a call that
     /// was not made on every one.
     fn on_bar(&self, bar: usize) -> Option<&RuntimeValue> {
+        self.inputs.get(self.evaluation_on(bar)?)
+    }
+
+    /// Which placed evaluation was the last up to chart bar `bar`.
+    fn evaluation_on(&self, bar: usize) -> Option<usize> {
         let newest = self.placed.len().checked_sub(1)?;
         // A call made on every bar finds it as many entries back as bars.
         let guess = newest.checked_sub(self.placed[newest].saturating_sub(bar));
-        let index = match guess.filter(|&index| self.placed[index] == bar) {
-            Some(index) => index,
-            None => self
-                .placed
-                .partition_point(|&at| at <= bar)
-                .checked_sub(1)?,
-        };
-        self.inputs.get(index)
+        match guess.filter(|&index| self.placed[index] == bar) {
+            Some(index) => Some(index),
+            None => self.placed.partition_point(|&at| at <= bar).checked_sub(1),
+        }
     }
 
     /// The values on the `length` chart bars ending at `end`, oldest first; None when a bar has
@@ -443,55 +444,49 @@ pub fn evaluate_price(
 
 /// `ta.sar(start, inc, max)`: Wilder's parabolic SAR, following the Pine reference. The state is
 /// `[sar, extreme point, acceleration, 1 when the SAR is below price]`.
+///
+/// The bars before are chart bars, a bar without a call holding the last call's high, low and
+/// close, and the SAR starts on bar 1 only: a call not made on bars 0 and 1 stays `na`
+/// (TradingView, for a call made on some bars only).
 fn evaluate_sar(state: &mut State, bar: &Kline, start: f64, inc: f64, max: f64) -> RuntimeValue {
-    let index = state.highs.len();
-    let last_high = state.highs.last().copied();
-    let last_low = state.lows.last().copied();
-    let last_close = state.closes.last().copied();
-    let older_high = index.checked_sub(2).map(|i| state.highs[i]);
-    let older_low = index.checked_sub(2).map(|i| state.lows[i]);
-
-    let value = if index == 1 {
-        let (Some(last_high), Some(last_low), Some(last_close)) = (last_high, last_low, last_close)
-        else {
-            state.highs.push(bar.high);
-            state.lows.push(bar.low);
-            state.closes.push(bar.close);
-            return RuntimeValue::Na;
-        };
-        let below = bar.close > last_close;
-        let mut sar = [
-            if below { last_low } else { last_high },
+    let at = state.advance();
+    let held = |bars_back: usize| {
+        let index = state.evaluation_on(at.checked_sub(bars_back)?)?;
+        Some((state.highs[index], state.lows[index], state.closes[index]))
+    };
+    let (previous, older) = (held(1), held(2));
+    let seed = previous.filter(|_| at == 1).map(|(high, low, close)| {
+        let below = bar.close > close;
+        [
+            if below { low } else { high },
             if below { bar.high } else { bar.low },
             start,
             if below { 1.0 } else { 0.0 },
-        ];
-        advance_sar(
-            &mut sar, bar, start, inc, max, last_high, last_low, older_high, older_low, index,
-        );
-        state.sar = Some(sar);
-        sar[0]
-    } else if let Some(mut sar) = state.sar {
-        advance_sar(
-            &mut sar,
-            bar,
-            start,
-            inc,
-            max,
-            last_high.unwrap_or(f64::NAN),
-            last_low.unwrap_or(f64::NAN),
-            older_high,
-            older_low,
-            index,
-        );
-        state.sar = Some(sar);
-        sar[0]
-    } else {
-        f64::NAN
+        ]
+    });
+    let value = match (seed.or(state.sar), previous) {
+        (Some(mut sar), Some((last_high, last_low, _))) => {
+            advance_sar(
+                &mut sar,
+                bar,
+                start,
+                inc,
+                max,
+                last_high,
+                last_low,
+                older.map(|(high, _, _)| high),
+                older.map(|(_, low, _)| low),
+                at,
+            );
+            state.sar = Some(sar);
+            sar[0]
+        }
+        _ => f64::NAN,
     };
     state.highs.push(bar.high);
     state.lows.push(bar.low);
     state.closes.push(bar.close);
+    state.place(at);
     if value.is_finite() {
         RuntimeValue::Float(value)
     } else {
@@ -1000,7 +995,7 @@ pub fn evaluate_bb(
 
 /// `ta.pivothigh` / `ta.pivotlow` (`source`, `left`, `right`): the value of the bar `right` bars
 /// back when it is the extreme of the `left` bars before it and the `right` bars after it, else
-/// `na`. A tie on the left side still qualifies; a tie on the right does not, like Pine.
+/// `na`. See [`pivot`] for ties, missing values and calls made on some bars only.
 pub fn evaluate_pivot(
     source: &RuntimeValue,
     left: i64,
@@ -1010,29 +1005,39 @@ pub fn evaluate_pivot(
 ) -> RuntimeValue {
     let at = state.advance();
     state.inputs.push(source.clone());
-    state.place(at);
     let (left, right) = (
         usize::try_from(left).unwrap_or(0),
         usize::try_from(right).unwrap_or(0),
     );
-    // The window is of chart bars (TradingView, for a call made on some bars only).
-    let result = (|| {
-        let length = left.checked_add(right)?.checked_add(1)?;
-        let window = state.chart_window(at, length)?;
-        let center = window[left];
-        let beats = |other: f64, strict: bool| match (high, strict) {
-            (true, true) => other >= center,
-            (true, false) => other > center,
-            (false, true) => other <= center,
-            (false, false) => other < center,
-        };
-        let pivot = !window[..left].iter().any(|&value| beats(value, false))
-            && !window[left + 1..].iter().any(|&value| beats(value, true));
-        pivot.then_some(center)
-    })();
+    let series = state.keep_input(at);
+    let result = pivot(series, at, left, right, high);
     let result = optional(result);
     state.results.push(result.clone());
     result
+}
+
+/// The pivot `right` chart bars before `at`, as TradingView finds it: among the last
+/// `left + right + 1` values that exist (a missing value and a bar without a call are no value),
+/// the value on that bar, with none of the `left` values before it beyond it and every other one
+/// strictly short of it. Without holes this is the usual window, a tie counting on the left only.
+fn pivot(series: &[Sample], at: usize, left: usize, right: usize, high: bool) -> Option<f64> {
+    let length = left.checked_add(right)?.checked_add(1)?;
+    let window = &series[series.len().saturating_sub(length)..];
+    let bar = at.checked_sub(right)?;
+    let center = window.binary_search_by_key(&bar, |sample| sample.at).ok()?;
+    let first = center.checked_sub(left)?;
+    let value = window[center].value;
+    let beyond = |other: f64| if high { other > value } else { other < value };
+    let found = window.iter().enumerate().all(|(index, other)| {
+        if index == center {
+            true
+        } else if (first..center).contains(&index) {
+            !beyond(other.value)
+        } else {
+            !beyond(other.value) && other.value != value
+        }
+    });
+    found.then_some(value)
 }
 
 // MARK: Windows

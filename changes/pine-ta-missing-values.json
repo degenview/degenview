@@ -14,11 +14,11 @@
     "kind": "fixed",
     "rank": 4,
     "text": {
-      "en": "Pine indicators that run a calculation only on some bars, such as inside a condition, now show the same values as TradingView for moving averages, momentum and change, CCI, percent rank, pivots and highest or lowest values.",
-      "de": "Pine-Indikatoren, die eine Berechnung nur auf manchen Kerzen ausführen, etwa innerhalb einer Bedingung, zeigen jetzt bei gleitenden Durchschnitten, Momentum und Veränderung, CCI, Perzentilrang, Pivots sowie Höchst- und Tiefstwerten dieselben Werte wie TradingView.",
-      "es": "Los indicadores Pine que calculan algo solo en algunas velas, por ejemplo dentro de una condición, muestran ahora los mismos valores que TradingView en medias móviles, momentum y variación, CCI, rango percentil, pivotes y valores máximos o mínimos.",
-      "ru": "Индикаторы Pine, выполняющие расчёт только на части свечей, например внутри условия, теперь показывают те же значения, что и TradingView, для скользящих средних, моментума и изменения, CCI, процентильного ранга, пивотов, максимумов и минимумов.",
-      "zh": "仅在部分 K 线上执行计算（例如在条件语句内）的 Pine 指标，其移动平均线、动量与变化值、CCI、百分位排名、枢轴点以及最高值或最低值现在与 TradingView 一致。"
+      "en": "Pine indicators that run a calculation only on some bars, such as inside a condition, now show the same values as TradingView for moving averages, momentum and change, CCI, percent rank, pivots, highest or lowest values, Parabolic SAR, Williams %R and pivot point levels.",
+      "de": "Pine-Indikatoren, die eine Berechnung nur auf manchen Kerzen ausführen, etwa innerhalb einer Bedingung, zeigen jetzt bei gleitenden Durchschnitten, Momentum und Veränderung, CCI, Perzentilrang, Pivots, Höchst- und Tiefstwerten, Parabolic SAR, Williams %R und Pivot-Punkt-Niveaus dieselben Werte wie TradingView.",
+      "es": "Los indicadores Pine que calculan algo solo en algunas velas, por ejemplo dentro de una condición, muestran ahora los mismos valores que TradingView en medias móviles, momentum y variación, CCI, rango percentil, pivotes, valores máximos o mínimos, SAR parabólico, Williams %R y niveles de puntos pivote.",
+      "ru": "Индикаторы Pine, выполняющие расчёт только на части свечей, например внутри условия, теперь показывают те же значения, что и TradingView, для скользящих средних, моментума и изменения, CCI, процентильного ранга, пивотов, максимумов и минимумов, Parabolic SAR, Williams %R и уровней точек разворота.",
+      "zh": "仅在部分 K 线上执行计算（例如在条件语句内）的 Pine 指标，其移动平均线、动量与变化值、CCI、百分位排名、枢轴点、最高值或最低值、抛物线 SAR、威廉指标 %R 以及枢轴点位现在与 TradingView 一致。"
     }
   },
   {
@@ -41,6 +41,17 @@
       "es": "Un VWAP anclado en un script Pine queda ahora vacío hasta su primer anclaje y tras un precio ausente, como en TradingView.",
       "ru": "Привязанный VWAP в скрипте Pine теперь остаётся пустым до первой привязки и после пропущенной цены, как в TradingView.",
       "zh": "Pine 脚本中的锚定 VWAP 现在在首个锚点之前以及价格缺失之后保持空白，与 TradingView 一致。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine pivot highs and lows are now found around missing values, as TradingView does.",
+      "de": "Pine findet Pivot-Hochs und -Tiefs jetzt auch um fehlende Werte herum, wie TradingView.",
+      "es": "Los máximos y mínimos pivote de Pine se encuentran ahora también alrededor de valores ausentes, como en TradingView.",
+      "ru": "Пивот-максимумы и минимумы в Pine теперь находятся и рядом с пропущенными значениями, как в TradingView.",
+      "zh": "Pine 的枢轴高点和低点现在在缺失值附近也能识别，与 TradingView 一致。"
     }
   }
 ]

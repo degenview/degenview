@@ -83,6 +83,8 @@
   where a bar without a call holds the last value
   ([the table](../pine-ta-parity.md#calls-made-on-some-bars-only)). Positions come from
   `ta::State::advance`, so get a site's state through `Session::ta_state`, which tells it the bar.
+- Pivots read the last `left + right + 1` values that exist (`ta::pivot`): a hole and a bar without a
+  call are the same. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
   anchor (`bind_named` binds both cases as `na`, so `call_routes::is_passed` tells them apart).
