@@ -35,20 +35,21 @@ pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> Resu
         _ => return Ok("NaN".to_owned()),
     };
     let finite = x.is_finite();
-    // The constants' values are the bare words, so a literal means the same. `format.inherit` is
-    // not one the formatter knows: its word is a pattern like any other (`inherit5`).
+    // The constants' values are the bare words, so a literal word means the same. Only those words
+    // are named formats: `inherit`, `price` and a spelled-out `format.percent` are patterns like
+    // any other (`inherit5`, `format1235.percent`).
     Ok(match pattern {
         None if finite => plain(x),
-        Some("format.volume" | "volume") if finite => volume(x),
-        Some("format.volume" | "volume") if x.is_infinite() => "NaNT".to_owned(),
-        Some("format.percent" | "percent") if finite => patterned(value, x, "0.00")? + "%",
-        Some("format.percent" | "percent") => "NaN%".to_owned(),
-        Some("format.mintick" | "mintick") if finite => on_tick(x, mintick),
-        Some("format.mintick" | "mintick") if x.is_infinite() => {
+        Some("volume") if finite => volume(x),
+        Some("volume") if x.is_infinite() => "NaNT".to_owned(),
+        Some("percent") if finite => patterned(value, x, "0.00")? + "%",
+        Some("percent") => "NaN%".to_owned(),
+        Some("mintick") if finite => on_tick(x, mintick),
+        Some("mintick") if x.is_infinite() => {
             let sign = if x < 0.0 { "-" } else { "" };
             format!("{sign}Infinity")
         }
-        Some("format.volume" | "volume" | "format.mintick" | "mintick") => "NaN".to_owned(),
+        Some("volume" | "mintick") => "NaN".to_owned(),
         Some(pattern) if finite => patterned(value, x, pattern)?,
         _ => "NaN".to_owned(),
     })
@@ -363,14 +364,14 @@ mod tests {
     #[test]
     fn what_is_not_a_number_has_a_text_per_format() {
         for (value, pattern, text) in [
-            (Na, "format.percent", "NaN%"),
-            (Float(f64::INFINITY), "format.percent", "NaN%"),
-            (Na, "format.volume", "NaN"),
-            (Float(f64::INFINITY), "format.volume", "NaNT"),
-            (Float(f64::NEG_INFINITY), "format.volume", "NaNT"),
-            (Na, "format.mintick", "NaN"),
-            (Float(f64::INFINITY), "format.mintick", "Infinity"),
-            (Float(f64::NEG_INFINITY), "format.mintick", "-Infinity"),
+            (Na, "percent", "NaN%"),
+            (Float(f64::INFINITY), "percent", "NaN%"),
+            (Na, "volume", "NaN"),
+            (Float(f64::INFINITY), "volume", "NaNT"),
+            (Float(f64::NEG_INFINITY), "volume", "NaNT"),
+            (Na, "mintick", "NaN"),
+            (Float(f64::INFINITY), "mintick", "Infinity"),
+            (Float(f64::NEG_INFINITY), "mintick", "-Infinity"),
             (Float(f64::INFINITY), "#.#%", "NaN"),
             // A wrong pattern is only read for a number.
             (Na, "0#", "NaN"),
@@ -387,22 +388,39 @@ mod tests {
         );
     }
 
+    /// Read off TradingView on 2026-12-03: a spelled-out constant name is a pattern.
+    #[test]
+    fn a_spelled_out_constant_name_is_a_pattern() {
+        for (pattern, text) in [
+            ("format.percent", "format1235.percent"),
+            ("format.volume", "format1235.volume"),
+            ("format.mintick", "format1235.mintick"),
+            ("format.price", "format1235.price"),
+            ("format.inherit", "format1235.inherit"),
+            ("price", "price1235"),
+            ("inherit", "inherit1235"),
+        ] {
+            assert_eq!(fmt(Float(1234.5678), Some(pattern)), text, "{pattern}");
+            assert_eq!(fmt(Na, Some(pattern)), "NaN", "{pattern}");
+        }
+    }
+
     #[test]
     fn named_formats() {
-        assert_eq!(on(&Float(1.23456), "format.mintick", 0.01), "1.23");
-        assert_eq!(on(&Float(1.0), "format.mintick", 0.0001), "1.0000");
+        assert_eq!(on(&Float(1.23456), "mintick", 0.01), "1.23");
+        assert_eq!(on(&Float(1.0), "mintick", 0.0001), "1.0000");
         assert_eq!(
-            on(&Float(1.2345), "format.mintick", 0.0),
+            on(&Float(1.2345), "mintick", 0.0),
             "1.23",
             "fallback to two"
         );
         assert_eq!(
-            on(&Float(1234.5), "format.mintick", 1.0),
+            on(&Float(1234.5), "mintick", 1.0),
             "1235",
             "a tie rounds away from zero"
         );
-        assert_eq!(fmt(Float(12.3456), Some("format.percent")), "12.35%");
-        assert_eq!(fmt(Float(12.3), Some("format.volume")), "12");
+        assert_eq!(fmt(Float(12.3456), Some("percent")), "12.35%");
+        assert_eq!(fmt(Float(12.3), Some("volume")), "12");
         // Read off TradingView on 2026-12-03: `format.inherit` is a pattern there.
         assert_eq!(fmt(Float(12.3), Some("inherit")), "inherit12");
     }
@@ -442,11 +460,11 @@ mod tests {
             (13.5, "14"),
             (1.0005e6, "1.001M"),
         ] {
-            assert_eq!(fmt(Float(value), Some("format.volume")), text, "{value}");
+            assert_eq!(fmt(Float(value), Some("volume")), text, "{value}");
         }
-        assert_eq!(fmt(Int(1_234_567), Some("format.volume")), "1.235M");
-        assert_eq!(fmt(Int(42), Some("format.volume")), "42");
-        assert_eq!(fmt(Na, Some("format.volume")), "NaN");
+        assert_eq!(fmt(Int(1_234_567), Some("volume")), "1.235M");
+        assert_eq!(fmt(Int(42), Some("volume")), "42");
+        assert_eq!(fmt(Na, Some("volume")), "NaN");
     }
 
     /// Read off TradingView's `str.tostring(x, format.mintick)` on 2026-12-02, tick 0.01.
@@ -463,9 +481,9 @@ mod tests {
             (59_000.005, "59000.01"),
             (-0.001, "0.00"),
         ] {
-            assert_eq!(fmt(Float(value), Some("format.mintick")), text, "{value}");
+            assert_eq!(fmt(Float(value), Some("mintick")), text, "{value}");
         }
-        assert_eq!(on(&Float(1.13), "format.mintick", 0.25), "1.25");
+        assert_eq!(on(&Float(1.13), "mintick", 0.25), "1.25");
         // Read off TradingView on 2026-12-02: ticks of 0.25 (ES1!) and 5 (BTC1!).
         for (value, tick, text) in [
             (0.1, 0.25, "0.00"),
@@ -480,16 +498,16 @@ mod tests {
             (-3.2, 5.0, "-5"),
         ] {
             assert_eq!(
-                on(&Float(value), "format.mintick", tick),
+                on(&Float(value), "mintick", tick),
                 text,
                 "{value} on {tick}"
             );
         }
-        let huge = fmt(Float(1e307), Some("format.mintick"));
+        let huge = fmt(Float(1e307), Some("mintick"));
         assert_eq!(huge.parse::<f64>(), Ok(1e307), "the quotient overflows");
-        assert_eq!(fmt(Float(-2.675), Some("format.percent")), "-2.68%");
+        assert_eq!(fmt(Float(-2.675), Some("percent")), "-2.68%");
         assert_eq!(fmt(Float(1234.5678), Some("percent")), "1234.57%");
-        assert_eq!(fmt(Float(12_000.5), Some("format.volume")), "12.001K");
+        assert_eq!(fmt(Float(12_000.5), Some("volume")), "12.001K");
         assert_eq!(fmt(Float(1234.5), Some("")), "1,234.5");
     }
 
@@ -605,13 +623,13 @@ mod tests {
         assert_eq!(
             items_text(
                 &[Float(1_234_567.0), Float(0.5), Float(999.5)],
-                Some("format.volume"),
+                Some("volume"),
                 0.01
             ),
             "[1.235M, 1, 1000]"
         );
         assert_eq!(
-            items_text(&[Float(1.0), Float(2.0)], Some("format.percent"), 0.01),
+            items_text(&[Float(1.0), Float(2.0)], Some("percent"), 0.01),
             "[1.00%, 2.00%]"
         );
     }
