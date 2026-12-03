@@ -4,7 +4,7 @@
 use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
 use crate::pine::builtins::array::Bound;
 use crate::pine::compiler::program::InputValue;
-use crate::pine::compiler::{registry, symbol_catalog};
+use crate::pine::compiler::registry;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{RuntimeContext, RuntimeFunction};
@@ -43,7 +43,7 @@ impl Session {
         }
         // A bare builtin name is the builtin, whatever the script also declares: a call that a
         // function of that name takes never comes here (`call_overload`).
-        let by_name = !symbol_catalog::is_function(name);
+        let by_name = !self.builtin_named.contains(name);
         // `area(rect)`: a method called as a function runs the overload that fits its first argument.
         if by_name
             && self.methods.contains_key(name)
@@ -490,7 +490,7 @@ impl Session {
         };
         if let Some(namespace) = drawing {
             let full = format!("{namespace}.{member}");
-            if registry::is_method(namespace, member) && drawings::handles(&full) {
+            if !registry::is_constructor(namespace, member) && drawings::handles(&full) {
                 let mut args = vec![drawings::Arg {
                     name: None,
                     value: value.clone(),
@@ -536,7 +536,7 @@ impl Session {
                 ));
             }
         };
-        if !registry::is_method(prefix, member) {
+        if registry::is_constructor(prefix, member) {
             return Err(Diagnostic::error(
                 "PINE4007",
                 DiagnosticCategory::Runtime,

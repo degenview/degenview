@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use super::fast_hash::FastMap;
 use super::types::RuntimeFunction;
+use crate::pine::compiler::program::Overload;
 use crate::pine::compiler::program::{CompiledProgram, Import};
 use crate::pine::syntax::ast::Blank;
 use crate::pine::syntax::ast::{EnumMember, Expression, Parameter, Statement, TypeField};
@@ -116,6 +117,8 @@ pub struct ChartSpan {
 pub struct LibraryLinkage {
     /// Each library's `request_blanks`, by its path: call-site numbers are per source.
     pub request_blanks: FastMap<String, std::collections::HashMap<usize, Blank>>,
+    /// Each library's `overload_calls`, likewise.
+    pub overload_calls: FastMap<String, std::collections::HashMap<usize, std::sync::Arc<Overload>>>,
     /// Scope (a library path, or `""` for the script) -> import alias -> library path.
     pub aliases: FastMap<String, FastMap<String, String>>,
     /// Library path -> the names it exports.
@@ -175,6 +178,8 @@ impl LibraryLinkage {
     fn register(&mut self, library: &CompiledProgram, key: &str) {
         self.request_blanks
             .insert(key.to_owned(), library.request_blanks.clone());
+        self.overload_calls
+            .insert(key.to_owned(), library.overload_calls.clone());
         self.exports
             .insert(key.to_owned(), library.exported_names.clone());
         let declared_types: HashSet<&str> = library

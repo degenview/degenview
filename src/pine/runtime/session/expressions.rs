@@ -2,6 +2,7 @@
 //! and symbol values, operators and `[]` history.
 
 use super::{INTERNAL_PREFIX, Session, VARIABLE_NAMESPACES};
+use crate::pine::check::builtin_overloads;
 use crate::pine::compiler::registry;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
@@ -123,7 +124,6 @@ impl Session {
                 range,
                 route,
                 target,
-                overload,
             } => {
                 if let Some([key, value]) = type_arguments.as_deref() {
                     return Ok(crate::pine::builtins::map::construct(
@@ -136,8 +136,11 @@ impl Session {
                 if let Some(id) = target {
                     return self.call_target(*id, name, arguments, *site, *range, context);
                 }
-                if let Some(overload) = overload {
-                    return self.call_overload(overload, name, arguments, *site, *range, context);
+                if route.is_none()
+                    && builtin_overloads::split(name).1
+                    && let Some(overload) = self.overload_at(*site, context)
+                {
+                    return self.call_overload(&overload, name, arguments, *site, *range, context);
                 }
                 self.call(name, arguments, *route, *site, *range, context)
             }

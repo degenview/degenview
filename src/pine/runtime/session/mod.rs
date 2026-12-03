@@ -127,6 +127,9 @@ pub struct Session {
     /// `strategy.closedtrades[1]`) that `commit_histories` does not record on its own. Each is read at
     /// the end of every confirmed bar and kept like a variable. Empty for most scripts.
     history_builtins: Vec<String>,
+    /// The builtin functions' names that a function of the script or a library has: a bare call of
+    /// one is the builtin. Empty for most scripts.
+    pub(crate) builtin_named: HashSet<String>,
     /// Tests only: ignore every call's `route` and `target`, so a run can be compared with the
     /// chain's, which finds functions and methods by name.
     #[cfg(any(test, feature = "corpus"))]

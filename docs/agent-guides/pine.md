@@ -648,8 +648,8 @@
   more overload (measured 2026-12-02): it counts only after its own end (a call inside its body is
   the builtin), runs when it takes the call, and otherwise the builtin runs. Which one a call means
   is decided once, right after parsing (`check::builtin_overloads`): a call the script's
-  declarations take is renamed `nz#own`, and its node (`ast::Overload`) lists the declarations the
-  checker found and whether the builtin takes it when a value of a type the checker cannot tell
+  declarations take is renamed `nz#own`, and `CompiledProgram::overload_calls` lists for its
+  site the declarations the checker found and whether the builtin takes it when a value of a type the checker cannot tell
   fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
   way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
   the script's functions by a call's name goes through `builtin_overloads::split`.

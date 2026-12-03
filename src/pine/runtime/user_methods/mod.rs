@@ -9,11 +9,14 @@
 #[cfg(test)]
 pub(in crate::pine) mod tests;
 
+use std::sync::Arc;
+
 use super::session::{INTERNAL_PREFIX, Session};
 use super::types::{RuntimeContext, RuntimeFunction};
 use super::value::{RefKind, RuntimeValue};
 use crate::pine::check::builtin_overloads;
-use crate::pine::syntax::ast::{Argument, Expression, Overload, Parameter};
+use crate::pine::compiler::program::Overload;
+use crate::pine::syntax::ast::{Argument, Expression, Parameter};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange, ValueType};
 
 /// What a call gives a function's parameters.
@@ -154,6 +157,24 @@ impl Session {
             range,
             context,
         )
+    }
+
+    /// What the call at `site` of the running code may run, if it is a function of a builtin's
+    /// name. Sites are numbered per source: a library's are looked up under the library.
+    pub(crate) fn overload_at(
+        &self,
+        site: usize,
+        context: &RuntimeContext,
+    ) -> Option<Arc<Overload>> {
+        match &context.scope {
+            None => self.program.overload_calls.get(&site),
+            Some(library) => self
+                .linkage
+                .overload_calls
+                .get(library)
+                .and_then(|calls| calls.get(&site)),
+        }
+        .cloned()
     }
 
     /// A call that functions of a builtin's name take (`builtin_overloads`), where the checker
