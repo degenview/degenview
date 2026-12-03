@@ -146,8 +146,9 @@ impl DataSource {
 
     /// The decimal places the market `symbol` names is quoted in, where this build knows them: the
     /// forex sources, as OANDA and TradingView quote them (their price scales, read 2026-12-02).
-    /// Five for currency pairs, three for yen and forint pairs, gold, platinum, palladium and oil,
-    /// five for silver and copper, one for index CFDs. `None` for every other market, whose price
+    /// Five for currency pairs (more where a yen or a peso is priced in dollars, whose price is a
+    /// small part of one), three for yen and forint pairs, gold, platinum, palladium and oil, five
+    /// for silver and copper, one for index CFDs. `None` for every other market, whose price
     /// is written by its size.
     pub fn quoted_decimals(self, symbol: &str) -> Option<u8> {
         if !self.is_forex() {
@@ -166,8 +167,11 @@ impl DataSource {
                 }
                 1
             }
-            currency if CURRENCIES.contains(&currency) => match quote.as_str() {
-                "JPY" | "HUF" => 3,
+            currency if CURRENCIES.contains(&currency) => match (currency, quote.as_str()) {
+                (_, "JPY" | "HUF") => 3,
+                // `0.0064523`, `0.055123`: five places would leave three or four figures.
+                ("JPY", _) => 7,
+                ("MXN", "USD") => 6,
                 _ => 5,
             },
             _ => return None,
@@ -254,6 +258,8 @@ mod tests {
         for (source, symbol, places) in [
             (Tiingo, "usdcad", Some(5)),
             (Tiingo, "usdjpy", Some(3)),
+            (Tiingo, "jpyusd", Some(7)),
+            (Tiingo, "mxnusd", Some(6)),
             (Tiingo, "eurhuf", Some(3)),
             (Tiingo, "xauusd", Some(3)),
             (Tiingo, "xagusd", Some(5)),
