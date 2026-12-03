@@ -21,6 +21,32 @@ fn candle(open_time: i64, close: f64) -> Kline {
 }
 
 #[test]
+fn nothing_else_can_write_between_what_a_merge_reads_and_what_it_writes() {
+    let dir = std::env::temp_dir().join(format!("candle-archive-merge-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("candle-archive.sqlite");
+    // The app's connection and the alert agent's.
+    let mut app = CandleArchiveStore::open(&path).unwrap();
+    let mut agent = CandleArchiveStore::open(&path).unwrap();
+    agent.connection.busy_timeout(Duration::ZERO).unwrap();
+    app.merge(&key("eurusd"), 0, |_, _| {
+        let landed = agent.store(&key("eurusd"), &[candle(0, 2.0)], None);
+        assert!(landed.is_err(), "a download landed inside the merge");
+        Some(candle(0, 1.0))
+    })
+    .unwrap();
+    agent
+        .store(&key("eurusd"), &[candle(0, 2.0)], None)
+        .unwrap();
+    assert_eq!(
+        app.candles(&key("eurusd"), 0, 1, 1).unwrap(),
+        [candle(0, 2.0)]
+    );
+    drop((app, agent));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_merge_sees_what_is_stored_and_downloaded_and_writes_what_it_makes_of_them() {
     let mut archive = CandleArchiveStore::in_memory().unwrap();
     let span = Span {
