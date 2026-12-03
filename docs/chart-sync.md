@@ -141,7 +141,9 @@ publishes nothing.
 - Space past the newest bar is followed in time, within the limit every chart has. On a series
   with a bar calendar that time is the calendar's (`TimeAxis::counted_by`, `ChartCard::sync_axis`):
   each empty slot is the bar still to come there, as the time axis names it, so a stock's third slot
-  past Thursday is Tuesday for every chart. Closed time between the newest bar's end and the first
+  past Thursday begins on Tuesday for every chart. A slot reaches to the next bar's open, past and
+  future alike: over the part of a Friday's slot that runs into the weekend, a market that trades
+  on names Saturday. Closed time between the newest bar's end and the first
   bar to come is squeezed into the first hundredth of that bar's slot, so a chart led into it stands
   just past its newest bar without counting as at it. A series without a calendar continues at its
   last bar's length.
