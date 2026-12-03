@@ -134,6 +134,7 @@ pub(super) fn plan(
             }
         }
         let mut chart = PersistedChart {
+            timeframe: None,
             id,
             symbol: market.symbol.clone(),
             source: market.source,

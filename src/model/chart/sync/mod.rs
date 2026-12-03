@@ -35,7 +35,8 @@ use degenview_market_core::Kline;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// Which parts of horizontal navigation the charts of a workspace share. Saved with the layout.
+/// What the charts of a workspace share: the timeframe and the parts of horizontal navigation.
+/// Saved with the layout.
 ///
 /// Charts are linked in both ways unless the user unlinks them: a layout saved before this
 /// existed, or one that never chose, opens linked. A chart is only ever moved by navigating
@@ -43,6 +44,8 @@ use std::collections::HashMap;
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct ChartSyncSettings {
+    /// Every chart is on the same timeframe. Off, each chart can be given its own.
+    pub timeframe: bool,
     /// Panning one chart moves the others to the same point in time.
     pub horizontal_position: bool,
     /// Zooming one chart adjusts the others.
@@ -52,6 +55,7 @@ pub struct ChartSyncSettings {
 impl Default for ChartSyncSettings {
     fn default() -> Self {
         Self {
+            timeframe: true,
             horizontal_position: true,
             horizontal_zoom: true,
         }
@@ -59,14 +63,15 @@ impl Default for ChartSyncSettings {
 }
 
 impl ChartSyncSettings {
-    /// Every chart navigates alone.
+    /// Every chart navigates alone, on the tab's one timeframe.
     #[cfg(test)]
     pub const UNLINKED: Self = Self {
+        timeframe: true,
         horizontal_position: false,
         horizontal_zoom: false,
     };
 
-    /// Whether anything is linked.
+    /// Whether any navigation is linked.
     pub fn is_linked(&self) -> bool {
         self.horizontal_position || self.horizontal_zoom
     }

@@ -649,9 +649,12 @@ fn the_replays_cut_candles_are_what_the_capture_shows() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let candles = series(300);
     let timeline: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
-    rig.workspace
-        .replay
-        .start(candles[149].open_time, "BTCUSDT", timeline);
+    rig.workspace.replay.start(
+        candles[149].open_time,
+        "BTCUSDT",
+        timeline,
+        degenview_market_core::Timeframe::HOUR_1,
+    );
     rig.settle();
     rig.begin();
     rig.drag(rig.at(0, (0.2, 0.2)), rig.at(0, (0.8, 0.8)));

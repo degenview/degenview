@@ -165,7 +165,7 @@ mod tests {
 
         let saved = workspace.persisted().charts.remove(0);
         assert_eq!(saved.drawings.count(), 3);
-        let reopened = Chart::restored(saved, workspace.timeframe, &ctx);
+        let reopened = Chart::restored(saved, workspace.shared_timeframe, &ctx);
         assert_eq!(
             reopened
                 .drawings

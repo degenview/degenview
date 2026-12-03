@@ -2,7 +2,7 @@
 //!
 //! What the user does in a linked tab is queued in an outbox at the places the user acts (the
 //! symbol picker, the watchlist, the timeframe buttons). What the group tells the tab is applied
-//! with the commands those same places call (`switch_chart`, `reload_for_timeframe`) and never
+//! with the commands those same places call (`switch_chart`, `apply_timeframe`) and never
 //! touches the outbox, so a delivery cannot be announced again: the loop guard is structural, not
 //! a comparison of values.
 
@@ -87,7 +87,7 @@ impl ChartWorkspace {
         if self.link.is_some() {
             self.link_state
                 .outbox
-                .push(LinkSignal::Timeframe(self.timeframe));
+                .push(LinkSignal::Timeframe(self.timeframe()));
         }
     }
 
@@ -109,6 +109,7 @@ impl ChartWorkspace {
         match (self.link, &self.link_state.host) {
             (Some(color), Some(host)) => host.toggles(color).viewport(),
             _ => ChartSyncSettings {
+                timeframe: false,
                 horizontal_position: false,
                 horizontal_zoom: false,
             },
@@ -130,7 +131,7 @@ impl ChartWorkspace {
                 self.focused_market_chart()
                     .map(|chart| Box::new(self.favorite_item(chart)))
             }),
-            timeframe: self.timeframe,
+            timeframe: self.timeframe(),
         }
     }
 
@@ -157,7 +158,8 @@ impl ChartWorkspace {
     /// * The symbol goes to the focused market chart only, keeping its settings, indicators,
     ///   drawings and timeframe; a tab with no market chart (blank, or a portfolio card in
     ///   focus) has nothing to change.
-    /// * The timeframe is the whole tab's.
+    /// * The timeframe is the whole tab's, or the focused chart's while its timeframes are
+    ///   unlinked.
     /// * A tab in replay takes neither: a symbol or timeframe change would move the replay's
     ///   timeline from under it. It catches up with the group's next change.
     /// * A delivery older than one already applied is dropped.
@@ -192,10 +194,10 @@ impl ChartWorkspace {
                 }
             }
             LinkSignal::Timeframe(timeframe) => {
-                if self.replay.is_bar_visible() || self.timeframe == *timeframe {
+                if self.replay.is_bar_visible() || self.timeframe() == *timeframe {
                     false
                 } else {
-                    self.reload_for_timeframe(*timeframe, ctx);
+                    self.apply_timeframe(*timeframe, ctx);
                     true
                 }
             }

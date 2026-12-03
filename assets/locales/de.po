@@ -8169,6 +8169,10 @@ msgid "Link charts: position and zoom"
 msgstr "Charts verknüpfen: Position und Zoom"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Charts verknüpfen: getrennte Zeiteinheiten"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Charts verknüpfen: Zoom"
 
@@ -14524,6 +14528,10 @@ msgstr "Jetzt synchronisieren"
 msgid "Sync horizontal position"
 msgstr "Horizontale Position synchronisieren"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Zeiteinheit synchronisieren"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "Die Synchronisation ist aus. Auf diesem Mac ist noch alles vorhanden, und deine anderen Macs fragen, was mit ihren Kopien geschehen soll."
@@ -14539,6 +14547,10 @@ msgstr "Was synchronisieren"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Zoomstufe synchronisieren"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Aus: Die gewählte Zeiteinheit gilt nur für den ausgewählten Chart."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"

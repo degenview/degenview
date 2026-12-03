@@ -43,6 +43,7 @@ fn persisted_session_round_trips() {
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: true,
             charts: vec![PersistedChart {
+                timeframe: None,
                 id: 1,
                 symbol: "ETHUSDT".into(),
                 source: DataSource::Binance,

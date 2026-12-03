@@ -8793,6 +8793,10 @@ msgid "Link charts: position and zoom"
 msgstr "Связывание графиков: позиция и масштаб"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Связывание графиков: разные таймфреймы"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Связывание графиков: масштаб"
 
@@ -15509,6 +15513,10 @@ msgstr "Синхронизировать сейчас"
 msgid "Sync horizontal position"
 msgstr "Синхронизировать позицию по времени"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Синхронизировать таймфрейм"
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
@@ -15528,6 +15536,10 @@ msgstr "Что синхронизировать"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Синхронизировать масштаб"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Если выключено, выбранный таймфрейм применяется только к выделенному графику."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"

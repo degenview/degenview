@@ -57,7 +57,7 @@ fn applying_a_symbol_changes_the_focused_chart_and_keeps_everything_else() {
     let second = chart_with_drawings(&mut workspace, "SOLUSDT", &[3]);
     workspace.focused = Some(first);
     workspace.set_link(Some(LinkColor::Orange));
-    let timeframe = workspace.timeframe;
+    let timeframe = workspace.shared_timeframe;
 
     assert!(workspace.apply_link(1, &market("ETHUSDT"), &ctx));
     assert_eq!(shown(&workspace, first), "ETHUSDT");
@@ -70,7 +70,7 @@ fn applying_a_symbol_changes_the_focused_chart_and_keeps_everything_else() {
         drawing_ids(&workspace, first).is_empty(),
         "drawings belong to a market: the new one has none yet"
     );
-    assert_eq!(workspace.timeframe, timeframe);
+    assert_eq!(workspace.shared_timeframe, timeframe);
     assert!(
         workspace.take_link_signals().is_empty(),
         "applying never announces"
@@ -94,7 +94,7 @@ fn applying_an_interval_moves_the_tab_and_keeps_its_symbols() {
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
     workspace.set_link(Some(LinkColor::Cyan));
     assert!(workspace.apply_link(1, &LinkSignal::Timeframe(Timeframe::WEEK_1), &ctx));
-    assert_eq!(workspace.timeframe, Timeframe::WEEK_1);
+    assert_eq!(workspace.shared_timeframe, Timeframe::WEEK_1);
     assert_eq!(shown(&workspace, chart), "BTCUSDT");
     assert!(workspace.take_link_signals().is_empty());
     assert!(!workspace.apply_link(2, &LinkSignal::Timeframe(Timeframe::WEEK_1), &ctx));
@@ -138,7 +138,7 @@ fn a_tab_in_replay_takes_neither_symbol_nor_interval() {
         ReplayStatus::Paused,
         "replay untouched"
     );
-    assert_eq!(workspace.timeframe, Timeframe::DAY_1);
+    assert_eq!(workspace.shared_timeframe, Timeframe::DAY_1);
 }
 
 #[test]
@@ -309,8 +309,8 @@ fn symbol_and_interval_are_independent_switches_across_tabs() {
     a.announce_market(&row("ETHUSDT"));
     tick(&mut hub, &table, &mut [&mut a, &mut b, &mut c], &ctx);
     assert_eq!(shown(&b, chart_b), "ETHUSDT");
-    assert_eq!(b.timeframe, Timeframe::DAY_1, "Interval is off");
-    assert_eq!(c.timeframe, Timeframe::DAY_1);
+    assert_eq!(b.shared_timeframe, Timeframe::DAY_1, "Interval is off");
+    assert_eq!(c.shared_timeframe, Timeframe::DAY_1);
     assert_eq!(c.charts[0].symbol, "BTCUSDT", "Red never heard");
 
     // Symbol off, Interval on.
@@ -328,7 +328,7 @@ fn symbol_and_interval_are_independent_switches_across_tabs() {
     a.reload_for_timeframe(Timeframe::WEEK_1, &ctx);
     a.announce_timeframe();
     tick(&mut hub, &table, &mut [&mut a, &mut b, &mut c], &ctx);
-    assert_eq!(b.timeframe, Timeframe::WEEK_1);
+    assert_eq!(b.shared_timeframe, Timeframe::WEEK_1);
     assert_eq!(shown(&b, chart_b), "ETHUSDT", "Symbol is off");
 }
 
@@ -562,6 +562,7 @@ fn a_zoom_waits_for_a_chart_that_has_no_bars_yet() {
     use crate::model::chart::sync::{ChartSyncSettings, HorizontalChange, TimeAxis, TimeRange};
     use crate::model::chart::viewport::HorizontalViewport;
     let zoom_only = ChartSyncSettings {
+        timeframe: true,
         horizontal_position: false,
         horizontal_zoom: true,
     };

@@ -1,5 +1,5 @@
-//! The "Link charts" popover: which parts of horizontal navigation the charts of a workspace
-//! share. The toolbar owns the button; this draws what opens from it.
+//! The "Link charts" popover: what the charts of a workspace share, the timeframe and the parts
+//! of horizontal navigation. The toolbar owns the button; this draws what opens from it.
 
 use crate::i18n::tr;
 use crate::model::ChartSyncSettings;
@@ -16,6 +16,9 @@ const PADDING: f32 = 10.0;
 
 /// What the toolbar button says, for its tooltip and its accessibility name.
 pub fn summary(settings: ChartSyncSettings) -> &'static str {
+    if !settings.timeframe {
+        return tr!("Link charts: separate timeframes");
+    }
     match (settings.horizontal_position, settings.horizontal_zoom) {
         (false, false) => tr!("Link charts"),
         (true, false) => tr!("Link charts: position"),
@@ -47,6 +50,13 @@ pub fn show(
         ));
     });
     ui.add_space(4.0);
+    option(
+        ui,
+        "link-timeframe",
+        tr!("Sync timeframe"),
+        tr!("Off, the timeframe you pick applies to the selected chart only."),
+        &mut next.timeframe,
+    );
     option(
         ui,
         "link-position",

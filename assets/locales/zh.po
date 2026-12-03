@@ -8133,6 +8133,10 @@ msgid "Link charts: position and zoom"
 msgstr "链接图表：位置和缩放"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "链接图表：周期相互独立"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "链接图表：缩放"
 
@@ -14470,6 +14474,10 @@ msgstr "立即同步"
 msgid "Sync horizontal position"
 msgstr "同步水平位置"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "同步周期"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "同步已关闭。本机上的所有内容仍然保留，你的其他 Mac 会询问如何处理它们的副本。"
@@ -14485,6 +14493,10 @@ msgstr "同步内容"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "同步缩放级别"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "关闭后，所选周期仅应用于当前选中的图表。"
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"

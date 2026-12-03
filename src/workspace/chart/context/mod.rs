@@ -223,8 +223,10 @@ impl ChartWorkspace {
         templates: &[TemplateRow],
     ) -> Option<Facts> {
         let index = self.chart_index(context.chart_id)?;
-        let replay_ms = self.replay.cut_ms();
         let chart = &self.charts[index];
+        let replay_ms = self
+            .replay
+            .cut_for(chart.timeframe_in(self.shared_timeframe));
         let last_price = displayed_candles(&chart.candles, replay_ms)
             .last()
             .map(|candle| candle.close);
@@ -450,7 +452,9 @@ impl ChartWorkspace {
             }
             Command::AddOrder => {
                 if let Some(price) = context.price() {
-                    let last = displayed_candles(&self.charts[index].candles, self.replay.cut_ms())
+                    let timeframe = self.charts[index].timeframe_in(self.shared_timeframe);
+                    let cut = self.replay.cut_for(timeframe);
+                    let last = displayed_candles(&self.charts[index].candles, cut)
                         .last()
                         .map(|candle| candle.close);
                     let tick = Self::paper_instrument(&self.charts[index]).tick_size;
@@ -830,7 +834,6 @@ impl ChartWorkspace {
             self.context.logs.chart = None;
         }
         let table = self.context.table_chart;
-        let replay_ms = self.replay.cut_ms();
         let replaying = self.replay.is_engaged();
         for chart in &mut self.charts {
             chart.chart.set_table_wanted(table == Some(chart.id));
@@ -849,7 +852,10 @@ impl ChartWorkspace {
                 for line in &mut lines {
                     line.editable &= !replaying;
                 }
-                let last = displayed_candles(&chart.candles, replay_ms)
+                let cut = self
+                    .replay
+                    .cut_for(chart.timeframe_in(self.shared_timeframe));
+                let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
                 chart
@@ -907,7 +913,10 @@ impl ChartWorkspace {
         }
         let chart = &self.charts[index];
         let market = InstrumentId::new(chart.source, &chart.symbol);
-        let last = displayed_candles(&chart.candles, self.replay.cut_ms())
+        let cut = self
+            .replay
+            .cut_for(chart.timeframe_in(self.shared_timeframe));
+        let last = displayed_candles(&chart.candles, cut)
             .last()
             .map(|candle| candle.close);
         let alert = self
@@ -961,7 +970,8 @@ impl ChartWorkspace {
             return;
         };
         let chart = &self.charts[index];
-        let title = format!("{} {}", chart.symbol, self.timeframe.label());
+        let timeframe = chart.timeframe_in(self.shared_timeframe);
+        let title = format!("{} {}", chart.symbol, timeframe.label());
         let price = chart.chart.price_format();
         let feed = chart.chart.table_feed();
         let action = table_view::show(ui, &mut self.context.table, &title, feed.as_deref(), price);
@@ -979,9 +989,10 @@ impl ChartWorkspace {
         let Some(index) = self.chart_index(chart_id) else {
             return;
         };
-        let title = format!("{} {}", self.charts[index].symbol, self.timeframe.label());
+        let timeframe = self.charts[index].timeframe_in(self.shared_timeframe);
+        let title = format!("{} {}", self.charts[index].symbol, timeframe.label());
         let hours = session_stats::MarketHours::for_source(self.charts[index].source);
-        let bar_ms = self.timeframe.nominal_ms();
+        let bar_ms = timeframe.nominal_ms();
         // The chart data borrows the workspace, so the panel's state is lent out for the frame.
         let mut state = std::mem::take(&mut self.context.stats);
         let action = {

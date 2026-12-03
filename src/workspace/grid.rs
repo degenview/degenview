@@ -270,7 +270,7 @@ impl ChartWorkspace {
             self.tools.keeps_drawing(),
             self.tools.hides_all(),
         );
-        let replay_ms = self.replay.cut_ms();
+        let replaying = self.replay.cut_ms().is_some();
         // One reading of the clock for every chart of the frame, so the countdowns agree.
         let now_ms = crate::clock::now_ms();
         let replay_selecting = self.replay.is_selecting_start();
@@ -289,7 +289,7 @@ impl ChartWorkspace {
             .range
             .map(|range| (range.from_ms, range.to_ms));
         let mut logs_picked: Option<(i64, i64)> = None;
-        let timeframe = self.timeframe;
+        let shared_timeframe = self.shared_timeframe;
         let replay_active = self.replay.is_active();
         let mut replay_picked: Option<(u64, i64)> = None;
         // Linked navigation needs another chart to follow.
@@ -425,7 +425,7 @@ impl ChartWorkspace {
                                     column: column_index,
                                     row,
                                 };
-                                let outline = if replay_ms.is_some() {
+                                let outline = if replaying {
                                     Some(ui::theme::REPLAY)
                                 } else {
                                     is_focused.then_some(ui::theme::ACCENT)
@@ -498,6 +498,8 @@ impl ChartWorkspace {
                                                 },
                                             );
                                         }
+                                        let timeframe = chart.timeframe_in(shared_timeframe);
+                                        let replay_ms = self.replay.cut_for(timeframe);
                                         chart.chart.set_series_cutoff(replay_ms);
                                         chart.chart.set_timeframe(timeframe);
                                         let mut setup = self.script_setups.view(chart_id);
@@ -791,8 +793,11 @@ impl ChartWorkspace {
                                     watchlist_changes.push((chart_id, change));
                                 }
                                 if let Some(side) = drawn.inner.quick_trade {
+                                    let timeframe =
+                                        self.charts[index].timeframe_in(shared_timeframe);
+                                    let cut = self.replay.cut_for(timeframe);
                                     let reference_price =
-                                        displayed_candles(&self.charts[index].candles, replay_ms)
+                                        displayed_candles(&self.charts[index].candles, cut)
                                             .last()
                                             .map(|candle| candle.close);
                                     quick_trade = Some((chart_id, side, reference_price));
@@ -902,7 +907,14 @@ impl ChartWorkspace {
                     )
                 })
                 .unwrap_or_default();
-            self.replay.start(picked_ms, &symbol, timeline);
+            let timeframe = self
+                .charts
+                .iter()
+                .find(|chart| chart.id == chart_id)
+                .map_or(self.shared_timeframe, |chart| {
+                    chart.timeframe_in(self.shared_timeframe)
+                });
+            self.replay.start(picked_ms, &symbol, timeline, timeframe);
         }
 
         for (chart_id, drawing) in drawing_commands {

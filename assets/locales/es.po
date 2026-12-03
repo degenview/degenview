@@ -8169,6 +8169,10 @@ msgid "Link charts: position and zoom"
 msgstr "Vincular gráficos: posición y zoom"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Vincular gráficos: marcos temporales separados"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Vincular gráficos: zoom"
 
@@ -14524,6 +14528,10 @@ msgstr "Sincronizar ahora"
 msgid "Sync horizontal position"
 msgstr "Sincronizar posición horizontal"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Sincronizar marco temporal"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "La sincronización está desactivada. Todo lo de este Mac sigue aquí y tus otros Mac preguntarán qué hacer con sus copias."
@@ -14539,6 +14547,10 @@ msgstr "Qué sincronizar"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Sincronizar nivel de zoom"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Desactivado, el marco temporal que elija solo se aplica al gráfico seleccionado."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
