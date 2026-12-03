@@ -1,0 +1,603 @@
+//@version=6
+indicator("Liquidation Heatmap Pools", overlay = true, max_boxes_count = 60000, max_lines_count = 100, max_labels_count = 30, max_bars_back = 5000)
+
+int  inLb    = input.int(1049, "Lookback (bars)", minval = 50, maxval = 4900)
+bool inGlob  = input.bool(true, "Weight by global volume (Binance perp of the same asset)")
+string inGSym = input.string("BINANCE:BTCUSDT.P", "Global volume symbol (same asset as the chart)")
+bool inAuto  = input.bool(true, "Auto pools (by visible price range)")
+bool use3    = input.bool(false, "Pool 3X (manual)")
+bool use5    = input.bool(false, "Pool 5X (manual)")
+bool use10   = input.bool(true, "Pool 10X (manual)")
+bool use25   = input.bool(false, "Pool 25X (manual)")
+bool use50   = input.bool(false, "Pool 50X (manual)")
+bool use100  = input.bool(false, "Pool 100X (manual)")
+int  inMmr   = input.int(40, "Maintenance margin (basis points)", minval = 0, maxval = 500)
+int  inHalfP = input.int(60, "Fade half-life, % of visible bars (0 = no fade)", minval = 0, maxval = 400)
+int  inRows  = input.int(200, "Price rows", minval = 40, maxval = 400)
+int  inCell  = input.int(0, "Bars per column (0 = auto)", minval = 0, maxval = 60)
+int  inGap   = input.int(1, "Pixel gap (0 = solid, else 1 bar between columns at every zoom)", minval = 0, maxval = 1)
+int  inShow  = input.int(28, "Show the strongest % of cells (lower = sparser)", minval = 3, maxval = 100)
+int  inContr = input.int(50, "Hot colour rarity (higher = fewer red/yellow cells)", minval = 0, maxval = 100)
+int  inPeak  = input.int(70, "Streak sharpness % (removes flat background)", minval = 0, maxval = 100)
+int  inTr    = input.int(12, "Heat transparency %", minval = 0, maxval = 90)
+int  inPad   = input.int(15, "Price pad % around visible range", minval = 0, maxval = 200)
+bool inSoft  = input.bool(true, "Soft edges")
+bool inProf  = input.bool(true, "Right profile")
+bool inCum   = input.bool(true, "Cumulative curves")
+int  inPanW  = input.int(16, "Right panel width, % of visible bars (used when width in bars is 0)", minval = 5, maxval = 60)
+int  inPanB  = input.int(20, "Right panel width in bars (0 = use % of visible bars)", minval = 0, maxval = 400)
+bool inKey   = input.bool(true, "Key level lines")
+bool inTbl   = input.bool(true, "Table")
+bool inReal  = input.bool(true, "Real layer (Hyperliquid open positions, BTC)")
+int  inRealN = input.int(3, "Real clusters marked per side", minval = 0, maxval = 12)
+bool inAlert = input.bool(false, "Alert when the price is near the strongest cluster (an armed alert blocks automatic data updates)")
+float inAlPct = input.float(0.5, "Alert distance, % of price", minval = 0.1, maxval = 5.0, step = 0.1)
+string inD1  = input.text_area("", "Real levels data 1 (written by the data script, do not edit)")
+string inD2  = input.text_area("", "Real levels data 2 (do not edit)")
+string inD3  = input.text_area("", "Real levels data 3 (do not edit)")
+string inD4  = input.text_area("", "Real levels data 4 (do not edit)")
+bool inDbg   = input.bool(false, "Debug stage labels")
+
+fmtAmt(float v) =>
+    float a = nz(v, 0.0)
+    string s = ""
+    if a >= 1e9
+        s := str.tostring(a / 1e9, "#.##") + "B"
+    else if a >= 1e6
+        s := str.tostring(a / 1e6, "#.##") + "M"
+    else if a >= 1e3
+        s := str.tostring(a / 1e3, "#.#") + "K"
+    else
+        s := str.tostring(math.round(a))
+    s
+
+dbg(int i, string t) =>
+    label.new(last_bar_index - 25, close * (1.0 - 0.012 * i), "S" + str.tostring(i) + " " + t, xloc = xloc.bar_index, style = label.style_label_right, color = color.new(color.black, 0), textcolor = color.yellow, size = size.large)
+
+heatCol(float t, int tr) =>
+    float x = math.max(0.0, math.min(1.0, t))
+    color c = color.rgb(1, 2, 47)
+    if x < 0.16
+        c := color.from_gradient(x, 0.0, 0.16, color.rgb(1, 2, 47), color.rgb(15, 104, 117))
+    else if x < 0.30
+        c := color.from_gradient(x, 0.16, 0.30, color.rgb(15, 104, 117), color.rgb(13, 115, 83))
+    else if x < 0.42
+        c := color.from_gradient(x, 0.30, 0.42, color.rgb(13, 115, 83), color.rgb(6, 141, 16))
+    else if x < 0.54
+        c := color.from_gradient(x, 0.42, 0.54, color.rgb(6, 141, 16), color.rgb(172, 190, 52))
+    else if x < 0.66
+        c := color.from_gradient(x, 0.54, 0.66, color.rgb(172, 190, 52), color.rgb(208, 214, 37))
+    else if x < 0.82
+        c := color.from_gradient(x, 0.66, 0.82, color.rgb(208, 214, 37), color.rgb(214, 110, 8))
+    else
+        c := color.from_gradient(x, 0.82, 1.0, color.rgb(214, 110, 8), color.rgb(220, 1, 0))
+    color.new(c, tr)
+
+var array<box> bxs = array.new<box>()
+var array<line> lns = array.new<line>()
+var array<label> lbs = array.new<label>()
+var table tbl = table.new(position.top_right, 2, 16, bgcolor = color.new(color.black, 25), border_width = 1)
+
+// Global volume: the host only accepts a literal or typed symbol here (a symbol built from the chart name is refused, PINE4022).
+float gVol = request.security(inGSym, timeframe.period, volume, barmerge.gaps_off, barmerge.lookahead_off)
+float gCls = request.security(inGSym, timeframe.period, close, barmerge.gaps_off, barmerge.lookahead_off)
+
+// Drawings made on a still-forming bar are rolled back on every tick, so the map is built on the last
+// closed bar (bar before the live one) and again whenever a live bar closes.
+varip int lastBuildMs = 0
+int ltmNow = nz(chart.left_visible_bar_time, 0)
+int lastI = last_bar_index
+bool atPrev = bar_index == last_bar_index - 1
+bool atClose = barstate.isrealtime and barstate.isconfirmed and timenow - lastBuildMs > 60000
+bool build = atPrev or atClose
+
+if build
+    lastBuildMs := timenow
+    int tStart = timenow
+    while bxs.size() > 0
+        box.delete(bxs.pop())
+    while lns.size() > 0
+        line.delete(lns.pop())
+    while lbs.size() > 0
+        label.delete(lbs.pop())
+
+    int n = math.min(inLb, bar_index + 1)
+    // use the global volume only when that symbol is really the same asset (its close within 10% of the chart close)
+    bool symOk = not na(gCls) and close > 0 and math.abs(gCls / close - 1.0) < 0.1
+    bool useG = inGlob and symOk
+    if inDbg
+        dbg(1, "build start n=" + str.tostring(n) + " bi=" + str.tostring(bar_index) + " lbi=" + str.tostring(lastI) + " useG=" + str.tostring(useG))
+    if n >= 30
+        array<int> aT = array.new<int>(n, 0)
+        array<float> aL = array.new<float>(n, 0.0)
+        array<float> aH = array.new<float>(n, 0.0)
+        array<float> aC = array.new<float>(n, 0.0)
+        array<float> aO = array.new<float>(n, 0.0)
+        array<float> aV = array.new<float>(n, 0.0)
+        for k = 0 to n - 1
+            int off = n - 1 - k
+            aT.set(k, time[off])
+            aL.set(k, low[off])
+            aH.set(k, high[off])
+            aC.set(k, close[off])
+            aO.set(k, open[off])
+            aV.set(k, useG ? nz(gVol[off], 0.0) : nz(volume[off], 0.0))
+
+        // real layer, part 1: read the four data boxes (Hyperliquid open positions), joined into one stream of tokens ending with ";":
+        // "#|unix|mark|src|positions|coverage", then "L<price>:<USD millions>" (long, liquidated if price falls to it) and "S<price>:<USD millions>" (short, if price rises to it).
+        float barMs = math.max(1.0, aT.get(n - 1) - aT.get(n - 2))
+        int dT = 0
+        float dMark = 0.0
+        string dSrc = "HL"
+        string dNpos = ""
+        string dCov = ""
+        bool dataOk = false
+        array<float> rPx = array.new<float>()
+        array<float> rUs = array.new<float>()
+        array<int> rSd = array.new<int>()
+        if inReal and str.length(inD1) > 12
+            array<string> dl = str.split(inD1 + inD2 + inD3 + inD4, ";")
+            array<float> tPx = array.new<float>()
+            array<float> tUs = array.new<float>()
+            array<int> tSd = array.new<int>()
+            for u = 0 to dl.size() - 1
+                string tk = str.trim(dl.get(u))
+                if str.length(tk) > 3
+                    string c0 = str.substring(tk, 0, 1)
+                    if c0 == "#"
+                        array<string> hh = str.split(tk, "|")
+                        if hh.size() >= 3
+                            dT := int(nz(str.tonumber(hh.get(1)), 0.0))
+                            dMark := nz(str.tonumber(hh.get(2)), 0.0)
+                            if hh.size() >= 4
+                                dSrc := hh.get(3)
+                            if hh.size() >= 5
+                                dNpos := hh.get(4)
+                            if hh.size() >= 6
+                                dCov := hh.get(5)
+                    else if c0 == "L" or c0 == "S"
+                        array<string> lvp = str.split(str.substring(tk, 1), ":")
+                        if lvp.size() >= 2
+                            tPx.push(nz(str.tonumber(lvp.get(0)), 0.0))
+                            tUs.push(nz(str.tonumber(lvp.get(1)), 0.0) * 1000000.0)
+                            tSd.push(c0 == "L" ? 1 : -1)
+            // the data belongs to this asset only when its mark price is near the chart price
+            dataOk := dMark > 0 and math.abs(dMark / close - 1.0) < 0.4
+            if dataOk
+                // a level the price has crossed since the data was written is gone (those positions were liquidated)
+                float lowSince = close
+                float highSince = close
+                for k = 0 to n - 1
+                    if aT.get(k) + barMs > dT * 1000.0
+                        lowSince := math.min(lowSince, aL.get(k))
+                        highSince := math.max(highSince, aH.get(k))
+                if tPx.size() > 0
+                    for u = 0 to tPx.size() - 1
+                        float rp = tPx.get(u)
+                        bool alive = tSd.get(u) == 1 ? rp < lowSince : rp > highSince
+                        if alive
+                            rPx.push(rp)
+                            rUs.push(tUs.get(u))
+                            rSd.push(tSd.get(u))
+        // the single biggest real level on each side of the price, wherever it is
+        float bigUP = na
+        float bigUV = 0.0
+        float bigDP = na
+        float bigDV = 0.0
+        float mxNear = 0.0
+        if rPx.size() > 0
+            for u = 0 to rPx.size() - 1
+                float rb = rPx.get(u)
+                if rb > close and rUs.get(u) > bigUV
+                    bigUV := rUs.get(u)
+                    bigUP := rb
+                if rb < close and rUs.get(u) > bigDV
+                    bigDV := rUs.get(u)
+                    bigDP := rb
+                if math.abs(rb / close - 1.0) <= 0.06
+                    mxNear := math.max(mxNear, rUs.get(u))
+
+        // visible window
+        int kL = 0
+        bool fnd = false
+        for k = 0 to n - 1
+            if not fnd and aT.get(k) >= ltmNow
+                kL := k
+                fnd := true
+        kL := math.min(kL, n - 20)
+        int nv = n - kL
+        int barL0 = bar_index - (n - 1)
+
+        float vLo = aL.get(kL)
+        float vHi = aH.get(kL)
+        for k = kL to n - 1
+            vLo := math.min(vLo, aL.get(k))
+            vHi := math.max(vHi, aH.get(k))
+        float pad = (vHi - vLo) * inPad / 100.0
+        float lo = math.max(vLo - pad, vLo * 0.3)
+        float hi = vHi + pad
+        // widen the window so the strong real levels within 6% of the price are inside it
+        if rPx.size() > 0
+            for u = 0 to rPx.size() - 1
+                float rq = rPx.get(u)
+                if math.abs(rq / close - 1.0) <= 0.06 and rUs.get(u) >= 0.3 * mxNear
+                    lo := math.min(lo, rq * 0.996)
+                    hi := math.max(hi, rq * 1.004)
+        int rws = inRows
+        float rowH = (hi - lo) / rws
+        float mmr = inMmr / 10000.0
+        float rv = (vHi - vLo) / ((vHi + vLo) * 0.5)
+        float reach = math.max(rv * 1.2, 0.012)
+
+        // pools
+        array<int> allLev = array.from(3, 5, 10, 25, 50, 100)
+        array<float> allW = array.from(0.10, 0.15, 0.30, 0.25, 0.12, 0.08)
+        array<int> levs = array.new<int>()
+        array<float> wts = array.new<float>()
+        for q = 0 to 5
+            int lvq = allLev.get(q)
+            bool isOn = false
+            if inAuto
+                isOn := (1.0 / lvq - mmr) <= reach
+            else
+                isOn := (q == 0 and use3) or (q == 1 and use5) or (q == 2 and use10) or (q == 3 and use25) or (q == 4 and use50) or (q == 5 and use100)
+            if isOn
+                levs.push(lvq)
+                wts.push(allW.get(q))
+        if levs.size() == 0
+            levs.push(100)
+            wts.push(1.0)
+        float wsum = wts.sum()
+        for q = 0 to wts.size() - 1
+            wts.set(q, wts.get(q) / wsum)
+        int np = levs.size()
+
+        // model state
+        float halfBars = inHalfP > 0 ? math.max(5.0, nv * inHalfP / 100.0) : 0.0
+        float dk = halfBars > 0 ? math.pow(0.5, 1.0 / halfBars) : 1.0
+        // hatch at every zoom: with few visible bars a column is one bar wide plus a one-bar gap
+        int cellB = inCell > 0 ? inCell : (nv <= 300 ? (inGap > 0 ? 2 : 1) : math.max(3, math.ceil(nv / 300.0)))
+        int nc = math.ceil(nv / cellB)
+        int gapB = (inGap > 0 and cellB >= 2) ? 1 : 0
+        array<float> aLg = array.new<float>(np * rws, 0.0)
+        array<float> aSh = array.new<float>(np * rws, 0.0)
+        array<float> totL = array.new<float>(rws, 0.0)
+        array<float> totS = array.new<float>(rws, 0.0)
+        array<float> cellV = array.new<float>(nc * rws, 0.0)
+        float decayF = 1.0
+        int topLg = -1
+        int botSh = rws
+        int colIdx = 0
+
+        for k = 0 to n - 1
+            decayF *= dk
+            float bl = aL.get(k)
+            float bh = aH.get(k)
+            float bc = aC.get(k)
+            float bo = aO.get(k)
+            float bv = aV.get(k)
+
+            // clear levels touched by this candle
+            int jl = math.max(0, math.ceil((bl - lo) / rowH - 0.5))
+            int jh = math.min(rws - 1, math.floor((bh - lo) / rowH - 0.5))
+            if jl <= topLg
+                for p = 0 to np - 1
+                    for j = jl to topLg
+                        aLg.set(p * rws + j, 0.0)
+                for j = jl to topLg
+                    totL.set(j, 0.0)
+                topLg := jl - 1
+            if botSh <= jh
+                for p = 0 to np - 1
+                    for j = botSh to jh
+                        aSh.set(p * rws + j, 0.0)
+                for j = botSh to jh
+                    totS.set(j, 0.0)
+                botSh := jh + 1
+
+            // add this candle's positions
+            if bv > 0 and bc > 0
+                float rng = bh - bl
+                float shr = rng > 0 ? 0.5 + 0.5 * (bc - bo) / rng : 0.5
+                shr := math.min(0.9, math.max(0.1, shr))
+                int m = math.max(1, math.min(4, math.floor(rng / rowH / 2.0) + 1))
+                float per = bv * bc / m / decayF
+                for s = 0 to m - 1
+                    float entry = bl + (s + 0.5) / m * rng
+                    for p = 0 to np - 1
+                        float lv = levs.get(p)
+                        float w = wts.get(p) * per
+                        float lp = entry * (1.0 - 1.0 / lv + mmr)
+                        if lp < bl
+                            int li = math.floor((lp - lo) / rowH)
+                            if li >= 0 and li < rws
+                                int ix = p * rws + li
+                                aLg.set(ix, aLg.get(ix) + w * shr)
+                                totL.set(li, totL.get(li) + w * shr)
+                                topLg := math.max(topLg, li)
+                        float sp = entry * (1.0 + 1.0 / lv - mmr)
+                        if sp > bh
+                            int si = math.floor((sp - lo) / rowH)
+                            if si >= 0 and si < rws
+                                int ix2 = p * rws + si
+                                aSh.set(ix2, aSh.get(ix2) + w * (1.0 - shr))
+                                totS.set(si, totS.get(si) + w * (1.0 - shr))
+                                botSh := math.min(botSh, si)
+
+            // snapshot at the end of each column
+            bool endCol = k >= kL and ((k - kL + 1) % cellB == 0 or k == n - 1)
+            if endCol and colIdx < nc
+                int base = colIdx * rws
+                for j = 0 to rws - 1
+                    cellV.set(base + j, (totL.get(j) + totS.get(j)) * decayF)
+                colIdx += 1
+        if inDbg
+            dbg(2, "model done nv=" + str.tostring(nv) + " cols=" + str.tostring(colIdx) + "/" + str.tostring(nc) + " cellB=" + str.tostring(cellB) + " np=" + str.tostring(np) + " rows=" + str.tostring(rws) + " ms=" + str.tostring(timenow - tStart))
+
+        // surviving totals now
+        array<float> rowTot = array.new<float>(rws, 0.0)
+        array<float> poolTot = array.new<float>(np, 0.0)
+        float grand = 0.0
+        float maxRow = 0.0
+        for j = 0 to rws - 1
+            float rt = (totL.get(j) + totS.get(j)) * decayF
+            rowTot.set(j, rt)
+            grand += rt
+            maxRow := math.max(maxRow, rt)
+        for p = 0 to np - 1
+            float pt = 0.0
+            for j = 0 to rws - 1
+                pt += aLg.get(p * rws + j) + aSh.get(p * rws + j)
+            poolTot.set(p, pt * decayF)
+
+        // soft edges
+        array<float> sv = cellV
+        if inSoft
+            sv := array.new<float>(nc * rws, 0.0)
+            for c = 0 to nc - 1
+                int b0 = c * rws
+                for j = 0 to rws - 1
+                    float a0 = cellV.get(b0 + j)
+                    float am = j > 0 ? cellV.get(b0 + j - 1) : 0.0
+                    float ap = j < rws - 1 ? cellV.get(b0 + j + 1) : 0.0
+                    sv.set(b0 + j, 0.7 * a0 + 0.15 * am + 0.15 * ap)
+
+        // streak sharpness: subtract part of the local vertical background (sliding window of +-5 rows)
+        array<float> dv = sv
+        if inPeak > 0
+            dv := array.new<float>(nc * rws, 0.0)
+            float pk = inPeak / 100.0
+            for c = 0 to nc - 1
+                int b2 = c * rws
+                float acc = 0.0
+                for u = 0 to math.min(rws - 1, 4)
+                    acc += sv.get(b2 + u)
+                for j = 0 to rws - 1
+                    int addI = j + 5
+                    if addI <= rws - 1
+                        acc += sv.get(b2 + addI)
+                    int remI = j - 6
+                    if remI >= 0
+                        acc -= sv.get(b2 + remI)
+                    int wlo = math.max(0, j - 5)
+                    int whi = math.min(rws - 1, j + 5)
+                    float bgm = acc / (whi - wlo + 1)
+                    dv.set(b2 + j, math.max(0.0, sv.get(b2 + j) - pk * bgm))
+
+        // rank colouring: keep only the strongest cells of the window and colour each by its rank
+        int NN = nc * rws
+        array<float> srt = dv.copy()
+        srt.sort(order.ascending)
+        float qShow = 1.0 - inShow / 100.0
+        float tShow = srt.get(math.min(NN - 1, math.max(0, math.floor(qShow * (NN - 1)))))
+        float gam = 1.0 + inContr / 40.0
+        int NQ = 48
+        array<color> pal = array.new<color>(NQ + 1, color.rgb(0, 0, 0))
+        for q = 1 to NQ
+            pal.set(q, heatCol(q * 1.0 / NQ, inTr))
+        array<float> th = array.new<float>(NQ + 1, 0.0)
+        for q = 1 to NQ - 1
+            float pq = qShow + (1.0 - qShow) * math.pow((q + 0.5) / NQ, 1.0 / gam)
+            th.set(q, srt.get(math.min(NN - 1, math.floor(pq * (NN - 1)))))
+        if inDbg
+            dbg(3, "rank N=" + str.tostring(NN) + " tShow=" + str.tostring(tShow, "#") + " max=" + str.tostring(srt.get(NN - 1), "#") + " grand=" + fmtAmt(grand) + " ms=" + str.tostring(timenow - tStart))
+
+        // heat columns (bar-index boxes: the host snaps bar-time boxes to whole bars, so gaps are whole bars)
+        int heatCap = 58000
+        for c = 0 to nc - 1
+            int k0 = kL + c * cellB
+            int k1 = math.min(n - 1, k0 + cellB - 1)
+            int xL = barL0 + k0
+            int xR = barL0 + k1 + (k1 + 1 < n ? 1 : 2) - gapB
+            int curQ = 0
+            int curS = 0
+            int b1 = c * rws
+            for j = 0 to rws
+                int qj = 0
+                if j < rws
+                    float vv = dv.get(b1 + j)
+                    if vv > 0 and vv >= tShow
+                        int bl2 = 1
+                        int bh2 = NQ
+                        while bl2 < bh2
+                            int bm = math.floor((bl2 + bh2) / 2.0)
+                            if th.get(bm) <= vv
+                                bl2 := bm + 1
+                            else
+                                bh2 := bm
+                        qj := bl2
+                if qj != curQ
+                    if curQ > 0 and bxs.size() < heatCap
+                        float bt = lo + curS * rowH
+                        float tp = lo + j * rowH
+                        bxs.push(box.new(left = xL, top = tp, right = xR, bottom = bt, xloc = xloc.bar_index, border_color = na, bgcolor = pal.get(curQ)))
+                    curQ := qj
+                    curS := j
+        if inDbg
+            dbg(4, "heat boxes=" + str.tostring(bxs.size()) + " ms=" + str.tostring(timenow - tStart))
+
+        // right panel: cumulative curves and profile
+        int pw = inPanB > 0 ? inPanB : math.max(8, math.round(nv * inPanW / 100.0))
+        int xr = lastI + 3 + pw
+        int pRow = math.max(0, math.min(rws - 1, math.floor((close - lo) / rowH)))
+        array<float> cumV = array.new<float>(rws, 0.0)
+        float cu = 0.0
+        for j = pRow to rws - 1
+            cu += rowTot.get(j)
+            cumV.set(j, cu)
+        float totUp = cu
+        float cd = 0.0
+        if pRow >= 1
+            for j = pRow - 1 to 0
+                cd += rowTot.get(j)
+                cumV.set(j, cd)
+        float totDn = cd
+        float cumMax = math.max(totUp, totDn)
+        if inCum and cumMax > 0
+            for j = 0 to rws - 1
+                int wc = math.round(pw * cumV.get(j) / cumMax)
+                if wc >= 1
+                    color cc = j >= pRow ? color.new(color.red, 72) : color.new(color.green, 72)
+                    bxs.push(box.new(left = xr - wc, top = lo + (j + 1) * rowH, right = xr, bottom = lo + j * rowH, xloc = xloc.bar_index, border_color = na, bgcolor = cc))
+        if inProf and maxRow > 0
+            for j = 0 to rws - 1
+                int wp = math.round(pw * 0.55 * rowTot.get(j) / maxRow)
+                if wp >= 1
+                    color pcl = j >= pRow ? color.new(color.orange, 10) : color.new(color.purple, 10)
+                    bxs.push(box.new(left = xr - wp, top = lo + (j + 1) * rowH, right = xr, bottom = lo + j * rowH, xloc = xloc.bar_index, border_color = na, bgcolor = pcl))
+
+        // real layer, part 2: bin the surviving real levels into the price rows
+        array<float> realRow = array.new<float>(rws, 0.0)
+        int realN = 0
+        float realTot = 0.0
+        if rPx.size() > 0
+            for u = 0 to rPx.size() - 1
+                float rpx = rPx.get(u)
+                if rpx >= lo and rpx < hi
+                    int rj = math.floor((rpx - lo) / rowH)
+                    if rj >= 0 and rj < rws
+                        realRow.set(rj, realRow.get(rj) + rUs.get(u))
+                        realTot += rUs.get(u)
+                        realN += 1
+        float maxReal = realRow.max()
+        float rUpP = na
+        float rUpV = 0.0
+        float rDnP = na
+        float rDnV = 0.0
+        if dataOk and maxReal > 0
+            // real profile in the left lane of the panel: white above the price (short liquidations), aqua below (long liquidations)
+            for j = 0 to rws - 1
+                float rv0 = realRow.get(j)
+                if rv0 > 0
+                    int wr = math.round(pw * 0.42 * math.pow(rv0 / maxReal, 0.6))
+                    if wr >= 1
+                        color rcl = j >= pRow ? color.new(color.white, 8) : color.new(color.aqua, 8)
+                        bxs.push(box.new(left = lastI + 3, top = lo + (j + 1) * rowH, right = lastI + 3 + wr, bottom = lo + j * rowH, xloc = xloc.bar_index, border_color = na, bgcolor = rcl))
+            // strongest real clusters on each side: sums of 3 rows, take the best, blank its neighbourhood, repeat
+            if inRealN > 0
+                array<float> rs3 = array.new<float>(rws, 0.0)
+                for j = 0 to rws - 1
+                    rs3.set(j, realRow.get(j) + (j > 0 ? realRow.get(j - 1) : 0.0) + (j < rws - 1 ? realRow.get(j + 1) : 0.0))
+                for sd2 = 0 to 1
+                    float firstV = 0.0
+                    for z = 1 to inRealN
+                        float bv2 = 0.0
+                        int bj = -1
+                        for j = 0 to rws - 1
+                            bool okS = sd2 == 0 ? j > pRow : j < pRow
+                            if okS and rs3.get(j) > bv2
+                                bv2 := rs3.get(j)
+                                bj := j
+                        if bj >= 0 and (z == 1 or bv2 >= 0.2 * firstV)
+                            float py = lo + (bj + 0.5) * rowH
+                            color rc2 = sd2 == 0 ? color.new(color.white, 15) : color.new(color.aqua, 15)
+                            lns.push(line.new(x1 = barL0 + kL, y1 = py, x2 = xr, y2 = py, xloc = xloc.bar_index, color = rc2, style = line.style_dashed, width = 2))
+                            if z == 1
+                                firstV := bv2
+                                if sd2 == 0
+                                    rUpP := py
+                                    rUpV := bv2
+                                else
+                                    rDnP := py
+                                    rDnV := bv2
+                            for q = math.max(0, bj - 4) to math.min(rws - 1, bj + 4)
+                                rs3.set(q, 0.0)
+
+        // key levels: strongest live cluster above and below price
+        float bestUp = 0.0
+        int jUp = -1
+        float bestDn = 0.0
+        int jDn = -1
+        for j = 0 to rws - 1
+            float s3 = rowTot.get(j) + (j > 0 ? rowTot.get(j - 1) : 0.0) + (j < rws - 1 ? rowTot.get(j + 1) : 0.0)
+            if j > pRow and s3 > bestUp
+                bestUp := s3
+                jUp := j
+            if j < pRow and s3 > bestDn
+                bestDn := s3
+                jDn := j
+        float pUp = lo + (jUp + 0.5) * rowH
+        float pDn = lo + (jDn + 0.5) * rowH
+        if inKey
+            if jUp >= 0
+                lns.push(line.new(x1 = barL0 + kL, y1 = pUp, x2 = xr, y2 = pUp, xloc = xloc.bar_index, color = color.new(color.red, 10), style = line.style_solid, width = 1))
+                lbs.push(label.new(x = xr, y = pUp, text = "Up " + str.tostring(pUp, "#.##") + " " + fmtAmt(bestUp), xloc = xloc.bar_index, style = label.style_label_left, color = color.new(color.red, 30), textcolor = color.white, size = size.small))
+            if jDn >= 0
+                lns.push(line.new(x1 = barL0 + kL, y1 = pDn, x2 = xr, y2 = pDn, xloc = xloc.bar_index, color = color.new(color.lime, 10), style = line.style_solid, width = 1))
+                lbs.push(label.new(x = xr, y = pDn, text = "Down " + str.tostring(pDn, "#.##") + " " + fmtAmt(bestDn), xloc = xloc.bar_index, style = label.style_label_left, color = color.new(color.green, 30), textcolor = color.white, size = size.small))
+        // labels for the strongest real cluster on each side; "= model" when the model's key level is within 0.4% of it
+        if inKey and not na(rUpP)
+            string tagU = (jUp >= 0 and math.abs(rUpP / pUp - 1.0) < 0.004) ? " = model" : ""
+            lbs.push(label.new(x = xr, y = rUpP, text = "HL " + str.tostring(rUpP, "#.##") + " " + fmtAmt(rUpV) + tagU, xloc = xloc.bar_index, style = label.style_label_left, color = color.new(color.white, 10), textcolor = color.black, size = size.small))
+        if inKey and not na(rDnP)
+            string tagD = (jDn >= 0 and math.abs(rDnP / pDn - 1.0) < 0.004) ? " = model" : ""
+            lbs.push(label.new(x = xr, y = rDnP, text = "HL " + str.tostring(rDnP, "#.##") + " " + fmtAmt(rDnV) + tagD, xloc = xloc.bar_index, style = label.style_label_left, color = color.new(color.aqua, 10), textcolor = color.black, size = size.small))
+
+        // alert: only on a live bar close, only when asked for
+        if inAlert and atClose
+            float dMax = inAlPct / 100.0
+            bool nearReal = (not na(rUpP) and rUpP / close - 1.0 <= dMax) or (not na(rDnP) and 1.0 - rDnP / close <= dMax)
+            bool nearModel = (jUp >= 0 and pUp / close - 1.0 <= dMax) or (jDn >= 0 and 1.0 - pDn / close <= dMax)
+            if nearReal or nearModel
+                alert("Liquidation cluster within " + str.tostring(inAlPct, "#.#") + "% of the price " + str.tostring(close, "#.##") + (nearReal ? " (real HL level)" : " (model level)"), alert.freq_once_per_bar_close)
+
+        // table
+        if inTbl
+            table.cell(tbl, 0, 0, "Pools (est.)", text_color = color.white, text_size = size.small)
+            table.cell(tbl, 1, 0, "Live", text_color = color.white, text_size = size.small)
+            for q = 0 to 5
+                int lvt = allLev.get(q)
+                int ixp = levs.indexof(lvt)
+                string txt = ixp >= 0 ? fmtAmt(poolTot.get(ixp)) : "off"
+                table.cell(tbl, 0, q + 1, str.tostring(lvt) + "X", text_color = color.white, text_size = size.small)
+                table.cell(tbl, 1, q + 1, txt, text_color = color.white, text_size = size.small)
+            table.cell(tbl, 0, 7, "Total", text_color = color.white, text_size = size.small)
+            table.cell(tbl, 1, 7, fmtAmt(grand), text_color = color.white, text_size = size.small)
+            string upTxt = jUp >= 0 ? str.tostring(pUp, "#.##") + " (+" + str.tostring((pUp / close - 1.0) * 100.0, "#.#") + "%)" : "-"
+            string dnTxt = jDn >= 0 ? str.tostring(pDn, "#.##") + " (" + str.tostring((pDn / close - 1.0) * 100.0, "#.#") + "%)" : "-"
+            table.cell(tbl, 0, 8, "Up", text_color = color.red, text_size = size.small)
+            table.cell(tbl, 1, 8, upTxt, text_color = color.white, text_size = size.small)
+            table.cell(tbl, 0, 9, "Down", text_color = color.lime, text_size = size.small)
+            table.cell(tbl, 1, 9, dnTxt, text_color = color.white, text_size = size.small)
+            string ruTxt = not na(rUpP) ? str.tostring(rUpP, "#.##") + " (+" + str.tostring((rUpP / close - 1.0) * 100.0, "#.#") + "%) " + fmtAmt(rUpV) : "-"
+            string rdTxt = not na(rDnP) ? str.tostring(rDnP, "#.##") + " (" + str.tostring((rDnP / close - 1.0) * 100.0, "#.#") + "%) " + fmtAmt(rDnV) : "-"
+            table.cell(tbl, 0, 10, "Real up", text_color = color.white, text_size = size.small)
+            table.cell(tbl, 1, 10, ruTxt, text_color = color.white, text_size = size.small)
+            table.cell(tbl, 0, 11, "Real down", text_color = color.aqua, text_size = size.small)
+            table.cell(tbl, 1, 11, rdTxt, text_color = color.white, text_size = size.small)
+            string bgu = not na(bigUP) ? str.tostring(bigUP, "#.##") + " (+" + str.tostring((bigUP / close - 1.0) * 100.0, "#.#") + "%) " + fmtAmt(bigUV) : "-"
+            string bgd = not na(bigDP) ? str.tostring(bigDP, "#.##") + " (" + str.tostring((bigDP / close - 1.0) * 100.0, "#.#") + "%) " + fmtAmt(bigDV) : "-"
+            table.cell(tbl, 0, 12, "HL max up", text_color = color.white, text_size = size.small)
+            table.cell(tbl, 1, 12, bgu, text_color = color.white, text_size = size.small)
+            table.cell(tbl, 0, 13, "HL max down", text_color = color.aqua, text_size = size.small)
+            table.cell(tbl, 1, 13, bgd, text_color = color.white, text_size = size.small)
+            float ageH = dT > 0 ? (timenow - dT * 1000.0) / 3600000.0 : 0.0
+            string ageTxt = ageH < 1.0 ? str.tostring(math.round(ageH * 60.0)) + " min" : str.tostring(ageH, "#.#") + " h"
+            string dTxt = not inReal ? "off" : (str.length(inD1) <= 12 ? "no data" : (not dataOk ? "other asset" : dSrc + " " + ageTxt + " old" + (dNpos != "" ? ", " + dNpos + " pos" : "") + (dCov != "" ? ", " + dCov + "% of OI" : "")))
+            color dCol = (not inReal or not dataOk) ? color.gray : (ageH > 6.0 ? color.red : (ageH > 2.0 ? color.orange : color.lime))
+            table.cell(tbl, 0, 14, "Real data", text_color = color.white, text_size = size.small)
+            table.cell(tbl, 1, 14, dTxt, text_color = dCol, text_size = size.small)
+            table.cell(tbl, 0, 15, "v11.2", text_color = color.gray, text_size = size.tiny)
+            table.cell(tbl, 1, 15, str.tostring(nc) + "x" + str.tostring(rws) + " boxes " + str.tostring(bxs.size()) + (useG ? " vol:global" : " vol:chart") + (dataOk ? " real:" + str.tostring(realN) : ""), text_color = color.gray, text_size = size.tiny)
+        if inDbg
+            dbg(5, "all done ms=" + str.tostring(timenow - tStart))
