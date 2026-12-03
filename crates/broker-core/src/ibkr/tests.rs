@@ -729,8 +729,74 @@ fn an_option_bought_back_in_part_says_what_the_whole_short_made() {
     assert_eq!(option.profit(), Some((5.0 - 0.25) * 4.0 * 100.0));
 }
 
-/// A short option whose close the statement does not hold, and whose expiry is still to come, is not
-/// drawn closed at a moment nobody knows: the fill is counted instead.
+/// A contract sold, bought back, sold again and bought back: two trades, two bands, each counted in
+/// its own contract and saying what it made — never one band of two contracts at the two trades'
+/// averaged prices, which is what claiming two contracts of a trade of one looked like. The numbers
+/// are a statement's own: TSLA 17JUL26 520 C, 15.65 sold and 9.25 bought back, then 14.75 and 6.75.
+#[test]
+fn a_contract_sold_twice_is_two_trades_and_two_bands() {
+    let parsed = flex::parse(&closed_statement(
+        "Trades,Data,OPT,TSLA  260717C00520000,1,15.65,SELL,20260511;143127,USD\n\
+         Trades,Data,OPT,TSLA  260717C00520000,1,9.25,BUY,20260512;124153,USD\n\
+         Trades,Data,OPT,TSLA  260717C00520000,1,14.75,SELL,20260513;103348,USD\n\
+         Trades,Data,OPT,TSLA  260717C00520000,1,6.75,BUY,20260518;093815,USD",
+    ));
+    assert_eq!(parsed.options.len(), 2, "{parsed:#?}");
+    let [first, second] = &parsed.options[..] else {
+        panic!("two trades: {parsed:#?}");
+    };
+    for (trade, (premium, bought_back, profit)) in [
+        (first, (15.65, 9.25, 640.0)),
+        (second, (14.75, 6.75, 800.0)),
+    ] {
+        // One contract in each, not two in one band.
+        assert_eq!(trade.contracts, 1.0, "{trade:#?}");
+        assert_eq!(trade.premium, premium);
+        assert_eq!(trade.bought_back, Some(bought_back));
+        assert!(
+            (trade.profit().unwrap() - profit).abs() < 1e-9,
+            "{trade:#?}"
+        );
+        assert!(trade.is_closed(), "{trade:#?}");
+    }
+    // Each band starts at its own sale, so a chart marks the shares at both.
+    assert_eq!(
+        first.sold_at_ms,
+        Some(parse_iso8601("2026-05-11T18:31:27Z").unwrap())
+    );
+    assert_eq!(
+        second.sold_at_ms,
+        Some(parse_iso8601("2026-05-13T14:33:48Z").unwrap())
+    );
+    assert_eq!(parsed.trades_skipped, 0, "every fill is part of a band");
+}
+
+/// A contract sold twice where the second trade is still open: the positions section's row draws the
+/// short standing now, dated from the sale that opened it, and the trade that closed draws a band of
+/// its own beside it.
+#[test]
+fn a_closed_trade_of_a_contract_still_held_draws_beside_the_position() {
+    let parsed = flex::parse(&sold_statement(
+        "Trades,Data,U1,OPT,TSLA  270219C00450000,-1,16.4,SELL,20260112;143000,903740192\n\
+         Trades,Data,U1,OPT,TSLA  270219C00450000,1,6.1,BUY,20260211;100000,903740192\n\
+         Trades,Data,U1,OPT,TSLA  270219C00450000,-1,18.2,SELL,20260303;100000,903740192",
+    ));
+    assert_eq!(parsed.options.len(), 2, "{parsed:#?}");
+    let held = &parsed.options[0];
+    // The position's own row: still open, dated from the sale that opened the short standing now.
+    assert_eq!(held.closed_at_ms, None);
+    assert_eq!(
+        held.sold_at_ms,
+        Some(parse_iso8601("2026-03-03T15:00:00Z").unwrap())
+    );
+    assert_eq!(held.premium, 15.99, "the position's cost basis");
+    let closed = &parsed.options[1];
+    assert!(closed.is_closed(), "{closed:#?}");
+    assert_eq!(closed.contracts, 1.0);
+    assert_eq!(closed.premium, 16.4);
+    assert_eq!(closed.profit(), Some((16.4 - 6.1) * 100.0));
+}
+
 #[test]
 fn a_short_option_still_running_with_no_close_yet_is_counted() {
     let parsed = flex::parse(&closed_statement(

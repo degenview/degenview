@@ -4,6 +4,9 @@
 //! drawn the same way, faded, and stops where it ended; a closed trade also knows what it was bought
 //! back for, and so what it made ([`SoldOption::profit`]).
 //!
+//! One band is one trade, not one contract: the account that sold a contract, bought it back and sold
+//! it again made two trades, each counted in its own contracts and each saying what it made.
+//!
 //! Read-only, like the positions beside them: nothing here places, rolls or closes an option, and an
 //! option the account is long is not charted — its premium is not a level the shares have to reach.
 //!
@@ -166,8 +169,9 @@ impl SoldOption {
     }
 
     /// What the trade made, in the option's currency: the premium it was sold for less the premium
-    /// it was bought back at, over the shares the contracts stand for. `None` while the account
-    /// still holds it short: a trade that has not ended has made nothing yet.
+    /// it was bought back at, over the shares the contracts stand for — the premium kept, before
+    /// commissions. `None` while the account still holds it short: a trade that has not ended has
+    /// made nothing yet.
     pub fn profit(&self) -> Option<f64> {
         let bought_back = self.bought_back?;
         Some((self.premium - bought_back) * self.contracts * SHARES_PER_CONTRACT)
@@ -192,20 +196,34 @@ pub fn sold_by_market(options: &[SoldOption]) -> HashMap<String, Vec<SoldOption>
     by_market
 }
 
-/// Marks each short option with the moment it was sold, from the statement's option fills: the
-/// earliest opening sale of the same contract is the sale a chart puts the share price at.
+/// Marks each short option with the moment it was sold, from the statement's option fills: the sale
+/// that opened the short the account holds now, which is what a chart puts the share price at — a
+/// contract sold, bought back and sold again is marked at the second sale, not the first.
 ///
 /// A contract is the same when IBKR's own id says so; a statement that leaves the id out of one of
 /// the two sections is matched on the symbol instead, which IBKR pads with spaces in one place and
 /// not in another. An option the statement's fills do not hold keeps `None` and is drawn without
 /// the mark.
-pub fn match_sales(options: &mut [SoldOption], sales: &[Trade]) {
+pub fn match_sales(options: &mut [SoldOption], fills: &[Trade]) {
     for option in options.iter_mut() {
-        option.sold_at_ms = sales
-            .iter()
-            .filter(|sale| same_contract(sale, option))
-            .map(|sale| sale.at_ms)
-            .min();
+        option.sold_at_ms = open_sale(fills, option);
+    }
+}
+
+/// The moment the short `option` holds now was opened: the sale that began the trade still running,
+/// which is the last one the fills show the account flat before. `None` when the fills hold no sale
+/// of the contract at all.
+fn open_sale(fills: &[Trade], option: &SoldOption) -> Option<i64> {
+    let group: Vec<&Trade> = fills
+        .iter()
+        .filter(|fill| same_contract(fill, option))
+        .collect();
+    let (trades, _) = short_trades(&group);
+    match trades.iter().rev().find(|trade| trade.held > Short::FLAT) {
+        // The trade still standing is the one the positions section holds.
+        Some(open) => Some(open.sale.at_ms),
+        // Nothing of it stands short in the fills: the earliest trade still dates the band.
+        None => trades.first().map(|trade| trade.sale.at_ms),
     }
 }
 
@@ -226,20 +244,19 @@ fn same_contract(sale: &Trade, option: &SoldOption) -> bool {
 /// `report_day` is the day the statement was taken, counted from 1 January 1970, which is what tells
 /// an option that expired from one whose closing fill the statement does not hold.
 ///
-/// One band per contract: the earliest sale is what a chart marks the share price at, the price it
-/// was sold at is what that contract's sales average to, and what it made is that against the price
+/// One band per trade: the sale that opened it is what a chart marks the share price at, the price it
+/// was sold at is what that trade's own sales average to, and what it made is that against the price
 /// its closing buys averaged — a closed option having no cost basis in the statement to read
-/// instead. Returns the options found and how many fills could not be placed on a chart at all.
+/// instead. A contract sold, bought back and sold again is two trades and two bands, never one band
+/// of two contracts. Returns the options found and how many fills could not be placed on a chart at
+/// all.
 pub fn closed_options(
     fills: &[Trade],
     open: &[SoldOption],
     report_day: Option<i64>,
 ) -> (Vec<SoldOption>, usize) {
-    /// The account holds no more than a fraction of a contract.
-    const FLAT: f64 = 1e-9;
-
     // A contract's fills: the symbol carries the expiry, the right and the strike, so two rows of one
-    // contract share it however the sections pad it. The oldest fill is what opens it.
+    // contract share it however the sections pad it.
     let mut by_contract: Vec<(String, Vec<&Trade>)> = Vec::new();
     for fill in fills {
         let key = market_key(&fill.symbol);
@@ -250,94 +267,161 @@ pub fn closed_options(
     }
     let mut closed = Vec::new();
     let mut unplaced = 0;
-    for (_, mut group) in by_contract {
-        group.sort_by_key(|fill| fill.at_ms);
+    for (_, group) in by_contract {
         let Some(contract) = group.iter().find_map(|fill| parse_occ(&fill.symbol)) else {
             // A name with no expiry and no strike has no place on its underlying's chart.
             unplaced += group.len();
             continue;
         };
-        // Still held short: the positions section's row is the band, and a fill of it — a buy of part
-        // of the short, say — is not another one.
-        if open
-            .iter()
-            .any(|option| group.iter().any(|fill| same_contract(fill, option)))
-        {
-            unplaced += group
-                .iter()
-                .filter(|fill| fill.side == TradeSide::Buy)
-                .count();
-            continue;
-        }
-        // Contracts held short (signed, a sale opens), the sale the band is drawn from, the moment
-        // it ended, and the two sides of the trade: what the contracts were sold for, and what it
-        // cost a share to be rid of them.
-        let mut held = 0.0;
-        let mut sale: Option<&Trade> = None;
-        let mut closed_at = None;
-        let mut sold = 0.0;
-        let mut sold_value = 0.0;
-        let mut paid_back = 0.0;
-        for fill in &group {
-            match fill.side {
-                TradeSide::Sell => {
-                    if held >= -FLAT {
-                        sale.get_or_insert(fill);
-                    }
-                    held -= fill.quantity;
-                    sold += fill.quantity;
-                    sold_value += fill.quantity * fill.price;
+        let (trades, strays) = short_trades(&group);
+        unplaced += strays;
+        for trade in trades {
+            let closed_at = match trade.ending(&contract, open, report_day) {
+                Ending::Closed(at) => at,
+                Ending::Unplaced { fills } => {
+                    unplaced += fills;
+                    continue;
                 }
-                TradeSide::Buy => {
-                    // A buy while the short stands is buying part of it back; one the account makes
-                    // while it is long is not this trade's.
-                    if held < -FLAT {
-                        paid_back += fill.quantity.min(-held) * fill.price;
-                    }
-                    held += fill.quantity;
-                    if held.abs() <= FLAT {
-                        closed_at = Some(fill.at_ms);
-                    }
-                }
-            }
+            };
+            closed.push(trade.band(&contract, closed_at));
         }
-        let Some(sale) = sale else {
-            // A fill that closed something the statement does not open: there is no band to draw.
-            unplaced += group.len();
-            continue;
-        };
-        if held > FLAT {
-            // More bought than sold: the account ended up long it, which is no band either.
-            unplaced += group.len();
-            continue;
+    }
+    (closed, unplaced)
+}
+
+/// How a trade the fills do not close ends.
+enum Ending {
+    /// It is drawn after all, ended at this moment: its expiry's open, for a short carried into it.
+    Closed(Option<i64>),
+    /// Nothing is drawn from it, and this many of its fills are counted instead.
+    Unplaced { fills: usize },
+}
+
+/// One trade of a contract, from the sale that opened it to the buy that left the account flat: what
+/// a single band is drawn from.
+struct Short<'a> {
+    /// The oldest fill of the trade: the sale a chart marks the share price at.
+    sale: &'a Trade,
+    /// Contracts of the trade the account is still short, zero once it is flat again.
+    held: f64,
+    /// Contracts the trade sold, which is what it is counted in: a short added to is one trade of
+    /// more contracts, not two trades.
+    sold: f64,
+    /// What those contracts were sold for, a share, times how many.
+    sold_value: f64,
+    /// What the contracts bought back cost, a share, times how many.
+    paid_back: f64,
+    /// The moment a buy left the account flat, and `None` while the trade runs on.
+    closed_at: Option<i64>,
+    /// How many fills make up the trade, and how many of them bought it back: what a trade the
+    /// statement does not place leaves uncounted.
+    fills: usize,
+    buys: usize,
+}
+
+impl<'a> Short<'a> {
+    /// The account holds no more than a fraction of a contract.
+    const FLAT: f64 = 1e-9;
+
+    /// The trade `sale` opens, with nothing of it sold yet.
+    fn opened(sale: &'a Trade) -> Self {
+        Self {
+            sale,
+            held: 0.0,
+            sold: 0.0,
+            sold_value: 0.0,
+            paid_back: 0.0,
+            closed_at: None,
+            fills: 0,
+            buys: 0,
         }
-        if held < -FLAT {
-            // Still short at the end of the fills: either the close is in a part of the statement
-            // this reader does not hold, or the option expired — which its own day, past the day the
-            // statement was taken, says.
-            let expired = report_day.is_some_and(|report| contract.expiry_day < report);
-            if !expired {
-                unplaced += group.len();
-                continue;
-            }
-            closed_at = Some(session::at_local(contract.expiry_day, session::OPEN_MS));
+    }
+
+    /// How the trade ends: where a buy left the account flat, that buy's moment. A trade still short
+    /// at the end of the fills is the positions section's own — which draws it, and whose buys are
+    /// not another band — or one carried into its expiry, or one whose close is in a part of the
+    /// statement this reader does not hold.
+    fn ending(&self, contract: &Contract, open: &[SoldOption], report_day: Option<i64>) -> Ending {
+        if self.held <= Self::FLAT {
+            return Ending::Closed(self.closed_at);
         }
-        closed.push(SoldOption {
-            underlying: contract.underlying,
-            symbol: sale.symbol.clone(),
-            conid: sale.conid,
+        if open.iter().any(|option| same_contract(self.sale, option)) {
+            return Ending::Unplaced { fills: self.buys };
+        }
+        if !report_day.is_some_and(|report| contract.expiry_day < report) {
+            return Ending::Unplaced { fills: self.fills };
+        }
+        Ending::Closed(Some(session::at_local(
+            contract.expiry_day,
+            session::OPEN_MS,
+        )))
+    }
+
+    /// The band this trade draws, ended at `closed_at`: what it was sold for, and what it cost to be
+    /// rid of — a share each, over the contracts it sold.
+    fn band(&self, contract: &Contract, closed_at: Option<i64>) -> SoldOption {
+        SoldOption {
+            underlying: contract.underlying.clone(),
+            symbol: self.sale.symbol.clone(),
+            conid: self.sale.conid,
             right: contract.right,
             strike: contract.strike,
             expiry_ms: session::at_local(contract.expiry_day, session::OPEN_MS),
-            contracts: sold,
-            premium: sold_value / sold,
-            currency: sale.currency.clone(),
-            sold_at_ms: Some(sale.at_ms),
+            contracts: self.sold,
+            premium: self.sold_value / self.sold,
+            currency: self.sale.currency.clone(),
+            sold_at_ms: Some(self.sale.at_ms),
             closed_at_ms: closed_at,
-            // What the whole short cost to be rid of, a share: the closing buys' price, and nothing
-            // for the contracts that ran into their expiry, which were never bought back.
-            bought_back: Some(paid_back / sold),
-        });
+            // What the trade cost to be rid of, a share: the closing buys' price, and nothing for
+            // contracts that ran into their expiry, which were never bought back.
+            bought_back: Some(self.paid_back / self.sold),
+        }
     }
-    (closed, unplaced)
+}
+
+/// The trades a contract's fills make, in the order the account made them: a sale while the account
+/// is flat opens one, a sale while a short stands adds to it, and a buy that leaves the account flat
+/// ends it. A contract sold, bought back and sold again is two trades — two bands, each saying what
+/// that trade made rather than what both did together.
+///
+/// Beside them, how many fills opened no trade at all: a buy the statement holds with no sale of that
+/// contract before it closes a short the statement does not show.
+fn short_trades<'a>(group: &[&'a Trade]) -> (Vec<Short<'a>>, usize) {
+    // Oldest first: a statement lists its rows in the order it was asked for, not in the order they
+    // were made.
+    let mut ordered: Vec<&Trade> = group.to_vec();
+    ordered.sort_by_key(|fill| fill.at_ms);
+    let mut trades: Vec<Short> = Vec::new();
+    let mut stray = 0;
+    for fill in ordered {
+        match fill.side {
+            TradeSide::Sell => {
+                if trades.last().is_none_or(|trade| trade.held <= Short::FLAT) {
+                    trades.push(Short::opened(fill));
+                }
+                let trade = trades.last_mut().expect("a trade was just opened");
+                trade.held += fill.quantity;
+                trade.sold += fill.quantity;
+                trade.sold_value += fill.quantity * fill.price;
+                trade.fills += 1;
+            }
+            TradeSide::Buy => {
+                // A buy while the short stands is buying part of it back; one the account makes while
+                // it is long is not this trade's, and opens nothing.
+                let Some(trade) = trades.last_mut().filter(|trade| trade.held > Short::FLAT) else {
+                    stray += 1;
+                    continue;
+                };
+                let bought = fill.quantity.min(trade.held);
+                trade.paid_back += bought * fill.price;
+                trade.held -= bought;
+                trade.fills += 1;
+                trade.buys += 1;
+                if trade.held <= Short::FLAT {
+                    trade.closed_at = Some(fill.at_ms);
+                }
+            }
+        }
+    }
+    (trades, stray)
 }

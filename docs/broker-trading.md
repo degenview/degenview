@@ -221,21 +221,26 @@ where they cross, and the label names the contract as it is sold: `3 × 265 Call
 2027`. An option whose day is past the chart's newest bar ends where that day will stand, counted
 along the market's sessions, so the band stops at the option's own expiry rather than running on to
 the plot's edge. The premium is the statement's cost basis of the short, fees included, and the sale
-is the earliest opening fill of that contract in the Trades section: a statement without that
-section draws the strike, the band and the expiry, and no sale.
+is the fill that opened the short the account holds now — the last sale after the last time the
+statement shows it flat, so a contract sold twice is marked at the sale that opened the second trade:
+a statement without a Trades section draws the strike, the band and the expiry, and no sale.
 
 An option the account has **closed** — bought back, or left to expire — is drawn too, faint, and its
 band stops at the close of the day the trade did rather than the day the contract would have expired
 on: the shares after that owe the contract nothing. The positions list holds only what is still open,
-so these are rebuilt from the fills: `closed_options` in `option/mod.rs` walks each contract's fills in
-order, takes the sale that opened the short and the fills that flattened it, and reads a short still
-standing past its expiry as closed at that day's open. Both prices come from the fills — what the
-contracts were sold for, averaged over the short, and what was paid a share to buy them back, a
-contract that lapsed standing at nothing — since a closed trade has no cost basis of its own to read.
-What the trade made is the difference over the shares the contracts stand for (a hundred a contract),
-and that is what the closed label ends on: `3 × 265 Call · 6.50 → 2.10 · +$1,320.00`, with the expiry
-standing in the band's own end rather than in words, and a trade bought back for more than it was sold
-for reading its loss the same way.
+so these are rebuilt from the fills: `closed_options` in `option/mod.rs` walks each contract's fills
+in order and splits them into trades (`short_trades`) — a sale while the account is flat opens one, a
+sale while a short stands adds to it, and the buy that leaves it flat ends it — so a contract sold,
+bought back and sold again is two trades of one contract each, never one band of two. A trade still
+short with a fill of the account's own position left is the positions row's, not a second band; one
+still standing past its expiry is closed at that day's open. Both prices come from the trade's own
+fills — what its contracts were sold for, and what was paid a share to buy them back, a contract that
+lapsed standing at nothing — since a closed trade has no cost basis of its own to read. What the
+trade made is that difference over the shares its contracts stand for (a hundred a contract), and
+that is what the closed label ends on: `3 × 265 Call · 6.50 → 2.10 · +$1,320.00`, with the expiry
+standing in the band's own end rather than in words, and a trade bought back for more than it was
+sold for reading its loss the same way. Commissions are not in it: the two prices are the statement's
+`T. Price` of each fill, so the figure is the premium kept, not the broker's realized P/L.
 
 A label that has no room beside its strike — because another option's does — is left out; the levels
 it names are not. An option held long, and one whose expiry and strike the statement leaves out, are

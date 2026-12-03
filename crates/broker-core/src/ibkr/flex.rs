@@ -147,15 +147,10 @@ pub fn parse(csv: &str) -> ParsedPositions {
             Holding::Option(option) => options.push(option),
         }
     }
-    // The sale that dates a short option is the earliest fill that sold it: a buy closes a trade, it
-    // does not open one.
-    let sales: Vec<Trade> = reading
-        .options
-        .iter()
-        .filter(|fill| fill.side == TradeSide::Sell)
-        .cloned()
-        .collect();
-    match_sales(&mut options, &sales);
+    // The sale that dates a short option is the one that opened the short the account still holds: a
+    // buy closes a trade, it does not open one, and a contract sold twice is dated from its second
+    // sale, not its first.
+    match_sales(&mut options, &reading.options);
     // The positions list only what the account still holds, so the options it has closed are in the
     // fills alone: bands of their own, drawn faded, to where each ended.
     let (closed, unplaced) = closed_options(&reading.options, &options, reading.report_day);
