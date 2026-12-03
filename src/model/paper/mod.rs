@@ -300,6 +300,12 @@ impl PaperInstrument {
         }
     }
 
+    /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
+    /// raw `symbol` is the id, which is not always how a name is written.
+    pub fn written(&self) -> String {
+        self.source.display_symbol(&self.symbol)
+    }
+
     /// What the market's prices are in. Read from the market every time and never stored: rows
     /// written by earlier builds say dollars for every market.
     pub fn quote_currency(&self) -> String {

@@ -111,9 +111,14 @@ pub fn market_hero(ui: &mut Ui, hero: &Hero) {
         }
     }
     let room = (rect.right() - left - right_width - 10.0).max(40.0);
+    // `symbol` is the market's id; its name is how the source writes it.
+    let name = hero.source.map_or_else(
+        || hero.symbol.to_owned(),
+        |source| source.display_symbol(hero.symbol),
+    );
     let symbol = kit::galley(
         ui,
-        hero.symbol,
+        &name,
         kit::size::BODY + 1.0,
         kit::SEMIBOLD,
         theme::text_primary(),
