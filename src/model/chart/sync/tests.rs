@@ -771,7 +771,8 @@ fn the_bars_to_come_are_counted_by_the_series_calendar() {
         .map(|back| bar(stock.after(thursday, -f64::from(back)), DAY))
         .collect();
     let axis = TimeAxis::new(&bars).counted_by(Some(stock));
-    // Friday, Monday, Tuesday, Wednesday open the slots past Thursday.
+    // Friday, Monday, Tuesday, Wednesday open the slots past Thursday. Thursday's bar ends at
+    // Friday's open, so no closed time lies before the first of them.
     for (slot, days) in [(0.0, 1), (1.0, 4), (2.0, 5), (3.0, 6)] {
         let at = axis.time_at(4.0 + slot + 1e-9).expect("a time");
         assert!(
@@ -803,7 +804,8 @@ fn the_bars_to_come_are_counted_by_the_series_calendar() {
             bar(last, 3_600_000),
         ];
         let axis = TimeAxis::new(&bars).counted_by(Some(hourly));
-        let first = axis.time_at(2.0 + 1e-9).expect("a time");
+        // The closed time comes first, in the share of the slot set apart for it.
+        let first = axis.time_at(2.0 + SHUT).expect("a time");
         assert!(
             (first - hourly.after(last, 1.0) as f64).abs() < 1_000.0,
             "{grid:?}"
@@ -817,7 +819,7 @@ fn the_bars_to_come_are_counted_by_the_series_calendar() {
         }
         // A time while the market is shut stands between the last bar and the first to come.
         let shut = axis.x_at((last + 10 * 3_600_000) as f64).expect("a place");
-        assert!((shut - 2.0).abs() < 1e-6, "{grid:?}: {shut}");
+        assert!(shut > 2.0 && shut < 2.0 + SHUT, "{grid:?}: {shut}");
     }
     // A market that never closes reads as it did without a calendar.
     let round = calendar(Grid::Utc, Timeframe::DAY_1);
@@ -833,5 +835,94 @@ fn the_bars_to_come_are_counted_by_the_series_calendar() {
             counted.time_at(x).expect("a time"),
         );
         assert!((a - b).abs() < 0.01, "{x}: {a} {b}");
+    }
+}
+
+/// A stock whose market has closed for the weekend: where a leader that trades on stands in that
+/// closed time is a place of its own, past the newest bar but not at it, and it reads back.
+#[test]
+fn closed_time_past_the_newest_bar_is_not_the_newest_bar() {
+    use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::{Calendar, Grid};
+    const HOUR: i64 = 3_600_000;
+    let hourly = Calendar {
+        grid: Grid::UsEquities,
+        timeframe: Timeframe::HOUR_1,
+    };
+    // Friday 2026-12-04, the 15:30 New York bar; it closes at 16:00.
+    let last = 20_791 * 24 * HOUR + 20 * HOUR + HOUR / 2;
+    let close = last + HOUR / 2;
+    let mut bars = vec![bar(hourly.after(last, -1.0), HOUR), bar(last, HOUR)];
+    bars[1].close_time = close - 1;
+    let axis = TimeAxis::new(&bars).counted_by(Some(hourly));
+    let saturday = (close + 20 * HOUR) as f64;
+    let x = axis.x_at(saturday).expect("a place");
+    assert!(x > 2.0 + 1e-4 && x < 2.02, "{x}");
+    assert!((axis.time_at(x).expect("a time") - saturday).abs() < 1_000.0);
+    // Time runs forward through the closed hours and into the first bar to come.
+    let mut before = axis.time_at(2.0).expect("a time");
+    for step in 1..=2_000 {
+        let time = axis
+            .time_at(2.0 + f64::from(step) / 1_000.0)
+            .expect("a time");
+        assert!(time > before, "{step}");
+        before = time;
+    }
+}
+
+/// A bar stamped in microseconds, or any time far beyond the calendar, is answered at once.
+#[test]
+fn a_time_beyond_all_reach_of_the_calendar_is_still_placed() {
+    use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::{Calendar, Grid};
+    const HOUR: i64 = 3_600_000;
+    let thursday = 20_790 * 24 * HOUR;
+    for grid in [Grid::Utc, Grid::UsEquities, Grid::Forex] {
+        for timeframe in [Timeframe::MINUTE_1, Timeframe::DAY_1, Timeframe::MONTH_1] {
+            let calendar = Calendar { grid, timeframe };
+            let length = timeframe.nominal_ms();
+            let bars = [bar(thursday - length, length), bar(thursday, length)];
+            let axis = TimeAxis::new(&bars).counted_by(Some(calendar));
+            for far in [1e15, 1e18, 1e300] {
+                let x = axis.x_at(far).expect("a place");
+                assert!(
+                    x.is_finite() && x > 100_000.0,
+                    "{grid:?} {timeframe:?} {far}: {x}"
+                );
+                let back = axis.time_at(x).expect("a time");
+                assert!(
+                    (back / far - 1.0).abs() < 1e-6,
+                    "{grid:?} {timeframe:?} {far}: {back}"
+                );
+            }
+        }
+    }
+}
+
+/// Bars that close the moment they open take their length from the calendar, not from the closed
+/// time since the bar before.
+#[test]
+fn a_point_bar_on_a_calendar_lasts_one_bar_of_it() {
+    use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::{Calendar, Grid};
+    const HOUR: i64 = 3_600_000;
+    let hourly = Calendar {
+        grid: Grid::UsEquities,
+        timeframe: Timeframe::HOUR_1,
+    };
+    // Monday 2026-12-07, the 09:30 New York bar, after Friday's last.
+    let monday = 20_794 * 24 * HOUR + 14 * HOUR + HOUR / 2;
+    let bars = [
+        points(hourly.after(monday, -1.0), 0, 1).remove(0),
+        points(monday, 0, 1).remove(0),
+    ];
+    let axis = TimeAxis::new(&bars).counted_by(Some(hourly));
+    assert_eq!(axis.time_at(2.0), Some(hourly.after(monday, 1.0) as f64));
+    for tenth in 20..300 {
+        let x = f64::from(tenth) / 10.0;
+        let back = axis
+            .x_at(axis.time_at(x).expect("a time"))
+            .expect("a place");
+        assert!((back - x).abs() < 1e-6, "{x}: {back}");
     }
 }

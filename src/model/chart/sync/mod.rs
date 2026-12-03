@@ -75,6 +75,13 @@ impl ChartSyncSettings {
 
 // MARK: Time
 
+/// The share of the first slot past the newest bar that holds the closed time before it.
+const SHUT: f64 = 0.01;
+
+/// Slots past the newest bar that are counted bar by bar: more than any chart can show. Further
+/// out, where only a broken time lies, slots last as long as the newest bar.
+const FARTHEST: f64 = 100_000.0;
+
 /// A chart's bars as a time scale.
 ///
 /// Slot edges count from the oldest bar: edge `i` is where bar `i` begins, edge `len` where the
@@ -86,8 +93,9 @@ impl ChartSyncSettings {
 /// Past the newest bar a series with a calendar ([`Self::counted_by`]) continues on it instead,
 /// as the time axis names those slots: each is the bar still to come there, and reaches to the one
 /// after it, as it will once both are in. The newest bar's own end stays where it is, so charts of
-/// any timeframe agree on "now"; the closed time from there to the first bar to come holds no
-/// slot.
+/// any timeframe agree on "now". Closed time from there to the first bar to come is squeezed into
+/// the first [`SHUT`] of that bar's slot: it takes no room to speak of, yet a time in it is a place
+/// of its own, past the newest bar and not at it.
 ///
 /// A bar lasts from its open to its close. Providers whose bars are points (a prediction market's
 /// price, a raw pool trade) close the instant they open; such a bar lasts as long as the spacing
@@ -120,7 +128,15 @@ impl<'a> TimeAxis<'a> {
         match self.bars.get(index) {
             Some(bar) => bar.open_time as f64,
             None => self.bars.len().checked_sub(1).map_or(0.0, |last| {
-                self.bars[last].open_time as f64 + self.span(last)
+                let bar = &self.bars[last];
+                match self.calendar {
+                    // A bar that closes as it opens still lasts one bar of its calendar: the
+                    // spacing from the bar before may be a whole weekend.
+                    Some(calendar) if bar.close_time <= bar.open_time => {
+                        calendar.after(bar.open_time, 1.0) as f64
+                    }
+                    _ => bar.open_time as f64 + self.span(last),
+                }
             }),
         }
     }
@@ -149,6 +165,68 @@ impl<'a> TimeAxis<'a> {
         (calendar.after(newest, ahead + 1.0) as f64).max(self.edge(self.bars.len()))
     }
 
+    /// The time `ahead` slots past the end of the newest bar, by the calendar.
+    fn time_ahead(&self, calendar: Calendar, ahead: f64) -> f64 {
+        if ahead > FARTHEST {
+            let past = (ahead - FARTHEST) * self.span(self.bars.len() - 1);
+            return self.coming(calendar, FARTHEST) + past;
+        }
+        let slot = ahead.floor();
+        let (from, to) = (
+            self.coming(calendar, slot),
+            self.coming(calendar, slot + 1.0),
+        );
+        let end = self.edge(self.bars.len());
+        if slot > 0.0 {
+            from + (to - from) * (ahead - slot)
+        } else if from <= end {
+            end + (to - end) * ahead
+        } else if ahead <= SHUT {
+            end + (from - end) * (ahead / SHUT)
+        } else {
+            from + (to - from) * ((ahead - SHUT) / (1.0 - SHUT))
+        }
+    }
+
+    /// The inverse of [`Self::time_ahead`], for a `time` past the newest bar's end.
+    fn slots_ahead(&self, calendar: Calendar, time: f64) -> f64 {
+        let newest = self.bars[self.bars.len() - 1].open_time;
+        let end = self.edge(self.bars.len());
+        // No slot is shorter than half the timeframe's own length, so a time nearer than this is
+        // within the counted slots without asking where they stop.
+        if time - end > FARTHEST * calendar.timeframe.nominal_ms() as f64 / 2.0 {
+            let far = self.coming(calendar, FARTHEST);
+            if time >= far {
+                return FARTHEST + (time - far) / self.span(self.bars.len() - 1);
+            }
+        }
+        let (open, next) = (self.coming(calendar, 0.0), self.coming(calendar, 1.0));
+        if time < open {
+            return SHUT * (time - end) / (open - end);
+        }
+        if time < next {
+            return if open <= end {
+                (time - end) / (next - end)
+            } else {
+                SHUT + (1.0 - SHUT) * (time - open) / (next - open)
+            };
+        }
+        // The count by the calendar, where closed time counts as the bar that follows it, is at
+        // most a slot or two past the one that holds `time`.
+        let mut slot = (calendar.steps(newest, time as i64).floor() - 1.0).clamp(1.0, FARTHEST);
+        while slot > 1.0 && self.coming(calendar, slot) > time {
+            slot -= 1.0;
+        }
+        while slot < FARTHEST && self.coming(calendar, slot + 1.0) <= time {
+            slot += 1.0;
+        }
+        let (from, to) = (
+            self.coming(calendar, slot),
+            self.coming(calendar, slot + 1.0),
+        );
+        slot + (time - from) / (to - from)
+    }
+
     /// The timestamp (ms) at slot position `x`, `None` for an empty chart or a number no chart
     /// can place.
     pub fn time_at(&self, x: f64) -> Option<f64> {
@@ -162,12 +240,7 @@ impl<'a> TimeAxis<'a> {
         } else if x > len
             && let Some(calendar) = self.calendar
         {
-            let slot = (x - len).floor();
-            let (from, to) = (
-                self.coming(calendar, slot),
-                self.coming(calendar, slot + 1.0),
-            );
-            from + (to - from) * (x - len - slot)
+            self.time_ahead(calendar, x - len)
         } else if x >= len {
             self.edge(self.bars.len()) + (x - len) * self.span(self.bars.len() - 1)
         } else {
@@ -190,21 +263,7 @@ impl<'a> TimeAxis<'a> {
         } else if time > end
             && let Some(calendar) = self.calendar
         {
-            // The count by the calendar, where closed time counts as the bar that follows it, is
-            // at most a slot or two past the one that holds `time`.
-            let newest = self.bars[len - 1].open_time;
-            let mut slot = (calendar.steps(newest, time as i64).floor() - 1.0).max(0.0);
-            while slot > 0.0 && self.coming(calendar, slot) > time {
-                slot -= 1.0;
-            }
-            while self.coming(calendar, slot + 1.0) <= time {
-                slot += 1.0;
-            }
-            let (from, to) = (
-                self.coming(calendar, slot),
-                self.coming(calendar, slot + 1.0),
-            );
-            len as f64 + slot + ((time - from) / (to - from)).max(0.0)
+            len as f64 + self.slots_ahead(calendar, time)
         } else if time >= end {
             len as f64 + (time - end) / self.span(len - 1)
         } else {
