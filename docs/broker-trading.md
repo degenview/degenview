@@ -227,7 +227,9 @@ a statement without a Trades section draws the strike, the band and the expiry, 
 
 An option the account has **closed** — bought back, or left to expire — is drawn too, faint, and its
 band stops at the close of the day the trade did rather than the day the contract would have expired
-on: the shares after that owe the contract nothing. The positions list holds only what is still open,
+on: the shares after that owe the contract nothing. No hairline runs down the plot there: the expiry
+hairline marks a date the shares still have to meet, and the day a trade was bought back is only where
+it stopped. The positions list holds only what is still open,
 so these are rebuilt from the fills: `closed_options` in `option/mod.rs` walks each contract's fills
 in order and splits them into trades (`short_trades`) — a sale while the account is flat opens one, a
 sale while a short stands adds to it, and the buy that leaves it flat ends it — so a contract sold,

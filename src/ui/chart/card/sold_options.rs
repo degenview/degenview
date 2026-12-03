@@ -9,7 +9,9 @@
 //! what tells the two apart where they cross. An option the account has closed is drawn the same way
 //! and faint, its band stopping where it ended, so a chart of the shares holds the whole record of
 //! what was written against them and what is still running; its label says what it was sold for,
-//! what it was bought back at and what it made.
+//! what it was bought back at and what it made. No hairline runs down the plot at that end: a running
+//! trade's expiry is a date the shares still have to meet, and the day a trade was bought back is
+//! only where it stopped.
 //!
 //! They answer what the cost-basis line cannot — what a fall to the strike gives up, and where the
 //! premium stops paying — so they carry no pointer behaviour and no menu: the IBKR tab is where a
@@ -18,9 +20,9 @@
 //! The options are the statement's, not a live feed: a band moves when a new statement is read, and
 //! nowhere else. A premium is the statement's cost basis of the short (what was paid a share, fees
 //! included) or, for an option the statement holds only fills of, the price it was sold at; the sale
-//! is the earliest opening fill of that contract the statement holds; the band stops at the close of
-//! the day the option expires on — and where that day is past the newest bar, where it will stand —
-//! and a statement that dates no sale draws it from the plot's edge.
+//! is the fill that opened the short the statement ends on; the band stops at the close of the day
+//! the option expires on — and where that day is past the newest bar, where it will stand — and a
+//! statement that dates no sale draws it from the plot's edge.
 
 use super::frame::FrameData;
 use super::*;
@@ -65,8 +67,10 @@ pub(super) struct Band {
     pub breakeven: f32,
     pub left: f32,
     pub right: f32,
-    /// Whether `right` is the bar the option ends on, and not the plot's right edge: only then is
-    /// the edge drawn, since the plot's own edge says nothing about when the option ends.
+    /// Whether the day the option expires on is one the plot shows — its own bar, and not the plot's
+    /// right edge, which says nothing about when the option ends — and so is marked with a hairline
+    /// down the plot. A trade the account has closed marks none: its band ends on the day it was
+    /// bought back, which is no level of the chart's.
     pub expires: bool,
     /// Whether the account has closed the option: its band is drawn faint.
     pub closed: bool,
@@ -163,8 +167,10 @@ impl ChartCard {
                 breakeven: breakeven.clamp(plot.top(), plot.bottom()),
                 left,
                 right: right.min(plot.right()),
-                // The plot's own edge is not the day the option ends: only a drawn edge is marked.
-                expires: expires && right <= plot.right(),
+                // The plot's own edge is not the day the option ends: only a drawn edge is marked,
+                // and only while the trade runs — a closed trade's band ends on the day it was
+                // bought back, so there is no day of its own to mark.
+                expires: expires && right <= plot.right() && !option.is_closed(),
                 closed: option.is_closed(),
                 text: text_of(option, format),
                 sale,
@@ -260,12 +266,12 @@ fn count(contracts: f64) -> String {
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
-/// Draws the bands over `plot`: the premium from the strike to breakeven, the strike and the day the
-/// option ends as hairlines, the label on the strike, and the dot at the price the shares stood at
-/// when it was sold, joined to its strike by a line that drops at the sale's own bar and by a curve
-/// that reaches the level where the band ends. A call's band is green and a put's red; one the
-/// account has closed is drawn faint. A label with no room left stays out; the level it names does
-/// not.
+/// Draws the bands over `plot`: the premium from the strike to breakeven, the strike as a hairline
+/// and, while the trade runs, the day it expires down the plot, the label on the strike, and the dot
+/// at the price the shares stood at when it was sold, joined to its strike by a line that drops at
+/// the sale's own bar and by a curve that reaches the level where the band ends. A call's band is
+/// green and a put's red; one the account has closed is drawn faint and marks no day. A label with no
+/// room left stays out; the level it names does not.
 pub(in crate::ui) fn paint(painter: &egui::Painter, plot: Rect, bands: &[Band]) {
     let painter = painter.with_clip_rect(plot);
     let font = FontId::proportional(FONT);
@@ -327,6 +333,8 @@ pub(in crate::ui) fn paint(painter: &egui::Painter, plot: Rect, bands: &[Band]) 
             ));
         }
         if band.expires {
+            // The day it expires, run down the plot as a level the shares have to meet. A trade the
+            // account has closed has none: it ended, and its band's own end says where.
             painter.extend(Shape::dashed_line(
                 &[
                     pos2(band.right, plot.top()),
@@ -788,6 +796,61 @@ mod tests {
         assert!(join(&undated).is_empty(), "{undated:#?}");
     }
 
+    /// The day a running option expires is marked by a hairline down the plot, a level the shares
+    /// still have to meet. A trade the account has closed gets none: its band ends on the day it was
+    /// bought back, which is no level of the chart's.
+    #[test]
+    fn a_running_trade_marks_the_day_it_expires_and_a_closed_one_does_not() {
+        let first = days_from_civil(2024, 8, 8);
+        let candles = sessions(&[first, first + 1, first + 2]);
+        let indicators = IndicatorConfig::default();
+        let data = frame(&candles, &indicators);
+        let (mut card, view) = framed(&candles);
+        let mut sold = option(104.0, 1.0, 1.0);
+        // Sold on the first session and expiring on the last day the plot draws.
+        sold.sold_at_ms = Some(candles[0].open_time + 20 * 60_000);
+        sold.expiry_ms = session::at_local(first + 2, session::OPEN_MS);
+        card.set_sold_options(Arc::from(vec![sold.clone()].into_boxed_slice()));
+        let running = card.sold_bands(&data, &view, plot());
+        assert_eq!(running.len(), 1, "{running:#?}");
+        assert!(running[0].expires, "a running trade's expiry is a level");
+        // The same option bought back on the second session: its band ends there, and on no day of
+        // the chart's.
+        sold.closed_at_ms = Some(candles[7].open_time + 20 * 60_000);
+        card.set_sold_options(Arc::from(vec![sold].into_boxed_slice()));
+        let closed = card.sold_bands(&data, &view, plot());
+        assert_eq!(closed.len(), 1, "{closed:#?}");
+        assert!(!closed[0].expires, "{closed:#?}");
+        // And what each paints: a hairline runs down the plot where the running trade's band ends,
+        // and nothing does where the closed one's does.
+        let ctx = egui::Context::default();
+        let marks = |bands: &[Band], at: f32| {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                paint(ui.painter(), plot(), bands);
+            });
+            output.textures_delta.clear();
+            lines(&output)
+                .into_iter()
+                .filter(|[from, to]| {
+                    // Down the plot at the band's own end: a dash of the day's hairline.
+                    from.x == to.x
+                        && from.x == at
+                        && from.y >= plot().top()
+                        && to.y <= plot().bottom()
+                })
+                .count()
+        };
+        assert!(
+            marks(&running, running[0].right) > 0,
+            "the expiry is drawn down the plot: {running:#?}"
+        );
+        assert_eq!(
+            marks(&closed, closed[0].right),
+            0,
+            "a closed trade marks no day: {closed:#?}"
+        );
+    }
+
     /// What a band says: the contracts, the strike and what they are, the premium a share was sold
     /// for, and the day the option expires in the language in use.
     #[test]
@@ -935,7 +998,10 @@ mod tests {
         assert_eq!(bands.len(), 1, "{bands:#?}");
         let band = &bands[0];
         assert!(band.closed, "the account closed it: {band:#?}");
-        assert!(band.expires, "the day it ended is drawn: {band:#?}");
+        assert!(
+            !band.expires,
+            "no hairline marks the day it was bought back on: {band:#?}"
+        );
         assert_eq!(band.right, moment::x_of(plot(), &view, 14.0), "{band:#?}");
         // The same option held on runs to the day it expires, past the plot's newest bar.
         sold.closed_at_ms = None;
