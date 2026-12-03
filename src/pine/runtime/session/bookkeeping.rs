@@ -144,13 +144,18 @@ impl Session {
             push_references(plain, &mut seeds);
         }
         let under = self.reachable(seeds);
-        let mut variables = Vec::new();
-        push_references(self.working.variables.values(), &mut variables);
-        self.reachable(variables)
-            .into_iter()
-            .filter(|id| *id <= self.working.committed_reference())
-            .filter_map(|id| {
-                let Some(Array::Window(window)) = self.working.arrays.get(&id) else {
+        if under.is_empty() {
+            return Vec::new();
+        }
+        // The slices first: walking what the variables reach costs as much as the script holds,
+        // and most scripts that get here have no slice over these arrays.
+        let slices: Vec<(usize, usize)> = self
+            .working
+            .arrays
+            .iter()
+            .filter(|(id, _)| **id <= self.working.committed_reference())
+            .filter_map(|(id, array)| {
+                let Array::Window(window) = array else {
                     return None;
                 };
                 // Down through the slices it looks through, to the array an object holds.
@@ -161,8 +166,20 @@ impl Session {
                     };
                     parent = below.parent;
                 }
-                Some((RefKind::Array, window.parent))
+                Some((*id, window.parent))
             })
+            .collect();
+        if slices.is_empty() {
+            return Vec::new();
+        }
+        // Only a slice a variable still reaches: an earlier execution's may not be swept yet.
+        let mut variables = Vec::new();
+        push_references(self.working.variables.values(), &mut variables);
+        let held = self.reachable(variables);
+        slices
+            .into_iter()
+            .filter(|(id, _)| held.contains(id))
+            .map(|(_, parent)| (RefKind::Array, parent))
             .collect()
     }
 
