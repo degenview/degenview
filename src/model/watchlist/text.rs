@@ -19,7 +19,7 @@ use crate::model::watchlist::{
     MAX_NAME_CHARS, Watchlist, WatchlistEntry, WatchlistError, WatchlistInstrument,
     WatchlistSection,
 };
-use degenview_market_core::market::grammar::binance::split_market;
+use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
 use degenview_market_core::{DataSource, InstrumentId};
 
@@ -255,18 +255,19 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
     };
 
     match source {
-        DataSource::Binance => {
+        DataSource::Binance | DataSource::Bybit => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
             if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {
                 return Err(tr!(
-                    "Not a Binance symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
+                    "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)",
+                    exchange = source.display_name()
                 )
-                .to_owned());
+                .to_string());
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Bybit | DataSource::Mexc => {
+        DataSource::Mexc => {
             let symbol = rest.to_uppercase();
             if !(3..=20).contains(&symbol.len()) || !symbol.chars().all(is_upper_alphanumeric) {
                 return Err(format!(
@@ -552,8 +553,8 @@ mod tests {
     }
 
     #[test]
-    fn a_binance_perpetual_is_imported_and_exported_as_it_is_written() {
-        let parsed = parse("BINANCE:BTCUSDT.P\nbinance:ethusdt.p\nBYBIT:BTCUSDT.P");
+    fn a_perpetual_is_imported_and_exported_as_it_is_written() {
+        let parsed = parse("BINANCE:BTCUSDT.P\nbinance:ethusdt.p\nMEXC:BTCUSDT.P");
         let symbols: Vec<String> = parsed
             .rows
             .iter()
@@ -563,7 +564,7 @@ mod tests {
             })
             .collect();
         assert_eq!(symbols, ["BINANCE:BTCUSDT.P", "BINANCE:ETHUSDT.P"]);
-        assert_eq!(parsed.skipped.len(), 1, "only Binance lists perpetuals");
+        assert_eq!(parsed.skipped.len(), 1, "MEXC has no perpetuals here");
     }
 
     #[test]
@@ -677,20 +678,24 @@ mod tests {
     }
 
     #[test]
-    fn bybit_rows_are_spot_symbols_written_without_a_separator() {
+    fn bybit_rows_are_spot_symbols_and_perpetuals_written_without_a_separator() {
         let parsed = parse("BYBIT:btcusdt\nBYBIT:BTCUSDT.P\nBYBIT:BTC-USDT");
-        assert_eq!(parsed.rows.len(), 1);
+        assert_eq!(parsed.rows.len(), 2);
         let Row::Instrument(item) = &parsed.rows[0] else {
             panic!("an instrument");
         };
         assert_eq!(item.instrument.key(), "BYBIT:BTCUSDT");
+        let Row::Instrument(perp) = &parsed.rows[1] else {
+            panic!("an instrument");
+        };
+        assert_eq!(perp.instrument.key(), "BYBIT:BTCUSDT.P");
         assert_eq!(
             parsed
                 .skipped
                 .iter()
                 .map(|skipped| skipped.reason.as_str())
                 .collect::<Vec<_>>(),
-            ["Not a Bybit spot symbol (perpetuals and futures aren't supported)"; 2]
+            ["Not a Bybit symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"]
         );
     }
 

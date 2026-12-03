@@ -9,9 +9,7 @@
 //! asks it, and so does the service layer, which never re-derives a name of its own.
 
 mod alpaca;
-pub mod binance;
 mod bitvavo;
-mod bybit;
 mod cmc;
 mod coinbase;
 mod coingecko;
@@ -24,6 +22,7 @@ mod kraken;
 mod mexc;
 mod oanda;
 mod okx;
+pub mod perpetual;
 #[cfg(test)]
 mod pinned;
 mod polymarket;
@@ -66,7 +65,7 @@ pub trait SymbolGrammar: Sync {
     }
 
     /// Which of the venue's markets the market named by `id` is, an id as [`Self::id`] writes it:
-    /// the one reading of a market, whatever it was typed as. Only Binance lists perpetuals.
+    /// the one reading of a market, whatever it was typed as. Only Binance and Bybit list perpetuals.
     fn market(&self, _id: &str) -> Market {
         Market::Spot
     }
@@ -106,9 +105,8 @@ pub trait SymbolGrammar: Sync {
 pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
     match source {
         DataSource::Alpaca => &alpaca::Grammar,
-        DataSource::Binance => &binance::Grammar,
+        DataSource::Binance | DataSource::Bybit => &perpetual::Grammar,
         DataSource::Bitvavo => &bitvavo::Grammar,
-        DataSource::Bybit => &bybit::Grammar,
         DataSource::CoinGecko => &coingecko::Grammar,
         DataSource::CoinMarketCap => &cmc::Grammar,
         DataSource::Coinbase => &coinbase::Grammar,

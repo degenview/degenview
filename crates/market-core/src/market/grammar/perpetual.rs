@@ -1,6 +1,6 @@
-//! Binance writes base and quote together, `BTCUSDT`, and shares one namespace between its two
-//! markets: `BTCUSDT` is the spot pair and `BTCUSDT.P` the USDⓈ-M perpetual of it. The suffix is
-//! read and written here and nowhere else. A bare asset is quoted in USDT.
+//! Binance and Bybit write base and quote together, `BTCUSDT`, and share one namespace between
+//! their two markets: `BTCUSDT` is the spot pair and `BTCUSDT.P` the linear perpetual of it. The
+//! suffix is read and written here and nowhere else. A bare asset is quoted in USDT.
 
 use super::joined::{quoted_in_usdt, requoted_pair, split_binance_pair};
 use super::{SymbolGrammar, head_of};
@@ -52,7 +52,7 @@ impl SymbolGrammar for Grammar {
 
 const PERPETUAL_SUFFIX: &str = ".P";
 
-/// The pair `symbol` names, as Binance's APIs spell it when `symbol` is an id, and which of
+/// The pair `symbol` names, as the venue's APIs spell it when `symbol` is an id, and which of
 /// its two markets.
 pub fn split_market(symbol: &str) -> (&str, Market) {
     let split = symbol.len().checked_sub(PERPETUAL_SUFFIX.len());
