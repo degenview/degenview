@@ -198,7 +198,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   stops trading on Friday 17:00 (`session_end_ms`). Only a base that divides the hour folds on it:
   the rollover is 21:00 or 22:00 UTC, so a provider's longer bars (cut on the UTC day) straddle its
   buckets. Bank holidays are not modelled. Live folding (`LiveFold::apply`, `merge_fetched`) takes the
-  source's grid too. Oanda keeps the UTC grid (its requests ask for UTC alignment).
+  source's grid too. Oanda keeps the UTC grid (its requests ask for UTC alignment). Bars past the data
+  (`bucket::Calendar`) are the grid's too: counted by trading day, weekends none, bank holidays like
+  any other day (measured on TradingView, `OANDA:EURUSD` 1h and 1D).
 - Missing interval: fold finer bars with `Grid::fold(candles, timeframe, truncated)` (a plan does,
   `FoldPlan::fold`). Never substitute a nearby interval. `Grid::fold_base(target, natives)` is the
   coarsest native whose buckets nest exactly in the target's (an intraday base must divide the day,

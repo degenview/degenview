@@ -1,13 +1,14 @@
 //! The bars a series can have, counted past the data it holds: where the bar a number of steps
 //! before or after another one opens. On a market with closing hours the nights, weekends and
 //! holidays ([`session::is_holiday`]) are not bars, and a half day holds fewer of them. Closures
-//! the exchanges call once are in none of the rules and count as trading days.
+//! the exchanges call once are in none of the rules and count as trading days. A currency pair's
+//! bars are its trading days' ([`forex`]): the weekend holds none.
 
 use std::sync::LazyLock;
 
 use super::{DAY_MS, Grid, bucket_start_ms, first_monday, month_index, month_start_ms};
 use crate::calendar::civil_from_days;
-use crate::market::session;
+use crate::market::session::{self, forex};
 use crate::{TimeUnit, Timeframe};
 
 /// The grid a series' bars are cut on and their length.
@@ -173,8 +174,79 @@ impl Calendar {
         (nth_traded(index, 1), position - start(index))
     }
 
+    /// [`Calendar::position`] on the forex grid, whose days run from 17:00 New York and are named
+    /// by the date they close on.
+    fn forex_position(self, t: i64) -> f64 {
+        let day = forex::trading_day(t);
+        let count = i64::from(self.timeframe.count());
+        match self.timeframe.unit() {
+            TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
+                let within = if forex::is_trading_day(day) {
+                    self.bars_into(day, t - forex::day_open_ms(day))
+                } else {
+                    0.0
+                };
+                (weekday_buckets_before(day, 1) * self.bars_in(DAY_MS)) as f64 + within
+            }
+            TimeUnit::Day => {
+                let bucket = day.div_euclid(count);
+                let within = if has_weekdays(bucket, count) {
+                    (t - forex::day_open_ms(bucket * count)) as f64 / (count * DAY_MS) as f64
+                } else {
+                    0.0
+                };
+                weekday_buckets_before(bucket, count) as f64 + within
+            }
+            TimeUnit::Week | TimeUnit::Month => {
+                let start = self.grid.bucket_start_ms(self.timeframe, t);
+                let next = self.grid.next_bucket_start_ms(self.timeframe, t);
+                let first = forex::trading_day(start);
+                let index = if self.timeframe.unit() == TimeUnit::Month {
+                    month_number(first, count)
+                } else {
+                    week_number(first, count)
+                };
+                index as f64 + (t - start) as f64 / (next - start).max(1) as f64
+            }
+        }
+    }
+
+    /// The inverse of `forex_position`.
+    fn forex_moment(self, position: f64) -> i64 {
+        let count = i64::from(self.timeframe.count());
+        let index = position.floor();
+        let part = position - index;
+        let index = index as i64;
+        let bucket_of = |first: i64| {
+            let inside = forex::day_open_ms(first);
+            let start = self.grid.bucket_start_ms(self.timeframe, inside);
+            let next = self.grid.next_bucket_start_ms(self.timeframe, inside);
+            start + (part * (next - start) as f64).round() as i64
+        };
+        match self.timeframe.unit() {
+            TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
+                let per_day = self.bars_in(DAY_MS) as f64;
+                let weekday = (position / per_day).floor();
+                let day = nth_weekday_bucket(weekday as i64, 1);
+                forex::day_open_ms(day) + self.ms_into(day, position - weekday * per_day)
+            }
+            TimeUnit::Day => {
+                let day = nth_weekday_bucket(index, count) * count;
+                forex::day_open_ms(day) + (part * (count * DAY_MS) as f64).round() as i64
+            }
+            // Past the 1st, which a weekend may hold.
+            TimeUnit::Month => {
+                bucket_of(month_start_ms(month_of_number(index, count)).div_euclid(DAY_MS) + 3)
+            }
+            TimeUnit::Week => bucket_of(first_day_of_week_number(index, count)),
+        }
+    }
+
     /// `t` as a number of bars from a fixed origin, whole at a bar's open.
     fn position(self, t: i64) -> f64 {
+        if self.grid == Grid::Forex {
+            return self.forex_position(t);
+        }
         let length = self.timeframe.nominal_ms();
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
@@ -206,9 +278,7 @@ impl Calendar {
                 let count = i64::from(self.timeframe.count());
                 let start = bucket_start_ms(self.timeframe, t);
                 let next = self.grid.next_bucket_start_ms(self.timeframe, start);
-                let month = month_index(start.div_euclid(DAY_MS));
-                let per_year = (12 + count - 1) / count;
-                let index = month.div_euclid(12) * per_year + month.rem_euclid(12) / count;
+                let index = month_number(start.div_euclid(DAY_MS), count);
                 index as f64 + (t - start) as f64 / (next - start).max(1) as f64
             }
             TimeUnit::Day => t as f64 / length as f64,
@@ -217,9 +287,7 @@ impl Calendar {
                 let count = i64::from(self.timeframe.count());
                 let start = bucket_start_ms(self.timeframe, t);
                 let next = self.grid.next_bucket_start_ms(self.timeframe, start);
-                let day = start.div_euclid(DAY_MS);
-                let year = civil_from_days(day).0;
-                let index = weeks_before(year, count) + (day - first_monday(year)) / (count * 7);
+                let index = week_number(start.div_euclid(DAY_MS), count);
                 index as f64 + (t - start) as f64 / (next - start).max(1) as f64
             }
         }
@@ -227,6 +295,9 @@ impl Calendar {
 
     /// The inverse of `position`.
     fn moment(self, position: f64) -> i64 {
+        if self.grid == Grid::Forex {
+            return self.forex_moment(position);
+        }
         let length = self.timeframe.nominal_ms();
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
@@ -246,10 +317,8 @@ impl Calendar {
             }
             TimeUnit::Month => {
                 let count = i64::from(self.timeframe.count());
-                let per_year = (12 + count - 1) / count;
                 let index = position.floor() as i64;
-                let month = index.div_euclid(per_year) * 12 + index.rem_euclid(per_year) * count;
-                let start = month_start_ms(month);
+                let start = month_start_ms(month_of_number(index, count));
                 let next = self.grid.next_bucket_start_ms(self.timeframe, start);
                 start + ((position - index as f64) * (next - start) as f64).round() as i64
             }
@@ -257,16 +326,7 @@ impl Calendar {
             TimeUnit::Week => {
                 let count = i64::from(self.timeframe.count());
                 let index = position.floor() as i64;
-                let (mut year, mut rest) = (1970, index);
-                while rest < 0 {
-                    year -= 1;
-                    rest += weeks_in(year, count);
-                }
-                while rest >= weeks_in(year, count) {
-                    rest -= weeks_in(year, count);
-                    year += 1;
-                }
-                let start = (first_monday(year) + rest * count * 7) * DAY_MS;
+                let start = first_day_of_week_number(index, count) * DAY_MS;
                 let next = self.grid.next_bucket_start_ms(self.timeframe, start);
                 start + ((position - index as f64) * (next - start) as f64).round() as i64
             }
@@ -411,6 +471,39 @@ fn nth_traded(index: i64, count: i64) -> i64 {
         bucket -= 1;
     }
     bucket
+}
+
+/// The number of the bucket of `count` months that begins in the month of `day`.
+fn month_number(day: i64, count: i64) -> i64 {
+    let month = month_index(day);
+    let per_year = (12 + count - 1) / count;
+    month.div_euclid(12) * per_year + month.rem_euclid(12) / count
+}
+
+/// The first month of the bucket `month_number` gives `index`.
+fn month_of_number(index: i64, count: i64) -> i64 {
+    let per_year = (12 + count - 1) / count;
+    index.div_euclid(per_year) * 12 + index.rem_euclid(per_year) * count
+}
+
+/// The number of the bucket of `count` weeks that holds `day`.
+fn week_number(day: i64, count: i64) -> i64 {
+    let year = civil_from_days(day).0;
+    weeks_before(year, count) + (day - first_monday(year)) / (count * 7)
+}
+
+/// The Monday the bucket `week_number` gives `index` begins on.
+fn first_day_of_week_number(index: i64, count: i64) -> i64 {
+    let (mut year, mut rest) = (1970, index);
+    while rest < 0 {
+        year -= 1;
+        rest += weeks_in(year, count);
+    }
+    while rest >= weeks_in(year, count) {
+        rest -= weeks_in(year, count);
+        year += 1;
+    }
+    first_monday(year) + rest * count * 7
 }
 
 /// Bars of `count` weeks that `year` holds, the last one cut short.
@@ -689,6 +782,96 @@ mod tests {
                     "{count}D -{step}"
                 );
             }
+        }
+    }
+
+    /// The forex grid's own buckets are the truth: counting lands on each that holds prices, past
+    /// the weekends, the clock changes and the months that begin on one.
+    #[test]
+    fn counting_lands_on_every_forex_bar() {
+        for tf in [
+            Timeframe::MINUTE_30,
+            Timeframe::HOUR_1,
+            Timeframe::HOUR_4,
+            Timeframe::DAY_1,
+            timeframe(3, TimeUnit::Day),
+            Timeframe::WEEK_1,
+            timeframe(2, TimeUnit::Week),
+            Timeframe::MONTH_1,
+            Timeframe::MONTH_3,
+        ] {
+            let grid = Grid::Forex;
+            let calendar = calendar(grid, tf);
+            // Thursday 3 December 2026, over a year of bars at the longer lengths.
+            let from = grid.bucket_start_ms(tf, utc(2026, 12, 3, 15, 0));
+            let mut at = from;
+            for step in 1..300 {
+                loop {
+                    at = grid.next_bucket_start_ms(tf, at);
+                    // A day or longer holds prices when any of its trading days does.
+                    if (at..grid.next_bucket_start_ms(tf, at))
+                        .step_by(3_600_000)
+                        .any(|moment| grid.is_traded(tf, moment))
+                    {
+                        break;
+                    }
+                }
+                assert_eq!(calendar.after(from, f64::from(step)), at, "{tf:?} {step}");
+                assert_eq!(calendar.steps(from, at), f64::from(step), "{tf:?} {step}");
+                assert_eq!(calendar.after(at, f64::from(-step)), from, "{tf:?} -{step}");
+                assert_eq!(
+                    calendar.bars_to_reach(from, at),
+                    i64::from(step),
+                    "{tf:?} {step}"
+                );
+            }
+        }
+    }
+
+    /// A time while the market is shut is the first bar after it.
+    #[test]
+    fn a_time_in_the_forex_weekend_reaches_the_sunday_evening_bar() {
+        let hourly = calendar(Grid::Forex, Timeframe::HOUR_1);
+        // Friday 27 November 2026, the last hour: 21:00 UTC.
+        let last = utc(2026, 11, 27, 21, 0);
+        assert_eq!(hourly.bars_to_reach(last, utc(2026, 11, 28, 12, 0)), 1);
+        assert_eq!(hourly.after(last, 1.0), utc(2026, 11, 29, 22, 0));
+        let daily = calendar(Grid::Forex, Timeframe::DAY_1);
+        // Friday's day opens Thursday at 22:00 UTC; Monday's on Sunday.
+        let friday = utc(2026, 11, 26, 22, 0);
+        assert_eq!(daily.after(friday, 1.0), utc(2026, 11, 29, 22, 0));
+        assert_eq!(daily.bars_to_reach(friday, utc(2026, 11, 28, 12, 0)), 1);
+    }
+
+    /// TradingView, `OANDA:EURUSD` on 2026-12-03, from the bar that opens at 22:00 UTC (17:00 New
+    /// York): the bars ahead that a time reaches. The weekends hold none; 25 December and 1 January
+    /// are bars like any other.
+    #[test]
+    fn a_time_reaches_the_forex_bar_tradingview_puts_it_on() {
+        let last = utc(2026, 12, 3, 22, 0);
+        let hourly = calendar(Grid::Forex, Timeframe::HOUR_1);
+        for (to, bars) in [
+            (utc(2026, 12, 6, 23, 0), 25),
+            (utc(2026, 12, 7, 17, 0), 43),
+            (utc(2026, 12, 11, 17, 0), 139),
+            (utc(2026, 12, 24, 23, 0), 361),
+            (utc(2026, 12, 31, 23, 0), 481),
+            (utc(2027, 3, 1, 17, 0), 1483),
+            (last + 14 * DAY_MS, 240),
+            (utc(2026, 11, 28, 17, 0), -96),
+        ] {
+            assert_eq!(hourly.bars_to_reach(last, to), bars, "{to}");
+        }
+        let daily = calendar(Grid::Forex, Timeframe::DAY_1);
+        for (to, bars) in [
+            (utc(2026, 12, 5, 17, 0), 1),
+            (utc(2026, 12, 6, 23, 0), 2),
+            (utc(2026, 12, 11, 17, 0), 6),
+            (last + 14 * DAY_MS, 10),
+            (last + 1, 1),
+            (utc(2026, 11, 28, 17, 0), -4),
+        ] {
+            assert_eq!(daily.bars_to_reach(last, to), bars, "{to}");
         }
     }
 
