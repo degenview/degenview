@@ -63,19 +63,24 @@ pub(super) struct Sale {
 }
 
 /// One sold option where it lies on the plot this frame, in points: the strike, the far edge of the
-/// band at breakeven, the bars it runs between, the words on its strike, and the sale.
+/// band at breakeven, the bars its trade ran between, the words on its strike, and the sale.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Band {
     /// Whether the contracts are calls or puts: what the band's colour says.
     pub kind: OptionRight,
     pub strike: f32,
     pub breakeven: f32,
+    /// Where the band begins: the bar it was sold on, held at the plot's own left edge when a pan
+    /// carries that bar off it, so the label beside it still stands where it is read.
     pub left: f32,
+    /// Where the trade ends — the day the option expires, or the day it was closed — which a pan or
+    /// a zoom may put past the plot's right edge. The fill, the level and the curve are laid out to
+    /// this point and the plot clips them, so a pan moves the picture and never the trade's shape.
     pub right: f32,
-    /// Whether the day the option expires on is one the plot shows — its own bar, and not the plot's
-    /// right edge, which says nothing about when the option ends — and so is marked with a hairline
-    /// down the plot. A trade the account has closed marks none: its band ends on the day it was
-    /// bought back, which is no level of the chart's.
+    /// Whether the day the option expires on is one the plot shows — its own bar, inside the plot,
+    /// and not the plot's right edge, which says nothing about when the option ends — and so is
+    /// marked with a hairline down the plot. A trade the account has closed marks none: its band ends
+    /// on the day it was bought back, which is no level of the chart's.
     pub expires: bool,
     /// Whether the account has closed the option: its band is drawn faint.
     pub closed: bool,
@@ -128,9 +133,11 @@ impl ChartCard {
                 .sold_at_ms
                 .and_then(bar_of)
                 .map(|(bar, inside)| (moment::x_of(plot, view, bar as f32 + inside), bar));
-            // From the bar it was sold on — the plot's left edge when the statement dates no sale —
-            // to the bar it ends on: the day it expires, or the moment it was closed, whichever came
-            // first.
+            // From the bar it was sold on — the plot's left edge when the statement dates no sale, and
+            // held at that edge when a pan carries the bar off it — to the bar the trade ends on: the
+            // day it expires, or the moment it was closed, whichever came first. The end is the
+            // trade's own, past the plot's right edge if a pan puts it there: clipping it at the edge
+            // would redraw the trade's curve shorter with every pan.
             let left = sold.map_or(plot.left(), |(x, _)| x.clamp(plot.left(), plot.right()));
             let ends_at = option.ends_at();
             let (right, expires) = match by_price {
@@ -154,9 +161,8 @@ impl ChartCard {
                     (moment::x_of(plot, view, bar), drawn)
                 }
             };
-            // An option the plot ends before, or one sold past the right edge: nothing of its life
-            // is drawn.
-            if right <= left {
+            // A trade whose life lies past either edge of the plot has nothing here to show.
+            if right <= left || left >= plot.right() {
                 continue;
             }
             // The sale is a bar of the shares and the price they stood at, not a point on the screen:
@@ -175,10 +181,10 @@ impl ChartCard {
                 strike,
                 breakeven: breakeven.clamp(plot.top(), plot.bottom()),
                 left,
-                right: right.min(plot.right()),
-                // The plot's own edge is not the day the option ends: only a drawn edge is marked,
-                // and only while the trade runs — a closed trade's band ends on the day it was
-                // bought back, so there is no day of its own to mark.
+                right,
+                // The plot's own edge is not the day the option ends: only a drawn edge inside the
+                // plot is marked, and only while the trade runs — a closed trade's band ends on the
+                // day it was bought back, so there is no day of its own to mark.
                 expires: expires && right <= plot.right() && !option.is_closed(),
                 closed: option.is_closed(),
                 text: text_of(option, format),
@@ -1104,10 +1110,24 @@ mod tests {
         let sale = band.sale.as_ref().expect("the sale, off the plot");
         assert!(sale.at.x < plot().left(), "{sale:?}");
         assert_eq!(band.left, plot().left(), "the band holds the edge");
-        assert_eq!(band.right, plot().right(), "and runs across it: {band:#?}");
+        // The end stays the trade's own, out where its day stands, not the plot's right edge: laid
+        // out to the edge, the band would lose a little of its length on every pan and the curve
+        // would be redrawn to a new shape each time.
+        assert!(band.right > plot().right(), "past the edge: {band:#?}");
+        let span = |band: &Band| {
+            let sale = band.sale.as_ref().expect("a statement dated sale");
+            band.right - sale.at.x
+        };
         assert!(
-            !sale_curve(&band).is_empty(),
-            "the curve still ends at the strike: {band:#?}"
+            (span(&band) - span(&before)).abs() < 0.01,
+            "the same trade, the same width: {:#?} against {before:#?}",
+            span(&band)
+        );
+        let curve = sale_curve(&band);
+        assert_eq!(
+            curve.last().copied(),
+            Some(pos2(band.right, band.strike)),
+            "the curve still ends on the level where the trade does: {band:#?}"
         );
         assert!(
             sale_post(&band).is_some(),
