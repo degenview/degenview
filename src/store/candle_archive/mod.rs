@@ -11,7 +11,7 @@
 //! - `download`: how many candles each source downloaded each UTC day, for its monthly budget.
 
 use degenview_market_core::{DataSource, Kline, Timeframe};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use std::path::Path;
 use std::time::Duration;
 
@@ -159,34 +159,7 @@ impl CandleArchiveStore {
         downloaded: Option<Span>,
     ) -> rusqlite::Result<()> {
         let transaction = self.connection.transaction()?;
-        transaction.execute(
-            "INSERT OR IGNORE INTO series (source, symbol, length) VALUES (?1, ?2, ?3)",
-            params![key.source.watchlist_slug(), key.symbol, key.length.label()],
-        )?;
-        let id: i64 = transaction.query_row(
-            "SELECT id FROM series WHERE source = ?1 AND symbol = ?2 AND length = ?3",
-            params![key.source.watchlist_slug(), key.symbol, key.length.label()],
-            |row| row.get(0),
-        )?;
-        {
-            let mut insert = transaction.prepare_cached(
-                "INSERT OR REPLACE INTO candle
-                 (series, open_time, close_time, open, high, low, close, volume)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            )?;
-            for candle in candles {
-                insert.execute(params![
-                    id,
-                    candle.open_time,
-                    candle.close_time,
-                    candle.open,
-                    candle.high,
-                    candle.low,
-                    candle.close,
-                    candle.volume,
-                ])?;
-            }
-        }
+        let id = put(&transaction, key, candles)?;
         if let Some(span) = downloaded {
             let held: (Option<i64>, Option<i64>) = transaction.query_row(
                 "SELECT covered_from, covered_to FROM series WHERE id = ?1",
@@ -204,6 +177,24 @@ impl CandleArchiveStore {
                 "UPDATE series SET covered_from = ?2, covered_to = ?3 WHERE id = ?1",
                 params![id, joined.start_ms, joined.end_ms],
             )?;
+        }
+        transaction.commit()
+    }
+
+    /// Replaces the candle of `key` that opens at `open_time` with what `merge` makes of the one
+    /// stored and the span downloaded; `None` leaves it. The write lock is taken before they are
+    /// read, so a download by the alert agent cannot land between the read and the write.
+    pub fn merge(
+        &mut self,
+        key: &SeriesKey,
+        open_time: i64,
+        merge: impl FnOnce(Option<&Kline>, Option<Span>) -> Option<Kline>,
+    ) -> rusqlite::Result<()> {
+        let transaction =
+            Transaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)?;
+        let held = self.candles(key, open_time, open_time.saturating_add(1), 1)?;
+        if let Some(candle) = merge(held.first(), self.coverage(key)?) {
+            put(&transaction, key, std::slice::from_ref(&candle))?;
         }
         transaction.commit()
     }
@@ -295,6 +286,39 @@ impl CandleArchiveStore {
         )?;
         Ok(u64::try_from(total).unwrap_or(0))
     }
+}
+
+/// Writes `candles` under `key`, filing the series if it is new, and answers its row id.
+fn put(connection: &Connection, key: &SeriesKey, candles: &[Kline]) -> rusqlite::Result<i64> {
+    connection.execute(
+        "INSERT OR IGNORE INTO series (source, symbol, length) VALUES (?1, ?2, ?3)",
+        params![key.source.watchlist_slug(), key.symbol, key.length.label()],
+    )?;
+    let id: i64 = connection.query_row(
+        "SELECT id FROM series WHERE source = ?1 AND symbol = ?2 AND length = ?3",
+        params![key.source.watchlist_slug(), key.symbol, key.length.label()],
+        |row| row.get(0),
+    )?;
+    {
+        let mut insert = connection.prepare_cached(
+            "INSERT OR REPLACE INTO candle
+             (series, open_time, close_time, open, high, low, close, volume)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        )?;
+        for candle in candles {
+            insert.execute(params![
+                id,
+                candle.open_time,
+                candle.close_time,
+                candle.open,
+                candle.high,
+                candle.low,
+                candle.close,
+                candle.volume,
+            ])?;
+        }
+    }
+    Ok(id)
 }
 
 #[cfg(test)]

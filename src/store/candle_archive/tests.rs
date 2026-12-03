@@ -21,6 +21,32 @@ fn candle(open_time: i64, close: f64) -> Kline {
 }
 
 #[test]
+fn a_merge_sees_what_is_stored_and_downloaded_and_writes_what_it_makes_of_them() {
+    let mut archive = CandleArchiveStore::in_memory().unwrap();
+    let span = Span {
+        start_ms: 0,
+        end_ms: 10,
+    };
+    archive
+        .merge(&key("eurusd"), 0, |held, downloaded| {
+            assert_eq!((held, downloaded), (None, None));
+            Some(candle(0, 1.0))
+        })
+        .unwrap();
+    archive.store(&key("eurusd"), &[], Some(span)).unwrap();
+    archive
+        .merge(&key("eurusd"), 0, |held, downloaded| {
+            assert_eq!((held, downloaded), (Some(&candle(0, 1.0)), Some(span)));
+            None
+        })
+        .unwrap();
+    assert_eq!(
+        archive.candles(&key("eurusd"), 0, 1, 1).unwrap(),
+        [candle(0, 1.0)]
+    );
+}
+
+#[test]
 fn candles_come_back_oldest_first_newest_max_and_a_rewrite_replaces() {
     let mut archive = CandleArchiveStore::in_memory().unwrap();
     let candles: Vec<Kline> = (0..5).map(|i| candle(i * 1_800_000, i as f64)).collect();

@@ -107,6 +107,23 @@ impl CandleArchive for ArchiveFile {
         self.with(|store| store.store(&key(series), candles, span))
     }
 
+    fn merge(
+        &self,
+        series: &Series,
+        open_time: i64,
+        merge: &mut dyn FnMut(Option<&Kline>, Option<Coverage>) -> Option<Kline>,
+    ) -> Result<(), Error> {
+        self.with(|store| {
+            store.merge(&key(series), open_time, |held, span| {
+                let coverage = span.map(|span| Coverage {
+                    start_ms: span.start_ms,
+                    end_ms: span.end_ms,
+                });
+                merge(held, coverage)
+            })
+        })
+    }
+
     fn coverage(&self, series: &Series) -> Result<Option<Coverage>, Error> {
         let span = self.with(|store| store.coverage(&key(series)))?;
         Ok(span.map(|span| Coverage {

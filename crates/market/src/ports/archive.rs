@@ -65,6 +65,17 @@ pub trait CandleArchive: Send + Sync {
         downloaded: Option<Coverage>,
     ) -> Result<(), Error>;
 
+    /// Replaces the candle of `series` that opens at `open_time` with what `merge` makes of the
+    /// one stored and of what has been downloaded; `None` leaves it. Nothing else is written in
+    /// between (not by another thread, nor by the alert agent), so a download is never
+    /// overwritten by what was merged before it.
+    fn merge(
+        &self,
+        series: &Series,
+        open_time: i64,
+        merge: &mut dyn FnMut(Option<&Kline>, Option<Coverage>) -> Option<Kline>,
+    ) -> Result<(), Error>;
+
     /// What has been downloaded of `series`, if anything.
     fn coverage(&self, series: &Series) -> Result<Option<Coverage>, Error>;
 }

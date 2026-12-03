@@ -363,6 +363,21 @@ impl CandleArchive for MemoryArchive {
         Ok(())
     }
 
+    fn merge(
+        &self,
+        series: &Series,
+        open_time: i64,
+        merge: &mut dyn FnMut(Option<&Kline>, Option<Coverage>) -> Option<Kline>,
+    ) -> Result<(), ArchiveError> {
+        let mut stored = lock(&self.candles);
+        let held = stored.entry(series.clone()).or_default();
+        let coverage = lock(&self.coverage).get(series).copied();
+        if let Some(candle) = merge(held.get(&open_time), coverage) {
+            held.insert(open_time, candle);
+        }
+        Ok(())
+    }
+
     fn coverage(&self, series: &Series) -> Result<Option<Coverage>, ArchiveError> {
         Ok(lock(&self.coverage).get(series).copied())
     }

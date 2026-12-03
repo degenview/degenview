@@ -235,28 +235,31 @@ impl Ticks {
         let Some(quotes) = forming.unwritten else {
             return;
         };
-        let series = series(symbol);
-        let Ok(coverage) = self.archive.coverage(&series) else {
-            return;
-        };
-        let downloaded_to = coverage.map(|coverage| coverage.end_ms);
-        let held = self.held(symbol, forming.open_time);
-        // A half hour downloaded whole is the provider's own: quotes add nothing to it.
-        if downloaded_to.is_some_and(|end| end >= forming.open_time + HALF_HOUR_MS) {
-            forming.held = held;
-            forming.unwritten = None;
-            return;
-        }
-        let mut candle = quotes.into_candle(forming.open_time, held.as_ref());
-        if let Some(held) = &held
-            && downloaded_to.is_some_and(|end| end > quotes.last_at)
-        {
-            candle.close = held.close;
-        }
-        if let Err(error) = self
+        let open_time = forming.open_time;
+        let mut downloaded_to = None;
+        // What the half hour holds afterwards, and whether the quotes went into it.
+        let mut stands = None;
+        let mut merged = false;
+        let written = self
             .archive
-            .store(&series, std::slice::from_ref(&candle), None)
-        {
+            .merge(&series(symbol), open_time, &mut |held, coverage| {
+                downloaded_to = coverage.map(|coverage| coverage.end_ms);
+                // A half hour downloaded whole is the provider's own: quotes add nothing to it.
+                if downloaded_to.is_some_and(|end| end >= open_time + HALF_HOUR_MS) {
+                    stands = held.cloned();
+                    return None;
+                }
+                let mut candle = quotes.into_candle(open_time, held);
+                if let Some(held) = held
+                    && downloaded_to.is_some_and(|end| end > quotes.last_at)
+                {
+                    candle.close = held.close;
+                }
+                stands = Some(candle.clone());
+                merged = true;
+                Some(candle)
+            });
+        if let Err(error) = written {
             if !self.failing.swap(true, Ordering::Relaxed) {
                 self.diagnostics.note(
                     DataSource::Tiingo,
@@ -265,8 +268,13 @@ impl Ticks {
             }
             return;
         }
+        if !merged {
+            forming.held = stands;
+            forming.unwritten = None;
+            return;
+        }
         self.failing.store(false, Ordering::Relaxed);
-        forming.held = Some(candle);
+        forming.held = stands;
         forming.unwritten = None;
         pair.priced_at = pair.priced_at.max(Some(quotes.last_at));
         // Quotes follow a pair only from where a download, or the quotes before, left off.
