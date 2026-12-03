@@ -2163,6 +2163,171 @@ const CONDITIONAL_COLUMNS: [(&str, &str); 17] = [
     ("ta.sma", "ta.sma(SRC, 5)"),
 ];
 
+/// The functions that look back, called on some bars only (BINANCE:BTCUSDT 1h, bars 0-79, call
+/// patterns as in `calls_made_on_some_bars_only_match_tradingview`): `P` every third bar over the
+/// close, `Q` the same over a source missing every tenth bar, `R` irregular bars, and `U` the gappy
+/// source on every bar. A column is compared where `LOOKBACK_COLUMNS` says TradingView and the
+/// engine agree; the rest is described in `docs/pine-ta-parity.md`.
+#[test]
+fn calls_that_look_back_match_tradingview_on_some_bars_only() {
+    let text = include_str!("data/tradingview-conditional-lookbacks.log");
+    let data = logged_bars(text);
+    assert_eq!(data.len(), 80);
+    let blocks = [
+        ('P', Some("bar_index % 3 == 1"), "close", 27),
+        ('Q', Some("bar_index % 3 == 1"), "g", 27),
+        (
+            'R',
+            Some("bar_index % 7 == 3 or bar_index % 7 == 4 or bar_index > 40"),
+            "g",
+            51,
+        ),
+        ('U', None, "g", 80),
+    ];
+    for (tag, condition, series, calls) in blocks {
+        let rows = logged_rows(text, tag);
+        assert_eq!(rows.len(), calls, "{tag}");
+        let compared: Vec<(usize, (&str, &str))> = LOOKBACK_COLUMNS
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, _, blocks))| blocks.contains(tag))
+            .map(|(index, (name, code, _))| (index, (*name, *code)))
+            .collect();
+        let mut source = String::from(
+            "//@version=6\nindicator(\"Lookbacks\")\ng = bar_index % 10 == 4 ? na : close\n",
+        );
+        for (index, _) in &compared {
+            source.push_str(&format!("float v{index} = na\n"));
+        }
+        let indent = match condition {
+            Some(condition) => {
+                source.push_str(&format!("if {condition}\n"));
+                "    "
+            }
+            None => "",
+        };
+        for (index, (_, code)) in &compared {
+            let code = code.replace("SRC", series);
+            source.push_str(&format!("{indent}v{index} := {code}\n"));
+        }
+        for (index, _) in &compared {
+            source.push_str(&format!("plot(v{index})\n"));
+        }
+        let columns: Vec<(&str, &str)> = compared.iter().map(|(_, column)| *column).collect();
+        let rows: Vec<(usize, Vec<f64>)> = rows
+            .iter()
+            .map(|(bar, values)| (*bar, compared.iter().map(|(i, _)| values[*i]).collect()))
+            .collect();
+        assert_matches_log(&source, &data, &columns, &rows);
+    }
+}
+
+/// What the probe logged, in order, and the call patterns on which the engine matches each.
+const LOOKBACK_COLUMNS: [(&str, &str, &str); 22] = [
+    ("ta.dev", "ta.dev(SRC, 5)", "PQRU"),
+    // TradingView's running sums go wrong when bars are skipped.
+    ("ta.linreg", "ta.linreg(SRC, 5, 0)", "U"),
+    ("ta.linreg offset 2", "ta.linreg(SRC, 5, 2)", "U"),
+    ("ta.alma", "ta.alma(SRC, 5, 0.85, 6)", "PQRU"),
+    ("ta.swma", "ta.swma(SRC)", "PQRU"),
+    ("ta.change", "ta.change(SRC)", "PQRU"),
+    ("ta.change 3", "ta.change(SRC, 3)", "PQRU"),
+    ("ta.mom", "ta.mom(SRC, 3)", "PQRU"),
+    ("ta.roc", "ta.roc(SRC, 3)", "PQRU"),
+    ("ta.cog", "ta.cog(SRC, 5)", "PQRU"),
+    ("ta.rci", "ta.rci(SRC, 5)", ""),
+    // Over a missing value TradingView's percentiles follow no rule found.
+    (
+        "ta.percentile_nearest_rank",
+        "ta.percentile_nearest_rank(SRC, 5, 50)",
+        "P",
+    ),
+    (
+        "ta.percentile_linear_interpolation",
+        "ta.percentile_linear_interpolation(SRC, 5, 40)",
+        "P",
+    ),
+    // Over a missing value TradingView still finds pivots; the engine does not.
+    ("ta.pivothigh", "ta.pivothigh(SRC, 2, 2)", "P"),
+    ("ta.pivotlow", "ta.pivotlow(SRC, 2, 2)", "P"),
+    ("ta.sma", "ta.sma(SRC, 5)", "PQRU"),
+    ("ta.wma", "ta.wma(SRC, 4)", "PQRU"),
+    ("ta.crossover", "ta.crossover(SRC, open) ? 1 : 0", "PQRU"),
+    ("ta.crossunder", "ta.crossunder(SRC, open) ? 1 : 0", "PQRU"),
+    ("ta.barssince", "ta.barssince(SRC > open)", "PQRU"),
+    ("ta.valuewhen", "ta.valuewhen(SRC > open, SRC, 1)", "PQRU"),
+    ("ta.highest of high", "ta.highest(5)", "PQRU"),
+];
+
+/// A cross compares with the last evaluation where both series had a value, with or without an
+/// `if`; `ta.cci` called under an `if` over a gappy source; and `ta.change` of a bool called on
+/// some bars compares with the bar before (BINANCE:BTCUSDT 1h, bars 0-119).
+#[test]
+fn crosses_over_missing_values_match_tradingview() {
+    let text = include_str!("data/tradingview-cross-gaps.log");
+    let mut data = Vec::new();
+    let mut rows = Vec::new();
+    for (bar, line) in text.lines().enumerate() {
+        let parts: Vec<f64> = line.split_whitespace().skip(1).map(logged_number).collect();
+        let (open, close) = (parts[0], parts[1]);
+        data.push(degenview_market_core::Kline {
+            open_time: 1_000_000 + bar as i64 * 3_600_000,
+            close_time: 1_000_000 + (bar as i64 + 1) * 3_600_000,
+            open,
+            high: open.max(close),
+            low: open.min(close),
+            close,
+            volume: 1.0,
+        });
+        rows.push((bar, parts[2..].to_vec()));
+    }
+    assert_eq!(rows.len(), 120);
+    let columns = [
+        ("crossover(close, t)", "a"),
+        ("crossunder(close, t)", "b"),
+        ("crossover(g, t)", "c"),
+        ("crossunder(g, t)", "d"),
+        ("conditional crossover", "e"),
+        ("conditional crossunder", "h"),
+        ("conditional cci", "i"),
+        ("conditional change of a bool", "j"),
+        ("conditional cross", "k"),
+        ("irregular cci", "m"),
+        ("irregular change of a bool", "n"),
+    ];
+    let mut source = String::from(
+        "//@version=6
+indicator(\"Crosses\")
+g = bar_index % 10 == 4 ? na : close
+t = bar_index % 10 == 7 ? na : open
+a = ta.crossover(close, t) ? 1 : 0
+b = ta.crossunder(close, t) ? 1 : 0
+c = ta.crossover(g, t) ? 1 : 0
+d = ta.crossunder(g, t) ? 1 : 0
+float e = na
+float h = na
+float i = na
+float j = na
+float k = na
+if bar_index % 3 == 1
+    e := ta.crossover(g, t) ? 1 : 0
+    h := ta.crossunder(g, t) ? 1 : 0
+    i := ta.cci(g, 5)
+    j := ta.change(close > open) ? 1 : 0
+    k := ta.cross(g, t) ? 1 : 0
+float m = na
+float n = na
+if bar_index % 7 == 3 or bar_index % 7 == 4 or bar_index > 40
+    m := ta.cci(g, 5)
+    n := ta.change(close > open) ? 1 : 0
+",
+    );
+    for (_, code) in &columns {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    assert_matches_log(&source, &data, &columns, &rows);
+}
+
 /// Inside a request the bars are the requested series': the same script run on those candles gives
 /// the same, for gappy sources and for calls made on some bars only.
 #[test]
@@ -2175,21 +2340,29 @@ fn gappy_windows_inside_a_request_follow_the_requested_bars() {
     float b = na
     float c = na
     float d = na
+    float h = na
+    float i = na
     if bar_index % 3 == 1
         a := ta.highestbars(src, 4)
         b := ta.wma(src, 3)
         c := ta.percentrank(src, 4)
         d := ta.cci(src, 3)
+        h := ta.change(close, 2)
+        i := ta.alma(close, 4, 0.85, 6)
+    j = ta.crossover(src, open) ? 1 : 0
     e = ta.stoch(close, src, src, 4)
     g = ta.correlation(src, open, 4)
-    [a, b, c, d, e, g]
-[a, b, c, d, e, g] = {call}
+    [a, b, c, d, e, g, h, i, j]
+[a, b, c, d, e, g, h, i, j] = {call}
 plot(a)
 plot(b)
 plot(c)
 plot(d)
 plot(e)
-plot(g)"
+plot(g)
+plot(h)
+plot(i)
+plot(j)"
         )
     };
     let requested = format!(
@@ -2234,6 +2407,16 @@ fn a_live_bar_that_loses_and_regains_its_source_leaves_no_trace() {
         "ta.rising(src, 1) ? 1 : 0",
         "ta.cum(src)",
         "ta.vwap(src)",
+        "ta.change(src, 2)",
+        "ta.mom(src, 2)",
+        "ta.alma(src, 3, 0.85, 6)",
+        "ta.swma(src)",
+        "ta.dev(src, 3)",
+        "ta.cci(src, 3)",
+        "ta.cog(src, 3)",
+        "ta.percentrank(src, 3)",
+        "ta.crossover(src, open) ? 1 : 0",
+        "ta.pivothigh(src, 1, 1)",
     ];
     for code in columns {
         source.push_str(&format!("plot({code})\n"));

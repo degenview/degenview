@@ -14,11 +14,22 @@
     "kind": "fixed",
     "rank": 4,
     "text": {
-      "en": "Pine indicators that run a calculation only on some bars, such as inside a condition, now show the same values as TradingView for weighted and Hull averages, CCI, percent rank and highest or lowest values.",
-      "de": "Pine-Indikatoren, die eine Berechnung nur auf manchen Kerzen ausführen, etwa innerhalb einer Bedingung, zeigen jetzt bei gewichteten und Hull-Durchschnitten, CCI, Perzentilrang sowie Höchst- und Tiefstwerten dieselben Werte wie TradingView.",
-      "es": "Los indicadores Pine que calculan algo solo en algunas velas, por ejemplo dentro de una condición, muestran ahora los mismos valores que TradingView en medias ponderadas y Hull, CCI, rango percentil y valores máximos o mínimos.",
-      "ru": "Индикаторы Pine, выполняющие расчёт только на части свечей, например внутри условия, теперь показывают те же значения, что и TradingView, для взвешенных средних и средних Халла, CCI, процентильного ранга, максимумов и минимумов.",
-      "zh": "仅在部分 K 线上执行计算（例如在条件语句内）的 Pine 指标，其加权均线、Hull 均线、CCI、百分位排名以及最高值或最低值现在与 TradingView 一致。"
+      "en": "Pine indicators that run a calculation only on some bars, such as inside a condition, now show the same values as TradingView for moving averages, momentum and change, CCI, percent rank, pivots and highest or lowest values.",
+      "de": "Pine-Indikatoren, die eine Berechnung nur auf manchen Kerzen ausführen, etwa innerhalb einer Bedingung, zeigen jetzt bei gleitenden Durchschnitten, Momentum und Veränderung, CCI, Perzentilrang, Pivots sowie Höchst- und Tiefstwerten dieselben Werte wie TradingView.",
+      "es": "Los indicadores Pine que calculan algo solo en algunas velas, por ejemplo dentro de una condición, muestran ahora los mismos valores que TradingView en medias móviles, momentum y variación, CCI, rango percentil, pivotes y valores máximos o mínimos.",
+      "ru": "Индикаторы Pine, выполняющие расчёт только на части свечей, например внутри условия, теперь показывают те же значения, что и TradingView, для скользящих средних, моментума и изменения, CCI, процентильного ранга, пивотов, максимумов и минимумов.",
+      "zh": "仅在部分 K 线上执行计算（例如在条件语句内）的 Pine 指标，其移动平均线、动量与变化值、CCI、百分位排名、枢轴点以及最高值或最低值现在与 TradingView 一致。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts now detect a crossover that happens across a missing value, as TradingView does.",
+      "de": "Pine-Skripte erkennen jetzt wie TradingView eine Kreuzung, die über einen fehlenden Wert hinweg stattfindet.",
+      "es": "Los scripts Pine detectan ahora, como TradingView, un cruce que se produce a través de un valor ausente.",
+      "ru": "Скрипты Pine теперь, как и TradingView, обнаруживают пересечение, происходящее через пропущенное значение.",
+      "zh": "Pine 脚本现在与 TradingView 一样，能够检测跨越缺失值发生的交叉。"
     }
   },
   {
