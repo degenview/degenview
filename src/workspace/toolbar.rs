@@ -56,9 +56,7 @@ impl ChartWorkspace {
             })
             .unwrap_or_default();
         let sources: Vec<Listing> = self
-            .charts
-            .iter()
-            .filter(|chart| chart.is_market())
+            .charts_a_pick_reaches()
             .map(|chart| InstrumentId::new(chart.source, chart.symbol.as_str()).listing())
             .collect();
         let input = toolbar::ToolbarInput {

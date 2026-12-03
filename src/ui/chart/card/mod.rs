@@ -310,6 +310,9 @@ pub struct ChartCard {
     series: Vec<SeriesLine>,
     /// During replay, the last time the lines may reach.
     series_cutoff: Option<i64>,
+    /// During replay, when the replayed bar is over: compared markets show nothing that had not
+    /// happened by then.
+    replay_end: Option<i64>,
     /// The dividends and splits of the stock shown, handed in by the workspace.
     actions: Option<Arc<degenview_fundamentals::CorporateActions>>,
     /// The stock's company and filings, and the results releases worked out from them once.
@@ -484,6 +487,7 @@ impl Default for ChartCard {
             title: None,
             series: Vec::new(),
             series_cutoff: None,
+            replay_end: None,
             actions: None,
             company: None,
             results: Vec::new(),
@@ -823,6 +827,10 @@ impl ChartCard {
 
     pub fn set_series_cutoff(&mut self, cutoff: Option<i64>) {
         self.series_cutoff = cutoff;
+    }
+
+    pub fn set_replay_end(&mut self, end_ms: Option<i64>) {
+        self.replay_end = end_ms;
     }
 
     /// The name in the header: the explicit title, else the market's own symbol.
