@@ -926,3 +926,82 @@ fn a_point_bar_on_a_calendar_lasts_one_bar_of_it() {
         assert!((back - x).abs() < 1e-6, "{x}: {back}");
     }
 }
+
+/// A synced crosshair names the bar it is on, not a place between bars: anywhere over a stock's
+/// Friday every chart shows Friday, past candles and bars to come alike.
+#[test]
+fn a_pointer_over_a_bar_shares_that_bars_date_and_each_chart_finds_its_own_bar() {
+    use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::{Calendar, Grid};
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 24 * HOUR;
+    let calendar = |grid, timeframe| Calendar { grid, timeframe };
+    // Midnight UTC of Friday 2026-12-04.
+    let friday = 20_791 * DAY;
+    let stock = calendar(Grid::UsEquities, Timeframe::DAY_1);
+    let counted = |bars: &'static [Kline], calendar| TimeAxis::new(bars).counted_by(Some(calendar));
+    let leak = |bars: Vec<Kline>| -> &'static [Kline] { Box::leak(bars.into_boxed_slice()) };
+
+    // A stock's days stamped at UTC midnight (Yahoo) and at New York midnight (Alpaca).
+    for stamp in [0, 5 * HOUR] {
+        let days = counted(
+            leak(vec![
+                bar(friday - DAY + stamp, DAY),
+                bar(friday + stamp, DAY),
+            ]),
+            stock,
+        );
+        // Anywhere over Friday, and over the bar to come after it (Monday).
+        for x in [1.0, 1.5, 1.99] {
+            assert_eq!(
+                days.bar_time(x),
+                Some((friday + 14 * HOUR + HOUR / 2) as f64),
+                "{x}"
+            );
+        }
+        assert_eq!(
+            days.bar_time(2.7),
+            Some((friday + 3 * DAY + 14 * HOUR + HOUR / 2) as f64)
+        );
+
+        // A market that never closes: its Friday for the stock's, and its weekend is the
+        // stock's Friday, the newest bar, not a bar to come.
+        let round = counted(
+            leak(
+                (0..5)
+                    .map(|back| bar(friday - (3 - back) * DAY, DAY))
+                    .collect(),
+            ),
+            calendar(Grid::Utc, Timeframe::DAY_1),
+        );
+        let shared = days.bar_time(1.5).expect("a time");
+        assert_eq!(round.slot_of(shared), Some(3.0));
+        for x in [3.0, 3.5, 3.99] {
+            let shared = round.bar_time(x).expect("a time");
+            assert_eq!(days.slot_of(shared), Some(1.0), "Friday at {x}");
+        }
+        let saturday = round.bar_time(4.5).expect("a time");
+        assert_eq!(days.slot_of(saturday), Some(1.0));
+        let monday = (friday + 3 * DAY + 14 * HOUR) as f64;
+        assert_eq!(days.slot_of(monday), Some(2.0));
+
+        // A finer chart of the stock stands on a bar of Friday's session.
+        let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
+        let open = friday + 14 * HOUR + HOUR / 2;
+        let hours = counted(
+            leak(vec![bar(hourly.after(open, -1.0), HOUR), bar(open, HOUR)]),
+            hourly,
+        );
+        assert_eq!(hours.slot_of(shared), Some(1.0));
+        // And its own bar under the pointer is shared as it opens.
+        assert_eq!(hours.bar_time(1.7), Some(open as f64));
+    }
+
+    // A currency pair's Friday opens on Thursday evening and still names Friday.
+    let pair = calendar(Grid::Forex, Timeframe::DAY_1);
+    let opens = friday - DAY + 22 * HOUR;
+    let days = counted(leak(vec![bar(opens - DAY, DAY), bar(opens, DAY)]), pair);
+    let shared = days.bar_time(1.2).expect("a time");
+    assert_eq!(shared, (friday + 14 * HOUR + HOUR / 2) as f64);
+    assert_eq!(days.slot_of(shared), Some(1.0));
+}

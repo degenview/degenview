@@ -1442,9 +1442,11 @@ fn zoomed(visible: usize, right_offset: f64) -> Harness {
 
 #[test]
 fn charts_of_any_zoom_draw_the_shared_crosshair_at_the_same_time() {
-    let wanted = 260.0 * HOUR as f64 + HOUR as f64 / 4.0;
+    let shared = 260.0 * HOUR as f64 + HOUR as f64 / 4.0;
+    // The column stands on the bar holding that instant: its middle.
+    let wanted = 260.5 * HOUR as f64;
     for harness in [zoomed(60, 0.0), zoomed(200, 30.0), zoomed(120, 45.5)] {
-        let drawn = crosshair_time_on(harness, Some(wanted)).expect("a column");
+        let drawn = crosshair_time_on(harness, Some(shared)).expect("a column");
         // The line is snapped to a pixel, up to a fifth of a bar at the widest zoom.
         assert!(
             (drawn - wanted).abs() < HOUR as f64 / 5.0,
@@ -1505,7 +1507,8 @@ fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
     let slot = probe.start as f64 - f64::from(probe.lead)
         + f64::from(at.x - probe.plot.left()) / f64::from(probe.slot_width);
     let time = pointer.hover_time.expect("a time");
-    assert!((time - slot * HOUR as f64).abs() < HOUR as f64 / 100.0);
+    // The bar under the pointer, as it opens: not a place between two bars.
+    assert_eq!(time, slot.floor() * HOUR as f64);
 
     harness.card.appearance_mut().style.chart_type = ChartType::Kagi;
     let (_, pointer) = harness.draw();

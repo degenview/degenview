@@ -109,15 +109,19 @@ unrevealed bars cannot be shown and nothing here steps replay.
 
 ## The crosshair
 
-The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot:
-the chart under the pointer reports the time at its slot position (`TimeAxis::time_at`), and every
-other chart draws its column where `TimeAxis::x_at` puts that time on its own bars, so charts of
-different zoom, margin, interval or session gaps point at the same instant. A chart whose time is
-off its screen draws no column. Price-based types (Renko, Kagi, ...) have no time: they neither
-report one nor draw another chart's column, but still draw their own crosshair under the pointer.
-`CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the crosshair. No
-setting was added; the crosshair is shared as before, just aligned. The readout's bar pick is made
-from the resulting x, as it was.
+The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot,
+and by the bar, as TradingView's: the chart under the pointer reports the time of the bar under it
+(`TimeAxis::bar_time`), and every other chart draws its column on its own bar holding that time
+(`TimeAxis::slot_of`, the last bar to have opened by it). An intraday bar is its open. A bar of a
+day or longer on a series with a calendar is a date: it is reported as 14:30 UTC on its first
+trading date, when US stocks, a currency pair's trading day and a market that never closes are all
+inside that date. So over a stock's Friday a crypto chart shows Friday, an hourly stock chart a bar
+of Friday's session, and over a crypto Saturday a stock chart stays on Friday. TradingView reports a
+stock's day as its session open (`timeScale().points().roughTime`, read from its chart 2026-12-04).
+A chart whose bar is off its screen draws no column. Price-based types (Renko, Kagi, ...) have no
+time: they neither report one nor draw another chart's column, but still draw their own crosshair
+under the pointer. `CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the
+crosshair. No setting was added. The readout's bar pick is made from the resulting x, as it was.
 
 A script pane shares the time axis, so a pointer in one reports a column like the plot does
 (`body::report_hover`). It has no place on the price scale: `CrosshairInfo.price` is `None` there,
@@ -141,9 +145,7 @@ publishes nothing.
 - Space past the newest bar is followed in time, within the limit every chart has. On a series
   with a bar calendar that time is the calendar's (`TimeAxis::counted_by`, `ChartCard::sync_axis`):
   each empty slot is the bar still to come there, as the time axis names it, so a stock's third slot
-  past Thursday begins on Tuesday for every chart. A slot reaches to the next bar's open, past and
-  future alike: over the part of a Friday's slot that runs into the weekend, a market that trades
-  on names Saturday. Closed time between the newest bar's end and the first
+  past Thursday begins on Tuesday for every chart. Closed time between the newest bar's end and the first
   bar to come is squeezed into the first hundredth of that bar's slot, so a chart led into it stands
   just past its newest bar without counting as at it. A series without a calendar continues at its
   last bar's length.

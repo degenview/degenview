@@ -32,7 +32,8 @@
 
 use crate::model::chart::viewport::HorizontalViewport;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Calendar;
+use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::market::session::{self, forex};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -81,6 +82,29 @@ const SHUT: f64 = 0.01;
 /// Slots past the newest bar that are counted bar by bar: more than any chart can show. Further
 /// out, where only a broken time lies, slots last as long as the newest bar.
 const FARTHEST: f64 = 100_000.0;
+
+/// Where in its date a bar of a day or longer stands when its time is shared: 14:30 UTC. Such a
+/// bar is a date and not an instant, and then US stocks (open at 13:30 or 14:30), a currency
+/// pair's trading day and a market that never closes are all inside it.
+const DATE_STANDS_AT: i64 = 14 * 3_600_000 + 30 * 60_000;
+
+const DAY_MS: i64 = 86_400_000;
+
+/// [`DATE_STANDS_AT`] on the first date the bar of `grid` that opens at `open` trades on.
+fn date_instant(grid: Grid, open: i64) -> i64 {
+    let day = match grid {
+        Grid::Utc => open.div_euclid(DAY_MS),
+        Grid::Forex => forex::trading_day(open),
+        Grid::UsEquities => {
+            let mut day = session::bar_day(open);
+            while !session::is_trading_day(day) {
+                day += 1;
+            }
+            day
+        }
+    };
+    day * DAY_MS + DATE_STANDS_AT
+}
 
 /// A chart's bars as a time scale.
 ///
@@ -225,6 +249,56 @@ impl<'a> TimeAxis<'a> {
             self.coming(calendar, slot + 1.0),
         );
         slot + (time - from) / (to - from)
+    }
+
+    /// The time of the bar in the slot holding position `x`: what a pointer there shares with the
+    /// other charts, as TradingView's crosshair does. An intraday bar, and a bar of a series
+    /// without a calendar, is its open; a longer one is [`DATE_STANDS_AT`] on its date, so a
+    /// stock's Friday is not taken for the weekend its slot reaches over.
+    pub fn bar_time(&self, x: f64) -> Option<f64> {
+        self.bars.first()?;
+        if !x.is_finite() {
+            return None;
+        }
+        let (len, slot) = (self.bars.len() as f64, x.floor());
+        let open = match self.calendar {
+            Some(calendar) if slot >= len && slot - len < FARTHEST => {
+                let newest = self.bars[self.bars.len() - 1].open_time;
+                calendar.after(newest, slot - len + 1.0) as f64
+            }
+            _ => self.time_at(slot)?,
+        };
+        Some(match self.calendar {
+            Some(calendar) if !calendar.timeframe.is_intraday() => {
+                date_instant(calendar.grid, open as i64) as f64
+            }
+            _ => open,
+        })
+    }
+
+    /// The slot of the last bar to have opened by `time`: through a night or a weekend that is
+    /// the bar before it, past the newest bar as in the data.
+    pub fn slot_of(&self, time: f64) -> Option<f64> {
+        let x = self.x_at(time)?;
+        let newest = self.bars[self.bars.len() - 1].open_time;
+        let Some(calendar) = self.calendar.filter(|_| time >= newest as f64) else {
+            return Some(x.floor());
+        };
+        if x - self.bars.len() as f64 >= FARTHEST {
+            return Some(x.floor());
+        }
+        let opens_by = |bars: f64| calendar.after(newest, bars) as f64 <= time;
+        let mut ahead = calendar
+            .steps(newest, time as i64)
+            .floor()
+            .clamp(0.0, FARTHEST);
+        while ahead > 0.0 && !opens_by(ahead) {
+            ahead -= 1.0;
+        }
+        while ahead < FARTHEST && opens_by(ahead + 1.0) {
+            ahead += 1.0;
+        }
+        Some((self.bars.len() - 1) as f64 + ahead)
     }
 
     /// The timestamp (ms) at slot position `x`, `None` for an empty chart or a number no chart
