@@ -213,14 +213,17 @@
   - **`varip` keeps which object is named, not its fields** (TradingView, measured 2026-12-02/03,
     #967; expected values in `tests/varip.rs`). The plain fields of an object named by a `varip`
     variable or `varip` field, and what hangs under them, roll back
-    (`is_left_to_rollback`). An object a `varip` array, map or matrix holds keeps everything. A
+    (`is_left_to_rollback`). An array under them that a slice from an earlier bar looks at is kept
+    (`sliced_under`): TradingView keeps what is written through a `var` or `varip` slice. An object
+    a `varip` array, map or matrix holds keeps everything. A
     `chart.point` named by `varip` keeps its fields. An object made on a tick keeps them until a
     bar confirms it.
   - Not matched: for an object in a `varip` collection TradingView goes by the path the script
     uses. Written through the collection or a plain name it stays kept, as here. Read or written
     through a `var` or `varip` name it rolls back there and is kept here; so does one such a name
     held first, or a `var` slice looks at. It also restores lazily: an array in a plain field
-    rolls back only on executions that read its object.
+    rolls back only on executions that read it through its object (`get`, not `size`), a lasting
+    slice or not. We roll it back always without a slice, and never with one.
   - Not matched (open): TradingView gives every `var` and object field its own copy of an array,
     map or matrix once a bar confirms, with no `varip` involved; we keep sharing one.
 - Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`

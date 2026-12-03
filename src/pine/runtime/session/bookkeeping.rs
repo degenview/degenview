@@ -65,6 +65,7 @@ impl Session {
             }
             !left
         });
+        pending.extend(self.sliced_under(&named));
         let mut seen: HashSet<(RefKind, usize)> = HashSet::new();
         // Worked out for the first slice met, which most scripts never are.
         let mut ordinary: Option<HashSet<usize>> = None;
@@ -80,7 +81,7 @@ impl Session {
                         // not where an ordinary variable holds it. A parent made on this tick
                         // is kept in any case, or the slice would be left looking at nothing.
                         Array::Window(window) => {
-                            let held = ordinary.get_or_insert_with(|| self.held_ordinarily(&named));
+                            let held = ordinary.get_or_insert_with(|| self.held_ordinarily());
                             if !held.contains(&window.parent)
                                 || window.parent > self.working.committed_reference()
                             {
@@ -122,18 +123,14 @@ impl Session {
                 .is_some_and(|object| object.type_name != CHART_POINT_TYPE)
     }
 
-    /// The handles that go back with a tick: what a variable that is not `varip` holds, itself or
-    /// inside a collection or an object, and what hangs under the plain fields of the objects in
-    /// `named`. A slice of one does not hold it.
-    fn held_ordinarily(&self, named: &[usize]) -> HashSet<usize> {
-        let mut pending: Vec<(RefKind, usize)> = Vec::new();
-        let ordinary = self
-            .working
-            .variables
-            .iter()
-            .filter(|(name, _)| !self.intrabar.contains_key(name.as_str()))
-            .map(|(_, value)| value);
-        push_references(ordinary, &mut pending);
+    /// The arrays under the plain fields of the objects in `named` that a slice from before this
+    /// bar still looks at. TradingView keeps what is written through such a slice, so they are
+    /// kept although their object is not. A slice made anew on each execution does not count.
+    fn sliced_under(&self, named: &[usize]) -> Vec<(RefKind, usize)> {
+        if named.is_empty() {
+            return Vec::new();
+        }
+        let mut seeds = Vec::new();
         for object in named.iter().filter_map(|id| self.working.instances.get(id)) {
             let varip = self
                 .varip_fields
@@ -144,8 +141,47 @@ impl Session {
                 .iter()
                 .filter(|(field, _)| !varip.is_some_and(|(_, names)| names.contains(field)))
                 .map(|(_, value)| value);
-            push_references(plain, &mut pending);
+            push_references(plain, &mut seeds);
         }
+        let under = self.reachable(seeds);
+        let mut variables = Vec::new();
+        push_references(self.working.variables.values(), &mut variables);
+        self.reachable(variables)
+            .into_iter()
+            .filter(|id| *id <= self.working.committed_reference())
+            .filter_map(|id| {
+                let Some(Array::Window(window)) = self.working.arrays.get(&id) else {
+                    return None;
+                };
+                // Down through the slices it looks through, to the array an object holds.
+                let mut parent = window.parent;
+                while !under.contains(&parent) {
+                    let Some(Array::Window(below)) = self.working.arrays.get(&parent) else {
+                        return None;
+                    };
+                    parent = below.parent;
+                }
+                Some((RefKind::Array, window.parent))
+            })
+            .collect()
+    }
+
+    /// The handles a variable that is not `varip` holds, itself or inside a collection or an
+    /// object. A slice of one does not hold it.
+    fn held_ordinarily(&self) -> HashSet<usize> {
+        let mut pending: Vec<(RefKind, usize)> = Vec::new();
+        let ordinary = self
+            .working
+            .variables
+            .iter()
+            .filter(|(name, _)| !self.intrabar.contains_key(name.as_str()))
+            .map(|(_, value)| value);
+        push_references(ordinary, &mut pending);
+        self.reachable(pending)
+    }
+
+    /// The handles `pending` leads to, its own included. A slice does not lead to its array.
+    fn reachable(&self, mut pending: Vec<(RefKind, usize)>) -> HashSet<usize> {
         let mut held = HashSet::new();
         while let Some((kind, id)) = pending.pop() {
             if !held.insert(id) {

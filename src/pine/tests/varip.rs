@@ -431,17 +431,27 @@ fn an_object_made_on_a_tick_keeps_its_fields_until_the_bar_confirms() {
     assert_eq!(seen, [[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]);
 }
 
-/// TradingView: a `varip` slice of an array in a plain field of a `varip` object rolls back.
+/// TradingView (2026-12-03): what a `var` or `varip` slice writes into an array in a plain field
+/// of a `varip` object is kept from tick to tick, also where the script reads the field's size.
+/// A slice made anew on each execution rolls back with the object.
 #[test]
-fn a_varip_slice_of_an_array_in_a_varip_objects_field_rolls_back() {
+fn a_lasting_slice_keeps_its_writes_into_a_varip_objects_field() {
     let seen = live_bar(&format!(
-        "{HELD}varip held = h()\n\
-         varip view = held.items.slice(0, 1)\n\
-         view.set(0, view.get(0) + 1)\n\
-         plot(view.get(0))\nplot(held.items.get(0))"
+        "{HELD}varip a = h()\n\
+         var byVar = a.items.slice(0, 1)\n\
+         byVar.set(0, byVar.get(0) + 1)\n\
+         varip b = h()\n\
+         varip byVarip = b.items.slice(0, 1)\n\
+         sized = b.items.size()\n\
+         byVarip.set(0, byVarip.get(0) + 1)\n\
+         varip c = h()\n\
+         remade = c.items.slice(0, 1)\n\
+         remade.set(0, remade.get(0) + 1)\n\
+         plot(byVar.get(0))\nplot(byVarip.get(0))\nplot(remade.get(0))"
     ));
-    assert_rolled_back(&seen, 0);
-    assert_rolled_back(&seen, 1);
+    assert_kept(&seen, 0);
+    assert_kept(&seen, 1);
+    assert_rolled_back(&seen, 2);
 }
 
 #[test]
