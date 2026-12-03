@@ -197,6 +197,7 @@ impl PlannedLayout {
     pub fn sync(&self) -> ChartSyncSettings {
         ChartSyncSettings {
             timeframe: self.charts.iter().all(|chart| chart.timeframe.is_none()),
+            relinked: false,
             ..ChartSyncSettings::default()
         }
     }

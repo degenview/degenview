@@ -1,5 +1,6 @@
 use super::*;
 use crate::model::BuiltIn;
+use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::{fixtures, parse};
 use degenview_market_core::{DataSource, InstrumentId};
 
@@ -464,4 +465,35 @@ fn every_market_serves_the_last_resort_interval() {
         assert!(source.serves(Timeframe::DAY_1), "{source:?}");
     }
     assert!(degenview_market_core::Listing::BINANCE_PERPETUAL.serves(Timeframe::DAY_1));
+}
+
+/// Two charts of one symbol on their own intervals: a drawing shown on minutes only goes to the
+/// minute chart, not to the first.
+#[test]
+fn a_drawing_limited_to_some_intervals_goes_to_a_chart_that_shows_it() {
+    let mut library = library();
+    let charts = &mut library.layouts[0].charts;
+    charts[0].interval = "1D".into();
+    charts[1].interval = "15".into();
+    charts[1].symbol = charts[0].symbol.clone();
+    let line = fixtures::drawing(
+        "minutes",
+        "LineToolTrendLine",
+        "BINANCE:BTCUSDT",
+        serde_json::json!({"intervalsVisibilities": {"days": false}}),
+        &[(0, 100.0), (1, 120.0)],
+    );
+    library.layouts[0].drawings = vec![RawDrawing::read("minutes", &line).unwrap()];
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    let charts = &plan.layouts[0].charts;
+    assert_eq!(charts[0].drawings.get(&key).len(), 0);
+    assert_eq!(charts[1].drawings.get(&key).len(), 1);
 }

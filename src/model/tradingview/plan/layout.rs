@@ -402,14 +402,31 @@ fn file_drawings(
         };
         // The chart with TradingView's symbol, else one that opens on the market it became.
         let wanted = InstrumentId::new(market.source, &market.symbol).key();
-        let index = building
-            .iter()
-            .position(|chart| chart.symbol == raw.symbol)
-            .or_else(|| {
-                building.iter().position(|built| {
-                    InstrumentId::new(built.chart.source, &built.chart.symbol).key() == wanted
+        let mut candidates: Vec<usize> = (0..building.len())
+            .filter(|index| building[*index].symbol == raw.symbol)
+            .collect();
+        if candidates.is_empty() {
+            candidates = (0..building.len())
+                .filter(|index| {
+                    let built = &building[*index].chart;
+                    InstrumentId::new(built.source, &built.symbol).key() == wanted
                 })
-            })
+                .collect();
+        }
+        // Charts of one symbol keep their own intervals: a drawing limited to some of them goes
+        // to the first chart whose interval shows it.
+        let shows_it = (candidates.len() > 1)
+            .then(|| convert::convert(raw, 1, ticks.get(&raw.symbol).copied()).ok())
+            .flatten()
+            .and_then(|probe| {
+                candidates.iter().copied().find(|index| {
+                    building[*index]
+                        .interval
+                        .is_some_and(|interval| probe.drawing.is_visible(interval))
+                })
+            });
+        let index = shows_it
+            .or_else(|| candidates.first().copied())
             .unwrap_or(0);
         let target = &mut building[index];
         // A drawing beside a bar is given the price worked out for it.

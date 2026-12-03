@@ -128,7 +128,8 @@ most of its drawings were made on.
 - **Drawings**: `model::tradingview::convert::TOOLS` is the one table. TradingView stores placement
   points, which our tools are built from. A time is `time_t + offset × bar`. A drawing belongs to a
   layout and a symbol there, to a chart and a market here: it goes to the first chart showing its
-  symbol, else the first opening on that market, else to the first chart under its own market, and
+  symbol (of several, the first whose interval shows it), else the first opening on that market, else
+  to the first chart under its own market, and
   the preview says that it shows once the chart is switched there.
 - **Settings** (`convert/style.rs`) carried over beyond colour, width and text: line and box labels'
   side (TradingView's `vertLabelsAlign` names the edge of the words that meets the line, so `bottom`
