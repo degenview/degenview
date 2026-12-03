@@ -6242,3 +6242,63 @@ fn format_constants_are_their_bare_words() {
         );
     }
 }
+
+/// What TradingView does, measured on 2026-12-03: a script has one table per position.
+#[test]
+fn a_script_has_one_table_per_position() {
+    let session = run(
+        "var table first = table.new(position.top_left, 1, 1)\n\
+         t = table.new(position.bottom_left, 1, 1)\n\
+         table.cell(t, 0, 0, str.tostring(bar_index), tooltip = str.tostring(bar_index))\n\
+         var bool held = true\n\
+         var int alive = 0\n\
+         if barstate.islast\n\
+         \x20   // A newer table deletes the older one, with or without cells of its own.\n\
+         \x20   newer = table.new(position.top_left, 1, 1)\n\
+         \x20   table.cell(first, 0, 0, \"ignored\")\n\
+         \x20   held := array.includes(table.all, first)\n\
+         \x20   // So does a table moved there; moving one to where it is changes nothing.\n\
+         \x20   moved = table.new(position.top_center, 1, 1)\n\
+         \x20   table.cell(moved, 0, 0, \"moved\")\n\
+         \x20   target = table.new(position.top_right, 1, 1)\n\
+         \x20   table.cell(target, 0, 0, \"target\")\n\
+         \x20   table.set_position(moved, position.top_right)\n\
+         \x20   table.set_position(moved, position.top_right)\n\
+         \x20   // Deleting the newer one does not bring the older one back.\n\
+         \x20   old = table.new(position.middle_left, 1, 1)\n\
+         \x20   table.cell(old, 0, 0, \"old\")\n\
+         \x20   table.delete(table.new(position.middle_left, 1, 1))\n\
+         \x20   // `force_overlay` has positions of its own.\n\
+         \x20   plain = table.new(position.middle_right, 1, 1)\n\
+         \x20   forced = table.new(position.middle_right, 1, 1, force_overlay = true)\n\
+         \x20   alive := array.size(table.all)",
+        3,
+    );
+    assert_eq!(value(&session, "held"), RuntimeValue::Bool(false));
+    assert_eq!(value(&session, "alive"), RuntimeValue::Int(5));
+    let tables = session.output().tables;
+    let held: Vec<_> = tables
+        .iter()
+        .map(|table| {
+            let cell = table.cells.first();
+            (
+                table.position,
+                table.force_overlay,
+                cell.map_or("", |cell| cell.text.as_str()),
+                cell.and_then(|cell| cell.tooltip.as_deref()),
+            )
+        })
+        .collect();
+    use crate::pine::outputs::TablePosition::{BottomLeft, MiddleRight, TopLeft, TopRight};
+    assert_eq!(
+        held,
+        [
+            // Only the last bar's table is left, and only its tooltip.
+            (BottomLeft, false, "2", Some("2")),
+            (TopLeft, false, "", None),
+            (TopRight, false, "moved", None),
+            (MiddleRight, false, "", None),
+            (MiddleRight, true, "", None),
+        ]
+    );
+}

@@ -2,7 +2,7 @@
 
 use super::coordinates::{known_index, known_price, point_coordinates, x_coordinate};
 use super::names::size_of;
-use super::table::set_cell_setter;
+use super::table::{place_table, set_cell_setter};
 use super::{Arg, FromName, bind_slots, parameters, parse, runtime_error, unknown_function};
 use crate::pine::outputs::{
     BoxOutput, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle, LinefillOutput,
@@ -198,7 +198,8 @@ fn with_table(
         return Ok(RuntimeValue::Void);
     }
     let result = mutate_table(&mut table, member, &a, range)?;
-    state.tables.insert(id, table);
+    // `set_position` can move it onto another table.
+    place_table(state, table);
     Ok(result)
 }
 
