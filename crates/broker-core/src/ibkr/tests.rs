@@ -299,6 +299,8 @@ const EXECUTIONS: &str = "\
 \"U17754834\",\"USD\",\"STK\",\"HIMS\",\"-40\",\"18.5\",\"SELL\",\"C\",\"20260203;194500\",\"20260203\",\"700000001\",\"16.42\"
 \"U17754834\",\"USD\",\"OPT\",\"AAPL  260116C00200000\",\"1\",\"4.2\",\"BUY\",\"O\",\"20260203;140000\",\"20260203\",\"720000001\",\"4.2\"
 \"U17754834\",\"USD\",\"CASH\",\"EUR.USD\",\"1000\",\"1.08\",\"SELL\",\"C\",\"20260203;042900\",\"20260203\",\"\",\"1.08\"
+\"U17754834\",\"USD\",\"BOND\",\"US912828XG87\",\"10000\",\"98.5156\",\"BUY\",\"O\",\"20260205;101500\",\"20260205\",\"800000001\",\"98.5156\"
+\"U17754834\",\"USD\",\"BOND\",\"US38141GXK75\",\"-5000\",\"101.25\",\"SELL\",\"C\",\"20260204;153000\",\"20260204\",\"800000002\",\"101.25\"
 ";
 
 #[test]
@@ -363,8 +365,11 @@ fn the_fills_are_sorted_by_their_moment_whatever_order_the_section_wrote_them_in
     );
 }
 
+/// A fill of a currency, and an option fill that dates no band, are the rows counted and named
+/// under the tables. A bond's fill is neither: its price is a percentage of its face value and no
+/// share's price, so it has a table of its own.
 #[test]
-fn a_fill_of_anything_but_a_share_is_counted_and_not_drawn() {
+fn a_fill_of_anything_but_a_share_or_a_bond_is_counted_and_not_drawn() {
     let parsed = flex::parse(EXECUTIONS);
     assert_eq!(parsed.trades_skipped, 2, "{parsed:#?}");
     assert!(
@@ -373,6 +378,29 @@ fn a_fill_of_anything_but_a_share_is_counted_and_not_drawn() {
             .iter()
             .all(|trade| trade.category == AssetCategory::Stock)
     );
+}
+
+/// A bond's fills are kept apart from the shares' — the page lists them in a table of their own,
+/// since a bond's price is a percentage of its face value — and are sorted by their moment like the
+/// shares' fills, whatever order the section wrote them in.
+#[test]
+fn a_bond_fill_is_read_into_a_list_of_its_own() {
+    let parsed = flex::parse(EXECUTIONS);
+    assert_eq!(parsed.bond_fills.len(), 2, "{parsed:#?}");
+    // The older fill first, though the section wrote the newer one first.
+    let sold = &parsed.bond_fills[0];
+    assert_eq!(sold.symbol, "US38141GXK75");
+    assert_eq!(sold.category, AssetCategory::Other("BOND".to_owned()));
+    assert_eq!(sold.side, TradeSide::Sell);
+    assert_eq!(sold.quantity, 5_000.0);
+    assert_eq!(sold.price, 101.25);
+    assert_eq!(sold.currency, "USD");
+    let bought = &parsed.bond_fills[1];
+    assert_eq!(bought.symbol, "US912828XG87");
+    assert_eq!(bought.side, TradeSide::Buy);
+    assert_eq!(bought.quantity, 10_000.0);
+    assert_eq!(bought.price, 98.5156);
+    assert_eq!(bought.conid, Some(800_000_001));
 }
 
 /// A statement asked for lot detail reports each closed lot: the side that closed it, and the price
@@ -887,4 +915,187 @@ fn an_option_fill_that_names_no_contract_is_counted() {
     ));
     assert!(parsed.options.is_empty(), "{parsed:#?}");
     assert_eq!(parsed.trades_skipped, 1);
+}
+
+// MARK: The account's value
+
+/// The Equity Summary in Base section's columns as IBKR writes them: the account, its base currency,
+/// the day, the parts the value splits into — most of which this app does not read — and `Total` at
+/// the end.
+const NAV_COLUMNS: [&str; 17] = [
+    "ClientAccountID",
+    "AccountAlias",
+    "Model",
+    "CurrencyPrimary",
+    "ReportDate",
+    "Cash",
+    "CashLong",
+    "CashShort",
+    "Stock",
+    "StockLong",
+    "StockShort",
+    "Options",
+    "OptionsLong",
+    "OptionsShort",
+    "Bonds",
+    "Funds",
+    "Total",
+];
+
+/// A row of that table: the figures a row of the real statement carries, in the same order.
+fn nav_row(account: &str, day: &str, total: &str) -> String {
+    [
+        account, "", "", "EUR", day, "24915.03", "24915.03", "0", "48205.19", "48205.19", "0",
+        "-5095.92", "0", "-5095.92", "0", "0", total,
+    ]
+    .iter()
+    .map(|cell| format!("\"{cell}\""))
+    .collect::<Vec<_>>()
+    .join(",")
+}
+
+fn nav_header() -> String {
+    NAV_COLUMNS
+        .iter()
+        .map(|name| format!("\"{name}\""))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// The positions table IBKR writes after the summary, which is what makes the shape of the sample
+/// statement: a table of its own, led by its own column names.
+const POSITIONS: &str = "\"ClientAccountID\",\"AssetClass\",\"Symbol\",\"CurrencyPrimary\",\
+\"ReportDate\",\"Position\",\"MarkPrice\",\"PositionValue\",\"CostBasisPrice\",\"CostBasisMoney\"";
+
+fn positions_row(account: &str) -> String {
+    format!(
+        "\"{account}\",\"STK\",\"NVDA\",\"USD\",\"20261202\",\"10\",\"180\",\"1800\",\"175\",\"1750\""
+    )
+}
+
+/// The summary in the one-table shape: column names as its first row, a row per report date, and the
+/// positions table after it. The latest day is what the page states, and the positions are still read
+/// beside it — the summary is not mistaken for a holding, nor the holdings for the summary.
+#[test]
+fn the_latest_day_of_the_summary_is_what_the_account_was_worth() {
+    let csv = [
+        nav_header(),
+        nav_row("U17754834", "20251202", "2070.5"),
+        nav_row("U17754834", "20261202", "86127.71"),
+        POSITIONS.to_owned(),
+        positions_row("U17754834"),
+    ]
+    .join("\n");
+    let parsed = flex::parse(&csv);
+    let nav = parsed.nav.clone().expect("the summary is read");
+    assert_eq!(nav.account, "U17754834");
+    assert_eq!(nav.currency, "EUR");
+    assert_eq!(nav.total, 86_127.71);
+    assert_eq!(nav.cash, Some(24_915.03));
+    assert_eq!(nav.stocks, Some(48_205.19));
+    assert_eq!(nav.options, Some(-5_095.92));
+    // The Bonds column is a part of its own, and a statement that splits it out is read, zero or
+    // not, the way the parts beside it are.
+    assert_eq!(nav.bonds, Some(0.0));
+    assert_eq!(nav.report_date, parse_iso8601("2026-12-02T00:00:00Z"));
+    assert_eq!(parsed.positions.len(), 1, "{parsed:#?}");
+    assert_eq!(parsed.positions[0].symbol, "NVDA");
+    assert!(parsed.has_nav_section(), "{parsed:#?}");
+    assert!(parsed.has_positions_section(), "{parsed:#?}");
+    assert_eq!(parsed.unreadable, 0);
+}
+
+/// A statement of an account that holds bonds states their value beside the shares' and the
+/// contracts': read the way the parts around it are, so the page names it instead of leaving the
+/// holdings out of the parts it states.
+#[test]
+fn the_summarys_bonds_are_read_beside_its_other_parts() {
+    let csv = "\
+\"ClientAccountID\",\"CurrencyPrimary\",\"ReportDate\",\"Cash\",\"Stock\",\"Options\",\"Bonds\",\"Total\"
+\"U17754834\",\"EUR\",\"20261202\",\"1000.5\",\"40000\",\"-2500\",\"4071.71\",\"42572.21\"";
+    let parsed = flex::parse(csv);
+    let nav = parsed.nav.clone().expect("the summary is read");
+    assert_eq!(nav.bonds, Some(4_071.71), "{parsed:#?}");
+    assert_eq!(nav.options, Some(-2_500.0));
+    assert_eq!(nav.total, 42_572.21);
+}
+
+/// A statement with several sections names the summary's own, and its rows are read from it.
+#[test]
+fn a_named_summary_section_is_read() {
+    let csv = "\
+Equity Summary in Base,Header,ClientAccountID,CurrencyPrimary,ReportDate,Cash,Stock,Options,Total
+Equity Summary in Base,Data,U1234567,EUR,20261202,24915.03,48205.19,-5095.92,86127.71
+Trades,Header,Asset Category,Symbol,Quantity,TradePrice,Buy/Sell,DateTime,Currency
+Trades,Data,STK,TSLA,10,210.5,BUY,20261202;100000,USD";
+    let parsed = flex::parse(csv);
+    let nav = parsed.nav.clone().expect("the summary is read");
+    assert_eq!(nav.total, 86_127.71);
+    assert_eq!(nav.report_date, parse_iso8601("2026-12-02T00:00:00Z"));
+    assert_eq!(parsed.trades.len(), 1, "{parsed:#?}");
+    assert_eq!(parsed.sections[0], "Equity Summary in Base");
+}
+
+/// IBKR writes the section under another name in its XML-style deliveries, and calls the figures by
+/// their XML names: the same summary, read the same.
+#[test]
+fn the_summary_reads_under_its_other_names() {
+    for section in ["NAV in Base", "NetAssetValueInBase"] {
+        let csv = format!(
+            "{section},Header,ClientAccountID,CurrencyPrimary,ReportDate,Stocks,NetAssetValue\n\
+             {section},Data,U1234567,USD,20261202,1000,1250.5"
+        );
+        let parsed = flex::parse(&csv);
+        let Some(nav) = parsed.nav.clone() else {
+            panic!("{section} is read: {parsed:#?}");
+        };
+        assert_eq!(nav.total, 1_250.5, "{section}");
+        assert_eq!(nav.stocks, Some(1_000.0), "{section}");
+        assert_eq!(nav.cash, None, "{section}");
+        assert!(parsed.has_nav_section(), "{section}");
+    }
+}
+
+/// A statement of several accounts states the value of the one its positions are held in.
+#[test]
+fn the_summary_of_the_account_that_holds_the_positions_is_the_one_stated() {
+    let csv = [
+        nav_header(),
+        nav_row("U11111111", "20261202", "900000"),
+        nav_row("U22222222", "20261202", "86127.71"),
+        POSITIONS.to_owned(),
+        positions_row("U22222222"),
+    ]
+    .join("\n");
+    let parsed = flex::parse(&csv);
+    let nav = parsed.nav.clone().expect("the summary is read");
+    assert_eq!(nav.account, "U22222222");
+    assert_eq!(nav.total, 86_127.71);
+}
+
+/// A row whose total the statement left out is no value to state, and the day before it stands: an
+/// empty cell is the statement saying it has nothing, not a zero to show.
+#[test]
+fn a_row_without_a_total_is_not_a_value() {
+    let csv = [
+        nav_header(),
+        nav_row("U17754834", "20251202", "2070.5"),
+        nav_row("U17754834", "20261202", ""),
+    ]
+    .join("\n");
+    let parsed = flex::parse(&csv);
+    let nav = parsed.nav.clone().expect("the dated row stands");
+    assert_eq!(nav.total, 2_070.5);
+    assert_eq!(nav.report_date, parse_iso8601("2025-12-02T00:00:00Z"));
+}
+
+/// A query that does not ask for the summary says so: nothing to state, and the section named as
+/// missing rather than left to look like an account worth nothing.
+#[test]
+fn a_statement_without_the_summary_says_so() {
+    let csv = format!("{POSITIONS}\n{}", positions_row("U17754834"));
+    let parsed = flex::parse(&csv);
+    assert_eq!(parsed.nav, None, "{parsed:#?}");
+    assert!(!parsed.has_nav_section(), "{parsed:#?}");
+    assert_eq!(parsed.positions.len(), 1, "{parsed:#?}");
 }

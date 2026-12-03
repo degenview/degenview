@@ -8,8 +8,8 @@
 use crate::csv::parse_records;
 use crate::option::{Contract, OptionRight, SoldOption, closed_options, match_sales, parse_occ};
 use crate::statement::{
-    AssetCategory, POSITIONS_SECTION, ParsedPositions, Position, SkipReason, Skipped, Trade,
-    TradeSide, normalize,
+    AssetCategory, NAV_SECTIONS, Nav, POSITIONS_SECTION, ParsedPositions, Position, SkipReason,
+    Skipped, Trade, TradeSide, normalize,
 };
 use degenview_market_core::calendar::{days_from_civil, parse_iso8601};
 use degenview_market_core::market::session;
@@ -32,7 +32,7 @@ const DAY_MS: i64 = 86_400_000;
 /// The names of the columns this reader knows, in every spelling IBKR writes. The one-table shape
 /// writes no section name, so its first row is told apart by being made of these names rather than
 /// of values: no data row holds three of them.
-const COLUMN_NAMES: [&str; 35] = [
+const COLUMN_NAMES: [&str; 44] = [
     "accountid",
     "clientaccountid",
     "accountalias",
@@ -68,13 +68,25 @@ const COLUMN_NAMES: [&str; 35] = [
     "expiry",
     "putcall",
     "underlyingsymbol",
+    // The net asset value section's own columns: the figure the account was worth, and the parts of
+    // it the section splits out.
+    "total",
+    "nav",
+    "netassetvalue",
+    "cash",
+    "stock",
+    "stocks",
+    "options",
+    "bonds",
+    "funds",
 ];
 
-/// Reads what a Flex statement's CSV holds: the open positions, and the fills of its Trades section.
-/// IBKR writes that CSV in two shapes: a query with several sections leads every row with its
-/// section's name and a `Header`/`Data` marker, and a query with one section writes the column names
-/// as a plain first row with the values under them and no section name anywhere. Both read here, so
-/// a statement of one section is not taken for a statement of none.
+/// Reads what a Flex statement's CSV holds: the open positions, the fills of its Trades section, and
+/// the account's net asset value from its Equity Summary in Base section. IBKR writes that CSV in two
+/// shapes: a query with several sections leads every row with its section's name and a `Header`/`Data`
+/// marker, and a query with one section writes the column names as a plain first row with the values
+/// under them and no section name anywhere. Both read here, so a statement of one section is not taken
+/// for a statement of none.
 ///
 /// Sections it does not know are skipped, not read: a `Cash Report` row that arrives between
 /// position rows is not a position. The sections the statement did carry are remembered by name,
@@ -160,11 +172,15 @@ pub fn parse(csv: &str) -> ParsedPositions {
     // The fills themselves are kept, not only the bands they make: the page lists what the account
     // bought and sold in the contracts beside the fills it made in the shares.
     parsed.option_fills = std::mem::take(&mut reading.options);
+    // What the account was worth, from its own summary: the latest day the section states, for the
+    // account the positions are held in.
+    parsed.nav = latest_nav(std::mem::take(&mut reading.navs), parsed.account());
     // The Trades section is written grouped by ticker, not in time order: a reader that kept the
     // order it was given would put a May fill where the newest one goes. Sorting them by their
     // moment here gives every reader of the fills, shares and contracts alike, one timeline.
     parsed.trades.sort_by_key(|trade| trade.at_ms);
     parsed.option_fills.sort_by_key(|fill| fill.at_ms);
+    parsed.bond_fills.sort_by_key(|fill| fill.at_ms);
     parsed
 }
 
@@ -180,14 +196,19 @@ struct Reading {
     /// The day the statement was taken, counted from 1 January 1970: the positions rows' report date,
     /// which is what tells an option that expired from one whose close the statement does not hold.
     report_day: Option<i64>,
+    /// The net asset value section's rows, one per report date: which of them the page states is
+    /// decided once the whole statement is in, since the account they belong to is named by its
+    /// positions, which the statement may write after the summary.
+    navs: Vec<Nav>,
 }
 
 /// What a table's rows are, as far as this reader is concerned: positions are listed, fills are
-/// drawn as arrows, and every other section is left alone.
+/// drawn as arrows, the account's net asset value is stated, and every other section is left alone.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 enum Table {
     Positions,
     Trades,
+    Nav,
     #[default]
     Other,
 }
@@ -215,6 +236,7 @@ impl Header {
         header.table = match normalize(section).as_str() {
             POSITIONS_SECTION => Table::Positions,
             TRADES => Table::Trades,
+            name if NAV_SECTIONS.contains(&name) => Table::Nav,
             _ => Table::Other,
         };
         header
@@ -223,11 +245,15 @@ impl Header {
     /// The one-table shape's first row: the column names themselves, which are all there is to say
     /// which section they belong to.
     ///
-    /// A Trades table is asked about first: it carries the symbol and the quantity a position does,
-    /// and is told apart by its own price and trade columns.
+    /// The net asset value table is asked about first: its `Total` is a column no positions or
+    /// trades table has, and it lists no symbol where both of those do. A Trades table is asked
+    /// about before positions, since it carries the symbol and the quantity a position does and is
+    /// told apart by its own price and trade columns.
     fn flat(record: &[String]) -> Self {
         let mut header = Self::of(record, 0);
-        header.table = if header.has_trade_columns() {
+        header.table = if header.has_nav_columns() {
+            Table::Nav
+        } else if header.has_trade_columns() {
             Table::Trades
         } else if header.has_position_columns() {
             Table::Positions
@@ -268,7 +294,9 @@ impl Header {
     /// calls a holding `Position` where the one-table shape calls it `Quantity`, the asset class
     /// `Asset Category` where it says `AssetClass`, the currency `Currency` where it says
     /// `CurrencyPrimary`, the account `Account ID` where it says `ClientAccountID`, the fill price
-    /// `TradePrice` where a trade table says `Price`, and the side `Buy/Sell` where it says `Side`.
+    /// `TradePrice` where a trade table says `Price`, the side `Buy/Sell` where it says `Side`, what
+    /// the account was worth `Total` where it says `NetAssetValue`, and the shares' share of it
+    /// `Stock` where it says `Stocks`.
     fn index(&self, key: &str) -> Option<usize> {
         let names: &[&str] = match key {
             "position" => &["position", "quantity"],
@@ -277,11 +305,20 @@ impl Header {
             "accountid" => &["accountid", "clientaccountid"],
             "price" => &["tradeprice", "price"],
             "buysell" => &["buysell", "side"],
+            "nav" => &["total", "netassetvalue", "nav"],
+            "stock" => &["stock", "stocks"],
             other => return self.columns.get(other).copied(),
         };
         names
             .iter()
             .find_map(|name| self.columns.get(*name).copied())
+    }
+
+    /// Whether these columns are the account's net asset value: the total it was worth, and no
+    /// symbol. A positions and a trades table both list a symbol and neither carries a total, so a
+    /// row of `Total`, `Cash` and `Stock` is the summary and not a holding.
+    fn has_nav_columns(&self) -> bool {
+        self.index("nav").is_some() && self.index("symbol").is_none()
     }
 
     /// Whether these columns are a holding's: a symbol and how much of it is held, plus one of the
@@ -333,6 +370,7 @@ fn section_name(header: &Header) -> Option<&'static str> {
     match header.table {
         Table::Positions => Some("Open Positions"),
         Table::Trades => Some("Trades"),
+        Table::Nav => Some("Equity Summary in Base"),
         Table::Other => None,
     }
 }
@@ -391,12 +429,52 @@ fn read(parsed: &mut ParsedPositions, reading: &mut Reading, header: &Header, re
                 reading.options.push(trade);
             } else if trade.category.is_stock() {
                 parsed.trades.push(trade);
+            } else if trade.category.is_bond() {
+                // A bond has no chart to draw an arrow on, and its price is a percentage of its face
+                // value rather than a share's price: the page lists its fills in a table of their
+                // own, so a bond fill is neither drawn nor counted as one that has no line.
+                parsed.bond_fills.push(trade);
             } else {
                 parsed.trades_skipped += 1;
             }
         }
+        Table::Nav => {
+            if let Some(nav) = net_asset_value(header, record) {
+                reading.navs.push(nav);
+            }
+        }
         Table::Other => {}
     }
+}
+
+/// One row of the net asset value section, or `None` for a row whose total the statement does not
+/// carry: a summary of nothing is not a figure to state, and the section is asked for by name, so a
+/// query that leaves the column out says so rather than counting its rows as cut.
+fn net_asset_value(header: &Header, record: &[String]) -> Option<Nav> {
+    Some(Nav {
+        account: field(header, record, "accountid").to_owned(),
+        currency: field(header, record, "currency").to_owned(),
+        total: number(field(header, record, "nav"))?,
+        cash: number(field(header, record, "cash")),
+        stocks: number(field(header, record, "stock")),
+        options: number(field(header, record, "options")),
+        bonds: number(field(header, record, "bonds")),
+        report_date: date(field(header, record, "reportdate")),
+    })
+}
+
+/// The net asset value the page states: the section lists a row per report date, so the latest one
+/// wins, and a statement carrying several accounts is read for the one its positions are held in. A
+/// row with no report date cannot be the latest of anything, so a dated row beats it.
+fn latest_nav(navs: Vec<Nav>, account: Option<&str>) -> Option<Nav> {
+    let mut navs = navs;
+    if let Some(known) = account.filter(|known| !known.is_empty())
+        && navs.iter().any(|nav| nav.account == known)
+    {
+        navs.retain(|nav| nav.account == known);
+    }
+    // Ties go to the row written last, which is the statement's own order.
+    navs.into_iter().max_by_key(|nav| nav.report_date)
 }
 
 /// One position, or the row's reason for not being one.

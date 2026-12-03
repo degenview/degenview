@@ -113,3 +113,68 @@ fn a_section_is_named_however_the_statement_spells_it() {
         "a statement of positions alone never traded"
     );
 }
+
+/// A statement stored before the account's value was read carries no `nav`, and still reads: the IBKR
+/// page shows the rows it always did, and no figure, until the next refresh.
+#[test]
+fn a_statement_stored_before_the_accounts_value_was_read_still_reads() {
+    let stored = r#"{
+        "positions": [],
+        "skipped": [],
+        "unreadable": 0,
+        "sections": ["Open Positions", "Trades"],
+        "trades": [],
+        "trades_skipped": 0
+    }"#;
+    let parsed: ParsedPositions = serde_json::from_str(stored).expect("a stored statement");
+    assert_eq!(parsed.nav, None);
+    assert!(!parsed.has_nav_section(), "{parsed:#?}");
+}
+
+/// A statement stored before the bonds were read carries no `bonds` in its summary and no bond
+/// fills, and still reads: the page states the value and the parts it knows until the next refresh,
+/// and draws no empty table under the fills of the shares.
+#[test]
+fn a_statement_stored_before_the_bonds_were_read_still_reads() {
+    let stored = r#"{
+        "positions": [],
+        "skipped": [],
+        "unreadable": 0,
+        "sections": ["Open Positions", "Trades", "Equity Summary in Base"],
+        "trades": [],
+        "trades_skipped": 0,
+        "nav": {
+            "account": "U1234567",
+            "currency": "EUR",
+            "total": 86127.71,
+            "cash": 24915.03,
+            "stocks": 48205.19,
+            "options": -5095.92,
+            "report_date": 1796169600000
+        }
+    }"#;
+    let parsed: ParsedPositions = serde_json::from_str(stored).expect("a stored statement");
+    let nav = parsed.nav.clone().expect("the summary still reads");
+    assert_eq!(nav.total, 86_127.71);
+    assert_eq!(nav.bonds, None);
+    assert!(parsed.bond_fills.is_empty(), "{parsed:#?}");
+}
+
+/// The summary's section is named the way every section is compared, and is neither of the two the
+/// page's tables are read from.
+#[test]
+fn the_summary_section_is_named_without_case_or_spaces() {
+    for named in [
+        "Equity Summary in Base",
+        "equitySummaryInBase",
+        "EQUITY_SUMMARY_IN_BASE",
+    ] {
+        let parsed = ParsedPositions {
+            sections: vec![named.to_owned()],
+            ..ParsedPositions::default()
+        };
+        assert!(parsed.has_nav_section(), "{named:?}");
+        assert!(!parsed.has_positions_section(), "{named:?}");
+        assert!(!parsed.has_trades_section(), "{named:?}");
+    }
+}

@@ -20,6 +20,12 @@ pub(crate) const POSITIONS_SECTION: &str = "openpositions";
 /// ([`normalize`]), so `Trades` and `trades` are one name.
 pub(crate) const TRADES_SECTION: &str = "trades";
 
+/// The names the section holding the account's net asset value is written under, one per report date,
+/// in the account's own currency: IBKR calls it `Equity Summary in Base`, and its XML-style deliveries
+/// `NAV in Base` and `NetAssetValue in Base`.
+pub(crate) const NAV_SECTIONS: [&str; 3] =
+    ["equitysummaryinbase", "navinbase", "netassetvalueinbase"];
+
 /// A header or section name, compared ignoring case, spaces, underscores and punctuation: IBKR
 /// writes `Cost Basis Price` in its CSV and `costBasisPrice` in its XML, and both must read.
 pub(crate) fn normalize(text: &str) -> String {
@@ -60,6 +66,13 @@ impl AssetCategory {
     /// listed with the rows that have no line.
     pub fn is_option(&self) -> bool {
         matches!(self, Self::Other(name) if name.eq_ignore_ascii_case("OPT"))
+    }
+
+    /// Whether the row is a bond: `BOND` in IBKR's exports. A bond has no chart of its own — its
+    /// price is a percentage of its face value, which is no share's price — so its fills are listed
+    /// in a table of their own rather than among the fills of the shares.
+    pub fn is_bond(&self) -> bool {
+        matches!(self, Self::Other(name) if name.eq_ignore_ascii_case("BOND"))
     }
 }
 
@@ -155,6 +168,34 @@ pub struct Trade {
     pub at_ms: i64,
 }
 
+/// The account's net asset value as the statement's Equity Summary in Base section states it on one
+/// report date: what the account was worth in its own currency, and the parts the section splits out.
+///
+/// The currency is the account's base currency, set on IBKR's site: the section carries no rate, so
+/// a figure in another currency is the app's own conversion, never IBKR's.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Nav {
+    /// The IBKR account it was reported for (`U1234567`).
+    pub account: String,
+    /// The account's base currency (`EUR`).
+    pub currency: String,
+    /// What the account was worth, short positions already taken off.
+    pub total: f64,
+    /// The cash the account held, when the section splits it out.
+    pub cash: Option<f64>,
+    /// The shares' value, when the section splits it out.
+    pub stocks: Option<f64>,
+    /// The contracts' value, negative for the ones the account is short, when the section splits it
+    /// out.
+    pub options: Option<f64>,
+    /// The bonds' value, when the section splits it out. Absent from a statement written down before
+    /// the bonds were read, which still reads without them.
+    #[serde(default)]
+    pub bonds: Option<f64>,
+    /// The row's report date, at midnight UTC.
+    pub report_date: Option<i64>,
+}
+
 /// A statement's fills by market ([`market_key`]), each market's in the order the statement wrote
 /// them: what a chart of that market draws arrows from.
 pub fn trades_by_market(trades: &[Trade]) -> HashMap<String, Vec<Trade>> {
@@ -218,12 +259,20 @@ pub struct ParsedPositions {
     /// band is drawn from — those are the ones [`trades_skipped`](Self::trades_skipped) counts.
     #[serde(default)]
     pub option_fills: Vec<Trade>,
-    /// How many trade rows were not charted: currencies, bonds, rows the statement left without a
-    /// price, a moment or a side, and option fills that make no band — a buy of a contract the
-    /// statement never sells, or a short option whose close it does not hold and whose expiry is yet
-    /// to come.
+    /// The account's bond fills, from the same section, oldest first: the page lists them in a table
+    /// of their own, since a bond's price is a percentage of its face value and no share's price.
+    /// Absent from a statement written down before the bonds were read.
+    #[serde(default)]
+    pub bond_fills: Vec<Trade>,
+    /// How many trade rows were not charted: currencies, rows the statement left without a price, a
+    /// moment or a side, and option fills that make no band — a buy of a contract the statement never
+    /// sells, or a short option whose close it does not hold and whose expiry is yet to come.
     #[serde(default)]
     pub trades_skipped: usize,
+    /// What the account was worth, from the statement's Equity Summary in Base section: one row per
+    /// report date, of which the latest is kept. `None` when the query does not ask for that section.
+    #[serde(default)]
+    pub nav: Option<Nav>,
 }
 
 impl ParsedPositions {
@@ -249,6 +298,14 @@ impl ParsedPositions {
         self.sections
             .iter()
             .any(|name| normalize(name) == TRADES_SECTION)
+    }
+
+    /// Whether the statement carried the section the account's net asset value is read from: a query
+    /// set up without it says so instead of leaving the page to draw nothing and no reason why.
+    pub fn has_nav_section(&self) -> bool {
+        self.sections
+            .iter()
+            .any(|name| NAV_SECTIONS.contains(&normalize(name).as_str()))
     }
 
     /// The sections the statement carried, as the statement writes them, for a sentence that says
