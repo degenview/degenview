@@ -1,12 +1,11 @@
 //! The bars a series can have, counted past the data it holds: where the bar a number of steps
-//! before or after another one opens. On a market with closing hours the nights and weekends are
-//! not bars, and a half day holds fewer of them. Holidays are not known here and count as
-//! weekdays.
+//! before or after another one opens. On a market with closing hours the nights, weekends and
+//! holidays ([`session::is_holiday`]) are not bars, and a half day holds fewer of them. Closures
+//! the exchanges call once are in none of the rules and count as trading days.
 
-use super::{
-    DAY_MS, DAYS_BEFORE_FIRST_MONDAY, Grid, bucket_start_ms, first_monday, month_index,
-    month_start_ms,
-};
+use std::sync::LazyLock;
+
+use super::{DAY_MS, Grid, bucket_start_ms, first_monday, month_index, month_start_ms};
 use crate::calendar::civil_from_days;
 use crate::market::session;
 use crate::{TimeUnit, Timeframe};
@@ -34,6 +33,43 @@ impl Calendar {
         let far = FAR_MS as f64 / self.timeframe.nominal_ms() as f64;
         let steps = steps.clamp(-far, far);
         stamp.off_grid(self.moment(self.position(stamp.on_grid(from)) + steps))
+    }
+
+    /// When the bar stamped `open` starts to trade: its stamp, except for a stock's day, week or
+    /// month, which is stamped at a midnight, hours before (a weekend or holiday before) the first
+    /// session it holds.
+    pub fn opens_at(self, open: i64) -> i64 {
+        if !self.stock() || self.timeframe.is_intraday() {
+            return open;
+        }
+        let mut day = session::bar_day(open);
+        while !trading(day) {
+            day += 1;
+        }
+        session::open_ms(day)
+    }
+
+    /// Bars from the one that opens at `from` to the first that starts to trade at or after `to`
+    /// (negative before `from`): the bar TradingView puts a time on.
+    pub fn bars_to_reach(self, from: i64, to: i64) -> i64 {
+        let to = within_reach(to);
+        let reaches = |bars: i64| self.opens_at(self.after(from, bars as f64)) >= to;
+        // The count by position is off by the part of a bar a stock's stamp lies ahead of its
+        // session: close in from there.
+        let mut bars = self.steps(from, to).floor() as i64;
+        for _ in 0..8 {
+            if !reaches(bars) {
+                break;
+            }
+            bars -= 1;
+        }
+        for _ in 0..16 {
+            if reaches(bars) {
+                break;
+            }
+            bars += 1;
+        }
+        bars
     }
 
     /// How the series that has a bar opening at `open` stamps its bars: a provider need not stamp
@@ -105,7 +141,7 @@ impl Calendar {
     /// Intraday bars of a stock's trading days before `day`, from a fixed origin.
     fn stock_bars_before(self, day: i64) -> i64 {
         let (full, lacking) = self.stock_day_bars();
-        weekdays_before(day) * full - half_days_before(day) * lacking
+        traded_before(day, 1) * full - half_days_before(day) * lacking
     }
 
     /// The trading day that holds intraday `position`, and how many bars into it that is.
@@ -115,26 +151,26 @@ impl Calendar {
             let day = (position / per_day).floor();
             return (day as i64, position - day * per_day);
         }
-        // Half days put a weekday later than counting full days says: close in on it.
+        // Half days put a trading day later than counting full days says: close in on it.
         let (full, lacking) = self.stock_day_bars();
-        let weekday_at = |bars: f64| (bars / full as f64).floor() as i64;
-        let mut index = weekday_at(position);
+        let trading_day_at = |bars: f64| (bars / full as f64).floor() as i64;
+        let mut index = trading_day_at(position);
         for _ in 0..32 {
-            let short = half_days_before(nth_weekday(index)) * lacking;
-            let next = weekday_at(position + short as f64);
+            let short = half_days_before(nth_traded(index, 1)) * lacking;
+            let next = trading_day_at(position + short as f64);
             if next == index {
                 break;
             }
             index = next;
         }
-        let start = |index: i64| self.stock_bars_before(nth_weekday(index)) as f64;
+        let start = |index: i64| self.stock_bars_before(nth_traded(index, 1)) as f64;
         while start(index) > position {
             index -= 1;
         }
         while start(index + 1) <= position {
             index += 1;
         }
-        (nth_weekday(index), position - start(index))
+        (nth_traded(index, 1), position - start(index))
     }
 
     /// `t` as a number of bars from a fixed origin, whole at a bar's open.
@@ -144,7 +180,7 @@ impl Calendar {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
                 if self.stock() {
                     let day = session::local_day(t);
-                    let within = if session::is_weekday(day) {
+                    let within = if trading(day) {
                         self.bars_into(day, t - session::open_ms(day))
                     } else {
                         0.0
@@ -275,17 +311,6 @@ impl Stamp {
     }
 }
 
-/// Weekdays from a fixed Monday up to `day` (days since the epoch), `day` not counted.
-fn weekdays_before(day: i64) -> i64 {
-    let since_monday = day + DAYS_BEFORE_FIRST_MONDAY;
-    since_monday.div_euclid(7) * 5 + since_monday.rem_euclid(7).min(5)
-}
-
-/// The weekday that has `index` weekdays before it.
-fn nth_weekday(index: i64) -> i64 {
-    index.div_euclid(5) * 7 + index.rem_euclid(5) - DAYS_BEFORE_FIRST_MONDAY
-}
-
 /// Half days from 1970 up to `day` (days since the epoch), `day` not counted; negative before it.
 fn half_days_before(day: i64) -> i64 {
     let year = civil_from_days(day).0;
@@ -301,33 +326,94 @@ fn half_days_before(day: i64) -> i64 {
             .count() as i64
 }
 
+/// Every holiday of the years bars are charted over, in order. Counting is asked for on every
+/// frame, so the rules ([`session::holidays`]) are run once. Outside these years every weekday
+/// counts as a trading day.
+static HOLIDAYS: LazyLock<Vec<i64>> =
+    LazyLock::new(|| (1900..2200).flat_map(session::holidays).collect());
+
+/// The holidays before `day` (days since the epoch).
+fn holidays_before(day: i64) -> &'static [i64] {
+    &HOLIDAYS[..HOLIDAYS.partition_point(|&holiday| holiday < day)]
+}
+
+/// [`session::is_trading_day`], read from the table.
+fn trading(day: i64) -> bool {
+    session::is_weekday(day) && HOLIDAYS.binary_search(&day).is_err()
+}
+
 /// Whether a stock trades on any day of bucket `bucket`, `count` days long: a bucket that holds
-/// only a weekend has no bar.
+/// only a weekend or a holiday has no bar.
 fn trades(bucket: i64, count: i64) -> bool {
+    (0..count).any(|day| trading(bucket * count + day))
+}
+
+/// Whether bucket `bucket` holds a weekday, holiday or not.
+fn has_weekdays(bucket: i64, count: i64) -> bool {
     (0..count).any(|day| session::is_weekday(bucket * count + day))
 }
 
 /// How the buckets repeat against the week: every seven of them span whole weeks.
 const CYCLE: i64 = 7;
 
-/// Buckets with a bar from the first bucket up to `bucket`, not counted.
-fn traded_before(bucket: i64, count: i64) -> i64 {
-    let per_cycle = (0..CYCLE).filter(|&b| trades(b, count)).count() as i64;
+/// Buckets with a weekday from the first bucket up to `bucket`, not counted.
+fn weekday_buckets_before(bucket: i64, count: i64) -> i64 {
+    let per_cycle = (0..CYCLE).filter(|&b| has_weekdays(b, count)).count() as i64;
     let cycle = bucket.div_euclid(CYCLE);
     let within = (cycle * CYCLE..bucket)
-        .filter(|&b| trades(b, count))
+        .filter(|&b| has_weekdays(b, count))
         .count() as i64;
     cycle * per_cycle + within
 }
 
-/// The bucket with a bar that has `index` of them before it.
-fn nth_traded(index: i64, count: i64) -> i64 {
-    let per_cycle = (0..CYCLE).filter(|&b| trades(b, count)).count() as i64;
+/// The bucket with a weekday that has `index` of them before it.
+fn nth_weekday_bucket(index: i64, count: i64) -> i64 {
+    let per_cycle = (0..CYCLE).filter(|&b| has_weekdays(b, count)).count() as i64;
     let first = index.div_euclid(per_cycle) * CYCLE;
     (first..first + CYCLE)
-        .filter(|&b| trades(b, count))
+        .filter(|&b| has_weekdays(b, count))
         .nth(index.rem_euclid(per_cycle) as usize)
         .unwrap_or(first)
+}
+
+/// Buckets up to `bucket` (not counted) that a holiday leaves without a bar, from a fixed origin.
+fn closed_buckets_before(bucket: i64, count: i64) -> i64 {
+    let holidays = holidays_before(bucket * count);
+    // Every holiday is a closed day of its own.
+    if count == 1 {
+        return holidays.len() as i64;
+    }
+    let mut previous = None;
+    holidays
+        .iter()
+        .map(|holiday| holiday.div_euclid(count))
+        .filter(|&b| previous.replace(b) != Some(b) && !trades(b, count))
+        .count() as i64
+}
+
+/// Buckets with a bar from the first bucket up to `bucket`, not counted.
+fn traded_before(bucket: i64, count: i64) -> i64 {
+    weekday_buckets_before(bucket, count) - closed_buckets_before(bucket, count)
+}
+
+/// The bucket with a bar that has `index` of them before it.
+fn nth_traded(index: i64, count: i64) -> i64 {
+    // Holidays put it later than counting weekdays says: close in on it.
+    let mut bucket = nth_weekday_bucket(index, count);
+    for _ in 0..32 {
+        let next = nth_weekday_bucket(index + closed_buckets_before(bucket, count), count);
+        if next == bucket {
+            break;
+        }
+        bucket = next;
+    }
+    while !trades(bucket, count) || traded_before(bucket, count) < index {
+        bucket += 1;
+    }
+    while traded_before(bucket, count) > index || !trades(bucket, count) {
+        bucket -= 1;
+    }
+    bucket
 }
 
 /// Bars of `count` weeks that `year` holds, the last one cut short.
@@ -482,7 +568,7 @@ mod tests {
             let first = days_from_civil(2026, 1, 5);
             let mut bars = Vec::new();
             for day in first..days_from_civil(2027, 1, 5) {
-                if !session::is_weekday(day) {
+                if !session::is_trading_day(day) {
                     continue;
                 }
                 let mut at = session::open_ms(day);
@@ -505,9 +591,108 @@ mod tests {
             }
         }
         let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
-        // Wednesday's last bar, then the four of Christmas Eve, a half day.
+        // Wednesday's last bar, then the four of Christmas Eve, a half day, then Monday: the
+        // Friday is Christmas.
         let wednesday = utc(2026, 12, 23, 20, 30);
-        assert_eq!(hourly.after(wednesday, 5.0), utc(2026, 12, 25, 14, 30));
+        assert_eq!(hourly.after(wednesday, 5.0), utc(2026, 12, 28, 14, 30));
+    }
+
+    /// TradingView, `NASDAQ:AAPL` on 2026-12-03: the bars ahead of the last one, Wednesday
+    /// 2026-12-02, that a time reaches. Weekends and the holidays of 25 December, 1 January and
+    /// 18 January are not bars.
+    #[test]
+    fn a_time_reaches_the_first_stock_bar_that_opens_at_or_after_it() {
+        let daily = calendar(Grid::UsEquities, Timeframe::DAY_1);
+        // Stamped at New York midnight (Alpaca) and at UTC midnight (Yahoo).
+        for last in [utc(2026, 12, 2, 5, 0), utc(2026, 12, 2, 0, 0)] {
+            let reach = |month, day, hour, minute| {
+                let year = if month == 12 || month == 11 {
+                    2026
+                } else {
+                    2027
+                };
+                daily.bars_to_reach(last, utc(year, month, day, hour, minute))
+            };
+            // 09:30 New York is 14:30 UTC.
+            assert_eq!(reach(12, 3, 14, 30), 1);
+            assert_eq!(reach(12, 3, 5, 0), 1);
+            assert_eq!(reach(12, 3, 14, 31), 2);
+            assert_eq!(reach(12, 5, 17, 0), 3, "a Saturday");
+            assert_eq!(reach(12, 7, 14, 30), 3);
+            assert_eq!(reach(12, 16, 14, 30), 10);
+            assert_eq!(reach(12, 24, 14, 30), 16);
+            assert_eq!(reach(12, 25, 14, 30), 17, "Christmas");
+            assert_eq!(reach(12, 28, 14, 30), 17);
+            assert_eq!(reach(1, 4, 14, 30), 21);
+            assert_eq!(reach(1, 19, 14, 30), 31);
+            assert_eq!(reach(3, 1, 14, 30), 59);
+            // Behind: the session of the last bar and the ones before it.
+            assert_eq!(reach(12, 2, 13, 0), 0);
+            assert_eq!(reach(12, 2, 14, 30), 0);
+            assert_eq!(reach(11, 28, 17, 0), -2, "a Saturday");
+            assert_eq!(reach(11, 26, 17, 0), -3, "Thanksgiving");
+        }
+        assert_eq!(
+            daily.bars_to_reach(utc(2026, 12, 2, 0, 0), utc(2027, 12, 1, 14, 30)),
+            250
+        );
+        let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
+        // The 15:30 New York bar of 2026-12-02.
+        let last = utc(2026, 12, 2, 20, 30);
+        let reach =
+            |day, hour, minute| hourly.bars_to_reach(last, utc(2026, 12, day, hour, minute));
+        assert_eq!(reach(2, 20, 30), 0);
+        assert_eq!(reach(2, 20, 31), 1);
+        assert_eq!(reach(3, 14, 30), 1);
+        assert_eq!(reach(3, 15, 29), 2);
+        assert_eq!(reach(3, 21, 0), 8);
+        assert_eq!(reach(7, 14, 30), 15);
+        assert_eq!(reach(24, 14, 30), 106);
+        assert_eq!(reach(24, 17, 30), 109);
+        assert_eq!(reach(28, 14, 30), 110);
+    }
+
+    #[test]
+    fn a_time_reaches_the_next_bar_of_a_market_that_never_closes() {
+        let hourly = calendar(Grid::Utc, Timeframe::HOUR_1);
+        let last = utc(2026, 12, 3, 11, 0);
+        assert_eq!(hourly.bars_to_reach(last, last), 0);
+        assert_eq!(hourly.bars_to_reach(last, last + 1), 1);
+        assert_eq!(hourly.bars_to_reach(last, last + HOUR), 1);
+        assert_eq!(hourly.bars_to_reach(last, last + HOUR + 1), 2);
+        assert_eq!(hourly.bars_to_reach(last, last - 1), 0);
+        assert_eq!(hourly.bars_to_reach(last, last - HOUR), -1);
+        // A provider's daily bars stamped off the grid keep their hour.
+        let daily = calendar(Grid::Utc, Timeframe::DAY_1);
+        let stamped = utc(2026, 12, 2, 22, 0);
+        assert_eq!(daily.bars_to_reach(stamped, utc(2026, 12, 3, 22, 0)), 1);
+        assert_eq!(daily.bars_to_reach(stamped, utc(2026, 12, 3, 23, 0)), 2);
+    }
+
+    /// Thanksgiving week, with Thursday a holiday, counted in bars of several days.
+    #[test]
+    fn a_bucket_a_holiday_leaves_empty_is_no_bar() {
+        for count in [1, 2, 3] {
+            let tf = timeframe(count, TimeUnit::Day);
+            let calendar = calendar(Grid::UsEquities, tf);
+            let from = Grid::UsEquities.bucket_start_ms(tf, utc(2026, 11, 2, 0, 0));
+            let mut at = from;
+            for step in 1..200 {
+                loop {
+                    at = Grid::UsEquities.next_bucket_start_ms(tf, at);
+                    let day = at.div_euclid(DAY_MS);
+                    if (0..i64::from(count)).any(|i| session::is_trading_day(day + i)) {
+                        break;
+                    }
+                }
+                assert_eq!(calendar.after(from, f64::from(step)), at, "{count}D {step}");
+                assert_eq!(
+                    calendar.after(at, f64::from(-step)),
+                    from,
+                    "{count}D -{step}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -562,11 +747,11 @@ mod tests {
             let from = Grid::UsEquities.bucket_start_ms(tf, utc(2026, 11, 2, 0, 0));
             let mut at = from;
             for step in 1..40 {
-                // The next bucket with a weekday in it.
+                // The next bucket with a trading day in it.
                 loop {
                     at = Grid::UsEquities.next_bucket_start_ms(tf, at);
                     let day = at.div_euclid(DAY_MS);
-                    if (0..i64::from(count)).any(|i| session::is_weekday(day + i)) {
+                    if (0..i64::from(count)).any(|i| session::is_trading_day(day + i)) {
                         break;
                     }
                 }
