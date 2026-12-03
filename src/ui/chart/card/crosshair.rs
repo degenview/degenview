@@ -144,7 +144,7 @@ impl ChartCard {
             .and_then(|index| candles.get(index).map(|candle| (index, candle)));
         // Past the newest bar the axis goes on, so the time is named there too; and a point can
         // be picked where there is no bar at all.
-        let ahead = info.chart_type.is_time_based() && raw_index >= candles.len() as isize;
+        let ahead = info.calendar.is_some() && raw_index >= candles.len() as isize;
         let time = bar.map(|(_, candle)| candle.open_time).or_else(|| {
             (ahead || asked.is_some())
                 .then(|| TimeIndex::new(candles, info.calendar).time_at(raw_index as f64))

@@ -9,6 +9,7 @@ use super::{
 use crate::calendar::civil_from_days;
 use crate::market::session;
 use crate::{TimeUnit, Timeframe};
+use std::sync::LazyLock;
 
 /// The grid a series' bars are cut on and their length.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -285,35 +286,21 @@ fn nth_weekday(index: i64) -> i64 {
     index.div_euclid(5) * 7 + index.rem_euclid(5) - DAYS_BEFORE_FIRST_MONDAY
 }
 
-/// Half days from 1970 up to `day` (days since the epoch), `day` not counted; negative before it.
-fn half_days_before(day: i64) -> i64 {
-    let year = civil_from_days(day).0;
-    let of = |year: i64| session::early_closes(year).count() as i64;
-    let whole_years: i64 = if year >= 1970 {
-        (1970..year).map(of).sum()
-    } else {
-        -(year..1970).map(of).sum::<i64>()
-    };
-    whole_years
-        + session::early_closes(year)
-            .filter(|&half| half < day)
-            .count() as i64
+/// How many of `dates` (in order) lie from the epoch up to `until`, `until` not counted; negative
+/// before the epoch. Both are counted in days, or both in buckets.
+fn dated_before(dates: &[i64], until: i64) -> i64 {
+    let before = |end: i64| dates.partition_point(|&date| date < end) as i64;
+    before(until) - before(0)
 }
 
-/// The holidays between the epoch and `day` (days since it), `day` not counted, and whether they
-/// lie before the epoch.
-fn holidays_to(day: i64) -> (&'static [i64], bool) {
-    let all = session::holidays();
-    let before = |day: i64| all.partition_point(|&holiday| holiday < day);
-    let (epoch, until) = (before(0), before(day));
-    (&all[epoch.min(until)..epoch.max(until)], until < epoch)
+/// Half days from 1970 up to `day` (days since the epoch), `day` not counted; negative before it.
+fn half_days_before(day: i64) -> i64 {
+    dated_before(session::early_closes(), day)
 }
 
 /// Days a stock trades from the same origin as [`weekdays_before`] up to `day`.
 fn trading_days_before(day: i64) -> i64 {
-    let (holidays, negative) = holidays_to(day);
-    let count = holidays.len() as i64;
-    weekdays_before(day) - if negative { -count } else { count }
+    weekdays_before(day) - dated_before(session::holidays(), day)
 }
 
 /// The trading day that has `index` trading days before it.
@@ -377,22 +364,40 @@ fn nth_weekday_bucket(index: i64, count: i64) -> i64 {
         .unwrap_or(first)
 }
 
+/// The longest run of days a stock does not trade: a weekend with a holiday on one side of it.
+#[cfg(test)]
+const LONGEST_CLOSURE: i64 = 3;
+
+/// The buckets of `count` days that have a weekday and yet no trading day, in order: those whose
+/// weekdays are all holidays. Listed once for each length that can have one, since counting bars
+/// asks many times a frame.
+fn shut_buckets(count: i64) -> &'static [i64] {
+    static PAIRS: LazyLock<Vec<i64>> = LazyLock::new(|| list_shut_buckets(2));
+    static TRIPLES: LazyLock<Vec<i64>> = LazyLock::new(|| list_shut_buckets(3));
+    match count {
+        // A day's bucket is shut where the day is a holiday.
+        1 => session::holidays(),
+        2 => &PAIRS,
+        3 => &TRIPLES,
+        // A longer bucket always reaches a trading day.
+        _ => &[],
+    }
+}
+
+fn list_shut_buckets(count: i64) -> Vec<i64> {
+    let mut shut: Vec<i64> = session::holidays()
+        .iter()
+        .map(|day| day.div_euclid(count))
+        .filter(|&bucket| !trades(bucket, count))
+        .collect();
+    shut.dedup();
+    shut
+}
+
 /// Buckets with a bar from the first bucket up to `bucket`, not counted: those with a weekday,
-/// less the ones whose weekdays are all holidays.
+/// less the shut ones.
 fn traded_before(bucket: i64, count: i64) -> i64 {
-    // Only a bucket holding a holiday can be left with nothing to trade; each is counted once.
-    let (holidays, negative) = holidays_to(bucket * count);
-    let shut = if count == 1 {
-        holidays.len()
-    } else {
-        let mut last = None;
-        holidays
-            .iter()
-            .map(|day| day.div_euclid(count))
-            .filter(|&shut| last.replace(shut) != Some(shut) && !trades(shut, count))
-            .count()
-    } as i64;
-    weekday_buckets_before(bucket, count) - if negative { -shut } else { shut }
+    weekday_buckets_before(bucket, count) - dated_before(shut_buckets(count), bucket)
 }
 
 /// The bucket with a bar that has `index` of them before it.
@@ -672,6 +677,39 @@ mod tests {
             let at = day * DAY_MS + (from - first * DAY_MS);
             assert_eq!(daily.after(from, index as f64), at);
             assert_eq!(daily.steps(from, at), index as f64);
+        }
+    }
+
+    /// What lets [`shut_buckets`] list only lengths up to [`LONGEST_CLOSURE`].
+    #[test]
+    fn no_closure_outlasts_a_long_weekend() {
+        let all = session::holidays();
+        let mut run = 0;
+        for day in all[0]..all[all.len() - 1] {
+            run = if session::is_trading_day(day) {
+                0
+            } else {
+                run + 1
+            };
+            assert!(run <= LONGEST_CLOSURE, "{:?}", civil_from_days(day));
+        }
+    }
+
+    /// The listed shut buckets are the ones a walk over every bucket finds.
+    #[test]
+    fn a_bucket_of_any_length_is_counted_when_it_has_a_trading_day() {
+        for count in 1..=6 {
+            let first = days_from_civil(1960, 1, 1) / count;
+            let from = traded_before(first, count);
+            let mut walked = 0;
+            for bucket in first..days_from_civil(2050, 1, 1) / count {
+                assert_eq!(
+                    traded_before(bucket, count) - from,
+                    walked,
+                    "{count}D {bucket}"
+                );
+                walked += i64::from(trades(bucket, count));
+            }
         }
     }
 

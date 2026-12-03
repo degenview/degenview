@@ -478,16 +478,7 @@ impl ChartCard {
         // The time labels, and the vertical grid that stands on them.
         let grid = data.source.grid();
         let calendar = self.bar_calendar(data.chart_type, data.source);
-        let time_labels = self.time_labels(
-            painter,
-            style,
-            bars,
-            view,
-            plot,
-            calendar,
-            data.chart_type.is_time_based(),
-            grid,
-        );
+        let time_labels = self.time_labels(painter, style, bars, view, plot, calendar, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
         canvas::paint_scale_lines(

@@ -803,9 +803,9 @@ fn a_price_based_charts_time_axis_ends_at_its_newest_bar() {
     );
 }
 
-#[test]
-fn the_crosshair_names_the_time_past_the_newest_bar() {
-    let mut harness = zoomed(100, -50.0);
+/// A chart panned into the empty space, with its own crosshair there: whether the time under it
+/// is named.
+fn names_the_time_ahead(mut harness: Harness) -> bool {
     harness.crosshair = Some(CrosshairInfo {
         frozen: false,
         owner_id: 1,
@@ -822,10 +822,32 @@ fn the_crosshair_names_the_time_past_the_newest_bar() {
     let wanted = harness
         .card
         .time_text(slot * HOUR, DataSource::Binance.grid());
+    drawn.texts.iter().any(|(_, text, _)| *text == wanted)
+}
+
+#[test]
+fn the_crosshair_names_the_time_past_the_newest_bar() {
+    assert!(names_the_time_ahead(zoomed(100, -50.0)));
+}
+
+/// Oanda's markets shut for the weekend, which no calendar here counts: naming times ahead at the
+/// bars' average spacing would put candles into the closure.
+#[test]
+fn a_chart_without_a_bar_calendar_names_no_time_past_its_newest_bar() {
+    let oanda = || {
+        let mut harness = zoomed(100, -50.0);
+        harness.source = DataSource::Oanda;
+        harness
+    };
+    let mut harness = oanda();
+    let (labels, _) = time_axis_xs(&mut harness);
+    let newest = newest_bar_x(&harness);
+    assert!(!labels.is_empty());
     assert!(
-        drawn.texts.iter().any(|(_, text, _)| *text == wanted),
-        "no tag {wanted}"
+        labels.iter().all(|x| *x <= newest + 1.0),
+        "newest at {newest}, labels {labels:?}"
     );
+    assert!(!names_the_time_ahead(oanda()));
 }
 
 #[test]

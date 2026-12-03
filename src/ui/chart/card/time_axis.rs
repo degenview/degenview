@@ -7,7 +7,9 @@
 //!
 //! As on TradingView, the axis does not end at the newest bar: the empty slots past it carry the
 //! times of the bars still to come, by the series' own calendar, and take part in the choice of
-//! labels like any bar. A price-based chart has no clock to continue, so its axis does end there.
+//! labels like any bar. A series without a calendar (`ChartCard::bar_calendar`: a price-based
+//! chart, a line chart, Oanda and its weekend closure) has no times to come that could be named,
+//! so its axis does end there.
 
 use super::*;
 use crate::i18n::{self, Locale};
@@ -31,6 +33,29 @@ pub(super) struct TimeAxisCache {
     axis: Option<TimeAxis>,
     months: Vec<String>,
     selections: Vec<(Zoom, Selection)>,
+    ahead: Ahead,
+}
+
+/// The open times of the bars to come after one bar, kept while the zoom asks for more or fewer of
+/// them and the language or time zone changes how they read.
+#[derive(Default)]
+struct Ahead {
+    after: Option<(i64, Calendar)>,
+    opens: Vec<i64>,
+}
+
+impl Ahead {
+    /// The first `count` open times after the bar that opens at `newest`.
+    fn opens(&mut self, newest: i64, calendar: Calendar, count: usize) -> &[i64] {
+        if self.after != Some((newest, calendar)) {
+            self.after = Some((newest, calendar));
+            self.opens.clear();
+        }
+        let known = self.opens.len();
+        self.opens
+            .extend((known + 1..=count).map(|step| calendar.after(newest, step as f64)));
+        &self.opens[..count]
+    }
 }
 
 /// What the weights depend on: when it changes, the bars are weighed again.
@@ -65,8 +90,7 @@ const AHEAD_STEP: usize = 256;
 impl ChartCard {
     /// The labels across `plot` as `view` frames `bars`, with their grid lines: one chart-wide
     /// list so the grid, the labels and the axis never disagree. They run on past the newest bar
-    /// where the chart's slots are time (`time_based`).
-    #[allow(clippy::too_many_arguments)]
+    /// where the series has a `calendar`.
     pub(super) fn time_labels(
         &self,
         painter: &egui::Painter,
@@ -75,7 +99,6 @@ impl ChartCard {
         view: &View,
         plot: Rect,
         calendar: Option<Calendar>,
-        time_based: bool,
         grid: Grid,
     ) -> Vec<TimeLabel> {
         let (start, end, slot_width) = (view.start, view.end, view.slot_width);
@@ -83,7 +106,7 @@ impl ChartCard {
             return Vec::new();
         }
         let slots = plot.width().max(0.0) / slot_width;
-        let ahead = if time_based && slots.is_finite() {
+        let ahead = if calendar.is_some() && slots.is_finite() {
             (slots.ceil() as usize).max(1).next_multiple_of(AHEAD_STEP)
         } else {
             0
@@ -154,12 +177,14 @@ impl TimeAxisCache {
             self.months = (1..=12).map(i18n::datetime::month_short).collect();
         }
         let by_the_day = matches!(cadence, Cadence::Days | Cadence::Weeks | Cadence::Months);
-        let times = TimeIndex::new(bars, calendar);
-        let newest = bars.len().saturating_sub(1);
+        let coming = match (bars.last(), calendar) {
+            (Some(newest), Some(calendar)) => self.ahead.opens(newest.open_time, calendar, ahead),
+            _ => &[],
+        };
         let opens = bars
             .iter()
             .map(|bar| bar.open_time)
-            .chain((1..=ahead).map(|step| times.time_at((newest + step) as f64)));
+            .chain(coming.iter().copied());
         self.axis = Some(TimeAxis::new(
             &local_seconds(opens, by_the_day, grid),
             cadence,
@@ -241,4 +266,31 @@ fn local_seconds(opens: impl Iterator<Item = i64>, by_the_day: bool, grid: Grid)
             seconds + offset
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use degenview_market_core::market::bucket::Grid;
+
+    #[test]
+    fn the_times_to_come_are_kept_until_the_newest_bar_or_the_calendar_changes() {
+        let hourly = Calendar {
+            grid: Grid::Utc,
+            timeframe: Timeframe::HOUR_1,
+        };
+        let hour = 3_600_000;
+        let mut ahead = Ahead::default();
+        assert_eq!(ahead.opens(0, hourly, 2), [hour, 2 * hour]);
+        assert_eq!(ahead.opens(0, hourly, 3), [hour, 2 * hour, 3 * hour]);
+        // A narrower plot asks for fewer and drops none.
+        assert_eq!(ahead.opens(0, hourly, 1), [hour]);
+        assert_eq!(ahead.opens.len(), 3);
+        assert_eq!(ahead.opens(hour, hourly, 2), [2 * hour, 3 * hour]);
+        let daily = Calendar {
+            timeframe: Timeframe::DAY_1,
+            ..hourly
+        };
+        assert_eq!(ahead.opens(0, daily, 1), [24 * hour]);
+    }
 }

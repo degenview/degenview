@@ -102,7 +102,7 @@ pub fn is_holiday(day: i64) -> bool {
     holidays().binary_search(&day).is_ok()
 }
 
-/// The years holidays are listed for: from the founding of the exchange's constituted board to a
+/// The years holidays and half days are listed for: from the founding of the exchange's constituted board to a
 /// century and more ahead.
 const HOLIDAY_YEARS: std::ops::RangeInclusive<i64> = 1817..=2199;
 
@@ -168,6 +168,9 @@ fn easter(year: i64) -> i64 {
 /// itself). The rule of the NYSE calendar; closes the exchanges call once are not in it.
 pub fn is_early_close(day: i64) -> bool {
     let (year, month, date) = civil_from_days(day);
+    if !HOLIDAY_YEARS.contains(&year) {
+        return false;
+    }
     match (month, date) {
         (7, 3) | (12, 24) => weekday(day) < FRIDAY,
         (11, _) => day == nth_weekday(year, 11, THURSDAY, 4) + 1,
@@ -182,15 +185,22 @@ pub fn midnight_ms(day: i64) -> i64 {
     day * DAY_MS - eastern_offset_ms(day * DAY_MS + 4 * HOUR_MS)
 }
 
-/// The half days of `year`, in order, as days since the epoch.
-pub fn early_closes(year: i64) -> impl Iterator<Item = i64> {
-    [
-        days_from_civil(year, 7, 3),
-        nth_weekday(year, 11, THURSDAY, 4) + 1,
-        days_from_civil(year, 12, 24),
-    ]
-    .into_iter()
-    .filter(|&day| is_early_close(day))
+/// Every half day ([`is_early_close`]) of [`HOLIDAY_YEARS`], in order, as days since the epoch.
+/// Listed once, like [`holidays`].
+pub fn early_closes() -> &'static [i64] {
+    static HALF_DAYS: LazyLock<Vec<i64>> = LazyLock::new(|| {
+        HOLIDAY_YEARS
+            .flat_map(|year| {
+                [
+                    days_from_civil(year, 7, 3),
+                    nth_weekday(year, 11, THURSDAY, 4) + 1,
+                    days_from_civil(year, 12, 24),
+                ]
+            })
+            .filter(|&day| is_early_close(day))
+            .collect()
+    });
+    &HALF_DAYS
 }
 
 /// The instant the session of New York day `day` opens (09:30), in UTC milliseconds. A weekend
