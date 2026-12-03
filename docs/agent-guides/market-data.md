@@ -241,7 +241,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   for a name never listed, HTTP 200 with `{}` for a contract that no longer trades) and more as the whole list; `exchangeInfo` takes no filter. The futures list keeps
   `PERPETUAL` and `TRADIFI_PERPETUAL` contracts whose name the app reads back unchanged. Each
   market has its own catalog; a failed spot list fails the search, a failed futures list only
-  costs the perpetuals. A perpetual is never offered as
+  costs the perpetuals, and a query ending in `.P` asks the perpetuals' list alone
+  (`catalog::search::both_markets`, Bybit too). A build without a venue's perpetuals respells
+  their flag keys `…PUSDT` and syncs that back; `InstrumentId::rekey` reads it, and a reload does
+  not write respelled flags, or two devices would rewrite each other. A perpetual is never offered as
   a portfolio asset. Pine's `syminfo.type` is `crypto` for both (TradingView not checked).
 - **Bybit perpetuals** (checked 2026-12-03) are v5's `category=linear` where spot is
   `category=spot` (`crates/market/src/bybit/wire.rs`), and `/v5/public/linear` for the sockets;

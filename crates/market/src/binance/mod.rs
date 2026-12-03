@@ -29,7 +29,6 @@ use super::venue::streams::CandleStream;
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use catalog::Pair;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::search_text::normalize;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
 
@@ -83,12 +82,7 @@ pub(crate) const MARKET_STATUSES: Statuses = &[(400, ErrorKind::UnknownSymbol)];
 
 impl SymbolSearch for Binance {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
-        // `BTC-USDT` and `btc/usdt` find `BTCUSDT`: Binance writes no separator.
-        let needle = normalize(query);
-        if needle.is_empty() {
-            return Ok(Found::none());
-        }
-        self.search(&needle)
+        self.search(query)
     }
 }
 

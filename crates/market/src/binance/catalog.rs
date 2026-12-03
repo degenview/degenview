@@ -14,16 +14,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl Binance {
-    /// The hits of both markets ([`search::both_markets`]).
-    pub(super) fn search(&self, needle: &str) -> Result<Found, ProviderError> {
-        let [spot, perpetual] = [Market::Spot, Market::Perpetual].map(|market| {
+    /// The hits of both markets ([`search::both_markets`]). `BTC-USDT` and `btc/usdt` find
+    /// `BTCUSDT`: Binance writes no separator.
+    pub(super) fn search(&self, query: &str) -> Result<Found, ProviderError> {
+        let needle = normalize(query);
+        search::both_markets(query, |market| {
             let endpoints = endpoints(market);
             let pairs = self
                 .catalog(market)
                 .get(|| self.download_pairs(endpoints))?;
-            Ok(matching_pairs(&pairs, needle, market))
-        });
-        search::both_markets(spot, perpetual, needle)
+            Ok(matching_pairs(&pairs, &needle, market))
+        })
     }
 
     /// The price step of `pair` on `market`, from its list of markets; `None` for a pair the list

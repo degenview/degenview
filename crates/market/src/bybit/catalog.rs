@@ -7,24 +7,16 @@ use crate::error::ProviderError;
 use crate::venue::search::{Found, SymbolSearch};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::join_market;
-use degenview_market_core::market::search_text::normalize;
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl SymbolSearch for Bybit {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
-        let needle = normalize(query);
-        if needle.is_empty() {
-            return Ok(Found::none());
-        }
-        let [spot, perpetual] = [Market::Spot, Market::Perpetual].map(|market| {
-            let found = search::find(query, || {
-                self.catalog(market).get(|| self.download_pairs(market))
-            });
-            found.map(|found| found.hits)
-        });
-        search::both_markets(spot, perpetual, &needle)
+        search::both_markets(query, |market| {
+            let list = || self.catalog(market).get(|| self.download_pairs(market));
+            Ok(search::find(query, list)?.hits)
+        })
     }
 }
 
@@ -189,7 +181,8 @@ mod tests {
         );
         rig.http.on(
             "instruments-info?category=linear&limit=1000",
-            r#"{"retCode":0,"result":{"nextPageCursor":"","list":[]}}"#,
+            r#"{"retCode":0,"result":{"nextPageCursor":"","list":[
+                {"symbol":"SOLUSDT","baseCoin":"SOL","quoteCoin":"USDT","status":"Trading","contractType":"LinearPerpetual"}]}}"#,
         );
         let bybit = venue(&rig);
         let found = bybit.search_tickers("btc").expect("hits").hits;
@@ -248,5 +241,21 @@ mod tests {
         let suffixed = venue(&rig).search_tickers("btcusdt.p").expect("hits").hits;
         assert_eq!(suffixed.len(), 1);
         assert_eq!(suffixed[0].symbol, "BTCUSDT.P");
+    }
+
+    #[test]
+    fn a_perpetual_named_by_its_suffix_is_found_while_the_spot_list_is_down() {
+        let rig = Rig::new();
+        rig.http
+            .fail("category=spot", crate::ports::http::Error::Status(503));
+        rig.http.on(
+            "instruments-info?category=linear&limit=1000",
+            r#"{"retCode":0,"result":{"list":[
+                {"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT","status":"Trading","contractType":"LinearPerpetual"}]}}"#,
+        );
+        let found = venue(&rig).search_tickers("BTCUSDT.P").expect("hits").hits;
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].symbol, "BTCUSDT.P");
+        assert!(venue(&rig).search_tickers("btcusdt").is_err());
     }
 }

@@ -164,8 +164,10 @@ impl WatchlistStore {
             return;
         }
         let mut lists = loaded.unwrap_or_default();
-        let (flags, flags_respelled) =
-            respell_flags(loaded_flags.unwrap_or_default().unwrap_or_default());
+        // Read under today's keys but not written back: a device on an older build respells
+        // them again as it takes them from sync, and the two would rewrite each other for as
+        // long as both run. The next change to a flag, or the next start, saves these.
+        let (flags, _) = respell_flags(loaded_flags.unwrap_or_default().unwrap_or_default());
         self.flags = flags;
         self.load_failed = false;
         self.last_error = None;
@@ -179,9 +181,6 @@ impl WatchlistStore {
         let repaired = self.repair();
         if !had_favorites || repaired {
             self.persist();
-        }
-        if flags_respelled {
-            self.persist_flags();
         }
     }
 
