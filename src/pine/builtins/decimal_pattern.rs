@@ -64,7 +64,7 @@ pub enum Rounding {
 }
 
 /// The text before and after the digits, without its quotes.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Affixes<'a> {
     prefix: Cow<'a, str>,
     suffix: Cow<'a, str>,
@@ -132,6 +132,8 @@ pub struct DecimalPattern<'a> {
     bare_point: bool,
     exponent: Option<usize>,
     scale: u32,
+    /// A `%` anywhere in the pattern, quoted ones included.
+    names_percent: bool,
 }
 
 const PERMILLE: char = '\u{2030}';
@@ -236,7 +238,11 @@ impl<'a> DecimalPattern<'a> {
             }
         }
         Self {
-            negative: rest.map(|rest| subpattern(rest).0.affixes),
+            // A negative form that reads like the positive one is none: `-` is added (Java).
+            negative: rest
+                .map(|rest| subpattern(rest).0.affixes)
+                .filter(|affixes| *affixes != positive.affixes),
+            names_percent: pattern.contains('%'),
             min_integer,
             max_integer: places.integer_zeros + places.integer_hashes,
             min_fraction,
@@ -253,10 +259,11 @@ impl<'a> DecimalPattern<'a> {
     pub fn format(&self, x: f64, rounding: Rounding) -> String {
         let mut magnitude = x.abs();
         let mut negative = x < 0.0;
-        // Not for `%`, nor for an exponent, which counts digits from the first one.
+        // Not for a pattern with a `%`, even a quoted one, nor for an exponent, which counts
+        // digits from the first one.
         let rounds_first = rounding == Rounding::Written
             && self.max_fraction > 0
-            && self.scale != 100
+            && !self.names_percent
             && self.exponent.is_none()
             && magnitude.is_finite();
         let mut rounded = None;
@@ -280,8 +287,14 @@ impl<'a> DecimalPattern<'a> {
             self.push_number(&mut text, &digits);
         }
         self.close(&mut text, negative);
+        // A bare `-0` is written as zero is: with the positive form.
         if rounding == Rounding::Written && text.strip_prefix('-').is_some_and(is_bare_zero) {
-            text.remove(0);
+            return format!(
+                "{}{}{}",
+                self.positive.prefix,
+                &text[1..],
+                self.positive.suffix
+            );
         }
         text
     }
@@ -611,6 +624,22 @@ mod tests {
                 (1.005, "#%", "100%"),
             ],
         );
+    }
+
+    /// Read off TradingView on 2026-12-03, from random patterns.
+    #[test]
+    fn signs_follow_tradingview_in_odd_patterns() {
+        check(
+            Rounding::Written,
+            &[
+                (-0.004, ".#' %'", "-.0 %"),
+                (-0.000_007, "x.0000' %'", "-x.0000 %"),
+                (-9999.999, "(000.########);(#)", "-(9999.999)"),
+                (-0.000_000_3, "$000K;-#", "$000K"),
+                (-1.5, "#;#", "-2"),
+            ],
+        );
+        check(Rounding::Binary, &[(-0.000_000_3, "$000K;-#", "-000")]);
     }
 
     #[test]
