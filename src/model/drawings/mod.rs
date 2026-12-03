@@ -1818,9 +1818,6 @@ fn written_for_a_newer_format(value: &serde_json::Value) -> bool {
         .is_some_and(|since| since > u64::from(DRAWING_FORMAT))
 }
 
-/// Serde adapter for a chart's stored drawings that decodes each one on its own. A row this
-/// version cannot read stays in the list as [`Drawing::Unreadable`] and is written back as it
-/// was, instead of failing the whole chart (and with it the tab or layout that holds it).
 /// [`groups::merge_versions`] over a drawing as it is stored: `winner` is rewritten into the
 /// merge. A version this build cannot read leaves it as it is.
 pub fn merge_stored(
@@ -1835,16 +1832,16 @@ pub fn merge_stored(
     if merged == first || matches!(merged, Drawing::Unreadable(_)) {
         return;
     }
-    // What a row says beside the drawing (its market, its format) stays with it.
-    let market = winner
-        .as_object()
-        .and_then(|variants| variants.values().next())
-        .and_then(|body| body.get("market"))
-        .cloned();
-    let stored_format = winner
-        .as_object()
-        .and_then(|variants| variants.values().next())
-        .is_some_and(|body| body.get("since").is_some());
+    // The market a row names stays with it, taken from the other version when the winner is from
+    // a release that did not say.
+    let market_of = |value: &serde_json::Value| {
+        value
+            .as_object()
+            .and_then(|variants| variants.values().next())
+            .and_then(|body| body.get("market"))
+            .cloned()
+    };
+    let market = market_of(winner).or_else(|| market_of(loser));
     // Plain data; serializing it cannot fail.
     let Ok(mut value) = serde_json::to_value(&merged) else {
         return;
@@ -1857,15 +1854,18 @@ pub fn merge_stored(
         if let Some(market) = market {
             body.insert("market".into(), market);
         }
-        if stored_format {
-            let filed = merged.filing().is_some_and(|filing| !filing.is_empty());
-            let format = if filed { FILED_FORMAT } else { MARKET_FORMAT };
-            body.insert("since".into(), format.into());
-        }
+        // Always said, as every save says it: a name or group taken from the other version
+        // must not reach an older build unmarked, which would save the drawing without it.
+        let filed = merged.filing().is_some_and(|filing| !filing.is_empty());
+        let format = if filed { FILED_FORMAT } else { MARKET_FORMAT };
+        body.insert("since".into(), format.into());
     }
     *winner = value;
 }
 
+/// Serde adapter for a chart's stored drawings that decodes each one on its own. A row this
+/// version cannot read stays in the list as [`Drawing::Unreadable`] and is written back as it
+/// was, instead of failing the whole chart (and with it the tab or layout that holds it).
 pub mod lenient {
     use super::Drawing;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};

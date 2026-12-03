@@ -926,7 +926,7 @@ fn trend(id: u64, price: f64) -> Value {
 /// A chart in a test layout: its id, symbol, and drawings as `(id, price)`.
 type TestChart<'a> = (u64, &'a str, &'a [(u64, f64)]);
 
-fn layout(id: u64, name: &str, charts: &[TestChart]) -> Raw {
+pub(super) fn layout(id: u64, name: &str, charts: &[TestChart]) -> Raw {
     let indicators = serde_json::to_value(crate::model::IndicatorConfig::default()).unwrap();
     let source = serde_json::to_value(DataSource::Binance).unwrap();
     let charts: Vec<Value> = charts

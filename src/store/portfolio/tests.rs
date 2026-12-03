@@ -116,7 +116,7 @@ fn complete(store: &Store, row: &crate::store::sync::OutboxRow) {
                 panic!("nothing to upload for {}", row.sync_id);
             };
             store
-                .ack_saved(row.seq, row.kind, &row.sync_id, &entity.hash, &[1], 0)
+                .ack_saved(row.seq, row.kind, &row.sync_id, &entity.hash, &[1], None, 0)
                 .unwrap();
         }
         crate::store::sync::OutboxOp::Delete => {

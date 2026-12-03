@@ -765,3 +765,21 @@ fn a_drawing_this_version_cannot_read_stays_in_its_group() {
         "written back as it was"
     );
 }
+
+/// A release from before drawings said their format wrote the winning version: what is taken
+/// from the other one is still marked, so an older build keeps it whole.
+#[test]
+fn a_merged_drawing_always_says_its_format_and_keeps_its_market() {
+    use crate::model::drawings::{FILED_FORMAT, merge_stored};
+    let plain = serde_json::to_value(line(1)).unwrap();
+    let mut named = line(1);
+    named.filing_mut().unwrap().name = "High".into();
+    let mut loser = serde_json::to_value(&named).unwrap();
+    loser["Shape"]["market"] = "BINANCE:BTC".into();
+    loser["Shape"]["since"] = FILED_FORMAT.into();
+    let mut winner = plain.clone();
+    merge_stored(Some(&plain), &mut winner, &loser);
+    assert_eq!(winner["Shape"]["filing"]["name"], "High");
+    assert_eq!(winner["Shape"]["since"], FILED_FORMAT);
+    assert_eq!(winner["Shape"]["market"], "BINANCE:BTC");
+}
