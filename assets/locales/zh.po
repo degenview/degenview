@@ -4167,6 +4167,10 @@ msgstr "创建你的第一个脚本"
 msgid "Create a free Alpaca account."
 msgstr "创建免费的 Alpaca 账户。"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "创建绘图组"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "新建脚本"
@@ -4970,6 +4974,10 @@ msgstr "美元符号"
 #: src/ui/settings/sync.rs
 msgid "Don't Sync"
 msgstr "不同步"
+
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "不再显示"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
@@ -6630,6 +6638,15 @@ msgstr "聚合"
 msgid "Group transactions and track them together."
 msgstr "将交易记录归组，一起追踪。"
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "分组 {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "分组最多嵌套 {number} 层。"
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "行号栏"
@@ -6789,6 +6806,10 @@ msgstr "隐藏详情，{caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "隐藏收藏工具栏"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "隐藏对象树（{shortcut}）"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -9657,9 +9678,17 @@ msgstr "还没有脚本"
 msgid "Collapse all"
 msgstr "全部折叠"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "收起分组"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "全部展开"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "展开分组"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -9723,6 +9752,10 @@ msgstr "没有选中任何星期，因此没有符合条件的日子。"
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "无挂单"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "否，保留"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -13660,6 +13693,10 @@ msgstr "显示更多（已显示 {total} 项中的 {loaded} 项）"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show more themes"
 msgstr "显示更多主题"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "显示对象树（{shortcut}）"
 
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
@@ -17636,6 +17673,10 @@ msgstr "黄色"
 msgid "Yen"
 msgstr "日元符号"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "是，移除"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "昨天"
@@ -17655,6 +17696,12 @@ msgstr "你已同意上传到 {hosts}。对于其他任何主机，DegenView 会
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "最多可保留 {max} 个自定义主题。"
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "此商品上有已锁定的绘图。是否也移除已锁定的绘图？"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -20010,10 +20057,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "模拟"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "分组"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -20866,6 +20913,10 @@ msgstr "请选择 TradingView 的数据文件夹：通常是主文件夹中的 s
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "确认输入"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "确认移除已锁定的绘图"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

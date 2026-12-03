@@ -119,6 +119,8 @@ pub struct DrawingFrame<'a> {
     pub style_copied: Option<(Tool, DrawingStyle)>,
     /// The menu's Copy: the workspace copies the selected drawings.
     pub copy_requested: bool,
+    /// A removal of several drawings, some locked: the workspace asks about those.
+    pub remove_requested: Option<Vec<u64>>,
     /// A right-click on empty chart (no drawing under it, nothing else claiming it): the chart's
     /// own menu opens there.
     pub background_click: Option<Pos2>,
@@ -158,6 +160,23 @@ pub enum LinkRequest {
 }
 
 impl<'a> DrawingFrame<'a> {
+    /// Removes `ids`. A single locked drawing stays; several with a locked one among them are
+    /// left for the workspace to ask about, so that nothing is half done meanwhile.
+    pub(super) fn remove(&mut self, ids: &[u64]) {
+        let locked = |id: &u64| self.drawings.iter().any(|d| d.id() == *id && d.locked());
+        if ids.len() > 1 && ids.iter().any(locked) {
+            self.remove_requested = Some(ids.to_vec());
+            return;
+        }
+        let gone: Vec<u64> = ids.iter().copied().filter(|id| !locked(id)).collect();
+        if gone.is_empty() {
+            return;
+        }
+        self.commands
+            .extend(gone.into_iter().map(DrawingCommand::Remove));
+        self.select = Some(Vec::new());
+    }
+
     pub fn new(drawings: &'a [Drawing], tool: Tool, selected: Option<u64>, next_id: u64) -> Self {
         Self {
             drawings,
@@ -181,6 +200,7 @@ impl<'a> DrawingFrame<'a> {
             open_properties: None,
             style_copied: None,
             copy_requested: false,
+            remove_requested: None,
             background_click: None,
             reveal_all: false,
             pending_content: None,
@@ -478,6 +498,8 @@ pub(in crate::ui) struct DrawingLayer {
     textures: draw::Textures,
     /// Where the pointer was on the plot last frame, for the picture waiting to be placed.
     pointer: Option<Pos2>,
+    /// Drawings asked to be duplicated from outside the chart.
+    pending_clone: Option<Vec<u64>>,
     /// The right-click menu, while it is open.
     menu: Option<menu::MenuState>,
     /// The frame the layer last ran on: a gap means the card was not shown, and a gesture
@@ -878,12 +900,8 @@ impl DrawingLayer {
         }
         if self.gesture.is_none() && !typing {
             if (delete || backspace) && !frame.selected.is_empty() {
-                for id in &frame.selected {
-                    if frame.drawings.iter().any(|d| d.id() == *id && !d.locked()) {
-                        frame.commands.push(DrawingCommand::Remove(*id));
-                    }
-                }
-                frame.select = Some(Vec::new());
+                let ids = frame.selected.clone();
+                frame.remove(&ids);
             } else if enter
                 && let [id] = frame.selected[..]
                 && frame.drawings.iter().any(|d| d.id() == id && !d.locked())
@@ -1579,6 +1597,7 @@ impl DrawingLayer {
                     locked: false,
                     hidden: false,
                     visibility: Default::default(),
+                    filing: Default::default(),
                 })
             }
         };

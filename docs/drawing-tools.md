@@ -426,8 +426,8 @@ reinterpreted as a pane value.
 - **Bar-index coordinate field.** The Coordinates tab edits price and a UTC date-time, the latter
   with the calendar pop-over and hour/minute stepper of `ui/kit/date_picker.rs` (pure egui, so the
   same on every platform; no typed entry). A bar number is not offered.
-- **Groups and an object tree**; a multi-selection is moved, locked, hidden and deleted together
-  but not grouped.
+- **Groups** are made and arranged in the [Object tree](chart-context-menu.md#object-tree), not on
+  the chart: there is no "group" entry in a drawing's own menu.
 - **Unverified against TradingView**: the Arc's three-point construction, the Curve control
   semantics (a true Bézier control, not a through-point), the angle formula, whether Return finishes
   a path, the floating toolbar's exact buttons, and every visual (line weights, handle sizes, fill

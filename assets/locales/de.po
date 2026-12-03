@@ -4198,6 +4198,10 @@ msgstr "Erstes Skript erstellen"
 msgid "Create a free Alpaca account."
 msgstr "Erstelle ein kostenloses Alpaca-Konto."
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "Zeichnungsgruppe erstellen"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "Neues Skript erstellen"
@@ -5003,6 +5007,10 @@ msgstr "Dollar"
 #: src/ui/settings/sync.rs
 msgid "Don't Sync"
 msgstr "Nicht synchronisieren"
+
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "Nicht mehr anzeigen"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
@@ -6664,6 +6672,15 @@ msgstr "Gruppe"
 msgid "Group transactions and track them together."
 msgstr "Gruppiere Transaktionen und verfolge sie gemeinsam."
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "Gruppe {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Gruppen lassen sich bis zu {number} Ebenen tief verschachteln."
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Randleiste"
@@ -6823,6 +6840,10 @@ msgstr "Details ausblenden, {caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "Favoritenleiste ausblenden"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "Objektbaum ausblenden ({shortcut})"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -9693,9 +9714,17 @@ msgstr "Noch keine Skripte"
 msgid "Collapse all"
 msgstr "Alle einklappen"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "Gruppe einklappen"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "Alle aufklappen"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "Gruppe ausklappen"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -9762,6 +9791,10 @@ msgstr "Kein Wochentag ist aktiv, daher passt kein Tag."
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Keine offenen Orders"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "Nein, behalten"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -13710,6 +13743,10 @@ msgstr "Mehr anzeigen ({loaded} von {total} angezeigt)"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show more themes"
 msgstr "Weitere Themes anzeigen"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "Objektbaum einblenden ({shortcut})"
 
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
@@ -17690,6 +17727,10 @@ msgstr "Gelb"
 msgid "Yen"
 msgstr "Yen"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Ja, entfernen"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Gestern"
@@ -17709,6 +17750,12 @@ msgstr "Du hast Uploads zu {hosts} zugestimmt. Für jeden anderen Host fragt Deg
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Du kannst höchstens {max} eigene Themes behalten."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "Du hast gesperrte Zeichnungen bei diesem Symbol. Möchtest du die gesperrten Zeichnungen auch entfernen?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -20184,10 +20231,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "Demo"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "Gruppe"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -21125,6 +21172,10 @@ msgstr "Wähle den Datenordner von TradingView: meist snap/tradingview/current/.
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Eingaben bestätigen"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Entfernen gesperrter Zeichnungen bestätigen"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

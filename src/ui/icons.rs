@@ -89,6 +89,10 @@ pub enum Icon {
     Briefcase,
     PieChart,
     Layers,
+    /// A folder: a group of drawings in the Object tree.
+    Folder,
+    /// A folder with a plus: group the selected drawings.
+    FolderPlus,
     Exchange,
     Banknote,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
@@ -434,6 +438,22 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                     stroke,
                     StrokeKind::Middle,
                 );
+            }
+        }
+        Icon::Folder | Icon::FolderPlus => {
+            // The back with its tab, as one outline.
+            line(&[
+                p(2.0, 13.0),
+                p(2.0, 3.0),
+                p(6.2, 3.0),
+                p(7.8, 4.8),
+                p(14.0, 4.8),
+                p(14.0, 13.0),
+                p(2.0, 13.0),
+            ]);
+            if icon == Icon::FolderPlus {
+                line(&[p(8.0, 6.8), p(8.0, 11.0)]);
+                line(&[p(5.9, 8.9), p(10.1, 8.9)]);
             }
         }
         Icon::Exchange => {
@@ -2485,6 +2505,8 @@ mod tests {
     fn every_icon_paints_shapes() {
         use Icon::*;
         let all = [
+            Folder,
+            FolderPlus,
             ChartLine,
             ChartLineFlat,
             ChartUptrend,
