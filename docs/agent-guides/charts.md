@@ -52,10 +52,12 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   row cannot hold all of it, it wraps beside the price under the title. Prediction markets and
   indices show the percent alone, and a chart of several outcomes names the leading one's, as the
   price beside it does.
-- Its colour is the one the plot draws that bar in, not the change's sign: `SeriesFrame::tint`
-  shares the painters' own rules (`barcolor()`, the type's colours, a line type's line colour as
-  TradingView has it); a line chart takes its segment's. The live frame (`body`) sets it; the
-  shared painter takes `&self`, so a snapshot cannot change it.
+- Where the plot draws bars, its colour is the one that bar is drawn in, not the change's sign:
+  `SeriesFrame::tint` shares the painters' own rules (`barcolor()`, the type's colours). On a line
+  or area (and a line chart) it is green or red by the close against the previous one:
+  TradingView tints it with the line colour, which is blue here and says nothing of the direction.
+  The live frame (`body`) sets it; the shared painter takes `&self`, so a snapshot cannot change
+  it.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
 

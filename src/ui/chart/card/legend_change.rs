@@ -1,7 +1,8 @@
 //! The change of one bar, beside the chart's title, read as TradingView's legend reads it
 //! (measured on its charts): the bar's close against the previous bar's close, for the bar under
-//! the crosshair and else the last one, coloured as the plot draws that bar and not by the change's
-//! sign. On a chart of several outcomes it is the leading one's, as the header's price is.
+//! the crosshair and else the last one. Where the plot draws bars it takes the bar's colour, not
+//! the change's sign; on a line or area it is green or red by the close against the one before.
+//! On a chart of several outcomes it is the leading one's, as the header's price is.
 
 use super::frame::{FrameData, FrameLayout};
 use super::view::View;
@@ -70,7 +71,7 @@ impl ChartCard {
     }
 
     /// What the header of this live frame names: the change of the bar at `hovered`, else of the
-    /// last one, in the colour the plot draws it.
+    /// last one.
     pub(super) fn header_change(
         &self,
         painter: &egui::Painter,
@@ -81,14 +82,18 @@ impl ChartCard {
     ) -> Option<BarChange> {
         let bars = data.bars;
         if data.line && !self.series.is_empty() {
-            return self.leader_change(hovered.map(|index| bars[index].open_time));
+            let colors = self.bar_colors(data.chart_type);
+            return self.leader_change(hovered.map(|index| bars[index].open_time), colors);
         }
         let index = hovered.or_else(|| bars.len().checked_sub(1))?;
         let previous = index.checked_sub(1).map(|before| bars[before].close);
-        if data.line {
+        // Up or down from the close before: the colour where no bar is drawn.
+        let direction = || {
             let colors = self.bar_colors(data.chart_type);
-            let color = previous.map_or(colors.up, |from| colors.segment(from, bars[index].close));
-            return BarChange::new(&bars[index], previous, color);
+            previous.map_or(colors.up, |from| colors.segment(from, bars[index].close))
+        };
+        if data.line {
+            return BarChange::new(&bars[index], previous, direction());
         }
         // The bars the painter was given: those in view, or all of them for a last bar panned
         // out of it.
@@ -120,18 +125,22 @@ impl ChartCard {
             recolor: Some(&recolor),
             price_format: self.price_format(),
         }
-        .tint(index - start);
+        .tint(index - start)
+        .unwrap_or_else(direction);
         BarChange::new(&bars[index], previous, color)
     }
 
     /// The leading outcome's move into its newest point, or its newest at the time `at`.
-    fn leader_change(&self, at: Option<i64>) -> Option<BarChange> {
+    fn leader_change(&self, at: Option<i64>, colors: BarColors) -> Option<BarChange> {
         let (line, _) = self.leading_line()?;
         let (before, last) = self
             .series_points(line)
             .take_while(|point| at.is_none_or(|at| point.open_time <= at))
             .fold((None, None), |(_, last), point| (last, Some(point)));
-        BarChange::new(last?, before.map(|point: &Kline| point.close), line.color)
+        let last = last?;
+        let previous = before.map(|point: &Kline| point.close);
+        let color = previous.map_or(colors.up, |from| colors.segment(from, last.close));
+        BarChange::new(last, previous, color)
     }
 }
 
@@ -247,11 +256,12 @@ mod tests {
         assert_eq!(harness.card.leading_choice(), Some(("B", 0.80)));
         assert_eq!(change.price, 0.80);
         assert_eq!(change.text(None), "−11.11%");
-        assert_eq!(change.color, Color32::GOLD, "the colour of its line");
+        let down = harness.card.bar_colors(ChartType::Candles).down;
+        assert_eq!(change.color, down, "its line fell");
     }
 
     #[test]
-    fn a_line_charts_drop_takes_the_colour_of_the_stroke_that_falls() {
+    fn a_line_charts_drop_is_red() {
         let mut harness = Harness::new(ChartCanvas::default());
         harness.source = DataSource::CoinMarketCap;
         harness.candles = points(&[58.0, 60.0, 54.0]);
@@ -272,12 +282,28 @@ mod tests {
     }
 
     #[test]
-    fn the_change_takes_the_colour_of_the_chart_type_drawn() {
+    fn a_line_or_area_is_green_or_red_whatever_colour_its_line_is() {
         let mut harness = Harness::new(ChartCanvas::default());
-        harness.card.set_chart_type(ChartType::Line);
-        harness.card.chart_style_mut().line.color = Some([1, 2, 3, 255]);
-        assert_eq!(drawn(&mut harness).color, Color32::from_rgb(1, 2, 3));
+        harness.candles = points(&[58.0, 60.0, 54.0]);
+        let colors = harness.card.bar_colors(ChartType::Candles);
+        let style = harness.card.chart_style_mut();
+        style.line.color = Some([1, 2, 3, 255]);
+        style.area.line = Some([1, 2, 3, 255]);
+        for chart_type in [
+            ChartType::Line,
+            ChartType::LineWithMarkers,
+            ChartType::StepLine,
+            ChartType::Area,
+            ChartType::HlcArea,
+        ] {
+            harness.card.set_chart_type(chart_type);
+            assert_eq!(drawn(&mut harness).color, colors.down, "{chart_type:?}");
+        }
+    }
 
+    #[test]
+    fn the_change_takes_the_colour_of_the_bars_drawn() {
+        let mut harness = Harness::new(ChartCanvas::default());
         harness.card.set_chart_type(ChartType::Columns);
         harness.card.chart_style_mut().columns.up = Some([4, 5, 6, 255]);
         harness.card.chart_style_mut().columns.down = Some([4, 5, 6, 255]);

@@ -78,10 +78,6 @@ pub fn line_default() -> Rgba {
     }
 }
 
-fn line_ink(configured: Option<Rgba>) -> Color32 {
-    color(configured.unwrap_or_else(line_default))
-}
-
 /// The grey the HLC Area's close line defaults to: it sits between the high and low lines.
 pub fn neutral_line() -> Rgba {
     if theme::is_light() {
@@ -219,8 +215,8 @@ impl SeriesFrame<'_> {
 
     /// The colour the bar at `index` is painted in, by the same rules its painter uses: what a
     /// label naming that bar takes. A candle gives its body's, or its outline's where it has no
-    /// solid body; a line the colour of the stroke that reaches the bar.
-    pub fn tint(&self, index: usize) -> Color32 {
+    /// solid body. `None` for a line or area of one colour, which says nothing of the bar.
+    pub fn tint(&self, index: usize) -> Option<Color32> {
         let style = self.style;
         let bar = &self.bars[index];
         let shape = self
@@ -241,7 +237,12 @@ impl SeriesFrame<'_> {
             let settings = style.bar_settings().copied().unwrap_or_default();
             self.ohlc_ink(&settings, index)
         };
-        match self.chart_type {
+        Some(match self.chart_type {
+            ChartType::Line
+            | ChartType::LineWithMarkers
+            | ChartType::StepLine
+            | ChartType::Area
+            | ChartType::HlcArea => return None,
             ChartType::Candles
             | ChartType::HollowCandles
             | ChartType::VolumeCandles
@@ -250,11 +251,6 @@ impl SeriesFrame<'_> {
             | ChartType::LineBreak => candle(),
             ChartType::Range if style.range.look == RangeLook::Candles => candle(),
             ChartType::Range | ChartType::Bars | ChartType::HighLowBars => ohlc(),
-            ChartType::Line | ChartType::LineWithMarkers | ChartType::StepLine => {
-                line_ink(style.line_settings().and_then(|settings| settings.color))
-            }
-            ChartType::Area => line_ink(style.area.line),
-            ChartType::HlcArea => color(style.hlc_area.close_line.unwrap_or_else(neutral_line)),
             ChartType::Baseline => {
                 let settings = style.baseline;
                 let level_y =
@@ -271,7 +267,7 @@ impl SeriesFrame<'_> {
                 let rising = matches!(shape, Some(BarShape::Column { rising: true, .. }));
                 self.side_ink(style.point_figure.up, style.point_figure.down, rising)
             }
-        }
+        })
     }
 }
 
@@ -647,7 +643,7 @@ pub(crate) fn stroke_line(painter: &Painter, points: &[Pos2], stroke: Stroke, da
 
 fn line_family(frame: &SeriesFrame) {
     let settings: LineSettings = frame.style.line_settings().copied().unwrap_or_default();
-    let tint = line_ink(settings.color);
+    let tint = color(settings.color.unwrap_or_else(line_default));
     let stroke = Stroke::new(f32::from(settings.width), tint);
     let points = value_points(frame, settings.source);
     for run in runs(&points) {
@@ -726,7 +722,7 @@ fn area(frame: &SeriesFrame) {
         strip(&mut mesh, &run, &floor, top, bottom);
     }
     frame.painter.add(Shape::mesh(mesh));
-    let stroke = Stroke::new(f32::from(settings.width), line_ink(settings.line));
+    let stroke = Stroke::new(f32::from(settings.width), color(line));
     for run in runs(&points) {
         stroke_line(frame.painter, &run, stroke, LineDash::Solid);
     }
