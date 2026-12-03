@@ -15,9 +15,16 @@ pub(super) fn is_time_anchored(bound: &HashMap<String, RuntimeValue>) -> bool {
 }
 
 /// An argument as a drawing's x, a bar index or a time as the drawing's `xloc` says. `na` is a
-/// missing x.
+/// missing x, and a fraction is rounded down: TradingView lets one through from a constant
+/// division (`bar_index - 5 / 2` is 3 bars back, measured).
 pub(super) fn x_value(value: &RuntimeValue) -> i64 {
-    value.int_value().unwrap_or(MISSING_INDEX)
+    value
+        .int_value()
+        .or_else(|| {
+            let number = value.number().filter(|number| number.is_finite())?;
+            Some(number.floor() as i64)
+        })
+        .unwrap_or(MISSING_INDEX)
 }
 
 /// An argument as a drawing's price. `na` is a missing price.
@@ -25,25 +32,43 @@ pub(super) fn y_value(value: &RuntimeValue) -> f64 {
     value.number().unwrap_or(f64::NAN)
 }
 
-/// The bar index `millis` falls on, given the open time of every bar of the run, oldest first. A
-/// time before the first bar or after the last is counted on from it in bar lengths.
-fn index_for_time(millis: i64, times: &[RuntimeValue], bar_seconds: f64) -> i64 {
+/// The newest bar of a run, closed or still forming.
+#[derive(Clone, Copy)]
+struct Newest {
+    index: i64,
+    open: i64,
+    /// The first millisecond after it, as `time_close` reads.
+    end: i64,
+}
+
+/// The bar index `millis` falls on, given the open times of the closed bars, oldest first, and the
+/// newest bar. A time before the first bar or after the newest one ends is counted on from there in
+/// bar lengths.
+fn index_for_time(
+    millis: i64,
+    closed: &[RuntimeValue],
+    newest: Option<Newest>,
+    bar_seconds: f64,
+) -> i64 {
     let step = (bar_seconds * 1000.0).round() as i64;
-    let newest = times.len() as i64 - 1;
-    let open = |bar: Option<&RuntimeValue>| bar.and_then(RuntimeValue::int_value);
-    if let Some(last) = open(times.last())
-        && millis >= last
+    if let Some(newest) = newest
+        && millis >= newest.open
     {
-        if step <= 0 {
-            return newest;
+        if millis < newest.end || step <= 0 {
+            return newest.index;
         }
-        return newest + (((millis - last) as f64 / step as f64).round() as i64);
+        return newest.index + 1 + (millis - newest.end) / step;
     }
-    let started = times.partition_point(|time| time.int_value().is_some_and(|time| time <= millis));
+    let started =
+        closed.partition_point(|time| time.int_value().is_some_and(|time| time <= millis));
     if started > 0 {
         return started as i64 - 1;
     }
-    match open(times.first()) {
+    let first = closed
+        .first()
+        .and_then(RuntimeValue::int_value)
+        .or_else(|| newest.map(|newest| newest.open));
+    match first {
         Some(first) if step > 0 => -(((first - millis) as f64 / step as f64).ceil() as i64),
         _ => 0,
     }
@@ -53,11 +78,34 @@ fn index_for_time(millis: i64, times: &[RuntimeValue], bar_seconds: f64) -> i64 
 /// runtime's state keeps their x as the script wrote it, which is what the getters return; what
 /// draws an output reads bar indexes. Done as the output is read, so a time that was ahead of the
 /// script when it drew lands on its bar once that bar is there.
-pub fn place_by_time(output: &mut VisualOutput, state: &RuntimeState, bar_seconds: f64) {
+///
+/// `forming` is the open and end of a bar that has not closed: no history has it yet.
+pub fn place_by_time(
+    output: &mut VisualOutput,
+    state: &RuntimeState,
+    forming: Option<(i64, i64)>,
+    bar_seconds: f64,
+) {
     let times = state.histories.get("time").map_or(&[][..], |times| times);
+    let last = |name: &str| state.histories.get(name)?.last()?.int_value();
+    let closed = times.len() as i64;
+    let newest = match forming {
+        Some((open, end)) => Some(Newest {
+            index: closed,
+            open,
+            end,
+        }),
+        None => last("time")
+            .zip(last("time_close"))
+            .map(|(open, end)| Newest {
+                index: closed - 1,
+                open,
+                end,
+            }),
+    };
     let place = |x: &mut i64| {
         if index_is_known(*x) {
-            *x = index_for_time(*x, times, bar_seconds);
+            *x = index_for_time(*x, times, newest, bar_seconds);
         }
     };
     for line in output.lines.iter_mut().filter(|line| line.time_anchored) {

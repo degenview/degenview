@@ -496,7 +496,17 @@ impl Session {
                 && self.program.declaration.behind_chart.unwrap_or(false),
             scale_none: self.program.declaration.scale_none,
         };
-        drawings::place_by_time(&mut output, w, self.bar_seconds);
+        // A bar that has not closed is in no history yet.
+        let recorded = w.histories.get("time").map_or(0, |times| times.len());
+        let forming = self
+            .last_open_time
+            .filter(|_| (w.bar_index + 1) as usize > recorded)
+            .map(|open| {
+                let end =
+                    crate::pine::time::bucket::close_time(self.symbol.grid, open, self.bar_seconds);
+                (open, end)
+            });
+        drawings::place_by_time(&mut output, w, forming, self.bar_seconds);
         output
     }
 }

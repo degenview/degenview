@@ -500,7 +500,7 @@ fn copies_keep_force_overlay() {
 }
 
 #[test]
-fn only_the_setters_that_place_a_point_read_their_first_argument_as_a_time() {
+fn the_setters_that_place_a_point_keep_the_x_they_are_given() {
     let mut state = RuntimeState::default();
     let bar_time = || named("xloc", Str("xloc.bar_time".into()));
     let line = run(
