@@ -71,6 +71,9 @@ struct Forming {
     held: Option<Kline>,
     /// The quotes taken since.
     unwritten: Option<Quotes>,
+    /// When the last quote was taken, whether or not it has been written: a read may write it at
+    /// any time, and the silence after it counts just the same.
+    quoted_at: i64,
 }
 
 #[derive(Clone, Copy)]
@@ -138,10 +141,7 @@ impl Ticks {
         let mut pairs = lock(&self.pairs);
         let pair = pairs.entry(symbol.to_owned()).or_default();
         let over = pair.forming.as_ref().is_some_and(|forming| {
-            forming.open_time != open_time
-                || forming
-                    .unwritten
-                    .is_some_and(|quotes| at_ms - quotes.last_at > UNBROKEN_MS)
+            forming.open_time != open_time || at_ms - forming.quoted_at > UNBROKEN_MS
         });
         if over {
             self.write(symbol, pair);
@@ -151,7 +151,9 @@ impl Ticks {
             open_time,
             held: self.held(symbol, open_time),
             unwritten: None,
+            quoted_at: at_ms,
         });
+        forming.quoted_at = forming.quoted_at.max(at_ms);
         let quotes = match forming.unwritten {
             Some(mut quotes) => {
                 quotes.add(at_ms, price);

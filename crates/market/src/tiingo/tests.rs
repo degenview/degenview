@@ -690,6 +690,37 @@ fn the_last_quote_before_a_silence_is_what_a_read_finds() {
 }
 
 #[test]
+fn a_read_does_not_hide_the_silence_after_it_from_the_next_quote() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    let open = Rig::NOON;
+    tiingo.ticks.take("eurusd", open + 60_000, 1.10);
+    tiingo.ticks.take("eurusd", open + 61_000, 1.11);
+    tiingo.ticks.flush("eurusd");
+    let downloaded = Kline {
+        open_time: open,
+        close_time: open + HALF_HOUR_MS - 1,
+        open: 1.05,
+        high: 1.20,
+        low: 1.00,
+        close: 1.11,
+        volume: 0.0,
+    };
+    rig.archive
+        .store(
+            &series("eurusd"),
+            std::slice::from_ref(&downloaded),
+            Some(Coverage {
+                start_ms: open - DAY_MS,
+                end_ms: open + 120_000,
+            }),
+        )
+        .unwrap();
+    let candle = tiingo.ticks.take("eurusd", open + 10 * 60_000, 1.12);
+    assert_eq!((candle.open, candle.high, candle.low), (1.05, 1.20, 1.00));
+}
+
+#[test]
 fn a_kept_price_is_stamped_with_when_it_was_got() {
     let rig = Rig::new();
     let tiingo = venue(&rig);
