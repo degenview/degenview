@@ -34,6 +34,8 @@ pub enum Route {
     Alert,
     /// `indicator()`, `strategy()`, `library()` and the `input` functions.
     Input,
+    /// A method of the variable at the call's head (`levels.push(x)`), which no builtin answers.
+    Receiver,
 }
 
 #[derive(Clone, Debug, PartialEq)]

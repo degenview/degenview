@@ -1,6 +1,6 @@
-//! The families of builtins that evaluate a call, as methods the interpreter reaches two ways: the
-//! long chain in `Session::call` asks each family in turn, and a call that `call_binding` gave a
-//! `Route` goes straight to its family. Both run the same code, so a routed call can only be faster,
+//! What evaluates a call (the families of builtins, and the variable a method is called on), as
+//! methods the interpreter reaches two ways: the long chain in `Session::call` asks each in turn, and
+//! a call that `call_binding` gave a `Route` goes straight there. Both run the same code, so a routed call can only be faster,
 //! never different.
 
 use super::session::Session;
@@ -27,11 +27,12 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<Option<RuntimeValue>, Diagnostic> {
         debug_assert_eq!(
-            super::call_binding::route_of(name),
-            Some(route),
+            super::call_binding::route_of(name).unwrap_or(Route::Receiver),
+            route,
             "{name} is routed to a family that does not own it"
         );
         match route {
+            Route::Receiver => self.receiver_call(name, arguments, site, range, context),
             Route::Scalar => self.scalar_call(name, arguments, site, range, context),
             Route::Collection => self.collection_call(name, arguments, range, context),
             Route::Math => self.math_call(name, arguments, context).map(Some),
