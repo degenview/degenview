@@ -251,17 +251,20 @@ pub fn confirmed_ms(source: DataSource, price_ms: Option<i64>, received_at_ms: i
 
 /// `Stale` once what was last confirmed ([`confirmed_ms`]) is older than the source's window; a
 /// market that is shut reads `MarketClosed` (its last price is the close, still current); else
-/// `Live`. A kept currency price ages only while the market trades, so Friday's close stays current
-/// over the weekend and a price from before it does not.
+/// `Live`. While a currency market is shut, a kept price ages only by what the market traded after
+/// it, so Friday's close stays current over the weekend and a price from before it does not. Once
+/// it trades again the price ages by the clock, and Friday's close is stale at once.
 pub fn evaluate_freshness(source: DataSource, confirmed_at_ms: i64, now_ms: i64) -> Freshness {
     let kept = source.answers_from_kept_prices();
-    let (age_ms, window) = if kept {
-        (
-            forex::open_between(confirmed_at_ms, now_ms),
-            KEPT_PRICE_AGE_SECS,
-        )
+    let window = if kept {
+        KEPT_PRICE_AGE_SECS
     } else {
-        (now_ms - confirmed_at_ms, maximum_age_secs(source))
+        maximum_age_secs(source)
+    };
+    let age_ms = if kept && !forex::is_open(now_ms) {
+        forex::open_between(confirmed_at_ms, now_ms)
+    } else {
+        now_ms - confirmed_at_ms
     };
     if age_ms > window * 1_000 {
         return Freshness::Stale;
@@ -551,6 +554,15 @@ mod tests {
         assert_eq!(weekend("2026-11-27T21:59:30Z"), Freshness::MarketClosed);
         assert_eq!(weekend("2026-11-27T20:30:00Z"), Freshness::Stale);
         assert_eq!(weekend("2026-11-23T12:00:00Z"), Freshness::Stale);
+        // A minute after the Sunday open, Friday's close is no price of this market.
+        assert_eq!(
+            evaluate_freshness(
+                DataSource::Tiingo,
+                at("2026-11-27T21:59:30Z"),
+                at("2026-11-29T22:01:00Z")
+            ),
+            Freshness::Stale
+        );
     }
 
     #[test]
