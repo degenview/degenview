@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "The IBKR tab lists the Open Positions of an Interactive Brokers Flex statement, read with your own Flex token.",
+      "de": "Der IBKR-Tab listet die offenen Positionen eines Flex-Auszugs von Interactive Brokers, gelesen mit deinem eigenen Flex-Token.",
+      "es": "La pestaña IBKR muestra las posiciones abiertas de un extracto Flex de Interactive Brokers, leído con tu propio token Flex.",
+      "ru": "Вкладка IBKR показывает открытые позиции из отчёта Flex Interactive Brokers, прочитанного с вашим собственным токеном Flex.",
+      "zh": "IBKR 标签页列出 Interactive Brokers Flex 对账单中的持仓，用你自己的 Flex 令牌读取。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Charts of the stocks the account holds draw a line at what the shares cost.",
+      "de": "Charts der gehaltenen Aktien ziehen eine Linie beim Einstand der Stücke.",
+      "es": "Los gráficos de las acciones en cartera muestran una línea en el coste de los títulos.",
+      "ru": "На графиках акций из портфеля есть линия на себестоимости.",
+      "zh": "持仓股票的图表在成本处画一条线。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Charts of those stocks mark each fill from the statement with a small arrow and the price it was made at.",
+      "de": "Charts dieser Aktien markieren jeden Trade aus dem Auszug mit einem kleinen Pfeil und dem Kurs, zu dem er ausgeführt wurde.",
+      "es": "Los gráficos de esas acciones marcan cada operación del extracto con una pequeña flecha y el precio al que se hizo.",
+      "ru": "На графиках этих акций каждая сделка из отчёта отмечена маленькой стрелкой и ценой, по которой она прошла.",
+      "zh": "这些股票的图表用一个小箭头和成交价标出对账单中的每笔成交。"
+    }
+  }
+]
