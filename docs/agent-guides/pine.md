@@ -198,7 +198,10 @@
 - Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
   formatters and they must not borrow from each other. Both read the pattern syntax of Java's
   `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, text affixes with `'` quoting, `%`, `E0`
-  exponents, a `;` negative form) and differ in rounding:
+  exponents, a `;` negative form) and differ in rounding. Every unquoted `0 # , .` is a digit place,
+  also one after other text (`#K0` is `1235K`), and what Java refuses (`0#`, `#,`, two points, two
+  `%`, `#.##E+0`) stops the script (`PINE4042`); `str.tostring` reads a pattern only to write a
+  finite number.
   - `str.tostring`: no format prints the shortest digits, rounded to ten fraction digits, and `1E21`
     from 1e21. A pattern rounds halves up on the written digits (`1.005` with `#.##` is `1.01`). With
     decimals it rounds the value first, so a zero has no sign; without, or with `%`, the sign stays
@@ -207,12 +210,18 @@
     it is. `format.percent` is two fixed digits and does not multiply
     by 100. `format.volume` is a whole number below 1000, then `K`/`M`/`B`/`T` with up to three
     digits; the suffix is picked before rounding (`999999.9` is `1000K`). The constants' values there
-    are the bare words, so `"percent"` means `format.percent`.
+    are the bare words (ours too), so `"percent"` means `format.percent`; `inherit` is not special,
+    so `str.tostring(5, format.inherit)` writes `inherit5`. `""` is Java's default (`1,234.5678`, `-.5`). Without a number:
+    `na` is `NaN` (`NaN%` with percent), an infinity `NaN`, `NaN%`, `NaNT` with volume and
+    `Infinity` with mintick. `¤` is written as it is, `¤¤` as `XXX`.
   - `str.format()` and `log.*()`: Java's `MessageFormat`, template included: `'` starts or ends
     plain text and is not written (`it's {0}` is `its {0}`), `''` writes one, and `{ 0 }`, `{a}`,
-    `{-1}` or an unclosed brace stop the script (`PINE4042`, TradingView's words).
+    `{-1}`, an index past 32 bits or an unclosed brace stop the script (`PINE4042`, TradingView's
+    words), as does a wrong number pattern, whatever the slot's value.
   - A plain `{0}` number (ints too) is
-    `#,##0.###`, ties to even on the binary value, `-0` for a negative that rounds away, `∞`.
+    `#,##0.###`, ties to even on the binary value, `-0` for a negative that rounds away, `∞`. In
+    an exponent pattern a whole number's tie goes up (`1005` with `0.##E0` is `1.01E3`). `¤` is `$`,
+    `¤¤` is `USD`.
     `{0,number,…}` takes `integer`, `percent`, `currency` or a pattern (not trimmed, and not the
     `format.*` words: `{0,number,format.percent}` writes `format1235.percent`). It stops the script
     (`PINE4042`) on a value that is not a number, as does a type other than `number`, `date`, `time`
@@ -225,9 +234,11 @@
     `1.0E7`, `Infinity`, all digits).
   - Ints keep every digit here. TradingView's are doubles (`2^53 + 1` writes as `…992`), and its
     `format.mintick` of `1e307` saturates to a wrong number; ours keeps the value.
-  - Open: TradingView formats `{0,date,…}` / `{0,time,…}` (ours writes the raw number); refuses
+  - Open: TradingView formats `{0,date,…}` / `{0,time,…}` and picks a text for `{0,choice,…}` (ours
+    writes the raw number); writes a default `str.tostring` of something like `1e-300` with an
+    exponent, and past 9×10¹⁵ other last digits; refuses `str.tostring(string, pattern)` and
     `str.format()` of a matrix at compile time; stops on `{0,number}` of a `string(na)` (ours `NaN`,
-    `na` is untyped here) and on `str.tostring` formats such as `"#,"` or `"it's #"`; prints an empty float array in a message as
+    `na` is untyped here), and writes `str.tostring(string(na))` as empty; prints an empty float array in a message as
     `[NaN]`; rounds float arithmetic it can work out
     at compile time to sixteen decimals (the constant `0.1 + 0.2` is `0.3` there, while the same sum
     of series values is `0.30000000000000004`, as ours always is; tiny results are left alone, and

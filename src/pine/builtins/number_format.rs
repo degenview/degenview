@@ -18,40 +18,57 @@ pub const MAX_STRING_LENGTH: usize = 40_960;
 /// A number in a message with no style: grouped, at most three fraction digits.
 const MESSAGE_PATTERN: &str = "#,##0.###";
 
-/// `str.tostring(value, pattern)`.
-pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> String {
-    match value {
-        RuntimeValue::String(text) => return text.clone(),
-        RuntimeValue::Bool(flag) => return flag.to_string(),
-        RuntimeValue::Int(integer) if pattern.is_none() => return integer.to_string(),
-        RuntimeValue::Int(_) | RuntimeValue::Float(_) => {}
-        _ => return "NaN".to_owned(),
-    }
-    let Some(x) = value.number().filter(|x| x.is_finite()) else {
-        return "NaN".to_owned();
+/// `str.tostring(value)`, with no format: what every text made of a value starts from.
+pub fn text(value: &RuntimeValue, mintick: f64) -> String {
+    format(value, None, mintick).expect("only a pattern is refused")
+}
+
+/// `str.tostring(value, pattern)`. `Err` is why TradingView stops the script: a pattern is only
+/// read to write a finite number, so a wrong one passes with `na`.
+pub fn format(value: &RuntimeValue, pattern: Option<&str>, mintick: f64) -> Result<String, String> {
+    let x = match value {
+        RuntimeValue::String(text) => return Ok(text.clone()),
+        RuntimeValue::Bool(flag) => return Ok(flag.to_string()),
+        RuntimeValue::Int(integer) if pattern.is_none() => return Ok(integer.to_string()),
+        RuntimeValue::Int(_) | RuntimeValue::Float(_) => value.raw_number().unwrap_or(f64::NAN),
+        RuntimeValue::Na => f64::NAN,
+        _ => return Ok("NaN".to_owned()),
     };
-    // The constants' values on TradingView are the bare words, so a literal means the same.
-    match pattern {
-        None | Some("" | "format.inherit" | "inherit") => plain(x),
-        Some("format.volume" | "volume") => volume(x),
-        Some("format.percent" | "percent") => patterned(value, x, "0.00") + "%",
-        Some("format.mintick" | "mintick") => on_tick(x, mintick),
-        Some(pattern) => patterned(value, x, pattern),
-    }
+    let finite = x.is_finite();
+    // The constants' values are the bare words, so a literal means the same. `format.inherit` is
+    // not one the formatter knows: its word is a pattern like any other (`inherit5`).
+    Ok(match pattern {
+        None if finite => plain(x),
+        Some("format.volume" | "volume") if finite => volume(x),
+        Some("format.volume" | "volume") if x.is_infinite() => "NaNT".to_owned(),
+        Some("format.percent" | "percent") if finite => patterned(value, x, "0.00")? + "%",
+        Some("format.percent" | "percent") => "NaN%".to_owned(),
+        Some("format.mintick" | "mintick") if finite => on_tick(x, mintick),
+        Some("format.mintick" | "mintick") if x.is_infinite() => {
+            let sign = if x < 0.0 { "-" } else { "" };
+            format!("{sign}Infinity")
+        }
+        Some("format.volume" | "volume" | "format.mintick" | "mintick") => "NaN".to_owned(),
+        Some(pattern) if finite => patterned(value, x, pattern)?,
+        _ => "NaN".to_owned(),
+    })
 }
 
 /// `str.tostring` of the number `x`, which `value` holds, with a number pattern.
-fn patterned(value: &RuntimeValue, x: f64, pattern: &str) -> String {
-    match value {
-        RuntimeValue::Int(integer) => {
-            DecimalPattern::parse(pattern).format_int(*integer, Rounding::Written)
-        }
-        _ => written(x, pattern),
-    }
+fn patterned(value: &RuntimeValue, x: f64, pattern: &str) -> Result<String, String> {
+    let parsed = DecimalPattern::parse(pattern, Rounding::Written)
+        .map_err(|_| format!("Incorrect `format` used in `str.tostring()`: \"{pattern}\"."))?;
+    Ok(match value {
+        RuntimeValue::Int(integer) => parsed.format_int(*integer),
+        _ => parsed.format(x),
+    })
 }
 
+/// `x` with one of the patterns this module writes itself.
 fn written(x: f64, pattern: &str) -> String {
-    DecimalPattern::parse(pattern).format(x, Rounding::Written)
+    DecimalPattern::parse(pattern, Rounding::Written)
+        .expect("a pattern of ours")
+        .format(x)
 }
 
 /// `format.mintick`: the nearest tick, with the mintick's decimals. `x / mintick` decides a tie,
@@ -96,14 +113,15 @@ fn decimals_of(mintick: f64) -> usize {
 /// A value as `str.format()` and `log.*()` write it with a plain `{0}`.
 pub fn message(value: &RuntimeValue) -> String {
     match value {
-        RuntimeValue::Int(_) | RuntimeValue::Float(_) => message_number(value, MESSAGE_PATTERN),
-        other => format(other, None, 0.0),
+        RuntimeValue::Int(_) | RuntimeValue::Float(_) => {
+            message_number(value, &message_pattern("").expect("a pattern of ours"))
+        }
+        other => text(other, 0.0),
     }
 }
 
-/// A number or `na` as `{0,number,pattern}` writes it.
-pub fn message_number(value: &RuntimeValue, pattern: &str) -> String {
-    let style = pattern.trim();
+/// The pattern of `{0,number,style}`; `Err` is why TradingView stops the script.
+pub fn message_pattern(style: &str) -> Result<DecimalPattern<'_>, String> {
     let named = [
         ("", MESSAGE_PATTERN),
         ("integer", "#,##0"),
@@ -112,13 +130,18 @@ pub fn message_number(value: &RuntimeValue, pattern: &str) -> String {
     ];
     let pattern = named
         .into_iter()
-        .find(|(name, _)| style.eq_ignore_ascii_case(name))
-        .map_or(pattern, |(_, pattern)| pattern);
+        .find(|(name, _)| style.trim().eq_ignore_ascii_case(name))
+        .map_or(style, |(_, pattern)| pattern);
+    DecimalPattern::parse(pattern, Rounding::Binary)
+}
+
+/// A number or `na` as `{0,number,pattern}` writes it.
+pub fn message_number(value: &RuntimeValue, pattern: &DecimalPattern) -> String {
     if let RuntimeValue::Int(integer) = value {
-        return DecimalPattern::parse(pattern).format_int(*integer, Rounding::Binary);
+        return pattern.format_int(*integer);
     }
     match value.raw_number().filter(|x| !x.is_nan()) {
-        Some(x) => DecimalPattern::parse(pattern).format(x, Rounding::Binary),
+        Some(x) => pattern.format(x),
         None => "NaN".to_owned(),
     }
 }
@@ -163,12 +186,16 @@ fn plain(x: f64) -> String {
 
 /// An array as `[a, b, c]`, each item formatted as `str.tostring` would (`pattern` applies to
 /// every item), the way TradingView prints one.
-pub fn format_items(items: &[RuntimeValue], pattern: Option<&str>, mintick: f64) -> String {
-    let parts: Vec<String> = items
+pub fn format_items(
+    items: &[RuntimeValue],
+    pattern: Option<&str>,
+    mintick: f64,
+) -> Result<String, String> {
+    let parts = items
         .iter()
         .map(|item| format(item, pattern, mintick))
-        .collect();
-    format!("[{}]", parts.join(", "))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(format!("[{}]", parts.join(", ")))
 }
 
 /// A `matrix<T>` as `str.tostring` writes it: one [`format_items`] line per row. `None` past
@@ -178,7 +205,7 @@ pub fn format_rows<'a>(
     rows: impl Iterator<Item = &'a [RuntimeValue]>,
     pattern: Option<&str>,
     mintick: f64,
-) -> Option<String> {
+) -> Result<Option<String>, String> {
     let mut text = String::new();
     let mut length = 0;
     for (index, row) in rows.enumerate() {
@@ -186,14 +213,14 @@ pub fn format_rows<'a>(
             text.push('\n');
             length += 1;
         }
-        let line = format_items(row, pattern, mintick);
+        let line = format_items(row, pattern, mintick)?;
         length += line.chars().count();
         if length > MAX_STRING_LENGTH {
-            return None;
+            return Ok(None);
         }
         text.push_str(&line);
     }
-    Some(text)
+    Ok(Some(text))
 }
 
 /// An array as `str.format()` and `log.*()` write it, which is not how `str.tostring` does.
@@ -211,7 +238,7 @@ pub fn message_item(item: &RuntimeValue) -> String {
             let sign = if *x < 0.0 { "-" } else { "" };
             format!("{sign}Infinity")
         }
-        other => format(other, None, 0.0),
+        other => text(other, 0.0),
     }
 }
 
@@ -263,8 +290,31 @@ mod tests {
     use super::*;
     use RuntimeValue::{Bool, Float, Int, Na};
 
+    fn rows_text<'a>(
+        rows: impl Iterator<Item = &'a [RuntimeValue]>,
+        pattern: Option<&str>,
+        mintick: f64,
+    ) -> Option<String> {
+        format_rows(rows, pattern, mintick).expect("a pattern TradingView takes")
+    }
+
+    fn items_text(items: &[RuntimeValue], pattern: Option<&str>, mintick: f64) -> String {
+        format_items(items, pattern, mintick).expect("a pattern TradingView takes")
+    }
+
+    fn styled(value: &RuntimeValue, style: &str) -> String {
+        message_number(
+            value,
+            &message_pattern(style).expect("a pattern TradingView takes"),
+        )
+    }
+
+    fn on(value: &RuntimeValue, pattern: &str, mintick: f64) -> String {
+        format(value, Some(pattern), mintick).expect("a pattern TradingView takes")
+    }
+
     fn fmt(value: RuntimeValue, pattern: Option<&str>) -> String {
-        format(&value, pattern, 0.01)
+        format(&value, pattern, 0.01).expect("a pattern TradingView takes")
     }
 
     #[test]
@@ -309,29 +359,52 @@ mod tests {
         );
     }
 
+    /// Read off TradingView on 2026-12-03.
+    #[test]
+    fn what_is_not_a_number_has_a_text_per_format() {
+        for (value, pattern, text) in [
+            (Na, "format.percent", "NaN%"),
+            (Float(f64::INFINITY), "format.percent", "NaN%"),
+            (Na, "format.volume", "NaN"),
+            (Float(f64::INFINITY), "format.volume", "NaNT"),
+            (Float(f64::NEG_INFINITY), "format.volume", "NaNT"),
+            (Na, "format.mintick", "NaN"),
+            (Float(f64::INFINITY), "format.mintick", "Infinity"),
+            (Float(f64::NEG_INFINITY), "format.mintick", "-Infinity"),
+            (Float(f64::INFINITY), "#.#%", "NaN"),
+            // A wrong pattern is only read for a number.
+            (Na, "0#", "NaN"),
+        ] {
+            assert_eq!(
+                fmt(value.clone(), Some(pattern)),
+                text,
+                "{value:?} {pattern}"
+            );
+        }
+        assert_eq!(
+            format(&Float(1.0), Some("0#"), 0.01),
+            Err("Incorrect `format` used in `str.tostring()`: \"0#\".".to_owned())
+        );
+    }
+
     #[test]
     fn named_formats() {
+        assert_eq!(on(&Float(1.23456), "format.mintick", 0.01), "1.23");
+        assert_eq!(on(&Float(1.0), "format.mintick", 0.0001), "1.0000");
         assert_eq!(
-            format(&Float(1.23456), Some("format.mintick"), 0.01),
-            "1.23"
-        );
-        assert_eq!(
-            format(&Float(1.0), Some("format.mintick"), 0.0001),
-            "1.0000"
-        );
-        assert_eq!(
-            format(&Float(1.2345), Some("format.mintick"), 0.0),
+            on(&Float(1.2345), "format.mintick", 0.0),
             "1.23",
             "fallback to two"
         );
         assert_eq!(
-            format(&Float(1234.5), Some("format.mintick"), 1.0),
+            on(&Float(1234.5), "format.mintick", 1.0),
             "1235",
             "a tie rounds away from zero"
         );
         assert_eq!(fmt(Float(12.3456), Some("format.percent")), "12.35%");
         assert_eq!(fmt(Float(12.3), Some("format.volume")), "12");
-        assert_eq!(fmt(Float(12.3), Some("format.inherit")), "12.3");
+        // Read off TradingView on 2026-12-03: `format.inherit` is a pattern there.
+        assert_eq!(fmt(Float(12.3), Some("inherit")), "inherit12");
     }
 
     /// Every pair was read off TradingView's `str.tostring(x, format.volume)` on 2026-12-02.
@@ -392,7 +465,7 @@ mod tests {
         ] {
             assert_eq!(fmt(Float(value), Some("format.mintick")), text, "{value}");
         }
-        assert_eq!(format(&Float(1.13), Some("format.mintick"), 0.25), "1.25");
+        assert_eq!(on(&Float(1.13), "format.mintick", 0.25), "1.25");
         // Read off TradingView on 2026-12-02: ticks of 0.25 (ES1!) and 5 (BTC1!).
         for (value, tick, text) in [
             (0.1, 0.25, "0.00"),
@@ -407,7 +480,7 @@ mod tests {
             (-3.2, 5.0, "-5"),
         ] {
             assert_eq!(
-                format(&Float(value), Some("format.mintick"), tick),
+                on(&Float(value), "format.mintick", tick),
                 text,
                 "{value} on {tick}"
             );
@@ -417,7 +490,7 @@ mod tests {
         assert_eq!(fmt(Float(-2.675), Some("format.percent")), "-2.68%");
         assert_eq!(fmt(Float(1234.5678), Some("percent")), "1234.57%");
         assert_eq!(fmt(Float(12_000.5), Some("format.volume")), "12.001K");
-        assert_eq!(fmt(Float(2.5), Some("")), "2.5");
+        assert_eq!(fmt(Float(1234.5), Some("")), "1,234.5");
     }
 
     /// Read off TradingView's `str.format("{0}", x)` on 2026-12-02.
@@ -453,10 +526,10 @@ mod tests {
         assert_eq!(message(&Na), "NaN");
         assert_eq!(message(&Bool(true)), "true");
         assert_eq!(message(&RuntimeValue::String("x".into())), "x");
-        assert_eq!(message_number(&Float(5.5), "currency"), "$5.50");
-        assert_eq!(message_number(&Float(-5.5), "Currency "), "-$5.50");
-        assert_eq!(message_number(&Float(1235.5), "integer"), "1,236");
-        assert_eq!(message_number(&Float(1234.5678), "percent"), "123,457%");
+        assert_eq!(styled(&Float(5.5), "currency"), "$5.50");
+        assert_eq!(styled(&Float(-5.5), "Currency "), "-$5.50");
+        assert_eq!(styled(&Float(1235.5), "integer"), "1,236");
+        assert_eq!(styled(&Float(1234.5678), "percent"), "123,457%");
     }
 
     #[test]
@@ -477,20 +550,20 @@ mod tests {
         let third = Float(1.0 / 3.0);
         let cells = [third.clone(), third.clone(), third.clone(), Na];
         assert_eq!(
-            format_rows(cells.chunks(2), None, 0.01).as_deref(),
+            rows_text(cells.chunks(2), None, 0.01).as_deref(),
             Some("[0.3333333333, 0.3333333333]\n[0.3333333333, NaN]")
         );
         let empty: [&[RuntimeValue]; 2] = [&[], &[]];
         let rows = |count| std::iter::repeat_n(&[] as &[RuntimeValue], count);
         assert_eq!(
-            format_rows(empty.into_iter(), None, 0.01).as_deref(),
+            rows_text(empty.into_iter(), None, 0.01).as_deref(),
             Some("[]\n[]")
         );
-        assert_eq!(format_rows(rows(0), None, 0.01).as_deref(), Some(""));
+        assert_eq!(rows_text(rows(0), None, 0.01).as_deref(), Some(""));
         // 13653 empty rows are 40958 characters, one more row is over the limit.
-        assert!(format_rows(rows(13_653), None, 0.01).is_some());
-        assert_eq!(format_rows(rows(13_654), None, 0.01), None);
-        assert_eq!(format_rows(rows(usize::MAX), None, 0.01), None);
+        assert!(rows_text(rows(13_653), None, 0.01).is_some());
+        assert_eq!(rows_text(rows(13_654), None, 0.01), None);
+        assert_eq!(rows_text(rows(usize::MAX), None, 0.01), None);
     }
 
     #[test]
@@ -505,7 +578,7 @@ mod tests {
 
     #[test]
     fn arrays_print_in_brackets_item_by_item() {
-        let items = |values: &[RuntimeValue]| format_items(values, None, 0.01);
+        let items = |values: &[RuntimeValue]| items_text(values, None, 0.01);
         assert_eq!(
             items(&[Float(1.5), Float(2.0), Float(3.25)]),
             "[1.5, 2, 3.25]"
@@ -522,15 +595,15 @@ mod tests {
         assert_eq!(items(&[]), "[]");
         assert_eq!(items(&[Float(1.5), Na, Float(3.0)]), "[1.5, NaN, 3]");
         assert_eq!(
-            format_items(&[Float(1.234_567_89), Float(2.0)], Some("#.##"), 0.01),
+            items_text(&[Float(1.234_567_89), Float(2.0)], Some("#.##"), 0.01),
             "[1.23, 2]"
         );
         assert_eq!(
-            format_items(&[Float(1.0), Float(2.0)], Some("0.00"), 0.01),
+            items_text(&[Float(1.0), Float(2.0)], Some("0.00"), 0.01),
             "[1.00, 2.00]"
         );
         assert_eq!(
-            format_items(
+            items_text(
                 &[Float(1_234_567.0), Float(0.5), Float(999.5)],
                 Some("format.volume"),
                 0.01
@@ -538,7 +611,7 @@ mod tests {
             "[1.235M, 1, 1000]"
         );
         assert_eq!(
-            format_items(&[Float(1.0), Float(2.0)], Some("format.percent"), 0.01),
+            items_text(&[Float(1.0), Float(2.0)], Some("format.percent"), 0.01),
             "[1.00%, 2.00%]"
         );
     }

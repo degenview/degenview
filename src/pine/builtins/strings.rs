@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use super::decimal_pattern::Gathered;
+use super::decimal_pattern::{DecimalPattern, Gathered};
 use super::number_format;
 use super::regex_lite::Regex;
 use crate::pine::runtime::value::RuntimeValue;
@@ -164,23 +164,24 @@ fn fill_slot(values: &[RuntimeValue], slot: &Slot) -> Result<String, String> {
     let Some(value) = values.get(slot.index) else {
         return Ok(format!("{{{}}}", slot.index));
     };
-    match slot.kind {
+    match &slot.kind {
         SlotKind::Plain => Ok(number_format::message(value)),
-        SlotKind::Number => match value {
+        SlotKind::Number(pattern) => match value {
             RuntimeValue::Int(_) | RuntimeValue::Float(_) | RuntimeValue::Na => {
-                Ok(number_format::message_number(value, slot.style))
+                Ok(number_format::message_number(value, pattern))
             }
             _ => Err("Cannot format given Object as a Number".to_owned()),
         },
         // Not modelled: the value is written as it is.
-        SlotKind::Other => Ok(number_format::format(value, None, 0.0)),
+        SlotKind::Other => Ok(number_format::text(value, 0.0)),
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SlotKind {
+enum SlotKind<'a> {
     Plain,
-    Number,
+    /// With the pattern of its style, read with the template: TradingView refuses a wrong one
+    /// whatever the slot's value is.
+    Number(DecimalPattern<'a>),
     /// `date`, `time` and `choice`.
     Other,
 }
@@ -188,34 +189,31 @@ enum SlotKind {
 /// `{index}`, `{index,type}` or `{index,type,style}`.
 struct Slot<'a> {
     index: usize,
-    kind: SlotKind,
-    style: &'a str,
+    kind: SlotKind<'a>,
 }
 
 impl<'a> Slot<'a> {
     /// From the three parts between the braces.
     fn read([index, kind, style]: [&'a str; 3]) -> Result<Self, String> {
-        let number: i64 = index
+        // Java reads the index as a 32-bit int.
+        let number: i32 = index
             .parse()
             .map_err(|_| format!("can't parse argument number: {index}"))?;
         let number =
             usize::try_from(number).map_err(|_| format!("negative argument number: {number}"))?;
-        let named = [
-            ("", SlotKind::Plain),
-            ("number", SlotKind::Number),
-            ("date", SlotKind::Other),
-            ("time", SlotKind::Other),
-            ("choice", SlotKind::Other),
-        ];
-        let kind = named
-            .into_iter()
-            .find(|(name, _)| kind.trim().eq_ignore_ascii_case(name))
-            .map(|(_, kind)| kind)
-            .ok_or_else(|| format!("unknown format type: {kind}"))?;
+        let named = |name: &str| kind.trim().eq_ignore_ascii_case(name);
+        let kind = if named("") {
+            SlotKind::Plain
+        } else if named("number") {
+            SlotKind::Number(number_format::message_pattern(style)?)
+        } else if ["date", "time", "choice"].into_iter().any(named) {
+            SlotKind::Other
+        } else {
+            return Err(format!("unknown format type: {kind}"));
+        };
         Ok(Self {
             index: number,
             kind,
-            style,
         })
     }
 }
@@ -312,7 +310,7 @@ pub fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String
 /// can be refused for its value, so a plain one costs nothing more.
 pub fn check_template(template: &str, values: &[RuntimeValue]) -> Result<(), String> {
     for (_, slot) in Template::read(template)?.slots {
-        if slot.kind != SlotKind::Plain {
+        if !matches!(slot.kind, SlotKind::Plain) {
             fill_slot(values, &slot)?;
         }
     }
@@ -543,6 +541,12 @@ mod tests {
             ("{}", "can't parse argument number: "),
             ("x {0", "Unmatched braces in the pattern."),
             ("{-1}", "negative argument number: -1"),
+            (
+                "{999999999999}",
+                "can't parse argument number: 999999999999",
+            ),
+            // A style is read with its template, whether or not the slot has an argument.
+            ("{5,number,0#}", "Malformed pattern \"0#\""),
         ] {
             assert_eq!(
                 format_template(template, &[Int(1)]),

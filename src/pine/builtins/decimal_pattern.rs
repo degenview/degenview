@@ -1,7 +1,7 @@
 //! Number patterns (`#,##0.00`, `$#.##;($#.##)`, `#.#%`) as TradingView reads them. `str.tostring`
 //! and `str.format()` share the syntax, which is Java's `DecimalFormat`, and differ in how they
-//! round (measured on TradingView, 2026-12-02). A pattern TradingView refuses (an unclosed quote
-//! in `str.tostring`) is not refused here.
+//! round and in what `¤` stands for (measured on TradingView, 2026-12-02 and 2026-12-03). What Java
+//! refuses is refused here, in its words.
 
 use std::borrow::Cow;
 
@@ -22,6 +22,14 @@ impl<'a> Gathered<'a> {
             end: 0,
             owned: None,
         }
+    }
+
+    /// Adds `text`, which stands in for something in the source.
+    fn insert(&mut self, text: &str) {
+        let so_far = &self.source[self.start..self.end];
+        self.owned
+            .get_or_insert_with(|| so_far.to_owned())
+            .push_str(text);
     }
 
     /// Adds `c`, found at byte `at` of the source.
@@ -82,14 +90,24 @@ struct Places {
     fraction_hashes: usize,
     /// Places since the last `,` of the integer part.
     since_comma: Option<usize>,
+    /// `#`s that follow a `0`.
+    trailing_hashes: usize,
 }
 
 impl Places {
-    fn read(&mut self, c: char) {
+    /// Takes a digit place, point or comma; `Err` is what Java says of one that cannot be there.
+    fn read(&mut self, c: char) -> Result<(), &'static str> {
         self.any = true;
+        match c {
+            '.' if self.point => return Err("Multiple decimal separators"),
+            '0' if self.trailing_hashes > 0 => return Err("Unexpected '0'"),
+            '#' if self.integer_zeros + self.fraction_zeros > 0 => self.trailing_hashes += 1,
+            _ => {}
+        }
         match (c, self.point) {
             ('.', _) => self.point = true,
-            (',', false) => self.since_comma = Some(0),
+            // A `,` among the decimals leaves no group, which Java refuses.
+            (',', _) => self.since_comma = Some(0),
             ('0' | '#', false) => {
                 if c == '0' {
                     self.integer_zeros += 1;
@@ -104,6 +122,28 @@ impl Places {
             ('#', true) => self.fraction_hashes += 1,
             _ => {}
         }
+        Ok(())
+    }
+
+    /// Whether Java takes the places as a whole: `0#`, `#.#0` and `#,` it does not.
+    fn well_formed(&self) -> bool {
+        let integer = self.integer_zeros + self.integer_hashes;
+        let mut zeros = self.integer_zeros + self.fraction_zeros;
+        let mut trailing = self.trailing_hashes;
+        let mut leading = self.integer_hashes + self.fraction_hashes - trailing;
+        // `#.##` and `###.` are read as asking for one digit.
+        if zeros == 0 && leading > 0 && self.point {
+            let first = integer.max(1);
+            trailing = leading - first;
+            leading = first - 1;
+            zeros = 1;
+        }
+        let misplaced = if self.point {
+            integer < leading || integer > leading + zeros
+        } else {
+            trailing > 0
+        };
+        !misplaced && self.since_comma != Some(0)
     }
 }
 
@@ -119,6 +159,7 @@ struct Subpattern<'a> {
 
 #[derive(Clone, Debug)]
 pub struct DecimalPattern<'a> {
+    rounding: Rounding,
     positive: Affixes<'a>,
     /// The affixes after a `;`; without them a negative number is `-` and the positive ones.
     negative: Option<Affixes<'a>>,
@@ -138,6 +179,9 @@ pub struct DecimalPattern<'a> {
 }
 
 const PERMILLE: char = '\u{2030}';
+const CURRENCY: char = '\u{a4}';
+/// The fraction places of the empty pattern, as many as an `f64` can have.
+const EVERY_DIGIT: usize = 340;
 /// Up to this many places, below [`PLAIN_BELOW`], rounding the binary value and dropping the
 /// trailing zeros is all there is to do.
 const PLAIN_PLACES: usize = 4;
@@ -156,17 +200,33 @@ fn is_number_character(c: char) -> bool {
     matches!(c, '#' | '0' | ',' | '.')
 }
 
-/// Reads a pattern up to a `;` outside quotes, and returns what follows it.
-fn subpattern(pattern: &str) -> (Subpattern<'_>, Option<&str>) {
+/// What Java says of `pattern`, which it refuses for `problem`.
+fn refusal(problem: &str, pattern: &str) -> String {
+    let place = if problem.starts_with("Malformed") {
+        ""
+    } else {
+        "in pattern "
+    };
+    format!("{problem} {place}\"{pattern}\"")
+}
+
+/// Reads one side of `pattern` from `side`, up to a `;` outside quotes, and returns what follows it.
+/// Every `0`, `#`, `,` and `.` outside quotes is a digit place, also one after other text.
+fn subpattern<'a>(
+    side: &'a str,
+    pattern: &str,
+    negative: bool,
+    rounding: Rounding,
+) -> Result<(Subpattern<'a>, Option<&'a str>), String> {
     let mut places = Places::default();
-    let mut prefix = Gathered::new(pattern);
-    let mut suffix = Gathered::new(pattern);
+    let mut prefix = Gathered::new(side);
+    let mut suffix = Gathered::new(side);
     let mut exponent = None;
     let mut scale = 1;
     let mut rest = None;
     let mut quoted = false;
     let mut after_digits = false;
-    let mut characters = pattern.char_indices().peekable();
+    let mut characters = side.char_indices().peekable();
     while let Some((mut at, c)) = characters.next() {
         let literal = if c == '\'' {
             let Some((second, _)) = characters.next_if(|(_, next)| *next == '\'') else {
@@ -178,13 +238,19 @@ fn subpattern(pattern: &str) -> (Subpattern<'_>, Option<&str>) {
         } else {
             quoted
         };
+        let mut stands_for = None;
         if !literal {
             if c == ';' {
-                rest = Some(&pattern[at + 1..]);
+                if negative || !places.any {
+                    return Err(refusal("Unquoted special character ';'", pattern));
+                }
+                rest = Some(&side[at + 1..]);
                 break;
             }
-            if is_number_character(c) && !after_digits {
-                places.read(c);
+            if is_number_character(c) {
+                places
+                    .read(c)
+                    .map_err(|problem| refusal(problem, pattern))?;
                 continue;
             }
             if c == 'E' && !after_digits && places.any {
@@ -192,24 +258,45 @@ fn subpattern(pattern: &str) -> (Subpattern<'_>, Option<&str>) {
                 while characters.next_if(|(_, next)| *next == '0').is_some() {
                     zeros += 1;
                 }
-                after_digits = true;
-                if zeros > 0 {
-                    exponent = Some(zeros);
-                    continue;
+                if zeros == 0 {
+                    return Err(refusal("Malformed exponential pattern", pattern));
                 }
+                after_digits = true;
+                exponent = Some(zeros);
+                continue;
             }
             match c {
-                '%' => scale = 100,
-                PERMILLE => scale = 1000,
+                '%' | PERMILLE => {
+                    if scale != 1 {
+                        return Err(refusal("Too many percent/per mille characters", pattern));
+                    }
+                    scale = if c == '%' { 100 } else { 1000 };
+                }
+                CURRENCY => {
+                    let international = characters.next_if(|(_, next)| *next == CURRENCY);
+                    stands_for = Some(match (rounding, international.is_some()) {
+                        (Rounding::Binary, false) => "$",
+                        (Rounding::Binary, true) => "USD",
+                        (Rounding::Written, false) => "\u{a4}",
+                        (Rounding::Written, true) => "XXX",
+                    });
+                }
                 _ => {}
             }
         }
-        if places.any {
+        let affix = if places.any {
             after_digits = true;
-            suffix.push(at, c);
+            &mut suffix
         } else {
-            prefix.push(at, c);
+            &mut prefix
+        };
+        match stands_for {
+            Some(text) => affix.insert(text),
+            None => affix.push(at, c),
         }
+    }
+    if quoted || !places.well_formed() {
+        return Err(refusal("Malformed pattern", pattern));
     }
     let affixes = Affixes {
         prefix: prefix.take(),
@@ -221,16 +308,25 @@ fn subpattern(pattern: &str) -> (Subpattern<'_>, Option<&str>) {
         exponent,
         scale,
     };
-    (part, rest)
+    Ok((part, rest))
 }
 
 impl<'a> DecimalPattern<'a> {
-    pub fn parse(pattern: &'a str) -> Self {
-        let (positive, rest) = subpattern(pattern);
+    /// `pattern` as the formatter that rounds by `rounding` reads it. `Err` is why it stops the
+    /// script.
+    pub fn parse(pattern: &'a str, rounding: Rounding) -> Result<Self, String> {
+        let (positive, rest) = subpattern(pattern, pattern, false, rounding)?;
+        // A negative form that reads like the positive one is none: `-` is added (Java).
+        let negative = match rest.filter(|rest| !rest.is_empty()) {
+            Some(rest) => Some(subpattern(rest, pattern, true, rounding)?.0.affixes),
+            None => None,
+        }
+        .filter(|affixes| *affixes != positive.affixes);
         let places = positive.places;
         let mut min_integer = places.integer_zeros;
         let mut min_fraction = places.fraction_zeros;
-        let max_fraction = min_fraction + places.fraction_hashes;
+        let mut max_fraction = min_fraction + places.fraction_hashes;
+        let mut group = places.since_comma.filter(|size| *size > 0);
         // A pattern with a point and no `0` still asks for one digit: `#.##` writes `0.5`, and
         // `.##` writes `5.0`.
         if min_integer + min_fraction == 0 && places.point {
@@ -240,26 +336,30 @@ impl<'a> DecimalPattern<'a> {
                 min_fraction = 1;
             }
         }
-        Self {
-            // A negative form that reads like the positive one is none: `-` is added (Java).
-            negative: rest
-                .map(|rest| subpattern(rest).0.affixes)
-                .filter(|affixes| *affixes != positive.affixes),
+        // `str.tostring(x, "")` is Java's default: groups of three and every digit.
+        if pattern.is_empty() {
+            max_fraction = EVERY_DIGIT;
+            group = Some(3);
+        }
+        Ok(Self {
+            rounding,
+            negative,
             names_percent: pattern.contains('%'),
             min_integer,
             max_integer: places.integer_zeros + places.integer_hashes,
             min_fraction,
             max_fraction,
-            group: places.since_comma.filter(|size| *size > 0),
+            group,
             bare_point: places.point && max_fraction == 0,
             exponent: positive.exponent,
             scale: positive.scale,
             positive: positive.affixes,
-        }
+        })
     }
 
     /// `x` written with this pattern; `x` is not NaN. An infinity is `∞`.
-    pub fn format(&self, x: f64, rounding: Rounding) -> String {
+    pub fn format(&self, x: f64) -> String {
+        let rounding = self.rounding;
         let mut magnitude = x.abs();
         let mut negative = x < 0.0;
         // Not for a pattern with a `%`, even a quoted one.
@@ -302,9 +402,9 @@ impl<'a> DecimalPattern<'a> {
 
     /// An int with every one of its digits, which an `f64` would lose past 2^53. An `E0` pattern
     /// shows few of them, and takes the `f64`.
-    pub fn format_int(&self, value: i64, rounding: Rounding) -> String {
+    pub fn format_int(&self, value: i64) -> String {
         if self.exponent.is_some() {
-            return self.format(value as f64, rounding);
+            return self.format(value as f64);
         }
         let digits = u128::from(value.unsigned_abs()) * u128::from(self.scale);
         let mut text = self.opening(value < 0);
@@ -458,14 +558,16 @@ fn significant(magnitude: f64, places: usize, rounding: Rounding) -> (String, i6
     if magnitude == 0.0 {
         return (String::new(), 0);
     }
+    // Java sends a tie to the even digit of the binary value, except for a whole number, whose tie
+    // goes up (`1005` with `0.##E0` is `1.01E3`, `2.5` with `#E0` is `.2E1`).
     let (digits, point) = match rounding {
-        Rounding::Binary => {
+        Rounding::Binary if magnitude.fract() != 0.0 => {
             let text = format!("{magnitude:.*e}", places - 1);
             let (mantissa, exponent) = text.split_once('e').unwrap_or((text.as_str(), "0"));
             let point = exponent.parse::<i64>().unwrap_or(0) + 1;
             (mantissa.replace('.', ""), point)
         }
-        Rounding::Written => {
+        _ => {
             let text = magnitude.to_string();
             let (integer, fraction) = text.split_once('.').unwrap_or((text.as_str(), ""));
             let all = format!("{integer}{fraction}");
@@ -524,11 +626,8 @@ mod tests {
 
     fn check(rounding: Rounding, cases: &[(f64, &str, &str)]) {
         for (value, pattern, text) in cases {
-            assert_eq!(
-                DecimalPattern::parse(pattern).format(*value, rounding),
-                *text,
-                "{value} with {pattern}"
-            );
+            let parsed = DecimalPattern::parse(pattern, rounding).expect(pattern);
+            assert_eq!(parsed.format(*value), *text, "{value} with {pattern}");
         }
     }
 
@@ -681,7 +780,9 @@ mod tests {
     #[test]
     fn ints_keep_every_digit() {
         let format = |value: i64, pattern: &str| {
-            DecimalPattern::parse(pattern).format_int(value, Rounding::Binary)
+            DecimalPattern::parse(pattern, Rounding::Binary)
+                .expect(pattern)
+                .format_int(value)
         };
         assert_eq!(
             format(9_007_199_254_740_993, "#,##0.###"),
@@ -732,5 +833,79 @@ mod tests {
                 ),
             ],
         );
+    }
+
+    /// Read off TradingView on 2026-12-03: digit places after other text still count.
+    #[test]
+    fn places_after_text_are_still_places() {
+        check(
+            Rounding::Written,
+            &[
+                (1234.5678, "#K0", "1235K"),
+                (-0.5, "#K0", "-1K"),
+                (1234.5678, "#x0.0", "1234.6x"),
+                (1234.5678, "# a.b", "1235. ab"),
+                (1234.5678, "#K,###", "1,235K"),
+                (-0.5, "0 000", "-0001 "),
+                (1234.5678, "#.# #", "1234.57 "),
+                (1234.5678, "abc#def#", "abc1235def"),
+                (1234.5678, "0E0E0", "12E2E"),
+                (1234.5678, "#,#,#", "1,2,3,5"),
+                (1234.5678, "#;", "1235"),
+                (1234.5678, "", "1,234.5678"),
+                (-0.5, "", "-.5"),
+                (0.0, "", "0"),
+                (1234.5678, "\u{a4}#", "\u{a4}1235"),
+                (1234.5678, "\u{a4}\u{a4}#", "XXX1235"),
+            ],
+        );
+        check(
+            Rounding::Binary,
+            &[
+                (1234.5678, "\u{a4}#", "$1235"),
+                (1234.5678, "\u{a4}\u{a4} #", "USD 1235"),
+                (1005.0, "0.##E0", "1.01E3"),
+                (125.0, "0.#E0", "1.3E2"),
+                (25.0, "#E0", ".3E2"),
+                (2.5, "#E0", ".2E1"),
+                (100.5, "0.##E0", "1E2"),
+            ],
+        );
+    }
+
+    /// Read off TradingView on 2026-12-03: what Java refuses, and what it says of it.
+    #[test]
+    fn what_java_refuses_is_refused() {
+        for (pattern, problem) in [
+            ("#.#.#", "Multiple decimal separators in pattern"),
+            ("0#", "Malformed pattern"),
+            ("#0#", "Malformed pattern"),
+            ("#.0#0", "Unexpected '0' in pattern"),
+            ("#,", "Malformed pattern"),
+            ("#.#,#", "Malformed pattern"),
+            ("#,.#", "Malformed pattern"),
+            (",", "Malformed pattern"),
+            ("#%%", "Too many percent/per mille characters in pattern"),
+            (
+                "#%\u{2030}",
+                "Too many percent/per mille characters in pattern",
+            ),
+            ("0.0;;", "Unquoted special character ';' in pattern"),
+            (";#", "Unquoted special character ';' in pattern"),
+            (";", "Unquoted special character ';' in pattern"),
+            ("#;#;#", "Unquoted special character ';' in pattern"),
+            ("0.0E", "Malformed exponential pattern"),
+            ("#.##E+0", "Malformed exponential pattern"),
+            ("#E#", "Malformed exponential pattern"),
+            ("#'", "Malformed pattern"),
+            ("'#", "Malformed pattern"),
+            ("#,###.##,", "Malformed pattern"),
+            ("#.# x.", "Multiple decimal separators in pattern"),
+        ] {
+            for rounding in [Rounding::Written, Rounding::Binary] {
+                let said = DecimalPattern::parse(pattern, rounding).expect_err(pattern);
+                assert_eq!(said, format!("{problem} \"{pattern}\""));
+            }
+        }
     }
 }

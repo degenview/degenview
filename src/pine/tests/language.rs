@@ -5959,3 +5959,26 @@ fn matrix_text_stops_at_the_string_limit() {
     };
     assert!(format!("{error:?}").contains("PINE4043"), "{error:?}");
 }
+
+/// Read off TradingView on 2026-12-03: a `format.*` constant is its bare word, and the formatter
+/// reads `inherit` as a pattern.
+#[test]
+fn format_constants_are_their_bare_words() {
+    let session = run(
+        "word = format.inherit + \",\" + format.volume + \",\" + format.percent + \",\" + format.mintick\n\
+         pattern = str.tostring(close - close + 5, format.inherit)\n\
+         named = str.tostring(close - close + 5, format.percent)",
+        2,
+    );
+    for (name, text) in [
+        ("word", "inherit,volume,percent,mintick"),
+        ("pattern", "inherit5"),
+        ("named", "5.00%"),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+}
