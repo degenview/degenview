@@ -5530,6 +5530,10 @@ msgstr "端点"
 msgid "Ends"
 msgstr "结束时间"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "进入全屏幕"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "输入K线序号，或时间，例如 2026-10-24 12:00（UTC）。"
@@ -5789,6 +5793,10 @@ msgstr "你订单的成交记录会列在这里。"
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr "出场价"
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "退出全屏"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"

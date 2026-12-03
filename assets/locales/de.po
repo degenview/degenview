@@ -5563,6 +5563,10 @@ msgstr "Endpunkte"
 msgid "Ends"
 msgstr "Endet"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "Vollbildmodus aktivieren"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "Gib einen Balkenindex oder eine Zeit wie 2026-10-24 12:00 (UTC) ein."
@@ -5823,6 +5827,10 @@ msgstr "Die Ausführungen deiner Orders werden hier aufgelistet."
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr "Ausstieg"
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Vollbildmodus deaktivieren"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"

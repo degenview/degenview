@@ -6269,6 +6269,10 @@ msgstr ""
 msgid "Ends"
 msgstr ""
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr ""
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr ""
@@ -6574,6 +6578,10 @@ msgstr ""
 
 #: src/ui/paper/tables.rs
 msgid "Exit"
+msgstr ""
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/menus.rs
