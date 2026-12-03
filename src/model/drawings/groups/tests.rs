@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::drawings::filing::GroupTag;
 use crate::model::drawings::{Anchor, DrawingCommand, Tool, apply_commands};
 
 fn line(id: u64) -> Drawing {
@@ -292,4 +293,157 @@ fn a_name_read_from_outside_is_cut_to_what_could_have_been_typed() {
     let name = &back[0].filing().unwrap().name;
     assert!(!name.contains('\n'));
     assert_eq!(name.chars().count(), MAX_NAME_CHARS);
+}
+
+/// A small generator: the same sequence every run, so a failure can be run again.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, sides: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        ((self.0 >> 33) as usize) % sides.max(1)
+    }
+}
+
+/// Every item of a tree, groups and drawings.
+fn items(nodes: &[Node], out: &mut Vec<Item>) {
+    for node in nodes {
+        out.push(node.item());
+        if let Node::Group(group) = node {
+            items(&group.children, out);
+        }
+    }
+}
+
+/// What must hold of a list after any change: the same drawings as expected, each group one
+/// block with one name and one place, none empty, and nothing left to normalize or to lose
+/// by saving.
+fn assert_sound(list: &[Drawing], expected: &std::collections::BTreeSet<u64>, context: &str) {
+    let ids: Vec<u64> = list.iter().map(Drawing::id).collect();
+    let unique: std::collections::BTreeSet<u64> = ids.iter().copied().collect();
+    assert_eq!(ids.len(), unique.len(), "a drawing twice: {context}");
+    assert_eq!(&unique, expected, "drawings lost or made: {context}");
+    let mut again = list.to_vec();
+    normalize(&mut again);
+    assert_eq!(again, list, "not normalized: {context}");
+    assert_eq!(
+        flatten(build(list)),
+        list,
+        "the tree is not the list: {context}"
+    );
+    let mut seen: std::collections::HashMap<u64, Vec<GroupTag>> = Default::default();
+    for drawing in list {
+        let path = &drawing.filing().unwrap().groups;
+        for depth in 0..path.len() {
+            let known = seen
+                .entry(path[depth].id)
+                .or_insert_with(|| path[..=depth].to_vec());
+            assert_eq!(known, &path[..=depth], "one group, two places: {context}");
+        }
+    }
+    for id in seen.keys() {
+        let at: Vec<usize> = (0..list.len())
+            .filter(|index| list[*index].filing().unwrap().is_in(*id))
+            .collect();
+        assert_eq!(
+            at.last().unwrap() - at[0] + 1,
+            at.len(),
+            "a group in two pieces: {context}"
+        );
+    }
+}
+
+#[test]
+fn any_run_of_changes_keeps_every_drawing_and_every_group_whole() {
+    use crate::model::drawings::market::MarketDrawings;
+    for seed in 0..300_u64 {
+        let mut dice = Dice(seed + 1);
+        let mut list = lines(8);
+        let mut expected: std::collections::BTreeSet<u64> = (1..=8).collect();
+        let mut next_id = 9;
+        let mut next_group = 100;
+        for step in 0..40 {
+            let mut all = Vec::new();
+            items(&build(&list), &mut all);
+            let pick = |dice: &mut Dice| all[dice.roll(all.len())];
+            let some_ids: Vec<u64> = list
+                .iter()
+                .map(Drawing::id)
+                .filter(|_| dice.roll(3) == 0)
+                .collect();
+            let operation = if all.is_empty() { 6 } else { dice.roll(8) };
+            match operation {
+                0 => {
+                    let chosen = [pick(&mut dice), pick(&mut dice)];
+                    if let Some(grouped) = create(&list, &chosen, next_group, "G") {
+                        list = grouped;
+                    }
+                    next_group += 1;
+                }
+                1 => {
+                    let target = pick(&mut dice);
+                    let place = match (dice.roll(4), target) {
+                        (0, _) => Place::Bottom,
+                        (1, Item::Group(id)) => Place::Into(id),
+                        (2, _) => Place::Above(target),
+                        _ => Place::Below(target),
+                    };
+                    let chosen = items_of(&list, &some_ids);
+                    if let Some(moved) = move_to(&list, &chosen, place) {
+                        list = moved;
+                    }
+                }
+                2 => {
+                    let step = [1, -1, i32::MAX / 2, i32::MIN / 2][dice.roll(4)];
+                    restack(&mut list, &some_ids, step);
+                }
+                3 => {
+                    let gone: Vec<DrawingCommand> = some_ids
+                        .iter()
+                        .copied()
+                        .map(DrawingCommand::Remove)
+                        .collect();
+                    for id in &some_ids {
+                        expected.remove(id);
+                    }
+                    apply_commands(&mut list, gone);
+                }
+                4 => {
+                    if let Item::Group(id) = pick(&mut dice) {
+                        list = rename(&list, id, "Renamed");
+                    }
+                }
+                5 => {
+                    // A duplicate, then a save and a load.
+                    if let Some(copy) = list.get(dice.roll(list.len())).cloned() {
+                        apply_commands(&mut list, vec![DrawingCommand::Add(copy.with_id(next_id))]);
+                        expected.insert(next_id);
+                        next_id += 1;
+                    }
+                }
+                6 => {
+                    apply_commands(&mut list, vec![DrawingCommand::Add(line(next_id))]);
+                    expected.insert(next_id);
+                    next_id += 1;
+                }
+                _ => {
+                    // Another computer's order: shuffled, then normalized as a load does.
+                    for index in (1..list.len()).rev() {
+                        list.swap(index, dice.roll(index + 1));
+                    }
+                    normalize(&mut list);
+                }
+            }
+            let context = format!("seed {seed}, step {step}, operation {operation}");
+            assert_sound(&list, &expected, &context);
+            let mut stored = MarketDrawings::default();
+            stored.put("BINANCE:BTCUSDT", list.clone());
+            let back: MarketDrawings =
+                serde_json::from_value(serde_json::to_value(&stored).unwrap()).unwrap();
+            assert_eq!(back.get("BINANCE:BTCUSDT"), &list[..], "{context}");
+        }
+    }
 }

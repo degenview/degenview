@@ -497,3 +497,42 @@ fn the_filter_keeps_matches_and_drops_empty_sections() {
     let spaced = super::rows(&inputs(&config, &[], &drawings), "  ema ");
     assert_eq!(labels(&spaced), ["Indicators", "EMA 20"]);
 }
+
+/// How long the tree takes to list a heavily drawn chart, which it does every frame. Run with
+/// `--release -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement to read, not a check"]
+fn listing_many_drawings_cost() {
+    let config = IndicatorConfig::default();
+    for (count, vertices) in [(300_u64, 2_usize), (300, 600), (1_000, 600)] {
+        let mut drawings: Vec<Drawing> = (1..=count)
+            .map(|id| {
+                if id % 3 == 0 {
+                    let points: Vec<Anchor> = (0..vertices)
+                        .map(|index| Anchor {
+                            time_ms: index as i64,
+                            price: index as f64,
+                        })
+                        .collect();
+                    Drawing::build(Tool::Brush, id, &points, Tool::Brush.default_style())
+                        .expect("a stroke")
+                } else {
+                    line(id)
+                }
+            })
+            .collect();
+        for (group, chunk) in (1..=count).collect::<Vec<_>>().chunks(20).enumerate() {
+            let items: Vec<Item> = chunk.iter().copied().map(Item::Drawing).collect();
+            drawings = groups::create(&drawings, &items, 10_000 + group as u64, "G").unwrap();
+        }
+        let started = std::time::Instant::now();
+        let mut listed = 0;
+        for _ in 0..50 {
+            listed = rows(&inputs(&config, &[], &drawings), "").len();
+        }
+        println!(
+            "{count} drawings ({vertices}-point strokes), {listed} rows: {:?} per frame",
+            started.elapsed() / 50
+        );
+    }
+}

@@ -4,7 +4,7 @@
 //! those of a market no chart shows to the first chart, where switching to that market finds them.
 
 use super::{LeftOut, Mappings, Market, Placements, PlannedLayout};
-use crate::i18n::tr;
+use crate::i18n::tr_c;
 use crate::model::chart::kind::ChartType;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::drawings::filing::{GroupTag, MAX_GROUP_DEPTH, clean_name, new_group_id};
@@ -336,57 +336,48 @@ fn own_script<'a>(
 /// TradingView's, so that two imports never make one group.
 struct Groups<'a> {
     found: &'a Layout,
-    tags: BTreeMap<String, GroupTag>,
-    /// Groups TradingView's cache named no more than by id.
-    unnamed: usize,
+    ids: BTreeMap<&'a str, u64>,
 }
 
 impl<'a> Groups<'a> {
     fn of(found: &'a Layout) -> Self {
         Self {
             found,
-            tags: BTreeMap::new(),
-            unnamed: 0,
+            ids: BTreeMap::new(),
         }
     }
 
-    /// The groups a drawing in `innermost` is in, the outermost first.
+    /// The groups a drawing in `innermost` is in, the outermost first. A group TradingView no
+    /// longer describes (a deleted one a drawing still names) is no group, as TradingView reads
+    /// it.
     fn path(&mut self, innermost: &str) -> Vec<GroupTag> {
-        let mut ids = vec![innermost];
-        while let Some(parent) = ids
-            .last()
-            .and_then(|id| self.found.groups.get(*id))
-            .and_then(|group| group.parent.as_deref())
-        {
+        let found = self.found;
+        let mut chain = Vec::new();
+        let mut next = found.groups.get_key_value(innermost);
+        while let Some((id, group)) = next {
             // A loop, or nesting past the limit, ends the walk.
-            if ids.contains(&parent) || ids.len() == MAX_GROUP_DEPTH {
+            if chain.iter().any(|(seen, _)| *seen == id) || chain.len() == MAX_GROUP_DEPTH {
                 break;
             }
-            ids.push(parent);
+            chain.push((id, group));
+            next = group
+                .parent
+                .as_deref()
+                .and_then(|parent| found.groups.get_key_value(parent));
         }
-        ids.iter().rev().map(|id| self.tag(id)).collect()
-    }
-
-    fn tag(&mut self, id: &str) -> GroupTag {
-        if let Some(tag) = self.tags.get(id) {
-            return tag.clone();
-        }
-        let name = self
-            .found
-            .groups
-            .get(id)
-            .map(|group| clean_name(&group.name))
-            .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| {
-                self.unnamed += 1;
-                tr!("Group {number}", number = self.unnamed)
-            });
-        let tag = GroupTag {
-            id: new_group_id(),
-            name,
-        };
-        self.tags.insert(id.to_owned(), tag.clone());
-        tag
+        chain
+            .into_iter()
+            .rev()
+            .map(|(id, group)| GroupTag {
+                id: *self.ids.entry(id.as_str()).or_insert_with(new_group_id),
+                name: match clean_name(&group.name) {
+                    name if name.is_empty() => {
+                        tr_c!("a group of drawings in the Object tree", "Group").to_owned()
+                    }
+                    name => name,
+                },
+            })
+            .collect()
     }
 }
 

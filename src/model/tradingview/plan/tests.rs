@@ -434,6 +434,7 @@ fn groups_and_names_come_over_as_they_were_in_the_object_tree() {
     let set = layout.charts[0].drawings.get(&key);
     assert_eq!(
         shape(&groups::build(set)),
-        "Loose Between Levels[Weekly[-] High] Group 1[-] Moved"
+        "Loose Between Levels[Weekly[-] High] - Moved",
+        "the drawing naming an unknown group is in none"
     );
 }

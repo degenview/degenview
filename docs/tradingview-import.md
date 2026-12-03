@@ -127,10 +127,11 @@ most of its drawings were made on.
   the preview says that it shows once the chart is switched there.
 - **Groups and names**: a drawing's source names its innermost group (`groupId`, beside `state`);
   `drawing_groups` maps an id to `{name, parentId?, symbol}`. They become DegenView groups, nested
-  as they were, each with an id of our own; a group the cache names only by id is called "Group N".
+  as they were, each with an id of our own. A `groupId` no `drawing_groups` entry describes (a
+  deleted group a drawing still names) is no group, as in TradingView.
   Groups are kept together in the stack even where TradingView's stacking numbers separate them. A
-  drawing's name (`title`) is kept. Format read from the web app's code and its own save and load
-  requests (December 2026).
+  drawing's name (`title`) is kept. Format read from the web app's code, its save requests and the
+  `get/layout/<id>/sources` load responses (December 2026).
 - **Settings** (`convert/style.rs`) carried over beyond colour, width and text: line and box labels'
   side (TradingView's `vertLabelsAlign` names the edge of the words that meets the line, so `bottom`
   is *above* it), line and arrow measurements, parallel channel lines (`level1`…`level7`) and label,
