@@ -366,8 +366,8 @@ impl SettingsSection {
         match self {
             Self::Appearance => Icon::Paintbrush,
             Self::PineStudio => Icon::AngleBrackets,
-            Self::Alpaca => Icon::ChartLine,
-            Self::Oanda => Icon::Banknote,
+            Self::Alpaca => Icon::AlpacaMark,
+            Self::Oanda => Icon::OandaMark,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::Gauge,
             Self::SecEdgar => Icon::DocText,
