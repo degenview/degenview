@@ -1,13 +1,14 @@
 //! The bars a series can have, counted past the data it holds: where the bar a number of steps
 //! before or after another one opens. On a market with closing hours the nights and weekends are
-//! not bars, a half day holds fewer of them and a holiday none.
+//! not bars, a half day holds fewer of them and a holiday none. A currency pair's weekend holds
+//! none either; its bank holidays are traded through ([`session::forex`]).
 
 use super::{
     DAY_MS, DAYS_BEFORE_FIRST_MONDAY, Grid, bucket_start_ms, first_monday, month_index,
     month_start_ms,
 };
 use crate::calendar::civil_from_days;
-use crate::market::session;
+use crate::market::session::{self, forex};
 use crate::{TimeUnit, Timeframe};
 use std::sync::LazyLock;
 
@@ -139,6 +140,9 @@ impl Calendar {
 
     /// `t` as a number of bars from a fixed origin, whole at a bar's open.
     fn position(self, t: i64) -> f64 {
+        if self.grid == Grid::Forex {
+            return self.forex_position(forex_dated(t));
+        }
         let length = self.timeframe.nominal_ms();
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
@@ -191,6 +195,9 @@ impl Calendar {
 
     /// The inverse of `position`.
     fn moment(self, position: f64) -> i64 {
+        if self.grid == Grid::Forex {
+            return forex_instant(self.forex_moment(position));
+        }
         let length = self.timeframe.nominal_ms();
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
@@ -236,6 +243,96 @@ impl Calendar {
             }
         }
     }
+}
+
+/// Counting on the forex grid. On the clock of [`forex_dated`] a currency pair is a market that
+/// trades the whole of every weekday, its buckets cut where the UTC grid cuts them, except that a
+/// month opens with its first weekday.
+impl Calendar {
+    /// The same lengths counted round the clock: what weeks and months of dates are.
+    fn on_utc(self) -> Self {
+        Self {
+            grid: Grid::Utc,
+            ..self
+        }
+    }
+
+    /// `position` of the dated instant `at`.
+    fn forex_position(self, at: i64) -> f64 {
+        match self.timeframe.unit() {
+            TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
+                let day = at.div_euclid(DAY_MS);
+                let within = if forex::is_trading_day(day) {
+                    self.bars_into(day, at - day * DAY_MS)
+                } else {
+                    0.0
+                };
+                (weekdays_before(day) * self.bars_in(DAY_MS)) as f64 + within
+            }
+            TimeUnit::Day => {
+                let count = i64::from(self.timeframe.count());
+                let bucket = at.div_euclid(count * DAY_MS);
+                let within = if has_weekday(bucket, count) {
+                    (at - bucket * count * DAY_MS) as f64 / (count * DAY_MS) as f64
+                } else {
+                    0.0
+                };
+                weekday_buckets_before(bucket, count) as f64 + within
+            }
+            TimeUnit::Week => self.on_utc().position(at),
+            TimeUnit::Month => {
+                let index = self.on_utc().position(at).floor();
+                let (open, next) = self.forex_month(index);
+                index + (at - open).max(0) as f64 / (next - open) as f64
+            }
+        }
+    }
+
+    /// The inverse of `forex_position`, as a dated instant.
+    fn forex_moment(self, position: f64) -> i64 {
+        match self.timeframe.unit() {
+            TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
+                let per_day = self.bars_in(DAY_MS) as f64;
+                let weekday = (position / per_day).floor();
+                let day = nth_weekday(weekday as i64);
+                day * DAY_MS + self.ms_into(day, position - weekday * per_day)
+            }
+            TimeUnit::Day => {
+                let count = i64::from(self.timeframe.count());
+                let index = position.floor();
+                nth_weekday_bucket(index as i64, count) * count * DAY_MS
+                    + ((position - index) * (count * DAY_MS) as f64).round() as i64
+            }
+            TimeUnit::Week => self.on_utc().moment(position),
+            TimeUnit::Month => {
+                let index = position.floor();
+                let (open, next) = self.forex_month(index);
+                open + ((position - index) * (next - open) as f64).round() as i64
+            }
+        }
+    }
+
+    /// The dated instants the month bucket number `index` and the one after it open at.
+    fn forex_month(self, index: f64) -> (i64, i64) {
+        let first_weekday = |index: f64| {
+            let day = self.on_utc().moment(index).div_euclid(DAY_MS);
+            nth_weekday(weekdays_before(day)) * DAY_MS
+        };
+        (first_weekday(index), first_weekday(index + 1.0))
+    }
+}
+
+/// `t` on a currency pair's own clock: midnight UTC of its trading day plus how long that day has
+/// run, so the evening a day opens on belongs to it. The clocks only change at the weekend, when
+/// nothing trades, and an hour too many there stays on its day.
+fn forex_dated(t: i64) -> i64 {
+    let day = forex::trading_day(t);
+    day * DAY_MS + (t - forex::day_open_ms(day)).clamp(0, DAY_MS - 1)
+}
+
+/// The inverse of `forex_dated`.
+fn forex_instant(at: i64) -> i64 {
+    forex::day_open_ms(at.div_euclid(DAY_MS)) + at.rem_euclid(DAY_MS)
 }
 
 /// Ten thousand years either side of 1970: as far as bars are counted. A time is whatever a
@@ -505,7 +602,7 @@ mod tests {
     /// on for years.
     #[test]
     fn a_time_out_of_all_reach_is_counted_to_the_edge_of_it() {
-        for grid in [Grid::Utc, Grid::UsEquities] {
+        for grid in [Grid::Utc, Grid::UsEquities, Grid::Forex] {
             for timeframe in [
                 Timeframe::MINUTE_1,
                 Timeframe::DAY_1,
@@ -709,6 +806,49 @@ mod tests {
                     "{count}D {bucket}"
                 );
                 walked += i64::from(trades(bucket, count));
+            }
+        }
+    }
+
+    /// A currency pair's bars still to come are the grid's own buckets that hold a trading day:
+    /// none at the weekend, across both clock changes and months that open on one.
+    #[test]
+    fn a_currency_pairs_bars_skip_the_weekend() {
+        let hourly = calendar(Grid::Forex, Timeframe::HOUR_1);
+        // Friday 2026-11-27, the last hour before the 17:00 New York close; the week reopens at
+        // 17:00 on Sunday.
+        let last = utc(2026, 11, 27, 21, 0);
+        assert_eq!(hourly.after(last, 1.0), utc(2026, 11, 29, 22, 0));
+        assert_eq!(hourly.steps(last, utc(2026, 11, 29, 22, 0)), 1.0);
+        for (tf, steps) in [
+            (Timeframe::HOUR_1, 6000),
+            (Timeframe::HOUR_4, 1500),
+            (timeframe(7, TimeUnit::Hour), 1000),
+            (Timeframe::DAY_1, 600),
+            (timeframe(2, TimeUnit::Day), 300),
+            (timeframe(3, TimeUnit::Day), 200),
+            (Timeframe::WEEK_1, 120),
+            (timeframe(3, TimeUnit::Week), 60),
+            (Timeframe::MONTH_1, 40),
+            (Timeframe::MONTH_3, 12),
+        ] {
+            let calendar = calendar(Grid::Forex, tf);
+            let from = Grid::Forex.bucket_start_ms(tf, utc(2026, 2, 3, 12, 0));
+            let mut at = from;
+            for step in 1..steps {
+                // The next bucket with a trading day in it.
+                loop {
+                    at = Grid::Forex.next_bucket_start_ms(tf, at);
+                    let end = Grid::Forex.next_bucket_start_ms(tf, at);
+                    if (forex::trading_day(at)..=forex::trading_day(end - 1))
+                        .any(forex::is_trading_day)
+                    {
+                        break;
+                    }
+                }
+                assert_eq!(calendar.after(from, f64::from(step)), at, "{tf:?} {step}");
+                assert_eq!(calendar.steps(from, at), f64::from(step), "{tf:?} {step}");
+                assert_eq!(calendar.after(at, f64::from(-step)), from, "{tf:?} -{step}");
             }
         }
     }

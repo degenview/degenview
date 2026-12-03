@@ -101,6 +101,7 @@ impl ChartCard {
     /// The labels across `plot` as `view` frames `bars`, with their grid lines: one chart-wide
     /// list so the grid, the labels and the axis never disagree. They run on past the newest bar
     /// where the series has a `calendar`.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn time_labels(
         &self,
         painter: &egui::Painter,
@@ -337,6 +338,9 @@ mod tests {
                 midnight - 2 * 86_400_000,
             ),
             (Grid::Utc, Timeframe::HOUR_4, 1_795_564_800_000),
+            // 17:00 New York, where a currency pair's day opens.
+            (Grid::Forex, Timeframe::HOUR_4, open + 27_000_000),
+            (Grid::Forex, Timeframe::DAY_1, open + 27_000_000),
         ] {
             let calendar = Calendar { grid, timeframe };
             let mut kept = Ahead::default();
