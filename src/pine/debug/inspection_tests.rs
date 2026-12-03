@@ -1,9 +1,15 @@
 //! What a stopped script shows: variables by scope, the caller's view of shadowed names, containers,
 //! series history, stale handles and watches, and that none of it changes the script.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use crate::pine::compiler::program::SymbolInfo;
+use crate::pine::compiler::{self, NoLibraries};
+use crate::pine::runtime::session::Session;
+use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::{self, run_script};
+use degenview_market_core::market::bucket::Grid;
 
 use super::inspect::{InspectError, Page};
 use super::tests::{Probe, bars, runtime_with, with_header};
@@ -80,6 +86,60 @@ fn at_lines(
     run_script(&source, &bars(count), false, |session| {
         session.attach_debugger(runtime);
     })
+}
+
+/// The paused bar's `time` is the one the script reads: a stock's daily bar opens with its session,
+/// not at the midnight it is stamped.
+#[test]
+fn a_stocks_daily_bar_shows_the_time_the_script_reads() {
+    let source = with_header("seen = time\nplot(seen)\n");
+    let seen: Arc<Mutex<Vec<(Option<String>, Option<String>)>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    let probe: Probe = Box::new(move |_, view| {
+        let frame = view.stack()[0].index;
+        let rows = rows(&view.variables(frame));
+        sink.lock()
+            .unwrap()
+            .push((value_of(&rows, "time"), value_of(&rows, "seen")));
+    });
+    let (runtime, _) = runtime_with(
+        &source,
+        vec![BreakpointSpec::line(1, 4)],
+        false,
+        &[],
+        DebugControl::default(),
+        Some(probe),
+    );
+    let symbol = SymbolInfo {
+        kind: "stock".to_owned(),
+        grid: Grid::UsEquities,
+        ..SymbolInfo::default()
+    };
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        symbol,
+        None,
+        None,
+    );
+    session.fixed_bar_seconds = Some(86_400.0);
+    session.attach_debugger(runtime);
+    // Friday 27 November 2026, stamped at UTC midnight; New York opens at 14:30 UTC.
+    let stamp = crate::pine::time::calendar::make(2026, 11, 27, 0, 0, 0, 0).expect("a date");
+    let mut data = bars(1);
+    data[0].open_time = stamp;
+    data[0].close_time = stamp + 86_400_000 - 1;
+    session.evaluate(&data).expect("runs");
+    let seen = seen.lock().unwrap();
+    let (builtin, own) = seen.last().expect("a stop");
+    assert_eq!(builtin, own);
+    assert_eq!(
+        builtin.as_deref(),
+        Some((stamp + 52_200_000).to_string().as_str())
+    );
 }
 
 /// A function reads a global; line 3 is the first line of the body.
