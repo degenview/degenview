@@ -601,6 +601,7 @@ mod tests {
             premium: 4.5,
             currency: "USD".to_owned(),
             sold_at_ms: None,
+            closed_at_ms: None,
         }
     }
 

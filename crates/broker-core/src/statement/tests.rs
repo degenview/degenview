@@ -21,6 +21,38 @@ fn a_statement_stored_before_sold_options_were_drawn_still_reads() {
     assert!(parsed.options.is_empty(), "{parsed:#?}");
 }
 
+/// An option stored before closed ones were drawn has no close, and reads as one the account still
+/// holds: an upgrade leaves the charted bands as they were until the next refresh.
+#[test]
+fn a_sold_option_stored_without_a_close_is_open() {
+    let stored = r#"{
+        "positions": [],
+        "skipped": [],
+        "unreadable": 0,
+        "sections": ["Open Positions"],
+        "options": [
+            {
+                "underlying": "TSLA",
+                "symbol": "TSLA  270219C00450000",
+                "conid": 903740192,
+                "right": "Call",
+                "strike": 450.0,
+                "expiry_ms": 1803683400000,
+                "contracts": 1.0,
+                "premium": 15.99,
+                "currency": "USD",
+                "sold_at_ms": 1768240200000
+            }
+        ],
+        "trades": [],
+        "trades_skipped": 0
+    }"#;
+    let parsed: ParsedPositions = serde_json::from_str(stored).expect("a stored statement");
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    assert!(!parsed.options[0].is_closed());
+    assert_eq!(parsed.options[0].ends_at(), parsed.options[0].expiry_ms);
+}
+
 /// The section names are compared the way the statement's own columns are, so the two spellings a
 /// statement carries name the same section.
 #[test]

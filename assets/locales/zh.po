@@ -21035,6 +21035,14 @@ msgid "{count} {tool} drawing can’t be brought over"
 msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] "{count} 个 {tool} 绘图无法导入"
 
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Call · {premium} · {expiry}"
+msgstr "{count} × {strike} 认购 · {premium} · {expiry}"
+
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Put · {premium} · {expiry}"
+msgstr "{count} × {strike} 认沽 · {premium} · {expiry}"
+
 msgid "{name} is added with its default settings"
 msgstr "{name} 以默认设置添加"
 

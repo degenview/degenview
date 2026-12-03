@@ -645,3 +645,100 @@ fn a_lot_of_a_short_option_is_not_charted_beside_the_summary_that_adds_it_up() {
     assert_eq!(parsed.options[0].contracts, 2.0);
     assert_eq!(parsed.options[0].premium, 4.0);
 }
+
+/// A statement of a holding and the fills the account made: what a closed option is read from, the
+/// positions listing only what is still held.
+fn closed_statement(fills: &str) -> String {
+    format!(
+        "Open Positions,Header,Asset Category,Symbol,Position,Cost Basis Price,Currency,Report Date\n\
+         Open Positions,Data,STK,TSLA,100,210,USD,2026-12-01\n\
+         Trades,Header,Asset Category,Symbol,Quantity,TradePrice,Buy/Sell,DateTime,Currency\n{fills}"
+    )
+}
+
+/// An option sold and bought back is not in the positions section at all, so its band comes from the
+/// two fills that opened and closed it — drawn faded, from where it was sold to where it ended.
+#[test]
+fn a_closed_option_is_drawn_from_its_sale_to_the_fill_that_closed_it() {
+    let parsed = flex::parse(&closed_statement(
+        "Trades,Data,OPT,TSLA  261218C00450000,-2,16.4,SELL,20260112;143000,USD\n\
+         Trades,Data,OPT,TSLA  261218C00450000,2,3.1,BUY,20260211;100000,USD",
+    ));
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    let option = &parsed.options[0];
+    assert!(option.is_closed());
+    assert_eq!(option.underlying, "TSLA");
+    assert_eq!(option.right, OptionRight::Call);
+    assert_eq!(option.strike, 450.0);
+    assert_eq!(option.contracts, 2.0);
+    // What it was sold at: a closed option has no cost basis in the statement.
+    assert_eq!(option.premium, 16.4);
+    assert_eq!(option.currency, "USD");
+    // 14:30 in New York, which is EST in January, and 10:00 the morning it was bought back.
+    assert_eq!(
+        option.sold_at_ms,
+        Some(parse_iso8601("2026-01-12T19:30:00Z").unwrap())
+    );
+    assert_eq!(
+        option.closed_at_ms,
+        Some(parse_iso8601("2026-02-11T15:00:00Z").unwrap())
+    );
+    // The band stops at the close, before the day it would have expired.
+    assert_eq!(option.ends_at(), option.closed_at_ms.unwrap());
+    assert_eq!(parsed.trades_skipped, 0, "both fills are part of the band");
+    assert!(parsed.trades.is_empty(), "no arrow at a premium");
+}
+
+/// An option left to expire is closed the moment its own day opens, which is what the statement's
+/// report date, past that day, says.
+#[test]
+fn an_option_left_to_expire_is_closed_at_its_expiry() {
+    let parsed = flex::parse(&closed_statement(
+        "Trades,Data,OPT,AAPL  260116C00200000,-1,4.2,SELL,20251215;100000,USD",
+    ));
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    let option = &parsed.options[0];
+    assert!(option.is_closed());
+    let expiry = session::at_local(days_from_civil(2026, 1, 16), session::OPEN_MS);
+    assert_eq!(option.closed_at_ms, Some(expiry));
+    assert_eq!(option.ends_at(), expiry);
+    assert_eq!(parsed.trades_skipped, 0);
+}
+
+/// A short option whose close the statement does not hold, and whose expiry is still to come, is not
+/// drawn closed at a moment nobody knows: the fill is counted instead.
+#[test]
+fn a_short_option_still_running_with_no_close_yet_is_counted() {
+    let parsed = flex::parse(&closed_statement(
+        "Trades,Data,OPT,AAPL  270116C00200000,-1,4.2,SELL,20251215;100000,USD",
+    ));
+    assert!(parsed.options.is_empty(), "{parsed:#?}");
+    assert_eq!(parsed.trades_skipped, 1);
+}
+
+/// A buy of an option the account still holds short is part of the band its position draws — not a
+/// second, closed one beside it.
+#[test]
+fn a_closing_fill_of_an_option_still_held_short_is_not_a_second_band() {
+    let parsed = flex::parse(&sold_statement(
+        "Trades,Data,U1,OPT,TSLA  270219C00450000,-3,16.4,SELL,20260112;143000,903740192\n\
+         Trades,Data,U1,OPT,TSLA  270219C00450000,2,3.1,BUY,20260211;100000,903740192",
+    ));
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    assert_eq!(parsed.options[0].closed_at_ms, None);
+    assert_eq!(
+        parsed.options[0].sold_at_ms,
+        Some(parse_iso8601("2026-01-12T19:30:00Z").unwrap())
+    );
+    assert_eq!(parsed.trades_skipped, 1, "the buy makes no band");
+}
+
+/// An option name with no expiry and no strike has no place on its underlying's chart, closed or not.
+#[test]
+fn an_option_fill_that_names_no_contract_is_counted() {
+    let parsed = flex::parse(&closed_statement(
+        "Trades,Data,OPT,TSLA ROCKET,-1,4.2,SELL,20251215;100000,USD",
+    ));
+    assert!(parsed.options.is_empty(), "{parsed:#?}");
+    assert_eq!(parsed.trades_skipped, 1);
+}

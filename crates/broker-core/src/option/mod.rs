@@ -1,16 +1,20 @@
-//! Options the account has sold and still holds short: what a chart of the underlying draws — the
-//! strike it was sold at, the premium that has to be earned back (the band from the strike to
-//! breakeven), the day it expires, and the price the shares stood at when it was sold.
+//! Options the account has sold: what a chart of the underlying draws — the strike it was sold at,
+//! the premium that has to be earned back (the band from the strike to breakeven), the day it
+//! expires, and the price the shares stood at when it was sold. An option the account has closed is
+//! drawn the same way, faded, and stops where it ended.
 //!
 //! Read-only, like the positions beside them: nothing here places, rolls or closes an option, and an
 //! option the account is long is not charted — its premium is not a level the shares have to reach.
 //!
 //! The premium is the statement's cost basis of the short: what the account was paid a share, fees
 //! included. The moment of the sale comes from the statement's Trades section, so a statement that
-//! carries only Open Positions marks the strike, the band and the expiry, and no sale.
+//! carries only Open Positions marks the strike, the band and the expiry, and no sale. That section
+//! is also the only place a closed option is: the positions list what is still held, and
+//! [`closed_options`] reads the rest from the fills that opened and closed it.
 
-use crate::statement::{Trade, market_key};
+use crate::statement::{Trade, TradeSide, market_key};
 use degenview_market_core::calendar::days_from_civil;
+use degenview_market_core::market::session;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -97,8 +101,8 @@ pub fn parse_occ(symbol: &str) -> Option<Contract> {
     })
 }
 
-/// An option the account sold and still holds short: what a chart of the underlying draws a band
-/// for.
+/// An option the account sold — one it still holds short, or one it has closed: what a chart of the
+/// underlying draws a band for.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SoldOption {
     /// The underlying's ticker as IBKR writes it (`AAPL`, `BRK B`): the market whose chart draws it.
@@ -113,16 +117,33 @@ pub struct SoldOption {
     pub expiry_ms: i64,
     /// Contracts sold, unsigned: the sign was the statement's, and it says which way the trade went.
     pub contracts: f64,
-    /// What the account was paid a share, fees included.
+    /// What the account was paid a share: the statement's cost basis of the short, fees included,
+    /// or — for an option the statement holds only fills of — the price it was sold at.
     pub premium: f64,
     /// The currency the option was sold in.
     pub currency: String,
     /// When the account sold it, in UTC milliseconds: what a chart marks the share price at. `None`
     /// when the statement's Trades section does not hold the sale.
     pub sold_at_ms: Option<i64>,
+    /// When the option was closed — bought back, or carried to its expiry — in UTC milliseconds,
+    /// and `None` while the account still holds it short.
+    #[serde(default)]
+    pub closed_at_ms: Option<i64>,
 }
 
 impl SoldOption {
+    /// Whether the account has closed it: bought it back, or carried it to its expiry.
+    pub fn is_closed(&self) -> bool {
+        self.closed_at_ms.is_some()
+    }
+
+    /// The instant its band ends at: the moment it was closed, or its expiry, whichever came first.
+    pub fn ends_at(&self) -> i64 {
+        match self.closed_at_ms {
+            Some(closed) if closed < self.expiry_ms => closed,
+            _ => self.expiry_ms,
+        }
+    }
     /// The share price the trade breaks even at: the premium on top of the strike for a call, under
     /// it for a put.
     pub fn breakeven(&self) -> f64 {
@@ -173,4 +194,115 @@ fn same_contract(sale: &Trade, option: &SoldOption) -> bool {
         (Some(sale), Some(option)) => sale == option,
         _ => market_key(&sale.symbol) == market_key(&option.symbol),
     }
+}
+
+/// The options the account has closed, read from the statement's fills: sold to open, and no longer
+/// held short — bought back, or carried into its expiry.
+///
+/// The statement's positions list only what the account still holds, so a closed option is in its
+/// Trades section alone: the sale that opened it and, where the statement holds it, the fill that
+/// closed it. `fills` are that section's option fills, either side; `open` are the options the
+/// positions section still holds short, which their own row draws and a fill of theirs does not; and
+/// `report_day` is the day the statement was taken, counted from 1 January 1970, which is what tells
+/// an option that expired from one whose closing fill the statement does not hold.
+///
+/// One band per contract, from the earliest sale — the same one a chart marks the share price at —
+/// as the price it was sold at, a closed option having no cost basis in the statement. Returns the
+/// options found and how many fills could not be placed on a chart at all.
+pub fn closed_options(
+    fills: &[Trade],
+    open: &[SoldOption],
+    report_day: Option<i64>,
+) -> (Vec<SoldOption>, usize) {
+    /// The account holds no more than a fraction of a contract.
+    const FLAT: f64 = 1e-9;
+
+    // A contract's fills: the symbol carries the expiry, the right and the strike, so two rows of one
+    // contract share it however the sections pad it. The oldest fill is what opens it.
+    let mut by_contract: Vec<(String, Vec<&Trade>)> = Vec::new();
+    for fill in fills {
+        let key = market_key(&fill.symbol);
+        match by_contract.iter_mut().find(|(seen, _)| *seen == key) {
+            Some((_, group)) => group.push(fill),
+            None => by_contract.push((key, vec![fill])),
+        }
+    }
+    let mut closed = Vec::new();
+    let mut unplaced = 0;
+    for (_, mut group) in by_contract {
+        group.sort_by_key(|fill| fill.at_ms);
+        let Some(contract) = group.iter().find_map(|fill| parse_occ(&fill.symbol)) else {
+            // A name with no expiry and no strike has no place on its underlying's chart.
+            unplaced += group.len();
+            continue;
+        };
+        // Still held short: the positions section's row is the band, and a fill of it — a buy of part
+        // of the short, say — is not another one.
+        if open
+            .iter()
+            .any(|option| group.iter().any(|fill| same_contract(fill, option)))
+        {
+            unplaced += group
+                .iter()
+                .filter(|fill| fill.side == TradeSide::Buy)
+                .count();
+            continue;
+        }
+        // Contracts held short (signed, a sale opens), the sale the band is drawn from, and the
+        // moment it ended.
+        let mut held = 0.0;
+        let mut sale: Option<&Trade> = None;
+        let mut closed_at = None;
+        for fill in &group {
+            match fill.side {
+                TradeSide::Sell => {
+                    if held >= -FLAT {
+                        sale.get_or_insert(fill);
+                    }
+                    held -= fill.quantity;
+                }
+                TradeSide::Buy => {
+                    held += fill.quantity;
+                    if held.abs() <= FLAT {
+                        closed_at = Some(fill.at_ms);
+                    }
+                }
+            }
+        }
+        let Some(sale) = sale else {
+            // A fill that closed something the statement does not open: there is no band to draw.
+            unplaced += group.len();
+            continue;
+        };
+        if held > FLAT {
+            // More bought than sold: the account ended up long it, which is no band either.
+            unplaced += group.len();
+            continue;
+        }
+        if held < -FLAT {
+            // Still short at the end of the fills: either the close is in a part of the statement
+            // this reader does not hold, or the option expired — which its own day, past the day the
+            // statement was taken, says.
+            let expired = report_day.is_some_and(|report| contract.expiry_day < report);
+            if !expired {
+                unplaced += group.len();
+                continue;
+            }
+            closed_at = Some(session::at_local(contract.expiry_day, session::OPEN_MS));
+        }
+        closed.push(SoldOption {
+            underlying: contract.underlying,
+            symbol: sale.symbol.clone(),
+            conid: sale.conid,
+            right: contract.right,
+            strike: contract.strike,
+            expiry_ms: session::at_local(contract.expiry_day, session::OPEN_MS),
+            contracts: sale.quantity,
+            premium: sale.price,
+            currency: sale.currency.clone(),
+            sold_at_ms: Some(sale.at_ms),
+            closed_at_ms: closed_at,
+        });
+    }
+    (closed, unplaced)
 }

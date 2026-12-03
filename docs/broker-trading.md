@@ -212,14 +212,29 @@ fixed width so a padded ticker and an unpadded one both read) or, where the quer
 instead, from `Strike`, `Put/Call`, `Expiry` and `UnderlyingSymbol`. On the chart: the strike as a
 hairline, a band from the strike to where the trade breaks even — the premium on top of a call's
 strike, under a put's — from the bar it was sold on to the close of the day it expires, that day's
-hairline, and a dot at the price the shares stood at when it was sold. An option whose day is past
-the chart's newest bar ends where that day will stand, counted along the market's sessions, so the
-band stops at the option's own expiry rather than running on to the plot's edge. The premium is the
-statement's cost basis of the short, fees included, and the sale is the earliest opening fill of that
-contract in the Trades section: a statement without that section draws the strike, the band and the
-expiry, and no sale. A label that has no room beside its strike — because another option's does — is
-left out; the levels it names are not. An option held long, and one whose expiry and strike the
-statement leaves out, are listed with the rows that have no chart.
+hairline, and a dot at the price the shares stood at when it was sold, joined to its strike twice
+over: a dashed hairline drops straight from the dot to the level at the bar it was sold on — how far
+the trade's level lay from the shares that day — and a second, bent one runs out to the strike where
+the band ends, since the premium is given back slowly at first and quickly as the day comes. A call's
+band is drawn in the chart's up green and a put's in its down red, which is what tells the two apart
+where they cross, and the label names the contract as it is sold: `3 × 265 Call · 6.50 · Feb 19,
+2027`. An option whose day is past the chart's newest bar ends where that day will stand, counted
+along the market's sessions, so the band stops at the option's own expiry rather than running on to
+the plot's edge. The premium is the statement's cost basis of the short, fees included, and the sale
+is the earliest opening fill of that contract in the Trades section: a statement without that
+section draws the strike, the band and the expiry, and no sale.
+
+An option the account has **closed** — bought back, or left to expire — is drawn too, faint, and its
+band stops at the close of the day the trade did rather than the day the contract would have expired
+on: the shares after that owe the contract nothing. The positions list holds only what is still open,
+so these are rebuilt from the fills: `closed_options` in `option/mod.rs` walks each contract's fills in
+order, takes the sale that opened the short and the fill that flattened it, and reads a short still
+standing past its expiry as closed at that day's open. Its premium is the price it was sold at: a
+closed trade has no cost basis of its own to read.
+
+A label that has no room beside its strike — because another option's does — is left out; the levels
+it names are not. An option held long, and one whose expiry and strike the statement leaves out, are
+listed with the rows that have no chart.
 
 Not done: nothing is written to IBKR and its orders are not read. The tab is not a live copy of the
 account: a statement is as fresh as the last refresh, and the tab says how old it is.
@@ -253,9 +268,9 @@ Automated (all against the mock; none can place a real order): the crate's tests
 conformance suite and the two-account tests), and the app's tests of the host, the screens (confirm-then-send, edit, cancel,
 drag, Escape, the ✕), the workspace and the menu. Pictures for review are written by
 `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib gallery_of_live_trading -- --ignored` (and
-`gallery_of_chart_trading`). Not done: the screens have not been driven in a real macOS window, and
-nothing has run against a real Coinbase account. Both are needed before this ships; see the pull
-request descriptions for the checklist.
+`gallery_of_chart_trading`, and `gallery_of_sold_options` for the bands in both themes). Not done:
+the screens have not been driven in a real macOS window, and nothing has run against a real Coinbase
+account. Both are needed before this ships; see the pull request descriptions for the checklist.
 
 ## Not done yet / not verified
 

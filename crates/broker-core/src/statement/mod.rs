@@ -199,16 +199,18 @@ pub struct ParsedPositions {
     pub skipped: Vec<Skipped>,
     pub unreadable: usize,
     pub sections: Vec<String>,
-    /// The options the account has sold and still holds short: what charts of their underlyings draw
-    /// bands for.
+    /// The options the account has sold: the ones it still holds short and the ones it has closed,
+    /// what charts of their underlyings draw bands for.
     #[serde(default)]
     pub options: Vec<SoldOption>,
     /// The account's fills, from the statement's Trades section: the arrows a chart of that market
     /// draws. Oldest and newest as the statement wrote them.
     #[serde(default)]
     pub trades: Vec<Trade>,
-    /// How many trade rows were not charted: options, currencies, bonds, and rows the statement
-    /// left without a price, a moment or a side.
+    /// How many trade rows were not charted: currencies, bonds, rows the statement left without a
+    /// price, a moment or a side, and option fills that make no band — a buy of a contract the
+    /// statement never sells, or a short option whose close it does not hold and whose expiry is yet
+    /// to come.
     #[serde(default)]
     pub trades_skipped: usize,
 }

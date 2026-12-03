@@ -11753,7 +11753,7 @@ msgstr ""
 msgid "Only open orders can be edited."
 msgstr ""
 
-#: src/model/ibkr/mod.rs
+#: src/model/statement.rs
 msgid "Only shares and sold options are charted."
 msgstr ""
 
@@ -17739,7 +17739,7 @@ msgstr ""
 msgid "The portfolio database is unavailable."
 msgstr ""
 
-#: src/model/ibkr/mod.rs
+#: src/model/statement.rs
 msgid "The position is closed."
 msgstr ""
 
@@ -18018,15 +18018,15 @@ msgstr ""
 msgid "The statement has no Open Positions section"
 msgstr ""
 
-#: src/model/ibkr/mod.rs
+#: src/model/statement.rs
 msgid "The statement has no cost basis for this row."
 msgstr ""
 
-#: src/model/ibkr/mod.rs
+#: src/model/statement.rs
 msgid "The statement has no strike or expiry for this option."
 msgstr ""
 
-#: src/model/ibkr/mod.rs
+#: src/model/statement.rs
 msgid "The statement has no ticker for this row."
 msgstr ""
 
@@ -21954,6 +21954,14 @@ msgid "{count} {tool} drawing can’t be brought over"
 msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Call · {premium} · {expiry}"
+msgstr ""
+
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Put · {premium} · {expiry}"
+msgstr ""
 
 #: src/model/labels.rs
 msgid "{count}-day candles"

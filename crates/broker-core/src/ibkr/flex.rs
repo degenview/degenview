@@ -6,7 +6,7 @@
 //! cannot carry a chart line is kept aside with its reason rather than guessed at.
 
 use crate::csv::parse_records;
-use crate::option::{Contract, OptionRight, SoldOption, match_sales, parse_occ};
+use crate::option::{Contract, OptionRight, SoldOption, closed_options, match_sales, parse_occ};
 use crate::statement::{
     AssetCategory, POSITIONS_SECTION, ParsedPositions, Position, SkipReason, Skipped, Trade,
     TradeSide, normalize,
@@ -84,9 +84,7 @@ pub fn parse(csv: &str) -> ParsedPositions {
     // The columns in force, and whether the rows under them are positions: a statement can carry
     // more than one table, and only the positions one is read.
     let mut header: Option<Header> = None;
-    let mut rows: Vec<Read> = Vec::new();
-    // The fills that opened an option the account is short: what names the moment it was sold.
-    let mut sales: Vec<Trade> = Vec::new();
+    let mut reading = Reading::default();
     for record in parse_records(csv) {
         let kind = record.get(1).map_or("", String::as_str);
         if kind.eq_ignore_ascii_case("Header") {
@@ -104,7 +102,7 @@ pub fn parse(csv: &str) -> ParsedPositions {
                 // A data row before any header: the statement is cut, and its columns unknown.
                 None => parsed.unreadable += 1,
                 Some(table) if table.covers(Some(name)) => {
-                    read(&mut parsed, &mut rows, &mut sales, table, &record)
+                    read(&mut parsed, &mut reading, table, &record)
                 }
                 Some(_) => {}
             }
@@ -133,14 +131,14 @@ pub fn parse(csv: &str) -> ParsedPositions {
             .as_ref()
             .filter(|table| table.covers(record.first().map(String::as_str)))
         {
-            read(&mut parsed, &mut rows, &mut sales, table, &record);
+            read(&mut parsed, &mut reading, table, &record);
         }
     }
     // A statement asked for lot-level detail lists every lot of a position and then the position's
     // own summary row: the summary is the holding, so the lots it adds up are not listed beside it.
-    let summarised = rows.iter().any(Read::is_summary);
+    let summarised = reading.rows.iter().any(Read::is_summary);
     let mut options: Vec<SoldOption> = Vec::new();
-    for read in rows
+    for read in std::mem::take(&mut reading.rows)
         .into_iter()
         .filter(|read| !summarised || read.is_summary())
     {
@@ -149,9 +147,36 @@ pub fn parse(csv: &str) -> ParsedPositions {
             Holding::Option(option) => options.push(option),
         }
     }
+    // The sale that dates a short option is the earliest fill that sold it: a buy closes a trade, it
+    // does not open one.
+    let sales: Vec<Trade> = reading
+        .options
+        .iter()
+        .filter(|fill| fill.side == TradeSide::Sell)
+        .cloned()
+        .collect();
     match_sales(&mut options, &sales);
+    // The positions list only what the account still holds, so the options it has closed are in the
+    // fills alone: bands of their own, drawn faded, to where each ended.
+    let (closed, unplaced) = closed_options(&reading.options, &options, reading.report_day);
+    parsed.trades_skipped += unplaced;
+    options.extend(closed);
     parsed.options = options;
     parsed
+}
+
+/// What the rows read so far add up to, beside the positions themselves: the account's option fills,
+/// which band each one belongs to, and the day the statement was taken.
+#[derive(Default)]
+struct Reading {
+    /// The positions rows, at the level of detail the statement gave them.
+    rows: Vec<Read>,
+    /// The Trades section's option fills, either side: an option's band is drawn from these, whether
+    /// the account still holds it short or has closed it.
+    options: Vec<Trade>,
+    /// The day the statement was taken, counted from 1 January 1970: the positions rows' report date,
+    /// which is what tells an option that expired from one whose close the statement does not hold.
+    report_day: Option<i64>,
 }
 
 /// What a table's rows are, as far as this reader is concerned: positions are listed, fills are
@@ -330,38 +355,37 @@ impl Read {
 }
 
 /// Reads one data row of the table in force: a position into the list, a fill into the arrows, an
-/// option's opening sale into what dates it, and a row of any other section left alone.
-fn read(
-    parsed: &mut ParsedPositions,
-    rows: &mut Vec<Read>,
-    sales: &mut Vec<Trade>,
-    header: &Header,
-    record: &[String],
-) {
+/// option's fill into what a band of it is drawn from, and a row of any other section left alone.
+fn read(parsed: &mut ParsedPositions, reading: &mut Reading, header: &Header, record: &[String]) {
     if record.len() < header.skip + header.width {
         // A row that stops short of the header that describes it: the statement is cut.
         parsed.unreadable += 1;
         return;
     }
     match header.table {
-        Table::Positions => match position(header, record) {
-            Ok(read) => rows.push(read),
-            Err(skipped) => parsed.skipped.push(skipped),
-        },
+        Table::Positions => {
+            // The day the account's holdings were read at, which is what a closed option's expiry is
+            // judged against. Read before the row is judged: a row that is no holding still dates
+            // the statement.
+            reading.report_day = reading
+                .report_day
+                .or_else(|| date(field(header, record, "reportdate")).map(|at| at / DAY_MS));
+            match position(header, record) {
+                Ok(read) => reading.rows.push(read),
+                Err(skipped) => parsed.skipped.push(skipped),
+            }
+        }
         Table::Trades => {
             let Some(trade) = trade(header, record) else {
                 parsed.trades_skipped += 1;
                 return;
             };
             if trade.category.is_option() {
-                // An option sold to open is where its strike is marked from, not an arrow at a
-                // premium on a chart of the shares; a buy, or the sell that closed a lot, has no
-                // place of its own.
-                if trade.side == TradeSide::Sell {
-                    sales.push(trade);
-                } else {
-                    parsed.trades_skipped += 1;
-                }
+                // An option's fill is not an arrow at a premium on a chart of the shares: what it
+                // dates or closes is the band its strike is drawn with. `closed_options` reads the
+                // fills into bands once the whole statement is in, and counts the ones that make
+                // neither.
+                reading.options.push(trade);
             } else if trade.category.is_stock() {
                 parsed.trades.push(trade);
             } else {
@@ -479,6 +503,8 @@ fn option(
         premium,
         currency: field(header, record, "currency").to_owned(),
         sold_at_ms: None,
+        // A row of the positions section is an option the account still holds short.
+        closed_at_ms: None,
     })
 }
 

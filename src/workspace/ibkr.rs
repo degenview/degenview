@@ -315,6 +315,7 @@ mod tests {
                 premium: 4.5,
                 currency: "USD".into(),
                 sold_at_ms: Some(1_770_126_000_000),
+                closed_at_ms: None,
             }],
             ..ParsedPositions::default()
         }

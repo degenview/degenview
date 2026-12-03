@@ -10,7 +10,7 @@ pub mod ibkr;
 pub mod option;
 pub mod statement;
 
-pub use option::{OptionRight, SoldOption, sold_by_market};
+pub use option::{OptionRight, SoldOption, closed_options, sold_by_market};
 pub use statement::{
     AssetCategory, ParsedPositions, Position, SkipReason, Skipped, Trade, TradeSide,
     cost_basis_for, market_key, trades_by_market,
