@@ -159,18 +159,15 @@ impl ChartCard {
         let Some((index, candle)) = bar else {
             return;
         };
-        let previous_close = match index.checked_sub(1) {
-            Some(before) => Some(candles[before].close),
-            None => info.previous_close,
-        };
-        let color = self.bar_colors(info.chart_type).of(candle, previous_close);
-        self.bar_change
-            .set(BarChange::new(candle, previous_close, color));
 
         // The header covers the plot's top, so the readouts start under it.
         let below_header = self.below_header(plot);
         // The readout is the price chart's: a pane maximized over it leaves nothing to label.
         let readout_bottom = if style.ohlc_readout && caps.readout && main_visible {
+            let previous_close = match index.checked_sub(1) {
+                Some(before) => Some(candles[before].close),
+                None => info.previous_close,
+            };
             self.draw_readout(
                 painter,
                 below_header,
@@ -185,6 +182,10 @@ impl ChartCard {
         self.paint_overlay_rings(painter, below_header, overlay_frame, overlay_view, index, x);
         overlay_card::remember(painter.ctx(), chart_id, index, readout_bottom);
         if self.shows_values_tooltip() && crosshair.owner_id == chart_id && !crosshair.frozen {
+            let previous_close = match index.checked_sub(1) {
+                Some(before) => Some(candles[before].close),
+                None => info.previous_close,
+            };
             self.draw_values_tooltip(
                 painter,
                 plot,

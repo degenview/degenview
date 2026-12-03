@@ -48,10 +48,14 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   first); a prediction market or index has neither. Other providers list no exchange, so only Alpaca's stocks show one.
 - After the title comes one bar's change (`card/legend_change.rs`), as TradingView's legend reads
   it (measured 2026-12-03): close against the previous bar's close, `+7.60 (+2.94%)`, for the bar
-  under the crosshair and else the last one, in the bar's own colour (not the change's sign); a
-  bar that did not move has no sign. Where the title row cannot hold all of it, it wraps beside the
-  price under the title. TradingView tints it with the series colour on a line chart; here it stays
-  the up/down colour. Prediction markets and indices show the percent alone.
+  under the crosshair and else the last one; a bar that did not move has no sign. Where the title
+  row cannot hold all of it, it wraps beside the price under the title. Prediction markets and
+  indices show the percent alone, and a chart of several outcomes names the leading one's, as the
+  price beside it does.
+- Its colour is the one the plot draws that bar in, not the change's sign: `SeriesFrame::tint`
+  shares the painters' own rules (`barcolor()`, the type's colours, a line type's line colour as
+  TradingView has it); a line chart takes its segment's. The live frame (`body`) sets it; the
+  shared painter takes `&self`, so a snapshot cannot change it.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
 

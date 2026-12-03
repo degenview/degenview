@@ -483,7 +483,7 @@ impl ChartCard {
         pointer.rect = Some(rect);
         self.body_rect = rect;
         self.axis_width = 0.0;
-        self.bar_change.set(None);
+        self.bar_change = None;
         let style = CanvasStyle::resolve(&self.appearance.canvas);
         let full_rect = rect;
         canvas::paint_background(&painter, rect, style.fill);
@@ -643,6 +643,8 @@ impl ChartCard {
         pointer.overlay_action = overlay_action;
         pointer.on_overlay_card = on_overlay_card;
         self.layer = layer;
+        let hovered = self.crosshair_bar(crosshair, chart_id, source, plot, &view, bars);
+        self.bar_change = self.header_change(&painter, &data, &layout, &view, hovered);
         if layout.main_visible && self.cursor.caps().highlights {
             let now = ui.input(|input| input.time);
             self.paint_demonstration(&painter, plot, &projection, now);

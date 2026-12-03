@@ -742,8 +742,7 @@ fn stock_header_frame(
     }));
     let bar = candle(258.50, 266.10);
     let candles = [bar.clone()];
-    card.bar_change
-        .set(BarChange::new(&bar, Some(258.50), theme::UP));
+    card.bar_change = BarChange::new(&bar, Some(258.50), theme::UP);
     let mut screen = Screen::new(egui::vec2(width, 60.0));
     let mut output = None;
     for _ in 0..3 {

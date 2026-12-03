@@ -70,8 +70,8 @@ impl ChartCard {
             .enumerate()
             .map(|(index, candle)| Pos2::new(x_for(index), scale.y(candle.close)))
             .collect();
-        for pair in points.windows(2) {
-            let color = colors.side(pair[1].y <= pair[0].y);
+        for (index, pair) in points.windows(2).enumerate() {
+            let color = colors.segment(candles[index].close, candles[index + 1].close);
             painter.line_segment([pair[0], pair[1]], Stroke::new(1.5, color));
         }
     }

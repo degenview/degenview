@@ -409,10 +409,6 @@ impl ChartCard {
         let synthetic_bars = data.synthetic();
         let previous_close = view.start.checked_sub(1).map(|index| bars[index].close);
         let shown = &bars[view.start..view.end];
-        self.bar_change.set(bars.last().and_then(|bar| {
-            let previous = bars.len().checked_sub(2).map(|index| bars[index].close);
-            BarChange::new(bar, previous, colors.of(bar, previous))
-        }));
         let shown_synthetic = synthetic_bars.map(|all| &all[view.start..view.end]);
         let (scale, slot_width, lead) = (&view.scale, view.slot_width, view.lead);
         let x_for =

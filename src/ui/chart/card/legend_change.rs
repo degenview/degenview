@@ -1,7 +1,10 @@
 //! The change of one bar, beside the chart's title, read as TradingView's legend reads it
 //! (measured on its charts): the bar's close against the previous bar's close, for the bar under
-//! the crosshair and else the last one, coloured as the bar is and not by the change's sign.
+//! the crosshair and else the last one, coloured as the plot draws that bar and not by the change's
+//! sign. On a chart of several outcomes it is the leading one's, as the header's price is.
 
+use super::frame::{FrameData, FrameLayout};
+use super::view::View;
 use super::*;
 
 /// What one bar moved from the close before it.
@@ -48,9 +51,93 @@ impl BarChange {
     }
 }
 
+impl ChartCard {
+    /// The index in `bars` of the bar in view under the crosshair.
+    pub(super) fn crosshair_bar(
+        &self,
+        crosshair: Option<&CrosshairInfo>,
+        chart_id: u64,
+        source: DataSource,
+        plot: Rect,
+        view: &View,
+        bars: &[Kline],
+    ) -> Option<usize> {
+        let slots = view.geometry(plot, bars.len()).slots();
+        let x = self.crosshair_column(crosshair?, chart_id, source, plot, slots, bars)?;
+        let slot = ((x - plot.left()) / view.slot_width - view.lead).floor();
+        let index = view.start + usize::try_from(slot as isize).ok()?;
+        (index < view.end).then_some(index)
+    }
+
+    /// What the header of this live frame names: the change of the bar at `hovered`, else of the
+    /// last one, in the colour the plot draws it.
+    pub(super) fn header_change(
+        &self,
+        painter: &egui::Painter,
+        data: &FrameData,
+        layout: &FrameLayout,
+        view: &View,
+        hovered: Option<usize>,
+    ) -> Option<BarChange> {
+        let bars = data.bars;
+        if data.line && !self.series.is_empty() {
+            return self.leader_change(hovered.map(|index| bars[index].open_time));
+        }
+        let index = hovered.or_else(|| bars.len().checked_sub(1))?;
+        let previous = index.checked_sub(1).map(|before| bars[before].close);
+        if data.line {
+            let colors = self.bar_colors(data.chart_type);
+            let color = previous.map_or(colors.up, |from| colors.segment(from, bars[index].close));
+            return BarChange::new(&bars[index], previous, color);
+        }
+        // The bars the painter was given: those in view, or all of them for a last bar panned
+        // out of it.
+        let (start, end) = if (view.start..view.end).contains(&index) {
+            (view.start, view.end)
+        } else {
+            (0, bars.len())
+        };
+        let shown = &bars[start..end];
+        let recolor = |at: usize| {
+            layout.bar_color_outputs.iter().find_map(|pine| {
+                chart_render::bar_color_at(pine, shown.len(), bars.len() - end, at)
+            })
+        };
+        let x_for = |_: usize| 0.0;
+        let color = SeriesFrame {
+            painter,
+            plot: layout.plot,
+            bars: shown,
+            synthetic: data.synthetic().map(|all| &all[start..end]),
+            box_size: data.constructed.and_then(|built| built.series.size),
+            previous_close: start.checked_sub(1).map(|before| bars[before].close),
+            slot_width: view.slot_width,
+            x_for: &x_for,
+            scale: &view.scale,
+            palette: Palette::new(self.appearance.bullish, self.appearance.bearish),
+            style: &self.appearance.style,
+            chart_type: data.chart_type,
+            recolor: Some(&recolor),
+            price_format: self.appearance.price_format(),
+        }
+        .tint(index - start);
+        BarChange::new(&bars[index], previous, color)
+    }
+
+    /// The leading outcome's move into its newest point, or its newest at the time `at`.
+    fn leader_change(&self, at: Option<i64>) -> Option<BarChange> {
+        let (line, _) = self.leading_line()?;
+        let (before, last) = self
+            .series_points(line)
+            .take_while(|point| at.is_none_or(|at| point.open_time <= at))
+            .fold((None, None), |(_, last), point| (last, Some(point)));
+        BarChange::new(last?, before.map(|point: &Kline| point.close), line.color)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::canvas_tests::{Harness, SIZE};
+    use super::super::canvas_tests::{Harness, SIZE, wait_for_run};
     use super::*;
     use crate::model::ChartCanvas;
 
@@ -98,7 +185,7 @@ mod tests {
         let mut harness = Harness::new(ChartCanvas::default());
         let named = |harness: &mut Harness| {
             harness.draw();
-            let change = harness.card.bar_change.get().expect("a change");
+            let change = harness.card.bar_change.expect("a change");
             (change.price, change.price - change.amount)
         };
         let closes: Vec<f64> = harness.candles.iter().map(|bar| bar.close).collect();
@@ -122,5 +209,78 @@ mod tests {
             .expect("one of the bars");
         assert!(hovered < last);
         assert!((previous - closes[hovered - 1]).abs() < 1e-9);
+    }
+
+    /// Flat points, as an index or a probability history gives them: open and close alike.
+    fn points(closes: &[f64]) -> Vec<Kline> {
+        closes
+            .iter()
+            .enumerate()
+            .map(|(index, &close)| Kline {
+                open_time: index as i64 * 3_600_000,
+                close_time: (index as i64 + 1) * 3_600_000 - 1,
+                ..bar(close, close)
+            })
+            .collect()
+    }
+
+    fn drawn(harness: &mut Harness) -> BarChange {
+        harness.draw();
+        harness.card.bar_change.expect("a change")
+    }
+
+    #[test]
+    fn several_outcomes_name_the_change_of_the_one_whose_probability_is_shown() {
+        let mut harness = Harness::new(ChartCanvas::default());
+        harness.source = DataSource::Polymarket;
+        harness.candles = points(&[0.10, 0.20]);
+        let line = |label: &str, color, closes: &[f64]| SeriesLine {
+            label: label.to_owned(),
+            color,
+            candles: points(closes),
+        };
+        harness.card.set_series(vec![
+            line("A", Color32::RED, &[0.10, 0.20]),
+            line("B", Color32::GOLD, &[0.90, 0.80]),
+        ]);
+        let change = drawn(&mut harness);
+        assert_eq!(harness.card.leading_choice(), Some(("B", 0.80)));
+        assert_eq!(change.price, 0.80);
+        assert_eq!(change.text(None), "−11.11%");
+        assert_eq!(change.color, Color32::GOLD, "the colour of its line");
+    }
+
+    #[test]
+    fn a_line_charts_drop_takes_the_colour_of_the_stroke_that_falls() {
+        let mut harness = Harness::new(ChartCanvas::default());
+        harness.source = DataSource::CoinMarketCap;
+        harness.candles = points(&[58.0, 60.0, 54.0]);
+        let down = harness.card.bar_colors(ChartType::Candles).down;
+        assert_eq!(drawn(&mut harness).color, down);
+    }
+
+    #[test]
+    fn the_change_takes_the_colour_a_script_gives_the_bar() {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let id = harness.card.add_pine_instance(
+            None,
+            "Paint",
+            "//@version=6\nindicator(\"Paint\", overlay = true)\nbarcolor(color.rgb(1, 2, 3))\n",
+        );
+        wait_for_run(&mut harness, id);
+        assert_eq!(drawn(&mut harness).color, Color32::from_rgb(1, 2, 3));
+    }
+
+    #[test]
+    fn the_change_takes_the_colour_of_the_chart_type_drawn() {
+        let mut harness = Harness::new(ChartCanvas::default());
+        harness.card.set_chart_type(ChartType::Line);
+        harness.card.chart_style_mut().line.color = Some([1, 2, 3, 255]);
+        assert_eq!(drawn(&mut harness).color, Color32::from_rgb(1, 2, 3));
+
+        harness.card.set_chart_type(ChartType::Columns);
+        harness.card.chart_style_mut().columns.up = Some([4, 5, 6, 255]);
+        harness.card.chart_style_mut().columns.down = Some([4, 5, 6, 255]);
+        assert_eq!(drawn(&mut harness).color, Color32::from_rgb(4, 5, 6));
     }
 }
