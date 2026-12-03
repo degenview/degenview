@@ -810,6 +810,56 @@ fn the_times_projected_follow_the_empty_slots_on_screen() {
     assert_eq!(projected(-298.0), 512, "all but two bars scrolled away");
 }
 
+/// What the other charts of a workspace are told, and what a drawing anchored there stores: past
+/// the newest bar both are the times the axis names, on a stock across Christmas.
+#[test]
+fn a_place_past_the_newest_bar_is_the_same_time_to_the_axis_the_sync_and_a_drawing() {
+    use degenview_market_core::market::bucket::{Calendar, Grid};
+    let calendar = Calendar {
+        grid: Grid::UsEquities,
+        timeframe: Timeframe::DAY_1,
+    };
+    // Midnight UTC of Wednesday 2026-12-23: the 24th trades, then Christmas and a weekend.
+    let newest = 20_810 * 24 * HOUR;
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.source = DataSource::Yahoo;
+    harness.card.set_timeframe(Timeframe::DAY_1);
+    harness.candles = series(60)
+        .into_iter()
+        .enumerate()
+        .map(|(index, candle)| {
+            let open = calendar.after(newest, index as f64 - 59.0);
+            Kline {
+                open_time: open,
+                close_time: open + 24 * HOUR - 1,
+                ..candle
+            }
+        })
+        .collect();
+    harness.card.viewport.horizontal.right_offset = -30.0;
+    harness.draw();
+    let probe = harness.card.probe.expect("a frame was drawn");
+    // The middle of the second empty slot.
+    let index = harness.candles.len() + 1 - probe.start;
+    let x = probe.plot.left() + probe.slot_width * (index as f32 + 0.5 + probe.lead);
+    harness.pointer = Some(Pos2::new(x, probe.plot.center().y));
+    let (_, pointer) = harness.draw();
+
+    let monday = calendar.after(newest, 2.0);
+    assert_eq!(
+        monday,
+        newest + 5 * 24 * HOUR,
+        "past the holiday and weekend"
+    );
+    let shared = pointer.hover_time.expect("a time to share") as i64;
+    assert!(
+        (monday..calendar.after(newest, 3.0)).contains(&shared),
+        "{shared} is not in Monday's slot"
+    );
+    let anchor = pointer.hover_anchor.expect("a place for a drawing");
+    assert_eq!(anchor.time_ms, monday);
+}
+
 #[test]
 fn a_price_based_charts_time_axis_ends_at_its_newest_bar() {
     let mut harness = zoomed(100, -50.0);

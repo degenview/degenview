@@ -671,7 +671,9 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
-        let time = self.takes_part_in_sync(source).then(|| TimeAxis::new(bars));
+        let time = self
+            .takes_part_in_sync(source)
+            .then(|| self.sync_axis(source, bars));
         body::report_hover(&mut pointer, &response, &layout, &view, &projection, time);
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();

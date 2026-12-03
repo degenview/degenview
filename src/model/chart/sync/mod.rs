@@ -32,6 +32,7 @@
 
 use crate::model::chart::viewport::HorizontalViewport;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Calendar;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -82,17 +83,32 @@ impl ChartSyncSettings {
 /// at the length of the first or last bar, which is what empty space on a chart means: no bars
 /// are invented, only a position in time.
 ///
+/// Past the newest bar a series with a calendar ([`Self::counted_by`]) continues on it instead,
+/// as the time axis names those slots: each is the bar still to come there, and reaches to the one
+/// after it, as it will once both are in. The newest bar's own end stays where it is, so charts of
+/// any timeframe agree on "now"; the closed time from there to the first bar to come holds no
+/// slot.
+///
 /// A bar lasts from its open to its close. Providers whose bars are points (a prediction market's
 /// price, a raw pool trade) close the instant they open; such a bar lasts as long as the spacing
 /// to its neighbour, so empty space past either end is not a millisecond per slot.
 #[derive(Clone, Copy, Debug)]
 pub struct TimeAxis<'a> {
     bars: &'a [Kline],
+    calendar: Option<Calendar>,
 }
 
 impl<'a> TimeAxis<'a> {
     pub fn new(bars: &'a [Kline]) -> Self {
-        Self { bars }
+        Self {
+            bars,
+            calendar: None,
+        }
+    }
+
+    /// The same scale, with the bars to come counted by the series' calendar.
+    pub fn counted_by(self, calendar: Option<Calendar>) -> Self {
+        Self { calendar, ..self }
     }
 
     pub fn len(&self) -> usize {
@@ -126,6 +142,13 @@ impl<'a> TimeAxis<'a> {
         spacing.max(1) as f64
     }
 
+    /// Where the slot `ahead` places past the newest bar begins, by the series' calendar: the open
+    /// of the bar to come there.
+    fn coming(&self, calendar: Calendar, ahead: f64) -> f64 {
+        let newest = self.bars[self.bars.len() - 1].open_time;
+        (calendar.after(newest, ahead + 1.0) as f64).max(self.edge(self.bars.len()))
+    }
+
     /// The timestamp (ms) at slot position `x`, `None` for an empty chart or a number no chart
     /// can place.
     pub fn time_at(&self, x: f64) -> Option<f64> {
@@ -136,6 +159,15 @@ impl<'a> TimeAxis<'a> {
         }
         Some(if x <= 0.0 {
             self.edge(0) + x * self.span(0)
+        } else if x > len
+            && let Some(calendar) = self.calendar
+        {
+            let slot = (x - len).floor();
+            let (from, to) = (
+                self.coming(calendar, slot),
+                self.coming(calendar, slot + 1.0),
+            );
+            from + (to - from) * (x - len - slot)
         } else if x >= len {
             self.edge(self.bars.len()) + (x - len) * self.span(self.bars.len() - 1)
         } else {
@@ -155,6 +187,24 @@ impl<'a> TimeAxis<'a> {
         let (start, end) = (self.edge(0), self.edge(len));
         Some(if time <= start {
             (time - start) / self.span(0)
+        } else if time > end
+            && let Some(calendar) = self.calendar
+        {
+            // The count by the calendar, where closed time counts as the bar that follows it, is
+            // at most a slot or two past the one that holds `time`.
+            let newest = self.bars[len - 1].open_time;
+            let mut slot = (calendar.steps(newest, time as i64).floor() - 1.0).max(0.0);
+            while slot > 0.0 && self.coming(calendar, slot) > time {
+                slot -= 1.0;
+            }
+            while self.coming(calendar, slot + 1.0) <= time {
+                slot += 1.0;
+            }
+            let (from, to) = (
+                self.coming(calendar, slot),
+                self.coming(calendar, slot + 1.0),
+            );
+            len as f64 + slot + ((time - from) / (to - from)).max(0.0)
         } else if time >= end {
             len as f64 + (time - end) / self.span(len - 1)
         } else {

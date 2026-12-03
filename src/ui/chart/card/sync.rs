@@ -19,6 +19,13 @@ impl ChartCard {
         source.is_line_chart() || !self.appearance.style.effective_type(source).is_synthetic()
     }
 
+    /// The time scale of `candles` as this chart shares it with the others: past its newest bar it
+    /// runs on by the same calendar as its time axis.
+    pub(super) fn sync_axis<'a>(&self, source: DataSource, candles: &'a [Kline]) -> TimeAxis<'a> {
+        let drawn = self.appearance.style.effective_type(source);
+        TimeAxis::new(candles).counted_by(self.bar_calendar(drawn, source))
+    }
+
     /// Brings the viewport to where the chart that last navigated left the others, before this
     /// frame reads it. `candles` are the bars the chart is about to draw. A chart the user is
     /// dragging is not moved from under the pointer.
@@ -39,7 +46,7 @@ impl ChartCard {
         hub.deliver(
             id,
             settings,
-            &TimeAxis::new(candles),
+            &self.sync_axis(source, candles),
             &mut self.viewport.horizontal,
         )
     }
@@ -61,7 +68,7 @@ impl ChartCard {
             self.sync_change = HorizontalChange::between(
                 &before,
                 &self.viewport.horizontal,
-                &TimeAxis::new(candles),
+                &self.sync_axis(source, candles),
             );
         }
     }

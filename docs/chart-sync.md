@@ -138,7 +138,11 @@ publishes nothing.
 - With both switches on, the same applies to zoom: a follower that cannot show the leader's whole
   range yet (it has fewer bars than the range holds) shows as many as it can, and applies the
   range again when older candles load.
-- Space past the newest bar is followed in time, within the limit every chart has.
+- Space past the newest bar is followed in time, within the limit every chart has. On a series
+  with a bar calendar that time is the calendar's (`TimeAxis::counted_by`, `ChartCard::sync_axis`):
+  each empty slot is the bar still to come there, as the time axis names it, so a stock's third slot
+  past Thursday is Tuesday for every chart. The closed time between the newest bar's end and the
+  first bar to come holds no slot. A series without a calendar continues at its last bar's length.
 - A chart with no bars is left alone, and the event it could not apply waits: it is delivered
   once bars arrive, unless a newer one has replaced it, so a pan made while a chart loads is not
   lost.

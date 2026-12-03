@@ -131,13 +131,22 @@ fn rule_holidays(year: i64) -> impl Iterator<Item = i64> {
     };
     [
         new_year,
-        // Martin Luther King Jr. Day and Washington's Birthday.
-        Some(nth_weekday(year, 1, MONDAY, 3)),
-        Some(nth_weekday(year, 2, MONDAY, 3)),
+        // Martin Luther King Jr. Day, since 1998.
+        (year >= 1998).then(|| nth_weekday(year, 1, MONDAY, 3)),
+        // Washington's Birthday, on its date until it moved to a Monday in 1971.
+        Some(if year >= 1971 {
+            nth_weekday(year, 2, MONDAY, 3)
+        } else {
+            taken(2, 22)
+        }),
         // Good Friday.
         Some(easter(year) - 2),
-        // Memorial Day, the last Monday of May.
-        Some(nth_weekday(year, 6, MONDAY, 1) - 7),
+        // Memorial Day, the last Monday of May since 1971 and 30 May before.
+        Some(if year >= 1971 {
+            nth_weekday(year, 6, MONDAY, 1) - 7
+        } else {
+            taken(5, 30)
+        }),
         // Juneteenth, since 2022.
         (year >= 2022).then(|| taken(6, 19)),
         Some(taken(7, 4)),

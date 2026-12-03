@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::i18n::{tr, tr_c};
-use crate::model::chart::sync::TimeAxis;
 use crate::model::chart::viewport::zoom::Slots;
 use degenview_market_core::market::bucket::{Calendar, Grid};
 
@@ -33,7 +32,7 @@ impl ChartCard {
         if !self.takes_part_in_sync(source) {
             return None;
         }
-        let x = slots.x(TimeAxis::new(bars).x_at(crosshair.time?)?);
+        let x = slots.x(self.sync_axis(source, bars).x_at(crosshair.time?)?);
         plot.x_range().contains(x).then_some(x)
     }
 

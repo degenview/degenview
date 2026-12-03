@@ -143,6 +143,21 @@ fn a_week_cut_short_by_a_holiday_stops_trading_the_day_before_it() {
 }
 
 #[test]
+fn a_holiday_is_one_only_in_the_years_the_exchange_kept_it() {
+    let day = days_from_civil;
+    // Martin Luther King Jr. Day closed the exchange from 1998 on.
+    assert!(!is_holiday(day(1997, 1, 20)));
+    assert!(is_holiday(day(1998, 1, 19)));
+    // Before 1971 Washington's Birthday and Memorial Day stood on their dates.
+    assert!(is_holiday(day(1968, 2, 22)));
+    assert!(!is_holiday(day(1968, 2, 19)));
+    assert!(is_holiday(day(1968, 5, 30)));
+    assert!(!is_holiday(day(1968, 5, 27)));
+    assert!(is_holiday(day(1971, 2, 15)));
+    assert!(is_holiday(day(1971, 5, 31)));
+}
+
+#[test]
 fn the_listed_holidays_are_weekdays_in_order() {
     let all = holidays();
     assert!(all.windows(2).all(|pair| pair[0] < pair[1]));

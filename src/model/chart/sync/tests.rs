@@ -754,3 +754,84 @@ fn charts_are_linked_both_ways_unless_the_user_says_otherwise() {
     assert_eq!(partial, ZOOM);
     assert!(!ChartSyncSettings::UNLINKED.is_linked());
 }
+
+/// Past the newest bar a series with a calendar runs on by it: the third empty slot after a
+/// Thursday is the Tuesday the time axis names there, not three days on.
+#[test]
+fn the_bars_to_come_are_counted_by_the_series_calendar() {
+    use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::{Calendar, Grid};
+    const DAY: i64 = 86_400_000;
+    let calendar = |grid, timeframe| Calendar { grid, timeframe };
+    // Midnight UTC of Thursday 2026-12-03.
+    let thursday = 20_790 * DAY;
+    let stock = calendar(Grid::UsEquities, Timeframe::DAY_1);
+    let bars: Vec<Kline> = (0..4)
+        .rev()
+        .map(|back| bar(stock.after(thursday, -f64::from(back)), DAY))
+        .collect();
+    let axis = TimeAxis::new(&bars).counted_by(Some(stock));
+    // Friday, Monday, Tuesday, Wednesday open the slots past Thursday.
+    for (slot, days) in [(0.0, 1), (1.0, 4), (2.0, 5), (3.0, 6)] {
+        let at = axis.time_at(4.0 + slot + 1e-9).expect("a time");
+        assert!(
+            (at - (thursday + days * DAY) as f64).abs() < 1_000.0,
+            "{slot}: {at}"
+        );
+    }
+    // "Now" is still the end of the newest bar, and every place reads back.
+    assert_eq!(axis.time_at(4.0), Some((thursday + DAY) as f64));
+    for tenth in 0..200 {
+        let x = 4.0 + f64::from(tenth) / 10.0;
+        let time = axis.time_at(x).expect("a time");
+        let back = axis.x_at(time).expect("a place");
+        assert!((back - x).abs() < 1e-6, "{x}: {back}");
+    }
+    // Hourly stock bars and a currency pair's: nights and weekends hold no slot.
+    for (grid, last) in [
+        // Friday 2026-12-04, the 15:30 New York bar.
+        (
+            Grid::UsEquities,
+            thursday + DAY + 20 * 3_600_000 + 1_800_000,
+        ),
+        // Friday 2026-12-04, the last hour before the forex week closes.
+        (Grid::Forex, thursday + DAY + 21 * 3_600_000),
+    ] {
+        let hourly = calendar(grid, Timeframe::HOUR_1);
+        let bars = [
+            bar(hourly.after(last, -1.0), 3_600_000),
+            bar(last, 3_600_000),
+        ];
+        let axis = TimeAxis::new(&bars).counted_by(Some(hourly));
+        let first = axis.time_at(2.0 + 1e-9).expect("a time");
+        assert!(
+            (first - hourly.after(last, 1.0) as f64).abs() < 1_000.0,
+            "{grid:?}"
+        );
+        for tenth in 0..300 {
+            let x = 2.0 + f64::from(tenth) / 10.0;
+            let back = axis
+                .x_at(axis.time_at(x).expect("a time"))
+                .expect("a place");
+            assert!((back - x).abs() < 1e-6, "{grid:?} {x}: {back}");
+        }
+        // A time while the market is shut stands between the last bar and the first to come.
+        let shut = axis.x_at((last + 10 * 3_600_000) as f64).expect("a place");
+        assert!((shut - 2.0).abs() < 1e-6, "{grid:?}: {shut}");
+    }
+    // A market that never closes reads as it did without a calendar.
+    let round = calendar(Grid::Utc, Timeframe::DAY_1);
+    let bars = [bar(thursday - DAY, DAY), bar(thursday, DAY)];
+    let (plain, counted) = (
+        TimeAxis::new(&bars),
+        TimeAxis::new(&bars).counted_by(Some(round)),
+    );
+    for tenth in -30..200 {
+        let x = f64::from(tenth) / 10.0;
+        let (a, b) = (
+            plain.time_at(x).expect("a time"),
+            counted.time_at(x).expect("a time"),
+        );
+        assert!((a - b).abs() < 0.01, "{x}: {a} {b}");
+    }
+}
