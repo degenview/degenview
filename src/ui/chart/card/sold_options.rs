@@ -182,13 +182,15 @@ impl ChartCard {
 
 /// What a band's label says. A trade the account still holds short names how many contracts, the
 /// strike and whether they are calls or puts, the premium a share was sold for, and the day the
-/// option expires — `4 × 450 Call · 15.99 · Feb 19, 2027`. One the account has closed says what it
-/// was sold for, what it was bought back at and what it made, its expiry standing in the band's own
-/// end rather than in words — `4 × 450 Call · 15.99 → 2.50 · +$5,396.00`. Each right is a message of
-/// its own, so a language puts the words where it puts them.
+/// option expires — `4 × 450 Call · 15.99 · Feb 19, 2027`. One the account has closed says the same
+/// and what the contracts were bought back at, what the trade made, then the day it expires —
+/// `4 × 450 Call · 15.99 → 2.50 · +$5,396.00 · Feb 19, 2027`. Each right is a message of its own, so
+/// a language puts the words where it puts them.
 pub(super) fn text_of(option: &SoldOption, format: PriceFormat) -> String {
     let (count, strike) = (count(option.contracts), strike_text(option.strike));
     let premium = format.format(option.premium);
+    let (year, month, day) = civil_from_days(session::local_day(option.expiry_ms));
+    let expiry = datetime::date(year, month, day);
     if let (Some(bought_back), Some(profit)) = (option.bought_back, option.profit()) {
         let (paid, made) = (
             format.format(bought_back),
@@ -196,25 +198,25 @@ pub(super) fn text_of(option: &SoldOption, format: PriceFormat) -> String {
         );
         return match option.right {
             OptionRight::Call => tr!(
-                "{count} × {strike} Call · {premium} → {paid} · {made}",
+                "{count} × {strike} Call · {premium} → {paid} · {made} · {expiry}",
                 count = count,
                 strike = strike,
                 premium = premium,
                 paid = paid,
-                made = made
+                made = made,
+                expiry = expiry
             ),
             OptionRight::Put => tr!(
-                "{count} × {strike} Put · {premium} → {paid} · {made}",
+                "{count} × {strike} Put · {premium} → {paid} · {made} · {expiry}",
                 count = count,
                 strike = strike,
                 premium = premium,
                 paid = paid,
-                made = made
+                made = made,
+                expiry = expiry
             ),
         };
     }
-    let (year, month, day) = civil_from_days(session::local_day(option.expiry_ms));
-    let expiry = datetime::date(year, month, day);
     match option.right {
         OptionRight::Call => tr!(
             "{count} × {strike} Call · {premium} · {expiry}",
@@ -454,7 +456,9 @@ fn placed(
 }
 
 /// A label pill at `x` beside the level at `y`, above the level first and below it where there is no
-/// room, inside the plot and clear of what is drawn already. `None` where neither side has room.
+/// room, inside the plot and clear of what is drawn already: slid right past a pill already on that
+/// row, so a longer text — a closed trade's, which ends on the day the option expires — still says
+/// its piece rather than going unsaid. `None` only where the row has no room at all.
 fn place(
     text: &str,
     x: f32,
@@ -465,15 +469,28 @@ fn place(
 ) -> Option<Rect> {
     let width = measure(text) + 2.0 * PAD_X;
     // A label near the plot's right edge reads back over the band rather than past the plot.
-    let left = x.min(plot.right() - width);
-    let pill = [y - MARGIN - LABEL_HEIGHT, y + MARGIN]
-        .into_iter()
-        .map(|top| Rect::from_min_size(pos2(left, top), vec2(width, LABEL_HEIGHT)))
-        .find(|pill| {
-            plot.contains_rect(*pill) && taken.iter().all(|used| !used.intersects(*pill))
-        })?;
-    taken.push(pill);
-    Some(pill)
+    let anchor = x.min(plot.right() - width);
+    for top in [y - MARGIN - LABEL_HEIGHT, y + MARGIN] {
+        // Every place this row could start: where the label wants to be, and against either side of
+        // each pill already drawn on it — the nearest of those to its own level is where it reads.
+        let mut starts = vec![anchor];
+        for used in taken.iter() {
+            starts.push(used.right() + 1.0);
+            starts.push(used.left() - width - 1.0);
+        }
+        starts.sort_by(|a, b| (a - anchor).abs().total_cmp(&(b - anchor).abs()));
+        let found = starts
+            .into_iter()
+            .map(|left| Rect::from_min_size(pos2(left, top), vec2(width, LABEL_HEIGHT)))
+            .find(|pill| {
+                plot.contains_rect(*pill) && taken.iter().all(|used| !used.intersects(*pill))
+            });
+        if let Some(pill) = found {
+            taken.push(pill);
+            return Some(pill);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -564,6 +581,29 @@ mod tests {
         assert!(places[0].0.is_some(), "{places:#?}");
         assert!(places[1].0.is_some(), "{places:#?}");
         assert_eq!(places[2].0, None, "{places:#?}");
+    }
+
+    /// A label longer than the room left on its own row slides beside the pill already drawn there
+    /// rather than going unsaid — what a closed trade's does once it ends on the day it expires.
+    #[test]
+    fn a_longer_label_slides_beside_a_pill_on_its_row() {
+        let plot = Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 492.0));
+        let row = 110.0 - MARGIN - LABEL_HEIGHT;
+        let mut taken = vec![Rect::from_min_size(
+            pos2(520.0, row),
+            vec2(90.0, LABEL_HEIGHT),
+        )];
+        let text = "a label longer than the room its own level leaves";
+        let pill = place(text, 331.0, 110.0, plot, &mut taken, &mut measure)
+            .expect("the row has room beside the pill already there");
+        assert!(!pill.intersects(taken[0]), "{pill:?} {:?}", taken[0]);
+        assert!(plot.contains_rect(pill), "{pill:?}");
+        assert!(pill.bottom() <= 110.0, "above the level it names: {pill:?}");
+        assert_eq!(
+            pill.right(),
+            520.0 - 1.0,
+            "against the pill it makes way for"
+        );
     }
 
     /// The candles of New York sessions `days`, an hour each from the open: seven bars a day.
@@ -889,13 +929,14 @@ mod tests {
         sold.bought_back = Some(2.5);
         assert_eq!(
             text_of(&sold, PriceFormat::AUTO),
-            "4 × 450 Call · 15.99 → 2.50 · +$5,396.00",
-            "sold for, bought back at, and what the hundred shares a contract made"
+            "4 × 450 Call · 15.99 → 2.50 · +$5,396.00 · Feb 19, 2027",
+            "sold for, bought back at, what the hundred shares a contract made, and its expiry"
         );
         // Bought back for more than it was sold for, the trade lost money, and says so.
         sold.bought_back = Some(18.0);
         assert!(
-            text_of(&sold, PriceFormat::AUTO).ends_with("· -$804.00"),
+            text_of(&sold, PriceFormat::AUTO)
+                .starts_with("4 × 450 Call · 15.99 → 18.00 · -$804.00 · Feb 19, 2027"),
             "{}",
             text_of(&sold, PriceFormat::AUTO)
         );

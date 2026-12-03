@@ -239,14 +239,15 @@ still standing past its expiry is closed at that day's open. Both prices come fr
 fills — what its contracts were sold for, and what was paid a share to buy them back, a contract that
 lapsed standing at nothing — since a closed trade has no cost basis of its own to read. What the
 trade made is that difference over the shares its contracts stand for (a hundred a contract), and
-that is what the closed label ends on: `3 × 265 Call · 6.50 → 2.10 · +$1,320.00`, with the expiry
-standing in the band's own end rather than in words, and a trade bought back for more than it was
-sold for reading its loss the same way. Commissions are not in it: the two prices are the statement's
+that is what the closed label ends on: `3 × 265 Call · 6.50 → 2.10 · +$1,320.00 · Feb 19, 2027` — the
+day the option expires last, said out loud as on a trade still running, and a trade bought back for
+more than it was sold for reading its loss the same way. Commissions are not in it: the two prices
+are the statement's
 `T. Price` of each fill, so the figure is the premium kept, not the broker's realized P/L.
 
-A label that has no room beside its strike — because another option's does — is left out; the levels
-it names are not. An option held long, and one whose expiry and strike the statement leaves out, are
-listed with the rows that have no chart.
+A label slides along its row to clear one already drawn there, and is left out only where neither
+side of its level has room at all; the levels it names are not. An option held long, and one whose
+expiry and strike the statement leaves out, are listed with the rows that have no chart.
 
 Not done: nothing is written to IBKR and its orders are not read. The tab is not a live copy of the
 account: a statement is as fresh as the last refresh, and the tab says how old it is.

@@ -21265,16 +21265,16 @@ msgid "{count} × {strike} Call · {premium} · {expiry}"
 msgstr "{count} × {strike} Call · {premium} · {expiry}"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Call · {premium} → {paid} · {made}"
-msgstr "{count} × {strike} Call · {premium} → {paid} · {made}"
+msgid "{count} × {strike} Call · {premium} → {paid} · {made} · {expiry}"
+msgstr "{count} × {strike} Call · {premium} → {paid} · {made} · {expiry}"
 
 #: src/ui/chart/card/sold_options.rs
 msgid "{count} × {strike} Put · {premium} · {expiry}"
 msgstr "{count} × {strike} Put · {premium} · {expiry}"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Put · {premium} → {paid} · {made}"
-msgstr "{count} × {strike} Put · {premium} → {paid} · {made}"
+msgid "{count} × {strike} Put · {premium} → {paid} · {made} · {expiry}"
+msgstr "{count} × {strike} Put · {premium} → {paid} · {made} · {expiry}"
 
 msgid "{name} is added with its default settings"
 msgstr "{name} se añade con sus ajustes predeterminados"
