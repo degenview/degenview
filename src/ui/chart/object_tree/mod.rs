@@ -51,6 +51,9 @@ pub struct TreeState {
     /// What the last click in the tree picked, a group clicked itself as the group
     /// (`object_tree::targets`).
     pub picked: Vec<Item>,
+    /// The chart cannot make copies now (nothing drawn yet), so Duplicate is greyed. The
+    /// workspace says before each frame.
+    pub no_duplicate: bool,
 }
 
 impl TreeState {
@@ -169,7 +172,7 @@ pub fn show(
     // The content fills the panel however short the list is.
     ui.set_min_height(ui.available_height());
     let selection = Selection::new(every, selected, &mut state.picked);
-    toolbar(ui, title, &selection, &mut actions);
+    toolbar(ui, title, &selection, !state.no_duplicate, &mut actions);
     kit::divider(ui);
     ui.add_space(10.0);
     search(ui, state);
@@ -210,6 +213,7 @@ pub fn show(
                         list: &list,
                         selection: &selection,
                         folded: &folded,
+                        can_duplicate: !state.no_duplicate,
                         filtering,
                     };
                     for row in &list[range] {
@@ -272,7 +276,13 @@ fn tool_button(ui: &mut Ui, icon: Icon, tip: &str, enabled: bool) -> bool {
     false
 }
 
-fn toolbar(ui: &mut Ui, title: &str, selection: &Selection, actions: &mut Vec<TreeAction>) {
+fn toolbar(
+    ui: &mut Ui,
+    title: &str,
+    selection: &Selection,
+    can_duplicate: bool,
+    actions: &mut Vec<TreeAction>,
+) {
     let width = ui.available_width();
     ui.allocate_ui_with_layout(
         vec2(width, TOOLBAR_HEIGHT),
@@ -300,7 +310,7 @@ fn toolbar(ui: &mut Ui, title: &str, selection: &Selection, actions: &mut Vec<Tr
                 }
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let some = !selection.ids.is_empty();
-                if tool_button(ui, Icon::CopyDoc, tr!("Duplicate"), some) {
+                if tool_button(ui, Icon::CopyDoc, tr!("Duplicate"), some && can_duplicate) {
                     actions.push(TreeAction::Clone(selection.ids.clone()));
                 }
                 if tool_button(
@@ -832,6 +842,7 @@ struct View<'a> {
     selection: &'a Selection,
     /// The groups folded.
     folded: &'a HashSet<u64>,
+    can_duplicate: bool,
     filtering: bool,
 }
 
@@ -1288,11 +1299,14 @@ fn menu_entries(row: &Row, view: &View) -> Vec<Vec<Entry>> {
         }),
     )];
     if !matches!(single, Some(Key::Group(_))) {
-        make.push(Entry::new(
-            Icon::CopyDoc,
-            tr!("Duplicate"),
-            TreeAction::Clone(ids.clone()),
-        ));
+        make.push(Entry {
+            enabled: view.can_duplicate,
+            ..Entry::new(
+                Icon::CopyDoc,
+                tr!("Duplicate"),
+                TreeAction::Clone(ids.clone()),
+            )
+        });
         make.push(Entry::new(
             Icon::Clipboard,
             tr!("Copy"),

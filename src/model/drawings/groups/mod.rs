@@ -486,9 +486,9 @@ pub fn free_name(drawings: &[Drawing], name: impl Fn(usize) -> String) -> String
         .unwrap_or_default()
 }
 
-/// The drawings of `selected` as a copy carries them: with the groups the user picked as groups
-/// (`picked`, while it still is the selection), and those inside them; with no group otherwise.
-pub fn carried(drawings: &[Drawing], selected: &[u64], picked: &[Item]) -> Vec<Drawing> {
+/// The groups the selection holds as groups: those the user picked as such (`picked`, while it
+/// still is the selection `selected`) and those inside them.
+pub fn picked_groups(drawings: &[Drawing], selected: &[u64], picked: &[Item]) -> HashSet<u64> {
     fn walk(
         nodes: &[Node],
         picked: &HashSet<Item>,
@@ -513,15 +513,21 @@ pub fn carried(drawings: &[Drawing], selected: &[u64], picked: &[Item]) -> Vec<D
             }
         }
     }
-    let selected: HashSet<u64> = selected.iter().copied().collect();
     let (mut groups, mut ids) = (HashSet::new(), HashSet::new());
     if !picked.is_empty() {
         let picked = picked.iter().copied().collect();
         walk(&build(drawings), &picked, false, &mut groups, &mut ids);
-        if ids != selected {
+        if ids != selected.iter().copied().collect() {
             groups.clear();
         }
     }
+    groups
+}
+
+/// The drawings of `selected` as a copy carries them: with the groups the selection holds as
+/// groups ([`picked_groups`]), with no group otherwise.
+pub fn carried(drawings: &[Drawing], selected: &[u64], picked: &[Item]) -> Vec<Drawing> {
+    let groups = picked_groups(drawings, selected, picked);
     drawings
         .iter()
         .filter(|drawing| selected.contains(&drawing.id()))

@@ -83,6 +83,20 @@ pub(in crate::workspace) struct ContextState {
 }
 
 impl ContextState {
+    /// What was picked in the Object tree of `chart_id`, if it is that chart's tree.
+    pub(in crate::workspace) fn picks(&self, chart_id: u64) -> &[groups::Item] {
+        if self.tree_chart == Some(chart_id) {
+            &self.tree.picked
+        } else {
+            &[]
+        }
+    }
+
+    #[cfg(test)]
+    pub(in crate::workspace) fn duplicate_greyed(&self) -> bool {
+        self.tree.no_duplicate
+    }
+
     /// Drops what refers to the charts being replaced: the menu, the questions and dialogs opened
     /// from it, and the Object tree's rows. The panels themselves stay open.
     pub(in crate::workspace) fn forget_charts(&mut self) {
@@ -718,12 +732,7 @@ impl ChartWorkspace {
         };
         // A group picked as a group in the Object tree is pasted as one; drawings picked as
         // drawings are pasted loose.
-        let picked: &[groups::Item] = if self.context.tree_chart == Some(chart_id) {
-            &self.context.tree.picked
-        } else {
-            &[]
-        };
-        let selected = groups::carried(&chart.drawings, &ids, picked);
+        let selected = groups::carried(&chart.drawings, &ids, self.context.picks(chart_id));
         let Some(clip) = DrawingClip::copy(&chart.symbol, &selected) else {
             return;
         };
@@ -1083,6 +1092,9 @@ impl ChartWorkspace {
         // The menu and the selection speak of every row, those the filter leaves out included.
         let every = chart::object_tree::every(&inputs);
         let rows = chart::object_tree::matching(&every, &self.context.tree.filter);
+        // A copy is set beside its original by the chart's scale, which a chart with nothing
+        // drawn yet does not have.
+        self.context.tree.no_duplicate = !self.charts[index].chart.can_clone();
         let selected = self.tools.selected_on(chart_id);
         let actions = tree_view::show(ui, &mut self.context.tree, &title, &rows, &every, &selected);
         for action in actions {

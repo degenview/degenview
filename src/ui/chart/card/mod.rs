@@ -913,6 +913,11 @@ impl ChartCard {
         self.layer.open_notes()
     }
 
+    /// Whether [`Self::clone_drawings`] would be carried out: not on a chart with nothing drawn.
+    pub fn can_clone(&self) -> bool {
+        self.layer.can_clone()
+    }
+
     /// Duplicates the drawings `ids` as the chart's own Duplicate does, when it is next drawn.
     pub fn clone_drawings(&mut self, ids: Vec<u64>) {
         self.layer.request_clone(ids);

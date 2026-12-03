@@ -408,6 +408,7 @@ fn a_duplicate_asked_for_while_the_chart_loads_is_not_made_later() {
     let mut app = App::new();
     let candles = std::mem::take(&mut app.workspace.charts[0].candles);
     app.rest();
+    assert!(app.workspace.context.duplicate_greyed());
     app.right_click(app.row("Beta"));
     app.click(app.entry("Duplicate"));
     app.workspace.charts[0].candles = candles;
@@ -467,4 +468,21 @@ fn a_selection_made_elsewhere_is_of_drawings() {
     }
     app.click(app.find("Create a group of drawings", None));
     assert_eq!(app.tree(), "Gamma Beta Group 1[Group 2[Alpha]]");
+}
+
+/// The Delete key on a group picked as one asks about its locked drawing, as the trash does; on
+/// the drawing itself it leaves it.
+#[test]
+fn the_delete_key_asks_about_the_one_locked_drawing_of_a_picked_group() {
+    for (row, asked) in [("Group 1", true), ("Alpha", false)] {
+        let mut app = App::new();
+        app.click(app.row("Alpha"));
+        app.click(app.find("Create a group of drawings", None));
+        app.workspace.charts[0].drawings[0].set_locked(true);
+        app.rest();
+        app.click(app.row(row));
+        app.press(Key::Delete, Modifiers::NONE);
+        assert_eq!(app.drawings().len(), 3, "{row}");
+        assert_eq!(app.workspace.tools.locked_removal.is_some(), asked, "{row}");
+    }
 }
