@@ -72,20 +72,16 @@
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
-- `ta.*` and a missing (`na`) source bar, as measured on TradingView (Binance bars, probes P03/P09, and the 120-bar comparison in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar)):
-  `ta.ema`, `ta.rma`, `ta.macd` and the legs of `ta.kc`, `ta.tsi` and `ta.rsi` are `extra::Derived`
-  averages: a `na` bar gives `na`, leaves the state alone and the average starts as the mean of the
-  first `length` values that exist. `ta.rsi` is `na` while `ta.change(src)` is (the `na` bar and the one
-  after). `ta.stdev`, `ta.variance`, `ta.median`, `ta.range`, `math.sum` and the stdev of `ta.bb` /
-  `ta.bbw` skip the `na` bar and keep their value there (`last_valid`). `ta.wma` is `na` on the bar and
-  later windows hold the last value before it in its slot. `ta.dev` stays strict (TradingView is,
-  against its own manual). **Measured on TradingView, still
-  strict here** (`na` for `length` bars after a gap, where TradingView carries on): `ta.cmo`,
-  `ta.correlation`, `ta.hma`, `ta.mode`, `ta.vwma`, `ta.mfi`, `ta.percentrank`, `ta.highest`,
-  `ta.lowest`, `ta.highestbars`, `ta.lowestbars`, `ta.rising`, `ta.falling`, `ta.cum`: what each does is
-  in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Every other `ta.*`
-  function is unmeasured here. A per-bar growing field of
-  `ta::State` is a `rewind::Log`, never a `Vec` (a checkpoint would copy it).
+- `ta.*` and a missing (`na`) source value: each function has its own rule, measured on TradingView
+  and tabled in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Read it
+  before changing a window; skipping is not the default (`ta.dev`, `ta.cci` and `ta.cog` are
+  strict), and a function the table does not name is unmeasured. A function that skips reads
+  `ta::State::keep`'s series of the values that exist, never a backwards scan of `inputs`, which
+  costs the whole history on a sparse source. A per-bar growing field of `ta::State` is a
+  `rewind::Log`, never a `Vec` (a checkpoint would copy it).
+- `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
+  with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
+  anchor (`bind_named` binds both cases as `na`, so `call_routes::is_passed` tells them apart).
 - `ta.*` edge rules measured on TradingView (probes P09-P11): `ta.cmo` is `na` on a window where
   nothing moved (0/0); `ta.cci` repeats its previous value when the window is flat; `ta.mfi` is 100
   whenever the down flow is 0 (up flow or not) and, because a missing change counts the source on both

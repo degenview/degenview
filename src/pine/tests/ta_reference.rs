@@ -1619,38 +1619,23 @@ fn logged_rows(text: &str, tag: char) -> Vec<(usize, Vec<f64>)> {
         .collect()
 }
 
-/// TradingView's own output (BINANCE:BTCUSDT 5m, the first 120 bars from 2026-11-02 00:00) for a
-/// source with a missing value every 37th bar, the first included: `src = bar_index % 37 == 0 ? na :
-/// close`. `A` lines are the bars (open, high, low, close, volume), `C` lines the 42 results the
-/// probe logged on each, in the order of `MISSING_BAR_COLUMNS`; `NaN` is `na`. The values this change
-/// rewrote (`ta.ema`, `ta.rma`, `ta.rsi`, the window statistics, `ta.wma`, `ta.macd`, `ta.kc`,
-/// `ta.tsi`) match on all 120 bars.
-#[test]
-fn a_missing_source_bar_gives_what_tradingview_gives() {
-    let text = include_str!("data/tradingview-missing-bars.log");
-    let data = logged_bars(text);
-    let rows = logged_rows(text, 'C');
-    let columns: Vec<(&str, &str)> = MISSING_BAR_COLUMNS.to_vec();
-    let mut source = String::from("//@version=6\nindicator(\"Missing\", overlay = true)\n");
-    source.push_str("src = bar_index % 37 == 0 ? na : close\n");
-    source.push_str("[bbm, bbu, bbl] = ta.bb(src, 20, 2)\n");
-    source.push_str("[ml, ms, mh] = ta.macd(src, 12, 26, 9)\n");
-    source.push_str("[kcb, kcu, kcl] = ta.kc(src, 20, 1.5, true)\n");
-    for (_, code) in &columns {
-        source.push_str(&format!("plot({code})\n"));
-    }
-    let session = super::bench::run_script(&source, &data, false, |_| {});
+/// Runs `source` over `data` and compares plot `i` with value `i` of every logged row, to the eight
+/// decimals TradingView prints. `columns` names the plots.
+fn assert_matches_log(
+    source: &str,
+    data: &[degenview_market_core::Kline],
+    columns: &[(&str, &str)],
+    rows: &[(usize, Vec<f64>)],
+) {
+    let session = super::bench::run_script(source, data, false, |_| {});
     let output = session.output();
     assert_eq!(output.plots.len(), columns.len());
     let mut mismatches = Vec::new();
-    for (bar, wanted) in &rows {
+    for (bar, wanted) in rows {
+        assert!(wanted.len() >= columns.len(), "bar {bar}: a short row");
         for (((name, _), wanted), plot) in columns.iter().zip(wanted).zip(&output.plots) {
-            if NOT_YET_LIKE_TRADINGVIEW.contains(name) {
-                continue;
-            }
             let ok = match plot.values[*bar] {
                 None => wanted.is_nan(),
-                // TradingView prints eight decimals.
                 Some(got) => (got - wanted).abs() <= 1e-8 * wanted.abs().max(1.0) + 6e-9,
             };
             if !ok {
@@ -1669,25 +1654,29 @@ fn a_missing_source_bar_gives_what_tradingview_gives() {
     );
 }
 
-/// The columns of `MISSING_BAR_COLUMNS` that still differ from TradingView over a missing bar, left
-/// out of the comparison above. Each is a function the change that added this test did not touch;
-/// what TradingView does is in `docs/pine-ta-parity.md`.
-const NOT_YET_LIKE_TRADINGVIEW: [&str; 14] = [
-    "ta.cmo(10)",
-    "ta.correlation(10)",
-    "ta.hma(9)",
-    "ta.mfi(14)",
-    "ta.mode(10)",
-    "ta.vwma(10)",
-    "ta.percentrank(10)",
-    "ta.highest(10)",
-    "ta.lowest(10)",
-    "ta.highestbars(10)",
-    "ta.lowestbars(10)",
-    "ta.rising(3)",
-    "ta.falling(3)",
-    "ta.cum",
-];
+/// TradingView's own output (BINANCE:BTCUSDT 5m, the first 120 bars from 2026-11-02 00:00) for a
+/// source with a missing value every 37th bar, the first included: `src = bar_index % 37 == 0 ? na :
+/// close`. `A` lines are the bars (open, high, low, close, volume), `C` lines the 42 results the
+/// probe logged on each, in the order of `MISSING_BAR_COLUMNS`; `NaN` is `na`. All 42 match on all
+/// 120 bars.
+#[test]
+fn a_missing_source_bar_gives_what_tradingview_gives() {
+    let text = include_str!("data/tradingview-missing-bars.log");
+    let mut source = String::from("//@version=6\nindicator(\"Missing\", overlay = true)\n");
+    source.push_str("src = bar_index % 37 == 0 ? na : close\n");
+    source.push_str("[bbm, bbu, bbl] = ta.bb(src, 20, 2)\n");
+    source.push_str("[ml, ms, mh] = ta.macd(src, 12, 26, 9)\n");
+    source.push_str("[kcb, kcu, kcl] = ta.kc(src, 20, 1.5, true)\n");
+    for (_, code) in &MISSING_BAR_COLUMNS {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    assert_matches_log(
+        &source,
+        &logged_bars(text),
+        &MISSING_BAR_COLUMNS,
+        &logged_rows(text, 'C'),
+    );
+}
 
 /// What the probe logged on each bar, in order: the column's name and the Pine that draws it.
 const MISSING_BAR_COLUMNS: [(&str, &str); 42] = [
@@ -1888,30 +1877,203 @@ fn a_run_of_missing_bars_gives_what_tradingview_gives() {
     for (_, code) in &columns {
         source.push_str(&format!("plot({code})\n"));
     }
-    let session = super::bench::run_script(&source, &data[..100], false, |_| {});
-    let output = session.output();
-    assert_eq!(output.plots.len(), columns.len());
-    let mut mismatches = Vec::new();
-    for (bar, wanted) in &rows {
-        for (((name, _), wanted), plot) in columns.iter().zip(wanted).zip(&output.plots) {
-            let ok = match plot.values[*bar] {
-                None => wanted.is_nan(),
-                Some(got) => (got - wanted).abs() <= 1e-8 * wanted.abs().max(1.0) + 6e-9,
-            };
-            if !ok {
-                mismatches.push(format!(
-                    "bar {bar} {name}: {:?} against TradingView's {wanted}",
-                    plot.values[*bar]
-                ));
-            }
+    assert_matches_log(&source, &data[..100], &columns, &rows);
+}
+
+/// Gaps a single hole cannot show (BINANCE:BTCUSDT 1h, bars 0-99, 2026-12-03): `P` lines read a
+/// source missing on its first twelve bars and again on bars 40-51, `Q` lines one that exists on two
+/// bars in seven. Windows of length 5, longer than either has values to spare, so a window reaches
+/// far back. `A` lines are the bars.
+#[test]
+fn windows_over_long_and_sparse_gaps_give_what_tradingview_gives() {
+    let text = include_str!("data/tradingview-missing-bar-windows.log");
+    let data = logged_bars(text);
+    assert_eq!(data.len(), 100);
+    let patterns = [
+        (
+            'P',
+            "bar_index < 12 or (bar_index >= 40 and bar_index < 52)",
+        ),
+        ('Q', "not (bar_index % 7 == 3 or bar_index % 7 == 4)"),
+    ];
+    for (tag, missing) in patterns {
+        let columns: Vec<(&str, &str)> = GAP_WINDOW_COLUMNS.to_vec();
+        let mut source = format!(
+            "//@version=6\nindicator(\"Gaps\")\nsrc = {missing} ? na : close\n\
+             sh = {missing} ? na : high\nsl = {missing} ? na : low\n"
+        );
+        for (_, code) in &columns {
+            source.push_str(&format!("plot({code})\n"));
+        }
+        let rows = logged_rows(text, tag);
+        assert_eq!(rows.len(), 100);
+        assert_matches_log(&source, &data, &columns, &rows);
+    }
+}
+
+const GAP_WINDOW_COLUMNS: [(&str, &str); 16] = [
+    ("ta.highest", "ta.highest(src, 5)"),
+    ("ta.lowest", "ta.lowest(src, 5)"),
+    ("ta.highestbars", "ta.highestbars(src, 5)"),
+    ("ta.lowestbars", "ta.lowestbars(src, 5)"),
+    ("ta.cmo", "ta.cmo(src, 5)"),
+    ("ta.hma", "ta.hma(src, 9)"),
+    ("ta.mfi", "ta.mfi(src, 5)"),
+    ("ta.mode", "ta.mode(src, 5)"),
+    ("ta.vwma", "ta.vwma(src, 5)"),
+    ("ta.stoch of src", "ta.stoch(src, high, low, 5)"),
+    ("ta.stoch of close", "ta.stoch(close, sh, sl, 5)"),
+    ("ta.percentrank", "ta.percentrank(src, 5)"),
+    ("ta.correlation", "ta.correlation(src, open, 5)"),
+    ("ta.rising", "ta.rising(src, 2) ? 1 : 0"),
+    ("ta.falling", "ta.falling(src, 2) ? 1 : 0"),
+    ("ta.cum", "ta.cum(src)"),
+];
+
+/// A log whose rows are `close volume <values> time`, one per bar, as bars and rows.
+fn timed_log(text: &str) -> (Vec<degenview_market_core::Kline>, Vec<(usize, Vec<f64>)>) {
+    let mut data = Vec::new();
+    let mut rows = Vec::new();
+    for (bar, line) in text.lines().enumerate() {
+        let mut parts: Vec<f64> = line.split_whitespace().skip(1).map(logged_number).collect();
+        let open_time = parts.pop().expect("a time") as i64;
+        let (close, volume) = (parts[0], parts[1]);
+        data.push(degenview_market_core::Kline {
+            open_time,
+            close_time: open_time + 3_600_000 - 1,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume,
+        });
+        rows.push((bar, parts.split_off(2)));
+    }
+    (data, rows)
+}
+
+/// `ta.wma` waits for `length` values to exist before its first, which a sparse source shows, and a
+/// `ta.vwap` given an anchor is `na` until the anchor is first true, bands included
+/// (BINANCE:BTCUSDT 1h, bars 0-59). Without an anchor it restarts each day and is never `na`.
+#[test]
+fn the_first_wma_and_anchored_vwap_values_match_tradingview() {
+    let (data, rows) = timed_log(include_str!("data/tradingview-wma-vwap-start.log"));
+    assert_eq!(rows.len(), 60);
+    let columns = [
+        ("wma(q, 3)", "ta.wma(q, 3)"),
+        ("wma(q, 4)", "ta.wma(q, 4)"),
+        ("wma(q, 9)", "ta.wma(q, 9)"),
+        ("wma(p, 4)", "ta.wma(p, 4)"),
+        ("wma(r, 6)", "ta.wma(r, 6)"),
+        ("anchored vwap", "v1"),
+        ("upper band", "u1"),
+        ("lower band", "l1"),
+        ("repeating anchor", "ta.vwap(close, bar_index % 25 == 12)"),
+        ("no anchor", "ta.vwap(close)"),
+    ];
+    let mut source = String::from(
+        "//@version=6\nindicator(\"Start\")\n\
+         p = bar_index < 12 or (bar_index >= 40 and bar_index < 52) ? na : close\n\
+         q = bar_index % 7 == 3 or bar_index % 7 == 4 ? close : na\n\
+         r = bar_index % 4 == 0 ? na : close\n\
+         [v1, u1, l1] = ta.vwap(close, bar_index == 20, 1)\n",
+    );
+    for (_, code) in &columns {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    assert_matches_log(&source, &data, &columns, &rows);
+}
+
+/// A missing source leaves `ta.vwap` `na` until the next anchor, with or without one passed
+/// (BINANCE:BTCUSDT 1h, bars 0-49): it is not replaced by the close.
+#[test]
+fn a_missing_source_leaves_vwap_na_until_the_next_anchor_like_tradingview() {
+    let (data, rows) = timed_log(include_str!("data/tradingview-vwap-missing-source.log"));
+    assert_eq!(rows.len(), 50);
+    let columns = [
+        ("daily", "ta.vwap(r)"),
+        ("anchored", "b"),
+        ("upper band", "bu"),
+        ("lower band", "bl"),
+        ("anchor on a hole", "ta.vwap(r, bar_index % 24 == 0)"),
+        ("source and no anchor", "ta.vwap(source = close)"),
+    ];
+    let mut source = String::from(
+        "//@version=6\nindicator(\"VWAP gaps\")\nr = bar_index % 4 == 0 ? na : close\n\
+         [b, bu, bl] = ta.vwap(r, bar_index % 25 == 12, 1)\n",
+    );
+    for (_, code) in &columns {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    assert_matches_log(&source, &data, &columns, &rows);
+}
+
+/// A live bar whose source comes and goes between ticks: each tick must read as if it were the only
+/// one, so what the series without missing values took from the tick before is taken back.
+#[test]
+fn a_live_bar_that_loses_and_regains_its_source_leaves_no_trace() {
+    use crate::pine::compiler::NoLibraries;
+    use crate::pine::runtime::execution::ExecutionController;
+
+    let mut source = String::from(
+        "//@version=6\nindicator(\"Ticks\")\nsrc = close > open ? close : na\n\
+         sh = close > open ? high : na\n",
+    );
+    let columns = [
+        "ta.sma(src, 3)",
+        "ta.highest(src, 3)",
+        "ta.highestbars(src, 3)",
+        "ta.wma(src, 3)",
+        "ta.hma(src, 4)",
+        "ta.cmo(src, 3)",
+        "ta.mfi(src, 3)",
+        "ta.mode(src, 3)",
+        "ta.vwma(src, 3)",
+        "ta.stoch(close, sh, low, 3)",
+        "ta.correlation(src, open, 3)",
+        "ta.rising(src, 1) ? 1 : 0",
+        "ta.cum(src)",
+        "ta.vwap(src)",
+    ];
+    for code in columns {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    let mut candles = super::bench::bars(41, 60_000);
+    let live = candles.pop().expect("a live bar");
+    let mut controller = ExecutionController::new(
+        &source,
+        Default::default(),
+        super::bench::symbol(),
+        None,
+        super::bench::limits(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("valid script");
+    controller.update(&candles, None, candles[39].close_time);
+    for (tick, close) in [live.open * 1.01, live.open * 0.99, live.open * 1.02]
+        .into_iter()
+        .enumerate()
+    {
+        let mut snapshot = candles.clone();
+        snapshot.push(degenview_market_core::Kline {
+            close,
+            high: close.max(live.open),
+            low: close.min(live.open),
+            ..live.clone()
+        });
+        let update = controller.update(&snapshot, None, live.open_time + 1_000 * tick as i64);
+        assert!(update.error.is_none(), "{:?}", update.error);
+        let fresh = super::bench::run_script(&source, &snapshot, false, |_| {}).output();
+        for ((name, ticked), fresh) in columns.iter().zip(&update.output.plots).zip(&fresh.plots) {
+            assert_same(
+                &format!("tick {tick}: {name}"),
+                &ticked.values,
+                &fresh.values,
+            );
         }
     }
-    assert!(
-        mismatches.is_empty(),
-        "{} values differ, first: {:#?}",
-        mismatches.len(),
-        &mismatches[..mismatches.len().min(8)]
-    );
 }
 
 #[test]

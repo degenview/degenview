@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine indicators that meet missing values, such as highest, lowest, money flow or Hull moving averages, now show the same values as TradingView.",
+      "de": "Pine-Indikatoren, die auf fehlende Werte treffen, etwa Höchst- und Tiefstwerte, Money Flow oder Hull-Durchschnitte, zeigen jetzt dieselben Werte wie TradingView.",
+      "es": "Los indicadores Pine que encuentran valores ausentes, como máximos, mínimos, flujo de dinero o medias Hull, muestran ahora los mismos valores que TradingView.",
+      "ru": "Индикаторы Pine, встречающие пропущенные значения (например, максимумы, минимумы, денежный поток или средние Халла), теперь показывают те же значения, что и TradingView.",
+      "zh": "遇到缺失值的 Pine 指标（例如最高值、最低值、资金流量或 Hull 均线）现在显示与 TradingView 相同的数值。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "An anchored VWAP in a Pine script now stays empty until its first anchor and after a missing price, as on TradingView.",
+      "de": "Ein verankerter VWAP in einem Pine-Skript bleibt jetzt bis zum ersten Anker und nach einem fehlenden Kurs leer, wie auf TradingView.",
+      "es": "Un VWAP anclado en un script Pine queda ahora vacío hasta su primer anclaje y tras un precio ausente, como en TradingView.",
+      "ru": "Привязанный VWAP в скрипте Pine теперь остаётся пустым до первой привязки и после пропущенной цены, как в TradingView.",
+      "zh": "Pine 脚本中的锚定 VWAP 现在在首个锚点之前以及价格缺失之后保持空白，与 TradingView 一致。"
+    }
+  }
+]

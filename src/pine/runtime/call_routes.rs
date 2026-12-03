@@ -13,6 +13,12 @@ use crate::pine::{
     outputs::drawings, outputs::visuals, strategy::builtins,
 };
 
+/// Whether the call passed parameter `name`, the `position`th, by name or by position.
+fn is_passed(arguments: &[Argument], name: &str, position: usize) -> bool {
+    arguments.iter().any(|a| a.name.as_deref() == Some(name))
+        || arguments.iter().filter(|a| a.name.is_none()).count() > position
+}
+
 impl Session {
     /// Evaluates a call that was routed to `route`. `None` means the family does not take it after
     /// all (only the families that can say so, which are the ones that answer `Option` themselves),
@@ -349,12 +355,17 @@ impl Session {
             return Ok(ta::evaluate_barssince(&condition, state));
         }
         if name == "ta.vwap" {
-            let bound = self.bind_named(arguments, &["source", "anchor", "stdev_mult"], context)?;
-            let price = bound
-                .get("source")
-                .and_then(RuntimeValue::number)
-                .unwrap_or(context.bar.close);
-            let anchor = bound.get("anchor").and_then(RuntimeValue::bool);
+            let parameters = ["source", "anchor", "stdev_mult"];
+            let bound = self.bind_named(arguments, &parameters, context)?;
+            // An argument left out binds as `na`, which is not the same as passing one: `source`
+            // then is the close and `anchor` the new day.
+            let passed = |position| is_passed(arguments, parameters[position], position);
+            let price = match bound.get("source").filter(|_| passed(0)) {
+                Some(source) => source.number().unwrap_or(f64::NAN),
+                None => context.bar.close,
+            };
+            let anchor =
+                passed(1).then(|| bound.get("anchor").and_then(RuntimeValue::bool) == Some(true));
             let multiplier = bound.get("stdev_mult").and_then(RuntimeValue::number);
             let key = self.site_key(site, context);
             let state = self.working.ta_states.entry(key).or_default();
