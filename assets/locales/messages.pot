@@ -6580,6 +6580,10 @@ msgstr ""
 msgid "Exit"
 msgstr ""
 
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
 msgstr ""

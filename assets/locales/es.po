@@ -5828,6 +5828,10 @@ msgstr "Las ejecuciones de tus órdenes aparecen aquí."
 msgid "Exit"
 msgstr "Salida"
 
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Salir de pantalla completa"
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
 msgstr "Expandir sección"

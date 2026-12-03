@@ -5794,6 +5794,10 @@ msgstr "你订单的成交记录会列在这里。"
 msgid "Exit"
 msgstr "出场价"
 
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "退出全屏"
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
 msgstr "展开分组"

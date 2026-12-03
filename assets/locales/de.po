@@ -5828,6 +5828,10 @@ msgstr "Die Ausführungen deiner Orders werden hier aufgelistet."
 msgid "Exit"
 msgstr "Ausstieg"
 
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Vollbildmodus deaktivieren"
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
 msgstr "Abschnitt ausklappen"
