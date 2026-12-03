@@ -187,6 +187,12 @@ pub(super) fn plan(
         });
     }
 
+    // The layout's shared timeframe is the first chart's; a chart on another keeps its own.
+    let fallback = fallback(&building, chosen);
+    let replacement = fallback
+        .as_ref()
+        .map_or(Timeframe::DAY_1, |fallback| fallback.timeframe);
+
     let drawings = if building.is_empty() {
         left_out.push(LeftOut::NoChart);
         0
@@ -197,15 +203,11 @@ pub(super) fn plan(
             placements,
             ticks,
             &mut building,
+            replacement,
             &mut left_out,
         )
     };
 
-    // The layout's shared timeframe is the first chart's; a chart on another keeps its own.
-    let fallback = fallback(&building, chosen);
-    let replacement = fallback
-        .as_ref()
-        .map_or(Timeframe::DAY_1, |fallback| fallback.timeframe);
     let timeframe = building
         .first()
         .and_then(|built| built.interval)
@@ -380,6 +382,7 @@ fn file_drawings(
     placements: &Placements,
     ticks: &BTreeMap<&TvSymbol, f64>,
     building: &mut [Building],
+    replacement: Timeframe,
     left_out: &mut Vec<LeftOut>,
 ) -> usize {
     let mut ordered: Vec<&RawDrawing> = found.drawings.iter().collect();
@@ -413,24 +416,30 @@ fn file_drawings(
                 })
                 .collect();
         }
+        // A drawing beside a bar is given the price worked out for it.
+        let spot = Spot::of(raw, market);
+        let placed = spot
+            .as_ref()
+            .and_then(|spot| placements.get(spot).copied().flatten())
+            .map(|price| raw.at_price(price));
         // Charts of one symbol keep their own intervals: a drawing limited to some of them goes
         // to the first chart whose interval shows it.
         let shows_it = (candidates.len() > 1)
-            .then(|| convert::convert(raw, 1, ticks.get(&raw.symbol).copied()).ok())
+            .then(|| {
+                let source = placed.as_ref().unwrap_or(raw);
+                convert::convert(source, 1, ticks.get(&raw.symbol).copied()).ok()
+            })
             .flatten()
             .and_then(|probe| {
                 candidates.iter().copied().find(|index| {
-                    building[*index]
-                        .interval
-                        .is_some_and(|interval| probe.drawing.is_visible(interval))
+                    let interval = building[*index].interval.unwrap_or(replacement);
+                    probe.drawing.is_visible(interval)
                 })
             });
         let index = shows_it
             .or_else(|| candidates.first().copied())
             .unwrap_or(0);
         let target = &mut building[index];
-        // A drawing beside a bar is given the price worked out for it.
-        let spot = Spot::of(raw, market);
         if spot
             .as_ref()
             .is_some_and(|spot| !placements.contains_key(spot))
@@ -438,9 +447,6 @@ fn file_drawings(
             placing += 1;
             continue;
         }
-        let placed = spot
-            .and_then(|spot| placements.get(&spot).copied().flatten())
-            .map(|price| raw.at_price(price));
         let guessed = placed.is_some();
         let source = placed.as_ref().unwrap_or(raw);
         match convert::convert(source, target.next_drawing, ticks.get(&raw.symbol).copied()) {
