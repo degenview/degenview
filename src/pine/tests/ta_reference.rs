@@ -2060,18 +2060,14 @@ plot(ta.correlation(x, -x, 3))
 plot(ta.correlation(x, 1000000.1, 3))",
         12,
     );
-    for bar in 2..12 {
+    let columns = plotted[0].iter().zip(&plotted[1]).zip(&plotted[2]);
+    for (bar, ((itself, mirrored), flat)) in columns.enumerate().skip(2) {
+        assert!((itself.unwrap() - 1.0).abs() < 1e-6, "{bar}: {itself:?}");
         assert!(
-            (plotted[0][bar].unwrap() - 1.0).abs() < 1e-6,
-            "{bar}: {:?}",
-            plotted[0][bar]
+            (mirrored.unwrap() + 1.0).abs() < 1e-6,
+            "{bar}: {mirrored:?}"
         );
-        assert!(
-            (plotted[1][bar].unwrap() + 1.0).abs() < 1e-6,
-            "{bar}: {:?}",
-            plotted[1][bar]
-        );
-        assert_eq!(plotted[2][bar], None, "{bar}");
+        assert_eq!(*flat, None, "{bar}");
     }
 }
 
@@ -2094,7 +2090,7 @@ plot(ta.hma(x, 9))
 plot(ta.hma(x, 4))"
         );
         let plotted = plots(&script, 40);
-        for bar in 0..40 {
+        for (bar, changing) in plotted[0].iter().enumerate() {
             let constant = if bar < 12 {
                 1
             } else if bar < 24 {
@@ -2102,10 +2098,7 @@ plot(ta.hma(x, 4))"
             } else {
                 3
             };
-            assert_eq!(
-                plotted[0][bar], plotted[constant][bar],
-                "{source} bar {bar}"
-            );
+            assert_eq!(*changing, plotted[constant][bar], "{source} bar {bar}");
         }
     }
 }
