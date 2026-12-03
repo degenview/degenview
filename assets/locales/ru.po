@@ -15,6 +15,10 @@ msgstr ""
 msgid "123456"
 msgstr "123456"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Account value"
+msgstr "Стоимость счёта"
+
 #: src/model/alert/pine.rs
 msgid "Add its script to the chart to re-arm it"
 msgstr "Добавьте его скрипт на график, чтобы снова включить оповещение"
@@ -39,10 +43,26 @@ msgstr "Запросите раздел сделок в запросе на са
 msgid "Back to the brokers"
 msgstr "Назад к брокерам"
 
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Bond"
+msgstr "Облигация"
+
+#: src/ui/brokers/ibkr/mod.rs src/ui/brokers/mod.rs
+msgid "Bond fills"
+msgstr "Исполнения по облигациям"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Bonds {amount}"
+msgstr "Облигации {amount}"
+
 #: src/native_bridge.rs src/ui/brokers/mod.rs src/ui/brokers/picker.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Broker"
 msgstr "Брокер"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Cash {amount}"
+msgstr "Наличные {amount}"
 
 #: src/ui/brokers/picker.rs
 msgid ""
@@ -95,13 +115,9 @@ msgstr "Загружать историю в фоне"
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "Получасовые свечи каждой пары загружаются один раз и сохраняются в {path}. Из них строятся графики от 30 минут до месяца, а подключение в реальном времени поддерживает их актуальными. Бесплатный тариф допускает 50 запросов в час."
 
-#: src/ui/ibkr/mod.rs
-msgid ""
-"Every row it carried is listed at the right, with the reason it cannot be "
-"charted."
-msgstr ""
-"Каждая содержащаяся в нём строка указана справа с причиной, по которой её "
-"нельзя отобразить на графике."
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Face value"
+msgstr "Номинал"
 
 #: src/ui/alert/pine_editor.rs
 msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
@@ -130,10 +146,6 @@ msgstr "Токен Flex"
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "История хранится на этом компьютере"
-
-#: src/native_bridge.rs
-msgid "IBKR"
-msgstr "IBKR"
 
 #: src/ui/chart/card/cost_basis.rs
 msgid "IBKR cost basis"
@@ -183,10 +195,6 @@ msgstr ""
 "В его разделе сделок нет строк: за период отчёта счёт не совершал "
 "сделок."
 
-#: src/ui/ibkr/mod.rs
-msgid "Its fills are drawn on the charts of those stocks."
-msgstr "Его исполнения отмечены на графиках этих бумаг."
-
 #: src/ui/brokers/ibkr/connect.rs
 msgid "Its query id is the number IBKR lists beside it. Type it above."
 msgstr ""
@@ -225,10 +233,6 @@ msgid "Line {line}: {message}"
 msgstr "Строка {line}: {message}"
 
 #: src/ui/ibkr/mod.rs
-msgid "No IBKR Positions"
-msgstr "Нет позиций в IBKR"
-
-#: src/ui/ibkr/mod.rs
 msgid "No shares in the statement"
 msgstr "В отчёте нет акций"
 
@@ -251,12 +255,12 @@ msgstr "Без графика"
 #: src/ui/brokers/ibkr/connect.rs
 msgid ""
 "On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
-"Activity Flex Query with the Open Positions and Trades sections, in the CSV "
-"format."
+"Activity Flex Query with the Open Positions, Trades and Equity Summary "
+"in Base sections, in the CSV format."
 msgstr ""
-"На сайте IBKR откройте Performance & Reports ▸ Flex Queries и "
-"создайте Activity Flex Query с разделами открытых позиций и сделок в "
-"формате CSV."
+"На сайте IBKR откройте Performance & Reports ▸ Flex Queries и создайте "
+"Activity Flex Query с разделами открытых позиций, сделок и Equity "
+"Summary in Base в формате CSV."
 
 #: src/model/ibkr/mod.rs
 msgid "Only shares and sold options are charted."
@@ -282,6 +286,10 @@ msgstr ""
 #: src/ui/brokers/ibkr/mod.rs
 msgid "Option fills"
 msgstr "Исполнения по опционам"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Options {amount}"
+msgstr "Опционы {amount}"
 
 #: src/ui/brokers/ibkr/mod.rs
 msgid "Past trades"
@@ -335,14 +343,6 @@ msgstr ""
 "Сначала задайте токен Flex Web Service: сайт IBKR показывает его в "
 "настройках Flex Web Service."
 
-#: src/ui/ibkr/mod.rs
-msgid ""
-"Set the Flex query id and the Flex token, then refresh. Positions appear "
-"here, and charts of those stocks draw a line at what you paid."
-msgstr ""
-"Задайте ID запроса Flex и токен Flex, затем обновите. Позиции появятся "
-"здесь, а графики этих бумаг проведут линию на уровне вашей цены покупки."
-
 #: src/ui/brokers/ibkr/mod.rs
 msgid ""
 "Set the Flex query id and the Flex token, then refresh. The positions and "
@@ -384,9 +384,21 @@ msgstr "Показать Токен Flex"
 msgid "Sold at {price}"
 msgstr "Продан по {price}"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Stock {amount}"
+msgstr "Акции {amount}"
+
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
 msgstr "30 основных пар с января 2020 года, по частям, пока приложение работает: около 170 МБ на диске и больше трафика. Графики в любом случае загружают то, что показывают."
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The bonds the statement bought and sold, newest first, each priced as a "
+"percentage of its face value."
+msgstr ""
+"Облигации, которые отчёт купил и продал, сначала новые, каждая по цене в "
+"процентах от номинала."
 
 #: src/ui/settings/tiingo.rs
 msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
@@ -10804,9 +10816,17 @@ msgstr "Когда"
 msgid "Where do I find the query id and the token?"
 msgstr "Где найти ID запроса и токен?"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "as of {date}"
+msgstr "по состоянию на {date}"
+
 #: src/ui/ibkr/mod.rs
 msgid "at an unknown time"
 msgstr "в неизвестное время"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "dollars at the {date} ECB rate"
+msgstr "доллары по курсу ЕЦБ на {date}"
 
 #: src/ui/ibkr/mod.rs
 msgid "{account} · read {when}"

@@ -197,10 +197,35 @@ symbol (`SOFI 15 Call · Jan 15, 2027`), the side, how many contracts and the pr
 shares alone draws no such table rather than an empty one. Every fill is listed, so the rows and the
 caption that counts the fills no chart draws agree.
 
+The bonds are a third table, **Bond fills**, for the same reason: a bond is quoted as a percentage of
+its face value (`98.5156%`), which is no share's price. Its rows carry the bond's symbol, the side, the
+face value the statement traded (`10,000`) and that price. A bond fill is neither drawn on a chart nor
+counted among the rows that have no chart: the table is where it is read.
+
+Above the positions the page states **what the account was worth**, from the statement's Equity Summary
+in Base section: the statement's own figure in the account's currency (`€86,127.71`), and beside it,
+smaller and grey, what the app's rates make of it (`≈ $93,327.99`) — the summary carries no rate of its
+own, so the dollars are the app's own conversion at the market's rate, and are marked as an estimate
+rather than stated as a figure the account holds. Under them stand the days the two figures belong to
+(`as of Dec 2, 2026 · dollars at the Dec 2, 2026 ECB rate`) and the parts the summary splits the value
+into, in the statement's own currency (`Cash €24,915.03 · Stock €48,205.19 · Options −€5,095.92 · Bonds
+€1,230.44`). A part the summary does not split out is left out of the line rather than shown as none.
+The section lists a row per report date, so the latest day is the one stated, and a statement carrying
+several accounts is read for the one its positions are held in.
+
+The conversion is worked out once, on the worker that reads the statement, and cached with it, so the
+page waits for nothing and a rate is asked of the market once per statement. A rate that cannot be read,
+or a currency the app does not convert — the summary is in the account's base currency, whatever it
+is — costs the second figure and its caption, never the statement's own figure or the parts under it:
+nothing is drawn in their place, and no banner says so, since a missing estimate is not a problem with
+the statement. A query that does not ask for the section draws nothing here at all rather than a card
+that says nothing.
+
 | Piece | Where |
 | --- | --- |
 | Reading the CSV | `crates/broker-core` (`ibkr/flex.rs`, on `csv::parse_records`). Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. |
 | The statement's types | `degenview_broker_core`: `statement` (the positions, the fills, the rows not charted and why) and `option` (a short option's strike, expiry and premium, what a closed one was bought back for, and so what it made). The words are the app's — `model/statement.rs` says what a reason reads as — and the statement is stored as it comes back from the crate. |
+| The account's value | `statement::Nav` holds the figure, the account's currency, what it splits into and the report date; `ibkr/flex.rs` keeps the latest day of the **Equity Summary in Base** section — or of `NAV in Base` / `NetAssetValue in Base` — for the account the positions are held in, and a row without a total is no figure at all. `host/ibkr/mod.rs` converts it to dollars with the app's own `FxRateService` on the worker and caches both with the statement (`nav_usd`), so a restart draws both figures without a fetch; `ui/brokers/ibkr/summary.rs` draws them. |
 | The fetch | `host/ibkr/mod.rs`: the query id, the token (the operating system's secret store) and the statement last read, as the local-only setting `ibkr.statement`, so a restart shows what the account held without asking IBKR again. Never iCloud. |
 | What a chart draws | `workspace/ibkr.rs` hands each market chart the cost basis of its holding, the fills of it and the options sold of it, gathered once per statement; `ui/chart/card/cost_basis.rs` draws the level, `ui/chart/card/ibkr_trades.rs` the arrows, `ui/chart/card/sold_options.rs` the option bands. |
 
@@ -217,7 +242,8 @@ fill before the open or after the close goes at the edge of the session's first 
 those hours are not drawn; on a daily or longer bar it goes at the middle. The price stands before
 the arrow, or after its head where another price holds that place already, and is left out only
 where neither side has room — at the plot's edges — so the arrow then marks the fill alone. A fill
-of a currency or a bond is counted and named under the table rather than drawn, and a fill of a day
+of a currency is counted and named under the table rather than drawn — a bond's is not: it is listed
+on the Broker page instead, as its price is a percentage of its face value — and a fill of a day
 the chart has no bar of — data that lags it, or a replay that has not reached it — is not drawn at
 all.
 

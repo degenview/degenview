@@ -263,6 +263,7 @@ impl DegenViewApp {
         let ibkr = Arc::new(Mutex::new(crate::host::ibkr::IbkrHost::new(
             store.clone(),
             crate::service::keychain::flex_token::FlexTokenStore::shared(),
+            fx_rates.clone(),
         )));
         let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
         // Live trading: shared by every window, outside the paper lock. A broker with saved

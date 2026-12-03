@@ -170,7 +170,7 @@ mod tests {
     use crate::service::keychain::flex_token::FlexTokenStore;
     use crate::store::Store;
     use crate::ui::render_tests::{Clicker, Screen};
-    use degenview_broker_core::{AssetCategory, ParsedPositions, Position, Trade, TradeSide};
+    use degenview_broker_core::{AssetCategory, Nav, ParsedPositions, Position, Trade, TradeSide};
     use eframe::egui::vec2;
     use std::sync::{Arc, Mutex};
 
@@ -183,9 +183,12 @@ mod tests {
         let tokens: &'static FlexTokenStore = Box::leak(Box::new(FlexTokenStore::with_backend(
             Box::new(MemoryBackend::default()),
         )));
-        let mut host = IbkrHost::new(store, tokens);
+        let mut host = IbkrHost::new(store, tokens, crate::host::ibkr::no_rates());
         if let Some(report) = report {
             host.plant_statement(report);
+            // What the app's own rates made of the account's value: a test's host is given no rate
+            // service, so the dollars are planted as the worker would have worked them out.
+            host.plant_nav_usd(usd());
         }
         host
     }
@@ -231,14 +234,55 @@ mod tests {
                 price: 6.5,
                 at_ms: 1_770_212_400_000,
             }],
+            bond_fills: vec![Trade {
+                account: "U1234567".to_owned(),
+                conid: None,
+                symbol: "US912828XG87".to_owned(),
+                category: AssetCategory::Other("BOND".to_owned()),
+                currency: "USD".to_owned(),
+                side: TradeSide::Buy,
+                quantity: 10_000.0,
+                price: 98.5156,
+                at_ms: 1_770_300_000_000,
+            }],
             skipped: vec![Skipped {
                 symbol: "AAPL  260116C00200000".to_owned(),
                 category: AssetCategory::Other("OPT".to_owned()),
                 reason: SkipReason::NotAChartable,
             }],
             unreadable: 1,
-            sections: vec!["Open Positions".to_owned(), "Trades".to_owned()],
+            sections: vec![
+                "Equity Summary in Base".to_owned(),
+                "Open Positions".to_owned(),
+                "Trades".to_owned(),
+            ],
+            nav: Some(nav()),
             ..ParsedPositions::default()
+        }
+    }
+
+    /// The account's value, in the account's own currency and its parts: what the page states above
+    /// the positions.
+    fn nav() -> Nav {
+        Nav {
+            account: "U1234567".to_owned(),
+            currency: "EUR".to_owned(),
+            total: 86_127.711_446_018,
+            cash: Some(24_915.034_089_418),
+            stocks: Some(48_205.189_404_4),
+            options: Some(-5_095.915_636_7),
+            bonds: Some(0.0),
+            report_date: degenview_market_core::calendar::parse_iso8601("2026-12-02T00:00:00Z"),
+        }
+    }
+
+    /// What the app's own rate service made of that figure, as the worker would have worked it out.
+    fn usd() -> crate::host::ibkr::NavInUsd {
+        crate::host::ibkr::NavInUsd {
+            total: 93_327.986_556,
+            rate: 1.0836,
+            rate_ms: degenview_market_core::calendar::parse_iso8601("2026-12-02T00:00:00Z")
+                .expect("a day"),
         }
     }
 
@@ -248,7 +292,9 @@ mod tests {
     fn the_tab_opens_on_the_brokers_and_a_click_shows_the_one_picked() {
         let mut host = host(Some(report()));
         let mut tab = BrokerTab::new(1);
-        let mut screen = Clicker::new(vec2(1100.0, 800.0));
+        // Tall enough for the whole page, so every table it carries is drawn rather than scrolled
+        // out of the window.
+        let mut screen = Clicker::new(vec2(1100.0, 1300.0));
         {
             let mut body = |ui: &mut Ui| tab.ui(ui, &mut host);
             // Two frames: the first lays the page out, the second draws it where it sits.
@@ -276,6 +322,32 @@ mod tests {
             words.iter().any(|text| *text == tr!("Past trades")),
             "{words:?}"
         );
+        // The bonds the statement carries are a table of their own, beside the shares' and the
+        // contracts' fills.
+        assert!(
+            words.iter().any(|text| *text == tr!("Bond fills")),
+            "{words:?}"
+        );
+        assert!(words.contains(&"US912828XG87"), "{words:?}");
+    }
+
+    /// The account's value is on the page above the positions: the statement's own figure, and the
+    /// dollars the app's rate service made of it, marked as an estimate.
+    #[test]
+    fn the_page_states_what_the_account_was_worth() {
+        let mut host = host(Some(report()));
+        let mut tab = BrokerTab::new(1);
+        tab.view = View::Page(Broker::InteractiveBrokers);
+        let mut screen = Screen::new(vec2(1100.0, 800.0));
+        screen.run(Vec::new(), |ui| tab.ui(ui, &mut host));
+        let output = screen.run(Vec::new(), |ui| tab.ui(ui, &mut host));
+        let words = Screen::words(&output);
+        for expected in ["Account value", "€86,127.71", "≈ $93,327.99"] {
+            assert!(
+                words.iter().any(|word| word == expected),
+                "{expected} is not on the page: {words:?}"
+            );
+        }
     }
 
     /// The picker in the pseudo-locale, 40% longer than English: nothing is cut, and no literal
@@ -308,7 +380,8 @@ mod tests {
         use crate::ui::theme::{AppTheme, apply};
         let mut host = host(Some(report()));
         for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-            let mut screen = Screen::new(vec2(1200.0, 900.0));
+            // Tall enough for every table the page carries: the picture is of the whole page.
+            let mut screen = Screen::new(vec2(1200.0, 1400.0));
             apply(&screen.ctx, app_theme);
             // The picker and the page it opens onto. The first frame lays each one out, the second
             // draws it where it sits.

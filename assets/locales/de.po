@@ -11,6 +11,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Account value"
+msgstr "Kontowert"
+
 #: src/service/provider_message.rs
 msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr "Hinterlege deinen Tiingo-API-Schlüssel in den Einstellungen, um Tiingo-Kurse zu sehen"
@@ -18,6 +22,22 @@ msgstr "Hinterlege deinen Tiingo-API-Schlüssel in den Einstellungen, um Tiingo-
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr "Hinterlege deinen kostenlosen Tiingo-API-Schlüssel, um Devisen, Metalle und Index-CFDs zu suchen und im Chart anzuzeigen."
+
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Bond"
+msgstr "Anleihe"
+
+#: src/ui/brokers/ibkr/mod.rs src/ui/brokers/mod.rs
+msgid "Bond fills"
+msgstr "Anleiheausführungen"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Bonds {amount}"
+msgstr "Anleihen {amount}"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Cash {amount}"
+msgstr "Bargeld {amount}"
 
 #: src/ui/settings/window.rs
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
@@ -43,9 +63,27 @@ msgstr "Verlauf im Hintergrund herunterladen"
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "Die 30-Minuten-Kerzen jedes Paares werden einmal heruntergeladen und in {path} gespeichert. Charts von 30 Minuten bis zu einem Monat werden daraus gebildet, und die Live-Verbindung hält sie aktuell. Der kostenlose Tarif erlaubt 50 Anfragen pro Stunde."
 
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Face value"
+msgstr "Nennwert"
+
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "Der Verlauf wird auf diesem Computer gespeichert"
+
+#: src/ui/brokers/ibkr/connect.rs
+msgid ""
+"On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
+"Activity Flex Query with the Open Positions, Trades and Equity Summary "
+"in Base sections, in the CSV format."
+msgstr ""
+"Öffne auf der Website von IBKR Performance & Reports ▸ Flex Queries und "
+"erstelle eine Activity Flex Query mit den Abschnitten für offene "
+"Positionen, Trades und Equity Summary in Base im CSV-Format."
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Options {amount}"
+msgstr "Optionen {amount}"
 
 #: src/ui/settings/tiingo.rs
 msgid "Price history"
@@ -59,9 +97,21 @@ msgstr "Tiingo für die Devisensuche einrichten"
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr "Richte deinen Tiingo-API-Schlüssel in den Einstellungen ein, bevor du Tiingo-Charts verwendest."
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Stock {amount}"
+msgstr "Aktien {amount}"
+
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
 msgstr "Die 30 wichtigsten Paare bis Januar 2020 zurück, Stück für Stück, solange die App läuft: etwa 170 MB auf der Festplatte und mehr an Download. Charts laden in jedem Fall, was sie anzeigen."
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The bonds the statement bought and sold, newest first, each priced as a "
+"percentage of its face value."
+msgstr ""
+"Die Anleihen, die der Auszug gekauft und verkauft hat, neueste zuerst, jede "
+"als Prozentsatz ihres Nennwerts bepreist."
 
 #: src/ui/settings/tiingo.rs
 msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
@@ -11953,16 +12003,6 @@ msgstr "Älteste zuerst"
 msgid "Oldest first: click for newest first"
 msgstr "Älteste zuerst: Klicken für neueste zuerst"
 
-#: src/ui/brokers/ibkr/connect.rs
-msgid ""
-"On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
-"Activity Flex Query with the Open Positions and Trades sections, in the CSV "
-"format."
-msgstr ""
-"Öffne auf der Website von IBKR Performance & Reports ▸ Flex Queries "
-"und erstelle eine Activity Flex Query mit den Abschnitten für offene "
-"Positionen und Trades im CSV-Format."
-
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr ""
@@ -21159,6 +21199,10 @@ msgstr[1] "und {count} weitere Aufrufstellen."
 msgid "and {rest} more"
 msgstr "und {rest} weitere"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "as of {date}"
+msgstr "Stand {date}"
+
 #: src/ui/brokers/ibkr/mod.rs
 msgid "at an unknown time"
 msgstr "zu einem unbekannten Zeitpunkt"
@@ -21237,6 +21281,10 @@ msgstr "die Größe ließ sich nicht messen ({error})"
 #: src/model/tab/title.rs
 msgid "delayed"
 msgstr "verzögert"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "dollars at the {date} ECB rate"
+msgstr "Dollar zum EZB-Kurs vom {date}"
 
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"

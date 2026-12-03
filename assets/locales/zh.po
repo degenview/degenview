@@ -11,6 +11,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Account value"
+msgstr "账户价值"
+
 #: src/service/provider_message.rs
 msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr "在设置中添加 Tiingo API 密钥，即可查看 Tiingo 报价"
@@ -18,6 +22,22 @@ msgstr "在设置中添加 Tiingo API 密钥，即可查看 Tiingo 报价"
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr "添加免费的 Tiingo API 密钥，即可搜索外汇、金属和指数差价合约并查看图表。"
+
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Bond"
+msgstr "债券"
+
+#: src/ui/brokers/ibkr/mod.rs src/ui/brokers/mod.rs
+msgid "Bond fills"
+msgstr "债券成交"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Bonds {amount}"
+msgstr "债券 {amount}"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Cash {amount}"
+msgstr "现金 {amount}"
 
 #: src/ui/settings/window.rs
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
@@ -43,9 +63,26 @@ msgstr "在后台下载历史数据"
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "每个货币对的 30 分钟K线只下载一次，并保存在 {path}。30 分钟到月线的图表都由这些K线生成，实时连接会让它们保持最新。免费套餐每小时允许 50 次请求。"
 
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Face value"
+msgstr "面值"
+
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "历史数据保存在这台电脑上"
+
+#: src/ui/brokers/ibkr/connect.rs
+msgid ""
+"On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
+"Activity Flex Query with the Open Positions, Trades and Equity Summary "
+"in Base sections, in the CSV format."
+msgstr ""
+"在 IBKR 网站上打开 Performance & Reports ▸ Flex Queries，创建一个 Activity Flex "
+"Query，包含未平仓位、交易和 Equity Summary in Base 部分，格式为 CSV。"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Options {amount}"
+msgstr "期权 {amount}"
 
 #: src/ui/settings/tiingo.rs
 msgid "Price history"
@@ -59,9 +96,19 @@ msgstr "配置 Tiingo 以搜索外汇"
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr "使用 Tiingo 图表前，先在设置中配置 Tiingo API 密钥。"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Stock {amount}"
+msgstr "股票 {amount}"
+
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
 msgstr "30 个主要货币对自 2020 年 1 月以来的数据，应用运行时分批下载：占用约 170 MB 磁盘空间，下载量更大。无论是否开启，图表都会下载其显示的数据。"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The bonds the statement bought and sold, newest first, each priced as a "
+"percentage of its face value."
+msgstr "报表买入和卖出的债券，最新的在前，每笔价格为其面值的百分比。"
 
 #: src/ui/settings/tiingo.rs
 msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
@@ -11454,15 +11501,6 @@ msgstr "最早在前"
 msgid "Oldest first: click for newest first"
 msgstr "最早在前：点击切换为最新在前"
 
-#: src/ui/brokers/ibkr/connect.rs
-msgid ""
-"On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
-"Activity Flex Query with the Open Positions and Trades sections, in the CSV "
-"format."
-msgstr ""
-"在 IBKR 网站上打开 Performance & Reports ▸ Flex Queries，创建一个 Activity Flex "
-"Query，包含未平仓仓位和交易部分，格式为 CSV。"
-
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr "在对数图表上，按价格比例确定级别间距。"
@@ -20213,6 +20251,10 @@ msgstr[0] "另有 {count} 个调用位置。"
 msgid "and {rest} more"
 msgstr "另外 {rest} 个"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "as of {date}"
+msgstr "截至 {date}"
+
 #: src/ui/brokers/ibkr/mod.rs
 msgid "at an unknown time"
 msgstr "时间未知"
@@ -20289,6 +20331,10 @@ msgstr "无法测量其大小（{error}）"
 #: src/model/tab/title.rs
 msgid "delayed"
 msgstr "延迟"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "dollars at the {date} ECB rate"
+msgstr "美元按 {date} 的欧洲央行汇率"
 
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"

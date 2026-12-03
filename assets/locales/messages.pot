@@ -647,6 +647,10 @@ msgstr ""
 msgid "Account size"
 msgstr ""
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Account value"
+msgstr ""
+
 #: src/trading/edit/mod.rs
 msgid "Action"
 msgstr ""
@@ -2362,6 +2366,19 @@ msgstr ""
 msgid "Bollinger upper"
 msgstr ""
 
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Bond"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs
+msgid "Bond fills"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Bonds {amount}"
+msgstr ""
+
 #: src/ui/market_flow/mod.rs
 #: src/ui/market_flow/tests.rs
 msgid "Book"
@@ -2611,6 +2628,7 @@ msgstr ""
 msgid "Buttons"
 msgstr ""
 
+#: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
 #: src/ui/trade/fields.rs
@@ -2968,6 +2986,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Cash from operating activities"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Cash {amount}"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
@@ -6753,6 +6775,10 @@ msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Extreme Greed"
+msgstr ""
+
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Face value"
 msgstr ""
 
 #: src/mcp/state.rs
@@ -11206,12 +11232,6 @@ msgstr ""
 msgid "Not Now"
 msgstr ""
 
-#: src/model/watchlist/text.rs
-msgid ""
-"Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't "
-"supported)"
-msgstr ""
-
 #: src/ui/pine/logs_view/mod.rs
 msgid "Not a regular expression this search can read."
 msgstr ""
@@ -11220,6 +11240,12 @@ msgstr ""
 msgid ""
 "Not a session. Write it as 0930-1600, with days after a colon "
 "(0930-1600:23456) or 24x7."
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid ""
+"Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't "
+"supported)"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -11685,8 +11711,8 @@ msgstr ""
 #: src/ui/brokers/ibkr/connect.rs
 msgid ""
 "On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
-"Activity Flex Query with the Open Positions and Trades sections, in the CSV "
-"format."
+"Activity Flex Query with the Open Positions, Trades and Equity Summary in Base"
+" sections, in the CSV format."
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -12055,6 +12081,10 @@ msgstr ""
 #: src/ui/trade/order_sheet/form.rs
 #: src/ui/webhook/editor.rs
 msgid "Optional"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Options {amount}"
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -13061,6 +13091,7 @@ msgstr ""
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/broker/panel.rs
+#: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/trades.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/drawing/properties/coordinates.rs
@@ -15367,6 +15398,7 @@ msgid ""
 "compare the fingerprint, never click through a warning."
 msgstr ""
 
+#: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
 #: src/ui/trade/fields.rs
@@ -15977,6 +16009,7 @@ msgstr ""
 
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
+#: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
 #: src/ui/market_flow/book/tape.rs
@@ -16443,6 +16476,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Stock dividend"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Stock {amount}"
 msgstr ""
 
 #: src/pine_studio/preview/market_picker.rs
@@ -17267,6 +17304,12 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The blinking text cursor, including extra carets."
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The bonds the statement bought and sold, newest first, each priced as a "
+"percentage of its face value."
 msgstr ""
 
 #: src/ui/market_flow/book/mod.rs
@@ -20211,6 +20254,7 @@ msgstr ""
 msgid "What you put in"
 msgstr ""
 
+#: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
 msgid "When"
@@ -20629,6 +20673,10 @@ msgstr[1] ""
 msgid "and {rest} more"
 msgstr ""
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "as of {date}"
+msgstr ""
+
 #: src/ui/brokers/ibkr/mod.rs
 msgid "at an unknown time"
 msgstr ""
@@ -20706,6 +20754,10 @@ msgstr ""
 
 #: src/model/tab/title.rs
 msgid "delayed"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "dollars at the {date} ECB rate"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs

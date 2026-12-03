@@ -118,7 +118,8 @@ fn steps(ui: &mut Ui) {
     let steps = [
         tr!(
             "On IBKR's site, open Performance & Reports ▸ Flex Queries and make an Activity Flex \
-             Query with the Open Positions and Trades sections, in the CSV format."
+             Query with the Open Positions, Trades and Equity Summary in Base sections, in the CSV \
+             format."
         ),
         tr!("Its query id is the number IBKR lists beside it. Type it above."),
         tr!(

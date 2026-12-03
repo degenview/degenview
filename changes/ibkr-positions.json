@@ -14,11 +14,11 @@
     "kind": "new",
     "rank": 6,
     "text": {
-      "en": "The same page lists the fills the statement carries — the shares it traded and the contracts it bought and sold — newest first, and says where on IBKR's site to make the Flex query and its token.",
-      "de": "Dieselbe Seite listet die Ausführungen des Auszugs – die gehandelten Aktien und die gekauften und verkauften Kontrakte –, neueste zuerst, und sagt, wo auf der Website von IBKR du die Flex-Abfrage und ihren Token erstellst.",
-      "es": "La misma página muestra las ejecuciones que incluye el extracto —las acciones negociadas y los contratos comprados y vendidos—, las más recientes primero, e indica dónde crear la consulta Flex y su token en el sitio de IBKR.",
-      "ru": "Та же страница перечисляет исполнения из отчёта — акции, которыми торговали, и контракты, которые купили и продали, — начиная с новых, и подсказывает, где на сайте IBKR создать запрос Flex и его токен.",
-      "zh": "同一页面列出报表中的成交——买卖的股票和合约——（最新的在前），并说明在 IBKR 网站的哪里创建 Flex 查询及其令牌。"
+      "en": "The same page lists the fills the statement carries — the shares it traded, the contracts it bought and sold and the bonds it traded — newest first, and says where on IBKR's site to make the Flex query and its token.",
+      "de": "Dieselbe Seite listet die Ausführungen des Auszugs – die gehandelten Aktien, die gekauften und verkauften Kontrakte und die gehandelten Anleihen –, neueste zuerst, und sagt, wo auf der Website von IBKR du die Flex-Abfrage und ihren Token erstellst.",
+      "es": "La misma página muestra las ejecuciones que incluye el extracto —las acciones negociadas, los contratos comprados y vendidos y los bonos negociados—, las más recientes primero, e indica dónde crear la consulta Flex y su token en el sitio de IBKR.",
+      "ru": "Та же страница перечисляет исполнения из отчёта — акции, которыми торговали, контракты, которые купили и продали, и облигации, которыми торговали, — начиная с новых, и подсказывает, где на сайте IBKR создать запрос Flex и его токен.",
+      "zh": "同一页面列出报表中的成交——买卖的股票、合约和债券——（最新的在前），并说明在 IBKR 网站的哪里创建 Flex 查询及其令牌。"
     }
   },
   {

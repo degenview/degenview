@@ -177,7 +177,7 @@ mod tests {
         let tokens: &'static FlexTokenStore = Box::leak(Box::new(FlexTokenStore::with_backend(
             Box::new(MemoryBackend::default()),
         )));
-        let mut host = IbkrHost::new(store.clone(), tokens);
+        let mut host = IbkrHost::new(store.clone(), tokens, crate::host::ibkr::no_rates());
         host.plant_statement(statement(symbol, cost, cost));
         Arc::new(Mutex::new(host))
     }

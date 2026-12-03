@@ -1,16 +1,18 @@
-//! IBKR's page in the Broker section: the statement it last sent, the query id and token it is read
-//! with, and the steps that find both on IBKR's site. Read-only: the page lists what the account
-//! holds and the fills it made, and a chart of one of those stocks draws a line at what it cost.
-//! Nothing here places an order.
+//! IBKR's page in the Broker section: what the account was worth, the statement it last sent, the
+//! query id and token it is read with, and the steps that find both on IBKR's site. Read-only: the
+//! page states the account's value, lists what it holds and the fills it made, and a chart of one of
+//! those stocks draws a line at what it cost. Nothing here places an order.
 //!
 //! The statement lives in `host::ibkr`, which owns the fetch, the statement last read and the token
 //! in the Keychain. The page keeps only what is being typed, and asks the host to save it as a
 //! Settings page does, so closing the tab loses nothing.
 
+mod bonds;
 mod connect;
 mod not_charted;
 mod option_fills;
 mod positions;
+mod summary;
 mod trades;
 
 use super::{Broker, PAGE_MARGIN, centred};
@@ -113,9 +115,9 @@ impl Ibkr {
             });
     }
 
-    /// The page, from its heading down: what the statement is, the fields it is read with, and the
-    /// tables the statement fills — the positions it holds, the shares it traded and the contracts
-    /// it bought and sold.
+    /// The page, from its heading down: what the statement is, the fields it is read with, what the
+    /// account was worth, and the tables the statement fills — the positions it holds, the shares it
+    /// traded, the contracts it bought and sold and the bonds it traded.
     fn body(&mut self, ui: &mut Ui, host: &mut IbkrHost, snapshot: &IbkrSnapshot, broker: Broker) {
         ui.add_space(PAGE_MARGIN);
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -135,6 +137,11 @@ impl Ibkr {
         ui.add_space(14.0);
         connect::card(ui, self, host, snapshot);
         ui.add_space(18.0);
+        // What the account was worth, above the positions that add up to it. A statement whose query
+        // does not ask for the summary leaves the page exactly as it was.
+        if summary::card(ui, snapshot) {
+            ui.add_space(18.0);
+        }
 
         let Some(report) = &snapshot.report else {
             let area =
@@ -183,6 +190,19 @@ impl Ibkr {
                 )),
             );
             option_fills::table(ui, &report.option_fills);
+        }
+        // Bonds too, and for the same reason: a bond is quoted as a percentage of its face value.
+        if !report.bond_fills.is_empty() {
+            ui.add_space(20.0);
+            card::section_title(
+                ui,
+                tr!("Bond fills"),
+                Some(tr!(
+                    "The bonds the statement bought and sold, newest first, each priced as a \
+                     percentage of its face value."
+                )),
+            );
+            bonds::table(ui, &report.bond_fills);
         }
         trades::notes(ui, report);
         if !report.skipped.is_empty() || report.unreadable > 0 {
@@ -274,7 +294,7 @@ mod tests {
         let tokens: &'static FlexTokenStore = Box::leak(Box::new(FlexTokenStore::with_backend(
             Box::new(MemoryBackend::default()),
         )));
-        let mut host = IbkrHost::new(store, tokens);
+        let mut host = IbkrHost::new(store, tokens, crate::host::ibkr::no_rates());
         let snapshot = host.snapshot();
         for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             let mut screen = Screen::new(vec2(1000.0, 700.0));
