@@ -824,7 +824,7 @@ impl TypeChecker {
                 } else if let Some(value) = self.field_path(name, scope) {
                     value
                 } else {
-                    builtin_types::identifier(name)
+                    self.builtin_identifier(name)
                 }
             }
             Expression::Unary { op, operand, range } => {
@@ -1268,8 +1268,16 @@ impl TypeChecker {
         Some(self.inferred_of(&ty, Some(Qualifier::Series)))
     }
 
+    /// What a builtin variable holds.
+    fn builtin_identifier(&mut self, name: &str) -> Inferred {
+        match builtin_types::collection(name) {
+            Some(ty) => self.inferred_of(&ty, Some(Qualifier::Series)),
+            None => builtin_types::identifier(name),
+        }
+    }
+
     /// What a method is called on, given the path before the method name: a variable, a field path
-    /// or a builtin series such as `close`. None when the path is none of those (a namespace such
+    /// or a builtin variable such as `close` or `table.all`. None when the path is none of those (a namespace such
     /// as `ta`).
     fn receiver_value(&mut self, path: &str, member: &str, scope: &Scope) -> Option<Inferred> {
         if let Some(value) = scope.get(path) {
@@ -1283,7 +1291,7 @@ impl TypeChecker {
         if path.contains('.') && registry::is_function(&format!("{path}.{member}")) {
             return None;
         }
-        match builtin_types::identifier(path) {
+        match self.builtin_identifier(path) {
             Inferred::Unknown => None,
             known => Some(known),
         }

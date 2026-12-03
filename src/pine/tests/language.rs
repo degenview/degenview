@@ -667,6 +667,55 @@ fn drawing_collections_list_what_is_alive() {
 }
 
 #[test]
+fn array_methods_are_called_on_the_drawing_collections() {
+    let session = run(
+        "var box first = box.new(0, 7.0, 1, 1.0)\n\
+         var line l = line.new(0, 1.0, 1, 2.0)\n\
+         var label t = label.new(0, 1.0, \"a\")\n\
+         boxes = box.all.size()\nlines = line.all.size()\nlabels = label.all.size()\n\
+         tables = table.all.size()\nfills = linefill.all.size()\npolys = polyline.all.size()\n\
+         top = box.all.first().get_top()\n\
+         copied = box.all.copy().size()\n\
+         held = box.all\n\
+         held_size = held.size()\n\
+         method count(array<box> boxes) => boxes.size() * 10\n\
+         own = box.all.count()\n\
+         text = \"\"\n\
+         for each in label.all\n    text := each.get_text()\n\
+         label.all.get(0).delete()\n\
+         left = label.all.size()",
+        2,
+    );
+    for (name, expected) in [
+        ("boxes", 1),
+        ("lines", 1),
+        ("labels", 1),
+        ("tables", 0),
+        ("fills", 0),
+        ("polys", 0),
+        ("copied", 1),
+        ("held_size", 1),
+        ("own", 10),
+        ("left", 0),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+    assert_eq!(value(&session, "top"), RuntimeValue::Float(7.0));
+    assert_eq!(value(&session, "text"), RuntimeValue::String("a".into()));
+}
+
+#[test]
+fn a_method_a_drawing_collection_lacks_is_refused_once() {
+    for body in [
+        "x = table.all.nosuch()",
+        "x = table.all.first().set_x1(1)",
+        "for each in box.all\n    each.set_text_size_of_nothing()",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE3064"], "{body}");
+    }
+}
+
+#[test]
 fn an_unknown_member_of_a_variable_namespace_is_an_error_not_a_string() {
     let source = "//@version=6\nindicator(\"T\")\nx = ta.nonexistent\nplot(close)";
     let program = compiler::compile(source, Limits::default(), &NoLibraries);
