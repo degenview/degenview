@@ -556,8 +556,9 @@ plot(b)
 plot(c)
 ";
 
-/// Objects named by `var` and `varip` beside ones a `varip` array holds: each tick works out
-/// which of them roll back, which walks what the `var` side holds (a zone per bar here).
+/// Objects named by `varip` beside ones a `varip` array holds: each tick works out
+/// which of them roll back, beside a `var` array that grows a zone per bar. The plot hides the
+/// count, which climbs from one timed run to the next.
 pub(crate) const VARIP_OBJECTS: &str = "//@version=6
 indicator(\"VaripObjects\")
 type Zone
@@ -573,7 +574,7 @@ named.hits += 1
 touched = seen.get(0)
 touched.hits += 1
 plot(zones.size())
-plot(touched.hits)
+plot(touched.hits > 0 ? 1 : 0)
 ";
 
 /// History reads of built-in variables, which are not plain series.
