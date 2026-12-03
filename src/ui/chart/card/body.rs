@@ -483,6 +483,7 @@ impl ChartCard {
         pointer.rect = Some(rect);
         self.body_rect = rect;
         self.axis_width = 0.0;
+        self.bar_change.set(None);
         let style = CanvasStyle::resolve(&self.appearance.canvas);
         let full_rect = rect;
         canvas::paint_background(&painter, rect, style.fill);

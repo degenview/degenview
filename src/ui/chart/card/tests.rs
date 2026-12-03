@@ -1,5 +1,4 @@
 use super::crosshair::flow_readout;
-use super::header::change_text;
 use super::*;
 
 #[test]
@@ -378,7 +377,7 @@ fn a_title_replaces_the_market_id_in_the_header() {
 }
 
 #[test]
-fn header_change_uses_visible_closes_after_pan_and_zoom() {
+fn the_visible_change_uses_visible_closes_after_pan_and_zoom() {
     let candles = [
         candle(80.0, 100.0),
         candle(105.0, 110.0),
@@ -391,36 +390,6 @@ fn header_change_uses_visible_closes_after_pan_and_zoom() {
     assert_eq!(percent(2, 1.0), Some(-20.0 / 110.0 * 100.0));
     assert_eq!(percent(1, 0.0), None);
     assert_eq!(visible_price_move(&[], 2, 0.0, 0), None);
-}
-
-#[test]
-fn the_header_change_reads_in_price_and_percent() {
-    let candles = [
-        candle(80.0, 100.0),
-        candle(105.0, 110.0),
-        candle(95.0, 90.0),
-    ];
-    assert_eq!(
-        visible_price_move(&candles, 2, 0.0, 0),
-        Some((-20.0, -20.0 / 110.0 * 100.0))
-    );
-    assert_eq!(
-        change_text(Some((67.125, "USDT")), 0.1),
-        "+$67.125 (+0.10%)"
-    );
-    assert_eq!(
-        change_text(Some((-20.0, "USD")), -18.18),
-        "-$20.00 (-18.18%)"
-    );
-    assert_eq!(
-        change_text(Some((-20.0, "EUR")), -18.18),
-        "-€20.00 (-18.18%)"
-    );
-    assert_eq!(
-        change_text(Some((0.125, "JPY")), 0.1),
-        "+0.125 JPY (+0.10%)"
-    );
-    assert_eq!(change_text(None, 0.0), "+0.00%");
 }
 
 fn hourly(closes: &[f64]) -> Vec<Kline> {
@@ -771,6 +740,10 @@ fn stock_header_frame(
         company: company.to_owned(),
         exchange: Some("NASDAQ".to_owned()),
     }));
+    let bar = candle(258.50, 266.10);
+    let candles = [bar.clone()];
+    card.bar_change
+        .set(BarChange::new(&bar, Some(258.50), theme::UP));
     let mut screen = Screen::new(egui::vec2(width, 60.0));
     let mut output = None;
     for _ in 0..3 {
@@ -780,7 +753,7 @@ fn stock_header_frame(
                 ticker,
                 DataSource::Alpaca,
                 &IndicatorConfig::default(),
-                &[],
+                &candles,
                 false,
                 false,
                 &[],
@@ -822,4 +795,21 @@ fn a_stock_headers_suffix_gives_way_before_its_name_is_cut() {
         }
     }
     assert_eq!(seen, [true; 4], "every stage shows at some width: {seen:?}");
+}
+
+#[test]
+fn the_headers_change_follows_the_title_and_wraps_under_it_on_a_narrow_card() {
+    use crate::ui::render_tests::Screen;
+    // Whether the change is on the price's row, under the title.
+    let below_title = |width: f32| {
+        let (_, output) = stock_header_frame(width, "MSFT", "Microsoft Corporation");
+        let top = |word: &str| {
+            Screen::position_of(&output, word)
+                .unwrap_or_else(|| panic!("{word} is lost at {width}"))
+                .y
+        };
+        (top("+7.60 (+2.94%)") - top("$266.10")).abs() < 4.0
+    };
+    assert!(!below_title(900.0), "beside the title");
+    assert!(below_title(360.0), "beside the price");
 }

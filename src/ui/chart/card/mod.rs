@@ -147,6 +147,7 @@ pub enum HoverLevel {
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
+use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
@@ -295,6 +296,9 @@ pub struct ChartCard {
     /// How wide the price axis was at the last frame, in points (0 while no plot is drawn): the
     /// header, drawn after the body over the plot, keeps its trade pills left of the axis.
     axis_width: f32,
+    /// The change the header names beside the title: set by each frame for its last bar, then by
+    /// the crosshair for the bar it is on. A `Cell` because frames are painted through `&self`.
+    bar_change: std::cell::Cell<Option<BarChange>>,
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
@@ -472,6 +476,7 @@ impl Default for ChartCard {
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
+            bar_change: Default::default(),
             top_inset: 0.0,
             title: None,
             series: Vec::new(),
@@ -905,6 +910,7 @@ mod events;
 mod events_tests;
 mod frame;
 mod header;
+mod legend_change;
 mod live_overlays;
 mod navigation;
 mod overlay_card;

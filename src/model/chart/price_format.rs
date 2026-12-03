@@ -111,6 +111,19 @@ impl PriceFormat {
         }
     }
 
+    /// `amount`, the difference of two prices near `price`, to the places `price` is told apart
+    /// by (never fewer than two from 1 up), so a small move is not printed finer than the market
+    /// or counted in zeros. A price small enough to count zeros itself leaves the amount its own.
+    pub fn difference(self, amount: f64, price: f64) -> String {
+        let magnitude = price.abs();
+        let places = match self.decimals {
+            Some(places) => usize::from(places.min(MAX_DECIMALS)),
+            None if !(magnitude >= SMALL_BELOW) => return self.format(amount),
+            None => auto_places(magnitude).max(if magnitude >= 1.0 { 2 } else { 0 }),
+        };
+        group_thousands(&format!("{:.places$}", amount.abs()))
+    }
+
     /// One step of the last place this chart prints `price` to: `1` for 67,432, `0.01` for 12.34,
     /// `0.00001` for 0.056. It is not an exchange's tick (this build knows no market's real tick
     /// size); measurements that count ticks count these, and say so.
