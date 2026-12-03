@@ -20,5 +20,16 @@
       "ru": "Скрипты Pine, которые объявляют имя встроенного значения и читают это значение в той же строке, например open = open * 2, теперь отклоняются с ошибкой, как в TradingView.",
       "zh": "如果 Pine 脚本声明了与内置值同名的变量，并在同一行读取该内置值（例如 open = open * 2），现在会像 TradingView 一样报错拒绝。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts that reuse a built-in value's name for their own variable or parameter and then read it, which TradingView accepts, are no longer refused with an error.",
+      "de": "Pine-Skripte, die den Namen eines eingebauten Werts für eine eigene Variable oder einen Parameter verwenden und diesen dann lesen, was TradingView erlaubt, werden nicht mehr mit einem Fehler abgelehnt.",
+      "es": "Los scripts de Pine que reutilizan el nombre de un valor integrado para su propia variable o parámetro y luego lo leen, algo que TradingView admite, ya no se rechazan con un error.",
+      "ru": "Скрипты Pine, которые используют имя встроенного значения для своей переменной или параметра, а затем читают его, что TradingView допускает, больше не отклоняются с ошибкой.",
+      "zh": "Pine 脚本若将内置值的名称用于自己的变量或参数并随后读取它（TradingView 允许这样做），现在不会再报错拒绝。"
+    }
   }
 ]
