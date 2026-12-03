@@ -118,7 +118,7 @@ impl ChartCard {
             style: &self.appearance.style,
             chart_type: data.chart_type,
             recolor: Some(&recolor),
-            price_format: self.appearance.price_format(),
+            price_format: self.price_format(),
         }
         .tint(index - start);
         BarChange::new(&bars[index], previous, color)
