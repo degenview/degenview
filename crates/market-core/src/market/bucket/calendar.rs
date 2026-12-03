@@ -282,8 +282,8 @@ impl Calendar {
             TimeUnit::Week => self.on_utc().position(at),
             TimeUnit::Month => {
                 let index = self.on_utc().position(at).floor();
-                let (open, next) = self.forex_month(index);
-                index + (at - open).max(0) as f64 / (next - open) as f64
+                let (open, end) = self.forex_month(index);
+                index + (at - open).max(0) as f64 / (end - open) as f64
             }
         }
     }
@@ -306,33 +306,41 @@ impl Calendar {
             TimeUnit::Week => self.on_utc().moment(position),
             TimeUnit::Month => {
                 let index = position.floor();
-                let (open, next) = self.forex_month(index);
-                open + ((position - index) * (next - open) as f64).round() as i64
+                let (open, end) = self.forex_month(index);
+                open + ((position - index) * (end - open) as f64).round() as i64
             }
         }
     }
 
-    /// The dated instants the month bucket number `index` and the one after it open at.
+    /// Where month bucket number `index` lies on the dated clock: from the first weekday it opens
+    /// with to the first of the month after it, so every place in it is a date of its own months.
     fn forex_month(self, index: f64) -> (i64, i64) {
-        let first_weekday = |index: f64| {
-            let day = self.on_utc().moment(index).div_euclid(DAY_MS);
-            nth_weekday(weekdays_before(day)) * DAY_MS
-        };
-        (first_weekday(index), first_weekday(index + 1.0))
+        let first = self.on_utc().moment(index);
+        let open = nth_weekday(weekdays_before(first.div_euclid(DAY_MS))) * DAY_MS;
+        (open, self.on_utc().moment(index + 1.0))
     }
 }
 
-/// `t` on a currency pair's own clock: midnight UTC of its trading day plus how long that day has
-/// run, so the evening a day opens on belongs to it. The clocks only change at the weekend, when
-/// nothing trades, and an hour too many there stays on its day.
+/// `t` on a currency pair's own clock: midnight UTC of its trading day plus how far through that
+/// day it is, so the evening a day opens on belongs to it. A trading day is 24 hours long except
+/// the Sunday ones the clocks change on, which hold no prices: theirs is spread over the date, so
+/// the clock runs forward through them and reads back.
 fn forex_dated(t: i64) -> i64 {
     let day = forex::trading_day(t);
-    day * DAY_MS + (t - forex::day_open_ms(day)).clamp(0, DAY_MS - 1)
+    let (open, length) = forex_day(day);
+    day * DAY_MS + ((t - open) as f64 * DAY_MS as f64 / length as f64).round() as i64
 }
 
 /// The inverse of `forex_dated`.
 fn forex_instant(at: i64) -> i64 {
-    forex::day_open_ms(at.div_euclid(DAY_MS)) + at.rem_euclid(DAY_MS)
+    let (open, length) = forex_day(at.div_euclid(DAY_MS));
+    open + (at.rem_euclid(DAY_MS) as f64 * length as f64 / DAY_MS as f64).round() as i64
+}
+
+/// When trading day `day` opens and how long it lasts.
+fn forex_day(day: i64) -> (i64, i64) {
+    let open = forex::day_open_ms(day);
+    (open, forex::day_open_ms(day + 1) - open)
 }
 
 /// Ten thousand years either side of 1970: as far as bars are counted. A time is whatever a
@@ -849,6 +857,34 @@ mod tests {
                 assert_eq!(calendar.after(from, f64::from(step)), at, "{tf:?} {step}");
                 assert_eq!(calendar.steps(from, at), f64::from(step), "{tf:?} {step}");
                 assert_eq!(calendar.after(at, f64::from(-step)), from, "{tf:?} -{step}");
+            }
+        }
+    }
+
+    /// A place between two bars reads back as itself and lies between them: through weekends, both
+    /// clock changes and months that open on a weekend.
+    #[test]
+    fn a_place_between_two_of_a_currency_pairs_bars_reads_back() {
+        for tf in [
+            Timeframe::HOUR_4,
+            Timeframe::DAY_1,
+            timeframe(3, TimeUnit::Day),
+            Timeframe::WEEK_1,
+            Timeframe::MONTH_1,
+            Timeframe::MONTH_3,
+        ] {
+            let calendar = calendar(Grid::Forex, tf);
+            let from = Grid::Forex.bucket_start_ms(tf, utc(2025, 2, 3, 12, 0));
+            for bar in 0..60 {
+                let mut before = calendar.after(from, f64::from(bar));
+                for part in 1..=100 {
+                    let steps = f64::from(bar) + f64::from(part) / 100.0;
+                    let at = calendar.after(from, steps);
+                    assert!(at > before, "{tf:?} {steps}: {at} after {before}");
+                    before = at;
+                    let back = calendar.steps(from, at);
+                    assert!((back - steps).abs() < 1e-3, "{tf:?} {steps}: {back}");
+                }
             }
         }
     }
