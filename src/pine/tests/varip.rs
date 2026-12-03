@@ -347,8 +347,9 @@ fn an_object_in_a_varip_collection_keeps_its_fields() {
     }
 }
 
-/// TradingView (2026-12-03): an object that was put in a `varip` array stays kept, whatever names
-/// it afterwards: a `varip` variable at its declaration or later, or a `var` later.
+/// TradingView (2026-12-03): an object that was put in a `varip` array stays kept while the script
+/// writes it through the array, also when a `varip` variable (at its declaration or later) or a
+/// `var` names it. Writing through such a name rolls it back there, which is not matched.
 #[test]
 fn a_name_given_to_a_varip_collections_object_does_not_roll_it_back() {
     let seen = live_bar(&format!(
