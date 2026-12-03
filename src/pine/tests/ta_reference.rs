@@ -2008,6 +2008,44 @@ fn a_missing_source_leaves_vwap_na_until_the_next_anchor_like_tradingview() {
     assert_matches_log(&source, &data, &columns, &rows);
 }
 
+/// Without a missing value the four averages of `ta.correlation` cover the same bars, and it is
+/// Pearson's coefficient, prices and small returns alike.
+#[test]
+fn correlation_without_a_hole_is_pearsons_coefficient() {
+    let plotted = plots(
+        "//@version=6
+indicator(\"Correlation\")
+pearson(x, y, length) =>
+    float result = na
+    if bar_index >= length
+        float mx = 0.0
+        float my = 0.0
+        for i = 0 to length - 1
+            mx += x[i] / length
+            my += y[i] / length
+        float xy = 0.0
+        float xx = 0.0
+        float yy = 0.0
+        for i = 0 to length - 1
+            xy += (x[i] - mx) * (y[i] - my)
+            xx += (x[i] - mx) * (x[i] - mx)
+            yy += (y[i] - my) * (y[i] - my)
+        result := xy / math.sqrt(xx * yy)
+    result
+a = close / close[1] - 1
+b = open / open[1] - 1
+float prices = ta.correlation(close, open, 20)
+float returns = ta.correlation(a, b, 20)
+plot(bar_index >= 20 ? prices : na)
+plot(pearson(close, open, 20))
+plot(bar_index >= 20 ? returns : na)
+plot(pearson(a, b, 20))",
+        300,
+    );
+    assert_same("prices", &plotted[0], &plotted[1]);
+    assert_same("returns", &plotted[2], &plotted[3]);
+}
+
 /// A live bar whose source comes and goes between ticks: each tick must read as if it were the only
 /// one, so what the series without missing values took from the tick before is taken back.
 #[test]
