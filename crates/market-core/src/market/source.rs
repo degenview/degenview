@@ -159,10 +159,10 @@ impl DataSource {
         Some(match base.as_str() {
             "XAU" | "XPT" | "XPD" | "USOIL" | "UKOIL" | "WTICO" | "BCO" => 3,
             "XAG" | "XCU" | "COPPER" => 5,
-            // Index CFDs are named for their index (`US500`, `JPN225`); OANDA's bonds (`USB10Y`)
-            // are not among them.
+            // Index CFDs are named for their index (`US500`, `JPN225`); OANDA's bonds, named for
+            // their years (`USB10Y`, `DE10YB`, `UK10YB`), are not among them.
             index if index.bytes().any(|byte| byte.is_ascii_digit()) => {
-                if index.ends_with('Y') {
+                if index.ends_with('Y') || index.ends_with("YB") {
                     return None;
                 }
                 1
@@ -269,6 +269,8 @@ mod tests {
             (Oanda, "GBP_JPY", Some(3)),
             (Oanda, "SPX500_USD", Some(1)),
             (Oanda, "USB10Y_USD", None),
+            (Oanda, "DE10YB_EUR", None),
+            (Oanda, "UK10YB_GBP", None),
             (Oanda, "NATGAS_USD", None),
             (Binance, "BTCUSDT", None),
         ] {
