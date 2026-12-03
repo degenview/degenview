@@ -480,7 +480,8 @@ pub fn cog(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValu
 /// `ta.mode(source, length)`: the most frequent value of the window, the smallest on a tie.
 pub fn mode(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValue {
     state.inputs.push(source.clone());
-    let Some(window) = ta::last_present(state.keep_input(), count(length)) else {
+    let at = state.advance();
+    let Some(window) = ta::last_present(state.keep_input(at), count(length)) else {
         return RuntimeValue::Na;
     };
     let mut values = ta::values(window);
@@ -565,7 +566,7 @@ pub fn valuewhen(
 pub fn mfi(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -> RuntimeValue {
     let previous = state.inputs.last().and_then(RuntimeValue::number);
     state.inputs.push(source.clone());
-    let at = state.inputs.len() - 1;
+    let at = state.advance();
     let flow = source.number().map(|now| {
         let change = previous.map(|before| now - before);
         let up = if change.is_some_and(|change| change <= 0.0) {
@@ -598,7 +599,7 @@ pub fn mfi(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -
 /// source is skipped by the first average only, so the two then cover different bars (TradingView).
 pub fn vwma(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -> RuntimeValue {
     state.seconds.push(RuntimeValue::Float(bar.volume));
-    let at = state.seconds.len() - 1;
+    let at = state.advance();
     let length = count(length);
     let weighted = source.number().map(|price| price * bar.volume);
     let weighted = ta::last_present(state.keep(0, at, weighted), length)
@@ -623,10 +624,10 @@ pub fn stoch(
     state: &mut State,
 ) -> RuntimeValue {
     let previous = state.results.last().cloned().unwrap_or(RuntimeValue::Na);
-    let at = state.results.len();
+    let at = state.advance();
     let length = count(length);
-    let highest = ta::extremum(state.keep(0, at, high.number()), length, at + 1, true);
-    let lowest = ta::extremum(state.keep(1, at, low.number()), length, at + 1, false);
+    let highest = ta::extremum(state.keep(0, at, high.number()), length, at, true);
+    let lowest = ta::extremum(state.keep(1, at, low.number()), length, at, false);
     let value = match (source.number(), highest, lowest) {
         (Some(source), Some(highest), Some(lowest)) => {
             let (above, range) = (source - lowest.value, highest.value - lowest.value);

@@ -134,21 +134,30 @@ than the chart) and a source that never has a value, and a real window on live B
 **`ta.vwap(source, anchor)` is `na` until the first `anchor == true`**, bands included. A call
 without an anchor restarts each UTC day and has a value from the first bar.
 
-### Calls made on some bars only
+## Calls made on some bars only
 
-Test `conditional_calls_over_a_missing_bar_match_tradingview`, log
-`src/pine/tests/data/tradingview-missing-bars-conditional.log`: the functions called inside
-`if bar_index % 3 == 1` over `src = bar_index % 10 == 4 ? na : close` (holes on bars 4, 14, ..., so some
-fall on a call bar and some between two). `ta.ema`, `ta.rma`, `ta.rsi`, `ta.stdev`, `ta.variance`,
-`ta.median`, `ta.range`, `math.sum`, `ta.bb`, `ta.macd` and `ta.tsi` match TradingView on every bar
-they ran on: they read the series of their own calls, as the engine does.
+A call under an `if` sees two kinds of window, and which one depends on the function. Measured on
+TradingView; every logged value matches.
 
-**`ta.wma` does not.** On the same calls TradingView prints `na` on the first five and then values that
-no simple rule gave: not the last five valid calls (weights 1 to 5), not the last five chart bars with
-the hole filled or skipped, not the unconditional fill rule, and no combination of five valid closes
-fits the numbers (for example bar 19: TradingView `78567.34`, last five valid calls `78444.917`,
-chart bars `78537.52`). The test skips that column. To fix it, probe `ta.wma` conditionally without a
-hole first, to see how its window reads a conditional series, then with the hole.
+| Test | Fixture (`src/pine/tests/data/`) | Calls |
+| --- | --- | --- |
+| `calls_made_on_some_bars_only_match_tradingview` | `tradingview-conditional-windows.log` | BINANCE:BTCUSDT 1h, 80 bars: every third bar, the same over a gappy source, and irregular bars; 17 functions |
+| `conditional_calls_over_a_missing_bar_match_tradingview` | `tradingview-missing-bars-conditional.log` | BINANCE:BTCUSDT 5m, every third bar over a source with holes, 13 columns |
+| `flat_window_edges_give_what_tradingview_gives` | `tradingview-flat-windows-edges.log` | the same bars, `cmo`, `cci`, `mfi`, `stoch`, percentile over flat stretches |
+
+| Window | Functions |
+| --- | --- |
+| The call's own evaluations | `ta.sma`, `ta.ema`, `ta.rma`, `ta.rsi`, `ta.stdev`, `ta.variance`, `ta.median`, `ta.range`, `math.sum`, `ta.bb`, `ta.macd`, `ta.tsi`, `ta.cum`, `ta.cmo`, `ta.mfi`, `ta.mode`, `ta.vwma`, `ta.correlation`, `ta.rising`, `ta.falling`, the values of `ta.highest`, `ta.lowest` and the legs of `ta.stoch`, the mean of `ta.cci` |
+| Chart bars, a bar without a call holding the last call's value | `ta.wma` (and so `ta.hma`), `ta.percentrank`, the deviation of `ta.cci` |
+| Counted in chart bars | the offsets of `ta.highestbars` and `ta.lowestbars`, the warm-up of those, `ta.highest`, `ta.lowest` and `ta.stoch` (a value from bar `length - 1`, however few calls ran), and of `ta.percentrank` (from bar `length`) |
+
+`ta::State::advance` places each evaluation on its chart bar. A call that runs several times on one
+bar (a loop) steps on by one each time, as if each run were a bar: TradingView does not do that,
+and it is not fixed here (every stateful `ta.*` pushes once per iteration).
+
+**Not measured on chart-bar windows**, so still over the call's own evaluations: `ta.dev` (though
+`ta.cci`'s deviation suggests it reads chart bars), `ta.linreg`, `ta.alma`, `ta.swma`,
+`ta.change`, `ta.mom`, `ta.roc`, `ta.cog`, `ta.rci`, the percentiles and the pivots.
 
 ## Windows where the price does not move
 
@@ -176,20 +185,3 @@ them, as the engine does.
 
 **`ta.stoch` on a window with no range tests exactly** (`source == highest`): a source 5e-11, 1e-10
 or 2e-10 above, or 5e-11 below, the flat window is `na` on TradingView, so not within Pine's 1e-10.
-
-### Differences that are left (calls made on some bars only)
-
-Test `flat_window_edges_give_what_tradingview_gives` also calls the five functions on every third bar
-over the flat stretches. `ta.cmo`, `ta.mfi` and `ta.percentile_linear_interpolation` match on every
-call. Two do not, and neither is about flat windows (the formula outside them is the same on main):
-
-- **A conditional `ta.cci` differs on every call** (for example bar 13: TradingView `119.806`, engine
-  `112.885`; on the flat stretch TradingView holds `-66.667`, the engine `-41.667`). The test skips
-  the column. Probe `ta.cci` called conditionally without a flat stretch first, and log the `ta.sma`
-  and `ta.dev` of the same calls, to see which series TradingView reads per chart bar.
-- **A conditional `ta.stoch` has a value from the second call on TradingView** (bars 4, 7 and 10 of
-  the test: `0`, `8.666`, `12.462`); the engine gives `na` until the fifth, the window length. From
-  the fifth on they match. The test skips those three bars. A likely cause, **not measured**: the
-  "from bar `length - 1`" rule of `ta.highest` and `ta.lowest` counts chart bars on TradingView
-  (the second call is on bar 4), while the engine counts the call's own evaluations. Probe the
-  extremes called conditionally before changing it.

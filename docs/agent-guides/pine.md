@@ -79,6 +79,10 @@
   `ta::State::keep`'s series of the values that exist, never a backwards scan of `inputs`, which
   costs the whole history on a sparse source. A per-bar growing field of `ta::State` is a
   `rewind::Log`, never a `Vec` (a checkpoint would copy it).
+- A `ta.*` call under an `if`: some windows are over its own evaluations, some over chart bars,
+  where a bar without a call holds the last value
+  ([the table](../pine-ta-parity.md#calls-made-on-some-bars-only)). Positions come from
+  `ta::State::advance`, so get a site's state through `Session::ta_state`, which tells it the bar.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
   anchor (`bind_named` binds both cases as `na`, so `call_routes::is_passed` tells them apart).
