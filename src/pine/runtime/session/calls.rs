@@ -147,44 +147,8 @@ impl Session {
         {
             return self.footprint_function(namespace, member, arguments, range, context);
         }
-        // `levels.push(x)`: the lexer reads `name.member` as one dotted name, so a variable (or
-        // parameter) holding an array, map or matrix reaches here as a call to `levels.push`.
-        if let Some((receiver, member)) = name.rsplit_once('.') {
-            let expression = Expression::Identifier(receiver.to_owned(), range);
-            // A head that names no value leaves the call unknown. A limit or a cancellation reached
-            // while reading it is what stops the script, so that error goes up unchanged.
-            let value = match self.eval(&expression, context) {
-                Ok(value) => Some(value),
-                Err(error)
-                    if matches!(
-                        error.category,
-                        DiagnosticCategory::Resource | DiagnosticCategory::Cancellation
-                    ) =>
-                {
-                    return Err(error);
-                }
-                Err(_) => None,
-            };
-            if let Some(value) = value {
-                // `l.delete()` and `l.set_x1(…)` on a drawing variable that is still `na` do
-                // nothing, as the same calls on a missing id do in Pine; a `get_*` gives `na`.
-                if value == RuntimeValue::Na
-                    && (member == "delete"
-                        || member.starts_with("set_")
-                        || member.starts_with("get_"))
-                    && !self.methods.contains_key(member)
-                {
-                    return Ok(if member.starts_with("get_") {
-                        RuntimeValue::Na
-                    } else {
-                        RuntimeValue::Void
-                    });
-                }
-                if matches!(value, RuntimeValue::Ref(..)) || self.methods.contains_key(member) {
-                    return self
-                        .method_call_on_read(value, member, arguments, site, range, context);
-                }
-            }
+        if let Some(value) = self.receiver_call(name, arguments, site, range, context)? {
+            return Ok(value);
         }
         // Any name still unhandled is genuinely unknown.
         Err(Diagnostic::error(
@@ -270,6 +234,58 @@ impl Session {
                 })
             })
             .collect()
+    }
+
+    /// `levels.push(x)`: the lexer reads `name.member` as one dotted name, so a variable (or
+    /// parameter) holding an array, map or matrix reaches here as a call to `levels.push`. `None`
+    /// when the name before the last dot holds nothing the member can be called on.
+    pub(crate) fn receiver_call(
+        &mut self,
+        name: &str,
+        arguments: &[crate::pine::syntax::ast::Argument],
+        site: usize,
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<Option<RuntimeValue>, Diagnostic> {
+        let Some((receiver, member)) = name.rsplit_once('.') else {
+            return Ok(None);
+        };
+        // Read as an identifier expression is, without building one on every call. A head that names
+        // no value leaves the call unknown. A limit or a cancellation reached while reading it is
+        // what stops the script, so that error goes up unchanged.
+        let read = self
+            .budget()
+            .and_then(|()| self.resolve_identifier(receiver, range, context));
+        let value = match read {
+            Ok(value) => value,
+            Err(error)
+                if matches!(
+                    error.category,
+                    DiagnosticCategory::Resource | DiagnosticCategory::Cancellation
+                ) =>
+            {
+                return Err(error);
+            }
+            Err(_) => return Ok(None),
+        };
+        // `l.delete()` and `l.set_x1(…)` on a drawing variable that is still `na` do nothing, as the
+        // same calls on a missing id do in Pine; a `get_*` gives `na`.
+        if value == RuntimeValue::Na
+            && (member == "delete" || member.starts_with("set_") || member.starts_with("get_"))
+            && !self.methods.contains_key(member)
+        {
+            return Ok(Some(if member.starts_with("get_") {
+                RuntimeValue::Na
+            } else {
+                RuntimeValue::Void
+            }));
+        }
+        if matches!(value, RuntimeValue::Ref(..)) || self.methods.contains_key(member) {
+            return self
+                .method_call_on_read(value, member, arguments, site, range, context)
+                .map(Some);
+        }
+        Ok(None)
     }
 
     /// Binds arguments by parameter name list (positional first, then named, then `na`), the
