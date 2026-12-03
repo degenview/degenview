@@ -733,11 +733,23 @@ fn named_time_zones_follow_daylight_saving_time() {
 }
 
 #[test]
-fn a_zone_the_table_lacks_is_warned_about() {
+fn a_name_no_zone_has_is_warned_about() {
     let codes = diagnostic_codes(
-        "z = input.string(\"Asia/Jerusalem\", \"zone\")\nok = hour(time, \"Europe/Paris\")\nplot(close)",
+        "z = input.string(\"Asia/Olympus\", \"zone\")\nok = hour(time, \"Asia/Jerusalem\")\nplot(close)",
     );
     assert_eq!(codes, ["PINE7007"]);
+}
+
+/// Asia/Bahrain is UTC+3. A zone that was missing made `timestamp()` give `na`, and a script that
+/// moved its drawings to that time lost them.
+#[test]
+fn timestamp_in_a_zone_beyond_the_major_exchanges() {
+    let session = run(
+        "t = timestamp(\"Asia/Bahrain\", 2024, 7, 15, 15, 0)\nh = hour(t, \"Asia/Bahrain\")",
+        1,
+    );
+    assert_eq!(value(&session, "t"), RuntimeValue::Int(1_721_044_800_000));
+    assert_eq!(value(&session, "h"), RuntimeValue::Int(15));
 }
 
 #[test]
