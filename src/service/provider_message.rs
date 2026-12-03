@@ -62,6 +62,9 @@ pub fn message(error: &ProviderError) -> String {
             DataSource::Oanda => {
                 tr!("Set up your Oanda account in Settings before using Oanda charts.").to_owned()
             }
+            DataSource::Tiingo => {
+                tr!("Set up your Tiingo API key in Settings before using Tiingo charts.").to_owned()
+            }
             _ => tr!("Set up this provider's API key in Settings first.").to_owned(),
         },
         ErrorKind::UnknownSymbol => {
@@ -111,6 +114,10 @@ pub fn message(error: &ProviderError) -> String {
             provider = provider
         ),
         ErrorKind::Interrupted => tr!("The request stopped before it answered").to_owned(),
+        ErrorKind::Archive(detail) => tr!(
+            "The price history saved on this computer could not be read or written: {error}",
+            error = detail
+        ),
     }
 }
 
@@ -123,6 +130,9 @@ pub fn quote_message(error: &ProviderError) -> String {
         }
         (ErrorKind::MissingKey, DataSource::Oanda) => {
             tr!("Add your Oanda credentials in Settings to see Oanda quotes").to_owned()
+        }
+        (ErrorKind::MissingKey, DataSource::Tiingo) => {
+            tr!("Add your Tiingo API key in Settings to see Tiingo quotes").to_owned()
         }
         (ErrorKind::MissingKey, _) => {
             tr!("Add this provider's API key in Settings to see its quotes").to_owned()

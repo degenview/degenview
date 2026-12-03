@@ -13,4 +13,7 @@ pub trait Credentials: Send + Sync {
 
     /// CoinMarketCap's API key. Its public endpoints answer without one, at lower limits.
     fn cmc(&self) -> Option<String>;
+
+    /// Tiingo's API token.
+    fn tiingo(&self) -> Option<String>;
 }

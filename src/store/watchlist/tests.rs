@@ -150,6 +150,39 @@ fn rows_and_flags_saved_under_two_spellings_of_one_market_load_as_one() {
 }
 
 #[test]
+fn a_flag_an_older_build_respelled_stays_on_its_perpetual_without_being_written_back() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut watchlists = WatchlistStore::new(shared.clone());
+    // What iCloud Sync brings back from a build that reads `.P` as part of a spot asset's name.
+    let respelled = Flags::from([("BYBIT:BTCUSDT.PUSDT".to_owned(), WatchlistFlag::Blue)]);
+    shared
+        .lock()
+        .unwrap()
+        .set_setting("watchlist.flags", &respelled)
+        .expect("sync");
+    watchlists.reload();
+    let current = Flags::from([("BYBIT:BTCUSDT.P".to_owned(), WatchlistFlag::Blue)]);
+    assert_eq!(watchlists.flags(), &current);
+    let stored = |shared: &SharedStore| {
+        shared
+            .lock()
+            .unwrap()
+            .setting_strict::<Flags>("watchlist.flags")
+            .expect("read")
+    };
+    assert_eq!(
+        stored(&shared),
+        Some(respelled),
+        "no echo to the older build"
+    );
+    // The next start saves it under today's key.
+    assert_eq!(WatchlistStore::new(shared.clone()).flags(), &current);
+    assert_eq!(stored(&shared), Some(current));
+}
+
+#[test]
 fn unreadable_watchlist_is_reported_and_preserved() {
     let shared = SharedStore::new(std::sync::Mutex::new(
         Store::open_in_memory().expect("store"),

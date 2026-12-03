@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine scripts now write numbers as on TradingView: str.format and the logs group thousands (1,234.568), str.tostring rounds halves up (2.5 with \"#\" is 3), and a matrix shows its rows instead of NaN. Quotes in str.format templates also work as there, so an apostrophe must be doubled to show. A number format TradingView rejects, such as \"0#\", now stops the script with an error.",
+      "de": "Pine-Skripte schreiben Zahlen jetzt wie TradingView: str.format und die Logs gruppieren Tausender (1,234.568), str.tostring rundet halbe Werte auf (2.5 mit \"#\" ergibt 3), und eine Matrix zeigt ihre Zeilen statt NaN. Auch Anführungszeichen in str.format-Vorlagen wirken wie dort: Ein Apostroph muss verdoppelt werden, um zu erscheinen. Ein Zahlenformat, das TradingView ablehnt, etwa \"0#\", bricht das Skript jetzt mit einem Fehler ab.",
+      "es": "Los scripts de Pine ahora escriben los números como en TradingView: str.format y los registros agrupan los millares (1,234.568), str.tostring redondea las mitades hacia arriba (2.5 con \"#\" es 3) y una matriz muestra sus filas en lugar de NaN. Las comillas en las plantillas de str.format también funcionan como allí, así que un apóstrofo debe duplicarse para mostrarse. Un formato numérico que TradingView rechaza, como \"0#\", ahora detiene el script con un error.",
+      "ru": "Скрипты Pine теперь выводят числа как в TradingView: str.format и логи разделяют тысячи (1,234.568), str.tostring округляет половины вверх (2.5 с \"#\" даёт 3), а матрица показывает свои строки вместо NaN. Кавычки в шаблонах str.format тоже работают как там: чтобы апостроф отобразился, его нужно удвоить. Формат числа, который TradingView отклоняет, например \"0#\", теперь останавливает скрипт с ошибкой.",
+      "zh": "Pine 脚本现在与 TradingView 一样输出数字：str.format 和日志按千位分组（1,234.568），str.tostring 逢五进一（2.5 使用 \"#\" 得到 3），矩阵会显示各行，而不是 NaN。str.format 模板中的引号也按其规则处理，因此撇号要写两次才会显示。TradingView 拒绝的数字格式（例如 \"0#\"）现在会让脚本报错停止。"
+    }
+  }
+]

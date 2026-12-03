@@ -81,7 +81,7 @@ impl Session {
         if name == "str.format" {
             values = self.arrays_as_text(values);
         }
-        strings::call(name, &values, range, self.mintick)
+        strings::call(name, &values, range)
     }
 
     /// The `ta.*` functions `ta::evaluate` computes from one source and a length.

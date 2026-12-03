@@ -456,10 +456,11 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
             _ => None,
         };
     }
-    Some(match result.source {
-        // Forex and the CFDs on it rest over the weekend.
-        DataSource::Oanda => (tr!("Open 24/5"), true),
-        _ => (tr!("Open 24/7"), true),
+    // Forex and the CFDs on it rest over the weekend.
+    Some(if result.source.is_forex() {
+        (tr!("Open 24/5"), true)
+    } else {
+        (tr!("Open 24/7"), true)
     })
 }
 

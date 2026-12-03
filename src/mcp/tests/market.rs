@@ -23,7 +23,7 @@ const LISTS: &[Permission] = &[Permission::WatchlistsRead];
 struct OneMarket;
 
 impl QuoteProvider for OneMarket {
-    fn supply(&self, _source: DataSource) -> Supply {
+    fn supply(&self, _: degenview_market_core::Listing) -> Supply {
         Supply::Polled
     }
 
@@ -67,7 +67,7 @@ impl QuoteProvider for OneMarket {
 struct SlowProvider;
 
 impl QuoteProvider for SlowProvider {
-    fn supply(&self, _source: DataSource) -> Supply {
+    fn supply(&self, _: degenview_market_core::Listing) -> Supply {
         Supply::Polled
     }
 

@@ -14,7 +14,8 @@ use super::card::PriceScale;
 use crate::model::PriceFormat;
 use crate::model::chart;
 use crate::model::chart::kind::{
-    ChartStyle, ChartType, LineDash, LineSettings, PriceSource, RangeLook, Rgba,
+    BarSettings, CandleSettings, ChartStyle, ChartType, ColumnSettings, LineDash, LineSettings,
+    PriceSource, RangeLook, Rgba,
 };
 use crate::model::chart::look::{
     CandleLook, Fill, Palette, drawn_extremes, split_at_level, step_points, volume_width_fraction,
@@ -161,6 +162,112 @@ impl SeriesFrame<'_> {
 
     fn y(&self, price: f64) -> f32 {
         self.scale.y(price)
+    }
+
+    fn candle_look_of(&self, settings: &CandleSettings, index: usize) -> CandleLook {
+        let (bar, previous) = (&self.bars[index], self.previous_close_of(index));
+        let recolor = self.recolor_of(index);
+        if self.chart_type == ChartType::HollowCandles {
+            chart::look::hollow_look(settings, self.palette, bar, previous, recolor)
+        } else {
+            chart::look::candle_look(settings, self.palette, bar, previous, recolor)
+        }
+    }
+
+    fn ohlc_ink(&self, settings: &BarSettings, index: usize) -> Color32 {
+        color(chart::look::bar_color(
+            settings,
+            self.palette,
+            &self.bars[index],
+            self.previous_close_of(index),
+            self.recolor_of(index),
+        ))
+    }
+
+    fn column_ink(&self, settings: &ColumnSettings, index: usize) -> Color32 {
+        let bar = &self.bars[index];
+        // The first bar in view is compared with the bar before it when that is its close.
+        let previous = match index.checked_sub(1) {
+            Some(before) => Some(settings.source.value(&self.bars[before])),
+            None => self
+                .previous_close
+                .filter(|_| settings.source == PriceSource::Close),
+        };
+        let rising = if settings.color_by_previous_close {
+            previous.is_none_or(|previous| settings.source.value(bar) >= previous)
+        } else {
+            bar.close >= bar.open
+        };
+        match self.recolor_of(index) {
+            Some(recolor) => color(recolor),
+            None => self.side_ink(settings.up, settings.down, rising),
+        }
+    }
+
+    /// A type's own up or down colour, else the chart's.
+    fn side_ink(&self, up: Option<Rgba>, down: Option<Rgba>, rising: bool) -> Color32 {
+        color(if rising {
+            up.unwrap_or(self.palette.up)
+        } else {
+            down.unwrap_or(self.palette.down)
+        })
+    }
+
+    /// The colour the bar at `index` is painted in, by the same rules its painter uses: what a
+    /// label naming that bar takes. A candle gives its body's, or its outline's where it has no
+    /// solid body. `None` for a line or area of one colour, which says nothing of the bar.
+    pub fn tint(&self, index: usize) -> Option<Color32> {
+        let style = self.style;
+        let bar = &self.bars[index];
+        let shape = self
+            .synthetic
+            .and_then(|bars| bars.get(index))
+            .map(|bar| bar.shape);
+        let candle = || {
+            let settings = style.candle_settings().copied().unwrap_or_default();
+            let look = self.candle_look_of(&settings, index);
+            let drawn = match look.body {
+                Fill::Solid(body) => Some(body),
+                Fill::Hollow => look.border,
+                Fill::None => look.wick.or(look.border),
+            };
+            drawn.map_or_else(|| self.side_ink(None, None, bar.close >= bar.open), color)
+        };
+        let ohlc = || {
+            let settings = style.bar_settings().copied().unwrap_or_default();
+            self.ohlc_ink(&settings, index)
+        };
+        Some(match self.chart_type {
+            ChartType::Line
+            | ChartType::LineWithMarkers
+            | ChartType::StepLine
+            | ChartType::Area
+            | ChartType::HlcArea => return None,
+            ChartType::Candles
+            | ChartType::HollowCandles
+            | ChartType::VolumeCandles
+            | ChartType::HeikinAshi
+            | ChartType::Renko
+            | ChartType::LineBreak => candle(),
+            ChartType::Range if style.range.look == RangeLook::Candles => candle(),
+            ChartType::Range | ChartType::Bars | ChartType::HighLowBars => ohlc(),
+            ChartType::Baseline => {
+                let settings = style.baseline;
+                let level_y =
+                    self.plot.bottom() - settings.level_fraction() as f32 * self.plot.height();
+                let above = self.y(settings.source.value(bar)) <= level_y;
+                self.side_ink(settings.top_line, settings.bottom_line, above)
+            }
+            ChartType::Columns => self.column_ink(&style.columns, index),
+            ChartType::Kagi => {
+                let thick = matches!(shape, Some(BarShape::Kagi { thick: true, .. }));
+                self.side_ink(style.kagi.up, style.kagi.down, thick)
+            }
+            ChartType::PointAndFigure => {
+                let rising = matches!(shape, Some(BarShape::Column { rising: true, .. }));
+                self.side_ink(style.point_figure.up, style.point_figure.down, rising)
+            }
+        })
     }
 }
 
@@ -327,13 +434,7 @@ fn candles(frame: &SeriesFrame) {
         .fold(0.0_f64, f64::max);
     let mut open: Option<(f32, Candle)> = None;
     for (index, bar) in frame.bars.iter().enumerate() {
-        let previous = frame.previous_close_of(index);
-        let recolor = frame.recolor_of(index);
-        let look = if frame.chart_type == ChartType::HollowCandles {
-            chart::look::hollow_look(&settings, frame.palette, bar, previous, recolor)
-        } else {
-            chart::look::candle_look(&settings, frame.palette, bar, previous, recolor)
-        };
+        let look = frame.candle_look_of(&settings, index);
         let half = match frame.chart_type {
             ChartType::VolumeCandles => {
                 let full = brick_half_width(frame.slot_width);
@@ -432,15 +533,7 @@ fn ohlc_bars(frame: &SeriesFrame, high_low_only: bool) {
         (frame.slot_width * 0.12).clamp(1.0, 2.5)
     };
     for (index, bar) in frame.bars.iter().enumerate() {
-        let previous = frame.previous_close_of(index);
-        let tint = color(chart::look::bar_color(
-            &settings,
-            frame.palette,
-            bar,
-            previous,
-            frame.recolor_of(index),
-        ));
-        let tint = frame.fade(index, tint);
+        let tint = frame.fade(index, frame.ohlc_ink(&settings, index));
         let stroke = Stroke::new(width, tint);
         let x = (frame.x_for)(index);
         let (high, low) = drawn_extremes(bar.open, bar.high, bar.low, bar.close);
@@ -728,8 +821,6 @@ fn baseline(frame: &SeriesFrame) {
 
 fn columns(frame: &SeriesFrame) {
     let settings = frame.style.columns;
-    let up = color(settings.up.unwrap_or(frame.palette.up));
-    let down = color(settings.down.unwrap_or(frame.palette.down));
     let ppp = frame.painter.ctx().pixels_per_point();
     let foot = frame.plot.bottom();
     for (index, bar) in frame.bars.iter().enumerate() {
@@ -737,23 +828,7 @@ fn columns(frame: &SeriesFrame) {
         if !value.is_finite() {
             continue;
         }
-        // The first bar in view is compared with the bar before it when that is its close.
-        let previous = match index.checked_sub(1) {
-            Some(before) => Some(settings.source.value(&frame.bars[before])),
-            None => frame
-                .previous_close
-                .filter(|_| settings.source == PriceSource::Close),
-        };
-        let rising = if settings.color_by_previous_close {
-            previous.is_none_or(|previous| value >= previous)
-        } else {
-            bar.close >= bar.open
-        };
-        let tint = match frame.recolor_of(index) {
-            Some(recolor) => color(recolor),
-            None if rising => up,
-            None => down,
-        };
+        let tint = frame.column_ink(&settings, index);
         let (left, right) = snap_column((frame.x_for)(index), frame.slot_width, ppp);
         let top = frame.y(value).min(foot - 1.0);
         frame.painter.rect_filled(
