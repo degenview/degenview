@@ -13,8 +13,8 @@ use super::value::RuntimeValue;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::builtins::ta;
 use crate::pine::outputs::{
-    ArrowOutput, BoxOutput, CandleOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput,
-    LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput, TableOutput,
+    ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DeletedTable, FillOutput, HorizontalLine,
+    LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput, TableOutput,
 };
 use crate::pine::strategy::broker::Broker;
 use degenview_market_core::Kline;
@@ -149,6 +149,8 @@ pub struct RuntimeState {
     pub linefills: FastMap<usize, LinefillOutput>,
     pub polylines: FastMap<usize, PolylineOutput>,
     pub tables: Table<TableOutput>,
+    /// The deleted tables a handle may still name (`runtime::reclaim` drops the others).
+    pub deleted_tables: Table<DeletedTable>,
     pub candles: FastMap<usize, CandleOutput>,
     pub alerts: Vec<AlertEvent>,
     pub broker: Broker,

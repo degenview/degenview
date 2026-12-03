@@ -2,7 +2,7 @@
 
 use super::coordinates::{known_index, known_price, point_coordinates, x_coordinate};
 use super::names::size_of;
-use super::table::{place_table, set_cell_setter};
+use super::table::{delete_table, move_deleted_table, place_table, position_of, set_cell_setter};
 use super::{Arg, FromName, bind_slots, parameters, parse, runtime_error, unknown_function};
 use crate::pine::outputs::{
     BoxOutput, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle, LinefillOutput,
@@ -30,9 +30,12 @@ pub(super) fn mutate_drawing(
     let [target, a, b] = bind_slots(args, parameters(name));
     if name == "table.delete" {
         if let RuntimeValue::Ref(RefKind::Table, id) = target {
-            state.tables.remove(&id);
+            delete_table(state, id);
         }
         return Ok(RuntimeValue::Void);
+    }
+    if name == "table.set_position" {
+        return set_table_position(target, &a, state, range);
     }
     match namespace {
         "line" => with_line(target, member, a, b, state, bar, bar_seconds, range),
@@ -180,6 +183,24 @@ fn with_box(
     Ok(result)
 }
 
+/// The position is checked whatever the handle names, as on TradingView.
+fn set_table_position(
+    target: RuntimeValue,
+    position: &RuntimeValue,
+    state: &mut RuntimeState,
+    range: SourceRange,
+) -> Result<RuntimeValue, Diagnostic> {
+    let position = position_of("table.set_position", position, range)?;
+    let RuntimeValue::Ref(RefKind::Table, id) = target else {
+        return Ok(RuntimeValue::Void);
+    };
+    match state.tables.get(&id).cloned() {
+        Some(table) => place_table(state, TableOutput { position, ..table }),
+        None => move_deleted_table(state, id, position),
+    }
+    Ok(RuntimeValue::Void)
+}
+
 fn with_table(
     target: RuntimeValue,
     member: &str,
@@ -193,13 +214,8 @@ fn with_table(
     let Some(mut table) = state.tables.get(&id).cloned() else {
         return Ok(na_or_void(member));
     };
-    if member == "delete" {
-        state.tables.remove(&id);
-        return Ok(RuntimeValue::Void);
-    }
     let result = mutate_table(&mut table, member, &a, range)?;
-    // `set_position` can move it onto another table.
-    place_table(state, table);
+    state.tables.insert(id, table);
     Ok(result)
 }
 
@@ -389,9 +405,6 @@ fn mutate_table(
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match member {
-        "set_position" => {
-            table.position = parse(a.text_value(), table.position, table.position);
-        }
         "set_bgcolor" => table.background_color = color_value(Some(a), None),
         "set_border_color" => table.border_color = color_value(Some(a), None),
         "set_frame_color" => table.frame_color = color_value(Some(a), None),

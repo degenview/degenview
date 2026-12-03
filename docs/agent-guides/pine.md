@@ -332,11 +332,21 @@
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
 - One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):
   `table.new` and a `table.set_position` that moves a table delete the script's other table there,
-  even when the newcomer has no cells; the deleted one leaves `table.all`, later calls on it do
-  nothing, and deleting the newer one brings nothing back. `force_overlay` tables have positions of
-  their own (also in an `overlay = true` script). Different scripts do not delete each other's:
-  they are painted over each other. Not copied: on TradingView `set_position` on an already deleted
-  table, to a position other than its last, still deletes the table there.
+  even when the newcomer has no cells; the deleted one leaves `table.all`, and deleting the newer one
+  brings nothing back. `force_overlay` tables have positions of their own (also in an
+  `overlay = true` script). Different scripts do not delete each other's: they are painted over each
+  other.
+- A deleted table (replaced or `table.delete`d) leaves a `DeletedTable` in
+  `RuntimeState::deleted_tables`, which `runtime::reclaim` drops once no handle is left. `table.cell`
+  and `table.clear` still check its grid (`PINE4013`); `table.set_position` to somewhere else than
+  it was last put deletes the table there; setters and `merge_cells` say nothing.
+- A position is `position.*` or TradingView's value of it (`top_left`). `na` or anything else stops
+  `table.new` and `table.set_position` (`PINE4044`), even on a deleted or `na` table. Our constants
+  still read as `position.top_left` in a script, unlike TradingView.
+- `table.clear` checks every column and row it is given, and an end it is not given is the start. An
+  `na` column or row is never checked.
+- Not copied: `table.cell` on an `na` table stops the script on TradingView ("number of columns is
+  0").
 - `table.cell_set_*` creates a blank cell if undefined (inferred). `text_font_family`
   (`font.family_default` / `font.family_monospace`) is stored as `FontFamily` on labels, boxes and
   cells and drawn through `chart_render::font_id` (egui's monospace face), measured in the same face.

@@ -1,4 +1,5 @@
-//! Frees the arrays, maps, matrices and objects of a run that nothing can reach any more.
+//! Frees the arrays, maps, matrices, objects and deleted tables of a run that nothing can reach
+//! any more.
 //!
 //! A state owns them by handle (`RuntimeState::arrays`, `maps`, `matrices`, `instances`) and a
 //! script keeps only handles, so a collection is garbage once no handle to it is left in a place the
@@ -23,7 +24,8 @@
 //! A chart state is looked at after each confirmed bar, a request's own state after each candle it
 //! commits, and swept when due (`Schedule`): once it has made as much as the last sweep walked, so
 //! sweeping costs a constant amount per element made; after a number of bars in any case, since
-//! dropping a reference makes nothing; and all of it when a history has been loaded. Drawings are not collections: they have limits and `*.delete()` of their own. A
+//! dropping a reference makes nothing; and all of it when a history has been loaded. Drawings are not collections: they have limits and `*.delete()` of their own. Of a deleted table only what its
+//! handle can still ask is kept (`DeletedTable`), and only while a handle is left. A
 //! debugging session keeps everything, since the debugger can look at any earlier bar.
 
 mod history_reads;
@@ -194,6 +196,7 @@ impl Reclaimer {
             linefills: _,
             polylines: _,
             tables: _,
+            deleted_tables,
             candles: _,
             alerts: _,
             broker: _,
@@ -211,9 +214,9 @@ impl Reclaimer {
             instances,
         };
 
-        // A state with no collection has nothing to walk for.
+        // A state with nothing to free has nothing to walk for.
         let mut marks = Marks::default();
-        if heap.len() > 0 {
+        if heap.len() > 0 || !deleted_tables.is_empty() {
             for value in variables.values().chain(expression_values.values()) {
                 marks.add(value);
             }
@@ -225,6 +228,7 @@ impl Reclaimer {
             }
             heap.trace(&mut marks);
             heap.retain(&marks.reached);
+            deleted_tables.retain(|id, _| marks.reached.contains(id));
         }
 
         #[cfg(test)]
@@ -334,10 +338,11 @@ impl Heap<'_> {
     }
 }
 
-/// The collections found reachable, and those still to look into.
+/// The handles found reachable, and the collections still to look into.
 #[derive(Default)]
 struct Marks {
-    /// Handles are numbered across the kinds, so the number alone names one.
+    /// Of collections and tables. Handles are numbered across the kinds, so the number alone names
+    /// one.
     reached: FastSet<usize>,
     pending: Vec<(RefKind, usize)>,
     /// The values looked at.
@@ -356,6 +361,10 @@ impl Marks {
                 if self.reached.insert(*id) {
                     self.pending.push((*kind, *id));
                 }
+            }
+            // Nothing to look into: a table holds no handles.
+            RuntimeValue::Ref(RefKind::Table, id) => {
+                self.reached.insert(*id);
             }
             RuntimeValue::Tuple(items) => self.add_all(items),
             _ => {}

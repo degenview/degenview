@@ -461,6 +461,18 @@ impl BoxOutput {
     }
 }
 
+/// What is left of a deleted table. As on TradingView, a script can still ask something of its
+/// handle: `table.cell` and `table.clear` check the grid it had, and `table.set_position` deletes
+/// the table where it is moved to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeletedTable {
+    pub columns: usize,
+    pub rows: usize,
+    /// Where it was last put.
+    pub position: TablePosition,
+    pub force_overlay: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableOutput {
     pub id: usize,

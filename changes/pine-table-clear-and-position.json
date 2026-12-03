@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "In Pine scripts, clearing a table cell now clears only that cell, not everything after it, as on TradingView.",
+      "de": "In Pine-Skripten leert das Löschen einer Tabellenzelle jetzt nur diese Zelle und nicht alles danach, wie auf TradingView.",
+      "es": "En los scripts de Pine, borrar una celda de una tabla ahora borra solo esa celda y no todo lo que viene después, como en TradingView.",
+      "ru": "В скриптах Pine очистка ячейки таблицы теперь очищает только эту ячейку, а не всё после неё, как в TradingView.",
+      "zh": "在 Pine 脚本中，清除表格单元格现在只清除该单元格，而不是其后的所有内容，与 TradingView 一致。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A Pine table placed at a position written as a word, such as \"bottom_left\", now appears there, and a missing or unknown position stops the script, as on TradingView.",
+      "de": "Eine Pine-Tabelle, deren Position als Wort wie \"bottom_left\" angegeben ist, erscheint jetzt dort, und eine fehlende oder unbekannte Position stoppt das Skript, wie auf TradingView.",
+      "es": "Una tabla de Pine cuya posición se escribe como una palabra, por ejemplo \"bottom_left\", ahora aparece allí, y una posición vacía o desconocida detiene el script, como en TradingView.",
+      "ru": "Таблица Pine, позиция которой задана словом, например \"bottom_left\", теперь появляется там, а отсутствующая или неизвестная позиция останавливает скрипт, как в TradingView.",
+      "zh": "以单词（例如 \"bottom_left\"）指定位置的 Pine 表格现在会显示在该位置；位置缺失或未知时脚本会停止运行，与 TradingView 一致。"
+    }
+  }
+]

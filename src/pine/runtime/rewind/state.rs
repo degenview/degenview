@@ -78,6 +78,7 @@ impl RuntimeState {
             linefills,
             polylines,
             tables,
+            deleted_tables,
             candles,
             alerts,
             broker,
@@ -95,6 +96,7 @@ impl RuntimeState {
         matrices.checkpoint();
         instances.checkpoint();
         tables.checkpoint();
+        deleted_tables.checkpoint();
         marks.push(StateMark {
             variables: variables.clone(),
             local_history_bar: local_history_bar.clone(),
@@ -135,6 +137,7 @@ impl RuntimeState {
         self.matrices.release();
         self.instances.release();
         self.tables.release();
+        self.deleted_tables.release();
         self.broker.release();
     }
 
@@ -176,6 +179,7 @@ impl RuntimeState {
         self.matrices.rewind();
         self.instances.rewind();
         self.tables.rewind();
+        self.deleted_tables.rewind();
         self.variables = variables;
         self.local_history_bar = local_history_bar;
         self.expression_values = expression_values;

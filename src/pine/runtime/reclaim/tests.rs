@@ -495,3 +495,20 @@ fn a_debugging_session_keeps_everything() {
     );
     assert_eq!(collections(&session), 100);
 }
+
+/// A deleted table is kept only while a handle could ask something of it.
+#[test]
+fn deleted_tables_do_not_accumulate() {
+    let body = "var table first = table.new(position.top_left, 2, 1)\n\
+                t = table.new(position.top_left, 1, 1)\n\
+                table.clear(first, 1, 0)\n\
+                table.clear(t[1], 0, 0)\n\
+                plot(array.size(table.all))";
+    let data = bars(300, MINUTE_MS);
+    let kept = run(body, &data, Collect::Never);
+    let freed = run(body, &data, Collect::EveryTime);
+    assert_eq!(plots(&kept), plots(&freed));
+    assert_eq!(kept.working.deleted_tables.len(), 300);
+    // `first`, and the last bar's `t[1]`.
+    assert_eq!(freed.working.deleted_tables.len(), 2);
+}
