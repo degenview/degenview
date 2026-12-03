@@ -349,6 +349,8 @@ mod tests {
             "ai.prefs",
             // The proxy of this Mac's own network (its password is in the Keychain).
             "net.proxy",
+            // Whether this computer downloads Tiingo's history, which it keeps itself.
+            "tiingo.backgroundFill",
             // Their prompts about their own scripts, and the model's replies.
             "ai.history",
             "scriptPreview.market",

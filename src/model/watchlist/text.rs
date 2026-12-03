@@ -322,6 +322,13 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol.replace('_', "/"), &symbol))
         }
+        DataSource::Tiingo => {
+            let symbol = source.display_symbol(&rest);
+            if source.quote_asset(&rest).is_none() {
+                return Err(tr!("Tiingo instruments are written like EURUSD or XAUUSD").to_owned());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Kraken => {
             let valid = rest.split_once('/').is_some_and(|(base, quote)| {
                 [base, quote]

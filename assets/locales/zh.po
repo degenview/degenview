@@ -11,6 +11,78 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr "在设置中添加 Tiingo API 密钥，即可查看 Tiingo 报价"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+msgstr "添加免费的 Tiingo API 密钥，即可搜索外汇、金属和指数差价合约并查看图表。"
+
+#: src/ui/settings/window.rs
+msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+msgstr "连接 Tiingo 免费套餐，即可查看货币对、金属和指数差价合约的图表，其历史数据保存在这台电脑上。"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "删除历史数据"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "删除历史数据…"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "删除价格历史？"
+
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "在后台下载历史数据"
+
+#: src/ui/settings/tiingo.rs
+msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
+msgstr "每个货币对的 30 分钟K线只下载一次，并保存在 {path}。30 分钟到月线的图表都由这些K线生成，实时连接会让它们保持最新。免费套餐每小时允许 50 次请求。"
+
+#: src/ui/settings/api_keys.rs
+msgid "History is kept on this computer"
+msgstr "历史数据保存在这台电脑上"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "价格历史"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr "配置 Tiingo 以搜索外汇"
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr "使用 Tiingo 图表前，先在设置中配置 Tiingo API 密钥。"
+
+#: src/ui/settings/tiingo.rs
+msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
+msgstr "30 个主要货币对自 2020 年 1 月以来的数据，应用运行时分批下载：占用约 170 MB 磁盘空间，下载量更大。无论是否开启，图表都会下载其显示的数据。"
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Tiingo 发送的K线将从本机删除。图表会重新下载其显示的数据；如果开启了后台下载，它也会重新下载。这会消耗您套餐的请求次数。"
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "无法删除历史数据：{error}"
+
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr "历史数据已删除，但无法缩小其文件：{error}"
+
+#: src/service/provider_message.rs
+msgid "The price history saved on this computer could not be read or written: {error}"
+msgstr "无法读取或写入保存在这台电脑上的价格历史：{error}"
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
+msgstr "Tiingo 品种的写法如 EURUSD 或 XAUUSD"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "“fontFamily”不是可用的字体名称。"
@@ -19550,6 +19622,10 @@ msgstr "较当前 {signed}。价格已低于该价位，需先升破再重新下
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
 msgstr "较当前价格 {signed}"
+
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "本机占用 {size}"
 
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"

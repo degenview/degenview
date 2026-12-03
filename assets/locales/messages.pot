@@ -996,9 +996,18 @@ msgstr ""
 msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -3968,6 +3977,12 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
+"Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with "
+"their history kept on this computer."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
 "Connect a broker to trade for real from your charts. Paper trading is "
 "separate."
 msgstr ""
@@ -5176,6 +5191,14 @@ msgstr ""
 msgid "Delete Everywhere"
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr ""
+
 #: src/ui/portfolio/sheets.rs
 msgid "Delete Portfolio"
 msgstr ""
@@ -5243,6 +5266,10 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Delete template"
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -5668,6 +5695,10 @@ msgstr ""
 msgid "Download PNG"
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr ""
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
 msgstr ""
@@ -5923,6 +5954,13 @@ msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Each level is drawn on both sides of the median."
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid ""
+"Each pair's half-hour candles are downloaded once and kept in {path}. Charts "
+"from 30 minutes to a month are built from them, and the socket keeps them "
+"current. The free plan allows 50 requests an hour."
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -7819,6 +7857,10 @@ msgstr ""
 msgid "History builds from transaction dates and market candles."
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid "History is kept on this computer"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Hit count"
 msgstr ""
@@ -8650,6 +8692,7 @@ msgid "Key from environment"
 msgstr ""
 
 #: src/ui/settings/ai.rs
+#: src/ui/settings/api_keys.rs
 msgid "Key removed."
 msgstr ""
 
@@ -12850,6 +12893,10 @@ msgstr ""
 msgid "Price change"
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "Price is at the market"
 msgstr ""
@@ -15313,6 +15360,10 @@ msgstr ""
 msgid "Set up SEC EDGAR"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr ""
@@ -15323,6 +15374,10 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr ""
 
 #: src/app/window.rs
@@ -16805,6 +16860,13 @@ msgstr ""
 msgid "That word is reserved."
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid ""
+"The 30 main pairs back to January 2020, a part at a time while the app runs: "
+"about 170 MB on disk, and more to download. Charts download what they show "
+"either way."
+msgstr ""
+
 #: src/model/portfolio/csv.rs
 msgid "The CSV is empty."
 msgstr ""
@@ -16997,6 +17059,13 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "The cancel was sent but the answer was lost. The order is being checked."
+msgstr ""
+
+#: src/ui/settings/tiingo.rs
+msgid ""
+"The candles Tiingo sent are deleted from this computer. Charts download what "
+"they show again, and so does the background download if it is on, which spends"
+" requests of your plan."
 msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
@@ -17239,6 +17308,14 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
+msgstr ""
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr ""
+
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr ""
 
 #: src/model/portfolio/card.rs
@@ -17526,6 +17603,11 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "The price each X or O covers."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid ""
+"The price history saved on this computer could not be read or written: {error}"
 msgstr ""
 
 #: src/trading/edit/mod.rs
@@ -18314,6 +18396,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Tidy up the names and add comments"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr ""
 
 #: src/model/chart/table.rs
@@ -22391,6 +22477,10 @@ msgstr ""
 msgid "{signed} from the current price"
 msgstr ""
 
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr ""
+
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"
 msgstr ""
@@ -22532,6 +22622,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/chart/card/frame.rs
+#: src/ui/chart/card/mod.rs
 msgid "{timeframe} · {source}"
 msgstr ""
 

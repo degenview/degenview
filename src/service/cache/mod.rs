@@ -508,6 +508,7 @@ mod tests {
             (DataSource::Alpaca, Some(0)),
             (DataSource::Yahoo, Some(0)),
             (DataSource::Oanda, None),
+            (DataSource::Tiingo, Some(1)),
             (DataSource::Polymarket, None),
             (DataSource::Kalshi, None),
             (DataSource::CoinMarketCap, None),
