@@ -502,6 +502,7 @@ impl ChartWorkspace {
                                         let replay_ms =
                                             self.replay.cut_for(chart, shared_timeframe);
                                         chart.chart.set_series_cutoff(replay_ms);
+                                        chart.chart.set_replay_end(self.replay.end_ms());
                                         chart.chart.set_timeframe(timeframe);
                                         let mut setup = self.script_setups.view(chart_id);
                                         setup.press_spent = self.over_charts.press_spent;

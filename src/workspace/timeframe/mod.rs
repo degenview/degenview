@@ -60,6 +60,15 @@ impl ChartWorkspace {
         }
     }
 
+    /// The market charts a pick would put on another timeframe: all of them while linked,
+    /// else the focused one.
+    pub(super) fn charts_a_pick_reaches(&self) -> impl Iterator<Item = &Chart> {
+        let focused = self.focused_market_chart().map(|chart| chart.id);
+        self.charts.iter().filter(move |chart| {
+            chart.is_market() && (self.sync.timeframe || Some(chart.id) == focused)
+        })
+    }
+
     /// Whether a pick has charts to act on: not with unlinked timeframes while a portfolio card
     /// is in focus, when no chart is selected and the others keep theirs.
     pub(super) fn can_pick_timeframe(&self) -> bool {

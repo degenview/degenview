@@ -50,11 +50,12 @@ Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
 - A Tab Linking interval change reaches the focused chart only. The MCP `set_timeframe` tool stays
   workspace-wide: it moves every chart.
 - **Replay** steps the bars of the chart it started on (`ReplaySource`), whatever is focused
-  later; only a change of that chart's timeframe moves it onto new bars. A chart on another
-  timeframe shows the bars that are over by the end of the replayed one (`ReplayState::cut_for`),
-  by the boundaries each market cuts its bars on (`Grid`): a daily chart never shows a day an
-  hourly replay is still inside, and a bar cut short at midnight ends at midnight. The partly
-  formed coarse bar is not built.
+  later; only a change of that chart's timeframe moves it onto new bars. A chart whose bars are
+  cut otherwise (another timeframe, or another market's `Grid`) shows the bars that are over by
+  the end of the replayed one (`ReplayState::cut_for`): a daily chart never shows a day an hourly
+  replay is still inside, a stock replay never shows a crypto day still forming, and a bar cut
+  short at midnight ends at midnight. Compared markets are cut by the same moment, each on its own
+  grid (`ReplayState::end_ms`, the card's `shown_candles`). The partly formed bar is not built.
 - MCP answers about a chart name that chart's timeframe (`ChartSummary`, `ChartData`); replay
   answers name the replayed one; workspace answers name the focused chart's.
 - Older builds ignore a chart's own timeframe and open the layout on the shared one.

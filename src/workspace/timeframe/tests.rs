@@ -273,3 +273,47 @@ fn what_an_agent_reads_of_a_chart_names_that_charts_timeframe() {
     assert_eq!(summaries[0].timeframe, Timeframe::HOUR_1);
     assert_eq!(summaries[1].timeframe, Timeframe::WEEK_1);
 }
+
+/// A stock's day closes hours before a crypto day does, though both are daily bars: replaying
+/// the stock shows no crypto day that was still forming.
+#[test]
+fn a_replay_cuts_another_market_grid_on_the_same_timeframe() {
+    let ctx = egui::Context::default();
+    let (mut workspace, stock, crypto) = rig(&ctx);
+    workspace.reload_for_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.charts[0].source = DataSource::Yahoo;
+    // A Wednesday, 2026-01-07, and the day before it.
+    let day = 24 * HOUR;
+    let wednesday = 20_460 * day;
+    for chart in &mut workspace.charts {
+        chart.candles = vec![candle(wednesday - day, 1.0), candle(wednesday, 2.0)];
+    }
+    workspace
+        .replay_command(ReplayCommand::Start {
+            chart_id: Some(stock),
+            at: ReplayStart::At(wednesday),
+        })
+        .expect("starts");
+
+    let shown = |id| {
+        let data = workspace.chart_data(id).expect("a market chart");
+        data.candles.last().map(|bar| bar.open_time)
+    };
+    assert_eq!(shown(stock), Some(wednesday));
+    assert_eq!(shown(crypto), Some(wednesday - day));
+}
+
+#[test]
+fn the_picker_warns_only_of_charts_a_pick_would_change() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, _) = rig(&ctx);
+    let reached = |workspace: &ChartWorkspace| {
+        workspace
+            .charts_a_pick_reaches()
+            .map(|chart| chart.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(reached(&workspace).len(), 2);
+    workspace.set_sync(UNLINKED, &ctx);
+    assert_eq!(reached(&workspace), [first]);
+}

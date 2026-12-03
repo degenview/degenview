@@ -106,16 +106,23 @@ impl ReplayState {
         self.engine.start(ms, symbol, timeline);
     }
 
-    /// The newest open time `chart` may show. On the timeframe the replay steps through that is
-    /// [`Self::cut_ms`]; on another, the bars that are over when the replayed bar is, by the
-    /// boundaries each market cuts its bars on.
+    /// The moment the replay has reached: when the bar it is on is over, on the market whose
+    /// bars it steps through.
+    pub(super) fn end_ms(&self) -> Option<i64> {
+        let ms = self.cut_ms()?;
+        self.source
+            .map(|source| source.grid.session_end_ms(source.timeframe, ms))
+    }
+
+    /// The newest open time `chart` may show. On bars cut like the ones the replay steps through
+    /// (same timeframe, same grid) that is [`Self::cut_ms`]; otherwise the bars that are over
+    /// by [`Self::end_ms`], by the boundaries the chart's market cuts them on.
     pub(super) fn cut_for(&self, chart: &Chart, shared: Timeframe) -> Option<i64> {
         let ms = self.cut_ms()?;
-        let timeframe = chart.timeframe_in(shared);
-        match self.source {
-            Some(source) if source.timeframe != timeframe => {
-                let end = source.grid.session_end_ms(source.timeframe, ms);
-                Some(newest_over_by(end, timeframe, chart.source.grid()))
+        let cut_as = (chart.timeframe_in(shared), chart.source.grid());
+        match (self.source, self.end_ms()) {
+            (Some(source), Some(end)) if (source.timeframe, source.grid) != cut_as => {
+                Some(newest_over_by(end, cut_as.0, cut_as.1))
             }
             _ => Some(ms),
         }
@@ -176,6 +183,15 @@ impl ChartWorkspace {
         })
     }
 
+    /// Tells a chart's card where the replay stands: the newest bar it may show, and the moment
+    /// compared markets are cut at.
+    pub(super) fn apply_replay_cut(&mut self, index: usize) {
+        let chart = &mut self.charts[index];
+        let cut = self.replay.cut_for(chart, self.shared_timeframe);
+        chart.chart.set_series_cutoff(cut);
+        chart.chart.set_replay_end(self.replay.end_ms());
+    }
+
     pub(super) fn start_replay_on(
         &mut self,
         chart_id: Option<u64>,
@@ -193,6 +209,15 @@ impl ChartWorkspace {
 
     /// Runs a command of the replay clock for an agent, through the engine the replay bar drives.
     pub fn replay_command(&mut self, command: ReplayCommand) -> Result<ReplayView, ReplayError> {
+        let view = self.run_replay_command(command);
+        // The tab may not be on screen, and a snapshot of it reads what its cards were told.
+        for index in 0..self.charts.len() {
+            self.apply_replay_cut(index);
+        }
+        view
+    }
+
+    fn run_replay_command(&mut self, command: ReplayCommand) -> Result<ReplayView, ReplayError> {
         if let ReplayCommand::Start { chart_id, at } = command {
             let mut previous_focus = None;
             if let Some(chart_id) = chart_id {
