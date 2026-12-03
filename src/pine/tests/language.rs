@@ -745,6 +745,39 @@ fn drawing_collection_elements_and_writes_match_tradingview() {
     assert_eq!(value(&session, "line_y"), RuntimeValue::Float(4.0));
 }
 
+/// Where an array of boxes is taken, `box.all` is: TradingView compiles each of these (2026-12-03).
+#[test]
+fn a_drawing_collection_goes_wherever_an_array_of_its_kind_does() {
+    let session = run(
+        "type T\n    array<box> items\n\
+         f(array<box> a) => a.size()\n\
+         g() => box.all\n\
+         h() => [box.all, line.all]\n\
+         method size_or_99(array<box> a) => a.size() > 0 ? 99 : 0\n\
+         k = box.new(0, 7.0, 1, 1.0)\n\
+         array<box> declared = box.all\n\
+         box[] bracketed = box.all\n\
+         swapped = array.new<box>()\n\
+         swapped := box.all\n\
+         chosen = close > 0 ? box.all : array.new<box>()\n\
+         [first, second] = h()\n\
+         t = T.new(box.all)\n\
+         a = declared.size() + bracketed.size() + swapped.size() + chosen.size()\n\
+         b = f(box.all) + g().size() + first.size() + second.size() + t.items.size()\n\
+         c = array.new<box>().concat(box.all).size() + box.all.slice(0, 1).size()\n\
+         found = box.all.includes(k) and box.all.indexof(k) == 0\n\
+         s = 0.0\n\
+         for [i, each] in box.all\n    s += i + each.get_top()\n\
+         own = box.all.size_or_99()",
+        1,
+    );
+    for (name, expected) in [("a", 4), ("b", 4), ("c", 2), ("own", 99)] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+    assert_eq!(value(&session, "found"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "s"), RuntimeValue::Float(7.0));
+}
+
 #[test]
 fn a_method_a_drawing_collection_lacks_is_refused_once() {
     for body in [
