@@ -643,7 +643,7 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, and Oanda."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
         "{shown:?}"
     );
     assert!(
@@ -664,23 +664,18 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
         "no Oanda credential card on the All tab"
     );
 
-    // On the Forex tab the same failure is a card that opens the Oanda settings page.
+    // On the Forex tab Tiingo still answers, so the missing Oanda login is no card there either.
     rig.picker.set_scope(Scope::Forex);
     rig.settle();
     let ctx = rig.screen.ctx.clone();
     let lookup = rig.picker.lookup();
     let listing = rig.picker.listing(&ctx);
-    let notice = rig
-        .picker
-        .notice(&listing, &lookup)
-        .expect("forex cannot be searched");
-    assert_eq!(notice.title, "Set up Oanda to search forex");
-    assert_eq!(notice.settings, Some(SettingsPage::Oanda));
+    assert!(rig.picker.notice(&listing, &lookup).is_none());
     let shown = texts(&mut rig);
     assert!(
         shown
             .iter()
-            .any(|text| text == "Nothing matches “zzz”. Searched: Oanda."),
+            .any(|text| text == "Nothing matches “zzz”. Searched: Tiingo and Oanda."),
         "{shown:?}"
     );
 
@@ -1465,7 +1460,7 @@ fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "KUCOIN isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, and Oanda."),
+            == "KUCOIN isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
         "{shown:?}"
     );
     assert!(
@@ -1482,7 +1477,7 @@ fn a_plain_miss_lists_the_venues_that_were_searched() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, and Oanda."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
         "{shown:?}"
     );
     rig.picker.set_venue(Some(DataSource::Coinbase));

@@ -28,6 +28,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::PineStudio => art.pine_studio(),
         SettingsSection::Alpaca => art.alpaca(),
         SettingsSection::Oanda => art.oanda(),
+        SettingsSection::Tiingo => art.tiingo(),
         SettingsSection::Brokers => art.brokers(),
         SettingsSection::CoinMarketCap => art.coinmarketcap(),
         SettingsSection::SecEdgar => art.sec_edgar(),
@@ -219,6 +220,49 @@ impl Art<'_> {
             chip.center().y,
             Stroke::new(2.0, Color32::WHITE.gamma_multiply(0.85)),
         );
+    }
+
+    /// Half-hour candles over the layers of a disk, the history kept on this computer, and a chip
+    /// with the currency swap.
+    fn tiingo(&self) {
+        let card = self.scene();
+        for index in 0..2 {
+            let layer = Rect::from_min_size(
+                pos2(
+                    card.left() + 10.0,
+                    card.bottom() - 16.0 + index as f32 * 6.5,
+                ),
+                vec2(card.width() - 20.0, 4.5),
+            );
+            self.painter
+                .rect_filled(layer, 2.25, self.tint.gamma_multiply([0.9, 0.55][index]));
+        }
+        let base = card.bottom() - 21.0;
+        let candles = [
+            (2.0, 8.0, true),
+            (5.0, 10.0, false),
+            (4.0, 13.0, true),
+            (9.0, 18.0, true),
+            (8.0, 14.0, false),
+            (12.0, 22.0, true),
+        ];
+        for (index, (low, high, up)) in candles.into_iter().enumerate() {
+            let x = card.left() + 12.0 + index as f32 * 7.4;
+            let color = if up { kit::GREEN } else { kit::RED };
+            self.painter.vline(
+                x,
+                base - high - 2.5..=base - low + 2.5,
+                Stroke::new(1.0, color),
+            );
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.0, base - high), pos2(x + 2.0, base - low)),
+                1.0,
+                color,
+            );
+        }
+        let chip = Rect::from_min_size(card.left_top() + vec2(-7.0, -5.0), vec2(30.0, 12.0));
+        self.chip(chip);
+        self.glyph(Icon::Exchange, chip.center(), 9.0, Color32::WHITE);
     }
 
     /// Two order lines across a chart, a buy under the price and a sell above it, and a chip with

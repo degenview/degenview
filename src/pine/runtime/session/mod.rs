@@ -114,9 +114,6 @@ pub struct Session {
     pub(crate) security_slices: super::security_slice::Slices,
     /// The chart's foreground and background (`chart.fg_color`, `chart.bg_color`).
     pub theme: crate::pine::compiler::program::ChartTheme,
-    /// Builtin variable names (`low`) the script declares itself: removed at the start of each bar so
-    /// a read before the declaration still means the builtin.
-    shadowing_builtins: Vec<String>,
     /// Builtin variables the program reads a history of (`hlcc4[1]`, `ta.tr[1]`,
     /// `strategy.closedtrades[1]`) that `commit_histories` does not record on its own. Each is read at
     /// the end of every confirmed bar and kept like a variable. Empty for most scripts.

@@ -151,7 +151,7 @@ impl Overlays for LiveOverlays<'_> {
             plot,
             scale,
             &self.card.alert_lines,
-            self.card.appearance.price_format(),
+            self.card.price_format(),
             self.card.alert_market,
             &self.card.alert_open,
         );

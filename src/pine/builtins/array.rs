@@ -7,6 +7,7 @@ use std::cmp::Ordering;
 
 use super::number_format;
 use crate::pine::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
+use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -169,10 +170,133 @@ pub fn new_array(state: &mut RuntimeState, items: Vec<RuntimeValue>) -> RuntimeV
 }
 
 fn allocate(state: &mut RuntimeState, array: Array) -> RuntimeValue {
+    RuntimeValue::Ref(RefKind::Array, insert(state, array))
+}
+
+fn insert(state: &mut RuntimeState, array: Array) -> usize {
     state.next_reference += 1;
     let id = state.next_reference;
     state.arrays.insert(id, array);
-    RuntimeValue::Ref(RefKind::Array, id)
+    id
+}
+
+/// Run as a bar confirms. A slice of a slice stays linked to it only on the bar that took it:
+/// from then on TradingView lets whatever names the first slice hold a window of its own, and the
+/// second keeps looking through the one as it was. Re-pointing the second at a copy nothing else
+/// names is the same seen from the script. `since` is the last handle given out before the bar, so
+/// only the slices made on it are looked at.
+pub fn detach_nested_slices(state: &mut RuntimeState, since: usize) {
+    // Two slices of the same slice keep sharing what they look through.
+    let mut copies: FastMap<usize, usize> = FastMap::default();
+    // Handles grow, so a slice is reached after the one it was taken from.
+    for id in since + 1..=state.next_reference {
+        let Some(&Array::Window(window)) = state.arrays.get(&id) else {
+            continue;
+        };
+        let Some(&Array::Window(parent)) = state.arrays.get(&window.parent) else {
+            continue;
+        };
+        let copy = *copies
+            .entry(window.parent)
+            .or_insert_with(|| insert(state, Array::Window(parent)));
+        let detached = Window {
+            parent: copy,
+            ..window
+        };
+        state.arrays.insert(id, Array::Window(detached));
+    }
+}
+
+/// The operations that only look at one element or the length. A loop over an array runs them on
+/// every pass, so they answer from where the array is in the table, without lending it out, and a
+/// call with positional arguments does not bind them by name either.
+#[derive(Clone, Copy)]
+pub enum Read {
+    Get,
+    Size,
+}
+
+impl Read {
+    /// The read `member` names: `size` in `array.size(a)` and in `a.size()`.
+    pub fn of(member: &str) -> Option<Self> {
+        match member {
+            "get" => Some(Self::Get),
+            "size" => Some(Self::Size),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Get => "array.get",
+            Self::Size => "array.size",
+        }
+    }
+
+    /// How many operands it takes: the array, then `index`.
+    pub fn operands(self) -> usize {
+        match self {
+            Self::Get => 2,
+            Self::Size => 1,
+        }
+    }
+
+    /// `operands` are the array and, for `get`, the index.
+    pub fn run(
+        self,
+        operands: &[Option<&RuntimeValue>],
+        state: &RuntimeState,
+        range: SourceRange,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let items = match operands.first().copied().flatten() {
+            Some(RuntimeValue::Ref(RefKind::Array, id)) => state.arrays.items(*id),
+            _ => None,
+        }
+        .ok_or_else(|| not_an_array(self.name(), range))?;
+        Ok(match self {
+            Self::Size => RuntimeValue::Int(items.len() as i64),
+            Self::Get => {
+                let index = operands.get(1).copied().flatten();
+                items[element_index(self.name(), index, items.len(), false, range)?].clone()
+            }
+        })
+    }
+}
+
+fn not_an_array(name: &str, range: SourceRange) -> Diagnostic {
+    runtime_error(
+        "PINE4011",
+        format!("{name} requires an array; got na."),
+        range,
+    )
+}
+
+/// A validated element index; `allow_end` admits `count` itself (insert, slice start).
+fn element_index(
+    name: &str,
+    value: Option<&RuntimeValue>,
+    count: usize,
+    allow_end: bool,
+    range: SourceRange,
+) -> Result<usize, Diagnostic> {
+    let limit = count + usize::from(allow_end);
+    match value.and_then(RuntimeValue::int_value) {
+        Some(index) if index >= 0 && (index as usize) < limit => Ok(index as usize),
+        other => Err(out_of_bounds(
+            name,
+            &other.map_or("na".to_owned(), |i| i.to_string()),
+            count,
+            range,
+        )),
+    }
+}
+
+fn out_of_bounds(name: &str, index: &str, size: usize, range: SourceRange) -> Diagnostic {
+    runtime_error(
+        "PINE4010",
+        format!("{name} index {index} is out of bounds (size {size})."),
+        range,
+    )
 }
 
 /// Runs one `array.*` call. `all_arguments` is every evaluated argument in order (for
@@ -200,23 +324,16 @@ pub fn call(
     if name == "array.from" {
         return Ok(new_array(state, all_arguments.to_vec()));
     }
+    if let Some(read) = name.strip_prefix("array.").and_then(Read::of) {
+        return read.run(&[bound.get("id"), bound.get("index")], state, range);
+    }
     // The two-array functions name their first array `id1`.
     let Some(RuntimeValue::Ref(RefKind::Array, id)) = bound.get("id").or_else(|| bound.get("id1"))
     else {
-        return Err(runtime_error(
-            "PINE4011",
-            format!("{name} requires an array; got na."),
-            range,
-        ));
+        return Err(not_an_array(name, range));
     };
     let id = *id;
-    let missing = || {
-        runtime_error(
-            "PINE4011",
-            format!("{name} requires an array; got na."),
-            range,
-        )
-    };
+    let missing = || not_an_array(name, range);
     let span = state.arrays.span(id).ok_or_else(missing)?;
     let context = Context {
         name,
@@ -279,31 +396,13 @@ impl Context<'_> {
         self.bound.get("order").and_then(RuntimeValue::text_value) == Some("order.descending")
     }
 
-    /// A validated element index; `allow_end` admits `count` itself (insert, slice start).
     fn index(
         &self,
         value: Option<&RuntimeValue>,
         count: usize,
         allow_end: bool,
     ) -> Result<usize, Diagnostic> {
-        let limit = count + usize::from(allow_end);
-        match value.and_then(RuntimeValue::int_value) {
-            Some(index) if index >= 0 && (index as usize) < limit => Ok(index as usize),
-            other => {
-                Err(self.out_of_bounds(&other.map_or("na".to_owned(), |i| i.to_string()), count))
-            }
-        }
-    }
-
-    fn out_of_bounds(&self, index: &str, size: usize) -> Diagnostic {
-        runtime_error(
-            "PINE4010",
-            format!(
-                "{} index {index} is out of bounds (size {size}).",
-                self.name
-            ),
-            self.range,
-        )
+        element_index(self.name, value, count, allow_end, self.range)
     }
 
     fn require_array(
@@ -329,7 +428,9 @@ impl Context<'_> {
     /// Operations that change the array. None when the call is not one of them.
     fn mutate(&self, state: &mut RuntimeState) -> Result<Option<RuntimeValue>, Diagnostic> {
         let (id, size) = (self.id, self.size);
-        let refused = |error: OutOfBounds| self.out_of_bounds(&error.index.to_string(), error.size);
+        let refused = |error: OutOfBounds| {
+            out_of_bounds(self.name, &error.index.to_string(), error.size, self.range)
+        };
         match self.name {
             "array.push" => state
                 .arrays
@@ -421,8 +522,6 @@ impl Context<'_> {
     ) -> Result<Option<RuntimeValue>, Diagnostic> {
         let value = self.value();
         Ok(Some(match self.name {
-            "array.get" => items[self.index(self.bound.get("index"), items.len(), false)?].clone(),
-            "array.size" => RuntimeValue::Int(items.len() as i64),
             "array.sort_indices" => {
                 let indices = sorted_indices(items, self.descending(), self.mintick);
                 new_array(state, indices)
@@ -548,7 +647,7 @@ impl Context<'_> {
             ));
         }
         if to as usize > size {
-            return Err(self.out_of_bounds(&to.to_string(), size));
+            return Err(out_of_bounds(self.name, &to.to_string(), size, self.range));
         }
         if state.arrays.depth(self.id) >= MAX_SLICE_DEPTH {
             return Err(runtime_error(
@@ -624,8 +723,7 @@ fn compare(lhs: &RuntimeValue, rhs: &RuntimeValue, descending: bool, mintick: f6
         }
         (None, Some(_)) => Ordering::Greater,
         (Some(_), None) => Ordering::Less,
-        (None, None) => number_format::format(lhs, None, mintick)
-            .cmp(&number_format::format(rhs, None, mintick)),
+        (None, None) => number_format::text(lhs, mintick).cmp(&number_format::text(rhs, mintick)),
     }
 }
 

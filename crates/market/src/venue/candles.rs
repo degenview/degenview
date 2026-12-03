@@ -76,6 +76,14 @@ pub trait CandleSource: Send + Sync {
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError>;
 }
 
+/// A venue that keeps the candles it downloads for good (`ports::archive`) and can answer from
+/// them alone. A glance (a sparkline, the symbol picker's preview) asks this, so that resting on a
+/// market never spends a rationed plan's requests: what is not kept yet is `ErrorKind::NoData`.
+pub trait KeptCandles: Send + Sync {
+    /// The kept candles `request` names, oldest first, without asking the provider.
+    fn kept_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError>;
+}
+
 /// A venue that serves the newest candles only (a price line it samples itself), so that it has
 /// no time range to be asked for and takes none.
 pub trait NewestCandles: Send + Sync {

@@ -2,6 +2,7 @@
 //! control flow (`if`, `once`, `for`, `for ... in`, `while`, `switch`).
 
 use super::{FirstPass, INTERNAL_PREFIX, Session, Step};
+use crate::pine::builtins::array;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{Flow, RuntimeContext};
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
@@ -10,14 +11,18 @@ use crate::pine::syntax::ast::{
 };
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 
-/// What a `for` loop counts through, its bounds already evaluated.
+/// What a `for` loop counts through. Its start and step are values; its end is an expression,
+/// which TradingView v6 evaluates again before every pass.
 #[derive(Clone, Copy)]
 struct Counting<'s> {
     /// Where the loop starts in the source.
     at: usize,
     variable: &'s str,
     start: f64,
-    stop: f64,
+    /// The end as written.
+    to: &'s Expression,
+    /// The end's value before the first pass, which fixes the direction.
+    first_stop: f64,
     stride: f64,
     integral: bool,
 }
@@ -443,7 +448,8 @@ impl Session {
                 value: RuntimeValue::Void,
             });
         };
-        let Some(stop) = self.eval(to, context)?.number() else {
+        // Evaluated here for the direction, then before every pass (see `count`).
+        let Some(first_stop) = self.eval(to, context)?.number() else {
             return Ok(Step {
                 flow: Flow::Normal,
                 value: RuntimeValue::Void,
@@ -478,7 +484,8 @@ impl Session {
             at: range.start.offset,
             variable,
             start,
-            stop,
+            to,
+            first_stop,
             stride,
             integral,
         };
@@ -491,6 +498,10 @@ impl Session {
 
     /// The iterations of a `for` loop. As for every loop, its value is that of the last pass which
     /// ran to the end of the body: one cut short by `break` or `continue` gives none.
+    ///
+    /// The end is read before each pass, so a body that changes it lengthens or shortens the loop.
+    /// The direction stays the one the first value set, and an `na` end stops the loop (measured on
+    /// TradingView, 2026-12-03; start and step are read once).
     fn count(
         &mut self,
         counting: &Counting<'_>,
@@ -501,18 +512,29 @@ impl Session {
             at,
             variable,
             start,
-            stop,
+            to,
+            first_stop,
             stride,
             integral,
         } = *counting;
-        let direction = if stop >= start { 1.0 } else { -1.0 };
+        let direction = if first_stop >= start { 1.0 } else { -1.0 };
         let mut last = RuntimeValue::Void;
         let mut i = start;
-        while if direction > 0.0 {
-            i <= stop
+        // A number written in the source cannot change, and is not worth evaluating again.
+        let written = matches!(to, Expression::Literal(..));
+        while let Some(stop) = if written {
+            Some(first_stop)
         } else {
-            i >= stop
+            self.eval(to, context)?.number()
         } {
+            let within = if direction > 0.0 {
+                i <= stop
+            } else {
+                i >= stop
+            };
+            if !within {
+                break;
+            }
             self.budget()?;
             self.set_variable(
                 variable,
@@ -583,6 +605,35 @@ impl Session {
                     },
                 )
             }
+            RuntimeValue::Ref(RefKind::Matrix, id) => {
+                // Like an array, the live matrix is walked: the row count is read again before
+                // every step and each row as its step starts, into an array of its own.
+                let mut cursor = 0usize;
+                self.iterate(
+                    range.start.offset,
+                    index_name,
+                    value_name,
+                    body,
+                    context,
+                    |session, stopped| {
+                        if stopped {
+                            return Ok(None);
+                        }
+                        let row = session
+                            .working
+                            .matrices
+                            .get(&id)
+                            .filter(|matrix| cursor < matrix.rows())
+                            .map(|matrix| matrix.row(cursor));
+                        let index = cursor as i64;
+                        cursor += 1;
+                        Ok(row.map(|row| {
+                            let row = array::new_array(&mut session.working, row);
+                            (RuntimeValue::Int(index), row)
+                        }))
+                    },
+                )
+            }
             RuntimeValue::Ref(RefKind::Map, id) => {
                 let Some(index_name) = index_name else {
                     return Err(Diagnostic::error(
@@ -639,7 +690,7 @@ impl Session {
                 return Err(Diagnostic::error(
                     "PINE4011",
                     DiagnosticCategory::Runtime,
-                    "for...in requires an array or a map.",
+                    "for...in requires an array, a map or a matrix.",
                     range,
                 ));
             }
@@ -656,7 +707,7 @@ impl Session {
         body: &[Statement],
         context: &mut RuntimeContext,
         mut next_pair: impl FnMut(
-            &Self,
+            &mut Self,
             bool,
         ) -> Result<Option<(RuntimeValue, RuntimeValue)>, Diagnostic>,
     ) -> Result<RuntimeValue, Diagnostic> {

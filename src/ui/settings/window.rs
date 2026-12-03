@@ -12,13 +12,14 @@ use crate::model::labels;
 use crate::model::mcp::McpAction;
 use crate::platform;
 use crate::service::keychain::api_keys::{
-    AlpacaCredentialsStore, CoinMarketCapKeyStore, OandaCredentialsStore,
+    AlpacaCredentialsStore, ApiKeyStore, OandaCredentialsStore,
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{Tone, time_text::relative_time};
 use crate::ui::settings::api_keys::{self, ApiKeysState};
 use crate::ui::settings::mcp::{self, McpSettingsInput, McpSettingsState};
 use crate::ui::settings::storage::{self, StorageAction, StorageState};
+use crate::ui::settings::tiingo::{self, TiingoAction, TiingoState};
 use crate::ui::webhook::settings::{
     self, WebhookSettingsAction, WebhookSettingsInput, WebhookSettingsState,
 };
@@ -30,7 +31,7 @@ pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
 pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 480.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 510.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
@@ -39,6 +40,7 @@ pub enum SettingsSection {
     PineStudio,
     Alpaca,
     Oanda,
+    Tiingo,
     Brokers,
     CoinMarketCap,
     SecEdgar,
@@ -54,11 +56,12 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Alpaca,
         Self::Oanda,
+        Self::Tiingo,
         Self::Brokers,
         Self::CoinMarketCap,
         Self::SecEdgar,
@@ -86,6 +89,7 @@ impl SettingsSection {
             Self::PineStudio => tr!("Pine Studio"),
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
+            Self::Tiingo => "Tiingo",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
             Self::SecEdgar => "SEC EDGAR",
@@ -108,6 +112,7 @@ impl SettingsSection {
             Self::PineStudio => Color32::from_rgb(172, 142, 104),
             Self::Alpaca => Color32::from_rgb(255, 159, 10),
             Self::Oanda => Color32::from_rgb(0, 166, 81),
+            Self::Tiingo => Color32::from_rgb(88, 86, 214),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
             Self::SecEdgar => Color32::from_rgb(125, 150, 185),
@@ -130,6 +135,7 @@ impl SettingsSection {
             Self::PineStudio => "pinestudio",
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
+            Self::Tiingo => "tiingo",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "secedgar",
@@ -151,6 +157,8 @@ pub enum SettingsAction {
     Webhook(WebhookSettingsAction),
     /// A request from the Storage page: read the cache sizes, or clear the cache.
     Storage(StorageAction),
+    /// A request from the Tiingo page about the history kept on this computer.
+    Tiingo(TiingoAction),
     /// A theme tile on the Appearance page was picked.
     SetTheme(crate::ui::theme::AppTheme),
     /// A tab title style on the Appearance page was picked (or restored to the default).
@@ -214,6 +222,7 @@ pub struct SettingsState {
     pub network: crate::ui::settings::network::NetworkState,
     pub sec_edgar: crate::ui::settings::sec_edgar::SecEdgarState,
     pub storage: StorageState,
+    pub tiingo: TiingoState,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
@@ -366,8 +375,9 @@ impl SettingsSection {
         match self {
             Self::Appearance => Icon::Paintbrush,
             Self::PineStudio => Icon::AngleBrackets,
-            Self::Alpaca => Icon::ChartLine,
-            Self::Oanda => Icon::Banknote,
+            Self::Alpaca => Icon::AlpacaMark,
+            Self::Oanda => Icon::OandaMark,
+            Self::Tiingo => Icon::TiingoMark,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::Gauge,
             Self::SecEdgar => Icon::DocText,
@@ -439,6 +449,9 @@ pub fn show(
         // Coming back to the page reads the sizes again.
         state.storage.leave();
     }
+    if section != SettingsSection::Tiingo {
+        state.tiingo.leave();
+    }
     if section != SettingsSection::PineStudio {
         // Coming back to the page starts at the themes, not in the middle of an edit.
         state.pine_studio.leave();
@@ -503,6 +516,22 @@ pub fn show(
                 |ui| api_keys::oanda_body(ui, &mut state.api_keys, store),
             );
         }
+        SettingsSection::Tiingo => {
+            let store = ApiKeyStore::tiingo();
+            let mut tiingo_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+                ),
+                |ui| {
+                    api_keys::tiingo_body(ui, &mut state.api_keys, store);
+                    tiingo::history_body(ui, &mut state.tiingo, &mut tiingo_actions);
+                },
+            );
+            actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
+        }
         SettingsSection::Brokers => {
             page_shell(
                 &mut page,
@@ -522,7 +551,7 @@ pub fn show(
             );
         }
         SettingsSection::CoinMarketCap => {
-            let store = CoinMarketCapKeyStore::shared();
+            let store = ApiKeyStore::cmc();
             page_shell(
                 &mut page,
                 section,

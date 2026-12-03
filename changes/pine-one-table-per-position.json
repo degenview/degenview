@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine tables at the same position no longer pile up on top of each other: as on TradingView, a script shows only the newest one there.",
+      "de": "Pine-Tabellen an derselben Position stapeln sich nicht mehr übereinander: Wie auf TradingView zeigt ein Skript dort nur die neueste.",
+      "es": "Las tablas de Pine en la misma posición ya no se amontonan unas sobre otras: como en TradingView, un script muestra allí solo la más reciente.",
+      "ru": "Таблицы Pine в одной и той же позиции больше не накладываются друг на друга: как в TradingView, скрипт показывает там только самую новую.",
+      "zh": "同一位置的 Pine 表格不再层层叠加：与 TradingView 一样，一个脚本在该位置只显示最新的表格。"
+    }
+  }
+]

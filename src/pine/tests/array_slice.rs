@@ -653,7 +653,7 @@ fn sweeping_between_bars_changes_nothing_a_slice_shows() {
 }
 
 /// TradingView, live ticks (2026-12-02): the array that holds the elements decides whether a write
-/// survives a tick, not the slice it went through, and a slice's end always rolls back.
+/// survives a tick, not the slice it went through.
 #[test]
 fn varip_follows_the_elements_not_the_slice() {
     let seen = super::varip::live_bar(
@@ -737,4 +737,108 @@ fn a_varip_slice_keeps_an_array_made_on_the_tick() {
          plot(view.get(0))",
     );
     assert_eq!(seen, [[1.0], [1.0], [2.0], [3.0]]);
+}
+
+/// `body` ends the script's last bar of four with `ops`, then prints into `out`.
+fn on_a_later_bar(declarations: &str, ops: &str, expected: &str) {
+    let source = format!(
+        "{declarations}out = \"\"\nif barstate.islast\n    {}",
+        ops.replace('\n', "\n    ")
+    );
+    let session = run(&source, &bars(4, MINUTE_MS)).expect("runs");
+    assert_eq!(
+        session.working.variables.get("out"),
+        Some(&RuntimeValue::String(expected.into())),
+        "{declarations}{ops}"
+    );
+}
+
+/// TradingView (2026-12-03): once the bar that took it is confirmed, a resize through a slice of
+/// a slice no longer moves the end of the one it was taken from, whatever holds the two.
+#[test]
+fn a_slice_of_a_slice_comes_apart_from_it_on_the_next_bar() {
+    let three = "var x = array.from(1, 2, 3, 4, 5, 6, 7, 8)\nvar a = x.slice(1, 6)\n\
+                 var b = a.slice(1, 4)\nvar c = b.slice(0, 2)\n";
+    let print = "out := s(x) + s(a) + s(b) + s(c)";
+    for (ops, expected) in [
+        // What is done to the one above moves its own end alone.
+        (
+            "a.pop()\na.pop()",
+            "[1, 2, 3, 4, 7, 8]#6[2, 3, 4]#3[3, 4, 7]#3[3, 4]#2",
+        ),
+        (
+            "c.push(9)",
+            "[1, 2, 3, 4, 9, 5, 6, 7, 8]#9[2, 3, 4, 9, 5]#5[3, 4, 9]#3[3, 4, 9]#3",
+        ),
+        (
+            "c.pop()",
+            "[1, 2, 3, 5, 6, 7, 8]#7[2, 3, 5, 6, 7]#5[3, 5, 6]#3[3]#1",
+        ),
+        (
+            "b.push(9)\na.pop()",
+            "[1, 2, 3, 4, 5, 6, 7, 8]#8[2, 3, 4, 5]#4[3, 4, 5, 6]#4[3, 4]#2",
+        ),
+        // The third looks through the second as it was, which the pops reach.
+        (
+            "b.pop()\nb.pop()\nb.pop()",
+            "[1, 2, 6, 7, 8]#5[2, 6, 7, 8]#4[]#0[6]#1",
+        ),
+    ] {
+        on_a_later_bar(three, &format!("{ops}\n{print}"), expected);
+    }
+    let pushed = "out := s(a) + s(b)";
+    for declarations in [
+        // A slice in an object's field, on either side.
+        "type H\n    array<int> v\nvar x = array.from(1, 2, 3, 4, 5, 6, 7, 8)\n\
+         var h = H.new(na)\nif barstate.isfirst\n    h.v := x.slice(1, 6)\n\
+         var a = h.v\nvar b = h.v.slice(1, 4)\n",
+        // Neither side lasts by name alone: `varip` comes apart as `var` does.
+        "var x = array.from(1, 2, 3, 4, 5, 6, 7, 8)\nvarip a = x.slice(1, 6)\n\
+         var b = a.slice(1, 4)\n",
+        "var x = array.from(1, 2, 3, 4, 5, 6, 7, 8)\nvar a = x.slice(1, 6)\n\
+         varip b = a.slice(1, 4)\n",
+    ] {
+        on_a_later_bar(
+            declarations,
+            &format!("b.push(9)\n{pushed}"),
+            "[2, 3, 4, 5, 9]#5[3, 4, 5, 9]#4",
+        );
+    }
+    // On the bar that takes it, the two are still linked.
+    on_a_later_bar(
+        "var x = array.from(1, 2, 3, 4, 5, 6, 7, 8)\nvar a = x.slice(1, 6)\n\
+         var b = a.slice(1, 4)\nif barstate.isfirst\n    b.push(9)\n",
+        pushed,
+        "[2, 3, 4, 5, 9, 6]#6[3, 4, 5, 9]#4",
+    );
+}
+
+/// TradingView, live ticks (2026-12-03): a slice keeps its end across ticks where a `varip`
+/// variable or field names it, whatever holds the elements.
+#[test]
+fn a_slice_end_follows_how_the_slice_is_held() {
+    let seen = super::varip::live_bar(
+        "type Plain\n    array<int> v\ntype Marked\n    varip array<int> v\n\
+         var x = array.from(1, 2, 3, 4, 5, 6, 7, 8, 9)\n\
+         varip named = x.slice(0, 4)\n\
+         var plain = Plain.new(na)\n\
+         var marked = Marked.new(na)\n\
+         varip whole = Plain.new(na)\n\
+         var y = array.from(1, 2, 3, 4, 5, 6, 7, 8, 9)\n\
+         if barstate.isfirst\n    plain.v := y.slice(0, 4)\n    marked.v := y.copy().slice(0, 4)\n    whole.v := y.copy().slice(0, 4)\n\
+         if barstate.isrealtime and barstate.isnew\n    named.shift()\n    marked.v.shift()\n    whole.v.shift()\n\
+         plot(named.size())\n\
+         plot(marked.v.size())\n\
+         plot(whole.v.size())",
+    );
+    // The history, the tick that shifts, then two more executions of the same bar.
+    assert_eq!(
+        seen,
+        [
+            [4.0, 4.0, 4.0],
+            [3.0, 3.0, 3.0],
+            [3.0, 3.0, 4.0],
+            [3.0, 3.0, 4.0]
+        ]
+    );
 }

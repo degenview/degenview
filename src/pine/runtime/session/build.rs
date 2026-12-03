@@ -91,7 +91,7 @@ impl Session {
                 _ => {}
             }
         }
-        let shadowing_builtins = declared_builtin_names(&program.statements);
+        let declared_builtins = declared_builtin_names(&program.statements);
         // Over the script's types and the imported ones, which are keyed `"<library>::<Name>"` here
         // and on the objects built from them.
         let varip_fields: Vec<(String, Vec<String>)> = types
@@ -107,7 +107,7 @@ impl Session {
             })
             .collect();
         let history_builtins =
-            history_builtin_names(&program.statements, &linkage, &shadowing_builtins);
+            history_builtin_names(&program.statements, &linkage, &declared_builtins);
         let security_slices = security_slice::build(&program.statements);
         let reclaim = Reclaimer::new(&program);
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
@@ -197,7 +197,6 @@ impl Session {
             security_slices,
             theme: crate::pine::compiler::program::ChartTheme::DARK,
             security_depth: 0,
-            shadowing_builtins,
             history_builtins,
             #[cfg(any(test, feature = "corpus"))]
             ignore_routes: false,

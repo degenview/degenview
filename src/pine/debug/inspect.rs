@@ -403,13 +403,10 @@ fn summarize(env: &Env<'_>, value: &RuntimeValue) -> (String, String) {
     match value {
         RuntimeValue::Na => ("na".to_owned(), "na".to_owned()),
         RuntimeValue::Void => ("void".to_owned(), "void".to_owned()),
-        RuntimeValue::Int(_) => (
-            number_format::format(value, None, env.mintick()),
-            "int".to_owned(),
-        ),
+        RuntimeValue::Int(_) => (number_format::text(value, env.mintick()), "int".to_owned()),
         RuntimeValue::Float(x) if !x.is_finite() => ("NaN".to_owned(), "float".to_owned()),
         RuntimeValue::Float(_) => (
-            number_format::format(value, None, env.mintick()),
+            number_format::text(value, env.mintick()),
             "float".to_owned(),
         ),
         RuntimeValue::Bool(flag) => (flag.to_string(), "bool".to_owned()),

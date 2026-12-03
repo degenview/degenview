@@ -34,6 +34,8 @@ pub enum Route {
     Alert,
     /// `indicator()`, `strategy()`, `library()` and the `input` functions.
     Input,
+    /// A method of the variable at the call's head (`levels.push(x)`), which no builtin answers.
+    Receiver,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +68,9 @@ pub enum Expression {
     Call {
         name: String,
         arguments: Vec<Argument>,
-        map_types: Option<Box<[TypeRef; 2]>>,
+        /// What a constructor was given in `<…>`: the key and value of `map.new<K, V>()`, the
+        /// element of `matrix.new<T>()`.
+        type_arguments: Option<Box<[TypeRef]>>,
         site: usize,
         range: SourceRange,
         route: Option<Route>,

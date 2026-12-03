@@ -2,6 +2,7 @@
 //! the output the run leaves.
 
 use super::{Hooks, RunError, Session};
+use crate::pine::builtins::array;
 use crate::pine::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::AlertEvent;
@@ -286,9 +287,6 @@ impl Session {
             self.uncommitted = true;
         }
         self.working.bar_index += 1;
-        for name in &self.shadowing_builtins {
-            self.working.variables.remove(name);
-        }
         if self.keeps_series_bars && self.bar_opens.last().is_none_or(|last| open_time > *last) {
             self.bar_opens.push(open_time);
         }
@@ -303,6 +301,8 @@ impl Session {
         if let Some(Hooks::Debug(debug)) = self.hooks.as_deref_mut() {
             debug.begin_bar(chart_bar_index);
         }
+        // The last handle of the confirmed bars: what is numbered after it, this bar made.
+        let confirmed_reference = self.working.next_reference;
         if !is_new {
             for (key, value) in self.intrabar.clone() {
                 self.working.variables.insert(key, value);
@@ -363,6 +363,7 @@ impl Session {
                 self.working.release();
                 self.uncommitted = false;
             }
+            array::detach_nested_slices(&mut self.working, confirmed_reference);
             // After the release: a checkpointed state is never swept.
             self.reclaim.collect(&mut self.working);
             self.intrabar.clear();

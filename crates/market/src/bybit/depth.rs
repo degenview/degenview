@@ -1,9 +1,11 @@
-//! Bybit spot: one socket with the 200-level order book topic (a snapshot when it opens, and
+//! Bybit's books, spot and linear alike: one socket with the 200-level order book topic (a snapshot when it opens, and
 //! again whenever Bybit restarts the book, then deltas) and the public trades, and the tick size
 //! from the instrument list. The socket sends its own snapshots, so none is fetched.
 
+use super::wire::category;
 use super::{Bybit, KEEPALIVE};
 use crate::ports::http::{Http, Request};
+use crate::url::encode_component;
 use crate::venue::depth::{DepthError, DepthSource, DepthVenue, Sessions, parse_levels};
 use crate::venue::socket::Session;
 use degenview_market_core::depth::{
@@ -19,8 +21,10 @@ const HOST: &str = "stream.bybit.com";
 const REST: &str = "https://api.bybit.com/v5/market";
 const BOOK_LEVELS: u32 = 200;
 
-/// Bybit's spot book. It has the venue's `Http` for the look-up before the socket opens.
+/// The book of one of Bybit's markets. It has the venue's `Http` for the look-up before the socket
+/// opens.
 struct Book {
+    market: Market,
     http: Arc<dyn Http>,
 }
 
@@ -33,7 +37,7 @@ impl DepthVenue for Book {
         Sessions {
             trades: None,
             book: Session {
-                url: format!("wss://{HOST}/v5/public/spot"),
+                url: format!("wss://{HOST}/v5/public/{}", category(self.market)),
                 host: HOST.to_owned(),
                 port: 443,
                 subscribe: vec![json!({"op": "subscribe", "args": topics}).to_string()],
@@ -45,7 +49,11 @@ impl DepthVenue for Book {
     }
 
     fn tick_size(&self, symbol: &str) -> Result<Price, DepthError> {
-        let url = format!("{REST}/instruments-info?category=spot&symbol={symbol}");
+        let url = format!(
+            "{REST}/instruments-info?category={}&symbol={}",
+            category(self.market),
+            encode_component(symbol)
+        );
         let body = self.http.get(&Request::get(&url))?;
         parse_tick_size(&body, symbol)
     }
@@ -150,9 +158,9 @@ fn parse_trade(row: &Value) -> Option<Trade> {
 }
 
 impl DepthSource for Bybit {
-    fn book(&self, _: Market) -> Box<dyn DepthVenue + '_> {
-        // No chart is a Bybit perpetual.
+    fn book(&self, market: Market) -> Box<dyn DepthVenue + '_> {
         Box::new(Book {
+            market,
             http: self.http.clone(),
         })
     }
@@ -166,6 +174,7 @@ mod tests {
 
     fn book() -> Book {
         Book {
+            market: Market::Spot,
             http: Arc::new(FakeHttp::default()),
         }
     }
@@ -194,6 +203,24 @@ mod tests {
         );
         assert_eq!(session.subscribe.len(), 1);
         assert_eq!(session.keepalive, KEEPALIVE);
+    }
+
+    #[test]
+    fn a_perpetuals_book_comes_from_the_linear_socket_and_category() {
+        let http = Arc::new(FakeHttp::default());
+        http.on(
+            "instruments-info?category=linear&symbol=BTCUSDT",
+            r#"{"retCode":0,"result":{"list":[{"priceFilter":{"tickSize":"0.10"}}]}}"#,
+        );
+        let book = Book {
+            market: Market::Perpetual,
+            http,
+        };
+        assert_eq!(
+            book.sessions("BTCUSDT").book.url,
+            "wss://stream.bybit.com/v5/public/linear"
+        );
+        assert_eq!(book.tick_size("BTCUSDT"), Ok(price("0.1")));
     }
 
     #[test]
@@ -290,7 +317,10 @@ mod tests {
             r#"{"retCode":0,"result":{"list":[{"symbol":"BTCUSDT","priceFilter":{"tickSize":"0.1"}}]}}"#,
         );
         http.fail("instruments-info", Error::Status(503));
-        let book = Book { http: http.clone() };
+        let book = Book {
+            market: Market::Spot,
+            http: http.clone(),
+        };
         assert_eq!(book.tick_size("BTCUSDT"), Ok(price("0.1")));
         assert_eq!(
             book.tick_size("BTCUSDT"),
