@@ -5,6 +5,7 @@ use super::overlays::{SessionTag, on_color};
 use super::*;
 use crate::i18n::tr_c;
 use crate::ui::chart::series::snap_column;
+use degenview_market_core::market::bucket::Grid;
 
 impl ChartCard {
     /// The price labels and the grid lines behind the series. One tick list serves both, so a
@@ -35,7 +36,7 @@ impl ChartCard {
                     painter,
                     Pos2::new(rect.right() - 7.0, y),
                     Align2::RIGHT_CENTER,
-                    &scale.tick_label(self.appearance.price_format(), price, step),
+                    &scale.tick_label(self.price_format(), price, step),
                     style.price_font(),
                     style.text_color,
                     bold,
@@ -383,7 +384,7 @@ impl ChartCard {
                     painter,
                     tag.center(),
                     Align2::CENTER_CENTER,
-                    &scale.tag_label(self.appearance.price_format(), bar.close),
+                    &scale.tag_label(self.price_format(), bar.close),
                     style.price_font(),
                     tint,
                 );
@@ -426,10 +427,7 @@ impl ChartCard {
         painter.rect_filled(tag, 3.0, color);
         let ink = on_color(color);
         let rows = [
-            Some((
-                scale.tag_label(self.appearance.price_format(), last.close),
-                y,
-            )),
+            Some((scale.tag_label(self.price_format(), last.close), y)),
             countdown
                 .map(|countdown| (countdown.text(), if below { y + pitch } else { y - pitch })),
         ];
@@ -480,7 +478,7 @@ impl ChartCard {
         Some(SessionTag {
             y,
             color,
-            price: scale.tag_label(self.appearance.price_format(), extended.price),
+            price: scale.tag_label(self.price_format(), extended.price),
             name: match extended.session {
                 ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
                 ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
@@ -488,11 +486,13 @@ impl ChartCard {
         })
     }
 
-    /// A bar's time as the chart writes it: to the second on a candle shorter than a minute.
-    pub(super) fn time_text(&self, epoch_ms: i64) -> String {
+    /// A bar's time as the chart writes it: to the second on a candle shorter than a minute, and a
+    /// bar of a day or longer as the date it trades on, on the market's `grid` (a currency pair's
+    /// opens the evening before it).
+    pub(super) fn time_text(&self, epoch_ms: i64, grid: Grid) -> String {
         let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
         if is_calendar {
-            format::timestamp(epoch_ms)
+            format::timestamp(grid.dated_ms(epoch_ms))
         } else {
             let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
             if self.shows_seconds() {

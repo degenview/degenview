@@ -7,6 +7,7 @@
 use crate::i18n::tr;
 use crate::model::alert::{AlertNotificationSettings, AlertRuntimeHealth};
 use crate::model::webhook::{EndpointId, WebhookDeliveryResult, WebhookEndpoint};
+use crate::service::archive;
 use crate::service::cache::control;
 use crate::service::cache::disk::{CacheStats, ClearOutcome};
 use crate::service::fundamentals;
@@ -22,6 +23,7 @@ use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
+use crate::ui::settings::tiingo::{History, TiingoAction};
 use crate::ui::settings::window::{SettingsAction, SettingsInput, SettingsState};
 use crate::ui::webhook::settings::{WebhookSettingsAction, WebhookSettingsInput};
 use eframe::egui;
@@ -49,6 +51,19 @@ pub enum SettingsHostAction {
 enum StorageEvent {
     Stats(CacheStats),
     Cleared(ClearOutcome),
+}
+
+/// How deleting Tiingo's history ended, for the UI thread's next frame.
+struct TiingoDeletion {
+    sender: mpsc::Sender<Result<(), archive::DeleteError>>,
+    receiver: Receiver<Result<(), archive::DeleteError>>,
+}
+
+impl Default for TiingoDeletion {
+    fn default() -> Self {
+        let (sender, receiver) = mpsc::channel();
+        Self { sender, receiver }
+    }
 }
 
 struct StorageEvents {
@@ -85,6 +100,7 @@ pub struct SettingsHost {
     snapshots_read_at: Option<std::time::Instant>,
     state: SettingsState,
     storage_events: StorageEvents,
+    tiingo_deletion: TiingoDeletion,
     /// Shared with the jobs that run Test, so a slow endpoint never blocks the UI.
     secrets: Arc<KeychainWebhookSecretStore>,
     transport: Arc<UreqTransport>,
@@ -130,6 +146,12 @@ impl SettingsHost {
     /// Opens Settings on the Oanda page (the symbol picker's "Set up Oanda" notice).
     pub fn open_oanda(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Oanda;
+        self.open = true;
+    }
+
+    /// Opens Settings on the Tiingo page (the symbol picker's "Set up Tiingo" notice).
+    pub fn open_tiingo(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::Tiingo;
         self.open = true;
     }
 
@@ -188,6 +210,7 @@ impl SettingsHost {
         }
         self.collect_test_results(ctx);
         self.collect_storage_events();
+        self.collect_tiingo_deletion(store);
         let mut out = Vec::new();
         // The page fills the native Settings window itself: no egui window inside it, which
         // drew a second title bar and let the page be dragged around within its own window.
@@ -256,6 +279,7 @@ impl SettingsHost {
                     self.apply_webhook(action, store, &endpoints, now_ms, &mut out);
                 }
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
+                SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
                 SettingsAction::Snapshots(action) => self.apply_snapshots(action, store),
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
                 SettingsAction::SetSecContact(contact) => {
@@ -490,6 +514,56 @@ impl SettingsHost {
                 repaint.request_repaint();
             }),
         }
+    }
+
+    fn collect_tiingo_deletion(&mut self, store: &Store) {
+        while let Ok(result) = self.tiingo_deletion.receiver.try_recv() {
+            self.state.tiingo.deleting = false;
+            self.state.tiingo.error = result.err().map(|error| match error {
+                archive::DeleteError::Delete(error) => {
+                    tr!("The history could not be deleted: {error}", error = error)
+                }
+                archive::DeleteError::Compact(error) => tr!(
+                    "The history was deleted, but its file could not be made smaller: {error}",
+                    error = error
+                ),
+            });
+            self.read_tiingo_history(store);
+        }
+    }
+
+    fn apply_tiingo(&mut self, action: TiingoAction, store: &Store, ctx: &egui::Context) {
+        match action {
+            TiingoAction::Refresh => {}
+            TiingoAction::SetBackground(on) => {
+                // The switch shows what is read back, so a write that failed puts it back.
+                if let Err(error) = store.set_setting(archive::SETTING_KEY, &on) {
+                    eprintln!("DegenView: could not save the Tiingo download switch: {error}");
+                } else {
+                    archive::set_enabled(on);
+                }
+            }
+            TiingoAction::Delete => {
+                // Rewriting a large file takes a while: off the UI thread.
+                let sender = self.tiingo_deletion.sender.clone();
+                let repaint = ctx.clone();
+                archive::delete_history_in_background(move |result| {
+                    let _ = sender.send(result);
+                    repaint.request_repaint();
+                });
+            }
+        }
+        self.read_tiingo_history(store);
+    }
+
+    fn read_tiingo_history(&mut self, store: &Store) {
+        self.state.tiingo.history = Some(History {
+            background: store.setting(archive::SETTING_KEY).unwrap_or(false),
+            location: crate::service::candle_archive_path()
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
+            bytes: archive::bytes_on_disk(),
+        });
     }
 
     fn apply_webhook(

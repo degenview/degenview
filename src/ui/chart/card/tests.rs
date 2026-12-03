@@ -812,3 +812,32 @@ fn the_headers_change_follows_the_title_and_wraps_under_it_on_a_narrow_card() {
     assert!(!below_title(900.0), "beside the title");
     assert!(below_title(360.0), "beside the price");
 }
+
+#[test]
+fn a_forex_pairs_change_is_written_to_the_places_it_is_quoted_in() {
+    use crate::ui::render_tests::Screen;
+    let mut card = ChartCard::default();
+    let bar = candle(1.14000, 1.14123);
+    let candles = [bar.clone()];
+    card.bar_change = BarChange::new(&bar, Some(1.14000), theme::UP);
+    let mut screen = Screen::new(egui::vec2(700.0, 60.0));
+    let output = screen.run(Vec::new(), |ui| {
+        card.header(
+            ui,
+            "eurusd",
+            DataSource::Tiingo,
+            &IndicatorConfig::default(),
+            &candles,
+            false,
+            false,
+            &[],
+            &mut ChartCardAction::default(),
+            1,
+        );
+    });
+    let words = Screen::words(&output);
+    assert!(
+        words.iter().any(|word| word == "+0.00123 (+0.11%)"),
+        "{words:?}"
+    );
+}

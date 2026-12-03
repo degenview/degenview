@@ -23,11 +23,13 @@ impl ChartCard {
     ) {
         let header_width = ui.available_width();
         let currency = source.price_currency(symbol);
+        // The body sets the card's own copy; the header is drawn from the market it is given.
+        let places = source.quoted_decimals(symbol);
         // The right end holds the star and little else.
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
-                .map(|last| self.appearance.price_format().format(last.close))
+                .map(|last| self.price_format().format(last.close))
         } else {
             None
         };
@@ -71,7 +73,13 @@ impl ChartCard {
         let priced = !source.is_prediction_market() && source != DataSource::CoinMarketCap;
         let texts = |change: BarChange| {
             priced
-                .then(|| change.text(Some(self.appearance.price_format())))
+                .then(|| {
+                    let pinned = self.appearance.price_format();
+                    change.text(Some(PriceFormat {
+                        decimals: pinned.decimals.or(places),
+                        ..pinned
+                    }))
+                })
                 .into_iter()
                 .chain([change.text(None)])
                 .collect::<Vec<_>>()
@@ -254,7 +262,7 @@ impl ChartCard {
                                             } else if source.is_prediction_market() {
                                                 format::chance(last.close)
                                             } else {
-                                                format::headline(last.close, &currency)
+                                                format::headline(last.close, &currency, places)
                                             },
                                         )
                                         .size(11.0)
