@@ -1312,6 +1312,7 @@ mod tests {
                 unseen_alerts: unseen,
                 sync: ChartSyncSettings {
                     timeframe: false,
+                    relinked: false,
                     horizontal_position: replay,
                     horizontal_zoom: false,
                 },

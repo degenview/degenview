@@ -50,9 +50,11 @@ Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
 - A Tab Linking interval change reaches the focused chart only. The MCP `set_timeframe` tool stays
   workspace-wide: it moves every chart.
 - **Replay** steps the bars of the chart it started on (`ReplaySource`), whatever is focused
-  later; only a change of that chart's timeframe moves it onto new bars. A chart whose bars are
-  cut otherwise (another timeframe, or another market's `Grid`) shows the bars that are over by
-  the end of the replayed one (`ReplayState::cut_for`): a daily chart never shows a day an hourly
+  later; only a change of that chart's timeframe, or removing it (another takes over), moves it
+  onto new bars. The new bars are entered at the moment reached, on the last that was over by
+  then, once the reloaded history reaches that far. Every other chart shows the bars that are over
+  by the end of the replayed one (`ReplayState::cut_for`), also on the same timeframe, because
+  providers stamp the same day differently: a daily chart never shows a day an hourly
   replay is still inside, a stock replay never shows a crypto day still forming, and a bar cut
   short at midnight ends at midnight. Compared markets are cut by the same moment, each on its own
   grid (`ReplayState::end_ms`, the card's `shown_candles`). The partly formed bar is not built.
@@ -65,7 +67,10 @@ Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
   `saved_view` row they write. Each write of those tables also records them in the local setting
   `chart.keptTimeframes` (`store::chart::kept_timeframes`), which a read puts back on a row that no
   longer says whether its timeframes are linked, unless the layout's shared timeframe was changed
-  there or the chart shows another market. The record is this machine's own and is not synced, so a
+  there, the tab shows another layout or the chart another market. The app's own writes replace the
+  records; rows iCloud Sync passes on keep them, and sync reads rows restored. A linked row carries
+  no `timeframe` key (older builds' rows byte for byte); one linked again carries
+  `timeframe_relinked`. The record is this machine's own and is not synced, so a
   machine that never wrote a layout cannot restore it.
 - A TradingView import keeps each chart's interval ([TradingView import](tradingview-import.md)).
 

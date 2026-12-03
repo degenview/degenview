@@ -16,7 +16,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 use degenview_market_core::market::trend::Trend;
-use degenview_market_core::{DataSource, InstrumentId, Timeframe};
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{self, Color32, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::collections::HashMap;
 
@@ -35,7 +35,8 @@ pub struct LayoutSummary {
     pub id: u64,
     pub name: String,
     pub chart_count: usize,
-    pub timeframe: Timeframe,
+    /// The timeframes of its charts, as one text (`1D`, or `1h, 4h`).
+    pub timeframe: String,
     /// The first few markets, as `(source, symbol)`.
     pub previews: Vec<(DataSource, String)>,
 }
@@ -260,6 +261,7 @@ fn launcher(ui: &mut Ui) -> egui::Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::Timeframe;
 
     fn favorite(symbol: &str) -> WatchlistInstrument {
         WatchlistInstrument {
@@ -290,7 +292,7 @@ mod tests {
             id: 3,
             name: "Majors".into(),
             chart_count: 2,
-            timeframe: Timeframe::DAY_1,
+            timeframe: Timeframe::DAY_1.label(),
             previews: vec![(DataSource::Binance, "BTCUSDT".into())],
         }
     }
@@ -431,7 +433,7 @@ mod tests {
                 id: 2,
                 name: "Tech stocks".into(),
                 chart_count: 1,
-                timeframe: Timeframe::HOUR_4,
+                timeframe: Timeframe::HOUR_4.label(),
                 previews: vec![(DataSource::Alpaca, "NVDA".into())],
             },
         ];

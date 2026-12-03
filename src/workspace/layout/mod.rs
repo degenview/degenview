@@ -819,3 +819,6 @@ mod tests {
         assert!(reopened.charts[0].drawings.get(&market)[1].locked());
     }
 }
+
+#[cfg(test)]
+mod timeframe_fuzz;

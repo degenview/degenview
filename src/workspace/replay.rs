@@ -7,6 +7,7 @@ use crate::model::{
     ClockCommand, ReplayCommand, ReplayEngine, ReplayError, ReplayInterval, ReplayStart,
     ReplayStatus, ReplayView,
 };
+use crate::ui::ReplayGap;
 use crate::ui::replay::bar::{self, ReplayBarAction, ReplayBarInput};
 use crate::ui::replay::date_sheet::{self, ReplayDateSheetState};
 use degenview_market_core::Timeframe;
@@ -114,21 +115,33 @@ impl ReplayState {
             .map(|source| source.grid.session_end_ms(source.timeframe, ms))
     }
 
-    /// The newest open time `chart` may show. On bars cut like the ones the replay steps through
-    /// (same timeframe, same grid) that is [`Self::cut_ms`]; otherwise the bars that are over
-    /// by [`Self::end_ms`], by the boundaries the chart's market cuts them on.
+    /// The newest open time `chart` may show. On the chart the replay steps through that is
+    /// [`Self::cut_ms`]; on every other, the bars that are over by [`Self::end_ms`], by the
+    /// boundaries the chart's market cuts them on: providers stamp the same day differently, so
+    /// even a chart on the same timeframe is not cut by open time.
     pub(super) fn cut_for(&self, chart: &Chart, shared: Timeframe) -> Option<i64> {
         let ms = self.cut_ms()?;
         let cut_as = (chart.timeframe_in(shared), chart.source.grid());
         match (self.source, self.end_ms()) {
-            (Some(source), Some(end)) if (source.timeframe, source.grid) != cut_as => {
-                Some(newest_over_by(end, cut_as.0, cut_as.1))
+            // The chart stepped through, on the bars it is stepped by.
+            (Some(source), _)
+                if source.chart_id == Some(chart.id)
+                    && (source.timeframe, source.grid) == cut_as =>
+            {
+                Some(ms)
             }
+            (Some(_), Some(end)) => Some(newest_over_by(end, cut_as.0, cut_as.1)),
             _ => Some(ms),
         }
     }
 
-    /// Forgets which chart the replay came from: the tab's chart ids were given out afresh.
+    /// Whether `chart_id` is the chart the replay steps through.
+    pub(super) fn steps_through(&self, chart_id: u64) -> bool {
+        self.source.and_then(|source| source.chart_id) == Some(chart_id)
+    }
+
+    /// Forgets which chart the replay came from: it is gone, or the tab's chart ids were given
+    /// out afresh.
     pub(super) fn forget_source_chart(&mut self) {
         if let Some(source) = &mut self.source {
             source.chart_id = None;
@@ -168,6 +181,13 @@ impl ChartWorkspace {
         match self.replay.source {
             Some(source) if self.replay.engine.session.is_some() => source.timeframe,
             _ => self.timeframe(),
+        }
+    }
+
+    /// The replayed chart shows another market: its bars are cut that market's way now.
+    pub(super) fn refresh_replay_source(&mut self, chart_id: u64) {
+        if self.replay.steps_through(chart_id) {
+            self.replay.source = self.replay_source(Some(chart_id));
         }
     }
 
@@ -286,15 +306,20 @@ impl ChartWorkspace {
         }
     }
 
-    /// After a timeframe change: once the chart the replay steps through has its new bars, the
-    /// replay moves onto them at the same time (candles cut at the old timeframe's cursor would
-    /// otherwise hide a chart whose bars begin later). A source chart that is gone is replaced
-    /// by the focused one.
+    /// After a timeframe change: once the chart the replay steps through has its new bars, back
+    /// to the moment the replay had reached, the replay moves onto them: to the last that was
+    /// over by then (candles cut at the old timeframe's cursor would otherwise hide a chart
+    /// whose bars begin later, and the old open time can be a moment already past or still to
+    /// come on bars of another length). A source chart that is gone is replaced by the focused
+    /// one.
     fn finish_replay_rebase(&mut self) {
-        let find = |id: Option<u64>| self.charts.iter().find(|chart| Some(chart.id) == id);
-        let Some(chart) = find(self.replay.source.and_then(|source| source.chart_id))
-            .or_else(|| find(self.resolved_focused_id()))
-        else {
+        let source = self.replay.source;
+        let chart = source
+            .and_then(|source| source.chart_id)
+            .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
+            .or_else(|| self.focused_market_chart())
+            .or_else(|| self.charts.iter().find(|chart| chart.is_market()));
+        let Some(chart) = chart else {
             self.replay.rebase = false;
             return;
         };
@@ -303,6 +328,22 @@ impl ChartWorkspace {
         }
         let chart_id = chart.id;
         let timeframe = chart.timeframe_in(self.shared_timeframe);
+        // When the bar the replay is on is over, as it was cut.
+        let over = self
+            .replay
+            .engine
+            .session
+            .as_ref()
+            .map(|session| session.current_ms)
+            .zip(source)
+            .map(|(ms, source)| source.grid.session_end_ms(source.timeframe, ms));
+        let target = over.map(|over| newest_over_by(over, timeframe, chart.source.grid()));
+        // A reload brings the newest candles only: wait for the older ones to reach the moment,
+        // or the replay would be carried forward to where they begin.
+        if chart.replay_gap(timeframe, target) == Some(ReplayGap::Loading) {
+            return;
+        }
+        let symbol = chart.symbol.clone();
         let timeline: Vec<i64> = chart.candles.iter().map(|kline| kline.open_time).collect();
         self.replay.rebase = false;
         self.replay.source = self.replay_source(Some(chart_id));
@@ -315,7 +356,16 @@ impl ChartWorkspace {
                 ),
                 true,
             );
-        } else if !self.replay.engine.rebase(timeline) {
+            return;
+        }
+        let covered = match target {
+            Some(target) => self.replay.engine.rebase_at(timeline, target),
+            None => self.replay.engine.rebase(timeline),
+        };
+        if let Some(session) = &mut self.replay.engine.session {
+            session.symbol = symbol;
+        }
+        if !covered {
             self.say(
                 tr!(
                     "{timeframe} history starts after the replay position, so the replay moved to its first bar.",

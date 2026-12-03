@@ -41,6 +41,14 @@ pub(super) struct LinkState {
     pub(super) view_settings: ChartSyncSettings,
 }
 
+#[cfg(test)]
+impl LinkState {
+    /// A delivery sequence newer than any applied.
+    pub(in crate::workspace) fn next_for_fuzz(&self) -> u64 {
+        self.applied.iter().max().copied().unwrap_or(0) + 1
+    }
+}
+
 /// The "chart" that navigated, as far as the hub is concerned: no real chart has this id.
 const LINK_ORIGIN: u64 = u64::MAX;
 
@@ -110,6 +118,7 @@ impl ChartWorkspace {
             (Some(color), Some(host)) => host.toggles(color).viewport(),
             _ => ChartSyncSettings {
                 timeframe: false,
+                relinked: false,
                 horizontal_position: false,
                 horizontal_zoom: false,
             },
@@ -151,6 +160,16 @@ impl ChartWorkspace {
             self.history
                 .forget_for_new_market(chart_id, takes_indicators);
         }
+    }
+
+    #[cfg(test)]
+    pub(in crate::workspace) fn switch_chart_for_fuzz(
+        &mut self,
+        chart_id: u64,
+        item: &crate::model::watchlist::WatchlistInstrument,
+        ctx: &egui::Context,
+    ) {
+        self.switch_chart_outside_undo(chart_id, item, ctx);
     }
 
     /// Applies what the group says. Returns whether anything on the tab changed.

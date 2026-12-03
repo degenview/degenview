@@ -563,6 +563,7 @@ fn a_zoom_waits_for_a_chart_that_has_no_bars_yet() {
     use crate::model::chart::viewport::HorizontalViewport;
     let zoom_only = ChartSyncSettings {
         timeframe: true,
+        relinked: false,
         horizontal_position: false,
         horizontal_zoom: true,
     };

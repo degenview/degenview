@@ -212,6 +212,7 @@ mod tests {
             columns: vec![vec![1], vec![2]],
             sync: crate::model::ChartSyncSettings {
                 timeframe: true,
+                relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: true,
             },
