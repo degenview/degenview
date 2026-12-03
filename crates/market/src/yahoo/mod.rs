@@ -1,4 +1,5 @@
-//! Yahoo Finance for US stocks and ETFs: candles, search and prices, with no key.
+//! Yahoo Finance for US stocks and ETFs: candles, search and prices, with no key. US indices have
+//! candles too, for scripts to read.
 //!
 //! Its concerns are beside this file: `auth` (the cookie and crumb Yahoo asks of some requests,
 //! and the one place every request is sent through), `wire` (the answers' shapes), `klines`

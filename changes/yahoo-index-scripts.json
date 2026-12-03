@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts can read US indices such as the VIX or the S&P 500 from Yahoo Finance with request.security, for example \"YAHOO:^VIX\".",
+      "de": "Pine-Skripte können mit request.security US-Indizes wie den VIX oder den S&P 500 von Yahoo Finance lesen, zum Beispiel \"YAHOO:^VIX\".",
+      "es": "Los scripts de Pine pueden leer con request.security índices de EE. UU. como el VIX o el S&P 500 desde Yahoo Finance, por ejemplo \"YAHOO:^VIX\".",
+      "ru": "Скрипты Pine могут читать через request.security американские индексы, такие как VIX или S&P 500, из Yahoo Finance, например \"YAHOO:^VIX\".",
+      "zh": "Pine 脚本现在可以用 request.security 从 Yahoo Finance 读取 VIX 或标普 500 等美国指数，例如 \"YAHOO:^VIX\"。"
+    }
+  }
+]

@@ -11,8 +11,8 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::wire::{
-    CHART_STATUSES, CHART_URL, api_error, is_empty_range, is_symbol, is_us_stock, json,
-    path_segment, price,
+    CHART_STATUSES, CHART_URL, api_error, is_empty_range, is_symbol, is_us_index, is_us_stock,
+    json, path_segment, price,
 };
 use crate::candles::plan;
 use crate::error::{ErrorKind, ProviderError};
@@ -221,11 +221,12 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
             .pointer(&format!("/meta/{name}"))
             .and_then(Value::as_str)
     };
-    if !is_us_stock(
+    let (exchange, kind, currency) = (
         meta("exchangeName"),
         meta("instrumentType"),
         meta("currency"),
-    ) {
+    );
+    if !(is_us_stock(exchange, kind, currency) || is_us_index(exchange, kind, currency)) {
         return Err(ProviderError::new(
             DataSource::Yahoo,
             ErrorKind::UnknownSymbol,
@@ -314,6 +315,24 @@ mod tests {
         assert_eq!(bars[1].close_time, 1_796_222_820_000 + 60_000 - 1);
         assert_eq!(bars[1].close, 350.99);
         assert_eq!(bars[0].open_time % 60_000, 0);
+    }
+
+    #[test]
+    fn a_us_index_has_candles_and_another_countrys_does_not() {
+        // `^VIX` stamps a day at 02:00 Chicago, 08:00 UTC, and trades no volume.
+        let vix = r#"{"chart":{"result":[{"meta":{"symbol":"^VIX","currency":"USD",
+        "exchangeName":"CXI","instrumentType":"INDEX"},"timestamp":[1794556800],
+        "indicators":{"quote":[{"open":[18.1],"high":[19.2],"low":[17.9],"close":[18.7],
+        "volume":[0]}]}}],"error":null}}"#;
+        let bars = parse_bars(vix, Timeframe::DAY_1).expect("bars");
+        assert_eq!(bars.len(), 1);
+        assert_eq!(bars[0].open_time, 1_794_528_000_000);
+        assert_eq!(bars[0].close, 18.7);
+        let nikkei = vix.replace("CXI", "OSA").replace("USD", "JPY");
+        assert_eq!(
+            parse_bars(&nikkei, Timeframe::DAY_1).unwrap_err().kind,
+            ErrorKind::UnknownSymbol
+        );
     }
 
     #[test]

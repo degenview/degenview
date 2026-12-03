@@ -136,6 +136,27 @@ fn live_yahoo_serves_stock_candles_search_and_prices_through_its_cookie_and_crum
     assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
 }
 
+#[test]
+#[ignore = "needs the network"]
+fn live_a_script_reads_us_indices_from_yahoo_on_a_crypto_chart() {
+    let bars = fetch_klines(DataSource::Binance, "BTCUSDT", Timeframe::DAY_1, 60).expect("chart");
+    for index in ["^VIX", "^GSPC", "^IXIC", "^NDX", "^DJI", "^RUT"] {
+        let script = format!(
+            "//@version=6\nindicator(\"T\")\nplot(request.security(\"YAHOO:{index}\", \"D\", close))"
+        );
+        let (output, failure) = crate::host::pine::run_script_checked(
+            &script,
+            &bars,
+            &Default::default(),
+            &Default::default(),
+        );
+        assert!(failure.is_none(), "{index}: {failure:?}");
+        let last = output.plots[0].values.last().copied().flatten();
+        println!("{index}: {last:?}");
+        assert!(last.is_some_and(|close| close > 0.0), "{index}");
+    }
+}
+
 /// Writes Yahoo's candles of `DEGENVIEW_DUMP_SYMBOL` (default AAPL) in each timeframe of
 /// `DEGENVIEW_DUMP_TIMEFRAMES` (comma separated) as JSON to `DEGENVIEW_DUMP_FILE`, to be compared
 /// with another chart's bars.

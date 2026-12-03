@@ -13,7 +13,13 @@ pub(super) const QUOTE_URL: &str = "https://query1.finance.yahoo.com/v7/finance/
 /// Capital), NYSE (`NYQ`), NYSE American (`ASE`), NYSE Arca (`PCX`) and Cboe BZX (`BTS`).
 const US_EXCHANGES: [&str; 7] = ["NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS"];
 
-/// Whether a market Yahoo describes is one this venue charts: a US stock or ETF on a US exchange,
+/// Yahoo's codes of the publishers of US indices whose half hours sit on the New York session's:
+/// S&P (`SNP`), Nasdaq (`NIM`), Dow Jones (`DJI`), NYSE (`NYS`) and Cboe (`WCB`, and `CXI` for
+/// `^VIX`). Not `CGI` (`^TNX`, the Treasury yields): its half hours open at :20 and :50, which that
+/// grid would move.
+const US_INDEX_EXCHANGES: [&str; 6] = ["SNP", "NIM", "DJI", "NYS", "WCB", "CXI"];
+
+/// Whether a market Yahoo describes is one this venue lists: a US stock or ETF on a US exchange,
 /// priced in dollars. Yahoo serves much more (`VOD.L` is a London share priced in pence), and a
 /// symbol can reach the venue from a watchlist, a script or a tool without passing the search that
 /// filters, so every answer says what it is and is checked here, never taken for a dollar price on
@@ -25,6 +31,19 @@ pub(super) fn is_us_stock(
 ) -> bool {
     matches!(kind, Some("EQUITY" | "ETF"))
         && exchange.is_some_and(|code| US_EXCHANGES.contains(&code))
+        && currency == Some("USD")
+}
+
+/// Whether a market Yahoo describes is a US index in dollars. Candles only: a script reads one
+/// with `request.security`, while search and prices list [`is_us_stock`] alone, so no chart,
+/// watchlist or account takes an index for a share.
+pub(super) fn is_us_index(
+    exchange: Option<&str>,
+    kind: Option<&str>,
+    currency: Option<&str>,
+) -> bool {
+    kind == Some("INDEX")
+        && exchange.is_some_and(|code| US_INDEX_EXCHANGES.contains(&code))
         && currency == Some("USD")
 }
 
@@ -101,6 +120,35 @@ pub(super) fn api_error(error: &Value) -> ProviderError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_us_index_is_one_in_dollars_from_a_publisher_on_the_sessions_half_hours() {
+        for code in ["SNP", "NIM", "DJI", "NYS", "WCB", "CXI"] {
+            assert!(
+                is_us_index(Some(code), Some("INDEX"), Some("USD")),
+                "{code}"
+            );
+            assert!(
+                !is_us_stock(Some(code), Some("INDEX"), Some("USD")),
+                "{code}"
+            );
+        }
+        // The yields (`^TNX`), the dollar index, and Europe's and Japan's indices.
+        for (code, currency) in [
+            ("CGI", "USD"),
+            ("NYB", "USD"),
+            ("ZRH", "EUR"),
+            ("OSA", "JPY"),
+            ("SNP", "CAD"),
+        ] {
+            assert!(
+                !is_us_index(Some(code), Some("INDEX"), Some(currency)),
+                "{code} {currency}"
+            );
+        }
+        assert!(!is_us_index(Some("WCB"), Some("EQUITY"), Some("USD")));
+        assert!(!is_us_index(None, Some("INDEX"), Some("USD")));
+    }
 
     #[test]
     fn only_a_ticker_is_a_symbol() {
