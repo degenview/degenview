@@ -148,7 +148,7 @@ pub(super) fn price_axis(
             }
         },
     );
-    price_preview(ui, card.appearance().price_format());
+    price_preview(ui, card.price_format());
     picked
 }
 

@@ -82,7 +82,7 @@ bars are covered by tests; nothing was checked against a live prediction-market 
 and windows are never touched (the boundary is the layout, not the native tab group).
 
 1. Before a chart draws, `ChartCard::follow_sync` asks the hub for anything new and edits the
-   chart's own viewport, so even its header's visible-change figure reads the new window.
+   chart's own viewport and draws the new window.
 2. The chart draws. `body` remembers the viewport after live bars were accounted for and, once
    the frame's input is processed, diffs it: drag, wheel, swipe, axis drag, axis double-click, zoom
    and reset buttons and Escape all edit that one viewport, so they all produce the same

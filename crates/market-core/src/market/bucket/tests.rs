@@ -1255,3 +1255,179 @@ fn a_half_day_cuts_its_last_bucket_and_its_day_at_the_early_close() {
     let midnight = day * 86_400_000;
     assert_eq!(grid.session_end_ms(Timeframe::DAY_1, midnight), close);
 }
+
+mod forex {
+    use super::*;
+
+    const GRID: Grid = Grid::Forex;
+    const HALF_HOUR: i64 = 30 * MINUTE_MS;
+
+    /// Half-hour candles from `start` for `hours`, as Tiingo stamps them.
+    fn half_hours(start: i64, hours: i64) -> Vec<Kline> {
+        series(start, HALF_HOUR, (hours * 2) as usize)
+    }
+
+    #[test]
+    fn four_hour_candles_anchor_at_five_in_the_evening_new_york_time() {
+        let four = tf(4, TimeUnit::Hour);
+        // Winter (EST): the rollover is 22:00 UTC, so 4h opens at 22, 02, 06, 10, 14 and 18 UTC.
+        assert_eq!(
+            GRID.bucket_start_ms(four, at(2026, 11, 30, 1, 59)),
+            at(2026, 11, 29, 22, 0)
+        );
+        assert_eq!(
+            GRID.bucket_start_ms(four, at(2026, 11, 30, 2, 0)),
+            at(2026, 11, 30, 2, 0)
+        );
+        // Summer (EDT): 21:00 UTC, so 4h opens at 21, 01, 05, 09, 13 and 17 UTC.
+        assert_eq!(
+            GRID.bucket_start_ms(four, at(2026, 7, 15, 0, 30)),
+            at(2026, 7, 14, 21, 0)
+        );
+        assert_eq!(
+            GRID.next_bucket_start_ms(four, at(2026, 7, 15, 0, 30)),
+            at(2026, 7, 15, 1, 0)
+        );
+        // Half hours and hours stay on the clock either way.
+        let hour = tf(1, TimeUnit::Hour);
+        assert_eq!(
+            GRID.bucket_start_ms(hour, at(2026, 7, 15, 3, 45)),
+            at(2026, 7, 15, 3, 0)
+        );
+    }
+
+    #[test]
+    fn a_day_runs_from_rollover_to_rollover_and_has_no_sunday_candle() {
+        // Friday 27 Nov 2026 to Tuesday 1 Dec, winter: rollovers at 22:00 UTC. Tiingo has prices
+        // from Sunday 22:00 UTC; one stray half hour on Saturday must not make a day of its own.
+        let mut candles = half_hours(at(2026, 11, 26, 22, 0), 24);
+        candles.push(candle(at(2026, 11, 28, 10, 0), HALF_HOUR, 50.0));
+        candles.extend(half_hours(at(2026, 11, 29, 22, 0), 48));
+        let days = GRID.fold(&candles, Timeframe::DAY_1, false);
+        assert_eq!(
+            opens(&days),
+            [
+                at(2026, 11, 26, 22, 0),
+                at(2026, 11, 29, 22, 0),
+                at(2026, 11, 30, 22, 0)
+            ]
+        );
+        assert_eq!(days[0].close_time, at(2026, 11, 27, 22, 0) - 1);
+        assert_eq!(
+            days[1].open, candles[49].open,
+            "Monday opens on Sunday evening"
+        );
+    }
+
+    #[test]
+    fn a_week_opens_on_sunday_evening_and_stops_trading_on_friday_evening() {
+        let week = GRID.bucket_start_ms(Timeframe::WEEK_1, at(2026, 12, 2, 12, 0));
+        assert_eq!(week, at(2026, 11, 29, 22, 0));
+        assert_eq!(
+            GRID.next_bucket_start_ms(Timeframe::WEEK_1, week),
+            at(2026, 12, 6, 22, 0)
+        );
+        assert_eq!(
+            GRID.session_end_ms(Timeframe::WEEK_1, week),
+            at(2026, 12, 4, 22, 0)
+        );
+        // Across the spring clock change (Sunday 8 Mar 2026), the week opens at 21:00 UTC.
+        assert_eq!(
+            GRID.bucket_start_ms(Timeframe::WEEK_1, at(2026, 3, 10, 12, 0)),
+            at(2026, 3, 8, 21, 0)
+        );
+    }
+
+    #[test]
+    fn a_month_holds_the_trading_days_that_close_in_it() {
+        // Tuesday 1 Dec 2026 opens on Monday 30 Nov at 22:00 UTC; that evening is December's.
+        assert_eq!(
+            GRID.bucket_start_ms(Timeframe::MONTH_1, at(2026, 11, 30, 22, 30)),
+            at(2026, 11, 30, 22, 0)
+        );
+        // November 2026 begins on a Sunday: it opens with Monday 2 November's trading day.
+        assert_eq!(
+            GRID.bucket_start_ms(Timeframe::MONTH_1, at(2026, 11, 30, 21, 30)),
+            at(2026, 11, 1, 22, 0)
+        );
+    }
+
+    #[test]
+    fn a_month_that_begins_on_a_weekend_opens_with_its_monday() {
+        // The opens TradingView gives OANDA:EURUSD's months: 1 February and 1 March 2026 are
+        // Sundays, 1 August 2026 a Saturday.
+        for (in_month, open) in [
+            (at(2026, 2, 10, 12, 0), at(2026, 2, 1, 22, 0)),
+            (at(2026, 3, 10, 12, 0), at(2026, 3, 1, 22, 0)),
+            (at(2026, 8, 10, 12, 0), at(2026, 8, 2, 21, 0)),
+        ] {
+            let start = GRID.bucket_start_ms(Timeframe::MONTH_1, in_month);
+            assert_eq!(start, open);
+            assert!(GRID.is_traded(Timeframe::MONTH_1, start));
+        }
+        // The month before one ends where that one opens, and stops trading on its Friday.
+        let january = GRID.bucket_start_ms(Timeframe::MONTH_1, at(2026, 1, 10, 12, 0));
+        assert_eq!(
+            GRID.next_bucket_start_ms(Timeframe::MONTH_1, january),
+            at(2026, 2, 1, 22, 0)
+        );
+        assert_eq!(
+            GRID.session_end_ms(Timeframe::MONTH_1, january),
+            at(2026, 1, 30, 22, 0)
+        );
+    }
+
+    #[test]
+    fn a_bar_is_dated_by_the_trading_day_it_opens_the_evening_before() {
+        // Monday's daily candle opens on Sunday 22:00 UTC; Saturday evening is Sunday's day.
+        assert_eq!(GRID.dated_ms(at(2026, 11, 29, 22, 0)), day(2026, 11, 30));
+        assert_eq!(GRID.dated_ms(at(2026, 2, 28, 22, 0)), day(2026, 3, 1));
+        assert_eq!(GRID.dated_ms(at(2026, 11, 30, 12, 0)), day(2026, 11, 30));
+    }
+
+    #[test]
+    fn the_other_grids_write_a_bar_as_it_opens() {
+        // A stock's day stamped at UTC midnight (a folded length, Yahoo's) is still the evening
+        // before in New York: it is written as it is stamped, never moved there.
+        for grid in [Grid::Utc, Grid::UsEquities] {
+            for stamp in [
+                at(2026, 11, 30, 0, 0),
+                at(2026, 11, 30, 5, 0),
+                at(2026, 11, 30, 14, 30),
+            ] {
+                assert_eq!(grid.dated_ms(stamp), stamp, "{grid:?} {stamp}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_candle_after_friday_is_monday() {
+        let friday = at(2026, 11, 26, 22, 0);
+        assert_eq!(
+            GRID.following_end_ms(Timeframe::DAY_1, friday),
+            at(2026, 11, 30, 22, 0)
+        );
+        let last_four = at(2026, 11, 27, 18, 0);
+        assert_eq!(
+            GRID.following_end_ms(tf(4, TimeUnit::Hour), last_four),
+            at(2026, 11, 30, 2, 0)
+        );
+    }
+
+    #[test]
+    fn only_half_hours_and_finer_lengths_that_divide_the_hour_fold_on_the_forex_day() {
+        let thirty = tf(30, TimeUnit::Minute);
+        assert_eq!(
+            GRID.fold_base(Timeframe::DAY_1, &[thirty, Timeframe::DAY_1]),
+            Some(thirty)
+        );
+        assert_eq!(
+            GRID.fold_base(tf(4, TimeUnit::Hour), &[thirty, tf(4, TimeUnit::Hour)]),
+            Some(thirty)
+        );
+        assert_eq!(
+            GRID.fold_base(Timeframe::DAY_1, &[tf(2, TimeUnit::Hour)]),
+            None
+        );
+    }
+}

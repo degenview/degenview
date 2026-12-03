@@ -68,10 +68,18 @@ impl DataSource {
         !(session::is_trading_day(day) && moving.contains(&now_ms))
     }
 
+    /// Whether this source answers from what is kept on this computer (Tiingo's archive): the
+    /// answer arriving says nothing of how old its price is, only the price's own time does.
+    pub fn answers_from_kept_prices(self) -> bool {
+        self == Self::Tiingo
+    }
+
     /// Whether the last close of a chart of `timeframe` is a price of this moment on every
-    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late.
+    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, and
+    /// for bars read from what is kept, which may end long ago.
     pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
-        !(self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
+        !(self.answers_from_kept_prices()
+            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
     }
 }
 
@@ -167,5 +175,6 @@ mod tests {
         assert!(DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1));
         assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::DAY_1));
         assert!(DataSource::Binance.bars_are_real_time(Timeframe::DAY_1));
+        assert!(!DataSource::Tiingo.bars_are_real_time(Timeframe::HOUR_1));
     }
 }

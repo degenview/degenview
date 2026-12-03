@@ -256,7 +256,7 @@ impl ChartWorkspace {
                 .is_some();
         let mut facts = Facts {
             financials: has_financials,
-            price_format: appearance.price_format(),
+            price_format: chart.chart.price_format(),
             last_price,
             tick: instrument.tick_size,
             replay: self.replay.is_engaged(),
@@ -431,7 +431,7 @@ impl ChartWorkspace {
         };
         match command {
             Command::CopyPrice => {
-                let format = self.charts[index].chart.appearance().price_format();
+                let format = self.charts[index].chart.price_format();
                 match context.price() {
                     Some(price) => {
                         let text = format.plain(price);
@@ -962,7 +962,7 @@ impl ChartWorkspace {
         };
         let chart = &self.charts[index];
         let title = format!("{} {}", chart.symbol, self.timeframe.label());
-        let price = chart.chart.appearance().price_format();
+        let price = chart.chart.price_format();
         let feed = chart.chart.table_feed();
         let action = table_view::show(ui, &mut self.context.table, &title, feed.as_deref(), price);
         if action == Some(TableAction::Close) {

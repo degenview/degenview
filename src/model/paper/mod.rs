@@ -274,17 +274,21 @@ impl PaperInstrument {
         } else {
             PaperAssetClass::Crypto
         };
+        let symbol = symbol.into();
+        // A market whose quoted places are known is counted in them; any other has no tick of its
+        // own here, and is counted finely enough for any price.
         let tick_size = match source {
             DataSource::Polymarket => 0.001,
             DataSource::Kalshi => 0.01,
-            _ => 0.000_000_01,
+            _ => source
+                .quoted_decimals(&symbol)
+                .map_or(0.000_000_01, |places| 1.0 / 10f64.powi(i32::from(places))),
         };
         let (minimum_quantity, quantity_increment) = if source.is_stock() {
             (1.0, 1.0)
         } else {
             (0.000_000_01, 0.000_000_01)
         };
-        let symbol = symbol.into();
         Self {
             key: format!("{}:{}", source.display_name(), symbol),
             symbol,
@@ -298,6 +302,12 @@ impl PaperInstrument {
             point_value: 1.0,
             expiration: None,
         }
+    }
+
+    /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
+    /// raw `symbol` is the id, which is not always how a name is written.
+    pub fn written(&self) -> String {
+        self.source.display_symbol(&self.symbol)
     }
 
     /// What the market's prices are in. Read from the market every time and never stored: rows

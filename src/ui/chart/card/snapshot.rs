@@ -161,7 +161,7 @@ impl Overlays for SnapshotOverlays<'_> {
             layout.plot,
             &view.scale,
             &self.card.alert_lines,
-            self.card.appearance.price_format(),
+            self.card.price_format(),
             &self.card.alert_open,
         );
         if self.include_trading {

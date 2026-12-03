@@ -5,7 +5,7 @@
 use super::{Bybit, KEEPALIVE};
 use crate::venue::flows::{LiquidationParser, LiquidationStream};
 use crate::venue::socket::Session;
-use degenview_market_core::exchange::Exchange;
+use degenview_market_core::exchange::{Exchange, Market};
 use degenview_market_core::liquidation::{Liquidation, Side};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -17,7 +17,7 @@ const MARKETS: usize = 60;
 
 /// The session over the busiest markets; `None` when their list did not come.
 fn session(bybit: &Bybit) -> Option<Session> {
-    let body = bybit.get(TICKERS).ok()?;
+    let body = bybit.get(Market::Perpetual, TICKERS).ok()?;
     busiest_markets(&body, MARKETS).map(|symbols| session_for(&symbols))
 }
 

@@ -219,7 +219,8 @@ impl Chart {
             | DataSource::CoinGecko
             | DataSource::Alpaca
             | DataSource::Yahoo
-            | DataSource::Oanda => self.source.display_symbol(&self.symbol),
+            | DataSource::Oanda
+            | DataSource::Tiingo => self.source.display_symbol(&self.symbol),
             DataSource::DexScreener => self.source.base_asset(&self.display_title()),
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => {
                 String::new()
@@ -569,6 +570,7 @@ impl Chart {
             Ok(fetched) => {
                 let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
                 let fresh = self.live_fold.merge_fetched(
+                    self.source.grid(),
                     timeframe,
                     fetched.candles,
                     fetched.bars,
