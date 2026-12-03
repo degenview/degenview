@@ -74,6 +74,8 @@ fn chart_type(style: i64) -> Option<ChartType> {
 
 struct Building {
     chart: PersistedChart,
+    /// The chart's TradingView interval; `None` is one with no timeframe here.
+    interval: Option<Timeframe>,
     symbol: TvSymbol,
     drawings: BTreeMap<String, Vec<Drawing>>,
     next_drawing: u64,
@@ -81,7 +83,6 @@ struct Building {
 
 pub(super) fn plan(
     found: &Layout,
-    chosen: Option<Timeframe>,
     mappings: &Mappings,
     placements: &Placements,
     ticks: &BTreeMap<&TvSymbol, f64>,
@@ -93,7 +94,6 @@ pub(super) fn plan(
     let mut building: Vec<Building> = Vec::new();
     // The chart id given to the chart at each place of TradingView's list.
     let mut places: BTreeMap<usize, u64> = BTreeMap::new();
-    let mut timeframes: Vec<Timeframe> = Vec::new();
 
     let hidden = found.charts.iter().filter(|chart| !chart.shown).count();
     if hidden > 0 {
@@ -119,10 +119,9 @@ pub(super) fn plan(
                 }
             },
         };
-        match interval::timeframe(&source.interval) {
-            Some(timeframe) if !timeframes.contains(&timeframe) => timeframes.push(timeframe),
-            Some(_) => {}
-            None => left_out.push(LeftOut::Interval(source.interval.clone())),
+        let interval = interval::timeframe(&source.interval);
+        if interval.is_none() {
+            left_out.push(LeftOut::Interval(source.interval.clone()));
         }
         let id = building.len() as u64 + 1;
         let main = InstrumentId::new(market.source, &market.symbol);
@@ -166,6 +165,7 @@ pub(super) fn plan(
         indicators(source, &mut chart, library, &mut own_scripts, &mut left_out);
         places.insert(place, id);
         building.push(Building {
+            interval,
             chart,
             symbol: symbol.clone(),
             drawings: BTreeMap::new(),
@@ -187,23 +187,23 @@ pub(super) fn plan(
         )
     };
 
+    // The layout's shared timeframe is the first chart's. A chart on another keeps its own; one
+    // with no timeframe here takes the shared one.
+    let timeframe = building
+        .iter()
+        .find_map(|built| built.interval)
+        .unwrap_or(Timeframe::DAY_1);
     let count = building.len();
     let charts: Vec<PersistedChart> = building
         .into_iter()
         .map(|mut built| {
+            built.chart.timeframe = built.interval.filter(|own| *own != timeframe);
             for (market, drawings) in built.drawings {
                 built.chart.drawings.put(&market, drawings);
             }
             built.chart
         })
         .collect();
-    let timeframe = chosen
-        .or_else(|| timeframes.first().copied())
-        .unwrap_or(Timeframe::DAY_1);
-    if timeframes.len() < 2 {
-        timeframes.clear();
-    }
-
     // TradingView's columns, without the places of charts that were left out.
     let columns = found
         .grid
@@ -224,7 +224,6 @@ pub(super) fn plan(
         source_id: found.id.clone(),
         name: found.display_name(),
         timeframe,
-        timeframes,
         charts,
         columns,
         own_scripts,

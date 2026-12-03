@@ -20838,9 +20838,6 @@ msgstr "Importar desde TradingView…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "Instala la app de escritorio de TradingView, inicia sesión y abre los diseños y las listas de seguimiento que quieras traer."
 
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "Sus gráficos tenían intervalos distintos. Un diseño de DegenView tiene uno:"
-
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "Diseños, dibujos, listas de seguimiento y scripts que la app de TradingView ha cargado."
 

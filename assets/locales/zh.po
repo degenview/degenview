@@ -20660,9 +20660,6 @@ msgstr "从 TradingView 导入…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "请安装 TradingView 桌面应用并登录，然后打开想要导入的布局和自选列表。"
 
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "其中各图表的周期不同。DegenView 的一个布局只有一个周期："
-
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "TradingView 应用已加载的布局、绘图、自选列表和脚本。"
 

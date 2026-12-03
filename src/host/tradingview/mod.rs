@@ -27,7 +27,7 @@ use crate::ui::portfolio::asset_picker::{self, AssetPickerOutcome, AssetPickerSt
 use crate::ui::tradingview::{self as sheets, Action, Content, Group, Step, View, Work};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
-use degenview_market_core::{DataSource, Timeframe};
+use degenview_market_core::DataSource;
 use eframe::egui;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -528,7 +528,6 @@ impl Review {
             Action::ToggleWatchlist(id) => toggle(&mut self.selection.watchlists, id),
             Action::ToggleScript(id) => toggle(&mut self.selection.scripts, id),
             Action::SelectAll(group, on) => self.select_all(group, on),
-            Action::SetTimeframe(layout, timeframe) => self.set_timeframe(layout, timeframe),
             Action::Match(symbol) => {
                 let title = tr!("Match {symbol}", symbol = symbol.as_str());
                 // Searched for by its base asset, which every exchange spells alike.
@@ -573,10 +572,6 @@ impl Review {
             Group::Watchlists => self.selection.watchlists = all.watchlists,
             Group::Scripts => self.selection.scripts = all.scripts,
         }
-    }
-
-    fn set_timeframe(&mut self, layout: String, timeframe: Timeframe) {
-        self.selection.timeframes.insert(layout, timeframe);
     }
 }
 

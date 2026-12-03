@@ -58,7 +58,14 @@ fn a_layout_becomes_charts_in_its_grid_with_their_drawings() {
     assert_eq!(layout.charts.len(), 2);
     assert_eq!(layout.columns.len(), 2);
     assert_eq!(layout.timeframe, Timeframe::MINUTE_5);
-    assert_eq!(layout.timeframes, [Timeframe::MINUTE_5, Timeframe::HOUR_1]);
+    assert_eq!(layout.intervals(), [Timeframe::MINUTE_5, Timeframe::HOUR_1]);
+    // Each chart keeps its interval: the first is the shared one, the second its own.
+    assert_eq!(layout.charts[0].timeframe, None);
+    assert_eq!(layout.charts[1].timeframe, Some(Timeframe::HOUR_1));
+    assert!(
+        !layout.sync().timeframe,
+        "linking would put them back on one"
+    );
     assert!(layout.left_out.contains(&LeftOut::HiddenCharts(1)));
     let btc = &layout.charts[0];
     assert_eq!(btc.source, DataSource::Binance);
@@ -358,4 +365,42 @@ fn a_drawing_goes_to_the_chart_that_shows_the_market_it_became() {
         "{:?}",
         layout.left_out
     );
+}
+
+#[test]
+fn charts_on_one_interval_import_linked() {
+    let mut library = library();
+    for chart in &mut library.layouts[0].charts {
+        chart.interval = "60".into();
+    }
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let layout = &plan.layouts[0];
+    assert_eq!(layout.timeframe, Timeframe::HOUR_1);
+    assert!(layout.charts.iter().all(|chart| chart.timeframe.is_none()));
+    assert!(layout.sync().timeframe);
+}
+
+#[test]
+fn a_chart_on_an_interval_there_is_no_timeframe_for_takes_the_shared_one() {
+    let mut library = library();
+    library.layouts[0].charts[0].interval = "bogus".into();
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let layout = &plan.layouts[0];
+    assert!(layout.left_out.contains(&LeftOut::Interval("bogus".into())));
+    assert_eq!(layout.timeframe, Timeframe::HOUR_1);
+    assert!(layout.charts.iter().all(|chart| chart.timeframe.is_none()));
 }

@@ -58,7 +58,7 @@ Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
 - MCP answers about a chart name that chart's timeframe (`ChartSummary`, `ChartData`); replay
   answers name the replayed one; workspace answers name the focused chart's.
 - Older builds ignore a chart's own timeframe and open the layout on the shared one.
-- Not done: importing a TradingView layout still gives every chart one interval.
+- A TradingView import keeps each chart's interval ([TradingView import](tradingview-import.md)).
 
 ## The model
 

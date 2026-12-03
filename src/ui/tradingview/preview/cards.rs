@@ -2,14 +2,13 @@
 //! each with its notes.
 
 use super::window;
-use crate::i18n::tr;
 use crate::model::tradingview::plan::{LeftOut, PlannedLayout, PlannedScript, PlannedWatchlist};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, ticker_icon};
 use crate::ui::theme;
-use crate::ui::tradingview::{Action, pictures, words};
-use degenview_market_core::{InstrumentId, Timeframe};
-use eframe::egui::{self, Align, Color32, Id, Layout, Sense, Stroke, Ui, Vec2, vec2};
+use crate::ui::tradingview::{pictures, words};
+use degenview_market_core::InstrumentId;
+use eframe::egui::{self, Align, Color32, Layout, Sense, Stroke, Ui, Vec2, vec2};
 use std::collections::HashSet;
 
 const PICTURE: Vec2 = Vec2::new(68.0, 44.0);
@@ -52,56 +51,22 @@ fn title_row(ui: &mut Ui, name: &str, facts: &str, dimmed: bool) {
     });
 }
 
-pub(super) fn layout(ui: &mut Ui, layout: &PlannedLayout, actions: &mut Vec<Action>) {
+pub(super) fn layout(ui: &mut Ui, layout: &PlannedLayout) {
     card(ui, |ui| {
         let imported = !layout.charts.is_empty();
         let mut facts = vec![words::charts(layout.charts.len())];
         if imported {
             facts.push(words::drawings(layout.drawings));
-            facts.push(layout.timeframe.label());
+            let intervals: Vec<String> = layout.intervals().iter().map(|t| t.label()).collect();
+            facts.push(crate::i18n::join_list(&intervals));
         }
         title_row(ui, &layout.name, &facts.join(" \u{00B7} "), !imported);
         if imported {
             ui.add_space(12.0);
             window::show(ui, layout);
         }
-        if layout.timeframes.len() > 1 {
-            ui.add_space(12.0);
-            timeframe_choice(ui, layout, actions);
-        }
         notes(ui, &layout.left_out);
     });
-}
-
-/// TradingView gives each chart its own interval; a DegenView layout has one.
-fn timeframe_choice(ui: &mut Ui, layout: &PlannedLayout, actions: &mut Vec<Action>) {
-    ui.add(
-        egui::Label::new(kit::text(
-            tr!("Its charts had different intervals. A DegenView layout has one:"),
-            kit::size::CAPTION + 0.5,
-            kit::REGULAR,
-            theme::text_secondary(),
-        ))
-        .wrap(),
-    );
-    ui.add_space(6.0);
-    let labels: Vec<String> = layout.timeframes.iter().map(|t| t.label()).collect();
-    let options: Vec<(Timeframe, &str)> = layout
-        .timeframes
-        .iter()
-        .copied()
-        .zip(labels.iter().map(String::as_str))
-        .collect();
-    let mut chosen = layout.timeframe;
-    kit::segmented(
-        ui,
-        Id::new(("tradingview-timeframe", &layout.source_id)),
-        &options,
-        &mut chosen,
-    );
-    if chosen != layout.timeframe {
-        actions.push(Action::SetTimeframe(layout.source_id.clone(), chosen));
-    }
 }
 
 /// What is not brought over, then what comes over changed, set apart from the item itself.

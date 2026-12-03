@@ -117,9 +117,12 @@ most of its drawings were made on.
   `v` stacked. DegenView grids are columns, so a chart spanning columns sits in the first, and its
   cards are one height in every column: a chart TradingView draws full height beside two stacked ones
   is half height here.
-- **Layouts** become saved layouts. A DegenView layout has one timeframe, TradingView one per chart:
-  the first chart's is used and the preview offers the others. Charts TradingView keeps but its grid
-  hides are not imported.
+- **Layouts** become saved layouts. Each chart opens on its TradingView interval: the first chart's
+  is the layout's shared timeframe, a chart on another holds its own, and the layout then comes with
+  **Sync timeframe** off ([linked charts](chart-sync.md#timeframes)). An interval with no timeframe
+  here falls back to the shared one and is listed. Position and zoom stay linked, DegenView's
+  default; TradingView's own sync switches are not read. Charts TradingView keeps but its grid hides
+  are not imported.
 - **Drawings**: `model::tradingview::convert::TOOLS` is the one table. TradingView stores placement
   points, which our tools are built from. A time is `time_t + offset × bar`. A drawing belongs to a
   layout and a symbol there, to a chart and a market here: it goes to the first chart showing its

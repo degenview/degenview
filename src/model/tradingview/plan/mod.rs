@@ -9,6 +9,7 @@ mod mapping;
 pub use mapping::{Mappings, Market, Match, Unmatched, Usage};
 
 use super::library::{Library, WatchRow};
+use crate::model::ChartSyncSettings;
 use crate::model::pine::script_name;
 use crate::model::tradingview::TvSymbol;
 use crate::model::tradingview::placement::Spot;
@@ -26,8 +27,6 @@ pub struct Selection {
     pub layouts: BTreeSet<String>,
     pub watchlists: BTreeSet<String>,
     pub scripts: BTreeSet<String>,
-    /// A layout's timeframe when the person picked another than its first chart's.
-    pub timeframes: BTreeMap<String, Timeframe>,
 }
 
 impl Selection {
@@ -37,7 +36,6 @@ impl Selection {
             layouts: library.layouts.iter().map(|l| l.id.clone()).collect(),
             watchlists: library.watchlists.iter().map(|l| l.id.clone()).collect(),
             scripts: library.scripts.iter().map(|s| s.id.clone()).collect(),
-            timeframes: BTreeMap::new(),
         }
     }
 
@@ -64,7 +62,6 @@ impl Selection {
                 next.scripts.remove(&script.id);
             }
         }
-        next.timeframes.clone_from(&self.timeframes);
         next
     }
 
@@ -158,15 +155,36 @@ impl Plan {
 pub struct PlannedLayout {
     pub source_id: String,
     pub name: String,
+    /// The layout's shared timeframe; a chart on another interval carries its own.
     pub timeframe: Timeframe,
-    /// The timeframes TradingView's charts had, when they differ: the person can pick.
-    pub timeframes: Vec<Timeframe>,
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
     /// Applied scripts of the account's own: `(chart id, instance id, TradingView script id)`.
     pub own_scripts: Vec<(u64, u64, String)>,
     pub drawings: usize,
     pub left_out: Vec<LeftOut>,
+}
+
+impl PlannedLayout {
+    /// The timeframes the charts open on, each once, in chart order.
+    pub fn intervals(&self) -> Vec<Timeframe> {
+        let mut intervals = Vec::new();
+        for chart in &self.charts {
+            let timeframe = chart.timeframe.unwrap_or(self.timeframe);
+            if !intervals.contains(&timeframe) {
+                intervals.push(timeframe);
+            }
+        }
+        intervals
+    }
+
+    /// What the saved layout links: timeframes only where every chart is on the shared one.
+    pub fn sync(&self) -> ChartSyncSettings {
+        ChartSyncSettings {
+            timeframe: self.charts.iter().all(|chart| chart.timeframe.is_none()),
+            ..ChartSyncSettings::default()
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -336,15 +354,7 @@ pub fn plan(
         .iter()
         .filter(|found| selection.layouts.contains(&found.id))
         .map(|found| {
-            let mut planned = layout::plan(
-                found,
-                selection.timeframes.get(&found.id).copied(),
-                mappings,
-                placements,
-                &ticks,
-                library,
-                base,
-            );
+            let mut planned = layout::plan(found, mappings, placements, &ticks, library, base);
             if !planned.charts.is_empty() {
                 planned.name = unique(&mut layout_names, &planned.name);
             }

@@ -22500,10 +22500,6 @@ msgstr "Импорт из TradingView…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "Установите настольное приложение TradingView, войдите в аккаунт и откройте макеты и списки наблюдения, которые хотите перенести."
 
-#: src/ui/tradingview/preview.rs
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "У его графиков были разные интервалы. У макета DegenView он один:"
-
 #: src/ui/tradingview/mod.rs
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "Макеты, рисунки, списки наблюдения и скрипты, загруженные приложением TradingView."

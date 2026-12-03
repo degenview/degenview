@@ -29,7 +29,7 @@ pub(super) fn show(
         if !plan.layouts.is_empty() {
             heading(ui, Icon::BarChart, tr!("Layouts"));
             for layout in &plan.layouts {
-                cards::layout(ui, layout, actions);
+                cards::layout(ui, layout);
                 ui.add_space(CARD_GAP);
             }
         }

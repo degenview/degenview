@@ -8507,10 +8507,6 @@ msgid ""
 "when you place, edit or cancel an order, and it has no live prices."
 msgstr ""
 
-#: src/ui/tradingview/preview/cards.rs
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr ""
-
 #: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
 msgstr ""
