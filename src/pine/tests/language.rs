@@ -5950,3 +5950,82 @@ fn a_for_loop_reads_its_end_before_every_pass() {
     }
     assert_eq!(value(&session, "after_break"), RuntimeValue::Int(3));
 }
+
+/// `array.size` and `array.get` skip name binding when every argument is positional; each way of
+/// writing the call gives the same value and the same error.
+#[test]
+fn array_reads_agree_however_the_call_is_written() {
+    let session = run(
+        "a = array.from(10, 20, 30)\n\
+         n1 = array.size(a)\nn2 = a.size()\nn3 = array.size(id = a)\nn4 = array.size(array.from(1, 2))\n\
+         g1 = array.get(a, 1)\ng2 = a.get(2)\ng3 = array.get(index = 0, id = a)\ng4 = a.get(index = 1)",
+        1,
+    );
+    for (name, expected) in [
+        ("n1", 3),
+        ("n2", 3),
+        ("n3", 3),
+        ("n4", 2),
+        ("g1", 20),
+        ("g2", 30),
+        ("g3", 10),
+        ("g4", 20),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+
+    let own = run(
+        "method size(array<int> self) =>\n    99\na = array.from(1)\nn = a.size()",
+        1,
+    );
+    assert_eq!(value(&own, "n"), RuntimeValue::Int(99));
+
+    for (call, code, message) in [
+        (
+            "array.get(a, 3)",
+            "PINE4010",
+            "array.get index 3 is out of bounds (size 3).",
+        ),
+        (
+            "a.get(-1)",
+            "PINE4010",
+            "array.get index -1 is out of bounds (size 3).",
+        ),
+        (
+            "array.get(index = 3, id = a)",
+            "PINE4010",
+            "array.get index 3 is out of bounds (size 3).",
+        ),
+        (
+            "array.size(none)",
+            "PINE4011",
+            "array.size requires an array; got na.",
+        ),
+        (
+            "array.get(none, 0)",
+            "PINE4011",
+            "array.get requires an array; got na.",
+        ),
+    ] {
+        let source = format!(
+            "//@version=6\nindicator(\"T\")\na = array.from(10, 20, 30)\narray<int> none = na\nplot({call})"
+        );
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{call}: {:?}", program.diagnostics);
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        let error = session.evaluate(&bars(1)).expect_err(call);
+        let error = format!("{error:?}");
+        assert!(
+            error.contains(code) && error.contains(message),
+            "{call}: {error}"
+        );
+    }
+}

@@ -343,6 +343,26 @@ impl Session {
         map::call_positional(name, &slots[..count], &mut self.working, range).map(Some)
     }
 
+    /// `array.size` or `array.get` with only positional arguments, as `map_call_positional` runs a
+    /// map call; `receiver` is the array when it is written `a.size()`.
+    #[inline(never)]
+    fn array_read_positional(
+        &mut self,
+        read: array::Read,
+        receiver: Option<&RuntimeValue>,
+        arguments: &[crate::pine::syntax::ast::Argument],
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<Option<RuntimeValue>, Diagnostic> {
+        let count = read.operands();
+        let Some(slots) = self.positional_operands(receiver, arguments, count, context)? else {
+            return Ok(None);
+        };
+        let [first, second, _] = &slots;
+        read.run(&[Some(first), Some(second)], &self.working, range)
+            .map(Some)
+    }
+
     /// Runs one `array.*`/`map.*`/`matrix.*` call, or `None` when the name is none of them.
     pub(crate) fn collection_call(
         &mut self,
@@ -363,6 +383,12 @@ impl Session {
                 self.mintick,
                 range,
             )?;
+            return Ok(Some(value));
+        }
+        if let Some(read) = name.strip_prefix("array.").and_then(array::Read::of)
+            && let Some(value) =
+                self.array_read_positional(read, None, arguments, range, context)?
+        {
             return Ok(Some(value));
         }
         let parameters = if array::handles(name) {
@@ -487,6 +513,13 @@ impl Session {
                 ));
             }
         };
+        if prefix == "array"
+            && let Some(read) = array::Read::of(member)
+            && let Some(result) =
+                self.array_read_positional(read, Some(&value), arguments, range, context)?
+        {
+            return Ok(result);
+        }
         if prefix == "map"
             && let Some(full) = map::qualified(member)
         {
