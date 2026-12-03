@@ -198,7 +198,9 @@ impl Ticks {
     /// then, unless the market traded for long between it and then (the archive has a hole there).
     pub(super) fn day_ago(&self, symbol: &str, at_ms: i64) -> Option<f64> {
         let then = at_ms - DAY_MS;
-        let bucket = Grid::Forex.bucket_start_ms(Timeframe::MINUTE_30, then);
+        // The half hour looked for, which is what the answer can be remembered by: a `then` on a
+        // boundary asks for the one before it.
+        let bucket = Grid::Forex.bucket_start_ms(Timeframe::MINUTE_30, then - 1);
         let mut pairs = lock(&self.pairs);
         let pair = pairs.entry(symbol.to_owned()).or_default();
         if let Some((read_for, price)) = pair.day_ago
@@ -208,7 +210,7 @@ impl Ticks {
         }
         let price = self
             .archive
-            .candles(&series(symbol), 0, then + 1, 1)
+            .candles(&series(symbol), 0, then, 1)
             .ok()
             .and_then(|candles| candles.into_iter().next_back())
             .filter(|candle| forex::open_between(candle.close_time + 1, then) <= DAY_AGO_SLACK_MS)

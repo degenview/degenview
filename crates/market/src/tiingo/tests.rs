@@ -690,6 +690,36 @@ fn the_last_quote_before_a_silence_is_what_a_read_finds() {
 }
 
 #[test]
+fn a_day_before_the_close_ends_at_the_half_hour_before_it() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    let then = at(2026, 11, 26, 22);
+    let candle = |open_time: i64, price: f64| Kline {
+        open_time,
+        close_time: open_time + HALF_HOUR_MS - 1,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 0.0,
+    };
+    rig.archive
+        .store(
+            &series("eurusd"),
+            &[candle(then - HALF_HOUR_MS, 107.0), candle(then, 108.0)],
+            None,
+        )
+        .unwrap();
+    // Within the half hour that opens at `then`, and then on its boundary: the second must not
+    // be answered with what was remembered for the first.
+    assert_eq!(
+        tiingo.ticks.day_ago("eurusd", then + DAY_MS + 1),
+        Some(108.0)
+    );
+    assert_eq!(tiingo.ticks.day_ago("eurusd", then + DAY_MS), Some(107.0));
+}
+
+#[test]
 fn a_read_does_not_hide_the_silence_after_it_from_the_next_quote() {
     let rig = Rig::new();
     let tiingo = venue(&rig);
