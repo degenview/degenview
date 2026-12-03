@@ -311,8 +311,9 @@ plot(holder.items.size() + color.get(0) + value.doubled() + (na(missing) ? 100 :
         "{output}"
     );
 
+    // A `na` array has no members to find, so the dotted call is an unknown one.
     for (call, code) in [
-        ("none.size()", "PINE4018"),
+        ("none.size()", "PINE4007"),
         ("ints.get(9)", "PINE4010"),
         ("ints.get(index = -1)", "PINE4010"),
     ] {
