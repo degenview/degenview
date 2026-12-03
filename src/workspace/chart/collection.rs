@@ -449,7 +449,9 @@ impl ChartWorkspace {
             chart.chart.abort_drawing();
             chart.fetch(timeframe, ctx);
         }
-        self.refresh_replay_source(chart_id);
+        // The replay moves onto the new market's bars at the moment it had reached. Until then
+        // the charts stay cut by the bars it came from.
+        self.replay.rebase_on_new_bars(Some(chart_id));
         self.tools.forget_chart(chart_id);
         self.link_state.series_changed();
         self.forget_views(Some(chart_id));

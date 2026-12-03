@@ -448,3 +448,39 @@ fn a_replay_cuts_the_same_day_of_two_providers_alike() {
         Some(wednesday + 5 * HOUR)
     );
 }
+
+/// Switching the replayed chart's market while it waits or runs never shows what had not
+/// happened: the replay re-enters on the new bars at the moment it had reached.
+#[test]
+fn a_market_change_on_the_replayed_chart_keeps_the_moment() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    let day = 24 * HOUR;
+    answer(&mut workspace, 0, series(HOUR, 0, 96));
+    answer(&mut workspace, 1, series(HOUR, 0, 96));
+    start_at(&mut workspace, first, day + 10 * HOUR);
+    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    let item = crate::model::watchlist::WatchlistInstrument::new(
+        InstrumentId::new(DataSource::DexScreener, "three"),
+        "three",
+        "three",
+    );
+    workspace.switch_chart(first, &item, &ctx);
+    // Still waiting for the new bars: the other chart sees nothing past the moment.
+    let seen = |workspace: &ChartWorkspace| {
+        let data = workspace.chart_data(second).unwrap();
+        data.candles.last().unwrap().open_time
+    };
+    assert!(seen(&workspace) <= day + 10 * HOUR);
+
+    answer(&mut workspace, 0, series(day, 0, 4));
+    workspace.tick_replay();
+    assert_eq!(
+        workspace.replay_view().current_ms,
+        Some(0),
+        "day two is not over"
+    );
+    assert_eq!(workspace.replay_view().symbol.as_deref(), Some("three"));
+    assert!(seen(&workspace) <= day + 10 * HOUR);
+}

@@ -209,8 +209,9 @@ from" copy. The field is left out of a row while it is empty, so a layout that c
 unchanged for older builds.
 
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
-older build. The newer build that wrote it restores it from its local `chart.keptTimeframes` record,
-also when the stripped copy arrived from another Mac ([linked charts](chart-sync.md#timeframes)).
+older build. The newer build that wrote it restores it, in what the app reads, from its local
+`chart.keptTimeframes` record, also when the stripped copy arrived from another Mac. The stored and
+synced row stays as it arrived until the app next saves layouts ([linked charts](chart-sync.md#timeframes)).
 
 A chart's countdown to the bar's close (`canvas.bar_countdown`, [chart canvas](chart-canvas.md)) is
 written only while it is off. A build that predates it drops the key when it re-saves the layout, which

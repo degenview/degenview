@@ -165,6 +165,21 @@ fn a_sync_write_of_stripped_rows_keeps_the_record() {
     }
 }
 
+/// iCloud Sync keeps a hash of each row it last saw: read as stored, an untouched row hashes
+/// as it did, and is not taken for one edited here.
+#[test]
+fn sync_reads_the_rows_as_they_are_stored() {
+    let store = Store::open_in_memory().unwrap();
+    store.replace_saved_views(&[view(1, true)]).unwrap();
+    rewrite_as_an_older_build(&store, |_| {});
+
+    let row = store.raw_rows("saved_view").unwrap().remove(0);
+    assert_eq!(row.pointer("/sync/timeframe"), None);
+    assert!(row["charts"][0].get("timeframe").is_none());
+    // The app still gets them back.
+    assert!(!store.saved_views()[0].sync.timeframe);
+}
+
 /// Linking again on another machine arrives marked, so it is not mistaken for a stripped row.
 #[test]
 fn a_layout_linked_again_elsewhere_stays_linked() {

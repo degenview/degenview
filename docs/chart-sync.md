@@ -49,6 +49,8 @@ Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
   market **and timeframe**.
 - A Tab Linking interval change reaches the focused chart only. The MCP `set_timeframe` tool stays
   workspace-wide: it moves every chart.
+- A market or timeframe change on the replayed chart reloads it and re-enters at the moment reached;
+  the wait for older candles lasts as long as requests for them fail (Stop ends it).
 - **Replay** steps the bars of the chart it started on (`ReplaySource`), whatever is focused
   later; only a change of that chart's timeframe, or removing it (another takes over), moves it
   onto new bars. The new bars are entered at the moment reached, on the last that was over by
@@ -68,7 +70,8 @@ Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
   `chart.keptTimeframes` (`store::chart::kept_timeframes`), which a read puts back on a row that no
   longer says whether its timeframes are linked, unless the layout's shared timeframe was changed
   there, the tab shows another layout or the chart another market. The app's own writes replace the
-  records; rows iCloud Sync passes on keep them, and sync reads rows restored. A linked row carries
+  records; rows iCloud Sync passes on keep them. Sync itself works on the stored rows (it keeps a
+  hash of each), so only what the app reads is restored. A linked row carries
   no `timeframe` key (older builds' rows byte for byte); one linked again carries
   `timeframe_relinked`. The record is this machine's own and is not synced, so a
   machine that never wrote a layout cannot restore it.
