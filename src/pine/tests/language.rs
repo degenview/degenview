@@ -684,7 +684,7 @@ fn array_methods_are_called_on_the_drawing_collections() {
          for each in label.all\n    said := each.get_text()\n\
          label.all.get(0).delete()\n\
          left = label.all.size()",
-        2,
+        1,
     );
     for (name, expected) in [
         ("boxes", 1),
@@ -704,14 +704,69 @@ fn array_methods_are_called_on_the_drawing_collections() {
     assert_eq!(value(&session, "said"), RuntimeValue::String("a".into()));
 }
 
+/// The values are what TradingView gave for the same lines (2026-12-03). A collection read is a
+/// copy: clearing or pushing to one leaves the drawings as they were.
+#[test]
+fn drawing_collection_elements_and_writes_match_tradingview() {
+    let session = run(
+        "a = line.new(0, 1.0, 1, 2.0)\n\
+         b = line.new(0, 3.0, 1, 4.0)\n\
+         linefill.new(a, b, color.red)\n\
+         t = table.new(position.top_right, 1, 1)\n\
+         polyline.new(array.from(chart.point.from_index(0, 1.0), chart.point.from_index(1, 2.0)))\n\
+         table.all.first().cell(0, 0, \"d\")\n\
+         tables = table.all.size()\nfills = linefill.all.size()\npolys = polyline.all.size()\n\
+         fill_y = linefill.all.first().get_line2().get_y1()\n\
+         line_y = line.all.get(1).get_y2()\n\
+         polyline.all.first().delete()\n\
+         table.all.first().delete()\n\
+         after = polyline.all.size() + table.all.size()\n\
+         box.new(0, 7.0, 1, 1.0)\n\
+         box.all.clear()\n\
+         cleared = box.all.size()\n\
+         array.clear(box.all)\n\
+         cleared_by_function = array.size(box.all)\n\
+         box.all.push(box.new(0, 2.0, 1, 1.0))\n\
+         pushed = box.all.size()",
+        1,
+    );
+    for (name, expected) in [
+        ("tables", 1),
+        ("fills", 1),
+        ("polys", 1),
+        ("after", 0),
+        ("cleared", 1),
+        ("cleared_by_function", 1),
+        ("pushed", 2),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+    assert_eq!(value(&session, "fill_y"), RuntimeValue::Float(3.0));
+    assert_eq!(value(&session, "line_y"), RuntimeValue::Float(4.0));
+}
+
 #[test]
 fn a_method_a_drawing_collection_lacks_is_refused_once() {
     for body in [
         "x = table.all.nosuch()",
         "x = table.all.first().set_x1(1)",
         "for each in box.all\n    each.set_text_size_of_nothing()",
+        "x = line.all.first().get_text()",
     ] {
         assert_eq!(diagnostic_codes(body), ["PINE3064"], "{body}");
+    }
+}
+
+/// TradingView refuses each of these too.
+#[test]
+fn a_drawing_collection_is_an_array_of_its_own_kind() {
+    for body in [
+        "method count(array<label> a) => a.size()\nx = box.all.count()",
+        "label y = box.all.first()",
+        "table.all.push(1)",
+        "f(array<line> a) => a.size()\nx = f(box.all)",
+    ] {
+        assert!(!diagnostic_codes(body).is_empty(), "{body}");
     }
 }
 
