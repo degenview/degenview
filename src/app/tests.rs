@@ -34,6 +34,48 @@ fn a_window_is_titled_only_when_its_title_changes() {
     assert_eq!(title_commands(&ctx, "ETHUSDT"), 0);
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn holding_the_fullscreen_chord_does_not_toggle_again() {
+    let ctx = egui::Context::default();
+    let frame = |pressed, fullscreen| {
+        let mut raw = egui::RawInput::default();
+        raw.viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .fullscreen = Some(fullscreen);
+        raw.events.push(egui::Event::Key {
+            key: egui::Key::F,
+            physical_key: Some(egui::Key::F),
+            pressed,
+            repeat: false, // egui sets this from the key state across frames.
+            modifiers: egui::Modifiers {
+                ctrl: true,
+                mac_cmd: true,
+                command: true,
+                ..egui::Modifiers::NONE
+            },
+        });
+        let mut command = None;
+        let mut output = ctx.run_ui(raw, |ui| {
+            command = ui.input_mut(super::window::fullscreen_shortcut);
+        });
+        output.textures_delta.clear();
+        command
+    };
+
+    assert!(matches!(
+        frame(true, false),
+        Some(egui::ViewportCommand::Fullscreen(true))
+    ));
+    assert!(frame(true, true).is_none()); // A repeat arrives after entering fullscreen.
+    assert!(frame(false, true).is_none());
+    assert!(matches!(
+        frame(true, true),
+        Some(egui::ViewportCommand::Fullscreen(false))
+    ));
+}
+
 #[test]
 fn persisted_session_round_trips() {
     let session = PersistedSession {
