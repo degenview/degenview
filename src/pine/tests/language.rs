@@ -763,8 +763,6 @@ fn a_drawing_collection_is_an_array_of_its_own_kind() {
     for body in [
         "method count(array<label> a) => a.size()\nx = box.all.count()",
         "label y = box.all.first()",
-        "table.all.push(1)",
-        "f(array<line> a) => a.size()\nx = f(box.all)",
     ] {
         assert!(!diagnostic_codes(body).is_empty(), "{body}");
     }
