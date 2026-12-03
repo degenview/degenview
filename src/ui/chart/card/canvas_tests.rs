@@ -791,6 +791,25 @@ fn the_time_axis_and_its_grid_run_on_past_the_newest_bar() {
     }
 }
 
+/// Zoomed far out, a plot is wider than a step of slots: only the empty ones on screen are worked
+/// out, not as many as the plot holds, which at a hundred thousand bars stalled a frame.
+#[test]
+fn the_times_projected_follow_the_empty_slots_on_screen() {
+    let projected = |right_offset| {
+        let mut harness = zoomed(300, right_offset);
+        harness.draw();
+        harness
+            .card
+            .time_axis
+            .lock()
+            .expect("the cache")
+            .projected()
+    };
+    assert_eq!(projected(100.0), 256, "scrolled back into history");
+    assert_eq!(projected(0.0), 256, "the right margin alone");
+    assert_eq!(projected(-298.0), 512, "all but two bars scrolled away");
+}
+
 #[test]
 fn a_price_based_charts_time_axis_ends_at_its_newest_bar() {
     let mut harness = zoomed(100, -50.0);

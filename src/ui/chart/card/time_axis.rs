@@ -37,7 +37,7 @@ pub(super) struct TimeAxisCache {
 }
 
 /// The open times of the bars to come after one bar, kept while the zoom asks for more or fewer of
-/// them and the language or time zone changes how they read.
+/// them, while the language or time zone changes how they read, and as candles open on them.
 #[derive(Default)]
 struct Ahead {
     after: Option<(i64, Calendar)>,
@@ -48,8 +48,17 @@ impl Ahead {
     /// The first `count` open times after the bar that opens at `newest`.
     fn opens(&mut self, newest: i64, calendar: Calendar, count: usize) -> &[i64] {
         if self.after != Some((newest, calendar)) {
+            // A candle that opens at one of the times projected leaves those after it as they
+            // were, so a live chart works out one new time a candle and not all of them.
+            let passed = match self.after {
+                Some((_, kept)) if kept == calendar => self.opens.binary_search(&newest).ok(),
+                _ => None,
+            };
+            match passed {
+                Some(index) => drop(self.opens.drain(..=index)),
+                None => self.opens.clear(),
+            }
             self.after = Some((newest, calendar));
-            self.opens.clear();
         }
         let known = self.opens.len();
         self.opens
@@ -83,8 +92,9 @@ struct Zoom {
 /// The selections kept: a zoom gesture passes through many, and one chart is seen at a few.
 const KEPT_SELECTIONS: usize = 6;
 
-/// Slots past the newest bar are weighed in steps of this many: as many as the plot is wide or
-/// more, so a pan weighs nothing again and the labels do not change under it.
+/// Slots past the newest bar are weighed in steps of this many, at least one step: as many as are
+/// on screen or more, so a pan weighs nothing again and the labels do not change under it until
+/// more than a step of empty slots is in view.
 const AHEAD_STEP: usize = 256;
 
 impl ChartCard {
@@ -106,8 +116,19 @@ impl ChartCard {
             return Vec::new();
         }
         let slots = plot.width().max(0.0) / slot_width;
-        let ahead = if calendar.is_some() && slots.is_finite() {
-            (slots.ceil() as usize).max(1).next_multiple_of(AHEAD_STEP)
+        if !slots.is_finite() {
+            return Vec::new();
+        }
+        // Slots from `start` that reach the plot, and those of them past the newest bar: none
+        // while the chart is scrolled back into history.
+        let across = (slots - view.lead).ceil().max(0.0) as usize;
+        let empty = if end == bars.len() {
+            across.saturating_sub(end - start)
+        } else {
+            0
+        };
+        let ahead = if calendar.is_some() {
+            empty.max(1).next_multiple_of(AHEAD_STEP)
         } else {
             0
         };
@@ -129,7 +150,6 @@ impl ChartCard {
         };
         // One past the last slot to label: the plot's right edge when the newest bar is on screen.
         let until = if end == bars.len() {
-            let across = (slots - view.lead).ceil().max(0.0) as usize;
             start.saturating_add(across).max(end).min(axis.len())
         } else {
             end
@@ -146,6 +166,12 @@ impl ChartCard {
 }
 
 impl TimeAxisCache {
+    /// How many times past the newest bar have been worked out.
+    #[cfg(test)]
+    pub(super) fn projected(&self) -> usize {
+        self.ahead.opens.len()
+    }
+
     /// Weighs `bars` and the `ahead` slots after them unless they are the ones weighed last time.
     fn weigh(
         &mut self,
@@ -292,5 +318,44 @@ mod tests {
             ..hourly
         };
         assert_eq!(ahead.opens(0, daily, 1), [24 * hour]);
+    }
+
+    /// As candles open on the times projected, the ones left are kept, and they are what a fresh
+    /// projection from the new candle would give: across nights, weekends, holidays, half days and
+    /// clock changes.
+    #[test]
+    fn a_new_candle_keeps_the_times_still_to_come() {
+        // Wednesday 2026-11-25, before Thanksgiving and a half day: New York midnight and 09:30.
+        let (midnight, open) = (1_795_582_800_000, 1_795_617_000_000);
+        for (grid, timeframe, from) in [
+            (Grid::UsEquities, Timeframe::MINUTE_30, open),
+            (Grid::UsEquities, Timeframe::HOUR_4, open),
+            (Grid::UsEquities, Timeframe::DAY_1, midnight),
+            (
+                Grid::UsEquities,
+                Timeframe::WEEK_1,
+                midnight - 2 * 86_400_000,
+            ),
+            (Grid::Utc, Timeframe::HOUR_4, 1_795_564_800_000),
+        ] {
+            let calendar = Calendar { grid, timeframe };
+            let mut kept = Ahead::default();
+            let mut newest = from;
+            kept.opens(newest, calendar, 600);
+            for rolled in 1..500 {
+                newest = calendar.after(newest, 1.0);
+                // Asking for fewer shows what was kept: nothing is worked out again.
+                kept.opens(newest, calendar, 1);
+                assert_eq!(kept.opens.len(), 600 - rolled, "{timeframe:?} {rolled}");
+                let fresh: Vec<i64> = (1..=100)
+                    .map(|step| calendar.after(newest, f64::from(step)))
+                    .collect();
+                assert_eq!(
+                    kept.opens[..100.min(kept.opens.len())],
+                    fresh[..100.min(kept.opens.len())],
+                    "{timeframe:?} {rolled}"
+                );
+            }
+        }
     }
 }
