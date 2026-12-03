@@ -520,10 +520,7 @@ impl Session {
         let direction = if first_stop >= start { 1.0 } else { -1.0 };
         let mut last = RuntimeValue::Void;
         let mut i = start;
-        loop {
-            let Some(stop) = self.eval(to, context)?.number() else {
-                break;
-            };
+        while let Some(stop) = self.eval(to, context)?.number() {
             let within = if direction > 0.0 {
                 i <= stop
             } else {

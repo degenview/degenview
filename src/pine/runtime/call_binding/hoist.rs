@@ -407,9 +407,10 @@ impl Hoister<'_, '_> {
                 body,
                 ..
             } => {
-                // The end runs again on every pass, like a `while` condition: nothing in it can
-                // run once ahead of the loop.
+                // The end is read again on every pass, but a call that moves reads nothing the
+                // loop changes, so it gives every pass what it gave ahead of them.
                 self.expression(from, false, &written, ahead);
+                self.expression(to, false, &written, ahead);
                 if let Some(step) = step {
                     self.expression(step, false, &written, ahead);
                 }
@@ -586,9 +587,8 @@ impl Hoister<'_, '_> {
                 self.expression(target, lazy, written, ahead);
                 self.expression(value, lazy, written, ahead);
             }
-            // A loop used for its value, treated as a loop statement is: a `for` start and step run
-            // once, the body is a block of its own, and a `for` end or a `while` condition stays
-            // where it is.
+            // A loop used for its value, treated as a loop statement is: a `for` header runs once,
+            // the body is a block of its own, and a `while` condition stays where it is.
             Statement::ForRange {
                 from,
                 to,
@@ -597,6 +597,7 @@ impl Hoister<'_, '_> {
                 ..
             } => {
                 self.expression(from, lazy, written, ahead);
+                self.expression(to, lazy, written, ahead);
                 if let Some(step) = step {
                     self.expression(step, lazy, written, ahead);
                 }
