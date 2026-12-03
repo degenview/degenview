@@ -1336,10 +1336,42 @@ fn the_tree_groups_renames_moves_and_deletes_a_selection() {
     assert_eq!(rig.workspace.history.steps(), steps + 1);
 
     act(&mut rig, TreeAction::SetLocked(vec![1], true));
-    act(&mut rig, TreeAction::DeleteDrawings(members));
-    assert_eq!(rig.drawing_ids(chart), [1], "a locked drawing stays");
+    // With a locked drawing among them, nothing goes until the question is answered.
+    act(&mut rig, TreeAction::DeleteDrawings(members.clone()));
+    assert_eq!(rig.drawing_ids(chart), [1, 3, 2]);
+    assert!(rig.workspace.tools.has_dialog());
+    rig.workspace.answer_locked_removal(false);
+    assert_eq!(rig.drawing_ids(chart), [1], "the locked drawing is kept");
+    assert!(!rig.workspace.tools.has_dialog());
     rig.workspace.undo(&rig.ctx);
     assert_eq!(rig.drawing_ids(chart), [1, 3, 2]);
+
+    // "Yes, remove them" with "Don't show again" is not asked a second time.
+    act(&mut rig, TreeAction::DeleteDrawings(members.clone()));
+    rig.workspace
+        .tools
+        .locked_removal
+        .as_mut()
+        .unwrap()
+        .remember = true;
+    rig.workspace.answer_locked_removal(true);
+    assert!(rig.drawing_ids(chart).is_empty());
+    rig.workspace.undo(&rig.ctx);
+    act(&mut rig, TreeAction::DeleteDrawings(members));
+    assert!(!rig.workspace.tools.has_dialog());
+    assert!(rig.drawing_ids(chart).is_empty());
+}
+
+#[test]
+fn a_group_just_made_is_listed_open() {
+    use crate::ui::chart::object_tree::TreeAction;
+    let (mut rig, chart) = tree_rig();
+    rig.workspace
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Pick(vec![1, 2]));
+    rig.workspace
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Group(None));
+    let id = rig.chart_mut(chart).drawings[0].filing().unwrap().groups[0].id;
+    assert!(rig.workspace.context.tree.opened.contains(&id));
 }
 
 #[test]

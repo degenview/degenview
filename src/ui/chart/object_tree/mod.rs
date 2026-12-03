@@ -38,8 +38,9 @@ pub struct TreeState {
     pub filter: String,
     /// The sections folded away. Not kept across sessions.
     pub collapsed: HashSet<Section>,
-    /// The groups folded away. Not kept across sessions.
-    pub folded: HashSet<u64>,
+    /// The groups opened. Every other is folded, as TradingView lists them: a list of many
+    /// drawings opens as its folders. Not kept across sessions.
+    pub opened: HashSet<u64>,
     /// The row being carried to a new place.
     pub dragging: Option<Key>,
     /// Where a Shift-click's range starts.
@@ -120,6 +121,19 @@ fn one_of_several(row: &Row, selected: &[u64]) -> bool {
     is_picked(row, selected) && selected.iter().any(|id| !row.members.contains(id))
 }
 
+/// The groups of `rows` that are folded: all but the opened ones.
+fn folded_groups<'a>(
+    rows: impl IntoIterator<Item = &'a Row>,
+    opened: &HashSet<u64>,
+) -> HashSet<u64> {
+    rows.into_iter()
+        .filter_map(|row| match row.key {
+            Key::Group(id) if !opened.contains(&id) => Some(id),
+            _ => None,
+        })
+        .collect()
+}
+
 // MARK: Panel
 
 pub fn show(
@@ -143,7 +157,8 @@ pub fn show(
         no_matches(ui, state);
         return actions;
     }
-    let list = unfolded(rows, &state.collapsed, &state.folded, filtering);
+    let folded = folded_groups(rows, &state.opened);
+    let list = unfolded(rows, &state.collapsed, &folded, filtering);
     // A name being typed in a row that is gone is dropped with it.
     if state
         .renaming
@@ -663,7 +678,10 @@ fn carry_drawings(
     ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
     let target = pointer_of(ui)
         .and_then(|pointer| area.row_at(pointer, list.len()))
-        .and_then(|(index, fraction)| landing(list, index, fraction, &carried, &state.folded));
+        .and_then(|(index, fraction)| {
+            let folded = folded_groups(list.iter().copied(), &state.opened);
+            landing(list, index, fraction, &carried, &folded)
+        });
     let painter = ui.painter_at(area.rect.expand2(vec2(0.0, 2.0)));
     match target {
         Some((_, Mark::Line { index, depth })) => {
@@ -869,7 +887,8 @@ fn row_ui(
         reserved = index + 1;
         let slot = button_slot(rect, index);
         let (icon, tip, tint, enabled) = match *kind {
-            Btn::Delete if row.locked == Some(true) => (
+            // A group goes whole or asks about its locked drawings; one locked drawing stays.
+            Btn::Delete if row.locked == Some(true) && !matches!(row.key, Key::Group(_)) => (
                 Icon::Trash,
                 tr!("Unlock to delete"),
                 theme::text_tertiary(),
@@ -923,7 +942,7 @@ fn row_ui(
     let left = pill.left() + indent(row.depth);
     let mut folding = false;
     if let Key::Group(id) = row.key {
-        let folded = !view.filtering && state.folded.contains(&id);
+        let folded = !view.filtering && !state.opened.contains(&id);
         let slot = Rect::from_center_size(pos2(left + 8.0, rect.center().y), vec2(14.0, 22.0));
         icons::paint(
             ui.painter(),
@@ -946,9 +965,9 @@ fn row_ui(
             if chevron.clicked() {
                 folding = true;
                 if folded {
-                    state.folded.remove(&id);
+                    state.opened.insert(id);
                 } else {
-                    state.folded.insert(id);
+                    state.opened.remove(&id);
                 }
             }
         }
@@ -1228,13 +1247,11 @@ fn menu_entries(row: &Row, view: &View) -> Vec<Vec<Entry>> {
             if shown { tr!("Hide") } else { tr!("Show") },
             TreeAction::SetShown(ids.clone(), !shown),
         ),
-        delete(
-            match single {
-                Some(key @ Key::Drawing(_)) => TreeAction::Delete(key),
-                _ => TreeAction::DeleteDrawings(ids.clone()),
-            },
-            !locked,
-        ),
+        match single {
+            Some(key @ Key::Drawing(_)) => delete(TreeAction::Delete(key), !locked),
+            // A group or a selection can always be removed: locked drawings are asked about.
+            _ => delete(TreeAction::DeleteDrawings(ids.clone()), true),
+        },
     ]);
     if let Some(key @ Key::Drawing(_)) = single {
         groups.push(vec![settings(key)]);

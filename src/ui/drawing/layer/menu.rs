@@ -878,7 +878,8 @@ impl DrawingLayer {
                 Icon::Trash,
                 tr!("Delete"),
                 Some("⌫".into()),
-                editable,
+                // Several can be removed even when all are locked: that is asked about.
+                editable || !single,
                 true,
                 Action::Delete,
             );
@@ -1055,14 +1056,8 @@ impl DrawingLayer {
                 }
             }
             Action::Delete => {
-                let mut any = false;
-                for drawing in targets.iter().filter(|d| !d.locked()) {
-                    frame.commands.push(DrawingCommand::Remove(drawing.id()));
-                    any = true;
-                }
-                if any {
-                    frame.select = Some(Vec::new());
-                }
+                let ids: Vec<u64> = targets.iter().map(Drawing::id).collect();
+                frame.remove(&ids);
             }
         }
     }

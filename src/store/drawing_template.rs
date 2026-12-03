@@ -67,6 +67,10 @@ pub struct DrawingPrefs {
     /// Whether holding the button still shows the values of the bar under the pointer.
     #[serde(deserialize_with = "values_tooltip_or_default")]
     pub values_tooltip: bool,
+    /// What to do with the locked drawings when a group or a selection is removed: `None` asks,
+    /// else the answer given with "Don't show again" (remove them, or keep them).
+    #[serde(deserialize_with = "remove_locked_or_default")]
+    pub remove_locked: Option<bool>,
 }
 
 /// `T` read from whatever the field holds, or `fallback` when this version cannot read it.
@@ -121,6 +125,12 @@ fn values_tooltip_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Resu
     field_or(deserializer, DrawingPrefs::default().values_tooltip)
 }
 
+fn remove_locked_or_default<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<bool>, D::Error> {
+    field_or(deserializer, DrawingPrefs::default().remove_locked)
+}
+
 impl Default for DrawingPrefs {
     fn default() -> Self {
         Self {
@@ -134,6 +144,7 @@ impl Default for DrawingPrefs {
             fib_tool: Tool::FibRetracement,
             cursor: CursorMode::Cross,
             values_tooltip: true,
+            remove_locked: None,
         }
     }
 }
@@ -559,6 +570,7 @@ mod tests {
             fib_tool: Tool::FibRetracement,
             cursor: CursorMode::Dot,
             values_tooltip: false,
+            remove_locked: Some(false),
         };
         templates.set_prefs(&chosen);
         assert_eq!(DrawingTemplateStore::new(store).prefs(), chosen);

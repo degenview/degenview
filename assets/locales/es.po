@@ -4936,6 +4936,10 @@ msgstr "Dólar"
 msgid "Don't Sync"
 msgstr "No sincronizar"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "No volver a mostrar"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "No detenerse en esta barra"
@@ -9703,6 +9707,10 @@ msgstr "Ningún día de la semana está activado, así que ningún día cumple."
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Sin órdenes pendientes"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "No, conservarlos"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -17639,6 +17647,10 @@ msgstr "Amarillo"
 msgid "Yen"
 msgstr "Yen"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Sí, quitarlos"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Ayer"
@@ -17658,6 +17670,12 @@ msgstr "Aceptaste subir a {hosts}. DegenView vuelve a preguntar para cualquier o
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Puedes tener como máximo {max} temas personalizados."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "Tienes dibujos bloqueados en este símbolo. ¿Quieres quitar también los dibujos bloqueados?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -21004,6 +21022,10 @@ msgstr "Elige la carpeta de datos de TradingView: normalmente snap/tradingview/c
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Confirmar entradas"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Confirma la eliminación de dibujos bloqueados"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

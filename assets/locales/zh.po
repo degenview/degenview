@@ -4903,6 +4903,10 @@ msgstr "美元符号"
 msgid "Don't Sync"
 msgstr "不同步"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "不再显示"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "不在这根K线处停止"
@@ -9664,6 +9668,10 @@ msgstr "没有选中任何星期，因此没有符合条件的日子。"
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "无挂单"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "否，保留"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -17581,6 +17589,10 @@ msgstr "黄色"
 msgid "Yen"
 msgstr "日元符号"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "是，移除"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "昨天"
@@ -17600,6 +17612,12 @@ msgstr "你已同意上传到 {hosts}。对于其他任何主机，DegenView 会
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "最多可保留 {max} 个自定义主题。"
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "此商品上有已锁定的绘图。是否也移除已锁定的绘图？"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -20807,6 +20825,10 @@ msgstr "请选择 TradingView 的数据文件夹：通常是主文件夹中的 s
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "确认输入"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "确认移除已锁定的绘图"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

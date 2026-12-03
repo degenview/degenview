@@ -31,6 +31,17 @@ pub(in crate::workspace) struct DrawingTools {
     pub(super) properties: Option<DrawingProperties>,
     /// A chart whose drawings the user asked to remove all of; waiting for the confirmation.
     pub(super) confirm_remove: Option<u64>,
+    /// A removal that includes locked drawings; waiting for the answer about them.
+    pub(in crate::workspace) locked_removal: Option<LockedRemoval>,
+}
+
+/// A group or a selection being removed that holds locked drawings.
+pub(in crate::workspace) struct LockedRemoval {
+    pub(in crate::workspace) chart_id: u64,
+    /// Everything asked to go, locked or not.
+    pub(in crate::workspace) drawings: Vec<u64>,
+    /// The dialog's "Don't show again".
+    pub(in crate::workspace) remember: bool,
 }
 
 impl Default for DrawingTools {
@@ -47,6 +58,7 @@ impl Default for DrawingTools {
             style_clipboard: None,
             properties: None,
             confirm_remove: None,
+            locked_removal: None,
         }
     }
 }
@@ -202,6 +214,13 @@ impl DrawingTools {
         if self.confirm_remove == Some(chart_id) {
             self.confirm_remove = None;
         }
+        if self
+            .locked_removal
+            .as_ref()
+            .is_some_and(|removal| removal.chart_id == chart_id)
+        {
+            self.locked_removal = None;
+        }
     }
 
     /// The selected drawings when they are on `chart_id`, else none.
@@ -239,7 +258,7 @@ impl DrawingTools {
 
     /// A dialog about drawings (properties, or Remove all's question) is up and takes the keys.
     pub(in crate::workspace) fn has_dialog(&self) -> bool {
-        self.properties.is_some() || self.confirm_remove.is_some()
+        self.properties.is_some() || self.confirm_remove.is_some() || self.locked_removal.is_some()
     }
 
     /// The drawing the properties dialog edits, as it would look: the chart draws it in its place.

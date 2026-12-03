@@ -5308,6 +5308,10 @@ msgstr "Доллар"
 msgid "Don't Sync"
 msgstr "Не синхронизировать"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "Больше не показывать"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "Не останавливаться на этом баре"
@@ -10411,6 +10415,10 @@ msgstr "Не выбран ни один день недели, поэтому н
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Нет активных ордеров"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "Нет, оставить"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -19013,6 +19021,10 @@ msgstr "Жёлтый"
 msgid "Yen"
 msgstr "Иена"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Да, удалить их"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Вчера"
@@ -19035,6 +19047,12 @@ msgstr ""
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Можно хранить не более {max} пользовательских тем."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "У этого символа есть заблокированные рисунки. Удалить и их тоже?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -22735,6 +22753,10 @@ msgstr "Файл скрипта оказался бы вне библиотек�
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Подтверждение входных параметров"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Подтвердите удаление заблокированных рисунков"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

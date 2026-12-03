@@ -3884,7 +3884,7 @@ msgstr ""
 msgid "Compared symbol"
 msgstr ""
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 msgid "Compared symbols"
 msgstr ""
 
@@ -3951,6 +3951,10 @@ msgstr ""
 
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
+msgstr ""
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
@@ -5596,6 +5600,10 @@ msgstr ""
 msgid "Don't Sync"
 msgstr ""
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr ""
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr ""
@@ -5781,7 +5789,7 @@ msgstr ""
 msgid "Drawing the image…"
 msgstr ""
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 #: src/ui/snapshot_studio/window/toolbar.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Drawings"
@@ -7280,7 +7288,7 @@ msgstr ""
 msgid "From a CSV File…"
 msgstr ""
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 msgid "From a newer version {number}"
 msgstr ""
 
@@ -8325,7 +8333,7 @@ msgstr ""
 msgid "Indicator removed"
 msgstr ""
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 #: src/pine_studio/library/picker.rs
 #: src/ui/chart/indicator_picker/mod.rs
 #: src/ui/chart/indicator_strip.rs
@@ -10995,6 +11003,10 @@ msgstr ""
 
 #: src/ui/paper/tables.rs
 msgid "No working orders"
+msgstr ""
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -14781,7 +14793,7 @@ msgstr ""
 msgid "Schiff pitchfork"
 msgstr ""
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 #: src/ui/chart/card/table.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/pine/settings_popover.rs
@@ -16437,7 +16449,7 @@ msgid "Swords"
 msgstr ""
 
 #: src/model/chart/canvas/mod.rs
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 #: src/model/watchlist/mod.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/symbol_picker/results.rs
@@ -18994,7 +19006,7 @@ msgstr ""
 msgid "Update"
 msgstr ""
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 msgid "Update DegenView to see it"
 msgstr ""
 
@@ -20035,6 +20047,10 @@ msgstr ""
 msgid "Yen"
 msgstr ""
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr ""
+
 #: src/model/alert/feed.rs
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
@@ -20055,6 +20071,12 @@ msgstr ""
 
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
+msgstr ""
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
 msgstr ""
 
 #: src/pine_studio/library/disk_banner.rs

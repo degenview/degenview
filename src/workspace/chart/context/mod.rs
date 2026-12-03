@@ -1126,18 +1126,7 @@ impl ChartWorkspace {
                     self.tools.deselect(id);
                 }
             }
-            TreeAction::DeleteDrawings(ids) => {
-                // One undo step; what is locked stays.
-                let gone: Vec<u64> = ids
-                    .into_iter()
-                    .filter(|id| drawing(self, *id).is_some_and(|d| !d.locked()))
-                    .collect();
-                let commands = gone.iter().copied().map(DrawingCommand::Remove).collect();
-                self.apply_drawing_commands(chart_id, commands);
-                for id in gone {
-                    self.tools.deselect(id);
-                }
-            }
+            TreeAction::DeleteDrawings(ids) => self.remove_drawings(chart_id, ids),
             TreeAction::Group(item) => {
                 let selected = self.tools.selected_on(chart_id);
                 let drawings = &self.charts[index].drawings;
@@ -1149,6 +1138,8 @@ impl ChartWorkspace {
                     let members = groups::group(&groups::build(&grouped), id)
                         .map(groups::Group::members)
                         .unwrap_or_default();
+                    // A group just made is shown with what it holds.
+                    self.context.tree.opened.insert(id);
                     self.arrange_drawings(chart_id, grouped);
                     self.select_drawings(chart_id, members);
                 }

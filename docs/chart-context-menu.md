@@ -141,8 +141,16 @@ Behaviour follows TradingView's Object Tree (checked live and in its own code, D
   unless all is hidden already; its lock locks all unless all is locked already.
 - Double-click or Rename renames a group; a drawing is renamed from its menu (an empty name takes
   the name off).
-- Drag onto a group's header to put something at the top of it, between rows to put it there. The
-  chevron folds a group; folding is not saved.
+- Drag onto a group's header to put something at the top of it, between rows to put it there.
+- Groups are listed folded until their chevron opens them, as TradingView lists them after a load;
+  a group just made is open. Nothing about folding is saved.
+- Removing a group or several drawings with locked ones among them asks, "Confirm to remove locked
+  drawings": **Yes, remove them** takes everything, **No, keep them** the unlocked ones, closing
+  takes nothing, and "Don't show again" remembers the answer (`drawing.prefs`, `remove_locked`;
+  nothing in the app asks again). `ChartWorkspace::remove_drawings` is the one path, for the tree,
+  the Delete key and the chart's menu. One locked drawing on its own still stays. TradingView
+  (measured) asks for a locked selection and for a group that is wholly locked, but removes a partly
+  locked group from its tree without asking; DegenView asks there too.
 - A group is one block of the stacking order. Bring forward and Send backward move a drawing among
   its neighbours in its group and step over a whole group.
 - A copy of a whole group pastes as a new group; part of a group pastes loose. Duplicate stays in

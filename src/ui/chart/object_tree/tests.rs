@@ -639,6 +639,14 @@ fn nothing_happens_until_the_carried_row_is_let_go() {
 
 // MARK: Selecting several, and groups
 
+/// The grouped rows with the group opened, as after a click on its chevron.
+fn grouped_rig() -> Rig {
+    let mut rig = Rig::with(grouped_rows());
+    rig.state.opened.insert(10);
+    probe::clear();
+    rig.settled()
+}
+
 /// A drawings section of 5, then group 10 holding 4 and 3, then 2.
 fn grouped_rows() -> Vec<Row> {
     let line = |id: u64, depth: u8| Row {
@@ -688,7 +696,7 @@ fn ctrl_click_adds_and_removes_and_shift_click_takes_the_range() {
         command: true,
         ..Modifiers::NONE
     };
-    let mut rig = Rig::with(grouped_rows());
+    let mut rig = grouped_rig();
     rig.selected = vec![5];
     rig.click_with(rig.on(Key::Drawing(2), 0.5), command);
     assert_eq!(rig.actions, [TreeAction::Pick(vec![5, 2])]);
@@ -697,7 +705,7 @@ fn ctrl_click_adds_and_removes_and_shift_click_takes_the_range() {
     rig.click_with(rig.on(Key::Drawing(5), 0.5), command);
     assert_eq!(rig.actions, [TreeAction::Pick(vec![2])]);
 
-    let mut rig = Rig::with(grouped_rows());
+    let mut rig = grouped_rig();
     rig.click(rig.on(Key::Drawing(5), 0.5));
     rig.actions.clear();
     rig.click_with(rig.on(Key::Drawing(3), 0.5), Modifiers::SHIFT);
@@ -706,14 +714,14 @@ fn ctrl_click_adds_and_removes_and_shift_click_takes_the_range() {
 
 #[test]
 fn a_click_on_a_group_selects_all_it_holds() {
-    let mut rig = Rig::with(grouped_rows());
+    let mut rig = grouped_rig();
     rig.click(rig.on(Key::Group(10), 0.5));
     assert_eq!(rig.actions, [TreeAction::Pick(vec![4, 3])]);
 }
 
 #[test]
 fn a_group_s_buttons_act_on_everything_in_it() {
-    let mut rig = Rig::with(grouped_rows());
+    let mut rig = grouped_rig();
     let row = rig.row(Key::Group(10));
     rig.click(button_slot(row, 2).center());
     rig.click(button_slot(row, 1).center());
@@ -729,17 +737,39 @@ fn a_group_s_buttons_act_on_everything_in_it() {
 }
 
 #[test]
-fn the_chevron_folds_a_group_without_selecting_it() {
+fn a_group_starts_folded_and_its_chevron_opens_it_without_selecting_it() {
     let mut rig = Rig::with(grouped_rows());
+    assert!(
+        !rig.drawn(Key::Drawing(4)),
+        "what a group holds is not listed"
+    );
     let row = rig.row(Key::Group(10));
     rig.click(pos2(row.left() + INSET + 8.0, row.center().y));
-    assert!(rig.state.folded.contains(&10));
+    assert!(rig.state.opened.contains(&10));
     assert!(rig.actions.is_empty(), "{:?}", rig.actions);
+    rig.frame(Vec::new());
+    assert!(rig.drawn(Key::Drawing(4)));
+}
+
+#[test]
+fn a_locked_group_can_still_be_asked_to_go() {
+    let mut rows = grouped_rows();
+    rows[2].locked = Some(true);
+    let mut rig = Rig::with(rows);
+    let row = rig.row(Key::Group(10));
+    rig.move_to(row.center());
+    rig.click(button_slot(row, 0).center());
+    assert!(
+        rig.actions
+            .contains(&TreeAction::DeleteDrawings(vec![4, 3])),
+        "{:?}",
+        rig.actions
+    );
 }
 
 #[test]
 fn dragging_onto_a_group_s_header_moves_into_it() {
-    let mut rig = Rig::with(grouped_rows());
+    let mut rig = grouped_rig();
     let (from, to) = (rig.on(Key::Drawing(2), 0.5), rig.on(Key::Group(10), 0.5));
     rig.drag(from, to);
     assert_eq!(
@@ -753,7 +783,7 @@ fn dragging_onto_a_group_s_header_moves_into_it() {
 
 #[test]
 fn dragging_one_of_several_selected_carries_them_all() {
-    let mut rig = Rig::with(grouped_rows());
+    let mut rig = grouped_rig();
     rig.selected = vec![5, 2];
     let (from, to) = (rig.on(Key::Drawing(2), 0.5), rig.on(Key::Group(10), 0.5));
     rig.drag(from, to);

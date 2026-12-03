@@ -4936,6 +4936,10 @@ msgstr "Dollar"
 msgid "Don't Sync"
 msgstr "Nicht synchronisieren"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "Nicht mehr anzeigen"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "Nicht an diesem Balken anhalten"
@@ -9703,6 +9707,10 @@ msgstr "Kein Wochentag ist aktiv, daher passt kein Tag."
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Keine offenen Orders"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "Nein, behalten"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -17635,6 +17643,10 @@ msgstr "Gelb"
 msgid "Yen"
 msgstr "Yen"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Ja, entfernen"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Gestern"
@@ -17654,6 +17666,12 @@ msgstr "Du hast Uploads zu {hosts} zugestimmt. Für jeden anderen Host fragt Deg
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Du kannst höchstens {max} eigene Themes behalten."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "Du hast gesperrte Zeichnungen bei diesem Symbol. Möchtest du die gesperrten Zeichnungen auch entfernen?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -21066,6 +21084,10 @@ msgstr "Wähle den Datenordner von TradingView: meist snap/tradingview/current/.
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Eingaben bestätigen"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Entfernen gesperrter Zeichnungen bestätigen"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs
