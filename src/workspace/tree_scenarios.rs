@@ -486,3 +486,15 @@ fn the_delete_key_asks_about_the_one_locked_drawing_of_a_picked_group() {
         assert_eq!(app.workspace.tools.locked_removal.is_some(), asked, "{row}");
     }
 }
+
+#[test]
+fn remove_all_drawings_asks_about_the_locked_ones() {
+    let mut app = App::new();
+    app.workspace.charts[0].drawings[0].set_locked(true);
+    app.workspace.tools.ask_to_remove_all(app.chart);
+    app.rest();
+    app.click(app.find("Remove All", None));
+    assert_eq!(app.drawings().len(), 3, "nothing before the answer");
+    app.click(app.find("No, keep them", None));
+    assert_eq!(app.tree(), "Alpha");
+}

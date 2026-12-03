@@ -1165,7 +1165,9 @@ fn a_drawing_filed_on_one_mac_and_reshaped_on_the_other_keeps_both() {
         value["charts"][0]["drawings"] = json!([stored]);
         Raw(value)
     };
-    for reshaped_first in [true, false] {
+    // `fetched`: the later Mac sees the other's change before it uploads, or only through the
+    // cloud refusing its upload.
+    for (reshaped_first, fetched) in [(true, true), (false, true), (true, false), (false, false)] {
         let (_cloud, mut a, mut b) = pair();
         a.core.start();
         b.core.start();
@@ -1179,11 +1181,18 @@ fn a_drawing_filed_on_one_mac_and_reshaped_on_the_other_keeps_both() {
             put_layouts(&a, &[layout_of(1.0, "High")]);
             put_layouts(&b, &[layout_of(4.0, "")]);
         }
+        if !fetched {
+            a.run();
+            b.run();
+        }
         settle(&mut a, &mut b);
         let (ra, rb) = (rows(&a, "saved_view"), rows(&b, "saved_view"));
-        assert_eq!(ra, rb, "{reshaped_first}");
+        assert_eq!(ra, rb, "{reshaped_first} {fetched}");
         let drawing = &ra[0]["charts"][0]["drawings"][0]["Shape"];
-        assert_eq!(drawing["filing"]["name"], "High", "{reshaped_first}");
+        assert_eq!(
+            drawing["filing"]["name"], "High",
+            "{reshaped_first} {fetched}"
+        );
         assert_eq!(drawing["since"], crate::model::drawings::FILED_FORMAT);
         assert_eq!(
             drawing["geometry"]["trend_line"]["a"]["price"], 4.0,

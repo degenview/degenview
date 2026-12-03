@@ -356,21 +356,17 @@ impl ChartWorkspace {
         match result {
             Some(crate::ui::kit::ConfirmOutcome::Confirmed) => {
                 self.tools.confirm_remove = None;
-                let commands: Vec<DrawingCommand> = self
+                let all: Vec<u64> = self
                     .charts
                     .iter()
-                    .find(|chart| chart.id == chart_id)
-                    .map(|chart| {
-                        chart
-                            .drawings
-                            .iter()
-                            .filter(|d| is_lockable(d))
-                            .map(|d| DrawingCommand::Remove(d.id()))
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                self.apply_drawing_commands(chart_id, commands);
+                    .filter(|chart| chart.id == chart_id)
+                    .flat_map(|chart| &chart.drawings)
+                    .filter(|d| is_lockable(d))
+                    .map(Drawing::id)
+                    .collect();
                 self.tools.selected = None;
+                // Locked ones are asked about, as TradingView's "Remove drawings" asks.
+                self.remove_drawings(chart_id, all);
             }
             Some(crate::ui::kit::ConfirmOutcome::Cancelled) => self.tools.confirm_remove = None,
             None => {}

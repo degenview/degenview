@@ -48,7 +48,7 @@ opens the menu; both axes open theirs with the tool still armed. Inferred, not s
 | Object tree | Docks the symbol, compared symbols, indicators, scripts, drawings and their groups as a list on the right (also the toolbar's layers button and Alt+O). | `model::chart::object_tree`, `ui::chart::object_tree` |
 | Session statistics | Docks a panel on the right that counts how often something happened on the chart's days, with N and a 95% interval. See [Session statistics](session-stats.md). | `model::session_stats`, `ui::chart::session_stats_view` |
 | Chart template ▸ | Applies a preset or saved appearance template, saves the current look, manages templates, resets. | `ChartTemplateStore`, `ChartCard::apply_template`, the settings sheet's dialogs |
-| Remove *N* drawings | Asks, then removes the chart's drawings as one undo step. | `confirm_drawings_removal`, `apply_drawing_commands` |
+| Remove *N* drawings | Asks, then removes the chart's drawings as one undo step. With locked ones among them it then asks whether those go too, as TradingView (measured) does. | `confirm_drawings_removal`, `remove_drawings` |
 | Remove *N* indicators | Asks, then removes built-in indicators, scripts and the compared markets (counted in *N*) as one undoable step. | `remove_all_indicators`, `Snapshot::Indicators` + `Snapshot::Overlays` in a `Snapshot::All` |
 | Settings… | Opens the settings sheet of the clicked chart on Appearance. | `chart_settings` |
 
@@ -128,7 +128,9 @@ only Delete: it is not drawn or selectable, and nothing else changes it.
 chart too), Ctrl/⌘-click adds or removes one, Shift-click takes the range from the last row
 clicked, and a group selects all it holds. A right-click on a row outside the selection selects it
 first. The row menu then acts on the whole selection: Create a group of drawings, Duplicate, Copy,
-Lock, Hide, Delete (locked drawings stay). Delete and Backspace work on the selection too.
+Lock, Hide, Delete (locked drawings stay). Delete and Backspace work on the selection too, and ask
+about the locked drawings of a picked group even when it holds one. Duplicate is greyed while the
+chart has nothing drawn to set a copy by.
 
 **Groups and drawings are picked apart.** A group is one only when it was picked itself: its row
 clicked, or a Shift range that takes the whole of it. The tree remembers that (`TreeState::picked`,
@@ -172,14 +174,16 @@ A group is not stored by itself: each drawing carries the groups it is in
 (`model/drawings/filing.rs`), and `model/drawings/groups/mod.rs` reads and rewrites the tree. The
 tree is changed only through `DrawingCommand::{Group, Move, RenameGroup, RenameDrawing}`.
 
-**Drawings that disagree.** Merged drawings can say different things of one group. Its parent and
-name are one claim, and each carries `rev`, which an edit that changes the claim sets above every
-one it saw (`groups::supersede`, called by `apply_commands` and by undo and redo). The highest
-`rev` wins; a tie goes to the smallest (parent, name). Stacking order and drawing ids, which differ
-between computers, are not asked. Merging never raises `rev`: a merged list is written back and
-uploaded, so a rule that counted drawings could undo an edit that had arrived in part. Groups put
-inside each other keep both, the smallest id on top; parents that add up past 50 are cut at the
-inner end. A rename on one computer and a move of the same group on another keep only one of them. So undo,
+**Drawings that disagree.** Merged drawings can say different things of one group. Its name and
+the group it is in each carry a revision (`name_rev`, `place_rev`), which an edit that changes the
+value sets above every one it saw (`groups::supersede`, called by `apply_commands` and by undo and
+redo). The highest wins; a tie goes to the smallest value, so a rename on one computer and a move
+on another both stand. Stacking order and drawing ids, which differ between computers, are not
+asked. Merging never raises a revision: a merged list is written back and uploaded, so a rule that
+counted drawings could undo an edit that had arrived in part. Groups put inside each other keep
+both, the smallest id on top; parents that add up past 50 are cut at the inner end. One drawing
+changed on two computers merges its shape, name and group apart (`groups::merge_versions`). A
+drawing from a newer version is listed in the group it names; nothing is written back to it. So undo,
 per-market sets, layouts and iCloud need nothing of their own. Only a drawing that has a name or a
 group is written as drawing format 3.
 
