@@ -18,6 +18,8 @@ use super::*;
 type Rows = Vec<(Group, String, String)>;
 type Rows2 = (Vec<String>, Vec<String>);
 type Marks = Vec<(String, bool)>;
+/// A stop's `time` as the built-in row shows it, and as the script stored it.
+type Times = Vec<(Option<String>, Option<String>)>;
 
 /// What a stop looked like through the view, for every frame, innermost first.
 #[derive(Clone, Debug, Default)]
@@ -93,7 +95,7 @@ fn at_lines(
 #[test]
 fn a_stocks_daily_bar_shows_the_time_the_script_reads() {
     let source = with_header("seen = time\nplot(seen)\n");
-    let seen: Arc<Mutex<Vec<(Option<String>, Option<String>)>>> = Arc::default();
+    let seen: Arc<Mutex<Times>> = Arc::default();
     let sink = Arc::clone(&seen);
     let probe: Probe = Box::new(move |_, view| {
         let frame = view.stack()[0].index;
