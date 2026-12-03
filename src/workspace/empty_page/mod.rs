@@ -59,6 +59,22 @@ pub(super) struct EmptyPageData {
     layouts: Vec<empty_state::LayoutSummary>,
 }
 
+/// The timeframes a saved layout's market charts are on, each once, in chart order.
+fn intervals_of(view: &crate::model::SavedView) -> String {
+    let mut intervals = Vec::new();
+    for chart in view.charts.iter().filter(|chart| chart.card.is_none()) {
+        let timeframe = chart.timeframe.unwrap_or(view.timeframe);
+        if !intervals.contains(&timeframe) {
+            intervals.push(timeframe);
+        }
+    }
+    if intervals.is_empty() {
+        intervals.push(view.timeframe);
+    }
+    let labels: Vec<String> = intervals.iter().map(|each| each.label()).collect();
+    crate::i18n::join_list(&labels)
+}
+
 impl ChartWorkspace {
     /// An empty tab: a search launcher and, in tabs, shortcuts back into recent markets,
     /// favorites and saved layouts, or starting points.
@@ -165,7 +181,7 @@ impl ChartWorkspace {
                 id: view.id,
                 name: view.name.clone(),
                 chart_count: view.charts.len(),
-                timeframe: view.timeframe,
+                timeframe: intervals_of(view),
                 previews: view
                     .charts
                     .iter()

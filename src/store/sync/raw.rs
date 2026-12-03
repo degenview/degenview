@@ -52,10 +52,16 @@ impl Store {
         let payloads = statement
             .query_map([], |row| row.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        payloads
+        let mut rows = payloads
             .into_iter()
-            .map(|payload| Ok(serde_json::from_str(&payload)?))
-            .collect()
+            .map(|payload| serde_json::from_str(&payload))
+            .collect::<Result<Vec<Value>, _>>()?;
+        // Sync sees what the app sees: what it uploads, merges or copies must not be the row an
+        // older build stripped.
+        if let Some(kept) = self.kept_of(table) {
+            crate::store::restore_kept(&kept, &mut rows);
+        }
+        Ok(rows)
     }
 
     /// Replaces a synced table with `rows`, through the same tracked path as every other write.
@@ -79,7 +85,7 @@ impl Store {
             return Ok(self.replace_raw_transactions(rows)?);
         }
         let docs: Vec<RawDoc> = rows.iter().cloned().map(RawDoc).collect();
-        Ok(self.replace_documents(table, &docs)?)
+        Ok(self.replace_written_by(table, &docs, crate::store::Writer::Elsewhere)?)
     }
 
     pub fn raw_setting(&self, key: &str) -> Result<Option<Value>, RawDataError> {

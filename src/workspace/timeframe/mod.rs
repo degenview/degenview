@@ -27,10 +27,12 @@ impl Chart {
 }
 
 impl ChartWorkspace {
-    /// The tab's timeframe as the user sees it: the focused chart's, or the shared one in a tab
-    /// with no market chart.
+    /// The tab's timeframe as the user sees it: the focused chart's, the first market chart's
+    /// while a portfolio card is in focus, or the shared one in a tab with none. Never the shared
+    /// one beside unlinked charts, which may be on none of it.
     pub fn timeframe(&self) -> Timeframe {
         self.focused_market_chart()
+            .or_else(|| self.charts.iter().find(|chart| chart.is_market()))
             .map_or(self.shared_timeframe, |chart| {
                 chart.timeframe_in(self.shared_timeframe)
             })
@@ -45,7 +47,8 @@ impl ChartWorkspace {
         }
         let relink = sync.timeframe && !self.sync.timeframe;
         let focused = self.timeframe();
-        self.sync = sync;
+        let relinked = sync.timeframe && (relink || self.sync.relinked);
+        self.sync = ChartSyncSettings { relinked, ..sync };
         self.sync_hub.reset();
         if relink {
             self.link_timeframes(focused, ctx);

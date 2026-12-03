@@ -7,6 +7,7 @@ use degenview_market_core::{DataSource, InstrumentId};
 const HOUR: i64 = 3_600_000;
 const UNLINKED: ChartSyncSettings = ChartSyncSettings {
     timeframe: false,
+    relinked: false,
     horizontal_position: true,
     horizontal_zoom: true,
 };
@@ -316,4 +317,134 @@ fn the_picker_warns_only_of_charts_a_pick_would_change() {
     assert_eq!(reached(&workspace).len(), 2);
     workspace.set_sync(UNLINKED, &ctx);
     assert_eq!(reached(&workspace), [first]);
+}
+
+/// Puts candles on chart `index` as if the reload after a timeframe change had answered.
+fn answer(
+    workspace: &mut ChartWorkspace,
+    index: usize,
+    candles: Vec<degenview_market_core::Kline>,
+) {
+    let chart = &mut workspace.charts[index];
+    chart.inbox = None;
+    chart.loading = false;
+    chart.candles = candles;
+}
+
+fn series(step: i64, from: i64, to: i64) -> Vec<degenview_market_core::Kline> {
+    (from..to).map(|n| candle(n * step, 1.0)).collect()
+}
+
+fn start_at(workspace: &mut ChartWorkspace, chart_id: u64, at: i64) {
+    workspace
+        .replay_command(ReplayCommand::Start {
+            chart_id: Some(chart_id),
+            at: ReplayStart::At(at),
+        })
+        .expect("starts");
+}
+
+/// 13:00 on an hourly chart is not the daily bar that opens at that day's midnight: that one
+/// closes hours later. And a day that is over is the day's last hour, not its first.
+#[test]
+fn changing_the_replayed_charts_timeframe_keeps_the_moment() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    let day = 24 * HOUR;
+    answer(&mut workspace, 0, series(HOUR, 0, 96));
+    answer(&mut workspace, 1, series(HOUR, 0, 96));
+    start_at(&mut workspace, first, 2 * day + 13 * HOUR);
+
+    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    answer(&mut workspace, 0, series(day, 0, 4));
+    workspace.tick_replay();
+    assert_eq!(workspace.replay_view().current_ms, Some(day));
+    let other = workspace.chart_data(second).unwrap();
+    assert!(other.candles.last().unwrap().open_time <= 2 * day + 13 * HOUR);
+
+    workspace.pick_timeframe(Timeframe::HOUR_1, &ctx);
+    answer(&mut workspace, 0, series(HOUR, 0, 96));
+    workspace.tick_replay();
+    assert_eq!(workspace.replay_view().current_ms, Some(day + 23 * HOUR));
+}
+
+/// A reload brings the newest candles only. The replay waits for the older ones rather than
+/// jumping forward to where they begin and showing every chart what had not happened.
+#[test]
+fn a_rebase_waits_for_the_history_to_reach_the_replay() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, _) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    answer(&mut workspace, 0, series(HOUR, 0, 100));
+    start_at(&mut workspace, first, 10 * HOUR);
+
+    let quarter = HOUR / 4;
+    workspace.pick_timeframe(Timeframe::MINUTE_15, &ctx);
+    // A source with older pages, whose newest candles begin long after the replay.
+    workspace.charts[0].source = DataSource::Binance;
+    answer(&mut workspace, 0, series(quarter, 2_000, 2_400));
+    workspace.tick_replay();
+    assert!(workspace.replay_view().preparing, "still waiting");
+    assert_eq!(workspace.replay_view().current_ms, Some(10 * HOUR));
+
+    workspace.charts[0].candles = series(quarter, 0, 2_400);
+    workspace.tick_replay();
+    assert!(!workspace.replay_view().preparing);
+    assert_eq!(
+        workspace.replay_view().current_ms,
+        Some(10 * HOUR + 3 * quarter)
+    );
+}
+
+#[test]
+fn removing_the_replayed_chart_moves_the_replay_to_another() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    workspace.focus_chart(second);
+    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    answer(&mut workspace, 0, series(HOUR, 0, 96));
+    answer(&mut workspace, 1, series(24 * HOUR, 0, 4));
+    start_at(&mut workspace, first, 50 * HOUR);
+
+    workspace.remove_chart(first);
+    workspace.tick_replay();
+
+    assert_eq!(workspace.replay_timeframe(), Timeframe::DAY_1);
+    assert_eq!(workspace.replay_view().symbol.as_deref(), Some("two"));
+    assert_eq!(workspace.replay_view().current_ms, Some(24 * HOUR));
+}
+
+/// Yahoo stamps a day at UTC midnight and Alpaca at New York's: the same day, and neither may
+/// be a day behind because the other's open time is earlier.
+#[test]
+fn a_replay_cuts_the_same_day_of_two_providers_alike() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    workspace.reload_for_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.charts[0].source = DataSource::Yahoo;
+    workspace.charts[1].source = DataSource::Alpaca;
+    let day = 24 * HOUR;
+    // Wednesday 2026-01-07.
+    let wednesday = 20_460 * day;
+    answer(
+        &mut workspace,
+        0,
+        vec![candle(wednesday - day, 1.0), candle(wednesday, 2.0)],
+    );
+    answer(
+        &mut workspace,
+        1,
+        vec![
+            candle(wednesday - day + 5 * HOUR, 1.0),
+            candle(wednesday + 5 * HOUR, 2.0),
+        ],
+    );
+    start_at(&mut workspace, first, wednesday);
+    let data = workspace.chart_data(second).unwrap();
+    assert_eq!(
+        data.candles.last().map(|bar| bar.open_time),
+        Some(wednesday + 5 * HOUR)
+    );
 }

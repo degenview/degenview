@@ -492,9 +492,14 @@ impl Chart {
             return false;
         };
         let gap = (oldest - cut).max(0) / timeframe.nominal_ms();
-        // A market with closing hours trades a part of the clock, so it needs that much less.
-        let trades_part_of_the_day = i64::from(self.source.grid() != Grid::Utc) * 2 + 1;
-        let needed = usize::try_from(gap / trades_part_of_the_day).unwrap_or(usize::MAX);
+        // A market with closing hours trades a part of the clock, so it needs that much less:
+        // US equities six and a half hours of five days in seven, currencies five days in seven.
+        let (trading, clock) = match self.source.grid() {
+            Grid::UsEquities if timeframe.is_intraday() => (13 * 5, 48 * 7),
+            Grid::Utc => (1, 1),
+            _ => (5, 7),
+        };
+        let needed = usize::try_from(gap.saturating_mul(trading) / clock).unwrap_or(usize::MAX);
         needed.saturating_add(self.candles.len()) < market::history::FULL_CANDLES
     }
 

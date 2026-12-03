@@ -399,6 +399,11 @@ impl ChartWorkspace {
             column.chart_ids.retain(|id| *id != chart_id);
         }
         self.columns.retain(|column| !column.chart_ids.is_empty());
+        // The replay moves onto another chart's bars.
+        if self.replay.steps_through(chart_id) {
+            self.replay.rebase_on_new_bars(None);
+            self.replay.forget_source_chart();
+        }
     }
 
     pub(in crate::workspace) fn focus_chart(&mut self, chart_id: u64) {
@@ -444,6 +449,7 @@ impl ChartWorkspace {
             chart.chart.abort_drawing();
             chart.fetch(timeframe, ctx);
         }
+        self.refresh_replay_source(chart_id);
         self.tools.forget_chart(chart_id);
         self.link_state.series_changed();
         self.forget_views(Some(chart_id));

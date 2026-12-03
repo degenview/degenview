@@ -41,21 +41,47 @@ use std::collections::HashMap;
 /// Charts are linked in both ways unless the user unlinks them: a layout saved before this
 /// existed, or one that never chose, opens linked. A chart is only ever moved by navigating
 /// another one, so linking costs nothing until the user pans or zooms.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ChartSyncSettings {
-    /// Every chart is on the same timeframe. Off, each chart can be given its own.
+    /// Every chart is on the same timeframe. Off, each chart can be given its own. Written only
+    /// while off, so a layout that never used it is the row older builds write.
+    #[serde(skip_serializing_if = "Clone::clone")]
     pub timeframe: bool,
+    /// The timeframes were unlinked once and linked again. It tells a row linked on purpose from
+    /// one an older build stripped (`store::chart::kept_timeframes`); no part of equality.
+    #[serde(
+        rename = "timeframe_relinked",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub relinked: bool,
     /// Panning one chart moves the others to the same point in time.
     pub horizontal_position: bool,
     /// Zooming one chart adjusts the others.
     pub horizontal_zoom: bool,
 }
 
+impl PartialEq for ChartSyncSettings {
+    fn eq(&self, other: &Self) -> bool {
+        (
+            self.timeframe,
+            self.horizontal_position,
+            self.horizontal_zoom,
+        ) == (
+            other.timeframe,
+            other.horizontal_position,
+            other.horizontal_zoom,
+        )
+    }
+}
+
+impl Eq for ChartSyncSettings {}
+
 impl Default for ChartSyncSettings {
     fn default() -> Self {
         Self {
             timeframe: true,
+            relinked: false,
             horizontal_position: true,
             horizontal_zoom: true,
         }
@@ -67,6 +93,7 @@ impl ChartSyncSettings {
     #[cfg(test)]
     pub const UNLINKED: Self = Self {
         timeframe: true,
+        relinked: false,
         horizontal_position: false,
         horizontal_zoom: false,
     };

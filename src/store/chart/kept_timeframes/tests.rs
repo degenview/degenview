@@ -17,6 +17,7 @@ fn view(id: u64, unlinked: bool) -> SavedView {
     };
     let sync = crate::model::ChartSyncSettings {
         timeframe: !unlinked,
+        relinked: false,
         ..Default::default()
     };
     SavedView {
@@ -139,4 +140,65 @@ fn a_damaged_row_costs_only_itself() {
     assert_eq!(ids, [1]);
     // The strict read still refuses, so nothing rewrites the table over the damaged row.
     assert!(store.documents_strict::<SavedView>("saved_view").is_err());
+}
+
+/// What iCloud Sync writes is rows from elsewhere: one stripped by an older build must not take
+/// the record with it, whether it is the one that arrived or one that was merely passed along.
+#[test]
+fn a_sync_write_of_stripped_rows_keeps_the_record() {
+    let store = Store::open_in_memory().unwrap();
+    store
+        .replace_saved_views(&[view(1, true), view(2, true)])
+        .unwrap();
+    rewrite_as_an_older_build(&store, |_| {});
+    // Layout 2 arrives from an older build elsewhere, stripped; layout 1 is passed along.
+    let mut rows = store.raw_rows("saved_view").unwrap();
+    for chart in rows[1]["charts"].as_array_mut().unwrap() {
+        chart.as_object_mut().unwrap().remove("timeframe");
+    }
+    rows[1]["sync"].as_object_mut().unwrap().remove("timeframe");
+    store.write_raw_rows("saved_view", &rows).unwrap();
+
+    for view in store.saved_views() {
+        assert_eq!(own(&view), [Some(Timeframe::DAY_1), None], "{}", view.name);
+        assert!(!view.sync.timeframe);
+    }
+}
+
+/// Linking again on another machine arrives marked, so it is not mistaken for a stripped row.
+#[test]
+fn a_layout_linked_again_elsewhere_stays_linked() {
+    let store = Store::open_in_memory().unwrap();
+    store.replace_saved_views(&[view(1, true)]).unwrap();
+    let mut linked = view(1, false);
+    linked.sync.relinked = true;
+    store
+        .write_raw_rows("saved_view", &[serde_json::to_value(&linked).unwrap()])
+        .unwrap();
+
+    let view = store.saved_views().remove(0);
+    assert!(view.sync.timeframe);
+    assert_eq!(own(&view), [None, None]);
+}
+
+#[test]
+fn a_layout_that_never_was_unlinked_is_written_as_older_builds_write_it() {
+    let row = serde_json::to_value(view(1, false)).unwrap();
+    assert_eq!(row.pointer("/sync/timeframe"), None);
+    assert_eq!(row.pointer("/sync/timeframe_relinked"), None);
+}
+
+/// A tab's id outlives what it shows: another layout opened in it takes nothing over.
+#[test]
+fn a_tab_showing_another_layout_takes_no_kept_timeframes() {
+    let Says::Unlinked(kept) = says(&serde_json::to_value(view(1, true)).unwrap()) else {
+        panic!("unlinked");
+    };
+    let mut row = serde_json::to_value(view(1, false)).unwrap();
+    row["active_view"] = json!(7);
+    restore(&mut row, &kept);
+    assert_eq!(row.pointer("/sync/timeframe"), None);
+    row.as_object_mut().unwrap().remove("active_view");
+    restore(&mut row, &kept);
+    assert_eq!(row.pointer("/sync/timeframe"), Some(&json!(false)));
 }

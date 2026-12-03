@@ -103,7 +103,8 @@ pub struct WorkspaceInfo {
     pub chart_count: usize,
     /// Whether this is the workspace whose window last had focus.
     pub active: bool,
-    /// The timeframe every chart in the workspace uses (`1h`, `22m`, `1D`, `2W`, `3M`, `1Y`, ...).
+    /// The focused chart's timeframe (`1h`, `22m`, `1D`, `2W`, `3M`, `1Y`, ...). A workspace's
+    /// charts may each have their own: degenview_list_charts gives every chart's.
     pub timeframe: String,
 }
 
@@ -162,7 +163,7 @@ pub struct AddChartResult {
     pub source: String,
     pub symbol: String,
     pub display_symbol: String,
-    /// The workspace's timeframe, which the new chart uses.
+    /// The timeframe the chart is on.
     pub timeframe: String,
     /// `created`, or `already_present` when the workspace already charted this market (that
     /// chart is returned and focused, so a retried request is harmless).
@@ -801,7 +802,7 @@ pub struct CandlesResult {
     pub workspace_id: String,
     pub chart_id: String,
     pub instrument: String,
-    /// The workspace timeframe, i.e. the length of each bar.
+    /// This chart's timeframe, i.e. the length of each bar.
     pub timeframe: String,
     /// How the chart draws its bars. The candles below are always the market's own.
     pub chart_type: String,
