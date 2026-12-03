@@ -47,7 +47,7 @@ pub fn call(
         let b = bind(args, &["message", "freq"]);
         let message = b
             .get("message")
-            .map(|value| number_format::format(value, None, mintick))
+            .map(|value| number_format::text(value, mintick))
             .unwrap_or_default();
         let mut frequency = AlertFrequency::OncePerBar;
         if let Some(name) = b.get("freq").and_then(RuntimeValue::text_value) {
