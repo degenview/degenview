@@ -3,11 +3,11 @@
     "kind": "fixed",
     "rank": 4,
     "text": {
-      "en": "On stock charts, drawings placed at a future date now land on that trading day: exchange holidays are no longer counted, and Pine scripts no longer count nights and weekends as bars.",
-      "de": "In Aktiencharts landen Zeichnungen mit einem zukünftigen Datum jetzt auf diesem Handelstag: Börsenfeiertage werden nicht mehr mitgezählt, und Pine-Skripte zählen Nächte und Wochenenden nicht mehr als Balken.",
-      "es": "En los gráficos de acciones, los dibujos situados en una fecha futura caen ahora en ese día de negociación: los festivos bursátiles ya no se cuentan, y los scripts de Pine ya no cuentan noches ni fines de semana como barras.",
-      "ru": "На графиках акций объекты, поставленные на будущую дату, теперь попадают на этот торговый день: биржевые праздники больше не учитываются, а скрипты Pine больше не считают ночи и выходные барами.",
-      "zh": "在股票图表上，放置在未来日期的绘图现在会落在该交易日：不再计入交易所节假日，Pine 脚本也不再把夜间和周末算作 K 线。"
+      "en": "On stock and currency charts, drawings placed at a future date now land on that trading day: days the market is closed are no longer counted, and Pine scripts no longer count nights and weekends as bars.",
+      "de": "In Aktien- und Währungscharts landen Zeichnungen mit einem zukünftigen Datum jetzt auf diesem Handelstag: Tage, an denen der Markt geschlossen ist, werden nicht mehr mitgezählt, und Pine-Skripte zählen Nächte und Wochenenden nicht mehr als Balken.",
+      "es": "En los gráficos de acciones y divisas, los dibujos situados en una fecha futura caen ahora en ese día de negociación: los días con el mercado cerrado ya no se cuentan, y los scripts de Pine ya no cuentan noches ni fines de semana como barras.",
+      "ru": "На графиках акций и валют объекты, поставленные на будущую дату, теперь попадают на этот торговый день: дни, когда рынок закрыт, больше не учитываются, а скрипты Pine больше не считают ночи и выходные барами.",
+      "zh": "在股票和外汇图表上，放置在未来日期的绘图现在会落在该交易日：不再计入休市日，Pine 脚本也不再把夜间和周末算作 K 线。"
     }
   }
 ]

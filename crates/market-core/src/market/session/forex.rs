@@ -4,9 +4,11 @@
 //! FX desks and TradingView cut a currency pair's days, weeks and months (`OANDA:EURUSD`), and why a
 //! daily forex chart has no Sunday candle.
 //!
-//! Bank holidays are not modelled: the market trades through most of them, thinly.
+//! Which days hold prices takes no bank holiday into account: the market trades through most of
+//! them, thinly. Only counting bars still to come asks [`holidays`].
 
 use super::{eastern_offset_ms, is_weekday, local_instant};
+use crate::calendar::days_from_civil;
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
@@ -28,6 +30,15 @@ pub fn day_open_ms(day: i64) -> i64 {
 /// Whether trading day `day` holds prices: it closes on a weekday.
 pub fn is_trading_day(day: i64) -> bool {
     is_weekday(day)
+}
+
+/// The trading days of `year` that get no bars, in order: those closing on New Year's Day and on
+/// Christmas Day, when either is a weekday. Tiingo, whose bars are cut on these days, sent at most
+/// two half hours on each from 2023 to 2026 (measured 2026-12-04, `EURUSD`).
+pub fn holidays(year: i64) -> impl Iterator<Item = i64> {
+    [days_from_civil(year, 1, 1), days_from_civil(year, 12, 25)]
+        .into_iter()
+        .filter(|&day| is_trading_day(day))
 }
 
 /// Whether the market trades at `t_ms`.
@@ -67,7 +78,6 @@ pub fn open_between(from_ms: i64, to_ms: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::calendar::days_from_civil;
 
     fn utc(year: i64, month: i64, date: i64, hour: i64, minute: i64) -> i64 {
         days_from_civil(year, month, date) * DAY_MS + hour * HOUR_MS + minute * 60_000
