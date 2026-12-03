@@ -51,7 +51,7 @@ fn log_message(values: &[RuntimeValue], mintick: f64) -> Result<String, String> 
     };
     let template = match first.text_value() {
         Some(text) => text.to_owned(),
-        None => number_format::format(first, None, mintick),
+        None => number_format::text(first, mintick),
     };
     if values.len() == 1 {
         Ok(template)

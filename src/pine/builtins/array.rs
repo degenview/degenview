@@ -558,8 +558,7 @@ fn compare(lhs: &RuntimeValue, rhs: &RuntimeValue, descending: bool, mintick: f6
         }
         (None, Some(_)) => Ordering::Greater,
         (Some(_), None) => Ordering::Less,
-        (None, None) => number_format::format(lhs, None, mintick)
-            .cmp(&number_format::format(rhs, None, mintick)),
+        (None, None) => number_format::text(lhs, mintick).cmp(&number_format::text(rhs, mintick)),
     }
 }
 

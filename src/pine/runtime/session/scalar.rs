@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use super::Session;
-use crate::pine::builtins::{number_format, ta};
+use crate::pine::builtins::{number_format, strings, ta};
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -337,10 +337,11 @@ impl Session {
                         self.working.arrays.get(id).map_or(&[], Vec::as_slice),
                         pattern.as_deref(),
                         self.mintick,
-                    ),
+                    )
+                    .map_err(|message| strings::format_error(message, range))?,
                     RuntimeValue::Ref(RefKind::Matrix, id) => {
                         let text = self.working.matrices.get(id).map_or_else(
-                            || Some(String::new()),
+                            || Ok(Some(String::new())),
                             |m| {
                                 number_format::format_rows(
                                     (0..m.rows()).map(|row| {
@@ -351,6 +352,7 @@ impl Session {
                                 )
                             },
                         );
+                        let text = text.map_err(|message| strings::format_error(message, range))?;
                         text.ok_or_else(|| {
                             Diagnostic::error(
                                 "PINE4043",
@@ -363,7 +365,8 @@ impl Session {
                             )
                         })?
                     }
-                    _ => number_format::format(&v, pattern.as_deref(), self.mintick),
+                    _ => number_format::format(&v, pattern.as_deref(), self.mintick)
+                        .map_err(|message| strings::format_error(message, range))?,
                 };
                 Ok(Some(RuntimeValue::String(text)))
             }
