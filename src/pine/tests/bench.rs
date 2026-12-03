@@ -556,6 +556,26 @@ plot(b)
 plot(c)
 ";
 
+/// Objects named by `var` and `varip` beside ones a `varip` array holds: each tick works out
+/// which of them roll back, which walks what the `var` side holds (a zone per bar here).
+pub(crate) const VARIP_OBJECTS: &str = "//@version=6
+indicator(\"VaripObjects\")
+type Zone
+    float top
+    int hits = 0
+var zones = array.new<Zone>()
+varip seen = array.new<Zone>()
+varip named = Zone.new(0)
+zones.push(Zone.new(close))
+if seen.size() == 0
+    seen.push(Zone.new(close))
+named.hits += 1
+touched = seen.get(0)
+touched.hits += 1
+plot(zones.size())
+plot(touched.hits)
+";
+
 /// History reads of built-in variables, which are not plain series.
 pub(crate) const BUILTIN_HISTORY: &str = "//@version=6
 indicator(\"BuiltinHistory\")
@@ -1056,6 +1076,8 @@ fn workloads() -> Vec<Workload> {
         ("strategy_ticks_after_5000", STRATEGY_TICKS, 5_000),
         ("strategy_ticks_after_20000", STRATEGY_TICKS, 20_000),
         ("drawing_ticks_after_20000", PLOTS_AND_DRAWINGS, 20_000),
+        ("varip_object_ticks_after_500", VARIP_OBJECTS, 500),
+        ("varip_object_ticks_after_10000", VARIP_OBJECTS, 10_000),
     ] {
         add(name, ticks_after(script, history, 200));
     }
