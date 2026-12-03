@@ -147,6 +147,7 @@ pub enum HoverLevel {
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
+use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
@@ -288,6 +289,8 @@ impl SeriesLine {
 }
 
 pub struct ChartCard {
+    /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
+    quoted_decimals: Option<u8>,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -295,6 +298,9 @@ pub struct ChartCard {
     /// How wide the price axis was at the last frame, in points (0 while no plot is drawn): the
     /// header, drawn after the body over the plot, keeps its trade pills left of the axis.
     axis_width: f32,
+    /// The change the header names beside the title, set by the live frame alone: a snapshot
+    /// paints through the same painter and must leave it be.
+    bar_change: Option<BarChange>,
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
@@ -469,9 +475,11 @@ pub const PREVIEW_INSTANCE: u64 = 0;
 impl Default for ChartCard {
     fn default() -> Self {
         Self {
+            quoted_decimals: None,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
+            bar_change: Default::default(),
             top_inset: 0.0,
             title: None,
             series: Vec::new(),
@@ -552,6 +560,16 @@ impl Default for ChartCard {
 impl ChartCard {
     pub fn appearance(&self) -> ChartAppearance {
         self.appearance
+    }
+
+    /// How this chart prints its market's prices: the places the person pinned, else the places
+    /// the market is quoted in, else by the price's size.
+    pub fn price_format(&self) -> PriceFormat {
+        let pinned = self.appearance.price_format();
+        PriceFormat {
+            decimals: pinned.decimals.or(self.quoted_decimals),
+            ..pinned
+        }
     }
 
     pub fn appearance_mut(&mut self) -> &mut ChartAppearance {
@@ -824,14 +842,17 @@ impl ChartCard {
 
     /// The choice with the highest probability right now, for the header's readout.
     fn leading_choice(&self) -> Option<(&str, f64)> {
+        self.leading_line()
+            .map(|(line, last)| (line.label.as_str(), last.close))
+    }
+
+    /// That choice's line and its newest point. What the header says of the leader, its price and
+    /// its change alike, comes from this one line.
+    fn leading_line(&self) -> Option<(&SeriesLine, &Kline)> {
         self.series
             .iter()
-            .filter_map(|line| {
-                self.series_points(line)
-                    .last()
-                    .map(|candle| (line.label.as_str(), candle.close))
-            })
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .filter_map(|line| self.series_points(line).last().map(|last| (line, last)))
+            .max_by(|a, b| a.1.close.total_cmp(&b.1.close))
     }
 
     pub fn set_y_zoom(&mut self, y_zoom: f64) {
@@ -905,6 +926,7 @@ mod events;
 mod events_tests;
 mod frame;
 mod header;
+mod legend_change;
 mod live_overlays;
 mod navigation;
 mod overlay_card;

@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts now round to the tick as on TradingView: math.round_to_mintick takes a half such as 1.005 up to 1.01, not down.",
+      "de": "Pine-Skripte runden jetzt wie TradingView auf den Tick: math.round_to_mintick rundet einen halben Tick wie bei 1.005 auf 1.01 auf, nicht ab.",
+      "es": "Los scripts de Pine ahora redondean al tick como en TradingView: math.round_to_mintick redondea una mitad como 1.005 hacia arriba, a 1.01, y no hacia abajo.",
+      "ru": "Скрипты Pine теперь округляют до тика как в TradingView: math.round_to_mintick округляет половину, например 1.005, вверх до 1.01, а не вниз.",
+      "zh": "Pine 脚本现在与 TradingView 一样按最小变动价位取整：math.round_to_mintick 将 1.005 这样的半个价位向上取为 1.01，而不是向下。"
+    }
+  }
+]

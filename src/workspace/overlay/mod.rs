@@ -475,7 +475,7 @@ impl OverlayHub {
             let Some(open_time) =
                 series
                     .live_fold
-                    .apply(timeframe, base, &mut candles, kline.clone())
+                    .apply(source.grid(), timeframe, base, &mut candles, kline.clone())
             else {
                 continue;
             };
@@ -645,6 +645,7 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 .zip(series.last_fetch)
                 .and_then(|(mark, begun)| mark.guard_for(begun));
             let merged = series.live_fold.merge_fetched(
+                series.instrument.source.grid(),
                 timeframe,
                 fresh.candles,
                 fresh.bars,

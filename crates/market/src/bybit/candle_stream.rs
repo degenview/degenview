@@ -1,30 +1,34 @@
-//! Bybit's `kline.<interval>.<SYMBOL>` topics on the public spot socket. Each topic is its own
+//! Bybit's `kline.<interval>.<SYMBOL>` topics on the public spot and linear sockets. Each topic is its own
 //! subscribe request: a request takes at most ten topics and one unknown symbol refuses the whole
 //! of it, so a market that was delisted would silence its neighbours. The socket is kept alive
 //! with `{"op":"ping"}`.
 
 use super::klines::interval;
+use super::wire::category;
 use super::{Bybit, KEEPALIVE};
 use crate::venue::socket::Session;
 use crate::venue::streams::{CandleSockets, CandleStream};
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use serde_json::{Value, json};
 use std::time::Duration;
 
 const HOST: &str = "stream.bybit.com";
 
-/// `None` when Bybit has no interval of `base`.
-fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
+/// `symbols` are all of `market`, as the app names them. `None` when Bybit has no interval of
+/// `base`.
+fn session(market: Market, symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
     let interval = interval(base)?;
     let subscribe = symbols
         .iter()
         .map(|symbol| {
-            let topic = format!("kline.{interval}.{}", symbol.as_str());
+            let topic = format!("kline.{interval}.{}", split_market(symbol.as_str()).0);
             json!({"op": "subscribe", "args": [topic]}).to_string()
         })
         .collect();
     Some(Session {
-        url: format!("wss://{HOST}/v5/public/spot"),
+        url: format!("wss://{HOST}/v5/public/{}", category(market)),
         host: HOST.to_owned(),
         port: 443,
         subscribe,
@@ -37,16 +41,18 @@ fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
 /// `{"topic":"kline.1.BTCUSDT","type":"snapshot","data":[{"start":1794913860000,
 /// "end":1794913919999,"interval":"1","open":"…","close":"…","high":"…","low":"…","volume":"…",
 /// "turnover":"…","confirm":false}]}`. The volume is the running total of the forming candle.
-/// Subscription replies, pongs and errors carry no candle.
-fn parse_kline(text: &str) -> Option<(String, Kline)> {
+/// Subscription replies, pongs and errors carry no candle. The message comes from `market`'s
+/// socket, and the symbol is given as the app names it.
+fn parse_kline(market: Market, text: &str) -> Option<(String, Kline)> {
     let value: Value = serde_json::from_str(text).ok()?;
-    let symbol = value
+    let pair = value
         .get("topic")?
         .as_str()?
         .strip_prefix("kline.")?
         .split_once('.')?
         .1
         .to_uppercase();
+    let symbol = join_market(&pair, market);
     let row = value.get("data")?.as_array()?.first()?;
     let number = |key: &str| row.get(key)?.as_str()?.parse::<f64>().ok();
     Some((
@@ -63,17 +69,23 @@ fn parse_kline(text: &str) -> Option<(String, Kline)> {
     ))
 }
 
-const LISTINGS: [Listing; 1] = [Listing::spot(DataSource::Bybit)];
+const LISTINGS: [Listing; 2] = [Listing::spot(DataSource::Bybit), Listing::BYBIT_PERPETUAL];
 
 impl CandleStream for Bybit {
     fn listings(&self) -> &'static [Listing] {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
+    fn open(
+        &self,
+        listing: Listing,
+        symbols: &[VenueSymbol],
+        base: Timeframe,
+    ) -> Option<CandleSockets> {
+        let market = listing.market;
         Some(CandleSockets::text(
-            vec![session(symbols, base)?],
-            parse_kline,
+            vec![session(market, symbols, base)?],
+            move |text| parse_kline(market, text),
         ))
     }
 }
@@ -91,7 +103,12 @@ mod tests {
 
     #[test]
     fn every_market_is_its_own_subscribe_request_for_the_interval_of_the_base_candle() {
-        let days = session(&symbols(&["btc/usdt", "ETHUSDT"]), Timeframe::DAY_1).unwrap();
+        let days = session(
+            Market::Spot,
+            &symbols(&["btc/usdt", "ETHUSDT"]),
+            Timeframe::DAY_1,
+        )
+        .unwrap();
         assert_eq!(days.url, "wss://stream.bybit.com/v5/public/spot");
         let messages: Vec<Value> = days
             .subscribe
@@ -105,15 +122,37 @@ mod tests {
                 json!({"op": "subscribe", "args": ["kline.D.ETHUSDT"]}),
             ]
         );
-        let hours = session(&symbols(&["BTCUSDT"]), Timeframe::HOUR_4).unwrap();
+        let hours = session(Market::Spot, &symbols(&["BTCUSDT"]), Timeframe::HOUR_4).unwrap();
         assert!(hours.subscribe[0].contains("kline.240.BTCUSDT"));
+    }
+
+    #[test]
+    fn a_perpetual_streams_from_the_linear_socket_and_keeps_its_suffix() {
+        let session = session(
+            Market::Perpetual,
+            &symbols(&["BTCUSDT.P"]),
+            Timeframe::HOUR_1,
+        )
+        .unwrap();
+        assert_eq!(session.url, "wss://stream.bybit.com/v5/public/linear");
+        assert!(session.subscribe[0].contains(r#""kline.60.BTCUSDT""#));
+        let text = r#"{"topic":"kline.60.BTCUSDT","data":[{"start":1,"end":2,"open":"1","high":"1","low":"1","close":"1","volume":"1"}]}"#;
+        let (symbol, _) = parse_kline(Market::Perpetual, text).expect("parse");
+        assert_eq!(symbol, "BTCUSDT.P");
     }
 
     #[test]
     fn a_length_bybit_has_no_interval_for_has_no_session() {
         let eight_hours = Timeframe::parse("8h").unwrap();
-        assert!(session(&symbols(&["BTCUSDT"]), eight_hours).is_none());
-        assert!(session(&symbols(&["BTCUSDT"]), Timeframe::parse("3M").unwrap()).is_none());
+        assert!(session(Market::Spot, &symbols(&["BTCUSDT"]), eight_hours).is_none());
+        assert!(
+            session(
+                Market::Spot,
+                &symbols(&["BTCUSDT"]),
+                Timeframe::parse("3M").unwrap()
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -122,7 +161,7 @@ mod tests {
             let text = format!(
                 r#"{{"type":"{kind}","topic":"kline.60.ETHUSDT","data":[{{"start":1794913200000,"end":1794916799999,"interval":"60","open":"1788.99","close":"1796.76","high":"1797.44","low":"1786.76","volume":"929.60082","turnover":"1666024.34","confirm":false,"timestamp":1794913916197}}],"ts":1794913916197}}"#
             );
-            let (symbol, kline) = parse_kline(&text).expect("parse");
+            let (symbol, kline) = parse_kline(Market::Spot, &text).expect("parse");
             assert_eq!(symbol, "ETHUSDT");
             assert_eq!(kline.open_time, 1_794_913_200_000);
             assert_eq!(kline.close_time, 1_794_916_799_999);
@@ -145,7 +184,7 @@ mod tests {
             r#"{"topic":"kline.1.BTCUSDT","data":[{"start":1,"end":2,"open":"x"}]}"#,
             "not json",
         ] {
-            assert!(parse_kline(ignored).is_none(), "{ignored}");
+            assert!(parse_kline(Market::Spot, ignored).is_none(), "{ignored}");
         }
     }
 }

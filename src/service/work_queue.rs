@@ -288,12 +288,13 @@ struct Lanes {
     /// behind a busy chart; a rate-limited provider's search still takes that provider's lane.
     searches: WorkQueue,
     /// Rate-limited providers get a worker each: a request sleeping until its slot comes (seconds,
-    /// for CoinGecko, GeckoTerminal and Kraken) must not hold one of the general workers that
-    /// fetch other charts' candles. One worker matches the limiter, which lets one request through
-    /// at a time anyway.
+    /// for CoinGecko, GeckoTerminal and Kraken; a second and the download for Tiingo) must not hold
+    /// one of the general workers that fetch other charts' candles. One worker matches the limiter,
+    /// which lets one request through at a time anyway.
     coingecko: WorkQueue,
     geckoterminal: WorkQueue,
     kraken: WorkQueue,
+    tiingo: WorkQueue,
 }
 
 impl Lanes {
@@ -304,6 +305,7 @@ impl Lanes {
             coingecko: WorkQueue::new(1),
             geckoterminal: WorkQueue::new(1),
             kraken: WorkQueue::new(1),
+            tiingo: WorkQueue::new(1),
         }
     }
 
@@ -314,6 +316,7 @@ impl Lanes {
             Some(Pace::CoinGecko) => &self.coingecko,
             Some(Pace::GeckoTerminal) => &self.geckoterminal,
             Some(Pace::Kraken) => &self.kraken,
+            Some(Pace::Tiingo) => &self.tiingo,
             None => &self.general,
         }
     }
@@ -525,6 +528,7 @@ mod tests {
             DataSource::CoinGecko,
             DataSource::DexScreener,
             DataSource::Kraken,
+            DataSource::Tiingo,
         ]
         .map(|source| (lanes.of(source), lanes.of_search(source)));
         for (index, (queue, search)) in limited.iter().enumerate() {
@@ -555,6 +559,7 @@ mod tests {
                 DataSource::CoinGecko,
                 DataSource::DexScreener,
                 DataSource::Kraken,
+                DataSource::Tiingo,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(

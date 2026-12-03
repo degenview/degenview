@@ -91,6 +91,8 @@ pub enum Icon {
     Layers,
     Exchange,
     Banknote,
+    /// Tiingo's mark: two leaning bars crossing into a heart-like check.
+    TiingoMark,
     ArrowUpRight,
     ArrowDownRight,
     ArrowUp,
@@ -450,6 +452,20 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             circle(p(8.0, 8.0), 2.5, false);
             line(&[p(3.0, 6.0), p(4.0, 6.0)]);
             line(&[p(12.0, 10.0), p(13.0, 10.0)]);
+        }
+        // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
+        // where the long bar lies over the short one. Drawn each whole, their lower edges sit
+        // closer than a stroke and fill in.
+        Icon::TiingoMark => {
+            closed(&[
+                p(1.6, 6.6),
+                p(5.2, 3.0),
+                p(8.0, 5.8),
+                p(10.8, 3.0),
+                p(14.4, 6.6),
+                p(8.0, 13.0),
+            ]);
+            line(&[p(8.0, 5.8), p(11.6, 9.4)]);
         }
         Icon::ChartLine | Icon::ChartLineFlat => {
             line(&[p(2.0, 2.0), p(2.0, 14.0), p(14.0, 14.0)]);
@@ -2474,6 +2490,7 @@ mod tests {
             ChartUptrend,
             AlpacaMark,
             OandaMark,
+            TiingoMark,
             RectLeft,
             RectTop,
             RectBottom,

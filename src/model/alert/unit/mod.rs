@@ -39,6 +39,19 @@ fn currency_of(quote: &str) -> Option<AlertCurrency> {
         .find(|currency| currency.code().eq_ignore_ascii_case(quote))
 }
 
+/// The digits of a price in the market's own quote: at the places the market is quoted in, where
+/// known (a currency pair's five), else by its size under the dollar's rules, so a quoted price
+/// keeps its fraction, in yen too.
+fn quoted_digits(asset: &AlertAsset, value: f64) -> String {
+    asset
+        .source()
+        .quoted_decimals(&asset.instrument.symbol)
+        .map_or_else(
+            || AlertCurrency::Usd.plain_price_text(value),
+            |places| format!("{value:.*}", usize::from(places)),
+        )
+}
+
 impl PriceUnit {
     /// `currency` on `asset`'s market: its own quote where that is the currency, else a
     /// conversion. `None` where the quote cannot be converted.
@@ -102,12 +115,11 @@ impl PriceUnit {
         }
     }
 
-    /// A price as an alert states it: `$67,432.19`, `€55,994.00`, `152.345 JPY`.
+    /// A price as an alert states it: `$67,432.19`, `€55,994.00`, `152.345 JPY`, `$1.08132`.
     pub fn format_price(self, asset: &AlertAsset, value: f64) -> String {
         match self {
             Self::Quote => {
-                // The dollar's precision rules: a quoted price keeps its fraction, in yen too.
-                let digits = AlertCurrency::Usd.plain_price_text(value.abs());
+                let digits = quoted_digits(asset, value.abs());
                 let amount = group_thousands(&digits);
                 let sign = if value < 0.0 { "-" } else { "" };
                 format!("{sign}{}", in_currency(&amount, Some(&quote_of(asset))))
@@ -117,9 +129,9 @@ impl PriceUnit {
     }
 
     /// The same digits with no sign of currency and no grouping, for a text field.
-    pub fn plain_price_text(self, value: f64) -> String {
+    pub fn plain_price_text(self, asset: &AlertAsset, value: f64) -> String {
         match self {
-            Self::Quote => AlertCurrency::Usd.plain_price_text(value),
+            Self::Quote => quoted_digits(asset, value),
             Self::Converted(currency) => currency.plain_price_text(value),
         }
     }

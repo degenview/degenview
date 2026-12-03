@@ -1,5 +1,5 @@
 use crate::service::keychain::api_keys::{
-    self, AlpacaCredentialsStore, CoinMarketCapKeyStore, OandaCredentialsStore,
+    self, AlpacaCredentialsStore, ApiKeyStore, OandaCredentialsStore,
 };
 use degenview_market::ports::credentials::Credentials;
 use degenview_market_core::market::oanda::OandaCredentials;
@@ -10,7 +10,8 @@ use degenview_market_core::market::oanda::OandaCredentials;
 pub struct KeychainCredentials<'a> {
     alpaca: &'a AlpacaCredentialsStore,
     oanda: &'a OandaCredentialsStore,
-    cmc: &'a CoinMarketCapKeyStore,
+    cmc: &'a ApiKeyStore,
+    tiingo: &'a ApiKeyStore,
     env: fn(&str) -> Option<String>,
 }
 
@@ -20,7 +21,8 @@ impl KeychainCredentials<'static> {
         Self::over(
             AlpacaCredentialsStore::shared(),
             OandaCredentialsStore::shared(),
-            CoinMarketCapKeyStore::shared(),
+            ApiKeyStore::cmc(),
+            ApiKeyStore::tiingo(),
             |name| std::env::var(name).ok(),
         )
     }
@@ -30,13 +32,15 @@ impl<'a> KeychainCredentials<'a> {
     pub fn over(
         alpaca: &'a AlpacaCredentialsStore,
         oanda: &'a OandaCredentialsStore,
-        cmc: &'a CoinMarketCapKeyStore,
+        cmc: &'a ApiKeyStore,
+        tiingo: &'a ApiKeyStore,
         env: fn(&str) -> Option<String>,
     ) -> Self {
         Self {
             alpaca,
             oanda,
             cmc,
+            tiingo,
             env,
         }
     }
@@ -53,5 +57,9 @@ impl Credentials for KeychainCredentials<'_> {
 
     fn cmc(&self) -> Option<String> {
         api_keys::cmc_api_key_with(self.cmc, &self.env)
+    }
+
+    fn tiingo(&self) -> Option<String> {
+        api_keys::tiingo_api_key_with(self.tiingo, &self.env)
     }
 }

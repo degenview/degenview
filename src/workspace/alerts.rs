@@ -108,7 +108,8 @@ impl ChartWorkspace {
             // A chart point prefills the level and the way to cross it; the user still reviews
             // and saves, so nothing is created here.
             if let Some(price) = request.price {
-                editor.draft.target = PriceUnit::Quote.plain_price_text(price);
+                let target = PriceUnit::Quote.plain_price_text(editor.draft.asset(), price);
+                editor.draft.target = target;
                 editor.draft.direction =
                     match crate::model::chart::context::alert_side(price, request.last) {
                         Some(crate::model::chart::context::AlertSide::Below) => Direction::Below,
