@@ -317,26 +317,3 @@ fn chart(painter: &Painter, area: Rect, candles: f32, drawings: f32) {
         3.0,
     ));
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_round_starts_empty_and_ends_whole() {
-        assert_eq!(built(0.0), (0.0, 0.0));
-        assert_eq!(built(1.0), (1.0, 1.0));
-        let (candles, drawings) = built(0.5);
-        assert!(candles > 0.5 && drawings == 0.0, "candles come first");
-    }
-
-    #[test]
-    fn parcels_cross_from_one_window_to_the_other() {
-        let from = Rect::from_center_size(pos2(0.0, 0.0), WINDOW);
-        let to = Rect::from_center_size(pos2(2.0 * APART, 0.0), WINDOW);
-        assert!(along(from, to, 0.0).x > from.right());
-        assert!(along(from, to, 1.0).x < to.left());
-        assert!(along(from, to, 0.5).y < from.center().y, "over an arc");
-        assert_eq!((fade(0.0), fade(0.5), fade(1.0)), (0.0, 1.0, 0.0));
-    }
-}

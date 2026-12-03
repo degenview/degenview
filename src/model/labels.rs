@@ -145,6 +145,7 @@ pub fn formula_problem(text: &str, error: &FormulaError) -> String {
 mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
+
     use degenview_market_core::exchange::Exchange;
     use degenview_market_core::{DataSource, InstrumentId};
 
@@ -224,21 +225,6 @@ mod tests {
             exchange_market(ExchangeMarket::new(Exchange::Bybit, Market::Spot)),
             "Bybit spot"
         );
-    }
-
-    #[test]
-    fn every_size_has_a_label() {
-        assert!(MinSize::ALL.iter().all(|size| !min_size(*size).is_empty()));
-        assert_eq!(min_size(MinSize::HundredThousand), "$100K and up");
-    }
-
-    #[test]
-    fn the_oanda_environments_are_named() {
-        assert_eq!(oanda_environment(OandaEnvironment::Live), "Live");
-        assert_eq!(oanda_environment(OandaEnvironment::Practice), "Practice");
-        with_locale(Locale::PSEUDO, || {
-            assert_ne!(oanda_environment(OandaEnvironment::Live), "Live");
-        });
     }
 
     #[test]

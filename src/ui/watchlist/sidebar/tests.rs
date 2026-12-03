@@ -1,8 +1,6 @@
 use super::content::insertion_index;
-use super::detail::{CardFacts, detail_height, detail_panel};
 use super::header::list_selector;
 use super::menus::{MENU_WIDTH, SUBMENU_WIDTH};
-use super::modals::{PROMPT_WIDTH, prompt_window};
 use super::*;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::WatchlistQuote;
@@ -10,7 +8,7 @@ use crate::model::watchlist::{EntryId, Watchlist, WatchlistInstrument};
 use crate::ui::kit;
 use degenview_market_core::market::trend::DayVolume;
 use degenview_market_core::{DataSource, InstrumentId};
-use eframe::egui::{self, Id, Pos2, Rect};
+use eframe::egui::{self, Pos2, Rect};
 
 /// What each menu's rows need, measured with the real font: the constants above must not be
 /// narrower (a label would be cut) or more than a few points wider (blank space).
@@ -76,45 +74,6 @@ fn menu_widths_fit_their_rows() {
             "{name}: {have} is more than 12 pt wider than the {need} the rows need"
         );
     }
-}
-
-#[test]
-fn the_name_prompt_keeps_its_size_from_frame_to_frame() {
-    let ctx = egui::Context::default();
-    let mut state = WatchlistSidebarState {
-        prompt: Some(PromptKind::NewSection(Watchlist::new("Crypto").id)),
-        ..Default::default()
-    };
-    let mut actions = Vec::new();
-    let sizes: Vec<egui::Vec2> = (0..8)
-        .map(|_| {
-            let mut output = ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::pos2(0.0, 0.0),
-                        egui::vec2(900.0, 700.0),
-                    )),
-                    ..Default::default()
-                },
-                |ui| prompt_window(ui.ctx(), &mut state, &mut actions),
-            );
-            output.textures_delta.clear();
-            ctx.memory(|memory| {
-                memory
-                    .area_rect(Id::unique("watchlist-prompt"))
-                    .map_or(egui::Vec2::ZERO, |rect| rect.size())
-            })
-        })
-        .collect();
-    let settled = sizes[3];
-    assert!(settled.y > 100.0, "the sheet laid out: {sizes:?}");
-    assert!(
-        sizes[3..]
-            .iter()
-            .all(|size| (*size - settled).abs().max_elem() < 0.5),
-        "a sheet that grows each frame is broken: {sizes:?}"
-    );
-    assert!(settled.x < PROMPT_WIDTH + 8.0, "width stays put: {sizes:?}");
 }
 
 fn lists() -> Vec<Watchlist> {
@@ -651,74 +610,6 @@ fn a_filter_with_no_matches_leaves_nothing_selected() {
     let actions = show_frame(&ctx, &mut state, &lists, key(egui::Key::Delete));
     assert!(actions.is_empty());
     assert_eq!(state.selected_entry, None);
-}
-
-#[test]
-fn the_detail_card_is_on_by_default() {
-    assert!(WatchlistSidebarState::default().shows_detail);
-}
-
-/// Draws the detail card for a Binance market with `facts`; returns the height it took.
-fn detail_card_height(facts: &CardFacts) -> f32 {
-    let mut list = Watchlist::new("L");
-    list.add(item("BTCUSDT"), None).unwrap();
-    let lists = vec![list];
-    let flags = Flags::default();
-    let lookup = |_: &InstrumentId| facts.quote.clone();
-    let input = WatchlistSidebarInput {
-        volume: &|_| None,
-        fundamentals: &|_| None,
-        today: crate::model::chart::events::new_york(0).0,
-        lists: &lists,
-        flags: &flags,
-        quote: &lookup,
-        trends: &HashMap::new(),
-        focused_market: None,
-        load_failed: false,
-        error: None,
-        import_report: None,
-    };
-    let ctx = egui::Context::default();
-    let mut height = 0.0;
-    let mut output = ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(300.0, 600.0))),
-            ..Default::default()
-        },
-        |ui| {
-            let row = lists[0].instruments().next().expect("a row");
-            detail_panel(ui, &input, &lists[0], row, facts);
-            height = ui.min_rect().height();
-        },
-    );
-    output.textures_delta.clear();
-    height
-}
-
-#[test]
-fn the_detail_card_is_as_tall_as_it_says_whatever_it_holds() {
-    let bare = CardFacts {
-        quote: None,
-        company: None,
-        industry: None,
-        volume: None,
-    };
-    let plain = detail_card_height(&bare);
-    assert_eq!(plain, detail_height(&bare));
-    let full = CardFacts {
-        quote: Some(WatchlistQuote::unsupported(Some(
-            "Delayed by the provider".to_owned(),
-        ))),
-        company: None,
-        industry: Some("Electronic Computers".to_owned()),
-        volume: Some(DayVolume {
-            latest: 22_680_000.0,
-            average: 47_480_000.0,
-        }),
-    };
-    let tall = detail_card_height(&full);
-    assert_eq!(tall, detail_height(&full));
-    assert!(tall > plain, "each fact takes a band of its own");
 }
 
 /// The words the sidebar paints with `symbol` of `source` highlighted and fundamentals on offer

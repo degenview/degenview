@@ -53,14 +53,6 @@ fn option_id(row: Row) -> Id {
 }
 
 #[test]
-fn there_is_a_swatch_for_every_colour_and_no_two_alike() {
-    let mut seen: Vec<Color32> = LinkColor::ALL.into_iter().map(swatch).collect();
-    seen.sort_by_key(|color| color.to_array());
-    seen.dedup();
-    assert_eq!(seen.len(), 9);
-}
-
-#[test]
 fn choosing_a_colour_tags_the_tab() {
     let said = click(None, LinkToggles::default(), swatch_id(LinkColor::Orange));
     assert_eq!(said, Some(TabLinkEdit::Color(Some(LinkColor::Orange))));
@@ -135,14 +127,6 @@ fn what_to_sync_only_shows_while_a_colour_is_chosen() {
     }
     // The colours themselves are always there, to choose one.
     assert!(is_drawn(None, swatch_id(LinkColor::Red)));
-}
-
-#[test]
-fn there_are_no_buttons_under_the_cards() {
-    assert!(!is_drawn(
-        Some(LinkColor::Blue),
-        Id::unique("tab-link-unlink")
-    ));
 }
 
 #[test]

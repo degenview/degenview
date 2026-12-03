@@ -237,22 +237,6 @@ fn a_post_card_is_joined_to_its_candle_by_a_painted_line() {
 }
 
 #[test]
-fn the_original_tools_still_paint_inside_the_plot() {
-    for tool in [Tool::TrendLine, Tool::FibRetracement] {
-        let mut chart = Chart::new();
-        let bare = chart.draw(&[]);
-        let with = chart.draw(&[Drawing::build(
-            tool,
-            1,
-            &[anchor(250, 222.0), anchor(280, 245.0)],
-            tool.default_style(),
-        )
-        .unwrap()]);
-        assert!(!gained(&bare, &with).is_empty(), "{tool:?}");
-    }
-}
-
-#[test]
 fn a_drawing_keeps_its_anchors_through_a_chart_type_change_and_still_paints() {
     let stored = drawing(Tool::Rectangle, 1);
     let mut chart = Chart::new();

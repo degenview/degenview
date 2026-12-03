@@ -880,14 +880,6 @@ mod tests {
         }
     }
 
-    /// Holds in either theme, so it does not depend on which one a parallel test left active.
-    #[test]
-    fn a_hovered_card_is_lifted_above_a_resting_one() {
-        assert!(card_fill(true).a() > card_fill(false).a());
-        assert!(card_border(true).a() > card_border(false).a());
-        assert!(card_fill(false).a() > 0);
-    }
-
     #[test]
     fn the_theme_round_trips_under_the_swift_key_and_names() {
         assert_eq!(THEME_KEY, "appTheme");

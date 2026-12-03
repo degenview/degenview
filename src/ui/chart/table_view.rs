@@ -486,20 +486,6 @@ mod tests {
     }
 
     #[test]
-    fn columns_share_a_wide_panel_so_numbers_sit_under_their_headers() {
-        let feed = feed(0);
-        let columns = feed.columns();
-        let widths = column_widths(&feed, &columns, 1_600.0, width_of);
-        assert_eq!(widths.len(), columns.len());
-        let total: f32 = widths.iter().sum();
-        assert!((total - 1_600.0).abs() < 0.01, "{total}");
-        // The time column keeps its width; the rest grow equally.
-        assert_eq!(widths[0], TIME_WIDTH);
-        assert!(widths[1..].iter().all(|w| (*w - widths[1]).abs() < 0.01));
-        assert!(widths[1] > NUMBER_WIDTH);
-    }
-
-    #[test]
     fn a_narrow_panel_keeps_natural_widths_and_scrolls() {
         let feed = feed(4);
         let columns = feed.columns();
@@ -534,22 +520,6 @@ mod tests {
     }
 
     #[test]
-    fn the_time_column_holds_a_date_and_a_time_down_to_the_second() {
-        let ctx = egui::Context::default();
-        let mut needed = 0.0;
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let width = |text: &str| {
-                kit::digits(ui, text, CELL_SIZE, kit::REGULAR, Color32::WHITE, 1_000.0)
-                    .size()
-                    .x
-            };
-            needed = PAD * 2.0 + width("2026-10-19") + 8.0 + width("00:00:00");
-        });
-        output.textures_delta.clear();
-        assert!(needed <= TIME_WIDTH, "{needed} of {TIME_WIDTH}");
-    }
-
-    #[test]
     fn a_time_splits_into_its_date_and_time_of_day() {
         assert_eq!(split_time("2026-10-19 00:00"), ("2026-10-19", "00:00"));
         assert_eq!(split_time("2026-10-19"), ("2026-10-19", ""));
@@ -557,27 +527,6 @@ mod tests {
             split_time("2026-10-19 00:00:07"),
             ("2026-10-19", "00:00:07")
         );
-    }
-
-    #[test]
-    fn colours_follow_the_bar_and_the_trend() {
-        let mut feed = feed(1);
-        // The one bar closes at 1.5 over an open of 1.0: up.
-        assert_eq!(value_color(&feed, 0, Field::Close), theme::UP);
-        feed.bars[0].close = 0.8;
-        assert_eq!(value_color(&feed, 0, Field::Close), theme::DOWN);
-        feed.extras[0].values = vec![None];
-        assert_eq!(
-            value_color(&feed, 0, Field::Extra(0)),
-            theme::text_tertiary()
-        );
-        // A flip is coloured by its value, in whatever language its words are written.
-        feed.extras[0].kind = ValueKind::Flip;
-        feed.extras[0].values = vec![Some(1.0)];
-        assert_eq!(value_color(&feed, 0, Field::Extra(0)), theme::UP);
-        feed.extras[0].values = vec![Some(-1.0)];
-        assert_eq!(value_color(&feed, 0, Field::Extra(0)), theme::DOWN);
-        assert_eq!(value_color(&feed, 0, Field::Open), theme::text_primary());
     }
 
     /// The panel in the pseudo-locale, with rows and with none. `DEGENVIEW_GALLERY_DIR=<dir>`

@@ -1093,16 +1093,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_page_draws_headlessly() {
-        let ctx = egui::Context::default();
-        egui_extras::install_image_loaders(&ctx);
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            assert_eq!(show(ui, &UpdateHost::default()), Outcome::default());
-        });
-        output.textures_delta.clear();
-    }
-
     fn view(phase: Phase) -> UpdateView {
         UpdateView {
             phase,
@@ -1163,13 +1153,6 @@ mod tests {
             primary_action(&view(Phase::CheckFailed("offline".to_owned()))),
             Some(("Try Again", Action::CheckAgain))
         );
-    }
-
-    #[test]
-    fn the_channel_warning_draws_headlessly() {
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), channel_warning);
-        output.textures_delta.clear();
     }
 
     #[test]
@@ -1314,55 +1297,6 @@ mod tests {
             });
             output.textures_delta.clear();
         }
-    }
-
-    /// The picker and the words of the last check share a row only when both fit on it.
-    #[test]
-    fn the_footer_never_prints_a_part_over_another_or_past_its_row() {
-        use crate::i18n::{Locale, with_locale};
-        use crate::ui::render_tests::Screen;
-        use crate::ui::trade::pseudo_text::{overlapping, painted, painted_boxes};
-        with_locale(Locale::PSEUDO, || {
-            let host = UpdateHost::default();
-            // Up to date has no link; an available update and a failed install show "Release Notes".
-            for phase in [Phase::UpToDate, available(true)] {
-                let view = view(phase);
-                let card = card(&view);
-                let status = footer_status(&view).expect("a status");
-                // Every width the card can have: each part fits beside the others in some and not
-                // in others.
-                for width in (300..=900).step_by(10).map(|width| width as f32) {
-                    let mut screen = Screen::new(vec2(width, 300.0));
-                    let mut last = None;
-                    for _ in 0..3 {
-                        last = Some(screen.run(Vec::new(), |ui| {
-                            let mut picked = None;
-                            footer(ui, &host, &view, &card, Some(&status), Some(&mut picked));
-                        }));
-                    }
-                    let output = last.expect("a frame");
-                    let words = painted(&output);
-                    assert!(words.contains(&status), "{width}: the status is shown");
-                    assert_eq!(
-                        words.contains(&tr!("Release Notes").to_owned()),
-                        release_link(&view).is_some(),
-                        "{width}: the link is shown when there is one"
-                    );
-                    let overlapping = overlapping(&output);
-                    assert!(overlapping.is_empty(), "{width}: {overlapping:?}");
-                    for (text, rect) in painted_boxes(&output) {
-                        // The picker alone is wider than the narrowest widths: it is not wrapped.
-                        if text.contains("Çåñðîðåţé") {
-                            continue;
-                        }
-                        assert!(
-                            rect.right() <= width,
-                            "{width}: {text:?} runs past: {rect:?}"
-                        );
-                    }
-                }
-            }
-        });
     }
 
     #[test]

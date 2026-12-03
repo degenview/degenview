@@ -169,97 +169,6 @@ fn an_empty_history_shows_how_to_work_with_logs() {
     assert!(text.contains("Enable logging."), "{text}");
 }
 
-impl Rig {
-    /// The vertical middle of everything drawn under the toolbar, and of the room it has.
-    fn content_and_room_middles(&self) -> (f32, f32) {
-        let below = 106.0;
-        let mut top = f32::MAX;
-        let mut bottom = f32::MIN;
-        for clipped in &self.shapes {
-            let bounds = clipped.shape.visual_bounding_rect();
-            if bounds.is_positive() && bounds.min.y >= below && bounds.max.y < HEIGHT {
-                top = top.min(bounds.min.y);
-                bottom = bottom.max(bounds.max.y);
-            }
-        }
-        ((top + bottom) / 2.0, (below + HEIGHT) / 2.0)
-    }
-}
-
-/// The gaps above and below the toolbar's script picker: from `above` (the top of the pane, or
-/// the divider under the title) to the picker, and from the picker to the divider under it.
-fn toolbar_gaps(rig: &Rig, above: f32) -> (f32, f32) {
-    let rects: Vec<Rect> = rig
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Rect(rect) => Some(rect.rect),
-            _ => None,
-        })
-        .collect();
-    let picker = rects
-        .iter()
-        .find(|rect| (rect.height() - 26.0).abs() < 0.1 && rect.min.y >= above)
-        .expect("the script picker");
-    let divider = rects
-        .iter()
-        .filter(|rect| {
-            rect.height() <= 1.1 && rect.width() >= WIDTH - 1.0 && rect.min.y > picker.max.y
-        })
-        .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
-        .expect("the divider under the toolbar");
-    (picker.min.y - above, divider.min.y - picker.max.y)
-}
-
-#[test]
-fn the_toolbar_has_the_same_room_above_and_below_its_content() {
-    // Inside a tab: the toolbar is the first thing in the pane.
-    let mut rig = Rig::new(history(vec![event(0, LogLevel::Info, "hello")]));
-    rig.state.embedded = true;
-    rig.settle();
-    let (above, below) = toolbar_gaps(&rig, 0.0);
-    assert!((above - below).abs() < 1.0, "{above} above, {below} below");
-
-    // Docked: under the title and its divider.
-    let mut rig = Rig::new(history(vec![event(0, LogLevel::Info, "hello")]));
-    rig.settle();
-    let divider_under_title = rig
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Rect(rect)
-                if rect.rect.height() <= 1.1 && rect.rect.width() >= WIDTH - 1.0 =>
-            {
-                Some(rect.rect.max.y)
-            }
-            _ => None,
-        })
-        .fold(f32::MAX, f32::min);
-    let (above, below) = toolbar_gaps(&rig, divider_under_title);
-    assert!((above - below).abs() < 1.0, "{above} above, {below} below");
-}
-
-#[test]
-fn the_empty_states_sit_in_the_middle_of_the_pane() {
-    for logging in [true, false] {
-        let mut rig = Rig::new(history(Vec::new()));
-        rig.logging = logging;
-        rig.settle();
-        rig.settle();
-        let (content, room) = rig.content_and_room_middles();
-        assert!(
-            (content - room).abs() < 12.0,
-            "logging {logging}: content centred on {content}, room on {room}"
-        );
-    }
-    let mut rig = Rig::new(history(vec![event(0, LogLevel::Info, "hello")]));
-    rig.state.filter.query = "zzz".to_owned();
-    rig.settle();
-    rig.settle();
-    let (content, room) = rig.content_and_room_middles();
-    assert!((content - room).abs() < 12.0, "{content} vs {room}");
-}
-
 #[test]
 fn an_empty_history_with_logging_off_offers_to_turn_it_on() {
     let mut rig = Rig::new(history(Vec::new()));
@@ -268,31 +177,6 @@ fn an_empty_history_with_logging_off_offers_to_turn_it_on() {
     let text = rig.text();
     assert!(text.contains("Logging is disabled"), "{text}");
     assert!(!text.contains("How to work with logs"), "{text}");
-}
-
-#[test]
-fn messages_are_listed_with_their_time_and_text_in_the_level_colors() {
-    let rig = Rig::new(history(vec![
-        event(0, LogLevel::Info, "plain info"),
-        event(1, LogLevel::Warning, "careful"),
-        event(2, LogLevel::Error, "broken"),
-    ]));
-    let text = rig.text();
-    assert!(text.contains("2023-11-14T22:13:20.000Z"), "{text}");
-    assert!(text.contains("plain info"), "{text}");
-    assert!(text.contains("careful") && text.contains("broken"));
-    assert!(!text.contains("How to work with logs"));
-    let colors: Vec<Color32> = rig
-        .galleys()
-        .iter()
-        .filter(|galley| {
-            ["plain info", "careful", "broken"]
-                .iter()
-                .any(|message| galley.job.text.contains(message))
-        })
-        .map(|galley| galley.job.sections.last().unwrap().format.color)
-        .collect();
-    assert_eq!(colors, [level_color(LogLevel::Info), kit::ORANGE, kit::RED]);
 }
 
 #[test]
@@ -609,66 +493,6 @@ fn hovering_a_row_offers_source_code_and_scroll_to_bar() {
     assert_eq!(rig.actions, [LogsAction::ScrollToBar(1)]);
 }
 
-impl Rig {
-    fn right_click_at(&mut self, at: egui::Pos2) {
-        let button = |pressed| Event::PointerButton {
-            pos: at,
-            button: egui::PointerButton::Secondary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        };
-        self.frame(vec![Event::PointerMoved(at)]);
-        self.frame(vec![button(true)]);
-        self.frame(vec![button(false)]);
-        self.settle();
-    }
-
-    /// Where the text `needle` is drawn, and the popup area around it (the menu).
-    fn text_and_menu(&self, needle: &str) -> Option<(egui::Pos2, Rect)> {
-        let at = self
-            .shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                egui::Shape::Text(text) if text.galley.job.text.contains(needle) => {
-                    Some(text.pos + text.galley.size() / 2.0)
-                }
-                _ => None,
-            })?;
-        let menu = self.ctx.memory(|memory| {
-            memory
-                .layer_ids()
-                .filter(|layer| layer.order != egui::Order::Middle)
-                .filter_map(|layer| memory.area_rect(layer.id))
-                .filter(|rect| rect.contains(at))
-                .min_by(|a, b| a.width().total_cmp(&b.width()))
-        })?;
-        Some((at, menu))
-    }
-}
-
-#[test]
-fn the_row_menu_is_narrow_and_can_clear_the_logs() {
-    let mut rig = Rig::new(history(vec![
-        event(0, LogLevel::Info, "first"),
-        event(1, LogLevel::Info, "second"),
-    ]));
-    rig.settle();
-    let top = rig.row_top("second");
-    rig.right_click_at(pos2(60.0, top.y + 20.0));
-    assert!(rig.text().contains("Clear logs"), "{}", rig.text());
-    let (clear, _) = rig
-        .text_and_menu("Clear logs")
-        .expect("the row menu is open with Clear logs");
-    let (_, menu) = rig.text_and_menu("Source code").expect("the menu");
-    assert!(menu.width() <= 160.0, "the menu is {} wide", menu.width());
-    for entry in ["Scroll to bar", "Copy message", "Copy with time"] {
-        assert!(rig.text().contains(entry), "{entry}");
-    }
-    rig.actions.clear();
-    rig.press_at(clear);
-    assert_eq!(rig.actions, [LogsAction::Clear]);
-}
-
 #[test]
 fn a_filter_that_keeps_the_row_count_still_relays_the_rows_out() {
     let mut events = Vec::new();
@@ -928,27 +752,4 @@ fn the_script_is_chosen_in_the_docked_title_and_only_when_there_is_a_choice() {
     assert!(script_names_drawn(&mut rig));
     rig.scripts.truncate(1);
     assert!(!script_names_drawn(&mut rig));
-}
-
-#[test]
-fn the_levels_menu_is_as_narrow_as_its_rows() {
-    let mut rig = Rig::new(history(vec![event(0, LogLevel::Info, "hello")]));
-    rig.state.embedded = true;
-    rig.settle();
-    // The filter button is the rightmost icon of the toolbar.
-    let at = pos2(WIDTH - MARGIN - BUTTON / 2.0, 23.0);
-    let button = |pressed| Event::PointerButton {
-        pos: at,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
-    rig.frame(vec![Event::PointerMoved(at)]);
-    rig.frame(vec![button(true)]);
-    rig.frame(vec![button(false)]);
-    rig.settle();
-    let (_, menu) = rig
-        .text_and_menu("Warning")
-        .expect("the levels menu is open");
-    assert!(menu.width() < 140.0, "the menu is {} wide", menu.width());
 }

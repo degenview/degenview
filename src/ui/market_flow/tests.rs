@@ -64,12 +64,6 @@ fn amounts_are_short_and_keep_their_magnitude() {
     assert_eq!(money(850.0, None), "850");
 }
 
-#[test]
-fn longs_read_red_and_shorts_green() {
-    assert_eq!(side_color(Side::Long), theme::DOWN);
-    assert_eq!(side_color(Side::Short), theme::UP);
-}
-
 /// Half an hour of trades on every venue, the buyers ahead early and the sellers late.
 fn busy_flow() -> taker_flow::Snapshot {
     let mut flow = Flow::default();

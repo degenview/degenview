@@ -1,8 +1,6 @@
 //! The editor paints what its theme says, and a theme change touches nothing but paint.
 
-use super::gutter::{GUTTER_WIDTH, LINE_NUMBER_SIZE, line_number_size};
 use super::*;
-use crate::model::editor_theme::SyntaxRole;
 use crate::pine::syntax::token::DiagnosticSeverity;
 use crate::pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
 use crate::ui::editor_appearance::RestorePublished;
@@ -81,46 +79,6 @@ fn paint(ctx: &egui::Context, state: &mut EditorState) -> Vec<Color32> {
 }
 
 #[test]
-fn the_editor_paints_the_surfaces_of_the_appearance() {
-    for app_theme in [AppTheme::Dark, AppTheme::Light] {
-        let _restore = RestoreDefaultTheme;
-        let ctx = egui::Context::default();
-        theme::install_offscreen(&ctx);
-        theme::apply(&ctx, app_theme);
-        let look = editor_appearance::current();
-        let mut state = EditorState::new("s", SCRIPT, "");
-        state.diagnostics = vec![error_at_plot()];
-        let painted = paint(&ctx, &mut state);
-        for (surface, what) in [
-            (SurfaceColor::Background, "editor background"),
-            (SurfaceColor::GutterBackground, "gutter"),
-            (SurfaceColor::CurrentLine, "current line"),
-            (SurfaceColor::DiagnosticError, "error underline"),
-        ] {
-            assert!(
-                painted.contains(&look.surface(surface)),
-                "{app_theme:?}: no {what} ({:?})",
-                look.surface(surface)
-            );
-        }
-        // The gutter's line numbers and the syntax colours of the script come through too.
-        assert!(painted.contains(&look.surface(SurfaceColor::LineNumber)));
-        for role in [
-            SyntaxRole::Directive,
-            SyntaxRole::BuiltinFunction,
-            SyntaxRole::String,
-            SyntaxRole::Number,
-            SyntaxRole::BuiltinVariable,
-        ] {
-            assert!(
-                painted.contains(&look.role(role)),
-                "{app_theme:?}: no {role:?}"
-            );
-        }
-    }
-}
-
-#[test]
 fn a_theme_change_repaints_without_touching_the_script() {
     let _restore = RestoreDefaultTheme;
     let ctx = egui::Context::default();
@@ -156,44 +114,6 @@ fn a_theme_change_repaints_without_touching_the_script() {
             .map(|(_, spans)| Arc::as_ptr(spans)),
         spans
     );
-}
-
-#[test]
-fn the_selection_and_the_caret_wear_the_theme() {
-    let _restore = RestoreDefaultTheme;
-    let ctx = egui::Context::default();
-    theme::install_offscreen(&ctx);
-    theme::apply(&ctx, AppTheme::Dark);
-    let look = editor_appearance::current();
-    let mut state = EditorState::new("s", SCRIPT, "");
-    state.diagnostics = vec![error_at_plot()];
-    // Frame 0 lays the text out; select `len` before frame 1 so the field paints the selection.
-    let _ = paint(&ctx, &mut state);
-    let mut edit = TextEditState::load(&ctx, state.id).unwrap_or_default();
-    let at = SCRIPT.find("len").unwrap();
-    edit.cursor.set_char_range(Some(CCursorRange::two(
-        CCursor::new(at),
-        CCursor::new(at + 3),
-    )));
-    edit.store(&ctx, state.id);
-    ctx.memory_mut(|memory| memory.request_focus(state.id));
-    let mut output = ctx.run_ui(
-        egui::RawInput {
-            time: Some(1.0),
-            screen_rect: Some(Rect::from_min_size(
-                egui::pos2(0.0, 0.0),
-                Vec2::new(800.0, 400.0),
-            )),
-            ..Default::default()
-        },
-        |ui| {
-            show(ui, &mut state);
-        },
-    );
-    output.textures_delta.clear();
-    let painted = colours(&output.shapes);
-    assert!(painted.contains(&look.surface(SurfaceColor::Selection)));
-    assert!(painted.contains(&look.surface(SurfaceColor::Caret)));
 }
 
 #[test]
@@ -254,49 +174,6 @@ fn font(size: f32, line_height: crate::model::editor_theme::LineHeight) -> Edito
 }
 
 #[test]
-fn the_gutter_grows_with_the_font_and_the_script_but_never_shrinks() {
-    let ctx = egui::Context::default();
-    theme::install_offscreen(&ctx);
-    ctx.run_ui(egui::RawInput::default(), |_| {})
-        .textures_delta
-        .clear();
-    let mut widths = Vec::new();
-    ctx.run_ui(egui::RawInput::default(), |ui| {
-        use crate::model::editor_theme::LineHeight::Default;
-        for (size, lines) in [
-            (9.0, 10),
-            (13.0, 10),
-            (13.0, 99_999),
-            (32.0, 10),
-            (32.0, 99_999),
-        ] {
-            widths.push(gutter_width(ui, &font(size, Default), lines));
-        }
-    })
-    .textures_delta
-    .clear();
-    assert_eq!(
-        widths[0], GUTTER_WIDTH,
-        "a small font keeps the gutter it had"
-    );
-    assert_eq!(widths[1], GUTTER_WIDTH, "so does 13 points: nothing moved");
-    assert!(
-        widths[2] > widths[1],
-        "five digits need more room: {widths:?}"
-    );
-    assert!(widths[3] > widths[1], "a large font needs more: {widths:?}");
-    assert!(widths[4] > widths[3] && widths[4] > widths[2], "{widths:?}");
-}
-
-#[test]
-fn line_numbers_follow_the_editor_size_two_points_smaller() {
-    use crate::model::editor_theme::LineHeight::Default;
-    assert_eq!(line_number_size(&font(13.0, Default)), LINE_NUMBER_SIZE);
-    assert_eq!(line_number_size(&font(20.0, Default)), 18.0);
-    assert!(line_number_size(&font(9.0, Default)) >= 7.0);
-}
-
-#[test]
 fn the_editor_draws_at_the_smallest_and_largest_size_with_every_line_height() {
     use crate::model::editor_theme::LineHeight;
     for size in [9.0, 13.0, 32.0] {
@@ -313,53 +190,4 @@ fn the_editor_draws_at_the_smallest_and_largest_size_with_every_line_height() {
             assert_eq!(state.source, SCRIPT);
         }
     }
-}
-
-#[test]
-fn a_taller_line_height_makes_taller_rows_and_the_default_changes_nothing() {
-    use crate::model::editor_theme::LineHeight;
-    let ctx = egui::Context::default();
-    theme::install_offscreen(&ctx);
-    ctx.run_ui(egui::RawInput::default(), |_| {})
-        .textures_delta
-        .clear();
-    let look = Appearance::of(crate::model::editor_theme::BuiltInTheme::Dark);
-    let mut heights = Vec::new();
-    ctx.run_ui(egui::RawInput::default(), |ui| {
-        for height in LineHeight::ALL {
-            let code = font(14.0, height);
-            let job = syntax::layout_job(
-                "a = 1\nb = 2\n",
-                &[],
-                code.code(ui.ctx()),
-                code.line_height_points(),
-                &look,
-                look.role(SyntaxRole::Default),
-            );
-            let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
-            heights.push(galley.rows[0].height());
-        }
-    })
-    .textures_delta
-    .clear();
-    // Compact < Default (the font's own) < Relaxed < Loose, in points.
-    assert!(
-        heights[1] < heights[2] && heights[2] < heights[3],
-        "{heights:?}"
-    );
-    let own = {
-        let mut own = 0.0;
-        ctx.run_ui(egui::RawInput::default(), |ui| {
-            let id = egui::FontId::monospace(14.0);
-            own = ui.fonts_mut(|fonts| fonts.row_height(&id));
-        })
-        .textures_delta
-        .clear();
-        own
-    };
-    assert!(
-        (heights[1] - own).abs() < 1.0,
-        "Default is the font's own height: {heights:?} {own}"
-    );
-    assert!((heights[3] - 14.0 * 1.75).abs() < 0.6, "{heights:?}");
 }

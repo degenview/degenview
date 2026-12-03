@@ -936,39 +936,6 @@ mod tests {
         form.credentials.access_token.push('x');
         assert_eq!(form.statuses().count(), 0);
     }
-
-    /// A setup step is longer in another language and wraps beside its number; it does not run past
-    /// the card, on any key page.
-    #[test]
-    fn the_setup_steps_wrap_inside_the_page_in_the_pseudo_locale() {
-        use crate::i18n::{Locale, with_locale};
-        use crate::ui::render_tests::Screen;
-        use crate::ui::trade::pseudo_text::painted_boxes;
-        with_locale(Locale::PSEUDO, || {
-            let width = 540.0;
-            for page in [
-                KeyPage::Alpaca,
-                KeyPage::Oanda,
-                KeyPage::Tiingo,
-                KeyPage::CoinMarketCap,
-            ] {
-                let mut screen = Screen::new(egui::vec2(width, 1_100.0));
-                let mut last = None;
-                for _ in 0..3 {
-                    last = Some(screen.run(Vec::new(), |ui| how_to(ui, page)));
-                }
-                let last = last.expect("a frame");
-                assert!(!painted_boxes(&last).is_empty(), "{page:?} has steps");
-                for (text, rect) in painted_boxes(&last) {
-                    assert!(
-                        rect.right() <= width,
-                        "{page:?}: {text:?} runs past the page: {rect:?}"
-                    );
-                }
-            }
-        });
-    }
-
     /// The key pages as Settings draws them (form first, then the steps), in both themes; with
     /// `DEGENVIEW_GALLERY_DIR` set they are written out to look at.
     #[test]

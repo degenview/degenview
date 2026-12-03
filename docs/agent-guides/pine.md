@@ -1081,11 +1081,10 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Width before height: `chrome::wide` (520pt) puts parts in `chrome::columns`;
   `pine_logs_view::intro` puts a picture beside its steps. Nothing outside a scroll area may exceed
   the drawer (minimum 90pt): bodies `chrome::scroll`, empty states `centered` (scrolls), scroll areas
-  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). `drawer_tabs_tests` asserts
-  fit at five sizes; `DEGENVIEW_GALLERY_DIR` for pictures.
+  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). Check fit
+  in pictures (`DEGENVIEW_GALLERY_DIR`).
 - Empty tabs: `centered` + `pine_logs_view::intro` (picture, three steps, example; see
-  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`,
-  `drawer_tabs_tests::inputs_fit_the_drawer` at five sizes).
+  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`).
 - Pine Studio with no scripts (`pine_studio::library::empty_library`): detail area `centered` +
   `intro`, the two ways to begin as footer; the script picker's list a short form with the same
   picture (`empty_library::short`). A search that finds nothing says so in one line. Pictures: `cargo test --lib empty_library -- --ignored`

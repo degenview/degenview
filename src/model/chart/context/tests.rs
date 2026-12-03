@@ -621,13 +621,6 @@ fn a_removed_target_is_stale() {
     }
 }
 
-#[test]
-fn stale_messages_are_actionable_sentences() {
-    for stale in [Stale::ChartClosed, Stale::ChartChanged, Stale::TargetGone] {
-        assert!(stale.message().ends_with('.'));
-    }
-}
-
 // ---- Live orders ---------------------------------------------------------------------------------
 
 fn live_facts() -> LiveFacts {

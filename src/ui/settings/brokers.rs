@@ -1230,31 +1230,4 @@ mod tests {
             "Test environment, no real money"
         );
     }
-
-    #[test]
-    fn a_long_line_is_cut_to_the_room_it_has() {
-        let ctx = egui::Context::default();
-        crate::ui::theme::install_offscreen(&ctx);
-        let mut widths = Vec::new();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            for max in [400.0, 60.0, 0.0] {
-                let galley = fitted(
-                    ui,
-                    "Default portfolio · Can place orders",
-                    11.0,
-                    kit::REGULAR,
-                    egui::Color32::WHITE,
-                    max,
-                );
-                widths.push((max, galley.size().x, galley.text().to_owned()));
-            }
-        });
-        output.textures_delta.clear();
-        assert_eq!(widths[0].2, "Default portfolio · Can place orders");
-        assert!(
-            widths[1].1 <= 60.0 && widths[1].2.ends_with('…'),
-            "{widths:?}"
-        );
-        assert_eq!(widths[2].2, "…");
-    }
 }

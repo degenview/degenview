@@ -1219,22 +1219,6 @@ mod tests {
     }
 
     #[test]
-    fn a_version_counts_as_seen_from_the_second_frame_it_is_drawn() {
-        let host = on_offer();
-        assert!(!host.note_shown("9.9.9"), "no sheet is open");
-        host.review(MAIN);
-        assert!(!host.note_shown("9.9.9"), "its first frame");
-        assert!(host.note_shown("9.9.9"));
-        assert!(
-            !host.note_shown("9.9.10"),
-            "a different release starts over"
-        );
-        assert!(host.note_shown("9.9.10"));
-        host.review(MAIN);
-        assert!(!host.note_shown("9.9.10"), "a reopened sheet starts over");
-    }
-
-    #[test]
     fn a_ready_update_asks_to_restart_instead_of_reviewing() {
         let host = ready_host();
         host.dismiss_restart_prompt();

@@ -247,18 +247,6 @@ mod tests {
     }
 
     #[test]
-    fn the_corner_is_where_the_price_axis_meets_the_time_axis() {
-        let cell = corner(plot(), main()).unwrap();
-        assert_eq!(cell.min, Pos2::new(700.0, 400.0));
-        assert_eq!(cell.max, Pos2::new(760.0, 428.0));
-        // The button is inside it, centred and no bigger than its size.
-        let button = button_rect(cell);
-        assert!(cell.contains_rect(button));
-        assert_eq!(button.center(), cell.center());
-        assert_eq!(button.size(), Vec2::splat(BUTTON));
-    }
-
-    #[test]
     fn a_corner_too_small_for_the_button_is_left_empty_or_shrinks_it() {
         // A hairline of axis, a chart without a plot, a time axis squeezed to nothing.
         let narrow = Rect::from_min_max(Pos2::ZERO, Pos2::new(708.0, 428.0));

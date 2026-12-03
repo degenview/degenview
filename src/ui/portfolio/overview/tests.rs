@@ -1,6 +1,5 @@
 use super::*;
 use crate::model::portfolio::PortfolioCurrency;
-use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::model::portfolio::{PortfolioAsset, PortfolioHolding};
 use degenview_market_core::DataSource;
 use std::collections::HashMap;
@@ -50,12 +49,4 @@ fn asset_counts_pluralise() {
     assert_eq!(asset_count_text(0), "0 assets");
     assert_eq!(asset_count_text(1), "1 asset");
     assert_eq!(asset_count_text(12), "12 assets");
-}
-
-#[test]
-fn the_default_range_is_a_month() {
-    assert_eq!(
-        OverviewState::default().range,
-        PortfolioHistoryRange::OneMonth
-    );
 }

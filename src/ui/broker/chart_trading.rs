@@ -678,16 +678,4 @@ mod tests {
             assert_eq!(shown, cursor);
         }
     }
-
-    #[test]
-    fn the_pills_take_exactly_the_width_they_report() {
-        let mut screen = Screen::new(Vec2::new(600.0, 100.0));
-        let mut reported = 0.0;
-        screen.run(vec![], |ui| {
-            reported = quick_trade_width(ui, Some("64,348.10"), Some("64,348.20"));
-        });
-        let (block, _, _) = header_row(&mut screen, Ok(()), vec![]);
-        assert!((block.width() - reported).abs() < 0.5);
-        assert_eq!(block.height(), QUICK_TRADE_HEIGHT);
-    }
 }

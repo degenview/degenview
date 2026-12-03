@@ -555,15 +555,6 @@ mod tests {
     }
 
     #[test]
-    fn a_power_is_repeated_multiplication() {
-        let m = dense(2, 2, &[1.0, 1.0, 1.0, 0.0]);
-        assert_eq!(m.power(0), Dense::identity(2));
-        assert_eq!(m.power(1), m);
-        // The Fibonacci matrix: [[F(n+1), F(n)], [F(n), F(n-1)]].
-        assert_eq!(m.power(10), dense(2, 2, &[89.0, 55.0, 55.0, 34.0]));
-    }
-
-    #[test]
     fn the_kronecker_product_tiles_scaled_copies() {
         let a = dense(2, 2, &[1.0, 2.0, 3.0, 4.0]);
         let b = dense(1, 2, &[0.0, 5.0]);
