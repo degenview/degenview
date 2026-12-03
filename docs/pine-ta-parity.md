@@ -99,6 +99,8 @@ logged value matches:
 | `windows_over_long_and_sparse_gaps_give_what_tradingview_gives` | `tradingview-missing-bar-windows.log` | BINANCE:BTCUSDT 1h, bars 0-99: twelve missing bars at the start and again mid-chart, and a source that exists on two bars in seven |
 | `the_first_wma_and_anchored_vwap_values_match_tradingview` | `tradingview-wma-vwap-start.log` | BINANCE:BTCUSDT 1h, bars 0-59 |
 | `a_missing_source_leaves_vwap_na_until_the_next_anchor_like_tradingview` | `tradingview-vwap-missing-source.log` | BINANCE:BTCUSDT 1h, bars 0-49 |
+| `small_windows_over_ties_and_gaps_match_tradingview` (`ta_windows.rs`) | `tradingview-stress.log` | BINANCE:BTCUSDT 1D, small integers with ties, negatives and gaps, lengths 1-8, on every bar and on irregular bars |
+| `windows_over_missing_values_follow_their_rules_over_long_histories` (`ta_windows.rs`) | `ta-window-rules.pine` | `highest`, `lowest`, their `bars` forms, `percentrank`, `rising`, `falling` against a Pine version of their rules; also run on TradingView over 2500 bars without a difference (2026-12-03) |
 
 | Function | Over a missing value |
 | --- | --- |
@@ -130,6 +132,10 @@ Also checked against Pine reference code rather than TradingView: a run of four 
 same value on a shorter chart), `request.security` over a source with holes, odd lengths (1, longer
 than the chart) and a source that never has a value, and a real window on live BTC weekly bars
 (`ta.ema`, `ta.rma`, `ta.stdev` equal their definitions over 264 bars with 8 holes).
+
+**`ta.correlation` where a series does not move over its window** is `na` here. TradingView gives 0
+when the numerator is 0 as well (the usual case) and nothing otherwise. Seen in
+`tradingview-stress.log`, whose test leaves out lengths 1 and 2.
 
 **`ta.vwap(source, anchor)` is `na` until the first `anchor == true`**, bands included. A call
 without an anchor restarts each UTC day and has a value from the first bar.

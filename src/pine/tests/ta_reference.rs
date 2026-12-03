@@ -1588,7 +1588,7 @@ fn logged_number(text: &str) -> f64 {
 }
 
 /// The `A` lines of a TradingView log as bars (open, high, low, close, volume), five minutes apart.
-fn logged_bars(text: &str) -> Vec<degenview_market_core::Kline> {
+pub(super) fn logged_bars(text: &str) -> Vec<degenview_market_core::Kline> {
     text.lines()
         .filter(|line| line.starts_with('A'))
         .enumerate()
@@ -1608,7 +1608,7 @@ fn logged_bars(text: &str) -> Vec<degenview_market_core::Kline> {
 }
 
 /// The lines of a TradingView log that start with `tag`: the bar and its values.
-fn logged_rows(text: &str, tag: char) -> Vec<(usize, Vec<f64>)> {
+pub(super) fn logged_rows(text: &str, tag: char) -> Vec<(usize, Vec<f64>)> {
     text.lines()
         .filter(|line| line.starts_with(tag))
         .map(|line| {
@@ -1621,7 +1621,7 @@ fn logged_rows(text: &str, tag: char) -> Vec<(usize, Vec<f64>)> {
 
 /// Runs `source` over `data` and compares plot `i` with value `i` of every logged row, to the eight
 /// decimals TradingView prints. `columns` names the plots.
-fn assert_matches_log(
+pub(super) fn assert_matches_log(
     source: &str,
     data: &[degenview_market_core::Kline],
     columns: &[(&str, &str)],
