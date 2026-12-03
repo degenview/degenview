@@ -276,6 +276,12 @@ pan carries that day off the right of the plot: the fill, the level and the curv
 and the plot clips them, so the curve keeps its shape, leaving the plot on its way to the strike
 instead of being bent to meet the plot's edge.
 
+Nor does leaving the plot's height cost a trade its picture. The strike's own hairline, the band's
+fill and its label are the plot's to cut: a zoom that carries the strike above or below the plot
+draws none of them where the plot is not, while the dot, the hairline dropping from it and the curve
+stay — laid out to the strike where it stands, they leave the plot through its edge, so a call
+struck far above the shares still shows the curve climbing out of the top of the plot towards it.
+
 An option the account has **closed** — bought back, or left to expire — is drawn too, faint, and its
 band stops at the close of the day the trade did rather than the day the contract would have expired
 on: the shares after that owe the contract nothing. No hairline runs down the plot there: the expiry

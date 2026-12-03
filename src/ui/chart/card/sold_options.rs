@@ -5,7 +5,8 @@
 //! hairline dropping from the dot to the level at the bar it was sold on, and one that bends out to
 //! the strike where the band ends. The dot and the level are the two ends of one trade, and the joins
 //! between them are the trade's shape: they are drawn wherever they cross the plot, so a pan or a
-//! zoom that carries the dot off the plot still shows the trade, and only the dot and its words go.
+//! zoom that carries the dot off the plot — or pushes the strike out of its height — still shows the
+//! trade, and only the dot, the level it climbs to and their words go.
 //!
 //! A call's band is drawn in the green of an up candle and a put's in the red of a down one, which is
 //! what tells the two apart where they cross. An option the account has closed is drawn the same way
@@ -68,7 +69,11 @@ pub(super) struct Sale {
 pub(super) struct Band {
     /// Whether the contracts are calls or puts: what the band's colour says.
     pub kind: OptionRight,
+    /// The strike's own level this frame, which a zoom may carry above or below the plot: the curve
+    /// is laid out to it and the plot clips what falls past its edges.
     pub strike: f32,
+    /// Where the trade breaks even, a level of the trade's like the strike and never one bent to the
+    /// plot: the fill and its hairline are cut by the plot's edge.
     pub breakeven: f32,
     /// Where the band begins: the bar it was sold on, held at the plot's own left edge when a pan
     /// carries that bar off it, so the label beside it still stands where it is read.
@@ -93,8 +98,9 @@ pub(super) struct Band {
 
 impl ChartCard {
     /// The bands of this statement's short options on this chart's market, where each lies this
-    /// frame. Empty for a chart that is not a market, a statement with no short options of it, and an
-    /// option whose strike the plot does not show.
+    /// frame: a strike above or below the plot keeps its band, since the joins laid out to it still
+    /// cross what the plot shows. Empty for a chart that is not a market, and a statement with no
+    /// short options of it.
     pub(super) fn sold_bands(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Band> {
         if self.sold_options.is_empty() {
             return Vec::new();
@@ -119,8 +125,11 @@ impl ChartCard {
         };
         let mut bands: Vec<Band> = Vec::with_capacity(self.sold_options.len());
         for option in self.sold_options.iter() {
+            // The strike is a level of the trade, not a point of the screen: a zoom that carries it
+            // above or below the plot leaves the band here all the same, since the curve laid out to
+            // it still crosses what the plot shows. The painter cuts what falls past the edges.
             let strike = view.scale.y(option.strike);
-            if !strike.is_finite() || !plot.y_range().contains(strike) {
+            if !strike.is_finite() {
                 continue;
             }
             let breakeven = view.scale.y(option.breakeven());
@@ -178,8 +187,10 @@ impl ChartCard {
             });
             bands.push(Band {
                 kind: option.right,
+                // The trade's own levels, wherever a zoom puts them: a band above or below the plot
+                // is the painter's to cut, not the trade's to lose.
                 strike,
-                breakeven: breakeven.clamp(plot.top(), plot.bottom()),
+                breakeven,
                 left,
                 right,
                 // The plot's own edge is not the day the option ends: only a drawn edge inside the
@@ -286,10 +297,11 @@ fn count(contracts: f64) -> String {
 /// Draws the bands over `plot`: the premium from the strike to breakeven, the strike as a hairline
 /// and, while the trade runs, the day it expires down the plot, the label on the strike, and the dot
 /// at the price the shares stood at when it was sold, joined to its strike by a line that drops at
-/// the sale's own bar and by a curve that reaches the level where the band ends. The joins are drawn
-/// wherever they cross the plot; the dot and its words only where the plot holds the dot. A call's
-/// band is green and a put's red; one the account has closed is drawn faint and marks no day. A label
-/// with no room left stays out; the level it names does not.
+/// the sale's own bar and by a curve that reaches the level where the band ends. The joins are laid
+/// out wherever they cross the plot, out to a strike above or below it too; the dot, the strike's
+/// hairline, the band's fill and the words go only where the plot holds them. A call's band is green
+/// and a put's red; one the account has closed is drawn faint and marks no day. A label with no room
+/// left stays out; the level it names is cut by the plot's edge, never bent to it.
 pub(in crate::ui) fn paint(painter: &egui::Painter, plot: Rect, bands: &[Band]) {
     let painter = painter.with_clip_rect(plot);
     let font = FontId::proportional(FONT);
@@ -918,6 +930,107 @@ mod tests {
         );
     }
 
+    /// A strike above the plot is still the trade's own: zoom in under it and the band stays, the
+    /// curve climbs out of the top of the plot on its way to the level, and only what the plot cannot
+    /// hold — the strike's hairline, its words, and the fill past the edge — is cut.
+    #[test]
+    fn a_strike_above_the_plot_keeps_the_curve_that_reaches_it() {
+        let first = days_from_civil(2024, 8, 8);
+        let candles = sessions(&[first, first + 1, first + 2]);
+        let indicators = IndicatorConfig::default();
+        let data = frame(&candles, &indicators);
+        let (mut card, view) = framed(&candles);
+        // The shares stand near a hundred: a call struck at five hundred is off the plot's top.
+        let mut sold = option(500.0, 5.0, 1.0);
+        sold.sold_at_ms = Some(candles[1].open_time + 20 * 60_000);
+        sold.expiry_ms = session::at_local(first + 2, session::OPEN_MS);
+        card.set_sold_options(Arc::from(vec![sold].into_boxed_slice()));
+
+        let bands = card.sold_bands(&data, &view, plot());
+        assert_eq!(bands.len(), 1, "{bands:#?}");
+        let band = &bands[0];
+        assert!(band.strike < plot().top(), "above the plot: {band:#?}");
+        let sale = band.sale.as_ref().expect("a statement dated sale");
+        assert!(plot().contains(sale.at), "the dot, on the plot: {sale:?}");
+        // The curve runs to the strike where it stands rather than being dropped or bent to the edge.
+        let curve = sale_curve(band);
+        assert_eq!(
+            curve.first().copied(),
+            Some(sale.at),
+            "it starts at the dot"
+        );
+        assert_eq!(
+            curve.last().copied(),
+            Some(pos2(band.right, band.strike)),
+            "it ends on the level, wherever the plot puts it: {band:#?}"
+        );
+        assert!(
+            sale_post(band).is_some(),
+            "and the hairline still drops to it: {band:#?}"
+        );
+        // The strike's words have no row to stand on, so they stay out; the level is what the curve
+        // reaches, and the plot is what cuts it.
+        assert_eq!(
+            placed(&[band.clone()], plot(), measure)[0].0,
+            None,
+            "no room for the strike's words: {band:#?}"
+        );
+        // Painted, the curve leaves the plot through its top: dashes that run above the plot, inside
+        // its own columns, are the trade's shape carried out to the level.
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            paint(ui.painter(), plot(), &[band.clone()]);
+        });
+        output.textures_delta.clear();
+        let painted = lines(&output);
+        assert!(
+            painted.iter().any(|[from, to]| {
+                from.y != to.y
+                    && from.y < plot().top()
+                    && to.y < plot().top()
+                    && from.x >= plot().left()
+                    && to.x <= plot().right()
+            }),
+            "the curve runs on above the plot: {painted:#?}"
+        );
+    }
+
+    /// And a level under the plot, likewise: a put struck far below the shares keeps its curve, which
+    /// falls out of the bottom of the plot on its way to the strike.
+    #[test]
+    fn a_strike_below_the_plot_keeps_the_curve_that_reaches_it() {
+        let first = days_from_civil(2024, 8, 8);
+        let candles = sessions(&[first, first + 1, first + 2]);
+        let indicators = IndicatorConfig::default();
+        let data = frame(&candles, &indicators);
+        let (mut card, view) = framed(&candles);
+        // A put struck at one for half a share: its strike and its breakeven are both under the plot.
+        let mut sold = option(1.0, 0.5, 1.0);
+        sold.right = OptionRight::Put;
+        sold.sold_at_ms = Some(candles[1].open_time + 20 * 60_000);
+        sold.expiry_ms = session::at_local(first + 2, session::OPEN_MS);
+        card.set_sold_options(Arc::from(vec![sold].into_boxed_slice()));
+
+        let bands = card.sold_bands(&data, &view, plot());
+        assert_eq!(bands.len(), 1, "{bands:#?}");
+        let band = &bands[0];
+        assert!(band.strike > plot().bottom(), "below the plot: {band:#?}");
+        assert!(
+            band.breakeven > plot().bottom(),
+            "and its band's far edge too: {band:#?}"
+        );
+        assert_eq!(
+            sale_curve(band).last().copied(),
+            Some(pos2(band.right, band.strike)),
+            "the curve still reaches the level: {band:#?}"
+        );
+        assert_eq!(
+            placed(&[band.clone()], plot(), measure)[0].0,
+            None,
+            "no room for the strike's words: {band:#?}"
+        );
+    }
+
     /// The day a running option expires is marked by a hairline down the plot, a level the shares
     /// still have to meet. A trade the account has closed gets none: its band ends on the day it was
     /// bought back, which is no level of the chart's.
@@ -1214,7 +1327,9 @@ mod tests {
             // Three options sold in the window: an out-of-the-money call above the market, a put
             // under it, both expiring on the chart's last bar, and a call the account has already
             // bought back, whose band stops where the trade did, is drawn faint, and says what it
-            // made. Each band stops at the close of its own day rather than at the plot's edge.
+            // made. Each band stops at the close of its own day rather than at the plot's edge. A
+            // fourth call is struck well above the market, off the top of the plot, so its curve is
+            // seen climbing out of the plot on its way to the level instead of going with it.
             let contract = |strike: f64,
                             right: OptionRight,
                             premium: f64,
@@ -1240,6 +1355,7 @@ mod tests {
                 contract(265.0, OptionRight::Call, 6.5, 3.0, 270, None),
                 contract(235.0, OptionRight::Put, 4.0, 1.0, 280, None),
                 contract(255.0, OptionRight::Call, 3.25, 2.0, 240, Some((286, 1.1))),
+                contract(400.0, OptionRight::Call, 8.0, 1.0, 275, None),
             ];
             harness
                 .card
