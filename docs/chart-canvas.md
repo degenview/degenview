@@ -63,7 +63,11 @@ opacity. Every row writes straight into the chart, which repaints at once.
   on its own scale and shares the vertical one.
 - **Axis labels, as TradingView's** (measured on its live chart, 2026-12-02; the crate
   `degenview-chart-core` is pure arithmetic and runs anywhere, a browser included):
-  - *Time axis.* Every bar is weighed by the biggest calendar unit that changed since the bar
+  - *Time axis.* The axis runs on past the newest bar: panned into the empty space, the slots
+    there carry the times of the bars to come (`TimeIndex`, by the series' own `Calendar`, so a
+    stock skips nights and weekends; exchange holidays are not known), and are weighed, labelled,
+    given grid lines and named by the crosshair like any bar. A price-based chart's axis ends at
+    its newest bar. Every bar is weighed by the biggest calendar unit that changed since the bar
     before it, in the chart's time zone: year 70, month 60, ISO week 50, day 40, then the roundest
     hour boundary it crossed (30, 31 for a multiple of 3, 32 for a multiple of 6) or minute boundary
     (20, 21 for a multiple of 5, 22 for :30). A label says `HH:MM` (with seconds under a minute), a

@@ -740,6 +740,94 @@ fn the_vertical_grid_stands_on_the_time_labels() {
     }
 }
 
+/// The x of the newest bar's slot on the last frame.
+fn newest_bar_x(harness: &Harness) -> f32 {
+    let probe = harness.card.probe.expect("a frame was drawn");
+    let index = harness.candles.len() - 1 - probe.start;
+    probe.plot.left() + probe.slot_width * (index as f32 + 0.5 + probe.lead)
+}
+
+/// The x of every time label and of every vertical grid line on `harness`'s next frames.
+fn time_axis_xs(harness: &mut Harness) -> (Vec<f32>, Vec<f32>) {
+    let (drawn, pointer) = harness.draw();
+    let rect = pointer.rect.expect("chart");
+    let labels = drawn
+        .texts
+        .iter()
+        .filter(|(pos, text, _)| pos.y > rect.bottom() - 30.0 && is_time_label(text))
+        .map(|(pos, ..)| pos.x)
+        .collect();
+    let verticals = drawn
+        .segments
+        .iter()
+        .filter(|(points, _)| {
+            points[0].x == points[1].x && (points[1].y - points[0].y).abs() > 100.0
+        })
+        .map(|(points, _)| points[0].x)
+        .collect();
+    (labels, verticals)
+}
+
+#[test]
+fn the_time_axis_and_its_grid_run_on_past_the_newest_bar() {
+    // Panned until about half the plot is empty.
+    let mut harness = zoomed(100, -50.0);
+    let (labels, verticals) = time_axis_xs(&mut harness);
+    let newest = newest_bar_x(&harness);
+    let plot = harness.card.probe.expect("a frame was drawn").plot;
+    let ahead: Vec<f32> = labels.iter().copied().filter(|x| *x > newest).collect();
+    assert!(ahead.len() >= 2, "newest at {newest}, labels {labels:?}");
+    assert!(
+        labels
+            .iter()
+            .any(|x| *x > plot.right() - plot.width() / 4.0),
+        "up to the right edge: {labels:?}"
+    );
+    for x in ahead {
+        assert!(
+            verticals.iter().any(|line| (line - x).abs() < 6.0),
+            "no grid line at {x}: {verticals:?}"
+        );
+    }
+}
+
+#[test]
+fn a_price_based_charts_time_axis_ends_at_its_newest_bar() {
+    let mut harness = zoomed(100, -50.0);
+    harness.card.appearance_mut().style.chart_type = ChartType::Renko;
+    let (labels, _) = time_axis_xs(&mut harness);
+    let newest = newest_bar_x(&harness);
+    assert!(
+        labels.iter().all(|x| *x <= newest + 1.0),
+        "newest at {newest}, labels {labels:?}"
+    );
+}
+
+#[test]
+fn the_crosshair_names_the_time_past_the_newest_bar() {
+    let mut harness = zoomed(100, -50.0);
+    harness.crosshair = Some(CrosshairInfo {
+        frozen: false,
+        owner_id: 1,
+        x_fraction: 0.9,
+        time: None,
+        level: None,
+    });
+    let (drawn, _) = harness.draw();
+    let probe = harness.card.probe.expect("a frame was drawn");
+    let x = probe.plot.left() + probe.plot.width() * 0.9;
+    let slot = probe.start as i64
+        + ((x - probe.plot.left()) / probe.slot_width - probe.lead).floor() as i64;
+    assert!(slot >= harness.candles.len() as i64, "slot {slot} is empty");
+    let wanted = harness
+        .card
+        .time_text(slot * HOUR, DataSource::Binance.grid());
+    assert!(
+        drawn.texts.iter().any(|(_, text, _)| *text == wanted),
+        "no tag {wanted}"
+    );
+}
+
 #[test]
 fn switched_off_grids_draw_no_lines() {
     let mut canvas = ChartCanvas::default();

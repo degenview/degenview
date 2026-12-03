@@ -142,11 +142,12 @@ impl ChartCard {
         let bar = usize::try_from(raw_index)
             .ok()
             .and_then(|index| candles.get(index).map(|candle| (index, candle)));
-        // A point can be picked where there is no bar yet: its time is shown there too.
+        // Past the newest bar the axis goes on, so the time is named there too; and a point can
+        // be picked where there is no bar at all.
+        let ahead = info.chart_type.is_time_based() && raw_index >= candles.len() as isize;
         let time = bar.map(|(_, candle)| candle.open_time).or_else(|| {
-            asked?;
-            let times = TimeIndex::new(candles, info.calendar);
-            Some(times.time_at(raw_index as f64))
+            (ahead || asked.is_some())
+                .then(|| TimeIndex::new(candles, info.calendar).time_at(raw_index as f64))
         });
         if let Some(time_ms) = time
             && caps.axis_tags
