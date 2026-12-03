@@ -454,6 +454,19 @@ fn a_lasting_slice_keeps_its_writes_into_a_varip_objects_field() {
     assert_rolled_back(&seen, 2);
 }
 
+/// A lasting slice an object's field holds counts as one a variable names.
+#[test]
+fn a_lasting_slice_in_a_field_keeps_its_writes_too() {
+    let seen = live_bar(&format!(
+        "{HELD}type Window\n    array<int> view\n\
+         varip a = h()\n\
+         var window = Window.new(a.items.slice(0, 1))\n\
+         window.view.set(0, window.view.get(0) + 1)\n\
+         plot(window.view.get(0))"
+    ));
+    assert_kept(&seen, 0);
+}
+
 #[test]
 fn a_var_loop_filled_on_the_live_bar_is_rolled_back_with_the_tick() {
     // No pass finishes before the live bar. There the first tick fills both; `var` is rolled back

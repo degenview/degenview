@@ -172,15 +172,38 @@ impl Session {
         if slices.is_empty() {
             return Vec::new();
         }
-        // Only a slice a variable still reaches: an earlier execution's may not be swept yet.
-        let mut variables = Vec::new();
-        push_references(self.working.variables.values(), &mut variables);
-        let held = self.reachable(variables);
+        let held = self.slices_held(slices.iter().map(|(id, _)| *id).collect());
         slices
             .into_iter()
             .filter(|(id, _)| held.contains(id))
             .map(|(_, parent)| (RefKind::Array, parent))
             .collect()
+    }
+
+    /// Which of `slices` something still holds: an earlier execution's may not be swept yet. A
+    /// slice is an array, which no collection can hold, so a variable or an object's field does.
+    /// The objects are only looked through for a slice no variable names: walking everything the
+    /// variables reach cost 25 times a tick's time beside a large `var` array.
+    fn slices_held(&self, slices: HashSet<usize>) -> HashSet<usize> {
+        let mut held = HashSet::new();
+        let note = |value: &RuntimeValue, held: &mut HashSet<usize>| {
+            if let RuntimeValue::Ref(RefKind::Array, id) = value
+                && slices.contains(id)
+            {
+                held.insert(*id);
+            }
+        };
+        for value in self.working.variables.values() {
+            note(value, &mut held);
+        }
+        if held.len() < slices.len() {
+            for object in self.working.instances.values() {
+                for value in object.fields.values() {
+                    note(value, &mut held);
+                }
+            }
+        }
+        held
     }
 
     /// The handles a variable that is not `varip` holds, itself or inside a collection or an
