@@ -225,6 +225,12 @@ is the fill that opened the short the account holds now — the last sale after 
 statement shows it flat, so a contract sold twice is marked at the sale that opened the second trade:
 a statement without a Trades section draws the strike, the band and the expiry, and no sale.
 
+Panning or zooming away from the bar an option was sold on does not take the trade with it. The dot
+and the words beside it are drawn only where the plot holds them; the two joins from the dot are drawn
+wherever they cross the plot, so a trade sold left of the plot still drops its hairline to the level
+and reaches the strike where the band ends, and a band sold left of the plot holds the plot's own left
+edge.
+
 An option the account has **closed** — bought back, or left to expire — is drawn too, faint, and its
 band stops at the close of the day the trade did rather than the day the contract would have expired
 on: the shares after that owe the contract nothing. No hairline runs down the plot there: the expiry

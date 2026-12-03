@@ -3,7 +3,9 @@
 //! sold for, or in from a put's strike — from the bar it was sold on to the day it expires, with the
 //! price the shares stood at when it was sold marked under it, and joined to the strike twice over: a
 //! hairline dropping from the dot to the level at the bar it was sold on, and one that bends out to
-//! the strike where the band ends. The dot and the level are the two ends of one trade.
+//! the strike where the band ends. The dot and the level are the two ends of one trade, and the joins
+//! between them are the trade's shape: they are drawn wherever they cross the plot, so a pan or a
+//! zoom that carries the dot off the plot still shows the trade, and only the dot and its words go.
 //!
 //! A call's band is drawn in the green of an up candle and a put's in the red of a down one, which is
 //! what tells the two apart where they cross. An option the account has closed is drawn the same way
@@ -50,7 +52,10 @@ const GAP: f32 = 4.0;
 const CLOSED_FADE: f32 = 0.45;
 const CLOSED_WORDS: f32 = 0.7;
 
-/// The price the shares stood at when the option was sold: where the dot goes, and what it says.
+/// The price the shares stood at when the option was sold: where the dot goes, and what it says. The
+/// point is where the trade's sale lies on the plot this frame, which a pan or a zoom may carry off
+/// it: the dot and its words are drawn only where the plot holds them, and the joins that start
+/// here are drawn all the same.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Sale {
     pub at: Pos2,
@@ -76,7 +81,8 @@ pub(super) struct Band {
     pub closed: bool,
     pub text: String,
     /// The dot at the price the shares stood at when the option was sold, which a hairline joins to
-    /// the strike.
+    /// the strike. Its point may lie outside the plot — a pan or a zoom — where the dot is not drawn
+    /// and the joins from it still are.
     pub sale: Option<Sale>,
 }
 
@@ -153,11 +159,14 @@ impl ChartCard {
             if right <= left {
                 continue;
             }
+            // The sale is a bar of the shares and the price they stood at, not a point on the screen:
+            // a pan or a zoom puts the dot outside the plot while the hairline it drops to the strike
+            // and the curve out to the band's end still cross what the plot shows. The painter draws
+            // the dot where the plot holds it.
             let sale = sold.and_then(|(x, bar)| {
                 let price = data.bars.get(bar)?.close;
-                let dot = pos2(x, view.scale.y(price));
-                plot.contains(dot).then(|| Sale {
-                    at: dot,
+                Some(Sale {
+                    at: pos2(x, view.scale.y(price)),
                     text: tr!("Sold at {price}", price = format.format(price)),
                 })
             });
@@ -271,9 +280,10 @@ fn count(contracts: f64) -> String {
 /// Draws the bands over `plot`: the premium from the strike to breakeven, the strike as a hairline
 /// and, while the trade runs, the day it expires down the plot, the label on the strike, and the dot
 /// at the price the shares stood at when it was sold, joined to its strike by a line that drops at
-/// the sale's own bar and by a curve that reaches the level where the band ends. A call's band is
-/// green and a put's red; one the account has closed is drawn faint and marks no day. A label with no
-/// room left stays out; the level it names does not.
+/// the sale's own bar and by a curve that reaches the level where the band ends. The joins are drawn
+/// wherever they cross the plot; the dot and its words only where the plot holds the dot. A call's
+/// band is green and a put's red; one the account has closed is drawn faint and marks no day. A label
+/// with no room left stays out; the level it names does not.
 pub(in crate::ui) fn paint(painter: &egui::Painter, plot: Rect, bands: &[Band]) {
     let painter = painter.with_clip_rect(plot);
     let font = FontId::proportional(FONT);
@@ -367,7 +377,11 @@ pub(in crate::ui) fn paint(painter: &egui::Painter, plot: Rect, bands: &[Band]) 
             );
         }
         if let Some(sale) = &band.sale {
-            painter.circle_filled(sale.at, DOT_RADIUS, theme::with_alpha(colour, faint));
+            // The dot is drawn where the plot holds it: panned or zoomed away, the trade's joins run
+            // on across the plot and the dot, off it, has nothing to mark here.
+            if plot.contains(sale.at) {
+                painter.circle_filled(sale.at, DOT_RADIUS, theme::with_alpha(colour, faint));
+            }
         }
     }
 }
@@ -440,16 +454,22 @@ fn placed(
                 &mut taken,
                 &mut measure,
             );
-            let sale = band.sale.as_ref().and_then(|sale| {
-                place(
-                    &sale.text,
-                    sale.at.x + DOT_GAP,
-                    sale.at.y,
-                    plot,
-                    &mut taken,
-                    &mut measure,
-                )
-            });
+            // The words sit beside the dot, so they go only where the dot is: a sale panned out of the
+            // plot keeps its joins and loses no words to a pill pinned to an edge.
+            let sale = band
+                .sale
+                .as_ref()
+                .filter(|sale| plot.contains(sale.at))
+                .and_then(|sale| {
+                    place(
+                        &sale.text,
+                        sale.at.x + DOT_GAP,
+                        sale.at.y,
+                        plot,
+                        &mut taken,
+                        &mut measure,
+                    )
+                });
             (label, sale)
         })
         .collect()
@@ -731,6 +751,22 @@ mod tests {
         out
     }
 
+    /// Every dot the frame painted, as the point at its centre.
+    fn dots(output: &egui::FullOutput) -> Vec<Pos2> {
+        fn walk(shape: &Shape, out: &mut Vec<Pos2>) {
+            match shape {
+                Shape::Circle(circle) => out.push(circle.center),
+                Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        for clipped in &output.shapes {
+            walk(&clipped.shape, &mut out);
+        }
+        out
+    }
+
     /// The dot drops to the strike at the bar the option was sold on: how far the level lay from the
     /// shares that day. An option with no dot has nothing to drop, and neither has one sold at its
     /// strike, where the dot already lies on the level.
@@ -834,6 +870,46 @@ mod tests {
         // dropped from it either.
         let undated = lines(&run(&undated));
         assert!(join(&undated).is_empty(), "{undated:#?}");
+    }
+
+    /// A dot outside the plot loses the dot and its words, not the joins that start at it: a pan
+    /// carries the bar a trade was sold on off the plot, while the hairline dropping from the dot to
+    /// the strike and the curve out to the band's end still cross what the plot shows.
+    #[test]
+    fn a_dot_outside_the_plot_keeps_the_joins_that_start_at_it() {
+        let ctx = egui::Context::default();
+        let mut sold = band(200.0, 180.0);
+        sold.sale = Some(Sale {
+            at: pos2(60.0, 150.0),
+            text: "Sold at 187.40".to_owned(),
+        });
+        let (label, sale) = placed(&[sold.clone()], plot(), measure)[0];
+        assert!(label.is_some(), "the strike's words are still placed");
+        assert_eq!(sale, None, "no words for a dot the plot does not hold");
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            paint(ui.painter(), plot(), &[sold.clone()]);
+        });
+        output.textures_delta.clear();
+        let painted = lines(&output);
+        assert!(
+            painted
+                .iter()
+                .any(|[from, to]| from.x == 60.0 && to.x == 60.0),
+            "the hairline still drops from the dot: {painted:#?}"
+        );
+        let reaches = painted.iter().any(|[from, to]| {
+            from.y != to.y
+                && (to.x - 460.0).abs() <= DASH + GAP
+                && (to.y - 200.0).abs() <= DASH + GAP
+        });
+        assert!(
+            reaches,
+            "the curve still reaches the band's end: {painted:#?}"
+        );
+        assert!(
+            !dots(&output).contains(&pos2(60.0, 150.0)),
+            "the dot itself is off the plot, and left undrawn"
+        );
     }
 
     /// The day a running option expires is marked by a hairline down the plot, a level the shares
@@ -994,6 +1070,49 @@ mod tests {
         );
         let sale = band.sale.as_ref().expect("a statement dated sale");
         assert_eq!(sale.at.x, band.left, "the dot is where the band begins");
+    }
+
+    /// A pan carries the bar a trade was sold on off the plot, and the trade does not go with it: the
+    /// band holds the plot's own edge, and the sale stays a sale — a dot to draw where the plot holds
+    /// it, and joins that go on crossing the plot from the bar it was made on.
+    #[test]
+    fn a_panned_away_sale_keeps_the_trade_it_started() {
+        let first = days_from_civil(2024, 8, 8);
+        let candles = sessions(&[first, first + 1, first + 2]);
+        let indicators = IndicatorConfig::default();
+        let data = frame(&candles, &indicators);
+        let (mut card, mut view) = framed(&candles);
+        let mut sold = option(104.0, 1.0, 1.0);
+        // Sold on the first session's open, expiring ten weeks on: after the bar it was sold on has
+        // been panned off the plot, the band still runs across it.
+        sold.sold_at_ms = Some(candles[0].open_time + 20 * 60_000);
+        sold.expiry_ms = session::at_local(first + 60, session::OPEN_MS);
+        card.set_sold_options(Arc::from(vec![sold].into_boxed_slice()));
+        let sale_of = |view: &View| {
+            card.sold_bands(&data, view, plot())
+                .into_iter()
+                .next()
+                .expect("a band this statement and this chart share")
+        };
+        let before = sale_of(&view);
+        let dot = before.sale.as_ref().expect("a statement dated sale");
+        assert!(plot().contains(dot.at), "the dot, on the plot: {dot:?}");
+        // Panned on past the free slots and the bar itself: the bar it was sold on stands left of
+        // the plot, and the band still reaches across it to the day the option ends.
+        view.start = (view.lead + 1.0).ceil() as usize;
+        let band = sale_of(&view);
+        let sale = band.sale.as_ref().expect("the sale, off the plot");
+        assert!(sale.at.x < plot().left(), "{sale:?}");
+        assert_eq!(band.left, plot().left(), "the band holds the edge");
+        assert_eq!(band.right, plot().right(), "and runs across it: {band:#?}");
+        assert!(
+            !sale_curve(&band).is_empty(),
+            "the curve still ends at the strike: {band:#?}"
+        );
+        assert!(
+            sale_post(&band).is_some(),
+            "and the hairline still drops to it: {band:#?}"
+        );
     }
 
     /// An option that outlives the chart's newest bar ends where its day will stand, not at the
