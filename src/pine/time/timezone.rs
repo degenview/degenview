@@ -41,6 +41,11 @@ pub fn resolve(name: &str) -> Option<Zone> {
 
 /// `UTC+3`, `GMT-05:30`, `utc - 5`: seconds east of UTC.
 fn fixed_offset(name: &str) -> Option<i64> {
+    // Most names are IANA ids, asked about on every bar: build nothing for one that cannot be an
+    // offset.
+    if !name.starts_with(['u', 'U', 'g', 'G']) {
+        return None;
+    }
     let compact: String = name.to_uppercase().chars().filter(|c| *c != ' ').collect();
     for prefix in ["UTC", "GMT"] {
         let Some(offset) = compact.strip_prefix(prefix) else {
