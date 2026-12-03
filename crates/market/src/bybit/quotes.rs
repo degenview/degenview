@@ -94,6 +94,7 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::ports::fakes::{Rig, Sent};
     use crate::ports::http::Error;
+    use degenview_market_core::DataSource;
 
     #[test]
     fn answers_every_spot_market_with_the_real_24h_reference() {
