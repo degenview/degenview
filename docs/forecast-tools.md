@@ -20,6 +20,11 @@ Three things hold for all of them:
   the bars the chart draws (constructed bars on a Renko chart, and only what a replay has shown), so
   it is the same on a linear, logarithmic, percent or indexed axis and a replay never sees a bar it
   has not revealed.
+- **Whether a level was reached reads the market.** A position's entry, outcome, P&L and progress,
+  and a forecast's Success or Failure, read the market's own candles (cut at the replay position),
+  never a price-based type's constructed bars: a Heikin Ashi or Renko price may never have traded.
+  The shapes still sit on the chart's time axis, which on Renko and the like places a candle's time
+  between bricks.
 
 Provenance, as in [Drawing tools](drawing-tools.md): **doc** is stated by a TradingView help page,
 **lib** by the Charting Library's drawing overrides, and **inferred** is chosen here because nothing
@@ -65,10 +70,24 @@ The formulas are TradingView's published ones ("How to use long and short positi
   side is a loss and is shown as one. Nothing is NaN or infinite.
 - **Ticks** are steps of the last place the chart prints the price to (`PriceFormat::tick_size`: `1` for 67,432,
   `0.01` for 12.34). This build has no market's real tick size, so these are not an exchange's.
-- **How it stood**: the first bar after the entry bar to reach the stop or the target decides (a bar that
+- **How it stood**: a bar is within the drawing's time span when it opened within it, which is where
+  the chart draws it; a time between two bars is not rounded to either. Entry is the first such bar
+  whose low/high contains the entry price. A span that starts before the first loaded bar says
+  nothing (`P&L: —`) until older history is loaded, as the entry could be there. Before entry,
+  no outcome or progress is shown: earlier TP/SL touches do not count.
+  The first bar after that entry bar to reach the stop or the target decides (a bar that
   reaches both counts as the stop, **inferred**: the bars cannot say which came first). Reached, the
-  middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close.
+  middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close
+  within the drawing's time span.
   Only bars the chart has are read, so a replay knows only what it has shown.
+  Waiting for a traded entry and ignoring exits on its own bar are inferred rules: OHLC cannot
+  establish the order of touches inside that bar, and gaps are not treated as traded entry prices.
+- The rectangle from the candle that first touches entry to the current outcome is shaded again
+  in the profit or stop colour, with a dashed line starting on that candle at the entry price.
+  The original target/stop zones keep their drawn bounds. Progress ends at the first TP/SL hit,
+  or the last available close
+  within the drawing's time span. Replay uses only revealed bars. This follows the supplied visual
+  reference; pixel parity with TradingView has not been verified.
 - A new position is sized from what is on screen: the target a tenth of the plot's height from the
   click, the stop half that on the other side, the right edge a fifth of the plot's width on
   (**inferred**: TradingView does not say how it sizes one). The target and the stop share the right edge, which
@@ -83,7 +102,9 @@ of the account or an amount), leverage (1) and quantity precision (**lib** defau
 **Position forecast** is the source, the target and what happens between. It shows the source's price
 and the target's price change, percentage, bars and time; once the bars have reached the target it
 says Success, and once the time has run out without that, Failure (**inferred**: TradingView says the forecast "will
-automatically be deemed a success or a failure" and not how). It claims no probability.
+automatically be deemed a success or a failure" and not how). The bars judged are those that opened after the
+source's time and no later than the target's; none, or a source before the first loaded bar, and it says neither.
+It claims no probability.
 
 ## Bars pattern
 

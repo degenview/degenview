@@ -171,6 +171,9 @@ Read [chart overlays](../chart-overlays.md) first.
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
 - Main pane only; use the chart's drawn bars (constructed, replay-cut), never index candles directly.
+  Exception: what says whether the price reached a level (position, forecast) reads
+  `Projection::market`, the market's candles; select them by time, as their indexes are not the
+  drawn bars'.
 - Text/note/content tools ([Annotation tools](../annotation-tools.md)) add: size boxes with
   `Projection.measure` (painting context), never guess. Nothing painted at the click spot → needs
   `Screen.hit`. Screen-fixed tools (pinned table) have no anchors, move via `edit::translate`.

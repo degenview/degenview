@@ -591,7 +591,7 @@ impl ChartCard {
 
         let format = self.appearance.price_format();
         let calendar = self.bar_calendar(data.chart_type, data.source);
-        let projection = view.projection(plot, bars, format, calendar, painter.ctx());
+        let projection = view.projection(plot, bars, data.candles, format, calendar, painter.ctx());
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         let event_markers = if main_visible {
             layer.paint(&clipped, &projection, drawing);
