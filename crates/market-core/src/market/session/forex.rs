@@ -35,6 +35,18 @@ pub fn is_open(t_ms: i64) -> bool {
     is_trading_day(trading_day(t_ms))
 }
 
+/// When the market last closed, while it is shut at `t_ms`.
+pub fn closed_since(t_ms: i64) -> Option<i64> {
+    if is_open(t_ms) {
+        return None;
+    }
+    let mut day = trading_day(t_ms);
+    while !is_trading_day(day - 1) {
+        day -= 1;
+    }
+    Some(day_open_ms(day))
+}
+
 /// How long the market traded between `from_ms` and `to_ms`, counted over a week at the most
 /// (callers ask whether hours are missing). The week opens and closes on a half hour.
 pub fn open_between(from_ms: i64, to_ms: i64) -> i64 {
@@ -59,6 +71,15 @@ mod tests {
 
     fn utc(year: i64, month: i64, date: i64, hour: i64, minute: i64) -> i64 {
         days_from_civil(year, month, date) * DAY_MS + hour * HOUR_MS + minute * 60_000
+    }
+
+    #[test]
+    fn a_shut_market_closed_on_friday_at_five_new_york_time() {
+        let friday_close = utc(2026, 11, 27, 22, 0);
+        assert_eq!(closed_since(friday_close - 1), None);
+        assert_eq!(closed_since(friday_close), Some(friday_close));
+        assert_eq!(closed_since(utc(2026, 11, 29, 21, 59)), Some(friday_close));
+        assert_eq!(closed_since(utc(2026, 11, 29, 22, 0)), None);
     }
 
     #[test]

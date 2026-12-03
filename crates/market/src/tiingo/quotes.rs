@@ -12,10 +12,13 @@ use crate::error::ProviderError;
 use crate::venue::quotes::{Background, Fetched, Outcome, QuoteRequest, QuoteSource};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::SourceQuote;
+use degenview_market_core::market::session::forex;
 use std::collections::HashMap;
 
 /// Quotes are read from disk: any number of pairs is one round.
 const BATCH: usize = 100;
+
+const DAY_MS: i64 = 86_400_000;
 
 impl QuoteSource for Tiingo {
     fn batch_size(&self, _: Market) -> usize {
@@ -50,7 +53,14 @@ impl QuoteSource for Tiingo {
             // half hour it stands in.
             let downloaded_to = history.coverage(&series)?.map(|coverage| coverage.end_ms);
             let known_at = downloaded_to.max(self.ticks.priced_at(symbol)).unwrap_or(0);
-            let at = newest.close_time.min(known_at).min(history.now_ms());
+            // A pair known past the weekend's close stands at the close, however early its last
+            // half hour: some markets stop quoting before the others, and nothing after that
+            // is missing. A last half hour from before Friday's session says nothing of it.
+            let now = history.now_ms();
+            let at = match forex::closed_since(now) {
+                Some(close) if known_at >= close && newest.close_time > close - DAY_MS => close,
+                _ => newest.close_time.min(known_at).min(now),
+            };
             quotes.insert(
                 symbol.to_owned(),
                 SourceQuote {

@@ -256,6 +256,40 @@ fn a_watchlist_round_over_the_weekend_fetches_the_close_an_hour_short() {
 }
 
 #[test]
+fn over_the_weekend_a_pair_that_stopped_early_stands_at_the_close() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    // Friday 27 Nov 2026, closing at 22:00 UTC; the pair's last half hour is at 19:00.
+    let close = at(2026, 11, 27, 22);
+    let last = Kline {
+        open_time: close - 3 * HOUR_MS,
+        close_time: close - 3 * HOUR_MS + HALF_HOUR_MS - 1,
+        open: 1.1,
+        high: 1.1,
+        low: 1.1,
+        close: 1.1,
+        volume: 0.0,
+    };
+    rig.archive
+        .store(
+            &series("eurusd"),
+            std::slice::from_ref(&last),
+            Some(Coverage {
+                start_ms: close - 3 * DAY_MS,
+                end_ms: close + HOUR_MS,
+            }),
+        )
+        .unwrap();
+    let saturday = close + DAY_MS / 2;
+    rig.clock.advance(std::time::Duration::from_millis(
+        (saturday - rig.clock.now_ms()) as u64,
+    ));
+    let pairs = [QuoteRequest::plain(DataSource::Tiingo, "eurusd")];
+    let fetched = tiingo.fetch_quotes(Market::Spot, &pairs).unwrap();
+    assert_eq!(fetched.outcome.quotes["eurusd"].timestamp_ms, Some(close));
+}
+
+#[test]
 fn the_background_fill_takes_the_core_pairs_first_and_stops_at_the_months_budget() {
     let rig = Rig::new();
     let tiingo = venue(&rig);
