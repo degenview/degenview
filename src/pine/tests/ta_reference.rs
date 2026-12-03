@@ -1588,7 +1588,7 @@ fn logged_number(text: &str) -> f64 {
 }
 
 /// The `A` lines of a TradingView log as bars (open, high, low, close, volume), five minutes apart.
-fn logged_bars(text: &str) -> Vec<degenview_market_core::Kline> {
+pub(super) fn logged_bars(text: &str) -> Vec<degenview_market_core::Kline> {
     text.lines()
         .filter(|line| line.starts_with('A'))
         .enumerate()
@@ -1608,7 +1608,7 @@ fn logged_bars(text: &str) -> Vec<degenview_market_core::Kline> {
 }
 
 /// The lines of a TradingView log that start with `tag`: the bar and its values.
-fn logged_rows(text: &str, tag: char) -> Vec<(usize, Vec<f64>)> {
+pub(super) fn logged_rows(text: &str, tag: char) -> Vec<(usize, Vec<f64>)> {
     text.lines()
         .filter(|line| line.starts_with(tag))
         .map(|line| {
@@ -1619,38 +1619,23 @@ fn logged_rows(text: &str, tag: char) -> Vec<(usize, Vec<f64>)> {
         .collect()
 }
 
-/// TradingView's own output (BINANCE:BTCUSDT 5m, the first 120 bars from 2026-11-02 00:00) for a
-/// source with a missing value every 37th bar, the first included: `src = bar_index % 37 == 0 ? na :
-/// close`. `A` lines are the bars (open, high, low, close, volume), `C` lines the 42 results the
-/// probe logged on each, in the order of `MISSING_BAR_COLUMNS`; `NaN` is `na`. The values this change
-/// rewrote (`ta.ema`, `ta.rma`, `ta.rsi`, the window statistics, `ta.wma`, `ta.macd`, `ta.kc`,
-/// `ta.tsi`) match on all 120 bars.
-#[test]
-fn a_missing_source_bar_gives_what_tradingview_gives() {
-    let text = include_str!("data/tradingview-missing-bars.log");
-    let data = logged_bars(text);
-    let rows = logged_rows(text, 'C');
-    let columns: Vec<(&str, &str)> = MISSING_BAR_COLUMNS.to_vec();
-    let mut source = String::from("//@version=6\nindicator(\"Missing\", overlay = true)\n");
-    source.push_str("src = bar_index % 37 == 0 ? na : close\n");
-    source.push_str("[bbm, bbu, bbl] = ta.bb(src, 20, 2)\n");
-    source.push_str("[ml, ms, mh] = ta.macd(src, 12, 26, 9)\n");
-    source.push_str("[kcb, kcu, kcl] = ta.kc(src, 20, 1.5, true)\n");
-    for (_, code) in &columns {
-        source.push_str(&format!("plot({code})\n"));
-    }
-    let session = super::bench::run_script(&source, &data, false, |_| {});
+/// Runs `source` over `data` and compares plot `i` with value `i` of every logged row, to the eight
+/// decimals TradingView prints. `columns` names the plots.
+pub(super) fn assert_matches_log(
+    source: &str,
+    data: &[degenview_market_core::Kline],
+    columns: &[(&str, &str)],
+    rows: &[(usize, Vec<f64>)],
+) {
+    let session = super::bench::run_script(source, data, false, |_| {});
     let output = session.output();
     assert_eq!(output.plots.len(), columns.len());
     let mut mismatches = Vec::new();
-    for (bar, wanted) in &rows {
+    for (bar, wanted) in rows {
+        assert!(wanted.len() >= columns.len(), "bar {bar}: a short row");
         for (((name, _), wanted), plot) in columns.iter().zip(wanted).zip(&output.plots) {
-            if NOT_YET_LIKE_TRADINGVIEW.contains(name) {
-                continue;
-            }
             let ok = match plot.values[*bar] {
                 None => wanted.is_nan(),
-                // TradingView prints eight decimals.
                 Some(got) => (got - wanted).abs() <= 1e-8 * wanted.abs().max(1.0) + 6e-9,
             };
             if !ok {
@@ -1669,25 +1654,29 @@ fn a_missing_source_bar_gives_what_tradingview_gives() {
     );
 }
 
-/// The columns of `MISSING_BAR_COLUMNS` that still differ from TradingView over a missing bar, left
-/// out of the comparison above. Each is a function the change that added this test did not touch;
-/// what TradingView does is in `docs/pine-ta-parity.md`.
-const NOT_YET_LIKE_TRADINGVIEW: [&str; 14] = [
-    "ta.cmo(10)",
-    "ta.correlation(10)",
-    "ta.hma(9)",
-    "ta.mfi(14)",
-    "ta.mode(10)",
-    "ta.vwma(10)",
-    "ta.percentrank(10)",
-    "ta.highest(10)",
-    "ta.lowest(10)",
-    "ta.highestbars(10)",
-    "ta.lowestbars(10)",
-    "ta.rising(3)",
-    "ta.falling(3)",
-    "ta.cum",
-];
+/// TradingView's own output (BINANCE:BTCUSDT 5m, the first 120 bars from 2026-11-02 00:00) for a
+/// source with a missing value every 37th bar, the first included: `src = bar_index % 37 == 0 ? na :
+/// close`. `A` lines are the bars (open, high, low, close, volume), `C` lines the 42 results the
+/// probe logged on each, in the order of `MISSING_BAR_COLUMNS`; `NaN` is `na`. All 42 match on all
+/// 120 bars.
+#[test]
+fn a_missing_source_bar_gives_what_tradingview_gives() {
+    let text = include_str!("data/tradingview-missing-bars.log");
+    let mut source = String::from("//@version=6\nindicator(\"Missing\", overlay = true)\n");
+    source.push_str("src = bar_index % 37 == 0 ? na : close\n");
+    source.push_str("[bbm, bbu, bbl] = ta.bb(src, 20, 2)\n");
+    source.push_str("[ml, ms, mh] = ta.macd(src, 12, 26, 9)\n");
+    source.push_str("[kcb, kcu, kcl] = ta.kc(src, 20, 1.5, true)\n");
+    for (_, code) in &MISSING_BAR_COLUMNS {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    assert_matches_log(
+        &source,
+        &logged_bars(text),
+        &MISSING_BAR_COLUMNS,
+        &logged_rows(text, 'C'),
+    );
+}
 
 /// What the probe logged on each bar, in order: the column's name and the Pine that draws it.
 const MISSING_BAR_COLUMNS: [(&str, &str); 42] = [
@@ -1888,30 +1877,403 @@ fn a_run_of_missing_bars_gives_what_tradingview_gives() {
     for (_, code) in &columns {
         source.push_str(&format!("plot({code})\n"));
     }
-    let session = super::bench::run_script(&source, &data[..100], false, |_| {});
-    let output = session.output();
-    assert_eq!(output.plots.len(), columns.len());
-    let mut mismatches = Vec::new();
-    for (bar, wanted) in &rows {
-        for (((name, _), wanted), plot) in columns.iter().zip(wanted).zip(&output.plots) {
-            let ok = match plot.values[*bar] {
-                None => wanted.is_nan(),
-                Some(got) => (got - wanted).abs() <= 1e-8 * wanted.abs().max(1.0) + 6e-9,
+    assert_matches_log(&source, &data[..100], &columns, &rows);
+}
+
+/// Gaps a single hole cannot show (BINANCE:BTCUSDT 1h, bars 0-99, 2026-12-03): `P` lines read a
+/// source missing on its first twelve bars and again on bars 40-51, `Q` lines one that exists on two
+/// bars in seven. Windows of length 5, longer than either has values to spare, so a window reaches
+/// far back. `A` lines are the bars.
+#[test]
+fn windows_over_long_and_sparse_gaps_give_what_tradingview_gives() {
+    let text = include_str!("data/tradingview-missing-bar-windows.log");
+    let data = logged_bars(text);
+    assert_eq!(data.len(), 100);
+    let patterns = [
+        (
+            'P',
+            "bar_index < 12 or (bar_index >= 40 and bar_index < 52)",
+        ),
+        ('Q', "not (bar_index % 7 == 3 or bar_index % 7 == 4)"),
+    ];
+    for (tag, missing) in patterns {
+        let columns: Vec<(&str, &str)> = GAP_WINDOW_COLUMNS.to_vec();
+        let mut source = format!(
+            "//@version=6\nindicator(\"Gaps\")\nsrc = {missing} ? na : close\n\
+             sh = {missing} ? na : high\nsl = {missing} ? na : low\n"
+        );
+        for (_, code) in &columns {
+            source.push_str(&format!("plot({code})\n"));
+        }
+        let rows = logged_rows(text, tag);
+        assert_eq!(rows.len(), 100);
+        assert_matches_log(&source, &data, &columns, &rows);
+    }
+}
+
+const GAP_WINDOW_COLUMNS: [(&str, &str); 16] = [
+    ("ta.highest", "ta.highest(src, 5)"),
+    ("ta.lowest", "ta.lowest(src, 5)"),
+    ("ta.highestbars", "ta.highestbars(src, 5)"),
+    ("ta.lowestbars", "ta.lowestbars(src, 5)"),
+    ("ta.cmo", "ta.cmo(src, 5)"),
+    ("ta.hma", "ta.hma(src, 9)"),
+    ("ta.mfi", "ta.mfi(src, 5)"),
+    ("ta.mode", "ta.mode(src, 5)"),
+    ("ta.vwma", "ta.vwma(src, 5)"),
+    ("ta.stoch of src", "ta.stoch(src, high, low, 5)"),
+    ("ta.stoch of close", "ta.stoch(close, sh, sl, 5)"),
+    ("ta.percentrank", "ta.percentrank(src, 5)"),
+    ("ta.correlation", "ta.correlation(src, open, 5)"),
+    ("ta.rising", "ta.rising(src, 2) ? 1 : 0"),
+    ("ta.falling", "ta.falling(src, 2) ? 1 : 0"),
+    ("ta.cum", "ta.cum(src)"),
+];
+
+/// A log whose rows are `close volume <values> time`, one per bar, as bars and rows.
+fn timed_log(text: &str) -> (Vec<degenview_market_core::Kline>, Vec<(usize, Vec<f64>)>) {
+    let mut data = Vec::new();
+    let mut rows = Vec::new();
+    for (bar, line) in text.lines().enumerate() {
+        let mut parts: Vec<f64> = line.split_whitespace().skip(1).map(logged_number).collect();
+        let open_time = parts.pop().expect("a time") as i64;
+        let (close, volume) = (parts[0], parts[1]);
+        data.push(degenview_market_core::Kline {
+            open_time,
+            close_time: open_time + 3_600_000 - 1,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume,
+        });
+        rows.push((bar, parts.split_off(2)));
+    }
+    (data, rows)
+}
+
+/// `ta.wma` waits for `length` values to exist before its first, which a sparse source shows, and a
+/// `ta.vwap` given an anchor is `na` until the anchor is first true, bands included
+/// (BINANCE:BTCUSDT 1h, bars 0-59). Without an anchor it restarts each day and is never `na`.
+#[test]
+fn the_first_wma_and_anchored_vwap_values_match_tradingview() {
+    let (data, rows) = timed_log(include_str!("data/tradingview-wma-vwap-start.log"));
+    assert_eq!(rows.len(), 60);
+    let columns = [
+        ("wma(q, 3)", "ta.wma(q, 3)"),
+        ("wma(q, 4)", "ta.wma(q, 4)"),
+        ("wma(q, 9)", "ta.wma(q, 9)"),
+        ("wma(p, 4)", "ta.wma(p, 4)"),
+        ("wma(r, 6)", "ta.wma(r, 6)"),
+        ("anchored vwap", "v1"),
+        ("upper band", "u1"),
+        ("lower band", "l1"),
+        ("repeating anchor", "ta.vwap(close, bar_index % 25 == 12)"),
+        ("no anchor", "ta.vwap(close)"),
+    ];
+    let mut source = String::from(
+        "//@version=6\nindicator(\"Start\")\n\
+         p = bar_index < 12 or (bar_index >= 40 and bar_index < 52) ? na : close\n\
+         q = bar_index % 7 == 3 or bar_index % 7 == 4 ? close : na\n\
+         r = bar_index % 4 == 0 ? na : close\n\
+         [v1, u1, l1] = ta.vwap(close, bar_index == 20, 1)\n",
+    );
+    for (_, code) in &columns {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    assert_matches_log(&source, &data, &columns, &rows);
+}
+
+/// A missing source leaves `ta.vwap` `na` until the next anchor, with or without one passed
+/// (BINANCE:BTCUSDT 1h, bars 0-49): it is not replaced by the close.
+#[test]
+fn a_missing_source_leaves_vwap_na_until_the_next_anchor_like_tradingview() {
+    let (data, rows) = timed_log(include_str!("data/tradingview-vwap-missing-source.log"));
+    assert_eq!(rows.len(), 50);
+    let columns = [
+        ("daily", "ta.vwap(r)"),
+        ("anchored", "b"),
+        ("upper band", "bu"),
+        ("lower band", "bl"),
+        ("anchor on a hole", "ta.vwap(r, bar_index % 24 == 0)"),
+        ("source and no anchor", "ta.vwap(source = close)"),
+    ];
+    let mut source = String::from(
+        "//@version=6\nindicator(\"VWAP gaps\")\nr = bar_index % 4 == 0 ? na : close\n\
+         [b, bu, bl] = ta.vwap(r, bar_index % 25 == 12, 1)\n",
+    );
+    for (_, code) in &columns {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    assert_matches_log(&source, &data, &columns, &rows);
+}
+
+/// Without a missing value the four averages of `ta.correlation` cover the same bars, and it is
+/// Pearson's coefficient, prices and small returns alike.
+#[test]
+fn correlation_without_a_hole_is_pearsons_coefficient() {
+    let plotted = plots(
+        "//@version=6
+indicator(\"Correlation\")
+pearson(x, y, length) =>
+    float result = na
+    if bar_index >= length
+        float mx = 0.0
+        float my = 0.0
+        for i = 0 to length - 1
+            mx += x[i] / length
+            my += y[i] / length
+        float xy = 0.0
+        float xx = 0.0
+        float yy = 0.0
+        for i = 0 to length - 1
+            xy += (x[i] - mx) * (y[i] - my)
+            xx += (x[i] - mx) * (x[i] - mx)
+            yy += (y[i] - my) * (y[i] - my)
+        result := xy / math.sqrt(xx * yy)
+    result
+a = close / close[1] - 1
+b = open / open[1] - 1
+float prices = ta.correlation(close, open, 20)
+float returns = ta.correlation(a, b, 20)
+plot(bar_index >= 20 ? prices : na)
+plot(pearson(close, open, 20))
+plot(bar_index >= 20 ? returns : na)
+plot(pearson(a, b, 20))",
+        300,
+    );
+    assert_same("prices", &plotted[0], &plotted[1]);
+    assert_same("returns", &plotted[2], &plotted[3]);
+}
+
+/// Large prices a cent apart: the coefficient of a series with itself is 1, and with a series that
+/// does not move it is 0. Terms that are zero when the windows cover the same bars must stay zero, not
+/// become rounding errors times the prices.
+#[test]
+fn correlation_keeps_its_precision_on_large_prices_close_together() {
+    let plotted = plots(
+        "//@version=6
+indicator(\"Correlation\")
+x = bar_index % 3 == 0 ? 1000000.00 : 1000000.01
+plot(ta.correlation(x, x, 3))
+plot(ta.correlation(x, -x, 3))
+plot(ta.correlation(x, 1000000.1, 3))",
+        12,
+    );
+    let columns = plotted[0].iter().zip(&plotted[1]).zip(&plotted[2]);
+    for (bar, ((itself, mirrored), flat)) in columns.enumerate().skip(2) {
+        assert!((itself.unwrap() - 1.0).abs() < 1e-6, "{bar}: {itself:?}");
+        assert!(
+            (mirrored.unwrap() + 1.0).abs() < 1e-6,
+            "{bar}: {mirrored:?}"
+        );
+        assert_eq!(*flat, Some(0.0), "{bar}");
+    }
+}
+
+/// A length may change from bar to bar: the whole window is then read at this bar's length, so the
+/// call gives what one that had that length all along gives, also over missing values.
+#[test]
+fn hma_reads_its_whole_window_at_the_current_length() {
+    for source in [
+        "float(bar_index * bar_index)",
+        "bar_index % 7 == 3 ? na : float(bar_index * bar_index)",
+    ] {
+        let script = format!(
+            "//@version=6
+indicator(\"Hma\")
+x = {source}
+length = bar_index < 12 ? 2 : bar_index < 24 ? 9 : 4
+plot(ta.hma(x, length))
+plot(ta.hma(x, 2))
+plot(ta.hma(x, 9))
+plot(ta.hma(x, 4))"
+        );
+        let plotted = plots(&script, 40);
+        for (bar, changing) in plotted[0].iter().enumerate() {
+            let constant = if bar < 12 {
+                1
+            } else if bar < 24 {
+                2
+            } else {
+                3
             };
-            if !ok {
-                mismatches.push(format!(
-                    "bar {bar} {name}: {:?} against TradingView's {wanted}",
-                    plot.values[*bar]
-                ));
-            }
+            assert_eq!(*changing, plotted[constant][bar], "{source} bar {bar}");
         }
     }
-    assert!(
-        mismatches.is_empty(),
-        "{} values differ, first: {:#?}",
-        mismatches.len(),
-        &mismatches[..mismatches.len().min(8)]
+}
+
+/// Calls made on some bars only (BINANCE:BTCUSDT 1h, bars 0-79): `P` lines every third bar over
+/// the close, `Q` lines the same over a source missing every tenth bar, `R` lines over irregular
+/// bars (two in seven, then every bar). Which windows are over the call's own evaluations and which
+/// over chart bars shows only here.
+#[test]
+fn calls_made_on_some_bars_only_match_tradingview() {
+    let text = include_str!("data/tradingview-conditional-windows.log");
+    let data = logged_bars(text);
+    assert_eq!(data.len(), 80);
+    let blocks = [
+        ('P', "bar_index % 3 == 1", "close", 27),
+        ('Q', "bar_index % 3 == 1", "g", 27),
+        (
+            'R',
+            "bar_index % 7 == 3 or bar_index % 7 == 4 or bar_index > 40",
+            "g",
+            51,
+        ),
+    ];
+    for (tag, condition, series, calls) in blocks {
+        let mut source = String::from(
+            "//@version=6\nindicator(\"Calls\")\ng = bar_index % 10 == 4 ? na : close\n",
+        );
+        for index in 0..CONDITIONAL_COLUMNS.len() {
+            source.push_str(&format!("float v{index} = na\n"));
+        }
+        source.push_str(&format!("if {condition}\n"));
+        for (index, (_, code)) in CONDITIONAL_COLUMNS.iter().enumerate() {
+            let code = code.replace("SRC", series);
+            source.push_str(&format!("    v{index} := {code}\n"));
+        }
+        for index in 0..CONDITIONAL_COLUMNS.len() {
+            source.push_str(&format!("plot(v{index})\n"));
+        }
+        let rows = logged_rows(text, tag);
+        assert_eq!(rows.len(), calls, "{tag}");
+        assert_matches_log(&source, &data, &CONDITIONAL_COLUMNS, &rows);
+    }
+}
+
+const CONDITIONAL_COLUMNS: [(&str, &str); 17] = [
+    ("ta.highest", "ta.highest(SRC, 5)"),
+    ("ta.lowest", "ta.lowest(SRC, 5)"),
+    ("ta.highestbars", "ta.highestbars(SRC, 5)"),
+    ("ta.lowestbars", "ta.lowestbars(SRC, 5)"),
+    ("ta.stoch", "ta.stoch(SRC, high, low, 5)"),
+    ("ta.percentrank", "ta.percentrank(SRC, 5)"),
+    ("ta.rising", "ta.rising(SRC, 2) ? 1 : 0"),
+    ("ta.falling", "ta.falling(SRC, 2) ? 1 : 0"),
+    ("ta.cum", "ta.cum(SRC)"),
+    ("ta.wma", "ta.wma(SRC, 4)"),
+    ("ta.hma", "ta.hma(SRC, 4)"),
+    ("ta.cmo", "ta.cmo(SRC, 5)"),
+    ("ta.mfi", "ta.mfi(SRC, 5)"),
+    ("ta.mode", "ta.mode(SRC, 5)"),
+    ("ta.vwma", "ta.vwma(SRC, 5)"),
+    ("ta.correlation", "ta.correlation(SRC, open, 5)"),
+    ("ta.sma", "ta.sma(SRC, 5)"),
+];
+
+/// Inside a request the bars are the requested series': the same script run on those candles gives
+/// the same, for gappy sources and for calls made on some bars only.
+#[test]
+fn gappy_windows_inside_a_request_follow_the_requested_bars() {
+    let body = |call: &str| {
+        format!(
+            "f() =>
+    src = bar_index % 5 == 2 ? na : close
+    float a = na
+    float b = na
+    float c = na
+    float d = na
+    if bar_index % 3 == 1
+        a := ta.highestbars(src, 4)
+        b := ta.wma(src, 3)
+        c := ta.percentrank(src, 4)
+        d := ta.cci(src, 3)
+    e = ta.stoch(close, src, src, 4)
+    g = ta.correlation(src, open, 4)
+    [a, b, c, d, e, g]
+[a, b, c, d, e, g] = {call}
+plot(a)
+plot(b)
+plot(c)
+plot(d)
+plot(e)
+plot(g)"
+        )
+    };
+    let requested = format!(
+        "//@version=6\nindicator(\"Request\")\n{}",
+        body("request.security(syminfo.tickerid, \"60\", f(), lookahead = barmerge.lookahead_on)")
     );
+    let direct = format!("//@version=6\nindicator(\"Direct\")\n{}", body("f()"));
+    // On a chart of the requested interval each chart bar reads its own candle.
+    let data = super::bench::bars(120, 3_600_000);
+    let through = super::bench::run_script(&requested, &data, true, |_| {}).output();
+    let plain = super::bench::run_script(&direct, &data, false, |_| {}).output();
+    for (index, (through, plain)) in through.plots.iter().zip(&plain.plots).enumerate() {
+        let name = format!("plot {index}");
+        assert!(plain.values.iter().flatten().count() > 5, "{name} ran");
+        assert_same(&name, &through.values, &plain.values);
+    }
+}
+
+/// A live bar whose source comes and goes between ticks: each tick must read as if it were the only
+/// one, so what the series without missing values took from the tick before is taken back.
+#[test]
+fn a_live_bar_that_loses_and_regains_its_source_leaves_no_trace() {
+    use crate::pine::compiler::NoLibraries;
+    use crate::pine::runtime::execution::ExecutionController;
+
+    let mut source = String::from(
+        "//@version=6\nindicator(\"Ticks\")\nsrc = close > open ? close : na\n\
+         sh = close > open ? high : na\n",
+    );
+    let columns = [
+        "ta.sma(src, 3)",
+        "ta.highest(src, 3)",
+        "ta.highestbars(src, 3)",
+        "ta.wma(src, 3)",
+        "ta.hma(src, 4)",
+        "ta.cmo(src, 3)",
+        "ta.mfi(src, 3)",
+        "ta.mode(src, 3)",
+        "ta.vwma(src, 3)",
+        "ta.stoch(close, sh, low, 3)",
+        "ta.correlation(src, open, 3)",
+        "ta.rising(src, 1) ? 1 : 0",
+        "ta.cum(src)",
+        "ta.vwap(src)",
+    ];
+    for code in columns {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    let mut candles = super::bench::bars(41, 60_000);
+    let live = candles.pop().expect("a live bar");
+    let mut controller = ExecutionController::new(
+        &source,
+        Default::default(),
+        super::bench::symbol(),
+        None,
+        super::bench::limits(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("valid script");
+    controller.update(&candles, None, candles[39].close_time);
+    for (tick, close) in [live.open * 1.01, live.open * 0.99, live.open * 1.02]
+        .into_iter()
+        .enumerate()
+    {
+        let mut snapshot = candles.clone();
+        snapshot.push(degenview_market_core::Kline {
+            close,
+            high: close.max(live.open),
+            low: close.min(live.open),
+            ..live.clone()
+        });
+        let update = controller.update(&snapshot, None, live.open_time + 1_000 * tick as i64);
+        assert!(update.error.is_none(), "{:?}", update.error);
+        let fresh = super::bench::run_script(&source, &snapshot, false, |_| {}).output();
+        for ((name, ticked), fresh) in columns.iter().zip(&update.output.plots).zip(&fresh.plots) {
+            assert_same(
+                &format!("tick {tick}: {name}"),
+                &ticked.values,
+                &fresh.values,
+            );
+        }
+    }
 }
 
 #[test]
@@ -2070,10 +2432,8 @@ plot(request.security(syminfo.tickerid, \"5\", f_stdev(bar_index % 7 == 3 ? na :
 /// TradingView's output when the functions are called only on every third bar (`if bar_index % 3 ==
 /// 1`) over a source with a hole every tenth bar (`bar_index % 10 == 4`), on the same bars as above:
 /// `E` lines hold what each gave on the bars it ran on (`tests/data/tradingview-missing-bars-
-/// conditional.log`). Every column matches but `ta.wma`, which is not compared: TradingView's
-/// conditional `ta.wma` is `na` on the first 5 calls and then a value that is neither the last five
-/// valid calls', nor the chart bars' (hole filled or skipped), nor the unconditional rule's (see
-/// `docs/pine-ta-parity.md`).
+/// conditional.log`). Every column matches: `ta.wma` reads its window off the chart bars, where a
+/// bar without a call holds the last value, and the others read the series of their own calls.
 #[test]
 fn conditional_calls_over_a_missing_bar_match_tradingview() {
     let data = logged_bars(include_str!("data/tradingview-missing-bars.log"));
@@ -2129,9 +2489,6 @@ fn conditional_calls_over_a_missing_bar_match_tradingview() {
     let mut mismatches = Vec::new();
     for (bar, wanted) in &rows {
         for (((name, _), wanted), plot) in columns.iter().zip(wanted).zip(&output.plots) {
-            if *name == "ta.wma(5)" {
-                continue;
-            }
             let ok = match plot.values[*bar] {
                 None => wanted.is_nan(),
                 Some(got) => (got - wanted).abs() <= 1e-8 * wanted.abs().max(1.0) + 6e-9,
@@ -2447,16 +2804,10 @@ fn flat_window_edges_give_what_tradingview_gives() {
     let mut mismatches = Vec::new();
     for (bar, wanted) in &rows {
         for (((name, _), wanted), plot) in FLAT_EDGE_COLUMNS.iter().zip(wanted).zip(&output.plots) {
-            // A conditional `ta.cci` differs from TradingView everywhere, and a conditional
-            // `ta.stoch` on its first calls (TradingView has a value from the second call, the
-            // engine from the fifth); neither is about flat windows, see `docs/pine-ta-parity.md`.
-            let skipped =
-                *name == "conditional ta.cci" || (*name == "conditional ta.stoch" && *bar < 13);
-            let ok = skipped
-                || match plot.values[*bar] {
-                    None => wanted.is_nan(),
-                    Some(got) => (got - wanted).abs() <= 1e-8 * wanted.abs().max(1.0) + 6e-9,
-                };
+            let ok = match plot.values[*bar] {
+                None => wanted.is_nan(),
+                Some(got) => (got - wanted).abs() <= 1e-8 * wanted.abs().max(1.0) + 6e-9,
+            };
             if !ok {
                 mismatches.push(format!(
                     "bar {bar} {name}: {:?} against TradingView's {wanted}",

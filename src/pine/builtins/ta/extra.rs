@@ -6,7 +6,7 @@
 //! Every function is called once per bar per call site and remembers what it needs in the call
 //! site's [`State`], so a realtime tick that is rolled back rolls these back with it.
 
-use super::State;
+use super::{Sample, State};
 use crate::pine::builtins::ta;
 use crate::pine::runtime::rewind::Log;
 use crate::pine::runtime::state::RuntimeState;
@@ -480,9 +480,11 @@ pub fn cog(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValu
 /// `ta.mode(source, length)`: the most frequent value of the window, the smallest on a tie.
 pub fn mode(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValue {
     state.inputs.push(source.clone());
-    let Some(mut values) = window(&state.inputs, count(length)) else {
+    let at = state.advance();
+    let Some(window) = ta::last_present(state.keep_input(at), count(length)) else {
         return RuntimeValue::Na;
     };
+    let mut values = ta::values(window);
     values.sort_by(f64::total_cmp);
     let (mut best, mut best_run) = (values[0], 0);
     let mut start = 0;
@@ -557,12 +559,14 @@ pub fn valuewhen(
 }
 
 /// `ta.mfi(series, length)`: the money flow index, `100 - 100 / (1 + up / down)` over the last
-/// `length` bars' volume-weighted flows, as the reference code reads it: a missing change (the
-/// first bar) is neither up nor down, so the source counts on both sides and the first value is on
-/// bar `length - 1`. No down flow, with or without an up flow, is 100 (TradingView).
+/// `length` volume-weighted flows that exist, as the reference code reads it: a missing change (the
+/// first bar, the bar after a missing one) is neither up nor down, so the source counts on both
+/// sides, and a missing source has no flow, which the sums skip. No down flow, with or without an
+/// up flow, is 100 (TradingView).
 pub fn mfi(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -> RuntimeValue {
     let previous = state.inputs.last().and_then(RuntimeValue::number);
     state.inputs.push(source.clone());
+    let at = state.advance();
     let flow = source.number().map(|now| {
         let change = previous.map(|before| now - before);
         let up = if change.is_some_and(|change| change <= 0.0) {
@@ -577,28 +581,13 @@ pub fn mfi(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -
         };
         (bar.volume * up, bar.volume * down)
     });
-    state
-        .results
-        .push(flow.map_or(RuntimeValue::Na, |(up, down)| {
-            RuntimeValue::Tuple(vec![RuntimeValue::Float(up), RuntimeValue::Float(down)])
-        }));
     let length = count(length);
-    let Some(start) = state
-        .results
-        .len()
-        .checked_sub(length)
-        .filter(|_| length > 0)
-    else {
+    let sum = |window: &[Sample]| window.iter().map(|sample| sample.value).sum::<f64>();
+    let upper = ta::last_present(state.keep(0, at, flow.map(|(up, _)| up)), length).map(sum);
+    let lower = ta::last_present(state.keep(1, at, flow.map(|(_, down)| down)), length).map(sum);
+    let (Some(upper), Some(lower)) = (upper, lower) else {
         return RuntimeValue::Na;
     };
-    let (mut upper, mut lower) = (0.0, 0.0);
-    for entry in &state.results[start..] {
-        let RuntimeValue::Tuple(pair) = entry else {
-            return RuntimeValue::Na;
-        };
-        upper += pair[0].number().unwrap_or(0.0);
-        lower += pair[1].number().unwrap_or(0.0);
-    }
     out(Some(if lower == 0.0 {
         100.0
     } else {
@@ -606,40 +595,27 @@ pub fn mfi(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -
     }))
 }
 
-/// `ta.vwma(source, length)`: the volume-weighted moving average.
+/// `ta.vwma(source, length)`: `sma(source * volume, length) / sma(volume, length)`. A missing
+/// source is skipped by the first average only, so the two then cover different bars (TradingView).
 pub fn vwma(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -> RuntimeValue {
-    state.inputs.push(source.clone());
     state.seconds.push(RuntimeValue::Float(bar.volume));
+    let at = state.advance();
     let length = count(length);
-    let (Some(prices), Some(volumes)) = (
-        window(&state.inputs, length),
-        window(&state.seconds, length),
-    ) else {
+    let weighted = source.number().map(|price| price * bar.volume);
+    let weighted = ta::last_present(state.keep(0, at, weighted), length)
+        .map(|window| window.iter().map(|sample| sample.value).sum::<f64>());
+    let (Some(weighted), Some(volumes)) = (weighted, window(&state.seconds, length)) else {
         return RuntimeValue::Na;
     };
-    let weighted: f64 = prices.iter().zip(&volumes).map(|(p, v)| p * v).sum();
     let volume: f64 = volumes.iter().sum();
     out((volume != 0.0).then(|| weighted / volume))
 }
 
-/// The highest high and lowest low of the last `length` bars, from the bars this call site saw.
-fn range(state: &State, length: usize) -> Option<(f64, f64)> {
-    let highs = last_n(&state.highs, length)?;
-    let lows = last_n(&state.lows, length)?;
-    // A gap (`na`) anywhere in the window makes the range unknown, as in `ta.highest`.
-    if highs.iter().chain(lows).any(|value| value.is_nan()) {
-        return None;
-    }
-    Some((
-        highs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
-        lows.iter().copied().fold(f64::INFINITY, f64::min),
-    ))
-}
-
-/// `ta.stoch(source, high, low, length)`: where the source sits in the high-low range, 0 to 100.
-/// A window with no range has nothing to divide by: when the source sits exactly on its value (0 / 0)
-/// the previous value stays, otherwise there is none (TradingView, probes P10 and P11; a source
-/// 5e-11 off the window is already `na`, so the test is exact).
+/// `ta.stoch(source, high, low, length)`: `100 * (source - lowest(low)) / (highest(high) -
+/// lowest(low))`, the two extremes skipping missing values as `ta.highest` does. Where that is
+/// `0 / 0` or has a missing term, the previous value stays; a division of anything else by an empty
+/// range is `na` (TradingView; a source 5e-11 off a flat window is already `na`, so the test is
+/// exact).
 pub fn stoch(
     source: &RuntimeValue,
     high: &RuntimeValue,
@@ -648,30 +624,35 @@ pub fn stoch(
     state: &mut State,
 ) -> RuntimeValue {
     let previous = state.results.last().cloned().unwrap_or(RuntimeValue::Na);
-    let (Some(source), Some(high), Some(low)) = (source.number(), high.number(), low.number())
-    else {
-        // A gap in the inputs poisons the window: keep the history aligned with `na` bars.
-        state.highs.push(f64::NAN);
-        state.lows.push(f64::NAN);
-        state.results.push(RuntimeValue::Na);
-        return RuntimeValue::Na;
-    };
-    state.highs.push(high);
-    state.lows.push(low);
-    let value = match range(state, count(length)) {
-        Some((highest, lowest)) if highest.is_finite() && lowest.is_finite() => {
-            if highest != lowest {
-                out(Some(100.0 * (source - lowest) / (highest - lowest)))
-            } else if source == highest {
+    let at = state.advance();
+    let length = count(length);
+    let highest = ta::extremum(state.keep(0, at, high.number()), length, at, true);
+    let lowest = ta::extremum(state.keep(1, at, low.number()), length, at, false);
+    let value = match (source.number(), highest, lowest) {
+        (Some(source), Some(highest), Some(lowest)) => {
+            let (above, range) = (source - lowest.value, highest.value - lowest.value);
+            if range != 0.0 {
+                out(Some(100.0 * above / range))
+            } else if above == 0.0 {
                 previous
             } else {
                 RuntimeValue::Na
             }
         }
-        _ => RuntimeValue::Na,
+        _ => previous,
     };
     state.results.push(value.clone());
     value
+}
+
+/// The highest high and lowest low of the last `length` bars, from the bars this call site saw.
+fn range(state: &State, length: usize) -> Option<(f64, f64)> {
+    let highs = last_n(&state.highs, length)?;
+    let lows = last_n(&state.lows, length)?;
+    Some((
+        highs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+        lows.iter().copied().fold(f64::INFINITY, f64::min),
+    ))
 }
 
 /// `ta.wpr(length)`: Williams %R, from the bar's own high, low and close.

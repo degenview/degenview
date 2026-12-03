@@ -1,0 +1,46 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine indicators that meet missing values, such as highest, lowest, money flow or Hull moving averages, now show the same values as TradingView.",
+      "de": "Pine-Indikatoren, die auf fehlende Werte treffen, etwa Höchst- und Tiefstwerte, Money Flow oder Hull-Durchschnitte, zeigen jetzt dieselben Werte wie TradingView.",
+      "es": "Los indicadores Pine que encuentran valores ausentes, como máximos, mínimos, flujo de dinero o medias Hull, muestran ahora los mismos valores que TradingView.",
+      "ru": "Индикаторы Pine, встречающие пропущенные значения (например, максимумы, минимумы, денежный поток или средние Халла), теперь показывают те же значения, что и TradingView.",
+      "zh": "遇到缺失值的 Pine 指标（例如最高值、最低值、资金流量或 Hull 均线）现在显示与 TradingView 相同的数值。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine indicators that run a calculation only on some bars, such as inside a condition, now show the same values as TradingView for weighted and Hull averages, CCI, percent rank and highest or lowest values.",
+      "de": "Pine-Indikatoren, die eine Berechnung nur auf manchen Kerzen ausführen, etwa innerhalb einer Bedingung, zeigen jetzt bei gewichteten und Hull-Durchschnitten, CCI, Perzentilrang sowie Höchst- und Tiefstwerten dieselben Werte wie TradingView.",
+      "es": "Los indicadores Pine que calculan algo solo en algunas velas, por ejemplo dentro de una condición, muestran ahora los mismos valores que TradingView en medias ponderadas y Hull, CCI, rango percentil y valores máximos o mínimos.",
+      "ru": "Индикаторы Pine, выполняющие расчёт только на части свечей, например внутри условия, теперь показывают те же значения, что и TradingView, для взвешенных средних и средних Халла, CCI, процентильного ранга, максимумов и минимумов.",
+      "zh": "仅在部分 K 线上执行计算（例如在条件语句内）的 Pine 指标，其加权均线、Hull 均线、CCI、百分位排名以及最高值或最低值现在与 TradingView 一致。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "An anchored VWAP in a Pine script now stays empty until its first anchor and after a missing price, as on TradingView.",
+      "de": "Ein verankerter VWAP in einem Pine-Skript bleibt jetzt bis zum ersten Anker und nach einem fehlenden Kurs leer, wie auf TradingView.",
+      "es": "Un VWAP anclado en un script Pine queda ahora vacío hasta su primer anclaje y tras un precio ausente, como en TradingView.",
+      "ru": "Привязанный VWAP в скрипте Pine теперь остаётся пустым до первой привязки и после пропущенной цены, как в TradingView.",
+      "zh": "Pine 脚本中的锚定 VWAP 现在在首个锚点之前以及价格缺失之后保持空白，与 TradingView 一致。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine correlation is now 0, as on TradingView, when one of the two series does not move.",
+      "de": "Die Pine-Korrelation ist jetzt wie bei TradingView 0, wenn sich eine der beiden Reihen nicht bewegt.",
+      "es": "La correlación de Pine es ahora 0, como en TradingView, cuando una de las dos series no se mueve.",
+      "ru": "Корреляция в Pine теперь равна 0, как в TradingView, когда один из двух рядов не меняется.",
+      "zh": "当两个序列之一没有变化时，Pine 相关系数现在为 0，与 TradingView 一致。"
+    }
+  }
+]

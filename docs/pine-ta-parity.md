@@ -89,56 +89,83 @@ The built-in browser is signed in to TradingView (free plan: no custom intervals
 
 ## A missing source bar
 
-`ta.ema`, `ta.rma`, `ta.macd`, the averages inside `ta.kc`, `ta.tsi` and `ta.rsi`, and the window
-statistics follow TradingView's rules for a `na` source bar (rules in
-[Pine and scripts](agent-guides/pine.md)). Compared with TradingView on BINANCE:BTCUSDT 5m, the first
-120 bars from 2026-11-02 00:00, with `src = bar_index % 37 == 0 ? na : close` (holes at bars 0, 37, 74
-and 111): `src/pine/tests/data/tradingview-missing-bars.log`, test
-`a_missing_source_bar_gives_what_tradingview_gives`. 28 of the 42 logged columns match on every bar:
-`ta.ema(10)`, `ta.rma(10)`, `ta.rsi(14)`, `ta.stdev`, `ta.variance`, `ta.median`, `ta.range`,
-`math.sum`, `ta.wma`, `ta.dev` (strict), `ta.bb` upper, `ta.bbw`, `ta.macd` (line, signal,
-histogram), `ta.kc` basis and upper, `ta.tsi`, `ta.cci`, `ta.cog`, `ta.wpr`, `ta.linreg`,
-`ta.mom`, `ta.roc`, `ta.change`, `ta.sma`, `ta.swma`, `ta.alma`.
+What a `na` source value does differs by function. All of it is measured on TradingView, and every
+logged value matches:
 
-Also checked against Pine reference code rather than TradingView: a run of four holes, a live bar,
-prefix stability (a bar shows the same value on a shorter chart), `request.security` over a source
-with holes, odd lengths (1, longer than the chart) and a source that never has a value, and a real
-window on live BTC weekly bars (`ta.ema`, `ta.rma`, `ta.stdev` equal their definitions over 264 bars with
-8 holes).
-
-### Differences that are left
-
-The other 14 columns differ; the test skips them (`NOT_YET_LIKE_TRADINGVIEW`). What TradingView
-printed, with the engine strict (`na` until `length` bars without a hole) for all of them:
-
-| Function | TradingView over a hole | Engine |
+| Test | Fixture (`src/pine/tests/data/`) | Data |
 | --- | --- | --- |
-| `ta.cmo`, `ta.correlation`, `ta.hma`, `ta.mode`, `ta.vwma`, `ta.mfi` | a value from the first bar after the hole (`ta.mfi` also from bar 14, one bar earlier) | `na` for `length` bars after it |
-| `ta.percentrank` | a value on and after the hole, and from bar 10 | `na` there |
-| `ta.highest`, `ta.lowest` | skip the hole; a value from bar `length - 1`, though the bar 0 value is `na` | needs `length` values that exist |
-| `ta.highestbars`, `ta.lowestbars` | same, with the offset counted in chart bars | same as above |
-| `ta.rising`, `ta.falling` | skip the hole: the bar is greater than (less than) the greatest (least) value that exists in the window | `false` while a hole is in the window |
-| `ta.cum` | `na` on the hole bar, the running total carries on after it | repeats the total on the hole |
+| `a_missing_source_bar_gives_what_tradingview_gives` | `tradingview-missing-bars.log` | BINANCE:BTCUSDT 5m, 120 bars from 2026-11-02, `src = bar_index % 37 == 0 ? na : close`, 42 columns |
+| `a_run_of_missing_bars_gives_what_tradingview_gives` | `tradingview-missing-bar-runs.log` | the same bars, four holes in a row, 18 columns |
+| `windows_over_long_and_sparse_gaps_give_what_tradingview_gives` | `tradingview-missing-bar-windows.log` | BINANCE:BTCUSDT 1h, bars 0-99: twelve missing bars at the start and again mid-chart, and a source that exists on two bars in seven |
+| `the_first_wma_and_anchored_vwap_values_match_tradingview` | `tradingview-wma-vwap-start.log` | BINANCE:BTCUSDT 1h, bars 0-59 |
+| `a_missing_source_leaves_vwap_na_until_the_next_anchor_like_tradingview` | `tradingview-vwap-missing-source.log` | BINANCE:BTCUSDT 1h, bars 0-49 |
+| `small_windows_over_ties_and_gaps_match_tradingview` (`ta_windows.rs`) | `tradingview-stress.log` | BINANCE:BTCUSDT 1D, small integers with ties, negatives and gaps, lengths 1-8, on every bar and on irregular bars |
+| `windows_over_missing_values_follow_their_rules_over_long_histories` (`ta_windows.rs`) | `ta-window-rules.pine` | `highest`, `lowest`, their `bars` forms, `percentrank`, `rising`, `falling` against a Pine version of their rules; also run on TradingView over 2500 bars without a difference (2026-12-03) |
 
-To fix one: change its rule where its window is built (`last_window` against `last_valid` in
-`src/pine/builtins/ta/mod.rs`), move its column out of `NOT_YET_LIKE_TRADINGVIEW`, and update this
-table.
+| Function | Over a missing value |
+| --- | --- |
+| `ta.ema`, `ta.rma`, `ta.macd`, the legs of `ta.kc`, `ta.tsi`, `ta.rsi` | `na` there, the average untouched; it starts as the mean of the first `length` values that exist |
+| `ta.sma`, `ta.stdev`, `ta.variance`, `ta.median`, `ta.range`, `math.sum`, `ta.bb`, `ta.bbw`, `ta.mode` | the last `length` values that exist |
+| `ta.wma` | `na` there and until `length` values exist; a later window holds the last value before the hole in its slot |
+| `ta.hma` | `ta.wma` composed as the reference code writes it |
+| `ta.highest`, `ta.lowest`, `ta.highestbars`, `ta.lowestbars` | from bar `length - 1`, the last `length` values that exist, or as many as there are; offsets count chart bars, so they can pass `length` |
+| `ta.stoch` | the two extremes as above; a missing source or extreme, like `0 / 0`, keeps the previous value |
+| `ta.cmo` | the reference code: a missing change adds 0 to the up sum (the last `length` bars) and is skipped by the down sum (the last `length` changes) |
+| `ta.mfi` | the last `length` flows that exist |
+| `ta.vwma` | `sma(source * volume) / sma(volume)`: only the first skips, so they cover different bars |
+| `ta.correlation` | `(sma(x*y) - sma(x)*sma(y)) / (stdev(x)*stdev(y))`, each over its own last `length` values |
+| `ta.percentrank` | the previous `length` bars; a missing one is not at or below, a missing current value gives 0 |
+| `ta.rising`, `ta.falling` | a run of steps in one direction; a step into or out of a hole neither counts nor breaks it |
+| `ta.cum` | `na` there, the total carries on |
+| `ta.vwap` | `na` until the next anchor |
+| `ta.dev`, `ta.cci`, `ta.cog` | strict: `na` until `length` bars without a hole |
 
-### Calls made on some bars only
+`ta.alma`, `ta.linreg`, `ta.swma` and the percentiles are strict here too; the first three are
+columns of the 120-bar fixture, the percentiles are **not measured** over a hole, and neither is
+`ta.rci`.
 
-Test `conditional_calls_over_a_missing_bar_match_tradingview`, log
-`src/pine/tests/data/tradingview-missing-bars-conditional.log`: the functions called inside
-`if bar_index % 3 == 1` over `src = bar_index % 10 == 4 ? na : close` (holes on bars 4, 14, ..., so some
-fall on a call bar and some between two). `ta.ema`, `ta.rma`, `ta.rsi`, `ta.stdev`, `ta.variance`,
-`ta.median`, `ta.range`, `math.sum`, `ta.bb`, `ta.macd` and `ta.tsi` match TradingView on every bar
-they ran on: they read the series of their own calls, as the engine does.
+Functions that skip holes read a series that keeps only the values that exist (`ta::Sample`,
+`State::keep`), so a window costs its length however far apart the values are.
 
-**`ta.wma` does not.** On the same calls TradingView prints `na` on the first five and then values that
-no simple rule gave: not the last five valid calls (weights 1 to 5), not the last five chart bars with
-the hole filled or skipped, not the unconditional fill rule, and no combination of five valid closes
-fits the numbers (for example bar 19: TradingView `78567.34`, last five valid calls `78444.917`,
-chart bars `78537.52`). The test skips that column. To fix it, probe `ta.wma` conditionally without a
-hole first, to see how its window reads a conditional series, then with the hole.
+Also checked against Pine reference code rather than TradingView: a run of four holes, a live bar
+(`a_live_bar_that_loses_and_regains_its_source_leaves_no_trace`), prefix stability (a bar shows the
+same value on a shorter chart), `request.security` over a source with holes, odd lengths (1, longer
+than the chart) and a source that never has a value, and a real window on live BTC weekly bars
+(`ta.ema`, `ta.rma`, `ta.stdev` equal their definitions over 264 bars with 8 holes).
+
+**`ta.correlation` where a series does not move over its window** is 0 when the numerator is 0 as
+well, which it is while the four windows cover the same bars, and `na` otherwise
+(`tradingview-stress.log` and an in-TradingView count over 578 bars). One difference is left: on a
+flat stretch of one large price series against another, TradingView's numerator can be a rounding
+error instead of 0, giving `na` on some bars where the engine gives 0.
+
+**`ta.vwap(source, anchor)` is `na` until the first `anchor == true`**, bands included. A call
+without an anchor restarts each UTC day and has a value from the first bar.
+
+## Calls made on some bars only
+
+A call under an `if` sees two kinds of window, and which one depends on the function. Measured on
+TradingView; every logged value matches.
+
+| Test | Fixture (`src/pine/tests/data/`) | Calls |
+| --- | --- | --- |
+| `calls_made_on_some_bars_only_match_tradingview` | `tradingview-conditional-windows.log` | BINANCE:BTCUSDT 1h, 80 bars: every third bar, the same over a gappy source, and irregular bars; 17 functions |
+| `conditional_calls_over_a_missing_bar_match_tradingview` | `tradingview-missing-bars-conditional.log` | BINANCE:BTCUSDT 5m, every third bar over a source with holes, 13 columns |
+| `flat_window_edges_give_what_tradingview_gives` | `tradingview-flat-windows-edges.log` | the same bars, `cmo`, `cci`, `mfi`, `stoch`, percentile over flat stretches |
+
+| Window | Functions |
+| --- | --- |
+| The call's own evaluations | `ta.sma`, `ta.ema`, `ta.rma`, `ta.rsi`, `ta.stdev`, `ta.variance`, `ta.median`, `ta.range`, `math.sum`, `ta.bb`, `ta.macd`, `ta.tsi`, `ta.cum`, `ta.cmo`, `ta.mfi`, `ta.mode`, `ta.vwma`, `ta.correlation`, `ta.rising`, `ta.falling`, the values of `ta.highest`, `ta.lowest` and the legs of `ta.stoch`, the mean of `ta.cci` |
+| Chart bars, a bar without a call holding the last call's value | `ta.wma` (and so `ta.hma`), `ta.percentrank`, the deviation of `ta.cci` |
+| Counted in chart bars | the offsets of `ta.highestbars` and `ta.lowestbars`, the warm-up of those, `ta.highest`, `ta.lowest` and `ta.stoch` (a value from bar `length - 1`, however few calls ran), and of `ta.percentrank` (from bar `length`) |
+
+`ta::State::advance` places each evaluation on its chart bar. A call that runs several times on one
+bar (a loop) steps on by one each time, as if each run were a bar: TradingView does not do that,
+and it is not fixed here (every stateful `ta.*` pushes once per iteration).
+
+**Not measured on chart-bar windows**, so still over the call's own evaluations: `ta.dev` (though
+`ta.cci`'s deviation suggests it reads chart bars), `ta.linreg`, `ta.alma`, `ta.swma`,
+`ta.change`, `ta.mom`, `ta.roc`, `ta.cog`, `ta.rci`, the percentiles and the pivots.
 
 ## Windows where the price does not move
 
@@ -166,17 +193,3 @@ them, as the engine does.
 
 **`ta.stoch` on a window with no range tests exactly** (`source == highest`): a source 5e-11, 1e-10
 or 2e-10 above, or 5e-11 below, the flat window is `na` on TradingView, so not within Pine's 1e-10.
-
-### Differences that are left (calls made on some bars only)
-
-Test `flat_window_edges_give_what_tradingview_gives` also calls the five functions on every third bar
-over the flat stretches. `ta.cmo`, `ta.mfi` and `ta.percentile_linear_interpolation` match on every
-call. Two do not, and neither is about flat windows (the formula outside them is the same on main):
-
-- **A conditional `ta.cci` differs on every call** (for example bar 13: TradingView `119.806`, engine
-  `112.885`; on the flat stretch TradingView holds `-66.667`, the engine `-41.667`). The test skips
-  the column. Probe `ta.cci` called conditionally without a flat stretch first, and log the `ta.sma`
-  and `ta.dev` of the same calls, to see which series TradingView reads per chart bar.
-- **A conditional `ta.stoch` has a value from the second call on TradingView** (bars 4, 7 and 10 of
-  the test: `0`, `8.666`, `12.462`); the engine gives `na` until the fifth, the window length. From
-  the fifth on they match. The test skips those three bars.
