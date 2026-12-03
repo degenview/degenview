@@ -107,20 +107,28 @@ pub fn call(name: &str, values: &[RuntimeValue], mintick: f64) -> RuntimeValue {
     }
 }
 
-/// How far short of half a tick a value may be and still round up, in ticks.
+/// How far short of half a tick a value may be and still round up, in ticks: the tolerance of
+/// Pine's float comparisons.
 const TICK_TIE: f64 = 1e-10;
 
 /// `math.round_to_mintick` of a finite value on a positive tick, halves away from zero, as
-/// TradingView finds it (measured 2026-12-02 on ticks of 0.00001, 0.01, 0.25 and 5). Below a tick
-/// of 1 the whole part is kept and only the fraction is counted in ticks, a half that is short by
-/// no more than [`TICK_TIE`] going up: with a 0.01 tick `1.005` is `1.01`, though the float is
-/// below it, and `59000.005`, further below, is `59000`.
+/// TradingView finds it (2400 random values on six ticks from 1e-8 to 5, 2026-12-03, to the last
+/// bit). Below a tick of 1 the whole part is kept and only the fraction is counted in ticks, going
+/// up from a half that is short by less than [`TICK_TIE`]: with a 0.01 tick `1.005` is `1.01`,
+/// though the float is below it, and `59000.005`, further below, is `59000`. The count is then
+/// divided by `1 / mintick`, so `4.685` is `4 + 69 / 100`, which is `4.6899999999999995`.
 fn round_to_tick(x: f64, mintick: f64) -> f64 {
     let magnitude = x.abs();
     let rounded = if mintick < 1.0 {
         let whole = magnitude.floor();
-        let ticks = ((magnitude - whole) / mintick + 0.5 + TICK_TIE).floor();
-        whole + ticks * mintick
+        let ticks = (magnitude - whole) / mintick;
+        let below = ticks.floor();
+        let count = if 0.5 - (ticks - below) < TICK_TIE {
+            below + 1.0
+        } else {
+            below
+        };
+        whole + count / mintick.recip()
     } else {
         (magnitude / mintick).round() * mintick
     };
@@ -367,6 +375,27 @@ mod tests {
                 super::call(name, &[Float(0.5), Float(2.0)], 0.01),
                 Na,
                 "{name} computes"
+            );
+        }
+    }
+
+    /// Results that differ from a tick multiple or the nearest float in the last bit, and halves
+    /// exactly 1e-10 of a tick short, from the random run on 2026-12-03.
+    #[test]
+    fn round_to_mintick_matches_tradingview_to_the_last_bit() {
+        for (tick, value, expected) in [
+            (0.01, 4.685, 4.689_999_999_999_999_5),
+            (0.01, -28_994.675, -28_994.68),
+            (0.00001, 0.903_135, 0.903_140_000_000_000_2),
+            (0.00001, 0.110_215_000_000_000_01, 0.110_220_000_000_000_01),
+            (0.00001, 0.018_604_999_999_999, 0.018_600_000_000_000_002),
+            (1e-8, -1.140_500_000_001e-5, -1.141e-5),
+            (1e-8, 1.860_499_999_999_9e-5, 1.86e-5),
+        ] {
+            assert_eq!(
+                super::call("math.round_to_mintick", &[Float(value)], tick),
+                Float(expected),
+                "{value} on {tick}"
             );
         }
     }

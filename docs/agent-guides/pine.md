@@ -232,10 +232,12 @@
     at compile time to sixteen decimals (the constant `0.1 + 0.2` is `0.3` there, while the same sum
     of series values is `0.30000000000000004`, as ours always is; tiny results are left alone, and
     the exact rule is unmeasured), so probe number text with series values.
-- `math.round_to_mintick` (`builtins/math.rs`, TradingView-measured 2026-12-02): below a tick of 1
-  only the fraction is counted in ticks, and a half short by up to 1e-10 of a tick goes up (`1.005`
-  is `1.01`, `59000.005` is `59000`); from a tick of 1 the value divides by the tick. It is not
-  `format.mintick`'s rule (above).
+- `math.round_to_mintick` (`builtins/math.rs`, TradingView-measured 2026-12-03): below a tick of 1
+  only the fraction is counted in ticks, going up from a half short by less than 1e-10 of a tick
+  (`1.005` is `1.01`, `59000.005` is `59000`), and the count is divided by `1 / mintick` (the last
+  bit matches); from a tick of 1 the value divides by the tick. It is not `format.mintick`'s rule
+  (above), which on fractional ticks (`ZB1!`, 1/32) also differs: TradingView takes the decimals
+  from the price scale there (`344.4`), we from the tick (`344.43750`).
 - Comparisons (`runtime/operators.rs`, one `apply` for the interpreter, switch arms and constant
   folding): floats are equal when they are at most 1e-10 apart (`floats_equal`, absolute, whatever
   the magnitude) and every operator goes through it: `<` and `>` are false for equal floats, `<=` and
