@@ -5906,3 +5906,47 @@ fn array_join_writes_floats_as_tradingview_does() {
         );
     }
 }
+
+/// What TradingView v6 does with a `for` loop's bounds (measured 2026-12-03): the end is read
+/// before every pass, start and step once, and the direction never turns.
+#[test]
+fn a_for_loop_reads_its_end_before_every_pass() {
+    let session = run(
+        "bound(array<int> calls, int v) =>\n    calls.set(0, calls.get(0) + 1)\n    v\n\
+         from_calls = array.from(0)\nto_calls = array.from(0)\nstep_calls = array.from(0)\n\
+         for i = bound(from_calls, 0) to bound(to_calls, 3) by bound(step_calls, 1)\n    i\n\
+         counts = str.tostring(from_calls.get(0)) + str.tostring(to_calls.get(0)) + str.tostring(step_calls.get(0))\n\
+         a = array.from(1)\ngrows = \"\"\n\
+         for i = 0 to a.size() - 1\n    grows += str.tostring(i)\n    if a.size() < 5\n        a.push(1)\n\
+         e = 5\nshrinks = \"\"\n\
+         for i = 0 to e\n    shrinks += str.tostring(i)\n    if i == 1\n        e := 2\n\
+         d = 3\nbelow = \"\"\n\
+         for i = 0 to d\n    below += str.tostring(i)\n    if i == 1\n        d := -5\n\
+         u = -3\ndown = \"\"\n\
+         for i = 0 to u\n    down += str.tostring(i)\n    if i == -1\n        u := 5\n\
+         n = 4\ngone = \"\"\n\
+         for i = 0 to n\n    gone += str.tostring(i)\n    if i == 1\n        n := int(na)\n\
+         st = 1\nstride = \"\"\n\
+         for i = 0 to 4 by st\n    stride += str.tostring(i)\n    st := 3\n\
+         broken = array.from(0)\n\
+         for i = 0 to bound(broken, 3)\n    if i == 1\n        break\n\
+         after_break = broken.get(0)",
+        1,
+    );
+    for (name, text) in [
+        ("counts", "161"),
+        ("grows", "01234"),
+        ("shrinks", "012"),
+        ("below", "01"),
+        ("down", "0-1"),
+        ("gone", "01"),
+        ("stride", "01234"),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+    assert_eq!(value(&session, "after_break"), RuntimeValue::Int(3));
+}
