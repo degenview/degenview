@@ -65,6 +65,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Gate | DataSource::Oanda => {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
+        DataSource::Tiingo => DataSource::Tiingo.base_asset(symbol),
         DataSource::CoinGecko | DataSource::DexScreener => item
             .label
             .split('/')
@@ -293,6 +294,10 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let quote = quote.filter(|_| item.card.is_none());
     let direction = watchlist::quote::direction(quote);
     let source = Some(item.instrument.source);
+    let places = item
+        .instrument
+        .source
+        .quoted_decimals(&item.instrument.symbol);
     let change_color =
         direction_color(direction, ui.visuals().weak_text_color()).gamma_multiply(alpha);
     // Two-line rows carry the change under the price, unless it has a column of its own.
@@ -311,7 +316,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                         Color32::from_rgb(255, 159, 10).gamma_multiply(alpha),
                     )
                 } else {
-                    let price = watchlist::quote::last_text(quote, source);
+                    let price = watchlist::quote::last_text(quote, source, places);
                     if change_under_price {
                         let price = kit::digits(
                             ui,
@@ -323,7 +328,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                         );
                         let change = kit::digits(
                             ui,
-                            &watchlist::quote::change_text(quote, source),
+                            &watchlist::quote::change_text(quote, source, places),
                             size::SUBHEADLINE,
                             kit::REGULAR,
                             change_color,
@@ -342,7 +347,10 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                     (price, text_color)
                 }
             }
-            WatchlistColumn::Change => (watchlist::quote::change_text(quote, source), change_color),
+            WatchlistColumn::Change => (
+                watchlist::quote::change_text(quote, source, places),
+                change_color,
+            ),
             WatchlistColumn::ChangePercent => {
                 (watchlist::quote::percent_text(quote, source), change_color)
             }

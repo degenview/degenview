@@ -4,7 +4,7 @@
 
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::grammar::{self, binance::split_market};
+use degenview_market_core::market::grammar;
 use degenview_market_core::market::venue;
 use std::fmt;
 
@@ -53,8 +53,8 @@ impl TvSymbol {
         venue::source_for_prefix(self.exchange())
     }
 
-    /// A perpetual or a dated future. The only ones a provider here lists are Binance's USDⓈ-M
-    /// perpetuals, which [`native_name`] names.
+    /// A perpetual or a dated future. The only ones a provider here lists are Binance's and
+    /// Bybit's perpetuals, which [`native_name`] names.
     pub fn is_derivative(&self) -> bool {
         let ticker = self.ticker();
         if ticker.ends_with(".P") || ticker.ends_with("PERP") || ticker.ends_with('!') {
@@ -115,9 +115,10 @@ pub fn pair_on(source: DataSource, base: &str, quote: &str) -> Option<String> {
 /// The name `symbol`'s own provider would give the market, when it can be told from the ticker.
 pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     let source = symbol.source()?;
-    // Binance writes its perpetual as TradingView does, `BTCUSDT.P`.
-    if source == DataSource::Binance && split_market(symbol.ticker()).1 == Market::Perpetual {
-        return Some((source, symbol.ticker().to_uppercase()));
+    // Binance and Bybit write a perpetual here as TradingView does, `BTCUSDT.P`.
+    let ticker = symbol.ticker().to_uppercase();
+    if grammar::of(source).market(&ticker) == Market::Perpetual {
+        return Some((source, ticker));
     }
     if symbol.is_derivative() {
         return None;
@@ -171,18 +172,20 @@ mod tests {
     }
 
     #[test]
-    fn a_binance_perpetual_keeps_its_name_and_is_still_a_derivative() {
-        let perp = symbol("BINANCE:BTCUSDT.P");
-        assert!(perp.is_derivative());
-        assert_eq!(
-            native_name(&perp),
-            Some((DataSource::Binance, "BTCUSDT.P".to_owned()))
-        );
+    fn a_listed_perpetual_keeps_its_name_and_is_still_a_derivative() {
+        for (text, source) in [
+            ("BINANCE:BTCUSDT.P", DataSource::Binance),
+            ("BYBIT:BTCUSDT.P", DataSource::Bybit),
+        ] {
+            let perp = symbol(text);
+            assert!(perp.is_derivative(), "{text}");
+            assert_eq!(native_name(&perp), Some((source, "BTCUSDT.P".to_owned())));
+        }
     }
 
     #[test]
     fn derivatives_and_unserved_venues_are_not_translated() {
-        for text in ["BYBIT:BTCUSDT.P", "CME_MINI:ES1!", "BYBIT:BTCUSDZ2026"] {
+        for text in ["OKX:BTCUSDT.P", "CME_MINI:ES1!", "BYBIT:BTCUSDZ2026"] {
             assert!(symbol(text).is_derivative(), "{text}");
             assert_eq!(native_name(&symbol(text)), None, "{text}");
         }

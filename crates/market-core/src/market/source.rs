@@ -4,6 +4,12 @@ use serde::{Deserialize, Serialize};
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
 /// on Binance and Bybit (the same name on both: they are still two markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC and `BTC-EUR` on Bitvavo are different
 /// instruments.
+/// The currencies whose pairs [`DataSource::quoted_decimals`] knows.
+const CURRENCIES: [&str; 22] = [
+    "USD", "EUR", "JPY", "GBP", "CHF", "CAD", "AUD", "NZD", "SEK", "NOK", "DKK", "PLN", "HUF",
+    "CZK", "TRY", "ZAR", "MXN", "HKD", "SGD", "CNH", "CNY", "ILS",
+];
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DataSource {
@@ -20,6 +26,7 @@ pub enum DataSource {
     Alpaca,
     Yahoo,
     Oanda,
+    Tiingo,
     Polymarket,
     Kalshi,
     CoinMarketCap,
@@ -41,6 +48,7 @@ impl DataSource {
             Self::Alpaca => "Alpaca (IEX)",
             Self::Yahoo => "Yahoo Finance",
             Self::Oanda => "Oanda",
+            Self::Tiingo => "Tiingo",
             Self::Polymarket => "Polymarket",
             Self::Kalshi => "Kalshi",
             Self::CoinMarketCap => "CoinMarketCap",
@@ -63,6 +71,7 @@ impl DataSource {
             Self::Alpaca => "ALPACA",
             Self::Yahoo => "YAHOO",
             Self::Oanda => "OANDA",
+            Self::Tiingo => "TIINGO",
             Self::Polymarket => "POLYMARKET",
             Self::Kalshi => "KALSHI",
             Self::CoinMarketCap => "CMC",
@@ -70,7 +79,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 16] = [
+    pub const ALL: [DataSource; 17] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -84,6 +93,7 @@ impl DataSource {
         DataSource::Alpaca,
         DataSource::Yahoo,
         DataSource::Oanda,
+        DataSource::Tiingo,
         DataSource::Polymarket,
         DataSource::Kalshi,
         DataSource::CoinMarketCap,
@@ -121,10 +131,51 @@ impl DataSource {
             Self::Alpaca
             | Self::Yahoo
             | Self::Oanda
+            | Self::Tiingo
             | Self::Polymarket
             | Self::Kalshi
             | Self::CoinMarketCap => Some(60 * SECOND),
         }
+    }
+
+    /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
+    /// them, which trade from Sunday evening to Friday evening.
+    pub fn is_forex(self) -> bool {
+        matches!(self, Self::Oanda | Self::Tiingo)
+    }
+
+    /// The decimal places the market `symbol` names is quoted in, where this build knows them: the
+    /// forex sources, as OANDA and TradingView quote them (their price scales, read 2026-12-02).
+    /// Five for currency pairs (more where a yen or a peso is priced in dollars, whose price is a
+    /// small part of one), three for yen and forint pairs, gold, platinum, palladium and oil, five
+    /// for silver and copper, one for index CFDs. `None` for every other market, whose price
+    /// is written by its size.
+    pub fn quoted_decimals(self, symbol: &str) -> Option<u8> {
+        if !self.is_forex() {
+            return None;
+        }
+        let base = self.base_asset(symbol);
+        let quote = self.quote_asset(symbol)?;
+        Some(match base.as_str() {
+            "XAU" | "XPT" | "XPD" | "USOIL" | "UKOIL" | "WTICO" | "BCO" => 3,
+            "XAG" | "XCU" | "COPPER" => 5,
+            // Index CFDs are named for their index (`US500`, `JPN225`); OANDA's bonds, named for
+            // their years (`USB10Y`, `DE10YB`, `UK10YB`), are not among them.
+            index if index.bytes().any(|byte| byte.is_ascii_digit()) => {
+                if index.ends_with('Y') || index.ends_with("YB") {
+                    return None;
+                }
+                1
+            }
+            currency if CURRENCIES.contains(&currency) => match (currency, quote.as_str()) {
+                (_, "JPY" | "HUF") => 3,
+                // `0.0064523`, `0.055123`: five places would leave three or four figures.
+                ("JPY", _) => 7,
+                ("MXN", "USD") => 6,
+                _ => 5,
+            },
+            _ => return None,
+        })
     }
 
     /// Whether this source quotes probabilities in 0…1, charted as lines.
@@ -133,7 +184,8 @@ impl DataSource {
     }
 
     /// Whether this source reports per-candle turnover for the volume bars to draw. CoinGecko's
-    /// OHLC endpoint has no volume column, and the line charts report none at all.
+    /// OHLC endpoint has no volume column, Tiingo's forex bars are quotes with no traded amount,
+    /// and the line charts report none at all.
     pub fn provides_volume(self) -> bool {
         matches!(
             self,
@@ -201,6 +253,32 @@ impl DataSource {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn forex_markets_say_the_places_they_are_quoted_in() {
+        use DataSource::{Binance, Oanda, Tiingo};
+        for (source, symbol, places) in [
+            (Tiingo, "usdcad", Some(5)),
+            (Tiingo, "usdjpy", Some(3)),
+            (Tiingo, "jpyusd", Some(7)),
+            (Tiingo, "mxnusd", Some(6)),
+            (Tiingo, "eurhuf", Some(3)),
+            (Tiingo, "xauusd", Some(3)),
+            (Tiingo, "xagusd", Some(5)),
+            (Tiingo, "usoilusd", Some(3)),
+            (Tiingo, "jpn225jpy", Some(1)),
+            (Oanda, "EUR_USD", Some(5)),
+            (Oanda, "GBP_JPY", Some(3)),
+            (Oanda, "SPX500_USD", Some(1)),
+            (Oanda, "USB10Y_USD", None),
+            (Oanda, "DE10YB_EUR", None),
+            (Oanda, "UK10YB_GBP", None),
+            (Oanda, "NATGAS_USD", None),
+            (Binance, "BTCUSDT", None),
+        ] {
+            assert_eq!(source.quoted_decimals(symbol), places, "{symbol}");
+        }
+    }
+
+    #[test]
     fn a_pair_the_exchange_spells_out_has_a_quote_and_nothing_else_does() {
         use super::DataSource::*;
         assert_eq!(Coinbase.quote_asset("ADA-EUR").as_deref(), Some("EUR"));
@@ -210,6 +288,9 @@ mod tests {
         assert_eq!(Oanda.quote_asset("eur_usd").as_deref(), Some("USD"));
         assert_eq!(Oanda.quote_asset("xau_usd").as_deref(), Some("USD"));
         assert_eq!(Oanda.quote_asset("EURUSD"), None);
+        assert_eq!(Tiingo.quote_asset("eurnzd").as_deref(), Some("NZD"));
+        assert_eq!(Tiingo.quote_asset("xauusd").as_deref(), Some("USD"));
+        assert_eq!(Tiingo.quote_asset("us30usd").as_deref(), Some("USD"));
         assert_eq!(Gate.quote_asset("SOLUSDT"), None);
         assert_eq!(Kraken.quote_asset("ETHEUR"), None);
         // A perpetual swap's id has three parts: not a spot pair.
@@ -258,6 +339,7 @@ mod tests {
         assert_eq!(DataSource::Mexc.display_symbol("btcusdt"), "BTCUSDT");
         assert_eq!(DataSource::Alpaca.display_symbol(" aapl "), "AAPL");
         assert_eq!(DataSource::Oanda.display_symbol(" eur_usd "), "EUR_USD");
+        assert_eq!(DataSource::Tiingo.display_symbol(" eurusd "), "EURUSD");
         // A DEX pair address is an id, not a name: it is left alone.
         assert_eq!(DataSource::DexScreener.display_symbol("0xAbC"), "0xAbC");
     }
@@ -284,6 +366,9 @@ mod tests {
         assert_eq!(base(DataSource::Gate, "BTC3L_USDT"), "BTC3L");
         assert_eq!(base(DataSource::Alpaca, "AAPL — Apple Inc."), "AAPL");
         assert_eq!(base(DataSource::DexScreener, "PEPE/WETH"), "PEPE");
+        assert_eq!(base(DataSource::Tiingo, "gbpjpy"), "GBP");
+        assert_eq!(base(DataSource::Tiingo, "XAU/USD"), "XAU");
+        assert_eq!(base(DataSource::Tiingo, "jpn225jpy"), "JPN225");
     }
 
     #[test]
@@ -296,6 +381,7 @@ mod tests {
         assert!(DataSource::Gate.provides_volume());
         assert!(DataSource::Mexc.provides_volume());
         assert!(!DataSource::CoinGecko.provides_volume());
+        assert!(!DataSource::Tiingo.provides_volume());
         assert!(!DataSource::Polymarket.provides_volume());
         assert!(!DataSource::CoinMarketCap.provides_volume());
     }

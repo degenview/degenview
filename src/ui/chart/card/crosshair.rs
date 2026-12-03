@@ -4,7 +4,7 @@ use super::*;
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::sync::TimeAxis;
 use crate::model::chart::viewport::zoom::Slots;
-use degenview_market_core::market::bucket::Calendar;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 
 /// A part of the chart the crosshair's lines run through.
 #[derive(Clone, Copy, PartialEq)]
@@ -105,7 +105,7 @@ impl ChartCard {
                 HoverLevel::Price(price) => {
                     let y = scale.y(price);
                     (main_visible && plot.y_range().contains(y)).then(|| {
-                        let label = scale.tag_label(self.appearance.price_format(), price);
+                        let label = scale.tag_label(self.price_format(), price);
                         (Area::Plot, y, label)
                     })
                 }
@@ -154,7 +154,7 @@ impl ChartCard {
             && asked.is_none_or(|pick| pick.axes.time().is_some())
             && !crosshair.frozen
         {
-            self.paint_time_tag(painter, plot, rect, x, time_ms, style);
+            self.paint_time_tag(painter, plot, rect, x, time_ms, style, info.grid);
         }
         let Some((index, candle)) = bar else {
             return;
@@ -220,6 +220,7 @@ impl ChartCard {
     }
 
     /// The time `time_ms` on the time axis, at `x`. `rect` is the chart above its script panes.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_time_tag(
         &self,
         painter: &egui::Painter,
@@ -228,6 +229,7 @@ impl ChartCard {
         x: f32,
         time_ms: i64,
         style: &CanvasStyle,
+        grid: Grid,
     ) {
         let time_tag = Rect::from_center_size(
             Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
@@ -241,7 +243,7 @@ impl ChartCard {
         painter.text(
             time_tag.center(),
             Align2::CENTER_CENTER,
-            self.time_text(time_ms),
+            self.time_text(time_ms, grid),
             style.time_font(),
             Color32::WHITE,
         );
@@ -271,9 +273,9 @@ impl ChartCard {
         show_volume: bool,
     ) -> Vec<(String, String)> {
         let constructed = info.synthetic.and_then(|bars| bars.get(index));
-        let price_format = self.appearance.price_format();
+        let price_format = self.price_format();
         let mut items = readout_items(info, constructed, candle, price_format, &|time| {
-            self.time_text(time)
+            self.time_text(time, info.grid)
         });
         if show_volume {
             items.push((
@@ -352,6 +354,8 @@ pub(super) struct CrosshairBars<'a> {
     pub(super) tail: usize,
     /// The comparison lines, and the view they were resolved for.
     pub(super) overlays: (&'a overlays::OverlayFrame<'a>, &'a View),
+    /// Where the market cuts its buckets: the date a bar of a day or longer is written as.
+    pub(super) grid: Grid,
     /// The built-in indicators over the bars in view, already computed for the frame, and the
     /// settings they were computed with.
     pub(super) indicators: &'a IndicatorSeries,

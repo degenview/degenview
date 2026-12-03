@@ -20,6 +20,11 @@ impl BarColors {
         if rising { self.up } else { self.down }
     }
 
+    /// The colour of a line chart's stroke from `previous` to `value`.
+    pub fn segment(self, previous: f64, value: f64) -> Color32 {
+        self.side(value >= previous)
+    }
+
     /// The colour of `bar` by the reference the type colours from (the previous close, or the
     /// open), the same call the candle itself is painted by.
     pub fn of(self, bar: &Kline, previous_close: Option<f64>) -> Color32 {

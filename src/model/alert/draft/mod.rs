@@ -234,7 +234,7 @@ impl PriceAlertDraft {
                 let level = price * (1.0 + f64::from(percent) / 100.0);
                 TargetOffset {
                     percent,
-                    target_text: self.unit.plain_price_text(level),
+                    target_text: self.unit.plain_price_text(&self.asset, level),
                 }
             })
             .collect()
@@ -378,7 +378,7 @@ impl PriceAlertDraft {
             // would read, as the alert states prices.
             close: self
                 .current_price
-                .and_then(|price| self.unit.plain_price_text(price).parse().ok()),
+                .and_then(|price| self.unit.plain_price_text(&self.asset, price).parse().ok()),
             time_ms: Some(now_ms),
             now_ms,
             ..AlertMessageContext::default()

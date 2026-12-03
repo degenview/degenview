@@ -17,4 +17,5 @@ pub mod sec_edgar;
 pub mod snapshots;
 pub mod storage;
 pub mod sync;
+pub mod tiingo;
 pub mod window;

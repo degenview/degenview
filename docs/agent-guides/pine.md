@@ -201,16 +201,61 @@
   and `strategy.long`/`strategy.short` are fine. Do not "fix" a quirk without compiling the case on
   TradingView first; a stricter rule breaks working scripts. When probing, compile every case with a
   fresh message timestamp: an earlier rule here was measured from stale ones and was wrong.
-- Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02):
-  `str.tostring` prints the shortest digits, rounded to ten fraction digits, and `1E21` from 1e21. `format.volume` is a whole
-  number below 1000 (halves away from zero), then `K`/`M`/`B`/`T` with up to three digits; the
-  suffix is picked before rounding (`999999.9` is `1000K`). `format.percent` does not multiply by
-  100. An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as
-  `NaN`. `str.format()`, `log.*()` and `array.join()` write array items differently (`message_item`): floats as
-  Java's `Double.toString` (`2.0`, `1.0E7`, all digits). Not copied: TradingView prints an empty
-  float array there as `[NaN]`. Open: it refuses `{0,number,...}` on an array (ours writes the
-  array), and `str.tostring(matrix)` prints one bracketed row per line (ours `NaN`). Open: a plain `{0}` number there should be grouped with up to three
-  digits (`1,234.568`), and `str.tostring` patterns should round halves up (`2.5` with `#` is `3`).
+- Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
+  formatters and they must not borrow from each other. Both read the pattern syntax of Java's
+  `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, text affixes with `'` quoting, `%`, `E0`
+  exponents, a `;` negative form) and differ in rounding. Every unquoted `0 # , .` is a digit place,
+  also one after other text (`#K0` is `1235K`), and what Java refuses (`0#`, `#,`, two points, two
+  `%`, `#.##E+0`) stops the script (`PINE4042`); `str.tostring` reads a pattern only to write a
+  finite number.
+  - `str.tostring`: no format prints the shortest digits, rounded to ten fraction digits, and `1E21`
+    from 1e21. A pattern rounds halves up on the written digits (`1.005` with `#.##` is `1.01`). With
+    decimals it rounds the value first, so a zero has no sign; without, or with `%`, the sign stays
+    (`-0%`, `-$0`, `(0)`) unless the text is a bare `-0`. `format.mintick` lets `x / mintick` decide a
+    tie (`1.005` is `1.00`, `2.675` is `2.68`), and on a tick of 1 or more leaves a whole number as
+    it is. `format.percent` is two fixed digits and does not multiply
+    by 100. `format.volume` is a whole number below 1000, then `K`/`M`/`B`/`T` with up to three
+    digits; the suffix is picked before rounding (`999999.9` is `1000K`). The constants' values there
+    are the bare words (ours too), so `"percent"` means `format.percent` while `"format.percent"` is a
+    pattern (`format1235.percent`); `inherit` is not special, so `str.tostring(5, format.inherit)`
+    writes `inherit5`. `""` is Java's default (`1,234.5678`, `-.5`). Without a number:
+    `na` is `NaN` (`NaN%` with percent), an infinity `NaN`, `NaN%`, `NaNT` with volume and
+    `Infinity` with mintick. `¤` is written as it is, `¤¤` as `XXX`.
+  - `str.format()` and `log.*()`: Java's `MessageFormat`, template included: `'` starts or ends
+    plain text and is not written (`it's {0}` is `its {0}`), `''` writes one, and `{ 0 }`, `{a}`,
+    `{-1}`, an index past 32 bits or an unclosed brace stop the script (`PINE4042`, TradingView's
+    words), as does a wrong number pattern, whatever the slot's value.
+  - A plain `{0}` number (ints too) is
+    `#,##0.###`, ties to even on the binary value, `-0` for a negative that rounds away, `∞`. In
+    an exponent pattern a whole number's tie goes up (`1005` with `0.##E0` is `1.01E3`). `¤` is `$`,
+    `¤¤` is `USD`.
+    `{0,number,…}` takes `integer`, `percent`, `currency` or a pattern (not trimmed, and not the
+    `format.*` words: `{0,number,format.percent}` writes `format1235.percent`). It stops the script
+    (`PINE4042`) on a value that is not a number, as does a type other than `number`, `date`, `time`
+    or `choice`; `log.*()` formats a typed slot even when nobody reads the logs, so that holds in
+    every run.
+  - An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as `NaN`;
+    `str.tostring(matrix)` is one such line per row, and stops the script (`PINE4043`) past 40960
+    characters, TradingView's string limit (no other string is bounded here). `str.format()`, `log.*()` and `array.join()`
+    write array items differently (`message_item`): floats as Java's `Double.toString` (`2.0`,
+    `1.0E7`, `Infinity`, all digits).
+  - Ints keep every digit here. TradingView's are doubles (`2^53 + 1` writes as `…992`), and its
+    `format.mintick` of `1e307` saturates to a wrong number; ours keeps the value.
+  - Open: TradingView formats `{0,date,…}` / `{0,time,…}` and picks a text for `{0,choice,…}` (ours
+    writes the raw number); writes a default `str.tostring` of something like `1e-300` with an
+    exponent, and past 9×10¹⁵ other last digits; refuses `str.tostring(string, pattern)` and
+    `str.format()` of a matrix at compile time; stops on `{0,number}` of a `string(na)` (ours `NaN`,
+    `na` is untyped here), and writes `str.tostring(string(na))` as empty; prints an empty float array in a message as
+    `[NaN]`; rounds float arithmetic it can work out
+    at compile time to sixteen decimals (the constant `0.1 + 0.2` is `0.3` there, while the same sum
+    of series values is `0.30000000000000004`, as ours always is; tiny results are left alone, and
+    the exact rule is unmeasured), so probe number text with series values.
+- `math.round_to_mintick` (`builtins/math.rs`, TradingView-measured 2026-12-03): below a tick of 1
+  only the fraction is counted in ticks, going up from a half short by less than 1e-10 of a tick
+  (`1.005` is `1.01`, `59000.005` is `59000`), and the count is divided by `1 / mintick` (the last
+  bit matches); from a tick of 1 the value divides by the tick. It is not `format.mintick`'s rule
+  (above), which on fractional ticks (`ZB1!`, 1/32) also differs: TradingView takes the decimals
+  from the price scale there (`344.4`), we from the tick (`344.43750`).
 - Comparisons (`runtime/operators.rs`, one `apply` for the interpreter, switch arms and constant
   folding): floats are equal when they are at most 1e-10 apart (`floats_equal`, absolute, whatever
   the magnitude) and every operator goes through it: `<` and `>` are false for equal floats, `<=` and
@@ -500,6 +545,10 @@
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)
   and `x := for …` run in full.
+- A `for` loop reads its start and step once, and its end once for the direction and then before
+  every pass (v6, TradingView-measured 2026-12-03; v5 read it once, and only v6 runs here). A body
+  that changes what the end depends on lengthens or shortens the loop; the direction stays, and an
+  `na` end stops it. A call the hoisting pass moves out of an end reads nothing the loop changes.
 - `break` and `continue` inside a structure used for its value leave or continue its loop at once;
   the statement holding it does not happen (`Session::leave_value`; measured on TradingView
   2026-12-01). Not copied: TradingView refuses a branch that *ends* in one (a void value,
@@ -842,9 +891,11 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   cost ~100 string tests before `ta.sma`, 180 before `plot`). At session build `call_binding::bind`
   sets `Expression::Call::route` on every call nothing in the program can capture (no function,
   method, type or import alias of that name or head); `call_routed` (`call_routes.rs`) goes straight
-  to the family. The chain handles the rest (user functions/methods, variable receivers like
-  `levels.push`, `request.*`, `log.*`, `ticker.*`, debugger watch expressions, parsed separately and
-  never bound) and is the backstop raising `PINE4007`. Each family is one method both entrances call.
+  to the family. A dotted call no builtin answers (`levels.push`) gets `Route::Receiver` and goes
+  straight to the variable at its head (`receiver_call`). The chain handles the rest (user functions,
+  constructors, library calls, `request.*`, `log.*`, `ticker.*`, debugger watch expressions, parsed
+  separately and never bound) and is the backstop raising `PINE4007`. Each family is one method both
+  entrances call.
   - **New builtin → a family. New family → a `Route`, an arm in `route_of` in chain order, an arm in
     `call_routed`.**
   - Fail-safe: a family returning `None` hands back to the chain (wrong route costs time, not
