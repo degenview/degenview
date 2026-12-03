@@ -43,11 +43,23 @@ pub fn delete_history_in_background(done: impl FnOnce(Result<(), String>) + Send
 }
 
 fn delete_history() -> Result<(), String> {
-    wiring::archive::shared()
-        .delete_candles()
-        .map_err(|error| error.to_string())?;
-    wiring::venues().tiingo.history_deleted();
-    Ok(())
+    let archive = wiring::archive::shared();
+    delete_then_compact(
+        || archive.delete_candles().map_err(|error| error.to_string()),
+        || wiring::venues().tiingo.history_deleted(),
+        || archive.compact().map_err(|error| error.to_string()),
+    )
+}
+
+/// The venue is told as soon as the candles are gone, whether or not the file then shrinks.
+fn delete_then_compact(
+    delete: impl FnOnce() -> Result<(), String>,
+    forget: impl FnOnce(),
+    compact: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    delete()?;
+    forget();
+    compact()
 }
 
 /// Switches the background download on or off; the thread follows within [`TICK`].
@@ -99,6 +111,18 @@ fn pause_after(outcome: &Result<Filled, ProviderError>) -> Duration {
 mod tests {
     use super::*;
     use degenview_market_core::DataSource;
+
+    #[test]
+    fn deleted_history_is_forgotten_even_when_the_file_does_not_shrink() {
+        let mut forgotten = false;
+        let full = || Err("disk full".to_owned());
+        let told = delete_then_compact(|| Ok(()), || forgotten = true, full);
+        assert_eq!(told, Err("disk full".to_owned()));
+        assert!(forgotten);
+        let locked = || Err("locked".to_owned());
+        let told = delete_then_compact(locked, || panic!("nothing was deleted"), || Ok(()));
+        assert_eq!(told, Err("locked".to_owned()));
+    }
 
     #[test]
     fn nothing_is_downloaded_while_the_fill_is_off() {

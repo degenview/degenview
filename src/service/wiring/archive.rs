@@ -43,6 +43,11 @@ impl ArchiveFile {
         self.with(CandleArchiveStore::delete_candles)
     }
 
+    /// Shrinks the file by what was deleted (`CandleArchiveStore::compact`).
+    pub fn compact(&self) -> Result<(), Error> {
+        self.with(CandleArchiveStore::compact)
+    }
+
     /// Runs `work` on the open archive, opening it first if it is not.
     fn with<T>(
         &self,

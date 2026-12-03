@@ -208,13 +208,18 @@ impl CandleArchiveStore {
         transaction.commit()
     }
 
-    /// Deletes every candle and span and gives the space back. What was requested and downloaded
-    /// stays: the plan was spent whether or not its answers are kept.
+    /// Deletes every candle and span. What was requested and downloaded stays: the plan was spent
+    /// whether or not its answers are kept. The file keeps its size until [`Self::compact`].
     pub fn delete_candles(&mut self) -> rusqlite::Result<()> {
         let transaction = self.connection.transaction()?;
         transaction.execute("DELETE FROM candle", [])?;
         transaction.execute("DELETE FROM series", [])?;
-        transaction.commit()?;
+        transaction.commit()
+    }
+
+    /// Gives the space of what was deleted back. It can fail where the delete did not: the disk is
+    /// full, or the alert agent holds the file.
+    pub fn compact(&mut self) -> rusqlite::Result<()> {
         self.connection.execute_batch("VACUUM")?;
         // The rewrite went through the write-ahead log: empty that too.
         self.connection
