@@ -801,16 +801,28 @@ pub fn evaluate_correlation(
         let ys = values(last_present(&state.present[1], count)?);
         let pairs = last_present(&state.present[2], count)?;
         let n = count as f64;
-        let (mean_x, mean_y) = (xs.iter().sum::<f64>() / n, ys.iter().sum::<f64>() / n);
-        // `sma(x·y) - mean_x·mean_y`, taken about the means so large prices keep their precision.
-        let mut covariance = 0.0;
+        // Each series is measured from the first value of its window: prices close together then
+        // subtract exactly, however large they are, and a flat window has no variance at all.
+        let (x0, y0) = (xs[0], ys[0]);
+        let us: Vec<f64> = xs.iter().map(|x| x - x0).collect();
+        let vs: Vec<f64> = ys.iter().map(|y| y - y0).collect();
+        let (mean_u, mean_v) = (us.iter().sum::<f64>() / n, vs.iter().sum::<f64>() / n);
+        // `sma(x·y) - sma(x)·sma(y)` is Pearson's centred sum over the pairs, plus how far the
+        // pairs' means are from the two windows', times the other mean. Where the windows cover
+        // the same bars those distances are exactly 0, not rounding errors times large prices.
+        let (mut centred, mut sum_u, mut sum_v) = (0.0, 0.0, 0.0);
         for pair in pairs {
-            let dx = state.inputs[pair.at].number()? - mean_x;
-            let dy = state.seconds[pair.at].number()? - mean_y;
-            covariance += dx * dy + mean_y * dx + mean_x * dy;
+            let u = state.inputs[pair.at].number()? - x0;
+            let v = state.seconds[pair.at].number()? - y0;
+            centred += (u - mean_u) * (v - mean_v);
+            sum_u += u;
+            sum_v += v;
         }
-        let denominator = (variance(&xs) * variance(&ys)).sqrt();
-        (denominator > 0.0).then(|| covariance / n / denominator)
+        let covariance = centred / n
+            + (sum_u / n - mean_u) * (y0 + mean_v)
+            + (sum_v / n - mean_v) * (x0 + mean_u);
+        let denominator = (variance(&us) * variance(&vs)).sqrt();
+        (denominator > 0.0).then(|| covariance / denominator)
     })();
     let result = optional(result);
     state.results.push(result.clone());
@@ -1268,18 +1280,26 @@ fn cci(inputs: &[RuntimeValue], length: usize, previous: Option<&RuntimeValue>) 
 
 /// Hull moving average, composed as the reference code writes it:
 /// `wma(2 * wma(source, length / 2) - wma(source, length), floor(sqrt(length)))`. The difference
-/// is a series of its own, kept in slot 1.
+/// is a series of its own, with the missing values of a series. It is taken anew at this bar's
+/// length, which may differ from the bar before's.
 fn hma(state: &mut State, length: usize) -> RuntimeValue {
     if length <= 1 {
         return RuntimeValue::Na;
     }
     let at = state.inputs.len() - 1;
     let source = state.keep_input();
-    let difference = wma(source, at, (length / 2).max(1))
-        .zip(wma(source, at, length))
-        .map(|(fast, slow)| 2.0 * fast - slow);
     let smoothing = ((length as f64).sqrt() as usize).max(1);
-    optional(wma(state.keep(1, at, difference), at, smoothing))
+    // The last wma reads at most the newest `smoothing` values of the difference.
+    let differences: Vec<Sample> = (source.len().saturating_sub(smoothing)..source.len())
+        .filter_map(|newest| {
+            let upto = &source[..=newest];
+            let at = upto[newest].at;
+            let fast = wma(upto, at, (length / 2).max(1))?;
+            let value = 2.0 * fast - wma(upto, at, length)?;
+            value.is_finite().then_some(Sample { at, value })
+        })
+        .collect();
+    optional(wma(&differences, at, smoothing))
 }
 
 /// Bars back to the [`extremum`] of the last `length` values: 0 for the current bar, negative

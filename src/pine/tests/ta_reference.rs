@@ -2046,6 +2046,70 @@ plot(pearson(a, b, 20))",
     assert_same("returns", &plotted[2], &plotted[3]);
 }
 
+/// Large prices a cent apart: the coefficient of a series with itself is 1, and a series that does
+/// not move has none. Terms that are zero when the windows cover the same bars must stay zero, not
+/// become rounding errors times the prices.
+#[test]
+fn correlation_keeps_its_precision_on_large_prices_close_together() {
+    let plotted = plots(
+        "//@version=6
+indicator(\"Correlation\")
+x = bar_index % 3 == 0 ? 1000000.00 : 1000000.01
+plot(ta.correlation(x, x, 3))
+plot(ta.correlation(x, -x, 3))
+plot(ta.correlation(x, 1000000.1, 3))",
+        12,
+    );
+    for bar in 2..12 {
+        assert!(
+            (plotted[0][bar].unwrap() - 1.0).abs() < 1e-6,
+            "{bar}: {:?}",
+            plotted[0][bar]
+        );
+        assert!(
+            (plotted[1][bar].unwrap() + 1.0).abs() < 1e-6,
+            "{bar}: {:?}",
+            plotted[1][bar]
+        );
+        assert_eq!(plotted[2][bar], None, "{bar}");
+    }
+}
+
+/// A length may change from bar to bar: the whole window is then read at this bar's length, so the
+/// call gives what one that had that length all along gives, also over missing values.
+#[test]
+fn hma_reads_its_whole_window_at_the_current_length() {
+    for source in [
+        "float(bar_index * bar_index)",
+        "bar_index % 7 == 3 ? na : float(bar_index * bar_index)",
+    ] {
+        let script = format!(
+            "//@version=6
+indicator(\"Hma\")
+x = {source}
+length = bar_index < 12 ? 2 : bar_index < 24 ? 9 : 4
+plot(ta.hma(x, length))
+plot(ta.hma(x, 2))
+plot(ta.hma(x, 9))
+plot(ta.hma(x, 4))"
+        );
+        let plotted = plots(&script, 40);
+        for bar in 0..40 {
+            let constant = if bar < 12 {
+                1
+            } else if bar < 24 {
+                2
+            } else {
+                3
+            };
+            assert_eq!(
+                plotted[0][bar], plotted[constant][bar],
+                "{source} bar {bar}"
+            );
+        }
+    }
+}
+
 /// A live bar whose source comes and goes between ticks: each tick must read as if it were the only
 /// one, so what the series without missing values took from the tick before is taken back.
 #[test]
