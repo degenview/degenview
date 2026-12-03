@@ -162,6 +162,7 @@ impl Session {
                     flag("anchor"),
                     flag("developing"),
                     &bar,
+                    previous_close,
                     state,
                 );
                 let Some(levels) = levels else {

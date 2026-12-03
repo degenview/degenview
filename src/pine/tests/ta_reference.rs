@@ -2163,6 +2163,170 @@ const CONDITIONAL_COLUMNS: [(&str, &str); 17] = [
     ("ta.sma", "ta.sma(SRC, 5)"),
 ];
 
+/// The functions that look back, called on some bars only (BINANCE:BTCUSDT 1h, bars 0-79, call
+/// patterns as in `calls_made_on_some_bars_only_match_tradingview`): `P` every third bar over the
+/// close, `Q` the same over a source missing every tenth bar, `R` irregular bars, and `U` the gappy
+/// source on every bar. A column is compared where `LOOKBACK_COLUMNS` says TradingView and the
+/// engine agree; the rest is described in `docs/pine-ta-parity.md`.
+#[test]
+fn calls_that_look_back_match_tradingview_on_some_bars_only() {
+    let text = include_str!("data/tradingview-conditional-lookbacks.log");
+    let data = logged_bars(text);
+    assert_eq!(data.len(), 80);
+    let blocks = [
+        ('P', Some("bar_index % 3 == 1"), "close", 27),
+        ('Q', Some("bar_index % 3 == 1"), "g", 27),
+        (
+            'R',
+            Some("bar_index % 7 == 3 or bar_index % 7 == 4 or bar_index > 40"),
+            "g",
+            51,
+        ),
+        ('U', None, "g", 80),
+    ];
+    for (tag, condition, series, calls) in blocks {
+        let rows = logged_rows(text, tag);
+        assert_eq!(rows.len(), calls, "{tag}");
+        let compared: Vec<(usize, (&str, &str))> = LOOKBACK_COLUMNS
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, _, blocks))| blocks.contains(tag))
+            .map(|(index, (name, code, _))| (index, (*name, *code)))
+            .collect();
+        let mut source = String::from(
+            "//@version=6\nindicator(\"Lookbacks\")\ng = bar_index % 10 == 4 ? na : close\n",
+        );
+        for (index, _) in &compared {
+            source.push_str(&format!("float v{index} = na\n"));
+        }
+        let indent = match condition {
+            Some(condition) => {
+                source.push_str(&format!("if {condition}\n"));
+                "    "
+            }
+            None => "",
+        };
+        for (index, (_, code)) in &compared {
+            let code = code.replace("SRC", series);
+            source.push_str(&format!("{indent}v{index} := {code}\n"));
+        }
+        for (index, _) in &compared {
+            source.push_str(&format!("plot(v{index})\n"));
+        }
+        let columns: Vec<(&str, &str)> = compared.iter().map(|(_, column)| *column).collect();
+        let rows: Vec<(usize, Vec<f64>)> = rows
+            .iter()
+            .map(|(bar, values)| (*bar, compared.iter().map(|(i, _)| values[*i]).collect()))
+            .collect();
+        assert_matches_log(&source, &data, &columns, &rows);
+    }
+}
+
+/// What the probe logged, in order, and the call patterns on which the engine matches each.
+const LOOKBACK_COLUMNS: [(&str, &str, &str); 22] = [
+    ("ta.dev", "ta.dev(SRC, 5)", "PQRU"),
+    // TradingView's running sums go wrong when bars are skipped.
+    ("ta.linreg", "ta.linreg(SRC, 5, 0)", "U"),
+    ("ta.linreg offset 2", "ta.linreg(SRC, 5, 2)", "U"),
+    ("ta.alma", "ta.alma(SRC, 5, 0.85, 6)", "PQRU"),
+    ("ta.swma", "ta.swma(SRC)", "PQRU"),
+    ("ta.change", "ta.change(SRC)", "PQRU"),
+    ("ta.change 3", "ta.change(SRC, 3)", "PQRU"),
+    ("ta.mom", "ta.mom(SRC, 3)", "PQRU"),
+    ("ta.roc", "ta.roc(SRC, 3)", "PQRU"),
+    ("ta.cog", "ta.cog(SRC, 5)", "PQRU"),
+    ("ta.rci", "ta.rci(SRC, 5)", ""),
+    // Over a missing value TradingView's percentiles follow no rule found.
+    (
+        "ta.percentile_nearest_rank",
+        "ta.percentile_nearest_rank(SRC, 5, 50)",
+        "P",
+    ),
+    (
+        "ta.percentile_linear_interpolation",
+        "ta.percentile_linear_interpolation(SRC, 5, 40)",
+        "P",
+    ),
+    ("ta.pivothigh", "ta.pivothigh(SRC, 2, 2)", "PQRU"),
+    ("ta.pivotlow", "ta.pivotlow(SRC, 2, 2)", "PQRU"),
+    ("ta.sma", "ta.sma(SRC, 5)", "PQRU"),
+    ("ta.wma", "ta.wma(SRC, 4)", "PQRU"),
+    ("ta.crossover", "ta.crossover(SRC, open) ? 1 : 0", "PQRU"),
+    ("ta.crossunder", "ta.crossunder(SRC, open) ? 1 : 0", "PQRU"),
+    ("ta.barssince", "ta.barssince(SRC > open)", "PQRU"),
+    ("ta.valuewhen", "ta.valuewhen(SRC > open, SRC, 1)", "PQRU"),
+    ("ta.highest of high", "ta.highest(5)", "PQRU"),
+];
+
+/// A cross compares with the last evaluation where both series had a value, with or without an
+/// `if`; `ta.cci` called under an `if` over a gappy source; and `ta.change` of a bool called on
+/// some bars compares with the bar before (BINANCE:BTCUSDT 1h, bars 0-119).
+#[test]
+fn crosses_over_missing_values_match_tradingview() {
+    let text = include_str!("data/tradingview-cross-gaps.log");
+    let mut data = Vec::new();
+    let mut rows = Vec::new();
+    for (bar, line) in text.lines().enumerate() {
+        let parts: Vec<f64> = line.split_whitespace().skip(1).map(logged_number).collect();
+        let (open, close) = (parts[0], parts[1]);
+        data.push(degenview_market_core::Kline {
+            open_time: 1_000_000 + bar as i64 * 3_600_000,
+            close_time: 1_000_000 + (bar as i64 + 1) * 3_600_000,
+            open,
+            high: open.max(close),
+            low: open.min(close),
+            close,
+            volume: 1.0,
+        });
+        rows.push((bar, parts[2..].to_vec()));
+    }
+    assert_eq!(rows.len(), 120);
+    let columns = [
+        ("crossover(close, t)", "a"),
+        ("crossunder(close, t)", "b"),
+        ("crossover(g, t)", "c"),
+        ("crossunder(g, t)", "d"),
+        ("conditional crossover", "e"),
+        ("conditional crossunder", "h"),
+        ("conditional cci", "i"),
+        ("conditional change of a bool", "j"),
+        ("conditional cross", "k"),
+        ("irregular cci", "m"),
+        ("irregular change of a bool", "n"),
+    ];
+    let mut source = String::from(
+        "//@version=6
+indicator(\"Crosses\")
+g = bar_index % 10 == 4 ? na : close
+t = bar_index % 10 == 7 ? na : open
+a = ta.crossover(close, t) ? 1 : 0
+b = ta.crossunder(close, t) ? 1 : 0
+c = ta.crossover(g, t) ? 1 : 0
+d = ta.crossunder(g, t) ? 1 : 0
+float e = na
+float h = na
+float i = na
+float j = na
+float k = na
+if bar_index % 3 == 1
+    e := ta.crossover(g, t) ? 1 : 0
+    h := ta.crossunder(g, t) ? 1 : 0
+    i := ta.cci(g, 5)
+    j := ta.change(close > open) ? 1 : 0
+    k := ta.cross(g, t) ? 1 : 0
+float m = na
+float n = na
+if bar_index % 7 == 3 or bar_index % 7 == 4 or bar_index > 40
+    m := ta.cci(g, 5)
+    n := ta.change(close > open) ? 1 : 0
+",
+    );
+    for (_, code) in &columns {
+        source.push_str(&format!("plot({code})\n"));
+    }
+    assert_matches_log(&source, &data, &columns, &rows);
+}
+
 /// Inside a request the bars are the requested series': the same script run on those candles gives
 /// the same, for gappy sources and for calls made on some bars only.
 #[test]
@@ -2175,21 +2339,29 @@ fn gappy_windows_inside_a_request_follow_the_requested_bars() {
     float b = na
     float c = na
     float d = na
+    float h = na
+    float i = na
     if bar_index % 3 == 1
         a := ta.highestbars(src, 4)
         b := ta.wma(src, 3)
         c := ta.percentrank(src, 4)
         d := ta.cci(src, 3)
+        h := ta.change(close, 2)
+        i := ta.alma(close, 4, 0.85, 6)
+    j = ta.crossover(src, open) ? 1 : 0
     e = ta.stoch(close, src, src, 4)
     g = ta.correlation(src, open, 4)
-    [a, b, c, d, e, g]
-[a, b, c, d, e, g] = {call}
+    [a, b, c, d, e, g, h, i, j]
+[a, b, c, d, e, g, h, i, j] = {call}
 plot(a)
 plot(b)
 plot(c)
 plot(d)
 plot(e)
-plot(g)"
+plot(g)
+plot(h)
+plot(i)
+plot(j)"
         )
     };
     let requested = format!(
@@ -2204,6 +2376,46 @@ plot(g)"
     for (index, (through, plain)) in through.plots.iter().zip(&plain.plots).enumerate() {
         let name = format!("plot {index}");
         assert!(plain.values.iter().flatten().count() > 5, "{name} ran");
+        assert_same(&name, &through.values, &plain.values);
+    }
+}
+
+/// Pivots, `ta.sar`, `ta.wpr` and pivot point levels under an `if` give the same inside a request
+/// as on the requested candles themselves, as TradingView does on its own chart's timeframe.
+#[test]
+fn conditional_pivots_sar_wpr_and_levels_inside_a_request_follow_the_requested_bars() {
+    let body = |call: &str| {
+        format!(
+            "f() =>
+    src = bar_index % 5 == 2 ? na : high
+    float a = na
+    float b = na
+    float c = na
+    float d = na
+    if bar_index < 40 or bar_index % 7 < 3
+        a := ta.pivothigh(src, 1, 1)
+        b := ta.sar(0.02, 0.02, 0.2)
+        c := ta.wpr(4)
+        d := array.get(ta.pivot_point_levels(\"Traditional\", bar_index % 12 == 4), 0)
+    [a, b, c, d]
+[a, b, c, d] = {call}
+plot(a)
+plot(b)
+plot(c)
+plot(d)"
+        )
+    };
+    let requested = format!(
+        "//@version=6\nindicator(\"Request\")\n{}",
+        body("request.security(syminfo.tickerid, \"60\", f(), lookahead = barmerge.lookahead_on)")
+    );
+    let direct = format!("//@version=6\nindicator(\"Direct\")\n{}", body("f()"));
+    let data = super::bench::bars(120, 3_600_000);
+    let through = super::bench::run_script(&requested, &data, true, |_| {}).output();
+    let plain = super::bench::run_script(&direct, &data, false, |_| {}).output();
+    for (index, (through, plain)) in through.plots.iter().zip(&plain.plots).enumerate() {
+        let name = format!("plot {index}");
+        assert!(plain.values.iter().flatten().count() > 3, "{name} ran");
         assert_same(&name, &through.values, &plain.values);
     }
 }
@@ -2234,6 +2446,19 @@ fn a_live_bar_that_loses_and_regains_its_source_leaves_no_trace() {
         "ta.rising(src, 1) ? 1 : 0",
         "ta.cum(src)",
         "ta.vwap(src)",
+        "ta.change(src, 2)",
+        "ta.mom(src, 2)",
+        "ta.alma(src, 3, 0.85, 6)",
+        "ta.swma(src)",
+        "ta.dev(src, 3)",
+        "ta.cci(src, 3)",
+        "ta.cog(src, 3)",
+        "ta.percentrank(src, 3)",
+        "ta.crossover(src, open) ? 1 : 0",
+        "ta.pivothigh(src, 1, 1)",
+        "ta.pivotlow(src, 2, 2)",
+        "ta.sar(0.02, 0.02, 0.2)",
+        "ta.wpr(3)",
     ];
     for code in columns {
         source.push_str(&format!("plot({code})\n"));
@@ -2839,3 +3064,354 @@ const FLAT_EDGE_COLUMNS: [(&str, &str); 13] = [
     ("conditional ta.stoch", "k4"),
     ("conditional linear percentile", "k5"),
 ];
+
+/// The probe columns of the `untried` fixtures: `SRC` and `LEN` are filled in per block.
+const PROBE_COLUMNS: [&str; 41] = [
+    "ta.sma(SRC, LEN)",
+    "ta.wma(SRC, LEN)",
+    "ta.hma(SRC, LEN)",
+    "ta.highest(SRC, LEN)",
+    "ta.lowest(SRC, LEN)",
+    "ta.highestbars(SRC, LEN)",
+    "ta.lowestbars(SRC, LEN)",
+    "ta.stoch(SRC, high, low, LEN)",
+    "ta.percentrank(SRC, LEN)",
+    "ta.rising(SRC, 2) ? 1 : 0",
+    "ta.falling(SRC, 2) ? 1 : 0",
+    "ta.cum(SRC)",
+    "ta.cmo(SRC, LEN)",
+    "ta.mfi(SRC, LEN)",
+    "ta.mode(SRC, LEN)",
+    "ta.vwma(SRC, LEN)",
+    "ta.correlation(SRC, open, LEN)",
+    "ta.dev(SRC, LEN)",
+    "ta.alma(SRC, LEN, 0.85, 6)",
+    "ta.swma(SRC)",
+    "ta.change(SRC)",
+    "ta.change(SRC, LEN)",
+    "ta.mom(SRC, LEN)",
+    "ta.roc(SRC, LEN)",
+    "ta.cog(SRC, LEN)",
+    "ta.crossover(SRC, open) ? 1 : 0",
+    "ta.crossunder(SRC, open) ? 1 : 0",
+    "ta.barssince(SRC > open)",
+    "ta.valuewhen(SRC > open, SRC, 1)",
+    "ta.cci(SRC, LEN)",
+    "ta.pivothigh(SRC, 2, 2)",
+    "ta.pivotlow(SRC, 2, 2)",
+    "ta.percentile_nearest_rank(SRC, LEN, 50)",
+    "ta.percentile_linear_interpolation(SRC, LEN, 40)",
+    "ta.ema(SRC, LEN)",
+    "ta.rsi(SRC, LEN)",
+    "ta.stdev(SRC, LEN)",
+    "ta.median(SRC, LEN)",
+    "ta.range(SRC, LEN)",
+    "math.sum(SRC, LEN)",
+    "ta.linreg(SRC, LEN, 0)",
+];
+
+/// [`PROBE_COLUMNS`] that take a length which changes from call to call (`n`).
+const VARYING_COLUMNS: [&str; 29] = [
+    "ta.sma(close, n)",
+    "ta.wma(close, n)",
+    "ta.highest(close, n)",
+    "ta.lowest(close, n)",
+    "ta.highestbars(close, n)",
+    "ta.lowestbars(close, n)",
+    "ta.stoch(close, high, low, n)",
+    "ta.percentrank(close, n)",
+    "ta.rising(close, n) ? 1 : 0",
+    "ta.falling(close, n) ? 1 : 0",
+    "ta.cmo(close, n)",
+    "ta.mfi(close, n)",
+    "ta.vwma(close, n)",
+    "ta.correlation(close, open, n)",
+    "ta.dev(close, n)",
+    "ta.alma(close, n, 0.85, 6)",
+    "ta.change(close, n)",
+    "ta.mom(close, n)",
+    "ta.roc(close, n)",
+    "ta.cog(close, n)",
+    "ta.cci(close, n)",
+    "ta.stdev(close, n)",
+    "ta.median(close, n)",
+    "ta.range(close, n)",
+    "math.sum(close, n)",
+    "ta.linreg(close, n, 0)",
+    "ta.percentile_nearest_rank(close, n, 50)",
+    "ta.mode(close, n)",
+    "ta.variance(close, n)",
+];
+
+/// Functions with no source series of their own, or one fixed by the probe.
+const OTHER_COLUMNS: [&str; 13] = [
+    "ta.vwap(close, bar_index % 24 == 0)",
+    "ta.wpr(5)",
+    "ta.bbw(close, 5, 2)",
+    "ta.max(close - open)",
+    "ta.min(close - open)",
+    "ta.sar(0.02, 0.02, 0.2)",
+    "array.get(ta.pivot_point_levels(\"Traditional\", bar_index % 24 == 0), 0)",
+    "array.get(ta.pivot_point_levels(\"Traditional\", bar_index % 24 == 0), 1)",
+    "ta.atr(5)",
+    "ta.tr(true)",
+    "ta.tsi(close, 5, 13)",
+    "ta.cum(volume)",
+    "ta.vwap(hlc3, bar_index % 24 == 0)",
+];
+
+/// Runs `columns` under `if condition` over the fixture's bars and compares the rows tagged `tag`,
+/// leaving out the columns named in `differ` (described in `docs/pine-ta-parity.md`).
+fn assert_probe_matches(
+    text: &str,
+    tag: char,
+    preamble: &str,
+    condition: &str,
+    columns: &[String],
+    differ: &[&str],
+) {
+    let compared: Vec<usize> = (0..columns.len())
+        .filter(|&index| !differ.iter().any(|name| columns[index].starts_with(name)))
+        .collect();
+    let mut source = format!("//@version=6\nindicator(\"Probe {tag}\")\n{preamble}\n");
+    for index in &compared {
+        source.push_str(&format!("float v{index} = na\n"));
+    }
+    source.push_str(&format!("if {condition}\n"));
+    for &index in &compared {
+        source.push_str(&format!("    v{index} := {}\n", columns[index]));
+    }
+    for index in &compared {
+        source.push_str(&format!("plot(v{index})\n"));
+    }
+    let names: Vec<(&str, &str)> = compared
+        .iter()
+        .map(|&index| (columns[index].as_str(), ""))
+        .collect();
+    let rows: Vec<(usize, Vec<f64>)> = logged_rows(text, tag)
+        .into_iter()
+        .map(|(bar, values)| (bar, compared.iter().map(|&index| values[index]).collect()))
+        .collect();
+    assert!(!rows.is_empty(), "{tag}");
+    assert_matches_log(&source, &logged_bars(text), &names, &rows);
+}
+
+fn probe_columns(series: &str, length: usize) -> Vec<String> {
+    PROBE_COLUMNS
+        .iter()
+        .map(|column| {
+            column
+                .replace("SRC", series)
+                .replace("LEN", &length.to_string())
+        })
+        .collect()
+}
+
+const LINREG: &str = "ta.linreg";
+const PERCENTILE: &str = "ta.percentile_";
+
+/// A call that starts late (bar 61), pauses for sixty bars and starts again (BINANCE:BTCUSDT 1h).
+#[test]
+fn a_late_and_paused_conditional_call_matches_tradingview() {
+    assert_probe_matches(
+        include_str!("data/tradingview-conditional-late-start.log"),
+        'L',
+        "",
+        "bar_index >= 60 and bar_index < 90 and bar_index % 3 == 1 \
+         or bar_index >= 150 and bar_index < 185 and bar_index % 4 != 2",
+        &probe_columns("close", 5),
+        &[LINREG],
+    );
+}
+
+/// BINANCE:BTCUSDT 1D: length 30 (`M`), a length that changes (`N`), a source missing six bars in
+/// every twenty (`F`), and the functions without a source of their own on irregular bars (`E`) and
+/// every third bar (`G`).
+#[test]
+fn long_changing_and_gappy_conditional_calls_match_tradingview() {
+    let text = include_str!("data/tradingview-conditional-untried.log");
+    let third = "bar_index % 3 == 1";
+    assert_probe_matches(
+        text,
+        'M',
+        "",
+        "bar_index % 3 == 1 and bar_index < 150 or bar_index >= 170",
+        &probe_columns("close", 30),
+        &[LINREG],
+    );
+    assert_probe_matches(
+        text,
+        'N',
+        "n = 2 + bar_index % 5",
+        third,
+        &VARYING_COLUMNS.map(String::from),
+        &[LINREG, PERCENTILE],
+    );
+    assert_probe_matches(
+        text,
+        'F',
+        "g = bar_index % 20 >= 7 and bar_index % 20 <= 12 ? na : close",
+        third,
+        &probe_columns("g", 5),
+        &[LINREG, PERCENTILE],
+    );
+    let others = OTHER_COLUMNS.map(String::from);
+    assert_probe_matches(
+        text,
+        'E',
+        "",
+        "bar_index % 7 == 3 or bar_index % 7 == 4 or bar_index > 120",
+        &others,
+        &[],
+    );
+    assert_probe_matches(text, 'G', "", third, &others, &[]);
+}
+
+/// A stock chart, whose bars have gaps in time (BATS:AAPL 1h): the chart bars the windows count
+/// are bars, not hours (`O`).
+#[test]
+fn conditional_calls_on_a_stock_chart_match_tradingview() {
+    let columns = [
+        "ta.sma(close, 5)",
+        "ta.wma(close, 5)",
+        "ta.change(close, 2)",
+        "ta.highest(high, 5)",
+        "ta.highestbars(high, 5)",
+        "ta.wpr(5)",
+        "ta.pivothigh(high, 2, 2)",
+        "ta.pivotlow(low, 2, 2)",
+        "ta.sar(0.02, 0.02, 0.2)",
+        "ta.percentrank(close, 5)",
+        "ta.alma(close, 5, 0.85, 6)",
+        "ta.crossover(close, open) ? 1 : 0",
+        "array.get(ta.pivot_point_levels(\"Traditional\", bar_index % 12 == 4), 0)",
+    ];
+    assert_probe_matches(
+        include_str!("data/tradingview-conditional-stock.log"),
+        'O',
+        "",
+        "bar_index < 30 or bar_index % 7 < 3",
+        &columns.map(String::from),
+        &[],
+    );
+}
+
+/// Ties between pivots, `ta.sar` skipped on various bars, and the unconditional percentile with a
+/// changing length (`H`).
+#[test]
+fn pivot_ties_and_skipped_sar_calls_match_tradingview() {
+    let text = include_str!("data/tradingview-conditional-untried.log");
+    let source = "//@version=6
+indicator(\"Ties\")
+s = float((bar_index * 7 + int(bar_index / 3)) % 4)
+plot(s)
+plot(ta.pivothigh(s, 2, 2))
+plot(ta.pivotlow(s, 2, 2))
+plot(ta.pivothigh(s, 1, 1))
+plot(ta.pivothigh(s, 3, 1))
+plot(ta.pivothigh(s, 1, 3))
+plot(ta.sar(0.02, 0.02, 0.2))
+float a = na
+float b = na
+float c = na
+float d = na
+if bar_index < 40 or bar_index % 3 == 1
+    a := ta.sar(0.02, 0.02, 0.2)
+if bar_index != 50
+    b := ta.sar(0.02, 0.02, 0.2)
+if bar_index >= 1
+    c := ta.sar(0.02, 0.02, 0.2)
+if bar_index != 1
+    d := ta.sar(0.02, 0.02, 0.2)
+plot(a)
+plot(b)
+plot(c)
+plot(d)
+n = 2 + bar_index % 5
+plot(ta.percentile_nearest_rank(close, n, 50))
+";
+    let names = [("", ""); 12];
+    assert_matches_log(source, &logged_bars(text), &names, &logged_rows(text, 'H'));
+}
+
+/// Pivots over missing values, and called on the bars where the source exists: both give the
+/// same (`I`).
+#[test]
+fn pivots_over_missing_values_and_skipped_bars_match_tradingview() {
+    let text = include_str!("data/tradingview-conditional-untried.log");
+    let calls = [
+        "ta.pivothigh(X, 2, 2)",
+        "ta.pivotlow(X, 2, 2)",
+        "ta.pivothigh(X, 1, 1)",
+        "ta.pivotlow(X, 1, 1)",
+        "ta.pivothigh(X, 3, 2)",
+        "ta.pivotlow(X, 3, 2)",
+    ];
+    let mut source = String::from(
+        "//@version=6
+indicator(\"Holes\")
+s = float((bar_index * 37) % 101) - 50
+hole = bar_index % 7 == 2 or bar_index % 11 == 5 or bar_index % 13 == 6 or bar_index % 13 == 7
+g = hole ? na : s
+",
+    );
+    for call in calls {
+        source.push_str(&format!("plot({})\n", call.replace('X', "g")));
+    }
+    for index in 0..calls.len() {
+        source.push_str(&format!("float v{index} = na\n"));
+    }
+    source.push_str("if not hole\n");
+    for (index, call) in calls.iter().enumerate() {
+        source.push_str(&format!("    v{index} := {}\n", call.replace('X', "s")));
+    }
+    for index in 0..calls.len() {
+        source.push_str(&format!("plot(v{index})\n"));
+    }
+    let names = [("", ""); 12];
+    assert_matches_log(&source, &logged_bars(text), &names, &logged_rows(text, 'I'));
+}
+
+/// `ta.pivot_point_levels` called on some bars (`J`), from the second anchor on: at the first one
+/// TradingView already gives Woodie levels, which the engine does not.
+#[test]
+fn conditional_pivot_point_levels_match_tradingview() {
+    let text = include_str!("data/tradingview-conditional-untried.log");
+    let columns = [
+        ("Traditional", 0, false),
+        ("Traditional", 1, false),
+        ("Traditional", 2, false),
+        ("DM", 0, false),
+        ("DM", 1, false),
+        ("Woodie", 0, false),
+        ("Camarilla", 1, false),
+        ("Traditional", 0, true),
+        ("Traditional", 1, true),
+        ("Fibonacci", 1, false),
+    ];
+    let mut source = String::from(
+        "//@version=6
+indicator(\"Levels\")
+a = bar_index % 12 == 0
+called = bar_index % 5 == 2 or a or bar_index % 7 == 1 or bar_index >= 100
+",
+    );
+    for index in 0..columns.len() {
+        source.push_str(&format!("float v{index} = na\n"));
+    }
+    source.push_str("if called\n");
+    for (index, (kind, level, developing)) in columns.iter().enumerate() {
+        source.push_str(&format!(
+            "    v{index} := array.get(ta.pivot_point_levels(\"{kind}\", a, {developing}), {level})\n"
+        ));
+    }
+    for index in 0..columns.len() {
+        source.push_str(&format!("plot(v{index})\n"));
+    }
+    let names = [("", ""); 10];
+    let rows: Vec<(usize, Vec<f64>)> = logged_rows(text, 'J')
+        .into_iter()
+        .filter(|(bar, _)| *bar >= 12)
+        .collect();
+    assert_matches_log(&source, &logged_bars(text), &names, &rows);
+}
