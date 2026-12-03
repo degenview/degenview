@@ -6021,7 +6021,9 @@ fn array_reads_agree_however_the_call_is_written() {
             None,
             None,
         );
-        let error = session.evaluate(&bars(1)).expect_err(call);
+        let Err(error) = session.evaluate(&bars(1)) else {
+            panic!("{call} ran");
+        };
         let error = format!("{error:?}");
         assert!(
             error.contains(code) && error.contains(message),
