@@ -472,6 +472,9 @@ impl Engine {
         }
         match self.supply(instrument.source) {
             Supply::None => false,
+            // Reading what is kept costs the provider nothing, and the read is what has the venue
+            // download what it lacks: ticks don't stand in for it.
+            Supply::Streamed if instrument.source.answers_from_kept_prices() => true,
             Supply::Streamed => {
                 // The socket supplies prices; REST fills a product it has not answered, and
                 // refreshes one it has gone quiet on, so a thin market's price never ages.
@@ -1927,6 +1930,21 @@ mod tests {
         // ...until it has been quiet for 30 s, when REST refreshes it.
         round(&engine, &provider, T0 + 37_000);
         assert_eq!(provider.calls().len(), 2);
+    }
+
+    #[test]
+    fn a_source_that_answers_from_kept_prices_is_asked_however_often_its_socket_ticks() {
+        let (engine, _book, _provider) = setup();
+        let eurusd = id(DataSource::Tiingo, "eurusd");
+        lock(&engine).update(1, vec![eurusd], true, T0);
+        for second in [5, 10, 15] {
+            let now = T0 + second * 1_000;
+            let mut ticked = tick("eurusd", 1.1, None);
+            ticked.source = DataSource::Tiingo;
+            lock(&engine).receive_ticks(vec![ticked], now);
+            let plan = lock(&engine).plan(now);
+            assert_eq!(plan.len(), 1, "at {second} s");
+        }
     }
 
     #[test]
