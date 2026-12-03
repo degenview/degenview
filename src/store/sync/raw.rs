@@ -52,16 +52,10 @@ impl Store {
         let payloads = statement
             .query_map([], |row| row.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        let mut rows = payloads
+        payloads
             .into_iter()
-            .map(|payload| serde_json::from_str(&payload))
-            .collect::<Result<Vec<Value>, _>>()?;
-        // Sync sees what the app sees: what it uploads, merges or copies must not be the row an
-        // older build stripped.
-        if let Some(kept) = self.kept_of(table) {
-            crate::store::restore_kept(&kept, &mut rows);
-        }
-        Ok(rows)
+            .map(|payload| Ok(serde_json::from_str(&payload)?))
+            .collect()
     }
 
     /// Replaces a synced table with `rows`, through the same tracked path as every other write.

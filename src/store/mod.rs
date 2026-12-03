@@ -78,8 +78,9 @@ pub(in crate::store) enum Writer {
     Elsewhere,
 }
 
-/// Puts back on rows what an older build dropped from them.
-pub(in crate::store) fn restore_kept(kept: &Records, rows: &mut [serde_json::Value]) {
+/// Puts back on rows what an older build dropped from them. Only on what the app reads: iCloud
+/// Sync works on the stored rows, whose hashes it keeps.
+fn restore_kept(kept: &Records, rows: &mut [serde_json::Value]) {
     for row in rows {
         let id = row.get("id").map(ToString::to_string).unwrap_or_default();
         if let Some(record) = kept.get(&id) {

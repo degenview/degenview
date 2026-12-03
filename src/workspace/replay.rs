@@ -184,13 +184,6 @@ impl ChartWorkspace {
         }
     }
 
-    /// The replayed chart shows another market: its bars are cut that market's way now.
-    pub(super) fn refresh_replay_source(&mut self, chart_id: u64) {
-        if self.replay.steps_through(chart_id) {
-            self.replay.source = self.replay_source(Some(chart_id));
-        }
-    }
-
     fn replay_source(&self, chart_id: Option<u64>) -> Option<ReplaySource> {
         let chart = self
             .charts
