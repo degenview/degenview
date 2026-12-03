@@ -311,26 +311,23 @@ impl Stamp {
     }
 }
 
-/// Half days from 1970 up to `day` (days since the epoch), `day` not counted; negative before it.
-fn half_days_before(day: i64) -> i64 {
-    let year = civil_from_days(day).0;
-    let of = |year: i64| session::early_closes(year).count() as i64;
-    let whole_years: i64 = if year >= 1970 {
-        (1970..year).map(of).sum()
-    } else {
-        -(year..1970).map(of).sum::<i64>()
-    };
-    whole_years
-        + session::early_closes(year)
-            .filter(|&half| half < day)
-            .count() as i64
-}
+/// The years whose holidays and half days are counted; outside them every weekday is a full
+/// trading day.
+const COUNTED: std::ops::Range<i64> = 1900..2200;
 
-/// Every holiday of the years bars are charted over, in order. Counting is asked for on every
-/// frame, so the rules ([`session::holidays`]) are run once. Outside these years every weekday
-/// counts as a trading day.
+/// Every holiday of those years, in order. Counting is asked for on every frame and every drawing,
+/// so the rules ([`session::holidays`]) are run once.
 static HOLIDAYS: LazyLock<Vec<i64>> =
-    LazyLock::new(|| (1900..2200).flat_map(session::holidays).collect());
+    LazyLock::new(|| COUNTED.flat_map(session::holidays).collect());
+
+/// Every half day of those years, in order.
+static HALF_DAYS: LazyLock<Vec<i64>> =
+    LazyLock::new(|| COUNTED.flat_map(session::early_closes).collect());
+
+/// Half days before `day` (days since the epoch), from a fixed origin.
+fn half_days_before(day: i64) -> i64 {
+    HALF_DAYS.partition_point(|&half| half < day) as i64
+}
 
 /// The holidays before `day` (days since the epoch).
 fn holidays_before(day: i64) -> &'static [i64] {
