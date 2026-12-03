@@ -381,10 +381,10 @@ pub(super) const EXPECTED: &[Row] = &[
     (
         Bybit,
         "BTCUSDT.P",
-        "BYBIT:BTCUSDT.PUSDT",
+        "BYBIT:BTCUSDT.P",
         "BTCUSDT.P",
-        "BTCUSDT.P",
-        None,
+        "BTC",
+        Some("USDT"),
     ),
     (
         Bybit,
@@ -938,12 +938,12 @@ pub(super) const STORED_KEYS: &[(&str, Option<&str>, Option<&str>)] = &[
     ("BINANCE:BTCUSDT.P", Some("BINANCE:BTCUSDT.P"), None),
     (
         "BINANCE:SUSDTUSDT",
-        Some("BINANCE:SUSDTUSDT"),
+        Some("BINANCE:SUSDT"),
         Some("BINANCE:SUSDT"),
     ),
     (
         "BINANCE:AUSD1USDT",
-        Some("BINANCE:AUSD1USDT"),
+        Some("BINANCE:AUSD1"),
         Some("BINANCE:AUSD1"),
     ),
     ("BINANCE:BTCUSDT", Some("BINANCE:BTCUSDT"), None),
@@ -956,19 +956,11 @@ pub(super) const STORED_KEYS: &[(&str, Option<&str>, Option<&str>)] = &[
     ("BINANCE:PENGUUSDT", Some("BINANCE:PENGUUSDT"), None),
     (
         "BINANCE:BNBUSDSOLDUSDT",
-        Some("BINANCE:BNBUSDSOLDUSDT"),
+        Some("BINANCE:BNBUSDSOLD"),
         Some("BINANCE:BNBUSDSOLD"),
     ),
-    (
-        "BYBIT:SUSDTUSDT",
-        Some("BYBIT:SUSDTUSDT"),
-        Some("BYBIT:SUSDT"),
-    ),
-    (
-        "BYBIT:AUSD1USDT",
-        Some("BYBIT:AUSD1USDT"),
-        Some("BYBIT:AUSD1"),
-    ),
+    ("BYBIT:SUSDTUSDT", Some("BYBIT:SUSDT"), Some("BYBIT:SUSDT")),
+    ("BYBIT:AUSD1USDT", Some("BYBIT:AUSD1"), Some("BYBIT:AUSD1")),
     ("BYBIT:BTCUSDT", Some("BYBIT:BTCUSDT"), None),
     ("BYBIT:WBTCUSDT", Some("BYBIT:WBTCUSDT"), None),
     ("MEXC:SUSDTUSDT", Some("MEXC:SUSDTUSDT"), None),
@@ -991,13 +983,15 @@ pub(super) const STORED_KEYS: &[(&str, Option<&str>, Option<&str>)] = &[
 /// `(source, text as typed, market it read, short name it read, market it reads, short name it
 /// reads)`: the spellings whose market changed on purpose. A trailing separator hid the `.P` from
 /// the old code, which read the text as typed and called `BTC.P/` spot though its key
-/// (`BINANCE:BTCUSDT.P`) names the perpetual; the market is read from the id now. Their rows in
-/// [`FACETS`] hold what the old code read.
+/// (`BINANCE:BTCUSDT.P`) names the perpetual; the market is read from the id now. Bybit's `.P` was
+/// part of a spot name until its perpetuals were listed. Their rows in [`FACETS`] hold what the old
+/// code read.
 pub(super) const RE_READ: &[(DataSource, &str, Market, &str, Market, &str)] = &[
     (Binance, "BTC.P/", Spot, "BTC", Perpetual, "BTC.P"),
     (Binance, "btc.p-", Spot, "BTC", Perpetual, "BTC.P"),
     (Binance, "BTC/USDT.P/", Spot, "BTC", Perpetual, "BTC.P"),
     (Binance, "BTC-USDT.P-", Spot, "BTC", Perpetual, "BTC.P"),
+    (Bybit, "BTCUSDT.P", Spot, "BTCUSDT.P", Perpetual, "BTC.P"),
 ];
 
 /// `(source, text with spaces around it, key it had as a stored instrument, key it has)`: a

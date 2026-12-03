@@ -271,7 +271,7 @@ mod tests {
     struct NoNetwork;
 
     impl QuoteProvider for NoNetwork {
-        fn supply(&self, _: DataSource) -> Supply {
+        fn supply(&self, _: degenview_market_core::Listing) -> Supply {
             Supply::Polled
         }
 

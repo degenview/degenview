@@ -11015,7 +11015,7 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid ""
-"Not a Binance symbol like BTCUSDT or BTCUSDT.P (dated futures aren't "
+"Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't "
 "supported)"
 msgstr ""
 

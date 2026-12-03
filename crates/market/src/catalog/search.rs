@@ -6,7 +6,9 @@
 use crate::error::ProviderError;
 use crate::venue::search::{Cut, Found, SearchResult};
 use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar;
+use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::search_text::normalize;
 use std::sync::Arc;
 
@@ -60,6 +62,33 @@ pub(crate) fn find<M: ListedMarket>(
         .map(hit)
         .collect();
     Ok(Found::ranked(hits, needle, Cut::First(M::HITS)))
+}
+
+/// The hits of a venue with a list per market, of which `hits` brings one market's. The spot list
+/// is what a pair's name means, so a search without it has failed whatever the perpetuals' list
+/// says; without the perpetuals' list the spot hits stand. A query that ends in the perpetual's
+/// suffix (`BTCUSDT.P`) names a perpetual and nothing else, so only that list is asked. Each market
+/// keeps its best `HITS`.
+pub(crate) fn both_markets(
+    query: &str,
+    hits: impl Fn(Market) -> Result<Vec<SearchResult>, ProviderError>,
+) -> Result<Found, ProviderError> {
+    let needle = normalize(query);
+    if needle.is_empty() {
+        return Ok(Found::none());
+    }
+    let found = if split_market(query.trim()).1 == Market::Perpetual {
+        hits(Market::Perpetual)?
+    } else {
+        let mut found = hits(Market::Spot)?;
+        match hits(Market::Perpetual) {
+            Ok(perpetuals) => found.extend(perpetuals),
+            Err(error) if found.is_empty() => return Err(error),
+            Err(_) => {}
+        }
+        found
+    };
+    Ok(Found::ranked(found, needle, Cut::OfEachMarket(HITS)))
 }
 
 /// The names the venue gives the assets it lists, as `(upper-case ticker, name)`, from the list
@@ -268,6 +297,42 @@ mod tests {
             (found[0].base.as_deref(), found[0].quote.as_deref()),
             (None, None)
         );
+    }
+
+    /// `both_markets` over a hit or a failure for each list.
+    fn of_both(query: &str, spot_up: bool, perpetual_up: bool) -> Result<Found, ProviderError> {
+        both_markets(query, |market| {
+            let (up, symbol) = match market {
+                Market::Spot => (spot_up, "BTCUSDT"),
+                Market::Perpetual => (perpetual_up, "BTCUSDT.P"),
+            };
+            up.then(|| vec![SearchResult::new(DataSource::Binance, symbol, symbol)])
+                .ok_or_else(|| ProviderError::refused(DataSource::Binance, "down"))
+        })
+    }
+
+    #[test]
+    fn a_failed_spot_list_fails_the_search_and_a_failed_perpetual_list_does_not() {
+        let found = of_both("btc", true, true).expect("hits");
+        assert_eq!(symbols(&found.hits), ["BTCUSDT", "BTCUSDT.P"]);
+        let found = of_both("btc", true, false).expect("hits");
+        assert_eq!(symbols(&found.hits), ["BTCUSDT"]);
+        assert!(of_both("btc", false, true).is_err());
+        assert!(of_both("btc", false, false).is_err());
+        let nothing = both_markets("btc", |market| match market {
+            Market::Spot => Ok(Vec::new()),
+            Market::Perpetual => Err(ProviderError::refused(DataSource::Binance, "down")),
+        });
+        assert!(nothing.is_err());
+    }
+
+    #[test]
+    fn a_perpetual_asked_for_by_its_suffix_needs_only_the_perpetuals_list() {
+        for query in ["BTCUSDT.P", " btcusdt.p "] {
+            let found = of_both(query, false, true).expect("hits");
+            assert_eq!(symbols(&found.hits), ["BTCUSDT.P"], "{query:?}");
+            assert!(of_both(query, true, false).is_err(), "{query:?}");
+        }
     }
 
     #[test]

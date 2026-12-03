@@ -249,7 +249,7 @@ mod tests {
             Match::Unmatched(Unmatched::NotFound)
         );
         assert_eq!(
-            resolve_text("BYBIT:BTCUSDT.P"),
+            resolve_text("OKX:BTCUSDT.P"),
             Match::Unmatched(Unmatched::Derivative)
         );
     }
