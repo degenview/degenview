@@ -68,11 +68,14 @@ opacity. Every row writes straight into the chart, which repaints at once.
     weekends and the NYSE's holidays, a Tiingo currency pair the weekend), and are weighed,
     labelled, given grid lines and named by the crosshair like any bar. A series with no `Calendar`
     (a price-based chart, a line chart, Oanda with its weekend closure) has an axis that ends at
-    its newest bar. Checked against live TradingView (2026-12-03: BTCUSDT 1m, 1h, 1D, 1W; AAPL
-    1h, 1D, 1W, 1M; OANDA:EURUSD 1h, 4h, 1D, 1W, 1M): the same labels in every case and the same
-    future bar times, but for stocks: TradingView's own holiday list ends with 2027, and it stamps
-    a stock's future week or month at its first trading day where we keep the Monday or the 1st,
-    as our providers' bars do.
+    its newest bar. Checked against live
+    TradingView (2026-12-03: BTCUSDT 1m to 1W, AAPL 5m to 1M, OANDA:EURUSD 15m to 1M): the same
+    future bar times, and the same labels at TradingView's default view. Which labels fit depends
+    on how many future bars are weighed: TradingView adds them as it is scrolled, we weigh a step
+    of 256 at least, so far into the empty space a label can differ (seen on AAPL 5m and EURUSD
+    15m, one each). Two differences are of stocks: TradingView's own holiday list ends with 2027,
+    and it stamps a future week or month at its first trading day where we keep the Monday or the
+    1st, as our providers' bars do.
     Every bar is weighed by the biggest calendar unit that changed since the bar
     before it, in the chart's time zone: year 70, month 60, ISO week 50, day 40, then the roundest
     hour boundary it crossed (30, 31 for a multiple of 3, 32 for a multiple of 6) or minute boundary
