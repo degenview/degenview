@@ -450,8 +450,9 @@ fn a_new_timeframe_discards_the_candles_and_a_late_answer_for_the_old_one() {
     let later = now + Duration::from_secs(10);
     hub.poll(&egui::Context::default(), later);
     assert_eq!(fake.pending(), 1);
+    hub.sync_chart(1, &list, Timeframe::DAY_1, Some(10 * HOUR));
     hub.poll(&egui::Context::default(), later);
-    let feed = hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).unwrap();
+    let feed = hub.feed(&market("ETHUSDT"), Timeframe::DAY_1).unwrap();
     assert!(feed.candles.is_empty());
     assert_eq!(
         feed.status,
@@ -469,7 +470,7 @@ fn a_new_timeframe_discards_the_candles_and_a_late_answer_for_the_old_one() {
     );
     hub.poll(&egui::Context::default(), later);
     assert_eq!(
-        hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1)
+        hub.feed(&market("ETHUSDT"), Timeframe::DAY_1)
             .unwrap()
             .status,
         OverlayStatus::Ready
@@ -718,15 +719,16 @@ fn a_live_kline_of_a_finer_length_is_folded_into_each_holders_candles() {
     frame(&mut hub, 1, &overlays(&["ETHUSDT"]), now);
     fake.run_jobs();
     hub.poll(&egui::Context::default(), now);
-    let two_hours = Timeframe::parse("2h").unwrap();
-    hub.sync_chart(1, &overlays(&["ETHUSDT"]), two_hours, Some(10 * HOUR));
+    // Binance has no three-hour candle: it is built from the hourly klines.
+    let three_hours = Timeframe::parse("3h").unwrap();
+    hub.sync_chart(1, &overlays(&["ETHUSDT"]), three_hours, Some(10 * HOUR));
     hub.poll(&egui::Context::default(), now);
     fake.answer("ETHUSDT", Ok(vec![candle(10 * HOUR, 1.0)]));
     hub.poll(&egui::Context::default(), now + Duration::from_secs(1));
     fake.run_jobs();
     hub.poll(&egui::Context::default(), now + Duration::from_secs(2));
 
-    // The 12:00 two-hour candle takes the hourly klines at 12:00 and 13:00, counted once each.
+    // The 12:00 three-hour candle takes the hourly klines at 12:00 and 13:00, counted once each.
     let live = |open: i64, close: f64, volume: f64| Kline {
         volume,
         ..candle(open, close)
@@ -753,7 +755,7 @@ fn a_live_kline_of_a_finer_length_is_folded_into_each_holders_candles() {
         &live(13 * HOUR, 7.0, 4.0),
         when,
     );
-    let eth = hub.feed(&market("ETHUSDT"), two_hours).unwrap();
+    let eth = hub.feed(&market("ETHUSDT"), three_hours).unwrap();
     let forming = eth.candles.last().unwrap();
     assert_eq!(forming.open_time, 12 * HOUR);
     assert_eq!((forming.close, forming.volume), (7.0, 6.0));

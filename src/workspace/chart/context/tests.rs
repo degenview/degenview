@@ -388,7 +388,7 @@ fn replay_blocks_alerts_and_orders() {
         3 * 86_400_000,
         "BTCUSDT",
         (0..10).map(|i| i * 86_400_000).collect(),
-        degenview_market_core::Timeframe::HOUR_1,
+        None,
     );
     assert!(rig.workspace.replay.is_active());
     let context = rig.open(chart, 120.0);
@@ -996,7 +996,7 @@ fn an_alert_cannot_be_moved_during_replay() {
         3 * 86_400_000,
         "BTCUSDT",
         (0..10).map(|i| i * 86_400_000).collect(),
-        degenview_market_core::Timeframe::HOUR_1,
+        None,
     );
     assert!(drop_alert(&mut rig, chart, 1, 90.0).is_empty());
     assert_eq!(rig.message().map(|(_, error)| error), Some(true));
@@ -1018,7 +1018,7 @@ fn the_tags_of_a_replayed_chart_are_not_draggable() {
         3 * 86_400_000,
         "BTCUSDT",
         (0..10).map(|i| i * 86_400_000).collect(),
-        degenview_market_core::Timeframe::HOUR_1,
+        None,
     );
     rig.workspace.sync_context_panels();
     assert!(!rig.chart_mut(chart).chart.alert_lines_editable());

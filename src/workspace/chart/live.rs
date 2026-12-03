@@ -441,7 +441,7 @@ mod tests {
     fn every_chart_of_the_symbol_folds_the_base_klines_into_its_own_bucket() {
         let minute = 60_000;
         let mut workspace = empty_workspace(1);
-        workspace.shared_timeframe = Timeframe::parse("5m").unwrap();
+        workspace.shared_timeframe = Timeframe::parse("4m").unwrap();
         for id in 1..=2 {
             workspace
                 .charts
@@ -478,7 +478,7 @@ mod tests {
     #[test]
     fn a_refresh_that_replaces_the_forming_bucket_makes_the_next_live_kline_start_from_it() {
         let mut workspace = empty_workspace(1);
-        workspace.shared_timeframe = Timeframe::parse("5m").unwrap();
+        workspace.shared_timeframe = Timeframe::parse("4m").unwrap();
         workspace
             .charts
             .push(Chart::blank(1, "BTCUSDT", DataSource::Binance));
@@ -535,7 +535,7 @@ mod tests {
     #[test]
     fn an_answer_with_the_buckets_base_bars_gives_the_forming_candle_what_the_socket_missed() {
         let mut workspace = empty_workspace(1);
-        workspace.shared_timeframe = Timeframe::parse("5m").unwrap();
+        workspace.shared_timeframe = Timeframe::parse("4m").unwrap();
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
         // The socket was first: it saw only the bar at minute 3, 8 traded.
         chart.last_fetch = Instant::now();

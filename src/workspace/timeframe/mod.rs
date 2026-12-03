@@ -55,27 +55,37 @@ impl ChartWorkspace {
     /// Puts the user's pick on the tab, as the timeframe picker does, and tells the tabs linked
     /// to it. Picking the timeframe it is on reloads and announces nothing.
     pub(super) fn pick_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
-        let changed = self.timeframe() != timeframe;
-        self.apply_timeframe(timeframe, ctx);
-        if changed {
+        if self.apply_timeframe(timeframe, ctx) {
             self.announce_timeframe();
         }
     }
 
-    /// Every chart while the timeframes are linked, else the focused market chart alone.
-    pub(super) fn apply_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+    /// Whether a pick has charts to act on: not with unlinked timeframes while a portfolio card
+    /// is in focus, when no chart is selected and the others keep theirs.
+    pub(super) fn can_pick_timeframe(&self) -> bool {
+        self.sync.timeframe || self.market_charts() == 0 || self.focused_market_chart().is_some()
+    }
+
+    /// Every chart while the timeframes are linked (or the tab has none), else the focused
+    /// market chart alone. Returns whether the tab's timeframe changed.
+    pub(super) fn apply_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) -> bool {
+        if !self.can_pick_timeframe() {
+            return false;
+        }
+        let before = self.timeframe();
         let focused = self.focused_market_chart().map(|chart| chart.id);
         match focused.filter(|_| !self.sync.timeframe) {
             Some(chart_id) => self.reload_chart_timeframe(chart_id, timeframe, ctx),
             None => self.reload_for_timeframe(timeframe, ctx),
         }
+        self.timeframe() != before
     }
 
     /// Puts every chart on `timeframe` and reloads its candles. Replay re-bases and rulers (which
     /// measure bars of the old timeframe) go.
     pub(super) fn reload_for_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
         self.shared_timeframe = timeframe;
-        self.replay.rebase_on_new_bars();
+        self.replay.rebase_on_new_bars(None);
         self.drop_rulers();
         self.forget_views(None);
         self.link_state.series_changed();
@@ -93,7 +103,7 @@ impl ChartWorkspace {
         chart.own_timeframe = (timeframe != shared).then_some(timeframe);
         chart.drop_rulers();
         chart.reload(timeframe, ctx);
-        self.replay.rebase_on_new_bars();
+        self.replay.rebase_on_new_bars(Some(chart_id));
         self.forget_views(Some(chart_id));
         self.link_state.series_changed();
     }

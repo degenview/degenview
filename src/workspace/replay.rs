@@ -1,6 +1,7 @@
 //! Replay: the bar, its timeline, and starting, stepping and stopping it.
 
 use super::ChartWorkspace;
+use super::chart::Chart;
 use crate::i18n::tr;
 use crate::model::{
     ClockCommand, ReplayCommand, ReplayEngine, ReplayError, ReplayInterval, ReplayStart,
@@ -9,8 +10,28 @@ use crate::model::{
 use crate::ui::replay::bar::{self, ReplayBarAction, ReplayBarInput};
 use crate::ui::replay::date_sheet::{self, ReplayDateSheetState};
 use degenview_market_core::Timeframe;
+use degenview_market_core::market::bucket::Grid;
 use eframe::egui;
 use std::time::{Duration, Instant};
+
+/// The bars a replay steps through: whose they are and how they are cut.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ReplaySource {
+    /// `None` once the chart ids no longer mean what they did (another layout was opened).
+    chart_id: Option<u64>,
+    timeframe: Timeframe,
+    grid: Grid,
+}
+
+/// The newest open time a bar of `timeframe` can have and be over by `end_ms`.
+fn newest_over_by(end_ms: i64, timeframe: Timeframe, grid: Grid) -> i64 {
+    let start = grid.bucket_start_ms(timeframe, end_ms);
+    if grid.session_end_ms(timeframe, start) <= end_ms {
+        grid.next_bucket_start_ms(timeframe, start) - 1
+    } else {
+        start - 1
+    }
+}
 
 /// The tab's replay: one clock for every chart, when it last stepped, whether it waits for bars
 /// reloaded at a new timeframe, and the date sheet that picks its start.
@@ -20,9 +41,8 @@ pub(super) struct ReplayState {
     /// The timeframe changed under a replay: its bars are being reloaded, and the replay moves
     /// onto them once they are in.
     rebase: bool,
-    /// The timeframe of the bars the replay steps through. Charts on another one are cut at the
-    /// same moment, not at the same open time.
-    timeframe: Option<Timeframe>,
+    /// The chart whose bars the replay steps through.
+    source: Option<ReplaySource>,
     date_sheet: ReplayDateSheetState,
 }
 
@@ -32,7 +52,7 @@ impl Default for ReplayState {
             engine: ReplayEngine::default(),
             last_step: Instant::now(),
             rebase: false,
-            timeframe: None,
+            source: None,
             date_sheet: ReplayDateSheetState::default(),
         }
     }
@@ -80,18 +100,32 @@ impl ReplayState {
         ms: i64,
         symbol: &str,
         timeline: Vec<i64>,
-        timeframe: Timeframe,
+        source: Option<ReplaySource>,
     ) {
-        self.timeframe = Some(timeframe);
+        self.source = source;
         self.engine.start(ms, symbol, timeline);
     }
 
-    /// The newest open time a chart of `timeframe` may show: the bars that are over by the end
-    /// of the bar the replay is on. On the replay's own timeframe that is [`Self::cut_ms`].
-    pub(super) fn cut_for(&self, timeframe: Timeframe) -> Option<i64> {
+    /// The newest open time `chart` may show. On the timeframe the replay steps through that is
+    /// [`Self::cut_ms`]; on another, the bars that are over when the replayed bar is, by the
+    /// boundaries each market cuts its bars on.
+    pub(super) fn cut_for(&self, chart: &Chart, shared: Timeframe) -> Option<i64> {
         let ms = self.cut_ms()?;
-        let stepped = self.timeframe.unwrap_or(timeframe);
-        Some(ms + stepped.nominal_ms() - timeframe.nominal_ms())
+        let timeframe = chart.timeframe_in(shared);
+        match self.source {
+            Some(source) if source.timeframe != timeframe => {
+                let end = source.grid.session_end_ms(source.timeframe, ms);
+                Some(newest_over_by(end, timeframe, chart.source.grid()))
+            }
+            _ => Some(ms),
+        }
+    }
+
+    /// Forgets which chart the replay came from: the tab's chart ids were given out afresh.
+    pub(super) fn forget_source_chart(&mut self) {
+        if let Some(source) = &mut self.source {
+            source.chart_id = None;
+        }
     }
 
     /// Ends picking a start on a chart: back to the replay that was paused, or to the bar.
@@ -104,10 +138,15 @@ impl ReplayState {
         self.date_sheet.is_open()
     }
 
-    /// The timeframe changed: a replay that has a session waits for the new bars and then moves
-    /// onto them (`tick_replay`).
-    pub(super) fn rebase_on_new_bars(&mut self) {
-        self.rebase |= self.engine.session.is_some();
+    /// A timeframe changed, on `reloaded` alone or (`None`) on every chart. A replay that has a
+    /// session and steps through one of them waits for the new bars and then moves onto them
+    /// (`tick_replay`); another chart's change leaves it alone.
+    pub(super) fn rebase_on_new_bars(&mut self, reloaded: Option<u64>) {
+        let steps_through = match (reloaded, self.source.and_then(|source| source.chart_id)) {
+            (Some(reloaded), Some(source)) => reloaded == source,
+            _ => true,
+        };
+        self.rebase |= steps_through && self.engine.session.is_some();
     }
 
     #[cfg(test)]
@@ -117,6 +156,37 @@ impl ReplayState {
 }
 
 impl ChartWorkspace {
+    /// The timeframe of the bars the replay steps through; the tab's while none runs.
+    pub fn replay_timeframe(&self) -> Timeframe {
+        match self.replay.source {
+            Some(source) if self.replay.engine.session.is_some() => source.timeframe,
+            _ => self.timeframe(),
+        }
+    }
+
+    fn replay_source(&self, chart_id: Option<u64>) -> Option<ReplaySource> {
+        let chart = self
+            .charts
+            .iter()
+            .find(|chart| Some(chart.id) == chart_id)?;
+        Some(ReplaySource {
+            chart_id: Some(chart.id),
+            timeframe: chart.timeframe_in(self.shared_timeframe),
+            grid: chart.source.grid(),
+        })
+    }
+
+    pub(super) fn start_replay_on(
+        &mut self,
+        chart_id: Option<u64>,
+        ms: i64,
+        symbol: &str,
+        timeline: Vec<i64>,
+    ) {
+        let source = self.replay_source(chart_id);
+        self.replay.start(ms, symbol, timeline, source);
+    }
+
     pub fn replay_view(&self) -> ReplayView {
         self.replay.engine.view(self.replay.rebase)
     }
@@ -148,8 +218,7 @@ impl ChartWorkspace {
                 ReplayStart::First => first,
                 ReplayStart::At(time) => time,
             };
-            let timeframe = self.timeframe();
-            self.replay.start(requested, &symbol, timeline, timeframe);
+            self.start_replay_on(self.resolved_focused_id(), requested, &symbol, timeline);
             self.replay.rebase = false;
             self.replay.last_step = Instant::now();
             return Ok(self.replay_view());
@@ -190,13 +259,14 @@ impl ChartWorkspace {
         }
     }
 
-    /// After a timeframe change: once the focused chart has its new bars, the replay moves onto
-    /// them at the same time (candles cut at the old timeframe's cursor would otherwise hide a
-    /// chart whose bars begin later).
+    /// After a timeframe change: once the chart the replay steps through has its new bars, the
+    /// replay moves onto them at the same time (candles cut at the old timeframe's cursor would
+    /// otherwise hide a chart whose bars begin later). A source chart that is gone is replaced
+    /// by the focused one.
     fn finish_replay_rebase(&mut self) {
-        let Some(chart) = self
-            .resolved_focused_id()
-            .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
+        let find = |id: Option<u64>| self.charts.iter().find(|chart| Some(chart.id) == id);
+        let Some(chart) = find(self.replay.source.and_then(|source| source.chart_id))
+            .or_else(|| find(self.resolved_focused_id()))
         else {
             self.replay.rebase = false;
             return;
@@ -204,10 +274,11 @@ impl ChartWorkspace {
         if chart.loading {
             return;
         }
+        let chart_id = chart.id;
         let timeframe = chart.timeframe_in(self.shared_timeframe);
         let timeline: Vec<i64> = chart.candles.iter().map(|kline| kline.open_time).collect();
         self.replay.rebase = false;
-        self.replay.timeframe = Some(timeframe);
+        self.replay.source = self.replay_source(Some(chart_id));
         if timeline.is_empty() {
             self.replay.engine.stop();
             self.say(
@@ -267,8 +338,7 @@ impl ChartWorkspace {
     fn start_replay_first(&mut self) {
         let (symbol, timeline) = self.focused_chart_data();
         if let Some(first) = timeline.first().copied() {
-            let timeframe = self.timeframe();
-            self.replay.start(first, &symbol, timeline, timeframe);
+            self.start_replay_on(self.resolved_focused_id(), first, &symbol, timeline);
         }
     }
 
@@ -285,8 +355,7 @@ impl ChartWorkspace {
         let eligible = ((timeline.len() as f64) * 0.8).ceil().max(1.0) as usize;
         let index = nanos % eligible;
         let picked = timeline[index];
-        let timeframe = self.timeframe();
-        self.replay.start(picked, &symbol, timeline, timeframe);
+        self.start_replay_on(self.resolved_focused_id(), picked, &symbol, timeline);
     }
 
     /// The date sheet over the window, while it is open; a chosen date starts the replay there.
@@ -299,8 +368,7 @@ impl ChartWorkspace {
             date_sheet::show(ctx, &mut self.replay.date_sheet, &timeline)
         {
             let (symbol, timeline) = self.focused_chart_data();
-            let timeframe = self.timeframe();
-            self.replay.start(ms, &symbol, timeline, timeframe);
+            self.start_replay_on(self.resolved_focused_id(), ms, &symbol, timeline);
         }
     }
 

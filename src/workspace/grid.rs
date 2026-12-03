@@ -499,7 +499,8 @@ impl ChartWorkspace {
                                             );
                                         }
                                         let timeframe = chart.timeframe_in(shared_timeframe);
-                                        let replay_ms = self.replay.cut_for(timeframe);
+                                        let replay_ms =
+                                            self.replay.cut_for(chart, shared_timeframe);
                                         chart.chart.set_series_cutoff(replay_ms);
                                         chart.chart.set_timeframe(timeframe);
                                         let mut setup = self.script_setups.view(chart_id);
@@ -793,9 +794,8 @@ impl ChartWorkspace {
                                     watchlist_changes.push((chart_id, change));
                                 }
                                 if let Some(side) = drawn.inner.quick_trade {
-                                    let timeframe =
-                                        self.charts[index].timeframe_in(shared_timeframe);
-                                    let cut = self.replay.cut_for(timeframe);
+                                    let cut =
+                                        self.replay.cut_for(&self.charts[index], shared_timeframe);
                                     let reference_price =
                                         displayed_candles(&self.charts[index].candles, cut)
                                             .last()
@@ -907,14 +907,7 @@ impl ChartWorkspace {
                     )
                 })
                 .unwrap_or_default();
-            let timeframe = self
-                .charts
-                .iter()
-                .find(|chart| chart.id == chart_id)
-                .map_or(self.shared_timeframe, |chart| {
-                    chart.timeframe_in(self.shared_timeframe)
-                });
-            self.replay.start(picked_ms, &symbol, timeline, timeframe);
+            self.start_replay_on(Some(chart_id), picked_ms, &symbol, timeline);
         }
 
         for (chart_id, drawing) in drawing_commands {

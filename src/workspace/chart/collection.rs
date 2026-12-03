@@ -12,7 +12,7 @@ use crate::model::{ChartType, Drawing, IndicatorConfig};
 use crate::service::provider_message;
 use crate::workspace::ChartWorkspace;
 use degenview_market::venue::search::SearchResult;
-use degenview_market_core::{DataSource, InstrumentId, Kline};
+use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use eframe::egui;
 use std::sync::Arc;
 
@@ -29,6 +29,8 @@ pub enum ChartTypeError {
 pub struct ChartSummary {
     pub id: u64,
     pub instrument: InstrumentId,
+    /// This chart's own timeframe, which need not be the focused chart's.
+    pub timeframe: Timeframe,
     pub display_symbol: String,
     pub is_line_chart: bool,
     /// How the chart draws its bars (candles for a market that draws a line).
@@ -47,6 +49,7 @@ pub struct ChartSummary {
 /// so nothing is cloned until a tool decides what it returns.
 pub struct ChartData<'a> {
     pub instrument: InstrumentId,
+    pub timeframe: Timeframe,
     pub chart_type: crate::model::ChartType,
     /// The market's own candles, cut at the replay position as the chart shows them.
     pub candles: &'a [Kline],
@@ -87,6 +90,7 @@ impl ChartWorkspace {
         ordered
             .map(|chart| ChartSummary {
                 id: chart.id,
+                timeframe: chart.timeframe_in(self.shared_timeframe),
                 instrument: InstrumentId::new(chart.source, &chart.symbol),
                 display_symbol: chart.source.display_symbol(&chart.symbol),
                 is_line_chart: chart.source.is_line_chart(),
@@ -125,10 +129,9 @@ impl ChartWorkspace {
             .charts
             .iter()
             .find(|chart| chart.id == chart_id && chart.is_market())?;
-        let replay_ms = self
-            .replay
-            .cut_for(chart.timeframe_in(self.shared_timeframe));
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         Some(ChartData {
+            timeframe: chart.timeframe_in(self.shared_timeframe),
             instrument: InstrumentId::new(chart.source, &chart.symbol),
             chart_type: chart.chart.effective_chart_type(chart.source),
             candles: displayed_candles(&chart.candles, replay_ms),

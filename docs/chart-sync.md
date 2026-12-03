@@ -33,7 +33,7 @@ DegenView-specific:
 ## Timeframes
 
 `ChartSyncSettings::timeframe`, on by default, keeps every chart of a layout on one timeframe.
-Code: `workspace/timeframe.rs` (tests in `workspace/timeframe/tests.rs`).
+Code: `workspace/timeframe/`.
 
 The tab has one shared timeframe (`ChartWorkspace::shared_timeframe`); a chart may hold its own
 (`Chart::own_timeframe`, `PersistedChart::timeframe`), only while the switch is off. Everything that
@@ -41,17 +41,22 @@ needs a chart's candles asks `Chart::timeframe_in`; what speaks for the tab (too
 Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
 
 - **Turning it off** moves nothing. The toolbar then changes the focused chart alone, and a new
-  chart starts on the focused chart's timeframe.
+  chart starts on the focused chart's timeframe. With a portfolio card in focus no chart is
+  selected, so the timeframe buttons are greyed and every chart keeps its own.
 - **Turning it on** puts every chart on the focused chart's timeframe at once. Charts already on it
   keep their candles.
 - Live streams are opened per listing **and candle length**; compared markets are fetched per
   market **and timeframe**.
 - A Tab Linking interval change reaches the focused chart only. The MCP `set_timeframe` tool stays
   workspace-wide: it moves every chart.
-- **Replay** steps the bars of the chart it started on. A chart on another timeframe shows the bars
-  that are over by the end of the replayed one (`ReplayState::cut_for`), so a daily chart never
-  shows a day an hourly replay is still inside. The partly formed coarse bar is not built.
-  The length of a month is nominal here.
+- **Replay** steps the bars of the chart it started on (`ReplaySource`), whatever is focused
+  later; only a change of that chart's timeframe moves it onto new bars. A chart on another
+  timeframe shows the bars that are over by the end of the replayed one (`ReplayState::cut_for`),
+  by the boundaries each market cuts its bars on (`Grid`): a daily chart never shows a day an
+  hourly replay is still inside, and a bar cut short at midnight ends at midnight. The partly
+  formed coarse bar is not built.
+- MCP answers about a chart name that chart's timeframe (`ChartSummary`, `ChartData`); replay
+  answers name the replayed one; workspace answers name the focused chart's.
 - Older builds ignore a chart's own timeframe and open the layout on the shared one.
 - Not done: importing a TradingView layout still gives every chart one interval.
 

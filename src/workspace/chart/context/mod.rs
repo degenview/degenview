@@ -224,9 +224,7 @@ impl ChartWorkspace {
     ) -> Option<Facts> {
         let index = self.chart_index(context.chart_id)?;
         let chart = &self.charts[index];
-        let replay_ms = self
-            .replay
-            .cut_for(chart.timeframe_in(self.shared_timeframe));
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         let last_price = displayed_candles(&chart.candles, replay_ms)
             .last()
             .map(|candle| candle.close);
@@ -452,8 +450,9 @@ impl ChartWorkspace {
             }
             Command::AddOrder => {
                 if let Some(price) = context.price() {
-                    let timeframe = self.charts[index].timeframe_in(self.shared_timeframe);
-                    let cut = self.replay.cut_for(timeframe);
+                    let cut = self
+                        .replay
+                        .cut_for(&self.charts[index], self.shared_timeframe);
                     let last = displayed_candles(&self.charts[index].candles, cut)
                         .last()
                         .map(|candle| candle.close);
@@ -852,9 +851,7 @@ impl ChartWorkspace {
                 for line in &mut lines {
                     line.editable &= !replaying;
                 }
-                let cut = self
-                    .replay
-                    .cut_for(chart.timeframe_in(self.shared_timeframe));
+                let cut = self.replay.cut_for(chart, self.shared_timeframe);
                 let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
@@ -913,9 +910,7 @@ impl ChartWorkspace {
         }
         let chart = &self.charts[index];
         let market = InstrumentId::new(chart.source, &chart.symbol);
-        let cut = self
-            .replay
-            .cut_for(chart.timeframe_in(self.shared_timeframe));
+        let cut = self.replay.cut_for(chart, self.shared_timeframe);
         let last = displayed_candles(&chart.candles, cut)
             .last()
             .map(|candle| candle.close);

@@ -221,7 +221,7 @@ impl ChartWorkspace {
     ) -> ChartParts {
         let chart = &self.charts[index];
         let timeframe = chart.timeframe_in(self.shared_timeframe);
-        let replay_ms = self.replay.cut_for(timeframe);
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         let hidden = self.tools.hides_all();
         let drawings = if hidden {
             Vec::new()
@@ -1382,12 +1382,7 @@ mod tests {
             .iter()
             .map(|bar| bar.open_time)
             .collect();
-        rig.workspace.replay.start(
-            times[0],
-            "BTCUSDT",
-            times,
-            degenview_market_core::Timeframe::HOUR_1,
-        );
+        rig.workspace.replay.start(times[0], "BTCUSDT", times, None);
         assert!(rig.workspace.replay.is_active());
         assert_eq!(
             rig.workspace
@@ -1411,12 +1406,10 @@ mod tests {
         let mut replaying = rig();
         let times = timeline(&replaying);
         let cut = times[120];
-        replaying.workspace.replay.start(
-            cut,
-            "BTCUSDT",
-            times.clone(),
-            degenview_market_core::Timeframe::HOUR_1,
-        );
+        replaying
+            .workspace
+            .replay
+            .start(cut, "BTCUSDT", times.clone(), None);
         assert!(replaying.workspace.replay.is_active());
         let before = replaying.workspace.replay.cut_ms();
         replaying.workspace.begin_snapshot(

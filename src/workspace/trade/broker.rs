@@ -429,12 +429,7 @@ mod tests {
         assert_eq!(workspace.trade.sheet.draft.side, Side::Buy);
         assert_eq!(workspace.trade.sheet.draft.class, OrderClass::Market);
 
-        workspace.replay.start(
-            1,
-            "BTC-USD",
-            vec![1, 2, 3],
-            degenview_market_core::Timeframe::HOUR_1,
-        );
+        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3], None);
         assert!(workspace.replay.is_active());
         workspace.configure_broker_cards();
         assert_eq!(

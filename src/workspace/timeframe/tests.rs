@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::portfolio::card::{CardKind, PortfolioCard};
 use crate::model::{ReplayCommand, ReplayStart};
 use crate::workspace::test_support::{candle, empty_workspace};
 use degenview_market_core::{DataSource, InstrumentId};
@@ -176,4 +177,99 @@ fn a_replay_never_shows_a_coarser_chart_a_bar_that_is_not_over() {
     start(&mut workspace, second, 24);
     assert_eq!(shown(&workspace, second), Some(24));
     assert_eq!(shown(&workspace, first), Some(47));
+}
+
+/// A day's last 22-minute bar is cut short at midnight: the minutes after it are the future.
+#[test]
+fn a_replay_ends_a_short_bar_where_its_market_does() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    let (minute, midnight) = (60_000, 24 * HOUR);
+    workspace.set_sync(UNLINKED, &ctx);
+    workspace.pick_timeframe(Timeframe::parse("22m").unwrap(), &ctx);
+    workspace.focus_chart(second);
+    workspace.pick_timeframe(Timeframe::MINUTE_1, &ctx);
+    let last_open = midnight - 10 * minute;
+    workspace.charts[0].candles = vec![candle(last_open, 1.0)];
+    workspace.charts[1].candles = (-20..20)
+        .map(|n| candle(midnight + n * minute, 1.0))
+        .collect();
+
+    workspace
+        .replay_command(ReplayCommand::Start {
+            chart_id: Some(first),
+            at: ReplayStart::At(last_open),
+        })
+        .expect("starts");
+
+    let data = workspace.chart_data(second).expect("a market chart");
+    assert_eq!(
+        data.candles.last().map(|bar| bar.open_time),
+        Some(midnight - minute)
+    );
+}
+
+#[test]
+fn a_replay_stays_with_the_chart_it_started_on() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    workspace.charts[0].candles = (0..48).map(|n| candle(n * HOUR, 1.0)).collect();
+    workspace
+        .replay_command(ReplayCommand::Start {
+            chart_id: Some(first),
+            at: ReplayStart::At(25 * HOUR),
+        })
+        .expect("starts");
+
+    workspace.focus_chart(second);
+    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.charts[1].candles = (0..3).map(|n| candle(n * 24 * HOUR, 1.0)).collect();
+    workspace.tick_replay();
+
+    let view = workspace.replay_view();
+    assert_eq!(view.symbol.as_deref(), Some("one"));
+    assert_eq!(view.bars_total, 48, "still the first chart's hours");
+    assert!(!view.preparing, "nothing it steps through changed");
+    assert_eq!(workspace.replay_timeframe(), Timeframe::HOUR_1);
+}
+
+#[test]
+fn a_card_in_focus_leaves_unlinked_charts_their_timeframes() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    let card = workspace
+        .add_card(PortfolioCard::new(CardKind::Allocation, None))
+        .chart_id;
+    workspace.focus_chart(card);
+
+    assert!(!workspace.can_pick_timeframe());
+    workspace.pick_timeframe(Timeframe::WEEK_1, &ctx);
+
+    assert_eq!(
+        timeframes(&workspace)[..2],
+        [Timeframe::DAY_1, Timeframe::HOUR_1]
+    );
+    // Linked, the pick is the whole tab's, card or not.
+    workspace.set_sync(ChartSyncSettings::default(), &ctx);
+    assert!(workspace.can_pick_timeframe());
+}
+
+#[test]
+fn what_an_agent_reads_of_a_chart_names_that_charts_timeframe() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    workspace.focus_chart(second);
+    workspace.pick_timeframe(Timeframe::WEEK_1, &ctx);
+
+    assert_eq!(
+        workspace.chart_data(first).unwrap().timeframe,
+        Timeframe::HOUR_1
+    );
+    let summaries = workspace.chart_summaries();
+    assert_eq!(summaries[0].timeframe, Timeframe::HOUR_1);
+    assert_eq!(summaries[1].timeframe, Timeframe::WEEK_1);
 }
