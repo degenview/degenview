@@ -128,6 +128,7 @@ impl History {
         self.archived(self.archive.coverage(series))
     }
 
+    /// The kept half hours, the quotes taken so far among them.
     pub(super) fn stored(
         &self,
         series: &Series,
@@ -135,6 +136,7 @@ impl History {
         end_ms: i64,
         max: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
+        self.ticks.flush(&series.symbol);
         self.archived(self.archive.candles(series, start_ms, end_ms, max))
     }
 

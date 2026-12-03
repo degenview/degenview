@@ -612,6 +612,21 @@ fn quotes_are_merged_into_a_half_hour_downloaded_in_part() {
 }
 
 #[test]
+fn the_last_quote_before_a_silence_is_what_a_read_finds() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    let open = Rig::NOON;
+    // The first quote is written at once, the second is held back for the next write.
+    tiingo.ticks.take("eurusd", open + 60_000, 1.10);
+    tiingo.ticks.take("eurusd", open + 61_000, 1.11);
+    let read = tiingo
+        .history
+        .stored(&series("eurusd"), open, open + 1, 1)
+        .unwrap();
+    assert_eq!(read[0].close, 1.11);
+}
+
+#[test]
 fn a_kept_price_is_stamped_with_when_it_was_got() {
     let rig = Rig::new();
     let tiingo = venue(&rig);

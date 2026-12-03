@@ -168,6 +168,15 @@ impl Ticks {
         candle
     }
 
+    /// Writes the quotes of `symbol` still held back. Quotes are written as the next one arrives,
+    /// so the last before a silence would otherwise stay here while the archive, which charts and
+    /// watchlists read, still said what came before.
+    pub(super) fn flush(&self, symbol: &str) {
+        if let Some(pair) = lock(&self.pairs).get_mut(symbol) {
+            self.write(symbol, pair);
+        }
+    }
+
     /// Forgets what is held of every pair, for an archive that was emptied.
     pub(super) fn forget(&self) {
         lock(&self.pairs).clear();
