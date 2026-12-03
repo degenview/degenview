@@ -172,6 +172,10 @@ fn a_row_says_what_is_the_drawing_s_own_and_not_the_tool_it_was_drawn_with() {
     assert_eq!(row(1).label, prices);
     assert_eq!(row(1).detail, date_of(0));
     assert_eq!(row(2).label, "My level");
+    assert_eq!(
+        (row(1).name.as_str(), row(2).name.as_str()),
+        ("", "My level")
+    );
     assert_eq!(row(2).detail, prices);
     assert_eq!(row(3).label, "Weekly resistance");
     assert!(

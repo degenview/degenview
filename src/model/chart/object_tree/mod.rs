@@ -74,6 +74,9 @@ pub struct Row {
     pub key: Key,
     pub label: String,
     pub detail: String,
+    /// The name the user gave a drawing or a group, which renaming starts from; empty for a
+    /// drawing with none, whose label is its words or prices.
+    pub name: String,
     /// `Some` when the row can be hidden: `true` while it shows.
     pub shown: Option<bool>,
     /// `Some` when the row can be locked: `true` while it is.
@@ -94,6 +97,7 @@ impl Row {
             key,
             label,
             detail: String::new(),
+            name: String::new(),
             shown: None,
             locked: None,
             tool: None,
@@ -245,6 +249,9 @@ impl Writer {
         let (label, detail) = self.words(drawing, tool);
         Some(Row {
             detail,
+            name: drawing
+                .filing()
+                .map_or_else(String::new, |filing| filing.name.clone()),
             shown: Some(!drawing.hidden()),
             locked: Some(drawing.locked()),
             tool: Some(tool),
@@ -341,6 +348,7 @@ fn drawing_rows(
                     .filter(|row| matches!(row.key, Key::Drawing(_)) && row.tool.is_some())
                     .collect();
                 let header = Row {
+                    name: group.name.clone(),
                     // As on TradingView: hidden or locked only when all of it is.
                     shown: Some(readable.iter().any(|row| row.shown == Some(true))),
                     locked: Some(readable.iter().all(|row| row.locked == Some(true))),

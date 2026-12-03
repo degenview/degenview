@@ -1040,14 +1040,11 @@ fn row_ui(
 }
 
 fn start_renaming(state: &mut TreeState, row: &Row) {
-    // A drawing with no name of its own starts empty rather than with its prices.
-    let text = match row.key {
-        Key::Group(_) => row.label.clone(),
-        _ => String::new(),
-    };
+    // From the name it has: a drawing with none starts empty rather than with its prices, and
+    // leaving the field as it was changes nothing.
     state.renaming = Some(Renaming {
         key: row.key,
-        text,
+        text: row.name.clone(),
         fresh: true,
     });
 }

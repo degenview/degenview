@@ -11,6 +11,7 @@ fn row(key: Key, label: &str, shown: Option<bool>, locked: Option<bool>) -> Row 
         key,
         label: label.to_owned(),
         detail: String::new(),
+        name: String::new(),
         shown,
         locked,
         tool: None,
@@ -796,6 +797,21 @@ fn the_toolbar_and_menu_offer_what_a_row_is_about() {
             vec!["Lock", "Hide", "Delete"],
         ]
     );
+}
+
+#[test]
+fn renaming_starts_from_the_name_the_row_has() {
+    let named = Row {
+        name: "Weekly high".to_owned(),
+        ..row(Key::Drawing(1), "Weekly high", Some(true), Some(false))
+    };
+    let unnamed = row(Key::Drawing(2), "51,000", Some(true), Some(false));
+    let mut state = TreeState::default();
+    let text = |state: &TreeState| state.renaming.as_ref().map(|r| r.text.clone());
+    start_renaming(&mut state, &named);
+    assert_eq!(text(&state).as_deref(), Some("Weekly high"));
+    start_renaming(&mut state, &unnamed);
+    assert_eq!(text(&state).as_deref(), Some(""));
 }
 
 // MARK: Geometry, bounds and touch
