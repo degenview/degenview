@@ -1,5 +1,6 @@
 //! Bybit's `tickers.<SYMBOL>` topics on the public spot socket: the last trade, the price 24 hours
-//! ago, the volume and the turnover of every market asked for. Each topic is its own subscribe
+//! ago, the volume and the turnover of every spot market asked for. The linear socket sends only the
+//! fields that changed, so perpetuals are polled instead (`QuoteStream::carries`). Each topic is its own subscribe
 //! request (a request takes at most ten, and one unknown symbol refuses the whole of it); the
 //! socket is kept alive with `{"op":"ping"}`.
 

@@ -965,3 +965,89 @@ fn live_sources_cut_the_same_buckets() {
         }
     }
 }
+
+#[test]
+#[ignore = "needs the network and a Tiingo token in DEGENVIEW_TIINGO_API_KEY"]
+fn live_tiingo_draws_forex_from_the_archive_on_the_forex_day() {
+    use crate::service::keychain::api_keys::TIINGO_API_KEY_ENV;
+    if std::env::var(TIINGO_API_KEY_ENV).is_err() {
+        return;
+    }
+    let tiingo = &venues().tiingo;
+    tiingo.test_connection().expect("the token works");
+    let hits = search(tiingo, "eur/usd").expect("search");
+    assert_eq!(hits[0].symbol, "eurusd");
+    let eurusd = symbol(DataSource::Tiingo, "EURUSD");
+    // One request: the newest 200 days of half hours, then every length from the archive.
+    let days = tiingo
+        .fetch_candles(&CandleRequest::latest(&eurusd, Timeframe::DAY_1, 100))
+        .expect("days");
+    assert_eq!(days.len(), 100);
+    for day in &days {
+        let ny = day.open_time - 5 * 3_600_000;
+        let weekday = (ny.div_euclid(86_400_000) + 3).rem_euclid(7);
+        // Opens on the evening before a weekday: Sunday to Thursday in New York.
+        assert!(weekday == 6 || weekday < 4, "{day:?}");
+    }
+    for length in ["30m", "1h", "4h", "1W", "1M"] {
+        let candles = tiingo
+            .fetch_candles(&CandleRequest::latest(
+                &eurusd,
+                Timeframe::parse(length).unwrap(),
+                20,
+            ))
+            .expect(length);
+        assert!(!candles.is_empty(), "{length}");
+        assert!(
+            candles.iter().all(|c| c.high >= c.low && c.close > 0.5),
+            "{length}"
+        );
+    }
+    // An older page reaches back past the first window.
+    let first = days[0].open_time;
+    let older = tiingo
+        .fetch_candles(&CandleRequest::between(
+            &eurusd,
+            Timeframe::DAY_1,
+            0,
+            first,
+            150,
+        ))
+        .expect("older days");
+    assert_eq!(older.len(), 150);
+    assert!(older.last().unwrap().open_time < first);
+}
+
+#[test]
+#[ignore = "needs the network, an open forex market and a Tiingo token in DEGENVIEW_TIINGO_API_KEY"]
+fn live_tiingo_streams_the_forming_half_hour_of_a_pair() {
+    use crate::service::keychain::api_keys::TIINGO_API_KEY_ENV;
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use degenview_market_core::market::session::forex;
+    if std::env::var(TIINGO_API_KEY_ENV).is_err() || !forex::is_open(crate::clock::now_ms()) {
+        return;
+    }
+    let stream = venues().tiingo.candle_stream().expect("a candle socket");
+    let feed = LiveFeed::connect(
+        stream,
+        Listing::spot(DataSource::Tiingo),
+        vec![symbol(DataSource::Tiingo, "eurusd")],
+        Timeframe::MINUTE_30,
+        Notify::new(|| {}),
+    )
+    .expect("a feed");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let mut updates = Vec::new();
+    while updates.is_empty() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        updates = feed.inbox.drain();
+    }
+    let (symbol, candle) = updates.pop().expect("a quote within 30 seconds");
+    assert_eq!(symbol, "eurusd");
+    let now = crate::clock::now_ms();
+    assert!(candle.open_time <= now && now - candle.open_time < 30 * 60_000);
+    assert!(candle.low <= candle.close && candle.close <= candle.high);
+}

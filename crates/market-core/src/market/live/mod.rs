@@ -3,7 +3,7 @@
 //! The rules are pure so the chart and every compared market fold alike: the workspace owns the
 //! feed and the clock.
 
-use super::bucket::{bucket_start_ms, next_bucket_start_ms};
+use super::bucket::Grid;
 use crate::{Kline, Timeframe};
 use std::collections::BTreeMap;
 use std::time::Instant;
@@ -27,8 +27,8 @@ pub fn apply_live(candles: &mut Vec<Kline>, kline: Kline) -> bool {
 }
 
 /// Folds the live klines of a source's own (base) candle length into the series of a coarser
-/// timeframe, the way the source's candles of that length fold: a `22m` chart takes the
-/// one-minute stream.
+/// timeframe, the way the source's candles of that length fold, on the source's grid: a `22m`
+/// chart takes the one-minute stream, a currency pair's daily candle rolls over at 17:00 New York.
 ///
 /// A kline is a running total of its bar, sent over and over until the bar closes, so the forming
 /// bucket is rebuilt from the latest state of each base bar it holds, never added to. What the
@@ -45,6 +45,7 @@ pub struct LiveFold {
 /// The bucket being built.
 #[derive(Debug)]
 struct Forming {
+    grid: Grid,
     target: Timeframe,
     open_time: i64,
     /// The candle the series held for this bucket before the first live kline of it.
@@ -56,8 +57,15 @@ struct Forming {
 }
 
 impl Forming {
-    fn begin(target: Timeframe, open_time: i64, held: Option<&Kline>, first: &Kline) -> Self {
+    fn begin(
+        grid: Grid,
+        target: Timeframe,
+        open_time: i64,
+        held: Option<&Kline>,
+        first: &Kline,
+    ) -> Self {
         Self {
+            grid,
             target,
             open_time,
             held: held.filter(|held| held.open_time == open_time).cloned(),
@@ -67,8 +75,9 @@ impl Forming {
     }
 
     /// A bucket made of base bars alone, the way REST brought them.
-    fn from_bars(target: Timeframe, open_time: i64, bars: Vec<Kline>) -> Self {
+    fn from_bars(grid: Grid, target: Timeframe, open_time: i64, bars: Vec<Kline>) -> Self {
         let mut forming = Self {
+            grid,
             target,
             open_time,
             held: None,
@@ -81,8 +90,8 @@ impl Forming {
         forming
     }
 
-    fn is_of(&self, target: Timeframe, open_time: i64) -> bool {
-        self.target == target && self.open_time == open_time
+    fn is_of(&self, grid: Grid, target: Timeframe, open_time: i64) -> bool {
+        self.grid == grid && self.target == target && self.open_time == open_time
     }
 
     /// Takes in the state of a base bar, from the socket or from REST. A bar's volume is a running
@@ -103,7 +112,7 @@ impl Forming {
         let first = bars.next()?;
         let mut candle = Kline {
             open_time: self.open_time,
-            close_time: next_bucket_start_ms(self.target, self.open_time) - 1,
+            close_time: self.grid.next_bucket_start_ms(self.target, self.open_time) - 1,
             ..first.clone()
         };
         for bar in bars {
@@ -128,7 +137,7 @@ impl LiveFold {
 
     /// Merges a REST answer into `current`, the candles held, as [`merge_fetched`] does, and
     /// tells the fold what the answer is. `bars` are the base candles of the answer's newest
-    /// bucket of `target`, fetched on their own (empty when the source has the target itself or
+    /// bucket of `target` on `grid`, fetched on their own (empty when the source has the target itself or
     /// the request failed).
     ///
     /// An answer no socket bar is newer than (`live_open` is `None`) replaces the forming bucket,
@@ -139,8 +148,10 @@ impl LiveFold {
     /// The merged series then takes the forming candle in place of its newest candle, never an
     /// older one: REST's finished copy of an earlier bucket stays. With no `bars` the held-candle
     /// rule of [`apply`](Self::apply) stands in.
+    #[allow(clippy::too_many_arguments)]
     pub fn merge_fetched(
         &mut self,
+        grid: Grid,
         target: Timeframe,
         fetched: Vec<Kline>,
         bars: Vec<Kline>,
@@ -153,22 +164,25 @@ impl LiveFold {
         }
         let bucket = bars
             .last()
-            .map(|bar| bucket_start_ms(target, bar.open_time));
+            .map(|bar| grid.bucket_start_ms(target, bar.open_time));
         if let Some(bucket) = bucket {
             match &mut self.forming {
-                Some(forming) if forming.is_of(target, bucket) => {
+                Some(forming) if forming.is_of(grid, target, bucket) => {
                     for bar in bars {
                         forming.take(bar);
                     }
                     forming.held = None;
                 }
                 Some(forming) if forming.target == target && forming.open_time > bucket => {}
-                _ => self.forming = Some(Forming::from_bars(target, bucket, bars)),
+                _ => self.forming = Some(Forming::from_bars(grid, target, bucket, bars)),
             }
         }
         let mut merged = merge_fetched(fetched, current, live_open, limit);
         if let Some(bucket) = bucket
-            && let Some(forming) = self.forming.as_ref().filter(|f| f.is_of(target, bucket))
+            && let Some(forming) = self
+                .forming
+                .as_ref()
+                .filter(|f| f.is_of(grid, target, bucket))
             && merged.last().is_none_or(|last| last.open_time <= bucket)
             && let Some(candle) = forming.candle()
         {
@@ -177,7 +191,8 @@ impl LiveFold {
         merged
     }
 
-    /// Folds `kline`, a live kline of `base` candles, into `candles`, the series of `target`:
+    /// Folds `kline`, a live kline of `base` candles, into `candles`, the series of `target` cut
+    /// on `grid`:
     /// the forming bucket's candle replaces the newest candle of its open time or follows it. A
     /// kline of a bucket older than the newest candle is ignored, so the series stays ascending.
     /// Returns the open time of the bucket that changed, or `None` when nothing did.
@@ -185,6 +200,7 @@ impl LiveFold {
     /// When `base` is the target, the kline is the candle itself and replaces it as it is.
     pub fn apply(
         &mut self,
+        grid: Grid,
         target: Timeframe,
         base: Timeframe,
         candles: &mut Vec<Kline>,
@@ -195,7 +211,7 @@ impl LiveFold {
             let open_time = kline.open_time;
             return apply_live(candles, kline).then_some(open_time);
         }
-        let open_time = bucket_start_ms(target, kline.open_time);
+        let open_time = grid.bucket_start_ms(target, kline.open_time);
         if candles
             .last()
             .is_some_and(|last| last.open_time > open_time)
@@ -203,8 +219,8 @@ impl LiveFold {
             return None;
         }
         let mut forming = match self.forming.take() {
-            Some(forming) if forming.is_of(target, open_time) => forming,
-            _ => Forming::begin(target, open_time, candles.last(), &kline),
+            Some(forming) if forming.is_of(grid, target, open_time) => forming,
+            _ => Forming::begin(grid, target, open_time, candles.last(), &kline),
         };
         forming.take(kline);
         let candle = forming.candle();

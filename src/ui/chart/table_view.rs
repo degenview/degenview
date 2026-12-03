@@ -465,6 +465,7 @@ mod tests {
             volume: true,
             seconds: false,
             timeframe: None,
+            grid: degenview_market_core::market::bucket::Grid::Utc,
             bars: vec![Kline {
                 open_time: 0,
                 close_time: 1,

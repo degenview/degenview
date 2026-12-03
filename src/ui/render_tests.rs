@@ -85,6 +85,14 @@ impl Screen {
             .collect()
     }
 
+    /// Where the first text reading `word` was painted.
+    pub(crate) fn position_of(output: &egui::FullOutput, word: &str) -> Option<egui::Pos2> {
+        painted_texts(output)
+            .into_iter()
+            .find(|text| text.galley.text() == word)
+            .map(|text| text.pos)
+    }
+
     /// Writes `output` (a frame this screen ran) as `name`.png in the gallery folder.
     pub(crate) fn save(&mut self, name: &str, output: egui::FullOutput) {
         let Some(dir) = gallery_dir() else {

@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The gain or loss beside a chart's title now works like TradingView's: one bar's change from the previous close, following the crosshair, instead of the change across the bars on screen.",
+      "de": "Der Gewinn oder Verlust neben dem Charttitel funktioniert jetzt wie bei TradingView: die Veränderung einer Kerze gegenüber dem vorherigen Schlusskurs, dem Fadenkreuz folgend, statt der Veränderung über alle sichtbaren Kerzen.",
+      "es": "La ganancia o pérdida junto al título del gráfico funciona ahora como en TradingView: la variación de una vela respecto al cierre anterior, siguiendo la cruz del cursor, en lugar de la variación de las velas en pantalla.",
+      "ru": "Прибыль или убыток рядом с названием графика теперь работают как в TradingView: изменение одной свечи относительно предыдущего закрытия, следующее за перекрестием, а не изменение по всем видимым свечам.",
+      "zh": "图表标题旁的涨跌现在与 TradingView 一致：显示单根 K 线相对前一收盘价的变化，并随十字光标移动，而不再是屏幕内全部 K 线的变化。"
+    }
+  }
+]

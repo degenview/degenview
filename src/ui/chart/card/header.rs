@@ -1,4 +1,4 @@
-//! The header row drawn over the top of the plot: the market and its prices, the change in view,
+//! The header row drawn over the top of the plot: the market, its bar's change and its price,
 //! the indicator legend and the header's buttons.
 
 use super::*;
@@ -23,12 +23,13 @@ impl ChartCard {
     ) {
         let header_width = ui.available_width();
         let currency = source.price_currency(symbol);
-        let price_change = self.visible_move(candles);
-        // The change sits beside the price now, so the right end holds the star and little else.
+        // The body sets the card's own copy; the header is drawn from the market it is given.
+        let places = source.quoted_decimals(symbol);
+        // The right end holds the star and little else.
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
-                .map(|last| self.appearance.price_format().format(last.close))
+                .map(|last| self.price_format().format(last.close))
         } else {
             None
         };
@@ -66,6 +67,24 @@ impl ChartCard {
             .shown_extended_quote()
             .map(|extended| extended.session)
             .filter(|_| header_width >= 360.0);
+        // The bar's change, longest first: price and percent where a price difference means
+        // something, and the percent alone where it does not or the room is too tight.
+        let change = self.bar_change;
+        let priced = !source.is_prediction_market() && source != DataSource::CoinMarketCap;
+        let texts = |change: BarChange| {
+            priced
+                .then(|| {
+                    let pinned = self.appearance.price_format();
+                    change.text(Some(PriceFormat {
+                        decimals: pinned.decimals.or(places),
+                        ..pinned
+                    }))
+                })
+                .into_iter()
+                .chain([change.text(None)])
+                .collect::<Vec<_>>()
+        };
+        let mut inline_change = None;
         ui.allocate_ui_with_layout(
             Vec2::new(ui.available_width(), HEADER_HEIGHT),
             egui::Layout::left_to_right(egui::Align::Center),
@@ -127,6 +146,18 @@ impl ChartCard {
                             name_width + gap + dot_width + measure(ui, context, 12.0)
                                 <= title_max_width
                         });
+                        // The bar's change follows the title where the row holds all of it, and
+                        // else wraps under it, as TradingView's legend does.
+                        let before_change = name_width
+                            + context.as_ref().map_or(0.0, |context| {
+                                gap + dot_width + measure(ui, context, 12.0)
+                            });
+                        if let Some(change) = change
+                            && let Some(text) = texts(change).into_iter().next()
+                            && before_change + gap + measure(ui, &text, 12.0) <= title_max_width
+                        {
+                            inline_change = Some((text, change.color));
+                        }
                         let name_max_width = match context {
                             Some(_) => name_width + 4.0,
                             None => title_max_width,
@@ -196,6 +227,9 @@ impl ChartCard {
                         if let Some(session) = session_badge {
                             session_pill(ui, session);
                         }
+                        if let Some((text, color)) = &inline_change {
+                            ui.label(egui::RichText::new(text).size(12.0).color(*color));
+                        }
                         // CoinMarketCap's indices aren't price series: nothing to overlay.
                         if source != DataSource::CoinMarketCap {
                             // Salted per chart: the strip keys its hover state by ui id, and
@@ -228,7 +262,7 @@ impl ChartCard {
                                             } else if source.is_prediction_market() {
                                                 format::chance(last.close)
                                             } else {
-                                                format::headline(last.close, &currency)
+                                                format::headline(last.close, &currency, places)
                                             },
                                         )
                                         .size(11.0)
@@ -240,42 +274,25 @@ impl ChartCard {
                             if price.clicked() {
                                 action.settings_requested = source != DataSource::CoinMarketCap;
                             }
-                            // The change over the bars on screen, beside the price it moved:
-                            // in price and percent where a price difference means something,
-                            // and the percent alone where it does not or the row is too tight.
-                            if let Some((amount, percent)) = price_change {
-                                let color = if percent >= 0.0 {
-                                    theme::UP
-                                } else {
-                                    theme::DOWN
-                                };
+                            if inline_change.is_none()
+                                && let Some(change) = change
+                            {
                                 let room = title_content_width - price.rect.width() - 6.0;
-                                let wide = !source.is_prediction_market()
-                                    && source != DataSource::CoinMarketCap;
-                                let measure = |text: &str| {
+                                let fits = texts(change).into_iter().find(|text| {
                                     ui.painter()
                                         .layout_no_wrap(
-                                            text.to_owned(),
+                                            text.clone(),
                                             egui::FontId::proportional(11.0),
-                                            color,
+                                            change.color,
                                         )
                                         .size()
                                         .x
-                                };
-                                let full = change_text(
-                                    wide.then_some((amount, currency.as_str())),
-                                    percent,
-                                );
-                                let short = change_text(None, percent);
-                                let text = if measure(&full) <= room {
-                                    Some(full)
-                                } else if measure(&short) <= room {
-                                    Some(short)
-                                } else {
-                                    None
-                                };
-                                if let Some(text) = text {
-                                    ui.label(egui::RichText::new(text).color(color).size(11.0));
+                                        <= room
+                                });
+                                if let Some(text) = fits {
+                                    ui.label(
+                                        egui::RichText::new(text).color(change.color).size(11.0),
+                                    );
                                 }
                             }
                         });
@@ -461,20 +478,6 @@ fn session_pill(ui: &mut egui::Ui, session: ExtendedSession) {
         label,
         crate::ui::kit::primary(0.7),
     );
-}
-
-/// `+$67.13 (+0.10%)`, the amount in the market's currency, or `+0.10%` when the amount is left
-/// out (prediction markets quote probabilities, so a price difference means nothing there).
-pub(super) fn change_text(amount: Option<(f64, &str)>, percent: f64) -> String {
-    let sign = if percent >= 0.0 { "+" } else { "-" };
-    match amount {
-        Some((amount, currency)) => format!(
-            "{sign}{} ({sign}{:.2}%)",
-            format::headline(amount.abs(), currency),
-            percent.abs()
-        ),
-        None => format!("{sign}{:.2}%", percent.abs()),
-    }
 }
 
 /// The "Chart settings" hover hint, except where a chart has no settings to open.

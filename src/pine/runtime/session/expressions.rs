@@ -118,16 +118,16 @@ impl Session {
             Expression::Call {
                 name,
                 arguments,
-                map_types,
+                type_arguments,
                 site,
                 range,
                 route,
                 target,
             } => {
-                if let Some(types) = map_types {
+                if let Some([key, value]) = type_arguments.as_deref() {
                     return Ok(crate::pine::builtins::map::construct(
                         &mut self.working,
-                        [types[0].kind, types[1].kind],
+                        [key.kind, value.kind],
                     ));
                 }
                 #[cfg(any(test, feature = "corpus"))]

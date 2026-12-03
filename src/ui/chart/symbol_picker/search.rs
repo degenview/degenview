@@ -34,7 +34,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 13] = [
+pub const PROVIDERS: [DataSource; 14] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -47,6 +47,8 @@ pub const PROVIDERS: [DataSource; 13] = [
     DataSource::CoinGecko,
     DataSource::Alpaca,
     DataSource::Yahoo,
+    // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
+    DataSource::Tiingo,
     DataSource::Oanda,
 ];
 
@@ -60,7 +62,7 @@ pub enum Scope {
     All,
     Stocks,
     Crypto,
-    /// Oanda's forex, metals and index CFDs.
+    /// Oanda's and Tiingo's forex, metals and index CFDs.
     Forex,
     /// Polymarket and Kalshi: events with their choices.
     Predictions,
@@ -97,10 +99,8 @@ impl Scope {
         match self {
             Self::All | Self::Watchlists => PROVIDERS.contains(&source),
             Self::Stocks => source.is_stock(),
-            Self::Forex => source == DataSource::Oanda,
-            Self::Crypto => {
-                PROVIDERS.contains(&source) && !source.is_stock() && source != DataSource::Oanda
-            }
+            Self::Forex => source.is_forex(),
+            Self::Crypto => PROVIDERS.contains(&source) && !source.is_stock() && !source.is_forex(),
             Self::Predictions => PREDICTION_PROVIDERS.contains(&source),
             Self::Dashboards => source == DataSource::CoinMarketCap,
         }
@@ -170,7 +170,7 @@ pub fn popular() -> Vec<SearchResult> {
 pub fn market_kind(source: DataSource) -> &'static str {
     match source {
         DataSource::Alpaca | DataSource::Yahoo => tr!("Stock"),
-        DataSource::Oanda => tr!("Forex"),
+        DataSource::Oanda | DataSource::Tiingo => tr!("Forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap => tr!("Index"),
         _ => tr!("Crypto"),
@@ -197,7 +197,9 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Mexc
         | DataSource::Bitvavo => tr!("Crypto exchanges"),
         DataSource::DexScreener | DataSource::CoinGecko => tr!("DEX & aggregators"),
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Oanda => tr!("Stocks & forex"),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Oanda | DataSource::Tiingo => {
+            tr!("Stocks & forex")
+        }
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
         DataSource::CoinMarketCap => tr!("Index"),
     }
@@ -249,7 +251,7 @@ impl Backend {
         trending: service::trending,
         coin_names: names::load_coins,
         listed_names: service::listed_asset_names,
-        candles: service::fetch_klines,
+        candles: service::glance_klines,
     };
 }
 
@@ -482,6 +484,8 @@ mod tests {
         assert!(Scope::Stocks.includes(DataSource::Alpaca));
         assert!(!Scope::Stocks.includes(DataSource::Coinbase));
         assert!(Scope::Forex.includes(DataSource::Oanda));
+        assert!(Scope::Forex.includes(DataSource::Tiingo));
+        assert!(!Scope::Crypto.includes(DataSource::Tiingo));
         assert!(!Scope::Forex.includes(DataSource::Binance));
         assert!(Scope::Predictions.includes(DataSource::Polymarket));
         assert!(Scope::Predictions.includes(DataSource::Kalshi));
@@ -555,7 +559,10 @@ mod tests {
             Scope::Stocks.venues(),
             [DataSource::Alpaca, DataSource::Yahoo]
         );
-        assert_eq!(Scope::Forex.venues(), [DataSource::Oanda]);
+        assert_eq!(
+            Scope::Forex.venues(),
+            [DataSource::Tiingo, DataSource::Oanda]
+        );
         assert!(!Scope::Crypto.venues().contains(&DataSource::Alpaca));
         assert!(!Scope::Crypto.venues().contains(&DataSource::Oanda));
         assert_eq!(Scope::All.venues().len(), PROVIDERS.len());
@@ -591,6 +598,7 @@ mod tests {
             DataSource::CoinGecko,
             DataSource::Yahoo,
             DataSource::Oanda,
+            DataSource::Tiingo,
         ] {
             search
                 .answers

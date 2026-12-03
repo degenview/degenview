@@ -359,11 +359,12 @@ fn refreshing_slows_down_as_more_markets_are_active() {
 
 #[test]
 fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedule() {
-    // The three that were listed by hand before it was read from the venues.
+    // The three that were listed by hand before it was read from the venues, and Tiingo.
     let slow = [
         DataSource::Kraken,
         DataSource::CoinGecko,
         DataSource::DexScreener,
+        DataSource::Tiingo,
     ];
     for source in DataSource::ALL {
         let is_slow = slow.contains(&source);

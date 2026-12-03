@@ -921,17 +921,20 @@ impl Parser {
             return Extension::Finished(lhs);
         }
         let mut call = self.call_suffix(lhs);
-        if let (Extension::Extended(Expression::Call { map_types, .. }), Some(key), Some(value)) =
-            (&mut call, key, value)
+        if let (
+            Extension::Extended(Expression::Call { type_arguments, .. }),
+            Some(key),
+            Some(value),
+        ) = (&mut call, key, value)
         {
-            *map_types = Some(Box::new([key, value]));
+            *type_arguments = Some(Box::new([key, value]));
         }
         call
     }
 
     fn generic_matrix_constructor(&mut self, lhs: Expression) -> Extension {
         self.advance();
-        let element = self.type_argument();
+        let element = self.template_argument();
         self.expect(TokenKind::Greater, "Expected '>'.");
         if !self.take(TokenKind::LeftParen) {
             self.error("PINE2008", "Expected '('.", self.current().range);
@@ -939,11 +942,17 @@ impl Parser {
         }
         let range = lhs.range();
         let mut call = self.call_suffix(lhs);
+        let is_bool = element
+            .as_ref()
+            .is_some_and(|element| element.kind == ValueType::Bool);
+        if let (Extension::Extended(Expression::Call { type_arguments, .. }), Some(element)) =
+            (&mut call, element)
+        {
+            *type_arguments = Some(Box::new([element]));
+        }
         // A bool matrix nothing was put in holds `false`, so it is built as if given that: v6 has
         // no `na` bool.
-        if element.as_deref() == Some("bool")
-            && let Extension::Extended(Expression::Call { arguments, .. }) = &mut call
-        {
+        if is_bool && let Extension::Extended(Expression::Call { arguments, .. }) = &mut call {
             let positional = arguments.iter().filter(|a| a.name.is_none()).count();
             let named = arguments
                 .iter()
@@ -979,7 +988,7 @@ impl Parser {
                 Extension::Extended(Expression::Call {
                     name,
                     arguments,
-                    map_types: None,
+                    type_arguments: None,
                     site: self.call_site,
                     range,
                     route: None,

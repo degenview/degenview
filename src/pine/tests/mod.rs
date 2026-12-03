@@ -17,6 +17,8 @@ pub(in crate::pine) mod language;
 #[cfg(test)]
 mod loop_values;
 #[cfg(test)]
+mod matrix_for_in;
+#[cfg(test)]
 pub(in crate::pine) mod request_builtin_history;
 #[cfg(test)]
 pub(in crate::pine) mod security;
@@ -24,6 +26,8 @@ pub(in crate::pine) mod security;
 pub(in crate::pine) mod stock_session;
 #[cfg(test)]
 pub(in crate::pine) mod ta_reference;
+#[cfg(test)]
+mod ta_windows;
 #[cfg(test)]
 pub(in crate::pine) mod tick_rollback;
 #[cfg(test)]

@@ -331,6 +331,8 @@ impl TypeChecker {
                     let collection = self.infer(collection, scope);
                     let (first, element) = match self.ty_of(collection) {
                         Ty::Array(element) => (Ty::Scalar(ValueType::Int), *element),
+                        // A matrix is walked row by row, each row an array of its own.
+                        Ty::Matrix(element) => (Ty::Scalar(ValueType::Int), Ty::Array(element)),
                         Ty::Map(key, element) => {
                             if index.is_none() {
                                 self.error(
@@ -604,7 +606,14 @@ impl TypeChecker {
             );
         }
         let mismatched = self.annotation_mismatch(name, type_ref, value, expression.range());
-        if let Some(reference) = type_ref.filter(|reference| reference.kind == ValueType::Map) {
+        // A written collection type says what it holds, which its initializer may not show: a call
+        // the checker does not type, or `na`.
+        let collection = type_ref.filter(|reference| {
+            reference.kind == ValueType::Map
+                || (matches!(reference.kind, ValueType::Array | ValueType::Matrix)
+                    && !reference.arguments.is_empty())
+        });
+        if let Some(reference) = collection {
             let declared = Ty::from_ref(reference, &self.enums);
             let typed = self.inferred_of(&declared, Some(Qualifier::Series));
             scope.insert(name.to_owned(), typed);
@@ -815,7 +824,7 @@ impl TypeChecker {
                 } else if let Some(value) = self.field_path(name, scope) {
                     value
                 } else {
-                    builtin_types::identifier(name)
+                    self.builtin_identifier(name)
                 }
             }
             Expression::Unary { op, operand, range } => {
@@ -851,12 +860,12 @@ impl TypeChecker {
             Expression::Call {
                 name,
                 arguments,
-                map_types,
+                type_arguments,
                 site,
                 range,
                 ..
             } => {
-                if let Some(types) = map_types {
+                if let Some([key, value]) = type_arguments.as_deref() {
                     for argument in arguments {
                         self.infer(&argument.value, scope);
                     }
@@ -867,14 +876,21 @@ impl TypeChecker {
                             *range,
                         );
                     }
-                    let [key, value] = types.as_ref();
                     let ty = Ty::Map(
                         Box::new(Ty::from_ref(key, &self.enums)),
                         Box::new(Ty::from_ref(value, &self.enums)),
                     );
                     self.inferred_of(&ty, Some(Qualifier::Series))
                 } else {
-                    self.call(name, arguments, *site, scope, *range)
+                    let result = self.call(name, arguments, *site, scope, *range);
+                    match type_arguments.as_deref() {
+                        Some([element]) => {
+                            let element = Ty::from_ref(element, &self.enums);
+                            let ty = Ty::Matrix(Box::new(element));
+                            self.inferred_of(&ty, Some(Qualifier::Series))
+                        }
+                        _ => result,
+                    }
                 }
             }
             Expression::History { base, offset, .. } => {
@@ -1252,8 +1268,16 @@ impl TypeChecker {
         Some(self.inferred_of(&ty, Some(Qualifier::Series)))
     }
 
+    /// What a builtin variable holds.
+    fn builtin_identifier(&mut self, name: &str) -> Inferred {
+        match builtin_types::collection(name) {
+            Some(ty) => self.inferred_of(&ty, Some(Qualifier::Series)),
+            None => builtin_types::identifier(name),
+        }
+    }
+
     /// What a method is called on, given the path before the method name: a variable, a field path
-    /// or a builtin series such as `close`. None when the path is none of those (a namespace such
+    /// or a builtin variable such as `close` or `table.all`. None when the path is none of those (a namespace such
     /// as `ta`).
     fn receiver_value(&mut self, path: &str, member: &str, scope: &Scope) -> Option<Inferred> {
         if let Some(value) = scope.get(path) {
@@ -1267,7 +1291,7 @@ impl TypeChecker {
         if path.contains('.') && registry::is_function(&format!("{path}.{member}")) {
             return None;
         }
-        match builtin_types::identifier(path) {
+        match self.builtin_identifier(path) {
             Inferred::Unknown => None,
             known => Some(known),
         }
