@@ -165,6 +165,10 @@ impl ListedMarket for Instrument {
         Some((self.id.get(..split)?, self.id.get(split..)?))
     }
 
+    fn written(&self, text: &str) -> String {
+        DataSource::Tiingo.display_symbol(text)
+    }
+
     fn names(&self) -> (Option<&str>, Option<&str>) {
         (self.name, None)
     }
@@ -181,6 +185,17 @@ impl SymbolSearch for Tiingo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hit_writes_a_pair_in_capitals_and_carries_the_id_as_filed() {
+        let found = search::find("eurusd", || Ok(LIST.clone())).unwrap();
+        let hit = &found.hits[0];
+        assert_eq!(
+            (hit.symbol.as_str(), hit.full_symbol.as_str()),
+            ("EURUSD", "eurusd")
+        );
+        assert_eq!(hit.pair_label(), "EUR/USD");
+    }
 
     #[test]
     fn every_instrument_is_listed_once_in_order() {

@@ -34,6 +34,11 @@ pub(crate) trait ListedMarket {
     /// list does not say.
     fn sides(&self) -> Option<(&str, &str)>;
 
+    /// How the id or one of its sides is written for a person, where that is not how it is filed.
+    fn written(&self, text: &str) -> String {
+        text.to_owned()
+    }
+
     /// What the venue calls the two sides, when it says.
     fn names(&self) -> (Option<&str>, Option<&str>) {
         (None, None)
@@ -80,9 +85,9 @@ pub(crate) fn asset_names<M: ListedMarket>(
 }
 
 fn hit<M: ListedMarket>(market: &M) -> SearchResult {
-    let result = SearchResult::new(M::SOURCE, market.id(), market.id());
+    let result = SearchResult::new(M::SOURCE, market.written(market.id()), market.id());
     let result = match market.sides() {
-        Some((base, quote)) => result.pair(base, quote),
+        Some((base, quote)) => result.pair(market.written(base), market.written(quote)),
         None => result,
     };
     let (base_name, quote_name) = market.names();
