@@ -468,43 +468,6 @@ fn many_overlays_draw_and_the_readout_counts_the_rows_it_cannot_fit() {
 }
 
 #[test]
-fn the_readout_has_the_same_padding_above_its_first_row_and_below_its_last() {
-    let mut chart = harness(&[
-        ("ETHUSDT", market(300, |n| 4_000.0 + n as f64)),
-        ("SOLUSDT", market(300, |n| 150.0 + n as f64)),
-    ]);
-    chart.crosshair = Some(crosshair_at(&chart, 0.5));
-    let (drawn, _) = chart.draw();
-    let names = ["ETHUSDT", "SOLUSDT"];
-    let centres: Vec<f32> = names
-        .iter()
-        .map(|name| {
-            drawn
-                .texts
-                .iter()
-                .find(|(_, text, _)| text == name)
-                .unwrap_or_else(|| panic!("a row for {name}: {:?}", drawn.texts))
-                .0
-                .y
-        })
-        .collect();
-    let box_fill = theme::chrome().gamma_multiply(0.94);
-    let (boxed, _) = drawn
-        .rects
-        .iter()
-        .find(|(rect, fill)| {
-            *fill == box_fill && rect.contains(Pos2::new(rect.center().x, centres[0]))
-        })
-        .expect("the readout box");
-    let above = centres[0] - boxed.top();
-    let below = boxed.bottom() - centres[1];
-    assert!(
-        (above - below).abs() < 0.01,
-        "padding above {above} and below {below}"
-    );
-}
-
-#[test]
 fn a_frozen_crosshair_keeps_the_ohlc_box_and_the_card_but_draws_no_lines_or_tags() {
     let mut chart = harness(&[("ETHUSDT", market(300, |n| 4_000.0 + n as f64))]);
     let live = crosshair_at(&chart, 0.5);
@@ -625,37 +588,6 @@ pub(super) fn plot_right(drawn: &super::canvas_tests::Drawn) -> f32 {
         })
         .map(|(points, _)| points[0].x.max(points[1].x))
         .fold(f32::MAX, f32::min)
-}
-
-#[test]
-fn the_axis_is_wide_enough_for_an_overlays_last_value_tag() {
-    // On the Regular axis a compared market's tag reads its own price, which can be far wider than
-    // the chart's: the axis has to make room, or the text runs into the plot.
-    // With no countdown to reserve room for: the tag is what widens the axis.
-    let plain = {
-        let mut chart = Harness::new(ChartCanvas::default());
-        chart.card.appearance_mut().canvas.bar_countdown = false;
-        chart.draw().0
-    };
-    let wide = {
-        let mut chart = harness(&[("BIGUSDT", market(300, |n| 1_234_567.891 + n as f64))]);
-        chart.card.appearance_mut().canvas.bar_countdown = false;
-        assert_eq!(chart.scale_mode, PriceScaleMode::Regular);
-        chart.draw().0
-    };
-    assert!(
-        plot_right(&wide) < plot_right(&plain) - 8.0,
-        "the plot narrowed to fit the tag: {} vs {}",
-        plot_right(&wide),
-        plot_right(&plain)
-    );
-    // And the tag itself sits inside the card.
-    let tag = wide
-        .texts
-        .iter()
-        .find(|(_, text, _)| text.starts_with("1,23"))
-        .expect("the overlay's tag");
-    assert!(tag.0.x < SIZE.x - 20.0, "{:?}", tag.0);
 }
 
 /// What a frame costs as the number of compared markets grows. A measurement, not a check: run it

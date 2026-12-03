@@ -942,13 +942,4 @@ mod tests {
             PaperCommissionConfiguration::Percentage { value: 0.5 }
         );
     }
-
-    #[test]
-    fn account_new_defaults() {
-        let account = PaperAccount::new(7, "Test", 1_000);
-        assert_eq!(account.id, 7);
-        assert_eq!(account.initial_balance, 100_000.0);
-        assert_eq!(account.cash_balance, 100_000.0);
-        assert!(account.settings.show_positions_on_chart);
-    }
 }

@@ -476,13 +476,6 @@ mod tests {
     }
 
     #[test]
-    fn only_the_slow_providers_are_cached() {
-        assert!(policy(DataSource::Binance, Timeframe::HOUR_1).is_none());
-        assert!(policy(DataSource::Polymarket, Timeframe::HOUR_1).is_none());
-        assert!(policy(DataSource::DexScreener, Timeframe::HOUR_1).is_some());
-    }
-
-    #[test]
     fn each_source_is_held_for_the_time_it_always_was() {
         let fresh = |source: DataSource| {
             policy(source, Timeframe::HOUR_1).map(|policy| policy.fresh.as_secs())

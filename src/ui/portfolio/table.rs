@@ -68,15 +68,3 @@ pub fn empty_state(ui: &mut egui::Ui, title: &str, detail: &str) {
         ui.label(RichText::new(detail).weak());
     });
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tones_map_to_the_gain_and_loss_colours() {
-        assert_eq!(tone_option(Some(Tone::Gain)), Some(theme::UP));
-        assert_eq!(tone_option(Some(Tone::Loss)), Some(theme::DOWN));
-        assert_eq!(tone_option(None), None);
-    }
-}

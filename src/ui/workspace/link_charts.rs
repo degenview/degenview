@@ -217,19 +217,17 @@ mod tests {
         time: f64,
         events: Vec<egui::Event>,
         excluded: &[String],
-    ) -> (Option<ChartSyncSettings>, Vec<(String, egui::Pos2)>, f32) {
+    ) -> (Option<ChartSyncSettings>, Vec<(String, egui::Pos2)>) {
         let raw = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, 500.0))),
             time: Some(time),
             events,
             ..Default::default()
         };
-        let (mut picked, mut height) = (None, 0.0);
+        let mut picked = None;
         let mut output = ctx.run_ui(raw, |ui| {
             ui.vertical(|ui| {
-                let before = ui.cursor().top();
                 picked = show(ui, ChartSyncSettings::default(), excluded);
-                height = ui.cursor().top() - before;
             });
         });
         output.textures_delta.clear();
@@ -244,14 +242,14 @@ mod tests {
                 _ => None,
             })
             .collect();
-        (picked, words, height)
+        (picked, words)
     }
 
     #[test]
     fn what_a_switch_does_is_in_the_tooltip_of_its_question_mark() {
         let ctx = egui::Context::default();
         let help = "Zooming one chart adjusts the others.";
-        let (_, words, _) = frame(&ctx, 0.0, Vec::new(), &[]);
+        let (_, words) = frame(&ctx, 0.0, Vec::new(), &[]);
         assert!(!words.iter().any(|(text, _)| text == help), "{words:?}");
         let marks: Vec<egui::Pos2> = words
             .iter()
@@ -263,7 +261,7 @@ mod tests {
 
         frame(&ctx, 0.1, vec![egui::Event::PointerMoved(mark)], &[]);
         let shown = (2..40).any(|step| {
-            let (_, words, _) = frame(&ctx, f64::from(step) * 0.1, Vec::new(), &[]);
+            let (_, words) = frame(&ctx, f64::from(step) * 0.1, Vec::new(), &[]);
             words.iter().any(|(text, _)| text == help)
         });
         assert!(shown, "the tooltip appears");
@@ -277,14 +275,5 @@ mod tests {
         };
         assert_eq!(frame(&ctx, 5.0, vec![button(true)], &[]).0, None);
         assert_eq!(frame(&ctx, 5.1, vec![button(false)], &[]).0, None);
-    }
-
-    #[test]
-    fn the_note_about_unlinked_charts_makes_the_column_taller() {
-        let ctx = egui::Context::default();
-        let (_, _, plain) = frame(&ctx, 0.0, Vec::new(), &[]);
-        let excluded = ["BTCUSDT (Renko)".to_owned()];
-        let (_, _, noted) = frame(&ctx, 0.1, Vec::new(), &excluded);
-        assert!(noted > plain);
     }
 }

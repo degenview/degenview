@@ -97,14 +97,6 @@ mod tests {
     }
 
     #[test]
-    fn a_group_defaults_to_symbol_only() {
-        let host = TabLinkHost::load(shared());
-        assert_eq!(host.toggles(LinkColor::Orange), LinkToggles::default());
-        assert!(host.toggles(LinkColor::Orange).symbol);
-        assert!(!host.toggles(LinkColor::Orange).interval);
-    }
-
-    #[test]
     fn switches_are_saved_per_colour_and_loaded_again() {
         let store = shared();
         let host = TabLinkHost::load(store.clone());

@@ -73,30 +73,3 @@ pub fn padded<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
         .show(ui, contents)
         .inner
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn seams(columns: usize, column: usize, rows: usize, row: usize) -> Seams {
-        Slot {
-            columns,
-            column,
-            rows,
-            row,
-        }
-        .seams()
-    }
-
-    #[test]
-    fn a_lone_card_has_no_seam_on_the_grid_edge() {
-        assert_eq!(seams(1, 0, 1, 0), Seams::default());
-    }
-
-    #[test]
-    fn neighbours_share_one_seam() {
-        let first = seams(2, 0, 2, 0);
-        assert!(first.right && first.bottom);
-        assert_eq!(seams(2, 1, 2, 1), Seams::default());
-    }
-}

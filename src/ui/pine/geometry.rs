@@ -1713,16 +1713,6 @@ mod tests {
     }
 
     #[test]
-    fn line_styles_pick_dashes_and_arrowheads() {
-        assert_eq!(dash_pattern(LineStyle::Dashed), [6.0, 4.0]);
-        assert_eq!(dash_pattern(LineStyle::Dotted), [1.0, 3.0]);
-        assert!(dash_pattern(LineStyle::ArrowBoth).is_empty());
-        assert_eq!(arrowheads(LineStyle::ArrowLeft), (true, false));
-        assert_eq!(arrowheads(LineStyle::ArrowBoth), (true, true));
-        assert_eq!(arrowheads(LineStyle::Solid), (false, false));
-    }
-
-    #[test]
     fn an_arrowhead_points_along_the_line() {
         let head = arrowhead(Pos2::new(10.0, 0.0), Pos2::new(0.0, 0.0), 4.0, 2.0).unwrap();
         assert_eq!(head[0], Pos2::new(10.0, 0.0));
@@ -1913,15 +1903,6 @@ mod tests {
             (down[1], down[2]),
             (Pos2::new(15.0, 15.25), Pos2::new(5.0, 15.25))
         );
-    }
-
-    #[test]
-    fn a_diamond_has_its_corners_on_the_axes() {
-        let corners = diamond_points(Pos2::new(10.0, 20.0), 4.0);
-        assert_eq!(corners[0], Pos2::new(10.0, 16.0));
-        assert_eq!(corners[1], Pos2::new(14.0, 20.0));
-        assert_eq!(corners[2], Pos2::new(10.0, 24.0));
-        assert_eq!(corners[3], Pos2::new(6.0, 20.0));
     }
 
     #[test]

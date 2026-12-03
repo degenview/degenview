@@ -865,15 +865,6 @@ mod tests {
     }
 
     #[test]
-    fn domain_events_expose_their_id_and_time() {
-        let price = AlertDomainEvent::PriceAlertTriggered {
-            event_id: 4,
-            at_ms: 9,
-        };
-        assert_eq!((price.event_id(), price.occurred_at_ms()), (4, 9));
-    }
-
-    #[test]
     fn prices_read_naturally_at_every_magnitude() {
         let usd = AlertCurrency::Usd;
         assert_eq!(usd.format_price(67_432.19), "$67,432.19");

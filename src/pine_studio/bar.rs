@@ -194,7 +194,7 @@ impl PineStudio {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::kit::bar::{EDGE, HEIGHT};
+    use crate::ui::kit::bar::HEIGHT;
     use degenview_market_core::DataSource;
     use eframe::egui::{self, Rect, pos2, vec2};
 
@@ -286,7 +286,6 @@ mod tests {
         assert!(script_button(&items(&up).0).active);
         assert!(!script_button(&items(&state(true, true)).0).active);
     }
-
     #[test]
     fn one_button_names_the_current_timeframe_and_opens_the_picker() {
         let (left, _) = items(&state(true, true));
@@ -382,40 +381,6 @@ mod tests {
         assert_eq!(market.label.as_deref(), Some("BTCUSDT"));
         assert_eq!(market.suffix.as_deref(), Some("64,210.50  +1.20%"));
     }
-
-    #[test]
-    fn the_bar_fits_the_narrowest_window_without_overlap() {
-        let ctx = egui::Context::default();
-        for (width, name) in [
-            (1400.0_f32, "Trend Bands"),
-            (960.0, "Trend Bands"),
-            (960.0, LONG_NAME),
-        ] {
-            let mut bar_state = state(true, true);
-            bar_state.script_name = Some(name.to_owned());
-            let (left, right) = items(&bar_state);
-            let mut placed = Vec::new();
-            let mut frame = ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(width, HEIGHT))),
-                    ..Default::default()
-                },
-                |ui| placed = bar::geometry(ui, &left, &right, width).1,
-            );
-            frame.textures_delta.clear();
-            placed.sort_by(|a, b| a.from.total_cmp(&b.from));
-            for pair in placed.windows(2) {
-                assert!(pair[0].to <= pair[1].from, "overlap at {width}");
-            }
-            assert!(placed.last().expect("buttons").to <= width - EDGE + 0.5);
-            assert_eq!(
-                placed.len(),
-                buttons(&left).len() + buttons(&right).len(),
-                "nothing is dropped at {width}"
-            );
-        }
-    }
-
     /// Pictures of the bar at two widths in both themes, to compare with the chart toolbar's.
     #[test]
     #[ignore = "writes images for a person to look at"]

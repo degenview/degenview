@@ -44,6 +44,8 @@ use detail::PreviewChart;
 use detail::action::Actions;
 use eframe::egui::{self, Color32, Id, Key, Modifiers, Rect, Stroke, Ui, Vec2, pos2, vec2};
 use footer::Footer;
+#[cfg(test)]
+use footer::market_label;
 use lookup::Lookup;
 use names::Names;
 use notice::{Notice, SettingsPage};
@@ -54,12 +56,6 @@ use results::Rows;
 use search::{Backend, Listing, Scope, SymbolSearch};
 use tabs::{Filter, FilterMenu};
 use watchlists::WatchlistGroup;
-#[cfg(test)]
-use {
-    footer::market_label,
-    notice::{NOTICE_HEIGHT, notice_button_rect, notice_close_rect},
-    tabs::{FILTER_COMPACT, FILTER_GAP, TabFit, fit_tabs, tab_room},
-};
 
 const SIZE: Vec2 = vec2(1000.0, 660.0);
 /// The narrowest the picker gets: still wide enough for every tab plus the pull-down's icon.

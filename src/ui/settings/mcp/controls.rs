@@ -175,19 +175,17 @@ pub(in crate::ui) fn capsule(
 }
 
 /// What a set of permissions can do: one capsule ("Read only" is quiet, "Read & write" amber) and
-/// the areas beside it, wrapping under it on a narrow line. Returns the area it fills, which never
-/// reaches past the width the caller leaves.
-pub(super) fn overview(ui: &mut Ui, set: &PermissionSet) -> Rect {
+/// the areas beside it, wrapping under it on a narrow line.
+pub(super) fn overview(ui: &mut Ui, set: &PermissionSet) {
     let overview = access_overview(set);
     if overview.none {
-        return ui
-            .label(kit::text(
-                overview.headline,
-                kit::size::CAPTION + 0.5,
-                kit::REGULAR,
-                theme::text_tertiary(),
-            ))
-            .rect;
+        ui.label(kit::text(
+            overview.headline,
+            kit::size::CAPTION + 0.5,
+            kit::REGULAR,
+            theme::text_tertiary(),
+        ));
+        return;
     }
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
@@ -203,9 +201,7 @@ pub(super) fn overview(ui: &mut Ui, set: &PermissionSet) -> Rect {
             kit::REGULAR,
             theme::text_secondary(),
         ));
-    })
-    .response
-    .rect
+    });
 }
 
 /// A card that opens something when clicked; a chevron on the right says so. Returns the click.

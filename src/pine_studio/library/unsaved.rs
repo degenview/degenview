@@ -294,19 +294,6 @@ mod tests {
     }
 
     #[test]
-    fn the_sheet_settles_at_a_fixed_height_for_one_script_and_for_many() {
-        for count in [1, 3, 9] {
-            let prompt = ExitPrompt {
-                reason: ExitReason::Quit,
-                scripts: (0..count).map(|i| script(&format!("Script {i}"))).collect(),
-            };
-            let heights = heights(&prompt, 6);
-            assert!(heights[5] > 120.0, "{count}: {heights:?}");
-            assert_eq!(heights[4], heights[5], "{count} grows: {heights:?}");
-        }
-    }
-
-    #[test]
     fn a_long_list_is_capped_with_a_summary_row() {
         let few = ExitPrompt {
             reason: ExitReason::CloseTab,

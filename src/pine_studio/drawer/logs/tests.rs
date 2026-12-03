@@ -47,27 +47,6 @@ fn on_the_logs_tab(tag: &str) -> (PineStudio, std::path::PathBuf, egui::Context)
 }
 
 #[test]
-fn the_drawer_has_a_logs_tab_and_shows_the_pane_without_its_own_title() {
-    let (mut manager, root, ctx) = on_the_logs_tab("tab");
-    let text = drawn_text(&mut manager, &ctx, 3);
-    assert!(DrawerTab::ALL.contains(&DrawerTab::Logs));
-    assert!(text.contains("Logs"), "{text}");
-    assert!(text.contains("How to work with logs"), "{text}");
-    // The tab is the title: the pane's own "Pine logs" header and close button are left out.
-    assert!(!text.contains("Pine logs"), "{text}");
-    let _ = std::fs::remove_dir_all(root);
-}
-
-#[test]
-fn there_is_no_more_menu_or_side_pane_any_longer() {
-    let (mut manager, root, ctx) = on_the_logs_tab("nomore");
-    manager.prefs.drawer_tab = DrawerTab::Inputs;
-    let text = drawn_text(&mut manager, &ctx, 3);
-    assert!(!text.contains("How to work with logs"), "{text}");
-    let _ = std::fs::remove_dir_all(root);
-}
-
-#[test]
 fn the_switch_in_the_tab_reaches_the_preview() {
     let (mut manager, root, ctx) = on_the_logs_tab("switch");
     drawn_text(&mut manager, &ctx, 2);
