@@ -407,6 +407,8 @@ impl Hoister<'_, '_> {
                 body,
                 ..
             } => {
+                // The end is read again on every pass, but a call that moves reads nothing the
+                // loop changes, so it gives every pass what it gave ahead of them.
                 self.expression(from, false, &written, ahead);
                 self.expression(to, false, &written, ahead);
                 if let Some(step) = step {
@@ -847,7 +849,9 @@ impl<'w, 'c> Work<'w, 'c> {
         } = statement
         {
             let passes = trips(from, to, step.as_ref());
-            return own.saturating_add(passes.saturating_mul(self.block(body).saturating_add(1)));
+            // Each pass runs the body and reads the end again.
+            let pass = self.block(body).saturating_add(self.expression(to));
+            return own.saturating_add(passes.saturating_mul(pass.saturating_add(1)));
         }
         nested_blocks(statement)
             .into_iter()
