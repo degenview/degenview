@@ -1004,6 +1004,8 @@ impl ChartWorkspace {
             && !self.replay.is_choosing_date()
             && !self.context_menu_open()
             && !self.sheet_over_charts()
+            // A question about drawings takes the key itself.
+            && !self.tools.has_dialog()
         {
             self.escape_over_charts(ui.ctx());
         }

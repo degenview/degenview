@@ -141,6 +141,7 @@ pub fn show(
     state: &mut TreeState,
     title: &str,
     rows: &[Row],
+    every: &[Row],
     selected: &[u64],
 ) -> Vec<TreeAction> {
     let mut actions = Vec::new();
@@ -183,7 +184,7 @@ pub fn show(
                         scroll_towards_pointer(ui);
                     }
                     let view = View {
-                        rows,
+                        rows: every,
                         list: &list,
                         selected,
                         filtering,
@@ -784,7 +785,7 @@ fn row_icon(row: &Row) -> Icon {
 
 /// What every row of a frame is drawn against.
 struct View<'a> {
-    /// Every row, folded or not.
+    /// Every row, folded or filtered out or not.
     rows: &'a [Row],
     /// The rows listed.
     list: &'a [&'a Row],
@@ -805,12 +806,22 @@ fn picked(
         && let Some((from, to)) = anchor.and_then(place).zip(place(row.key))
     {
         let mut ids = Vec::new();
-        for id in view.list[from.min(to)..=from.max(to)]
-            .iter()
-            .flat_map(|row| &row.members)
-        {
-            if !ids.contains(id) {
-                ids.push(*id);
+        let (first, last) = (from.min(to), from.max(to));
+        for index in first..=last {
+            let listed = view.list[index];
+            // An open group's header inside the range stands for nothing of its own: the rows
+            // under it are there to be in the range or not. At either end it was clicked.
+            let open = view
+                .list
+                .get(index + 1)
+                .is_some_and(|next| next.depth > listed.depth);
+            if open && index != from && index != to {
+                continue;
+            }
+            for id in &listed.members {
+                if !ids.contains(id) {
+                    ids.push(*id);
+                }
             }
         }
         return ids;
@@ -850,9 +861,14 @@ fn row_ui(
     } else {
         Sense::click()
     };
-    let (rect, response) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), sense);
+    // The row's id is what it shows, not its place among the widgets: a row's menu stays that
+    // row's while a name field above it comes and goes.
+    let (rect, _) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::hover());
+    let response = ui.interact(rect, ui.id().with(("object-tree-row", row.key)), sense);
     #[cfg(test)]
     probe::record(row.key, rect);
+    #[cfg(test)]
+    probe::record_id(row.key, response.id);
     if movable {
         grab(ui, &response, row.key, state);
     }
@@ -1090,6 +1106,7 @@ fn name_field(
         egui::Stroke::new(1.0, theme::text_secondary()),
         egui::StrokeKind::Inside,
     );
+    let fresh = renaming.fresh;
     if renaming.fresh {
         renaming.fresh = false;
         ui.memory_mut(|memory| memory.request_focus(id));
@@ -1101,8 +1118,10 @@ fn name_field(
             )));
         edit.store(ui.ctx(), id);
     }
-    let response = ui.put(
-        field.shrink2(vec2(4.0, 0.0)),
+    // In a Ui of its own: the rows below keep their places.
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(field.shrink2(vec2(4.0, 0.0))));
+    let response = inside.add_sized(
+        field.shrink2(vec2(4.0, 0.0)).size(),
         egui::TextEdit::singleline(&mut renaming.text)
             .id(id)
             .frame(egui::Frame::NONE)
@@ -1113,7 +1132,10 @@ fn name_field(
             .desired_width(field.width() - 8.0),
     );
     let response = accessibility::label(response, tr!("Name"));
-    if response.lost_focus() {
+    // Scrolled away or behind another tab, the field lost the keyboard unseen: leaving it
+    // keeps the name, however it was left.
+    let left_unseen = !fresh && !response.has_focus() && !response.lost_focus();
+    if response.lost_focus() || left_unseen {
         // The key that ended the field is the field's: not the chart's, which would open the
         // selected drawing's settings on Return and drop the selection on Esc.
         let escaped = crate::ui::kit::focus::take_escape(ui.ctx());
@@ -1361,6 +1383,27 @@ mod probe {
             rows.retain(|(existing, _)| *existing != key);
             rows.push((key, rect));
         });
+    }
+
+    thread_local! {
+        static IDS: RefCell<Vec<(Key, eframe::egui::Id)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub fn record_id(key: Key, id: eframe::egui::Id) {
+        IDS.with(|ids| {
+            let mut ids = ids.borrow_mut();
+            ids.retain(|(existing, _)| *existing != key);
+            ids.push((key, id));
+        });
+    }
+
+    pub fn id_of(key: Key) -> Option<eframe::egui::Id> {
+        IDS.with(|ids| {
+            ids.borrow()
+                .iter()
+                .find(|(existing, _)| *existing == key)
+                .map(|(_, id)| *id)
+        })
     }
 
     pub fn rect_of(key: Key) -> Option<Rect> {

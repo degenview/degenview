@@ -743,11 +743,6 @@ impl DrawingLayer {
         self.replace_picture(frame);
         self.handle_table_keys(ui, frame, proj);
         self.handle_keys(ui, response, frame, proj);
-        // Asked for from outside the chart (the Object tree's Clone): the copies are set beside
-        // their originals by this chart's scale.
-        if let Some(ids) = self.pending_clone.take() {
-            self.run(menu::Action::Duplicate, &ids, None, frame, proj);
-        }
 
         self.hover = None;
         if self.gesture.is_none()

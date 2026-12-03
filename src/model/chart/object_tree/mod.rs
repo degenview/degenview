@@ -19,7 +19,7 @@ use crate::model::{BuiltIn, IndicatorConfig, Tool};
 use std::collections::HashSet;
 
 /// An indicator row's identity.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum IndicatorKey {
     BuiltIn(BuiltIn),
     /// A script instance, by its id on the chart.
@@ -27,7 +27,7 @@ pub enum IndicatorKey {
 }
 
 /// What a row stands for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Key {
     Heading(Section),
     Symbol,

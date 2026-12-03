@@ -952,6 +952,47 @@ mod tests {
     }
 
     #[test]
+    fn escape_closes_the_question_about_locked_drawings_and_keeps_the_selection() {
+        use egui::{Event, Key, Modifiers};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let chart = workspace.charts[0].id;
+        let mut locked = crate::workspace::test_support::rectangle(7, 0);
+        locked.set_locked(true);
+        let other = crate::workspace::test_support::rectangle(8, 100);
+        workspace.apply_drawing_commands(
+            chart,
+            vec![
+                crate::model::DrawingCommand::Add(locked),
+                crate::model::DrawingCommand::Add(other),
+            ],
+        );
+        workspace.select_drawings(chart, vec![7, 8]);
+        workspace.remove_drawings(chart, vec![7, 8]);
+        assert!(workspace.tools.has_dialog(), "it asks");
+        let mut time = 0.0;
+        for _ in 0..4 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let escape = Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, vec![escape]);
+        assert!(!workspace.tools.has_dialog(), "Esc shuts the question");
+        assert_eq!(workspace.tools.selected_on(chart), [7, 8]);
+        assert_eq!(workspace.charts[0].drawings.len(), 2, "nothing went");
+    }
+
+    #[test]
     fn watchlist_tab_is_titled_by_the_row_not_the_opaque_symbol() {
         let ctx = egui::Context::default();
         let store: SharedStore = Arc::new(Mutex::new(

@@ -36,6 +36,15 @@ impl Filing {
         self.name.is_empty() && self.groups.is_empty()
     }
 
+    /// Brings what was read from outside within the limits the app keeps.
+    pub fn sanitize(&mut self) {
+        self.name = clean_name(&self.name);
+        self.groups.truncate(MAX_GROUP_DEPTH);
+        for group in &mut self.groups {
+            group.name = clean_name(&group.name);
+        }
+    }
+
     /// Whether the drawing is in group `id`, however deep.
     pub fn is_in(&self, id: u64) -> bool {
         self.groups.iter().any(|group| group.id == id)

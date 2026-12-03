@@ -1753,6 +1753,25 @@ fn a_locked_drawing_stays_and_deleting_several_with_one_asks_first() {
     assert_eq!(rig.remove_requested, Some(vec![a, b]));
 }
 
+/// The Object tree's Duplicate does not wait for the pointer to be one that edits drawings.
+#[test]
+fn a_duplicate_asked_for_from_outside_happens_whatever_the_pointer_holds() {
+    for cursor in [
+        CursorMode::Cross,
+        CursorMode::Demonstration,
+        CursorMode::Eraser,
+    ] {
+        let mut rig = Rig::new();
+        let a = rig.rect_with(0.0);
+        rig.cursor = cursor;
+        rig.layer.request_clone(vec![a]);
+        rig.frame(Vec::new());
+        assert_eq!(rig.drawings.len(), 2, "{cursor:?}");
+        rig.frame(Vec::new());
+        assert_eq!(rig.drawings.len(), 2, "once");
+    }
+}
+
 #[test]
 fn bring_forward_and_send_backward_reorder_the_stack() {
     let mut rig = Rig::new();

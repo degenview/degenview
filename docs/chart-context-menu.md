@@ -152,7 +152,9 @@ Behaviour follows TradingView's Object Tree (checked live and in its own code, D
   (measured) asks for a locked selection and for a group that is wholly locked, but removes a partly
   locked group from its tree without asking; DegenView asks there too.
 - A group is one block of the stacking order. Bring forward and Send backward move a drawing among
-  its neighbours in its group and step over a whole group.
+  its neighbours in its group and step over a whole group; a group selected whole moves as one
+  block (`groups::restack`). A drawing that arrives apart from its group (another computer's, by
+  iCloud) joins it where the group's lowest drawing is; the lists are normalized on load and merge.
 - A copy of a whole group pastes as a new group; part of a group pastes loose. Duplicate stays in
   the group.
 

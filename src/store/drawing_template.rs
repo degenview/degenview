@@ -374,8 +374,23 @@ impl DrawingTemplateStore {
             .sanitized()
     }
 
+    /// Saves the strip's options. `remove_locked` is not one of them: a tab's copy of it may be
+    /// older than what another tab was just told, so the stored answer is kept.
     pub fn set_prefs(&self, prefs: &DrawingPrefs) {
-        let _ = lock(&self.store).set_setting(PREFS_KEY, prefs);
+        let prefs = DrawingPrefs {
+            remove_locked: self.prefs().remove_locked,
+            ..*prefs
+        };
+        let _ = lock(&self.store).set_setting(PREFS_KEY, &prefs);
+    }
+
+    /// Remembers what to do with locked drawings in a removal, instead of asking.
+    pub fn set_remove_locked(&self, remove: bool) {
+        let prefs = DrawingPrefs {
+            remove_locked: Some(remove),
+            ..self.prefs()
+        };
+        let _ = lock(&self.store).set_setting(PREFS_KEY, &prefs);
     }
 }
 
@@ -570,10 +585,21 @@ mod tests {
             fib_tool: Tool::FibRetracement,
             cursor: CursorMode::Dot,
             values_tooltip: false,
-            remove_locked: Some(false),
+            remove_locked: None,
         };
         templates.set_prefs(&chosen);
         assert_eq!(DrawingTemplateStore::new(store).prefs(), chosen);
+    }
+
+    #[test]
+    fn one_tab_saving_its_options_keeps_the_answer_another_was_given() {
+        let store = shared();
+        let first = DrawingTemplateStore::new(store.clone());
+        let second = DrawingTemplateStore::new(store.clone());
+        let stale = second.prefs();
+        first.set_remove_locked(true);
+        second.set_prefs(&stale);
+        assert_eq!(first.prefs().remove_locked, Some(true));
     }
 
     #[test]

@@ -169,10 +169,10 @@ fn drawings_that_disagree_about_a_group_follow_the_topmost() {
         .unwrap()
         .groups[0]
         .name = "New".into();
-    // The older member sits apart, as an appended record would.
+    // One member sits apart, as an appended record would.
     list.sort_by_key(Drawing::id);
     normalize(&mut list);
-    assert_eq!(shape(&list), "New[3 1] 2");
+    assert_eq!(shape(&list), "2 New[3 1]");
     let names: Vec<&str> = list
         .iter()
         .filter_map(Drawing::filing)
@@ -185,12 +185,12 @@ fn drawings_that_disagree_about_a_group_follow_the_topmost() {
 fn reordering_steps_over_a_group_and_stays_inside_one() {
     let mut list = create(&lines(4), &[drawing(3), drawing(2)], 10, "A").unwrap();
     assert_eq!(shape(&list), "4 A[3 2] 1");
-    assert!(reorder(&mut list, 1, 1));
+    assert!(restack(&mut list, &[1], 1));
     assert_eq!(shape(&list), "4 1 A[3 2]");
-    assert!(reorder(&mut list, 3, -1));
+    assert!(restack(&mut list, &[3], -1));
     assert_eq!(shape(&list), "4 1 A[2 3]");
-    assert!(!reorder(&mut list, 3, -1), "the bottom of its group");
-    assert!(!reorder(&mut list, 9, 1));
+    assert!(!restack(&mut list, &[3], -1), "the bottom of its group");
+    assert!(!restack(&mut list, &[9], 1));
 }
 
 #[test]
@@ -244,4 +244,52 @@ fn only_a_filed_drawing_is_written_in_the_newer_format_and_it_reads_back() {
     assert!(json[0]["Shape"].get("filing").is_none());
     let back: MarketDrawings = serde_json::from_value(json).unwrap();
     assert_eq!(back.get("BINANCE:BTCUSDT"), &list[..]);
+}
+
+#[test]
+fn a_drawing_added_to_a_group_elsewhere_joins_it_where_the_group_is() {
+    let list = create(&lines(3), &[drawing(2), drawing(1)], 10, "A").unwrap();
+    assert_eq!(shape(&list), "3 A[2 1]");
+    // Another computer's copy of a member arrives on top of everything.
+    let mut merged = list.clone();
+    merged.push(merged[1].clone().with_id(4));
+    normalize(&mut merged);
+    assert_eq!(shape(&merged), "3 A[4 2 1]", "3 stays in front");
+}
+
+#[test]
+fn a_selection_moves_in_the_stack_as_it_is_a_group_as_one_block() {
+    let list = create(&lines(3), &[drawing(2), drawing(1)], 10, "A").unwrap();
+    assert_eq!(shape(&list), "3 A[2 1]");
+    let moved = |ids: &[u64], step| {
+        let mut list = list.clone();
+        restack(&mut list, ids, step);
+        shape(&list)
+    };
+    // Both members selected: the group moves, and they keep their order.
+    assert_eq!(moved(&[2, 1], 1), "A[2 1] 3");
+    assert_eq!(moved(&[2, 1], i32::MAX / 2), "A[2 1] 3");
+    assert_eq!(moved(&[2, 1], -1), "3 A[2 1]");
+    // Loose drawings keep their order among themselves too.
+    let mut loose = lines(4);
+    restack(&mut loose, &[4, 3], 1);
+    assert_eq!(shape(&loose), "4 3 2 1", "already in front");
+    restack(&mut loose, &[2, 1], 1);
+    assert_eq!(shape(&loose), "4 2 1 3");
+    restack(&mut loose, &[2, 1], i32::MIN / 2);
+    assert_eq!(shape(&loose), "4 3 2 1");
+}
+
+#[test]
+fn a_name_read_from_outside_is_cut_to_what_could_have_been_typed() {
+    use crate::model::drawings::filing::MAX_NAME_CHARS;
+    let mut long = lines(1);
+    let filing = long[0].filing_mut().unwrap();
+    filing.name = format!("one\ntwo{}", "x".repeat(1_000));
+    let json = serde_json::to_value(&long[0]).unwrap();
+    let back: Vec<Drawing> =
+        crate::model::drawings::lenient::deserialize(serde_json::json!([json])).unwrap();
+    let name = &back[0].filing().unwrap().name;
+    assert!(!name.contains('\n'));
+    assert_eq!(name.chars().count(), MAX_NAME_CHARS);
 }

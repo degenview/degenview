@@ -114,7 +114,7 @@ impl Rig {
         let state = &mut self.state;
         let mut found = Vec::new();
         let mut output = self.ctx.run_ui(input, |ui| {
-            found = show(ui, state, "BTCUSDT", &rows, &selected);
+            found = show(ui, state, "BTCUSDT", &rows, &rows, &selected);
         });
         output.textures_delta.clear();
         self.actions.extend(found);
@@ -475,7 +475,7 @@ fn the_tree_draws_in_the_pseudo_locale() {
                         let full = ui.max_rect();
                         ui.painter()
                             .rect_filled(full, 0.0, crate::ui::theme::chrome());
-                        show(ui, &mut state, "BTCUSDT", &rows, &[]);
+                        show(ui, &mut state, "BTCUSDT", &rows, &rows, &[]);
                     }));
                 }
             });
@@ -842,6 +842,130 @@ fn renaming_starts_from_the_name_the_row_has() {
     assert_eq!(text(&state).as_deref(), Some("Weekly high"));
     start_renaming(&mut state, &unnamed);
     assert_eq!(text(&state).as_deref(), Some(""));
+}
+
+#[test]
+fn a_row_keeps_its_id_while_a_name_is_typed_above_it() {
+    let mut rig = grouped_rig();
+    let below = Key::Drawing(2);
+    let before = probe::id_of(below).unwrap();
+    let top = rig.row(below).top();
+    start_renaming(&mut rig.state, &rig.rows[1].clone());
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    assert_eq!(probe::id_of(below), Some(before), "a menu stays its row's");
+    assert_eq!(rig.row(below).top(), top, "and the row stays put");
+    assert!(rig.state.renaming.is_some(), "the field is still up");
+}
+
+#[test]
+fn a_name_is_typed_and_kept_with_return() {
+    let mut rig = grouped_rig();
+    start_renaming(&mut rig.state, &rig.rows[1].clone());
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    rig.frame(vec![Event::Text("High".to_owned())]);
+    rig.frame(vec![Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    rig.frame(Vec::new());
+    assert_eq!(
+        rig.actions,
+        [TreeAction::Rename(Key::Drawing(5), "High".to_owned())]
+    );
+}
+
+#[test]
+fn a_shift_range_through_an_open_group_takes_only_the_rows_in_it() {
+    let mut rig = grouped_rig();
+    rig.click(rig.on(Key::Drawing(5), 0.5));
+    rig.actions.clear();
+    rig.click_with(rig.on(Key::Drawing(4), 0.5), Modifiers::SHIFT);
+    assert_eq!(rig.actions, [TreeAction::Pick(vec![5, 4])]);
+}
+
+#[test]
+fn a_menu_under_a_filter_speaks_of_the_whole_selection() {
+    let mut rows = grouped_rows();
+    // 5 is unlocked, 2 locked; only 2 is listed.
+    rows[5].locked = Some(true);
+    let view = View {
+        rows: &rows,
+        list: &[],
+        selected: &[5, 2],
+        filtering: true,
+    };
+    let words: Vec<&str> = menu_entries(&rows[5], &view)
+        .into_iter()
+        .flatten()
+        .map(|entry| entry.label)
+        .collect();
+    assert!(words.contains(&"Lock"), "{words:?}");
+}
+
+/// The panel as the app holds it: a resizable side panel, whose edge must not take the clicks
+/// of the chevron beside it or the buttons across from it.
+#[test]
+fn the_chevron_and_buttons_work_inside_the_apps_side_panel() {
+    let rows = grouped_rows();
+    for chevron in [true, false] {
+        probe::clear();
+        let ctx = egui::Context::default();
+        let mut state = TreeState::default();
+        let mut actions = Vec::new();
+        let mut frame = |state: &mut TreeState, events| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1200.0, 700.0))),
+                events,
+                ..RawInput::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::Panel::right(egui::Id::new("tree"))
+                    .resizable(true)
+                    .default_size(280.0)
+                    .frame(egui::Frame::new())
+                    .show(ui, |ui| {
+                        actions.extend(show(ui, state, "BTCUSDT", &rows, &rows, &[]));
+                    });
+                egui::CentralPanel::default().show(ui, |_| {});
+            });
+            out.textures_delta.clear();
+        };
+        for _ in 0..4 {
+            frame(&mut state, Vec::new());
+        }
+        let row = probe::rect_of(Key::Group(10)).unwrap();
+        let at = if chevron {
+            pos2(row.left() + INSET + 8.0, row.center().y)
+        } else {
+            button_slot(row, 0).center()
+        };
+        frame(&mut state, vec![Event::PointerMoved(at)]);
+        frame(&mut state, Vec::new());
+        for pressed in [true, false] {
+            frame(
+                &mut state,
+                vec![Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        frame(&mut state, Vec::new());
+        if chevron {
+            assert!(state.opened.contains(&10), "the chevron opens the group");
+        } else {
+            assert_eq!(actions, [TreeAction::DeleteDrawings(vec![4, 3])]);
+        }
+    }
 }
 
 // MARK: Geometry, bounds and touch

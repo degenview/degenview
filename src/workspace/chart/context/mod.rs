@@ -1045,20 +1045,24 @@ impl ChartWorkspace {
         };
         let chart = &self.charts[index];
         let title = format!("{} · {}", chart.symbol, chart.source.display_name());
-        let rows = chart::object_tree::rows(
-            &chart::object_tree::Inputs {
-                title: &chart.symbol,
-                source: chart.source.display_name(),
-                indicators: &chart.indicators,
-                scripts: chart.chart.pine_instances(),
-                overlays: &chart.overlays,
-                drawings: &chart.drawings,
-                price: chart.chart.appearance().price_format(),
-            },
-            &self.context.tree.filter,
-        );
+        let inputs = chart::object_tree::Inputs {
+            title: &chart.symbol,
+            source: chart.source.display_name(),
+            indicators: &chart.indicators,
+            scripts: chart.chart.pine_instances(),
+            overlays: &chart.overlays,
+            drawings: &chart.drawings,
+            price: chart.chart.appearance().price_format(),
+        };
+        let rows = chart::object_tree::rows(&inputs, &self.context.tree.filter);
+        // The menu speaks of the whole selection, rows the filter leaves out included.
+        let every = if self.context.tree.filter.trim().is_empty() {
+            rows.clone()
+        } else {
+            chart::object_tree::rows(&inputs, "")
+        };
         let selected = self.tools.selected_on(chart_id);
-        let actions = tree_view::show(ui, &mut self.context.tree, &title, &rows, &selected);
+        let actions = tree_view::show(ui, &mut self.context.tree, &title, &rows, &every, &selected);
         for action in actions {
             self.apply_tree_action(ui.ctx(), chart_id, action);
         }
@@ -1192,7 +1196,13 @@ impl ChartWorkspace {
             }
             TreeAction::Delete(_) => {}
             TreeAction::Reorder(id, step) => {
-                self.apply_drawing_commands(chart_id, vec![DrawingCommand::Reorder { id, step }]);
+                self.apply_drawing_commands(
+                    chart_id,
+                    vec![DrawingCommand::Reorder {
+                        ids: vec![id],
+                        step,
+                    }],
+                );
             }
             TreeAction::Drop {
                 key: TreeKey::Overlay(id),

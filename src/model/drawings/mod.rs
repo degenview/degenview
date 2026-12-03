@@ -1663,7 +1663,7 @@ pub enum DrawingCommand {
     /// Moves a drawing in the stacking order: positive steps bring it forward (later, drawn
     /// over more), negative send it back. A group beside it is one step.
     Reorder {
-        id: u64,
+        ids: Vec<u64>,
         step: i32,
     },
     /// The whole list as the Object Tree rearranged it (`groups`): its order, groups and names.
@@ -1717,10 +1717,12 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 drawings.retain(|d| d.stored_id() != id);
                 changed |= drawings.len() != before && !ruler;
             }
-            DrawingCommand::Reorder { id, step } => {
-                if drawings.iter().any(|d| d.id() == id && !d.is_ruler()) {
-                    changed |= groups::reorder(drawings, id, step);
-                }
+            DrawingCommand::Reorder { ids, step } => {
+                let ids: Vec<u64> = ids
+                    .into_iter()
+                    .filter(|id| drawings.iter().any(|d| d.id() == *id && !d.is_ruler()))
+                    .collect();
+                changed |= groups::restack(drawings, &ids, step);
             }
             DrawingCommand::Arrange(arranged) => {
                 if *drawings != arranged {
@@ -1805,6 +1807,13 @@ pub mod lenient {
         serde_json::from_value::<Drawing>(value.clone())
             .ok()
             .filter(drawing_is_sane)
+            .map(|mut drawing| {
+                // A damaged or crafted row does not bring in a name the app would not type.
+                if let Some(filing) = drawing.filing_mut() {
+                    filing.sanitize();
+                }
+                drawing
+            })
             .unwrap_or(Drawing::Unreadable(value))
     }
 
@@ -2685,7 +2694,10 @@ mod tests {
                     drawing: rect(99)
                 },
                 DrawingCommand::Remove(99),
-                DrawingCommand::Reorder { id: 99, step: 1 },
+                DrawingCommand::Reorder {
+                    ids: vec![99],
+                    step: 1,
+                },
             ]
         ));
         assert_eq!(drawings.len(), 3);
@@ -2713,7 +2725,10 @@ mod tests {
         let mut drawings = vec![rect(1), rect(2), rect(3)];
         assert!(apply_commands(
             &mut drawings,
-            vec![DrawingCommand::Reorder { id: 1, step: 1 }]
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: 1
+            }]
         ));
         assert_eq!(
             drawings.iter().map(Drawing::id).collect::<Vec<_>>(),
@@ -2721,7 +2736,10 @@ mod tests {
         );
         assert!(apply_commands(
             &mut drawings,
-            vec![DrawingCommand::Reorder { id: 1, step: 99 }]
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: 99
+            }]
         ));
         assert_eq!(
             drawings.iter().map(Drawing::id).collect::<Vec<_>>(),
@@ -2729,11 +2747,17 @@ mod tests {
         );
         assert!(!apply_commands(
             &mut drawings,
-            vec![DrawingCommand::Reorder { id: 1, step: 1 }]
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: 1
+            }]
         ));
         assert!(apply_commands(
             &mut drawings,
-            vec![DrawingCommand::Reorder { id: 1, step: -9 }]
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: -9
+            }]
         ));
         assert_eq!(
             drawings.iter().map(Drawing::id).collect::<Vec<_>>(),

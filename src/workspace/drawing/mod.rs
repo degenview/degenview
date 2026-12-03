@@ -57,6 +57,8 @@ pub(super) fn merge_remote_drawings(
             merged.push(drawing.clone());
         }
     }
+    // What the other computer added to a group stands apart from it until now.
+    crate::model::drawings::groups::normalize(&mut merged);
     merged
 }
 
@@ -266,9 +268,7 @@ impl ChartWorkspace {
             return;
         };
         if removal.remember {
-            self.drawing_templates();
-            self.tools.prefs.remove_locked = Some(locked_too);
-            self.save_drawing_prefs();
+            self.drawing_templates().set_remove_locked(locked_too);
         }
         self.discard_drawings(removal.chart_id, &removal.drawings, locked_too);
     }

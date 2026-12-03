@@ -1,9 +1,10 @@
 //! The groups of a market's drawings: the tree read from what each drawing says it is in
 //! ([`super::filing`]), and the changes made to it.
 //!
-//! A chart's list runs bottom first and a tree topmost first. A group is one block of the stack:
-//! it stands where its topmost drawing is and its members follow one another, which
-//! [`normalize`] restores after any change. Pure.
+//! A chart's list runs bottom first and a tree topmost first. A group is one block of the stack,
+//! which [`normalize`] restores after any change: a drawing that stands apart from its group
+//! (appended by another computer, say) joins the block where the group's lowest drawing is.
+//! Pure.
 
 use super::Drawing;
 use super::filing::{GroupTag, MAX_GROUP_DEPTH, clean_name};
@@ -73,14 +74,14 @@ fn collect_ids(nodes: &[Node], ids: &mut Vec<u64>) {
 
 // MARK: Reading and writing the list
 
-/// The tree of `drawings` (bottom first), topmost first. A group is where its topmost drawing
-/// is; drawings that disagree about where a group sits (two computers' edits merged) follow the
-/// topmost.
+/// The tree of `drawings` (bottom first), topmost first. A group is where its lowest drawing is,
+/// so one added on top of it elsewhere does not carry the whole group to the front. Drawings that
+/// disagree about a group's name (two computers' edits merged) follow the topmost.
 pub fn build(drawings: &[Drawing]) -> Vec<Node> {
     let mut roots = Vec::new();
     // Where each group seen so far is: the index at every level down to it.
     let mut places: HashMap<u64, Vec<usize>> = HashMap::new();
-    for drawing in drawings.iter().rev() {
+    for drawing in drawings {
         let mut seen = HashSet::new();
         let path: Vec<&GroupTag> = drawing
             .filing()
@@ -96,7 +97,18 @@ pub fn build(drawings: &[Drawing]) -> Vec<Node> {
         let at = ensure(&mut roots, &mut places, &path);
         children_at(&mut roots, &at).push(Node::Drawing(Box::new(drawing.clone())));
     }
+    topmost_first(&mut roots);
     roots
+}
+
+/// Turns a tree built bottom first the other way up.
+fn topmost_first(nodes: &mut [Node]) {
+    nodes.reverse();
+    for node in nodes {
+        if let Node::Group(group) = node {
+            topmost_first(&mut group.children);
+        }
+    }
 }
 
 /// The place of the innermost group of `path`, making the groups that are not there yet.
@@ -108,8 +120,14 @@ fn ensure(
     let Some((tag, parents)) = path.split_last() else {
         return Vec::new();
     };
-    if let Some(at) = places.get(&tag.id) {
-        return at.clone();
+    if let Some(at) = places.get(&tag.id).cloned() {
+        // A higher drawing says what the group is called.
+        let (index, up) = at.split_last().expect("a group has a place");
+        if let Node::Group(group) = &mut children_at(roots, up)[*index] {
+            group.name.clone_from(&tag.name);
+        }
+        ensure(roots, places, parents);
+        return at;
     }
     let mut at = ensure(roots, places, parents);
     let children = children_at(roots, &at);
@@ -393,26 +411,52 @@ pub fn rename(drawings: &[Drawing], id: u64, name: &str) -> Vec<Drawing> {
     out
 }
 
-/// Moves drawing `id` among its neighbours: positive steps bring it forward. A group beside it
-/// is one step, and a drawing stays in the group it is in. Returns whether it moved.
-pub fn reorder(drawings: &mut Vec<Drawing>, id: u64, step: i32) -> bool {
+/// Moves the drawings `ids` among their neighbours: positive steps bring them forward. A group
+/// selected whole moves as one block, a group beside them is one step, and nothing leaves the
+/// group it is in. What moves together keeps its order. Returns whether anything moved.
+pub fn restack(drawings: &mut Vec<Drawing>, ids: &[u64], step: i32) -> bool {
+    let items: HashSet<Item> = match ids {
+        // One drawing is itself, even the only one of its group.
+        [id] => [Item::Drawing(*id)].into(),
+        _ => items_of(drawings, ids).into_iter().collect(),
+    };
     let mut tree = build(drawings);
-    let Some((parent, index)) = locate(&tree, Item::Drawing(id), None) else {
-        return false;
-    };
-    let Some(children) = children_of(&mut tree, parent) else {
-        return false;
-    };
-    // The tree runs topmost first, so forward is towards the front of the list.
-    let last = children.len() as i64 - 1;
-    let target = (index as i64 - i64::from(step)).clamp(0, last) as usize;
-    if target == index {
+    if !restack_nodes(&mut tree, &items, step) {
         return false;
     }
-    let node = children.remove(index);
-    children.insert(target, node);
     *drawings = flatten(tree);
     true
+}
+
+fn restack_nodes(nodes: &mut [Node], items: &HashSet<Item>, step: i32) -> bool {
+    let mut moved = false;
+    // The tree runs topmost first: forward is towards index 0.
+    for _ in 0..step.unsigned_abs().min(nodes.len() as u32) {
+        let picked = |node: &Node| items.contains(&node.item());
+        if step > 0 {
+            for index in 1..nodes.len() {
+                if picked(&nodes[index]) && !picked(&nodes[index - 1]) {
+                    nodes.swap(index, index - 1);
+                    moved = true;
+                }
+            }
+        } else {
+            for index in (0..nodes.len().saturating_sub(1)).rev() {
+                if picked(&nodes[index]) && !picked(&nodes[index + 1]) {
+                    nodes.swap(index, index + 1);
+                    moved = true;
+                }
+            }
+        }
+    }
+    for node in nodes {
+        if let Node::Group(group) = node
+            && !items.contains(&Item::Group(group.id))
+        {
+            moved |= restack_nodes(&mut group.children, items, step);
+        }
+    }
+    moved
 }
 
 #[cfg(test)]

@@ -389,7 +389,8 @@ fn groups_and_names_come_over_as_they_were_in_the_object_tree() {
             &[
                 drawing("top", None, 50, "Loose"),
                 drawing("inner", Some("sub"), 40, ""),
-                // Stacked between its group's drawings, but not one of them.
+                // Stacked between its group's drawings, but not one of them: the group is
+                // kept together where its lowest drawing is.
                 drawing("between", None, 30, "Between"),
                 drawing("outer", Some("lv"), 20, "High"),
                 drawing("unknown", Some("zz"), 10, ""),
@@ -433,6 +434,6 @@ fn groups_and_names_come_over_as_they_were_in_the_object_tree() {
     let set = layout.charts[0].drawings.get(&key);
     assert_eq!(
         shape(&groups::build(set)),
-        "Loose Levels[Weekly[-] High] Between Group 1[-] Moved"
+        "Loose Between Levels[Weekly[-] High] Group 1[-] Moved"
     );
 }
