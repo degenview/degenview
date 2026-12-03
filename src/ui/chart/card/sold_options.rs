@@ -12,9 +12,10 @@
 //! what tells the two apart where they cross. An option the account has closed is drawn the same way
 //! and faint, its band stopping where it ended, so a chart of the shares holds the whole record of
 //! what was written against them and what is still running; its label says what it was sold for,
-//! what it was bought back at and what it made. No hairline runs down the plot at that end: a running
-//! trade's expiry is a date the shares still have to meet, and the day a trade was bought back is
-//! only where it stopped.
+//! what it was bought back at and what it made, and the day at the band's end is the option's expiry
+//! while it runs and the day it was closed once it has. No hairline runs down the plot at that end: a
+//! running trade's expiry is a date the shares still have to meet, and the day a trade was bought
+//! back is only where it stopped.
 //!
 //! They answer what the cost-basis line cannot — what a fall to the strike gives up, and where the
 //! premium stops paying — so they carry no pointer behaviour and no menu: the IBKR tab is where a
@@ -64,7 +65,8 @@ pub(super) struct Sale {
 }
 
 /// One sold option where it lies on the plot this frame, in points: the strike, the far edge of the
-/// band at breakeven, the bars its trade ran between, the words on its strike, and the sale.
+/// band at breakeven, the bars its trade ran between, the words on its strike, the day it ends, and
+/// the sale.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Band {
     /// Whether the contracts are calls or puts: what the band's colour says.
@@ -89,7 +91,11 @@ pub(super) struct Band {
     pub expires: bool,
     /// Whether the account has closed the option: its band is drawn faint.
     pub closed: bool,
-    pub text: String,
+    /// What the band says at its start: the contract, the premium and, once closed, what it made.
+    pub title: String,
+    /// The day the band ends — the option's expiry while it runs, the day it was closed once it has —
+    /// read at the band's end.
+    pub date: String,
     /// The dot at the price the shares stood at when the option was sold, which a hairline joins to
     /// the strike. Its point may lie outside the plot — a pan or a zoom — where the dot is not drawn
     /// and the joins from it still are.
@@ -198,7 +204,8 @@ impl ChartCard {
                 // day it was bought back, so there is no day of its own to mark.
                 expires: expires && right <= plot.right() && !option.is_closed(),
                 closed: option.is_closed(),
-                text: text_of(option, format),
+                title: title_of(option, format),
+                date: date_of(option),
                 sale,
             });
         }
@@ -206,17 +213,15 @@ impl ChartCard {
     }
 }
 
-/// What a band's label says. A trade the account still holds short names how many contracts, the
-/// strike and whether they are calls or puts, the premium a share was sold for, and the day the
-/// option expires — `4 × 450 Call · 15.99 · Feb 19, 2027`. One the account has closed says the same
-/// and what the contracts were bought back at, what the trade made, then the day it expires —
-/// `4 × 450 Call · 15.99 → 2.50 · +$5,396.00 · Feb 19, 2027`. Each right is a message of its own, so
-/// a language puts the words where it puts them.
-pub(super) fn text_of(option: &SoldOption, format: PriceFormat) -> String {
+/// What a band's label says at its start. A trade the account still holds short names how many
+/// contracts, the strike and whether they are calls or puts, and the premium a share was sold for —
+/// `4 × 450 Call · 15.99`. One the account has closed says the same and what the contracts were
+/// bought back at, and what the trade made — `4 × 450 Call · 15.99 → 2.50 · +$5,396.00`. Each right
+/// is a message of its own, so a language puts the words where it puts them. The day it ends is read
+/// at the band's end instead ([`date_of`]).
+pub(super) fn title_of(option: &SoldOption, format: PriceFormat) -> String {
     let (count, strike) = (count(option.contracts), strike_text(option.strike));
     let premium = format.format(option.premium);
-    let (year, month, day) = civil_from_days(session::local_day(option.expiry_ms));
-    let expiry = datetime::date(year, month, day);
     if let (Some(bought_back), Some(profit)) = (option.bought_back, option.profit()) {
         let (paid, made) = (
             format.format(bought_back),
@@ -224,41 +229,44 @@ pub(super) fn text_of(option: &SoldOption, format: PriceFormat) -> String {
         );
         return match option.right {
             OptionRight::Call => tr!(
-                "{count} × {strike} Call · {premium} → {paid} · {made} · {expiry}",
+                "{count} × {strike} Call · {premium} → {paid} · {made}",
                 count = count,
                 strike = strike,
                 premium = premium,
                 paid = paid,
-                made = made,
-                expiry = expiry
+                made = made
             ),
             OptionRight::Put => tr!(
-                "{count} × {strike} Put · {premium} → {paid} · {made} · {expiry}",
+                "{count} × {strike} Put · {premium} → {paid} · {made}",
                 count = count,
                 strike = strike,
                 premium = premium,
                 paid = paid,
-                made = made,
-                expiry = expiry
+                made = made
             ),
         };
     }
     match option.right {
         OptionRight::Call => tr!(
-            "{count} × {strike} Call · {premium} · {expiry}",
+            "{count} × {strike} Call · {premium}",
             count = count,
             strike = strike,
-            premium = premium,
-            expiry = expiry
+            premium = premium
         ),
         OptionRight::Put => tr!(
-            "{count} × {strike} Put · {premium} · {expiry}",
+            "{count} × {strike} Put · {premium}",
             count = count,
             strike = strike,
-            premium = premium,
-            expiry = expiry
+            premium = premium
         ),
     }
+}
+
+/// The day a band ends, in the language in use: the option's expiry while it runs, or the day it was
+/// closed once it has — carried to its expiry, that is the expiry too. It is read at the band's end.
+fn date_of(option: &SoldOption) -> String {
+    let (year, month, day) = civil_from_days(session::local_day(option.ends_at()));
+    datetime::date(year, month, day)
 }
 
 /// What a closed trade made, in the option's own currency and with the sign it made: `+$5,396.00`
@@ -295,13 +303,14 @@ fn count(contracts: f64) -> String {
 }
 
 /// Draws the bands over `plot`: the premium from the strike to breakeven, the strike as a hairline
-/// and, while the trade runs, the day it expires down the plot, the label on the strike, and the dot
-/// at the price the shares stood at when it was sold, joined to its strike by a line that drops at
-/// the sale's own bar and by a curve that reaches the level where the band ends. The joins are laid
-/// out wherever they cross the plot, out to a strike above or below it too; the dot, the strike's
-/// hairline, the band's fill and the words go only where the plot holds them. A call's band is green
-/// and a put's red; one the account has closed is drawn faint and marks no day. A label with no room
-/// left stays out; the level it names is cut by the plot's edge, never bent to it.
+/// and, while the trade runs, the day it expires down the plot, the label on the strike, the day the
+/// band ends beside its end, and the dot at the price the shares stood at when it was sold, joined to
+/// its strike by a line that drops at the sale's own bar and by a curve that reaches the level where
+/// the band ends. The joins are laid out wherever they cross the plot, out to a strike above or below
+/// it too; the dot, the strike's hairline, the band's fill and the words go only where the plot holds
+/// them. A call's band is green and a put's red; one the account has closed is drawn faint and marks
+/// no day. A label with no room left stays out; the level it names is cut by the plot's edge, never
+/// bent to it.
 pub(in crate::ui) fn paint(painter: &egui::Painter, plot: Rect, bands: &[Band]) {
     let painter = painter.with_clip_rect(plot);
     let font = FontId::proportional(FONT);
@@ -312,7 +321,7 @@ pub(in crate::ui) fn paint(painter: &egui::Painter, plot: Rect, bands: &[Band]) 
             .size()
             .x
     });
-    for (band, (label, sale)) in bands.iter().zip(places) {
+    for (band, (label, date, sale)) in bands.iter().zip(places) {
         let colour = colour_of(band.kind);
         // A closed trade is the same trade, over: the band, its lines and its dot drawn faint, and
         // its words faded less, since the words are what a person reads.
@@ -376,7 +385,8 @@ pub(in crate::ui) fn paint(painter: &egui::Painter, plot: Rect, bands: &[Band]) 
             ));
         }
         let labels = [
-            (label, Some(band.text.as_str())),
+            (label, Some(band.title.as_str())),
+            (date, Some(band.date.as_str())),
             (sale, band.sale.as_ref().map(|sale| sale.text.as_str())),
         ];
         for (pill, text) in labels {
@@ -451,21 +461,34 @@ fn sale_curve(band: &Band) -> Vec<Pos2> {
         .collect()
 }
 
-/// Where each band's labels go: the one on its strike, and the one beside the dot at the price the
-/// shares stood at when it was sold. `measure` is handed each label's text, so a caller that lays
-/// the text out and a test that counts it both place them the same way.
+/// Where each band's labels go: the day it ends beside the band's end, the one on its strike, and the
+/// one beside the dot at the price the shares stood at when it was sold. `measure` is handed each
+/// label's text, so a caller that lays the text out and a test that counts it both place them the
+/// same way.
 fn placed(
     bands: &[Band],
     plot: Rect,
     mut measure: impl FnMut(&str) -> f32,
-) -> Vec<(Option<Rect>, Option<Rect>)> {
-    let mut taken: Vec<Rect> = Vec::with_capacity(bands.len() * 2);
+) -> Vec<(Option<Rect>, Option<Rect>, Option<Rect>)> {
+    let mut taken: Vec<Rect> = Vec::with_capacity(bands.len() * 3);
     bands
         .iter()
         .map(|band| {
+            // The day marks where the band ends: just past that end, or inside the plot's own edge
+            // when a pan or an expiry still to come carries the trade's end past it. The date is
+            // placed first, so the end of the band keeps its day even where a long closed label is
+            // all the room there is.
+            let date = place(
+                &band.date,
+                band.right.min(plot.right()) + MARGIN,
+                band.strike,
+                plot,
+                &mut taken,
+                &mut measure,
+            );
             // The strike's label starts at the band's own left edge, where the option began.
             let label = place(
-                &band.text,
+                &band.title,
                 band.left + MARGIN,
                 band.strike,
                 plot,
@@ -488,15 +511,15 @@ fn placed(
                         &mut measure,
                     )
                 });
-            (label, sale)
+            (label, date, sale)
         })
         .collect()
 }
 
 /// A label pill at `x` beside the level at `y`, above the level first and below it where there is no
 /// room, inside the plot and clear of what is drawn already: slid right past a pill already on that
-/// row, so a longer text — a closed trade's, which ends on the day the option expires — still says
-/// its piece rather than going unsaid. `None` only where the row has no room at all.
+/// row, so a longer text — a closed trade's — still says its piece rather than going unsaid. `None`
+/// only where the row has no room at all.
 fn place(
     text: &str,
     x: f32,
@@ -556,7 +579,8 @@ mod tests {
             right: 460.0,
             expires: true,
             closed: false,
-            text: "4 × 450 Call · 15.99 · Feb 19, 2027".to_owned(),
+            title: "4 × 450 Call · 15.99".to_owned(),
+            date: "Feb 19, 2027".to_owned(),
             sale: None,
         }
     }
@@ -582,17 +606,18 @@ mod tests {
     #[test]
     fn the_strike_label_sits_above_its_level() {
         let places = placed(&[band(200.0, 180.0)], plot(), measure);
-        let (label, sale) = places[0];
+        let (label, date, sale) = places[0];
         let label = label.expect("room above the strike");
         assert!(label.bottom() <= 200.0 - MARGIN, "{label:?}");
         assert_eq!(label.left(), 200.0 + MARGIN, "at the band's own start");
+        assert!(date.is_some(), "the band's end keeps its day");
         assert_eq!(sale, None, "an option the statement does not date");
     }
 
     #[test]
     fn a_strike_at_the_plot_s_top_keeps_its_label_below() {
         let top = plot().top();
-        let (label, _) = placed(&[band(top, top + 20.0)], plot(), measure)[0];
+        let (label, _, _) = placed(&[band(top, top + 20.0)], plot(), measure)[0];
         let label = label.expect("room below the strike");
         assert!(label.top() >= top, "{label:?}");
         assert!(label.top() <= top + MARGIN, "on the level it names");
@@ -707,7 +732,7 @@ mod tests {
             at: pos2(300.0, 150.0),
             text: "Sold at 187.40".to_owned(),
         });
-        let (label, sale) = placed(&[sold], plot(), measure)[0];
+        let (label, _, sale) = placed(&[sold], plot(), measure)[0];
         let label = label.expect("the strike's");
         let sale = sale.expect("the sale's");
         assert!(!label.intersects(sale), "{label:?} {sale:?}");
@@ -901,7 +926,7 @@ mod tests {
             at: pos2(60.0, 150.0),
             text: "Sold at 187.40".to_owned(),
         });
-        let (label, sale) = placed(&[sold.clone()], plot(), measure)[0];
+        let (label, _, sale) = placed(&[sold.clone()], plot(), measure)[0];
         assert!(label.is_some(), "the strike's words are still placed");
         assert_eq!(sale, None, "no words for a dot the plot does not hold");
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -1086,20 +1111,22 @@ mod tests {
         );
     }
 
-    /// What a band says: the contracts, the strike and what they are, the premium a share was sold
-    /// for, and the day the option expires in the language in use.
+    /// What a band says at its start: the contracts, the strike and what they are, and the premium a
+    /// share was sold for. The day it ends is read at the band's end instead.
     #[test]
     fn a_label_names_the_contract_and_what_it_was_sold_for() {
-        let text = text_of(&option(450.0, 15.99, 4.0), PriceFormat::AUTO);
+        let text = title_of(&option(450.0, 15.99, 4.0), PriceFormat::AUTO);
         assert!(text.starts_with("4 × 450 Call · "), "{text}");
         assert!(text.contains("15.99"), "{text}");
         assert!(
-            text.ends_with(&datetime::date(2027, 2, 19)),
-            "the expiry, in the language in use: {text}"
+            !text.contains("2027"),
+            "the day is read at the band's end: {text}"
         );
         // A quarter of a contract is written as such, and one contract is not `1.0000`.
-        assert!(text_of(&option(450.0, 15.99, 1.0), PriceFormat::AUTO).starts_with("1 × 450 Call"));
-        assert!(text_of(&option(450.0, 15.99, 0.25), PriceFormat::AUTO).starts_with("0.25 × 450"));
+        assert!(
+            title_of(&option(450.0, 15.99, 1.0), PriceFormat::AUTO).starts_with("1 × 450 Call")
+        );
+        assert!(title_of(&option(450.0, 15.99, 0.25), PriceFormat::AUTO).starts_with("0.25 × 450"));
     }
 
     /// A put is named as one, in a message of its own, and a strike past a thousand is grouped.
@@ -1107,7 +1134,7 @@ mod tests {
     fn a_put_s_label_names_it_a_put() {
         let mut put = option(1235.5, 4.0, 1.0);
         put.right = OptionRight::Put;
-        let text = text_of(&put, PriceFormat::AUTO);
+        let text = title_of(&put, PriceFormat::AUTO);
         assert!(text.starts_with("1 × 1,235.5 Put · "), "{text}");
     }
 
@@ -1117,24 +1144,71 @@ mod tests {
     fn a_closed_label_says_what_the_trade_made() {
         let mut sold = option(450.0, 15.99, 4.0);
         assert!(
-            !text_of(&sold, PriceFormat::AUTO).contains('→'),
+            !title_of(&sold, PriceFormat::AUTO).contains('→'),
             "a trade still running has made nothing to say"
         );
         sold.closed_at_ms = Some(1_800_000_000_000);
         sold.bought_back = Some(2.5);
         assert_eq!(
-            text_of(&sold, PriceFormat::AUTO),
-            "4 × 450 Call · 15.99 → 2.50 · +$5,396.00 · Feb 19, 2027",
-            "sold for, bought back at, what the hundred shares a contract made, and its expiry"
+            title_of(&sold, PriceFormat::AUTO),
+            "4 × 450 Call · 15.99 → 2.50 · +$5,396.00",
+            "sold for, bought back at, and what the hundred shares a contract made"
         );
         // Bought back for more than it was sold for, the trade lost money, and says so.
         sold.bought_back = Some(18.0);
         assert!(
-            text_of(&sold, PriceFormat::AUTO)
-                .starts_with("4 × 450 Call · 15.99 → 18.00 · -$804.00 · Feb 19, 2027"),
+            title_of(&sold, PriceFormat::AUTO)
+                .starts_with("4 × 450 Call · 15.99 → 18.00 · -$804.00"),
             "{}",
-            text_of(&sold, PriceFormat::AUTO)
+            title_of(&sold, PriceFormat::AUTO)
         );
+    }
+
+    /// The day read at the band's end: the option's expiry while it runs, and the day it closed once
+    /// it has. Carried to its expiry, the two are the same day.
+    #[test]
+    fn the_day_at_the_band_s_end_is_its_expiry_or_the_day_it_closed() {
+        let open = option(450.0, 15.99, 4.0);
+        assert_eq!(date_of(&open), datetime::date(2027, 2, 19));
+        let mut closed = open.clone();
+        closed.closed_at_ms = Some(1_800_000_000_000);
+        closed.bought_back = Some(2.5);
+        assert_eq!(
+            date_of(&closed),
+            datetime::date(2027, 1, 15),
+            "the day it was bought back"
+        );
+        let mut expired = open.clone();
+        expired.closed_at_ms = Some(expired.expiry_ms);
+        assert_eq!(
+            date_of(&expired),
+            datetime::date(2027, 2, 19),
+            "carried into its expiry: the day it expires"
+        );
+    }
+
+    /// The day stands just past the band's end, on the strike's row, and clear of the label.
+    #[test]
+    fn the_day_stands_just_past_the_band_s_end() {
+        let mut sold = band(200.0, 180.0);
+        sold.right = 300.0;
+        let (label, date, _) = placed(&[sold], plot(), measure)[0];
+        let label = label.expect("the strike's words");
+        let date = date.expect("the band's end keeps its day");
+        assert_eq!(date.left(), 300.0 + MARGIN);
+        assert!(date.bottom() <= 200.0, "above the strike: {date:?}");
+        assert!(!date.intersects(label), "{date:?} {label:?}");
+    }
+
+    /// A band whose end lies past the plot still names its day, read back inside the plot's edge.
+    #[test]
+    fn a_band_end_past_the_plot_keeps_its_day_at_the_edge() {
+        let mut sold = band(200.0, 180.0);
+        sold.right = plot().right() + 120.0;
+        let (_, date, _) = placed(&[sold], plot(), measure)[0];
+        let date = date.expect("the day is kept");
+        assert!(plot().contains_rect(date), "{date:?}");
+        assert_eq!(date.right(), plot().right(), "read at the plot's edge");
     }
 
     /// A call's band is the green of an up candle and a put's the red of a down one: the colour is
@@ -1146,9 +1220,10 @@ mod tests {
         assert_ne!(theme::UP, theme::DOWN);
     }
 
-    /// The band is painted, not only laid out: what the frame wrote carries its words.
+    /// The band is painted, not only laid out: what the frame wrote carries its words and the day at
+    /// its end.
     #[test]
-    fn a_band_paints_its_label() {
+    fn a_band_paints_its_label_and_its_day() {
         let ctx = egui::Context::default();
         let bands = [band(200.0, 180.0)];
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -1157,7 +1232,11 @@ mod tests {
         output.textures_delta.clear();
         let texts = crate::ui::chart::painted_text::of(&output);
         assert!(
-            texts.iter().any(|text| *text == bands[0].text),
+            texts.iter().any(|text| *text == bands[0].title),
+            "{texts:#?}"
+        );
+        assert!(
+            texts.iter().any(|text| *text == bands[0].date),
             "{texts:#?}"
         );
     }

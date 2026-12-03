@@ -259,10 +259,12 @@ over: a dashed hairline drops straight from the dot to the level at the bar it w
 the trade's level lay from the shares that day — and a second, bent one runs out to the strike where
 the band ends, since the premium is given back slowly at first and quickly as the day comes. A call's
 band is drawn in the chart's up green and a put's in its down red, which is what tells the two apart
-where they cross, and the label names the contract as it is sold: `3 × 265 Call · 6.50 · Feb 19,
-2027`. An option whose day is past the chart's newest bar ends where that day will stand, counted
-along the market's sessions, so the band stops at the option's own expiry rather than running on to
-the plot's edge. The premium is the statement's cost basis of the short, fees included, and the sale
+where they cross, and the label names the contract as it is sold: `3 × 265 Call · 6.50`. The day the
+band ends is read beside that end — the option's expiry while it runs, in the language in use, and
+held at the plot's edge when the option expires past it. An option whose day is past the chart's
+newest bar ends where that day will stand, counted along the market's sessions, so the band stops at
+the option's own expiry rather than running on to the plot's edge. The premium is the statement's
+cost basis of the short, fees included, and the sale
 is the fill that opened the short the account holds now — the last sale after the last time the
 statement shows it flat, so a contract sold twice is marked at the sale that opened the second trade:
 a statement without a Trades section draws the strike, the band and the expiry, and no sale.
@@ -296,14 +298,15 @@ still standing past its expiry is closed at that day's open. Both prices come fr
 fills — what its contracts were sold for, and what was paid a share to buy them back, a contract that
 lapsed standing at nothing — since a closed trade has no cost basis of its own to read. What the
 trade made is that difference over the shares its contracts stand for (a hundred a contract), and
-that is what the closed label ends on: `3 × 265 Call · 6.50 → 2.10 · +$1,320.00 · Feb 19, 2027` — the
-day the option expires last, said out loud as on a trade still running, and a trade bought back for
-more than it was sold for reading its loss the same way. Commissions are not in it: the two prices
-are the statement's
+that is what the closed label ends on: `3 × 265 Call · 6.50 → 2.10 · +$1,320.00`. The day beside its
+band's end is the day the trade was closed, or the day it expired where it ran into its expiry; a
+trade bought back for more than it was sold for reads its loss the same way. Commissions are not in
+it: the two prices are the statement's
 `T. Price` of each fill, so the figure is the premium kept, not the broker's realized P/L.
 
 A label slides along its row to clear one already drawn there, and is left out only where neither
-side of its level has room at all; the levels it names are not. An option held long, and one whose
+side of its level has room at all; the levels it names are not. The day at the band's end is placed
+first, so the end keeps its date even where a long closed label fills the row. An option held long, and one whose
 expiry and strike the statement leaves out, are listed with the rows that have no chart.
 
 Not done: nothing is written to IBKR and its orders are not read. The page is not a live copy of the

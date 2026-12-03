@@ -22564,20 +22564,20 @@ msgstr[0] "{count} dibujo {tool} no se puede importar"
 msgstr[1] "{count} dibujos {tool} no se pueden importar"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Call · {premium} · {expiry}"
-msgstr "{count} × {strike} Call · {premium} · {expiry}"
+msgid "{count} × {strike} Call · {premium}"
+msgstr "{count} × {strike} Call · {premium}"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Call · {premium} → {paid} · {made} · {expiry}"
-msgstr "{count} × {strike} Call · {premium} → {paid} · {made} · {expiry}"
+msgid "{count} × {strike} Call · {premium} → {paid} · {made}"
+msgstr "{count} × {strike} Call · {premium} → {paid} · {made}"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Put · {premium} · {expiry}"
-msgstr "{count} × {strike} Put · {premium} · {expiry}"
+msgid "{count} × {strike} Put · {premium}"
+msgstr "{count} × {strike} Put · {premium}"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Put · {premium} → {paid} · {made} · {expiry}"
-msgstr "{count} × {strike} Put · {premium} → {paid} · {made} · {expiry}"
+msgid "{count} × {strike} Put · {premium} → {paid} · {made}"
+msgstr "{count} × {strike} Put · {premium} → {paid} · {made}"
 
 #: src/model/labels.rs
 msgid "{count}-day candles"

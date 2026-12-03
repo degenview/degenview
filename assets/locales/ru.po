@@ -23269,20 +23269,20 @@ msgstr[1] "{count} рисунка «{tool}» нельзя перенести"
 msgstr[2] "{count} рисунков «{tool}» нельзя перенести"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Call · {premium} · {expiry}"
-msgstr "{count} × {strike} Колл · {premium} · {expiry}"
+msgid "{count} × {strike} Call · {premium}"
+msgstr "{count} × {strike} Колл · {premium}"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Call · {premium} → {paid} · {made} · {expiry}"
-msgstr "{count} × {strike} Колл · {premium} → {paid} · {made} · {expiry}"
+msgid "{count} × {strike} Call · {premium} → {paid} · {made}"
+msgstr "{count} × {strike} Колл · {premium} → {paid} · {made}"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Put · {premium} · {expiry}"
-msgstr "{count} × {strike} Пут · {premium} · {expiry}"
+msgid "{count} × {strike} Put · {premium}"
+msgstr "{count} × {strike} Пут · {premium}"
 
 #: src/ui/chart/card/sold_options.rs
-msgid "{count} × {strike} Put · {premium} → {paid} · {made} · {expiry}"
-msgstr "{count} × {strike} Пут · {premium} → {paid} · {made} · {expiry}"
+msgid "{count} × {strike} Put · {premium} → {paid} · {made}"
+msgstr "{count} × {strike} Пут · {premium} → {paid} · {made}"
 
 #: src/ui/tradingview/words.rs
 msgid "{name} is added with its default settings"
