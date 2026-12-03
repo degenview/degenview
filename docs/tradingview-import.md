@@ -93,7 +93,7 @@ a sandboxed (Flatpak) DegenView gets access: through the portal, and the sheet s
 | Response | Gives |
 | --- | --- |
 | Chart page (`/chart/` or `/chart/<id>/`) | `initData.uid` (layout id: Windows opens `/chart/` with none in the address) and `initData.content`: name, grid, per chart symbol, interval, style, price step, comparisons, indicators |
-| `charts-storage …/layout/<id>/sources` | Drawings, as deltas: `null` deletes. Applied oldest first |
+| `charts-storage …/layout/<id>/sources` | Drawings (`sources`) and their Object Tree groups (`drawing_groups`), as deltas: `null` deletes. Applied oldest first |
 | `/api/v1/symbols_list/{all,custom,active}` | Watchlists (`###` entries are sections). Colour-flag lists are skipped |
 | `pine-facade/get/USER;…`, `…/list?filter=saved` | Script sources (newest version) and saved names |
 
@@ -125,6 +125,12 @@ most of its drawings were made on.
   layout and a symbol there, to a chart and a market here: it goes to the first chart showing its
   symbol, else the first opening on that market, else to the first chart under its own market, and
   the preview says that it shows once the chart is switched there.
+- **Groups and names**: a drawing's source names its innermost group (`groupId`, beside `state`);
+  `drawing_groups` maps an id to `{name, parentId?, symbol}`. They become DegenView groups, nested
+  as they were, each with an id of our own; a group the cache names only by id is called "Group N".
+  Groups are kept together in the stack even where TradingView's stacking numbers separate them. A
+  drawing's name (`title`) is kept. Format read from the web app's code and its own save and load
+  requests (December 2026).
 - **Settings** (`convert/style.rs`) carried over beyond colour, width and text: line and box labels'
   side (TradingView's `vertLabelsAlign` names the edge of the words that meets the line, so `bottom`
   is *above* it), line and arrow measurements, parallel channel lines (`level1`…`level7`) and label,
@@ -199,6 +205,8 @@ document parsers and drawing conversion found no panic.
 
 **Not verified** — check against a real drawing before trusting:
 
+- Nested groups from a real account: TradingView's Basic plan cannot make them, so `parentId` is
+  taken from the web app's code.
 - Picking a folder in the macOS panel.
 
 - How each tool's stored points and settings map, for tools never seen in real data. Seen:

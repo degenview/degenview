@@ -4126,6 +4126,10 @@ msgstr "Erstes Skript erstellen"
 msgid "Create a free Alpaca account."
 msgstr "Erstelle ein kostenloses Alpaca-Konto."
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "Zeichnungsgruppe erstellen"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "Neues Skript erstellen"
@@ -6584,6 +6588,11 @@ msgstr "Gruppe"
 msgid "Group transactions and track them together."
 msgstr "Gruppiere Transaktionen und verfolge sie gemeinsam."
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "Gruppe {number}"
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Randleiste"
@@ -6743,6 +6752,10 @@ msgstr "Details ausblenden, {caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "Favoritenleiste ausblenden"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "Objektbaum ausblenden ({shortcut})"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -9613,9 +9626,17 @@ msgstr "Noch keine Skripte"
 msgid "Collapse all"
 msgstr "Alle einklappen"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "Gruppe einklappen"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "Alle aufklappen"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "Gruppe ausklappen"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -13630,6 +13651,10 @@ msgstr "Mehr anzeigen ({loaded} von {total} angezeigt)"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show more themes"
 msgstr "Weitere Themes anzeigen"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "Objektbaum einblenden ({shortcut})"
 
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
@@ -20100,10 +20125,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "Demo"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "Gruppe"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"

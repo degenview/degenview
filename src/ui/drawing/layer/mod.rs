@@ -478,6 +478,8 @@ pub(in crate::ui) struct DrawingLayer {
     textures: draw::Textures,
     /// Where the pointer was on the plot last frame, for the picture waiting to be placed.
     pointer: Option<Pos2>,
+    /// Drawings asked to be duplicated from outside the chart.
+    pending_clone: Option<Vec<u64>>,
     /// The right-click menu, while it is open.
     menu: Option<menu::MenuState>,
     /// The frame the layer last ran on: a gap means the card was not shown, and a gesture
@@ -721,6 +723,11 @@ impl DrawingLayer {
         self.replace_picture(frame);
         self.handle_table_keys(ui, frame, proj);
         self.handle_keys(ui, response, frame, proj);
+        // Asked for from outside the chart (the Object tree's Clone): the copies are set beside
+        // their originals by this chart's scale.
+        if let Some(ids) = self.pending_clone.take() {
+            self.run(menu::Action::Duplicate, &ids, None, frame, proj);
+        }
 
         self.hover = None;
         if self.gesture.is_none()
@@ -1579,6 +1586,7 @@ impl DrawingLayer {
                     locked: false,
                     hidden: false,
                     visibility: Default::default(),
+                    filing: Default::default(),
                 })
             }
         };

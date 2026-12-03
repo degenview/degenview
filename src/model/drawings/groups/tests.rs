@@ -1,0 +1,247 @@
+use super::*;
+use crate::model::drawings::{Anchor, DrawingCommand, Tool, apply_commands};
+
+fn line(id: u64) -> Drawing {
+    let at = |time_ms, price| Anchor { time_ms, price };
+    Drawing::build(
+        Tool::TrendLine,
+        id,
+        &[at(0, 1.0), at(1, 2.0)],
+        Tool::TrendLine.default_style(),
+    )
+    .expect("a trend line")
+}
+
+/// Drawings 1 to `count`, bottom first, so the tree reads them `count` down to 1.
+fn lines(count: u64) -> Vec<Drawing> {
+    (1..=count).map(line).collect()
+}
+
+/// The tree as text, topmost first: `name[…]` for a group.
+fn shape(drawings: &[Drawing]) -> String {
+    fn walk(nodes: &[Node]) -> String {
+        nodes
+            .iter()
+            .map(|node| match node {
+                Node::Drawing(drawing) => drawing.stored_id().to_string(),
+                Node::Group(group) => format!("{}[{}]", group.name, walk(&group.children)),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    walk(&build(drawings))
+}
+
+fn drawing(id: u64) -> Item {
+    Item::Drawing(id)
+}
+
+#[test]
+fn an_ungrouped_list_is_its_own_tree() {
+    let list = lines(3);
+    assert_eq!(shape(&list), "3 2 1");
+    assert_eq!(flatten(build(&list)), list);
+}
+
+#[test]
+fn a_group_gathers_its_drawings_where_the_topmost_of_them_stood() {
+    // 5 4 3 2 1: group 4 and 2, as picked in any order.
+    let grouped = create(&lines(5), &[drawing(2), drawing(4)], 10, "A").unwrap();
+    assert_eq!(shape(&grouped), "5 A[4 2] 3 1");
+    // Bottom first, the group's drawings follow one another.
+    let ids: Vec<u64> = grouped.iter().map(Drawing::id).collect();
+    assert_eq!(ids, [1, 3, 2, 4, 5]);
+    assert!(create(&lines(2), &[drawing(9)], 10, "A").is_none());
+}
+
+#[test]
+fn groups_nest_and_a_group_made_inside_a_group_stays_in_it() {
+    let inner = create(&lines(4), &[drawing(4), drawing(3)], 10, "A").unwrap();
+    let outer = create(&inner, &[Item::Group(10), drawing(1)], 20, "B").unwrap();
+    assert_eq!(shape(&outer), "B[A[4 3] 1] 2");
+    let deeper = create(&outer, &[drawing(3)], 30, "C").unwrap();
+    assert_eq!(shape(&deeper), "B[A[4 C[3]] 1] 2");
+}
+
+#[test]
+fn a_group_left_with_nothing_is_gone_at_every_level() {
+    let one = create(&lines(3), &[drawing(3)], 10, "A").unwrap();
+    let mut two = create(&one, &[Item::Group(10)], 20, "B").unwrap();
+    assert_eq!(shape(&two), "B[A[3]] 2 1");
+    assert!(apply_commands(&mut two, vec![DrawingCommand::Remove(3)]));
+    assert_eq!(shape(&two), "2 1");
+}
+
+#[test]
+fn moving_into_a_group_puts_it_at_the_top_of_it() {
+    let start = create(&lines(4), &[drawing(4), drawing(3)], 10, "A").unwrap();
+    let moved = move_to(&start, &[drawing(1)], Place::Into(10)).unwrap();
+    assert_eq!(shape(&moved), "A[1 4 3] 2");
+    // Above or below a drawing means into its group.
+    let beside = move_to(&start, &[drawing(1)], Place::Below(drawing(4))).unwrap();
+    assert_eq!(shape(&beside), "A[4 1 3] 2");
+    // Above or below the group itself is beside it.
+    let out = move_to(&start, &[drawing(3)], Place::Above(Item::Group(10))).unwrap();
+    assert_eq!(shape(&out), "3 A[4] 2 1");
+    let down = move_to(&start, &[drawing(4)], Place::Bottom).unwrap();
+    assert_eq!(shape(&down), "A[3] 2 1 4");
+}
+
+#[test]
+fn moving_the_last_drawing_out_removes_the_group() {
+    let start = create(&lines(3), &[drawing(2)], 10, "A").unwrap();
+    let out = move_to(&start, &[drawing(2)], Place::Bottom).unwrap();
+    assert_eq!(shape(&out), "3 1 2");
+}
+
+#[test]
+fn a_group_cannot_move_into_itself_or_what_it_holds() {
+    let inner = create(&lines(3), &[drawing(3)], 10, "A").unwrap();
+    let outer = create(&inner, &[Item::Group(10), drawing(2)], 20, "B").unwrap();
+    let group = [Item::Group(20)];
+    assert!(move_to(&outer, &group, Place::Into(20)).is_none());
+    assert!(move_to(&outer, &group, Place::Into(10)).is_none());
+    assert!(move_to(&outer, &group, Place::Above(drawing(3))).is_none());
+    // The other way round is fine: the inner one comes out.
+    let out = move_to(&outer, &[Item::Group(10)], Place::Bottom).unwrap();
+    assert_eq!(shape(&out), "B[2] 1 A[3]");
+}
+
+#[test]
+fn moving_several_keeps_their_order_and_drops_what_a_chosen_group_holds() {
+    let start = create(&lines(4), &[drawing(4), drawing(3)], 10, "A").unwrap();
+    let moved = move_to(
+        &start,
+        &[drawing(1), Item::Group(10), drawing(3)],
+        Place::Above(drawing(2)),
+    )
+    .unwrap();
+    assert_eq!(shape(&moved), "A[4 3] 1 2");
+}
+
+#[test]
+fn a_selection_stands_for_the_groups_it_holds_whole() {
+    let inner = create(&lines(5), &[drawing(5), drawing(4)], 10, "A").unwrap();
+    let outer = create(&inner, &[Item::Group(10), drawing(3)], 20, "B").unwrap();
+    assert_eq!(items_of(&outer, &[5, 4, 3]), [Item::Group(20)]);
+    assert_eq!(items_of(&outer, &[5, 4, 1]), [Item::Group(10), drawing(1)]);
+    assert_eq!(items_of(&outer, &[5, 3]), [drawing(5), drawing(3)]);
+}
+
+#[test]
+fn a_copy_carries_only_the_groups_it_takes_whole() {
+    let inner = create(&lines(3), &[drawing(3), drawing(2)], 10, "A").unwrap();
+    let outer = create(&inner, &[Item::Group(10), drawing(1)], 20, "B").unwrap();
+    let part = carried(&outer, &[3, 2]);
+    assert_eq!(shape(&part), "A[3 2]");
+    assert_eq!(shape(&carried(&outer, &[3])), "3");
+    assert_eq!(shape(&carried(&outer, &[3, 2, 1])), "B[A[3 2] 1]");
+}
+
+#[test]
+fn names_are_numbered_past_those_taken() {
+    let name = |n: usize| format!("Group {n}");
+    assert_eq!(free_name(&lines(1), name), "Group 1");
+    let one = create(&lines(3), &[drawing(3)], 10, "Group 1").unwrap();
+    let two = create(&one, &[drawing(2)], 20, "Group 3").unwrap();
+    assert_eq!(free_name(&two, name), "Group 2");
+}
+
+#[test]
+fn renaming_a_group_renames_it_on_every_drawing_in_it() {
+    let start = create(&lines(3), &[drawing(3), drawing(2)], 10, "A").unwrap();
+    let renamed = rename(&start, 10, "  Levels\n");
+    assert_eq!(shape(&renamed), "Levels[3 2] 1");
+    assert_eq!(
+        rename(&renamed, 10, "   "),
+        renamed,
+        "an empty name keeps it"
+    );
+}
+
+#[test]
+fn drawings_that_disagree_about_a_group_follow_the_topmost() {
+    // As two computers' edits merge: one renamed the group, the other added to it.
+    let mut list = create(&lines(3), &[drawing(3), drawing(1)], 10, "Old").unwrap();
+    list.iter_mut()
+        .find(|d| d.id() == 3)
+        .and_then(Drawing::filing_mut)
+        .unwrap()
+        .groups[0]
+        .name = "New".into();
+    // The older member sits apart, as an appended record would.
+    list.sort_by_key(Drawing::id);
+    normalize(&mut list);
+    assert_eq!(shape(&list), "New[3 1] 2");
+    let names: Vec<&str> = list
+        .iter()
+        .filter_map(Drawing::filing)
+        .flat_map(|filing| filing.groups.iter().map(|g| g.name.as_str()))
+        .collect();
+    assert_eq!(names, ["New", "New"]);
+}
+
+#[test]
+fn reordering_steps_over_a_group_and_stays_inside_one() {
+    let mut list = create(&lines(4), &[drawing(3), drawing(2)], 10, "A").unwrap();
+    assert_eq!(shape(&list), "4 A[3 2] 1");
+    assert!(reorder(&mut list, 1, 1));
+    assert_eq!(shape(&list), "4 1 A[3 2]");
+    assert!(reorder(&mut list, 3, -1));
+    assert_eq!(shape(&list), "4 1 A[2 3]");
+    assert!(!reorder(&mut list, 3, -1), "the bottom of its group");
+    assert!(!reorder(&mut list, 9, 1));
+}
+
+#[test]
+fn an_edit_from_an_older_copy_does_not_refile_the_drawing() {
+    let start = create(&lines(2), &[drawing(2)], 10, "A").unwrap();
+    let mut list = start.clone();
+    let mut stale = line(2);
+    stale.set_hidden(true);
+    assert!(apply_commands(
+        &mut list,
+        vec![DrawingCommand::Replace {
+            id: 2,
+            drawing: stale
+        }]
+    ));
+    assert_eq!(shape(&list), "A[2] 1");
+    assert!(list.iter().any(|d| d.id() == 2 && d.hidden()));
+}
+
+#[test]
+fn a_copy_of_a_grouped_drawing_joins_the_group_where_it_is() {
+    let mut list = create(&lines(3), &[drawing(1)], 10, "A").unwrap();
+    assert_eq!(shape(&list), "3 2 A[1]");
+    let copy = list
+        .iter()
+        .find(|d| d.id() == 1)
+        .unwrap()
+        .clone()
+        .with_id(4);
+    assert!(apply_commands(&mut list, vec![DrawingCommand::Add(copy)]));
+    assert_eq!(shape(&list), "3 2 A[4 1]");
+}
+
+#[test]
+fn only_a_filed_drawing_is_written_in_the_newer_format_and_it_reads_back() {
+    use crate::model::drawings::market::MarketDrawings;
+    use crate::model::drawings::{FILED_FORMAT, MARKET_FORMAT};
+
+    let mut list = create(&lines(2), &[drawing(2)], 10, "Levels").unwrap();
+    list[1].filing_mut().unwrap().name = "Weekly high".into();
+    let mut stored = MarketDrawings::default();
+    stored.put("BINANCE:BTCUSDT", list.clone());
+    let json = serde_json::to_value(&stored).unwrap();
+    let since: Vec<u64> = json
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["Shape"]["since"].as_u64().unwrap())
+        .collect();
+    assert_eq!(since, [u64::from(MARKET_FORMAT), u64::from(FILED_FORMAT)]);
+    assert!(json[0]["Shape"].get("filing").is_none());
+    let back: MarketDrawings = serde_json::from_value(json).unwrap();
+    assert_eq!(back.get("BINANCE:BTCUSDT"), &list[..]);
+}

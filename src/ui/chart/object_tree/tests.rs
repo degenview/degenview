@@ -15,6 +15,25 @@ fn row(key: Key, label: &str, shown: Option<bool>, locked: Option<bool>) -> Row 
         locked,
         tool: None,
         count: 0,
+        depth: 0,
+        members: match key {
+            Key::Drawing(id) => vec![id],
+            _ => Vec::new(),
+        },
+    }
+}
+
+fn above(id: u64, over: u64) -> TreeAction {
+    TreeAction::Move {
+        item: Some(Item::Drawing(id)),
+        place: Place::Above(Item::Drawing(over)),
+    }
+}
+
+fn below(id: u64, under: u64) -> TreeAction {
+    TreeAction::Move {
+        item: Some(Item::Drawing(id)),
+        place: Place::Below(Item::Drawing(under)),
     }
 }
 
@@ -138,7 +157,7 @@ fn the_buttons_stay_while_the_pointer_is_on_them_and_can_be_clicked() {
     rig.move_to(row.center());
     rig.move_to(button_slot(row, 2).center());
     rig.click(button_slot(row, 2).center());
-    assert_eq!(rig.actions, [TreeAction::ToggleShown(Key::Drawing(7))]);
+    assert_eq!(rig.actions, [TreeAction::SetShown(vec![7], false)]);
 }
 
 #[test]
@@ -149,10 +168,10 @@ fn delete_lock_and_show_each_do_their_own_thing() {
     assert_eq!(rig.actions, [TreeAction::Delete(Key::Drawing(7))]);
     rig.actions.clear();
     rig.click(button_slot(row, 1).center());
-    assert_eq!(rig.actions, [TreeAction::ToggleLocked(7)]);
+    assert_eq!(rig.actions, [TreeAction::SetLocked(vec![7], true)]);
     rig.actions.clear();
     rig.click(button_slot(row, 2).center());
-    assert_eq!(rig.actions, [TreeAction::ToggleShown(Key::Drawing(7))]);
+    assert_eq!(rig.actions, [TreeAction::SetShown(vec![7], false)]);
 }
 
 #[test]
@@ -183,7 +202,7 @@ fn a_locked_drawing_cannot_be_deleted_from_the_tree() {
     // Unlocking it is possible.
     rig.actions.clear();
     rig.click(button_slot(row, 1).center());
-    assert_eq!(rig.actions, [TreeAction::ToggleLocked(8)]);
+    assert_eq!(rig.actions, [TreeAction::SetLocked(vec![8], false)]);
 }
 
 #[test]
@@ -191,13 +210,13 @@ fn clicking_the_row_selects_it_and_a_button_does_not() {
     let mut rig = Rig::new();
     let row = rig.row(Key::Drawing(7));
     rig.click(row.left_center() + vec2(60.0, 0.0));
-    assert_eq!(rig.actions, [TreeAction::Select(Key::Drawing(7))]);
+    assert_eq!(rig.actions, [TreeAction::Pick(vec![7])]);
     rig.actions.clear();
     rig.click(button_slot(row, 2).center());
     assert!(
         rig.actions
             .iter()
-            .all(|action| !matches!(action, TreeAction::Select(_))),
+            .all(|action| !matches!(action, TreeAction::Pick(_))),
         "{:?}",
         rig.actions
     );
@@ -212,7 +231,7 @@ fn a_hidden_row_keeps_its_show_button_without_hover() {
     rig.frame(vec![Event::PointerMoved(button_slot(row, 2).center())]);
     rig.frame(Vec::new());
     rig.click(button_slot(row, 2).center());
-    assert_eq!(rig.actions, [TreeAction::ToggleShown(Key::Drawing(7))]);
+    assert_eq!(rig.actions, [TreeAction::SetShown(vec![7], true)]);
 }
 
 #[test]
@@ -262,9 +281,12 @@ fn button_slots_are_fixed_and_do_not_overlap() {
 fn a_folded_section_hides_its_rows_but_keeps_its_heading() {
     let rows = rows();
     let none = HashSet::new();
-    assert_eq!(visible(&rows, &none, false).len(), rows.len());
+    assert_eq!(
+        unfolded(&rows, &none, &HashSet::new(), false).len(),
+        rows.len()
+    );
     let folded = HashSet::from([Section::Drawings]);
-    let shown = visible(&rows, &folded, false);
+    let shown = unfolded(&rows, &folded, &HashSet::new(), false);
     assert_eq!(shown.len(), 3, "both headings and the script");
     assert!(
         shown
@@ -278,7 +300,10 @@ fn a_folded_section_hides_its_rows_but_keeps_its_heading() {
 fn a_filter_lists_its_matches_even_in_a_folded_section() {
     let rows = rows();
     let folded = HashSet::from([Section::Drawings, Section::Indicators]);
-    assert_eq!(visible(&rows, &folded, true).len(), rows.len());
+    assert_eq!(
+        unfolded(&rows, &folded, &HashSet::new(), true).len(),
+        rows.len()
+    );
 }
 
 #[test]
@@ -401,7 +426,7 @@ fn a_selected_drawing_is_drawn_selected() {
     // Selection is the workspace's: the tree reports a click, it never keeps its own copy.
     let row = rig.row(Key::Drawing(8));
     rig.click(row.left_center() + vec2(60.0, 0.0));
-    assert_eq!(rig.actions, [TreeAction::Select(Key::Drawing(8))]);
+    assert_eq!(rig.actions, [TreeAction::Pick(vec![8])]);
 }
 
 /// The tree in the pseudo-locale: its toolbar, search, section headings, an empty answer to a
@@ -498,66 +523,38 @@ impl Rig {
     fn drops(&self) -> Vec<&TreeAction> {
         self.actions
             .iter()
-            .filter(|action| matches!(action, TreeAction::Drop { .. }))
+            .filter(|action| matches!(action, TreeAction::Drop { .. } | TreeAction::Move { .. }))
             .collect()
     }
 }
 
 #[test]
-fn dragging_a_drawing_above_another_drops_it_into_that_ones_place() {
+fn dragging_a_drawing_above_another_moves_it_there() {
     let mut rig = Rig::new();
     let (from, to) = (rig.on(Key::Drawing(8), 0.5), rig.on(Key::Drawing(7), 0.2));
     rig.drag(from, to);
-    assert_eq!(
-        rig.actions,
-        [TreeAction::Drop {
-            key: Key::Drawing(8),
-            over: Key::Drawing(7)
-        }]
-    );
+    assert_eq!(rig.actions, [above(8, 7)]);
     assert_eq!(rig.state.dragging, None, "let go");
 }
 
 #[test]
-fn dragging_a_drawing_below_the_last_one_drops_it_into_the_last_place() {
+fn dragging_a_drawing_below_the_last_one_moves_it_there() {
     let mut rig = Rig::new();
     let (from, to) = (rig.on(Key::Drawing(7), 0.5), rig.on(Key::Drawing(8), 0.9));
     rig.drag(from, to);
-    assert_eq!(
-        rig.actions,
-        [TreeAction::Drop {
-            key: Key::Drawing(7),
-            over: Key::Drawing(8)
-        }]
-    );
+    assert_eq!(rig.actions, [below(7, 8)]);
 }
 
 #[test]
-fn a_drop_back_where_the_row_was_is_nothing() {
+fn a_drawing_dragged_above_its_section_lands_at_the_top() {
     let mut rig = Rig::new();
-    // Into the half of the neighbour that is nearer to the row itself: its own gap.
-    let (from, to) = (rig.on(Key::Drawing(7), 0.5), rig.on(Key::Drawing(8), 0.1));
-    rig.drag(from, to);
-    assert!(rig.drops().is_empty(), "{:?}", rig.actions);
-    assert_eq!(rig.state.dragging, None);
-}
-
-#[test]
-fn a_row_dragged_past_the_end_of_its_section_lands_at_its_end() {
-    let mut rig = Rig::new();
-    // Dragged on up to the toolbar, the heading and the script above its section.
+    // Dragged on up to the heading and the script above its section.
     let (from, to) = (
         rig.on(Key::Drawing(8), 0.5),
         rig.on(Key::Heading(Section::Indicators), 0.5),
     );
     rig.drag(from, to);
-    assert_eq!(
-        rig.actions,
-        [TreeAction::Drop {
-            key: Key::Drawing(8),
-            over: Key::Drawing(7)
-        }]
-    );
+    assert_eq!(rig.actions, [above(8, 7)]);
 }
 
 #[test]
@@ -608,14 +605,14 @@ fn a_drag_is_not_a_click_and_a_click_is_not_a_drag() {
     assert!(
         !rig.actions
             .iter()
-            .any(|action| matches!(action, TreeAction::Select(_))),
+            .any(|action| matches!(action, TreeAction::Pick(_))),
         "{:?}",
         rig.actions
     );
     let mut rig = Rig::new();
     let point = rig.on(Key::Drawing(8), 0.5);
     rig.click(point);
-    assert_eq!(rig.actions, [TreeAction::Select(Key::Drawing(8))]);
+    assert_eq!(rig.actions, [TreeAction::Pick(vec![8])]);
     assert_eq!(rig.state.dragging, None);
 }
 
@@ -637,6 +634,168 @@ fn nothing_happens_until_the_carried_row_is_let_go() {
     rig.frame(Vec::new());
     assert_eq!(rig.state.dragging, Some(Key::Drawing(8)));
     assert!(rig.actions.is_empty(), "nothing happens until it is let go");
+}
+
+// MARK: Selecting several, and groups
+
+/// A drawings section of 5, then group 10 holding 4 and 3, then 2.
+fn grouped_rows() -> Vec<Row> {
+    let line = |id: u64, depth: u8| Row {
+        tool: Some(Tool::TrendLine),
+        depth,
+        ..row(
+            Key::Drawing(id),
+            &format!("line {id}"),
+            Some(true),
+            Some(false),
+        )
+    };
+    vec![
+        heading_row(Section::Drawings, 4),
+        line(5, 0),
+        Row {
+            members: vec![4, 3],
+            count: 2,
+            ..row(Key::Group(10), "Levels", Some(true), Some(false))
+        },
+        line(4, 1),
+        line(3, 1),
+        line(2, 0),
+    ]
+}
+
+impl Rig {
+    /// A click with `modifiers` held down.
+    fn click_with(&mut self, point: Pos2, modifiers: Modifiers) {
+        self.move_to(point);
+        self.frame(vec![Event::ModifiersChanged(modifiers)]);
+        for pressed in [true, false] {
+            self.frame(vec![Event::PointerButton {
+                pos: point,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers,
+            }]);
+        }
+        self.frame(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    }
+}
+
+#[test]
+fn ctrl_click_adds_and_removes_and_shift_click_takes_the_range() {
+    let command = Modifiers {
+        command: true,
+        ..Modifiers::NONE
+    };
+    let mut rig = Rig::with(grouped_rows());
+    rig.selected = vec![5];
+    rig.click_with(rig.on(Key::Drawing(2), 0.5), command);
+    assert_eq!(rig.actions, [TreeAction::Pick(vec![5, 2])]);
+    rig.actions.clear();
+    rig.selected = vec![5, 2];
+    rig.click_with(rig.on(Key::Drawing(5), 0.5), command);
+    assert_eq!(rig.actions, [TreeAction::Pick(vec![2])]);
+
+    let mut rig = Rig::with(grouped_rows());
+    rig.click(rig.on(Key::Drawing(5), 0.5));
+    rig.actions.clear();
+    rig.click_with(rig.on(Key::Drawing(3), 0.5), Modifiers::SHIFT);
+    assert_eq!(rig.actions, [TreeAction::Pick(vec![5, 4, 3])]);
+}
+
+#[test]
+fn a_click_on_a_group_selects_all_it_holds() {
+    let mut rig = Rig::with(grouped_rows());
+    rig.click(rig.on(Key::Group(10), 0.5));
+    assert_eq!(rig.actions, [TreeAction::Pick(vec![4, 3])]);
+}
+
+#[test]
+fn a_group_s_buttons_act_on_everything_in_it() {
+    let mut rig = Rig::with(grouped_rows());
+    let row = rig.row(Key::Group(10));
+    rig.click(button_slot(row, 2).center());
+    rig.click(button_slot(row, 1).center());
+    rig.click(button_slot(row, 0).center());
+    assert_eq!(
+        rig.actions,
+        [
+            TreeAction::SetShown(vec![4, 3], false),
+            TreeAction::SetLocked(vec![4, 3], true),
+            TreeAction::DeleteDrawings(vec![4, 3]),
+        ]
+    );
+}
+
+#[test]
+fn the_chevron_folds_a_group_without_selecting_it() {
+    let mut rig = Rig::with(grouped_rows());
+    let row = rig.row(Key::Group(10));
+    rig.click(pos2(row.left() + INSET + 4.0, row.center().y));
+    assert!(rig.state.folded.contains(&10));
+    assert!(rig.actions.is_empty(), "{:?}", rig.actions);
+}
+
+#[test]
+fn dragging_onto_a_group_s_header_moves_into_it() {
+    let mut rig = Rig::with(grouped_rows());
+    let (from, to) = (rig.on(Key::Drawing(2), 0.5), rig.on(Key::Group(10), 0.5));
+    rig.drag(from, to);
+    assert_eq!(
+        rig.actions,
+        [TreeAction::Move {
+            item: Some(Item::Drawing(2)),
+            place: Place::Into(10),
+        }]
+    );
+}
+
+#[test]
+fn dragging_one_of_several_selected_carries_them_all() {
+    let mut rig = Rig::with(grouped_rows());
+    rig.selected = vec![5, 2];
+    let (from, to) = (rig.on(Key::Drawing(2), 0.5), rig.on(Key::Group(10), 0.5));
+    rig.drag(from, to);
+    assert_eq!(
+        rig.actions,
+        [TreeAction::Move {
+            item: None,
+            place: Place::Into(10),
+        }]
+    );
+}
+
+#[test]
+fn the_toolbar_and_menu_offer_what_a_row_is_about() {
+    let rows = grouped_rows();
+    let view = |selected: &'static [u64]| View {
+        rows: &rows,
+        list: &[],
+        selected,
+        filtering: false,
+    };
+    let words = |row: &Row, selected| {
+        menu_entries(row, &view(selected))
+            .into_iter()
+            .map(|group| group.into_iter().map(|e| e.label).collect::<Vec<_>>())
+            .collect::<Vec<_>>()
+    };
+    // One group: as TradingView's, with no clone or copy.
+    assert_eq!(
+        words(&rows[2], &[4, 3]),
+        [
+            vec!["Create a group of drawings", "Rename"],
+            vec!["Lock", "Hide", "Delete"],
+        ]
+    );
+    // Several: nothing that is about one of them.
+    assert_eq!(
+        words(&rows[1], &[5, 2]),
+        [
+            vec!["Create a group of drawings", "Duplicate", "Copy"],
+            vec!["Lock", "Hide", "Delete"],
+        ]
+    );
 }
 
 // MARK: Geometry, bounds and touch
@@ -727,32 +886,20 @@ fn a_scrolled_list_drops_on_the_row_under_the_pointer() {
     );
     // Rows near the middle of the viewport, away from the edges that scroll.
     let middle = visible.len() / 2;
-    let (below, over, above) = (visible[middle - 2], visible[middle], visible[middle + 2]);
-    // A row lower in the list, let go on the upper half of `over`, takes `over`'s place...
+    let (low, over, high) = (visible[middle - 2], visible[middle], visible[middle + 2]);
+    // Let go on the upper half of a row, it lands above it...
     rig.drag(
-        rig.on(Key::Drawing(below), 0.5),
+        rig.on(Key::Drawing(low), 0.5),
         rig.on(Key::Drawing(over), 0.2),
     );
-    assert_eq!(
-        rig.actions,
-        [TreeAction::Drop {
-            key: Key::Drawing(below),
-            over: Key::Drawing(over)
-        }]
-    );
-    // ...and so does one higher in the list, let go on its lower half.
+    assert_eq!(rig.actions, [above(low, over)]);
+    // ...and on the lower half, below it.
     rig.actions.clear();
     rig.drag(
-        rig.on(Key::Drawing(above), 0.5),
+        rig.on(Key::Drawing(high), 0.5),
         rig.on(Key::Drawing(over), 0.8),
     );
-    assert_eq!(
-        rig.actions,
-        [TreeAction::Drop {
-            key: Key::Drawing(above),
-            over: Key::Drawing(over)
-        }]
-    );
+    assert_eq!(rig.actions, [below(high, over)]);
 }
 
 #[test]
@@ -845,12 +992,6 @@ fn a_touch_long_press_picks_a_row_up_and_letting_go_drops_it() {
     // A finger lifted has no pointer position left: the drop is where it was last.
     rig.touch(TouchPhase::End, to);
     rig.frame(Vec::new());
-    assert_eq!(
-        rig.actions,
-        [TreeAction::Drop {
-            key: Key::Drawing(8),
-            over: Key::Drawing(7)
-        }]
-    );
+    assert_eq!(rig.actions, [above(8, 7)]);
     assert_eq!(rig.state.dragging, None);
 }

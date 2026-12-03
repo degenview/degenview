@@ -123,6 +123,11 @@ impl DrawingLayer {
     }
 
     /// Duplicates the selection (the keyboard shortcut's way in).
+    /// Duplicates `ids` the next time the chart is drawn.
+    pub(in crate::ui) fn request_clone(&mut self, ids: Vec<u64>) {
+        self.pending_clone = Some(ids);
+    }
+
     pub(super) fn duplicate_selection(&mut self, frame: &mut DrawingFrame, proj: &Projection) {
         let ids = frame.selected.clone();
         self.run(Action::Duplicate, &ids, None, frame, proj);

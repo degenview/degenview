@@ -4095,6 +4095,10 @@ msgstr "创建你的第一个脚本"
 msgid "Create a free Alpaca account."
 msgstr "创建免费的 Alpaca 账户。"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "创建绘图组"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "新建脚本"
@@ -6550,6 +6554,11 @@ msgstr "聚合"
 msgid "Group transactions and track them together."
 msgstr "将交易记录归组，一起追踪。"
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "分组 {number}"
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "行号栏"
@@ -6709,6 +6718,10 @@ msgstr "隐藏详情，{caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "隐藏收藏工具栏"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "隐藏对象树（{shortcut}）"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -9577,9 +9590,17 @@ msgstr "还没有脚本"
 msgid "Collapse all"
 msgstr "全部折叠"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "收起分组"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "全部展开"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "展开分组"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -13580,6 +13601,10 @@ msgstr "显示更多（已显示 {total} 项中的 {loaded} 项）"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show more themes"
 msgstr "显示更多主题"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "显示对象树（{shortcut}）"
 
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
@@ -19926,10 +19951,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "模拟"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "分组"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"

@@ -4,8 +4,11 @@
 //! those of a market no chart shows to the first chart, where switching to that market finds them.
 
 use super::{LeftOut, Mappings, Market, Placements, PlannedLayout};
+use crate::i18n::tr;
 use crate::model::chart::kind::ChartType;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::drawings::filing::{GroupTag, MAX_GROUP_DEPTH, clean_name, new_group_id};
+use crate::model::drawings::groups as drawing_groups;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::indicators::EMA_PERIODS;
 use crate::model::pine::bundled;
@@ -190,7 +193,9 @@ pub(super) fn plan(
     let charts: Vec<PersistedChart> = building
         .into_iter()
         .map(|mut built| {
-            for (market, drawings) in built.drawings {
+            for (market, mut drawings) in built.drawings {
+                // TradingView's stacking numbers need not keep a group's drawings together.
+                drawing_groups::normalize(&mut drawings);
                 built.chart.drawings.put(&market, drawings);
             }
             built.chart
@@ -327,6 +332,64 @@ fn own_script<'a>(
         .find(|script| study.id.contains(script.id.as_str()))
 }
 
+/// The layout's groups as DegenView files drawings in them: an id of our own for each of
+/// TradingView's, so that two imports never make one group.
+struct Groups<'a> {
+    found: &'a Layout,
+    tags: BTreeMap<String, GroupTag>,
+    /// Groups TradingView's cache named no more than by id.
+    unnamed: usize,
+}
+
+impl<'a> Groups<'a> {
+    fn of(found: &'a Layout) -> Self {
+        Self {
+            found,
+            tags: BTreeMap::new(),
+            unnamed: 0,
+        }
+    }
+
+    /// The groups a drawing in `innermost` is in, the outermost first.
+    fn path(&mut self, innermost: &str) -> Vec<GroupTag> {
+        let mut ids = vec![innermost];
+        while let Some(parent) = ids
+            .last()
+            .and_then(|id| self.found.groups.get(*id))
+            .and_then(|group| group.parent.as_deref())
+        {
+            // A loop, or nesting past the limit, ends the walk.
+            if ids.contains(&parent) || ids.len() == MAX_GROUP_DEPTH {
+                break;
+            }
+            ids.push(parent);
+        }
+        ids.iter().rev().map(|id| self.tag(id)).collect()
+    }
+
+    fn tag(&mut self, id: &str) -> GroupTag {
+        if let Some(tag) = self.tags.get(id) {
+            return tag.clone();
+        }
+        let name = self
+            .found
+            .groups
+            .get(id)
+            .map(|group| clean_name(&group.name))
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| {
+                self.unnamed += 1;
+                tr!("Group {number}", number = self.unnamed)
+            });
+        let tag = GroupTag {
+            id: new_group_id(),
+            name,
+        };
+        self.tags.insert(id.to_owned(), tag.clone());
+        tag
+    }
+}
+
 /// Files the layout's drawings under its charts, bottom first; returns how many.
 fn file_drawings(
     found: &Layout,
@@ -339,6 +402,7 @@ fn file_drawings(
     let mut ordered: Vec<&RawDrawing> = found.drawings.iter().collect();
     ordered.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
 
+    let mut groups = Groups::of(found);
     let mut filed = 0;
     let mut unmapped: BTreeMap<&TvSymbol, usize> = BTreeMap::new();
     let mut tools: BTreeMap<&str, usize> = BTreeMap::new();
@@ -381,7 +445,10 @@ fn file_drawings(
         let guessed = placed.is_some();
         let source = placed.as_ref().unwrap_or(raw);
         match convert::convert(source, target.next_drawing, ticks.get(&raw.symbol).copied()) {
-            Ok(converted) => {
+            Ok(mut converted) => {
+                if let (Some(group), Some(filing)) = (&raw.group, converted.drawing.filing_mut()) {
+                    filing.groups = groups.path(group);
+                }
                 let key = InstrumentId::new(market.source, &market.symbol).key();
                 let shown = InstrumentId::new(target.chart.source, &target.chart.symbol).key();
                 if key != shown {

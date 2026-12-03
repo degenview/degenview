@@ -1097,16 +1097,15 @@ fn tree_rig() -> (Rig, u64) {
 
 #[test]
 fn the_tree_hides_and_shows_a_drawing_and_undo_reverts_it() {
-    use crate::model::chart::object_tree::Key as TreeKey;
     use crate::ui::chart::object_tree::TreeAction;
     let (mut rig, chart) = tree_rig();
     rig.workspace
-        .apply_tree_action(chart, TreeAction::ToggleShown(TreeKey::Drawing(1)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::SetShown(vec![1], false));
     assert!(rig.chart_mut(chart).drawings[0].hidden());
     assert!(!rig.chart_mut(chart).drawings[1].hidden());
     assert_eq!(rig.workspace.history.steps(), 1);
     rig.workspace
-        .apply_tree_action(chart, TreeAction::ToggleShown(TreeKey::Drawing(1)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::SetShown(vec![1], true));
     assert!(!rig.chart_mut(chart).drawings[0].hidden());
     rig.workspace.undo(&rig.ctx);
     assert!(rig.chart_mut(chart).drawings[0].hidden());
@@ -1117,10 +1116,10 @@ fn the_tree_locks_and_unlocks_a_drawing() {
     use crate::ui::chart::object_tree::TreeAction;
     let (mut rig, chart) = tree_rig();
     rig.workspace
-        .apply_tree_action(chart, TreeAction::ToggleLocked(2));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::SetLocked(vec![2], true));
     assert!(rig.chart_mut(chart).drawings[1].locked());
     rig.workspace
-        .apply_tree_action(chart, TreeAction::ToggleLocked(2));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::SetLocked(vec![2], false));
     assert!(!rig.chart_mut(chart).drawings[1].locked());
 }
 
@@ -1131,7 +1130,7 @@ fn the_tree_deletes_a_drawing_undoably_and_never_a_locked_one() {
     let (mut rig, chart) = tree_rig();
     rig.workspace.tools.select(chart, vec![1, 2]);
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Delete(TreeKey::Drawing(1)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(TreeKey::Drawing(1)));
     assert_eq!(rig.drawing_ids(chart), [2]);
     assert_eq!(
         rig.workspace.tools.selection().cloned(),
@@ -1142,9 +1141,9 @@ fn the_tree_deletes_a_drawing_undoably_and_never_a_locked_one() {
     assert_eq!(rig.drawing_ids(chart), [1, 2]);
 
     rig.workspace
-        .apply_tree_action(chart, TreeAction::ToggleLocked(2));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::SetLocked(vec![2], true));
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Delete(TreeKey::Drawing(2)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(TreeKey::Drawing(2)));
     assert_eq!(rig.drawing_ids(chart), [1, 2], "a locked drawing stays");
 }
 
@@ -1177,15 +1176,18 @@ fn the_tree_hides_and_removes_a_compared_market_and_undo_restores_it() {
             .map(|overlay| overlay.visible)
     };
     let before = rig.workspace.history.steps();
-    rig.workspace
-        .apply_tree_action(chart, TreeAction::ToggleShown(TreeKey::Overlay(id)));
+    rig.workspace.apply_tree_action(
+        &rig.ctx,
+        chart,
+        TreeAction::ToggleShown(TreeKey::Overlay(id)),
+    );
     assert_eq!(visible(&mut rig), Some(false));
     assert_eq!(rig.workspace.history.steps(), before + 1, "one undo step");
     rig.workspace.undo(&rig.ctx);
     assert_eq!(visible(&mut rig), Some(true));
 
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Delete(TreeKey::Overlay(id)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(TreeKey::Overlay(id)));
     assert_eq!(visible(&mut rig), None, "removed");
     rig.workspace.undo(&rig.ctx);
     assert_eq!(visible(&mut rig), Some(true), "and back");
@@ -1200,24 +1202,23 @@ fn the_tree_opens_the_compare_page_for_a_compared_market_and_leaves_the_drawing_
     let id = compared(&mut rig, chart);
     rig.workspace.tools.select(chart, vec![2]);
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Select(TreeKey::Overlay(id)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Select(TreeKey::Overlay(id)));
     assert_eq!(
         rig.workspace.tools.selection().cloned(),
         Some((chart, vec![2]))
     );
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Settings(TreeKey::Overlay(id)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Settings(TreeKey::Overlay(id)));
     assert_eq!(rig.workspace.settings_chart, Some(chart));
     assert_eq!(rig.workspace.settings_state.tab, Tab::Overlays);
 }
 
 #[test]
 fn the_tree_selects_a_drawing_as_the_charts_one_selection() {
-    use crate::model::chart::object_tree::Key as TreeKey;
     use crate::ui::chart::object_tree::TreeAction;
     let (mut rig, chart) = tree_rig();
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Select(TreeKey::Drawing(2)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Pick(vec![2]));
     assert_eq!(
         rig.workspace.tools.selection().cloned(),
         Some((chart, vec![2]))
@@ -1229,15 +1230,15 @@ fn the_tree_reorders_drawings_in_the_stack() {
     use crate::ui::chart::object_tree::TreeAction;
     let (mut rig, chart) = tree_rig();
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Reorder(1, 1));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Reorder(1, 1));
     assert_eq!(rig.drawing_ids(chart), [2, 1]);
     rig.workspace.undo(&rig.ctx);
     assert_eq!(rig.drawing_ids(chart), [1, 2]);
 }
 
 #[test]
-fn a_drop_in_the_tree_moves_a_drawing_into_the_place_of_the_one_it_lands_on() {
-    use crate::model::chart::object_tree::Key as TreeKey;
+fn a_drawing_dragged_in_the_tree_moves_in_the_stack_in_one_undo_step() {
+    use crate::model::drawings::groups::{Item, Place};
     use crate::ui::chart::object_tree::TreeAction;
     let (mut rig, chart) = tree_rig();
     // A drawing from a newer version sits between the rows: it is listed, and an `Unreadable`
@@ -1248,32 +1249,112 @@ fn a_drop_in_the_tree_moves_a_drawing_into_the_place_of_the_one_it_lands_on() {
         rectangle(2, 200),
         rectangle(3, 300),
     ];
-    let drop = |rig: &mut Rig, key, over| {
+    let drag = |rig: &mut Rig, id, place| {
         rig.workspace.apply_tree_action(
+            &rig.ctx,
             chart,
-            TreeAction::Drop {
-                key: TreeKey::Drawing(key),
-                over: TreeKey::Drawing(over),
+            TreeAction::Move {
+                item: Some(Item::Drawing(id)),
+                place,
             },
         );
     };
-    drop(&mut rig, 3, 1);
+    // The tree runs topmost first, so below a row is behind it.
+    drag(&mut rig, 3, Place::Below(Item::Drawing(1)));
     assert_eq!(rig.drawing_ids(chart), [3, 1, 0, 2]);
-    drop(&mut rig, 3, 2);
+    drag(&mut rig, 3, Place::Above(Item::Drawing(2)));
     assert_eq!(rig.drawing_ids(chart), [1, 0, 2, 3]);
     assert_eq!(rig.workspace.history.steps(), 2, "one undo step each");
     rig.workspace.undo(&rig.ctx);
     assert_eq!(rig.drawing_ids(chart), [3, 1, 0, 2]);
-    // It can be the place a drawing is dropped into.
-    drop(&mut rig, 1, 9);
-    assert_eq!(rig.drawing_ids(chart), [3, 0, 1, 2]);
-    rig.workspace.undo(&rig.ctx);
-    // Onto itself, or onto a drawing that is not there, is nothing.
+    // Where it already is, or beside a drawing that is not there, is nothing.
     let steps = rig.workspace.history.steps();
-    drop(&mut rig, 1, 1);
-    drop(&mut rig, 1, 77);
+    drag(&mut rig, 1, Place::Above(Item::Drawing(3)));
+    drag(&mut rig, 1, Place::Above(Item::Drawing(77)));
     assert_eq!(rig.drawing_ids(chart), [3, 1, 0, 2]);
     assert_eq!(rig.workspace.history.steps(), steps);
+}
+
+#[test]
+fn the_tree_groups_renames_moves_and_deletes_a_selection() {
+    use crate::model::chart::object_tree::Key as TreeKey;
+    use crate::model::drawings::groups::{self, Item, Place};
+    use crate::ui::chart::object_tree::TreeAction;
+    let (mut rig, chart) = tree_rig();
+    rig.chart_mut(chart).drawings = vec![rectangle(1, 100), rectangle(2, 200), rectangle(3, 300)];
+    let act = |rig: &mut Rig, action| rig.workspace.apply_tree_action(&rig.ctx, chart, action);
+    let names = |rig: &mut Rig| {
+        rig.chart_mut(chart)
+            .drawings
+            .iter()
+            .map(|drawing| {
+                let filing = drawing.filing().unwrap();
+                let path: Vec<&str> = filing.groups.iter().map(|g| g.name.as_str()).collect();
+                format!("{}:{}", drawing.id(), path.join("/"))
+            })
+            .collect::<Vec<_>>()
+    };
+
+    act(&mut rig, TreeAction::Pick(vec![1, 3]));
+    act(&mut rig, TreeAction::Group(None));
+    assert_eq!(names(&mut rig), ["2:", "1:Group 1", "3:Group 1"]);
+    assert_eq!(
+        rig.workspace.tools.selected_on(chart),
+        [3, 1],
+        "the new group is selected"
+    );
+
+    let id = rig.chart_mut(chart).drawings[2].filing().unwrap().groups[0].id;
+    act(
+        &mut rig,
+        TreeAction::Rename(TreeKey::Group(id), "Levels".into()),
+    );
+    act(
+        &mut rig,
+        TreeAction::Move {
+            item: Some(Item::Drawing(2)),
+            place: Place::Into(id),
+        },
+    );
+    assert_eq!(names(&mut rig), ["1:Levels", "3:Levels", "2:Levels"]);
+    act(
+        &mut rig,
+        TreeAction::Rename(TreeKey::Drawing(2), " High ".into()),
+    );
+    assert_eq!(
+        rig.chart_mut(chart).drawings[2].filing().unwrap().name,
+        "High"
+    );
+
+    // Hiding and locking a group is hiding and locking all of it, in one step each.
+    let members = groups::group(&groups::build(&rig.chart_mut(chart).drawings), id)
+        .unwrap()
+        .members();
+    let steps = rig.workspace.history.steps();
+    act(&mut rig, TreeAction::SetShown(members.clone(), false));
+    assert!(rig.chart_mut(chart).drawings.iter().all(Drawing::hidden));
+    assert_eq!(rig.workspace.history.steps(), steps + 1);
+
+    act(&mut rig, TreeAction::SetLocked(vec![1], true));
+    act(&mut rig, TreeAction::DeleteDrawings(members));
+    assert_eq!(rig.drawing_ids(chart), [1], "a locked drawing stays");
+    rig.workspace.undo(&rig.ctx);
+    assert_eq!(rig.drawing_ids(chart), [1, 3, 2]);
+}
+
+#[test]
+fn the_tree_follows_the_chart_being_worked_on() {
+    let mut rig = Rig::new();
+    let first = rig.chart("BTCUSDT", 100.0);
+    let second = rig.chart("ETHUSDT", 100.0);
+    rig.workspace.focus_chart(first);
+    rig.workspace.toggle_object_tree();
+    assert_eq!(rig.workspace.context.tree_chart, Some(first));
+    rig.workspace.focus_chart(second);
+    rig.workspace.sync_context_panels();
+    assert_eq!(rig.workspace.context.tree_chart, Some(second));
+    rig.workspace.toggle_object_tree();
+    assert_eq!(rig.workspace.context.tree_chart, None);
 }
 
 #[test]
@@ -1294,6 +1375,7 @@ fn a_drop_in_the_tree_reorders_compared_markets_and_undo_restores_the_order() {
     assert_eq!(order(&mut rig), [eth, sol, doge]);
     let before = rig.workspace.history.steps();
     rig.workspace.apply_tree_action(
+        &rig.ctx,
         chart,
         TreeAction::Drop {
             key: TreeKey::Overlay(doge),
@@ -1306,6 +1388,7 @@ fn a_drop_in_the_tree_reorders_compared_markets_and_undo_restores_the_order() {
     assert_eq!(order(&mut rig), [eth, sol, doge]);
     // A drop onto a row of another kind changes nothing.
     rig.workspace.apply_tree_action(
+        &rig.ctx,
         chart,
         TreeAction::Drop {
             key: TreeKey::Overlay(doge),
@@ -1338,6 +1421,7 @@ fn a_drop_in_the_tree_reorders_scripts_and_undo_restores_the_order() {
     let script = |id| TreeKey::Indicator(IndicatorKey::Script(id));
     assert_eq!(order(&mut rig), [1, 2, 3]);
     rig.workspace.apply_tree_action(
+        &rig.ctx,
         chart,
         TreeAction::Drop {
             key: script(1),
@@ -1354,6 +1438,7 @@ fn a_drop_in_the_tree_reorders_scripts_and_undo_restores_the_order() {
         script(1),
     ] {
         rig.workspace.apply_tree_action(
+            &rig.ctx,
             chart,
             TreeAction::Drop {
                 key: script(1),
@@ -1380,21 +1465,21 @@ fn the_tree_hides_and_removes_indicators_and_scripts() {
     let script = TreeKey::Indicator(IndicatorKey::Script(1));
 
     rig.workspace
-        .apply_tree_action(chart, TreeAction::ToggleShown(ema));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::ToggleShown(ema));
     assert!(BuiltIn::Ema.hidden(&rig.chart_mut(chart).indicators));
     assert!(
         BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators),
         "hidden is not removed"
     );
     rig.workspace
-        .apply_tree_action(chart, TreeAction::ToggleShown(script));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::ToggleShown(script));
     assert!(!rig.chart_mut(chart).chart.pine_instances()[0].visible);
 
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Delete(script));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(script));
     assert!(rig.chart_mut(chart).chart.pine_instances().is_empty());
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Delete(ema));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(ema));
     assert!(!BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
     // Both removals undo, newest first.
     rig.workspace.undo(&rig.ctx);
@@ -1420,18 +1505,18 @@ fn the_tree_can_delete_a_drawing_from_a_newer_version_and_nothing_else_touches_i
     assert_eq!(stored(&mut rig), [1, 2, 40]);
     // Hiding, locking and restyling find nothing to change in it, and it stays exactly as it was.
     for action in [
-        TreeAction::ToggleShown(TreeKey::Drawing(40)),
-        TreeAction::ToggleLocked(40),
+        TreeAction::SetShown(vec![40], false),
+        TreeAction::SetLocked(vec![40], true),
         TreeAction::Settings(TreeKey::Drawing(40)),
         TreeAction::Reorder(40, 1),
     ] {
-        rig.workspace.apply_tree_action(chart, action);
+        rig.workspace.apply_tree_action(&rig.ctx, chart, action);
     }
     assert_eq!(rig.chart_mut(chart).drawings[2], future);
     assert!(!rig.workspace.history.can_undo(), "no change, no undo step");
     // Deleting it works, and undoes.
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Delete(TreeKey::Drawing(40)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(TreeKey::Drawing(40)));
     assert_eq!(stored(&mut rig), [1, 2]);
     rig.workspace.undo(&rig.ctx);
     assert_eq!(stored(&mut rig), [1, 2, 40]);
@@ -1451,7 +1536,7 @@ fn a_tree_action_for_a_closed_chart_does_nothing() {
         .charts
         .retain(|candidate| candidate.id != chart);
     rig.workspace
-        .apply_tree_action(chart, TreeAction::Delete(TreeKey::Drawing(1)));
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(TreeKey::Drawing(1)));
     assert!(!rig.workspace.history.can_undo());
 }
 

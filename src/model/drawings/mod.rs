@@ -7,6 +7,8 @@
 //! drawing never touch each other.
 
 pub mod favorites;
+pub mod filing;
+pub mod groups;
 pub mod market;
 pub mod regression;
 pub mod style;
@@ -17,6 +19,7 @@ use crate::i18n::tr;
 use crate::model::annotation::image_content::{Content, ImageData};
 use crate::model::annotation::link_card::LinkCard;
 use crate::model::annotation::table::TableData;
+use crate::model::drawings::filing::Filing;
 use crate::model::drawings::style::{DrawingStyle, Visibility};
 use crate::model::drawings::tool::Tool;
 use crate::model::fib::FibKind;
@@ -1253,6 +1256,8 @@ pub enum Drawing {
         hidden: bool,
         #[serde(default)]
         visibility: Visibility,
+        #[serde(default, skip_serializing_if = "Filing::is_empty")]
+        filing: Filing,
     },
     Ruler {
         id: u64,
@@ -1273,6 +1278,8 @@ pub enum Drawing {
         hidden: bool,
         #[serde(default)]
         visibility: Visibility,
+        #[serde(default, skip_serializing_if = "Filing::is_empty")]
+        filing: Filing,
     },
     /// A stored drawing this version cannot decode (a newer tool, or damage). It is kept and
     /// written back byte for byte, never drawn, edited or counted, so nothing a newer build
@@ -1377,6 +1384,7 @@ impl Drawing {
             locked: false,
             hidden: false,
             visibility: Visibility::ALL,
+            filing: Filing::default(),
         })
     }
 
@@ -1391,6 +1399,7 @@ impl Drawing {
             locked: false,
             hidden: false,
             visibility: Visibility::ALL,
+            filing: Filing::default(),
         })
     }
 
@@ -1421,6 +1430,7 @@ impl Drawing {
                     style,
                     hidden: false,
                     visibility: Visibility::ALL,
+                    filing: Filing::default(),
                 }
             }
             tool => Self::Shape {
@@ -1431,6 +1441,7 @@ impl Drawing {
                 locked: false,
                 hidden: false,
                 visibility: Visibility::ALL,
+                filing: Filing::default(),
             },
         })
     }
@@ -1495,6 +1506,21 @@ impl Drawing {
         match self {
             Self::Brush { visibility, .. } | Self::Shape { visibility, .. } => *visibility = value,
             Self::Ruler { .. } | Self::Unreadable(_) => {}
+        }
+    }
+
+    /// The name and groups, for the drawings that can be filed (the brush and every shape).
+    pub fn filing(&self) -> Option<&Filing> {
+        match self {
+            Self::Brush { filing, .. } | Self::Shape { filing, .. } => Some(filing),
+            Self::Ruler { .. } | Self::Unreadable(_) => None,
+        }
+    }
+
+    pub fn filing_mut(&mut self) -> Option<&mut Filing> {
+        match self {
+            Self::Brush { filing, .. } | Self::Shape { filing, .. } => Some(filing),
+            Self::Ruler { .. } | Self::Unreadable(_) => None,
         }
     }
 
@@ -1635,11 +1661,14 @@ pub enum DrawingCommand {
     },
     Remove(u64),
     /// Moves a drawing in the stacking order: positive steps bring it forward (later, drawn
-    /// over more), negative send it back.
+    /// over more), negative send it back. A group beside it is one step.
     Reorder {
         id: u64,
         step: i32,
     },
+    /// The whole list as the Object Tree rearranged it (`groups`): its order, groups and names.
+    /// The only command that changes how a drawing is filed.
+    Arrange(Vec<Drawing>),
 }
 
 /// Applies a batch of commands to a chart's drawings. Returns whether anything other than the
@@ -1651,12 +1680,32 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
         match command {
             DrawingCommand::Add(drawing) => {
                 changed |= !drawing.is_ruler();
-                drawings.push(drawing);
+                // A copy of a grouped drawing joins its group at the top, not the stack's.
+                let group = drawing
+                    .filing()
+                    .and_then(|filing| filing.groups.last())
+                    .map(|group| group.id);
+                let top_of_group = group.and_then(|group| {
+                    drawings
+                        .iter()
+                        .rposition(|d| d.filing().is_some_and(|filing| filing.is_in(group)))
+                });
+                match top_of_group {
+                    Some(index) => drawings.insert(index + 1, drawing),
+                    None => drawings.push(drawing),
+                }
             }
-            DrawingCommand::Replace { id, drawing } | DrawingCommand::Style { id, drawing } => {
-                if let Some(slot) = drawings.iter_mut().find(|d| d.id() == id)
-                    && *slot != drawing
-                {
+            DrawingCommand::Replace { id, mut drawing }
+            | DrawingCommand::Style { id, mut drawing } => {
+                let Some(slot) = drawings.iter_mut().find(|d| d.id() == id) else {
+                    continue;
+                };
+                // Filing is the tree's to change: an edit made from an older copy (an open
+                // dialog, an agent's plan) must not move the drawing back.
+                if let (Some(kept), Some(filing)) = (slot.filing(), drawing.filing_mut()) {
+                    filing.clone_from(kept);
+                }
+                if *slot != drawing {
                     changed |= !slot.is_ruler();
                     *slot = drawing;
                 }
@@ -1669,17 +1718,20 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 changed |= drawings.len() != before && !ruler;
             }
             DrawingCommand::Reorder { id, step } => {
-                if let Some(index) = drawings.iter().position(|d| d.id() == id) {
-                    let last = drawings.len() as i64 - 1;
-                    let target = (index as i64 + i64::from(step)).clamp(0, last) as usize;
-                    if target != index && !drawings[index].is_ruler() {
-                        let drawing = drawings.remove(index);
-                        drawings.insert(target, drawing);
-                        changed = true;
-                    }
+                if drawings.iter().any(|d| d.id() == id && !d.is_ruler()) {
+                    changed |= groups::reorder(drawings, id, step);
+                }
+            }
+            DrawingCommand::Arrange(arranged) => {
+                if *drawings != arranged {
+                    *drawings = arranged;
+                    changed = true;
                 }
             }
         }
+    }
+    if changed {
+        groups::normalize(drawings);
     }
     changed
 }
@@ -1695,7 +1747,13 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
 /// older build then treats the drawing as unreadable. See `docs/agent-guides/charts.md`.
 ///
 /// 2: every drawing carries the market it was drawn on ([`market::MarketDrawings`]).
-pub const DRAWING_FORMAT: u32 = 2;
+/// 3: a drawing may carry a name and the groups it is in ([`filing::Filing`]); only one that
+/// does says so, so the others stay readable to older builds.
+pub const DRAWING_FORMAT: u32 = FILED_FORMAT;
+/// What a drawing with a name or a group is written as.
+pub const FILED_FORMAT: u32 = 3;
+/// What every other drawing is written as.
+pub const MARKET_FORMAT: u32 = 2;
 
 /// Whether a stored drawing says it was written for a newer format than this build reads: a
 /// `since` number in its body (`{"Shape": {"id": 1, "since": 2, ...}}`) above [`DRAWING_FORMAT`].

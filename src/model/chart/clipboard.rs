@@ -7,6 +7,7 @@
 //!
 //! Pure: no egui, no clipboard access. The caller owns where the text comes from and goes.
 
+use crate::model::drawings::filing::new_group_id;
 use crate::model::drawings::{self, Anchor, Drawing, MAX_POINTS};
 use serde::{Deserialize, Serialize};
 
@@ -140,6 +141,8 @@ impl DrawingClip {
         let shift_time = at.time_ms.saturating_sub(origin.time_ms);
         let shift_price = at.price - origin.price;
         let ratio = at.price / origin.price;
+        // The pasted drawings make groups of their own, not more members of the copied ones.
+        let mut groups = std::collections::HashMap::new();
         let mut placed = Vec::with_capacity(self.drawings.len());
         for (index, drawing) in self.drawings.iter().enumerate() {
             let mut copy = drawing.clone().with_id(first_id + index as u64);
@@ -156,6 +159,11 @@ impl DrawingClip {
             }
             copy.set_locked(false);
             copy.set_hidden(false);
+            if let Some(filing) = copy.filing_mut() {
+                for tag in &mut filing.groups {
+                    tag.id = *groups.entry(tag.id).or_insert_with(new_group_id);
+                }
+            }
             placed.push(copy);
         }
         Ok(placed)
@@ -194,6 +202,31 @@ mod tests {
             ],
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_pasted_group_is_a_group_of_its_own() {
+        use crate::model::drawings::filing::GroupTag;
+        let mut grouped = vec![
+            line(7, anchor(1_000, 100.0), anchor(2_000, 110.0)),
+            line(9, anchor(1_500, 90.0), anchor(2_500, 95.0)),
+        ];
+        for drawing in &mut grouped {
+            drawing.filing_mut().unwrap().groups = vec![GroupTag {
+                id: 5,
+                name: "Levels".into(),
+            }];
+        }
+        let clip = DrawingClip::copy("BTCUSDT", &grouped).unwrap();
+        let back = DrawingClip::decode(&clip.encode()).unwrap();
+        let pasted = back.placed(anchor(9_000, 100.0), false, 20).unwrap();
+        let tags: Vec<&GroupTag> = pasted
+            .iter()
+            .map(|d| &d.filing().unwrap().groups[0])
+            .collect();
+        assert_eq!(tags[0], tags[1], "still together");
+        assert_ne!(tags[0].id, 5, "not the group they were copied from");
+        assert_eq!(tags[0].name, "Levels");
     }
 
     #[test]

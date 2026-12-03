@@ -1,0 +1,71 @@
+//! How a drawing is filed in the Object Tree: the name the user gave it and the groups it is in.
+//!
+//! A group is not stored on its own. Every drawing in it carries the group's id and name, the
+//! outermost first, and the tree is read back from the drawings (`groups`). So a group with
+//! nothing left in it is gone, as on TradingView, and everything that already carries drawings
+//! (undo, the per-market sets, layouts, the clipboard, iCloud) carries their groups with them.
+
+use serde::{Deserialize, Serialize};
+
+/// The most groups one inside another, TradingView's own limit.
+pub const MAX_GROUP_DEPTH: usize = 50;
+/// The most characters of a drawing's or a group's name.
+pub const MAX_NAME_CHARS: usize = 100;
+
+/// One group a drawing is in.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct GroupTag {
+    pub id: u64,
+    pub name: String,
+}
+
+/// A drawing's name and groups. Empty for a drawing the user never filed, and then not saved, so
+/// a build without groups reads it as before.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Filing {
+    /// The user's own name for the drawing; empty when they gave none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// The groups it is in, the outermost first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<GroupTag>,
+}
+
+impl Filing {
+    pub fn is_empty(&self) -> bool {
+        self.name.is_empty() && self.groups.is_empty()
+    }
+
+    /// Whether the drawing is in group `id`, however deep.
+    pub fn is_in(&self, id: u64) -> bool {
+        self.groups.iter().any(|group| group.id == id)
+    }
+}
+
+/// A name as it is kept: one line, trimmed, not past [`MAX_NAME_CHARS`].
+pub fn clean_name(name: &str) -> String {
+    let line: String = name
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    line.trim()
+        .chars()
+        .take(MAX_NAME_CHARS)
+        .collect::<String>()
+        .trim_end()
+        .to_owned()
+}
+
+/// A new group's id. Random, so two computers making a group at once do not make one group.
+pub fn new_group_id() -> u64 {
+    let mut bytes = [0; 8];
+    // The system's generator does not fail in practice; the clock stands in if it ever does.
+    if getrandom::fill(&mut bytes).is_err() {
+        bytes = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |elapsed| elapsed.as_nanos() as u64)
+            .to_le_bytes();
+    }
+    // Kept clear of 0 and inside what every JSON reader holds exactly.
+    (u64::from_le_bytes(bytes) >> 11).max(1)
+}

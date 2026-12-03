@@ -45,7 +45,7 @@ opens the menu; both axes open theirs with the tool still armed. Inferred, not s
 | Add order on *SYMBOL* at *p*… | Opens the full ticket with the price and the type the price suggests. | `PaperPanel::open_ticket` |
 | Lock / Unlock vertical cursor line by time | Pins a vertical line to the clicked time. | `ChartCard::time_lock` |
 | Table view | Docks the bars and indicator values as a table under the charts. | `model::chart::table`, `ui::chart::table_view` |
-| Object tree | Docks the symbol, compared symbols, indicators, scripts and drawings as a list on the right. | `model::chart::object_tree`, `ui::chart::object_tree` |
+| Object tree | Docks the symbol, compared symbols, indicators, scripts, drawings and their groups as a list on the right (also the toolbar's layers button and Alt+O). | `model::chart::object_tree`, `ui::chart::object_tree` |
 | Session statistics | Docks a panel on the right that counts how often something happened on the chart's days, with N and a 95% interval. See [Session statistics](session-stats.md). | `model::session_stats`, `ui::chart::session_stats_view` |
 | Chart template ▸ | Applies a preset or saved appearance template, saves the current look, manages templates, resets. | `ChartTemplateStore`, `ChartCard::apply_template`, the settings sheet's dialogs |
 | Remove *N* drawings | Asks, then removes the chart's drawings as one undo step. | `confirm_drawings_removal`, `apply_drawing_commands` |
@@ -112,29 +112,62 @@ price format, the compact volume, and the chart's UTC times. Only the rows on sc
 ## Object tree
 
 The symbol, the markets compared on the chart (in the legend's order), the built-in indicators and
-scripts, and the drawings (topmost first). A compared market has an eye and a trash; double-click or
-Settings… opens the Compare page; it has no lock. Click selects a
-drawing (the workspace's one selection, so it highlights on the chart too); double-click opens its
-settings; the row buttons hide, lock and delete; a drawing's row menu reorders it and deletes.
-Everything goes through the paths the chart's own controls use, so drawing changes are undoable.
-There is no rename or grouping: drawings have no name and no group model. A drawing this version
-cannot read (from a newer build) is a row too, "From a newer version", with only Delete: it is not
-drawn or selectable, and nothing else changes it.
+scripts, and the drawings (topmost first). It opens from the right-click menu, from the toolbar's
+layers button or with Alt+O, and follows the focused chart. A compared market has an eye and a
+trash; double-click or Settings… opens the Compare page; it has no lock. Everything goes through
+the paths the chart's own controls use, so drawing changes are undoable.
+
+A drawing's row is led by its tool's icon and says what is its own, never the tool's name: the name
+given to it, else its words, else its prices (a vertical line its date), with a second quieter
+value after. The filter still finds a drawing by its tool's name, and a screen reader is told it.
+A drawing this version cannot read (from a newer build) is a row too, "From a newer version", with
+only Delete: it is not drawn or selectable, and nothing else changes it.
+
+**Selecting.** Click selects a drawing (the workspace's one selection, so it highlights on the
+chart too), Ctrl/⌘-click adds or removes one, Shift-click takes the range from the last row
+clicked, and a group selects all it holds. A right-click on a row outside the selection selects it
+first. The row menu then acts on the whole selection: Create a group of drawings, Duplicate, Copy,
+Lock, Hide, Delete (locked drawings stay). Delete and Backspace work on the selection too.
+
+### Groups
+
+Behaviour follows TradingView's Object Tree (checked live and in its own code, December 2026):
+
+- Select drawings or groups, then the header's folder button or "Create a group of drawings". The
+  new group takes the place of the topmost of them, in its group, and is called "Group N" (the
+  first number free).
+- Groups nest, up to 50 deep. A group left with nothing in it is gone.
+- A group's eye is struck out and its lock closed only when everything in it is. Its eye hides all
+  unless all is hidden already; its lock locks all unless all is locked already.
+- Double-click or Rename renames a group; a drawing is renamed from its menu (an empty name takes
+  the name off).
+- Drag onto a group's header to put something at the top of it, between rows to put it there. The
+  chevron folds a group; folding is not saved.
+- A group is one block of the stacking order. Bring forward and Send backward move a drawing among
+  its neighbours in its group and step over a whole group.
+- A copy of a whole group pastes as a new group; part of a group pastes loose. Duplicate stays in
+  the group.
+
+A group is not stored by itself: each drawing carries the groups it is in
+(`model/drawings/filing.rs`), and `model/drawings/groups.rs` reads and rewrites the tree. So undo,
+per-market sets, layouts and iCloud need nothing of their own. Only a drawing that has a name or a
+group is written as drawing format 3.
 
 **Dragging.** Press a row and move: the row dims, a line shows where it would land and the list
-scrolls at its top and bottom edges. Letting go puts the row in the place of the one it landed on
-(`TreeAction::Drop`, one undo step). Drawings, compared markets and scripts move among their own
-kind, and a drop past the end of the kind lands at its end. Drawings change their z-order
-(`DrawingCommand::Reorder`, counted in the stored list so rows the tree does not show are crossed),
-compared markets and scripts their draw order (`Move::To`, `move_pine_instance`, later is on top).
-Built-in indicators have a fixed order and the symbol and headings are not rows to move, a drawing
-from a newer version stays where it is, and nothing drags in a filtered list. Letting go outside
-the list's viewport (over the filter field, beside it, or below a short list) cancels. On a touch
-screen a swipe over any row scrolls the list; a finger that rests on a movable row for 0.4 s picks it
-up instead (and the row's menu does not open while it is carried). Every position on screen comes
-from one geometry, `RowsArea`: the list is shown with no item spacing, so row `n` is at
-`n * ROW_HEIGHT` for `show_rows`, the drop and its line alike. The row menu's Bring forward and Send backward remain the way to reorder
-without a pointer, for drawings only.
+scrolls at its top and bottom edges. Letting go is one undo step. Drawings and groups move anywhere
+in their tree (`landing`, then `TreeAction::Move`): between rows, at the depth the line is indented
+to, or into the group whose header is outlined; carrying one of a selection carries all of it, and
+nothing goes into itself. Compared markets and scripts move among their own kind
+(`TreeAction::Drop`: the row takes the place of the one it landed on; `Move::To`,
+`move_pine_instance`, later is on top). Built-in indicators have a fixed order and the symbol and
+headings are not rows to move, a drawing from a newer version stays where it is, and nothing drags
+in a filtered list. Letting go outside the list (over the filter field, beside it, or well below a
+short list) cancels. On a touch screen a swipe over any row scrolls the list; a finger that rests on
+a movable row for 0.4 s picks it up instead (and the row's menu does not open while it is carried).
+Every position on screen comes from one geometry, `RowsArea`: the list is shown with no item
+spacing, so row `n` is at `n * ROW_HEIGHT` for `show_rows`, the drop and its line alike. The row
+menu's Bring forward and Send backward remain the way to reorder without a pointer, for drawings
+only.
 
 ## Pine logs
 
