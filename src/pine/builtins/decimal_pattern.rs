@@ -56,10 +56,11 @@ pub enum Rounding {
     /// `str.format()` and `log.*()`: the exact binary value, ties to even, so `1.005` with `#.##`
     /// is `1`. A negative value keeps its sign even when it rounds to zero (`-0`).
     Binary,
-    /// `str.tostring()`: the shortest digits that read back as the value, halves away from zero,
-    /// so `1.005` with `#.##` is `1.01`. A pattern with decimals rounds the value to them first
-    /// (before a `‰` multiplies it), so what rounds away is a zero with no sign. Otherwise the
-    /// sign stays (`-0%`, `-$0`, `(0)`) unless the text would be a bare `-0`.
+    /// `str.tostring()`, halves away from zero. A pattern with decimals and no `%` first rounds
+    /// the shortest digits that read back as the value (`1.005` with `#.##` is `1.01`), before a
+    /// `‰` multiplies or an exponent splits it; what rounds away is then a zero with no sign.
+    /// Otherwise the exact binary value is rounded and the sign stays (`-0%`, `-$0`, `(0)`) unless
+    /// the text would be a bare `-0`.
     Written,
 }
 
@@ -141,6 +142,8 @@ const PERMILLE: char = '\u{2030}';
 /// trailing zeros is all there is to do.
 const PLAIN_PLACES: usize = 4;
 const PLAIN_BELOW: f64 = 1e9;
+/// Digits past the last place that show which side of a half the binary value is on.
+const EXACT_DIGITS: usize = 40;
 /// Significant digits of an `E0` pattern that names no places: all an `f64` has.
 const ALL_DIGITS: usize = 17;
 
@@ -259,18 +262,16 @@ impl<'a> DecimalPattern<'a> {
     pub fn format(&self, x: f64, rounding: Rounding) -> String {
         let mut magnitude = x.abs();
         let mut negative = x < 0.0;
-        // Not for a pattern with a `%`, even a quoted one, nor for an exponent, which counts
-        // digits from the first one.
+        // Not for a pattern with a `%`, even a quoted one.
         let rounds_first = rounding == Rounding::Written
             && self.max_fraction > 0
             && !self.names_percent
-            && self.exponent.is_none()
             && magnitude.is_finite();
         let mut rounded = None;
         if rounds_first {
             let digits = round_half_up(magnitude.to_string(), self.max_fraction);
             negative &= digits.bytes().any(|b| b.is_ascii_digit() && b != b'0');
-            if self.scale == 1 {
+            if self.scale == 1 && self.exponent.is_none() {
                 rounded = Some(digits);
             } else {
                 magnitude = digits.parse().unwrap_or(magnitude);
@@ -380,7 +381,20 @@ impl<'a> DecimalPattern<'a> {
     /// A finite magnitude as plain decimal text, rounded to the pattern's places.
     fn digits(&self, magnitude: f64, rounding: Rounding) -> String {
         match rounding {
-            Rounding::Written => round_half_up(magnitude.to_string(), self.max_fraction),
+            // What was not rounded first (a `%` pattern, or one with no decimals) rounds the
+            // exact binary value, halves up.
+            Rounding::Written => {
+                let shortest = magnitude.to_string();
+                let places = shortest
+                    .split_once('.')
+                    .map_or(0, |(_, fraction)| fraction.len());
+                if places <= self.max_fraction {
+                    shortest
+                } else {
+                    let exact = format!("{magnitude:.*}", self.max_fraction + EXACT_DIGITS);
+                    round_half_up(exact, self.max_fraction)
+                }
+            }
             // Java rounds the binary value, but writes no digit the shortest form lacks: `0.1`
             // with twenty places is `0.1`, and `1e22` has no stray ones.
             Rounding::Binary => {
@@ -640,6 +654,28 @@ mod tests {
             ],
         );
         check(Rounding::Binary, &[(-0.000_000_3, "$000K;-#", "-000")]);
+    }
+
+    /// Read off TradingView on 2026-12-03: which digits `%` and exponent patterns round.
+    #[test]
+    fn percent_rounds_the_binary_value_and_exponents_round_first() {
+        check(
+            Rounding::Written,
+            &[
+                (94.1355, "EUR #,##.0%", "EUR 94,13.5%"),
+                (-0.846_15, "0.0000' %'", "-0.8461 %"),
+                (-919.935, "''#.0#' %';#-", "919.93-"),
+                (0.001_25, "#.##%", "0.13%"),
+                (0.846_15, "#.##%", "84.61%"),
+                (1.005, "0.00' %'", "1.00 %"),
+                (2.675, "0.00' %'", "2.67 %"),
+                (1.005, "0.##E0", "1.01E0"),
+                (0.001_25, "0.##E0", "0E0"),
+                (0.846_15, "0.##E0", "8.5E-1"),
+                (0.005_005, "0.00#E0", "5.00E-3"),
+                (94.1355, "0.00#E0", "9.414E1"),
+            ],
+        );
     }
 
     #[test]
