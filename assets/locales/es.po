@@ -5563,6 +5563,10 @@ msgstr "Endpoints"
 msgid "Ends"
 msgstr "Finaliza"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "Usar pantalla completa"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "Introduce un índice de barra o una hora como 2026-10-24 12:00 (UTC)."

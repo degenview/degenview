@@ -152,6 +152,7 @@ mod menu_titles {
             // View.
             "openPineStudio:" => tr!("Pine Studio").to_string(),
             "openPortfolio:" => tr!("Portfolio").to_string(),
+            "toggleFullScreen:" => tr!("Enter Full Screen").to_string(),
             // Window.
             "performMiniaturize:" => tr_c!("menu bar", "Minimize").to_string(),
             "moveTabToNewWindow:" => tr!("Move Tab to New Window").to_string(),
@@ -715,14 +716,22 @@ mod platform {
         }
         menubar.addItem(&top_level(mtm, menu_titles::EDIT, &edit_menu));
 
-        // View: the two tabs that are one per app. Each opens its tab, or shows the one that is
-        // open, as the chart toolbar's buttons do.
+        // View: the two tabs that are one per app (each opens its tab, or shows the one that is
+        // open, as the chart toolbar's buttons do), and full screen.
         let view_menu = submenu(mtm, menu_titles::VIEW);
         for selector in [sel!(openPineStudio:), sel!(openPortfolio:)] {
             let item = menu_item(mtm, selector, ns_string!(""));
             unsafe { item.setTarget(Some(delegate)) };
             view_menu.addItem(&item);
         }
+        view_menu.addItem(&NSMenuItem::separatorItem(mtm));
+        // macOS gets ⌃⌘F from this item; winit's menu bar has none. It has no target, so it goes
+        // to whichever window is in front.
+        let full_screen = menu_item(mtm, sel!(toggleFullScreen:), ns_string!("f"));
+        full_screen.setKeyEquivalentModifierMask(
+            NSEventModifierFlags::Control | NSEventModifierFlags::Command,
+        );
+        view_menu.addItem(&full_screen);
         menubar.addItem(&top_level(mtm, menu_titles::VIEW, &view_menu));
 
         let window_menu = submenu(mtm, menu_titles::WINDOW);
@@ -1281,7 +1290,7 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 25] = [
+    const ACTIONS: [&str; 26] = [
         "openSettings:",
         "hide:",
         "hideOtherApplications:",
@@ -1298,6 +1307,7 @@ mod menu_title_tests {
         "renameSymbol:",
         "openPineStudio:",
         "openPortfolio:",
+        "toggleFullScreen:",
         "importTradingView:",
         "performMiniaturize:",
         "moveTabToNewWindow:",

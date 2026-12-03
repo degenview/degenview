@@ -148,21 +148,11 @@ fn key_name(key: Key) -> &'static str {
 pub struct Shortcut {
     mac: &'static [Chord],
     other: &'static [Chord],
-    initial_press_only: bool,
 }
 
 impl Shortcut {
     const fn new(mac: &'static [Chord], other: &'static [Chord]) -> Self {
-        Self {
-            mac,
-            other,
-            initial_press_only: false,
-        }
-    }
-
-    const fn once_per_press(mut self) -> Self {
-        self.initial_press_only = true;
-        self
+        Self { mac, other }
     }
 
     fn chords(&self, is_mac: bool) -> &'static [Chord] {
@@ -190,38 +180,31 @@ impl Shortcut {
 
     /// Whether this shortcut's key event is among `input`'s this frame. Leaves the event in place.
     pub fn peek(&self, input: &InputState) -> bool {
-        input.events.iter().any(|event| self.matches_event(event))
+        self.matches_event(input.events.iter())
     }
 
     /// Like [`Self::peek`], and takes the event so no other widget sees it.
     pub fn consume(&self, input: &mut InputState) -> bool {
         let mut pressed = false;
         input.events.retain(|event| {
-            let hit = self.matches_event(event);
+            let hit = self.matches_event(std::iter::once(event));
             pressed |= hit;
             !hit
         });
         pressed
     }
 
-    fn matches_event(&self, event: &Event) -> bool {
-        let Event::Key {
-            key,
-            physical_key,
-            pressed: true,
-            repeat,
-            modifiers,
-        } = event
-        else {
-            return false;
-        };
-        if self.initial_press_only && *repeat {
-            return false;
-        }
-        self.matches_for(is_mac(), *key, *modifiers)
-            || physical_key.is_some_and(|physical| {
-                self.matches_option_physical(is_mac(), physical, *modifiers)
-            })
+    fn matches_event<'a>(&self, mut events: impl Iterator<Item = &'a Event>) -> bool {
+        events.any(|event| {
+            matches!(
+                event,
+                Event::Key { key, physical_key, pressed: true, modifiers, .. }
+                    if self.matches_for(is_mac(), *key, *modifiers)
+                        || physical_key.is_some_and(|physical| {
+                            self.matches_option_physical(is_mac(), physical, *modifiers)
+                        })
+            )
+        })
     }
 
     pub fn label_for(&self, is_mac: bool) -> String {
@@ -568,14 +551,11 @@ pub const REDO: Shortcut = Shortcut::new(
     ],
 );
 
-pub const TOGGLE_FULLSCREEN: Shortcut =
-    Shortcut::new(&[Chord::new(Key::F).control().primary()], &[]).once_per_press();
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 55] = [
+    const ALL: [(&str, Shortcut); 54] = [
         ("debug continue", DEBUG_CONTINUE),
         ("debug pause", DEBUG_PAUSE),
         ("debug step over", DEBUG_STEP_OVER),
@@ -630,7 +610,6 @@ mod tests {
         ("vertical line", TOOL_VERTICAL_LINE),
         ("crossline", TOOL_CROSSLINE),
         ("fib retracement", TOOL_FIB_RETRACEMENT),
-        ("toggle fullscreen", TOGGLE_FULLSCREEN),
     ];
 
     #[test]
@@ -689,8 +668,6 @@ mod tests {
         assert_eq!(CLOSE_TAB.label_for(true), "⌘W");
         assert_eq!(OPEN_SETTINGS.label_for(true), "⌘,");
         assert_eq!(OPEN_SETTINGS.label_for(false), "Ctrl+,");
-        assert_eq!(TOGGLE_FULLSCREEN.label_for(true), "⌃⌘F");
-        assert_eq!(TOGGLE_FULLSCREEN.label_for(false), "");
         assert_eq!(
             SAVE.hint("Save the script"),
             format!("Save the script ({})", SAVE.label())
@@ -701,14 +678,6 @@ mod tests {
     fn every_action_has_a_chord_and_a_label_on_each_platform() {
         for (name, shortcut) in ALL {
             for is_mac in [true, false] {
-                // Fullscreen is macOS-only (⌃⌘F, Apple's system chord). On Windows/Linux we leave it unbound.
-                if name == "toggle fullscreen" && !is_mac {
-                    assert!(
-                        !shortcut.label_for(is_mac).contains('?'),
-                        "{name} unnamed key"
-                    );
-                    continue;
-                }
                 assert!(!shortcut.chords(is_mac).is_empty(), "{name} unbound");
                 assert!(
                     !shortcut.label_for(is_mac).contains('?'),
@@ -936,18 +905,5 @@ mod tests {
         assert!(!SCALE_LOGARITHMIC.peek(&key(Key::Pipe, Key::P, alt)));
         assert!(!UNDO.peek(&key(Key::Pipe, Key::Z, ctrl())));
         assert!(!SCALE_LOGARITHMIC.peek(&key(Key::Pipe, Key::L, Modifiers::NONE)));
-    }
-
-    #[test]
-    fn toggle_fullscreen_matches_ctrl_cmd_f_on_mac_and_nothing_elsewhere() {
-        let ctrl_cmd = Modifiers {
-            ctrl: true,
-            ..cmd()
-        };
-        assert!(TOGGLE_FULLSCREEN.matches_for(true, Key::F, ctrl_cmd));
-        assert!(!TOGGLE_FULLSCREEN.matches_for(true, Key::F, cmd()));
-        assert!(!TOGGLE_FULLSCREEN.matches_for(true, Key::F, ctrl_only_mac()));
-        assert!(!TOGGLE_FULLSCREEN.matches_for(false, Key::F, ctrl()));
-        assert!(!TOGGLE_FULLSCREEN.matches_for(false, Key::F, Modifiers::default()));
     }
 }

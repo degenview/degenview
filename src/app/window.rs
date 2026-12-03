@@ -61,13 +61,6 @@ pub(super) fn set_window_title(ctx: &egui::Context, title: String) {
     }
 }
 
-pub(super) fn fullscreen_shortcut(input: &mut egui::InputState) -> Option<egui::ViewportCommand> {
-    let fullscreen = input.viewport().fullscreen?;
-    shortcut::TOGGLE_FULLSCREEN
-        .consume(input)
-        .then_some(egui::ViewportCommand::Fullscreen(!fullscreen))
-}
-
 /// What every window callback needs; cloned into each deferred viewport.
 #[derive(Clone)]
 pub(super) struct WindowEnv {
@@ -236,7 +229,7 @@ fn show_window(
             pending.push(AppAction::AcceptImportOffer);
             ctx.request_repaint_of(egui::ViewportId::ROOT);
         }
-        let (cycle, fullscreen) = ui.input_mut(|input| {
+        let cycle = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.
             if !shortcut::is_mac() && shortcut::NEW_TAB.consume(input) {
                 events.push(tab_bar::TabBarEvent::New);
@@ -248,24 +241,14 @@ fn show_window(
             if !shortcut::is_mac() && shortcut::OPEN_SETTINGS.consume(input) {
                 events.push(tab_bar::TabBarEvent::OpenSettings);
             }
-
-            let fullscreen = fullscreen_shortcut(input);
-
-            let cycle = if shortcut::NEXT_TAB.consume(input) {
+            if shortcut::NEXT_TAB.consume(input) {
                 Some(true)
             } else if shortcut::PREVIOUS_TAB.consume(input) {
                 Some(false)
             } else {
                 None
-            };
-
-            (cycle, fullscreen)
+            }
         });
-
-        if let Some(command) = fullscreen {
-            ctx.send_viewport_cmd(command);
-        }
-
         if let Some(forward) = cycle {
             env.tabs.windows().cycle_window(window_id, forward);
         }
