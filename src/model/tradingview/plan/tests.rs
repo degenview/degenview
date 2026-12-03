@@ -404,3 +404,64 @@ fn a_chart_on_an_interval_there_is_no_timeframe_for_takes_the_shared_one() {
     assert_eq!(layout.timeframe, Timeframe::HOUR_1);
     assert!(layout.charts.iter().all(|chart| chart.timeframe.is_none()));
 }
+
+/// A stock mapped to Alpaca, which has no seconds candles, beside a crypto chart.
+fn seconds_on_a_stock(other_interval: &str, picked: Option<Timeframe>) -> Plan {
+    let mut library = library();
+    library.layouts[0].charts[0].interval = "30S".into();
+    library.layouts[0].charts[1].interval = other_interval.into();
+    let mut mappings = mapped();
+    mappings.found(
+        symbol("BINANCE:BTCUSDT"),
+        Match::Substitute(market(DataSource::Alpaca, "AAPL")),
+    );
+    let mut selection = Selection::all(&library);
+    if let Some(timeframe) = picked {
+        let id = library.layouts[0].id.clone();
+        selection.fallbacks.insert(id, timeframe);
+    }
+    plan(
+        &library,
+        &selection,
+        &mappings,
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    )
+}
+
+#[test]
+fn an_interval_the_mapped_market_has_no_candles_for_is_flagged_and_replaced() {
+    let layout = seconds_on_a_stock("60", None).layouts.remove(0);
+    assert!(layout.left_out.contains(&LeftOut::Unserved {
+        source: DataSource::Alpaca,
+        timeframe: Timeframe::parse("30s").unwrap(),
+    }));
+    assert_eq!(
+        layout.fallback,
+        Some(Fallback {
+            timeframe: Timeframe::HOUR_1,
+            choices: vec![Timeframe::HOUR_1, Timeframe::DAY_1],
+        })
+    );
+    assert_eq!(layout.intervals(), [Timeframe::HOUR_1]);
+}
+
+#[test]
+fn the_person_picks_what_a_replaced_interval_becomes() {
+    let layout = seconds_on_a_stock("60", Some(Timeframe::DAY_1))
+        .layouts
+        .remove(0);
+    assert_eq!(layout.timeframe, Timeframe::DAY_1);
+    assert_eq!(layout.charts[0].timeframe, None);
+    assert_eq!(layout.charts[1].timeframe, Some(Timeframe::HOUR_1));
+}
+
+/// A day is on offer because every market has it.
+#[test]
+fn every_market_serves_the_last_resort_interval() {
+    for source in DataSource::ALL {
+        assert!(source.serves(Timeframe::DAY_1), "{source:?}");
+    }
+    assert!(degenview_market_core::Listing::BINANCE_PERPETUAL.serves(Timeframe::DAY_1));
+}

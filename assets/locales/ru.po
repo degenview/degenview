@@ -22611,6 +22611,14 @@ msgstr "Сравнение с {symbol}: ему не сопоставлен ры�
 msgid "The script library couldn’t be opened."
 msgstr "Не удалось открыть библиотеку скриптов."
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Графики, интервал которых нельзя сохранить, откроются на:"
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "У {source} нет свечей {interval}"
+
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "Интервал {interval} здесь не является таймфреймом"

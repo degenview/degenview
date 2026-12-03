@@ -20958,6 +20958,14 @@ msgstr "Der Vergleich mit {symbol}: Ihm ist kein Markt zugeordnet"
 msgid "The script library couldn’t be opened."
 msgstr "Die Skriptbibliothek konnte nicht geöffnet werden."
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Charts, deren Intervall nicht beibehalten werden kann, öffnen mit:"
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} hat keine {interval}-Kerzen"
+
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "Das Intervall {interval} ist hier keine Zeiteinheit"

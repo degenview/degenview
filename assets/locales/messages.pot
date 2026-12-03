@@ -17908,6 +17908,14 @@ msgstr ""
 msgid "The whole chart that has the focus"
 msgstr ""
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr ""
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr ""

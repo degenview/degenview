@@ -3,7 +3,7 @@
 //! DegenView by chart and market: a market's drawings go to the first chart that shows it, and
 //! those of a market no chart shows to the first chart, where switching to that market finds them.
 
-use super::{LeftOut, Mappings, Market, Placements, PlannedLayout};
+use super::{Fallback, LeftOut, Mappings, Market, Placements, PlannedLayout};
 use crate::model::chart::kind::ChartType;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::drawings::market::MarketDrawings;
@@ -83,6 +83,7 @@ struct Building {
 
 pub(super) fn plan(
     found: &Layout,
+    chosen: Option<Timeframe>,
     mappings: &Mappings,
     placements: &Placements,
     ticks: &BTreeMap<&TvSymbol, f64>,
@@ -119,10 +120,23 @@ pub(super) fn plan(
                 }
             },
         };
-        let interval = interval::timeframe(&source.interval);
-        if interval.is_none() {
-            left_out.push(LeftOut::Interval(source.interval.clone()));
-        }
+        let listing = InstrumentId::new(market.source, &market.symbol).listing();
+        let interval = match interval::timeframe(&source.interval) {
+            Some(timeframe) if listing.serves(timeframe) => Some(timeframe),
+            unusable => {
+                let entry = match unusable {
+                    Some(timeframe) => LeftOut::Unserved {
+                        source: market.source,
+                        timeframe,
+                    },
+                    None => LeftOut::Interval(source.interval.clone()),
+                };
+                if !left_out.contains(&entry) {
+                    left_out.push(entry);
+                }
+                None
+            }
+        };
         let id = building.len() as u64 + 1;
         let main = InstrumentId::new(market.source, &market.symbol);
         let mut appearance = *base;
@@ -187,17 +201,21 @@ pub(super) fn plan(
         )
     };
 
-    // The layout's shared timeframe is the first chart's. A chart on another keeps its own; one
-    // with no timeframe here takes the shared one.
+    // The layout's shared timeframe is the first chart's; a chart on another keeps its own.
+    let fallback = fallback(&building, chosen);
+    let replacement = fallback
+        .as_ref()
+        .map_or(Timeframe::DAY_1, |fallback| fallback.timeframe);
     let timeframe = building
-        .iter()
-        .find_map(|built| built.interval)
-        .unwrap_or(Timeframe::DAY_1);
+        .first()
+        .and_then(|built| built.interval)
+        .unwrap_or(replacement);
     let count = building.len();
     let charts: Vec<PersistedChart> = building
         .into_iter()
         .map(|mut built| {
-            built.chart.timeframe = built.interval.filter(|own| *own != timeframe);
+            let own = built.interval.unwrap_or(replacement);
+            built.chart.timeframe = (own != timeframe).then_some(own);
             for (market, drawings) in built.drawings {
                 built.chart.drawings.put(&market, drawings);
             }
@@ -224,12 +242,40 @@ pub(super) fn plan(
         source_id: found.id.clone(),
         name: found.display_name(),
         timeframe,
+        fallback,
         charts,
         columns,
         own_scripts,
         drawings,
         left_out,
     }
+}
+
+/// What the charts without a usable interval open on, when there is any such chart: one of the
+/// layout's other intervals that all their markets serve, or a day, which every market does.
+/// `chosen` is the person's pick among them.
+fn fallback(building: &[Building], chosen: Option<Timeframe>) -> Option<Fallback> {
+    let stranded: Vec<_> = building
+        .iter()
+        .filter(|built| built.interval.is_none())
+        .map(|built| InstrumentId::new(built.chart.source, &built.chart.symbol).listing())
+        .collect();
+    if stranded.is_empty() {
+        return None;
+    }
+    let mut choices: Vec<Timeframe> = Vec::new();
+    let others = building.iter().filter_map(|built| built.interval);
+    for timeframe in others.chain([Timeframe::DAY_1]) {
+        if !choices.contains(&timeframe) && stranded.iter().all(|listing| listing.serves(timeframe))
+        {
+            choices.push(timeframe);
+        }
+    }
+    let timeframe = chosen
+        .filter(|chosen| choices.contains(chosen))
+        .or_else(|| choices.first().copied())
+        .unwrap_or(Timeframe::DAY_1);
+    Some(Fallback { timeframe, choices })
 }
 
 /// For a layout none of whose charts has a market: the symbol most of its drawings are on, among

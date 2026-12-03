@@ -20736,6 +20736,14 @@ msgstr "与 {symbol} 的对比：没有对应市场"
 msgid "The script library couldn’t be opened."
 msgstr "无法打开脚本库。"
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "无法保留原周期的图表将使用："
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} 没有 {interval} K线"
+
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} 周期在这里不是可用的时间周期"
 

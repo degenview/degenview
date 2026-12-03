@@ -120,7 +120,9 @@ most of its drawings were made on.
 - **Layouts** become saved layouts. Each chart opens on its TradingView interval: the first chart's
   is the layout's shared timeframe, a chart on another holds its own, and the layout then comes with
   **Sync timeframe** off ([linked charts](chart-sync.md#timeframes)). An interval with no timeframe
-  here falls back to the shared one and is listed. Position and zoom stay linked, DegenView's
+  here, or none the mapped market serves (`Listing::serves`: Alpaca has no seconds candles), is
+  listed and replaced: by one of the layout's other intervals those markets all serve, or a day.
+  The preview offers the choice. Position and zoom stay linked, DegenView's
   default; TradingView's own sync switches are not read. Charts TradingView keeps but its grid hides
   are not imported.
 - **Drawings**: `model::tradingview::convert::TOOLS` is the one table. TradingView stores placement

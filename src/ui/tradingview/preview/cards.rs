@@ -2,13 +2,16 @@
 //! each with its notes.
 
 use super::window;
-use crate::model::tradingview::plan::{LeftOut, PlannedLayout, PlannedScript, PlannedWatchlist};
+use crate::i18n::tr;
+use crate::model::tradingview::plan::{
+    Fallback, LeftOut, PlannedLayout, PlannedScript, PlannedWatchlist,
+};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, ticker_icon};
 use crate::ui::theme;
-use crate::ui::tradingview::{pictures, words};
-use degenview_market_core::InstrumentId;
-use eframe::egui::{self, Align, Color32, Layout, Sense, Stroke, Ui, Vec2, vec2};
+use crate::ui::tradingview::{Action, pictures, words};
+use degenview_market_core::{InstrumentId, Timeframe};
+use eframe::egui::{self, Align, Color32, Id, Layout, Sense, Stroke, Ui, Vec2, vec2};
 use std::collections::HashSet;
 
 const PICTURE: Vec2 = Vec2::new(68.0, 44.0);
@@ -51,7 +54,7 @@ fn title_row(ui: &mut Ui, name: &str, facts: &str, dimmed: bool) {
     });
 }
 
-pub(super) fn layout(ui: &mut Ui, layout: &PlannedLayout) {
+pub(super) fn layout(ui: &mut Ui, layout: &PlannedLayout, actions: &mut Vec<Action>) {
     card(ui, |ui| {
         let imported = !layout.charts.is_empty();
         let mut facts = vec![words::charts(layout.charts.len())];
@@ -65,8 +68,45 @@ pub(super) fn layout(ui: &mut Ui, layout: &PlannedLayout) {
             ui.add_space(12.0);
             window::show(ui, layout);
         }
+        if let Some(fallback) = &layout.fallback
+            && fallback.choices.len() > 1
+        {
+            ui.add_space(12.0);
+            fallback_choice(ui, &layout.source_id, fallback, actions);
+        }
         notes(ui, &layout.left_out);
     });
+}
+
+/// The pick of what the charts open on whose own interval cannot be kept.
+fn fallback_choice(ui: &mut Ui, layout: &str, fallback: &Fallback, actions: &mut Vec<Action>) {
+    ui.add(
+        egui::Label::new(kit::text(
+            tr!("Charts whose interval can\u{2019}t be kept open on:"),
+            kit::size::CAPTION + 0.5,
+            kit::REGULAR,
+            theme::text_secondary(),
+        ))
+        .wrap(),
+    );
+    ui.add_space(6.0);
+    let labels: Vec<String> = fallback.choices.iter().map(|t| t.label()).collect();
+    let options: Vec<(Timeframe, &str)> = fallback
+        .choices
+        .iter()
+        .copied()
+        .zip(labels.iter().map(String::as_str))
+        .collect();
+    let mut chosen = fallback.timeframe;
+    kit::segmented(
+        ui,
+        Id::new(("tradingview-fallback", layout)),
+        &options,
+        &mut chosen,
+    );
+    if chosen != fallback.timeframe {
+        actions.push(Action::SetFallback(layout.to_owned(), chosen));
+    }
 }
 
 /// What is not brought over, then what comes over changed, set apart from the item itself.

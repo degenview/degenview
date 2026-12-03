@@ -527,6 +527,9 @@ impl Review {
             Action::ToggleLayout(id) => toggle(&mut self.selection.layouts, id),
             Action::ToggleWatchlist(id) => toggle(&mut self.selection.watchlists, id),
             Action::ToggleScript(id) => toggle(&mut self.selection.scripts, id),
+            Action::SetFallback(layout, timeframe) => {
+                self.selection.fallbacks.insert(layout, timeframe);
+            }
             Action::SelectAll(group, on) => self.select_all(group, on),
             Action::Match(symbol) => {
                 let title = tr!("Match {symbol}", symbol = symbol.as_str());
