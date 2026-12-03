@@ -56,9 +56,17 @@ Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
   replay is still inside, a stock replay never shows a crypto day still forming, and a bar cut
   short at midnight ends at midnight. Compared markets are cut by the same moment, each on its own
   grid (`ReplayState::end_ms`, the card's `shown_candles`). The partly formed bar is not built.
+- A short timeframe's loaded history covers less time, so a replay may start before it. Such a chart
+  fetches older candles until it shows enough (`Chart::replay_wants_older`), and with none to show
+  says whether they are coming or the history does not reach that far (`ReplayGap`).
 - MCP answers about a chart name that chart's timeframe (`ChartSummary`, `ChartData`); replay
   answers name the replayed one; workspace answers name the focused chart's.
-- Older builds ignore a chart's own timeframe and open the layout on the shared one.
+- Older builds ignore a chart's own timeframe and the switch, and drop both from every `tab` and
+  `saved_view` row they write. Each write of those tables also records them in the local setting
+  `chart.keptTimeframes` (`store::chart::kept_timeframes`), which a read puts back on a row that no
+  longer says whether its timeframes are linked, unless the layout's shared timeframe was changed
+  there or the chart shows another market. The record is this machine's own and is not synced, so a
+  machine that never wrote a layout cannot restore it.
 - A TradingView import keeps each chart's interval ([TradingView import](tradingview-import.md)).
 
 ## The model

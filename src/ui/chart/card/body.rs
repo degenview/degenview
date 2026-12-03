@@ -93,6 +93,24 @@ impl ChartCard {
             return true;
         }
         if args.candles.is_empty() {
+            if let Some(gap) = self.replay_gap {
+                let note = match gap {
+                    ReplayGap::Loading => {
+                        tr!("Loading older candles for the replay\u{2026}").to_owned()
+                    }
+                    ReplayGap::Unavailable => tr!(
+                        "No {timeframe} candles this far back",
+                        timeframe = self.timeframe.map(Timeframe::label).unwrap_or_default()
+                    ),
+                };
+                painter.text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    note,
+                    FontId::proportional(13.0),
+                    theme::text_secondary(),
+                );
+            }
             return true;
         }
         if args.source == DataSource::CoinMarketCap

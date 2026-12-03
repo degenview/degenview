@@ -190,6 +190,8 @@ impl ChartWorkspace {
         let cut = self.replay.cut_for(chart, self.shared_timeframe);
         chart.chart.set_series_cutoff(cut);
         chart.chart.set_replay_end(self.replay.end_ms());
+        let gap = chart.replay_gap(chart.timeframe_in(self.shared_timeframe), cut);
+        chart.chart.set_replay_gap(gap);
     }
 
     pub(super) fn start_replay_on(

@@ -8285,6 +8285,14 @@ msgstr "Cargando"
 msgid "Loading history"
 msgstr "Cargando historial"
 
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Cargando velas anteriores para la repetición…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "No hay velas de {timeframe} tan atrás"
+
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
 msgstr "Cargando historial…"
