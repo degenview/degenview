@@ -21,8 +21,7 @@ impl Session {
     /// bar can have it back after the rollback. Costs nothing for a script with neither.
     ///
     /// `varip` keeps which object a variable or field names, not that object's own fields
-    /// (TradingView, #967): an object named like that, or by a `var`, is left to the rollback,
-    /// unless this bar made it. One that only `varip` collections hold is kept whole.
+    /// (TradingView, #967): see `is_left_to_rollback`. A collection keeps its elements whole.
     pub(super) fn capture_intrabar_objects(&mut self) {
         self.intrabar_objects.clear();
         // The references still to follow; `seen` keeps a cycle from being followed twice.
@@ -57,9 +56,17 @@ impl Session {
                 });
             }
         }
+        // The objects named by `varip` that are not walked into: the rollback takes their fields.
+        let mut named: Vec<usize> = Vec::new();
+        pending.retain(|&(kind, id)| {
+            let left = kind == RefKind::Object && self.is_left_to_rollback(id);
+            if left {
+                named.push(id);
+            }
+            !left
+        });
         let mut seen: HashSet<(RefKind, usize)> = HashSet::new();
-        // Worked out for the first object or slice met, which most scripts never are.
-        let mut named: Option<HashSet<usize>> = None;
+        // Worked out for the first slice met, which most scripts never are.
         let mut ordinary: Option<HashSet<usize>> = None;
         while let Some((kind, id)) = pending.pop() {
             if !seen.insert((kind, id)) {
@@ -73,8 +80,7 @@ impl Session {
                         // not where an ordinary variable holds it. A parent made on this tick
                         // is kept in any case, or the slice would be left looking at nothing.
                         Array::Window(window) => {
-                            let named = named.get_or_insert_with(|| self.objects_held_directly());
-                            let held = ordinary.get_or_insert_with(|| self.held_ordinarily(named));
+                            let held = ordinary.get_or_insert_with(|| self.held_ordinarily(&named));
                             if !held.contains(&window.parent)
                                 || window.parent > self.working.committed_reference()
                             {
@@ -92,14 +98,6 @@ impl Session {
                     push_references(matrix.all_elements().iter(), &mut pending);
                     IntrabarObject::Matrix(id, matrix.clone())
                 }),
-                RefKind::Object
-                    if id <= self.working.committed_reference()
-                        && named
-                            .get_or_insert_with(|| self.objects_held_directly())
-                            .contains(&id) =>
-                {
-                    None
-                }
                 RefKind::Object => self.working.instances.get(&id).map(|object| {
                     push_references(object.fields.values(), &mut pending);
                     IntrabarObject::Object(id, object.clone())
@@ -112,70 +110,22 @@ impl Session {
         }
     }
 
-    /// The objects whose own fields a tick's changes are taken back from, wherever else they are
-    /// held: those a `var` or `varip` variable or a `varip` field names, and those a `var`
-    /// collection holds. A plain variable and a plain field do not count. A `chart.point` named
-    /// by `varip` keeps its fields, as if each were declared `varip`.
-    fn objects_held_directly(&self) -> HashSet<usize> {
-        let mut held = HashSet::new();
-        for (name, value) in &self.working.variables {
-            let RuntimeValue::Ref(kind, id) = value else {
-                continue;
-            };
-            if !self.var_names.holds(name) {
-                continue;
-            }
-            let mut elements = Vec::new();
-            match kind {
-                RefKind::Object => {
-                    held.insert(*id);
-                }
-                RefKind::Array => {
-                    if let Some(array) = self.working.arrays.get(id) {
-                        push_references(array.own().iter(), &mut elements);
-                    }
-                }
-                RefKind::Map => {
-                    if let Some(map) = self.working.maps.get(id) {
-                        push_references(map.values().iter(), &mut elements);
-                    }
-                }
-                RefKind::Matrix => {
-                    if let Some(matrix) = self.working.matrices.get(id) {
-                        push_references(matrix.all_elements().iter(), &mut elements);
-                    }
-                }
-                _ => {}
-            }
-            held.extend(
-                elements
-                    .into_iter()
-                    .filter(|(kind, _)| *kind == RefKind::Object)
-                    .map(|(_, id)| id),
-            );
-        }
-        let fields = self.intrabar_objects.iter().flat_map(|kept| match kept {
-            IntrabarObject::Fields { fields, .. } => fields.as_slice(),
-            _ => &[],
-        });
-        for value in self.intrabar.values().chain(fields.map(|(_, value)| value)) {
-            if let RuntimeValue::Ref(RefKind::Object, id) = value
-                && self
-                    .working
-                    .instances
-                    .get(id)
-                    .is_some_and(|object| object.type_name != CHART_POINT_TYPE)
-            {
-                held.insert(*id);
-            }
-        }
-        held
+    /// Whether the object `id`, named by a `varip` variable or field, keeps its own fields no
+    /// longer than any other: not one this bar made, which has nothing to go back to, and not a
+    /// `chart.point`, whose fields `varip` keeps as if each were declared `varip`.
+    fn is_left_to_rollback(&self, id: usize) -> bool {
+        id <= self.working.committed_reference()
+            && self
+                .working
+                .instances
+                .get(&id)
+                .is_some_and(|object| object.type_name != CHART_POINT_TYPE)
     }
 
     /// The handles that go back with a tick: what a variable that is not `varip` holds, itself or
     /// inside a collection or an object, and what hangs under the plain fields of the objects in
-    /// `named` (`objects_held_directly`). A slice of one does not hold it.
-    fn held_ordinarily(&self, named: &HashSet<usize>) -> HashSet<usize> {
+    /// `named`. A slice of one does not hold it.
+    fn held_ordinarily(&self, named: &[usize]) -> HashSet<usize> {
         let mut pending: Vec<(RefKind, usize)> = Vec::new();
         let ordinary = self
             .working

@@ -107,9 +107,6 @@ pub struct Session {
     bulk_replay: bool,
     /// For each script type with a `varip` field, those fields' names. Empty for most scripts.
     varip_fields: Vec<(String, Vec<String>)>,
-    /// The names the script and its libraries declare with `var`: what such a variable names
-    /// directly rolls back with a tick, also where a `varip` collection holds it too.
-    var_names: VarNames,
     pub last_open_time: Option<i64>,
     pub security_globals: Option<FastMap<String, RuntimeValue>>,
     /// For each `request.security` expression, the statements that compute the script variables it
@@ -337,27 +334,6 @@ pub(super) const SECURITY_LIVE_REFRESH: Duration = Duration::from_secs(30);
 /// How long the provider is left alone after it gave no series: one ask a window bounds what a
 /// failing provider costs a live chart (each ask spends the host's retries).
 pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
-
-/// The names declared with `var`, globals and function locals apart: both can use one name.
-#[derive(Default)]
-struct VarNames {
-    globals: HashSet<String>,
-    locals: HashSet<String>,
-}
-
-impl VarNames {
-    /// Whether the variable kept under `key` was declared with `var`. A function's `var` is kept
-    /// between calls under a key of its call site that ends in its name (`Session::invoke_with`).
-    fn holds(&self, key: &str) -> bool {
-        match key.strip_prefix(INTERNAL_PREFIX) {
-            None => self.globals.contains(key),
-            Some(internal) => internal
-                .strip_prefix("fn:")
-                .and_then(|stash| stash.split_once(':'))
-                .is_some_and(|(_, local)| self.locals.contains(local)),
-        }
-    }
-}
 
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).

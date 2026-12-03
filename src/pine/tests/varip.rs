@@ -347,39 +347,45 @@ fn an_object_in_a_varip_collection_keeps_its_fields() {
     }
 }
 
-/// TradingView: an object a `varip` array holds rolls back all the same where a variable names it
-/// as a `var` or `varip`, or a `var` collection holds it. A field naming it does not count.
+/// TradingView (2026-12-03): an object that was put in a `varip` array stays kept, whatever names
+/// it afterwards: a `varip` variable at its declaration or later, or a `var` later.
 #[test]
-fn what_holds_an_object_directly_decides_whether_it_rolls_back() {
+fn a_name_given_to_a_varip_collections_object_does_not_roll_it_back() {
     let seen = live_bar(&format!(
-        "{HELD}type W\n    H held\n\
-         var byVar = h()\n\
-         varip a = array.from(byVar)\n\
-         varip byVarip = h()\n\
-         varip b = array.from(byVarip)\n\
-         var inArray = array.from(h())\n\
-         varip c = array.from(inArray.get(0))\n\
-         var inMap = map.new<string, H>()\n\
-         if bar_index == 0\n    inMap.put(\"a\", h())\n\
-         varip d = array.from(inMap.get(\"a\"))\n\
-         local() =>\n    var kept = h()\n    kept\n\
-         varip e = array.from(local())\n\
-         var wrapper = W.new(h())\n\
-         varip f = array.from(wrapper.held)\n\
-         varip H let = h()\n\
-         varip g = array.from(let)\n\
-         if bar_index == 1\n    let := na\n\
+        "{HELD}varip a = array.from(h())\n\
+         varip atDeclaration = a.get(0)\n\
+         varip b = array.from(h())\n\
+         varip H later = na\n\
+         if bar_index == 1\n    later := b.get(0)\n\
+         varip c = array.from(h())\n\
+         var H byVar = na\n\
+         if bar_index == 1\n    byVar := c.get(0)\n\
+         varip d = array.from(h())\n\
+         var inArray = array.new<H>()\n\
+         if bar_index == 1\n    inArray.push(d.get(0))\n\
          bump(a.get(0))\nbump(b.get(0))\nbump(c.get(0))\nbump(d.get(0))\n\
-         bump(e.get(0))\nbump(f.get(0))\nbump(g.get(0))\n\
-         plot(a.get(0).n)\nplot(b.get(0).n)\nplot(c.get(0).n)\nplot(d.get(0).n)\n\
-         plot(e.get(0).n)\nplot(f.get(0).n)\nplot(g.get(0).n)"
+         plot(a.get(0).n)\nplot(b.get(0).n)\nplot(c.get(0).n)\nplot(d.get(0).n)"
     ));
-    for plot in 0..5 {
-        assert_rolled_back(&seen, plot);
-    }
-    for plot in 5..7 {
+    for plot in 0..4 {
         assert_kept(&seen, plot);
     }
+}
+
+/// TradingView: an object assigned to a `varip` variable after its declaration rolls back like one
+/// the declaration made.
+#[test]
+fn an_object_a_varip_variable_is_given_later_rolls_back() {
+    let seen = live_bar(&format!(
+        "{HELD}varip H made = na\n\
+         if bar_index == 0\n    made := h()\n\
+         var source = h()\n\
+         varip H taken = na\n\
+         if bar_index == 0\n    taken := source\n\
+         bump(made)\nbump(taken)\n\
+         plot(made.n)\nplot(taken.items.get(0))"
+    ));
+    assert_rolled_back(&seen, 0);
+    assert_rolled_back(&seen, 1);
 }
 
 /// TradingView: a `varip` field holding an object keeps which one, as a `varip` variable does.
@@ -435,19 +441,6 @@ fn a_varip_slice_of_an_array_in_a_varip_objects_field_rolls_back() {
     ));
     assert_rolled_back(&seen, 0);
     assert_rolled_back(&seen, 1);
-}
-
-/// A plain global with the name of a function's `var` is no `var` itself.
-#[test]
-fn a_plain_global_named_like_a_functions_var_does_not_roll_an_object_back() {
-    let seen = live_bar(&format!(
-        "{HELD}varip rows = array.from(h())\n\
-         f() =>\n    var item = h()\n    item.n\n\
-         item = rows.get(0)\n\
-         bump(item)\n\
-         plot(item.n)\nplot(f())"
-    ));
-    assert_kept(&seen, 0);
 }
 
 #[test]
