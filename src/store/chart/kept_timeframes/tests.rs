@@ -15,8 +15,10 @@ fn view(id: u64, unlinked: bool) -> SavedView {
         }))
         .expect("chart")
     };
-    let mut sync = crate::model::ChartSyncSettings::default();
-    sync.timeframe = !unlinked;
+    let sync = crate::model::ChartSyncSettings {
+        timeframe: !unlinked,
+        ..Default::default()
+    };
     SavedView {
         id,
         name: format!("layout {id}"),
@@ -115,4 +117,26 @@ fn linking_in_this_build_forgets_the_record() {
     rewrite_as_an_older_build(&store, |_| {});
 
     assert!(store.saved_views()[0].sync.timeframe);
+}
+
+/// Reading these tables through the record keeps the lossy read lossy: a damaged row must not
+/// take the other layouts out of the menu.
+#[test]
+fn a_damaged_row_costs_only_itself() {
+    let store = Store::open_in_memory().unwrap();
+    store
+        .replace_saved_views(&[view(1, true), view(2, false)])
+        .unwrap();
+    store
+        .connection
+        .execute(
+            "UPDATE saved_view SET payload = '{not json' WHERE id = '2'",
+            [],
+        )
+        .unwrap();
+
+    let ids: Vec<u64> = store.saved_views().iter().map(|view| view.id).collect();
+    assert_eq!(ids, [1]);
+    // The strict read still refuses, so nothing rewrites the table over the damaged row.
+    assert!(store.documents_strict::<SavedView>("saved_view").is_err());
 }

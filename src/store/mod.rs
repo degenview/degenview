@@ -249,9 +249,11 @@ impl Store {
 
     pub fn documents<T: DeserializeOwned>(&self, table: &str) -> Vec<T> {
         if chart::kept_timeframes::keeps(table) {
-            return self
-                .chart_rows(table)
-                .unwrap_or_default()
+            // Lossy, as below: a row that cannot be read costs only itself.
+            let mut rows: Vec<serde_json::Value> =
+                self.payloads(&format!("SELECT payload FROM {table} ORDER BY position"));
+            self.restore_kept(table, &mut rows);
+            return rows
                 .into_iter()
                 .filter_map(|row| serde_json::from_value(row).ok())
                 .collect();
@@ -279,8 +281,10 @@ impl Store {
     /// Reads a collection that will be edited and written back. A bad row must stop the edit.
     pub fn documents_strict<T: DeserializeOwned>(&self, table: &str) -> rusqlite::Result<Vec<T>> {
         if chart::kept_timeframes::keeps(table) {
-            return self
-                .chart_rows(table)?
+            let mut rows: Vec<serde_json::Value> =
+                self.payloads_strict(&format!("SELECT payload FROM {table} ORDER BY position"))?;
+            self.restore_kept(table, &mut rows);
+            return rows
                 .into_iter()
                 .map(|row| serde_json::from_value(row).map_err(undecodable))
                 .collect();
@@ -288,21 +292,19 @@ impl Store {
         self.payloads_strict(&format!("SELECT payload FROM {table} ORDER BY position"))
     }
 
-    /// The rows of a table that holds charts, with what an older build dropped from them put back
+    /// Puts back on the rows of a table that holds charts what an older build dropped from them
     /// (`chart::kept_timeframes`).
-    fn chart_rows(&self, table: &str) -> rusqlite::Result<Vec<serde_json::Value>> {
-        let mut rows: Vec<serde_json::Value> =
-            self.payloads_strict(&format!("SELECT payload FROM {table} ORDER BY position"))?;
+    fn restore_kept(&self, table: &str, rows: &mut [serde_json::Value]) {
         let kept: Option<serde_json::Value> = self.setting(chart::kept_timeframes::KEY);
-        if let Some(kept) = kept.as_ref().and_then(|kept| kept.get(table)) {
-            for row in &mut rows {
-                let id = row.get("id").map(ToString::to_string).unwrap_or_default();
-                if let Some(record) = kept.get(id) {
-                    chart::kept_timeframes::restore(row, record);
-                }
+        let Some(kept) = kept.as_ref().and_then(|kept| kept.get(table)) else {
+            return;
+        };
+        for row in rows {
+            let id = row.get("id").map(ToString::to_string).unwrap_or_default();
+            if let Some(record) = kept.get(id) {
+                chart::kept_timeframes::restore(row, record);
             }
         }
-        Ok(rows)
     }
 
     /// Records what an older build would drop from the rows of `table` as they are written.
