@@ -2,21 +2,19 @@
 
 use super::Binance;
 use super::endpoints::{Endpoints, endpoints};
-use crate::catalog::search::HITS;
+use crate::catalog::search;
 use crate::error::ProviderError;
 use crate::ports::http::Request;
-use crate::venue::search::{Cut, Found, SearchResult};
+use crate::venue::search::{Found, SearchResult};
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::grammar::binance::join_market;
+use degenview_market_core::market::grammar::perpetual::join_market;
 use degenview_market_core::market::search_text::normalize;
 use degenview_market_core::{DataSource, InstrumentId, Listing};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 impl Binance {
-    /// The hits of both markets. The spot list is what a pair's name means, so a search without
-    /// it has failed whatever the perpetuals' list says; without the perpetuals' list the spot
-    /// hits stand. Each market keeps its best `HITS`.
+    /// The hits of both markets ([`search::both_markets`]).
     pub(super) fn search(&self, needle: &str) -> Result<Found, ProviderError> {
         let [spot, perpetual] = [Market::Spot, Market::Perpetual].map(|market| {
             let endpoints = endpoints(market);
@@ -25,7 +23,7 @@ impl Binance {
                 .get(|| self.download_pairs(endpoints))?;
             Ok(matching_pairs(&pairs, needle, market))
         });
-        merge(spot, perpetual, needle)
+        search::both_markets(spot, perpetual, needle)
     }
 
     /// The price step of `pair` on `market`, from its list of markets; `None` for a pair the list
@@ -51,20 +49,6 @@ impl Binance {
         )?;
         parse_pairs(endpoints.listing, &body, endpoints.lists)
     }
-}
-
-fn merge(
-    spot: Result<Vec<SearchResult>, ProviderError>,
-    perpetual: Result<Vec<SearchResult>, ProviderError>,
-    needle: &str,
-) -> Result<Found, ProviderError> {
-    let mut hits = spot?;
-    match perpetual {
-        Ok(found) => hits.extend(found),
-        Err(error) if hits.is_empty() => return Err(error),
-        Err(_) => {}
-    }
-    Ok(Found::ranked(hits, needle, Cut::OfEachMarket(HITS)))
 }
 
 /// The listed markets whose name contains `needle` (letters and digits, upper case). A
@@ -166,6 +150,7 @@ fn parse_pairs(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::search::HITS;
     use crate::error::ErrorKind;
     use crate::ports::fakes::Rig;
     use crate::ports::http::Error;
@@ -361,23 +346,6 @@ mod tests {
             parse_pairs(Listing::BINANCE_PERPETUAL, body, is_trading_perpetual).expect("pairs");
         assert_eq!(step_of(&pairs, "BTCUSDT").as_deref(), Some("0.10"));
         assert_eq!(step_of(&pairs, "NOPEUSDT"), None);
-    }
-
-    #[test]
-    fn a_failed_spot_list_fails_the_search_and_a_failed_perpetual_list_does_not() {
-        let hit = SearchResult::new(DataSource::Binance, "BTCUSDT", "BTCUSDT").pair("BTC", "USDT");
-        let down = || {
-            Err(ProviderError::refused(
-                degenview_market_core::DataSource::Binance,
-                "down",
-            ))
-        };
-        let found = || Ok(vec![hit.clone()]);
-        let alone = std::slice::from_ref(&hit);
-        assert_eq!(merge(found(), down(), "BTC").expect("hits").hits, alone);
-        assert!(merge(down(), found(), "BTC").is_err());
-        assert!(merge(down(), down(), "BTC").is_err());
-        assert!(merge(Ok(Vec::new()), down(), "BTC").is_err());
     }
 
     #[test]

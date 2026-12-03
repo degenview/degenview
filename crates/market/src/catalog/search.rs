@@ -62,6 +62,23 @@ pub(crate) fn find<M: ListedMarket>(
     Ok(Found::ranked(hits, needle, Cut::First(M::HITS)))
 }
 
+/// The hits of a venue with a list per market. The spot list is what a pair's name means, so a
+/// search without it has failed whatever the perpetuals' list says; without the perpetuals' list
+/// the spot hits stand. Each market keeps its best `HITS`.
+pub(crate) fn both_markets(
+    spot: Result<Vec<SearchResult>, ProviderError>,
+    perpetual: Result<Vec<SearchResult>, ProviderError>,
+    needle: &str,
+) -> Result<Found, ProviderError> {
+    let mut hits = spot?;
+    match perpetual {
+        Ok(found) => hits.extend(found),
+        Err(error) if hits.is_empty() => return Err(error),
+        Err(_) => {}
+    }
+    Ok(Found::ranked(hits, needle, Cut::OfEachMarket(HITS)))
+}
+
 /// The names the venue gives the assets it lists, as `(upper-case ticker, name)`, from the list
 /// `list` brings: none when it cannot be had.
 pub(crate) fn asset_names<M: ListedMarket>(
@@ -268,6 +285,21 @@ mod tests {
             (found[0].base.as_deref(), found[0].quote.as_deref()),
             (None, None)
         );
+    }
+
+    #[test]
+    fn a_failed_spot_list_fails_the_search_and_a_failed_perpetual_list_does_not() {
+        let hit = SearchResult::new(DataSource::Binance, "BTCUSDT", "BTCUSDT").pair("BTC", "USDT");
+        let down = || Err(ProviderError::refused(DataSource::Binance, "down"));
+        let found = || Ok(vec![hit.clone()]);
+        let alone = std::slice::from_ref(&hit);
+        assert_eq!(
+            both_markets(found(), down(), "BTC").expect("hits").hits,
+            alone
+        );
+        assert!(both_markets(down(), found(), "BTC").is_err());
+        assert!(both_markets(down(), down(), "BTC").is_err());
+        assert!(both_markets(Ok(Vec::new()), down(), "BTC").is_err());
     }
 
     #[test]

@@ -73,8 +73,8 @@ impl InstrumentId {
     /// asset (`BTC`) is quoted in USDT, Coinbase ids are `BASE-QUOTE` (a bare asset is quoted in
     /// USD) and so are OKX's (in USDT); Kraken's are `BASE/QUOTE` (USD) in the common tickers,
     /// never the legacy `XBT`; Alpaca's and Oanda's are in capitals and CoinGecko's in lower case.
-    /// It is what the provider's API takes, except for a Binance perpetual (`BTCUSDT.P`), whose
-    /// suffix the Binance adapter takes off (`grammar::binance::split_market`).
+    /// It is what the provider's API takes, except for a perpetual (`BTCUSDT.P`), whose
+    /// suffix the venue's adapter takes off (`grammar::perpetual::split_market`).
     pub fn canonical_symbol(&self) -> String {
         self.venue_symbol().as_str().to_owned()
     }
