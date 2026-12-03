@@ -323,6 +323,13 @@
   editor offers these names. Drawings store bar indexes and `time_anchored`; `set_xloc` re-reads
   coordinates and flips it. Label `yloc` stored with its price, ignored (may be `na`) above/below the
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
+- One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):
+  `table.new` and a `table.set_position` that moves a table delete the script's other table there,
+  even when the newcomer has no cells; the deleted one leaves `table.all`, later calls on it do
+  nothing, and deleting the newer one brings nothing back. `force_overlay` tables have positions of
+  their own (also in an `overlay = true` script). Different scripts do not delete each other's:
+  they are painted over each other. Not copied: on TradingView `set_position` on an already deleted
+  table, to a position other than its last, still deletes the table there.
 - `table.cell_set_*` creates a blank cell if undefined (inferred). `text_font_family`
   (`font.family_default` / `font.family_monospace`) is stored as `FontFamily` on labels, boxes and
   cells and drawn through `chart_render::font_id` (egui's monospace face), measured in the same face.
