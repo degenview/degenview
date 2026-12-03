@@ -924,7 +924,7 @@ fn row_ui(
     let mut folding = false;
     if let Key::Group(id) = row.key {
         let folded = !view.filtering && state.folded.contains(&id);
-        let slot = Rect::from_center_size(pos2(left + 4.0, rect.center().y), vec2(14.0, 22.0));
+        let slot = Rect::from_center_size(pos2(left + 8.0, rect.center().y), vec2(14.0, 22.0));
         icons::paint(
             ui.painter(),
             Rect::from_center_size(slot.center(), vec2(9.0, 9.0)),
@@ -964,11 +964,11 @@ fn row_ui(
     };
     icons::paint(
         ui.painter(),
-        Rect::from_center_size(pos2(left + 20.0, rect.center().y), vec2(ICON, ICON)),
+        Rect::from_center_size(pos2(left + 24.0, rect.center().y), vec2(ICON, ICON)),
         row_icon(row),
         icon_color,
     );
-    let text_left = left + 36.0;
+    let text_left = left + 40.0;
     if renaming {
         name_field(ui, rect, text_left, state, actions);
     } else {
@@ -1071,7 +1071,7 @@ fn name_field(
     ui.painter().rect_stroke(
         field,
         5.0,
-        egui::Stroke::new(1.0, kit::ACCENT),
+        egui::Stroke::new(1.0, theme::text_secondary()),
         egui::StrokeKind::Inside,
     );
     if renaming.fresh {

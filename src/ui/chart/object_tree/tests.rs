@@ -731,7 +731,7 @@ fn a_group_s_buttons_act_on_everything_in_it() {
 fn the_chevron_folds_a_group_without_selecting_it() {
     let mut rig = Rig::with(grouped_rows());
     let row = rig.row(Key::Group(10));
-    rig.click(pos2(row.left() + INSET + 4.0, row.center().y));
+    rig.click(pos2(row.left() + INSET + 8.0, row.center().y));
     assert!(rig.state.folded.contains(&10));
     assert!(rig.actions.is_empty(), "{:?}", rig.actions);
 }
