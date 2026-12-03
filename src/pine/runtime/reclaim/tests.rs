@@ -254,6 +254,16 @@ fn varip_collections_survive_live_ticks() {
          plot(array.sum(named.values) + array.sum(named.seen))\n\
          plot(array.sum(array.get(kept, 0).values) + array.get(dropped, 0))",
     );
+    // Slices over an object `varip` names, held by an object made anew on every execution: the
+    // ones earlier executions made must not count, swept or not.
+    same_when_freed_live(
+        "type Held\n    array<float> values\n\
+         type Window\n    array<float> view\n\
+         varip Held named = Held.new(array.from(0.0))\n\
+         window = Window.new(named.values.slice(0, 1))\n\
+         array.set(window.view, 0, array.get(window.view, 0) + close)\n\
+         plot(array.get(window.view, 0))",
+    );
     // A `varip` local of a function, one per call site.
     same_when_freed_live(
         "count(x) =>\n    varip array<float> n = array.new_float()\n    array.push(n, x)\n    \

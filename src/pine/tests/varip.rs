@@ -467,6 +467,19 @@ fn a_lasting_slice_in_a_field_keeps_its_writes_too() {
     assert_kept(&seen, 0);
 }
 
+/// An object nothing holds any more is in the state until it is swept: its slice is not lasting.
+#[test]
+fn a_slice_an_earlier_executions_object_held_does_not_count() {
+    let seen = live_bar(&format!(
+        "{HELD}type Window\n    array<int> view\n\
+         varip a = h()\n\
+         window = Window.new(a.items.slice(0, 1))\n\
+         window.view.set(0, window.view.get(0) + 1)\n\
+         plot(window.view.get(0))"
+    ));
+    assert_rolled_back(&seen, 0);
+}
+
 #[test]
 fn a_var_loop_filled_on_the_live_bar_is_rolled_back_with_the_tick() {
     // No pass finishes before the live bar. There the first tick fills both; `var` is rolled back

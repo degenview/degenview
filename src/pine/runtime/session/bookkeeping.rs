@@ -180,27 +180,26 @@ impl Session {
             .collect()
     }
 
-    /// Which of `slices` something still holds: an earlier execution's may not be swept yet. A
-    /// slice is an array, which no collection can hold, so a variable or an object's field does.
-    /// The objects are only looked through for a slice no variable names: walking everything the
-    /// variables reach cost 25 times a tick's time beside a large `var` array.
+    /// Which of `slices` a variable names, itself or in a field of an object it leads to field by
+    /// field. Only what the variables reach counts: an object nothing holds any more is still in
+    /// the state until it is swept, and when that happens must not change a value. Collections are
+    /// not walked, as that costs as much as the script holds, so a slice kept only by an object
+    /// inside one rolls back.
     fn slices_held(&self, slices: HashSet<usize>) -> HashSet<usize> {
         let mut held = HashSet::new();
-        let note = |value: &RuntimeValue, held: &mut HashSet<usize>| {
-            if let RuntimeValue::Ref(RefKind::Array, id) = value
-                && slices.contains(id)
-            {
-                held.insert(*id);
-            }
-        };
-        for value in self.working.variables.values() {
-            note(value, &mut held);
-        }
-        if held.len() < slices.len() {
-            for object in self.working.instances.values() {
-                for value in object.fields.values() {
-                    note(value, &mut held);
+        let mut values: Vec<&RuntimeValue> = self.working.variables.values().collect();
+        let mut seen = HashSet::new();
+        while let Some(value) = values.pop() {
+            match value {
+                RuntimeValue::Ref(RefKind::Array, id) if slices.contains(id) => {
+                    held.insert(*id);
                 }
+                RuntimeValue::Ref(RefKind::Object, id) if seen.insert(*id) => {
+                    if let Some(object) = self.working.instances.get(id) {
+                        values.extend(object.fields.values());
+                    }
+                }
+                _ => {}
             }
         }
         held
