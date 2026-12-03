@@ -95,6 +95,10 @@ msgstr "Свечи, полученные от Tiingo, будут удалены 
 msgid "The history could not be deleted: {error}"
 msgstr "Не удалось удалить историю: {error}"
 
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr "История удалена, но уменьшить её файл не удалось: {error}"
+
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"
 msgstr "Не удалось прочитать или записать историю цен, сохранённую на этом компьютере: {error}"

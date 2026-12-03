@@ -17314,6 +17314,10 @@ msgstr ""
 msgid "The history could not be deleted: {error}"
 msgstr ""
 
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr ""
+
 #: src/model/portfolio/card.rs
 msgid "The holdings that gained the most over a range"
 msgstr ""

@@ -55,8 +55,8 @@ enum StorageEvent {
 
 /// How deleting Tiingo's history ended, for the UI thread's next frame.
 struct TiingoDeletion {
-    sender: mpsc::Sender<Result<(), String>>,
-    receiver: Receiver<Result<(), String>>,
+    sender: mpsc::Sender<Result<(), archive::DeleteError>>,
+    receiver: Receiver<Result<(), archive::DeleteError>>,
 }
 
 impl Default for TiingoDeletion {
@@ -519,9 +519,15 @@ impl SettingsHost {
     fn collect_tiingo_deletion(&mut self, store: &Store) {
         while let Ok(result) = self.tiingo_deletion.receiver.try_recv() {
             self.state.tiingo.deleting = false;
-            self.state.tiingo.error = result
-                .err()
-                .map(|error| tr!("The history could not be deleted: {error}", error = error));
+            self.state.tiingo.error = result.err().map(|error| match error {
+                archive::DeleteError::Delete(error) => {
+                    tr!("The history could not be deleted: {error}", error = error)
+                }
+                archive::DeleteError::Compact(error) => tr!(
+                    "The history was deleted, but its file could not be made smaller: {error}",
+                    error = error
+                ),
+            });
             self.read_tiingo_history(store);
         }
     }

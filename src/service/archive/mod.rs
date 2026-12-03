@@ -35,14 +35,23 @@ pub fn bytes_on_disk() -> u64 {
     wiring::archive::bytes_on_disk()
 }
 
+/// How deleting the history fell short, each with the archive's own words.
+#[derive(Debug, Eq, PartialEq)]
+pub enum DeleteError {
+    /// Nothing was deleted.
+    Delete(String),
+    /// The history is gone, but its file kept its size.
+    Compact(String),
+}
+
 /// Deletes the history kept on this computer, off the caller's thread: rewriting a large file
 /// takes a while. The venue forgets what it knew of it, so the charts that show it download it
 /// again.
-pub fn delete_history_in_background(done: impl FnOnce(Result<(), String>) + Send + 'static) {
+pub fn delete_history_in_background(done: impl FnOnce(Result<(), DeleteError>) + Send + 'static) {
     std::thread::spawn(move || done(delete_history()));
 }
 
-fn delete_history() -> Result<(), String> {
+fn delete_history() -> Result<(), DeleteError> {
     let archive = wiring::archive::shared();
     delete_then_compact(
         || archive.delete_candles().map_err(|error| error.to_string()),
@@ -56,10 +65,10 @@ fn delete_then_compact(
     delete: impl FnOnce() -> Result<(), String>,
     forget: impl FnOnce(),
     compact: impl FnOnce() -> Result<(), String>,
-) -> Result<(), String> {
-    delete()?;
+) -> Result<(), DeleteError> {
+    delete().map_err(DeleteError::Delete)?;
     forget();
-    compact()
+    compact().map_err(DeleteError::Compact)
 }
 
 /// Switches the background download on or off; the thread follows within [`TICK`].
@@ -117,11 +126,11 @@ mod tests {
         let mut forgotten = false;
         let full = || Err("disk full".to_owned());
         let told = delete_then_compact(|| Ok(()), || forgotten = true, full);
-        assert_eq!(told, Err("disk full".to_owned()));
+        assert_eq!(told, Err(DeleteError::Compact("disk full".to_owned())));
         assert!(forgotten);
         let locked = || Err("locked".to_owned());
         let told = delete_then_compact(locked, || panic!("nothing was deleted"), || Ok(()));
-        assert_eq!(told, Err("locked".to_owned()));
+        assert_eq!(told, Err(DeleteError::Delete("locked".to_owned())));
     }
 
     #[test]
