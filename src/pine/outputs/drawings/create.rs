@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::coordinates::{bar_index_for_time, is_time_anchored, point_coordinates};
+use super::coordinates::{is_time_anchored, point_coordinates, x_value, y_value};
 use super::names::size_of;
 use super::{
     Arg, CHART_POINT_TYPE, DEFAULT_COLOR, DrawingLimits, OPAQUE_BLACK, allocate, bind,
@@ -21,11 +21,18 @@ use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::Diagnostic;
 use degenview_market_core::Kline;
 
+/// The coordinate arguments `name` as the script wrote them; one left out is missing.
+fn x_argument(bound: &HashMap<String, RuntimeValue>, name: &str) -> i64 {
+    bound.get(name).map_or(MISSING_INDEX, x_value)
+}
+
+fn y_argument(bound: &HashMap<String, RuntimeValue>, name: &str) -> f64 {
+    bound.get(name).map_or(f64::NAN, y_value)
+}
+
 pub(super) fn new_line(
     args: &[Arg],
     state: &mut RuntimeState,
-    bar: &Kline,
-    bar_seconds: f64,
     limits: &DrawingLimits,
 ) -> Result<RuntimeValue, Diagnostic> {
     let (b, is_point) = bind_overload("line.new", args, state);
@@ -33,48 +40,22 @@ pub(super) fn new_line(
     let (x1, y1, x2, y2) = if is_point {
         let Some(first) = b
             .get("first_point")
-            .and_then(|value| point_coordinates(value, timed, bar, bar_seconds, state))
+            .and_then(|value| point_coordinates(value, timed, state))
         else {
             return Ok(RuntimeValue::Na);
         };
         let Some(second) = b
             .get("second_point")
-            .and_then(|value| point_coordinates(value, timed, bar, bar_seconds, state))
+            .and_then(|value| point_coordinates(value, timed, state))
         else {
             return Ok(RuntimeValue::Na);
         };
         (first.0, first.1, second.0, second.1)
     } else {
-        let x1 = b
-            .get("x1")
-            .and_then(RuntimeValue::int_value)
-            .map(|value| {
-                if timed {
-                    bar_index_for_time(value, bar, bar_seconds, state)
-                } else {
-                    value
-                }
-            })
-            .unwrap_or(MISSING_INDEX);
-        let x2 = b
-            .get("x2")
-            .and_then(RuntimeValue::int_value)
-            .map(|value| {
-                if timed {
-                    bar_index_for_time(value, bar, bar_seconds, state)
-                } else {
-                    value
-                }
-            })
-            .unwrap_or(MISSING_INDEX);
-        let y1 = b
-            .get("y1")
-            .and_then(RuntimeValue::number)
-            .unwrap_or(f64::NAN);
-        let y2 = b
-            .get("y2")
-            .and_then(RuntimeValue::number)
-            .unwrap_or(f64::NAN);
+        let x1 = x_argument(&b, "x1");
+        let x2 = x_argument(&b, "x2");
+        let y1 = y_argument(&b, "y1");
+        let y2 = y_argument(&b, "y2");
         (x1, y1, x2, y2)
     };
     let id = allocate(state);
@@ -109,8 +90,6 @@ pub(super) fn new_line(
 pub(super) fn new_label(
     args: &[Arg],
     state: &mut RuntimeState,
-    bar: &Kline,
-    bar_seconds: f64,
     limits: &DrawingLimits,
 ) -> Result<RuntimeValue, Diagnostic> {
     let (b, is_point) = bind_overload("label.new", args, state);
@@ -118,27 +97,14 @@ pub(super) fn new_label(
     let (x, y) = if is_point {
         let Some(point) = b
             .get("point")
-            .and_then(|value| point_coordinates(value, timed, bar, bar_seconds, state))
+            .and_then(|value| point_coordinates(value, timed, state))
         else {
             return Ok(RuntimeValue::Na);
         };
         (point.0, point.1)
     } else {
-        let x = b
-            .get("x")
-            .and_then(RuntimeValue::int_value)
-            .map(|value| {
-                if timed {
-                    bar_index_for_time(value, bar, bar_seconds, state)
-                } else {
-                    value
-                }
-            })
-            .unwrap_or(MISSING_INDEX);
-        let y = b
-            .get("y")
-            .and_then(RuntimeValue::number)
-            .unwrap_or(f64::NAN);
+        let x = x_argument(&b, "x");
+        let y = y_argument(&b, "y");
         (x, y)
     };
     let id = allocate(state);
@@ -184,8 +150,6 @@ pub(super) fn new_label(
 pub(super) fn new_box(
     args: &[Arg],
     state: &mut RuntimeState,
-    bar: &Kline,
-    bar_seconds: f64,
     limits: &DrawingLimits,
 ) -> Result<RuntimeValue, Diagnostic> {
     let (b, is_point) = bind_overload("box.new", args, state);
@@ -193,48 +157,22 @@ pub(super) fn new_box(
     let (left, top, right, bottom) = if is_point {
         let Some(first) = b
             .get("top_left")
-            .and_then(|value| point_coordinates(value, timed, bar, bar_seconds, state))
+            .and_then(|value| point_coordinates(value, timed, state))
         else {
             return Ok(RuntimeValue::Na);
         };
         let Some(second) = b
             .get("bottom_right")
-            .and_then(|value| point_coordinates(value, timed, bar, bar_seconds, state))
+            .and_then(|value| point_coordinates(value, timed, state))
         else {
             return Ok(RuntimeValue::Na);
         };
         (first.0, first.1, second.0, second.1)
     } else {
-        let left = b
-            .get("left")
-            .and_then(RuntimeValue::int_value)
-            .map(|value| {
-                if timed {
-                    bar_index_for_time(value, bar, bar_seconds, state)
-                } else {
-                    value
-                }
-            })
-            .unwrap_or(MISSING_INDEX);
-        let right = b
-            .get("right")
-            .and_then(RuntimeValue::int_value)
-            .map(|value| {
-                if timed {
-                    bar_index_for_time(value, bar, bar_seconds, state)
-                } else {
-                    value
-                }
-            })
-            .unwrap_or(MISSING_INDEX);
-        let top = b
-            .get("top")
-            .and_then(RuntimeValue::number)
-            .unwrap_or(f64::NAN);
-        let bottom = b
-            .get("bottom")
-            .and_then(RuntimeValue::number)
-            .unwrap_or(f64::NAN);
+        let left = x_argument(&b, "left");
+        let right = x_argument(&b, "right");
+        let top = y_argument(&b, "top");
+        let bottom = y_argument(&b, "bottom");
         (left, top, right, bottom)
     };
     let id = allocate(state);
@@ -319,8 +257,6 @@ pub(super) fn new_linefill(
 pub(super) fn new_polyline(
     args: &[Arg],
     state: &mut RuntimeState,
-    bar: &Kline,
-    bar_seconds: f64,
     limits: &DrawingLimits,
 ) -> Result<RuntimeValue, Diagnostic> {
     let b = bind(args, parameters("polyline.new"));
@@ -333,7 +269,7 @@ pub(super) fn new_polyline(
     let timed = b.get("xloc").and_then(RuntimeValue::text_value) == Some("xloc.bar_time");
     let mut points = Vec::new();
     for item in &items {
-        let Some((index, price)) = point_coordinates(item, timed, bar, bar_seconds, state) else {
+        let Some((index, price)) = point_coordinates(item, timed, state) else {
             continue;
         };
         if index_is_known(index) && price_is_known(price) {
@@ -362,6 +298,7 @@ pub(super) fn new_polyline(
                 .get("curved")
                 .and_then(RuntimeValue::bool)
                 .unwrap_or(false),
+            time_anchored: timed,
             force_overlay: force_overlay(&b),
         },
     );
@@ -385,7 +322,6 @@ pub(super) fn chart_point(
     args: &[Arg],
     state: &mut RuntimeState,
     bar: &Kline,
-    bar_seconds: f64,
 ) -> Result<RuntimeValue, Diagnostic> {
     let b = bind(args, parameters(name));
     let mut index = b.get("index").cloned();
@@ -393,17 +329,6 @@ pub(super) fn chart_point(
     if name == "chart.point.now" {
         index = Some(RuntimeValue::Int(state.bar_index));
         time = Some(RuntimeValue::Int(bar.open_time));
-    } else if let Some(millis) = time.as_ref().and_then(RuntimeValue::int_value)
-        && index
-            .as_ref()
-            .is_none_or(|value| *value == RuntimeValue::Na)
-    {
-        index = Some(RuntimeValue::Int(bar_index_for_time(
-            millis,
-            bar,
-            bar_seconds,
-            state,
-        )));
     }
     let price = b
         .get("price")

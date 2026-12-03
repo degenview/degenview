@@ -3,6 +3,7 @@
 
 use super::{Hooks, RunError, Session};
 use crate::pine::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
+use crate::pine::outputs::drawings;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::AlertEvent;
 #[cfg(test)]
@@ -435,7 +436,7 @@ impl Session {
             .cloned()
             .collect();
         let bar_count = (w.bar_index + 1) as usize;
-        VisualOutput {
+        let mut output = VisualOutput {
             overlay: self.program.declaration.overlay,
             bar_count,
             plots: sorted_by_id(&w.plots)
@@ -494,7 +495,9 @@ impl Session {
             behind_chart: self.program.declaration.overlay
                 && self.program.declaration.behind_chart.unwrap_or(false),
             scale_none: self.program.declaration.scale_none,
-        }
+        };
+        drawings::place_by_time(&mut output, w, self.bar_seconds);
+        output
     }
 }
 

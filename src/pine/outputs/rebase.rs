@@ -286,6 +286,7 @@ mod tests {
             style: Default::default(),
             width: 1,
             curved: false,
+            time_anchored: false,
             force_overlay: false,
         }
     }
