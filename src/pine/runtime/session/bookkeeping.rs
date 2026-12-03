@@ -52,6 +52,8 @@ impl Session {
                 });
             }
         }
+        // What a `varip` variable or field names itself: of the slices, only these keep their end.
+        let named: HashSet<(RefKind, usize)> = pending.iter().copied().collect();
         let mut seen: HashSet<(RefKind, usize)> = HashSet::new();
         // Worked out for the first slice met, which most scripts never are.
         let mut ordinary: Option<HashSet<usize>> = None;
@@ -60,7 +62,7 @@ impl Session {
                 continue;
             }
             let captured = match kind {
-                RefKind::Array => self.working.arrays.get(&id).map(|array| {
+                RefKind::Array => self.working.arrays.get(&id).and_then(|array| {
                     match array {
                         Array::Own(items) => push_references(items.iter(), &mut pending),
                         // The elements are the parent's, and survive the tick as the parent does:
@@ -73,9 +75,17 @@ impl Session {
                             {
                                 pending.push((RefKind::Array, window.parent));
                             }
+                            // Its end is its own: a `var` slice's rolls back, also where only
+                            // a `varip` object leads to it. One made on this tick is kept, as
+                            // the committed state has none.
+                            if !named.contains(&(kind, id))
+                                && id <= self.working.committed_reference()
+                            {
+                                return None;
+                            }
                         }
                     }
-                    IntrabarObject::Array(id, array.clone())
+                    Some(IntrabarObject::Array(id, array.clone()))
                 }),
                 RefKind::Map => self.working.maps.get(&id).map(|map| {
                     push_references(map.values().iter(), &mut pending);
@@ -147,12 +157,7 @@ impl Session {
         for captured in std::mem::take(&mut self.intrabar_objects) {
             match captured {
                 IntrabarObject::Array(id, items) => {
-                    // A slice's end is committed state and rolls back: only a slice made on the
-                    // tick, which the committed state has not, is put back.
-                    if !matches!(items, Array::Window(_)) || !self.working.arrays.contains_key(&id)
-                    {
-                        self.working.arrays.insert(id, items);
-                    }
+                    self.working.arrays.insert(id, items);
                     self.working.next_reference = self.working.next_reference.max(id + 1);
                 }
                 IntrabarObject::Map(id, map) => {

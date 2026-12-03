@@ -172,12 +172,18 @@
     keeps its parent alive (`reclaim`) and counts as an alias of it for request slices
     (`security_slice`, `shared_with`; a slice of a field counts as an alias of the object). What a `request.*` returns is a copy of what it shows
     (`site_value`).
-    - On live ticks the array that holds the elements decides: a write through a `varip` slice of
-      an ordinary array rolls back, one through an ordinary slice of a `varip` array stays. A
-      slice's end always rolls back.
+    - On live ticks the array that holds the elements decides whether they survive: a write through
+      a `varip` slice of an ordinary array rolls back, one through an ordinary slice of a `varip`
+      array stays. The slice's end follows how the slice itself is held (TradingView,
+      2026-12-03): it survives where a `varip` variable or `varip` field names it, and rolls back
+      otherwise, also in a plain field of a `varip` object (`capture_intrabar_objects`).
     - The positions are fixed: inserting into or removing from the parent slides elements under
       the window. A resize through the window resizes the parent and moves the window's end, and
-      the end of every window it looks through. A slice of a slice looks through the first.
+      the end of every window it looks through. A slice of a slice looks through the first, on
+      the bar that takes it: once that bar confirms, a resize through the second no longer moves
+      the first's end, nor does the first's end bound the second (TradingView, 2026-12-03,
+      whatever holds the two: `var`, `varip`, a field, a function's local).
+      `detach_nested_slices` re-points the second at a copy nothing else names.
     - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
     - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
       `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to
@@ -193,6 +199,10 @@
       (`Table::reordered`); `set`, `fill` and the resizing members stay within their own slice.
     - Not matched: TradingView answers `sort`/`reverse` on a shrunk slice with "Internal server
       study error"; we sort or reverse what it shows.
+    - Not matched: TradingView treats a slice of an array that no variable holds (and a slice
+      built inline in a constructor, `T.new(x.slice(0, 2))`) as historical once its bar is past:
+      writing through it fails there and works here. On live ticks it keeps the writes of a `var`
+      slice over such an array (#982).
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**
     `call_binding::is_declared_call` says which, mirroring the chain's order: a builtin
     (`is_builtin_call`: `route_of`, plus the by-value names in `is_by_value`: `request.*`, `log.*`,

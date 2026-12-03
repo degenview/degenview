@@ -7,6 +7,7 @@ use std::cmp::Ordering;
 
 use super::number_format;
 use crate::pine::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
+use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -169,10 +170,41 @@ pub fn new_array(state: &mut RuntimeState, items: Vec<RuntimeValue>) -> RuntimeV
 }
 
 fn allocate(state: &mut RuntimeState, array: Array) -> RuntimeValue {
+    RuntimeValue::Ref(RefKind::Array, insert(state, array))
+}
+
+fn insert(state: &mut RuntimeState, array: Array) -> usize {
     state.next_reference += 1;
     let id = state.next_reference;
     state.arrays.insert(id, array);
-    RuntimeValue::Ref(RefKind::Array, id)
+    id
+}
+
+/// Run as a bar confirms. A slice of a slice stays linked to it only on the bar that took it:
+/// from then on TradingView lets whatever names the first slice hold a window of its own, and the
+/// second keeps looking through the one as it was. Re-pointing the second at a copy nothing else
+/// names is the same seen from the script. `since` is the last handle given out before the bar, so
+/// only the slices made on it are looked at.
+pub fn detach_nested_slices(state: &mut RuntimeState, since: usize) {
+    // Two slices of the same slice keep sharing what they look through.
+    let mut copies: FastMap<usize, usize> = FastMap::default();
+    // Handles grow, so a slice is reached after the one it was taken from.
+    for id in since + 1..=state.next_reference {
+        let Some(&Array::Window(window)) = state.arrays.get(&id) else {
+            continue;
+        };
+        let Some(&Array::Window(parent)) = state.arrays.get(&window.parent) else {
+            continue;
+        };
+        let copy = *copies
+            .entry(window.parent)
+            .or_insert_with(|| insert(state, Array::Window(parent)));
+        let detached = Window {
+            parent: copy,
+            ..window
+        };
+        state.arrays.insert(id, Array::Window(detached));
+    }
 }
 
 /// The operations that only look at one element or the length. A loop over an array runs them on
