@@ -186,7 +186,7 @@ fn a_row_says_what_is_the_drawing_s_own_and_not_the_tool_it_was_drawn_with() {
 }
 
 #[test]
-fn a_vertical_line_is_listed_by_its_date() {
+fn a_vertical_line_is_listed_by_its_time_as_its_axis_tag_writes_it() {
     let config = IndicatorConfig::default();
     let anchor = Anchor {
         time_ms: 86_400_000 * 40,
@@ -196,7 +196,7 @@ fn a_vertical_line_is_listed_by_its_date() {
     let drawings = [Drawing::build(tool, 1, &[anchor], tool.default_style()).unwrap()];
     let rows = rows(&inputs(&config, &[], &drawings), "");
     let row = rows.iter().find(|row| row.key == Key::Drawing(1)).unwrap();
-    assert_eq!(row.label, date_of(anchor.time_ms));
+    assert_eq!(row.label, crate::format::timestamp(anchor.time_ms));
     assert_eq!(row.detail, "");
 }
 

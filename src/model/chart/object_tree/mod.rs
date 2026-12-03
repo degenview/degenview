@@ -279,8 +279,8 @@ impl Writer {
                 String::new(),
             );
         };
-        let date = date_of(first.time_ms);
-        // A vertical line is a time: its price is only where it was clicked.
+        // A vertical line is a time, written as its tag on the axis is: its price is only where
+        // it was clicked.
         let price = (tool != Tool::VerticalLine).then(|| {
             let from = self.price.format(first.price);
             let to = self.price.format(last.price);
@@ -290,18 +290,18 @@ impl Writer {
                 format!("{from} → {to}")
             }
         });
+        let time = crate::format::timestamp(first.time_ms);
         match (own, price) {
-            (Some(own), price) => (own, price.unwrap_or(date)),
-            (None, Some(price)) => (price, date),
-            (None, None) => (date, String::new()),
+            (Some(own), price) => (own, price.unwrap_or(time)),
+            (None, Some(price)) => (price, date_of(first.time_ms)),
+            (None, None) => (time, String::new()),
         }
     }
 }
 
-/// `YYYY-MM-DD` in the app's time zone.
+/// `YYYY-MM-DD` in UTC, as the drawings' own time tags are.
 fn date_of(time_ms: i64) -> String {
-    let offset = crate::model::timezone::effective_offset_secs(time_ms);
-    let mut text = crate::format::timestamp_with_offset(time_ms, offset);
+    let mut text = crate::format::timestamp(time_ms);
     text.truncate("YYYY-MM-DD".len());
     text
 }
