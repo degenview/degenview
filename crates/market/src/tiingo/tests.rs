@@ -4,6 +4,7 @@ use super::Tiingo;
 use super::history::{CATCH_UP_RETRY, Filled, HISTORY_START_MS, WINDOW_DAYS, series};
 use crate::error::ErrorKind;
 use crate::ports::archive::{CandleArchive, Coverage};
+use crate::ports::clock::Clock;
 use crate::ports::fakes::Rig;
 use crate::ports::http::{Answer, Http, Request};
 use crate::ports::ledger::RequestLedger;
@@ -224,6 +225,34 @@ fn an_older_page_downloads_the_windows_it_needs_back_to_2020() {
     let span = rig.archive.coverage(&series("eurusd")).unwrap().unwrap();
     assert_eq!(span.start_ms, first_kept - WINDOW_DAYS * DAY_MS);
     assert!(span.start_ms >= HISTORY_START_MS);
+}
+
+#[test]
+fn a_watchlist_round_over_the_weekend_fetches_the_close_an_hour_short() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    // Friday 27 Nov 2026, the market closing at 22:00 UTC.
+    let close = at(2026, 11, 27, 22);
+    let downloaded_to = close - HOUR_MS;
+    rig.archive
+        .store(
+            &series("eurusd"),
+            &[],
+            Some(Coverage {
+                start_ms: downloaded_to - DAY_MS,
+                end_ms: downloaded_to,
+            }),
+        )
+        .unwrap();
+    let to = |now_ms: i64| {
+        rig.clock.advance(std::time::Duration::from_millis(
+            (now_ms - rig.clock.now_ms()) as u64,
+        ));
+        tiingo.history.is_due(&series("eurusd")).unwrap()
+    };
+    // Trading, an hour is within what a watchlist price tolerates.
+    assert!(!to(downloaded_to + HOUR_MS - 60_000));
+    assert!(to(close + HOUR_MS));
 }
 
 #[test]

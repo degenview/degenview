@@ -250,21 +250,23 @@ pub fn confirmed_ms(source: DataSource, price_ms: Option<i64>, received_at_ms: i
 }
 
 /// `Stale` once what was last confirmed ([`confirmed_ms`]) is older than the source's window; a
-/// stock outside US hours, or a kept currency price over the weekend, reads `MarketClosed` (its
-/// last price is the close, still current); else `Live`.
+/// market that is shut reads `MarketClosed` (its last price is the close, still current); else
+/// `Live`. A kept currency price ages only while the market trades, so Friday's close stays current
+/// over the weekend and a price from before it does not.
 pub fn evaluate_freshness(source: DataSource, confirmed_at_ms: i64, now_ms: i64) -> Freshness {
-    let window = if source.answers_from_kept_prices() {
-        if !forex::is_open(now_ms) {
-            return Freshness::MarketClosed;
-        }
-        KEPT_PRICE_AGE_SECS
+    let kept = source.answers_from_kept_prices();
+    let (age_ms, window) = if kept {
+        (
+            forex::open_between(confirmed_at_ms, now_ms),
+            KEPT_PRICE_AGE_SECS,
+        )
     } else {
-        maximum_age_secs(source)
+        (now_ms - confirmed_at_ms, maximum_age_secs(source))
     };
-    if now_ms - confirmed_at_ms > window * 1_000 {
+    if age_ms > window * 1_000 {
         return Freshness::Stale;
     }
-    if source.is_stock() && !session::is_open(now_ms) {
+    if (source.is_stock() && !session::is_open(now_ms)) || (kept && !forex::is_open(now_ms)) {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -542,12 +544,13 @@ mod tests {
         );
         // A live source's answer is what it is now, however long ago the last trade was.
         assert_eq!(read(DataSource::Binance, yesterday), Freshness::Live);
-        // Saturday: Friday's close is the price, the market is shut.
+        // Saturday: Friday's close is the price, the market is shut. An older price is not the
+        // close.
         let saturday = at("2026-11-28T12:00:00Z");
-        assert_eq!(
-            evaluate_freshness(DataSource::Tiingo, saturday - 86_400_000, saturday),
-            Freshness::MarketClosed
-        );
+        let weekend = |priced_at| evaluate_freshness(DataSource::Tiingo, at(priced_at), saturday);
+        assert_eq!(weekend("2026-11-27T21:59:30Z"), Freshness::MarketClosed);
+        assert_eq!(weekend("2026-11-27T20:30:00Z"), Freshness::Stale);
+        assert_eq!(weekend("2026-11-23T12:00:00Z"), Freshness::Stale);
     }
 
     #[test]

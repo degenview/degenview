@@ -7,7 +7,8 @@
 //!   known up to the end of its download, or further where the socket's quotes have continued it
 //!   without a break (`ticks`). When the market has traded for a while since, the days since the
 //!   download are asked for again, whole: a chart tolerates [`CHART_GAP`], a watchlist round,
-//!   which only needs prices, [`QUOTE_GAP`].
+//!   which only needs prices, [`QUOTE_GAP`]. While the market is shut both ask for what a chart
+//!   would, so the price that stands over a weekend is the close.
 //! - **Every attempt is remembered** with how it ended: a pair is not asked again within
 //!   [`FIRST_LOOK_RETRY`] of a first look or [`CATCH_UP_RETRY`] of a catch-up, and whoever asks
 //!   meanwhile is told why the last attempt failed. A failure that is Tiingo's as a whole (the key,
@@ -168,6 +169,13 @@ impl History {
         let followed = self.ticks.followed_to(&series.symbol);
         let known_to = coverage.end_ms.max(followed.unwrap_or(coverage.end_ms));
         let missing = forex::open_between(known_to, now_ms);
+        // Once the market is shut nothing more will come, and what is kept stands as the close
+        // until it opens: it is asked for to the same measure as a chart's.
+        let tolerated = if forex::is_open(now_ms) {
+            tolerated
+        } else {
+            tolerated.min(CHART_GAP)
+        };
         Ok((missing >= tolerated.as_millis() as i64).then_some(CATCH_UP_RETRY))
     }
 
