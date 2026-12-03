@@ -17,6 +17,7 @@
 
 use std::collections::HashSet;
 
+use super::builtin_types;
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::syntax::traversal::{
     expressions, for_each_call, for_each_identifier, nested_blocks,
@@ -107,13 +108,16 @@ fn is_function_read(name: &str, declared: &HashSet<String>) -> bool {
 /// for `log`.
 fn unknown_member(name: &str, declared: &HashSet<String>) -> Option<String> {
     let (namespace, _) = name.split_once('.')?;
-    // `color.red.name()`: a method the script declares, called on a builtin value of a namespace.
+    // A method called on a builtin value of a namespace: any method of a collection
+    // (`table.all.size()`), which the type checker judges, and else one the script declares
+    // (`color.red.name()`).
     let on_a_value = name.rsplit_once('.').is_some_and(|(path, member)| {
-        path.contains('.')
-            && declared.contains(member)
-            && (builtins::color(path).is_some()
-                || registry::is_value(path)
-                || symbol_catalog::is_variable(path))
+        builtin_types::collection(path).is_some()
+            || (path.contains('.')
+                && declared.contains(member)
+                && (builtins::color(path).is_some()
+                    || registry::is_value(path)
+                    || symbol_catalog::is_variable(path)))
     });
     if !registry::is_closed(namespace)
         || declared.contains(namespace)

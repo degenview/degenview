@@ -667,6 +667,141 @@ fn drawing_collections_list_what_is_alive() {
 }
 
 #[test]
+fn array_methods_are_called_on_the_drawing_collections() {
+    let session = run(
+        "var box first = box.new(0, 7.0, 1, 1.0)\n\
+         var line l = line.new(0, 1.0, 1, 2.0)\n\
+         var label t = label.new(0, 1.0, \"a\")\n\
+         boxes = box.all.size()\nlines = line.all.size()\nlabels = label.all.size()\n\
+         tables = table.all.size()\nfills = linefill.all.size()\npolys = polyline.all.size()\n\
+         top = box.all.first().get_top()\n\
+         copied = box.all.copy().size()\n\
+         held = box.all\n\
+         held_size = held.size()\n\
+         method count(array<box> boxes) => boxes.size() * 10\n\
+         own = box.all.count()\n\
+         said = \"\"\n\
+         for each in label.all\n    said := each.get_text()\n\
+         label.all.get(0).delete()\n\
+         left = label.all.size()",
+        1,
+    );
+    for (name, expected) in [
+        ("boxes", 1),
+        ("lines", 1),
+        ("labels", 1),
+        ("tables", 0),
+        ("fills", 0),
+        ("polys", 0),
+        ("copied", 1),
+        ("held_size", 1),
+        ("own", 10),
+        ("left", 0),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+    assert_eq!(value(&session, "top"), RuntimeValue::Float(7.0));
+    assert_eq!(value(&session, "said"), RuntimeValue::String("a".into()));
+}
+
+/// The values are what TradingView gave for the same lines (2026-12-03). A collection read is a
+/// copy: clearing or pushing to one leaves the drawings as they were.
+#[test]
+fn drawing_collection_elements_and_writes_match_tradingview() {
+    let session = run(
+        "a = line.new(0, 1.0, 1, 2.0)\n\
+         b = line.new(0, 3.0, 1, 4.0)\n\
+         linefill.new(a, b, color.red)\n\
+         t = table.new(position.top_right, 1, 1)\n\
+         polyline.new(array.from(chart.point.from_index(0, 1.0), chart.point.from_index(1, 2.0)))\n\
+         table.all.first().cell(0, 0, \"d\")\n\
+         tables = table.all.size()\nfills = linefill.all.size()\npolys = polyline.all.size()\n\
+         fill_y = linefill.all.first().get_line2().get_y1()\n\
+         line_y = line.all.get(1).get_y2()\n\
+         polyline.all.first().delete()\n\
+         table.all.first().delete()\n\
+         after = polyline.all.size() + table.all.size()\n\
+         box.new(0, 7.0, 1, 1.0)\n\
+         box.all.clear()\n\
+         cleared = box.all.size()\n\
+         array.clear(box.all)\n\
+         cleared_by_function = array.size(box.all)\n\
+         box.all.push(box.new(0, 2.0, 1, 1.0))\n\
+         pushed = box.all.size()",
+        1,
+    );
+    for (name, expected) in [
+        ("tables", 1),
+        ("fills", 1),
+        ("polys", 1),
+        ("after", 0),
+        ("cleared", 1),
+        ("cleared_by_function", 1),
+        ("pushed", 2),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+    assert_eq!(value(&session, "fill_y"), RuntimeValue::Float(3.0));
+    assert_eq!(value(&session, "line_y"), RuntimeValue::Float(4.0));
+}
+
+/// Where an array of boxes is taken, `box.all` is: TradingView compiles each of these (2026-12-03).
+#[test]
+fn a_drawing_collection_goes_wherever_an_array_of_its_kind_does() {
+    let session = run(
+        "type T\n    array<box> items\n\
+         f(array<box> a) => a.size()\n\
+         g() => box.all\n\
+         h() => [box.all, line.all]\n\
+         method size_or_99(array<box> a) => a.size() > 0 ? 99 : 0\n\
+         k = box.new(0, 7.0, 1, 1.0)\n\
+         array<box> declared = box.all\n\
+         box[] bracketed = box.all\n\
+         swapped = array.new<box>()\n\
+         swapped := box.all\n\
+         chosen = close > 0 ? box.all : array.new<box>()\n\
+         [first, second] = h()\n\
+         t = T.new(box.all)\n\
+         a = declared.size() + bracketed.size() + swapped.size() + chosen.size()\n\
+         b = f(box.all) + g().size() + first.size() + second.size() + t.items.size()\n\
+         c = array.new<box>().concat(box.all).size() + box.all.slice(0, 1).size()\n\
+         found = box.all.includes(k) and box.all.indexof(k) == 0\n\
+         s = 0.0\n\
+         for [i, each] in box.all\n    s += i + each.get_top()\n\
+         own = box.all.size_or_99()",
+        1,
+    );
+    for (name, expected) in [("a", 4), ("b", 4), ("c", 2), ("own", 99)] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+    assert_eq!(value(&session, "found"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "s"), RuntimeValue::Float(7.0));
+}
+
+#[test]
+fn a_method_a_drawing_collection_lacks_is_refused_once() {
+    for body in [
+        "x = table.all.nosuch()",
+        "x = table.all.first().set_x1(1)",
+        "for each in box.all\n    each.set_text_size_of_nothing()",
+        "x = line.all.first().get_text()",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE3064"], "{body}");
+    }
+}
+
+/// TradingView refuses each of these too.
+#[test]
+fn a_drawing_collection_is_an_array_of_its_own_kind() {
+    for body in [
+        "method count(array<label> a) => a.size()\nx = box.all.count()",
+        "label y = box.all.first()",
+    ] {
+        assert!(!diagnostic_codes(body).is_empty(), "{body}");
+    }
+}
+
+#[test]
 fn an_unknown_member_of_a_variable_namespace_is_an_error_not_a_string() {
     let source = "//@version=6\nindicator(\"T\")\nx = ta.nonexistent\nplot(close)";
     let program = compiler::compile(source, Limits::default(), &NoLibraries);
