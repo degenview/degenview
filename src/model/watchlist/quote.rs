@@ -6,7 +6,7 @@ use crate::i18n::tr;
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
-use degenview_market_core::market::session;
+use degenview_market_core::market::session::{self, forex};
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -179,7 +179,11 @@ impl WatchlistQuote {
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
             timestamp_ms: quote.timestamp_ms.or(Some(received_at_ms)),
-            freshness: evaluate_freshness(source, received_at_ms, received_at_ms),
+            freshness: evaluate_freshness(
+                source,
+                confirmed_ms(source, quote.timestamp_ms, received_at_ms),
+                received_at_ms,
+            ),
             note: None,
             extended: quote.extended,
         }
@@ -232,10 +236,32 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
     }
 }
 
-/// `Stale` once the last refresh is older than the source's window; a stock outside US
-/// hours reads `MarketClosed` (its last price is the close, still current); else `Live`.
-pub fn evaluate_freshness(source: DataSource, received_at_ms: i64, now_ms: i64) -> Freshness {
-    if now_ms - received_at_ms > maximum_age_secs(source) * 1_000 {
+/// How old a price read from what is kept may be and still read as current: a quiet pair's
+/// quotes can be this far apart.
+const KEPT_PRICE_AGE_SECS: i64 = 300;
+
+/// When a price was last known to be the market's: when it was received, except for a source
+/// that answers from what it keeps, where only the price's own time (`price_ms`) says.
+pub fn confirmed_ms(source: DataSource, price_ms: Option<i64>, received_at_ms: i64) -> i64 {
+    match price_ms {
+        Some(at) if source.answers_from_kept_prices() => at.min(received_at_ms),
+        _ => received_at_ms,
+    }
+}
+
+/// `Stale` once what was last confirmed ([`confirmed_ms`]) is older than the source's window; a
+/// stock outside US hours, or a kept currency price over the weekend, reads `MarketClosed` (its
+/// last price is the close, still current); else `Live`.
+pub fn evaluate_freshness(source: DataSource, confirmed_at_ms: i64, now_ms: i64) -> Freshness {
+    let window = if source.answers_from_kept_prices() {
+        if !forex::is_open(now_ms) {
+            return Freshness::MarketClosed;
+        }
+        KEPT_PRICE_AGE_SECS
+    } else {
+        maximum_age_secs(source)
+    };
+    if now_ms - confirmed_at_ms > window * 1_000 {
         return Freshness::Stale;
     }
     if source.is_stock() && !session::is_open(now_ms) {
@@ -489,6 +515,38 @@ mod tests {
         assert_eq!(
             percent_text(Some(&down), Some(DataSource::Kalshi)),
             "-10.0 pp"
+        );
+    }
+
+    #[test]
+    fn a_kept_price_is_as_old_as_its_own_time_not_as_its_arrival() {
+        use degenview_market_core::calendar::parse_iso8601;
+        let at = |text: &str| parse_iso8601(text).unwrap();
+        let wednesday = at("2026-12-02T12:00:00Z");
+        let read = |source, priced_at| {
+            let quote = SourceQuote {
+                price: 1.1,
+                previous_day_price: None,
+                volume_24h: None,
+                volume_kind: None,
+                timestamp_ms: Some(priced_at),
+                extended: None,
+            };
+            WatchlistQuote::from_source(source, &quote, wednesday).freshness
+        };
+        let yesterday = at("2026-12-01T20:05:00Z");
+        assert_eq!(read(DataSource::Tiingo, yesterday), Freshness::Stale);
+        assert_eq!(
+            read(DataSource::Tiingo, wednesday - 60_000),
+            Freshness::Live
+        );
+        // A live source's answer is what it is now, however long ago the last trade was.
+        assert_eq!(read(DataSource::Binance, yesterday), Freshness::Live);
+        // Saturday: Friday's close is the price, the market is shut.
+        let saturday = at("2026-11-28T12:00:00Z");
+        assert_eq!(
+            evaluate_freshness(DataSource::Tiingo, saturday - 86_400_000, saturday),
+            Freshness::MarketClosed
         );
     }
 

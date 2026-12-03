@@ -13,7 +13,7 @@ use super::provider::{QuoteProvider, Supply};
 use crate::i18n::tr;
 use crate::model::alert::AlertProviderHealth;
 use crate::model::watchlist::quote::{
-    Freshness, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
+    Freshness, WatchlistQuote, confirmed_ms, evaluate_freshness, refresh_interval_secs,
 };
 use crate::service::provider_message::quote_message;
 use degenview_market::error::{ErrorKind, ProviderError, Scope};
@@ -675,7 +675,8 @@ impl Engine {
             else {
                 continue;
             };
-            if evaluate_freshness(source, *confirmed, now) == Freshness::Stale {
+            let confirmed = confirmed_ms(source, quote.timestamp_ms, *confirmed);
+            if evaluate_freshness(source, confirmed, now) == Freshness::Stale {
                 updates.insert(key.clone(), quote.with_freshness(Freshness::Stale));
             }
         }
