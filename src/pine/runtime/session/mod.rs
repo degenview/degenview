@@ -193,6 +193,10 @@ pub struct Session {
     pub(crate) drawing_limits: drawings::DrawingLimits,
     supplied_mintick: Option<f64>,
     pub(crate) deadline_at: Option<Instant>,
+    /// Stands in for the wall clock the deadline is read from, so a test of it does not depend on
+    /// how fast the machine is.
+    #[cfg(test)]
+    pub(crate) clock: Option<fn() -> Instant>,
     cancellation: Option<Arc<AtomicBool>>,
     /// The `break` or `continue` on its way out of a structure used for its value
     /// ([`Session::leave_value`]), until the statement holding that structure takes it.

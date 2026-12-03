@@ -227,6 +227,8 @@ impl Session {
             drawing_limits,
             supplied_mintick,
             deadline_at: None,
+            #[cfg(test)]
+            clock: None,
             cancellation: None,
             leaving: None,
             first_pass: None,

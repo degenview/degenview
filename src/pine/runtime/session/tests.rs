@@ -830,6 +830,22 @@ fn lengths(output: &VisualOutput) -> [usize; 4] {
     ]
 }
 
+/// A clock that moves a millisecond each time it is read: the deadline then counts the checks a
+/// run makes, the same on every machine and under any load.
+fn ticking() -> std::time::Instant {
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+    thread_local! {
+        static READ: Cell<(u64, Option<Instant>)> = const { Cell::new((0, None)) };
+    }
+    READ.with(|read| {
+        let (ticks, start) = read.get();
+        let start = start.unwrap_or_else(Instant::now);
+        read.set((ticks + 1, Some(start)));
+        start + Duration::from_millis(ticks)
+    })
+}
+
 #[test]
 fn getting_a_failed_replay_back_is_not_held_to_the_deadline_again() {
     // Two hundred bars of work, then a failure: all of it far longer than one bar takes.
@@ -854,11 +870,13 @@ fn getting_a_failed_replay_back_is_not_held_to_the_deadline_again() {
         None,
     );
     let bars: Vec<Kline> = (0..201).map(|hour| hourly(hour * 3_600_000)).collect();
+    session.clock = Some(ticking);
     session
         .load_history(&bars, None, None)
         .expect_err("the script stops");
 
-    // Settle it again with a deadline one bar meets many times over and all of them cannot.
+    // Settle it again with a deadline one bar meets many times over and all of them cannot: a
+    // bar of 3,000 turns reads the clock some tens of times, 200 bars thousands.
     session.limits.deadline_seconds = 0.15;
     session.settle_failed_replay(&bars, 200, false);
 
