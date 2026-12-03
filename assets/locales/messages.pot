@@ -21960,7 +21960,15 @@ msgid "{count} × {strike} Call · {premium} · {expiry}"
 msgstr ""
 
 #: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Call · {premium} → {paid} · {made}"
+msgstr ""
+
+#: src/ui/chart/card/sold_options.rs
 msgid "{count} × {strike} Put · {premium} · {expiry}"
+msgstr ""
+
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Put · {premium} → {paid} · {made}"
 msgstr ""
 
 #: src/model/labels.rs

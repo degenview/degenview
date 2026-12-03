@@ -21,8 +21,9 @@ fn a_statement_stored_before_sold_options_were_drawn_still_reads() {
     assert!(parsed.options.is_empty(), "{parsed:#?}");
 }
 
-/// An option stored before closed ones were drawn has no close, and reads as one the account still
-/// holds: an upgrade leaves the charted bands as they were until the next refresh.
+/// An option stored before closed ones were drawn has no close and no price it was bought back at,
+/// and reads as one the account still holds: an upgrade leaves the charted bands as they were until
+/// the next refresh, and claims no profit for a trade it knows only one side of.
 #[test]
 fn a_sold_option_stored_without_a_close_is_open() {
     let stored = r#"{
@@ -51,6 +52,12 @@ fn a_sold_option_stored_without_a_close_is_open() {
     assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
     assert!(!parsed.options[0].is_closed());
     assert_eq!(parsed.options[0].ends_at(), parsed.options[0].expiry_ms);
+    assert_eq!(parsed.options[0].bought_back, None);
+    assert_eq!(
+        parsed.options[0].profit(),
+        None,
+        "nothing made by a trade still running"
+    );
 }
 
 /// The section names are compared the way the statement's own columns are, so the two spellings a

@@ -505,6 +505,8 @@ fn option(
         sold_at_ms: None,
         // A row of the positions section is an option the account still holds short.
         closed_at_ms: None,
+        // Nothing has been paid back for a short the account still holds.
+        bought_back: None,
     })
 }
 

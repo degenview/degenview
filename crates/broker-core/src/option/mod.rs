@@ -1,7 +1,8 @@
 //! Options the account has sold: what a chart of the underlying draws — the strike it was sold at,
 //! the premium that has to be earned back (the band from the strike to breakeven), the day it
 //! expires, and the price the shares stood at when it was sold. An option the account has closed is
-//! drawn the same way, faded, and stops where it ended.
+//! drawn the same way, faded, and stops where it ended; a closed trade also knows what it was bought
+//! back for, and so what it made ([`SoldOption::profit`]).
 //!
 //! Read-only, like the positions beside them: nothing here places, rolls or closes an option, and an
 //! option the account is long is not charted — its premium is not a level the shares have to reach.
@@ -9,8 +10,9 @@
 //! The premium is the statement's cost basis of the short: what the account was paid a share, fees
 //! included. The moment of the sale comes from the statement's Trades section, so a statement that
 //! carries only Open Positions marks the strike, the band and the expiry, and no sale. That section
-//! is also the only place a closed option is: the positions list what is still held, and
-//! [`closed_options`] reads the rest from the fills that opened and closed it.
+//! is also the only place a closed option is, and the only place what it made is: the positions list
+//! what is still held, and [`closed_options`] reads the rest from the fills that opened and closed
+//! it.
 
 use crate::statement::{Trade, TradeSide, market_key};
 use degenview_market_core::calendar::days_from_civil;
@@ -129,7 +131,17 @@ pub struct SoldOption {
     /// and `None` while the account still holds it short.
     #[serde(default)]
     pub closed_at_ms: Option<i64>,
+    /// What the account paid a share to close it, averaged over the contracts it sold: the price of
+    /// the fills that bought the short back, and nothing for contracts carried into their expiry,
+    /// which cost nothing to let go. `None` while the account still holds it short, and for a
+    /// statement that holds only what is still open.
+    #[serde(default)]
+    pub bought_back: Option<f64>,
 }
+
+/// The shares a contract stands for: 100, as a listed option is written, which is what turns a
+/// premium a share into the sum a trade made.
+const SHARES_PER_CONTRACT: f64 = 100.0;
 
 impl SoldOption {
     /// Whether the account has closed it: bought it back, or carried it to its expiry.
@@ -151,6 +163,14 @@ impl SoldOption {
             OptionRight::Call => self.strike + self.premium,
             OptionRight::Put => self.strike - self.premium,
         }
+    }
+
+    /// What the trade made, in the option's currency: the premium it was sold for less the premium
+    /// it was bought back at, over the shares the contracts stand for. `None` while the account
+    /// still holds it short: a trade that has not ended has made nothing yet.
+    pub fn profit(&self) -> Option<f64> {
+        let bought_back = self.bought_back?;
+        Some((self.premium - bought_back) * self.contracts * SHARES_PER_CONTRACT)
     }
 
     /// The market the underlying's chart is found by ([`market_key`]).
@@ -206,9 +226,10 @@ fn same_contract(sale: &Trade, option: &SoldOption) -> bool {
 /// `report_day` is the day the statement was taken, counted from 1 January 1970, which is what tells
 /// an option that expired from one whose closing fill the statement does not hold.
 ///
-/// One band per contract, from the earliest sale — the same one a chart marks the share price at —
-/// as the price it was sold at, a closed option having no cost basis in the statement. Returns the
-/// options found and how many fills could not be placed on a chart at all.
+/// One band per contract: the earliest sale is what a chart marks the share price at, the price it
+/// was sold at is what that contract's sales average to, and what it made is that against the price
+/// its closing buys averaged — a closed option having no cost basis in the statement to read
+/// instead. Returns the options found and how many fills could not be placed on a chart at all.
 pub fn closed_options(
     fills: &[Trade],
     open: &[SoldOption],
@@ -248,11 +269,15 @@ pub fn closed_options(
                 .count();
             continue;
         }
-        // Contracts held short (signed, a sale opens), the sale the band is drawn from, and the
-        // moment it ended.
+        // Contracts held short (signed, a sale opens), the sale the band is drawn from, the moment
+        // it ended, and the two sides of the trade: what the contracts were sold for, and what it
+        // cost a share to be rid of them.
         let mut held = 0.0;
         let mut sale: Option<&Trade> = None;
         let mut closed_at = None;
+        let mut sold = 0.0;
+        let mut sold_value = 0.0;
+        let mut paid_back = 0.0;
         for fill in &group {
             match fill.side {
                 TradeSide::Sell => {
@@ -260,8 +285,15 @@ pub fn closed_options(
                         sale.get_or_insert(fill);
                     }
                     held -= fill.quantity;
+                    sold += fill.quantity;
+                    sold_value += fill.quantity * fill.price;
                 }
                 TradeSide::Buy => {
+                    // A buy while the short stands is buying part of it back; one the account makes
+                    // while it is long is not this trade's.
+                    if held < -FLAT {
+                        paid_back += fill.quantity.min(-held) * fill.price;
+                    }
                     held += fill.quantity;
                     if held.abs() <= FLAT {
                         closed_at = Some(fill.at_ms);
@@ -297,11 +329,14 @@ pub fn closed_options(
             right: contract.right,
             strike: contract.strike,
             expiry_ms: session::at_local(contract.expiry_day, session::OPEN_MS),
-            contracts: sale.quantity,
-            premium: sale.price,
+            contracts: sold,
+            premium: sold_value / sold,
             currency: sale.currency.clone(),
             sold_at_ms: Some(sale.at_ms),
             closed_at_ms: closed_at,
+            // What the whole short cost to be rid of, a share: the closing buys' price, and nothing
+            // for the contracts that ran into their expiry, which were never bought back.
+            bought_back: Some(paid_back / sold),
         });
     }
     (closed, unplaced)

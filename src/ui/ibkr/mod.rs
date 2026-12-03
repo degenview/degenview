@@ -602,6 +602,7 @@ mod tests {
             currency: "USD".to_owned(),
             sold_at_ms: None,
             closed_at_ms: None,
+            bought_back: None,
         }
     }
 

@@ -8,7 +8,8 @@
 //! A call's band is drawn in the green of an up candle and a put's in the red of a down one, which is
 //! what tells the two apart where they cross. An option the account has closed is drawn the same way
 //! and faint, its band stopping where it ended, so a chart of the shares holds the whole record of
-//! what was written against them and what is still running.
+//! what was written against them and what is still running; its label says what it was sold for,
+//! what it was bought back at and what it made.
 //!
 //! They answer what the cost-basis line cannot — what a fall to the strike gives up, and where the
 //! premium stops paying — so they carry no pointer behaviour and no menu: the IBKR tab is where a
@@ -173,16 +174,41 @@ impl ChartCard {
     }
 }
 
-/// What a band's label says: how many contracts, the strike and whether they are calls or puts, the
-/// premium a share was sold for, and the day the option expires — `4 × 450 Call · 15.99 · Feb 19,
-/// 2027`. Each right is a message of its own, so a language puts the words where it puts them.
+/// What a band's label says. A trade the account still holds short names how many contracts, the
+/// strike and whether they are calls or puts, the premium a share was sold for, and the day the
+/// option expires — `4 × 450 Call · 15.99 · Feb 19, 2027`. One the account has closed says what it
+/// was sold for, what it was bought back at and what it made, its expiry standing in the band's own
+/// end rather than in words — `4 × 450 Call · 15.99 → 2.50 · +$5,396.00`. Each right is a message of
+/// its own, so a language puts the words where it puts them.
 pub(super) fn text_of(option: &SoldOption, format: PriceFormat) -> String {
-    let (year, month, day) = civil_from_days(session::local_day(option.expiry_ms));
     let (count, strike) = (count(option.contracts), strike_text(option.strike));
-    let (premium, expiry) = (
-        format.format(option.premium),
-        datetime::date(year, month, day),
-    );
+    let premium = format.format(option.premium);
+    if let (Some(bought_back), Some(profit)) = (option.bought_back, option.profit()) {
+        let (paid, made) = (
+            format.format(bought_back),
+            profit_text(profit, &option.currency),
+        );
+        return match option.right {
+            OptionRight::Call => tr!(
+                "{count} × {strike} Call · {premium} → {paid} · {made}",
+                count = count,
+                strike = strike,
+                premium = premium,
+                paid = paid,
+                made = made
+            ),
+            OptionRight::Put => tr!(
+                "{count} × {strike} Put · {premium} → {paid} · {made}",
+                count = count,
+                strike = strike,
+                premium = premium,
+                paid = paid,
+                made = made
+            ),
+        };
+    }
+    let (year, month, day) = civil_from_days(session::local_day(option.expiry_ms));
+    let expiry = datetime::date(year, month, day);
     match option.right {
         OptionRight::Call => tr!(
             "{count} × {strike} Call · {premium} · {expiry}",
@@ -198,6 +224,17 @@ pub(super) fn text_of(option: &SoldOption, format: PriceFormat) -> String {
             premium = premium,
             expiry = expiry
         ),
+    }
+}
+
+/// What a closed trade made, in the option's own currency and with the sign it made: `+$5,396.00`
+/// won, `-$38.00` lost. A trade that ended where it began carries no sign.
+fn profit_text(profit: f64, currency: &str) -> String {
+    let amount = crate::format::amount(profit, currency);
+    if profit > 0.0 {
+        format!("+{amount}")
+    } else {
+        amount
     }
 }
 
@@ -475,6 +512,7 @@ mod tests {
             currency: "USD".to_owned(),
             sold_at_ms: None,
             closed_at_ms: None,
+            bought_back: None,
         }
     }
 
@@ -775,6 +813,31 @@ mod tests {
         assert!(text.starts_with("1 × 1,235.5 Put · "), "{text}");
     }
 
+    /// A trade the account has closed says what it was sold for, what it was bought back at and
+    /// what it made, in the option's own currency: the sign is what tells a win from a loss.
+    #[test]
+    fn a_closed_label_says_what_the_trade_made() {
+        let mut sold = option(450.0, 15.99, 4.0);
+        assert!(
+            !text_of(&sold, PriceFormat::AUTO).contains('→'),
+            "a trade still running has made nothing to say"
+        );
+        sold.closed_at_ms = Some(1_800_000_000_000);
+        sold.bought_back = Some(2.5);
+        assert_eq!(
+            text_of(&sold, PriceFormat::AUTO),
+            "4 × 450 Call · 15.99 → 2.50 · +$5,396.00",
+            "sold for, bought back at, and what the hundred shares a contract made"
+        );
+        // Bought back for more than it was sold for, the trade lost money, and says so.
+        sold.bought_back = Some(18.0);
+        assert!(
+            text_of(&sold, PriceFormat::AUTO).ends_with("· -$804.00"),
+            "{}",
+            text_of(&sold, PriceFormat::AUTO)
+        );
+    }
+
     /// A call's band is the green of an up candle and a put's the red of a down one: the colour is
     /// what tells them apart where the two cross.
     #[test]
@@ -904,14 +967,14 @@ mod tests {
             let bars = harness.candles.clone();
             // Three options sold in the window: an out-of-the-money call above the market, a put
             // under it, both expiring on the chart's last bar, and a call the account has already
-            // bought back, whose band stops where the trade did and is drawn faint. Each band stops
-            // at the close of its own day rather than at the plot's edge.
+            // bought back, whose band stops where the trade did, is drawn faint, and says what it
+            // made. Each band stops at the close of its own day rather than at the plot's edge.
             let contract = |strike: f64,
                             right: OptionRight,
                             premium: f64,
                             contracts: f64,
                             index: usize,
-                            closed: Option<usize>| {
+                            closed: Option<(usize, f64)>| {
                 SoldOption {
                     underlying: "AAPL".to_owned(),
                     symbol: format!("AAPL  270219C{:08.0}", strike * 1000.0),
@@ -923,13 +986,14 @@ mod tests {
                     premium,
                     currency: "USD".to_owned(),
                     sold_at_ms: Some(bars[index].open_time + 20 * 60_000),
-                    closed_at_ms: closed.map(|closed| bars[closed].open_time + 20 * 60_000),
+                    closed_at_ms: closed.map(|(closed, _)| bars[closed].open_time + 20 * 60_000),
+                    bought_back: closed.map(|(_, paid)| paid),
                 }
             };
             let options = vec![
                 contract(265.0, OptionRight::Call, 6.5, 3.0, 270, None),
                 contract(235.0, OptionRight::Put, 4.0, 1.0, 280, None),
-                contract(255.0, OptionRight::Call, 3.25, 2.0, 240, Some(286)),
+                contract(255.0, OptionRight::Call, 3.25, 2.0, 240, Some((286, 1.1))),
             ];
             harness
                 .card

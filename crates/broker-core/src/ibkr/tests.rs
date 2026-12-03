@@ -685,6 +685,10 @@ fn a_closed_option_is_drawn_from_its_sale_to_the_fill_that_closed_it() {
     );
     // The band stops at the close, before the day it would have expired.
     assert_eq!(option.ends_at(), option.closed_at_ms.unwrap());
+    // What it cost to be rid of the short, a share, and what that left of the premium: 16.40 sold,
+    // 3.10 paid back, over the hundred shares two contracts stand for.
+    assert_eq!(option.bought_back, Some(3.1));
+    assert_eq!(option.profit(), Some((16.4 - 3.1) * 2.0 * 100.0));
     assert_eq!(parsed.trades_skipped, 0, "both fills are part of the band");
     assert!(parsed.trades.is_empty(), "no arrow at a premium");
 }
@@ -702,7 +706,27 @@ fn an_option_left_to_expire_is_closed_at_its_expiry() {
     let expiry = session::at_local(days_from_civil(2026, 1, 16), session::OPEN_MS);
     assert_eq!(option.closed_at_ms, Some(expiry));
     assert_eq!(option.ends_at(), expiry);
+    // Nothing was paid back for a contract left to lapse: the whole premium is what it made.
+    assert_eq!(option.bought_back, Some(0.0));
+    assert_eq!(option.profit(), Some(4.2 * 100.0));
     assert_eq!(parsed.trades_skipped, 0);
+}
+
+/// A short bought back in part and left to expire with the rest: the contracts bought back are paid
+/// for at their fill and the rest at nothing, averaged over the whole short.
+#[test]
+fn an_option_bought_back_in_part_says_what_the_whole_short_made() {
+    let parsed = flex::parse(&closed_statement(
+        "Trades,Data,OPT,AAPL  260116C00200000,-4,5,SELL,20251103;100000,USD\n\
+         Trades,Data,OPT,AAPL  260116C00200000,1,1,BUY,20251215;100000,USD",
+    ));
+    assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
+    let option = &parsed.options[0];
+    assert!(option.is_closed(), "{option:#?}");
+    assert_eq!(option.contracts, 4.0);
+    // A quarter of the short bought back at 1.00, the other three quarters lapsed: 0.25 a share.
+    assert_eq!(option.bought_back, Some(0.25));
+    assert_eq!(option.profit(), Some((5.0 - 0.25) * 4.0 * 100.0));
 }
 
 /// A short option whose close the statement does not hold, and whose expiry is still to come, is not

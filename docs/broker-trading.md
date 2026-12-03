@@ -184,7 +184,7 @@ IBKR builds when asked, with the user's own query id and Flex Web Service token.
 | Piece | Where |
 | --- | --- |
 | Reading the CSV | `crates/broker-core` (`ibkr/flex.rs`, on `csv::parse_records`). Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. |
-| The statement's types | `degenview_broker_core`: `statement` (the positions, the fills, the rows not charted and why) and `option` (a short option's strike, expiry and premium). The words are the app's — `model/statement.rs` says what a reason reads as — and the statement is stored as it comes back from the crate. |
+| The statement's types | `degenview_broker_core`: `statement` (the positions, the fills, the rows not charted and why) and `option` (a short option's strike, expiry and premium, what a closed one was bought back for, and so what it made). The words are the app's — `model/statement.rs` says what a reason reads as — and the statement is stored as it comes back from the crate. |
 | The fetch | `host/ibkr/mod.rs`: the query id, the token (the operating system's secret store) and the statement last read, as the local-only setting `ibkr.statement`, so a restart shows what the account held without asking IBKR again. Never iCloud. |
 | What a chart draws | `workspace/ibkr.rs` hands each market chart the cost basis of its holding, the fills of it and the options sold of it, gathered once per statement; `ui/chart/card/cost_basis.rs` draws the level, `ui/chart/card/ibkr_trades.rs` the arrows, `ui/chart/card/sold_options.rs` the option bands. |
 
@@ -228,9 +228,14 @@ An option the account has **closed** — bought back, or left to expire — is d
 band stops at the close of the day the trade did rather than the day the contract would have expired
 on: the shares after that owe the contract nothing. The positions list holds only what is still open,
 so these are rebuilt from the fills: `closed_options` in `option/mod.rs` walks each contract's fills in
-order, takes the sale that opened the short and the fill that flattened it, and reads a short still
-standing past its expiry as closed at that day's open. Its premium is the price it was sold at: a
-closed trade has no cost basis of its own to read.
+order, takes the sale that opened the short and the fills that flattened it, and reads a short still
+standing past its expiry as closed at that day's open. Both prices come from the fills — what the
+contracts were sold for, averaged over the short, and what was paid a share to buy them back, a
+contract that lapsed standing at nothing — since a closed trade has no cost basis of its own to read.
+What the trade made is the difference over the shares the contracts stand for (a hundred a contract),
+and that is what the closed label ends on: `3 × 265 Call · 6.50 → 2.10 · +$1,320.00`, with the expiry
+standing in the band's own end rather than in words, and a trade bought back for more than it was sold
+for reading its loss the same way.
 
 A label that has no room beside its strike — because another option's does — is left out; the levels
 it names are not. An option held long, and one whose expiry and strike the statement leaves out, are
