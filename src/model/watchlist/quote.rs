@@ -3,7 +3,7 @@
 
 use crate::format::in_currency;
 use crate::i18n::tr;
-use crate::model::PriceFormat;
+use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session;
@@ -308,7 +308,13 @@ pub fn change_text(
 fn at_places(places: Option<u8>) -> PriceFormat {
     PriceFormat {
         decimals: places,
-        ..PriceFormat::AUTO
+        // A market quoted in known places writes a tiny move at those places too (`+0.00009`),
+        // not with its zeros counted as a tiny coin's price is.
+        small: if places.is_some() {
+            SmallPrices::Decimals
+        } else {
+            SmallPrices::ZeroCount
+        },
     }
 }
 
@@ -403,6 +409,17 @@ mod tests {
             previous_day_price: previous,
             ..SourceQuote::default()
         }
+    }
+
+    #[test]
+    fn a_tiny_forex_move_is_written_at_the_pairs_places() {
+        let quote = WatchlistQuote {
+            last: Some(1.301_3),
+            change: Some(0.000_085),
+            ..WatchlistQuote::default()
+        };
+        assert_eq!(change_text(Some(&quote), None, Some(5)), "+0.00009");
+        assert_eq!(change_text(Some(&quote), None, None), "+0.0₄850");
     }
 
     #[test]
