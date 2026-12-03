@@ -501,7 +501,7 @@
 - A `for` loop reads its start and step once, and its end once for the direction and then before
   every pass (v6, TradingView-measured 2026-12-03; v5 read it once, and only v6 runs here). A body
   that changes what the end depends on lengthens or shortens the loop; the direction stays, and an
-  `na` end stops it. The hoisting pass therefore moves nothing out of an end.
+  `na` end stops it. A call the hoisting pass moves out of an end reads nothing the loop changes.
 - `break` and `continue` inside a structure used for its value leave or continue its loop at once;
   the statement holding it does not happen (`Session::leave_value`; measured on TradingView
   2026-12-01). Not copied: TradingView refuses a branch that *ends* in one (a void value,
