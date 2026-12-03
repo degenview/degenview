@@ -5,17 +5,19 @@
 //! builtin's bare name only on a call of the builtin:
 //!
 //! - `nz`: the builtin, even where the script declares an `nz`;
-//! - `nz#own`: a call the script's declarations take. The node's [`Overload`] lists which of them
-//!   the checker found, and whether the builtin takes it when a value of a type the checker could
-//!   not tell fits none. The run chooses among those and no others.
+//! - `nz#own`: a call the script's declarations take. Its [`Overload`] lists which of them the
+//!   checker found, and whether the builtin takes it when a value of a type the checker could not
+//!   tell fits none. The run chooses among those and no others.
 //!
 //! The mark starts with `rename::MARK`, so what a person reads (`rename::display_text`) is `nz`.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use super::type_checker::TypeChecker;
+use crate::pine::compiler::program::Overload;
 use crate::pine::compiler::symbol_catalog;
-use crate::pine::syntax::ast::{Expression, Overload, Statement};
+use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::syntax::lexer::Lexer;
 use crate::pine::syntax::parser::Parser;
 use crate::pine::syntax::token::{DiagnosticCategory, Limits};
@@ -44,12 +46,14 @@ fn declared_builtins(statements: &[Statement]) -> HashSet<&str> {
         .collect()
 }
 
-/// Marks the calls that mean the script's own function of a builtin's name. `imports`: the script
-/// imports a library, as the type checker needs to know. Does nothing, and costs one look at the
-/// top level, for a script that declares no such name.
-pub fn mark(statements: &mut [Statement], imports: bool) {
+/// Marks the calls that mean the script's own function of a builtin's name and says, by call
+/// site, what each may run. `imports`: the script imports a library, as the type checker needs to
+/// know. Does nothing, and costs one look at the top level, for a script that declares no such
+/// name.
+pub fn mark(statements: &mut [Statement], imports: bool) -> HashMap<usize, Arc<Overload>> {
+    let mut calls = HashMap::new();
     if declared_builtins(statements).is_empty() {
-        return;
+        return calls;
     }
     let checked = TypeChecker::check_program(statements, imports);
     // A callable's id is its position among the top-level functions (`Callables`).
@@ -59,13 +63,7 @@ pub fn mark(statements: &mut [Statement], imports: bool) {
         .map(|statement| statement.range().start.offset)
         .collect();
     let mut write = |expression: &mut Expression| {
-        let Expression::Call {
-            name,
-            site,
-            overload,
-            ..
-        } = expression
-        else {
+        let Expression::Call { name, site, .. } = expression else {
             return;
         };
         if !symbol_catalog::is_function(name) {
@@ -81,10 +79,13 @@ pub fn mark(statements: &mut [Statement], imports: bool) {
         } else {
             return;
         };
-        *overload = Some(Box::new(Overload {
-            declarations: ids.iter().map(|&id| declared_at[id]).collect(),
-            or_builtin,
-        }));
+        calls.insert(
+            *site,
+            Arc::new(Overload {
+                declarations: ids.iter().map(|&id| declared_at[id]).collect(),
+                or_builtin,
+            }),
+        );
         name.push_str(OWN);
     };
     traversal::for_each_expression_mut(statements, &mut write);
@@ -99,6 +100,7 @@ pub fn mark(statements: &mut [Statement], imports: bool) {
             }
         }
     });
+    calls
 }
 
 /// Whose a call of a name that is both a builtin's and a script function's is.
@@ -132,18 +134,15 @@ pub fn calls(source: &str) -> HashMap<usize, Callee> {
     if declared.is_empty() {
         return HashMap::new();
     }
-    mark(&mut statements, false);
+    let overloads = mark(&mut statements, false);
     let mut found = HashMap::new();
     traversal::for_each_expression_mut(&mut statements, &mut |expression| {
         if let Expression::Call {
-            name,
-            range,
-            overload,
-            ..
+            name, range, site, ..
         } = expression
             && declared.contains(split(name).0)
         {
-            let callee = match overload {
+            let callee = match overloads.get(site) {
                 None => Callee::Builtin,
                 Some(overload) if overload.or_builtin => Callee::Either,
                 Some(_) => Callee::Own,

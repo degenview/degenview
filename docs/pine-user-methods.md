@@ -70,9 +70,8 @@ name (`nz(x)` where the script declares `nz`) follows the same rule among the de
 call (`check::builtin_overloads`; see [Pine and scripts](agent-guides/pine.md)).
 
 Which builtin functions are methods is one rule, `registry::is_method`: a function of the type's
-namespace that takes a value of it, never a constructor. The checker and the run both ask it. The
-checker types the collections of drawings (`line.all` is an `array<line>`), so their methods are
-judged as any array's.
+namespace that takes a value of it, never a constructor. The checker asks it; the run, which has
+its handlers to say what exists, asks `registry::is_constructor`.
 
 ## Calls the checker cannot settle
 

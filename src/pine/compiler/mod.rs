@@ -76,9 +76,11 @@ fn compile_internal(
     diagnostics.extend(parse_diagnostics);
 
     // Before anything reads a call by its spelling.
-    if !diagnostics.iter().any(is_early_error) {
-        super::check::builtin_overloads::mark(&mut statements, !import_aliases.is_empty());
-    }
+    let overload_calls = if diagnostics.iter().any(is_early_error) {
+        HashMap::new()
+    } else {
+        super::check::builtin_overloads::mark(&mut statements, !import_aliases.is_empty())
+    };
 
     let linked = link_imports(&scanned.declarations, libraries, limits, import_stack);
     diagnostics.extend(linked.diagnostics);
@@ -183,6 +185,7 @@ fn compile_internal(
         diagnostics,
         method_names,
         resolutions,
+        overload_calls,
         constant_fills,
         request_blanks,
         exported_names: parser.exported_names().clone(),
