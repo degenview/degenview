@@ -271,7 +271,9 @@ impl Ticks {
         pair.priced_at = pair.priced_at.max(Some(quotes.last_at));
         // Quotes follow a pair only from where a download, or the quotes before, left off.
         let known_to = downloaded_to.map(|end| end.max(pair.followed_to.unwrap_or(end)));
-        if known_to.is_some_and(|known| quotes.first_at - known <= UNBROKEN_MS) {
+        // Trading time: the weekend between Friday's last quote and Sunday's first is no break.
+        if known_to.is_some_and(|known| forex::open_between(known, quotes.first_at) <= UNBROKEN_MS)
+        {
             pair.followed_to = pair.followed_to.max(Some(quotes.last_at));
         }
     }

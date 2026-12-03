@@ -721,6 +721,29 @@ fn a_read_does_not_hide_the_silence_after_it_from_the_next_quote() {
 }
 
 #[test]
+fn quotes_after_a_weekend_continue_what_was_followed_to_its_close() {
+    let rig = Rig::new();
+    let tiingo = venue(&rig);
+    let close = at(2026, 11, 27, 22);
+    rig.archive
+        .store(
+            &series("eurusd"),
+            &[],
+            Some(Coverage {
+                start_ms: close - DAY_MS,
+                end_ms: close - 60_000,
+            }),
+        )
+        .unwrap();
+    let sunday_open = at(2026, 11, 29, 22);
+    tiingo.ticks.take("eurusd", sunday_open + 30_000, 1.10);
+    assert_eq!(
+        tiingo.ticks.followed_to("eurusd"),
+        Some(sunday_open + 30_000)
+    );
+}
+
+#[test]
 fn a_kept_price_is_stamped_with_when_it_was_got() {
     let rig = Rig::new();
     let tiingo = venue(&rig);
