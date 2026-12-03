@@ -224,6 +224,12 @@
     held first, or a `var` slice looks at. It also restores lazily: an array in a plain field
     rolls back only on executions that read it through its object (`get`, not `size`), a lasting
     slice or not. We roll it back always without a slice, and never with one.
+  - Not matched: TradingView goes by where an object was first stored. One from a `var` variable,
+    field or collection that a holder made on a tick also reaches (`W.new(x)`, `array.from(x)`,
+    `copy`) rolls back there and is kept here; a `var` array held that way is also cut loose from
+    the holder. One first stored in a `varip` array stays kept both there and here through copies
+    and moves, so "do not follow into older objects" would break `varip r = ...; r := r.copy()`.
+    Matching needs the origin tracked (measured 2026-12-03).
   - Not matched (open): TradingView gives every `var` and object field its own copy of an array,
     map or matrix once a bar confirms, with no `varip` involved; we keep sharing one.
 - Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`
