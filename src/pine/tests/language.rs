@@ -3925,6 +3925,68 @@ fn a_time_ahead_of_the_script_lands_on_its_bar_once_it_is_there() {
     assert_eq!(points, [0, 2]);
 }
 
+/// The bar that has not closed is in no history yet, and after a gap it does not open a bar length
+/// after the one before it.
+#[test]
+fn a_time_on_the_forming_bar_after_a_gap_is_on_that_bar() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+         if barstate.islast\n\
+         \x20   line.new(time, 1.0, time + 59999, 2.0, xloc = xloc.bar_time)\n\
+         \x20   label.new(time + 60000, 1.0, \"next\", xloc.bar_time)\n\
+         \x20   label.new(time[1], 1.0, \"previous\", xloc.bar_time)";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let mut data = bars(3);
+    data[2].open_time = 600_000;
+    data[2].close_time = 660_000;
+    // The chart's timeframe, as the app passes it (`with_timeframe_seconds`).
+    session.configured_bar_seconds = Some(60.0);
+    session
+        .load_history(&data[..2], Some(&data[2]), Some(60.0))
+        .expect("history");
+    session
+        .execute(
+            crate::pine::compiler::program::BarEvent {
+                candle: data[2].clone(),
+                phase: crate::pine::compiler::program::BarPhase::RealtimeTick { is_new: true },
+            },
+            true,
+            None,
+        )
+        .expect("tick");
+    let output = session.output();
+    // Anywhere inside the forming bar is that bar, a bar length later the next.
+    assert_eq!((output.lines[0].x1, output.lines[0].x2), (2, 2));
+    let labels: Vec<_> = output.labels.iter().map(|label| label.x).collect();
+    assert_eq!(labels, [3, 1]);
+}
+
+/// Measured on TradingView: it takes `bar_index - 5 / 2` and draws 3 bars back.
+#[test]
+fn a_fraction_for_an_x_is_rounded_down() {
+    let session = run(
+        "var line l = na\nvar line m = na\n\
+         if barstate.islast\n\
+         \x20   l := line.new(0, 1.0, 1, 2.0)\n\
+         \x20   l.set_x2(bar_index - 5 / 2)\n\
+         \x20   m := line.new(bar_index - 7 / 2, 1.0, bar_index - 5 / 2, 2.0)\n\
+         set = l.get_x2()\nfrom = m.get_x1()\nto = m.get_x2()",
+        10,
+    );
+    assert_eq!(value(&session, "set"), RuntimeValue::Int(6));
+    assert_eq!(value(&session, "from"), RuntimeValue::Int(5));
+    assert_eq!(value(&session, "to"), RuntimeValue::Int(6));
+}
+
 /// Measured on TradingView: a setter given `na` stores it, for an x (bar index or time) as for a
 /// price, and so does `*.set_xloc`.
 #[test]

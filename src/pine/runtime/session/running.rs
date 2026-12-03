@@ -504,7 +504,17 @@ impl Session {
             format: self.program.declaration.format.clone(),
             precision: self.program.declaration.precision,
         };
-        drawings::place_by_time(&mut output, w, self.bar_seconds);
+        // A bar that has not closed is in no history yet.
+        let recorded = w.histories.get("time").map_or(0, |times| times.len());
+        let forming = self
+            .last_open_time
+            .filter(|_| (w.bar_index + 1) as usize > recorded)
+            .map(|open| {
+                let end =
+                    crate::pine::time::bucket::close_time(self.symbol.grid, open, self.bar_seconds);
+                (open, end)
+            });
+        drawings::place_by_time(&mut output, w, forming, self.bar_seconds);
         output
     }
 }
