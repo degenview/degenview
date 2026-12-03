@@ -5,7 +5,7 @@
 //! keep it in memory, so they never touch a person's archive.
 
 use crate::store::candle_archive::{CandleArchiveStore, SeriesKey, Span};
-use degenview_market::ports::archive::{CandleArchive, Coverage, Error, Series};
+use degenview_market::ports::archive::{CandleArchive, Coverage, Error, Merge, Series};
 use degenview_market::ports::ledger::RequestLedger;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline};
@@ -107,12 +107,7 @@ impl CandleArchive for ArchiveFile {
         self.with(|store| store.store(&key(series), candles, span))
     }
 
-    fn merge(
-        &self,
-        series: &Series,
-        open_time: i64,
-        merge: &mut dyn FnMut(Option<&Kline>, Option<Coverage>) -> Option<Kline>,
-    ) -> Result<(), Error> {
+    fn merge(&self, series: &Series, open_time: i64, merge: &mut Merge<'_>) -> Result<(), Error> {
         self.with(|store| {
             store.merge(&key(series), open_time, |held, span| {
                 let coverage = span.map(|span| Coverage {

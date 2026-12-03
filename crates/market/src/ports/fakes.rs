@@ -1,7 +1,7 @@
 //! Stand-ins for the ports, so a venue's tests run on recorded answers: no network, no Keychain,
 //! no disk (the lookup cache and the archive are in memory), and a clock that stands still.
 
-use super::archive::{CandleArchive, Coverage, Error as ArchiveError, Series};
+use super::archive::{CandleArchive, Coverage, Error as ArchiveError, Merge, Series};
 use super::cache::{CacheStore, Cached};
 use super::clock::Clock;
 use super::context::MarketContext;
@@ -367,7 +367,7 @@ impl CandleArchive for MemoryArchive {
         &self,
         series: &Series,
         open_time: i64,
-        merge: &mut dyn FnMut(Option<&Kline>, Option<Coverage>) -> Option<Kline>,
+        merge: &mut Merge<'_>,
     ) -> Result<(), ArchiveError> {
         let mut stored = lock(&self.candles);
         let held = stored.entry(series.clone()).or_default();

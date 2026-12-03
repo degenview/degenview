@@ -45,6 +45,9 @@ impl Coverage {
 #[error("{0}")]
 pub struct Error(pub String);
 
+/// What [`CandleArchive::merge`] makes of the stored candle and of what has been downloaded.
+pub type Merge<'a> = dyn FnMut(Option<&Kline>, Option<Coverage>) -> Option<Kline> + 'a;
+
 pub trait CandleArchive: Send + Sync {
     /// The stored candles of `series` that open in `[start_ms, end_ms)`, the newest `max` of them,
     /// oldest first.
@@ -69,12 +72,7 @@ pub trait CandleArchive: Send + Sync {
     /// one stored and of what has been downloaded; `None` leaves it. Nothing else is written in
     /// between (not by another thread, nor by the alert agent), so a download is never
     /// overwritten by what was merged before it.
-    fn merge(
-        &self,
-        series: &Series,
-        open_time: i64,
-        merge: &mut dyn FnMut(Option<&Kline>, Option<Coverage>) -> Option<Kline>,
-    ) -> Result<(), Error>;
+    fn merge(&self, series: &Series, open_time: i64, merge: &mut Merge<'_>) -> Result<(), Error>;
 
     /// What has been downloaded of `series`, if anything.
     fn coverage(&self, series: &Series) -> Result<Option<Coverage>, Error>;
