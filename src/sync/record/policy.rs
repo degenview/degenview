@@ -141,10 +141,9 @@ impl EntityKind {
 
     pub const fn merge(self) -> Merge {
         match self {
-            Self::Watchlist => Merge::ThreeWay,
+            Self::Watchlist | Self::LayoutDrawing => Merge::ThreeWay,
             Self::Layout | Self::Script | Self::PaperAccount => Merge::KeepBoth,
-            Self::LayoutDrawing
-            | Self::DrawingAsset
+            Self::DrawingAsset
             | Self::ChartTemplate
             | Self::DrawingTemplate
             | Self::EditorTheme

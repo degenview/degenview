@@ -376,7 +376,8 @@ impl<'a> Groups<'a> {
                     }
                     name => name,
                 },
-                rev: 0,
+                name_rev: 0,
+                place_rev: 0,
             })
             .collect()
     }

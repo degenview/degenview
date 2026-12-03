@@ -91,7 +91,7 @@ impl Snapshot {
             Self::Drawings(drawings) => {
                 // Going back is an edit like any other: what it makes of the groups is the newest,
                 // so a computer that has the undone claim does not redo it.
-                let was = groups::claims(&chart.drawings);
+                let was = groups::before(&chart.drawings);
                 let current = std::mem::replace(&mut chart.drawings, drawings);
                 groups::supersede(&was, &mut chart.drawings);
                 Self::Drawings(current.into_iter().filter(|d| !is_ruler(d)).collect())

@@ -171,7 +171,8 @@ impl DrawingClip {
             if let Some(filing) = copy.filing_mut() {
                 for tag in &mut filing.groups {
                     tag.id = *groups.entry(tag.id).or_insert_with(new_group_id);
-                    tag.rev = 0;
+                    tag.name_rev = 0;
+                    tag.place_rev = 0;
                 }
             }
             placed.push(copy);
@@ -225,7 +226,7 @@ mod tests {
             drawing.filing_mut().unwrap().groups = vec![GroupTag {
                 id: 5,
                 name: "Levels".into(),
-                rev: 0,
+                ..GroupTag::default()
             }];
         }
         let clip = DrawingClip::copy("BTCUSDT", &grouped).unwrap();
@@ -357,7 +358,7 @@ mod tests {
                         .map(|group| GroupTag {
                             id: group,
                             name: name.to_owned(),
-                            rev: 0,
+                            ..GroupTag::default()
                         })
                         .collect();
                     drawing

@@ -49,7 +49,13 @@ pub(super) fn merge_remote_drawings(
             Some(theirs) if local_unchanged => merged.push(theirs),
             // Removed on the other Mac and untouched here.
             None if local_unchanged => {}
-            _ => merged.push(drawing.clone()),
+            // Both changed it: what each changed stands, this tab's where both did.
+            Some(theirs) => merged.push(crate::model::drawings::groups::merge_versions(
+                old.as_ref(),
+                drawing,
+                &theirs,
+            )),
+            None => merged.push(drawing.clone()),
         }
     }
     for drawing in remote {

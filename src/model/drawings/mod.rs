@@ -1693,8 +1693,8 @@ pub enum DrawingCommand {
 /// adds a ruler, replaces a drawing with itself or names one that is gone is no edit at all.
 pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>) -> bool {
     let mut changed = false;
-    // What the groups were, so what this edit makes of them counts as newer.
-    let was = groups::claims(drawings);
+    // What was filed where, so what this edit changes of it counts as newer.
+    let was = groups::before(drawings);
     for command in commands {
         match command {
             DrawingCommand::Add(drawing) => {
@@ -1769,8 +1769,10 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
         }
     }
     if changed {
-        groups::normalize(drawings);
+        // Marked before the list is read again: a drawing this version cannot write may still
+        // say the old, and as old it must lose.
         groups::supersede(&was, drawings);
+        groups::normalize(drawings);
     }
     changed
 }
@@ -1819,6 +1821,51 @@ fn written_for_a_newer_format(value: &serde_json::Value) -> bool {
 /// Serde adapter for a chart's stored drawings that decodes each one on its own. A row this
 /// version cannot read stays in the list as [`Drawing::Unreadable`] and is written back as it
 /// was, instead of failing the whole chart (and with it the tab or layout that holds it).
+/// [`groups::merge_versions`] over a drawing as it is stored: `winner` is rewritten into the
+/// merge. A version this build cannot read leaves it as it is.
+pub fn merge_stored(
+    base: Option<&serde_json::Value>,
+    winner: &mut serde_json::Value,
+    loser: &serde_json::Value,
+) {
+    let read = |value: &serde_json::Value| lenient::read(value.clone());
+    let (first, second) = (read(winner), read(loser));
+    let base = base.map(read);
+    let merged = groups::merge_versions(base.as_ref(), &first, &second);
+    if merged == first || matches!(merged, Drawing::Unreadable(_)) {
+        return;
+    }
+    // What a row says beside the drawing (its market, its format) stays with it.
+    let market = winner
+        .as_object()
+        .and_then(|variants| variants.values().next())
+        .and_then(|body| body.get("market"))
+        .cloned();
+    let stored_format = winner
+        .as_object()
+        .and_then(|variants| variants.values().next())
+        .is_some_and(|body| body.get("since").is_some());
+    // Plain data; serializing it cannot fail.
+    let Ok(mut value) = serde_json::to_value(&merged) else {
+        return;
+    };
+    if let Some(body) = value
+        .as_object_mut()
+        .and_then(|variants| variants.values_mut().next())
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        if let Some(market) = market {
+            body.insert("market".into(), market);
+        }
+        if stored_format {
+            let filed = merged.filing().is_some_and(|filing| !filing.is_empty());
+            let format = if filed { FILED_FORMAT } else { MARKET_FORMAT };
+            body.insert("since".into(), format.into());
+        }
+    }
+    *winner = value;
+}
+
 pub mod lenient {
     use super::Drawing;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
