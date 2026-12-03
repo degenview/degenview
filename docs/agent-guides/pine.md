@@ -210,8 +210,9 @@
     it is. `format.percent` is two fixed digits and does not multiply
     by 100. `format.volume` is a whole number below 1000, then `K`/`M`/`B`/`T` with up to three
     digits; the suffix is picked before rounding (`999999.9` is `1000K`). The constants' values there
-    are the bare words (ours too), so `"percent"` means `format.percent`; `inherit` is not special,
-    so `str.tostring(5, format.inherit)` writes `inherit5`. `""` is Java's default (`1,234.5678`, `-.5`). Without a number:
+    are the bare words (ours too), so `"percent"` means `format.percent` while `"format.percent"` is a
+    pattern (`format1235.percent`); `inherit` is not special, so `str.tostring(5, format.inherit)`
+    writes `inherit5`. `""` is Java's default (`1,234.5678`, `-.5`). Without a number:
     `na` is `NaN` (`NaN%` with percent), an infinity `NaN`, `NaN%`, `NaNT` with volume and
     `Infinity` with mintick. `¤` is written as it is, `¤¤` as `XXX`.
   - `str.format()` and `log.*()`: Java's `MessageFormat`, template included: `'` starts or ends
