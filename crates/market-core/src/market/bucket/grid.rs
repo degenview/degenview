@@ -24,6 +24,8 @@ use crate::{Kline, TimeUnit, Timeframe};
 const EXTENDED_HOURS_SLACK: usize = 3;
 
 const HOUR_MS: i64 = 3_600_000;
+/// How long after the stock close a [`Grid::UsLateClose`] day is final.
+const LATE_CLOSE_MS: i64 = HOUR_MS / 4;
 
 /// How a market's buckets are cut.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -34,15 +36,23 @@ pub enum Grid {
     /// The regular US equity session, [`session`]: intraday buckets anchor at its open and end at
     /// its close, and only candles inside it exist.
     UsEquities,
+    /// [`Grid::UsEquities`] for a market published for a quarter hour after the stock close
+    /// (`^VIX`): the same candles, but a day, week or month is final that much later.
+    UsLateClose,
     /// The forex trading day, [`forex`]: every bucket is cut on days that roll over at 17:00 New
     /// York, and only candles of the trading days that close on a weekday exist.
     Forex,
 }
 
 impl Grid {
+    /// Whether candles follow the US stock session.
+    pub fn is_us_session(self) -> bool {
+        matches!(self, Self::UsEquities | Self::UsLateClose)
+    }
+
     /// Whether `timeframe` is cut on the session rather than the UTC day on this grid.
     fn anchors(self, timeframe: Timeframe) -> bool {
-        self == Self::UsEquities && timeframe.is_intraday()
+        self.is_us_session() && timeframe.is_intraday()
     }
 
     /// Open time of the bucket of `timeframe` that contains `t_ms`.
@@ -102,7 +112,12 @@ impl Grid {
                 while !session::is_weekday(day) {
                     day -= 1;
                 }
-                session::close_ms(day)
+                let late = if self == Self::UsLateClose {
+                    LATE_CLOSE_MS
+                } else {
+                    0
+                };
+                session::close_ms(day) + late
             }
         };
         if close > start_ms { close } else { next }
@@ -116,12 +131,12 @@ impl Grid {
     pub fn following_end_ms(self, timeframe: Timeframe, start_ms: i64) -> i64 {
         let mut next = self.next_bucket_start_ms(timeframe, start_ms);
         match self {
-            Self::UsEquities if !timeframe.is_intraday() => {
+            Self::UsEquities | Self::UsLateClose if !timeframe.is_intraday() => {
                 while !has_weekday(next, self.next_bucket_start_ms(timeframe, next)) {
                     next = self.next_bucket_start_ms(timeframe, next);
                 }
             }
-            Self::UsEquities if !session::is_open(next) => {
+            Self::UsEquities | Self::UsLateClose if !session::is_open(next) => {
                 let mut day = session::local_day(start_ms) + 1;
                 while !session::is_weekday(day) {
                     day += 1;
@@ -236,7 +251,7 @@ impl Grid {
     pub fn dated_ms(self, t_ms: i64) -> i64 {
         match self {
             Self::Forex => forex::trading_day(t_ms) * DAY_MS,
-            Self::Utc | Self::UsEquities => t_ms,
+            Self::Utc | Self::UsEquities | Self::UsLateClose => t_ms,
         }
     }
 

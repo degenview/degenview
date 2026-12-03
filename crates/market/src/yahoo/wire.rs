@@ -3,6 +3,7 @@
 
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::us_index;
 use serde_json::Value;
 
 pub(super) const CHART_URL: &str = "https://query1.finance.yahoo.com/v8/finance/chart";
@@ -12,12 +13,6 @@ pub(super) const QUOTE_URL: &str = "https://query1.finance.yahoo.com/v7/finance/
 /// The US exchanges of Yahoo's `exchange` codes: Nasdaq (`NMS` Global Select, `NGM` Global, `NCM`
 /// Capital), NYSE (`NYQ`), NYSE American (`ASE`), NYSE Arca (`PCX`) and Cboe BZX (`BTS`).
 const US_EXCHANGES: [&str; 7] = ["NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS"];
-
-/// Yahoo's codes of the publishers of US indices whose half hours sit on the New York session's:
-/// S&P (`SNP`), Nasdaq (`NIM`), Dow Jones (`DJI`), NYSE (`NYS`) and Cboe (`WCB`, and `CXI` for
-/// `^VIX`). Not `CGI` (`^TNX`, the Treasury yields): its half hours open at :20 and :50, which that
-/// grid would move.
-const US_INDEX_EXCHANGES: [&str; 6] = ["SNP", "NIM", "DJI", "NYS", "WCB", "CXI"];
 
 /// Whether a market Yahoo describes is one this venue lists: a US stock or ETF on a US exchange,
 /// priced in dollars. Yahoo serves much more (`VOD.L` is a London share priced in pence), and a
@@ -34,17 +29,18 @@ pub(super) fn is_us_stock(
         && currency == Some("USD")
 }
 
-/// Whether a market Yahoo describes is a US index in dollars. Candles only: a script reads one
+/// Whether a market Yahoo describes is a US index this venue serves: one of
+/// [`us_index`]'s, which Yahoo agrees is an index in dollars. Candles only: a script reads one
 /// with `request.security`, while search and prices list [`is_us_stock`] alone, so no chart,
 /// watchlist or account takes an index for a share.
 pub(super) fn is_us_index(
-    exchange: Option<&str>,
+    symbol: Option<&str>,
     kind: Option<&str>,
     currency: Option<&str>,
 ) -> bool {
     kind == Some("INDEX")
-        && exchange.is_some_and(|code| US_INDEX_EXCHANGES.contains(&code))
         && currency == Some("USD")
+        && symbol.is_some_and(|symbol| us_index::close_of(symbol).is_some())
 }
 
 /// The exchange as TradingView's legend names it ("NASDAQ"), from Yahoo's code. Arca and NYSE
@@ -122,31 +118,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_us_index_is_one_in_dollars_from_a_publisher_on_the_sessions_half_hours() {
-        for code in ["SNP", "NIM", "DJI", "NYS", "WCB", "CXI"] {
-            assert!(
-                is_us_index(Some(code), Some("INDEX"), Some("USD")),
-                "{code}"
-            );
-            assert!(
-                !is_us_stock(Some(code), Some("INDEX"), Some("USD")),
-                "{code}"
-            );
-        }
-        // The yields (`^TNX`), the dollar index, and Europe's and Japan's indices.
-        for (code, currency) in [
-            ("CGI", "USD"),
-            ("NYB", "USD"),
-            ("ZRH", "EUR"),
-            ("OSA", "JPY"),
-            ("SNP", "CAD"),
-        ] {
-            assert!(
-                !is_us_index(Some(code), Some("INDEX"), Some(currency)),
-                "{code} {currency}"
-            );
-        }
-        assert!(!is_us_index(Some("WCB"), Some("EQUITY"), Some("USD")));
+    fn a_us_index_is_a_listed_one_yahoo_calls_an_index_in_dollars() {
+        assert!(is_us_index(Some("^VIX"), Some("INDEX"), Some("USD")));
+        assert!(!is_us_stock(Some("CXI"), Some("INDEX"), Some("USD")));
+        // The same publisher and currency as the Dow, but not American.
+        assert!(!is_us_index(Some("^W2DOW"), Some("INDEX"), Some("USD")));
+        assert!(!is_us_index(Some("^VIX"), Some("EQUITY"), Some("USD")));
+        assert!(!is_us_index(Some("^VIX"), Some("INDEX"), Some("CAD")));
         assert!(!is_us_index(None, Some("INDEX"), Some("USD")));
     }
 

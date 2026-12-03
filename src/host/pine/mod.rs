@@ -248,7 +248,7 @@ fn ranged_or_newest(
 impl SecurityDataProvider for KlineSecurityDataProvider {
     fn grid(&self, symbol: &str) -> Grid {
         let (plain, _) = ticker::split(symbol);
-        resolve_symbol(plain).map_or(Grid::Utc, |(source, _)| source.grid())
+        resolve_symbol(plain).map_or(Grid::Utc, |(source, symbol)| source.market_grid(&symbol))
     }
 
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
@@ -735,6 +735,8 @@ mod grid_tests {
     fn the_provider_says_which_grid_a_symbols_market_cuts() {
         let provider = KlineSecurityDataProvider;
         assert_eq!(provider.grid("ALPACA:AAPL"), Grid::UsEquities);
+        assert_eq!(provider.grid("YAHOO:^VIX"), Grid::UsLateClose);
+        assert_eq!(provider.grid("YAHOO:^GSPC"), Grid::UsEquities);
         assert_eq!(provider.grid("BINANCE:BTCUSDT"), Grid::Utc);
         assert_eq!(provider.grid("COINBASE:ETH-USD"), Grid::Utc);
         // A symbol that names no market the host knows is not a stock.

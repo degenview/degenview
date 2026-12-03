@@ -51,7 +51,7 @@ impl Calendar {
     }
 
     fn stock(self) -> bool {
-        self.grid == Grid::UsEquities
+        self.grid.is_us_session()
     }
 
     /// How long the trading day `day` is.

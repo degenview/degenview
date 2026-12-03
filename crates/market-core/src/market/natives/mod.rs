@@ -8,6 +8,7 @@
 use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
+use crate::market::us_index::{self, IndexClose};
 use crate::{TimeUnit, Timeframe};
 
 const fn seconds(count: u16) -> Timeframe {
@@ -291,6 +292,15 @@ impl DataSource {
             Self::Alpaca | Self::Yahoo => Grid::UsEquities,
             Self::Tiingo => Grid::Forex,
             _ => Grid::Utc,
+        }
+    }
+
+    /// [`Self::grid`] of one market: an index published past the stock close has its day final
+    /// later than the source's shares.
+    pub fn market_grid(self, symbol: &str) -> Grid {
+        match us_index::close_of(symbol) {
+            Some(IndexClose::AfterStocks) if self == Self::Yahoo => Grid::UsLateClose,
+            _ => self.grid(),
         }
     }
 

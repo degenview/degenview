@@ -226,7 +226,7 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
         meta("instrumentType"),
         meta("currency"),
     );
-    if !(is_us_stock(exchange, kind, currency) || is_us_index(exchange, kind, currency)) {
+    if !(is_us_stock(exchange, kind, currency) || is_us_index(meta("symbol"), kind, currency)) {
         return Err(ProviderError::new(
             DataSource::Yahoo,
             ErrorKind::UnknownSymbol,
@@ -328,9 +328,9 @@ mod tests {
         assert_eq!(bars.len(), 1);
         assert_eq!(bars[0].open_time, 1_794_528_000_000);
         assert_eq!(bars[0].close, 18.7);
-        let nikkei = vix.replace("CXI", "OSA").replace("USD", "JPY");
+        let global = vix.replace("^VIX", "^W2DOW").replace("CXI", "DJI");
         assert_eq!(
-            parse_bars(&nikkei, Timeframe::DAY_1).unwrap_err().kind,
+            parse_bars(&global, Timeframe::DAY_1).unwrap_err().kind,
             ErrorKind::UnknownSymbol
         );
     }

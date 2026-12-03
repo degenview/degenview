@@ -549,9 +549,19 @@ impl Session {
         if self.is_chart_series(symbol) {
             return self.symbol.grid;
         }
-        self.security_data
+        let grid = self
+            .security_data
             .as_ref()
-            .map_or(Grid::Utc, |provider| provider.grid(symbol))
+            .map_or(Grid::Utc, |provider| provider.grid(symbol));
+        // A stock chart's day holds its whole date, what is published after the stock close
+        // included: only a chart cut inside the day can run ahead of a late close.
+        if grid == Grid::UsLateClose
+            && self.symbol.grid == Grid::UsEquities
+            && self.bar_seconds >= 86_400.0
+        {
+            return Grid::UsEquities;
+        }
+        grid
     }
 
     fn security_request(
@@ -3671,6 +3681,46 @@ x = result.price"#;
             None,
         );
         assert_eq!(plots[0].last(), Some(&Some(3.0)));
+    }
+
+    /// Monday 9 and Tuesday 10 November 2026, one daily candle each, closing at 1 and 2, of a
+    /// market published to 16:15 New York.
+    struct LateClose;
+
+    impl SecurityDataProvider for LateClose {
+        fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+            let monday = time::calendar::make(2026, 11, 9, 0, 0, 0, 0).unwrap();
+            Some(vec![bar(monday, 1.0), bar(monday + 86_400_000, 2.0)])
+        }
+        fn grid(&self, _symbol: &str) -> Grid {
+            Grid::UsLateClose
+        }
+    }
+
+    const LATE_DAY: &str = "plot(request.security(\"YAHOO:^VIX\", \"D\", close))";
+
+    #[test]
+    fn a_day_published_past_the_stock_close_is_not_known_at_16_00() {
+        const QUARTER: i64 = 900_000;
+        // Quarter hours of Tuesday from 15:30 to 16:30 New York (20:30 UTC on).
+        let from = time::calendar::make(2026, 11, 10, 20, 30, 0, 0).unwrap();
+        let chart: Vec<Kline> = (0..4).map(|n| bar(from + n * QUARTER, 1.0)).collect();
+        let plots = loaded(LATE_DAY, LateClose, &chart, 900.0, None);
+        // The bar closing at 16:00 still reads Monday; the one closing at 16:15 has Tuesday.
+        assert_eq!(plots[0], [Some(1.0), Some(1.0), Some(2.0), Some(2.0)]);
+    }
+
+    #[test]
+    fn a_stock_charts_day_reads_the_same_days_late_close() {
+        let monday = time::calendar::make(2026, 11, 9, 0, 0, 0, 0).unwrap();
+        let chart = [bar(monday, 1.0), bar(monday + 86_400_000, 1.0)];
+        let stock = SymbolInfo {
+            kind: "stock".to_owned(),
+            grid: Grid::UsEquities,
+            ..SymbolInfo::default()
+        };
+        let plots = loaded_as(stock, LATE_DAY, LateClose, &chart, 86_400.0, None);
+        assert_eq!(plots[0], [Some(1.0), Some(2.0)]);
     }
 
     #[test]

@@ -23,5 +23,6 @@ pub mod session;
 pub(crate) mod source;
 pub(crate) mod timeframe;
 pub mod trend;
+pub mod us_index;
 pub mod venue;
 pub mod well_known;
