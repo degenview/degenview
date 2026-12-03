@@ -11,6 +11,78 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr "Hinterlege deinen Tiingo-API-Schlüssel in den Einstellungen, um Tiingo-Kurse zu sehen"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+msgstr "Hinterlege deinen kostenlosen Tiingo-API-Schlüssel, um Devisen, Metalle und Index-CFDs zu suchen und im Chart anzuzeigen."
+
+#: src/ui/settings/window.rs
+msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+msgstr "Verbinde den kostenlosen Tiingo-Tarif, um Devisenpaare, Metalle und Index-CFDs im Chart anzuzeigen. Ihr Verlauf wird auf diesem Computer gespeichert."
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "Verlauf löschen"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "Verlauf löschen …"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "Kursverlauf löschen?"
+
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "Verlauf im Hintergrund herunterladen"
+
+#: src/ui/settings/tiingo.rs
+msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
+msgstr "Die 30-Minuten-Kerzen jedes Paares werden einmal heruntergeladen und in {path} gespeichert. Charts von 30 Minuten bis zu einem Monat werden daraus gebildet, und die Live-Verbindung hält sie aktuell. Der kostenlose Tarif erlaubt 50 Anfragen pro Stunde."
+
+#: src/ui/settings/api_keys.rs
+msgid "History is kept on this computer"
+msgstr "Der Verlauf wird auf diesem Computer gespeichert"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "Kursverlauf"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr "Tiingo für die Devisensuche einrichten"
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr "Richte deinen Tiingo-API-Schlüssel in den Einstellungen ein, bevor du Tiingo-Charts verwendest."
+
+#: src/ui/settings/tiingo.rs
+msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
+msgstr "Die 30 wichtigsten Paare bis Januar 2020 zurück, Stück für Stück, solange die App läuft: etwa 170 MB auf der Festplatte und mehr an Download. Charts laden in jedem Fall, was sie anzeigen."
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Die von Tiingo gesendeten Kerzen werden von diesem Computer gelöscht. Charts laden erneut herunter, was sie anzeigen, ebenso der Hintergrund-Download, falls er eingeschaltet ist. Das verbraucht Anfragen deines Tarifs."
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "Der Verlauf konnte nicht gelöscht werden: {error}"
+
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr "Der Verlauf wurde gelöscht, aber seine Datei konnte nicht verkleinert werden: {error}"
+
+#: src/service/provider_message.rs
+msgid "The price history saved on this computer could not be read or written: {error}"
+msgstr "Der auf diesem Computer gespeicherte Kursverlauf konnte nicht gelesen oder geschrieben werden: {error}"
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
+msgstr "Tiingo-Instrumente werden zum Beispiel als EURUSD oder XAUUSD geschrieben"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "„fontFamily“ ist kein verwendbarer Schriftname."
@@ -19719,6 +19791,10 @@ msgstr "{signed} zum aktuellen Preis. Der Preis liegt bereits unter diesem Nivea
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
 msgstr "{signed} zum aktuellen Preis"
+
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "{size} auf diesem Computer"
 
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"

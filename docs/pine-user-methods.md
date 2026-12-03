@@ -48,6 +48,9 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
    `Session::callables[target]` directly. A dotted name's path is the receiver, read once with
    `resolve_identifier` and passed as the first parameter (`Supplied::Expressions { receiver, .. }`);
    no hidden variables, no name lookup. A call without a target finds its function by name (below).
+   A dotted call that no builtin, constructor or library answers (`levels.push(x)`) is bound
+   `Route::Receiver`: the run reads the receiver straight away instead of first asking every builtin
+   family whether the dotted name is one of theirs (`Session::receiver_call`).
 
 ## Diagnostics
 

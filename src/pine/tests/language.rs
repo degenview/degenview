@@ -5906,3 +5906,204 @@ fn array_join_writes_floats_as_tradingview_does() {
         );
     }
 }
+
+/// What TradingView v6 does with a `for` loop's bounds (measured 2026-12-03): the end is read
+/// before every pass, start and step once, and the direction never turns.
+#[test]
+fn a_for_loop_reads_its_end_before_every_pass() {
+    let session = run(
+        "bound(array<int> calls, int v) =>\n    calls.set(0, calls.get(0) + 1)\n    v\n\
+         from_calls = array.from(0)\nto_calls = array.from(0)\nstep_calls = array.from(0)\n\
+         for i = bound(from_calls, 0) to bound(to_calls, 3) by bound(step_calls, 1)\n    i\n\
+         counts = str.tostring(from_calls.get(0)) + str.tostring(to_calls.get(0)) + str.tostring(step_calls.get(0))\n\
+         a = array.from(1)\ngrows = \"\"\n\
+         for i = 0 to a.size() - 1\n    grows += str.tostring(i)\n    if a.size() < 5\n        a.push(1)\n\
+         e = 5\nshrinks = \"\"\n\
+         for i = 0 to e\n    shrinks += str.tostring(i)\n    if i == 1\n        e := 2\n\
+         d = 3\nbelow = \"\"\n\
+         for i = 0 to d\n    below += str.tostring(i)\n    if i == 1\n        d := -5\n\
+         u = -3\ndown = \"\"\n\
+         for i = 0 to u\n    down += str.tostring(i)\n    if i == -1\n        u := 5\n\
+         n = 4\ngone = \"\"\n\
+         for i = 0 to n\n    gone += str.tostring(i)\n    if i == 1\n        n := int(na)\n\
+         st = 1\nstride = \"\"\n\
+         for i = 0 to 4 by st\n    stride += str.tostring(i)\n    st := 3\n\
+         broken = array.from(0)\n\
+         for i = 0 to bound(broken, 3)\n    if i == 1\n        break\n\
+         after_break = broken.get(0)",
+        1,
+    );
+    for (name, text) in [
+        ("counts", "161"),
+        ("grows", "01234"),
+        ("shrinks", "012"),
+        ("below", "01"),
+        ("down", "0-1"),
+        ("gone", "01"),
+        ("stride", "01234"),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+    assert_eq!(value(&session, "after_break"), RuntimeValue::Int(3));
+}
+
+/// `array.size` and `array.get` skip name binding when every argument is positional; each way of
+/// writing the call gives the same value and the same error.
+#[test]
+fn array_reads_agree_however_the_call_is_written() {
+    let session = run(
+        "a = array.from(10, 20, 30)\n\
+         n1 = array.size(a)\nn2 = a.size()\nn3 = array.size(id = a)\nn4 = array.size(array.from(1, 2))\n\
+         g1 = array.get(a, 1)\ng2 = a.get(2)\ng3 = array.get(index = 0, id = a)\ng4 = a.get(index = 1)",
+        1,
+    );
+    for (name, expected) in [
+        ("n1", 3),
+        ("n2", 3),
+        ("n3", 3),
+        ("n4", 2),
+        ("g1", 20),
+        ("g2", 30),
+        ("g3", 10),
+        ("g4", 20),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+
+    let own = run(
+        "method size(array<int> self) =>\n    99\na = array.from(1)\nn = a.size()",
+        1,
+    );
+    assert_eq!(value(&own, "n"), RuntimeValue::Int(99));
+
+    for (call, code, message) in [
+        (
+            "array.get(a, 3)",
+            "PINE4010",
+            "array.get index 3 is out of bounds (size 3).",
+        ),
+        (
+            "a.get(-1)",
+            "PINE4010",
+            "array.get index -1 is out of bounds (size 3).",
+        ),
+        (
+            "array.get(index = 3, id = a)",
+            "PINE4010",
+            "array.get index 3 is out of bounds (size 3).",
+        ),
+        (
+            "array.size(none)",
+            "PINE4011",
+            "array.size requires an array; got na.",
+        ),
+        (
+            "array.get(none, 0)",
+            "PINE4011",
+            "array.get requires an array; got na.",
+        ),
+    ] {
+        let source = format!(
+            "//@version=6\nindicator(\"T\")\na = array.from(10, 20, 30)\narray<int> none = na\nplot({call})"
+        );
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{call}: {:?}", program.diagnostics);
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        let Err(error) = session.evaluate(&bars(1)) else {
+            panic!("{call} ran");
+        };
+        let error = format!("{error:?}");
+        assert!(
+            error.contains(code) && error.contains(message),
+            "{call}: {error}"
+        );
+    }
+}
+
+/// Issue #954, each text read off TradingView on 2026-12-02: `str.format`, `str.tostring` and
+/// matrices do not write numbers alike.
+#[test]
+fn number_and_matrix_text_matches_tradingview() {
+    let session = run(
+        "grouped = str.format(\"{0}\", 1234.5678)\n\
+         half = str.tostring(2.5, \"#\")\n\
+         written = str.tostring(1.005, \"#.##\")\n\
+         binary = str.format(\"{0,number,#.##}\", 1.005)\n\
+         grid = str.tostring(matrix.new<float>(2, 2, 1.0 / 3.0))\n",
+        2,
+    );
+    for (name, text) in [
+        ("grouped", "1,234.568"),
+        ("half", "3"),
+        ("written", "1.01"),
+        ("binary", "1"),
+        (
+            "grid",
+            "[0.3333333333, 0.3333333333]\n[0.3333333333, 0.3333333333]",
+        ),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+}
+
+/// A matrix with no columns holds nothing however many rows it has; its text stops at
+/// TradingView's string limit instead of being built whole.
+#[test]
+fn matrix_text_stops_at_the_string_limit() {
+    let source =
+        "//@version=6\nindicator(\"T\")\nt = str.tostring(matrix.new<float>(1000000000, 0))\n";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let Err(error) = session.evaluate(&bars(1)) else {
+        panic!("the text was built");
+    };
+    assert!(format!("{error:?}").contains("PINE4043"), "{error:?}");
+}
+
+/// Read off TradingView on 2026-12-03: a `format.*` constant is its bare word, and the formatter
+/// reads `inherit` as a pattern.
+#[test]
+fn format_constants_are_their_bare_words() {
+    let session = run(
+        "word = format.inherit + \",\" + format.volume + \",\" + format.percent + \",\" + format.mintick\n\
+         pattern = str.tostring(close - close + 5, format.inherit)\n\
+         named = str.tostring(close - close + 5, format.percent)",
+        2,
+    );
+    for (name, text) in [
+        ("word", "inherit,volume,percent,mintick"),
+        ("pattern", "inherit5"),
+        ("named", "5.00%"),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+}

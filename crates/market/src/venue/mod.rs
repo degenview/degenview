@@ -25,7 +25,7 @@ pub(crate) mod ticker;
 #[cfg(test)]
 mod tests;
 
-use candles::Candles;
+use candles::{Candles, KeptCandles};
 use coins::CoinDirectory;
 use exchange::ExchangeVenue;
 use info::VenueInfo;
@@ -40,6 +40,11 @@ pub trait Venue: Send + Sync {
     fn candles(&self) -> Candles<'_>;
 
     fn search(&self) -> &dyn SymbolSearch;
+
+    /// Its candles as kept on this computer, for a glance that must not ask the provider.
+    fn kept(&self) -> Option<&dyn KeptCandles> {
+        None
+    }
 
     /// The venue's busiest markets, when it can say.
     fn trending(&self) -> Option<&dyn Trending> {
