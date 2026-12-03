@@ -229,7 +229,7 @@ fn show_window(
             pending.push(AppAction::AcceptImportOffer);
             ctx.request_repaint_of(egui::ViewportId::ROOT);
         }
-        let cycle = ui.input_mut(|input| {
+        let (cycle, toggle_fullscreen) = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.
             if !shortcut::is_mac() && shortcut::NEW_TAB.consume(input) {
                 events.push(tab_bar::TabBarEvent::New);
@@ -241,14 +241,30 @@ fn show_window(
             if !shortcut::is_mac() && shortcut::OPEN_SETTINGS.consume(input) {
                 events.push(tab_bar::TabBarEvent::OpenSettings);
             }
-            if shortcut::NEXT_TAB.consume(input) {
+
+            let toggle_fullscreen = shortcut::TOGGLE_FULLSCREEN.consume(input);
+
+            let cycle = if shortcut::NEXT_TAB.consume(input) {
                 Some(true)
             } else if shortcut::PREVIOUS_TAB.consume(input) {
                 Some(false)
             } else {
                 None
-            }
+            };
+
+            (cycle, toggle_fullscreen)
         });
+
+        if toggle_fullscreen {
+            let mut is_fullscreen = None;
+            ctx.viewport(|vp| {
+                is_fullscreen = vp.input.viewport().fullscreen;
+            });
+            if let Some(is_fullscreen) = is_fullscreen {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!is_fullscreen));
+            }
+        }
+
         if let Some(forward) = cycle {
             env.tabs.windows().cycle_window(window_id, forward);
         }

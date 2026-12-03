@@ -551,11 +551,14 @@ pub const REDO: Shortcut = Shortcut::new(
     ],
 );
 
+pub const TOGGLE_FULLSCREEN: Shortcut =
+    Shortcut::new(&[Chord::new(Key::F).control().primary()], &[]);
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 54] = [
+    const ALL: [(&str, Shortcut); 55] = [
         ("debug continue", DEBUG_CONTINUE),
         ("debug pause", DEBUG_PAUSE),
         ("debug step over", DEBUG_STEP_OVER),
@@ -610,6 +613,7 @@ mod tests {
         ("vertical line", TOOL_VERTICAL_LINE),
         ("crossline", TOOL_CROSSLINE),
         ("fib retracement", TOOL_FIB_RETRACEMENT),
+        ("toggle fullscreen", TOGGLE_FULLSCREEN),
     ];
 
     #[test]
@@ -668,6 +672,8 @@ mod tests {
         assert_eq!(CLOSE_TAB.label_for(true), "⌘W");
         assert_eq!(OPEN_SETTINGS.label_for(true), "⌘,");
         assert_eq!(OPEN_SETTINGS.label_for(false), "Ctrl+,");
+        assert_eq!(TOGGLE_FULLSCREEN.label_for(true), "⌃⌘F");
+        assert_eq!(TOGGLE_FULLSCREEN.label_for(false), "");
         assert_eq!(
             SAVE.hint("Save the script"),
             format!("Save the script ({})", SAVE.label())
@@ -678,6 +684,14 @@ mod tests {
     fn every_action_has_a_chord_and_a_label_on_each_platform() {
         for (name, shortcut) in ALL {
             for is_mac in [true, false] {
+                // Fullscreen is macOS-only (⌃⌘F, Apple's system chord). On Windows/Linux we leave it unbound.
+                if name == "toggle fullscreen" && !is_mac {
+                    assert!(
+                        !shortcut.label_for(is_mac).contains('?'),
+                        "{name} unnamed key"
+                    );
+                    continue;
+                }
                 assert!(!shortcut.chords(is_mac).is_empty(), "{name} unbound");
                 assert!(
                     !shortcut.label_for(is_mac).contains('?'),
@@ -905,5 +919,18 @@ mod tests {
         assert!(!SCALE_LOGARITHMIC.peek(&key(Key::Pipe, Key::P, alt)));
         assert!(!UNDO.peek(&key(Key::Pipe, Key::Z, ctrl())));
         assert!(!SCALE_LOGARITHMIC.peek(&key(Key::Pipe, Key::L, Modifiers::NONE)));
+    }
+
+    #[test]
+    fn toggle_fullscreen_matches_ctrl_cmd_f_on_mac_and_nothing_elsewhere() {
+        let ctrl_cmd = Modifiers {
+            ctrl: true,
+            ..cmd()
+        };
+        assert!(TOGGLE_FULLSCREEN.matches_for(true, Key::F, ctrl_cmd));
+        assert!(!TOGGLE_FULLSCREEN.matches_for(true, Key::F, cmd()));
+        assert!(!TOGGLE_FULLSCREEN.matches_for(true, Key::F, ctrl_only_mac()));
+        assert!(!TOGGLE_FULLSCREEN.matches_for(false, Key::F, ctrl()));
+        assert!(!TOGGLE_FULLSCREEN.matches_for(false, Key::F, Modifiers::default()));
     }
 }
