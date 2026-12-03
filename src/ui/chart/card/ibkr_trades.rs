@@ -10,7 +10,7 @@
 use super::frame::FrameData;
 use super::*;
 use crate::model::chart::events;
-use crate::model::ibkr::TradeSide;
+use degenview_broker_core::TradeSide;
 use eframe::egui::{pos2, vec2};
 
 /// The arrow's head: how long it is, half its height, and the line running into it.
@@ -438,9 +438,9 @@ mod tests {
         if gallery_dir().is_none() {
             return;
         }
-        use crate::model::ibkr::{AssetCategory, Trade};
         use crate::ui::chart::card::canvas_tests::{Harness, SIZE};
         use crate::ui::theme::AppTheme;
+        use degenview_broker_core::{AssetCategory, Trade};
         let _theme = crate::ui::theme::RestoreDefaultTheme;
         for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             let mut harness = Harness::new(crate::model::ChartCanvas::default());

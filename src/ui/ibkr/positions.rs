@@ -4,10 +4,11 @@
 
 use crate::format;
 use crate::i18n::{tr, tr_n};
-use crate::model::ibkr::{ParsedPositions, Position};
+use crate::model::statement::reason_sentence;
 use crate::ui::kit::table::{self, col};
 use crate::ui::kit::{self, size};
 use crate::ui::theme;
+use degenview_broker_core::{ParsedPositions, Position};
 use eframe::egui::{ScrollArea, Ui};
 
 /// How many rows of the "not charted" list are shown: a statement of hundreds of options would
@@ -66,7 +67,7 @@ pub(super) fn not_charted(ui: &mut Ui, report: &ParsedPositions) {
                     tr!(
                         "{symbol}: {reason}",
                         symbol = row.symbol,
-                        reason = row.reason.sentence()
+                        reason = reason_sentence(row.reason)
                     ),
                     size::CAPTION + 0.5,
                     kit::REGULAR,
@@ -179,7 +180,7 @@ mod tests {
             conid: None,
             symbol: symbol.to_owned(),
             description: description.to_owned(),
-            category: crate::model::ibkr::AssetCategory::Stock,
+            category: degenview_broker_core::AssetCategory::Stock,
             listing_exchange: "NASDAQ".to_owned(),
             currency: "USD".to_owned(),
             quantity,

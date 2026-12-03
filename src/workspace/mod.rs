@@ -223,7 +223,7 @@ pub struct ChartWorkspace {
     ibkr: Option<Arc<Mutex<crate::host::ibkr::IbkrHost>>>,
     /// The statement the charts were last told about, and its marks by market: the same statement
     /// is read once, so a frame of a window that has not refreshed it costs a pointer compare.
-    ibkr_marks: Option<(Arc<crate::model::ibkr::ParsedPositions>, ibkr::Marks)>,
+    ibkr_marks: Option<(Arc<degenview_broker_core::ParsedPositions>, ibkr::Marks)>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.

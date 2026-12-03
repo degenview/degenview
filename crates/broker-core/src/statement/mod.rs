@@ -1,22 +1,29 @@
-//! IBKR positions: the Open Positions section of a Flex statement, read into the app's own types,
-//! so the IBKR tab and the cost-basis line a chart draws need no network of their own.
+//! What a broker's statement holds: the positions it lists, the fills it reports, the options the
+//! account sold, and the rows that could not be turned into a line, each with its reason. The reader
+//! ([`crate::ibkr::flex`]) fills them in, the app draws them, and nothing here is IBKR's own: a
+//! statement is a snapshot as of a report date, so a fill made after that date is not in it.
 //!
-//! Read-only. Nothing here places, changes or cancels an order. A Flex statement is a snapshot
-//! IBKR generates when asked (`flex`), so each position carries the report date the statement is as
-//! of: a fill made after that date is not in it.
+//! Read-only. Nothing here places, changes or cancels an order.
 
-pub mod flex;
-pub mod options;
+use crate::option::SoldOption;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[cfg(test)]
 mod tests;
 
-use crate::i18n::tr;
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+/// The section whose rows are the open positions, compared the way every name here is
+/// ([`normalize`]), so `Open Positions` and `openPositions` are one name.
+pub(crate) const POSITIONS_SECTION: &str = "openpositions";
 
-pub use flex::ParsedPositions;
-pub use options::{SoldOption, sold_by_market};
+/// A header or section name, compared ignoring case, spaces, underscores and punctuation: IBKR
+/// writes `Cost Basis Price` in its CSV and `costBasisPrice` in its XML, and both must read.
+pub(crate) fn normalize(text: &str) -> String {
+    text.chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .map(|character| character.to_ascii_lowercase())
+        .collect()
+}
 
 /// What a statement row holds. Only stocks, and the options the account has sold against one, are
 /// charted: mapping a future or a currency onto a market the app has would draw a line on the wrong
@@ -182,15 +189,50 @@ pub enum SkipReason {
     NoContract,
 }
 
-impl SkipReason {
-    /// The reason in the language in use.
-    pub fn sentence(self) -> &'static str {
-        match self {
-            Self::NotAChartable => tr!("Only shares and sold options are charted."),
-            Self::NoSymbol => tr!("The statement has no ticker for this row."),
-            Self::NoCostBasis => tr!("The statement has no cost basis for this row."),
-            Self::NoQuantity => tr!("The position is closed."),
-            Self::NoContract => tr!("The statement has no strike or expiry for this option."),
-        }
+/// What one statement gave up: the positions to show, the rows it could not turn into a line with
+/// the reason, how many data rows stopped short of the header that describes them, and the names of
+/// the sections it did carry — a statement with no positions section is named rather than shown as
+/// an empty account.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ParsedPositions {
+    pub positions: Vec<Position>,
+    pub skipped: Vec<Skipped>,
+    pub unreadable: usize,
+    pub sections: Vec<String>,
+    /// The options the account has sold and still holds short: what charts of their underlyings draw
+    /// bands for.
+    #[serde(default)]
+    pub options: Vec<SoldOption>,
+    /// The account's fills, from the statement's Trades section: the arrows a chart of that market
+    /// draws. Oldest and newest as the statement wrote them.
+    #[serde(default)]
+    pub trades: Vec<Trade>,
+    /// How many trade rows were not charted: options, currencies, bonds, and rows the statement
+    /// left without a price, a moment or a side.
+    #[serde(default)]
+    pub trades_skipped: usize,
+}
+
+impl ParsedPositions {
+    /// The account the positions are held in, when the statement names one.
+    pub fn account(&self) -> Option<&str> {
+        self.positions
+            .first()
+            .map(|position| position.account.as_str())
+    }
+
+    /// Whether the statement carried the section positions are read from. A query set up for
+    /// something else — trades alone, say — then reads as such instead of as an account that holds
+    /// nothing, which looks the same in the table and is not the same problem.
+    pub fn has_positions_section(&self) -> bool {
+        self.sections
+            .iter()
+            .any(|name| normalize(name) == POSITIONS_SECTION)
+    }
+
+    /// The sections the statement carried, as the statement writes them, for a sentence that says
+    /// what a statement without positions did contain.
+    pub fn section_names(&self) -> impl Iterator<Item = &str> {
+        self.sections.iter().map(String::as_str)
     }
 }

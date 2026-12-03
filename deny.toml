@@ -39,9 +39,10 @@ ignore = [
 # Crates come from crates.io and nowhere else: no git dependencies, no other registries, no
 # forks. A dependency from another source can change under the same version number. Our own crates
 # (degenview-brokers, degenview-journal, degenview-eframe) are published to crates.io and pinned
-# exactly; a `[patch]` or a vendored copy would bypass this check. The two exceptions are the
-# workspace's own path crates, degenview-market-core, degenview-market and degenview-chart-core (`publish = false`, in
-# `crates/`): a path dependency has no source to check, and the layout tests list what each may depend on.
+# exactly; a `[patch]` or a vendored copy would bypass this check. The exceptions are the
+# workspace's own path crates, degenview-market-core, degenview-market, degenview-chart-core and
+# degenview-broker-core (`publish = false`, in `crates/`): a path dependency has no source to check,
+# and the layout tests list what each may depend on.
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]

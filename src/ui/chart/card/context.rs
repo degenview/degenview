@@ -9,11 +9,11 @@ use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::ibkr::{SoldOption, Trade};
 use crate::model::{Anchor, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
+use degenview_broker_core::{SoldOption, Trade};
 use eframe::egui::{self, Pos2, Rect};
 use std::sync::Arc;
 

@@ -95,6 +95,7 @@ name: `model::paper::engine`, not `model::paper_engine`. The domain's own types 
 | `indicators/`, `overlay/`, `pine/` | Built-in indicators and the catalog, markets compared on a chart, Pine instances and logs on a chart, script value types (`script`) and the Pine indicators bundled with the app (`bundled/`) |
 | `mcp/`, `tab/`, `session_stats/`, `editor_theme/` | MCP activity, tabs, windows and Tab Linking, session statistics, editor themes |
 | `labels.rs` | The words for the market types in the language in use (a listing's and an exchange market's name, a candle length's description, Oanda's environments, the liquidation size filters), so the market crates import no `i18n` |
+| `statement.rs` | The words for the rows of a broker's statement that no chart takes (`reason_sentence`): the reasons are `degenview_broker_core`'s, which speaks to no one, so the sentence each one reads as is the app's |
 | `chart/events/` | Where corporate events sit on a chart: the bar a date belongs to (`bar_of`), `EventMarkers` (what a chart marks) and how close markers share a place (`arrange`). Pure |
 | `changelog/` | The release notes the update sheet shows: `ReleaseNotes::read` reads a release's notes file (`DegenView-<tag>-notes.json`, bounded) into one `Group` of ranked, translated `Change`s per version, folding candidates into the stable release for a stable build; `Version` is the SemVer tag type the updater shares. `body.rs` (tests only) is the parser of apps up to 0.6.0-rc.41; `tools/changelog.sh` writes the file and the release page |
 | `ids/` | The id space engines mint into (`LEGACY_LIMIT`, `GLOBAL_BASE`); sync tags it in `sync::record::ids` |
@@ -103,12 +104,14 @@ name: `model::paper::engine`, not `model::paper_engine`. The domain's own types 
 Flat re-exports for the most used types are in `model/mod.rs` (`model::ChartType`, `model::PriceFormat`); the market types are re-exported at the root of `degenview_market_core` (`degenview_market_core::Kline`).
 A new module goes in the matching directory; a new domain gets its own directory and a row here.
 
-## The market crates (`crates/`)
+## The crates (`crates/`)
 
-The market code is two workspace crates ([Architecture](../architecture.md#the-market-crates)), laid out
+The market code is two workspace crates, and a third holds the chart's axes and a fourth what a broker's
+statement is read into ([Architecture](../architecture.md#the-workspace-crates)). All four are laid out
 by the same rules as `model/` (a directory per domain, `foo/mod.rs`, tests in `tests.rs`);
-`layout_tests.rs` checks that for them too. Their paths below are under `crates/market-core/src/` and
-`crates/market/src/`; the app reaches them as `degenview_market_core::` and `degenview_market::`.
+`layout_tests.rs` checks that for them too. The market crates' paths below are under
+`crates/market-core/src/` and `crates/market/src/`; the app reaches them as `degenview_market_core::` and
+`degenview_market::`.
 
 `degenview-market-core`, pure:
 
@@ -127,6 +130,16 @@ by the same rules as `model/` (a directory per domain, `foo/mod.rs`, tests in `t
 | --- | --- |
 | (root) | One directory per provider (`alpaca binance bitvavo bybit coinbase coingecko dexscreener gateio kalshi kraken mexc oanda okx polymarket`; `cmc` and `geckoterminal` have nothing but REST candles and search and stay one file): `mod.rs` holds the venue, built with the ports it uses, its `Venue` impl and its `INFO`, and one file per concern it has, named for it (`klines`: candles and their rows; `catalog`: a downloaded market list and its search, or `search` where the venue searches remotely; `wire`: the envelope its answers come in and what its statuses mean; `quotes`, `candle_stream`, `quote_stream`, `depth`, `liquidations`, `taker_flow`; Binance, for one, has all but `quote_stream`), each with its own tests; a venue's `tests.rs` holds what spans its files (Oanda's and Alpaca's saved login), and the `#[ignore]` live tests, which need the app's network, are `service::wiring::live_tests`. `ports/` (the traits a venue is given instead of reaching for a global: `http` (`Http`, `Request`, `Pace`), `clock`, `credentials`, `cache` (`CacheStore`), bundled in `context::MarketContext`, and `fakes`, the stand-ins venue tests run on), `url` (`encode_component`, for a request built from typed text) and `venue/` (the `Venue` trait and what a venue can do: `info` (`VenueInfo`: id, `Caching` and the `Pace` its host keeps, if it keeps one), `candles` (`CandleSource` for a venue that serves any span, `NewestCandles` for one that takes a count only, `Candles` which says which, `CandleRequest`, `Span`, `TAIL_LIMIT`), `search` (with the types of a hit: `SearchResult`, `EventInfo`, `EventStats`), `socket` (`Session`, `Keepalive` and `Frame`: how a venue describes a socket; `service::net::ws` runs it), `quotes` (with `QuoteRequest`, `Fetched`, `Outcome` and `Background`, `PoolChains`), `streams`, `depth` (`DepthVenue`, `DepthError`), `flows`, `exchange` (`ExchangeVenue`: an exchange's book, liquidations and trades together, answered by `Venue::exchange` and, for a given `Exchange`, `Venues::exchange`), and `coins` (`CoinDirectory`: the market-cap ranking and the coins' artwork), and the pieces venues share, `ticker` and `prediction`; each capability is `None` where a venue lacks it) and `venues` (`Venues`, every venue built from one context, and `venue(id)`, the one match on a `DataSource`), their `error` (`ProviderError { venue, kind: ErrorKind }`, no wording: that is `service::provider_message`), `candles` clean-up (`normalize`, `downsample`), `paging` (a venue's page size and the pager) and `kline_endpoint` (the orchestration of the venues that page candles back by cursor: OKX, Bybit, MEXC, Gate.io, Oanda), symbol `catalog/` (`Catalog`, `search` the shared search over a venue's list, which leaves the hits unordered and says what it looked for and how many to keep, `registry` the `Registry` of a context, which every `Catalog` built from it joins and which is cleared together with the cache). Search is answered as `Found { hits, order, cut }` (`venue::search`): a venue whose own service searches hands its order over (`Order::Answered`), one that searches a list says what it looked for (`Order::Ranked`) and leaves the ranking to `service::discovery::rank`; the cut is `Cut::All`, `Cut::First(n)` or `Cut::OfEachMarket(n)` for every venue. CoinGecko's market-cap ranking and its coins' artwork are the `coins` capability (`CoinDirectory`), which `discovery` and `service::image` ask through the registry. Nothing here can name an engine that runs on the venues (`watchlist_quotes`, `live`, `depth`, `liquidation`, `taker_flow`, `stream`, `discovery`): the crate does not depend on the app |
 
+`degenview-broker-core`, what a broker's statement holds (paths under `crates/broker-core/src/`,
+reached as `degenview_broker_core::`):
+
+| Directory | Holds |
+| --- | --- |
+| `statement/` | The statement itself: `ParsedPositions` (the positions, the fills, the options sold, the rows not charted and the sections the statement carried, by name), `Position`, `Trade` and `TradeSide`, `Skipped` and `SkipReason`, `AssetCategory`, and what ties a row to a chart's market (`market_key`, `cost_basis_for`, `trades_by_market`) with the name comparison the reader and the model share (`normalize`). No words: what a reason reads as is the app's (`model/statement.rs`) |
+| `option/` | `OptionRight`, `Contract` and `parse_occ` (an option symbol's parts), `SoldOption` (the strike, the expiry, the premium to earn back, `breakeven`, the moment it was sold) with `sold_by_market` and `match_sales` |
+| `ibkr/` | `flex`: IBKR's Flex Web Service CSV read into the types above, header-driven and in both shapes the file comes in; its `tests.rs` holds a statement of each shape |
+| `csv.rs` | `parse_records` (text to records, quotes and line breaks included), `escape` and `row` (records back to text): what the statement reader and the app's own portfolio file both stand on |
+
 ## `service/`, `host/`, `store/`, `sync/`, `mcp/`, `workspace/` and `trading/` layout
 
 They follow the rule `model/` does: a directory per domain, children named without the directory's
@@ -140,7 +153,7 @@ mistakes, on an import that points up a layer, and on drawing code outside the v
 
 | Directory | Holds |
 | --- | --- |
-| (the venues) | In their own crate, `degenview-market`: see [The market crates](#the-market-crates-crates) |
+| (the venues) | In their own crate, `degenview-market`: see [The crates](#the-crates-crates) |
 | `wiring/` | What the app's venues run on: the implementations of the ports over `net::http`, the system clock, `keychain::api_keys` and `cache::lookup`, and `venues()`, the one `Venues` built from them on first use (what `for_source` answers from). The only place that names them, and private to `service`; the venues' crate has no way to name any of them |
 | `discovery/` | What the app offers before a market is chosen, over every venue and above them: `rank` (which hit comes first, one rule for one venue's list and the merged lists of the picker: `settle` orders and cuts what a venue `Found` as it says, `merge_ranked` merges several), `names` (what a market's assets are called: the `Directory` and the names the exchanges list), `coin_index` (the top 250 coins by market cap: artwork and names, asked of CoinGecko's `CoinDirectory` once a day and kept in the `coin_index` lookup namespace) and `trend` (recent closes: days for sparklines, the last day for the symbol picker's chart; a `TrendLoader` keeps the fetch it is given). Imports the venues; no venue imports it (`layout_tests.rs`) |
 | `fx/` | Currency conversion for the portfolio and the alerts, which is no venue: it keeps a transport and a retry schedule of its own (`transport`, `request`), the rates it keeps on disk (`cache`), Frankfurter's fiat rates now (`current`) and on a day (`historical`, `frankfurter`), Bitcoin's daily closes from Bitstamp (`bitcoin`), and `rate` (`Conversion`, `cross_rate`), `day` and `error`. `FxRateService` in `mod.rs` serialises its callers |

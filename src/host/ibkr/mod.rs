@@ -11,13 +11,13 @@
 
 use crate::clock::now_ms;
 use crate::i18n::tr;
-use crate::model::ibkr::ParsedPositions;
 use crate::service::ibkr::{self, FlexError};
 use crate::service::keychain::flex_token::FlexTokenStore;
 use crate::service::notify::Notify;
 use crate::service::webhook::delivery::SecretStoreError;
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
+use degenview_broker_core::ParsedPositions;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 

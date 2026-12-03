@@ -9,7 +9,7 @@
 
 use super::ChartWorkspace;
 use crate::host::ibkr::IbkrHost;
-use crate::model::ibkr::{
+use degenview_broker_core::{
     ParsedPositions, SoldOption, Trade, cost_basis_for, market_key, sold_by_market,
     trades_by_market,
 };
@@ -106,16 +106,16 @@ impl ChartWorkspace {
 mod tests {
     use super::*;
     use crate::host::ibkr::IbkrHost;
-    use crate::model::ibkr::options::OptionRight;
-    use crate::model::ibkr::{
-        AssetCategory, ParsedPositions, Position, SoldOption, Trade, TradeSide,
-    };
     use crate::service::keychain::api_keys::MemoryBackend;
     use crate::service::keychain::flex_token::FlexTokenStore;
     use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
     use crate::store::SharedStore;
     use crate::store::Store;
     use crate::store::watchlist::WatchlistStore;
+    use degenview_broker_core::OptionRight;
+    use degenview_broker_core::{
+        AssetCategory, ParsedPositions, Position, SoldOption, Trade, TradeSide,
+    };
     use degenview_market_core::{DataSource, InstrumentId, Timeframe};
     use eframe::egui;
     use std::sync::{Arc, Mutex};

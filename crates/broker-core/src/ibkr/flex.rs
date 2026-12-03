@@ -5,19 +5,18 @@
 //! the same, and a column the query does not ask for is simply absent instead of wrong. A row that
 //! cannot carry a chart line is kept aside with its reason rather than guessed at.
 
-use super::options::{Contract, OptionRight, SoldOption, match_sales, parse_occ};
-use super::{AssetCategory, Position, SkipReason, Skipped, Trade, TradeSide};
-use crate::model::portfolio::csv::parse_records;
+use crate::csv::parse_records;
+use crate::option::{Contract, OptionRight, SoldOption, match_sales, parse_occ};
+use crate::statement::{
+    AssetCategory, POSITIONS_SECTION, ParsedPositions, Position, SkipReason, Skipped, Trade,
+    TradeSide, normalize,
+};
 use degenview_market_core::calendar::{days_from_civil, parse_iso8601};
 use degenview_market_core::market::session;
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// The section whose rows are the open positions, compared the way every name here is
-/// (`normalize`), so `Open Positions` and `openPositions` are one name.
-const SECTION: &str = "openpositions";
-
-/// The section whose rows are the account's fills, compared as [`SECTION`] is.
+/// The section whose rows are the account's fills, compared the way every name here is
+/// ([`normalize`]), so `Trades` and `trades` are one name.
 const TRADES: &str = "trades";
 
 /// The row types a sectioned statement marks each of its rows with, besides `Header` and `Data`:
@@ -70,52 +69,6 @@ const COLUMN_NAMES: [&str; 35] = [
     "putcall",
     "underlyingsymbol",
 ];
-
-/// What one statement gave up: the positions to show, the rows it could not turn into a line with
-/// the reason, how many data rows stopped short of the header that describes them, and the names of
-/// the sections it did carry — a statement with no positions section is named rather than shown as
-/// an empty account.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
-pub struct ParsedPositions {
-    pub positions: Vec<Position>,
-    pub skipped: Vec<Skipped>,
-    pub unreadable: usize,
-    pub sections: Vec<String>,
-    /// The options the account has sold and still holds short: what charts of their underlyings draw
-    /// bands for.
-    #[serde(default)]
-    pub options: Vec<SoldOption>,
-    /// The account's fills, from the statement's Trades section: the arrows a chart of that market
-    /// draws. Oldest and newest as the statement wrote them.
-    #[serde(default)]
-    pub trades: Vec<Trade>,
-    /// How many trade rows were not charted: options, currencies, bonds, and rows the statement
-    /// left without a price, a moment or a side.
-    #[serde(default)]
-    pub trades_skipped: usize,
-}
-
-impl ParsedPositions {
-    /// The account the positions are held in, when the statement names one.
-    pub fn account(&self) -> Option<&str> {
-        self.positions
-            .first()
-            .map(|position| position.account.as_str())
-    }
-
-    /// Whether the statement carried the section positions are read from. A query set up for
-    /// something else — trades alone, say — then reads as such instead of as an account that holds
-    /// nothing, which looks the same in the table and is not the same problem.
-    pub fn has_positions_section(&self) -> bool {
-        self.sections.iter().any(|name| normalize(name) == SECTION)
-    }
-
-    /// The sections the statement carried, as the statement writes them, for a sentence that says
-    /// what a statement without positions did contain.
-    pub fn section_names(&self) -> impl Iterator<Item = &str> {
-        self.sections.iter().map(String::as_str)
-    }
-}
 
 /// Reads what a Flex statement's CSV holds: the open positions, and the fills of its Trades section.
 /// IBKR writes that CSV in two shapes: a query with several sections leads every row with its
@@ -232,7 +185,7 @@ impl Header {
         let mut header = Self::of(record, 2);
         header.section = Some(section.to_owned());
         header.table = match normalize(section).as_str() {
-            SECTION => Table::Positions,
+            POSITIONS_SECTION => Table::Positions,
             TRADES => Table::Trades,
             _ => Table::Other,
         };
@@ -674,13 +627,4 @@ fn date(text: &str) -> Option<i64> {
         return None;
     };
     parse_iso8601(&iso)
-}
-
-/// A header or section name, compared ignoring case, spaces, underscores and punctuation: IBKR
-/// writes `Cost Basis Price` in its CSV and `costBasisPrice` in its XML, and both must read.
-fn normalize(text: &str) -> String {
-    text.chars()
-        .filter(|character| character.is_ascii_alphanumeric())
-        .map(|character| character.to_ascii_lowercase())
-        .collect()
 }

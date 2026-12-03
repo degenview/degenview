@@ -11,11 +11,11 @@ mod positions;
 use crate::clock::now_ms;
 use crate::host::ibkr::{IbkrHost, IbkrSnapshot};
 use crate::i18n::{tr, tr_n};
-use crate::model::ibkr::ParsedPositions;
 use crate::service::notify::Notify;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, Autosave, Tone, field, time_text::relative_time};
 use crate::ui::theme;
+use degenview_broker_core::ParsedPositions;
 use eframe::egui::{self, Align, Layout, Ui, UiBuilder};
 
 /// What the tab's buttons ask for.
@@ -470,7 +470,7 @@ fn centred<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::ibkr::{ParsedPositions, Skipped};
+    use degenview_broker_core::{ParsedPositions, Skipped};
     use std::sync::Arc;
 
     fn statement(parsed: ParsedPositions) -> IbkrSnapshot {
@@ -488,14 +488,14 @@ mod tests {
     }
 
     /// One fill of `symbol`, at `price`.
-    fn fill(symbol: &str, price: f64) -> crate::model::ibkr::Trade {
-        crate::model::ibkr::Trade {
+    fn fill(symbol: &str, price: f64) -> degenview_broker_core::Trade {
+        degenview_broker_core::Trade {
             account: "U1234567".to_owned(),
             conid: None,
             symbol: symbol.to_owned(),
-            category: crate::model::ibkr::AssetCategory::Stock,
+            category: degenview_broker_core::AssetCategory::Stock,
             currency: "USD".to_owned(),
-            side: crate::model::ibkr::TradeSide::Buy,
+            side: degenview_broker_core::TradeSide::Buy,
             quantity: 10.0,
             price,
             at_ms: 1_770_126_000_000,
@@ -537,8 +537,8 @@ mod tests {
         let parsed = ParsedPositions {
             skipped: vec![Skipped {
                 symbol: "AAPL  260116C00200000".to_owned(),
-                category: crate::model::ibkr::AssetCategory::Other("OPT".to_owned()),
-                reason: crate::model::ibkr::SkipReason::NotAChartable,
+                category: degenview_broker_core::AssetCategory::Other("OPT".to_owned()),
+                reason: degenview_broker_core::SkipReason::NotAChartable,
             }],
             ..carried(&["Open Positions"])
         };
@@ -589,12 +589,12 @@ mod tests {
         assert!(fill_lines(&carried(&["Open Positions"])).is_empty());
     }
     /// One option the account sold of `symbol`, at `strike`.
-    fn sold(symbol: &str, strike: f64) -> crate::model::ibkr::SoldOption {
-        crate::model::ibkr::SoldOption {
+    fn sold(symbol: &str, strike: f64) -> degenview_broker_core::SoldOption {
+        degenview_broker_core::SoldOption {
             underlying: symbol.to_owned(),
             symbol: format!("{symbol:<6}260116C{:08.0}", strike * 1000.0),
             conid: None,
-            right: crate::model::ibkr::options::OptionRight::Call,
+            right: degenview_broker_core::OptionRight::Call,
             strike,
             expiry_ms: 1_800_029_000_000,
             contracts: 1.0,

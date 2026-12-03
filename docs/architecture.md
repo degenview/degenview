@@ -19,22 +19,24 @@ architecture index; use the topic documents for detail.
 | `mcp/`, `host/mcp/` | Local MCP transport and app-thread bridge |
 | `bin/` | The login-item alert agent (`degenview-alert-agent`) |
 
-## The market crates
+## The workspace crates
 
-The market code is two workspace crates under `crates/`, beside the app package (`degenview`), and a third holds the chart's axes:
+The market code is two workspace crates under `crates/`, beside the app package (`degenview`); a third
+holds the chart's axes, and a fourth what a broker's statement is read into:
 
 | Crate | Is | Depends on |
 | --- | --- | --- |
 | `degenview-market-core` (`crates/market-core`) | The pure types of a market: `market` (sources, timeframes, candles and their buckets, symbols, quotes), `exchange`, `depth` (the order book), `liquidation`, `taker_flow`, and the leaves `calendar` (the calendar and ISO-8601 arithmetic) and `lock` (locks that survive a poisoning panic). The names a caller uses most (`DataSource`, `Timeframe`, `Kline`, `Listing`, `InstrumentId`, `PmSeries`, `VenueSymbol`, `TimeUnit`) are re-exported at its root | `serde` and `thiserror` (`serde_json` in its tests) |
 | `degenview-market` (`crates/market`) | The venues, their ports (`Http`, `Clock`, `Credentials`, `CacheStore`), paging, catalogs, the descriptions of a venue's sockets and the capabilities the app's feeds run them through | the core, `serde`, `serde_json` and `thiserror` |
 | `degenview-chart-core` (`crates/chart-core`) | The chart's axes as pure arithmetic: which times and prices are labelled and which labels are bold (`axis::time`, `axis::price`, TradingView's rules; the crate is for chart logic that draws nothing). Text widths, month names and the time zone come in as arguments, so it builds for any target | the market core, for its calendar |
-| `degenview` (the app) | Everything else: search ranking (`service::discovery`), the names directory, the trend loader, FX, `service::wiring` (the real network, clock, Keychain and cache behind the ports), the transport that runs a venue's sockets (`service::net::ws`, through the proxy) and the words (`model::labels`, `service::provider_message`) | both, by path dependencies |
+| `degenview-broker-core` (`crates/broker-core`) | What a broker's statement holds, and the readers that fill it in: `statement` (the positions, the fills, the options an account sold and the rows that could not be charted, each with its reason), `option` (an option symbol's parts, and the premium band of one sold short), `csv` (records split and written back) and `ibkr::flex` (IBKR's Flex Web Service CSV, header-driven). The names a caller uses most (`ParsedPositions`, `Position`, `Trade`, `SoldOption`, `SkipReason`, `cost_basis_for`, `sold_by_market`) are re-exported at its root | the market core, for its calendar and session; `serde` (`serde_json` in its tests) |
+| `degenview` (the app) | Everything else: search ranking (`service::discovery`), the names directory, the trend loader, FX, `service::wiring` (the real network, clock, Keychain and cache behind the ports), the transport that runs a venue's sockets (`service::net::ws`, through the proxy) and the words (`model::labels`, `service::provider_message`, `model::statement`) | them, by path dependencies |
 
-Neither crate draws, writes a sentence for a person, opens a socket or reads a file, and the
+None of them draws, writes a sentence for a person, opens a socket or reads a file, and the
 compiler says so: they depend on no egui, `ureq`, `tungstenite`, `i18n` or async runtime, and name
 nothing of the app. `layout_tests.rs` keeps that so: `the_market_crates_depend_on_no_io_crate` lists
-what a market crate's `Cargo.toml` may name, and `the_market_crates_reach_the_world_only_through_ports`
-fails for `std::fs`, `std::net`, `std::process` or `SystemTime` in either (they are `std`, which no
+what one of their `Cargo.toml`s may name, and `the_market_crates_reach_the_world_only_through_ports`
+fails for `std::fs`, `std::net`, `std::process` or `SystemTime` in any of them (they are `std`, which no
 dependency list keeps out). The layers below the service (`model`, `pine`, `store`, `graphics`,
 `crash_report`) may not name `degenview_market`, as they may not name `service`; the views name of it only
 the types it defines for what they show (`views_name_only_the_types_the_market_defines_for_them`).

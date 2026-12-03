@@ -12,9 +12,9 @@ pub mod client;
 #[cfg(test)]
 mod tests;
 
-use crate::model::ibkr::ParsedPositions;
-use crate::model::ibkr::flex;
 use crate::service::net::http::{self, Retry};
+use degenview_broker_core::ParsedPositions;
+use degenview_broker_core::ibkr::flex;
 
 /// The largest statement that is read: a year of trades in CSV is a few megabytes.
 const MAX_STATEMENT_BYTES: u64 = 64 * 1024 * 1024;

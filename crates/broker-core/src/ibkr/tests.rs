@@ -1,8 +1,8 @@
 //! Tests for reading a Flex statement's Open Positions section.
 
 use super::flex;
-use super::options::{OptionRight, parse_occ, sold_by_market};
-use super::{AssetCategory, SkipReason, TradeSide};
+use crate::option::{OptionRight, parse_occ, sold_by_market};
+use crate::statement::{AssetCategory, SkipReason, TradeSide};
 use degenview_market_core::calendar::{days_from_civil, parse_iso8601};
 use degenview_market_core::market::session;
 
@@ -419,15 +419,15 @@ fn the_fills_of_a_market_are_gathered_for_its_chart() {
 \"STK\",\"AAPL\",\"2\",\"100\",\"BUY\",\"20260715;132300\"
 \"STK\",\"BRK B\",\"1\",\"410\",\"SELL\",\"20260715;140000\"";
     let parsed = flex::parse(csv);
-    let by_market = super::trades_by_market(&parsed.trades);
+    let by_market = crate::statement::trades_by_market(&parsed.trades);
     let berkshire = by_market
-        .get(&super::market_key("BRK.B"))
+        .get(&crate::statement::market_key("BRK.B"))
         .expect("the class is matched on its letters");
     assert_eq!(berkshire.len(), 2, "{by_market:#?}");
     assert_eq!(berkshire[1].price, 410.0);
     assert_eq!(
         by_market
-            .get(&super::market_key("AAPL"))
+            .get(&crate::statement::market_key("AAPL"))
             .expect("AAPL's fills")
             .len(),
         1
@@ -489,7 +489,7 @@ fn a_short_option_is_read_with_its_strike_its_expiry_and_its_premium() {
     assert_eq!(option.premium, 15.992_017_4);
     assert_eq!(option.currency, "USD");
     assert!((option.breakeven() - 465.992_017_4).abs() < 1e-9);
-    assert_eq!(option.market(), super::market_key("TSLA"));
+    assert_eq!(option.market(), crate::statement::market_key("TSLA"));
     // The statement carries no Trades section: the strike and the band are drawn, no sale is marked.
     assert_eq!(option.sold_at_ms, None);
 }
@@ -618,14 +618,14 @@ fn the_short_options_of_an_underlying_are_gathered_for_its_chart() {
     let parsed = flex::parse(csv);
     let by_market = sold_by_market(&parsed.options);
     let apple = by_market
-        .get(&super::market_key("AAPL"))
+        .get(&crate::statement::market_key("AAPL"))
         .expect("Apple's options");
     assert_eq!(apple.len(), 2, "{by_market:#?}");
     assert_eq!(apple[1].strike, 210.0);
     assert_eq!(apple[1].contracts, 1.0);
     assert_eq!(
         by_market
-            .get(&super::market_key("BRK.B"))
+            .get(&crate::statement::market_key("BRK.B"))
             .expect("the class is matched on its letters")
             .len(),
         1
@@ -644,23 +644,4 @@ fn a_lot_of_a_short_option_is_not_charted_beside_the_summary_that_adds_it_up() {
     assert_eq!(parsed.options.len(), 1, "{parsed:#?}");
     assert_eq!(parsed.options[0].contracts, 2.0);
     assert_eq!(parsed.options[0].premium, 4.0);
-}
-
-/// A statement stored before the option rows were drawn calls a row that has no line `NotAStock`:
-/// it still reads, so an upgrade leaves the IBKR tab as it was until the next refresh.
-#[test]
-fn a_statement_stored_before_sold_options_were_drawn_still_reads() {
-    let stored = r#"{
-        "positions": [],
-        "skipped": [
-            {"symbol": "ES", "category": {"Other": "FUT"}, "reason": "NotAStock"}
-        ],
-        "unreadable": 0,
-        "sections": ["Open Positions"],
-        "trades": [],
-        "trades_skipped": 0
-    }"#;
-    let parsed: flex::ParsedPositions = serde_json::from_str(stored).expect("a stored statement");
-    assert_eq!(parsed.skipped[0].reason, SkipReason::NotAChartable);
-    assert!(parsed.options.is_empty(), "{parsed:#?}");
 }

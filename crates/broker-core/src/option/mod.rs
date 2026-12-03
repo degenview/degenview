@@ -9,7 +9,7 @@
 //! included. The moment of the sale comes from the statement's Trades section, so a statement that
 //! carries only Open Positions marks the strike, the band and the expiry, and no sale.
 
-use super::{Trade, market_key};
+use crate::statement::{Trade, market_key};
 use degenview_market_core::calendar::days_from_civil;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

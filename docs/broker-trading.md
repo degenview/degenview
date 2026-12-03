@@ -183,7 +183,8 @@ IBKR builds when asked, with the user's own query id and Flex Web Service token.
 
 | Piece | Where |
 | --- | --- |
-| Reading the CSV | `model/ibkr/flex.rs`. Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. |
+| Reading the CSV | `crates/broker-core` (`ibkr/flex.rs`, on `csv::parse_records`). Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. |
+| The statement's types | `degenview_broker_core`: `statement` (the positions, the fills, the rows not charted and why) and `option` (a short option's strike, expiry and premium). The words are the app's — `model/statement.rs` says what a reason reads as — and the statement is stored as it comes back from the crate. |
 | The fetch | `host/ibkr/mod.rs`: the query id, the token (the operating system's secret store) and the statement last read, as the local-only setting `ibkr.statement`, so a restart shows what the account held without asking IBKR again. Never iCloud. |
 | What a chart draws | `workspace/ibkr.rs` hands each market chart the cost basis of its holding, the fills of it and the options sold of it, gathered once per statement; `ui/chart/card/cost_basis.rs` draws the level, `ui/chart/card/ibkr_trades.rs` the arrows, `ui/chart/card/sold_options.rs` the option bands. |
 

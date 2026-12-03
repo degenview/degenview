@@ -17,7 +17,7 @@ use super::frame::FrameData;
 use super::*;
 use crate::i18n::{datetime, tr};
 use crate::model::chart::events;
-use crate::model::ibkr::SoldOption;
+use degenview_broker_core::SoldOption;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::market::session;
 use eframe::egui::{pos2, vec2};
@@ -311,7 +311,7 @@ fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::ibkr::options::OptionRight;
+    use degenview_broker_core::OptionRight;
     use degenview_market_core::calendar::days_from_civil;
 
     fn plot() -> Rect {
@@ -556,10 +556,10 @@ mod tests {
     #[test]
     #[ignore = "writes pictures"]
     fn gallery_of_sold_options() {
-        use crate::model::ibkr::{Trade, TradeSide};
         use crate::ui::chart::card::canvas_tests::{Harness, SIZE};
         use crate::ui::render_tests::{Screen, gallery_dir};
         use crate::ui::theme::AppTheme;
+        use degenview_broker_core::{Trade, TradeSide};
         if gallery_dir().is_none() {
             return;
         }
@@ -599,7 +599,7 @@ mod tests {
                     account: "U1234567".to_owned(),
                     conid: Some(26_576_808),
                     symbol: "AAPL".to_owned(),
-                    category: crate::model::ibkr::AssetCategory::Stock,
+                    category: degenview_broker_core::AssetCategory::Stock,
                     currency: "USD".to_owned(),
                     side,
                     quantity: 100.0,

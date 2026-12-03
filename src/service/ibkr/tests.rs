@@ -3,7 +3,7 @@
 
 use super::client;
 use super::{FlexError, Transport};
-use crate::model::ibkr::flex;
+use degenview_broker_core::ibkr::flex;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

@@ -18,7 +18,6 @@ use crate::model::chart::look::Palette;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
 use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
-use crate::model::ibkr::{SoldOption, Trade};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
@@ -44,6 +43,7 @@ use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
 use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, overlay_future_bars};
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
+use degenview_broker_core::{SoldOption, Trade};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::StockListing;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};

@@ -16,17 +16,18 @@ use crate::model::chart::snapshot::{HostError, SnapshotAction, UploadError};
 use crate::model::chart::template::{ApplyPlan, ApplyScope, TemplateError};
 use crate::model::drawings::tool::Tool;
 use crate::model::editor_theme::SyntaxRole;
-use crate::model::ibkr::SkipReason;
 use crate::model::indicators::BuiltIn;
 use crate::model::labels;
 use crate::model::mcp::activity::{McpActivityRange, McpActivityStatus};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::portfolio::card::CardKind;
 use crate::model::session_stats::{Filter, MarketHours, Note, Outcome, Side, Unavailable};
+use crate::model::statement::reason_sentence;
 use crate::model::tab::link::LinkColor;
 use crate::model::watchlist::WatchlistError;
 use crate::model::webhook::WebhookDeliveryError;
 use crate::model::webhook::policy::url_message;
+use degenview_broker_core::SkipReason;
 use degenview_brokers::OrderStatus;
 use degenview_market_core::DataSource;
 use degenview_market_core::Timeframe;
@@ -69,7 +70,7 @@ fn ibkr_row_reasons_follow_the_language() {
         SkipReason::NoQuantity,
         SkipReason::NoContract,
     ] {
-        follows_the_language(|| reason.sentence().to_owned());
+        follows_the_language(|| reason_sentence(reason).to_owned());
     }
 }
 

@@ -41,7 +41,7 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   plus serde_json for tests. `degenview-market` adds venues and injected ports. The app depends
   on both and provides the ports and venue instances privately through `service::wiring`.
   Import types from their defining crate and keep localized labels in `model::labels`. Omit
-  secrets from `Debug`. See [Architecture](../architecture.md#the-market-crates).
+  secrets from `Debug`. See [Architecture](../architecture.md#the-workspace-crates).
 - **Views and services.** Services use `Notify` for repaint requests and stay free of egui/eframe.
   Move the image, texture, loader and snapshot-rasterizer exceptions tracked in `layout_tests.rs`
   toward `ui/`. Views in `ui/` and `pine_studio/` use hosts, public `service::` and
