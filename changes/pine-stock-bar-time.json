@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts on daily, weekly and monthly stock charts now read the same bar times as on TradingView: the 09:30 New York open and the close of the last session, not midnight.",
+      "de": "Pine-Skripte in Tages-, Wochen- und Monatscharts von Aktien lesen jetzt dieselben Balkenzeiten wie auf TradingView: die Eröffnung um 09:30 New York und den Schluss der letzten Sitzung statt Mitternacht.",
+      "es": "Los scripts de Pine en gráficos diarios, semanales y mensuales de acciones leen ahora las mismas horas de barra que en TradingView: la apertura a las 09:30 de Nueva York y el cierre de la última sesión, no la medianoche.",
+      "ru": "Скрипты Pine на дневных, недельных и месячных графиках акций теперь читают то же время баров, что и в TradingView: открытие в 09:30 по Нью-Йорку и закрытие последней сессии, а не полночь.",
+      "zh": "在股票的日线、周线和月线图上，Pine 脚本现在读取与 TradingView 相同的 K 线时间：纽约时间 09:30 开盘和最后一个交易时段的收盘，而不是午夜。"
+    }
+  }
+]

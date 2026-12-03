@@ -225,13 +225,15 @@ pub fn handles(name: &str) -> bool {
         .any(|(candidate, members)| *candidate == namespace && members.contains(&member))
 }
 
-/// Runs one drawing call. `args` are the evaluated arguments in source order; the current bar is
-/// what `chart.point.now` takes; `limits` cap the number of stored objects.
+/// Runs one drawing call. `args` are the evaluated arguments in source order; `chart.point.now`
+/// takes the current bar's close and `time`, the one the script reads; `limits` cap the number of
+/// stored objects.
 pub fn call(
     name: &str,
     args: &[Arg],
     state: &mut RuntimeState,
     bar: &Kline,
+    time: i64,
     limits: &DrawingLimits,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
@@ -256,7 +258,7 @@ pub fn call(
         | "chart.point.new"
         | "chart.point.from_index"
         | "chart.point.from_time"
-        | "chart.point.now" => chart_point(name, args, state, bar),
+        | "chart.point.now" => chart_point(name, args, state, bar, time),
         _ => mutate_drawing(name, args, state, range),
     }
 }

@@ -3,6 +3,7 @@ use crate::pine::outputs::{FontFamily, LabelStyle, MISSING_INDEX, Size, TablePos
 use crate::pine::runtime::containers::Object;
 use crate::pine::runtime::value::RefKind;
 use RuntimeValue::{Float, Int, Na, String as Str};
+use degenview_market_core::Kline;
 
 fn bar(open_time: i64, close: f64) -> Kline {
     Kline {
@@ -33,6 +34,7 @@ fn run(state: &mut RuntimeState, name: &str, args: &[Arg]) -> Result<RuntimeValu
         args,
         state,
         &bar(0, 0.0),
+        0,
         &DrawingLimits::default(),
         SourceRange::ZERO,
     )
