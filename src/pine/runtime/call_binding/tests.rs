@@ -262,6 +262,69 @@ fn every_registered_function_runs_the_same_both_ways_4_of_4() {
 }
 
 #[test]
+fn a_method_of_a_variable_is_routed_to_the_variable() {
+    let source = "//@version=6
+indicator(\"T\")
+type Holder
+    array<int> items
+method doubled(float self) => self * 2
+method sum(array<float> self) => 700.0
+ints = array.from(1, 2, 3)
+ints.push(4)
+floats = array.from(1.5)
+counts = map.new<string, int>()
+counts.put(\"a\", 5)
+grid = matrix.new<float>(2, 3, 1.0)
+holder = Holder.new(array.from(7))
+holder.items.push(8)
+line gone = na
+gone.delete()
+gone.set_x1(3)
+missing = gone.get_x1()
+color = array.from(10)
+value = 21.0
+total = 0
+for i = 0 to ints.size() - 1
+    total += ints.get(i)
+log.info(str.tostring(total))
+plot(total * 1000 + floats.sum() + counts.get(\"a\") + grid.columns())
+plot(holder.items.size() + color.get(0) + value.doubled() + (na(missing) ? 100 : 0))
+";
+    for name in [
+        "ints.push",
+        "ints.get",
+        "floats.sum",
+        "counts.put",
+        "grid.columns",
+        "holder.items.push",
+        "gone.delete",
+        "gone.get_x1",
+        "color.get",
+        "value.doubled",
+    ] {
+        assert_eq!(route_in(source, name), Some(Route::Receiver), "{name}");
+    }
+    assert_eq!(route_in(source, "log.info"), None);
+    let output = same_both_ways(source);
+    assert!(
+        output.contains("10708") && output.contains("154"),
+        "{output}"
+    );
+
+    // A `na` array has no members to find, so the dotted call is an unknown one.
+    for (call, code) in [
+        ("none.size()", "PINE4007"),
+        ("ints.get(9)", "PINE4010"),
+        ("ints.get(index = -1)", "PINE4010"),
+    ] {
+        let output = same_both_ways(&format!(
+            "//@version=6\nindicator(\"T\")\nints = array.from(1)\narray<int> none = na\nplot({call})\n"
+        ));
+        assert!(output.contains(code), "{call}: {output}");
+    }
+}
+
+#[test]
 fn a_user_method_with_a_builtins_name_still_wins() {
     let source = "//@version=6
 indicator(\"T\")

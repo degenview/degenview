@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "On macOS, ⌃⌘F and View ▸ Enter Full Screen switch the window in front to full screen and back.",
+      "de": "Unter macOS schaltest du mit ⌃⌘F oder Darstellung ▸ Vollbildmodus aktivieren das vorderste Fenster in den Vollbildmodus und zurück.",
+      "es": "En macOS, ⌃⌘F y Visualización ▸ Usar pantalla completa ponen la ventana de delante a pantalla completa y la devuelven.",
+      "ru": "В macOS сочетание ⌃⌘F и пункт «Вид» ▸ «Перейти в полноэкранный режим» разворачивают переднее окно на весь экран и возвращают обратно.",
+      "zh": "在 macOS 上，按 ⌃⌘F 或选择“显示”▸“进入全屏幕”，可让最前面的窗口进入或退出全屏。"
+    }
+  }
+]

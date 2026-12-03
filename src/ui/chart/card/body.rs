@@ -454,6 +454,9 @@ impl ChartCard {
         let _ = loading;
         self.quoted_decimals = source.quoted_decimals(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
+        // A Duplicate asked for from outside is for this draw. One that could not make it (no
+        // candles yet, a placeholder, a held pointer) must not make it later out of nowhere.
+        self.layer.forget_clone_request();
         self.end_sync_frame(source, candles);
         if let (Some(error), false, Some(rect)) = (error, candles.is_empty(), pointer.rect) {
             refresh_warning(ui, rect, error, source);

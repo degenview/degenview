@@ -286,9 +286,6 @@ impl Session {
             self.uncommitted = true;
         }
         self.working.bar_index += 1;
-        for name in &self.shadowing_builtins {
-            self.working.variables.remove(name);
-        }
         if self.keeps_series_bars && self.bar_opens.last().is_none_or(|last| open_time > *last) {
             self.bar_opens.push(open_time);
         }

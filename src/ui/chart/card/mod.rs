@@ -936,6 +936,11 @@ impl ChartCard {
     pub fn open_notes(&self) -> Vec<u64> {
         self.layer.open_notes()
     }
+
+    /// Duplicates the drawings `ids` as the chart's own Duplicate does, when it is next drawn.
+    pub fn clone_drawings(&mut self, ids: Vec<u64>) {
+        self.layer.request_clone(ids);
+    }
 }
 
 mod bar_colors;

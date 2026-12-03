@@ -6,7 +6,7 @@
 //! Every function is called once per bar per call site and remembers what it needs in the call
 //! site's [`State`], so a realtime tick that is rolled back rolls these back with it.
 
-use super::State;
+use super::{Sample, State};
 use crate::pine::builtins::ta;
 use crate::pine::runtime::rewind::Log;
 use crate::pine::runtime::state::RuntimeState;
@@ -227,7 +227,8 @@ impl PivotPeriod {
 /// `ta.pivot_point_levels(type, anchor, developing)`: `[P, R1, S1, R2, S2, R3, S3, R4, S4, R5, S5]`
 /// for the period that ran from the previous anchor to this one, with `na` for a level the `type`
 /// has none of. A period starts at each bar where `anchor` is true (and at the first bar); the
-/// levels set when one ends hold until the next ends, and are `na` before the first. With
+/// levels set when one ends hold until the next ends, and are `na` before the first. Its high and
+/// low are those of the bars the call ran on; its close is `previous_close`, the chart's. With
 /// `developing` they are instead worked out from the bars of the running period so far, this bar
 /// included. Woodie's pivot weighs the open of the period that follows, which a running period does
 /// not have, so the call refuses `developing` for it (`call.rs`, as TradingView does).
@@ -238,6 +239,7 @@ pub fn pivot_point_levels(
     anchor: bool,
     developing: bool,
     bar: &Kline,
+    previous_close: Option<f64>,
     state: &mut State,
 ) -> Option<[Option<f64>; 11]> {
     if !PIVOT_TYPES.contains(&kind) {
@@ -245,13 +247,28 @@ pub fn pivot_point_levels(
     }
     match state.pivot.as_mut() {
         Some(period) if anchor => {
+            // The period closed on the chart's previous bar, whether or not the call ran there.
+            period.close = previous_close.unwrap_or(period.close);
             let levels = pivot_levels(kind, period, bar.open);
             let mut next = PivotPeriod::starting_with(bar);
             next.levels = levels;
             *period = next;
         }
         Some(period) => period.take(bar),
-        None => state.pivot = Some(PivotPeriod::starting_with(bar)),
+        None => {
+            let mut first = PivotPeriod::starting_with(bar);
+            if anchor {
+                // No period to close yet: TradingView measures this bar's own range with the
+                // chart's previous close, so only Woodie, which needs no close, has levels on the
+                // first bar of the chart.
+                let closed = PivotPeriod {
+                    close: previous_close.unwrap_or(f64::NAN),
+                    ..first.clone()
+                };
+                first.levels = pivot_levels(kind, &closed, bar.open);
+            }
+            state.pivot = Some(first);
+        }
     }
     let period = state.pivot.as_ref()?;
     Some(if developing {
@@ -268,7 +285,7 @@ fn pivot_levels(kind: &str, period: &PivotPeriod, next_open: f64) -> [Option<f64
     let mut levels = [None; 11];
     let mut set = |name: &str, value: f64| {
         if let Some(slot) = PIVOT_LEVELS.iter().position(|level| *level == name) {
-            levels[slot] = Some(value);
+            levels[slot] = value.is_finite().then_some(value);
         }
     };
     let typical = (high + low + close) / 3.0;
@@ -428,10 +445,6 @@ fn window(inputs: &[RuntimeValue], length: usize) -> Option<Vec<f64>> {
         .collect()
 }
 
-fn last_n(values: &[f64], length: usize) -> Option<&[f64]> {
-    (length > 0 && length <= values.len()).then(|| &values[values.len() - length..])
-}
-
 /// `ta.alma(series, length, offset, sigma, floor)`: the Arnaud Legoux moving average. Weight `i` is
 /// for the `i`th bar of the window counting from the oldest, so an offset near 1 favours the newest.
 pub fn alma(
@@ -442,9 +455,11 @@ pub fn alma(
     floor: bool,
     state: &mut State,
 ) -> RuntimeValue {
+    let at = state.advance();
     state.inputs.push(source.clone());
+    state.place(at);
     let length = count(length);
-    let Some(values) = window(&state.inputs, length) else {
+    let Some(values) = state.chart_window(at, length) else {
         return RuntimeValue::Na;
     };
     let mut m = offset * (length as f64 - 1.0);
@@ -461,28 +476,36 @@ pub fn alma(
     out((norm != 0.0).then(|| sum / norm))
 }
 
-/// `ta.cog(source, length)`: the center of gravity oscillator.
+/// `ta.cog(source, length)`: the center of gravity oscillator, `-num / math.sum(source, length)`
+/// with `num` weighing the last `length` chart bars, the newest 1. The sum is over the call's own
+/// last `length` values (both as the reference code reads, and TradingView).
 pub fn cog(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValue {
+    let at = state.advance();
     state.inputs.push(source.clone());
+    state.place(at);
     let length = count(length);
-    let Some(values) = window(&state.inputs, length) else {
+    let total = ta::last_present(state.keep_input(at), length)
+        .map(|window| window.iter().map(|sample| sample.value).sum::<f64>());
+    let (Some(total), Some(values)) = (total, state.chart_window(at, length)) else {
         return RuntimeValue::Na;
     };
-    let (mut weighted, mut total) = (0.0, 0.0);
-    for i in 0..length {
-        let value = values[length - 1 - i];
-        weighted += value * (i as f64 + 1.0);
-        total += value;
-    }
+    let weighted: f64 = values
+        .iter()
+        .rev()
+        .zip(1..)
+        .map(|(value, weight)| value * f64::from(weight))
+        .sum();
     out((total != 0.0).then(|| -weighted / total))
 }
 
 /// `ta.mode(source, length)`: the most frequent value of the window, the smallest on a tie.
 pub fn mode(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValue {
     state.inputs.push(source.clone());
-    let Some(mut values) = window(&state.inputs, count(length)) else {
+    let at = state.advance();
+    let Some(window) = ta::last_present(state.keep_input(at), count(length)) else {
         return RuntimeValue::Na;
     };
+    let mut values = ta::values(window);
     values.sort_by(f64::total_cmp);
     let (mut best, mut best_run) = (values[0], 0);
     let mut start = 0;
@@ -557,12 +580,14 @@ pub fn valuewhen(
 }
 
 /// `ta.mfi(series, length)`: the money flow index, `100 - 100 / (1 + up / down)` over the last
-/// `length` bars' volume-weighted flows, as the reference code reads it: a missing change (the
-/// first bar) is neither up nor down, so the source counts on both sides and the first value is on
-/// bar `length - 1`. No down flow, with or without an up flow, is 100 (TradingView).
+/// `length` volume-weighted flows that exist, as the reference code reads it: a missing change (the
+/// first bar, the bar after a missing one) is neither up nor down, so the source counts on both
+/// sides, and a missing source has no flow, which the sums skip. No down flow, with or without an
+/// up flow, is 100 (TradingView).
 pub fn mfi(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -> RuntimeValue {
     let previous = state.inputs.last().and_then(RuntimeValue::number);
     state.inputs.push(source.clone());
+    let at = state.advance();
     let flow = source.number().map(|now| {
         let change = previous.map(|before| now - before);
         let up = if change.is_some_and(|change| change <= 0.0) {
@@ -577,28 +602,13 @@ pub fn mfi(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -
         };
         (bar.volume * up, bar.volume * down)
     });
-    state
-        .results
-        .push(flow.map_or(RuntimeValue::Na, |(up, down)| {
-            RuntimeValue::Tuple(vec![RuntimeValue::Float(up), RuntimeValue::Float(down)])
-        }));
     let length = count(length);
-    let Some(start) = state
-        .results
-        .len()
-        .checked_sub(length)
-        .filter(|_| length > 0)
-    else {
+    let sum = |window: &[Sample]| window.iter().map(|sample| sample.value).sum::<f64>();
+    let upper = ta::last_present(state.keep(0, at, flow.map(|(up, _)| up)), length).map(sum);
+    let lower = ta::last_present(state.keep(1, at, flow.map(|(_, down)| down)), length).map(sum);
+    let (Some(upper), Some(lower)) = (upper, lower) else {
         return RuntimeValue::Na;
     };
-    let (mut upper, mut lower) = (0.0, 0.0);
-    for entry in &state.results[start..] {
-        let RuntimeValue::Tuple(pair) = entry else {
-            return RuntimeValue::Na;
-        };
-        upper += pair[0].number().unwrap_or(0.0);
-        lower += pair[1].number().unwrap_or(0.0);
-    }
     out(Some(if lower == 0.0 {
         100.0
     } else {
@@ -606,40 +616,27 @@ pub fn mfi(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -
     }))
 }
 
-/// `ta.vwma(source, length)`: the volume-weighted moving average.
+/// `ta.vwma(source, length)`: `sma(source * volume, length) / sma(volume, length)`. A missing
+/// source is skipped by the first average only, so the two then cover different bars (TradingView).
 pub fn vwma(source: &RuntimeValue, length: i64, bar: &Kline, state: &mut State) -> RuntimeValue {
-    state.inputs.push(source.clone());
     state.seconds.push(RuntimeValue::Float(bar.volume));
+    let at = state.advance();
     let length = count(length);
-    let (Some(prices), Some(volumes)) = (
-        window(&state.inputs, length),
-        window(&state.seconds, length),
-    ) else {
+    let weighted = source.number().map(|price| price * bar.volume);
+    let weighted = ta::last_present(state.keep(0, at, weighted), length)
+        .map(|window| window.iter().map(|sample| sample.value).sum::<f64>());
+    let (Some(weighted), Some(volumes)) = (weighted, window(&state.seconds, length)) else {
         return RuntimeValue::Na;
     };
-    let weighted: f64 = prices.iter().zip(&volumes).map(|(p, v)| p * v).sum();
     let volume: f64 = volumes.iter().sum();
     out((volume != 0.0).then(|| weighted / volume))
 }
 
-/// The highest high and lowest low of the last `length` bars, from the bars this call site saw.
-fn range(state: &State, length: usize) -> Option<(f64, f64)> {
-    let highs = last_n(&state.highs, length)?;
-    let lows = last_n(&state.lows, length)?;
-    // A gap (`na`) anywhere in the window makes the range unknown, as in `ta.highest`.
-    if highs.iter().chain(lows).any(|value| value.is_nan()) {
-        return None;
-    }
-    Some((
-        highs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
-        lows.iter().copied().fold(f64::INFINITY, f64::min),
-    ))
-}
-
-/// `ta.stoch(source, high, low, length)`: where the source sits in the high-low range, 0 to 100.
-/// A window with no range has nothing to divide by: when the source sits exactly on its value (0 / 0)
-/// the previous value stays, otherwise there is none (TradingView, probes P10 and P11; a source
-/// 5e-11 off the window is already `na`, so the test is exact).
+/// `ta.stoch(source, high, low, length)`: `100 * (source - lowest(low)) / (highest(high) -
+/// lowest(low))`, the two extremes skipping missing values as `ta.highest` does. Where that is
+/// `0 / 0` or has a missing term, the previous value stays; a division of anything else by an empty
+/// range is `na` (TradingView; a source 5e-11 off a flat window is already `na`, so the test is
+/// exact).
 pub fn stoch(
     source: &RuntimeValue,
     high: &RuntimeValue,
@@ -648,40 +645,39 @@ pub fn stoch(
     state: &mut State,
 ) -> RuntimeValue {
     let previous = state.results.last().cloned().unwrap_or(RuntimeValue::Na);
-    let (Some(source), Some(high), Some(low)) = (source.number(), high.number(), low.number())
-    else {
-        // A gap in the inputs poisons the window: keep the history aligned with `na` bars.
-        state.highs.push(f64::NAN);
-        state.lows.push(f64::NAN);
-        state.results.push(RuntimeValue::Na);
-        return RuntimeValue::Na;
-    };
-    state.highs.push(high);
-    state.lows.push(low);
-    let value = match range(state, count(length)) {
-        Some((highest, lowest)) if highest.is_finite() && lowest.is_finite() => {
-            if highest != lowest {
-                out(Some(100.0 * (source - lowest) / (highest - lowest)))
-            } else if source == highest {
+    let at = state.advance();
+    let length = count(length);
+    let highest = ta::extremum(state.keep(0, at, high.number()), length, at, true);
+    let lowest = ta::extremum(state.keep(1, at, low.number()), length, at, false);
+    let value = match (source.number(), highest, lowest) {
+        (Some(source), Some(highest), Some(lowest)) => {
+            let (above, range) = (source - lowest.value, highest.value - lowest.value);
+            if range != 0.0 {
+                out(Some(100.0 * above / range))
+            } else if above == 0.0 {
                 previous
             } else {
                 RuntimeValue::Na
             }
         }
-        _ => RuntimeValue::Na,
+        _ => previous,
     };
     state.results.push(value.clone());
     value
 }
 
-/// `ta.wpr(length)`: Williams %R, from the bar's own high, low and close.
+/// `ta.wpr(length)`: Williams %R, from the bar's own high, low and close, over the extremes
+/// `ta.stoch` takes.
 pub fn wpr(length: i64, bar: &Kline, state: &mut State) -> RuntimeValue {
-    state.highs.push(bar.high);
-    state.lows.push(bar.low);
-    let Some((highest, lowest)) = range(state, count(length)) else {
+    let at = state.advance();
+    let length = count(length);
+    let highest = ta::extremum(state.keep(0, at, Some(bar.high)), length, at, true);
+    let lowest = ta::extremum(state.keep(1, at, Some(bar.low)), length, at, false);
+    let (Some(highest), Some(lowest)) = (highest, lowest) else {
         return RuntimeValue::Na;
     };
-    out((highest != lowest).then(|| 100.0 * (bar.close - highest) / (highest - lowest)))
+    let range = highest.value - lowest.value;
+    out((range != 0.0).then(|| 100.0 * (bar.close - highest.value) / range))
 }
 
 /// `ta.kc(series, length, mult, useTrueRange)` as `[basis, upper, lower]`.
@@ -1106,6 +1102,7 @@ mod pivot_and_rank_tests {
                 false,
                 false,
                 &kline(100.0, 105.0, 95.0, 102.0),
+                None,
                 &mut state
             ),
             Some([None; 11]),
@@ -1116,6 +1113,7 @@ mod pivot_and_rank_tests {
             false,
             false,
             &kline(102.0, 110.0, 90.0, 100.0),
+            None,
             &mut state,
         );
         pivot_point_levels(
@@ -1123,6 +1121,7 @@ mod pivot_and_rank_tests {
             true,
             false,
             &kline(104.0, 106.0, 101.0, 105.0),
+            None,
             &mut state,
         )
         .expect("a known type")
@@ -1240,10 +1239,11 @@ mod pivot_and_rank_tests {
             false,
             false,
             &kline(100.0, 110.0, 90.0, 108.0),
+            None,
             &mut up,
         );
-        let up =
-            pivot_point_levels("DM", true, false, &kline(0.0, 0.0, 0.0, 0.0), &mut up).unwrap();
+        let up = pivot_point_levels("DM", true, false, &kline(0.0, 0.0, 0.0, 0.0), None, &mut up)
+            .unwrap();
         // Close above open: X = 2H + L + C = 418.
         assert_eq!(up[0], Some(418.0 / 4.0));
         let mut down = State::default();
@@ -1252,19 +1252,61 @@ mod pivot_and_rank_tests {
             false,
             false,
             &kline(108.0, 110.0, 90.0, 100.0),
+            None,
             &mut down,
         );
-        let down =
-            pivot_point_levels("DM", true, false, &kline(0.0, 0.0, 0.0, 0.0), &mut down).unwrap();
+        let down = pivot_point_levels(
+            "DM",
+            true,
+            false,
+            &kline(0.0, 0.0, 0.0, 0.0),
+            None,
+            &mut down,
+        )
+        .unwrap();
         // Close below open: X = H + 2L + C = 390.
         assert_eq!(down[0], Some(390.0 / 4.0));
+    }
+
+    /// An anchor on the very first call measures that bar's range with the chart's previous close
+    /// (BINANCE:BTCUSDT 1h values from TradingView). On the chart's first bar there is no previous
+    /// close, and only Woodie, which needs none, has levels.
+    #[test]
+    fn an_anchor_on_the_first_call_gives_levels() {
+        let first = |kind, bar: &Kline, previous_close| {
+            let mut state = State::default();
+            pivot_point_levels(kind, true, false, bar, previous_close, &mut state).unwrap()
+        };
+        let rounded = |level: Option<f64>| level.map(|level| (level * 1e4).round() / 1e4);
+        let late = kline(77835.2, 78183.91, 77600.0, 77663.15);
+        let previous = Some(77835.19);
+        assert_eq!(
+            rounded(first("Traditional", &late, previous)[0]),
+            Some(77873.0333)
+        );
+        assert_eq!(
+            rounded(first("Classic", &late, previous)[1]),
+            Some(78146.0667)
+        );
+        assert_eq!(rounded(first("DM", &late, previous)[0]), Some(77804.775));
+        assert_eq!(
+            rounded(first("Woodie", &late, previous)[0]),
+            Some(77863.5775)
+        );
+
+        let zero = kline(77392.69, 77550.0, 76643.72, 77146.0);
+        assert_eq!(rounded(first("Woodie", &zero, None)[0]), Some(77244.775));
+        assert_eq!(rounded(first("Woodie", &zero, None)[8]), Some(75126.99));
+        for kind in ["Traditional", "Fibonacci", "Classic", "DM", "Camarilla"] {
+            assert_eq!(first(kind, &zero, None), [None; 11], "{kind}");
+        }
     }
 
     #[test]
     fn levels_hold_between_anchors_and_developing_levels_follow_the_bars() {
         let mut state = State::default();
         let at = |state: &mut State, anchor, developing, bar: Kline| {
-            pivot_point_levels("Traditional", anchor, developing, &bar, state).unwrap()[0]
+            pivot_point_levels("Traditional", anchor, developing, &bar, None, state).unwrap()[0]
         };
         assert_eq!(
             at(&mut state, true, false, kline(100.0, 110.0, 90.0, 100.0)),
@@ -1298,6 +1340,7 @@ mod pivot_and_rank_tests {
                 true,
                 false,
                 &kline(1.0, 2.0, 0.5, 1.5),
+                None,
                 &mut state
             ),
             None
