@@ -164,7 +164,9 @@ pub fn flatten(nodes: Vec<Node>) -> Vec<Drawing> {
                     out.push(*drawing);
                 }
                 Node::Group(group) => {
-                    // Past the limit a group's drawings join the one above it.
+                    // [`create`] and [`move_to`] refuse to go past the limit. Only filings that
+                    // disagree about where a group is can still add up to more; the groups past it
+                    // join the one above.
                     let deeper = path.len() < MAX_GROUP_DEPTH;
                     if deeper {
                         path.push(GroupTag {
@@ -338,8 +340,27 @@ fn insert(nodes: &mut Vec<Node>, parent: Option<u64>, index: usize, moved: Vec<N
     }
 }
 
+/// How many groups one inside another `nodes` hold.
+fn height(nodes: &[Node]) -> usize {
+    nodes
+        .iter()
+        .map(|node| match node {
+            Node::Drawing(_) => 0,
+            Node::Group(group) => 1 + height(&group.children),
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// How many groups something directly in `parent` is in.
+fn depth_in(nodes: &[Node], parent: Option<u64>) -> usize {
+    parent.map_or(0, |id| {
+        locate(nodes, Item::Group(id), None).map_or(0, |(up, _)| 1 + depth_in(nodes, up))
+    })
+}
+
 /// Puts `items` into a new group, which takes the place of the topmost of them. `None` when none
-/// of them is there.
+/// of them is there, or the groups would nest past [`MAX_GROUP_DEPTH`].
 pub fn create(drawings: &[Drawing], items: &[Item], id: u64, name: &str) -> Option<Vec<Drawing>> {
     let items: HashSet<Item> = items.iter().copied().collect();
     let mut tree = build(drawings);
@@ -348,12 +369,15 @@ pub fn create(drawings: &[Drawing], items: &[Item], id: u64, name: &str) -> Opti
     let (parent, index) = locate(&tree, first, None)?;
     let mut taken = Vec::new();
     take(&mut tree, &items, &mut taken);
-    let new = Node::Group(Group {
+    let new = vec![Node::Group(Group {
         id,
         name: clean_name(name),
         children: taken,
-    });
-    insert(&mut tree, parent, index, vec![new]);
+    })];
+    if depth_in(&tree, parent) + height(&new) > MAX_GROUP_DEPTH {
+        return None;
+    }
+    insert(&mut tree, parent, index, new);
     Some(flatten(tree))
 }
 
@@ -370,7 +394,8 @@ fn first_of(nodes: &[Node], items: &HashSet<Item>) -> Option<Item> {
 }
 
 /// Moves `items`, in the order they stand, to `place`. `None` when that cannot be: the place is
-/// one of the items or inside one, or something named is gone.
+/// one of the items or inside one, something named is gone, or the groups would nest past
+/// [`MAX_GROUP_DEPTH`].
 pub fn move_to(drawings: &[Drawing], items: &[Item], place: Place) -> Option<Vec<Drawing>> {
     let items: HashSet<Item> = items.iter().copied().collect();
     let mut tree = build(drawings);
@@ -379,20 +404,21 @@ pub fn move_to(drawings: &[Drawing], items: &[Item], place: Place) -> Option<Vec
     if taken.is_empty() {
         return None;
     }
-    match place {
-        Place::Bottom => {
-            tree.extend(taken);
-        }
+    let (parent, index) = match place {
+        Place::Bottom => (None, tree.len()),
         Place::Into(id) => {
             group(&tree, id)?;
-            insert(&mut tree, Some(id), 0, taken);
+            (Some(id), 0)
         }
-        Place::Above(target) | Place::Below(target) => {
-            let (parent, index) = locate(&tree, target, None)?;
-            let after = usize::from(matches!(place, Place::Below(_)));
-            insert(&mut tree, parent, index + after, taken);
+        Place::Above(target) => locate(&tree, target, None)?,
+        Place::Below(target) => {
+            locate(&tree, target, None).map(|(parent, index)| (parent, index + 1))?
         }
+    };
+    if depth_in(&tree, parent) + height(&taken) > MAX_GROUP_DEPTH {
+        return None;
     }
+    insert(&mut tree, parent, index, taken);
     Some(flatten(tree))
 }
 

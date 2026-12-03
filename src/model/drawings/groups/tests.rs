@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::drawings::filing::GroupTag;
+use crate::model::drawings::filing::{GroupTag, MAX_GROUP_DEPTH};
 use crate::model::drawings::{Anchor, DrawingCommand, Tool, apply_commands};
 
 fn line(id: u64) -> Drawing {
@@ -446,4 +446,50 @@ fn any_run_of_changes_keeps_every_drawing_and_every_group_whole() {
             assert_eq!(back.get("BINANCE:BTCUSDT"), &list[..], "{context}");
         }
     }
+}
+
+/// Wraps `item` in `count` groups one inside another, numbered from `first` (the innermost).
+fn wrapped(mut list: Vec<Drawing>, mut item: Item, first: u64, count: u64) -> Vec<Drawing> {
+    for id in first..first + count {
+        list = create(&list, &[item], id, "G").expect("within the limit");
+        item = Item::Group(id);
+    }
+    list
+}
+
+fn depth_of(list: &[Drawing], id: u64) -> usize {
+    let found = list.iter().find(|d| d.id() == id).expect("drawing");
+    found.filing().expect("filing").groups.len()
+}
+
+/// Refused whole: past the limit the innermost groups would be lost when the list is written.
+#[test]
+fn nothing_is_nested_past_the_limit() {
+    let deepest = MAX_GROUP_DEPTH as u64 - 1;
+    // Drawing 1 in 49 groups (innermost 100), drawing 2 in two (outermost 201), 3 in one (300).
+    let list = wrapped(lines(3), drawing(1), 100, deepest);
+    let list = wrapped(list, drawing(2), 200, 2);
+    let list = wrapped(list, drawing(3), 300, 1);
+    let two = [Item::Group(201)];
+    for place in [
+        Place::Into(100),
+        Place::Above(drawing(1)),
+        Place::Below(drawing(1)),
+    ] {
+        assert_eq!(move_to(&list, &two, place), None, "{place:?}");
+    }
+    assert_eq!(
+        create(
+            &list,
+            &[Item::Group(100 + deepest - 1), drawing(2)],
+            400,
+            "G"
+        ),
+        None
+    );
+
+    // One level still fits, and then not one more.
+    let full = move_to(&list, &[Item::Group(300)], Place::Into(100)).expect("the fiftieth level");
+    assert_eq!(depth_of(&full, 3), MAX_GROUP_DEPTH);
+    assert_eq!(create(&full, &[drawing(3)], 401, "G"), None);
 }

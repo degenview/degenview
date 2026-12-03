@@ -136,7 +136,8 @@ Behaviour follows TradingView's Object Tree (checked live and in its own code, D
 - Select drawings or groups, then the header's folder button or "Create a group of drawings". The
   new group takes the place of the topmost of them, in its group, and is called "Group N" (the
   first number free).
-- Groups nest, up to 50 deep. A group left with nothing in it is gone.
+- Groups nest, up to 50 deep; a move or a new group that would go deeper is refused whole. A group
+  left with nothing in it is gone.
 - A group's eye is struck out and its lock closed only when everything in it is. Its eye hides all
   unless all is hidden already; its lock locks all unless all is locked already.
 - Double-click or Rename renames a group; a drawing is renamed from its menu (an empty name takes

@@ -383,3 +383,34 @@ fn duplicate_from_the_menu() {
     app.click(app.entry("Duplicate"));
     assert_eq!(app.drawings().len(), 4);
 }
+
+/// A layout's chart and drawing ids start over, so the old selection would name other drawings.
+#[test]
+fn a_selection_does_not_follow_into_another_layout() {
+    let mut app = App::new();
+    assert!(app.workspace.save_named("Mine".to_owned(), None));
+    let layout = app.workspace.load_saved_views()[0].id;
+    app.click(app.row("Beta"));
+    assert_eq!(app.selected(), [2]);
+
+    app.workspace.request_open_saved_view(layout, &app.ctx);
+    // The reopened chart shows the same drawings under the same ids.
+    app.chart = app.workspace.charts[0].id;
+    app.workspace.charts[0].candles = (0..40).map(|i| candle(i * 60_000, 1.5)).collect();
+    app.rest();
+    assert_eq!(app.selected(), [0u64; 0]);
+    app.press(Key::Delete, Modifiers::NONE);
+    assert_eq!(app.tree(), "Gamma Beta Alpha");
+}
+
+#[test]
+fn a_duplicate_asked_for_while_the_chart_loads_is_not_made_later() {
+    let mut app = App::new();
+    let candles = std::mem::take(&mut app.workspace.charts[0].candles);
+    app.rest();
+    app.right_click(app.row("Beta"));
+    app.click(app.entry("Duplicate"));
+    app.workspace.charts[0].candles = candles;
+    app.rest();
+    assert_eq!(app.tree(), "Gamma Beta Alpha");
+}

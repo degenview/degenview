@@ -82,6 +82,18 @@ pub(in crate::workspace) struct ContextState {
     stats: StatsViewState,
 }
 
+impl ContextState {
+    /// Drops what refers to the charts being replaced: the menu, the questions and dialogs opened
+    /// from it, and the Object tree's rows. The panels themselves stay open.
+    pub(in crate::workspace) fn forget_charts(&mut self) {
+        self.menu = None;
+        self.confirm_remove_indicators = None;
+        self.templates_chart = None;
+        self.hover = None;
+        self.tree.forget_chart();
+    }
+}
+
 /// Where the copied drawings wait: shared by every tab and window of the app.
 fn clip_id() -> Id {
     Id::new("degenview-drawing-clip")

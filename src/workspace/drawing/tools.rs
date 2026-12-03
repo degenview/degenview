@@ -223,6 +223,14 @@ impl DrawingTools {
         }
     }
 
+    /// [`Self::forget_chart`] for every chart at once: all of them are being replaced.
+    pub(in crate::workspace) fn forget_charts(&mut self) {
+        self.selected = None;
+        self.properties = None;
+        self.confirm_remove = None;
+        self.locked_removal = None;
+    }
+
     /// The selected drawings when they are on `chart_id`, else none.
     pub(in crate::workspace) fn selected_on(&self, chart_id: u64) -> Vec<u64> {
         self.selected
