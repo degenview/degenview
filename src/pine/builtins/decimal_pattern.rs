@@ -186,8 +186,6 @@ const EVERY_DIGIT: usize = 340;
 /// trailing zeros is all there is to do.
 const PLAIN_PLACES: usize = 4;
 const PLAIN_BELOW: f64 = 1e9;
-/// Digits past the last place that show which side of a half the binary value is on.
-const EXACT_DIGITS: usize = 40;
 /// Significant digits of an `E0` pattern that names no places: all an `f64` has.
 const ALL_DIGITS: usize = 17;
 
@@ -491,8 +489,7 @@ impl<'a> DecimalPattern<'a> {
                 if places <= self.max_fraction {
                     shortest
                 } else {
-                    let exact = format!("{magnitude:.*}", self.max_fraction + EXACT_DIGITS);
-                    round_half_up(exact, self.max_fraction)
+                    binary_half_up(magnitude, self.max_fraction)
                 }
             }
             // Java rounds the binary value, but writes no digit the shortest form lacks: `0.1`
@@ -585,6 +582,17 @@ fn significant(magnitude: f64, places: usize, rounding: Rounding) -> (String, i6
     (digits.trim_end_matches('0').to_owned(), point)
 }
 
+/// A magnitude rounded to `places` fraction digits by its exact binary value, halves up.
+/// `format!` rounds that value too, but sends a tie to the even digit. A tie takes a value whose
+/// product with 2^(places+1) is whole, and `places + 1` digits write such a value exactly.
+fn binary_half_up(magnitude: f64, places: usize) -> String {
+    if (magnitude * 2f64.powi(places as i32 + 1)).fract() == 0.0 {
+        round_half_up(format!("{magnitude:.*}", places + 1), places)
+    } else {
+        format!("{magnitude:.places$}")
+    }
+}
+
 /// Rounds plain decimal text (`"1.005"`) to `places` fraction digits, a following 5 or more
 /// going up. Works in the text it was given.
 fn round_half_up(text: String, places: usize) -> String {
@@ -628,6 +636,32 @@ mod tests {
         for (value, pattern, text) in cases {
             let parsed = DecimalPattern::parse(pattern, rounding).expect(pattern);
             assert_eq!(parsed.format(*value), *text, "{value} with {pattern}");
+        }
+    }
+
+    /// Against the value's whole binary expansion (no `f64` has more than 1074 decimals): ties,
+    /// their neighbours on both sides, and decimals that only look like ties.
+    #[test]
+    fn binary_values_round_half_up_as_their_every_digit_says() {
+        for places in [0, 1, 2, 3, 6] {
+            for step in 0..2000_u32 {
+                let step = f64::from(step);
+                for tie in [
+                    step / 2.0,
+                    step / 64.0,
+                    step / 1000.0 + 0.0005,
+                    step * 1e13 + 0.5,
+                ] {
+                    for value in [tie.next_down().max(0.0), tie, tie.next_up()] {
+                        let every_digit = format!("{value:.1100}");
+                        assert_eq!(
+                            binary_half_up(value, places),
+                            round_half_up(every_digit, places),
+                            "{value} to {places} places"
+                        );
+                    }
+                }
+            }
         }
     }
 
