@@ -121,8 +121,8 @@ logged value matches:
 | `ta.dev`, `ta.cci`, `ta.cog` | strict: `na` until `length` bars without a hole |
 
 `ta.alma`, `ta.linreg`, `ta.swma` and the percentiles are strict here too; the first three are
-columns of the 120-bar fixture, the percentiles are **not measured** over a hole, and neither is
-`ta.rci`.
+columns of the 120-bar fixture. The percentiles and `ta.rci` over a hole differ from TradingView
+([below](#differences-that-are-left-1)).
 
 Functions that skip holes read a series that keeps only the values that exist (`ta::Sample`,
 `State::keep`), so a window costs its length however far apart the values are.
@@ -145,27 +145,46 @@ without an anchor restarts each UTC day and has a value from the first bar.
 ## Calls made on some bars only
 
 A call under an `if` sees two kinds of window, and which one depends on the function. Measured on
-TradingView; every logged value matches.
+TradingView.
 
 | Test | Fixture (`src/pine/tests/data/`) | Calls |
 | --- | --- | --- |
 | `calls_made_on_some_bars_only_match_tradingview` | `tradingview-conditional-windows.log` | BINANCE:BTCUSDT 1h, 80 bars: every third bar, the same over a gappy source, and irregular bars; 17 functions |
+| `calls_that_look_back_match_tradingview_on_some_bars_only` | `tradingview-conditional-lookbacks.log` | the same bars and patterns, and the gappy source on every bar; 22 columns |
+| `crosses_over_missing_values_match_tradingview` | `tradingview-cross-gaps.log` | BINANCE:BTCUSDT 1h, 120 bars: crosses over gappy series, conditional `cci` and `change` of a bool |
 | `conditional_calls_over_a_missing_bar_match_tradingview` | `tradingview-missing-bars-conditional.log` | BINANCE:BTCUSDT 5m, every third bar over a source with holes, 13 columns |
 | `flat_window_edges_give_what_tradingview_gives` | `tradingview-flat-windows-edges.log` | the same bars, `cmo`, `cci`, `mfi`, `stoch`, percentile over flat stretches |
 
 | Window | Functions |
 | --- | --- |
-| The call's own evaluations | `ta.sma`, `ta.ema`, `ta.rma`, `ta.rsi`, `ta.stdev`, `ta.variance`, `ta.median`, `ta.range`, `math.sum`, `ta.bb`, `ta.macd`, `ta.tsi`, `ta.cum`, `ta.cmo`, `ta.mfi`, `ta.mode`, `ta.vwma`, `ta.correlation`, `ta.rising`, `ta.falling`, the values of `ta.highest`, `ta.lowest` and the legs of `ta.stoch`, the mean of `ta.cci` |
-| Chart bars, a bar without a call holding the last call's value | `ta.wma` (and so `ta.hma`), `ta.percentrank`, the deviation of `ta.cci` |
+| The call's own evaluations | `ta.sma`, `ta.ema`, `ta.rma`, `ta.rsi`, `ta.stdev`, `ta.variance`, `ta.median`, `ta.range`, `math.sum`, `ta.bb`, `ta.macd`, `ta.tsi`, `ta.cum`, `ta.cmo`, `ta.mfi`, `ta.mode`, `ta.vwma`, `ta.correlation`, `ta.rising`, `ta.falling`, both percentiles, `ta.barssince`, `ta.valuewhen`, `ta.cross`, `ta.crossover`, `ta.crossunder`, the values of `ta.highest`, `ta.lowest` and the legs of `ta.stoch`, the mean of `ta.dev` and `ta.cci`, the sum under `ta.cog` |
+| Chart bars, a bar without a call holding the last call's value | `ta.wma` (and so `ta.hma`), `ta.alma`, `ta.swma`, `ta.change`, `ta.mom`, `ta.roc`, `ta.percentrank`, `ta.pivothigh`, `ta.pivotlow`, the deviation of `ta.dev` and `ta.cci`, the weighted sum of `ta.cog` |
 | Counted in chart bars | the offsets of `ta.highestbars` and `ta.lowestbars`, the warm-up of those, `ta.highest`, `ta.lowest` and `ta.stoch` (a value from bar `length - 1`, however few calls ran), and of `ta.percentrank` (from bar `length`) |
 
 `ta::State::advance` places each evaluation on its chart bar. A call that runs several times on one
 bar (a loop) steps on by one each time, as if each run were a bar: TradingView does not do that,
 and it is not fixed here (every stateful `ta.*` pushes once per iteration).
 
-**Not measured on chart-bar windows**, so still over the call's own evaluations: `ta.dev` (though
-`ta.cci`'s deviation suggests it reads chart bars), `ta.linreg`, `ta.alma`, `ta.swma`,
-`ta.change`, `ta.mom`, `ta.roc`, `ta.cog`, `ta.rci`, the percentiles and the pivots.
+**Crosses and holes, with or without an `if`:** `ta.cross`, `ta.crossover` and `ta.crossunder`
+compare with the last evaluation where **both** series had a value, so a cross over a hole is still
+seen.
+
+### Differences that are left
+
+- **`ta.linreg` under an `if`.** TradingView keeps running sums that go wrong when bars are
+  skipped: with a call every third bar `ta.linreg(close, 5, 0)` is exactly 0.6 times the close
+  (52,554 on a close of 87,590), and over irregular calls it passes 105,000 on an 88,000 price.
+  Part of it reads as a sum that drops "the value five bars back", whether or not it ever added it.
+  Not copied: the engine fits the call's own last values. Without an `if` both agree.
+- **`ta.rci`.** Under an `if` TradingView ranks a window in which a bar without a call looks like
+  0 when calls are regular; irregular calls fit no rule found. Over a missing value it keeps giving
+  numbers (the engine gives `na`).
+- **Percentiles over a missing value.** TradingView often gives a value, as if `na` sorted above
+  every number, and sometimes `na`; no rule fits all bars. The engine is `na` while the window has a
+  hole. Without a hole they match, also under an `if`.
+- **Pivots over a missing value.** TradingView still finds them (a missing neighbour on the left is
+  passed over; on the right it counts like a very low price). The engine needs a window without a
+  hole.
 
 ## Windows where the price does not move
 

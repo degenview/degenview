@@ -442,9 +442,11 @@ pub fn alma(
     floor: bool,
     state: &mut State,
 ) -> RuntimeValue {
+    let at = state.advance();
     state.inputs.push(source.clone());
+    state.place(at);
     let length = count(length);
-    let Some(values) = window(&state.inputs, length) else {
+    let Some(values) = state.chart_window(at, length) else {
         return RuntimeValue::Na;
     };
     let mut m = offset * (length as f64 - 1.0);
@@ -461,19 +463,25 @@ pub fn alma(
     out((norm != 0.0).then(|| sum / norm))
 }
 
-/// `ta.cog(source, length)`: the center of gravity oscillator.
+/// `ta.cog(source, length)`: the center of gravity oscillator, `-num / math.sum(source, length)`
+/// with `num` weighing the last `length` chart bars, the newest 1. The sum is over the call's own
+/// last `length` values (both as the reference code reads, and TradingView).
 pub fn cog(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValue {
+    let at = state.advance();
     state.inputs.push(source.clone());
+    state.place(at);
     let length = count(length);
-    let Some(values) = window(&state.inputs, length) else {
+    let total = ta::last_present(state.keep_input(at), length)
+        .map(|window| window.iter().map(|sample| sample.value).sum::<f64>());
+    let (Some(total), Some(values)) = (total, state.chart_window(at, length)) else {
         return RuntimeValue::Na;
     };
-    let (mut weighted, mut total) = (0.0, 0.0);
-    for i in 0..length {
-        let value = values[length - 1 - i];
-        weighted += value * (i as f64 + 1.0);
-        total += value;
-    }
+    let weighted: f64 = values
+        .iter()
+        .rev()
+        .zip(1..)
+        .map(|(value, weight)| value * f64::from(weight))
+        .sum();
     out((total != 0.0).then(|| -weighted / total))
 }
 
