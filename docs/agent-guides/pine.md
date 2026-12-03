@@ -505,9 +505,17 @@
   ignore it.
 - Declaring a builtin variable's name (`open = 1`, local `float hl2 = ...`, loop counter):
   `PINE7006` warning; `CE10190` if the builtin was read above it (`structure_validator::check_name`).
+  Only a read that means the builtin counts (`builtin_reads`, over `syntax::scopes`): not one of a
+  variable, parameter or loop counter of that name, and a top-level name is the script's only after
+  its declaration (a function written above it reads the builtin). A declaration's own value counts
+  as above (`var low = low`, `open = open * 2`), as does a `for ... in` collection, but not the
+  bounds of a `for ... to` (`for second = 0 to second` compiles). Parameter and function names are
+  never refused for it (all TradingView, measured 2026-12-03). So no accepted script reads the
+  builtin where the script's own variable is in scope, and the session keeps such a variable like
+  any other. It used to remove it before each bar, which reset a `var second` every time.
   Neither "always an error" nor the manual's "any read anywhere": the corpus accepts a read below a
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
-  (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). Parameters may reuse the name with a warning. TradingView's
+  (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). TradingView's
   message text is undocumented.
 - Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
   separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
