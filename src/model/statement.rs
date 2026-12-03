@@ -1,5 +1,5 @@
-//! The words for the rows a statement could not turn into a line: what the IBKR tab lists at the side
-//! of its table. The types are `degenview-broker-core`'s, which says nothing to a person, so the
+//! The words for the rows a statement could not turn into a line: what the Broker tab lists under
+//! its tables. The types are `degenview-broker-core`'s, which says nothing to a person, so the
 //! sentence a reason is shown as is the app's, in the language in use.
 
 use crate::i18n::tr;

@@ -362,7 +362,7 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .on_click(ToolbarAction::OpenPortfolio),
         ),
         Item::Button(
-            Button::new("ibkr", tr!("IBKR"))
+            Button::new("ibkr", tr!("Broker"))
                 .icon(Icon::Banknote)
                 .on_click(ToolbarAction::OpenIbkr),
         ),

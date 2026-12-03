@@ -60,6 +60,23 @@ fn a_sold_option_stored_without_a_close_is_open() {
     );
 }
 
+/// A statement stored before the contracts' fills were listed beside the shares' has none of them,
+/// and still reads: an upgrade leaves the IBKR tab as it was until the next refresh, with no empty
+/// table under the fills of the shares.
+#[test]
+fn a_statement_stored_before_the_contracts_fills_were_listed_still_reads() {
+    let stored = r#"{
+        "positions": [],
+        "skipped": [],
+        "unreadable": 0,
+        "sections": ["Open Positions", "Trades"],
+        "trades": [],
+        "trades_skipped": 0
+    }"#;
+    let parsed: ParsedPositions = serde_json::from_str(stored).expect("a stored statement");
+    assert!(parsed.option_fills.is_empty(), "{parsed:#?}");
+}
+
 /// The section names are compared the way the statement's own columns are, so the two spellings a
 /// statement carries name the same section.
 #[test]
@@ -77,4 +94,22 @@ fn a_section_is_named_however_the_statement_spells_it() {
         ..ParsedPositions::default()
     };
     assert!(!trades.has_positions_section());
+    // The fills' own section is named the same way, and is not the positions'.
+    assert!(trades.has_trades_section(), "Trades");
+    for named in ["Trades", "trades", "TRADES"] {
+        let parsed = ParsedPositions {
+            sections: vec![named.to_owned()],
+            ..ParsedPositions::default()
+        };
+        assert!(parsed.has_trades_section(), "{named:?}");
+        assert!(!parsed.has_positions_section(), "{named:?}");
+    }
+    assert!(
+        !ParsedPositions {
+            sections: vec!["Open Positions".to_owned()],
+            ..ParsedPositions::default()
+        }
+        .has_trades_section(),
+        "a statement of positions alone never traded"
+    );
 }

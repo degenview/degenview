@@ -423,7 +423,7 @@ impl DegenViewApp {
                     }) if !has_ibkr => {
                         has_ibkr = true;
                         Some(TabSlot::new(TabContent::Ibkr(Box::new(
-                            crate::ui::ibkr::IbkrTab::new(id),
+                            crate::ui::brokers::BrokerTab::new(id),
                         ))))
                     }
                     PersistedTab::Special(_) | PersistedTab::Unknown(_) => None,

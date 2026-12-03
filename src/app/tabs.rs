@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 pub(super) enum TabContent {
     Chart(Box<ChartWorkspace>),
     Portfolio(Box<PortfolioTab>),
-    Ibkr(Box<crate::ui::ibkr::IbkrTab>),
+    Ibkr(Box<crate::ui::brokers::BrokerTab>),
     Pine(Box<PineStudio>),
 }
 
@@ -708,9 +708,9 @@ impl DegenViewApp {
         }
 
         let id = self.tabs.allocate_id();
-        let slot = TabSlot::new(TabContent::Ibkr(Box::new(crate::ui::ibkr::IbkrTab::new(
-            id,
-        ))));
+        let slot = TabSlot::new(TabContent::Ibkr(Box::new(
+            crate::ui::brokers::BrokerTab::new(id),
+        )));
         self.tabs.register(slot, None);
     }
 }

@@ -157,6 +157,14 @@ pub fn parse(csv: &str) -> ParsedPositions {
     parsed.trades_skipped += unplaced;
     options.extend(closed);
     parsed.options = options;
+    // The fills themselves are kept, not only the bands they make: the page lists what the account
+    // bought and sold in the contracts beside the fills it made in the shares.
+    parsed.option_fills = std::mem::take(&mut reading.options);
+    // The Trades section is written grouped by ticker, not in time order: a reader that kept the
+    // order it was given would put a May fill where the newest one goes. Sorting them by their
+    // moment here gives every reader of the fills, shares and contracts alike, one timeline.
+    parsed.trades.sort_by_key(|trade| trade.at_ms);
+    parsed.option_fills.sort_by_key(|fill| fill.at_ms);
     parsed
 }
 

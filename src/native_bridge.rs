@@ -154,7 +154,7 @@ mod menu_titles {
             // View.
             "openPineStudio:" => tr!("Pine Studio").to_string(),
             "openPortfolio:" => tr!("Portfolio").to_string(),
-            "openIbkr:" => tr!("IBKR").to_string(),
+            "openIbkr:" => tr!("Broker").to_string(),
             // Window.
             "performMiniaturize:" => tr_c!("menu bar", "Minimize").to_string(),
             "moveTabToNewWindow:" => tr!("Move Tab to New Window").to_string(),

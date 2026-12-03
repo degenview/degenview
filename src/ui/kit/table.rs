@@ -10,7 +10,7 @@ use eframe::egui::{
 };
 
 pub const ROW_HEIGHT: f32 = 36.0;
-/// The row height of a table that fills a page of its own (the IBKR positions): a little taller than
+/// The row height of a page's roomier table (the Broker tab's positions): a little taller than
 /// [`ROW_HEIGHT`], with the larger cells of `figure_large` and `text_cell_large`, since the page has
 /// the room.
 pub const LARGE_ROW_HEIGHT: f32 = 44.0;
@@ -104,17 +104,41 @@ pub fn fill(
     draw(ui, frame, scope, cols, rows, ROW_HEIGHT, cell);
 }
 
-/// [`fill`] with the taller rows of [`LARGE_ROW_HEIGHT`]: a table that is a page's only content, drawn
-/// with `figure_large` and `text_cell_large`.
-pub fn fill_large(
+/// The height a table of `rows` rows takes, drawn with the roomy rows of [`LARGE_ROW_HEIGHT`] or the
+/// standard ones: what [`show_rows`] gives a page's table.
+fn height_for_rows(rows: usize, largest: bool) -> f32 {
+    HEADER_HEIGHT + 2.0 * MARGIN_Y + rows as f32 * row_height(largest)
+}
+
+/// [`show`] at the height its own rows need instead of all the room that is left, and without the
+/// room a footer would take: a page that stacks two tables gives each one the room for every row it
+/// has, so the page scrolls as one and no row is left out of a table that cannot grow.
+///
+/// The table spans the page's column edge to edge, so its box lines up with the card above it and
+/// with the headings beside it: only the room its rows need above and below is taken out. A page
+/// with a table narrower than its other boxes would look like two columns.
+pub fn show_rows(
     ui: &mut Ui,
     scope: &str,
     cols: &[Col],
     rows: usize,
+    largest: bool,
     cell: impl FnMut(&mut Ui, usize, usize),
 ) {
-    let (frame, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
-    draw(ui, frame, scope, cols, rows, LARGE_ROW_HEIGHT, cell);
+    let height = height_for_rows(rows, largest);
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    let frame = area.shrink2(vec2(0.0, MARGIN_Y));
+    draw(ui, frame, scope, cols, rows, row_height(largest), cell);
+}
+
+/// The height of one row: the roomy [`LARGE_ROW_HEIGHT`] for a table that is a page's own, the
+/// standard [`ROW_HEIGHT`] for the rest.
+fn row_height(largest: bool) -> f32 {
+    if largest {
+        LARGE_ROW_HEIGHT
+    } else {
+        ROW_HEIGHT
+    }
 }
 
 fn draw(
@@ -210,7 +234,7 @@ pub fn texts_width<'a>(ui: &Ui, min: f32, texts: impl IntoIterator<Item = &'a st
     texts_width_at(ui, min, TEXT_SIZE, texts)
 }
 
-/// [`texts_width`] for the cells of a table that fills a page of its own ([`fill_large`]).
+/// [`texts_width`] for the cells of a page's roomier table ([`show_rows`] with `largest`).
 pub fn texts_width_large<'a>(ui: &Ui, min: f32, texts: impl IntoIterator<Item = &'a str>) -> f32 {
     texts_width_at(ui, min, LARGE_TEXT_SIZE, texts)
 }
@@ -380,7 +404,7 @@ pub fn figure(ui: &mut Ui, text: &str, color: Color32) {
     figure_at(ui, TEXT_SIZE, REGULAR, text, color);
 }
 
-/// [`figure`] of a table that fills a page of its own ([`fill_large`]).
+/// [`figure`] of a page's roomier table ([`show_rows`] with `largest`).
 pub fn figure_large(ui: &mut Ui, text: &str, color: Color32) {
     figure_at(ui, LARGE_TEXT_SIZE, REGULAR, text, color);
 }
@@ -476,7 +500,7 @@ mod tests {
         for _ in 0..2 {
             tops.borrow_mut().clear();
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                fill_large(ui, "large-grid", &COLS, 4, |ui, _, column| {
+                show_rows(ui, "large-grid", &COLS, 4, true, |ui, _, column| {
                     if column == 0 {
                         tops.borrow_mut().push(ui.max_rect().top());
                     }
@@ -494,6 +518,16 @@ mod tests {
                 "a row starts {gap} below the one before it, not {LARGE_ROW_HEIGHT}: {tops:?}"
             );
         }
+    }
+
+    /// A table's height follows its rows: a page that stacks two gives each one the room its rows
+    /// take, and a table with no rows is its header and its margins.
+    #[test]
+    fn a_tables_height_is_its_header_and_its_rows() {
+        let header = HEADER_HEIGHT + 2.0 * MARGIN_Y;
+        assert_eq!(height_for_rows(0, false), header);
+        assert_eq!(height_for_rows(3, false), header + 3.0 * ROW_HEIGHT);
+        assert_eq!(height_for_rows(3, true), header + 3.0 * LARGE_ROW_HEIGHT);
     }
 
     /// A row whose last cell draws nothing (a finished order has no buttons) must not pull the

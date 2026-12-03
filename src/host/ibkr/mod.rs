@@ -1,4 +1,5 @@
-//! Stateful bridge between an IBKR Flex statement and the IBKR tab in `ui::ibkr`.
+//! Stateful bridge between an IBKR Flex statement and the IBKR page of the Broker tab
+//! (`ui::brokers`).
 //!
 //! The host owns three things: the query id the user typed (a setting), the token (the operating
 //! system's secret store, through `keychain::flex_token`) and the statement last read (a setting, so

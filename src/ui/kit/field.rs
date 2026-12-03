@@ -228,13 +228,16 @@ fn labelled(
     // its prompt gives way to it. A click to type puts the prompt back, since what is typed is the
     // field's from then on.
     let masked = stored && value.is_empty() && !focused;
+    // The eye is for a value being typed: a field that holds a saved one shows a mask, and an empty
+    // one its prompt, so neither had anything a button could reveal.
+    let reveal = secret && !value.is_empty();
     let mut edit = None;
     let mut text_rect = egui::Rect::NOTHING;
     input_frame(focused).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.set_height(FIELD_HEIGHT);
         ui.horizontal_centered(|ui| {
-            let eye = if secret {
+            let eye = if reveal {
                 22.0 + ui.spacing().item_spacing.x
             } else {
                 0.0
@@ -256,7 +259,7 @@ fn labelled(
             );
             text_rect = response.rect;
             edit = Some(response);
-            if secret {
+            if reveal {
                 let (icon, tip) = if revealed {
                     (Icon::EyeSlash, tr!("Hide {title}", title = title))
                 } else {
@@ -354,6 +357,39 @@ mod tests {
         assert!(
             empty.iter().any(|text| text.contains("Paste the token")),
             "a field with nothing saved shows its prompt: {empty:?}"
+        );
+    }
+
+    /// The eye is for a value being typed: a field that holds a saved token shows a mask, and an
+    /// empty one its prompt, so neither offers a button that would reveal nothing.
+    #[test]
+    fn the_eye_is_offered_only_for_a_value_being_typed() {
+        use crate::ui::render_tests::Clicker;
+        let mut screen = Clicker::new(vec2(400.0, 300.0));
+        let mut value = String::new();
+        let field_with = |screen: &mut Clicker, value: &mut String, stored: bool| {
+            screen.frame(Vec::new(), &mut |ui| {
+                stored_secret_field(
+                    ui,
+                    "token",
+                    "Flex token",
+                    None,
+                    "Paste the token",
+                    value,
+                    stored,
+                );
+            });
+        };
+        field_with(&mut screen, &mut value, true);
+        assert!(
+            !screen.has(tr!("Show Flex token")),
+            "a saved token has nothing to reveal"
+        );
+        value.push_str("abcd1234");
+        field_with(&mut screen, &mut value, false);
+        assert!(
+            screen.has(tr!("Show Flex token")),
+            "a value being typed can be checked"
         );
     }
 

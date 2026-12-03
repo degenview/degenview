@@ -16,6 +16,10 @@ mod tests;
 /// ([`normalize`]), so `Open Positions` and `openPositions` are one name.
 pub(crate) const POSITIONS_SECTION: &str = "openpositions";
 
+/// The section whose rows are the account's fills, compared the way every name here is
+/// ([`normalize`]), so `Trades` and `trades` are one name.
+pub(crate) const TRADES_SECTION: &str = "trades";
+
 /// A header or section name, compared ignoring case, spaces, underscores and punctuation: IBKR
 /// writes `Cost Basis Price` in its CSV and `costBasisPrice` in its XML, and both must read.
 pub(crate) fn normalize(text: &str) -> String {
@@ -204,9 +208,16 @@ pub struct ParsedPositions {
     #[serde(default)]
     pub options: Vec<SoldOption>,
     /// The account's fills, from the statement's Trades section: the arrows a chart of that market
-    /// draws. Oldest and newest as the statement wrote them.
+    /// draws, oldest first. The reader sorts them by their moment, since the statement writes the
+    /// section grouped by ticker rather than in time order.
     #[serde(default)]
     pub trades: Vec<Trade>,
+    /// The account's option fills, from the same section: the sale that dates a short and the buy
+    /// that closes it, oldest first, which is what the bands of the stocks' charts are built from and
+    /// what the page lists beside the fills of the shares. Every fill is here, including the ones no
+    /// band is drawn from — those are the ones [`trades_skipped`](Self::trades_skipped) counts.
+    #[serde(default)]
+    pub option_fills: Vec<Trade>,
     /// How many trade rows were not charted: currencies, bonds, rows the statement left without a
     /// price, a moment or a side, and option fills that make no band — a buy of a contract the
     /// statement never sells, or a short option whose close it does not hold and whose expiry is yet
@@ -230,6 +241,14 @@ impl ParsedPositions {
         self.sections
             .iter()
             .any(|name| normalize(name) == POSITIONS_SECTION)
+    }
+
+    /// Whether the statement carried the section fills are read from: a query that asks for the
+    /// positions alone reads as one that never traded, rather than as an account with no fills.
+    pub fn has_trades_section(&self) -> bool {
+        self.sections
+            .iter()
+            .any(|name| normalize(name) == TRADES_SECTION)
     }
 
     /// The sections the statement carried, as the statement writes them, for a sentence that says

@@ -178,8 +178,24 @@ left alone, and the menu says why instead of trading a similar market. The rules
 
 ## IBKR statements (read-only)
 
-Nothing here trades. The IBKR tab (`ui/ibkr/`) reads an Interactive Brokers **Flex statement**, which
-IBKR builds when asked, with the user's own query id and Flex Web Service token.
+Nothing here trades. The Broker tab opens on a picker of the brokers the app can read a statement
+from — Interactive Brokers is the one so far — and picking one shows its page: the open positions and
+the fills of an Interactive Brokers **Flex statement**, which IBKR builds when asked, with the user's
+own query id and Flex Web Service token. The page's own steps say where IBKR's site has both. The
+pages live in `ui/brokers/` (`picker.rs`, and `ibkr/` beneath it), which is not `ui/broker/`, the live
+trading panel.
+
+Each table takes the height its rows need, so the page scrolls as one and every row the statement gave
+is there. The fills are listed newest first, sorted by their own moment: IBKR writes its Trades section
+grouped by ticker, in no time order at all, so the section's order is never taken for a timeline.
+
+The fills of the shares and those of the contracts are two tables, never one: an option fill's price is
+the premium a share of the contract went for, which is no share's price, so the two cannot share a
+column of figures. Under **Past trades** an **Option fills** table lists every option fill the section
+carried — both sides of a trade, and the ones no band is drawn from — with the contract read out of its
+symbol (`SOFI 15 Call · Jan 15, 2027`), the side, how many contracts and the premium. A statement of
+shares alone draws no such table rather than an empty one. Every fill is listed, so the rows and the
+caption that counts the fills no chart draws agree.
 
 | Piece | Where |
 | --- | --- |
@@ -258,8 +274,8 @@ A label slides along its row to clear one already drawn there, and is left out o
 side of its level has room at all; the levels it names are not. An option held long, and one whose
 expiry and strike the statement leaves out, are listed with the rows that have no chart.
 
-Not done: nothing is written to IBKR and its orders are not read. The tab is not a live copy of the
-account: a statement is as fresh as the last refresh, and the tab says how old it is.
+Not done: nothing is written to IBKR and its orders are not read. The page is not a live copy of the
+account: a statement is as fresh as the last refresh, and the page says how old it is.
 
 ## Trying it without an account
 

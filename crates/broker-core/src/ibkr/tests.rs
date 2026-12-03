@@ -336,6 +336,33 @@ fn a_fill_is_read_with_its_side_its_price_and_the_moment_it_was_made() {
     assert_eq!(sell.at_ms, parse_iso8601("2026-02-04T00:45:00Z").unwrap());
 }
 
+/// The Trades section is written grouped by ticker rather than in time order — the real statement
+/// lists every TL0 fill, then every GRAB one, and so on — so the fills are sorted by their moment
+/// here: a chart's arrows and the page's newest-first list both need a timeline.
+#[test]
+fn the_fills_are_sorted_by_their_moment_whatever_order_the_section_wrote_them_in() {
+    let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"TradePrice\",\"Buy/Sell\",\"DateTime\"
+\"STK\",\"TL0\",\"1\",\"345.5\",\"SELL\",\"20261021;095643\"
+\"STK\",\"AAPL\",\"10\",\"100\",\"BUY\",\"20260203;132255\"
+\"STK\",\"AAPL\",\"10\",\"120\",\"SELL\",\"20260508;094554\"
+\"STK\",\"MSFT\",\"1\",\"408.69\",\"BUY\",\"20260306;153719\"";
+    let parsed = flex::parse(csv);
+    let moments: Vec<i64> = parsed.trades.iter().map(|trade| trade.at_ms).collect();
+    let mut sorted = moments.clone();
+    sorted.sort_unstable();
+    assert_eq!(moments, sorted, "{parsed:#?}");
+    assert_eq!(
+        parsed.trades.first().map(|trade| trade.symbol.as_str()),
+        Some("AAPL"),
+        "{parsed:#?}"
+    );
+    assert_eq!(
+        parsed.trades.last().map(|trade| trade.symbol.as_str()),
+        Some("TL0"),
+        "{parsed:#?}"
+    );
+}
+
 #[test]
 fn a_fill_of_anything_but_a_share_is_counted_and_not_drawn() {
     let parsed = flex::parse(EXECUTIONS);
@@ -410,8 +437,8 @@ fn a_fill_without_a_price_or_a_moment_is_counted_rather_than_placed() {
     assert_eq!(parsed.trades_skipped, 3);
 }
 
-/// What a chart is handed: the statement's fills of its own market, in the order the statement
-/// wrote them, matched the way a position is (a share class IBKR spaces is the chart's dotted one).
+/// What a chart is handed: the statement's fills of its own market, in the order they were made,
+/// matched the way a position is (a share class IBKR spaces is the chart's dotted one).
 #[test]
 fn the_fills_of_a_market_are_gathered_for_its_chart() {
     let csv = "\"AssetClass\",\"Symbol\",\"Quantity\",\"TradePrice\",\"Buy/Sell\",\"DateTime\"
@@ -769,6 +796,35 @@ fn a_contract_sold_twice_is_two_trades_and_two_bands() {
         Some(parse_iso8601("2026-05-13T14:33:48Z").unwrap())
     );
     assert_eq!(parsed.trades_skipped, 0, "every fill is part of a band");
+}
+
+/// The fills of the contracts are kept, not only the bands they make: both sides of a trade, in the
+/// order they happened, and the ones no band is drawn from as well — the page lists them all beside
+/// the fills of the shares, so what it lists and what it counts are the same fills.
+#[test]
+fn the_fills_of_the_contracts_are_kept_beside_the_bands_they_make() {
+    let parsed = flex::parse(&closed_statement(
+        // Written grouped by contract and newest first, as a statement writes them.
+        "Trades,Data,OPT,TSLA  261218C00450000,1,0.5,BUY,20260301;100000,USD\n\
+         Trades,Data,OPT,TSLA  261218C00450000,2,3.1,BUY,20260211;100000,USD\n\
+         Trades,Data,OPT,TSLA  261218C00450000,-2,16.4,SELL,20260112;143000,USD\n\
+         Trades,Data,STK,TSLA,10,250,BUY,20260210;100000,USD",
+    ));
+    let at: Vec<i64> = parsed.option_fills.iter().map(|fill| fill.at_ms).collect();
+    assert_eq!(at.len(), 3, "{parsed:#?}");
+    assert!(at.windows(2).all(|pair| pair[0] <= pair[1]), "{at:?}");
+    assert_eq!(parsed.option_fills[0].side, TradeSide::Sell);
+    assert_eq!(parsed.option_fills[0].price, 16.4);
+    // The buy of a contract the account was flat in makes no band, and is listed all the same.
+    assert_eq!(parsed.trades_skipped, 1, "{parsed:#?}");
+    // The shares' fills are the other list, and neither holds the other's.
+    assert_eq!(parsed.trades.len(), 1);
+    assert!(
+        parsed
+            .option_fills
+            .iter()
+            .all(|fill| fill.category != AssetCategory::Stock)
+    );
 }
 
 /// A contract sold twice where the second trade is still open: the positions section's row draws the
