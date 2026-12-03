@@ -8915,6 +8915,14 @@ msgstr "Загрузка"
 msgid "Loading history"
 msgstr "Загрузка истории"
 
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Загрузка более ранних свечей для воспроизведения…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "Нет свечей {timeframe} за такой давний период"
+
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
 msgstr "Загрузка истории…"

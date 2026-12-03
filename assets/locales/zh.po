@@ -8249,6 +8249,14 @@ msgstr "正在加载"
 msgid "Loading history"
 msgstr "正在加载历史"
 
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "正在加载回放所需的更早K线…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "没有这么早的 {timeframe} K线"
+
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
 msgstr "正在加载历史…"

@@ -288,6 +288,15 @@ impl SeriesLine {
     }
 }
 
+/// A replay that starts before all the candles a chart holds.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReplayGap {
+    /// Older candles are being fetched.
+    Loading,
+    /// The market or the chart's history does not reach that far.
+    Unavailable,
+}
+
 pub struct ChartCard {
     /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
     quoted_decimals: Option<u8>,
@@ -313,6 +322,8 @@ pub struct ChartCard {
     /// During replay, when the replayed bar is over: compared markets show nothing that had not
     /// happened by then.
     replay_end: Option<i64>,
+    /// Why a replay leaves the plot with nothing, to say so in its place.
+    replay_gap: Option<ReplayGap>,
     /// The dividends and splits of the stock shown, handed in by the workspace.
     actions: Option<Arc<degenview_fundamentals::CorporateActions>>,
     /// The stock's company and filings, and the results releases worked out from them once.
@@ -488,6 +499,7 @@ impl Default for ChartCard {
             series: Vec::new(),
             series_cutoff: None,
             replay_end: None,
+            replay_gap: None,
             actions: None,
             company: None,
             results: Vec::new(),
@@ -831,6 +843,10 @@ impl ChartCard {
 
     pub fn set_replay_end(&mut self, end_ms: Option<i64>) {
         self.replay_end = end_ms;
+    }
+
+    pub fn set_replay_gap(&mut self, gap: Option<ReplayGap>) {
+        self.replay_gap = gap;
     }
 
     /// The name in the header: the explicit title, else the market's own symbol.

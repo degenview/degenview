@@ -66,6 +66,11 @@ pub(crate) const DOCUMENT_TABLES: [&str; 14] = [
     "drawing_asset",
 ];
 
+/// A row that is JSON and not what the reader expects.
+fn undecodable(error: serde_json::Error) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(error))
+}
+
 /// A setting that maps ids to entries, as [`Store::setting_entries`] finds it.
 pub enum SettingEntries {
     /// Nothing is stored.
@@ -243,6 +248,14 @@ impl Store {
     // MARK: Documents
 
     pub fn documents<T: DeserializeOwned>(&self, table: &str) -> Vec<T> {
+        if chart::kept_timeframes::keeps(table) {
+            return self
+                .chart_rows(table)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|row| serde_json::from_value(row).ok())
+                .collect();
+        }
         let mut statement = self
             .connection
             .prepare(&format!("SELECT payload FROM {table} ORDER BY position"))
@@ -265,7 +278,57 @@ impl Store {
 
     /// Reads a collection that will be edited and written back. A bad row must stop the edit.
     pub fn documents_strict<T: DeserializeOwned>(&self, table: &str) -> rusqlite::Result<Vec<T>> {
+        if chart::kept_timeframes::keeps(table) {
+            return self
+                .chart_rows(table)?
+                .into_iter()
+                .map(|row| serde_json::from_value(row).map_err(undecodable))
+                .collect();
+        }
         self.payloads_strict(&format!("SELECT payload FROM {table} ORDER BY position"))
+    }
+
+    /// The rows of a table that holds charts, with what an older build dropped from them put back
+    /// (`chart::kept_timeframes`).
+    fn chart_rows(&self, table: &str) -> rusqlite::Result<Vec<serde_json::Value>> {
+        let mut rows: Vec<serde_json::Value> =
+            self.payloads_strict(&format!("SELECT payload FROM {table} ORDER BY position"))?;
+        let kept: Option<serde_json::Value> = self.setting(chart::kept_timeframes::KEY);
+        if let Some(kept) = kept.as_ref().and_then(|kept| kept.get(table)) {
+            for row in &mut rows {
+                let id = row.get("id").map(ToString::to_string).unwrap_or_default();
+                if let Some(record) = kept.get(id) {
+                    chart::kept_timeframes::restore(row, record);
+                }
+            }
+        }
+        Ok(rows)
+    }
+
+    /// Records what an older build would drop from the rows of `table` as they are written.
+    fn keep_timeframes(
+        &self,
+        table: &str,
+        encoded: &[(String, i64, String)],
+    ) -> rusqlite::Result<()> {
+        let records: serde_json::Map<String, serde_json::Value> = encoded
+            .iter()
+            .filter_map(|(id, _, payload)| {
+                let row = serde_json::from_str(payload).ok()?;
+                Some((id.clone(), chart::kept_timeframes::record_of(&row)?))
+            })
+            .collect();
+        let mut kept: serde_json::Map<String, serde_json::Value> = self
+            .setting(chart::kept_timeframes::KEY)
+            .unwrap_or_default();
+        if records.is_empty() {
+            if kept.remove(table).is_none() {
+                return Ok(());
+            }
+        } else {
+            kept.insert(table.to_owned(), records.into());
+        }
+        self.set_setting(chart::kept_timeframes::KEY, &kept)
     }
 
     pub fn replace_documents<T: Serialize + DeserializeOwned + Document>(
@@ -301,6 +364,9 @@ impl Store {
             }
             if let Some(old) = tracked {
                 self.track_documents(table, &old, &encoded)?;
+            }
+            if chart::kept_timeframes::keeps(table) {
+                self.keep_timeframes(table, &encoded)?;
             }
             Ok(())
         })();
