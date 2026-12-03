@@ -60,10 +60,7 @@ fn written(x: f64, pattern: &str) -> String {
 /// (`math.round_to_mintick` is another rule there: `1.005` is `1.01`.)
 fn on_tick(x: f64, mintick: f64) -> String {
     let (value, decimals) = if mintick > 0.0 && mintick.is_finite() {
-        let decimals = mintick
-            .to_string()
-            .split_once('.')
-            .map_or(0, |(_, digits)| digits.len());
+        let decimals = decimals_of(mintick);
         // The quotient of a huge value overflows, where floats are spaced far wider than a
         // tick: the value stays as it is.
         let rounded = (x / mintick).round() * mintick;
@@ -73,7 +70,7 @@ fn on_tick(x: f64, mintick: f64) -> String {
         } else {
             x
         };
-        (value, decimals.min(MAX_MINTICK_DECIMALS))
+        (value, decimals)
     } else {
         (x, FALLBACK_DECIMALS)
     };
@@ -82,6 +79,18 @@ fn on_tick(x: f64, mintick: f64) -> String {
         Some(rest) if rest.bytes().all(|b| b == b'0' || b == b'.') => rest.to_owned(),
         _ => text,
     }
+}
+
+/// The fraction digits of a mintick (2 for `0.01` and `0.25`), found by arithmetic, which costs
+/// far less per call than printing it.
+fn decimals_of(mintick: f64) -> usize {
+    let mut scaled = mintick;
+    let mut decimals = 0;
+    while decimals < MAX_MINTICK_DECIMALS && (scaled - scaled.round()).abs() > scaled * 1e-9 {
+        scaled *= 10.0;
+        decimals += 1;
+    }
+    decimals
 }
 
 /// A value as `str.format()` and `log.*()` write it with a plain `{0}`.
@@ -94,13 +103,17 @@ pub fn message(value: &RuntimeValue) -> String {
 
 /// A number or `na` as `{0,number,pattern}` writes it.
 pub fn message_number(value: &RuntimeValue, pattern: &str) -> String {
-    let pattern = match pattern.trim().to_ascii_lowercase().as_str() {
-        "" => MESSAGE_PATTERN,
-        "integer" => "#,##0",
-        "percent" => "#,##0%",
-        "currency" => "$#,##0.00",
-        _ => pattern,
-    };
+    let style = pattern.trim();
+    let named = [
+        ("", MESSAGE_PATTERN),
+        ("integer", "#,##0"),
+        ("percent", "#,##0%"),
+        ("currency", "$#,##0.00"),
+    ];
+    let pattern = named
+        .into_iter()
+        .find(|(name, _)| style.eq_ignore_ascii_case(name))
+        .map_or(pattern, |(_, pattern)| pattern);
     if let RuntimeValue::Int(integer) = value {
         return DecimalPattern::parse(pattern).format_int(*integer, Rounding::Binary);
     }
@@ -444,6 +457,19 @@ mod tests {
         assert_eq!(message_number(&Float(-5.5), "Currency "), "-$5.50");
         assert_eq!(message_number(&Float(1235.5), "integer"), "1,236");
         assert_eq!(message_number(&Float(1234.5678), "percent"), "123,457%");
+    }
+
+    #[test]
+    fn a_mintick_has_the_decimals_it_prints_with() {
+        for tick in [
+            5.0, 1.0, 0.5, 0.25, 0.1, 0.01, 0.005, 0.00001, 1e-8, 0.03125, 1e-10,
+        ] {
+            let printed = tick.to_string();
+            let places = printed
+                .split_once('.')
+                .map_or(0, |(_, digits)| digits.len());
+            assert_eq!(decimals_of(tick), places, "{tick}");
+        }
     }
 
     #[test]
