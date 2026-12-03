@@ -101,7 +101,7 @@ impl ExecutionController {
     }
 
     /// Keeps the messages of `log.*()` calls and hands them over with each update. Off by default:
-    /// a run nobody reads formats and keeps nothing.
+    /// a run nobody reads keeps nothing.
     pub fn with_logs(mut self) -> Self {
         self.session.logs.enable();
         self
