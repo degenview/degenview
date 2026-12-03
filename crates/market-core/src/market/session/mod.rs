@@ -2,9 +2,9 @@
 //! the exchanges' half days ([`is_early_close`]), with the clock changes of the United States
 //! (second Sunday of March to first Sunday of November).
 //!
-//! A half day needs its close, since trades go on being reported after it. A holiday holds no
-//! bar, so the bar grid, [`is_open`] and Pine's `session.*` count it as a weekday; what must know
-//! when trading really stopped asks [`is_trading_day`].
+//! A half day needs its close, since trades go on being reported after it. The bar grid,
+//! [`is_open`] and Pine's `session.*` count a holiday as a weekday; what must know when trading
+//! really stopped, or how many bars lie between two moments, asks [`is_trading_day`].
 //!
 //! The forex trading day, which rolls over at 17:00 New York on the same clock, is [`forex`].
 
@@ -12,6 +12,7 @@ pub mod forex;
 
 use crate::calendar::{civil_from_days, days_from_civil};
 use crate::market::quote::ExtendedSession;
+use std::sync::LazyLock;
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
@@ -98,7 +99,22 @@ pub fn is_trading_day(day: i64) -> bool {
 /// calendar. A holiday on a weekend is taken on the nearest weekday, except that New Year's Day
 /// on a Saturday is not taken at all. Closures the exchanges call once are not in it.
 pub fn is_holiday(day: i64) -> bool {
-    let (year, _, _) = civil_from_days(day);
+    holidays().binary_search(&day).is_ok()
+}
+
+/// The years holidays are listed for: from the founding of the exchange's constituted board to a
+/// century and more ahead.
+const HOLIDAY_YEARS: std::ops::RangeInclusive<i64> = 1817..=2199;
+
+/// Every holiday ([`is_holiday`]) of [`HOLIDAY_YEARS`], in order, as days since the epoch. Listed
+/// once: counting bars asks for the holidays before a day many times a frame.
+pub fn holidays() -> &'static [i64] {
+    static HOLIDAYS: LazyLock<Vec<i64>> =
+        LazyLock::new(|| HOLIDAY_YEARS.flat_map(rule_holidays).collect());
+    &HOLIDAYS
+}
+
+fn rule_holidays(year: i64) -> impl Iterator<Item = i64> {
     // A date's day off: the Friday before a Saturday, the Monday after a Sunday.
     let taken = |month, date| {
         let day = days_from_civil(year, month, date);
@@ -130,7 +146,8 @@ pub fn is_holiday(day: i64) -> bool {
         Some(nth_weekday(year, 11, THURSDAY, 4)),
         Some(taken(12, 25)),
     ]
-    .contains(&Some(day))
+    .into_iter()
+    .flatten()
 }
 
 /// Easter Sunday of `year` in the Gregorian calendar, as days since the epoch.

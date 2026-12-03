@@ -143,6 +143,13 @@ fn a_week_cut_short_by_a_holiday_stops_trading_the_day_before_it() {
 }
 
 #[test]
+fn the_listed_holidays_are_weekdays_in_order() {
+    let all = holidays();
+    assert!(all.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(all.iter().all(|&day| is_weekday(day)));
+}
+
+#[test]
 fn the_holidays_are_the_exchanges() {
     // 2026 to 2028 as nyse.com/trade/hours-calendars lists them, read 2026-11-30.
     let expected = [

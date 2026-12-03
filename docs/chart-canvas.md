@@ -65,9 +65,13 @@ opacity. Every row writes straight into the chart, which repaints at once.
   `degenview-chart-core` is pure arithmetic and runs anywhere, a browser included):
   - *Time axis.* The axis runs on past the newest bar: panned into the empty space, the slots
     there carry the times of the bars to come (`TimeIndex`, by the series' own `Calendar`, so a
-    stock skips nights and weekends; exchange holidays are not known), and are weighed, labelled,
+    stock skips nights, weekends and the NYSE's holidays), and are weighed, labelled,
     given grid lines and named by the crosshair like any bar. A price-based chart's axis ends at
-    its newest bar. Every bar is weighed by the biggest calendar unit that changed since the bar
+    its newest bar. Checked against live TradingView (2026-12-03: BTCUSDT 1m, 1h, 1D, 1W and
+    AAPL 1h, 1D, 1W, 1M): the same labels in every case and the same future bar times intraday and
+    daily. TradingView's own holiday list ends with 2027, and it stamps a stock's future week or
+    month at its first trading day where we keep the Monday or the 1st, as our providers' bars do.
+    Every bar is weighed by the biggest calendar unit that changed since the bar
     before it, in the chart's time zone: year 70, month 60, ISO week 50, day 40, then the roundest
     hour boundary it crossed (30, 31 for a multiple of 3, 32 for a multiple of 6) or minute boundary
     (20, 21 for a multiple of 5, 22 for :30). A label says `HH:MM` (with seconds under a minute), a
