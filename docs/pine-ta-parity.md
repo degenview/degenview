@@ -150,6 +150,7 @@ TradingView.
 | --- | --- | --- |
 | `calls_made_on_some_bars_only_match_tradingview` | `tradingview-conditional-windows.log` | BINANCE:BTCUSDT 1h, 80 bars: every third bar, the same over a gappy source, and irregular bars; 17 functions |
 | `calls_that_look_back_match_tradingview_on_some_bars_only` | `tradingview-conditional-lookbacks.log` | the same bars and patterns, and the gappy source on every bar; 22 columns |
+| `calls_under_if_follow_their_rules_over_long_histories` | `ta-conditional-rules.pine` | each look-back built-in against a Pine version of its rule: irregular, sparse, data-dependent, late and every-bar calls, a plain source and one with ties and holes; also run inside TradingView with no difference |
 | `crosses_over_missing_values_match_tradingview` | `tradingview-cross-gaps.log` | BINANCE:BTCUSDT 1h, 120 bars: crosses over gappy series, conditional `cci` and `change` of a bool |
 | `conditional_calls_over_a_missing_bar_match_tradingview` | `tradingview-missing-bars-conditional.log` | BINANCE:BTCUSDT 5m, every third bar over a source with holes, 13 columns |
 | `a_late_and_paused_conditional_call_matches_tradingview` | `tradingview-conditional-late-start.log` | BINANCE:BTCUSDT 1h: a first call on bar 61, a pause of sixty bars; the 41 probe columns |
@@ -179,20 +180,26 @@ kept what the closing tick did.
 
 `ta.pivothigh` and `ta.pivotlow` look at the last `left + right + 1` values that **exist**. A missing
 source value and a bar without a call are both no value. The pivot is the value on the chart bar
-`right` bars back, if it has one, none of the `left` values before it is beyond it, and every other
-value of those is strictly short of it. Without holes that is the usual window with ties counting on
-the left only; with holes the window reaches further back, and a value older than the left side can
-still rule a pivot out.
+`right` bars back, if it has one, none of the values before it is beyond it, and every value after it
+is strictly short of it. Without holes that is the usual window with ties counting on the left only;
+with holes after the bar the window reaches further back than `left`, and a tie there counts like any
+other before it. The warm-up counts chart bars: from bar `left + right` on, a pivot needs no `left`
+values before it (a first call late in the chart can already be one).
 
 **`ta.sar` under an `if`** reads `close[1]`, `high[1..2]` and `low[1..2]` from chart bars holding the
 last call's values, and starts on bar 1 only: a call not made on bars 0 and 1 is `na` for good.
 
 **`ta.pivot_point_levels` under an `if`** takes a period's open, high and low from the bars the call
-ran on, and its close from the chart's bar before the anchor.
+ran on, and its close from the chart's bar before the anchor. An anchor on the very first call has no
+period to close: the levels use that bar's own open, high and low with the previous chart close. On
+the chart's first bar there is no previous close, so only Woodie, which needs none, has levels (all six
+types measured).
 
 **Crosses and holes, with or without an `if`:** `ta.cross`, `ta.crossover` and `ta.crossunder`
 compare with the last evaluation where **both** series had a value, so a cross over a hole is still
-seen.
+seen. `ta.cross` also passes over ties: it is true when the source is on the other side than the last
+time the two differed. Leaving a tie is a `ta.crossover` or `ta.crossunder` but not by itself a
+`ta.cross`.
 
 ### Differences that are left
 
@@ -210,8 +217,6 @@ seen.
 - **`ta.percentile_nearest_rank` with a length that changes between calls, under an `if`.** Without
   an `if` it matches; under one no window rule found fits all bars. The percentiles with a changing
   length were measured for the nearest rank only.
-- **Woodie levels on the first anchor.** TradingView already gives them on the first anchor a call
-  sees (Woodie needs no close); the engine is `na` until the second, as for the other types.
 
 ## Windows where the price does not move
 
@@ -221,7 +226,8 @@ still on bars 40 to 79 and 100 to 105 (`flat`, 1000) and is the close elsewhere.
 130 bars:
 
 - `ta.cmo` is `na` when nothing moved in the window; `ta.cci` repeats its previous value (lengths 5 and
-  20, so windows that are flat and windows that only hold the jump are both covered).
+  20, so windows that are flat and windows that only hold the jump are both covered), and gives 0 where
+  there is no previous value, as on a flat first window or at length 1 (all of whose windows are flat).
 - `ta.mfi` is 100 whenever the down flow is 0, and its first value is on bar `length - 1`.
 - `ta.stoch` on a window with no range: the previous raw %K when the source sits on its value, `na`
   otherwise (`flat, flat, flat` and `close, flat, flat`), and the normal formula with a range.

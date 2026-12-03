@@ -387,10 +387,14 @@ pub fn evaluate(
         "ta.min" => running_extreme(source, state.results.last(), f64::min),
         "ta.cross" | "ta.crossover" | "ta.crossunder" => {
             let crossed = cross(name, source, second, state.results.last());
-            // The next evaluation compares with the last one that had both values (TradingView).
+            // The next evaluation compares with the last one that had both values; `ta.cross`,
+            // which asks only whether the source changed sides, with the last that had them
+            // unequal (TradingView).
             let kept = match source.number().zip(second.number()) {
-                Some(_) => RuntimeValue::Tuple(vec![source.clone(), second.clone()]),
-                None => state.results.last().cloned().unwrap_or(RuntimeValue::Na),
+                Some((a, b)) if name != "ta.cross" || a != b => {
+                    RuntimeValue::Tuple(vec![source.clone(), second.clone()])
+                }
+                _ => state.results.last().cloned().unwrap_or(RuntimeValue::Na),
             };
             state.results.push(kept);
             return crossed;
@@ -1023,24 +1027,23 @@ pub fn evaluate_pivot(
 
 /// The pivot `right` chart bars before `at`, as TradingView finds it: among the last
 /// `left + right + 1` values that exist (a missing value and a bar without a call are no value),
-/// the value on that bar, with none of the `left` values before it beyond it and every other one
-/// strictly short of it. Without holes this is the usual window, a tie counting on the left only.
+/// the value on that bar, with none before it beyond it and every one after it strictly short of
+/// it. The warm-up counts chart bars, so while fewer values exist the window simply holds fewer,
+/// even none before the bar. A hole after the bar lets it reach further back than `left` values,
+/// and a tie there counts like any other before the bar.
 fn pivot(series: &[Sample], at: usize, left: usize, right: usize, high: bool) -> Option<f64> {
     let length = left.checked_add(right)?.checked_add(1)?;
+    if at < length - 1 {
+        return None;
+    }
     let window = &series[series.len().saturating_sub(length)..];
-    let bar = at.checked_sub(right)?;
-    let center = window.binary_search_by_key(&bar, |sample| sample.at).ok()?;
-    let first = center.checked_sub(left)?;
+    let center = window
+        .binary_search_by_key(&(at - right), |sample| sample.at)
+        .ok()?;
     let value = window[center].value;
     let beyond = |other: f64| if high { other > value } else { other < value };
     let found = window.iter().enumerate().all(|(index, other)| {
-        if index == center {
-            true
-        } else if (first..center).contains(&index) {
-            !beyond(other.value)
-        } else {
-            !beyond(other.value) && other.value != value
-        }
+        index == center || !beyond(other.value) && (index < center || other.value != value)
     });
     found.then_some(value)
 }
@@ -1365,7 +1368,8 @@ fn dev(state: &mut State, at: usize, length: usize) -> RuntimeValue {
 }
 
 /// Commodity channel index: `(source - ta.sma) / (0.015 * ta.dev)`. A window of equal values has
-/// no deviation to divide by, and TradingView repeats the previous value there.
+/// no deviation to divide by: TradingView repeats the previous value there, 0 when there is none,
+/// once the chart bars the deviation reads all have a value.
 fn cci(state: &mut State, at: usize, length: usize) -> RuntimeValue {
     state.place(at);
     state.keep_input(at);
@@ -1376,7 +1380,12 @@ fn cci(state: &mut State, at: usize, length: usize) -> RuntimeValue {
         return RuntimeValue::Na;
     };
     if window.iter().all(|sample| sample.value == window[0].value) {
-        return state.results.last().cloned().unwrap_or(RuntimeValue::Na);
+        let previous = state.results.last().and_then(RuntimeValue::number);
+        return optional(
+            state
+                .chart_window(at, length)
+                .map(|_| previous.unwrap_or(0.0)),
+        );
     }
     optional(
         deviation(state, at, length)
@@ -1843,8 +1852,8 @@ mod tests {
         assert!(close(cci[2], (3.0 - 2.0) / (0.015 * (2.0 / 3.0))));
         assert_eq!(
             numbers(&run("ta.cci", &[5.0, 5.0, 5.0], 3))[2],
-            None,
-            "flat from the start: nothing to repeat"
+            Some(0.0),
+            "flat from the start: nothing to repeat is 0, as TradingView has it"
         );
         let held = numbers(&run("ta.cci", &[1.0, 2.0, 3.0, 3.0, 3.0, 3.0], 3));
         assert!(held[3].is_some());

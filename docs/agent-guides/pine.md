@@ -84,12 +84,17 @@
   ([the table](../pine-ta-parity.md#calls-made-on-some-bars-only)). Positions come from
   `ta::State::advance`, so get a site's state through `Session::ta_state`, which tells it the bar.
 - Pivots read the last `left + right + 1` values that exist (`ta::pivot`): a hole and a bar without a
-  call are the same. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
+  call are the same, any value before the pivot may tie it, and the warm-up counts chart bars.
+  `ta.cross` compares with the last time the two series differed; `ta.crossover`/`crossunder` with
+  the last time both had a value. To check a rule, extend
+  `src/pine/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
+  TradingView, on sources with ties and holes. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
   anchor (`bind_named` binds both cases as `na`, so `call_routes::is_passed` tells them apart).
 - `ta.*` edge rules measured on TradingView (probes P09-P11): `ta.cmo` is `na` on a window where
-  nothing moved (0/0); `ta.cci` repeats its previous value when the window is flat; `ta.mfi` is 100
+  nothing moved (0/0); `ta.cci` repeats its previous value when the window is flat (0 when there is
+  none); `ta.mfi` is 100
   whenever the down flow is 0 (up flow or not) and, because a missing change counts the source on both
   sides as the reference code reads it, has its first value on bar `length - 1`; `ta.stoch` repeats the
   previous raw %K when the source sits exactly on a window with no range (a source 5e-11 off it is `na`) and is
@@ -374,9 +379,11 @@
   `ignored_features::ignored_values` (PINE7004) is empty but kept for the next unsupported constant.
 - `ta.pivot_point_levels`: running period OHLC in `ta::State::pivot` (`ta_extra::PivotPeriod`),
   starting at each anchor bar; levels set at a period's end hold until the next ends; `developing`
-  uses the running period; Woodie with `developing = true` is a runtime error (`PINE4035`, naming
+  uses the running period; an anchor on the first call takes that bar's range and the previous chart
+  close (measured); Woodie with `developing = true` is a runtime error (`PINE4035`, naming
   TradingView's RE10128). Classic published formulas (reference lists none); Woodie's uses the
-  setting bar's open. Unchecked against TradingView output. `ta.rci` = Spearman
+  setting bar's open. Only P of Traditional under an `if` and the first-anchor values are checked
+  against TradingView output. `ta.rci` = Spearman
   (Pearson on mid-ranks) x 100.
 - `timeframe.change(tf)` is per call site, like `ta.change` of the period: `ta::State::periods` (in
   `RuntimeState::ta_states`, key `site_key`) holds where the period found by the bar the site last

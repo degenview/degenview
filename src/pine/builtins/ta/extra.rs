@@ -255,7 +255,20 @@ pub fn pivot_point_levels(
             *period = next;
         }
         Some(period) => period.take(bar),
-        None => state.pivot = Some(PivotPeriod::starting_with(bar)),
+        None => {
+            let mut first = PivotPeriod::starting_with(bar);
+            if anchor {
+                // No period to close yet: TradingView measures this bar's own range with the
+                // chart's previous close, so only Woodie, which needs no close, has levels on the
+                // first bar of the chart.
+                let closed = PivotPeriod {
+                    close: previous_close.unwrap_or(f64::NAN),
+                    ..first.clone()
+                };
+                first.levels = pivot_levels(kind, &closed, bar.open);
+            }
+            state.pivot = Some(first);
+        }
     }
     let period = state.pivot.as_ref()?;
     Some(if developing {
@@ -272,7 +285,7 @@ fn pivot_levels(kind: &str, period: &PivotPeriod, next_open: f64) -> [Option<f64
     let mut levels = [None; 11];
     let mut set = |name: &str, value: f64| {
         if let Some(slot) = PIVOT_LEVELS.iter().position(|level| *level == name) {
-            levels[slot] = Some(value);
+            levels[slot] = value.is_finite().then_some(value);
         }
     };
     let typical = (high + low + close) / 3.0;
@@ -1253,6 +1266,40 @@ mod pivot_and_rank_tests {
         .unwrap();
         // Close below open: X = H + 2L + C = 390.
         assert_eq!(down[0], Some(390.0 / 4.0));
+    }
+
+    /// An anchor on the very first call measures that bar's range with the chart's previous close
+    /// (BINANCE:BTCUSDT 1h values from TradingView). On the chart's first bar there is no previous
+    /// close, and only Woodie, which needs none, has levels.
+    #[test]
+    fn an_anchor_on_the_first_call_gives_levels() {
+        let first = |kind, bar: &Kline, previous_close| {
+            let mut state = State::default();
+            pivot_point_levels(kind, true, false, bar, previous_close, &mut state).unwrap()
+        };
+        let rounded = |level: Option<f64>| level.map(|level| (level * 1e4).round() / 1e4);
+        let late = kline(77835.2, 78183.91, 77600.0, 77663.15);
+        let previous = Some(77835.19);
+        assert_eq!(
+            rounded(first("Traditional", &late, previous)[0]),
+            Some(77873.0333)
+        );
+        assert_eq!(
+            rounded(first("Classic", &late, previous)[1]),
+            Some(78146.0667)
+        );
+        assert_eq!(rounded(first("DM", &late, previous)[0]), Some(77804.775));
+        assert_eq!(
+            rounded(first("Woodie", &late, previous)[0]),
+            Some(77863.5775)
+        );
+
+        let zero = kline(77392.69, 77550.0, 76643.72, 77146.0);
+        assert_eq!(rounded(first("Woodie", &zero, None)[0]), Some(77244.775));
+        assert_eq!(rounded(first("Woodie", &zero, None)[8]), Some(75126.99));
+        for kind in ["Traditional", "Fibonacci", "Classic", "DM", "Camarilla"] {
+            assert_eq!(first(kind, &zero, None), [None; 11], "{kind}");
+        }
     }
 
     #[test]
