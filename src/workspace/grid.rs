@@ -1118,6 +1118,7 @@ mod freeze_tests {
             time: Some(crate::model::chart::sync::BarPeriod {
                 from: 1_700_000_000_000,
                 until: 1_700_003_600_000,
+                dated: false,
             }),
             level: Some(HoverLevel::Price(12.5)),
         }

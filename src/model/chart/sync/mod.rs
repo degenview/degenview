@@ -91,6 +91,9 @@ const FARTHEST: f64 = 100_000.0;
 pub struct BarPeriod {
     pub from: i64,
     pub until: i64,
+    /// Whether these are dates (a bar of a day or longer) and not hours: a chart of dates matches
+    /// dates, whatever hour its own days begin.
+    pub dated: bool,
 }
 
 impl BarPeriod {
@@ -337,6 +340,7 @@ impl<'a> TimeAxis<'a> {
             return Some(BarPeriod {
                 from: Grid::Utc.bucket_start_ms(timeframe, date),
                 until: Grid::Utc.next_bucket_start_ms(timeframe, date),
+                dated: true,
             });
         }
         let next = self.open_of(slot.saturating_add(1))?;
@@ -355,7 +359,11 @@ impl<'a> TimeAxis<'a> {
         if next > open {
             until = until.min(next);
         }
-        Some(BarPeriod { from: open, until })
+        Some(BarPeriod {
+            from: open,
+            until,
+            dated: false,
+        })
     }
 
     /// The time the bar in `slot` trades in, which other charts' periods are matched against: its
@@ -370,6 +378,7 @@ impl<'a> TimeAxis<'a> {
             BarPeriod {
                 from: opens(period.from),
                 until: opens(period.until),
+                dated: false,
             }
         } else {
             period
@@ -400,8 +409,14 @@ impl<'a> TimeAxis<'a> {
         if guess.abs() > self.bars.len() as f64 + FARTHEST {
             return Some(guess.floor());
         }
+        // Dates are matched with dates; hours with the hours each bar trades in, where a currency
+        // pair's day begins the evening before.
+        let span_of = |slot: i64| match shared.dated {
+            true => self.period_of(slot),
+            false => self.span_of(slot),
+        };
         // The last bar to have begun by `from`, a few bars at most from the guess by opens.
-        let begins = |slot: i64| self.span_of(slot).map(|span| span.from);
+        let begins = |slot: i64| span_of(slot).map(|span| span.from);
         let mut slot = guess.floor() as i64;
         for _ in 0..16 {
             if begins(slot)? <= from {
@@ -417,14 +432,14 @@ impl<'a> TimeAxis<'a> {
         }
         // A bar of a far coarser chart holds the whole of what is shared, or its start: that
         // one, as TradingView's, though a week may run on into the next month.
-        let holder = self.span_of(slot)?;
+        let holder = span_of(slot)?;
         let length = |period: BarPeriod| period.until.saturating_sub(period.from);
         if from < holder.until && length(holder) / 2 >= length(shared) {
             return Some(slot as f64);
         }
         let (mut best, mut most) = (slot, 0);
         for candidate in slot..slot + 64 {
-            let span = self.span_of(candidate)?;
+            let span = span_of(candidate)?;
             if span.from >= shared.until {
                 break;
             }

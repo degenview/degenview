@@ -1180,6 +1180,43 @@ fn a_currency_pairs_days_name_their_trading_date() {
     assert_eq!(marked(&pairs, 0.5, &stock), 10.0);
 }
 
+/// A week or a month on a currency pair's daily chart starts with its first day: that day begins
+/// the evening before, and is not for that outweighed by the next one.
+#[test]
+fn a_currency_pairs_first_day_of_a_period_is_its_first_date() {
+    let pair = Some(Grid::Forex);
+    // Monday 16th to Wednesday 18th, each from 22:00 the evening before.
+    let days = candles(
+        pair,
+        Timeframe::DAY_1,
+        &[
+            date(14) + 22 * HOUR,
+            date(15) + 22 * HOUR,
+            date(16) + 22 * HOUR,
+        ],
+    );
+    for weeks in [
+        candles(Some(Grid::Utc), Timeframe::WEEK_1, &[date(15)]),
+        candles(pair, Timeframe::WEEK_1, &[date(14) + 22 * HOUR]),
+    ] {
+        assert_eq!(marked(&weeks, 0.5, &days), 0.0);
+        assert_eq!(marked(&days, 2.5, &weeks), 0.0);
+    }
+}
+
+/// A CoinMarketCap index sends daily points on whatever timeframe the tab is: each is its own.
+#[test]
+fn daily_points_on_a_monthly_tab_each_mark_themselves() {
+    let points: Vec<Kline> = (0..40)
+        .map(|day| points(date(day), 0, 1).remove(0))
+        .collect();
+    let line =
+        TimeAxis::new(Box::leak(points.into_boxed_slice())).of_points(Some(Timeframe::MONTH_1));
+    for slot in 0..39 {
+        assert_eq!(marked(&line, f64::from(slot) + 0.5, &line), f64::from(slot));
+    }
+}
+
 #[test]
 fn a_broken_place_or_time_is_answered_without_a_hang() {
     let days = weekdays_stamped(Some(Grid::UsEquities), 0);
@@ -1188,6 +1225,13 @@ fn a_broken_place_or_time_is_answered_without_a_hang() {
     }
     for from in [i64::MIN, i64::MAX, 1 << 60] {
         let until = from.saturating_add(DAY);
-        assert!(days.slot_of(BarPeriod { from, until }).is_some());
+        assert!(
+            days.slot_of(BarPeriod {
+                from,
+                until,
+                dated: false,
+            })
+            .is_some()
+        );
     }
 }

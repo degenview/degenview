@@ -23,11 +23,12 @@ impl ChartCard {
     /// runs on by the same calendar as its time axis.
     pub(super) fn sync_axis<'a>(&self, source: DataSource, candles: &'a [Kline]) -> TimeAxis<'a> {
         let drawn = self.appearance.style.effective_type(source);
-        // A prediction market's line has points of its own spacing, whatever the timeframe says.
-        let timeframe = self.timeframe.filter(|_| !source.is_prediction_market());
+        // A line (a prediction market, a CoinMarketCap index) has points of its own spacing,
+        // whatever the timeframe says.
+        let line = source.is_line_chart();
         TimeAxis::new(candles)
-            .of_length(timeframe)
-            .of_points(self.timeframe.filter(|_| source.is_prediction_market()))
+            .of_length(self.timeframe.filter(|_| !line))
+            .of_points(self.timeframe.filter(|_| line))
             .counted_by(self.bar_calendar(drawn, source))
     }
 
