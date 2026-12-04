@@ -413,7 +413,9 @@ impl Chart {
         match (self.refresh_cadence(), self.error.is_some()) {
             (SLOW_REFRESH_INTERVAL, true) => SLOW_RETRY_INTERVAL,
             // A failed fetch is asked again as soon as any other, open market or not.
-            (cadence, false) if self.source.bars_are_settled(now_ms) => cadence.max(SETTLED_POLL),
+            (cadence, false) if self.source.bars_are_settled(&self.symbol, now_ms) => {
+                cadence.max(SETTLED_POLL)
+            }
             (cadence, _) => cadence,
         }
     }

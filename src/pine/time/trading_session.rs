@@ -130,17 +130,19 @@ impl MarketSessions {
         }
     }
 
-    /// `^VIX` as TradingView's `syminfo.session` describes `CBOE:VIX` (full trading hours, read
-    /// 2026-12-04): Chicago time, a global and a regular window, both counted as the session.
+    /// `^VIX`'s day on Chicago's clock, TradingView's zone for `CBOE:VIX`: one window from the
+    /// first candle to the day's close, as its grid holds candles. TradingView writes it as two
+    /// (`0215-0826,0830-1516`), which end after the last candle: `session.islastbar` asks whether
+    /// the next bar is outside the window, and would never find the day's last one.
     fn cboe_full() -> Self {
         let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
         Self {
             zone: "America/Chicago",
-            regular: parse("0215-0826:23456,0830-1516:23456"),
+            regular: parse("0215-1515:23456"),
             premarket: None,
             postmarket: None,
             half_day: Some(HalfDay {
-                regular: parse("0215-0826:23456,0830-1216:23456"),
+                regular: parse("0215-1215:23456"),
                 postmarket: None,
             }),
         }
@@ -233,6 +235,7 @@ impl MarketSessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::{TimeUnit, Timeframe};
 
     fn at(hour: i64, minute: i64, weekday: i64) -> Components {
         Components {
@@ -419,7 +422,42 @@ mod tests {
         assert!(sessions.is_regular(at(8, 15)));
         assert!(sessions.is_regular(at(14, 30)));
         assert!(sessions.is_regular(at(21, 14)));
-        assert!(!sessions.is_regular(at(21, 16)));
+        assert!(!sessions.is_regular(at(21, 15)));
+    }
+
+    /// The day's last candle of any length ends the session, on a full day and a half one, and
+    /// the short candle before 09:30 does not.
+    #[test]
+    fn vix_days_last_bar_ends_the_session_at_every_length() {
+        let sessions = MarketSessions::of(&SymbolInfo {
+            kind: "index".to_owned(),
+            grid: Grid::CboeFull,
+            ..SymbolInfo::default()
+        });
+        // New York is five hours behind UTC; 27 November 2026 is a half day.
+        let at = |month: i64, date: i64, hour: i64, minute: i64| {
+            crate::pine::time::calendar::make(2026, month, date, hour + 5, minute, 0, 0)
+                .expect("a time")
+        };
+        for (month, date, close) in [(12, 2, (16, 15)), (11, 27, (13, 15))] {
+            let end = at(month, date, close.0, close.1);
+            for minutes in [1, 3, 5, 15, 30, 45, 60, 240] {
+                let timeframe = Timeframe::new(minutes, TimeUnit::Minute).expect("a length");
+                let last = Grid::CboeFull.bucket_start_ms(timeframe, end - 1);
+                let length = i64::from(minutes) * 60_000;
+                assert!(
+                    sessions.ends_regular_session(last, length),
+                    "{date}: {minutes}m"
+                );
+                let before = Grid::CboeFull.bucket_start_ms(timeframe, last - 1);
+                assert!(
+                    !sessions.ends_regular_session(before, length),
+                    "{date}: {minutes}m, the bar before"
+                );
+            }
+        }
+        // 09:25, the last minute before the stock open, is the middle of the day.
+        assert!(!sessions.ends_regular_session(at(12, 2, 9, 25), 60_000));
     }
 
     #[test]
