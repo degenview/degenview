@@ -153,8 +153,15 @@ pub(super) fn show_tab(
             }
         }
         TabContent::Ibkr(ibkr) => {
-            if let Ok(mut host) = env.ibkr_host.lock() {
-                ibkr.ui(ui, &mut host);
+            let action = if let Ok(mut host) = env.ibkr_host.lock() {
+                ibkr.ui(ui, &mut host)
+            } else {
+                None
+            };
+            if action == Some(crate::ui::brokers::BrokerTabAction::OpenSettings)
+                && let Ok(mut pending) = env.app_actions.lock()
+            {
+                pending.push(AppAction::OpenBrokerSettings);
             }
         }
         TabContent::Pine(pine) => {

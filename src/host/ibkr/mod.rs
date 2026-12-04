@@ -1,10 +1,10 @@
 //! Stateful bridge between an IBKR Flex statement and the IBKR page of the Broker tab
-//! (`ui::brokers`).
+//! (`ui::brokers`) and its settings card (Settings ▸ Brokers, `ui::settings::ibkr`).
 //!
-//! The host owns three things: the query id the user typed (a setting), the token (the operating
-//! system's secret store, through `keychain::flex_token`) and the statement last read (a setting, so
-//! the tab and the cost-basis lines on charts show what the account held after a restart without
-//! asking IBKR again).
+//! The host owns three things: the query id the user typed (a setting, entered in Settings ▸
+//! Brokers), the token (the operating system's secret store, through `keychain::flex_token`) and
+//! the statement last read (a setting, so the tab and the cost-basis lines on charts show what the
+//! account held after a restart without asking IBKR again).
 //!
 //! A statement is built by IBKR when asked, so a fetch is a job that can run for half a minute: the
 //! host starts it on the statements' worker, says `reading`, and publishes what came back on `tick`.
@@ -73,15 +73,25 @@ pub struct IbkrSnapshot {
     pub read_at: Option<i64>,
     /// Whether a statement is being fetched right now.
     pub reading: bool,
-    /// What went wrong last, in the language in use: a refusal, a wait that ran out, a token that
-    /// could not be saved.
+    /// What went wrong last reading the statement, in the language in use: a refusal, a wait that
+    /// ran out.
     pub problem: Option<String>,
+    /// What went wrong saving or removing the token, in the language in use. The Settings card
+    /// shows it; a statement's failure is `problem`.
+    pub token_problem: Option<String>,
 }
 
 impl IbkrSnapshot {
     /// Whether a statement can be asked for: a query id is set and a token is saved.
     pub fn is_connected(&self) -> bool {
         !self.query_id.trim().is_empty() && self.token_saved
+    }
+
+    /// Whether the first read should start now: both halves of the setup are there and no
+    /// statement has been read yet. That is what entering the second of them asks for; a statement
+    /// already on screen waits for the Refresh button.
+    pub fn wants_initial_refresh(&self) -> bool {
+        self.is_connected() && self.report.is_none() && !self.reading
     }
 }
 
@@ -112,12 +122,16 @@ impl IbkrHost {
             .lock()
             .ok()
             .and_then(|store| store.setting::<CachedStatement>(STATEMENT));
+        let token_saved = tokens.is_configured();
         let mut snapshot = IbkrSnapshot {
             query_id,
-            token_saved: tokens.is_configured(),
+            token_saved,
             ..IbkrSnapshot::default()
         };
-        if let Some(cached) = cached {
+        // A statement is only shown while the token that read it is still saved: removing the token
+        // disconnects the account, and a setting that could not be removed must not bring the data
+        // back at the next start.
+        if let Some(cached) = cached.filter(|_| token_saved) {
             snapshot.report = Some(Arc::new(cached.positions));
             snapshot.read_at = Some(cached.read_at);
             snapshot.nav_usd = cached.nav_usd;
@@ -174,11 +188,30 @@ impl IbkrHost {
         self.keep(written, false);
     }
 
-    /// Removes the saved token, which is the tab's Remove button. The statement already read stays:
-    /// it is still what the account held, and its date says how old it is.
+    /// Removes the saved token, which is the Settings card's Remove button. The statement read
+    /// with it is forgotten too: without the token it cannot be read again, and charts should not
+    /// keep showing an account the user has disconnected. A store that refuses the removal keeps
+    /// both, since the token is still stored.
     pub fn remove_token(&mut self) {
         let removed = self.tokens.remove();
+        if removed.is_ok() {
+            self.forget_statement();
+        }
         self.keep(removed, true);
+    }
+
+    /// Forgets the statement last read, in memory and on disk, so the tab shows its empty state and
+    /// no chart draws the account's marks.
+    fn forget_statement(&mut self) {
+        self.pending = None;
+        self.snapshot.report = None;
+        self.snapshot.nav_usd = None;
+        self.snapshot.read_at = None;
+        self.snapshot.reading = false;
+        if let Ok(store) = self.store.lock() {
+            // A setting that cannot be removed is left for the next start; the memory copy is gone.
+            let _ = store.remove_setting(STATEMENT);
+        }
     }
 
     /// Publishes the result of touching the secret store: whether a token is saved now, and what
@@ -188,11 +221,12 @@ impl IbkrHost {
         match result {
             Ok(()) => {
                 self.snapshot.token_saved = self.tokens.is_configured();
+                self.snapshot.token_problem = None;
                 self.snapshot.problem = None;
             }
             Err(error) => {
                 let error = error.to_string();
-                self.snapshot.problem = Some(if removing {
+                self.snapshot.token_problem = Some(if removing {
                     tr!("The token could not be removed: {error}", error = error)
                 } else {
                     tr!("The token could not be saved: {error}", error = error)
@@ -362,7 +396,11 @@ fn problem_sentence(error: &FlexError) -> String {
 mod tests {
     use super::*;
     use crate::service::fx::Conversion;
+    use crate::service::keychain::api_keys::{KeyBackend, MemoryBackend};
+    use crate::service::keychain::webhook_secrets::Scope;
+    use crate::store::Store;
     use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
 
     /// The rates a statement's figure is converted with, and nothing for a currency it has no rate
     /// for: what the app's own service answers, without the network.
@@ -483,5 +521,175 @@ mod tests {
             "unreadable": 0, "sections": []}}"#;
         let back: CachedStatement = serde_json::from_str(older).expect("a statement stored before");
         assert_eq!(back.nav_usd, None);
+    }
+
+    /// A store that refuses every write and removal, as the Keychain can.
+    struct Refusing;
+
+    impl KeyBackend for Refusing {
+        fn read(&self, _: Scope, _: &str) -> Option<String> {
+            None
+        }
+        fn exists(&self, _: Scope, _: &str) -> bool {
+            false
+        }
+        fn write(&self, _: Scope, _: &str, _: &str) -> Result<(), SecretStoreError> {
+            Err(SecretStoreError("the keychain refused".to_owned()))
+        }
+        fn delete(&self, _: Scope, _: &str) -> Result<(), SecretStoreError> {
+            Err(SecretStoreError("the keychain refused".to_owned()))
+        }
+    }
+
+    fn host_with_tokens(tokens: &'static FlexTokenStore) -> IbkrHost {
+        let store = Arc::new(Mutex::new(
+            Store::open_in_memory().expect("in-memory store"),
+        ));
+        IbkrHost::new(store, tokens, crate::host::ibkr::no_rates())
+    }
+
+    /// The token's store is the Settings page's to report: a token it refused is not a statement
+    /// that could not be read.
+    #[test]
+    fn a_token_the_store_refused_is_a_token_problem_not_a_statement_one() {
+        let tokens: &'static FlexTokenStore =
+            Box::leak(Box::new(FlexTokenStore::with_backend(Box::new(Refusing))));
+        let mut host = host_with_tokens(tokens);
+        host.set_token("TOKEN123");
+        let snapshot = host.snapshot();
+        assert!(!snapshot.token_saved);
+        assert!(snapshot.problem.is_none(), "{snapshot:#?}");
+        assert!(
+            snapshot
+                .token_problem
+                .as_deref()
+                .is_some_and(|problem| problem.contains("could not be saved")),
+            "{snapshot:#?}"
+        );
+    }
+
+    /// A store that saves the token clears the error it may have shown before.
+    #[test]
+    fn saving_the_token_clears_a_token_problem() {
+        let tokens: &'static FlexTokenStore = Box::leak(Box::new(FlexTokenStore::with_backend(
+            Box::new(MemoryBackend::default()),
+        )));
+        let mut host = host_with_tokens(tokens);
+        host.set_token("TOKEN123");
+        let snapshot = host.snapshot();
+        assert!(snapshot.token_saved);
+        assert_eq!(snapshot.token_problem, None);
+    }
+
+    /// Removing the token disconnects the account for good: the statement it read, its dollars and
+    /// its date are forgotten in memory and on disk, so the tab says there is no statement and no
+    /// chart keeps the account's marks.
+    #[test]
+    fn removing_the_token_forgets_the_statement() {
+        let tokens: &'static FlexTokenStore = Box::leak(Box::new(FlexTokenStore::with_backend(
+            Box::new(MemoryBackend::default()),
+        )));
+        let mut host = host_with_tokens(tokens);
+        host.set_token("TOKEN123");
+        host.save_setting(
+            STATEMENT,
+            &CachedStatement {
+                read_at: 1,
+                positions: ParsedPositions::default(),
+                nav_usd: Some(NavInUsd {
+                    total: 93_327.99,
+                    rate: 1.0836,
+                    rate_ms: 1_796_169_600_000,
+                }),
+            },
+        );
+        host.plant_statement(ParsedPositions::default());
+        host.plant_nav_usd(NavInUsd {
+            total: 93_327.99,
+            rate: 1.0836,
+            rate_ms: 1_796_169_600_000,
+        });
+        let store = host.store.clone();
+
+        host.remove_token();
+
+        let snapshot = host.snapshot();
+        assert!(!snapshot.token_saved);
+        assert!(snapshot.report.is_none(), "{snapshot:#?}");
+        assert_eq!(snapshot.nav_usd, None);
+        assert_eq!(snapshot.read_at, None);
+        assert!(
+            store
+                .lock()
+                .expect("the store")
+                .setting::<CachedStatement>(STATEMENT)
+                .is_none(),
+            "the statement was still written down"
+        );
+        let reloaded = IbkrHost::new(store, tokens, crate::host::ibkr::no_rates());
+        assert!(
+            reloaded.snapshot().report.is_none(),
+            "the statement came back at the next start"
+        );
+    }
+
+    /// A statement written down before its token was removed is not shown: nothing can be read with
+    /// an account that is no longer connected.
+    #[test]
+    fn a_statement_without_its_token_is_not_shown() {
+        let tokens: &'static FlexTokenStore = Box::leak(Box::new(FlexTokenStore::with_backend(
+            Box::new(MemoryBackend::default()),
+        )));
+        let store = Arc::new(Mutex::new(
+            Store::open_in_memory().expect("in-memory store"),
+        ));
+        store
+            .lock()
+            .expect("the store")
+            .set_setting(
+                STATEMENT,
+                &CachedStatement {
+                    read_at: 1,
+                    positions: ParsedPositions::default(),
+                    nav_usd: None,
+                },
+            )
+            .expect("a written statement");
+        let host = IbkrHost::new(store, tokens, crate::host::ibkr::no_rates());
+        assert!(host.snapshot().report.is_none());
+    }
+
+    #[test]
+    fn the_first_read_is_wanted_once_both_halves_are_set_and_nothing_was_read() {
+        let mut snapshot = IbkrSnapshot::default();
+        assert!(!snapshot.wants_initial_refresh(), "nothing is set up");
+        snapshot.query_id = "123456".to_owned();
+        assert!(
+            !snapshot.wants_initial_refresh(),
+            "there is no token to read with"
+        );
+        snapshot.token_saved = true;
+        assert!(snapshot.wants_initial_refresh());
+        snapshot.reading = true;
+        assert!(!snapshot.wants_initial_refresh(), "one is already running");
+        snapshot.reading = false;
+        snapshot.report = Some(Arc::new(ParsedPositions::default()));
+        assert!(
+            !snapshot.wants_initial_refresh(),
+            "a statement is already on screen"
+        );
+    }
+
+    /// A store that will not let go of the token still has it, so the statement stays: the account
+    /// is not disconnected.
+    #[test]
+    fn a_token_the_store_would_not_remove_keeps_the_statement() {
+        let tokens: &'static FlexTokenStore =
+            Box::leak(Box::new(FlexTokenStore::with_backend(Box::new(Refusing))));
+        let mut host = host_with_tokens(tokens);
+        host.plant_statement(ParsedPositions::default());
+        host.remove_token();
+        assert!(host.snapshot().report.is_some());
+        assert!(host.snapshot().token_problem.is_some());
     }
 }

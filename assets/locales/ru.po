@@ -75,10 +75,6 @@ msgstr ""
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "Подключите бесплатный тариф Tiingo, чтобы строить графики валютных пар, металлов и индексных CFD. Их история хранится на этом компьютере."
 
-#: src/ui/ibkr/mod.rs
-msgid "Connection"
-msgstr "Подключение"
-
 #: src/ui/brokers/ibkr/option_fills.rs
 msgid "Contract"
 msgstr "Контракт"
@@ -123,7 +119,7 @@ msgstr "Номинал"
 msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
 msgstr "Срабатывает только пока на этом графике открыты этот символ и таймфрейм с активным потоком данных. Если убрать индикатор с графика, оповещение остановится, пока вы снова не добавите его скрипт и не включите оповещение."
 
-#: src/ui/ibkr/mod.rs
+#: src/ui/settings/ibkr.rs
 msgid "Flex query id"
 msgstr "ID запроса Flex"
 
@@ -195,7 +191,7 @@ msgstr ""
 "В его разделе сделок нет строк: за период отчёта счёт не совершал "
 "сделок."
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Its query id is the number IBKR lists beside it. Type it above."
 msgstr ""
 "ID запроса — это номер, который IBKR указывает рядом. Введите его "
@@ -252,7 +248,7 @@ msgstr "Нет токена"
 msgid "Not charted"
 msgstr "Без графика"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid ""
 "On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
 "Activity Flex Query with the Open Positions, Trades and Equity Summary "
@@ -266,15 +262,11 @@ msgstr ""
 msgid "Only shares and sold options are charted."
 msgstr "На графике отображаются только акции и проданные опционы."
 
-#: src/ui/brokers/ibkr/connect.rs
-msgid "Open Flex Queries"
-msgstr "Открыть Flex Queries"
-
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Open Flex Web Service"
 msgstr "Открыть Flex Web Service"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid ""
 "Open Flex Web Service Configuration, generate a token and paste it above: a "
 "new token cancels the one before it."
@@ -345,17 +337,21 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/mod.rs
 msgid ""
-"Set the Flex query id and the Flex token, then refresh. The positions and "
-"the fills of the statement appear here, and charts of those stocks draw a "
-"line at what they cost."
+"Set the Flex query id and the Flex token in Settings ▸ Brokers, then "
+"refresh. The positions and the fills of the statement appear here, and charts "
+"of those stocks draw a line at what they cost."
 msgstr ""
-"Задайте ID запроса Flex и токен Flex, затем обновите. Позиции и "
-"исполнения из отчёта появятся здесь, а графики этих бумаг проведут "
-"линию на уровне их себестоимости."
+"Задайте ID запроса Flex и токен Flex в Настройки ▸ Брокеры, затем "
+"обновите. Позиции и исполнения из отчёта появятся здесь, а графики этих "
+"бумаг проведут линию на уровне их себестоимости."
 
-#: src/ui/ibkr/mod.rs
+#: src/ui/settings/ibkr.rs
 msgid "Set the Flex query id and the token first"
 msgstr "Сначала задайте ID запроса Flex и токен"
+
+#: src/ui/brokers/mod.rs
+msgid "Set the Flex query id and the token in Settings first"
+msgstr "Сначала задайте ID запроса Flex и токен в Настройках"
 
 #: src/host/ibkr/mod.rs
 msgid ""
@@ -4252,11 +4248,11 @@ msgstr "Подключите Oanda для просмотра графиков ф
 
 #: src/ui/settings/window.rs
 msgid ""
-"Connect a broker to trade for real from your charts. Paper trading is "
-"separate."
+"Connect a broker to trade for real from your charts. Read-only broker "
+"statements and paper trading are separate."
 msgstr ""
-"Подключите брокера для реальной торговли прямо с графиков. Демо-торговля "
-"работает отдельно."
+"Подключите брокера для реальной торговли прямо с графиков. Отчёты брокера "
+"только для чтения и демо-торговля работают отдельно."
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
@@ -10812,7 +10808,7 @@ msgstr "Токен сохранён"
 msgid "When"
 msgstr "Когда"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Where do I find the query id and the token?"
 msgstr "Где найти ID запроса и токен?"
 

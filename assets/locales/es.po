@@ -71,7 +71,7 @@ msgstr "Valor nominal"
 msgid "History is kept on this computer"
 msgstr "El historial se guarda en este ordenador"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid ""
 "On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
 "Activity Flex Query with the Open Positions, Trades and Equity Summary "
@@ -322,7 +322,7 @@ msgstr "1 semana"
 msgid "1 year"
 msgstr "1 año"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "123456"
 msgstr "123456"
 
@@ -4187,11 +4187,11 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
-"Connect a broker to trade for real from your charts. Paper trading is "
-"separate."
+"Connect a broker to trade for real from your charts. Read-only broker "
+"statements and paper trading are separate."
 msgstr ""
-"Conecta un bróker para operar en real desde tus gráficos. El trading "
-"simulado es aparte."
+"Conecta un bróker para operar en real desde tus gráficos. Los extractos de "
+"bróker de solo lectura y el trading simulado son aparte."
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
@@ -4243,10 +4243,6 @@ msgstr "Conectando con la clave guardada…"
 #: src/ui/broker/panel.rs src/ui/settings/brokers.rs src/ui/trade/venue_pill.rs
 msgid "Connecting…"
 msgstr "Conectando…"
-
-#: src/ui/brokers/ibkr/connect.rs
-msgid "Connection"
-msgstr "Conexión"
 
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
@@ -7408,7 +7404,7 @@ msgstr "Marca de bandera"
 msgid "Flat top/bottom"
 msgstr "Techo/suelo plano"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Flex query id"
 msgstr "ID de la consulta Flex"
 
@@ -7424,7 +7420,7 @@ msgstr "Extracto Flex · leído {when}"
 msgid "Flex statement · ready to read"
 msgstr "Extracto Flex · listo para leer"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Flex token"
 msgstr "Token de Flex"
 
@@ -8862,7 +8858,7 @@ msgstr "Su opacidad define la intensidad del relleno."
 msgid "Its own scale"
 msgstr "Escala propia"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Its query id is the number IBKR lists beside it. Type it above."
 msgstr ""
 "Su ID de consulta es el número que IBKR muestra al lado. Escríbelo "
@@ -11366,7 +11362,7 @@ msgstr "Todavía no se ha leído ningún extracto."
 msgid "No statement yet"
 msgstr "Sin extracto todavía"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "No token"
 msgstr "Sin token"
 
@@ -12126,15 +12122,11 @@ msgstr "Abierto 24/7"
 msgid "Open File…"
 msgstr "Abrir archivo…"
 
-#: src/ui/brokers/ibkr/connect.rs
-msgid "Open Flex Queries"
-msgstr "Abrir Flex Queries"
-
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Open Flex Web Service"
 msgstr "Abrir Flex Web Service"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid ""
 "Open Flex Web Service Configuration, generate a token and paste it above: a "
 "new token cancels the one before it."
@@ -12683,7 +12675,7 @@ msgstr ""
 msgid "Paste the link of another post on X."
 msgstr "Pega el enlace de otra publicación de X."
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Paste the token"
 msgstr "Pega el token"
 
@@ -13784,7 +13776,7 @@ msgstr "Leído {when}"
 msgid "Reading TradingView’s data…"
 msgstr "Leyendo los datos de TradingView…"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Reading a statement changes nothing at IBKR."
 msgstr "Leer un extracto no cambia nada en IBKR."
 
@@ -14185,7 +14177,7 @@ msgstr "Quitar este límite"
 msgid "Remove this range"
 msgstr "Quitar este rango"
 
-#: src/service/snapshot/providers/self_hosted.rs src/ui/brokers/ibkr/connect.rs
+#: src/service/snapshot/providers/self_hosted.rs src/ui/settings/ibkr.rs
 msgid "Remove token"
 msgstr "Quitar token"
 
@@ -15822,18 +15814,21 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/mod.rs
 msgid ""
-"Set the Flex query id and the Flex token, then refresh. The positions and "
-"the fills of the statement appear here, and charts of those stocks draw a "
-"line at what they cost."
+"Set the Flex query id and the Flex token in Settings ▸ Brokers, then "
+"refresh. The positions and the fills of the statement appear here, and charts "
+"of those stocks draw a line at what they cost."
 msgstr ""
-"Configura el ID de la consulta Flex y el token de Flex, y luego "
-"actualiza. Las posiciones y las ejecuciones del extracto aparecerán "
-"aquí, y los gráficos de esas acciones dibujarán una línea en su "
-"coste."
+"Configura el ID de la consulta Flex y el token de Flex en Ajustes ▸ Brókers "
+"y luego actualiza. Las posiciones y las ejecuciones del extracto aparecerán "
+"aquí, y los gráficos de esas acciones dibujarán una línea en su coste."
 
-#: src/ui/brokers/mod.rs
+#: src/ui/settings/ibkr.rs
 msgid "Set the Flex query id and the token first"
 msgstr "Configura primero el ID de la consulta Flex y el token"
+
+#: src/ui/brokers/mod.rs
+msgid "Set the Flex query id and the token in Settings first"
+msgstr "Configura primero el ID de la consulta Flex y el token en Ajustes"
 
 #: src/host/ibkr/mod.rs
 msgid ""
@@ -18068,7 +18063,7 @@ msgstr "El nombre es también el título de la pestaña."
 msgid "The notification could not be delivered."
 msgstr "No se ha podido entregar la notificación."
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "The number beside the query in IBKR's Flex Web Service configuration."
 msgstr ""
 "El número que aparece junto a la consulta en la configuración de Flex Web "
@@ -19270,7 +19265,7 @@ msgstr "Hoy"
 msgid "Toggle Comment"
 msgstr "Alternar comentario"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Token saved"
 msgstr "Token guardado"
 
@@ -20676,7 +20671,7 @@ msgstr ""
 "Servicio al que Copiar enlace, Abrir en una pestaña nueva y Tuitear imagen "
 "suben la captura. Activa uno para compartir; solo se usa uno a la vez."
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Where do I find the query id and the token?"
 msgstr "¿Dónde encuentro el ID de la consulta y el token?"
 

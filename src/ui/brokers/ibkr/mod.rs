@@ -1,15 +1,13 @@
-//! IBKR's page in the Broker section: what the account was worth, the statement it last sent, the
-//! query id and token it is read with, and the steps that find both on IBKR's site. Read-only: the
-//! page states the account's value, lists what it holds, the options it is still short and the fills
-//! it made, and a chart of one of those stocks draws a line at what it cost. Nothing here places an
-//! order.
+//! IBKR's page in the Broker section: what the account was worth, the statement it last sent and
+//! the tables it fills. The Flex query id and token it is read with, and the steps that find both
+//! on IBKR's site, are in Settings ▸ Brokers. Read-only: the page states the account's value, lists
+//! what it holds, the options it is still short and the fills it made, and a chart of one of those
+//! stocks draws a line at what it cost. Nothing here places an order.
 //!
 //! The statement lives in `host::ibkr`, which owns the fetch, the statement last read and the token
-//! in the Keychain. The page keeps only what is being typed, and asks the host to save it as a
-//! Settings page does, so closing the tab loses nothing.
+//! in the Keychain.
 
 mod bonds;
-mod connect;
 mod not_charted;
 mod option_fills;
 mod positions;
@@ -19,28 +17,17 @@ mod trades;
 
 use super::{Broker, PAGE_MARGIN, centred};
 use crate::clock::now_ms;
-use crate::host::ibkr::{IbkrHost, IbkrSnapshot};
+use crate::host::ibkr::IbkrSnapshot;
 use crate::i18n::tr;
 use crate::ui::icons::Icon;
-use crate::ui::kit::{self, Autosave, size, time_text::relative_time};
+use crate::ui::kit::{self, size, time_text::relative_time};
 use crate::ui::settings::card;
 use crate::ui::theme;
 use eframe::egui::{self, ScrollArea, Ui};
 
-/// What the page keeps between frames: the fields being typed, and whether the steps and the rows
-/// with no chart are unfolded.
+/// What the page keeps between frames: whether the rows with no chart are unfolded.
 pub(super) struct Ibkr {
     id: u64,
-    /// Whether the saved query id has been read into its field.
-    loaded: bool,
-    query_draft: String,
-    /// A token being typed. It is handed to the host and the field emptied: the saved token is
-    /// never drawn (the field shows a mask instead), and typing nothing never removes it.
-    token_draft: String,
-    query_autosave: Autosave,
-    token_autosave: Autosave,
-    /// Whether the steps that find the query id and the token are unfolded.
-    help_open: bool,
     /// Whether the rows the statement carried that no chart takes are unfolded.
     skips_open: bool,
 }
@@ -49,32 +36,12 @@ impl Ibkr {
     pub(super) fn new(id: u64) -> Self {
         Self {
             id,
-            loaded: false,
-            query_draft: String::new(),
-            token_draft: String::new(),
-            query_autosave: Autosave::default(),
-            token_autosave: Autosave::default(),
-            help_open: false,
             skips_open: false,
         }
     }
 
-    /// Reads the saved query id into its field the first time the page is drawn.
-    fn load(&mut self, snapshot: &IbkrSnapshot) {
-        if !self.loaded {
-            self.loaded = true;
-            snapshot.query_id.clone_into(&mut self.query_draft);
-        }
-    }
-
-    pub(super) fn page(
-        &mut self,
-        ui: &mut Ui,
-        host: &mut IbkrHost,
-        snapshot: &IbkrSnapshot,
-        broker: Broker,
-    ) {
-        self.load(snapshot);
+    /// Draws the page. Returns whether the empty state's Open Settings button was clicked.
+    pub(super) fn page(&mut self, ui: &mut Ui, snapshot: &IbkrSnapshot, broker: Broker) -> bool {
         if let Some(problem) = snapshot.problem.clone() {
             egui::Panel::top(egui::Id::new(("ibkr-problem", self.id)))
                 .frame(
@@ -101,6 +68,7 @@ impl Ibkr {
                 });
         }
 
+        let mut open_settings = false;
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
@@ -112,15 +80,18 @@ impl Ibkr {
                     .id_salt(("ibkr-page", self.id))
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        centred(ui, |ui| self.body(ui, host, snapshot, broker));
+                        centred(ui, |ui| {
+                            open_settings = self.body(ui, snapshot, broker);
+                        });
                     });
             });
+        open_settings
     }
 
-    /// The page, from its heading down: what the statement is, the fields it is read with, what the
-    /// account was worth, and the tables the statement fills — the positions it holds, the shares it
-    /// traded, the contracts it bought and sold and the bonds it traded.
-    fn body(&mut self, ui: &mut Ui, host: &mut IbkrHost, snapshot: &IbkrSnapshot, broker: Broker) {
+    /// The page, from its heading down: what the statement is, what the account was worth, and the
+    /// tables the statement fills — the positions it holds, the shares it traded, the contracts it
+    /// bought and sold and the bonds it traded. Returns whether Open Settings was clicked.
+    fn body(&mut self, ui: &mut Ui, snapshot: &IbkrSnapshot, broker: Broker) -> bool {
         ui.add_space(PAGE_MARGIN);
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.label(kit::text(
@@ -137,8 +108,6 @@ impl Ibkr {
             theme::text_secondary(),
         ));
         ui.add_space(14.0);
-        connect::card(ui, self, host, snapshot);
-        ui.add_space(18.0);
         // What the account was worth, above the positions that add up to it. A statement whose query
         // does not ask for the summary leaves the page exactly as it was.
         if summary::card(ui, snapshot) {
@@ -154,13 +123,20 @@ impl Ibkr {
                 Icon::Briefcase,
                 tr!("No statement yet"),
                 tr!(
-                    "Set the Flex query id and the Flex token, then refresh. The positions and the \
-                     fills of the statement appear here, and charts of those stocks draw a line at \
-                     what they cost."
+                    "Set the Flex query id and the Flex token in Settings ▸ Brokers, then refresh. \
+                     The positions and the fills of the statement appear here, and charts of those \
+                     stocks draw a line at what they cost."
                 ),
             );
             ui.advance_cursor_after_rect(area);
-            return;
+            let mut open_settings = false;
+            ui.add_space(8.0);
+            ui.vertical_centered(|ui| {
+                if kit::push_button(ui, None, tr!("Open Settings"), true).clicked() {
+                    open_settings = true;
+                }
+            });
+            return open_settings;
         };
 
         card::section_title(ui, tr!("Current positions"), None);
@@ -225,6 +201,7 @@ impl Ibkr {
             ui.add_space(10.0);
             not_charted::section(ui, report, &mut self.skips_open);
         }
+        false
     }
 }
 
@@ -234,7 +211,7 @@ pub(super) fn refresh_tip(snapshot: &IbkrSnapshot) -> String {
     if snapshot.is_connected() {
         tr!("Ask IBKR for the Flex statement again").to_owned()
     } else {
-        tr!("Set the Flex query id and the token first").to_owned()
+        tr!("Set the Flex query id and the token in Settings first").to_owned()
     }
 }
 
@@ -290,42 +267,5 @@ mod tests {
             ..IbkrSnapshot::default()
         };
         assert_eq!(statement_note(&snapshot), tr!("Reading the statement…"));
-    }
-
-    /// The page with the steps unfolded, as a person sees it: `DEGENVIEW_GALLERY_DIR=<dir> cargo
-    /// test --lib broker_help_gallery -- --ignored`.
-    #[test]
-    #[ignore = "writes images for a person to look at: DEGENVIEW_GALLERY_DIR=… cargo test --lib broker_help_gallery -- --ignored"]
-    fn broker_help_gallery() {
-        use crate::service::keychain::api_keys::MemoryBackend;
-        use crate::service::keychain::flex_token::FlexTokenStore;
-        use crate::store::Store;
-        use crate::ui::render_tests::{Screen, gallery_dir};
-        use crate::ui::theme::{AppTheme, apply};
-        use eframe::egui::vec2;
-        use std::sync::{Arc, Mutex};
-        let store = Arc::new(Mutex::new(
-            Store::open_in_memory().expect("in-memory store"),
-        ));
-        let tokens: &'static FlexTokenStore = Box::leak(Box::new(FlexTokenStore::with_backend(
-            Box::new(MemoryBackend::default()),
-        )));
-        let mut host = IbkrHost::new(store, tokens, crate::host::ibkr::no_rates());
-        let snapshot = host.snapshot();
-        for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-            let mut screen = Screen::new(vec2(1000.0, 700.0));
-            apply(&screen.ctx, app_theme);
-            let mut page = Ibkr::new(1);
-            page.help_open = true;
-            screen.run(Vec::new(), |ui| {
-                page.page(ui, &mut host, &snapshot, Broker::InteractiveBrokers);
-            });
-            let output = screen.run(Vec::new(), |ui| {
-                page.page(ui, &mut host, &snapshot, Broker::InteractiveBrokers);
-            });
-            if gallery_dir().is_some() {
-                screen.save(&format!("broker-help-{name}"), output);
-            }
-        }
     }
 }

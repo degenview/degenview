@@ -14,6 +14,7 @@ use degenview_brokers::{
 use eframe::egui::{self, Vec2};
 
 use crate::host::broker::{BrokerHost, account_of, store_journal, test_support};
+use crate::host::ibkr::IbkrSnapshot;
 use crate::store::Store;
 use crate::ui::broker::panel::{self, BrokerPanelState, BrokerTab};
 use crate::ui::render_tests::Screen;
@@ -198,16 +199,34 @@ fn every_live_trading_surface_draws() {
     let mut page = Screen::new(Vec2::new(600.0, 900.0));
     let output = frames(&mut page, 3, |ui| {
         egui::CentralPanel::default().show(ui, |ui| {
-            brokers::body(ui, &mut page_state, &rig.hub);
+            brokers::body(
+                ui,
+                &mut page_state,
+                &rig.hub,
+                &IbkrSnapshot::default(),
+                &mut Vec::new(),
+            );
         });
     });
     assert!(shapes(&output) > 20, "the settings page");
+    assert!(
+        Screen::words(&output)
+            .iter()
+            .any(|text| *text == "Interactive Brokers"),
+        "the IBKR statement's settings are not on the page"
+    );
 
     // And a broker that is not connected.
     let idle = self::rig();
     let output = frames(&mut page, 3, |ui| {
         egui::CentralPanel::default().show(ui, |ui| {
-            brokers::body(ui, &mut brokers::BrokersState::default(), &idle.hub);
+            brokers::body(
+                ui,
+                &mut brokers::BrokersState::default(),
+                &idle.hub,
+                &IbkrSnapshot::default(),
+                &mut Vec::new(),
+            );
         });
     });
     assert!(shapes(&output) > 20, "the page before connecting");
@@ -424,7 +443,13 @@ fn gallery_of_live_trading() {
             let mut draw = |page: &mut Screen| {
                 frames(page, 3, |ui| {
                     egui::CentralPanel::default().show(ui, |ui| {
-                        brokers::body(ui, &mut page_state, &hub);
+                        brokers::body(
+                            ui,
+                            &mut page_state,
+                            &hub,
+                            &IbkrSnapshot::default(),
+                            &mut Vec::new(),
+                        );
                     });
                 })
             };
@@ -620,7 +645,13 @@ fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
         let start = Instant::now();
         frames(&mut screen, 1, |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
-                brokers::body(ui, state, &rig.hub);
+                brokers::body(
+                    ui,
+                    state,
+                    &rig.hub,
+                    &IbkrSnapshot::default(),
+                    &mut Vec::new(),
+                );
             });
         });
         slowest = slowest.max(start.elapsed() - Duration::from_millis(15));
@@ -673,7 +704,13 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
         screen.run(events, |ui| {
             theme::sync(ui.ctx());
             egui::CentralPanel::default().show(ui, |ui| {
-                brokers::body(ui, state, &rig.hub);
+                brokers::body(
+                    ui,
+                    state,
+                    &rig.hub,
+                    &IbkrSnapshot::default(),
+                    &mut Vec::new(),
+                );
             });
         });
         slowest.set(slowest.get().max(start.elapsed()));
@@ -841,7 +878,13 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
     while Instant::now() < deadline {
         frames(&mut screen, 1, |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
-                brokers::body(ui, &mut state, &rig.hub);
+                brokers::body(
+                    ui,
+                    &mut state,
+                    &rig.hub,
+                    &IbkrSnapshot::default(),
+                    &mut Vec::new(),
+                );
             });
         });
         if rig
@@ -949,6 +992,7 @@ const PANEL_DATA: &[&str] = &["Coinbase", "Default portfolio", "BTC-USD"];
 /// descriptors are not ours to put through `tr!`), and it is the one English paragraph left.
 const PAGE_DATA: &[&str] = &[
     "Coinbase",
+    "Interactive Brokers",
     "Default portfolio",
     "Its answers are fixed examples",
     "Use it to try the order ticket",
@@ -994,7 +1038,13 @@ fn the_brokers_page_and_the_panel_draw_in_the_pseudo_locale() {
             page.ctx.set_theme(theme_pref);
             let output = frames(&mut page, 3, |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {
-                    brokers::body(ui, &mut page_state, &rig.hub);
+                    brokers::body(
+                        ui,
+                        &mut page_state,
+                        &rig.hub,
+                        &IbkrSnapshot::default(),
+                        &mut Vec::new(),
+                    );
                 });
             });
             assert!(shapes(&output) > 0, "{suffix}: the page drew nothing");

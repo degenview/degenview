@@ -1,4 +1,5 @@
-//! Settings ▸ Brokers: connect a broker to trade for real from DegenView.
+//! Settings ▸ Brokers: connect a broker to trade for real from DegenView, set up the Flex query id
+//! and token the IBKR statement is read with, and choose how paper trading behaves.
 //!
 //! One card per broker the build knows, drawn from the broker's own descriptor (its fields, its
 //! setup steps, its permission wording), so a new broker needs no change here. A card shows:
@@ -24,6 +25,7 @@ use degenview_brokers::{
 use eframe::egui::{self, vec2};
 
 use crate::host::broker::{BrokerHost, Connection, Operation};
+use crate::host::ibkr::IbkrSnapshot;
 use crate::host::trading::TradingHub;
 use crate::model::paper::prefs::PaperPrefs;
 use crate::ui::icons::Icon;
@@ -31,6 +33,7 @@ use crate::ui::kit::Tone;
 use crate::ui::kit::{destructive_button, field};
 use crate::ui::settings::broker_words;
 use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::ibkr::{self, IbkrSettingsAction};
 use crate::ui::settings::window::status_message;
 use crate::ui::{kit, theme};
 
@@ -40,6 +43,8 @@ pub struct BrokersState {
     forms: HashMap<&'static str, BrokerForm>,
     /// Which broker cards are unfolded; none until the user folds one either way.
     open: HashMap<&'static str, Option<bool>>,
+    /// The Flex query id and token the IBKR statement is read with.
+    ibkr: ibkr::IbkrSettingsState,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -209,11 +214,14 @@ pub fn card_summary(descriptor: &Descriptor, connection: &Connection) -> String 
 }
 
 /// The Brokers page. Returns the paper-trading choices when the user changed them: that setting
-/// is saved through the store, which this page is drawn under, so the caller saves it.
+/// is saved through the store, which this page is drawn under, so the caller saves it. The Flex
+/// query id and token the IBKR statement is read with are handed back in `ibkr_actions`.
 pub fn body(
     ui: &mut egui::Ui,
     state: &mut BrokersState,
     hub: &std::sync::Arc<TradingHub>,
+    ibkr_snapshot: &IbkrSnapshot,
+    ibkr_actions: &mut Vec<IbkrSettingsAction>,
 ) -> Option<PaperPrefs> {
     for broker in hub.brokers().brokers() {
         let descriptor = broker.descriptor();
@@ -222,6 +230,11 @@ pub fn body(
         broker_card(ui, hub, broker, form, open);
         ui.add_space(10.0);
     }
+    // The statement readers are not live trading: their credentials are in a card of their own,
+    // before the paper-trading choices.
+    ui.add_space(6.0);
+    ibkr::card(ui, &mut state.ibkr, ibkr_snapshot, ibkr_actions);
+    ui.add_space(16.0);
     let paper = paper_choices(ui, hub);
     ui.add_space(14.0);
     ui.horizontal_top(|ui| {

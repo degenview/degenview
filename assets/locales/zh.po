@@ -71,7 +71,7 @@ msgstr "面值"
 msgid "History is kept on this computer"
 msgstr "历史数据保存在这台电脑上"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid ""
 "On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
 "Activity Flex Query with the Open Positions, Trades and Equity Summary "
@@ -314,7 +314,7 @@ msgstr "1 周"
 msgid "1 year"
 msgstr "1 年"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "123456"
 msgstr "123456"
 
@@ -4014,9 +4014,9 @@ msgstr "连接 Oanda，在 DegenView 中查看外汇、金属和指数差价合�
 
 #: src/ui/settings/window.rs
 msgid ""
-"Connect a broker to trade for real from your charts. Paper trading is "
-"separate."
-msgstr "连接券商，直接在图表上进行实盘交易。模拟交易另行设置。"
+"Connect a broker to trade for real from your charts. Read-only broker "
+"statements and paper trading are separate."
+msgstr "连接券商，直接在图表上进行实盘交易。只读的券商报表和模拟交易另行设置。"
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
@@ -4066,10 +4066,6 @@ msgstr "正在使用已保存的密钥连接…"
 #: src/ui/broker/panel.rs src/ui/settings/brokers.rs src/ui/trade/venue_pill.rs
 msgid "Connecting…"
 msgstr "正在连接…"
-
-#: src/ui/brokers/ibkr/connect.rs
-msgid "Connection"
-msgstr "连接"
 
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
@@ -7147,7 +7143,7 @@ msgstr "旗标"
 msgid "Flat top/bottom"
 msgstr "平顶/平底"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Flex query id"
 msgstr "Flex 查询 ID"
 
@@ -7163,7 +7159,7 @@ msgstr "Flex 报表 · 读取于 {when}"
 msgid "Flex statement · ready to read"
 msgstr "Flex 报表 · 可以读取"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Flex token"
 msgstr "Flex 令牌"
 
@@ -8540,7 +8536,7 @@ msgstr "填充的浓淡由其不透明度决定。"
 msgid "Its own scale"
 msgstr "独立刻度"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Its query id is the number IBKR lists beside it. Type it above."
 msgstr "查询 ID 是 IBKR 在旁边显示的编号。请在上方输入。"
 
@@ -10961,7 +10957,7 @@ msgstr "尚未读取任何报表。"
 msgid "No statement yet"
 msgstr "尚无报表"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "No token"
 msgstr "无令牌"
 
@@ -11681,15 +11677,11 @@ msgstr "24/7 开放"
 msgid "Open File…"
 msgstr "打开文件…"
 
-#: src/ui/brokers/ibkr/connect.rs
-msgid "Open Flex Queries"
-msgstr "打开 Flex Queries"
-
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Open Flex Web Service"
 msgstr "打开 Flex Web Service"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid ""
 "Open Flex Web Service Configuration, generate a token and paste it above: a "
 "new token cancels the one before it."
@@ -12222,7 +12214,7 @@ msgstr "粘贴 X 上帖子的链接。它会放置在发帖的时间点上。"
 msgid "Paste the link of another post on X."
 msgstr "粘贴 X 上另一个帖子的链接。"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Paste the token"
 msgstr "粘贴令牌"
 
@@ -13281,7 +13273,7 @@ msgstr "读取于 {when}"
 msgid "Reading TradingView’s data…"
 msgstr "正在读取 TradingView 数据…"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Reading a statement changes nothing at IBKR."
 msgstr "读取报表不会更改 IBKR 上的任何内容。"
 
@@ -13678,7 +13670,7 @@ msgstr "移除此限制"
 msgid "Remove this range"
 msgstr "移除此地址段"
 
-#: src/service/snapshot/providers/self_hosted.rs src/ui/brokers/ibkr/connect.rs
+#: src/service/snapshot/providers/self_hosted.rs src/ui/settings/ibkr.rs
 msgid "Remove token"
 msgstr "移除令牌"
 
@@ -15259,14 +15251,18 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/mod.rs
 msgid ""
-"Set the Flex query id and the Flex token, then refresh. The positions and "
-"the fills of the statement appear here, and charts of those stocks draw a "
-"line at what they cost."
-msgstr "设置 Flex 查询 ID 和 Flex 令牌，然后刷新。报表中的仓位和成交会显示在这里，这些股票的图表会在其成本处画出一条线。"
+"Set the Flex query id and the Flex token in Settings ▸ Brokers, then "
+"refresh. The positions and the fills of the statement appear here, and charts "
+"of those stocks draw a line at what they cost."
+msgstr "在“设置 ▸ 券商”中设置 Flex 查询 ID 和 Flex 令牌，然后刷新。报表中的仓位和成交会显示在这里，这些股票的图表会在其成本处画出一条线。"
 
-#: src/ui/brokers/mod.rs
+#: src/ui/settings/ibkr.rs
 msgid "Set the Flex query id and the token first"
 msgstr "请先设置 Flex 查询 ID 和令牌"
+
+#: src/ui/brokers/mod.rs
+msgid "Set the Flex query id and the token in Settings first"
+msgstr "请先在“设置”中设置 Flex 查询 ID 和令牌"
 
 #: src/host/ibkr/mod.rs
 msgid ""
@@ -17385,7 +17381,7 @@ msgstr "名称同时也是标签页标题。"
 msgid "The notification could not be delivered."
 msgstr "无法发送通知。"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "The number beside the query in IBKR's Flex Web Service configuration."
 msgstr "IBKR 的 Flex Web Service 配置中查询旁边的编号。"
 
@@ -18495,7 +18491,7 @@ msgstr "今天"
 msgid "Toggle Comment"
 msgstr "切换注释"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Token saved"
 msgstr "令牌已保存"
 
@@ -19871,7 +19867,7 @@ msgstr ""
 "“复制链接”“在新标签页中打开”和“发推文图片”上传快照的位置。开启一个即可分享；"
 "同一时间只使用一个。"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Where do I find the query id and the token?"
 msgstr "在哪里找到查询 ID 和令牌？"
 

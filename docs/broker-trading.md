@@ -38,7 +38,7 @@ price an order trades at) and [iCloud Sync](icloud-sync.md) (nothing here syncs)
 | Which venues are on | `host/trading/mod.rs::TradingHub` is the **only owner of a venue's lifecycle**: `enable`, `connect(id, credentials)` (save the key, connect, remember the venue as enabled) and `disable` (forget the choice, stop the connection, remove the key). Settings calls these, not `BrokerHost`: disconnecting only the host left a key-less broker (the sandbox) in `trading.enabled`, so it reconnected at the next start. `connect` and `disable` return a polled `Operation` (the answer of the secret store), shown as "Saving the key…" / "Removing the key…". |
 | Proxy | Live trading follows Settings ▸ Network like every other connection: `host/broker/mod.rs::production_env` gives the crate `Env::with_network(BrokerNetwork)` (`service/net/proxy/broker.rs`, see [Network proxy](network-proxy.md)). The crate asks for the route before every request and reconnects its account stream when the route changes; a loopback mock exchange stays direct. |
 | Redraws | `BrokerHost::revision()` is compared once a frame in `TabState::tick_quotes`, which repaints every tab window. |
-| Settings | Settings ▸ Brokers (`ui/settings/brokers.rs`): connect (the key is checked with reads only, then saved), permissions, Disconnect. |
+| Settings | Settings ▸ Brokers (`ui/settings/brokers.rs`): connect (the key is checked with reads only, then saved), permissions, Disconnect, and the IBKR statement's Flex query id and token (`ui/settings/ibkr.rs`). |
 
 ## Connecting
 
@@ -181,9 +181,13 @@ left alone, and the menu says why instead of trading a similar market. The rules
 Nothing here trades. The Broker tab opens on a picker of the brokers the app can read a statement
 from — Interactive Brokers is the one so far — and picking one shows its page: the open positions and
 the fills of an Interactive Brokers **Flex statement**, which IBKR builds when asked, with the user's
-own query id and Flex Web Service token. The page's own steps say where IBKR's site has both. The
-pages live in `ui/brokers/` (`picker.rs`, and `ibkr/` beneath it), which is not `ui/broker/`, the live
-trading panel.
+own query id and Flex Web Service token. Both are entered in **Settings ▸ Brokers**, whose card says
+where IBKR's site has both and wears the broker's own mark (`assets/broker_logos/`). Once both are
+saved the app reads the first statement by itself; the Refresh button beside Remove token, and the
+tab's bar, read it again. Removing the token forgets the statement too: the page returns to its empty
+state and charts lose the account's cost-basis lines, fill arrows and option bands, since nothing can
+be read again without it. The pages live in `ui/brokers/` (`picker.rs`, and `ibkr/` beneath it),
+which is not `ui/broker/`, the live trading panel.
 
 Each table takes the height its rows need, so the page scrolls as one and every row the statement gave
 is there. The fills are listed newest first, sorted by their own moment: IBKR writes its Trades section
@@ -235,7 +239,7 @@ that says nothing.
 | Reading the CSV | `crates/broker-core` (`ibkr/flex.rs`, on `csv::parse_records`). Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. |
 | The statement's types | `degenview_broker_core`: `statement` (the positions, the fills, the rows not charted and why) and `option` (a short option's strike, expiry and premium, what a closed one was bought back for, and so what it made). The words are the app's — `model/statement.rs` says what a reason reads as — and the statement is stored as it comes back from the crate. |
 | The account's value | `statement::Nav` holds the figure, the account's currency, what it splits into and the report date; `ibkr/flex.rs` keeps the latest day of the **Equity Summary in Base** section — or of `NAV in Base` / `NetAssetValue in Base` — for the account the positions are held in, and a row without a total is no figure at all. `host/ibkr/mod.rs` converts it to dollars with the app's own `FxRateService` on the worker and caches both with the statement (`nav_usd`), so a restart draws both figures without a fetch; `ui/brokers/ibkr/summary.rs` draws them. |
-| The fetch | `host/ibkr/mod.rs`: the query id, the token (the operating system's secret store) and the statement last read, as the local-only setting `ibkr.statement`, so a restart shows what the account held without asking IBKR again. Never iCloud. |
+| The fetch | `host/ibkr/mod.rs`: the query id (the local-only setting `ibkr.flexQueryId`, entered in Settings ▸ Brokers), the token (the operating system's secret store, entered there too) and the statement last read (the local-only setting `ibkr.statement`), so a restart shows what the account held without asking IBKR again while the token is still saved. Never iCloud. |
 | What a chart draws | `workspace/ibkr.rs` hands each market chart the cost basis of its holding, the fills of it and the options sold of it, gathered once per statement; `ui/chart/card/cost_basis.rs` draws the level, `ui/chart/card/ibkr_trades.rs` the arrows, `ui/chart/card/sold_options.rs` the option bands. |
 
 A **Trades** section is read at either level of detail. At `EXECUTION` level each row is a fill: the

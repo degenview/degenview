@@ -1,16 +1,16 @@
 //! The Broker tab: the brokers whose statements this app can read, the one picked, and the page its
-//! statement is read on. What the account holds, the fills it made, and the query id and token the
-//! statement is read with; a chart of one of those stocks draws a line at what it cost. Read-only:
-//! nothing here places an order.
+//! statement is read on. What the account holds and the fills it made; a chart of one of those
+//! stocks draws a line at what it cost. The Flex query id and token the statement is read with are
+//! entered in Settings ▸ Brokers. Read-only: nothing here places an order.
 //!
 //! The tab opens on the picker ([`picker`]), which is where another broker will be offered; a pick
-//! shows that broker's page ([`ibkr`] for IBKR). Both views keep their typing here, and the
-//! statement itself lives in `host::ibkr`, which owns the fetch, the statement last read and the
-//! token in the Keychain.
+//! shows that broker's page ([`ibkr`] for IBKR). The statement itself lives in `host::ibkr`, which
+//! owns the fetch, the statement last read and the token in the Keychain.
 //!
 //! Not `ui::broker`, the live-trading panel: this section only reads a broker's records.
 
 mod ibkr;
+pub(crate) mod logo;
 mod picker;
 
 use crate::host::ibkr::{IbkrHost, IbkrSnapshot};
@@ -42,6 +42,13 @@ impl Broker {
             Self::InteractiveBrokers => "Interactive Brokers",
         }
     }
+}
+
+/// What the tab asks the app to do.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BrokerTabAction {
+    /// The empty state's Open Settings: show the page the statement is set up on.
+    OpenSettings,
 }
 
 /// Which of the tab's two views is drawn: the brokers to pick from, or the page of the one picked.
@@ -86,11 +93,12 @@ impl BrokerTab {
         tr!("Broker").to_owned()
     }
 
-    pub fn ui(&mut self, ui: &mut Ui, host: &mut IbkrHost) {
+    pub fn ui(&mut self, ui: &mut Ui, host: &mut IbkrHost) -> Option<BrokerTabAction> {
         let ctx = ui.ctx().clone();
         let snapshot = host.snapshot();
         let mut back = false;
         let mut refresh = false;
+        let mut open_settings = false;
         egui::Panel::top(egui::Id::new(("broker-bar", self.id)))
             .exact_size(kit::bar::HEIGHT)
             .frame(egui::Frame::new().fill(theme::chrome()))
@@ -109,12 +117,15 @@ impl BrokerTab {
                     self.view = View::Page(broker);
                 }
             }
-            View::Page(broker) => self.ibkr.page(ui, host, &snapshot, broker),
+            View::Page(broker) => {
+                open_settings = self.ibkr.page(ui, &snapshot, broker);
+            }
         }
         if refresh {
             host.refresh(Notify::from(&ctx));
             ui.ctx().request_repaint();
         }
+        open_settings.then_some(BrokerTabAction::OpenSettings)
     }
 }
 
@@ -315,7 +326,9 @@ mod tests {
         // out of the window.
         let mut screen = Clicker::new(vec2(1100.0, 1300.0));
         {
-            let mut body = |ui: &mut Ui| tab.ui(ui, &mut host);
+            let mut body = |ui: &mut Ui| {
+                let _ = tab.ui(ui, &mut host);
+            };
             // Two frames: the first lays the page out, the second draws it where it sits.
             screen.frame(Vec::new(), &mut body);
             screen.frame(Vec::new(), &mut body);
@@ -355,6 +368,33 @@ mod tests {
         assert!(words.contains(&"US912828XG87"), "{words:?}");
     }
 
+    /// A statement that is not set up points at the Settings page where the query id and token are
+    /// entered, and says so with a button.
+    #[test]
+    fn the_unconfigured_page_offers_the_settings_page() {
+        let mut host = host(None);
+        let mut tab = BrokerTab::new(1);
+        tab.view = View::Page(Broker::InteractiveBrokers);
+        let mut screen = Clicker::new(vec2(900.0, 700.0));
+        let mut clicked = None;
+        {
+            let mut body = |ui: &mut Ui| {
+                if let Some(action) = tab.ui(ui, &mut host) {
+                    clicked = Some(action);
+                }
+            };
+            screen.frame(Vec::new(), &mut body);
+            screen.frame(Vec::new(), &mut body);
+            assert!(
+                screen.words().contains(&tr!("Open Settings")),
+                "{:?}",
+                screen.words()
+            );
+            screen.click_text(tr!("Open Settings"), &mut body);
+        }
+        assert_eq!(clicked, Some(BrokerTabAction::OpenSettings));
+    }
+
     /// The account's value is on the page above the positions: the statement's own figure, and the
     /// dollars the app's rate service made of it, marked as an estimate.
     #[test]
@@ -363,8 +403,12 @@ mod tests {
         let mut tab = BrokerTab::new(1);
         tab.view = View::Page(Broker::InteractiveBrokers);
         let mut screen = Screen::new(vec2(1100.0, 800.0));
-        screen.run(Vec::new(), |ui| tab.ui(ui, &mut host));
-        let output = screen.run(Vec::new(), |ui| tab.ui(ui, &mut host));
+        screen.run(Vec::new(), |ui| {
+            let _ = tab.ui(ui, &mut host);
+        });
+        let output = screen.run(Vec::new(), |ui| {
+            let _ = tab.ui(ui, &mut host);
+        });
         let words = Screen::words(&output);
         for expected in ["Account value", "€86,127.71", "≈ $93,327.99"] {
             assert!(
@@ -383,7 +427,9 @@ mod tests {
         let mut tab = BrokerTab::new(1);
         let mut screen = Screen::new(vec2(900.0, 600.0));
         let output = with_locale(Locale::PSEUDO, || {
-            screen.run(Vec::new(), |ui| tab.ui(ui, &mut host))
+            screen.run(Vec::new(), |ui| {
+                let _ = tab.ui(ui, &mut host);
+            })
         });
         let words = Screen::words(&output);
         assert!(
@@ -402,6 +448,7 @@ mod tests {
     fn broker_page_gallery() {
         use crate::ui::render_tests::gallery_dir;
         use crate::ui::theme::{AppTheme, apply};
+        let mut empty_host = host(None);
         let mut host = host(Some(report()));
         for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             // Tall enough for every table the page carries: the picture is of the whole page.
@@ -410,16 +457,37 @@ mod tests {
             // The picker and the page it opens onto. The first frame lays each one out, the second
             // draws it where it sits.
             let mut tab = BrokerTab::new(1);
-            screen.run(Vec::new(), |ui| tab.ui(ui, &mut host));
-            let picked = screen.run(Vec::new(), |ui| tab.ui(ui, &mut host));
+            screen.run(Vec::new(), |ui| {
+                let _ = tab.ui(ui, &mut host);
+            });
+            let picked = screen.run(Vec::new(), |ui| {
+                let _ = tab.ui(ui, &mut host);
+            });
             if gallery_dir().is_some() {
                 screen.save(&format!("broker-picker-{name}"), picked);
             }
             tab.view = View::Page(Broker::InteractiveBrokers);
-            screen.run(Vec::new(), |ui| tab.ui(ui, &mut host));
-            let page = screen.run(Vec::new(), |ui| tab.ui(ui, &mut host));
+            screen.run(Vec::new(), |ui| {
+                let _ = tab.ui(ui, &mut host);
+            });
+            let page = screen.run(Vec::new(), |ui| {
+                let _ = tab.ui(ui, &mut host);
+            });
             if gallery_dir().is_some() {
                 screen.save(&format!("broker-page-{name}"), page);
+            }
+            // The page before the Flex query id and token are set: the empty state and its way
+            // into Settings.
+            let mut empty_tab = BrokerTab::new(2);
+            empty_tab.view = View::Page(Broker::InteractiveBrokers);
+            screen.run(Vec::new(), |ui| {
+                let _ = empty_tab.ui(ui, &mut empty_host);
+            });
+            let empty = screen.run(Vec::new(), |ui| {
+                let _ = empty_tab.ui(ui, &mut empty_host);
+            });
+            if gallery_dir().is_some() {
+                screen.save(&format!("broker-page-empty-{name}"), empty);
             }
         }
     }

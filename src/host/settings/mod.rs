@@ -45,6 +45,9 @@ pub enum SettingsHostAction {
     QuitForUpdate,
     /// Quit and open the app again, for a choice that only applies at startup (the language).
     Restart,
+    /// The Brokers page changed the Flex query id or token the IBKR statement is read with: the
+    /// caller owns the IBKR host and applies it outside the store's lock.
+    Ibkr(crate::ui::settings::ibkr::IbkrSettingsAction),
 }
 
 /// What the Storage page's background work reports back, on the UI thread's next frame.
@@ -155,7 +158,8 @@ impl SettingsHost {
         self.open = true;
     }
 
-    /// Opens Settings on the Brokers page (the live trading panel's "Open Settings").
+    /// Opens Settings on the Brokers page (the live trading panel's and the IBKR page's "Open
+    /// Settings").
     pub fn open_brokers(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Brokers;
         self.open = true;
@@ -202,6 +206,7 @@ impl SettingsHost {
         updates: &crate::host::update::UpdateHost,
         sync: &crate::host::sync::SyncHost,
         trading_hub: &std::sync::Arc<crate::host::trading::TradingHub>,
+        ibkr: &crate::host::ibkr::IbkrSnapshot,
         now_ms: i64,
         reference_count: &dyn Fn(EndpointId) -> usize,
     ) -> Vec<SettingsHostAction> {
@@ -268,6 +273,7 @@ impl SettingsHost {
             updates,
             sync,
             trading_hub,
+            ibkr,
             editor_themes: &self.editor_themes,
             tab_title_style: self.tab_titles.style(),
             language: self.language.unwrap_or_else(crate::i18n::preference),
@@ -355,6 +361,7 @@ impl SettingsHost {
                 }
                 SettingsAction::Mcp(action) => out.push(SettingsHostAction::Mcp(action)),
                 SettingsAction::QuitForUpdate => out.push(SettingsHostAction::QuitForUpdate),
+                SettingsAction::Ibkr(action) => out.push(SettingsHostAction::Ibkr(action)),
                 SettingsAction::SetUpdateChannel(channel) => {
                     updates.set_channel(store, ctx, channel);
                 }

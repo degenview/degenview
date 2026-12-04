@@ -71,7 +71,7 @@ msgstr "Nennwert"
 msgid "History is kept on this computer"
 msgstr "Der Verlauf wird auf diesem Computer gespeichert"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid ""
 "On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
 "Activity Flex Query with the Open Positions, Trades and Equity Summary "
@@ -321,7 +321,7 @@ msgstr "1 Woche"
 msgid "1 year"
 msgstr "1 Jahr"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "123456"
 msgstr "123456"
 
@@ -4216,11 +4216,11 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
-"Connect a broker to trade for real from your charts. Paper trading is "
-"separate."
+"Connect a broker to trade for real from your charts. Read-only broker "
+"statements and paper trading are separate."
 msgstr ""
 "Verbinde einen Broker, um aus deinen Charts mit echtem Geld zu handeln. "
-"Paper-Trading ist davon getrennt."
+"Schreibgeschützte Broker-Auszüge und Paper-Trading sind davon getrennt."
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
@@ -4274,10 +4274,6 @@ msgstr "Verbindung mit gespeichertem Schlüssel …"
 #: src/ui/broker/panel.rs src/ui/settings/brokers.rs src/ui/trade/venue_pill.rs
 msgid "Connecting…"
 msgstr "Wird verbunden …"
-
-#: src/ui/brokers/ibkr/connect.rs
-msgid "Connection"
-msgstr "Verbindung"
 
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
@@ -7463,7 +7459,7 @@ msgstr "Flaggenmarke"
 msgid "Flat top/bottom"
 msgstr "Flaches Hoch/Tief"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Flex query id"
 msgstr "Flex-Abfrage-ID"
 
@@ -7479,7 +7475,7 @@ msgstr "Flex-Auszug · gelesen {when}"
 msgid "Flex statement · ready to read"
 msgstr "Flex-Auszug · bereit zum Lesen"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Flex token"
 msgstr "Flex-Token"
 
@@ -8922,7 +8918,7 @@ msgstr "Die Deckkraft bestimmt, wie kräftig die Füllung ist."
 msgid "Its own scale"
 msgstr "Eigene Skala"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Its query id is the number IBKR lists beside it. Type it above."
 msgstr ""
 "Die Abfrage-ID ist die Nummer, die IBKR daneben aufführt. Trage sie "
@@ -11429,7 +11425,7 @@ msgstr "Es wurde noch kein Auszug gelesen."
 msgid "No statement yet"
 msgstr "Noch kein Auszug"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "No token"
 msgstr "Kein Token"
 
@@ -12200,15 +12196,11 @@ msgstr "24/7 geöffnet"
 msgid "Open File…"
 msgstr "Datei öffnen …"
 
-#: src/ui/brokers/ibkr/connect.rs
-msgid "Open Flex Queries"
-msgstr "Flex Queries öffnen"
-
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Open Flex Web Service"
 msgstr "Flex Web Service öffnen"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid ""
 "Open Flex Web Service Configuration, generate a token and paste it above: a "
 "new token cancels the one before it."
@@ -12761,7 +12753,7 @@ msgstr ""
 msgid "Paste the link of another post on X."
 msgstr "Füge den Link eines anderen Posts auf X ein."
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Paste the token"
 msgstr "Token einfügen"
 
@@ -13856,7 +13848,7 @@ msgstr "Gelesen {when}"
 msgid "Reading TradingView’s data…"
 msgstr "Daten von TradingView werden gelesen …"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Reading a statement changes nothing at IBKR."
 msgstr "Das Lesen eines Auszugs ändert nichts bei IBKR."
 
@@ -14257,7 +14249,7 @@ msgstr "Diese Grenze entfernen"
 msgid "Remove this range"
 msgstr "Diesen Adressbereich entfernen"
 
-#: src/service/snapshot/providers/self_hosted.rs src/ui/brokers/ibkr/connect.rs
+#: src/service/snapshot/providers/self_hosted.rs src/ui/settings/ibkr.rs
 msgid "Remove token"
 msgstr "Token entfernen"
 
@@ -15895,18 +15887,22 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/mod.rs
 msgid ""
-"Set the Flex query id and the Flex token, then refresh. The positions and "
-"the fills of the statement appear here, and charts of those stocks draw a "
-"line at what they cost."
+"Set the Flex query id and the Flex token in Settings ▸ Brokers, then "
+"refresh. The positions and the fills of the statement appear here, and charts "
+"of those stocks draw a line at what they cost."
 msgstr ""
-"Lege die Flex-Abfrage-ID und den Flex-Token fest und aktualisiere "
-"dann. Die Positionen und die Ausführungen des Auszugs erscheinen "
-"hier, und Charts dieser Aktien zeichnen eine Linie bei ihrem "
+"Lege die Flex-Abfrage-ID und das Flex-Token in Einstellungen ▸ Broker fest "
+"und aktualisiere dann. Die Positionen und die Ausführungen des Auszugs "
+"erscheinen hier, und Charts dieser Aktien zeichnen eine Linie bei ihrem "
 "Einstand."
 
-#: src/ui/brokers/mod.rs
+#: src/ui/settings/ibkr.rs
 msgid "Set the Flex query id and the token first"
 msgstr "Lege zuerst die Flex-Abfrage-ID und den Token fest"
+
+#: src/ui/brokers/mod.rs
+msgid "Set the Flex query id and the token in Settings first"
+msgstr "Lege die Flex-Abfrage-ID und den Token zuerst in den Einstellungen fest"
 
 #: src/host/ibkr/mod.rs
 msgid ""
@@ -18156,7 +18152,7 @@ msgstr "Der Name ist auch der Tab-Titel."
 msgid "The notification could not be delivered."
 msgstr "Die Mitteilung konnte nicht zugestellt werden."
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "The number beside the query in IBKR's Flex Web Service configuration."
 msgstr ""
 "Die Nummer neben der Abfrage in der Konfiguration des Flex-Web-Service von "
@@ -19379,7 +19375,7 @@ msgstr "Heute"
 msgid "Toggle Comment"
 msgstr "Kommentar umschalten"
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Token saved"
 msgstr "Token gespeichert"
 
@@ -20795,7 +20791,7 @@ msgstr ""
 "Snapshot hochladen. Schalte einen Host ein, um zu teilen; es wird immer nur "
 "einer verwendet."
 
-#: src/ui/brokers/ibkr/connect.rs
+#: src/ui/settings/ibkr.rs
 msgid "Where do I find the query id and the token?"
 msgstr "Wo finde ich die Abfrage-ID und den Token?"
 
