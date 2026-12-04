@@ -1,10 +1,11 @@
 //! Hyperliquid's `candle` channel: the forming candle of a market and interval, pushed whenever a
-//! trade changes it. Each market gets a connection of its own, because a subscription to a name
-//! Hyperliquid does not list closes the connection and would take its neighbours with it.
+//! trade changes it. One connection carries every market asked for, because an address is given
+//! few of them (ten). A subscription to a name Hyperliquid does not list closes the whole
+//! connection, so the app streams no market its candle requests answered "unknown" for.
 
 use super::Hyperliquid;
 use super::klines::{interval, parse_candle};
-use super::wire::{channel_message, session};
+use super::wire::{MAX_SUBSCRIPTIONS, channel_message, session};
 use crate::venue::socket::Session;
 use crate::venue::streams::{CandleSockets, CandleStream};
 use degenview_market_core::exchange::Market;
@@ -16,9 +17,11 @@ fn sessions(symbols: &[VenueSymbol], base: Timeframe) -> Option<Vec<Session>> {
     let interval = interval(base)?;
     Some(
         symbols
-            .iter()
-            .map(|symbol| {
-                session([json!({"type": "candle", "coin": symbol.as_str(), "interval": interval})])
+            .chunks(MAX_SUBSCRIPTIONS)
+            .map(|chunk| {
+                session(chunk.iter().map(|symbol| {
+                    json!({"type": "candle", "coin": symbol.as_str(), "interval": interval})
+                }))
             })
             .collect(),
     )
@@ -71,15 +74,14 @@ mod tests {
     }
 
     #[test]
-    fn every_market_is_a_connection_of_its_own() {
+    fn every_market_shares_one_connection() {
         let sessions = sessions(&symbols(&["BTC", "xyz:SP500"]), Timeframe::HOUR_4).unwrap();
-        let subscribed: Vec<Value> = sessions
+        assert_eq!(sessions.len(), 1, "an address has ten connections");
+        assert_eq!(sessions[0].url, "wss://api.hyperliquid.xyz/ws");
+        let subscribed: Vec<Value> = sessions[0]
+            .subscribe
             .iter()
-            .map(|session| {
-                assert_eq!(session.url, "wss://api.hyperliquid.xyz/ws");
-                assert_eq!(session.subscribe.len(), 1);
-                serde_json::from_str(&session.subscribe[0]).unwrap()
-            })
+            .map(|message| serde_json::from_str(message).unwrap())
             .collect();
         assert_eq!(
             subscribed,

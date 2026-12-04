@@ -48,6 +48,12 @@ pub trait SymbolGrammar: Sync {
         symbol.to_owned()
     }
 
+    /// Whether ids that differ only in case name one market. False where the venue tells its
+    /// names apart by case, and takes no other spelling than the listed one.
+    fn folds_case(&self) -> bool {
+        true
+    }
+
     /// The market's name as its exchange writes it. Nothing is reformatted, only upper-cased where
     /// the exchange's own ids are.
     fn display(&self, symbol: &str) -> String {

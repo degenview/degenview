@@ -9,6 +9,7 @@
 //! order inside it.
 
 use super::PickMode;
+use super::lookup::Lookup;
 use crate::i18n::tr;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::{self, Listed};
@@ -306,13 +307,7 @@ impl SymbolSearch {
     }
 
     /// Reads what arrived, starts the searches that are due and returns what to list.
-    pub fn listing(
-        &mut self,
-        ctx: &egui::Context,
-        query: &str,
-        scope: Scope,
-        venue: Option<DataSource>,
-    ) -> Listing {
+    pub fn listing(&mut self, ctx: &egui::Context, lookup: &Lookup, scope: Scope) -> Listing {
         let answers = &mut self.answers;
         self.pending.retain(|slot, search| {
             let Some(answer) = search.poll_or(|| Err(ProviderError::interrupted(slot.1))) else {
@@ -321,13 +316,14 @@ impl SymbolSearch {
             answers.insert(slot.clone(), answer);
             false
         });
-        let key = query.trim().to_lowercase();
+        let key_of = |source| lookup.query_for(source).trim().to_lowercase();
+        let venue = lookup.venue;
         let sources: Vec<DataSource> = PROVIDERS
             .into_iter()
             .chain(PREDICTION_PROVIDERS)
             .filter(|source| scope.includes(*source) && venue.is_none_or(|only| only == *source))
             .collect();
-        if key.is_empty() {
+        if lookup.is_empty() {
             return Listing {
                 results: Vec::new(),
                 searching: false,
@@ -338,7 +334,7 @@ impl SymbolSearch {
             let wait = DEBOUNCE.saturating_sub(edited.elapsed());
             if wait.is_zero() {
                 self.edited = None;
-                self.start(ctx, &key, &sources);
+                self.start(ctx, &sources, key_of);
             } else {
                 ctx.request_repaint_after(wait);
             }
@@ -347,18 +343,22 @@ impl SymbolSearch {
         let mut errors = Vec::new();
         let mut searching = self.edited.is_some();
         for source in &sources {
-            let slot = (key.clone(), *source);
+            let slot = (key_of(*source), *source);
             match self.answers.get(&slot) {
                 Some(Ok(results)) => groups.push(results.clone()),
                 Some(Err(error)) => errors.push((*source, error.clone())),
                 None => searching = true,
             }
         }
-        let results = if scope == Scope::Predictions {
+        let mut results = if scope == Scope::Predictions {
             groups.concat()
         } else {
-            rank::merge_ranked(groups, query)
+            rank::merge_ranked(groups, &lookup.query)
         };
+        // A builder's market named whole is what was asked for: the same ticker elsewhere is not it.
+        if results.iter().any(|result| lookup.names_dex_of(result)) {
+            results.retain(|result| lookup.names_dex_of(result));
+        }
         Listing {
             results,
             searching,
@@ -368,9 +368,14 @@ impl SymbolSearch {
 
     /// Asks each provider that has neither answered nor been asked this query, on the workers
     /// of that provider.
-    fn start(&mut self, ctx: &egui::Context, key: &str, sources: &[DataSource]) {
+    fn start(
+        &mut self,
+        ctx: &egui::Context,
+        sources: &[DataSource],
+        key_of: impl Fn(DataSource) -> String,
+    ) {
         for source in sources {
-            let slot = (key.to_owned(), *source);
+            let slot = (key_of(*source), *source);
             if self.answers.contains_key(&slot) || self.pending.contains_key(&slot) {
                 continue;
             }
@@ -609,7 +614,7 @@ mod tests {
                 .answers
                 .insert(("btc".into(), source), Ok(Vec::new()));
         }
-        let all = search.listing(&ctx, "BTC", Scope::All, None);
+        let all = search.listing(&ctx, &Lookup::of("BTC", Scope::All, None), Scope::All);
         let names: Vec<&str> = all.results.iter().map(|r| r.symbol.as_str()).collect();
         assert_eq!(
             names,
@@ -617,10 +622,41 @@ mod tests {
         );
         assert!(!all.searching);
 
-        let stocks = search.listing(&ctx, "btc", Scope::Stocks, None);
+        let stocks = search.listing(&ctx, &Lookup::of("btc", Scope::Stocks, None), Scope::Stocks);
         assert_eq!(stocks.results.len(), 1);
-        let venue = search.listing(&ctx, "btc", Scope::All, Some(DataSource::Binance));
+        let venue = search.listing(
+            &ctx,
+            &Lookup::of("btc", Scope::All, Some(DataSource::Binance)),
+            Scope::All,
+        );
         assert_eq!(venue.results.len(), 2);
+    }
+
+    #[test]
+    fn a_builders_market_typed_whole_is_the_one_listed() {
+        let ctx = egui::Context::default();
+        let mut search = SymbolSearch::default();
+        let hit = |source, id: &str| SearchResult::new(source, id.to_owned(), id.to_owned());
+        let lookup = Lookup::of("io:AAPL", Scope::All, Some(DataSource::Hyperliquid));
+        for source in PROVIDERS {
+            let (key, found) = match source {
+                DataSource::Hyperliquid => ("io:aapl", vec![hit(source, "io:AAPL")]),
+                DataSource::Alpaca => ("aapl", vec![hit(source, "AAPL")]),
+                _ => ("aapl", Vec::new()),
+            };
+            search.answers.insert((key.into(), source), Ok(found));
+        }
+        let ids = |listing: Listing| -> Vec<String> {
+            listing.results.into_iter().map(|r| r.full_symbol).collect()
+        };
+        assert_eq!(ids(search.listing(&ctx, &lookup, Scope::All)), ["io:AAPL"]);
+        // No such builder's market: the symbol's matches elsewhere, as for any unknown prefix.
+        search
+            .answers
+            .insert(("io:aapl".into(), DataSource::Hyperliquid), Ok(Vec::new()));
+        let listing = search.listing(&ctx, &lookup, Scope::All);
+        assert_eq!(lookup.unread_prefix(&listing.results), Some("IO"));
+        assert_eq!(ids(listing), ["AAPL"]);
     }
 
     #[test]
@@ -630,9 +666,17 @@ mod tests {
         search
             .answers
             .insert(("eth".into(), DataSource::Binance), Ok(Vec::new()));
-        let listing = search.listing(&ctx, "eth", Scope::Crypto, Some(DataSource::Binance));
+        let listing = search.listing(
+            &ctx,
+            &Lookup::of("eth", Scope::Crypto, Some(DataSource::Binance)),
+            Scope::Crypto,
+        );
         assert!(!listing.searching);
-        let listing = search.listing(&ctx, "eth", Scope::Crypto, Some(DataSource::Coinbase));
+        let listing = search.listing(
+            &ctx,
+            &Lookup::of("eth", Scope::Crypto, Some(DataSource::Coinbase)),
+            Scope::Crypto,
+        );
         assert!(listing.searching);
     }
 
@@ -647,7 +691,11 @@ mod tests {
                 ErrorKind::MissingKey,
             )),
         );
-        let listing = search.listing(&ctx, "aapl", Scope::Stocks, None);
+        let listing = search.listing(
+            &ctx,
+            &Lookup::of("aapl", Scope::Stocks, None),
+            Scope::Stocks,
+        );
         assert_eq!(listing.errors.len(), 1);
         assert!(listing.results.is_empty());
     }

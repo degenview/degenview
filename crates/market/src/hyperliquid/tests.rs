@@ -67,13 +67,42 @@ fn a_chart_is_one_window_named_by_the_listed_name() {
 #[test]
 fn a_short_refresh_never_asks_for_the_whole_history() {
     let rig = Rig::new();
-    rig.http.on("/info", "[]");
+    rig.http.on("/info", "[]").on("/info", "[]");
     let name = symbol("BTC");
     let candles = venue(&rig)
         .fetch_candles(&CandleRequest::latest(&name, Timeframe::HOUR_1, 4))
         .expect("a quiet market");
     assert!(candles.is_empty());
-    assert_eq!(rig.http.sent().len(), 1);
+    let starts = window_starts(&rig);
+    assert_eq!(
+        starts.len(),
+        2,
+        "an empty window looks a little further once"
+    );
+    assert!(starts[1] > 0 && starts[1] < starts[0], "{starts:?}");
+}
+
+/// A request weighs one more for every sixty candles it answers, and a chart asks for its newest
+/// ones over and over.
+#[test]
+fn a_refresh_asks_for_a_window_of_a_few_bars() {
+    let rig = Rig::new();
+    rig.http.on("/info", &rows(4));
+    let name = symbol("BTC");
+    venue(&rig)
+        .fetch_candles(&CandleRequest::latest(&name, Timeframe::MINUTE_1, 4))
+        .expect("candles");
+    let request = queries(&rig).remove(0);
+    let at = |key: &str| request["req"][key].as_i64().expect(key);
+    let bars = (at("endTime") - at("startTime")) / Timeframe::MINUTE_1.nominal_ms();
+    assert!((4..60).contains(&bars), "{bars} bars");
+}
+
+fn window_starts(rig: &Rig) -> Vec<i64> {
+    queries(rig)
+        .iter()
+        .map(|query| query["req"]["startTime"].as_i64().unwrap())
+        .collect()
 }
 
 #[test]
@@ -88,10 +117,7 @@ fn a_window_with_too_few_asks_for_everything_and_remembers_a_thin_market() {
     let request = CandleRequest::latest(&name, Timeframe::HOUR_1, 100);
     assert_eq!(venue.fetch_candles(&request).unwrap().len(), 3);
     assert_eq!(venue.fetch_candles(&request).unwrap().len(), 3);
-    let starts: Vec<i64> = queries(&rig)
-        .iter()
-        .map(|query| query["req"]["startTime"].as_i64().unwrap())
-        .collect();
+    let starts = window_starts(&rig);
     assert_eq!(starts.len(), 3);
     assert!(starts[0] > 0);
     assert_eq!(&starts[1..], [0, 0]);

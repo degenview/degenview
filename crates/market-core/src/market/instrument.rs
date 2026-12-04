@@ -84,8 +84,8 @@ impl InstrumentId {
     pub fn is_same_market(&self, other: &InstrumentId) -> bool {
         self.source == other.source
             && self
-                .canonical_symbol()
-                .eq_ignore_ascii_case(&other.canonical_symbol())
+                .source
+                .same_id(&self.canonical_symbol(), &other.canonical_symbol())
     }
 
     /// The key of the market a stored `key()` string names, spelled the way `key()` spells

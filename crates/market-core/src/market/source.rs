@@ -249,6 +249,21 @@ impl DataSource {
         grammar::of(self).quote_asset(symbol.trim())
     }
 
+    /// Whether the ids `a` and `b` name one market: in any case, but where the venue tells its
+    /// names apart by it.
+    pub fn same_id(self, a: &str, b: &str) -> bool {
+        self.id_key(a) == self.id_key(b)
+    }
+
+    /// `id` written so that the ids of one market are equal: what to file by.
+    pub fn id_key(self, id: &str) -> String {
+        if grammar::of(self).folds_case() {
+            id.to_lowercase()
+        } else {
+            id.to_owned()
+        }
+    }
+
     /// Whether the market's id says nothing to a reader, so its search label is its title.
     pub fn is_opaque(self, symbol: &str) -> bool {
         grammar::of(self).is_opaque(symbol.trim())

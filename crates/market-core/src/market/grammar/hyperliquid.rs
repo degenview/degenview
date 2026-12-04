@@ -8,6 +8,10 @@ use crate::exchange::Market;
 pub struct Grammar;
 
 impl SymbolGrammar for Grammar {
+    fn folds_case(&self) -> bool {
+        false
+    }
+
     fn display(&self, symbol: &str) -> String {
         symbol.to_owned()
     }
@@ -74,6 +78,18 @@ mod tests {
             assert_eq!(id(name).key(), format!("HYPERLIQUID:{name}"));
             assert_eq!(DataSource::Hyperliquid.display_symbol(name), name);
         }
+    }
+
+    /// Hyperliquid refuses `btc`: a chart of it must not stand for one of `BTC`.
+    #[test]
+    fn names_that_differ_in_case_are_different_markets() {
+        assert!(!id("btc").is_same_market(&id("BTC")));
+        assert!(id("kPEPE").is_same_market(&id("kPEPE")));
+        let source = DataSource::Hyperliquid;
+        assert!(!source.same_id("kPEPE", "KPEPE"));
+        assert_ne!(source.id_key("BTC"), source.id_key("btc"));
+        assert!(DataSource::Binance.same_id("BTCUSDT", "btcusdt"));
+        assert_eq!(DataSource::Binance.id_key("BTCUSDT"), "btcusdt");
     }
 
     #[test]

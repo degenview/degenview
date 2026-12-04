@@ -2,7 +2,8 @@
 //! Over a socket: where it connects, how it is kept alive, how a subscription is written and how a
 //! message is split into its channel and data.
 //!
-//! One connection allows 1,000 subscriptions and an address 100 connections.
+//! One connection allows 1,000 subscriptions, and an address ten connections, thirty of them new
+//! in a minute.
 
 use super::Hyperliquid;
 use crate::error::{ErrorKind, ProviderError};

@@ -7,7 +7,7 @@ use super::venues;
 use crate::service::discovery::rank::settle;
 use crate::service::fetch_klines;
 use degenview_market::error::{ErrorKind, ProviderError};
-use degenview_market::venue::candles::{CandleRequest, CandleSource};
+use degenview_market::venue::candles::{CandleRequest, CandleSource, TAIL_LIMIT};
 use degenview_market::venue::search::{SearchResult, SymbolSearch};
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 
@@ -774,6 +774,16 @@ fn live_hyperliquid_serves_perpetuals_spot_pairs_search_and_prices() {
         assert!(!candles.is_empty(), "{name}");
         ordered(name, &candles);
     }
+    // A refresh's window of a few bars holds all it asks for.
+    let tail = fetch("BTC", Timeframe::MINUTE_1, TAIL_LIMIT as usize).expect("a tail");
+    assert_eq!(tail.len(), TAIL_LIMIT as usize);
+    assert!(tail.last().expect("a candle").close_time >= now, "{tail:?}");
+    // A builder's ticker typed with its dex, in any case, is found as listed.
+    let builder = search(hyperliquid, "IO:AAPL").expect("search");
+    assert!(
+        builder.iter().any(|hit| hit.full_symbol == "io:AAPL"),
+        "{builder:?}"
+    );
     let minutes = fetch("BTC", Timeframe::MINUTE_1, 4_000).expect("minutes");
     let older = hyperliquid
         .fetch_candles(&CandleRequest::between(
@@ -830,14 +840,16 @@ fn live_hyperliquid_streams_candles_and_prices() {
             Notify::new(|| {}),
         )
         .expect("a feed");
+        // One connection carries both: the busy perpetuals must each arrive over it.
+        let wanted = if market == Market::Perpetual { 2 } else { 1 };
         let deadline = Instant::now() + Duration::from_secs(120);
-        let mut updates = Vec::new();
-        while updates.is_empty() && Instant::now() < deadline {
+        let mut seen = std::collections::BTreeSet::new();
+        while seen.len() < wanted && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(250));
-            updates = feed.inbox.drain();
+            seen.extend(feed.inbox.drain().into_iter().map(|(name, _)| name));
         }
-        println!("{market:?}: {updates:?}");
-        assert!(!updates.is_empty(), "no candle for {market:?}");
+        println!("{market:?}: {seen:?}");
+        assert!(seen.len() >= wanted, "{market:?}: {seen:?}");
     }
     let weekly = LiveFeed::connect(
         stream,

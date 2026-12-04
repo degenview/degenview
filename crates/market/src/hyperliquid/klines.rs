@@ -1,5 +1,7 @@
 //! Hyperliquid's candles. A request answers a window of time, not a count, so a page is a window
-//! of the span its candles take, widened to everything kept when the market has gaps.
+//! of the span its candles take, widened to everything kept when the market has gaps. A request
+//! weighs 20 and one more for every sixty candles it answers, out of 1,200 a minute for the
+//! address, so a window is no wider than what is wanted.
 //!
 //! A candle is an object, `{"t":open ms,"T":close ms,"s":"BTC","i":"1h","o":"…","c":"…","h":"…",
 //! "l":"…","v":"…","n":trades}`, prices and volume as strings.
@@ -27,7 +29,13 @@ const PAGING: Paging = Paging {
     pause: Duration::ZERO,
 };
 
-/// Room a window leaves for bars the market did not trade in, which have no row.
+/// Bars a window holds beyond those wanted, besides a sixteenth: Hyperliquid answers a flat
+/// candle for an interval nobody traded, so only a market that stopped, or months longer than the
+/// nominal thirty days, leave a window short.
+const SPARE_BARS: usize = 4;
+
+/// How much further back a refresh looks when its window holds nothing: a market that stopped
+/// trading for some hours.
 const GAP_ROOM_MS: i64 = 6 * 3_600_000;
 
 /// A market whose whole history holds fewer candles than this at an interval is thin: its history
@@ -120,12 +128,11 @@ impl Hyperliquid {
     /// The newest `wanted` candles that open before `after_ms` and not before `start_ms`, oldest
     /// first; fewer only when the market has no more.
     ///
-    /// A window of the span `wanted` candles take is asked first, which is all a refresh needs.
-    /// When it holds fewer and the page is more than a refresh (a chart's first fetch, an older
-    /// page: the market missed bars or began later) everything from `start_ms` is asked. A refresh
-    /// never is: a market quiet for hours has no bar to find, and asking for its history every few
-    /// seconds would spend the allowance. A market whose history held fewer than [`THIN_BARS`]
-    /// candles is asked for in one request.
+    /// A window of the span `wanted` candles take is asked first. A refresh whose window holds
+    /// nothing looks [`GAP_ROOM_MS`] further back and no more: asking for a stopped market's
+    /// history every few seconds would spend the allowance. A longer page that comes up short (the
+    /// market began later, or stopped a while) asks for everything from `start_ms`. A market whose
+    /// history held fewer than [`THIN_BARS`] candles is asked for in one request.
     fn page_before(
         &self,
         symbol: &VenueSymbol,
@@ -136,18 +143,27 @@ impl Hyperliquid {
     ) -> Result<Vec<Kline>, ProviderError> {
         let key = format!("{}/{}", symbol.as_str(), base.interval());
         let end_ms = after_ms - 1;
-        let window_start = if self.thin.contains(&key) {
+        let refresh = wanted <= TAIL_LIMIT as usize;
+        let mut window_start = if self.thin.contains(&key) {
             start_ms
         } else {
             (end_ms - span_ms(base, wanted)).max(start_ms)
         };
         let mut candles = self.window(symbol, base, window_start, end_ms)?;
-        let mut whole = window_start <= start_ms;
-        if candles.len() < wanted && !whole && wanted > TAIL_LIMIT as usize {
-            candles = self.window(symbol, base, start_ms, end_ms)?;
-            whole = true;
+        let short = if refresh {
+            candles.is_empty()
+        } else {
+            candles.len() < wanted
+        };
+        if short && window_start > start_ms {
+            window_start = if refresh {
+                (window_start - GAP_ROOM_MS).max(start_ms)
+            } else {
+                start_ms
+            };
+            candles = self.window(symbol, base, window_start, end_ms)?;
         }
-        if start_ms <= 0 && whole {
+        if start_ms <= 0 && window_start <= start_ms {
             self.thin.note(key, candles.len() < THIN_BARS);
         }
         if candles.len() > wanted {
@@ -157,12 +173,10 @@ impl Hyperliquid {
     }
 }
 
-/// The span of time that holds `wanted` candles of `base` with room for gaps.
+/// The span of time that holds `wanted` candles of `base`.
 fn span_ms(base: Timeframe, wanted: usize) -> i64 {
-    base.nominal_ms()
-        .saturating_mul(wanted as i64)
-        .saturating_mul(2)
-        .saturating_add(GAP_ROOM_MS)
+    let bars = wanted + wanted / 16 + SPARE_BARS;
+    base.nominal_ms().saturating_mul(bars as i64)
 }
 
 /// One candle of length `base`. It closes where this app's bucket does, a millisecond before the

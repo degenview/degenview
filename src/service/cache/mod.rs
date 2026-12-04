@@ -65,7 +65,7 @@ fn held() -> &'static Mutex<Held> {
 }
 
 fn key(source: DataSource, symbol: &str, timeframe: Timeframe) -> String {
-    format!("{source:?}:{}:{timeframe}", symbol.to_lowercase())
+    format!("{source:?}:{}:{timeframe}", source.id_key(symbol))
 }
 
 /// The newest `limit` candles of `candles`.

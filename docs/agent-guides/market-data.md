@@ -439,10 +439,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - Bitvavo `candles` (`1m` to `1d`; weeks and months poll) and `ticker24h` subscribe per market,
     using protocol pings: one unknown market rejects its request. A `ticker24h` message carries
     every market that changed, so a `TickParser` answers a list.
-  - Hyperliquid `candle` opens one connection per market (a name it does not list closes the
-    connection), the ticker `activeAssetCtx` (spot answers `activeSpotAssetCtx`) one for up to
-    1,000 markets of both kinds; both ping `{"method":"ping"}` with `Keepalive::Text`. Weeks and
-    months poll. REST quotes ask one question per dex (`metaAndAssetCtxs`) and one for spot.
+  - Hyperliquid `candle` carries up to 1,000 markets on one connection, the ticker
+    `activeAssetCtx` (spot answers `activeSpotAssetCtx`) one for up to 1,000 markets of both kinds;
+    both ping `{"method":"ping"}` with `Keepalive::Text`. An address is allowed ten connections,
+    thirty new in a minute: a workspace holds one per market kind and candle length, plus the
+    shared ticker one, so many tabs on different lengths can still reach it. A candle subscription
+    to a name it does not list **closes the connection** (the ticker one only answers an error), so
+    a chart or overlay answered `ErrorKind::UnknownSymbol` is not streamed
+    (`Chart::is_unlisted`). Weeks and months poll. REST quotes ask one question per dex
+    (`metaAndAssetCtxs`) and one for spot.
   - Kraken v2 `ohlc` subscribes with `snapshot:false` for all markets and uses server heartbeats
     and protocol pings. OKX `candle<bar>` uses the `/ws/v5/business` endpoint, one subscription for
     all markets and text `ping`/ `pong`. Binance streams the candle plan's base interval
@@ -472,6 +477,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent; Hyperliquid: `activeAssetCtx`, for perpetuals and spot). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. Each venue's `quote_stream.rs` holds its
   protocol and `watchlist_quotes::quote_stream` the one socket the engine opens on it; the engine keeps per-source products, and REST fills a product the socket has
   not answered. A new socket is a `Session` plus a parser, never another copy of the connect/read/backoff loop.
+- **Polling a metered source.** Hyperliquid weighs every request against 1,200 a minute for the
+  address: a candle request is 20, and one more for every sixty candles it answers.
+  `DataSource::metered_poll` has charts and compared markets ask every 60 s while their socket
+  delivered in the last 10 s and every 15 s otherwise (under paper trading's 30 s); the Pine preview,
+  which has no socket, every 15 s; a failed fetch waits 45 s. A refresh asks a window of the few
+  bars it wants (`hyperliquid/klines.rs`), looking six hours further only when that holds nothing.
+- **Names told apart by case.** `kPEPE` is a market and `KPEPE` is none, so
+  `SymbolGrammar::folds_case` is false for Hyperliquid and `DataSource::same_id` / `id_key` are how
+  ids are compared (`InstrumentId::is_same_market`, the candle cache, live candle routing).
 - **Polling a shut stock market.** A stock's candles cover the regular session, so from 20 minutes
   after a close to the next open (`DataSource::bars_are_settled`) charts, compared markets and the
   Pine preview ask every 20 s (`SETTLED_POLL`) instead of every 5 s: 3 of the account's 200

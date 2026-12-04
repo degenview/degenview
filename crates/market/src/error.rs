@@ -185,6 +185,11 @@ impl ProviderError {
         }
     }
 
+    /// The venue lists no such market.
+    pub fn is_unknown_symbol(&self) -> bool {
+        self.kind == ErrorKind::UnknownSymbol
+    }
+
     /// The provider said too many requests.
     pub fn is_rate_limited(&self) -> bool {
         self.kind == ErrorKind::RateLimited
