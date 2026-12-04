@@ -83,10 +83,7 @@ mod tests {
                     .filter(|body| body.get("since").is_none())
                 {
                     body.insert("market".into(), MARKET.into());
-                    body.insert(
-                        "since".into(),
-                        crate::model::drawings::DRAWING_FORMAT.into(),
-                    );
+                    body.insert("since".into(), crate::model::drawings::MARKET_FORMAT.into());
                 }
                 drawing
             })

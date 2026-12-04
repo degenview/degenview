@@ -113,9 +113,6 @@ pub struct Session {
     pub(crate) security_slices: super::security_slice::Slices,
     /// The chart's foreground and background (`chart.fg_color`, `chart.bg_color`).
     pub theme: crate::pine::compiler::program::ChartTheme,
-    /// Builtin variable names (`low`) the script declares itself: removed at the start of each bar so
-    /// a read before the declaration still means the builtin.
-    shadowing_builtins: Vec<String>,
     /// Builtin variables the program reads a history of (`hlcc4[1]`, `ta.tr[1]`,
     /// `strategy.closedtrades[1]`) that `commit_histories` does not record on its own. Each is read at
     /// the end of every confirmed bar and kept like a variable. Empty for most scripts.
@@ -196,6 +193,9 @@ pub struct Session {
     pub(crate) drawing_limits: drawings::DrawingLimits,
     supplied_mintick: Option<f64>,
     pub(crate) deadline_at: Option<Instant>,
+    /// What the deadline is set and checked by: `Instant::now`, except in a test that must not
+    /// depend on how fast the machine is.
+    clock: fn() -> Instant,
     cancellation: Option<Arc<AtomicBool>>,
     /// The `break` or `continue` on its way out of a structure used for its value
     /// ([`Session::leave_value`]), until the statement holding that structure takes it.
@@ -322,6 +322,11 @@ impl Session {
 /// at once after a rebuild. Candles of none (`Some` of an empty list) is an answer, not a failure.
 pub struct SeriesAnswer {
     pub candles: Option<Arc<Vec<Kline>>>,
+    /// The open of the chart's last bar when `candles` were given: they hold nothing newer than
+    /// that chart reached.
+    pub reaches: Option<i64>,
+    /// Whether the last ask got no answer; `candles` are then the ones kept from before, if any.
+    pub failed: bool,
     pub asked: Instant,
 }
 

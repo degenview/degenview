@@ -11,9 +11,10 @@ pub fn column(result: &SearchResult, names: &AssetNames) -> String {
     if result.source.is_prediction_market() {
         return event_title(result).to_owned();
     }
-    match result.source {
-        DataSource::DexScreener | DataSource::Oanda => both(names),
-        _ => names.base.clone().unwrap_or_default(),
+    if result.source == DataSource::DexScreener || result.source.is_forex() {
+        both(names)
+    } else {
+        names.base.clone().unwrap_or_default()
     }
 }
 

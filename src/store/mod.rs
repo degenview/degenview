@@ -13,6 +13,7 @@ use std::time::Duration;
 
 pub mod alert;
 pub mod asset_store;
+pub mod candle_archive;
 pub mod chart;
 pub mod drawing_favorites;
 pub mod drawing_template;
@@ -64,6 +65,34 @@ pub(crate) const DOCUMENT_TABLES: [&str; 14] = [
     "mcp_client",
     "drawing_asset",
 ];
+
+/// A table's kept records, by document id.
+pub(in crate::store) type Records = serde_json::Map<String, serde_json::Value>;
+
+/// Whose rows a table is being replaced with.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(in crate::store) enum Writer {
+    /// The app's own, read and edited here: they say how things are.
+    App,
+    /// Rows passed on from elsewhere, which an older build may have stripped.
+    Elsewhere,
+}
+
+/// Puts back on rows what an older build dropped from them. Only on what the app reads: iCloud
+/// Sync works on the stored rows, whose hashes it keeps.
+fn restore_kept(kept: &Records, rows: &mut [serde_json::Value]) {
+    for row in rows {
+        let id = row.get("id").map(ToString::to_string).unwrap_or_default();
+        if let Some(record) = kept.get(&id) {
+            chart::kept_timeframes::restore(row, record);
+        }
+    }
+}
+
+/// A row that is JSON and not what the reader expects.
+fn undecodable(error: serde_json::Error) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(error))
+}
 
 /// A setting that maps ids to entries, as [`Store::setting_entries`] finds it.
 pub enum SettingEntries {
@@ -242,6 +271,16 @@ impl Store {
     // MARK: Documents
 
     pub fn documents<T: DeserializeOwned>(&self, table: &str) -> Vec<T> {
+        if let Some(kept) = self.kept_of(table) {
+            // Lossy, as below: a row that cannot be read costs only itself.
+            let mut rows: Vec<serde_json::Value> =
+                self.payloads(&format!("SELECT payload FROM {table} ORDER BY position"));
+            restore_kept(&kept, &mut rows);
+            return rows
+                .into_iter()
+                .filter_map(|row| serde_json::from_value(row).ok())
+                .collect();
+        }
         let mut statement = self
             .connection
             .prepare(&format!("SELECT payload FROM {table} ORDER BY position"))
@@ -264,13 +303,86 @@ impl Store {
 
     /// Reads a collection that will be edited and written back. A bad row must stop the edit.
     pub fn documents_strict<T: DeserializeOwned>(&self, table: &str) -> rusqlite::Result<Vec<T>> {
+        if let Some(kept) = self.kept_of(table) {
+            let mut rows: Vec<serde_json::Value> =
+                self.payloads_strict(&format!("SELECT payload FROM {table} ORDER BY position"))?;
+            restore_kept(&kept, &mut rows);
+            return rows
+                .into_iter()
+                .map(|row| serde_json::from_value(row).map_err(undecodable))
+                .collect();
+        }
         self.payloads_strict(&format!("SELECT payload FROM {table} ORDER BY position"))
+    }
+
+    /// The records of `table` (`chart::kept_timeframes`), when it has any: without one its rows
+    /// are read as every other table's.
+    pub(in crate::store) fn kept_of(&self, table: &str) -> Option<Records> {
+        if !chart::kept_timeframes::keeps(table) {
+            return None;
+        }
+        let mut kept: Records = self.setting(chart::kept_timeframes::KEY)?;
+        match kept.remove(table) {
+            Some(serde_json::Value::Object(records)) => Some(records),
+            _ => None,
+        }
+    }
+
+    /// Records what an older build would drop from the rows of `table` as they are written.
+    fn keep_timeframes(
+        &self,
+        table: &str,
+        encoded: &[(String, i64, String)],
+        writer: Writer,
+    ) -> rusqlite::Result<()> {
+        use chart::kept_timeframes::{KEY, Says, says};
+        let previous = self.kept_of(table);
+        let mut records = Records::new();
+        for (id, _, payload) in encoded {
+            // Most rows say nothing, and with nothing to carry over need no parsing.
+            if previous.is_none() && !payload.contains("\"timeframe\":false") {
+                continue;
+            }
+            let Ok(row) = serde_json::from_str(payload) else {
+                continue;
+            };
+            let record = match says(&row) {
+                Says::Unlinked(record) => Some(record),
+                Says::Linked => None,
+                Says::Nothing if writer == Writer::Elsewhere => previous
+                    .as_ref()
+                    .and_then(|previous| previous.get(id).cloned()),
+                Says::Nothing => None,
+            };
+            if let Some(record) = record {
+                records.insert(id.clone(), record);
+            }
+        }
+        let mut kept: Records = self.setting(KEY).unwrap_or_default();
+        if records.is_empty() {
+            if kept.remove(table).is_none() {
+                return Ok(());
+            }
+        } else {
+            kept.insert(table.to_owned(), records.into());
+        }
+        self.set_setting(KEY, &kept)
     }
 
     pub fn replace_documents<T: Serialize + DeserializeOwned + Document>(
         &self,
         table: &str,
         items: &[T],
+    ) -> rusqlite::Result<()> {
+        self.replace_written_by(table, items, Writer::App)
+    }
+
+    /// [`Self::replace_documents`], saying whose rows these are.
+    pub(in crate::store) fn replace_written_by<T: Serialize + DeserializeOwned + Document>(
+        &self,
+        table: &str,
+        items: &[T],
+        writer: Writer,
     ) -> rusqlite::Result<()> {
         // Refuse to rewrite a collection containing rows this version cannot decode.
         // This also protects callers still using the lossy `documents` read.
@@ -300,6 +412,9 @@ impl Store {
             }
             if let Some(old) = tracked {
                 self.track_documents(table, &old, &encoded)?;
+            }
+            if chart::kept_timeframes::keeps(table) {
+                self.keep_timeframes(table, &encoded, writer)?;
             }
             Ok(())
         })();

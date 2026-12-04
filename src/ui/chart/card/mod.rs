@@ -147,6 +147,7 @@ pub enum HoverLevel {
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
+use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
@@ -287,7 +288,18 @@ impl SeriesLine {
     }
 }
 
+/// A replay that starts before all the candles a chart holds.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReplayGap {
+    /// Older candles are being fetched.
+    Loading,
+    /// The market or the chart's history does not reach that far.
+    Unavailable,
+}
+
 pub struct ChartCard {
+    /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
+    quoted_decimals: Option<u8>,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -295,6 +307,9 @@ pub struct ChartCard {
     /// How wide the price axis was at the last frame, in points (0 while no plot is drawn): the
     /// header, drawn after the body over the plot, keeps its trade pills left of the axis.
     axis_width: f32,
+    /// The change the header names beside the title, set by the live frame alone: a snapshot
+    /// paints through the same painter and must leave it be.
+    bar_change: Option<BarChange>,
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
@@ -304,6 +319,11 @@ pub struct ChartCard {
     series: Vec<SeriesLine>,
     /// During replay, the last time the lines may reach.
     series_cutoff: Option<i64>,
+    /// During replay, when the replayed bar is over: compared markets show nothing that had not
+    /// happened by then.
+    replay_end: Option<i64>,
+    /// Why a replay leaves the plot with nothing, to say so in its place.
+    replay_gap: Option<ReplayGap>,
     /// The dividends and splits of the stock shown, handed in by the workspace.
     actions: Option<Arc<degenview_fundamentals::CorporateActions>>,
     /// The stock's company and filings, and the results releases worked out from them once.
@@ -469,13 +489,17 @@ pub const PREVIEW_INSTANCE: u64 = 0;
 impl Default for ChartCard {
     fn default() -> Self {
         Self {
+            quoted_decimals: None,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
+            bar_change: Default::default(),
             top_inset: 0.0,
             title: None,
             series: Vec::new(),
             series_cutoff: None,
+            replay_end: None,
+            replay_gap: None,
             actions: None,
             company: None,
             results: Vec::new(),
@@ -552,6 +576,16 @@ impl Default for ChartCard {
 impl ChartCard {
     pub fn appearance(&self) -> ChartAppearance {
         self.appearance
+    }
+
+    /// How this chart prints its market's prices: the places the person pinned, else the places
+    /// the market is quoted in, else by the price's size.
+    pub fn price_format(&self) -> PriceFormat {
+        let pinned = self.appearance.price_format();
+        PriceFormat {
+            decimals: pinned.decimals.or(self.quoted_decimals),
+            ..pinned
+        }
     }
 
     pub fn appearance_mut(&mut self) -> &mut ChartAppearance {
@@ -807,6 +841,14 @@ impl ChartCard {
         self.series_cutoff = cutoff;
     }
 
+    pub fn set_replay_end(&mut self, end_ms: Option<i64>) {
+        self.replay_end = end_ms;
+    }
+
+    pub fn set_replay_gap(&mut self, gap: Option<ReplayGap>) {
+        self.replay_gap = gap;
+    }
+
     /// The name in the header: the explicit title, else the market's own symbol.
     fn display_title(&self, symbol: &str, source: DataSource) -> String {
         self.title
@@ -824,14 +866,17 @@ impl ChartCard {
 
     /// The choice with the highest probability right now, for the header's readout.
     fn leading_choice(&self) -> Option<(&str, f64)> {
+        self.leading_line()
+            .map(|(line, last)| (line.label.as_str(), last.close))
+    }
+
+    /// That choice's line and its newest point. What the header says of the leader, its price and
+    /// its change alike, comes from this one line.
+    fn leading_line(&self) -> Option<(&SeriesLine, &Kline)> {
         self.series
             .iter()
-            .filter_map(|line| {
-                self.series_points(line)
-                    .last()
-                    .map(|candle| (line.label.as_str(), candle.close))
-            })
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .filter_map(|line| self.series_points(line).last().map(|last| (line, last)))
+            .max_by(|a, b| a.1.close.total_cmp(&b.1.close))
     }
 
     pub fn set_y_zoom(&mut self, y_zoom: f64) {
@@ -891,6 +936,11 @@ impl ChartCard {
     pub fn open_notes(&self) -> Vec<u64> {
         self.layer.open_notes()
     }
+
+    /// Duplicates the drawings `ids` as the chart's own Duplicate does, when it is next drawn.
+    pub fn clone_drawings(&mut self, ids: Vec<u64>) {
+        self.layer.request_clone(ids);
+    }
 }
 
 mod bar_colors;
@@ -905,6 +955,7 @@ mod events;
 mod events_tests;
 mod frame;
 mod header;
+mod legend_change;
 mod live_overlays;
 mod navigation;
 mod overlay_card;

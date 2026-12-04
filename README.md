@@ -31,7 +31,7 @@ No account. No subscription.
 ### Markets
 
 - **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, CoinGecko and on-chain DEX pairs, searchable side by side.
-- **Binance perpetual futures** (USDⓈ-M) next to spot, written `BTCUSDT.P`, with their own history, live candles and order book.
+- **Binance and Bybit perpetual futures** (USDⓈ-M and linear) next to spot, written `BTCUSDT.P`, with their own history, live candles and order book.
 - **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Forex, metals and index CFDs** through Oanda, in charts, symbol search and watchlists. Needs your Oanda account ID and access token, of a live or a practice account.
 - **Prediction markets** from Polymarket and Kalshi, charted as probabilities.
@@ -97,7 +97,7 @@ Get the latest build from the [releases page](https://github.com/degenview/degen
 
 | Platform | Install |
 | --- | --- |
-| **macOS** (Apple Silicon and Intel) | Open the `.dmg` and drag DegenView to Applications, or use Homebrew |
+| **macOS** (Apple Silicon) | Open the `.dmg` and drag DegenView to Applications, or use Homebrew |
 | **Windows** (x64 and ARM64) | Run the `-setup.exe`, or unzip the portable `.zip` |
 | **Linux** (x64 and arm64) | Use the `.tar.gz` or the Flatpak bundle |
 

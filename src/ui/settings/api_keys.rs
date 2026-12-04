@@ -7,8 +7,8 @@
 use crate::i18n::tr;
 use crate::model::labels;
 use crate::service::keychain::api_keys::{
-    AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, CredentialPair,
-    CredentialsStore, OandaCredentialsStore,
+    AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, CredentialPair, CredentialsStore,
+    OandaCredentialsStore,
 };
 use crate::service::provider_message;
 use crate::service::work_queue;
@@ -40,8 +40,18 @@ pub struct CredentialForm<C> {
     autosave: Autosave,
 }
 
-#[derive(Default)]
-pub struct CmcForm {
+/// Whose one API key a [`KeyForm`] edits.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum KeyOwner {
+    /// Optional: CoinMarketCap answers without one, at lower limits.
+    CoinMarketCap,
+    /// Required: Tiingo answers nothing without one.
+    Tiingo,
+}
+
+/// The form of a provider's one API key (CoinMarketCap, Tiingo).
+pub struct KeyForm {
+    owner: KeyOwner,
     pub api_key: String,
     loaded: bool,
     pub configured: bool,
@@ -52,11 +62,22 @@ pub struct CmcForm {
     autosave: Autosave,
 }
 
-#[derive(Default)]
 pub struct ApiKeysState {
     pub alpaca: AlpacaForm,
     pub oanda: OandaForm,
-    pub cmc: CmcForm,
+    pub cmc: KeyForm,
+    pub tiingo: KeyForm,
+}
+
+impl Default for ApiKeysState {
+    fn default() -> Self {
+        Self {
+            alpaca: AlpacaForm::default(),
+            oanda: OandaForm::default(),
+            cmc: KeyForm::new(KeyOwner::CoinMarketCap),
+            tiingo: KeyForm::new(KeyOwner::Tiingo),
+        }
+    }
 }
 
 pub trait CredentialFormCopy: CredentialPair + PartialEq + Send + 'static {
@@ -190,10 +211,22 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
     }
 }
 
-// MARK: CoinMarketCap rules
+// MARK: Single-key rules
 
-impl CmcForm {
-    pub fn load(&mut self, store: &CoinMarketCapKeyStore) {
+impl KeyForm {
+    pub fn new(owner: KeyOwner) -> Self {
+        Self {
+            owner,
+            api_key: String::new(),
+            loaded: false,
+            configured: false,
+            status: None,
+            test: ConnectionTest::default(),
+            autosave: Autosave::default(),
+        }
+    }
+
+    pub fn load(&mut self, store: &ApiKeyStore) {
         if !self.loaded {
             self.loaded = true;
             self.configured = store.is_configured();
@@ -209,10 +242,10 @@ impl CmcForm {
     }
 
     pub fn badge(&self) -> (&'static str, Tone) {
-        if self.configured {
-            (tr!("API key configured"), Tone::Good)
-        } else {
-            (tr!("Public API mode"), Tone::Neutral)
+        match (self.configured, self.owner) {
+            (true, _) => (tr!("API key configured"), Tone::Good),
+            (false, KeyOwner::CoinMarketCap) => (tr!("Public API mode"), Tone::Neutral),
+            (false, KeyOwner::Tiingo) => (tr!("Not configured"), Tone::Neutral),
         }
     }
 
@@ -232,7 +265,7 @@ impl CmcForm {
         }
     }
 
-    pub fn save(&mut self, store: &CoinMarketCapKeyStore) {
+    pub fn save(&mut self, store: &ApiKeyStore) {
         self.test.forget();
         self.status = Some(match store.save(&self.api_key) {
             Ok(()) => {
@@ -244,13 +277,16 @@ impl CmcForm {
         });
     }
 
-    pub fn remove(&mut self, store: &CoinMarketCapKeyStore) {
+    pub fn remove(&mut self, store: &ApiKeyStore) {
         self.test.forget();
         self.status = Some(match store.remove() {
             Ok(()) => {
                 self.api_key.clear();
                 self.configured = false;
-                StatusMessage::ok(tr!("Key removed. Public API mode is active."))
+                StatusMessage::ok(match self.owner {
+                    KeyOwner::CoinMarketCap => tr!("Key removed. Public API mode is active."),
+                    KeyOwner::Tiingo => tr!("Key removed."),
+                })
             }
             Err(error) => {
                 StatusMessage::error(tr!("Could not remove the key: {error}", error = error.0))
@@ -504,12 +540,45 @@ pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCred
     });
 }
 
-pub fn coinmarketcap_body(
+pub fn coinmarketcap_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &ApiKeyStore) {
+    key_form(
+        ui,
+        &mut state.cmc,
+        store,
+        crate::service::cmc_test_connection,
+        "https://pro.coinmarketcap.com/signup/",
+    );
+    kit::notice_card(
+        ui,
+        Icon::InfoCircle,
+        theme::text_secondary(),
+        tr!("A key is optional"),
+        Some(tr!(
+            "CoinMarketCap works without an API key. Adding one gives DegenView higher API rate limits."
+        )),
+        None,
+    );
+}
+
+pub fn tiingo_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &ApiKeyStore) {
+    key_form(
+        ui,
+        &mut state.tiingo,
+        store,
+        crate::service::tiingo_test_connection,
+        "https://www.tiingo.com/account/api/token",
+    );
+}
+
+/// The badge, the key field, Test Connection, the link to get a key and Remove Key of a
+/// provider's one API key, saved as it is typed.
+fn key_form(
     ui: &mut egui::Ui,
-    state: &mut ApiKeysState,
-    store: &CoinMarketCapKeyStore,
+    form: &mut KeyForm,
+    store: &ApiKeyStore,
+    test: fn() -> Result<(), ProviderError>,
+    get_key_url: &str,
 ) {
-    let form = &mut state.cmc;
     form.load(store);
     form.poll_test();
     if form.is_testing() {
@@ -525,7 +594,10 @@ pub fn coinmarketcap_body(
             ui.vertical(|ui| {
                 let key = field(
                     ui,
-                    "cmc-key",
+                    match form.owner {
+                        KeyOwner::CoinMarketCap => "cmc-key",
+                        KeyOwner::Tiingo => "tiingo-key",
+                    },
                     title,
                     Some(hint),
                     "",
@@ -539,13 +611,9 @@ pub fn coinmarketcap_body(
                 if form.is_testing() {
                     ui.add(LoadingIndicator::new().size(14.0));
                 } else if kit::sheet_button(ui, tr!("Test Connection"), false, true).clicked() {
-                    form.start_test(Some(ui.ctx()), crate::service::cmc_test_connection);
+                    form.start_test(Some(ui.ctx()), test);
                 }
-                open_button(
-                    ui,
-                    tr!("Get API Key"),
-                    "https://pro.coinmarketcap.com/signup/",
-                );
+                open_button(ui, tr!("Get API Key"), get_key_url);
                 if form.configured && destructive_button(ui, tr!("Remove Key")).clicked() {
                     form.remove(store);
                     form.autosave.cancel();
@@ -560,34 +628,41 @@ pub fn coinmarketcap_body(
     if form.autosave.due(ui.ctx()) && form.can_save() {
         form.save(store);
     }
-    kit::notice_card(
-        ui,
-        Icon::InfoCircle,
-        theme::text_secondary(),
-        tr!("A key is optional"),
-        Some(tr!(
-            "CoinMarketCap works without an API key. Adding one gives DegenView higher API rate limits."
-        )),
-        None,
-    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::MemoryBackend;
-    use std::time::{Duration, Instant};
+    use crate::service::keychain::api_keys::{CMC_KEY, MemoryBackend, TIINGO_KEY};
+    use crate::service::work_queue::wait_until;
 
     fn alpaca_store() -> AlpacaCredentialsStore {
         AlpacaCredentialsStore::with_backend(Box::new(MemoryBackend::default()))
     }
 
-    fn cmc_store() -> CoinMarketCapKeyStore {
-        CoinMarketCapKeyStore::with_backend(Box::new(MemoryBackend::default()))
+    fn cmc_store() -> ApiKeyStore {
+        ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default()))
     }
 
     fn oanda_store() -> OandaCredentialsStore {
         OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default()))
+    }
+
+    #[test]
+    fn a_tiingo_key_is_required_so_without_one_it_is_not_configured() {
+        let store = ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default()));
+        let mut form = KeyForm::new(KeyOwner::Tiingo);
+        form.load(&store);
+        assert_eq!(form.badge(), ("Not configured", Tone::Neutral));
+        form.api_key = " t0k ".into();
+        form.save(&store);
+        assert_eq!(form.badge(), ("API key configured", Tone::Good));
+        assert_eq!(store.api_key().as_deref(), Some("t0k"));
+        form.remove(&store);
+        assert_eq!(
+            form.status.as_ref().map(StatusMessage::text).as_deref(),
+            Some("Key removed.")
+        );
     }
 
     #[test]
@@ -695,7 +770,7 @@ mod tests {
     #[test]
     fn coinmarketcap_saves_clears_the_field_and_flips_the_badge() {
         let store = cmc_store();
-        let mut form = CmcForm::default();
+        let mut form = KeyForm::new(KeyOwner::CoinMarketCap);
         form.load(&store);
         assert_eq!(form.badge(), ("Public API mode", Tone::Neutral));
         assert_eq!(form.field_title(), "API Key");
@@ -719,19 +794,25 @@ mod tests {
         assert!(!form.configured && store.api_key().is_none());
     }
 
-    fn wait_for_test(form: &mut CmcForm) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while form.is_testing() && Instant::now() < deadline {
+    fn wait_for_test(form: &mut KeyForm) {
+        wait_until("the test never finished", || {
             form.poll_test();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !form.is_testing()
+        });
+    }
+
+    fn wait_for_oanda_test(form: &mut OandaForm) {
+        wait_until("the test never finished", || {
+            form.poll_test();
+            !form.is_testing()
+        });
     }
 
     #[test]
     fn the_connection_test_runs_in_the_background_and_reports_either_way() {
-        let mut form = CmcForm {
+        let mut form = KeyForm {
             status: Some(StatusMessage::error("old")),
-            ..CmcForm::default()
+            ..KeyForm::new(KeyOwner::CoinMarketCap)
         };
         form.start_test(None, || Ok(()));
         assert!(form.is_testing());
@@ -780,19 +861,12 @@ mod tests {
         form.start_test(None, |_| Ok(()));
         form.credentials.environment = OandaEnvironment::Practice;
         form.save(&store);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while form.is_testing() && Instant::now() < deadline {
-            form.poll_test();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        wait_for_oanda_test(&mut form);
         assert!(form.statuses().eq([&StatusMessage::saved_securely()]));
 
         // An answer that already arrived goes as soon as the fields change.
         form.start_test(None, |_| Ok(()));
-        while form.is_testing() && Instant::now() < deadline {
-            form.poll_test();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        wait_for_oanda_test(&mut form);
         assert_eq!(form.statuses().count(), 1);
         form.credentials.access_token.push('x');
         assert_eq!(form.statuses().count(), 0);

@@ -14,6 +14,7 @@ use super::*;
 use crate::i18n::tr;
 use crate::model::chart::canvas::PaneHeights;
 use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
+use degenview_market_core::market::bucket::Grid;
 
 /// A script's output, how it is ordered against the chart, and the instance it belongs to.
 pub(super) type Placed = (Arc<VisualOutput>, VisualOrder, u64);
@@ -84,6 +85,8 @@ pub(super) struct FrameLayout<'a> {
     pub maximized: Option<u64>,
     /// Whether the price chart has room to be drawn; if not only its time axis stays.
     pub main_visible: bool,
+    /// Where the market cuts its buckets: the date a bar of a day or longer is written as.
+    pub grid: Grid,
 }
 
 /// What only some frames show.
@@ -104,6 +107,8 @@ pub(super) struct PaneSlot<'a> {
     pub collapsed: bool,
     pub maximized: bool,
     pub name: &'a str,
+    /// Where the script's tables stand in the pane.
+    pub tables: &'a [Rect],
 }
 
 /// What the live chart adds to a frame, in the places it adds it.
@@ -140,7 +145,8 @@ pub(super) trait Overlays {
     /// The tooltip a script gave the label or table cell under the pointer.
     fn pine_tooltip(&mut self, _target: &HoverTarget) {}
 
-    /// Last, over the whole plot: alert lines, trading markers, the navigation pill.
+    /// Last, over the whole plot: alert lines, trading markers, the navigation pill. `tables` are
+    /// where the scripts' tables stand on the plot.
     fn finish(
         &mut self,
         _data: &FrameData,
@@ -148,6 +154,7 @@ pub(super) trait Overlays {
         _view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
+        _tables: &[Rect],
     ) {
     }
 }
@@ -164,14 +171,25 @@ pub(super) fn paint_pane_title(
     let wanted =
         layout.style.pane_buttons.wanted(hovered) || !shows_values(slot.rect) || slot.maximized;
     if wanted && buttons::pane_fits(slot.rect, layout.plot.right()) {
-        painter.text(
-            Pos2::new(slot.rect.left() + 8.0, slot.rect.top() + 6.0),
-            Align2::LEFT_TOP,
-            truncated(slot.name, 36),
-            FontId::proportional(11.0),
-            layout.style.text_color,
-        );
+        let (title, place) = pane_title(painter, layout, slot);
+        painter.galley(place.min, title, layout.style.text_color);
     }
+}
+
+/// A script pane's title as it is set, and where it stands. Known whether or not it is painted:
+/// the pane's buttons keep clear of it, and must not move as it comes and goes.
+pub(super) fn pane_title(
+    painter: &egui::Painter,
+    layout: &FrameLayout,
+    slot: &PaneSlot,
+) -> (std::sync::Arc<egui::Galley>, Rect) {
+    let title = painter.layout_no_wrap(
+        truncated(slot.name, 36),
+        FontId::proportional(11.0),
+        layout.style.text_color,
+    );
+    let place = Rect::from_min_size(slot.rect.min + egui::vec2(8.0, 6.0), title.size());
+    (title, place)
 }
 
 impl ChartCard {
@@ -303,7 +321,7 @@ impl ChartCard {
             ) {
                 let scale = &view.scale;
                 let AxisTicks { prices, bold, step } = scale.axis_ticks(style.price_label_gap());
-                let format = self.appearance.price_format();
+                let format = self.price_format();
                 for (price, bold) in prices.iter().zip(&bold) {
                     widest = widest.max(measure_as(&scale.tick_label(format, *price, step), *bold));
                 }
@@ -379,6 +397,7 @@ impl ChartCard {
             bar_color_outputs,
             maximized,
             main_visible,
+            grid: data.source.grid(),
         }
     }
 
@@ -472,7 +491,9 @@ impl ChartCard {
             .collect();
 
         // The time labels, and the vertical grid that stands on them.
-        let time_labels = self.time_labels(painter, style, bars, view.start, view.end, slot_width);
+        let grid = data.source.grid();
+        let time_labels =
+            self.time_labels(painter, style, bars, view.start, view.end, slot_width, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
         canvas::paint_scale_lines(
@@ -555,7 +576,7 @@ impl ChartCard {
                 style: &self.appearance.style,
                 chart_type,
                 recolor: bar_color,
-                price_format: self.appearance.price_format(),
+                price_format: self.price_format(),
             });
         }
 
@@ -589,7 +610,7 @@ impl ChartCard {
             }
         }
 
-        let format = self.appearance.price_format();
+        let format = self.price_format();
         let calendar = self.bar_calendar(data.chart_type, data.source);
         let projection = view.projection(plot, bars, format, calendar, painter.ctx());
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
@@ -602,9 +623,10 @@ impl ChartCard {
             Vec::new()
         };
         overlays.after_drawings(layer, &projection, drawing, layout);
-        for (pine_layer, _) in &pine_layers {
-            pine_layer.draw_tables(&clipped);
-        }
+        let tables: Vec<Rect> = pine_layers
+            .iter()
+            .flat_map(|(pine_layer, _)| pine_layer.draw_tables(&clipped))
+            .collect();
         overlays.after_tables(&main_painter, data, layout, view);
         // Script tooltips: only looked for while the pointer is over the plot.
         let pointer = overlays.pointer();
@@ -665,8 +687,9 @@ impl ChartCard {
             }
             // A strip (folded, or squeezed beside a maximized pane) has no room for a chart. A
             // script that still waits for its inputs has drawn nothing: not even a scale.
+            let mut pane_tables = Vec::new();
             if shows_values(*pane_rect) && self.pending_script(*id).is_none() {
-                let pane_tooltip = draw_script_pane(
+                let drawn = draw_script_pane(
                     painter,
                     *pane_rect,
                     plot,
@@ -679,7 +702,8 @@ impl ChartCard {
                     &tick_xs,
                     pointer,
                 );
-                tooltip = tooltip.or(pane_tooltip);
+                tooltip = tooltip.or(drawn.tooltip);
+                pane_tables = drawn.tables;
             }
             // The price axis' edge runs on through the pane.
             canvas::vertical(
@@ -701,6 +725,7 @@ impl ChartCard {
                         collapsed,
                         maximized,
                         name,
+                        tables: &pane_tables,
                     },
                 );
             }
@@ -719,6 +744,7 @@ impl ChartCard {
                 &layout.pane_rects,
                 style,
                 main_visible,
+                grid,
             );
         }
         if decor.time_lock {
@@ -740,6 +766,7 @@ impl ChartCard {
                 &layout.pane_rects,
                 style,
                 main_visible,
+                grid,
             );
         }
         if let Some((crosshair, x)) = decor.crosshair.and_then(|crosshair| {
@@ -777,6 +804,7 @@ impl ChartCard {
                     shown_len: shown.len(),
                     tail,
                     overlays: (&overlay_frame, view),
+                    grid,
                     indicators: &series,
                     indicator_config: &drawn_indicators,
                     pane_pine: layout
@@ -800,7 +828,7 @@ impl ChartCard {
         }
 
         if main_visible {
-            overlays.finish(data, layout, view, &overlay_frame, &event_markers);
+            overlays.finish(data, layout, view, &overlay_frame, &event_markers, &tables);
         }
     }
 }

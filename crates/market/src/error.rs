@@ -70,6 +70,8 @@ pub enum ErrorKind {
     Unisolated,
     /// The work ended without an answer (its worker stopped).
     Interrupted,
+    /// The candles kept on this computer could not be read or written (`ports::archive`).
+    Archive(String),
 }
 
 /// What a failure is about: how far a quote round has to look for what went wrong.
@@ -132,6 +134,11 @@ impl ProviderError {
     /// The provider answered with something other than what it documents.
     pub fn malformed(venue: impl Into<Listing>, detail: impl std::fmt::Display) -> Self {
         Self::new(venue, ErrorKind::Malformed(detail.to_string()))
+    }
+
+    /// The archive of candles kept on this computer failed.
+    pub fn archive(venue: impl Into<Listing>, error: crate::ports::archive::Error) -> Self {
+        Self::new(venue, ErrorKind::Archive(error.0))
     }
 
     /// The provider refused the request in `message`, its own words.

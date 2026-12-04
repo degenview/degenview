@@ -86,9 +86,9 @@ impl Directory {
                     .or_else(|| well_known::company(result.ticker()).map(str::to_owned)),
                 quote: None,
             },
-            // Oanda's own name describes the whole instrument ("Germany 30").
-            DataSource::Oanda if own.base.is_some() => own,
-            DataSource::Oanda => AssetNames {
+            // Oanda's and Tiingo's own name describes the whole instrument ("Germany 30", "Gold").
+            DataSource::Oanda | DataSource::Tiingo if own.base.is_some() => own,
+            DataSource::Oanda | DataSource::Tiingo => AssetNames {
                 base: currency_name(&base).map(str::to_owned),
                 quote: quote
                     .and_then(|quote| currency_name(&quote))

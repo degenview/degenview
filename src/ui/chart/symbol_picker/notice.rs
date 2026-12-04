@@ -14,8 +14,19 @@ use eframe::egui::{self, Rect, Stroke, Ui, Vec2, pos2, vec2};
 
 /// Whether the view is about `source` alone: its tab, or a `VENUE:` prefix or the pull-down
 /// naming it.
-fn targets(source: DataSource, lookup: &Lookup, scope: Scope) -> bool {
-    lookup.venue == Some(source) || matches!(scope.venues().as_slice(), [only] if *only == source)
+fn targets(source: DataSource, lookup: &Lookup, scope: Scope, listing: &Listing) -> bool {
+    lookup.venue == Some(source) || nothing_searched(scope, listing)
+}
+
+/// Whether every venue of `scope` failed for a missing key, so the tab found nothing at all: its
+/// first venue's card (Tiingo's on the Forex tab) says what to set up.
+fn nothing_searched(scope: Scope, listing: &Listing) -> bool {
+    scope.venues().iter().all(|venue| {
+        listing
+            .errors
+            .iter()
+            .any(|(source, error)| source == venue && error.missing_key().is_some())
+    })
 }
 
 /// The card to show, if any. `blocked` is the login a pick was just refused for. Credential
@@ -32,7 +43,7 @@ pub(super) fn notice_for(
             let source = error.missing_key()?;
             let page = SettingsPage::for_source(source)?;
             let visible = if targeted {
-                targets(source, lookup, scope)
+                targets(source, lookup, scope, listing)
             } else {
                 page.advertises_on_broad_search()
             };
@@ -68,6 +79,7 @@ pub(super) const NOTICE_BUTTON_INSET: f32 = (NOTICE_HEIGHT - NOTICE_BUTTON_HEIGH
 pub(super) enum SettingsPage {
     Alpaca,
     Oanda,
+    Tiingo,
 }
 
 impl SettingsPage {
@@ -75,6 +87,7 @@ impl SettingsPage {
         match source {
             DataSource::Alpaca => Some(Self::Alpaca),
             DataSource::Oanda => Some(Self::Oanda),
+            DataSource::Tiingo => Some(Self::Tiingo),
             _ => None,
         }
     }
@@ -84,6 +97,7 @@ impl SettingsPage {
         match self {
             Self::Alpaca => api_keys::alpaca_credentials().is_some(),
             Self::Oanda => api_keys::oanda_credentials().is_some(),
+            Self::Tiingo => api_keys::tiingo_api_key().is_some(),
         }
     }
 
@@ -94,7 +108,7 @@ impl SettingsPage {
     pub(super) fn search_failure_title(self) -> Option<&'static str> {
         match self {
             Self::Alpaca => Some(tr!("Stocks could not be searched")),
-            Self::Oanda => None,
+            Self::Oanda | Self::Tiingo => None,
         }
     }
 
@@ -113,6 +127,12 @@ impl SettingsPage {
             Self::Oanda => (
                 tr!("Set up Oanda to search forex"),
                 tr!("Add your Oanda credentials to search forex, metals and index CFDs."),
+            ),
+            Self::Tiingo => (
+                tr!("Set up Tiingo to search forex"),
+                tr!(
+                    "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+                ),
             ),
         };
         Notice::missing_key(title, detail.to_owned(), self)
@@ -202,4 +222,31 @@ pub(super) fn show_notice(ui: &mut Ui, card: Rect, notice: &Notice) -> bool {
     ui.painter()
         .galley(pos2(text_left, detail_top), detail, theme::text_secondary());
     pressed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use degenview_market::error::{ErrorKind, ProviderError};
+
+    fn missing(source: DataSource) -> (DataSource, ProviderError) {
+        (source, ProviderError::new(source, ErrorKind::MissingKey))
+    }
+
+    #[test]
+    fn a_tab_none_of_whose_venues_has_its_key_asks_for_the_first_ones() {
+        let lookup = Lookup::of("eur", Scope::Forex, None);
+        let nothing = Listing {
+            results: Vec::new(),
+            searching: false,
+            errors: vec![missing(DataSource::Tiingo), missing(DataSource::Oanda)],
+        };
+        let notice = notice_for(&nothing, &lookup, Scope::Forex, None).expect("a card");
+        assert_eq!(notice.settings, Some(SettingsPage::Tiingo));
+        let tiingo_answers = Listing {
+            errors: vec![missing(DataSource::Oanda)],
+            ..nothing
+        };
+        assert!(notice_for(&tiingo_answers, &lookup, Scope::Forex, None).is_none());
+    }
 }

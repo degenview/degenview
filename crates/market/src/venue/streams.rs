@@ -1,6 +1,7 @@
 //! A venue's sockets: the forming candle of a chart's market, and the prices of a watchlist's.
 
 use crate::venue::socket::{Frame, Session};
+use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use std::sync::Arc;
@@ -58,8 +59,22 @@ pub struct StreamTick {
 /// message that is not a price, several where a venue puts many markets in one.
 pub type TickParser = fn(&str) -> Vec<StreamTick>;
 
+/// What a venue adds to a tick its parser read, from what only the venue holds.
+pub type TickFinisher = Arc<dyn Fn(&mut StreamTick) + Send + Sync>;
+
 /// A venue whose watchlist prices come from one shared ticker socket, REST filling in.
 pub trait QuoteStream: Send + Sync {
+    /// Whether the socket prices `market`'s markets; the others are polled.
+    fn carries(&self, market: Market) -> bool {
+        market == Market::Spot
+    }
+
     /// The ticker of `products` and how to read it.
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser);
+
+    /// For a venue whose tick is more than its message says (Tiingo keeps each quote and adds the
+    /// price a day ago from its archive).
+    fn finisher(&self) -> Option<TickFinisher> {
+        None
+    }
 }

@@ -192,3 +192,63 @@ plot(array.get(values, 0) + ta.sma(close, 5))
     }
     assert_eq!(places(&session), before);
 }
+
+/// A table replaces the one at its position by deleting it; on a tick, that deletion is taken back
+/// with the rest. The tick's volume picks what the script does.
+#[test]
+fn a_table_replaced_on_a_tick_is_back_on_the_next() {
+    let source = "//@version=6
+indicator(\"Tables\", overlay = true)
+var kept = table.new(position.top_right, 1, 1)
+var mover = table.new(position.top_left, 1, 1)
+if barstate.isfirst
+    table.cell(kept, 0, 0, \"kept\")
+    table.cell(mover, 0, 0, \"mover\")
+if volume == 111
+    table.cell(table.new(position.top_right, 1, 1), 0, 0, \"new\")
+if volume == 222
+    table.set_position(mover, position.top_right)
+var dead = table.new(position.bottom_left, 1, 1)
+table.delete(dead)
+if volume == 333
+    table.set_position(dead, position.top_left)
+";
+    let held = |session: &Session| -> Vec<String> {
+        assert!(!session.is_halted());
+        let tables = session.output().tables;
+        tables
+            .iter()
+            .map(|table| format!("{:?} {}", table.position, table.cells[0].text))
+            .collect()
+    };
+    let all = bars(21, MINUTE_MS);
+    let (bar, history) = all.split_last().expect("bars");
+    let with_volume = |volume: f64| Kline {
+        volume,
+        ..bar.clone()
+    };
+    let mut session = run_script(source, history, false, |_| {});
+    let before = ["TopRight kept", "TopLeft mover"];
+    assert_eq!(held(&session), before);
+    let tick = BarPhase::RealtimeTick { is_new: false };
+    for (volume, during) in [
+        (111.0, &["TopLeft mover", "TopRight new"][..]),
+        (222.0, &["TopRight mover"][..]),
+    ] {
+        run(&mut session, &with_volume(volume), tick);
+        assert_eq!(held(&session), during);
+        run(&mut session, bar, tick);
+        assert_eq!(held(&session), before);
+    }
+    // Where a deleted table was last put is taken back too: moving it there deletes again.
+    for _ in 0..2 {
+        run(&mut session, &with_volume(333.0), tick);
+        assert_eq!(held(&session), ["TopRight kept"]);
+        run(&mut session, bar, tick);
+        assert_eq!(held(&session), before);
+    }
+    // What the closing execution does is kept.
+    let close = BarPhase::RealtimeClose { is_new: false };
+    run(&mut session, &with_volume(222.0), close);
+    assert_eq!(held(&session), ["TopRight mover"]);
+}

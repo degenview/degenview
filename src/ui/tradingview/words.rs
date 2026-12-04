@@ -151,6 +151,11 @@ pub fn left_out(entry: &LeftOut) -> String {
         LeftOut::ChartStyle(_) => {
             tr!("A chart type DegenView doesn\u{2019}t draw: your usual one is used").to_owned()
         }
+        LeftOut::Unserved { source, timeframe } => tr!(
+            "{source} has no {interval} candles",
+            source = source.display_name(),
+            interval = timeframe.label()
+        ),
         LeftOut::Interval(interval) => tr!(
             "The {interval} interval isn\u{2019}t a timeframe here",
             interval = interval.as_str()

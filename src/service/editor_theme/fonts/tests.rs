@@ -401,7 +401,7 @@ fn the_catalog_scans_in_the_background_and_answers_lookups() {
         let _ = sender.send(());
     });
     receiver
-        .recv_timeout(std::time::Duration::from_secs(10))
+        .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
         .unwrap();
     assert!(catalog.is_ready());
     assert_eq!(families(&catalog.entries()), ["Bg Mono"]);

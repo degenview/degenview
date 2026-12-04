@@ -3,10 +3,10 @@
 
 use crate::format::in_currency;
 use crate::i18n::tr;
-use crate::model::PriceFormat;
+use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
-use degenview_market_core::market::session;
+use degenview_market_core::market::session::{self, forex};
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -31,7 +31,8 @@ impl ChangeBasis {
             | DataSource::Bitvavo
             | DataSource::CoinGecko
             | DataSource::DexScreener
-            | DataSource::Oanda => Self::Rolling24h,
+            | DataSource::Oanda
+            | DataSource::Tiingo => Self::Rolling24h,
             DataSource::Alpaca | DataSource::Yahoo => Self::PreviousClose,
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
@@ -178,7 +179,11 @@ impl WatchlistQuote {
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
             timestamp_ms: quote.timestamp_ms.or(Some(received_at_ms)),
-            freshness: evaluate_freshness(source, received_at_ms, received_at_ms),
+            freshness: evaluate_freshness(
+                source,
+                confirmed_ms(source, quote.timestamp_ms, received_at_ms),
+                received_at_ms,
+            ),
             note: None,
             extended: quote.extended,
         }
@@ -199,7 +204,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Mexc
         | DataSource::Alpaca
         | DataSource::Yahoo
-        | DataSource::Oanda => 5,
+        | DataSource::Oanda
+        | DataSource::Tiingo => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         DataSource::Bitvavo | DataSource::DexScreener => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
@@ -220,7 +226,8 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Bitvavo
         | DataSource::Alpaca
         | DataSource::Yahoo
-        | DataSource::Oanda => 45,
+        | DataSource::Oanda
+        | DataSource::Tiingo => 45,
         DataSource::DexScreener => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
@@ -229,13 +236,40 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
     }
 }
 
-/// `Stale` once the last refresh is older than the source's window; a stock outside US
-/// hours reads `MarketClosed` (its last price is the close, still current); else `Live`.
-pub fn evaluate_freshness(source: DataSource, received_at_ms: i64, now_ms: i64) -> Freshness {
-    if now_ms - received_at_ms > maximum_age_secs(source) * 1_000 {
+/// How old a price read from what is kept may be and still read as current: a quiet pair's
+/// quotes can be this far apart.
+const KEPT_PRICE_AGE_SECS: i64 = 300;
+
+/// When a price was last known to be the market's: when it was received, except for a source
+/// that answers from what it keeps, where only the price's own time (`price_ms`) says.
+pub fn confirmed_ms(source: DataSource, price_ms: Option<i64>, received_at_ms: i64) -> i64 {
+    match price_ms {
+        Some(at) if source.answers_from_kept_prices() => at.min(received_at_ms),
+        _ => received_at_ms,
+    }
+}
+
+/// `Stale` once what was last confirmed ([`confirmed_ms`]) is older than the source's window; a
+/// market that is shut reads `MarketClosed` (its last price is the close, still current); else
+/// `Live`. While a currency market is shut, a kept price ages only by what the market traded after
+/// it, so Friday's close stays current over the weekend and a price from before it does not. Once
+/// it trades again the price ages by the clock, and Friday's close is stale at once.
+pub fn evaluate_freshness(source: DataSource, confirmed_at_ms: i64, now_ms: i64) -> Freshness {
+    let kept = source.answers_from_kept_prices();
+    let window = if kept {
+        KEPT_PRICE_AGE_SECS
+    } else {
+        maximum_age_secs(source)
+    };
+    let age_ms = if kept && !forex::is_open(now_ms) {
+        forex::open_between(confirmed_at_ms, now_ms)
+    } else {
+        now_ms - confirmed_at_ms
+    };
+    if age_ms > window * 1_000 {
         return Freshness::Stale;
     }
-    if source.is_stock() && !session::is_open(now_ms) {
+    if (source.is_stock() && !session::is_open(now_ms)) || (kept && !forex::is_open(now_ms)) {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -271,14 +305,19 @@ fn probability_text(value: f64) -> String {
     format!("{:.1}%", (value * 100.0).clamp(0.0, 100.0))
 }
 
-pub fn last_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> String {
+/// `places` is what the market is quoted in, where known (`DataSource::quoted_decimals`).
+pub fn last_text(
+    quote: Option<&WatchlistQuote>,
+    source: Option<DataSource>,
+    places: Option<u8>,
+) -> String {
     quote.and_then(|quote| quote.shown().last).map_or_else(
         || MISSING.to_owned(),
         |last| {
             if is_probability(source) {
                 probability_text(last)
             } else {
-                PriceFormat::AUTO.format(last)
+                at_places(places).format(last)
             }
         },
     )
@@ -286,19 +325,36 @@ pub fn last_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> 
 
 /// "+12.50" / "-0.0031": signed, at the precision the last price is shown with; "+7.0 pp" for
 /// probabilities.
-pub fn change_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) -> String {
+pub fn change_text(
+    quote: Option<&WatchlistQuote>,
+    source: Option<DataSource>,
+    places: Option<u8>,
+) -> String {
     quote.and_then(|quote| quote.shown().change).map_or_else(
         || MISSING.to_owned(),
-        |change| signed_change(change, source),
+        |change| signed_change(change, source, places),
     )
 }
 
-fn signed_change(value: f64, source: Option<DataSource>) -> String {
+fn at_places(places: Option<u8>) -> PriceFormat {
+    PriceFormat {
+        decimals: places,
+        // A market quoted in known places writes a tiny move at those places too (`+0.00009`),
+        // not with its zeros counted as a tiny coin's price is.
+        small: if places.is_some() {
+            SmallPrices::Decimals
+        } else {
+            SmallPrices::ZeroCount
+        },
+    }
+}
+
+fn signed_change(value: f64, source: Option<DataSource>, places: Option<u8>) -> String {
     let sign = if value < 0.0 { "-" } else { "+" };
     if is_probability(source) {
         format!("{sign}{:.1} pp", value.abs() * 100.0)
     } else {
-        format!("{sign}{}", PriceFormat::AUTO.format(value.abs()))
+        format!("{sign}{}", at_places(places).format(value.abs()))
     }
 }
 
@@ -311,7 +367,7 @@ pub fn percent_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) 
         return MISSING.to_owned();
     };
     if let (true, Some(change)) = (is_probability(source), shown.change) {
-        return signed_change(change, source);
+        return signed_change(change, source, None);
     }
     format!("{percent:+.2}%")
 }
@@ -387,6 +443,17 @@ mod tests {
     }
 
     #[test]
+    fn a_tiny_forex_move_is_written_at_the_pairs_places() {
+        let quote = WatchlistQuote {
+            last: Some(1.301_3),
+            change: Some(0.000_085),
+            ..WatchlistQuote::default()
+        };
+        assert_eq!(change_text(Some(&quote), None, Some(5)), "+0.00009");
+        assert_eq!(change_text(Some(&quote), None, None), "+0.0₄850");
+    }
+
+    #[test]
     fn data_asked_for_at_the_settled_pace_still_counts_as_current() {
         let settled = degenview_market_core::market::feed::SETTLED_POLL.as_secs() as i64;
         // Paper trading refuses an order on a price older than the first, and drops a stock's
@@ -416,7 +483,7 @@ mod tests {
             MONDAY_10AM_EST,
         );
         assert_eq!((quote.change, quote.change_percent), (None, None));
-        assert_eq!(change_text(Some(&quote), None), MISSING);
+        assert_eq!(change_text(Some(&quote), None, None), MISSING);
         assert_eq!(percent_text(Some(&quote), None), MISSING);
         // A zero previous price is not a usable reference either.
         let zero = WatchlistQuote::from_source(
@@ -441,7 +508,7 @@ mod tests {
             "+7.0 pp"
         );
         assert_eq!(
-            last_text(Some(&quote), Some(DataSource::Polymarket)),
+            last_text(Some(&quote), Some(DataSource::Polymarket), None),
             "62.0%"
         );
         // A drop keeps its sign through the price formatter's magnitude-only rules.
@@ -453,6 +520,48 @@ mod tests {
         assert_eq!(
             percent_text(Some(&down), Some(DataSource::Kalshi)),
             "-10.0 pp"
+        );
+    }
+
+    #[test]
+    fn a_kept_price_is_as_old_as_its_own_time_not_as_its_arrival() {
+        use degenview_market_core::calendar::parse_iso8601;
+        let at = |text: &str| parse_iso8601(text).unwrap();
+        let wednesday = at("2026-12-02T12:00:00Z");
+        let read = |source, priced_at| {
+            let quote = SourceQuote {
+                price: 1.1,
+                previous_day_price: None,
+                volume_24h: None,
+                volume_kind: None,
+                timestamp_ms: Some(priced_at),
+                extended: None,
+            };
+            WatchlistQuote::from_source(source, &quote, wednesday).freshness
+        };
+        let yesterday = at("2026-12-01T20:05:00Z");
+        assert_eq!(read(DataSource::Tiingo, yesterday), Freshness::Stale);
+        assert_eq!(
+            read(DataSource::Tiingo, wednesday - 60_000),
+            Freshness::Live
+        );
+        // A live source's answer is what it is now, however long ago the last trade was.
+        assert_eq!(read(DataSource::Binance, yesterday), Freshness::Live);
+        // Saturday: Friday's close is the price, the market is shut. An older price is not the
+        // close.
+        let saturday = at("2026-11-28T12:00:00Z");
+        let weekend = |priced_at| evaluate_freshness(DataSource::Tiingo, at(priced_at), saturday);
+        assert_eq!(weekend("2026-11-27T21:59:30Z"), Freshness::MarketClosed);
+        assert_eq!(weekend("2026-11-27T20:30:00Z"), Freshness::Stale);
+        assert_eq!(weekend("2026-11-23T12:00:00Z"), Freshness::Stale);
+        // A minute after the Sunday open, Friday's close is no price of this market.
+        assert_eq!(
+            evaluate_freshness(
+                DataSource::Tiingo,
+                at("2026-11-27T21:59:30Z"),
+                at("2026-11-29T22:01:00Z")
+            ),
+            Freshness::Stale
         );
     }
 
@@ -507,19 +616,19 @@ mod tests {
             freshness: Freshness::Live,
             ..WatchlistQuote::default()
         };
-        assert_eq!(last_text(Some(&quote), None), "67,432");
-        assert_eq!(change_text(Some(&quote), None), "-12.50");
+        assert_eq!(last_text(Some(&quote), None, None), "67,432");
+        assert_eq!(change_text(Some(&quote), None, None), "-12.50");
         // Large moves lose the cents' fourth place, small ones keep four significant digits.
         let big = WatchlistQuote {
             change: Some(792.01),
             ..quote.clone()
         };
-        assert_eq!(change_text(Some(&big), None), "+792.01");
+        assert_eq!(change_text(Some(&big), None, None), "+792.01");
         let small = WatchlistQuote {
             change: Some(-0.003_14),
             ..quote.clone()
         };
-        assert_eq!(change_text(Some(&small), None), "-0.003140");
+        assert_eq!(change_text(Some(&small), None, None), "-0.003140");
         assert_eq!(
             percent_text(Some(&quote), Some(DataSource::Binance)),
             "-1.23%"
@@ -528,7 +637,7 @@ mod tests {
         assert_eq!(volume_text(Some(&quote), "EUR"), "€5.6M");
         assert_eq!(volume_text(Some(&quote), "JPY"), "5.6M JPY");
         assert_eq!(direction(Some(&quote)), Direction::Down);
-        assert_eq!(last_text(None, None), MISSING);
+        assert_eq!(last_text(None, None, None), MISSING);
         assert_eq!(volume_text(None, "USD"), MISSING);
         assert_eq!(direction(None), Direction::Flat);
     }

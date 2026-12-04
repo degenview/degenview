@@ -11,6 +11,78 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr "在设置中添加 Tiingo API 密钥，即可查看 Tiingo 报价"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+msgstr "添加免费的 Tiingo API 密钥，即可搜索外汇、金属和指数差价合约并查看图表。"
+
+#: src/ui/settings/window.rs
+msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+msgstr "连接 Tiingo 免费套餐，即可查看货币对、金属和指数差价合约的图表，其历史数据保存在这台电脑上。"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "删除历史数据"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "删除历史数据…"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "删除价格历史？"
+
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "在后台下载历史数据"
+
+#: src/ui/settings/tiingo.rs
+msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
+msgstr "每个货币对的 30 分钟K线只下载一次，并保存在 {path}。30 分钟到月线的图表都由这些K线生成，实时连接会让它们保持最新。免费套餐每小时允许 50 次请求。"
+
+#: src/ui/settings/api_keys.rs
+msgid "History is kept on this computer"
+msgstr "历史数据保存在这台电脑上"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "价格历史"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr "配置 Tiingo 以搜索外汇"
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr "使用 Tiingo 图表前，先在设置中配置 Tiingo API 密钥。"
+
+#: src/ui/settings/tiingo.rs
+msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
+msgstr "30 个主要货币对自 2020 年 1 月以来的数据，应用运行时分批下载：占用约 170 MB 磁盘空间，下载量更大。无论是否开启，图表都会下载其显示的数据。"
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Tiingo 发送的K线将从本机删除。图表会重新下载其显示的数据；如果开启了后台下载，它也会重新下载。这会消耗您套餐的请求次数。"
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "无法删除历史数据：{error}"
+
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr "历史数据已删除，但无法缩小其文件：{error}"
+
+#: src/service/provider_message.rs
+msgid "The price history saved on this computer could not be read or written: {error}"
+msgstr "无法读取或写入保存在这台电脑上的价格历史：{error}"
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
+msgstr "Tiingo 品种的写法如 EURUSD 或 XAUUSD"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "“fontFamily”不是可用的字体名称。"
@@ -4095,6 +4167,10 @@ msgstr "创建你的第一个脚本"
 msgid "Create a free Alpaca account."
 msgstr "创建免费的 Alpaca 账户。"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "创建绘图组"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "新建脚本"
@@ -4899,6 +4975,10 @@ msgstr "美元符号"
 msgid "Don't Sync"
 msgstr "不同步"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "不再显示"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "不在这根K线处停止"
@@ -5458,6 +5538,10 @@ msgstr "端点"
 msgid "Ends"
 msgstr "结束时间"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "进入全屏幕"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "输入K线序号，或时间，例如 2026-10-24 12:00（UTC）。"
@@ -5717,6 +5801,10 @@ msgstr "你订单的成交记录会列在这里。"
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr "出场价"
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "退出全屏"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
@@ -6550,6 +6638,15 @@ msgstr "聚合"
 msgid "Group transactions and track them together."
 msgstr "将交易记录归组，一起追踪。"
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "分组 {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "分组最多嵌套 {number} 层。"
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "行号栏"
@@ -6709,6 +6806,10 @@ msgstr "隐藏详情，{caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "隐藏收藏工具栏"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "隐藏对象树（{shortcut}）"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -8061,6 +8162,10 @@ msgid "Link charts: position and zoom"
 msgstr "链接图表：位置和缩放"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "链接图表：周期相互独立"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "链接图表：缩放"
 
@@ -8172,6 +8277,14 @@ msgstr "正在加载"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "正在加载历史"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "正在加载回放所需的更早K线…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "没有这么早的 {timeframe} K线"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -9577,9 +9690,17 @@ msgstr "还没有脚本"
 msgid "Collapse all"
 msgstr "全部折叠"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "收起分组"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "全部展开"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "展开分组"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -9643,6 +9764,10 @@ msgstr "没有选中任何星期，因此没有符合条件的日子。"
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "无挂单"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "否，保留"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -13581,6 +13706,10 @@ msgstr "显示更多（已显示 {total} 项中的 {loaded} 项）"
 msgid "Show more themes"
 msgstr "显示更多主题"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "显示对象树（{shortcut}）"
+
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
 msgstr "显示于"
@@ -13882,8 +14011,8 @@ msgid "Spend an amount of {unit}"
 msgstr "按 {unit} 金额下单"
 
 #: src/model/watchlist/text.rs
-msgid "Not a Binance symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
-msgstr "不是 BTCUSDT 或 BTCUSDT.P 这样的 Binance 代码（不支持交割合约）"
+msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
+msgstr "不是 BTCUSDT 或 BTCUSDT.P 这样的 {exchange} 代码（不支持交割合约）"
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
@@ -14398,6 +14527,10 @@ msgstr "立即同步"
 msgid "Sync horizontal position"
 msgstr "同步水平位置"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "同步周期"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "同步已关闭。本机上的所有内容仍然保留，你的其他 Mac 会询问如何处理它们的副本。"
@@ -14413,6 +14546,10 @@ msgstr "同步内容"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "同步缩放级别"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "关闭后，所选周期仅应用于当前选中的图表。"
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -17556,6 +17693,10 @@ msgstr "黄色"
 msgid "Yen"
 msgstr "日元符号"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "是，移除"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "昨天"
@@ -17575,6 +17716,12 @@ msgstr "你已同意上传到 {hosts}。对于其他任何主机，DegenView 会
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "最多可保留 {max} 个自定义主题。"
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "此商品上有已锁定的绘图。是否也移除已锁定的绘图？"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -19551,6 +19698,10 @@ msgstr "较当前 {signed}。价格已低于该价位，需先升破再重新下
 msgid "{signed} from the current price"
 msgstr "较当前价格 {signed}"
 
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "本机占用 {size}"
+
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"
 msgstr "每页 {size} 条"
@@ -19926,10 +20077,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "模拟"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "分组"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -20572,9 +20723,6 @@ msgstr "从 TradingView 导入…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "请安装 TradingView 桌面应用并登录，然后打开想要导入的布局和自选列表。"
 
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "其中各图表的周期不同。DegenView 的一个布局只有一个周期："
-
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "TradingView 应用已加载的布局、绘图、自选列表和脚本。"
 
@@ -20650,6 +20798,14 @@ msgstr "与 {symbol} 的对比：没有对应市场"
 
 msgid "The script library couldn’t be opened."
 msgstr "无法打开脚本库。"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "无法保留原周期的图表将使用："
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} 没有 {interval} K线"
 
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} 周期在这里不是可用的时间周期"
@@ -20782,6 +20938,10 @@ msgstr "请选择 TradingView 的数据文件夹：通常是主文件夹中的 s
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "确认输入"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "确认移除已锁定的绘图"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

@@ -103,7 +103,7 @@ impl ChartWorkspace {
                 .map(|instance| PineInstanceView {
                     chart_id,
                     instrument: instrument.clone(),
-                    timeframe: self.timeframe,
+                    timeframe: chart.timeframe_in(self.shared_timeframe),
                     instance: instance.clone(),
                     run: chart
                         .chart
@@ -111,7 +111,7 @@ impl ChartWorkspace {
                             instance,
                             &chart.symbol,
                             chart.source,
-                            self.timeframe,
+                            chart.timeframe_in(self.shared_timeframe),
                             &chart.candles,
                         )
                         .map(|status| PineRunView {
@@ -388,7 +388,7 @@ impl ChartWorkspace {
         Some(PineChartTarget {
             on: self.chart_key(chart.id),
             instrument: InstrumentId::new(chart.source, &chart.symbol),
-            timeframe: self.timeframe,
+            timeframe: chart.timeframe_in(self.shared_timeframe),
             instances: chart.chart.pine_instances().to_vec(),
         })
     }
@@ -410,7 +410,10 @@ impl ChartWorkspace {
                 (
                     self.chart_key(chart.id),
                     InstrumentId::new(chart.source, &chart.symbol).key(),
-                    self.timeframe.interval().to_owned(),
+                    chart
+                        .timeframe_in(self.shared_timeframe)
+                        .interval()
+                        .to_owned(),
                 )
             })
             .collect()
@@ -429,13 +432,16 @@ impl ChartWorkspace {
                 let (bars, run) = ChartRun::feed(
                     chart.chart.construction(chart.source),
                     &chart.candles,
-                    self.timeframe,
+                    chart.timeframe_in(self.shared_timeframe),
                     now_ms,
                 );
                 ChartFeed {
                     on: self.chart_key(chart.id),
                     symbol_key: InstrumentId::new(chart.source, &chart.symbol).key(),
-                    timeframe: self.timeframe.interval().to_owned(),
+                    timeframe: chart
+                        .timeframe_in(self.shared_timeframe)
+                        .interval()
+                        .to_owned(),
                     bars,
                     run,
                     instances: chart.chart.pine_instances().to_vec(),

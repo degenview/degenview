@@ -263,9 +263,7 @@ impl ChartCard {
             let price = if snapped {
                 anchor.price
             } else {
-                self.appearance
-                    .price_format()
-                    .picked(marked.surface.scale.price(at.y))
+                self.price_format().picked(marked.surface.scale.price(at.y))
             };
             drag.value = PointValue {
                 time_ms: point.time_ms.map(|_| anchor.time_ms),

@@ -130,7 +130,11 @@ pub struct Segments {
 }
 
 /// The price block for a quote, or `None` when there is nothing true to show.
-pub fn price_block(source: DataSource, quote: Option<&WatchlistQuote>) -> Option<PriceBlock> {
+pub fn price_block(
+    source: DataSource,
+    symbol: &str,
+    quote: Option<&WatchlistQuote>,
+) -> Option<PriceBlock> {
     if !wants_quote(source) {
         return None;
     }
@@ -155,7 +159,11 @@ pub fn price_block(source: DataSource, quote: Option<&WatchlistQuote>) -> Option
         });
     Some(PriceBlock {
         direction,
-        price: watchlist::quote::last_text(Some(quote), Some(source)),
+        price: watchlist::quote::last_text(
+            Some(quote),
+            Some(source),
+            source.quoted_decimals(symbol),
+        ),
         change,
         stale: quote.freshness == Freshness::Stale,
     })
@@ -199,7 +207,7 @@ pub fn compose(
         TabTitleStyle::Full => Segments {
             text: chart.title.clone(),
             price: (detail >= Detail::Price)
-                .then(|| price_block(chart.source, quote))
+                .then(|| price_block(chart.source, &chart.symbol, quote))
                 .flatten()
                 .map(|mut block| {
                     if detail < Detail::Change {
@@ -221,7 +229,7 @@ pub fn tooltip(chart: &TabChart, quote: Option<&WatchlistQuote>, timeframe: &str
         chart.title,
         chart.source.display_name()
     )];
-    if let Some(block) = price_block(chart.source, quote) {
+    if let Some(block) = price_block(chart.source, &chart.symbol, quote) {
         let mut line = block.price;
         if let Some(change) = block.change {
             line.push_str(&format!("  {change}"));
@@ -273,58 +281,66 @@ mod tests {
 
     #[test]
     fn up_down_and_flat_read_from_the_quote() {
-        let up = price_block(DataSource::Alpaca, Some(&quote(142.92, Some(141.56)))).unwrap();
+        let up = price_block(DataSource::Alpaca, "", Some(&quote(142.92, Some(141.56)))).unwrap();
         assert_eq!(up.direction, Direction::Up);
         assert_eq!(up.price, "142.92");
         assert_eq!(up.change.as_deref(), Some("+0.96%"));
 
-        let down = price_block(DataSource::Alpaca, Some(&quote(141.2, Some(142.89)))).unwrap();
+        let down = price_block(DataSource::Alpaca, "", Some(&quote(141.2, Some(142.89)))).unwrap();
         assert_eq!(down.direction, Direction::Down);
         assert_eq!(down.change.as_deref(), Some("-1.18%"));
 
-        let flat = price_block(DataSource::Alpaca, Some(&quote(100.0, Some(100.0)))).unwrap();
+        let flat = price_block(DataSource::Alpaca, "", Some(&quote(100.0, Some(100.0)))).unwrap();
         assert_eq!(flat.direction, Direction::Flat);
         assert_eq!(flat.change.as_deref(), Some("0.00%"));
     }
 
     #[test]
     fn a_missing_reference_shows_the_price_without_a_change() {
-        let block = price_block(DataSource::Alpaca, Some(&quote(142.92, None))).unwrap();
+        let block = price_block(DataSource::Alpaca, "", Some(&quote(142.92, None))).unwrap();
         assert_eq!(block.price, "142.92");
         assert_eq!(block.change, None);
         assert_eq!(block.direction, Direction::Flat);
         // A zero or invalid reference is no reference.
-        let zero = price_block(DataSource::Alpaca, Some(&quote(142.92, Some(0.0)))).unwrap();
+        let zero = price_block(DataSource::Alpaca, "", Some(&quote(142.92, Some(0.0)))).unwrap();
         assert_eq!(zero.change, None);
-        let nan = price_block(DataSource::Alpaca, Some(&quote(142.92, Some(f64::NAN)))).unwrap();
+        let nan =
+            price_block(DataSource::Alpaca, "", Some(&quote(142.92, Some(f64::NAN)))).unwrap();
         assert_eq!(nan.change, None);
     }
 
     #[test]
     fn no_quote_no_price_no_invention() {
-        assert_eq!(price_block(DataSource::Alpaca, None), None);
+        assert_eq!(price_block(DataSource::Alpaca, "", None), None);
         assert_eq!(
-            price_block(DataSource::Alpaca, Some(&WatchlistQuote::default())),
+            price_block(DataSource::Alpaca, "", Some(&WatchlistQuote::default())),
             None
         );
         let mut no_last = quote(1.0, Some(1.0));
         no_last.last = None;
-        assert_eq!(price_block(DataSource::Alpaca, Some(&no_last)), None);
+        assert_eq!(price_block(DataSource::Alpaca, "", Some(&no_last)), None);
         let mut infinite = quote(1.0, Some(1.0));
         infinite.last = Some(f64::INFINITY);
-        assert_eq!(price_block(DataSource::Alpaca, Some(&infinite)), None);
+        assert_eq!(price_block(DataSource::Alpaca, "", Some(&infinite)), None);
         let unsupported = WatchlistQuote::unsupported(None);
-        assert_eq!(price_block(DataSource::Alpaca, Some(&unsupported)), None);
+        assert_eq!(
+            price_block(DataSource::Alpaca, "", Some(&unsupported)),
+            None
+        );
     }
 
     #[test]
     fn stale_dims_and_closed_market_does_not() {
         let live = quote(10.0, Some(9.0));
         let stale = live.with_freshness(Freshness::Stale);
-        assert!(price_block(DataSource::Alpaca, Some(&stale)).unwrap().stale);
+        assert!(
+            price_block(DataSource::Alpaca, "", Some(&stale))
+                .unwrap()
+                .stale
+        );
         let closed = live.with_freshness(Freshness::MarketClosed);
         assert!(
-            !price_block(DataSource::Alpaca, Some(&closed))
+            !price_block(DataSource::Alpaca, "", Some(&closed))
                 .unwrap()
                 .stale
         );
@@ -333,8 +349,11 @@ mod tests {
     #[test]
     fn markets_without_quotes_never_get_a_price() {
         let live = quote(0.66, Some(0.6));
-        assert_eq!(price_block(DataSource::Polymarket, Some(&live)), None);
-        assert_eq!(price_block(DataSource::CoinMarketCap, Some(&live)), None);
+        assert_eq!(price_block(DataSource::Polymarket, "", Some(&live)), None);
+        assert_eq!(
+            price_block(DataSource::CoinMarketCap, "", Some(&live)),
+            None
+        );
         assert!(!wants_quote(DataSource::Kalshi));
         assert!(wants_quote(DataSource::Binance));
     }
@@ -350,8 +369,11 @@ mod tests {
             },
             0,
         );
-        let block = price_block(DataSource::Binance, Some(&btc)).unwrap();
-        assert_eq!(block.price, watchlist::quote::last_text(Some(&btc), None));
+        let block = price_block(DataSource::Binance, "", Some(&btc)).unwrap();
+        assert_eq!(
+            block.price,
+            watchlist::quote::last_text(Some(&btc), None, None)
+        );
         // Large prices lose their decimals under the shared rule; the tab says what it says.
         assert!(block.price.starts_with("68,42"), "{}", block.price);
         assert_eq!(btc.change_basis, Some(ChangeBasis::Rolling24h));
