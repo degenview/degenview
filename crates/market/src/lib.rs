@@ -9,6 +9,7 @@
 
 mod alpaca;
 mod binance;
+mod bitget;
 mod bitvavo;
 mod bybit;
 pub mod candles;

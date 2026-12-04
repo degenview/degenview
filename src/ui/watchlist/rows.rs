@@ -57,9 +57,10 @@ fn fitted(
 pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
     let symbol = &item.instrument.symbol;
     match item.instrument.source {
-        source @ (DataSource::Binance | DataSource::Bybit | DataSource::Mexc) => {
-            source.base_asset(symbol)
-        }
+        source @ (DataSource::Binance
+        | DataSource::Bybit
+        | DataSource::Bitget
+        | DataSource::Mexc) => source.base_asset(symbol),
         DataSource::Coinbase | DataSource::Okx | DataSource::Bitvavo => {
             symbol.split('-').next().unwrap_or(symbol).to_uppercase()
         }

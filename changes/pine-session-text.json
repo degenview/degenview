@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "In Pine scripts, syminfo.session is now \"regular\", as on TradingView, so a script that checks for that word takes the same path.",
+      "de": "In Pine-Skripten ist syminfo.session jetzt wie bei TradingView \"regular\", sodass ein Skript, das auf dieses Wort prüft, denselben Weg nimmt.",
+      "es": "En los scripts de Pine, syminfo.session ahora es \"regular\", como en TradingView, así que un script que comprueba esa palabra sigue el mismo camino.",
+      "ru": "В скриптах Pine значение syminfo.session теперь \"regular\", как в TradingView, поэтому скрипт, проверяющий это слово, идёт по той же ветке.",
+      "zh": "在 Pine 脚本中，syminfo.session 现在与 TradingView 一样为 \"regular\"，因此检查该词的脚本会走相同的分支。"
+    }
+  }
+]

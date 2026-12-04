@@ -58,28 +58,6 @@ pub fn status_of(
     }
 }
 
-/// The data source a `"<SLUG>:<ticker>"` key's prefix names.
-fn source_of(prefix: &str) -> Option<DataSource> {
-    [
-        DataSource::Binance,
-        DataSource::Coinbase,
-        DataSource::Okx,
-        DataSource::Kraken,
-        DataSource::Bybit,
-        DataSource::Gate,
-        DataSource::Mexc,
-        DataSource::Bitvavo,
-        DataSource::CoinGecko,
-        DataSource::DexScreener,
-        DataSource::Alpaca,
-        DataSource::Polymarket,
-        DataSource::Kalshi,
-        DataSource::CoinMarketCap,
-    ]
-    .into_iter()
-    .find(|source| source.watchlist_slug().eq_ignore_ascii_case(prefix))
-}
-
 impl ScriptAlertRow {
     pub fn from_subscription(
         subscription: &PineAlertSubscription,
@@ -96,7 +74,7 @@ impl ScriptAlertRow {
             id: subscription.id,
             script_name: subscription.script_name.clone(),
             symbol: ticker.to_owned(),
-            source: source_of(prefix),
+            source: DataSource::from_watchlist_slug(prefix),
             timeframe: subscription.timeframe.clone(),
             note: subscription.note.clone(),
             problem: failure
@@ -366,6 +344,16 @@ mod tests {
             status_of(&subscription(PineAlertState::ScriptDeleted), None, None),
             ("Script deleted", Tone::Bad)
         );
+    }
+
+    #[test]
+    fn a_row_knows_the_venue_of_every_source_a_key_can_name() {
+        for source in DataSource::ALL {
+            let mut alert = subscription(PineAlertState::Active);
+            alert.symbol_key = format!("{}:X", source.watchlist_slug());
+            let row = ScriptAlertRow::from_subscription(&alert, None, None, None);
+            assert_eq!(row.source, Some(source));
+        }
     }
 
     fn undeclared() -> Diagnostic {

@@ -786,6 +786,59 @@ mod tests {
     }
 
     #[test]
+    fn option_r_resets_the_focused_charts_view() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(3);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.charts[0].chart.place_prices_for_test(1.0, 2.0);
+
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(workspace.charts[0].chart.prices_are_autoscaled());
+    }
+
+    #[test]
+    fn option_r_works_with_the_plot_focused_but_not_while_typing_or_under_a_dialog() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(3);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let autoscaled =
+            |workspace: &ChartWorkspace| workspace.charts[0].chart.prices_are_autoscaled();
+        let place = |workspace: &mut ChartWorkspace| {
+            workspace.charts[0].chart.place_prices_for_test(1.0, 2.0);
+        };
+
+        // Tab reaches the plot: focused, and no text is being typed.
+        ctx.memory_mut(|memory| memory.request_focus(egui::Id::new("plot")));
+        place(&mut workspace);
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(autoscaled(&workspace));
+
+        let mut text = String::new();
+        let field = egui::Id::new("field");
+        ctx.memory_mut(|memory| memory.request_focus(field));
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            ui.add(egui::TextEdit::singleline(&mut text).id(field));
+        });
+        output.textures_delta.clear();
+        place(&mut workspace);
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(!autoscaled(&workspace), "a text field keeps the key");
+
+        ctx.memory_mut(|memory| memory.surrender_focus(field));
+        // The modal counts from the frame after it is first drawn.
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(Default::default(), |ui| {
+                egui::Modal::new(egui::Id::new("dialog")).show(ui.ctx(), |ui| {
+                    ui.label("dialog");
+                });
+            });
+            output.textures_delta.clear();
+        }
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(!autoscaled(&workspace), "a dialog keeps the key");
+    }
+
+    #[test]
     fn option_l_and_option_p_switch_the_focused_charts_scale_and_press_again_to_go_back() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);

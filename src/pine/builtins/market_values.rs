@@ -57,7 +57,8 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         "syminfo.timezone" => Some(RuntimeValue::String(
             MarketSessions::of(context.symbol).zone().to_owned(),
         )),
-        "syminfo.session" => Some(RuntimeValue::String("session.regular".to_owned())),
+        // The app's charts show the regular session.
+        "syminfo.session" => crate::pine::builtins::constant("session.regular"),
         "syminfo.main_tickerid" => Some(RuntimeValue::String(context.symbol.ticker_id.clone())),
         // Neither crypto pairs nor stocks are futures contracts.
         "syminfo.current_contract" | "syminfo.expiration_date" => Some(RuntimeValue::Na),
