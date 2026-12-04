@@ -247,12 +247,7 @@ impl ChartCard {
 
     /// The bar's own values and, for a constructed bar, which candles made it and whether it can
     /// still change.
-    fn bar_items(
-        &self,
-        info: &CrosshairBars,
-        index: usize,
-        candle: &Kline,
-    ) -> (Vec<(String, String)>, Vec<(String, String)>) {
+    fn bar_items(&self, info: &CrosshairBars, index: usize, candle: &Kline) -> (Pairs, Pairs) {
         let constructed = info.synthetic.and_then(|bars| bars.get(index));
         readout_items(info, constructed, candle, self.price_format(), &|time| {
             self.time_text(time, info.grid)
@@ -330,6 +325,9 @@ impl ChartCard {
     }
 }
 
+/// `(label, value)` pairs naming a bar.
+pub(super) type Pairs = Vec<(String, String)>;
+
 /// What the crosshair needs to name the bar under it: how the chart is drawn and, for a
 /// price-based type, the bars it constructed with the candles they came from.
 #[derive(Clone)]
@@ -369,7 +367,7 @@ fn readout_items(
     bar: &Kline,
     price_format: PriceFormat,
     time_text: &dyn Fn(i64) -> String,
-) -> (Vec<(String, String)>, Vec<(String, String)>) {
+) -> (Pairs, Pairs) {
     let ohlc = || {
         vec![
             (
