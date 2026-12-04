@@ -2133,6 +2133,11 @@ msgstr ""
 msgid "Band {number}"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 #: src/pine_studio/drawer/figures.rs
 msgid "Bar {bar}"
@@ -2309,6 +2314,10 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
 msgstr ""
 
 #: src/model/tab/link/mod.rs
@@ -2540,7 +2549,6 @@ msgid ""
 msgstr ""
 
 #: src/ui/chart/indicator_picker/mod.rs
-#: src/ui/chart/indicator_strip.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Built-in"
@@ -3176,6 +3184,11 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Chart type: {chart_type}"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Chart values"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -5945,7 +5958,7 @@ msgstr ""
 msgid "EMA"
 msgstr ""
 
-#: src/ui/chart/indicator_strip.rs
+#: src/model/chart/context/mod.rs
 msgid "EMA period"
 msgstr ""
 
@@ -5975,6 +5988,14 @@ msgstr ""
 
 #: src/ui/portfolio/empty.rs
 msgid "Each holding lists its quantity, cost, value and profit."
+msgstr ""
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr ""
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
 msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
@@ -7691,7 +7712,7 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/card/overlay_card.rs
-#: src/ui/chart/indicator_strip.rs
+#: src/ui/chart/legend/mod.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/overlay_popover.rs
 #: src/ui/drawing/layer/menu.rs
@@ -7756,6 +7777,10 @@ msgstr ""
 msgid "Hide favorites toolbar"
 msgstr ""
 
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr ""
+
 #: src/ui/workspace/toolbar.rs
 msgid "Hide object tree ({shortcut})"
 msgstr ""
@@ -7800,7 +7825,6 @@ msgstr ""
 msgid "Hide {output}"
 msgstr ""
 
-#: src/ui/chart/indicator_strip.rs
 #: src/ui/kit/field.rs
 msgid "Hide {title}"
 msgstr ""
@@ -8007,6 +8031,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "How far from the VWAP, either side."
+msgstr ""
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -8390,14 +8418,28 @@ msgstr ""
 msgid "Indicator"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr ""
+
 #: src/model/alert/pine.rs
 msgid "Indicator removed"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
 msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
 #: src/pine_studio/library/picker.rs
 #: src/ui/chart/indicator_picker/mod.rs
-#: src/ui/chart/indicator_strip.rs
 #: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/mod.rs
 #: src/ui/snapshot_studio/window/toolbar.rs
@@ -10108,6 +10150,7 @@ msgstr ""
 msgid "Monthly candles"
 msgstr ""
 
+#: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/trade/panel_header.rs
 msgid "More"
@@ -11501,10 +11544,6 @@ msgstr ""
 msgid "OBV"
 msgstr ""
 
-#: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr ""
-
 #: src/pine_studio/sheets.rs
 #: src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs
@@ -11904,10 +11943,10 @@ msgstr ""
 msgid "Open {layout}"
 msgstr ""
 
-#: src/ui/chart/settings/canvas.rs
+#: src/ui/chart/settings/status_line.rs
 msgid ""
-"Open, high, low and close under the crosshair, with volume where the market "
-"has it."
+"Open, high, low and close above the chart, for the bar under the crosshair or "
+"else the last one."
 msgstr ""
 
 #: src/service/llm/mod.rs
@@ -12540,7 +12579,6 @@ msgid "Pine Studio"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/chart/indicator_strip.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"
 msgstr ""
@@ -13636,8 +13674,9 @@ msgstr ""
 msgid "Remote connections"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
 #: src/ui/chart/card/overlay_card.rs
-#: src/ui/chart/indicator_strip.rs
+#: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
 #: src/workspace/chart/collection.rs
@@ -13837,10 +13876,6 @@ msgstr[1] ""
 
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Remove {name} from this chart"
-msgstr ""
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
 msgstr ""
 
 #: src/ui/settings/card.rs
@@ -14150,7 +14185,6 @@ msgid "Reset colors"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/chart/indicator_strip.rs
 msgid "Reset points…"
 msgstr ""
 
@@ -14921,7 +14955,6 @@ msgstr ""
 
 #: src/pine_studio/bar.rs
 #: src/ui/alert/center.rs
-#: src/ui/chart/indicator_strip.rs
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/scripts/mod.rs
 #: src/ui/tradingview/preview/mod.rs
@@ -15465,19 +15498,15 @@ msgstr ""
 
 #: src/app/window.rs
 #: src/ui/chart/card/overlay_card.rs
+#: src/ui/chart/legend/mod.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr ""
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr ""
-
 #: src/model/chart/context/mod.rs
 #: src/native_bridge.rs
 #: src/ui/chart/card/overlay_card.rs
-#: src/ui/chart/indicator_strip.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/scripts/rows.rs
 #: src/ui/drawing/layer/menu.rs
@@ -15554,7 +15583,7 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/card/overlay_card.rs
-#: src/ui/chart/indicator_strip.rs
+#: src/ui/chart/legend/mod.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/overlay_popover.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -15680,6 +15709,10 @@ msgstr ""
 msgid "Show in Paper panel"
 msgstr ""
 
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr ""
+
 #: src/pine_studio/debug/panel/tree.rs
 msgid "Show more ({loaded} of {total} shown)"
 msgstr ""
@@ -15760,7 +15793,6 @@ msgstr ""
 msgid "Show {output}"
 msgstr ""
 
-#: src/ui/chart/indicator_strip.rs
 #: src/ui/kit/field.rs
 msgid "Show {title}"
 msgstr ""
@@ -15991,6 +16023,8 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/legend/mod.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Source code"
 msgstr ""
@@ -16216,6 +16250,10 @@ msgstr ""
 #: src/ui/settings/window.rs
 #: src/ui/trade/tables.rs
 msgid "Status"
+msgstr ""
+
+#: src/ui/chart/settings/mod.rs
+msgid "Status line"
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -17857,6 +17895,10 @@ msgstr ""
 msgid "The service sent nothing a card can show."
 msgstr ""
 
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 #: src/host/tab/link.rs
 #: src/host/tab/title.rs
@@ -17966,11 +18008,6 @@ msgstr ""
 
 #: src/ui/chart/settings/overlay.rs
 msgid "The value of each candle the line follows."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid ""
-"The values box under the crosshair is hidden. The crosshair itself stays."
 msgstr ""
 
 #: src/ui/trade/order_sheet/status.rs
@@ -18920,6 +18957,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/security.rs
 msgid "Turn off approvals?"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
 msgstr ""
 
 #: src/host/snapshot/mod.rs
@@ -21289,12 +21330,6 @@ msgid_plural "{count} hr. ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] ""
-msgstr[1] ""
-
 #: src/workspace/chart/context/mod.rs
 msgid ""
 "{count} indicator will be removed from this chart. Saved scripts are kept, and"
@@ -21455,12 +21490,6 @@ msgstr[1] ""
 #: src/ui/trade/order_sheet/open_orders.rs
 msgid "{count} more in the orders panel"
 msgid_plural "{count} more in the orders panel"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -22025,10 +22054,6 @@ msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "{label} took too long to answer."
-msgstr ""
-
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
 msgstr ""
 
 #: src/ui/kit/markdown_view.rs
@@ -22782,11 +22807,11 @@ msgstr ""
 msgid "{title} · {outcome} on {filter}"
 msgstr ""
 
-#: src/ui/chart/indicator_strip.rs
+#: src/ui/chart/legend/mod.rs
 msgid "{title}, hidden"
 msgstr ""
 
-#: src/ui/chart/indicator_strip.rs
+#: src/ui/chart/legend/mod.rs
 msgid "{title}, shown"
 msgstr ""
 

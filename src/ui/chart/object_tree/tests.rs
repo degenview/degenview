@@ -1,6 +1,5 @@
 use super::*;
-use crate::model::Tool;
-use crate::model::chart::object_tree::IndicatorKey;
+use crate::model::{IndicatorKey, Tool};
 use eframe::egui::{
     Event, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, TouchDeviceId, TouchId,
     TouchPhase,

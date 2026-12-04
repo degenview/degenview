@@ -53,9 +53,6 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
     table.insert("strategy.close_all", close());
     table.insert("plot", plot());
     table.insert("plotarrow", plotarrow());
-    for function in std::iter::once("input").chain(crate::pine::inputs::arguments::FUNCTIONS) {
-        table.insert(function, input());
-    }
     for rule in [
         "strategy.risk.max_drawdown",
         "strategy.risk.max_intraday_loss",
@@ -161,13 +158,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
         ),
         ("linestyle", "The line is always solid."),
     ])
-}
-
-fn input() -> HashMap<&'static str, &'static str> {
-    HashMap::from([(
-        "display",
-        "The input is not listed in the status line or the Data Window.",
-    )])
 }
 
 fn plotarrow() -> HashMap<&'static str, &'static str> {

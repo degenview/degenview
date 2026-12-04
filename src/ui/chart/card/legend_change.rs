@@ -253,7 +253,11 @@ mod tests {
             line("B", Color32::GOLD, &[0.90, 0.80]),
         ]);
         let change = drawn(&mut harness);
-        assert_eq!(harness.card.leading_choice(), Some(("B", 0.80)));
+        let leader = harness
+            .card
+            .leading_line()
+            .map(|(line, last)| (line.label.as_str(), last.close));
+        assert_eq!(leader, Some(("B", 0.80)));
         assert_eq!(change.price, 0.80);
         assert_eq!(change.text(None), "−11.11%");
         let down = harness.card.bar_colors(ChartType::Candles).down;

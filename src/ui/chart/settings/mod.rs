@@ -9,6 +9,7 @@ mod indicators;
 pub(in crate::ui) mod overlay;
 pub mod overlay_popover;
 mod scripts;
+mod status_line;
 pub(in crate::ui) mod style;
 pub(in crate::ui) mod style_preview;
 pub mod templates;
@@ -55,12 +56,15 @@ pub enum Tab {
     Overlays,
     /// The corporate events marked on a stock's chart.
     Events,
+    /// What the status line and the indicator legend write.
+    StatusLine,
 }
 
 impl Tab {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Indicators,
         Self::Scripts,
+        Self::StatusLine,
         Self::Overlays,
         Self::Appearance,
         Self::Canvas,
@@ -76,6 +80,7 @@ impl Tab {
         } else if !source.takes_indicators() {
             &[
                 Self::Indicators,
+                Self::StatusLine,
                 Self::Overlays,
                 Self::Appearance,
                 Self::Canvas,
@@ -86,6 +91,7 @@ impl Tab {
             &[
                 Self::Indicators,
                 Self::Scripts,
+                Self::StatusLine,
                 Self::Overlays,
                 Self::Appearance,
                 Self::Canvas,
@@ -101,6 +107,7 @@ impl Tab {
             Self::Canvas => tr!("Canvas"),
             Self::Overlays => tr!("Compare"),
             Self::Events => tr!("Events"),
+            Self::StatusLine => tr!("Status line"),
         }
     }
 
@@ -112,6 +119,7 @@ impl Tab {
             Self::Canvas => Icon::MacWindow,
             Self::Overlays => Icon::Compare,
             Self::Events => Icon::Calendar,
+            Self::StatusLine => Icon::List,
         }
     }
 }
@@ -205,6 +213,7 @@ pub fn show(
                             match state.tab {
                                 Tab::Indicators => indicators_page(ui, &mut c),
                                 Tab::Events => events::events_page(ui, &mut c),
+                                Tab::StatusLine => status_line::page(ui, c.card),
                                 Tab::Scripts => {
                                     if let Some(next) = scripts_page(ui, state, &mut c) {
                                         action = Some(next);

@@ -27,6 +27,8 @@ pub struct Sent {
     pub retry: Retry,
     pub max_body_bytes: Option<u64>,
     pub pace: Option<Pace>,
+    /// What a POST carried; `None` for a GET.
+    pub body: Option<String>,
 }
 
 struct Route {
@@ -93,7 +95,7 @@ impl FakeHttp {
 }
 
 impl FakeHttp {
-    fn answer(&self, request: &Request<'_>) -> Result<Answer, Error> {
+    fn answer(&self, request: &Request<'_>, body: Option<&str>) -> Result<Answer, Error> {
         lock(&self.sent).push(Sent {
             url: request.url.to_owned(),
             headers: request
@@ -104,6 +106,7 @@ impl FakeHttp {
             retry: request.retry,
             max_body_bytes: request.max_body_bytes,
             pace: request.pace,
+            body: body.map(str::to_owned),
         });
         lock(&self.routes)
             .iter_mut()
@@ -120,7 +123,7 @@ impl FakeHttp {
 
 impl Http for FakeHttp {
     fn get(&self, request: &Request<'_>) -> Result<String, Error> {
-        let answer = self.answer(request)?;
+        let answer = self.answer(request, None)?;
         match answer.status {
             400.. => Err(Error::Status(answer.status)),
             _ => Ok(answer.body),
@@ -128,7 +131,11 @@ impl Http for FakeHttp {
     }
 
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
-        self.answer(request)
+        self.answer(request, None)
+    }
+
+    fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error> {
+        self.answer(request, Some(body))
     }
 }
 

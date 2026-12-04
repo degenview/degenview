@@ -228,3 +228,26 @@ fn coingecko_keeps_its_own_order_and_the_first_twenty_coins() {
     assert_eq!(shown[..2], ["C0", "C1"]);
     assert_eq!(shown[19], "C19");
 }
+
+#[test]
+fn hyperliquids_perpetual_ranks_as_its_assets_main_market() {
+    let rig = Rig::new();
+    rig.http
+        .on(
+            "/info",
+            r#"{"universe":[{"name":"HYPER"},{"name":"HYPE"}]}"#,
+        )
+        .on("/info", "[null]")
+        .on(
+            "/info",
+            r#"{"tokens":[{"name":"USDC","index":0},{"name":"HYPE","index":150},
+                    {"name":"USDE","index":235}],
+                "universe":[{"name":"@255","tokens":[150,235]},
+                    {"name":"@107","tokens":[150,0]}]}"#,
+        );
+    let venues = Venues::new(&rig.context());
+    assert_eq!(
+        shown(&venues, DataSource::Hyperliquid, "hype"),
+        ["HYPE/USDC", "HYPE", "HYPE/USDE", "HYPER"]
+    );
+}

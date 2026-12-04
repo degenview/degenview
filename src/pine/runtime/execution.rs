@@ -160,6 +160,16 @@ impl ExecutionController {
             .map(|runtime| runtime.finish(completeness))
     }
 
+    /// How many candles of requests have something kept for their next live tick.
+    #[cfg(test)]
+    pub(crate) fn carried_candles(&self) -> usize {
+        self.session
+            .request_carried
+            .values()
+            .map(std::collections::HashMap::len)
+            .sum()
+    }
+
     /// Fixes the bar length scripts read as `timeframe.in_seconds()`. A price-based chart's bars
     /// follow price, so it cannot be told from their times; the chart passes its source
     /// candles' length.

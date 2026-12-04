@@ -163,12 +163,16 @@ pub(super) fn plan(
             pine_instances: Vec::new(),
             candle_count: 0,
             viewport: Default::default(),
-            // A DEX pair is named by its pair, not the address it is fetched by.
-            title: (market.source == DataSource::DexScreener).then(|| market.name.clone()),
+            // A pair is named by its pair, not the address or number it is fetched by.
+            title: market
+                .source
+                .is_opaque(&market.symbol)
+                .then(|| market.name.clone()),
             pm_series: Vec::new(),
             image_url: market.image_url.clone(),
             card: None,
             overlays: Default::default(),
+            legend_collapsed: false,
         };
         for overlay in &source.overlays {
             match mappings.market(overlay) {

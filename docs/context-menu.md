@@ -122,7 +122,8 @@ Relevant files:
 ### Indicators and Pine
 
 - `src/model/indicators/mod.rs`
-- `src/ui/chart/indicator_strip.rs`
+- `src/ui/chart/legend/mod.rs`
+- `src/ui/chart/indicator_action.rs`
 - `src/pine_host.rs`
 - `src/ui/pine/chart_render.rs`
 - `src/model/pine/instance.rs`
@@ -1081,7 +1082,7 @@ When right-clicking an indicator or Pine visual, show relevant actions:
 - Add alert where supported
 - Open Pine source where appropriate
 
-Reuse the existing indicator strip, Pine instance settings, and Pine Studio.
+Reuse the existing indicator legend, Pine instance settings, and Pine Studio.
 
 Do not remove a Pine script's source file when removing its chart instance.
 

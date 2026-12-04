@@ -30,6 +30,13 @@ pub(in crate::workspace) struct PineLogsPane {
     outbox: Vec<WorkspaceAction>,
 }
 
+impl PineLogsPane {
+    /// Hands `action` to the app with the frame's other actions.
+    pub(in crate::workspace) fn ask(&mut self, action: WorkspaceAction) {
+        self.outbox.push(action);
+    }
+}
+
 /// The scripts the pane can pick: each instance by name, the later ones of a repeated name
 /// numbered so two copies of one script can be told apart.
 pub(in crate::workspace) fn script_entries(instances: &[PineInstance]) -> Vec<ScriptEntry> {
