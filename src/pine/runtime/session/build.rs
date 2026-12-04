@@ -2,6 +2,7 @@
 //! builtin names the script declares itself, and the state before the first bar.
 
 use std::collections::{HashMap, HashSet};
+use std::time::Instant;
 
 use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
 use crate::pine::Limits;
@@ -227,8 +228,7 @@ impl Session {
             drawing_limits,
             supplied_mintick,
             deadline_at: None,
-            #[cfg(test)]
-            clock: None,
+            clock: Instant::now,
             cancellation: None,
             leaving: None,
             first_pass: None,

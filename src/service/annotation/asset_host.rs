@@ -169,6 +169,7 @@ pub fn lookup(ctx: &egui::Context, id: &str) -> AssetImage {
 mod tests {
     use super::*;
     use crate::model::annotation::asset::StoredAsset;
+    use crate::service::work_queue::wait_until;
     use crate::store::Store;
 
     fn shared() -> SharedStore {
@@ -191,14 +192,15 @@ mod tests {
     }
 
     fn wait(host: &Arc<AssetHost>, ctx: &egui::Context, id: &str) -> AssetImage {
-        for _ in 0..200 {
+        let mut loaded = None;
+        wait_until("the picture never loaded", || {
             let image = host.image(id, ctx);
             if !matches!(image, AssetImage::Loading) {
-                return image;
+                loaded = Some(image);
             }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        panic!("still loading");
+            loaded.is_some()
+        });
+        loaded.expect("loaded")
     }
 
     #[test]
