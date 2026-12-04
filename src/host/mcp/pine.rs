@@ -313,7 +313,7 @@ pub fn list_chart_pine(
                 .chart_summaries()
                 .into_iter()
                 .find(|chart| chart.id == chart_id)
-                .map(|chart| (chart.instrument.key(), workspace.timeframe().label()))
+                .map(|chart| (chart.instrument.key(), chart.timeframe.label()))
                 .unwrap_or_default()
         },
         |view| (view.instrument.key(), view.timeframe.label()),

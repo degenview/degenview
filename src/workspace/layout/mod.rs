@@ -19,7 +19,7 @@ impl ChartWorkspace {
     pub fn persisted(&self) -> PersistedWorkspace {
         PersistedWorkspace {
             id: self.id,
-            timeframe: self.timeframe,
+            timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
             charts: self
                 .charts
@@ -28,6 +28,7 @@ impl ChartWorkspace {
                     id: chart.id,
                     symbol: chart.symbol.clone(),
                     source: chart.source,
+                    timeframe: chart.own_timeframe,
                     log_scale: chart.scale_mode.is_logarithmic(),
                     scale_mode: Some(chart.scale_mode),
                     y_zoom: chart.chart.y_zoom(),
@@ -55,7 +56,7 @@ impl ChartWorkspace {
 
     pub fn layout_snapshot(&self) -> LayoutSnapshot {
         LayoutSnapshot {
-            timeframe: self.timeframe,
+            timeframe: self.shared_timeframe,
             configs: self
                 .charts
                 .iter()
@@ -63,6 +64,7 @@ impl ChartWorkspace {
                     id: chart.id,
                     symbol: chart.symbol.clone(),
                     source: chart.source,
+                    timeframe: chart.own_timeframe,
                     scale_mode: chart.scale_mode,
                     appearance: chart.chart.appearance(),
                     card: chart.card,
@@ -413,7 +415,7 @@ impl ChartWorkspace {
             self.charts
                 .push(Chart::restored(saved.clone(), view.timeframe, ctx));
         }
-        self.timeframe = view.timeframe;
+        self.shared_timeframe = view.timeframe;
         self.next_id = self
             .charts
             .iter()
@@ -424,7 +426,10 @@ impl ChartWorkspace {
         self.columns =
             ChartColumn::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
         self.focused = self.charts.first().map(|chart| chart.id);
-        self.set_sync(view.sync);
+        self.replay.forget_source_chart();
+        // The saved charts already carry the timeframes that go with these settings.
+        self.sync = view.sync;
+        self.sync_hub.reset();
         self.drop_rulers();
         self.forget_replaced_charts();
         self.layout.active_view_id = Some(view.id);
@@ -825,3 +830,6 @@ mod tests {
         assert!(reopened.charts[0].drawings.get(&market)[1].locked());
     }
 }
+
+#[cfg(test)]
+mod timeframe_fuzz;
