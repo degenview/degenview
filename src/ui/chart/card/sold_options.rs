@@ -996,7 +996,7 @@ mod tests {
         // The strike's words have no row to stand on, so they stay out; the level is what the curve
         // reaches, and the plot is what cuts it.
         assert_eq!(
-            placed(&[band.clone()], plot(), measure)[0].0,
+            placed(std::slice::from_ref(band), plot(), measure)[0].0,
             None,
             "no room for the strike's words: {band:#?}"
         );
@@ -1004,7 +1004,7 @@ mod tests {
         // its own columns, are the trade's shape carried out to the level.
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            paint(ui.painter(), plot(), &[band.clone()]);
+            paint(ui.painter(), plot(), std::slice::from_ref(band));
         });
         output.textures_delta.clear();
         let painted = lines(&output);
@@ -1050,7 +1050,7 @@ mod tests {
             "the curve still reaches the level: {band:#?}"
         );
         assert_eq!(
-            placed(&[band.clone()], plot(), measure)[0].0,
+            placed(std::slice::from_ref(band), plot(), measure)[0].0,
             None,
             "no room for the strike's words: {band:#?}"
         );
