@@ -101,13 +101,13 @@ fn minute_of_day(text: &str) -> Option<u32> {
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct HalfDay {
     regular: TradingSession,
-    postmarket: TradingSession,
+    postmarket: Option<TradingSession>,
 }
 
 /// When a market trades, which is what `session.*` reads: the regular session, the extended hours
-/// around it and the zone they are kept in. Known for the two kinds of symbol the app lists:
-/// crypto trades round the clock on UTC, and US stocks keep New York's hours, shorter on the
-/// exchanges' half days.
+/// around it and the zone they are kept in. Known for the kinds of symbol the app lists: crypto
+/// trades round the clock on UTC, US stocks keep New York's hours, shorter on the exchanges' half
+/// days, and US indices keep the regular ones alone.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MarketSessions {
     zone: &'static str,
@@ -118,19 +118,21 @@ pub struct MarketSessions {
 }
 
 impl MarketSessions {
-    /// The sessions of a `syminfo.type`: `"stock"` is a US stock, anything else is taken to trade
-    /// all day on UTC like the crypto the app mostly lists.
+    /// The sessions of a `syminfo.type`: `"stock"` is a US stock and `"index"` a US index, which
+    /// has no extended hours; anything else is taken to trade all day on UTC like the crypto the
+    /// app mostly lists.
     pub fn for_kind(kind: &str) -> Self {
         let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
-        if kind == "stock" {
+        if matches!(kind, "stock" | "index") {
+            let extended = kind == "stock";
             Self {
                 zone: "America/New_York",
                 regular: parse("0930-1600:23456"),
-                premarket: Some(parse("0400-0930:23456")),
-                postmarket: Some(parse("1600-2000:23456")),
+                premarket: extended.then(|| parse("0400-0930:23456")),
+                postmarket: extended.then(|| parse("1600-2000:23456")),
                 half_day: Some(HalfDay {
                     regular: parse("0930-1300:23456"),
-                    postmarket: parse("1300-1700:23456"),
+                    postmarket: extended.then(|| parse("1300-1700:23456")),
                 }),
             }
         } else {
@@ -175,8 +177,7 @@ impl MarketSessions {
 
     pub fn is_postmarket(&self, millis: i64) -> bool {
         self.half_day(millis)
-            .map(|half| &half.postmarket)
-            .or(self.postmarket.as_ref())
+            .map_or(self.postmarket.as_ref(), |half| half.postmarket.as_ref())
             .is_some_and(|session| session.contains(&self.local(millis)))
     }
 
@@ -363,6 +364,15 @@ mod tests {
             !stock.ends_regular_session(new_york(17, 0), HOUR),
             "after hours is not regular"
         );
+    }
+
+    #[test]
+    fn a_us_index_keeps_the_regular_session_and_no_extended_hours() {
+        let index = MarketSessions::for_kind("index");
+        let stock = MarketSessions::for_kind("stock");
+        assert_eq!(index.zone(), stock.zone());
+        assert_eq!(index.regular, stock.regular);
+        assert!(index.premarket.is_none() && index.postmarket.is_none());
     }
 
     #[test]

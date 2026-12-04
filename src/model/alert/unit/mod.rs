@@ -29,6 +29,11 @@ fn quote_of(asset: &AlertAsset) -> String {
     asset.source().price_currency(&asset.instrument.symbol)
 }
 
+/// The currency a price on the market is written with: none for an index, whose level is points.
+fn written_of(asset: &AlertAsset) -> Option<String> {
+    asset.source().written_currency(&asset.instrument.symbol)
+}
+
 /// The alert currency a quote is, when it is one: a dollar coin counts as dollars.
 fn currency_of(quote: &str) -> Option<AlertCurrency> {
     if is_dollar_quote(quote) {
@@ -57,16 +62,18 @@ impl PriceUnit {
     /// conversion. `None` where the quote cannot be converted.
     pub fn of(currency: AlertCurrency, asset: &AlertAsset) -> Option<Self> {
         let own = currency_of(&quote_of(asset))?;
-        Some(if own == currency {
-            Self::Quote
+        if own == currency {
+            Some(Self::Quote)
         } else {
-            Self::Converted(currency)
-        })
+            // An index's level is points: there is no sum of money to convert.
+            written_of(asset).map(|_| Self::Converted(currency))
+        }
     }
 
     /// What an alert on `asset`'s market can be checked in, its own quote first.
     pub fn choices(asset: &AlertAsset) -> Vec<Self> {
-        let conversions = currency_of(&quote_of(asset))
+        let conversions = written_of(asset)
+            .and_then(|quote| currency_of(&quote))
             .into_iter()
             .flat_map(|own| {
                 AlertCurrency::ALL
@@ -101,9 +108,10 @@ impl PriceUnit {
         }
     }
 
-    /// The sign written before a typed price: `$`, `€`, `BTC`.
+    /// The sign written before a typed price: `$`, `€`, `BTC`, and none for an index.
     pub fn glyph(self, asset: &AlertAsset) -> String {
         match self {
+            Self::Quote if written_of(asset).is_none() => String::new(),
             Self::Quote => {
                 let code = self.code(asset);
                 match code.as_str() {
@@ -122,7 +130,10 @@ impl PriceUnit {
                 let digits = quoted_digits(asset, value.abs());
                 let amount = group_thousands(&digits);
                 let sign = if value < 0.0 { "-" } else { "" };
-                format!("{sign}{}", in_currency(&amount, Some(&quote_of(asset))))
+                format!(
+                    "{sign}{}",
+                    in_currency(&amount, written_of(asset).as_deref())
+                )
             }
             Self::Converted(currency) => currency.format_price(value),
         }

@@ -294,9 +294,10 @@ impl DataSource {
         }
     }
 
-    /// Whether the source's markets have a pre and post market beside their regular session.
-    pub fn has_extended_hours(self) -> bool {
-        self.grid() == Grid::UsEquities
+    /// Whether `symbol` has a pre and post market beside its regular session. An index is only
+    /// calculated in the session.
+    pub fn has_extended_hours(self, symbol: &str) -> bool {
+        self.grid() == Grid::UsEquities && self.index(symbol).is_none()
     }
 
     /// The grid the opening times of a source's bars can be counted on past the data held. None

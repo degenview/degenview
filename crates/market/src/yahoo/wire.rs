@@ -3,6 +3,7 @@
 
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::index;
 use serde_json::Value;
 
 pub(super) const CHART_URL: &str = "https://query1.finance.yahoo.com/v8/finance/chart";
@@ -13,11 +14,26 @@ pub(super) const QUOTE_URL: &str = "https://query1.finance.yahoo.com/v7/finance/
 /// Capital), NYSE (`NYQ`), NYSE American (`ASE`), NYSE Arca (`PCX`) and Cboe BZX (`BTS`).
 const US_EXCHANGES: [&str; 7] = ["NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS"];
 
-/// Whether a market Yahoo describes is one this venue charts: a US stock or ETF on a US exchange,
-/// priced in dollars. Yahoo serves much more (`VOD.L` is a London share priced in pence), and a
-/// symbol can reach the venue from a watchlist, a script or a tool without passing the search that
-/// filters, so every answer says what it is and is checked here, never taken for a dollar price on
-/// the New York session.
+/// Whether the market Yahoo describes as `symbol`'s is one this venue charts: one of the indices
+/// of [`index`], which must say it is an index in dollars, else a US stock or ETF.
+pub(super) fn is_charted(
+    symbol: &str,
+    exchange: Option<&str>,
+    kind: Option<&str>,
+    currency: Option<&str>,
+) -> bool {
+    if index::find(symbol).is_some() {
+        kind == Some("INDEX") && currency == Some("USD")
+    } else {
+        is_us_stock(exchange, kind, currency)
+    }
+}
+
+/// Whether a market Yahoo describes is a US stock or ETF on a US exchange, priced in dollars.
+/// Yahoo serves much more (`VOD.L` is a London share priced in pence), and a symbol can reach the
+/// venue from a watchlist, a script or a tool without passing the search that filters, so every
+/// answer says what it is and is checked here, never taken for a dollar price on the New York
+/// session.
 pub(super) fn is_us_stock(
     exchange: Option<&str>,
     kind: Option<&str>,

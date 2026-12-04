@@ -1,4 +1,5 @@
 use crate::market::grammar;
+use crate::market::index::{self, StockIndex};
 use serde::{Deserialize, Serialize};
 
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
@@ -183,10 +184,21 @@ impl DataSource {
         matches!(self, Self::Polymarket | Self::Kalshi)
     }
 
-    /// Whether this source reports per-candle turnover for the volume bars to draw. CoinGecko's
-    /// OHLC endpoint has no volume column, Tiingo's forex bars are quotes with no traded amount,
-    /// and the line charts report none at all.
-    pub fn provides_volume(self) -> bool {
+    /// The stock market index `symbol` names on this source: Yahoo's `^GSPC`.
+    pub fn index(self, symbol: &str) -> Option<&'static StockIndex> {
+        (self == Self::Yahoo).then(|| index::find(symbol)).flatten()
+    }
+
+    /// Whether the volume bars have anything to draw for `symbol`: its source reports turnover,
+    /// and it is not an index that has none.
+    pub fn provides_volume(self, symbol: &str) -> bool {
+        self.reports_volume() && self.index(symbol).is_none_or(|index| index.has_volume)
+    }
+
+    /// Whether this source reports per-candle turnover at all, which is what decides the chart
+    /// types it offers. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
+    /// quotes with no traded amount, and the line charts report none at all.
+    pub fn reports_volume(self) -> bool {
         matches!(
             self,
             Self::Binance
@@ -204,11 +216,28 @@ impl DataSource {
         )
     }
 
-    /// Whether this source lists US stocks and ETFs: the US session's sources (Alpaca and Yahoo),
-    /// whose markets are priced in dollars, have a pre and post market, and take no API key
-    /// beyond the one Alpaca asks for.
-    pub fn is_stock(self) -> bool {
+    /// Whether this source's markets keep the US stock session (Alpaca and Yahoo): their stocks,
+    /// ETFs and indices open and shut with New York.
+    pub fn trades_us_session(self) -> bool {
         matches!(self, Self::Alpaca | Self::Yahoo)
+    }
+
+    /// Whether `symbol` is a share of a US company or fund: what has a company behind it, a logo,
+    /// corporate events and a pre and post market, and what a portfolio can hold. An index of the
+    /// same source is none.
+    pub fn is_stock(self, symbol: &str) -> bool {
+        self.trades_us_session() && self.index(symbol).is_none()
+    }
+
+    /// What a script's `syminfo.type` reads for `symbol`.
+    pub fn syminfo_kind(self, symbol: &str) -> &'static str {
+        if self.index(symbol).is_some() {
+            "index"
+        } else if self.trades_us_session() {
+            "stock"
+        } else {
+            "crypto"
+        }
     }
 
     /// Whether this source's data is drawn as a line rather than candles.
@@ -247,6 +276,14 @@ impl DataSource {
     /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in.
     pub fn price_currency(self, symbol: &str) -> String {
         self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
+    }
+
+    /// The currency a price of `symbol` is written with, `None` for an index: its level is points,
+    /// written as a bare number, though `syminfo.currency` still reads dollars.
+    pub fn written_currency(self, symbol: &str) -> Option<String> {
+        self.index(symbol)
+            .is_none()
+            .then(|| self.price_currency(symbol))
     }
 }
 
@@ -373,27 +410,49 @@ mod tests {
 
     #[test]
     fn only_sources_with_per_candle_turnover_provide_volume() {
-        assert!(DataSource::Binance.provides_volume());
-        assert!(DataSource::Alpaca.provides_volume());
-        assert!(DataSource::Okx.provides_volume());
-        assert!(DataSource::Kraken.provides_volume());
-        assert!(DataSource::Bybit.provides_volume());
-        assert!(DataSource::Gate.provides_volume());
-        assert!(DataSource::Mexc.provides_volume());
-        assert!(!DataSource::CoinGecko.provides_volume());
-        assert!(!DataSource::Tiingo.provides_volume());
-        assert!(!DataSource::Polymarket.provides_volume());
-        assert!(!DataSource::CoinMarketCap.provides_volume());
+        assert!(DataSource::Binance.reports_volume());
+        assert!(DataSource::Alpaca.reports_volume());
+        assert!(DataSource::Okx.reports_volume());
+        assert!(DataSource::Kraken.reports_volume());
+        assert!(DataSource::Bybit.reports_volume());
+        assert!(DataSource::Gate.reports_volume());
+        assert!(DataSource::Mexc.reports_volume());
+        assert!(!DataSource::CoinGecko.reports_volume());
+        assert!(!DataSource::Tiingo.reports_volume());
+        assert!(!DataSource::Polymarket.reports_volume());
+        assert!(!DataSource::CoinMarketCap.reports_volume());
+    }
+
+    #[test]
+    fn an_index_is_no_stock_though_it_keeps_a_stocks_hours() {
+        let yahoo = DataSource::Yahoo;
+        assert!(yahoo.is_stock("AAPL") && yahoo.has_extended_hours("AAPL"));
+        assert_eq!(yahoo.syminfo_kind("AAPL"), "stock");
+        assert!(!yahoo.is_stock("^GSPC") && !yahoo.has_extended_hours("^GSPC"));
+        assert_eq!(yahoo.syminfo_kind("^gspc"), "index");
+        assert!(yahoo.provides_volume("^GSPC") && !yahoo.provides_volume("^RUT"));
+        assert!(yahoo.provides_volume("AAPL") && yahoo.reports_volume());
+        // Points, not dollars, where a price is written; dollars to a script and a conversion.
+        assert_eq!(yahoo.written_currency("^GSPC"), None);
+        assert_eq!(yahoo.price_currency("^GSPC"), "USD");
+        assert_eq!(yahoo.written_currency("AAPL").as_deref(), Some("USD"));
+        // The list is Yahoo's: another source's market of that name is not one.
+        assert!(DataSource::Alpaca.index("^GSPC").is_none());
+        assert_eq!(DataSource::Binance.syminfo_kind("BTCUSDT"), "crypto");
     }
 
     #[test]
     fn the_stock_sources_are_alpaca_and_yahoo() {
         let stocks: Vec<_> = DataSource::ALL
             .into_iter()
-            .filter(|source| source.is_stock())
+            .filter(|source| source.trades_us_session())
             .collect();
         assert_eq!(stocks, [DataSource::Alpaca, DataSource::Yahoo]);
         // Their markets share the US session, which is what makes a source a stock's.
-        assert!(stocks.iter().all(|source| source.has_extended_hours()));
+        assert!(
+            stocks
+                .iter()
+                .all(|source| source.has_extended_hours("AAPL"))
+        );
     }
 }

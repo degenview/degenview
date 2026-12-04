@@ -9825,6 +9825,10 @@ msgstr "Keine Session. Schreibe sie als 0930-1600, mit Tagen nach einem Doppelpu
 msgid "Not allowed"
 msgstr "Nicht erlaubt"
 
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
+msgstr "Kein Index, den DegenView darstellt"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "Nicht automatisch angewendet: {reason}"

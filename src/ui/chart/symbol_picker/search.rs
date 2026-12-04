@@ -98,9 +98,11 @@ impl Scope {
     pub fn includes(self, source: DataSource) -> bool {
         match self {
             Self::All | Self::Watchlists => PROVIDERS.contains(&source),
-            Self::Stocks => source.is_stock(),
+            Self::Stocks => source.trades_us_session(),
             Self::Forex => source.is_forex(),
-            Self::Crypto => PROVIDERS.contains(&source) && !source.is_stock() && !source.is_forex(),
+            Self::Crypto => {
+                PROVIDERS.contains(&source) && !source.trades_us_session() && !source.is_forex()
+            }
             Self::Predictions => PREDICTION_PROVIDERS.contains(&source),
             Self::Dashboards => source == DataSource::CoinMarketCap,
         }
@@ -177,10 +179,16 @@ pub fn market_kind(source: DataSource) -> &'static str {
     }
 }
 
-/// [`market_kind`] of one hit: a perpetual says that it is one.
+/// Whether a hit is a stock market index, listed beside its source's stocks.
+fn is_index(result: &SearchResult) -> bool {
+    result.source.index(&result.full_symbol).is_some()
+}
+
+/// [`market_kind`] of one hit: a perpetual and an index say that they are one.
 pub fn hit_kind(result: &SearchResult) -> &'static str {
     match result.market() {
         Market::Perpetual => tr!("Perpetual"),
+        Market::Spot if is_index(result) => tr!("Index"),
         Market::Spot => market_kind(result.source),
     }
 }
@@ -209,6 +217,9 @@ pub fn venue_group(source: DataSource) -> &'static str {
 pub fn trading_kind(result: &SearchResult) -> &'static str {
     if result.market() == Market::Perpetual {
         return tr!("Perpetual");
+    }
+    if is_index(result) {
+        return tr!("Index");
     }
     match result.source {
         DataSource::Binance
@@ -417,7 +428,7 @@ impl Related {
             found.insert(asset.clone(), answer);
             false
         });
-        if !PROVIDERS.contains(&of.source) || of.source.is_stock() {
+        if !PROVIDERS.contains(&of.source) || of.source.trades_us_session() {
             return Some(Vec::new());
         }
         let asset = of.base_asset();
@@ -547,7 +558,7 @@ mod tests {
         // Tests never see a saved key.
         let stocks: Vec<_> = popular()
             .into_iter()
-            .filter(|hit| hit.source.is_stock())
+            .filter(|hit| hit.source.trades_us_session())
             .collect();
         assert!(!stocks.is_empty());
         assert!(stocks.iter().all(|hit| hit.source == DataSource::Yahoo));

@@ -6,7 +6,7 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::wire::price as clean;
-use super::wire::{LIST_STATUSES, QUOTE_URL, is_symbol, is_us_stock, json};
+use super::wire::{LIST_STATUSES, QUOTE_URL, is_charted, is_symbol, json};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::number as raw_number;
@@ -15,7 +15,7 @@ use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::{
     ExtendedQuote, ExtendedSession, SourceQuote, VolumeKind,
 };
-use degenview_market_core::market::session;
+use degenview_market_core::market::{index, session};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
@@ -48,7 +48,7 @@ impl QuoteSource for Yahoo {
 
 /// `{"quoteResponse":{"result":[{"symbol","regularMarketPrice","regularMarketPreviousClose",…}]}}`,
 /// keyed by the symbol as Yahoo writes it, in capitals.
-/// A symbol that is not a US stock or ETF priced in dollars (`VOD.L` is a London share priced in
+/// A symbol that is neither a listed index nor a US stock or ETF priced in dollars (`VOD.L` is a London share priced in
 /// pence) is left out of the prices and named among the ones refused.
 fn parse(
     body: &str,
@@ -66,7 +66,12 @@ fn parse(
             continue;
         };
         let text = |name: &str| entry.get(name).and_then(Value::as_str);
-        if !is_us_stock(text("exchange"), text("quoteType"), text("currency")) {
+        if !is_charted(
+            symbol,
+            text("exchange"),
+            text("quoteType"),
+            text("currency"),
+        ) {
             rejected.insert(symbol.to_uppercase());
             continue;
         }
@@ -74,7 +79,9 @@ fn parse(
         else {
             continue;
         };
-        let volume = raw_number(entry.get("regularMarketVolume"));
+        let listed = index::find(symbol);
+        let volume = raw_number(entry.get("regularMarketVolume"))
+            .filter(|_| listed.is_none_or(|index| index.has_volume));
         quotes.insert(
             symbol.to_uppercase(),
             SourceQuote {
@@ -84,7 +91,7 @@ fn parse(
                 volume_24h: volume,
                 volume_kind: volume.map(|_| VolumeKind::Shares),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
-                extended: (!session::is_trading(now_ms))
+                extended: (listed.is_none() && !session::is_trading(now_ms))
                     .then(|| extended_quote(entry, price))
                     .flatten(),
             },
@@ -157,6 +164,20 @@ mod tests {
         assert_eq!(aapl.volume_kind, Some(VolumeKind::Shares));
         // The market is open: Yahoo's extended price belongs to a break that is over.
         assert_eq!(aapl.extended, None);
+    }
+
+    #[test]
+    fn a_listed_index_is_priced_with_no_pre_or_post_market() {
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"^RUT","exchange":"WCB",
+        "quoteType":"INDEX","currency":"USD","regularMarketPrice":2778.697,
+        "regularMarketPreviousClose":2766.06,"regularMarketVolume":5674420000,
+        "regularMarketTime":1794603600,"preMarketPrice":2800.0,"preMarketTime":1794826800}]}}"#;
+        let (quotes, rejected) = parse(body, SHUT).expect("quotes");
+        assert!(rejected.is_empty());
+        let rut = &quotes["^RUT"];
+        assert_eq!(rut.price, 2778.697);
+        assert_eq!(rut.volume_24h, None);
+        assert_eq!(rut.extended, None);
     }
 
     #[test]

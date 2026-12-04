@@ -7569,7 +7569,6 @@ msgstr ""
 msgid "Group transactions and track them together."
 msgstr ""
 
-#: src/model/tradingview/plan/layout.rs
 #: src/workspace/chart/context/mod.rs
 msgid "Group {number}"
 msgstr ""
@@ -11121,6 +11120,10 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Not allowed"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -22986,6 +22989,7 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr ""
 
+#: src/model/tradingview/plan/layout.rs
 #: src/ui/chart/object_tree/mod.rs
 msgctxt "a group of drawings in the Object tree"
 msgid "Group"

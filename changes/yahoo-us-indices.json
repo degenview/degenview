@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "US stock market indices (S&P 500, Nasdaq 100, Dow Jones, Russell 2000 and more) can be charted through Yahoo Finance, with no API key.",
+      "de": "US-Aktienindizes (S&P 500, Nasdaq 100, Dow Jones, Russell 2000 und weitere) lassen sich über Yahoo Finance ohne API-Schlüssel in Charts anzeigen.",
+      "es": "Los índices bursátiles de EE. UU. (S&P 500, Nasdaq 100, Dow Jones, Russell 2000 y otros) se pueden ver en gráficos mediante Yahoo Finance, sin clave de API.",
+      "ru": "Графики фондовых индексов США (S&P 500, Nasdaq 100, Dow Jones, Russell 2000 и других) доступны через Yahoo Finance без API-ключа.",
+      "zh": "现在可以通过 Yahoo Finance 查看美国股指（标普 500、纳斯达克 100、道琼斯、罗素 2000 等）的图表，无需 API 密钥。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine script alerts on stocks now use the New York trading session, as the same script does on a chart.",
+      "de": "Pine-Skript-Alarme auf Aktien verwenden jetzt die New Yorker Handelssitzung, wie dasselbe Skript im Chart.",
+      "es": "Las alertas de scripts Pine sobre acciones usan ahora la sesión de Nueva York, como el mismo script en un gráfico.",
+      "ru": "Оповещения Pine-скриптов по акциям теперь используют торговую сессию Нью-Йорка, как тот же скрипт на графике.",
+      "zh": "股票上的 Pine 脚本提醒现在与图表上的同一脚本一样，使用纽约交易时段。"
+    }
+  }
+]

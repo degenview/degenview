@@ -9786,6 +9786,10 @@ msgstr "不是有效的时段。写法如 0930-1600，天数跟在冒号后（09
 msgid "Not allowed"
 msgstr "不允许"
 
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
+msgstr "DegenView 不支持显示该指数"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "未自动应用：{reason}"

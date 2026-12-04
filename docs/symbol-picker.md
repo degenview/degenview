@@ -67,7 +67,9 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   Dashboards the portfolio ("All Portfolios"). With venues of several categories the venue list is headed
   "Crypto exchanges", "DEX & aggregators" and "Stocks & forex" (`search::venue_group`). All is crypto and stocks together; prediction markets
   and indices never appear in All or Watchlists. Futures, forex, commodities and ETF tabs are not
-  offered because no provider here lists them.
+  offered because no provider here lists them. Yahoo's stock market indices (`^GSPC`, found as
+  `SPX` too) are listed under All and Stocks and say "Index"; see
+  [Market data](agent-guides/market-data.md).
   - **Watchlists** lists the markets of the user's watchlists, one captioned group per list in the
     list's own order (`watchlists.rs`); nothing is searched, the box filters by ticker, asset or
     company, and the venue filter applies. Lists holding only prediction markets, indices or portfolio

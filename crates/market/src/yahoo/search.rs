@@ -1,7 +1,9 @@
 //! Symbol search: `v1/finance/search?q=` answers `{"quotes":[{"symbol","shortname","longname",
-//! "quoteType","exchange"}]}`. Only US stocks and ETFs are kept, the markets the venue charts (a
-//! `.L` or `.DE` listing, a currency, a future and a crypto asset are others' to chart, and sit on
-//! other time grids). Adapted from yfinance-rs (MIT), see `NOTICE.md`.
+//! "quoteType","exchange"}]}`. Only US stocks and ETFs are kept from it (a `.L` or `.DE` listing, a
+//! currency, a future and a crypto asset are others' to chart, and sit on other time grids). The
+//! indices are not asked for: they are the venue's own list
+//! ([`degenview_market_core::market::index`]), which knows the tickers Yahoo's search does not
+//! (`SPX` is `^GSPC`). Adapted from yfinance-rs (MIT), see `NOTICE.md`.
 
 use super::Yahoo;
 use super::auth::Auth;
@@ -10,6 +12,7 @@ use crate::error::ProviderError;
 use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, StockListing, SymbolSearch};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::company_name;
+use degenview_market_core::market::index::{self, StockIndex};
 use serde_json::Value;
 
 /// How many hits one search asks Yahoo for; the app ranks and cuts them.
@@ -26,11 +29,9 @@ impl SymbolSearch for Yahoo {
             crate::url::encode_component(query)
         );
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
-        Ok(Found::ranked(
-            parse_hits(&body)?,
-            query.to_uppercase(),
-            Cut::First(HITS),
-        ))
+        let mut hits: Vec<SearchResult> = index::matching(query).map(index_hit).collect();
+        hits.extend(parse_hits(&body)?);
+        Ok(Found::ranked(hits, query.to_uppercase(), Cut::First(HITS)))
     }
 }
 
@@ -42,6 +43,13 @@ impl Yahoo {
         if !is_symbol(ticker) {
             return Ok(None);
         }
+        // An index is named by the list, and listed on no exchange.
+        if let Some(index) = index::find(ticker) {
+            return Ok(Some(StockListing {
+                company: index.name.to_owned(),
+                exchange: None,
+            }));
+        }
         let url = format!(
             "{SEARCH_URL}?q={}&quotesCount=10&newsCount=0&listsCount=0",
             crate::url::encode_component(ticker)
@@ -49,6 +57,15 @@ impl Yahoo {
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
         parse_listing(&body, ticker)
     }
+}
+
+/// A listed index as a hit, named as stocks are: `^GSPC — S&P 500`.
+fn index_hit(index: &StockIndex) -> SearchResult {
+    SearchResult::new(
+        DataSource::Yahoo,
+        format!("{}{NAME_SEPARATOR}{}", index.symbol, index.name),
+        index.symbol,
+    )
 }
 
 fn parse_listing(body: &str, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
@@ -147,6 +164,31 @@ mod tests {
                 .hits
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn an_index_is_found_by_a_ticker_yahoos_own_search_does_not_know() {
+        let rig = Rig::new();
+        rig.http.on("/v1/finance/search?", r#"{"quotes":[]}"#);
+        let found = venue(&rig).search_tickers("spx").expect("found");
+        let hits: Vec<_> = found
+            .hits
+            .iter()
+            .map(|hit| (hit.symbol.as_str(), hit.full_symbol.as_str()))
+            .collect();
+        assert_eq!(hits, [("^GSPC — S&P 500", "^GSPC")]);
+    }
+
+    #[test]
+    fn an_index_is_named_without_a_request() {
+        let rig = Rig::new();
+        let listing = venue(&rig)
+            .stock_listing("^gspc")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.company, "S&P 500");
+        assert_eq!(listing.exchange, None);
+        assert!(rig.http.sent().is_empty());
     }
 
     #[test]

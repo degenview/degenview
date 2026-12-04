@@ -254,7 +254,7 @@ impl ChartType {
         if source.is_line_chart() {
             return Some(Unsupported::DrawnAsLine);
         }
-        if self == Self::VolumeCandles && !source.provides_volume() {
+        if self == Self::VolumeCandles && !source.reports_volume() {
             return Some(Unsupported::NoVolume);
         }
         None

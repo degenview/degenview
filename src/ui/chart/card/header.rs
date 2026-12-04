@@ -22,7 +22,7 @@ impl ChartCard {
         drag_id: u64,
     ) {
         let header_width = ui.available_width();
-        let currency = source.price_currency(symbol);
+        let currency = source.written_currency(symbol);
         // The body sets the card's own copy; the header is drawn from the market it is given.
         let places = source.quoted_decimals(symbol);
         // The right end holds the star and little else.
@@ -262,7 +262,11 @@ impl ChartCard {
                                             } else if source.is_prediction_market() {
                                                 format::chance(last.close)
                                             } else {
-                                                format::headline(last.close, &currency, places)
+                                                format::headline(
+                                                    last.close,
+                                                    currency.as_deref(),
+                                                    places,
+                                                )
                                             },
                                         )
                                         .size(11.0)

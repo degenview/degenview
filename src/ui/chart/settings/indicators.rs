@@ -19,11 +19,11 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
         )),
     );
     ui.spacing_mut().item_spacing.y = 8.0;
-    let source = c.source;
+    let (source, symbol) = (c.source, c.symbol);
     let config = &mut *c.indicators;
     // Line sources report one price per timestamp and no turnover at all.
     if !source.is_line_chart() {
-        let hint = if source.provides_volume() {
+        let hint = if source.provides_volume(symbol) {
             tr!("Turnover per candle, drawn along the bottom of the chart.").to_owned()
         } else {
             tr!(
@@ -34,7 +34,7 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
         card::card(ui, Icon::BarChart, tr!("Volume Bars"), Some(&hint), |ui| {
             // Left visible rather than hidden: a greyed-out switch with a reason reads better
             // than a setting that silently does nothing.
-            card::switch_enabled(ui, &mut config.show_volume, source.provides_volume());
+            card::switch_enabled(ui, &mut config.show_volume, source.provides_volume(symbol));
         });
     }
     card::card(

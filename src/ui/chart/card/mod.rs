@@ -639,7 +639,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.is_stock() => listing.company.clone(),
+            (None, Some(listing)) if source.trades_us_session() => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -658,7 +658,7 @@ impl ChartCard {
             .listing
             .as_ref()
             .and_then(|listing| listing.exchange.as_deref())
-            .filter(|_| source.is_stock());
+            .filter(|_| source.trades_us_session());
         let mut contexts = Vec::new();
         if let Some(exchange) = exchange {
             contexts.push(tr!(

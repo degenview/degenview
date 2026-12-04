@@ -217,7 +217,7 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     if source.is_prediction_market() || source == DataSource::CoinMarketCap {
         return (None, false);
     }
-    if source.is_stock() {
+    if source.trades_us_session() {
         return stock_icon(ticker);
     }
     let mut symbol = base.to_owned();

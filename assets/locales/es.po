@@ -9825,6 +9825,10 @@ msgstr "No es una sesión. Escríbela como 0930-1600, con los días tras dos pun
 msgid "Not allowed"
 msgstr "No permitido"
 
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
+msgstr "No es un índice que DegenView muestre"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "No se aplicó automáticamente: {reason}"

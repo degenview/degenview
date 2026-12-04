@@ -11,13 +11,13 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::wire::{
-    CHART_STATUSES, CHART_URL, api_error, is_empty_range, is_symbol, is_us_stock, json,
+    CHART_STATUSES, CHART_URL, api_error, is_charted, is_empty_range, is_symbol, json,
     path_segment, price,
 };
 use crate::candles::plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
-use degenview_market_core::market::session;
+use degenview_market_core::market::{index, session};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 
@@ -221,7 +221,9 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
             .pointer(&format!("/meta/{name}"))
             .and_then(Value::as_str)
     };
-    if !is_us_stock(
+    let symbol = meta("symbol").unwrap_or_default();
+    if !is_charted(
+        symbol,
         meta("exchangeName"),
         meta("instrumentType"),
         meta("currency"),
@@ -249,6 +251,8 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
         column("volume"),
     );
     let at = |column: Option<&Vec<Value>>, row: usize| column?.get(row)?.as_f64();
+    // Some indices carry another market's turnover, or part of it: none is drawn for them.
+    let has_volume = index::find(symbol).is_none_or(|index| index.has_volume);
     let mut out = Vec::with_capacity(stamps.len());
     for (row, stamp) in stamps.iter().enumerate() {
         let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
@@ -268,7 +272,7 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
             high: price(h),
             low: price(l),
             close: price(c),
-            volume: at(volume, row).unwrap_or(0.0),
+            volume: at(volume, row).filter(|_| has_volume).unwrap_or(0.0),
         });
     }
     Ok(out)
@@ -323,6 +327,33 @@ mod tests {
         assert_eq!(bars[2].open_time, 1_794_528_000_000);
         assert_eq!(bars[0].open_time % DAY_MS, 0);
         assert_eq!(bars[0].close_time, bars[0].open_time + DAY_MS - 1);
+    }
+
+    #[test]
+    fn a_listed_index_is_charted_and_one_with_no_volume_of_its_own_reports_none() {
+        let body = |symbol: &str, kind: &str| {
+            format!(
+                r#"{{"chart":{{"result":[{{"meta":{{"symbol":"{symbol}","currency":"USD",
+                "exchangeName":"SNP","instrumentType":"{kind}"}},"timestamp":[1794580200],
+                "indicators":{{"quote":[{{"open":[1],"high":[2],"low":[1],"close":[2],
+                "volume":[500]}}]}}}}],"error":null}}}}"#
+            )
+        };
+        let volume = |symbol: &str| {
+            parse_bars(&body(symbol, "INDEX"), Timeframe::DAY_1).expect("bars")[0].volume
+        };
+        assert_eq!(volume("^GSPC"), 500.0);
+        assert_eq!(volume("^RUT"), 0.0);
+        // Other hours, so not listed; and a listed symbol that is not what the list says.
+        for (symbol, kind) in [("^VIX", "INDEX"), ("^GSPC", "EQUITY")] {
+            assert_eq!(
+                parse_bars(&body(symbol, kind), Timeframe::DAY_1)
+                    .unwrap_err()
+                    .kind,
+                ErrorKind::UnknownSymbol,
+                "{symbol} {kind}"
+            );
+        }
     }
 
     #[test]

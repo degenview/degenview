@@ -43,7 +43,7 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
         ticker: symbol.to_owned(),
         ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
         currency: source.price_currency(symbol),
-        kind: if source.is_stock() { "stock" } else { "crypto" }.to_owned(),
+        kind: source.syminfo_kind(symbol).to_owned(),
         base_currency: None,
         chart: chart_type.kind(),
         grid: source.grid(),
@@ -519,7 +519,14 @@ impl ChartCard {
         let series = self.pine_series(symbol, source, self.timeframe, candles);
         let placed = self.pine_outputs(ui.ctx(), series, bars);
         let outputs = frame::split_forced_overlays(placed, line);
-        self.feed_table(bars, chart_type, line, source, indicators, &outputs);
+        self.feed_table(
+            bars,
+            chart_type,
+            line,
+            (symbol, source),
+            indicators,
+            &outputs,
+        );
         self.refresh_script_extent(&outputs, line, bars.len());
         let data = frame::FrameData {
             symbol,

@@ -67,9 +67,10 @@ impl Tab {
         Self::Events,
     ];
 
-    /// The pages a chart from `source` offers: CoinMarketCap's indices take no indicators or
-    /// compared markets, a line chart takes no scripts, and only a stock has corporate events.
-    fn for_source(source: DataSource) -> &'static [Self] {
+    /// The pages a chart of `symbol` from `source` offers: CoinMarketCap's indices take no
+    /// indicators or compared markets, a line chart takes no scripts, and only a stock has
+    /// corporate events.
+    fn for_market(source: DataSource, symbol: &str) -> &'static [Self] {
         if source == DataSource::CoinMarketCap {
             &[Self::Appearance, Self::Canvas]
         } else if !source.takes_indicators() {
@@ -79,7 +80,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_stock() {
+        } else if source.is_stock(symbol) {
             &Self::ALL
         } else {
             &[
@@ -177,7 +178,7 @@ pub fn show(
     let mut action = None;
     let was_templating = state.templates.has_dialog();
     let page_height = page_height(ctx.content_rect().height());
-    let tabs = Tab::for_source(c.source);
+    let tabs = Tab::for_market(c.source, c.symbol);
     if !tabs.contains(&state.tab) {
         state.tab = tabs[0];
     }
