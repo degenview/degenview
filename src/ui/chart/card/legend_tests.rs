@@ -168,3 +168,31 @@ fn the_volume_is_written_once() {
     harness.indicators.show_volume = true;
     assert_eq!(written(&mut harness), 1, "in its own row");
 }
+
+#[test]
+fn the_settings_are_asked_for_at_the_gear_that_was_pressed() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness.card.add_pine_instance(None, "Saved name", PANE);
+    wait_for_run(&mut harness, id);
+    let name = at(&mut harness, "Osc") + Vec2::new(4.0, 6.0);
+    harness.pointer = Some(name);
+    harness.draw();
+    let pill = harness
+        .card
+        .legend_rects()
+        .iter()
+        .copied()
+        .find(|rect| rect.contains(name))
+        .expect("the row under the pointer");
+    // Eye, gear, bin and menu, 28 points each: the gear is the third from the right.
+    let gear = pill.right_center() - Vec2::new(28.0 * 2.5, 0.0);
+    let asked = tap(&mut harness, gear).overlay_action;
+    let Some(Action::ConfigureScript(asked, anchor)) = asked else {
+        panic!("{asked:?}");
+    };
+    assert_eq!(asked, id);
+    assert!(
+        anchor.contains(gear) && anchor.width() <= 28.0,
+        "{anchor:?}"
+    );
+}

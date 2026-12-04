@@ -225,6 +225,12 @@ impl ChartCard {
         self.configuring = script;
     }
 
+    /// Where rows, pills and the toggle stood last frame, for tests that press their buttons.
+    #[cfg(test)]
+    pub fn legend_rects(&self) -> &[Rect] {
+        &self.legend_covered
+    }
+
     pub fn legend_collapsed(&self) -> bool {
         self.legend_collapsed
     }
