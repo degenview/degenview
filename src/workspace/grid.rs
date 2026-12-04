@@ -20,7 +20,7 @@ enum ChartCommand {
     Focus(u64),
     Settings(u64),
     Remove(u64),
-    Indicator(u64, crate::ui::chart::indicator_strip::Action),
+    Indicator(u64, crate::ui::chart::indicator_action::Action),
     Move {
         chart_id: u64,
         to_column: u64,

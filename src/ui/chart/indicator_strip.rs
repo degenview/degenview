@@ -1,12 +1,10 @@
 //! Compact, Swift-style controls for the indicators applied to a chart.
 
 use super::card::ChartCard;
+use super::indicator_action::Action;
 use crate::i18n::{tr, tr_n};
 pub use crate::model::BuiltIn;
-use crate::model::overlay::{OverlayCommand, OverlayId};
-use crate::model::pine::bundled::BundledIndicator;
-use crate::model::pine::script::LocalScript;
-use crate::model::{EMA_PERIODS, IndicatorConfig};
+use crate::model::{EMA_PERIODS, IndicatorConfig, IndicatorKey};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::popover;
@@ -16,42 +14,8 @@ use eframe::egui::{self, Color32, FontId, Galley, Rect, Sense, Ui, Vec2, pos2, v
 use std::sync::Arc;
 use std::time::Instant;
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum Kind {
-    BuiltIn(BuiltIn),
-    Script(u64),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Action {
-    Add(BuiltIn),
-    /// Apply a saved script to the chart, after the ones already there.
-    AddScript(Arc<LocalScript>),
-    /// Apply an indicator bundled with the app to the chart, after the ones already there.
-    AddBundled(&'static BundledIndicator),
-    ToggleVisible(Kind),
-    Remove(BuiltIn),
-    /// Take a script off the chart (undoable; the saved script stays).
-    RemoveScript(u64),
-    EmaPeriod(usize),
-    /// Open (or put away) a script's settings popover, pointing at the chip `Rect`.
-    ConfigureScript(u64, Rect),
-    /// Ask for every point of a script again, by clicks on the chart.
-    ResetPoints(u64),
-    /// Select an indicator: a script then shows its points on the chart.
-    Select(Kind),
-    OpenIndicatorSettings,
-    /// Open the Pine logs pane on a script.
-    OpenPineLogs(u64),
-    /// Open (or put away) a compared market's settings popover, pointing at its row `Rect` on
-    /// the chart's overlay card.
-    ConfigureOverlay(OverlayId, Rect),
-    /// Change a compared market.
-    Overlay(OverlayCommand),
-}
-
 struct Item {
-    kind: Kind,
+    kind: IndicatorKey,
     title: String,
     visible: bool,
     error: bool,
@@ -96,7 +60,7 @@ fn items(config: &IndicatorConfig, card: &ChartCard) -> Vec<Item> {
     let now = Instant::now();
     // The newest first, and a script still being added is newer than any on the chart.
     let waiting = card.pending_scripts().iter().rev().map(|pending| Item {
-        kind: Kind::Script(pending.id),
+        kind: IndicatorKey::Script(pending.id),
         title: pending.name.clone(),
         visible: true,
         error: false,
@@ -104,7 +68,7 @@ fn items(config: &IndicatorConfig, card: &ChartCard) -> Vec<Item> {
         pending: true,
     });
     let scripts = card.pine_instances().iter().rev().map(|instance| Item {
-        kind: Kind::Script(instance.id),
+        kind: IndicatorKey::Script(instance.id),
         title: instance.name.clone(),
         visible: instance.visible,
         error: card
@@ -117,7 +81,7 @@ fn items(config: &IndicatorConfig, card: &ChartCard) -> Vec<Item> {
         .into_iter()
         .filter(|kind| kind.applied(config))
         .map(|kind| Item {
-            kind: Kind::BuiltIn(kind),
+            kind: IndicatorKey::BuiltIn(kind),
             title: kind.chip_title(config),
             visible: !kind.hidden(config),
             error: false,
@@ -178,21 +142,10 @@ const LIST_SCROLLS_FROM: usize = 8;
 const LIST_MAX_HEIGHT: f32 = 300.0;
 const SPACING: f32 = 4.0;
 
-impl BuiltIn {
-    pub(in crate::ui) fn icon(self) -> Icon {
-        match self {
-            Self::Volume => Icon::BarChart,
-            Self::Ema => Icon::ChartUptrend,
-            Self::Bollinger => Icon::Bands,
-            Self::TrendFlips => Icon::Cycle,
-        }
-    }
-}
-
 impl Item {
     /// An item with a title and nothing else to say.
     #[cfg(test)]
-    fn bare(kind: Kind, title: &str, visible: bool) -> Self {
+    fn bare(kind: IndicatorKey, title: &str, visible: bool) -> Self {
         Self {
             kind,
             title: title.to_owned(),
@@ -220,7 +173,11 @@ impl Item {
     }
 
     fn has_settings(&self) -> bool {
-        !self.pending && matches!(self.kind, Kind::Script(_) | Kind::BuiltIn(BuiltIn::Ema))
+        !self.pending
+            && matches!(
+                self.kind,
+                IndicatorKey::Script(_) | IndicatorKey::BuiltIn(BuiltIn::Ema)
+            )
     }
 
     fn title_galley(&self, ui: &Ui, visible_color: Color32) -> Arc<Galley> {
@@ -453,8 +410,8 @@ fn icon_button(ui: &mut Ui, slot: Rect, id: egui::Id, look: Look, label: &str) -
 /// What removes `item` from the chart.
 fn remove_action(item: &Item) -> Action {
     match item.kind {
-        Kind::BuiltIn(kind) => Action::Remove(kind),
-        Kind::Script(id) => Action::RemoveScript(id),
+        IndicatorKey::BuiltIn(kind) => Action::Remove(kind),
+        IndicatorKey::Script(id) => Action::RemoveScript(id),
     }
 }
 
@@ -496,8 +453,8 @@ fn overflow_list(
                 let mut picked = None;
                 let rows = |ui: &mut Ui, picked: &mut Option<Action>| {
                     let group_of = |item: &Item| match item.kind {
-                        Kind::BuiltIn(_) => 0,
-                        Kind::Script(_) => 1,
+                        IndicatorKey::BuiltIn(_) => 0,
+                        IndicatorKey::Script(_) => 1,
                     };
                     let groups = (0..2)
                         .filter(|group| items.iter().any(|i| group_of(i) == *group))
@@ -598,7 +555,7 @@ fn list_row(
     let id = ui.id().with(("indicator-row", item.kind));
     let (rect, body) = ui.allocate_exact_size(vec2(ui.available_width(), LIST_ROW), Sense::click());
     let dim = if item.visible { 1.0 } else { 0.5 };
-    let open = matches!(item.kind, Kind::Script(script) if open_script_popover(ui.ctx()) == Some((chart_id, script)));
+    let open = matches!(item.kind, IndicatorKey::Script(script) if open_script_popover(ui.ctx()) == Some((chart_id, script)));
     if card.selected_indicator() == Some(item.kind) {
         ui.painter()
             .rect_filled(rect, 7.0, theme::selected_tint(body.hovered()));
@@ -666,8 +623,8 @@ fn list_row(
         ui.painter(),
         Rect::from_center_size(tile.center(), Vec2::splat(12.0)),
         match item.kind {
-            Kind::BuiltIn(kind) => kind.icon(),
-            Kind::Script(_) => Icon::AngleBrackets,
+            IndicatorKey::BuiltIn(kind) => kind.icon(),
+            IndicatorKey::Script(_) => Icon::AngleBrackets,
         },
         theme::with_alpha(theme::text_secondary(), dim.max(0.6)),
     );
@@ -718,7 +675,7 @@ fn chip(
         .ctx()
         .data(|data| data.get_temp::<bool>(id).unwrap_or(false));
     // The settings popup keeps the controls up while the pointer is inside it.
-    let popup_open = matches!(item.kind, Kind::Script(script) if open_script_popover(ui.ctx()) == Some((chart_id, script)));
+    let popup_open = matches!(item.kind, IndicatorKey::Script(script) if open_script_popover(ui.ctx()) == Some((chart_id, script)));
     let selected = card.selected_indicator() == Some(item.kind);
     let opacity = if item.visible { 1.0 } else { 0.55 };
 
@@ -860,8 +817,8 @@ fn click_action(item: &Item, response: &egui::Response, anchor: Rect) -> Option<
     }
     if response.double_clicked() && item.has_settings() {
         return Some(match item.kind {
-            Kind::Script(script) => Action::ConfigureScript(script, anchor),
-            Kind::BuiltIn(_) => Action::OpenIndicatorSettings,
+            IndicatorKey::Script(script) => Action::ConfigureScript(script, anchor),
+            IndicatorKey::BuiltIn(_) => Action::OpenIndicatorSettings,
         });
     }
     response.clicked().then_some(Action::Select(item.kind))
@@ -895,17 +852,17 @@ fn control_buttons(item: &Item) -> Vec<Control> {
         action: Action::ToggleVisible(item.kind),
     }];
     match item.kind {
-        Kind::BuiltIn(BuiltIn::Ema) => buttons.push(Control {
+        IndicatorKey::BuiltIn(BuiltIn::Ema) => buttons.push(Control {
             icon: Icon::Sliders,
             describe: |title| tr!("Settings {title}", title = title),
             action: Action::OpenIndicatorSettings,
         }),
-        Kind::Script(id) => buttons.push(Control {
+        IndicatorKey::Script(id) => buttons.push(Control {
             icon: Icon::Sliders,
             describe: |title| tr!("Settings {title}", title = title),
             action: Action::ConfigureScript(id, Rect::NOTHING),
         }),
-        Kind::BuiltIn(_) => {}
+        IndicatorKey::BuiltIn(_) => {}
     }
     buttons
 }
@@ -970,21 +927,21 @@ fn item_menu(
         }
         return;
     }
-    let resettable = matches!(item.kind, Kind::Script(id) if card.has_point_inputs(id));
+    let resettable = matches!(item.kind, IndicatorKey::Script(id) if card.has_point_inputs(id));
     let (icon, label) = if item.visible {
         (Icon::EyeSlash, tr!("Hide"))
     } else {
         (Icon::Eye, tr!("Show"))
     };
     let mut rows = vec![(label, None)];
-    if matches!(item.kind, Kind::Script(_)) {
+    if matches!(item.kind, IndicatorKey::Script(_)) {
         rows.push((tr!("Settings…"), None));
         rows.extend(resettable.then(|| (tr!("Reset points…"), None)));
         rows.push((tr!("Pine logs"), None));
     }
     rows.push((tr!("Remove"), None));
     let periods = EMA_PERIODS.map(|period| period.to_string());
-    if item.kind == Kind::BuiltIn(BuiltIn::Ema) {
+    if item.kind == IndicatorKey::BuiltIn(BuiltIn::Ema) {
         // Not the heading: it is smaller and starts further left than any row.
         rows.extend(periods.iter().map(|period| (period.as_str(), None)));
     }
@@ -994,11 +951,11 @@ fn item_menu(
         ui.close();
     }
     match item.kind {
-        Kind::BuiltIn(BuiltIn::Ema) => {
+        IndicatorKey::BuiltIn(BuiltIn::Ema) => {
             kit::menu_separator(ui);
             ema_menu(ui, config, action);
         }
-        Kind::Script(id) => {
+        IndicatorKey::Script(id) => {
             if kit::menu_item(ui, Icon::Sliders, tr!("Settings…"), true, false) {
                 *action = Some(Action::ConfigureScript(id, chip));
                 ui.close();
@@ -1012,7 +969,7 @@ fn item_menu(
                 ui.close();
             }
         }
-        Kind::BuiltIn(_) => {}
+        IndicatorKey::BuiltIn(_) => {}
     }
     kit::menu_separator(ui);
     if kit::menu_item(ui, Icon::Trash, tr!("Remove"), true, true) {
@@ -1050,7 +1007,7 @@ mod tests {
         let script_id = card.add_pine_instance(None, "My script", "plot(close)");
         let items = items(&config, &card);
         assert_eq!(items.len(), 2);
-        assert_eq!(items[0].kind, Kind::Script(script_id));
+        assert_eq!(items[0].kind, IndicatorKey::Script(script_id));
         assert_eq!(items[1].title, "EMA 20");
         assert!(!items[1].visible);
     }
@@ -1069,11 +1026,11 @@ mod tests {
         assert_eq!(
             kinds,
             vec![
-                Kind::Script(scripts[3]),
-                Kind::Script(scripts[2]),
-                Kind::Script(scripts[1]),
-                Kind::Script(scripts[0]),
-                Kind::BuiltIn(BuiltIn::Ema),
+                IndicatorKey::Script(scripts[3]),
+                IndicatorKey::Script(scripts[2]),
+                IndicatorKey::Script(scripts[1]),
+                IndicatorKey::Script(scripts[0]),
+                IndicatorKey::BuiltIn(BuiltIn::Ema),
             ]
         );
         // Only the first VISIBLE_CHIP_LIMIT are drawn; the rest, the oldest, are in the pill.
@@ -1138,19 +1095,19 @@ mod tests {
     fn the_x_removes_a_built_in_or_a_script_and_every_chip_has_one() {
         let item = |kind| Item::bare(kind, "x", true);
         assert_eq!(
-            remove_action(&item(Kind::BuiltIn(BuiltIn::Bollinger))),
+            remove_action(&item(IndicatorKey::BuiltIn(BuiltIn::Bollinger))),
             Action::Remove(BuiltIn::Bollinger)
         );
         assert_eq!(
-            remove_action(&item(Kind::Script(7))),
+            remove_action(&item(IndicatorKey::Script(7))),
             Action::RemoveScript(7)
         );
         // The x is part of a chip's resting width, so the strip's fit maths leaves room for it.
         let ctx = egui::Context::default();
         let mut width = 0.0;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            width = resting_width(ui, &item(Kind::Script(1)));
-            let name = item(Kind::Script(1))
+            width = resting_width(ui, &item(IndicatorKey::Script(1)));
+            let name = item(IndicatorKey::Script(1))
                 .title_galley(ui, Color32::WHITE)
                 .size()
                 .x;
@@ -1257,7 +1214,7 @@ mod tests {
             let mut card = ChartCard::default();
             let first = card.add_pine_instance(None, "Squeeze Momentum", "plot(close)");
             card.add_pine_instance(None, "Trend", "plot(close)");
-            card.set_selected_indicator(Some(Kind::Script(first)));
+            card.set_selected_indicator(Some(IndicatorKey::Script(first)));
             let mut screen = Screen::new(egui::vec2(width, 120.0));
             // One frame: what it drew, and how far the strip's right edge is past its room.
             let frame = |screen: &mut Screen, events: Vec<egui::Event>| {
@@ -1294,7 +1251,7 @@ mod tests {
             // The newest chip stands leftmost: the selection is to the left of the chip clicked.
             let clicked = card.add_pine_instance(None, "Trend Follower", "plot(close)");
             let selected = card.add_pine_instance(None, "Squeeze Momentum", "plot(close)");
-            card.set_selected_indicator(Some(Kind::Script(selected)));
+            card.set_selected_indicator(Some(IndicatorKey::Script(selected)));
             let config = IndicatorConfig::default();
             let mut screen = Screen::new(egui::vec2(700.0, 120.0));
             // Each frame here is a tenth of a second: room for those between the two clicks.
@@ -1344,7 +1301,11 @@ mod tests {
                 }
             }
             assert_eq!(asked.len(), 2, "{across}: {asked:?}");
-            assert_eq!(asked[0], Action::Select(Kind::Script(clicked)), "{across}");
+            assert_eq!(
+                asked[0],
+                Action::Select(IndicatorKey::Script(clicked)),
+                "{across}"
+            );
             assert!(
                 matches!(asked[1], Action::ConfigureScript(id, _) if id == clicked),
                 "{across}: {asked:?}"
@@ -1371,7 +1332,7 @@ mod tests {
         let second = |output: &egui::FullOutput| text_pos(output, "Trend Follower").expect("chip");
         frame(&mut screen, &card, Vec::new());
         let rest = second(&frame(&mut screen, &card, Vec::new()));
-        card.set_selected_indicator(Some(Kind::Script(first)));
+        card.set_selected_indicator(Some(IndicatorKey::Script(first)));
         frame(&mut screen, &card, Vec::new());
         assert_eq!(second(&frame(&mut screen, &card, Vec::new())), rest);
 
@@ -1445,7 +1406,7 @@ mod tests {
         let shown = |width: f32, selected: bool| {
             let mut card = ChartCard::default();
             let id = card.add_pine_instance(None, name, "plot(close)");
-            card.set_selected_indicator(selected.then_some(Kind::Script(id)));
+            card.set_selected_indicator(selected.then_some(IndicatorKey::Script(id)));
             let mut screen = Screen::new(egui::vec2(width, 120.0));
             let frame = |screen: &mut Screen| {
                 screen.run(Vec::new(), |ui| {
@@ -1495,7 +1456,7 @@ mod tests {
             frame(&mut screen, vec![press(false)]);
         }
         assert_eq!(asked.len(), 2, "{asked:?}");
-        assert_eq!(asked[0], Action::Select(Kind::Script(id)));
+        assert_eq!(asked[0], Action::Select(IndicatorKey::Script(id)));
         assert!(
             matches!(asked[1], Action::ConfigureScript(script, _) if script == id),
             "{asked:?}"
@@ -1566,7 +1527,7 @@ mod tests {
 
     #[test]
     fn a_failure_outranks_a_run_in_progress_and_each_takes_room() {
-        let mut item = Item::bare(Kind::Script(1), "Script", true);
+        let mut item = Item::bare(IndicatorKey::Script(1), "Script", true);
         assert_eq!(item.mark_room(), 0.0);
         item.busy = true;
         assert!(item.mark() == Some(Mark::Busy));
@@ -1580,20 +1541,23 @@ mod tests {
     fn chip_titles_and_controls_follow_the_indicator() {
         let item = |kind, visible| Item::bare(kind, "x", visible);
         assert_eq!(
-            control_buttons(&item(Kind::BuiltIn(BuiltIn::Bollinger), true)).len(),
+            control_buttons(&item(IndicatorKey::BuiltIn(BuiltIn::Bollinger), true)).len(),
             1
         );
         assert_eq!(
-            control_buttons(&item(Kind::BuiltIn(BuiltIn::Ema), true)).len(),
+            control_buttons(&item(IndicatorKey::BuiltIn(BuiltIn::Ema), true)).len(),
             2
         );
-        assert_eq!(control_buttons(&item(Kind::Script(1), true)).len(), 2);
         assert_eq!(
-            control_buttons(&item(Kind::Script(1), false))[0].action,
-            Action::ToggleVisible(Kind::Script(1))
+            control_buttons(&item(IndicatorKey::Script(1), true)).len(),
+            2
         );
-        assert!(item(Kind::Script(1), true).has_settings());
-        assert!(!item(Kind::BuiltIn(BuiltIn::Bollinger), true).has_settings());
+        assert_eq!(
+            control_buttons(&item(IndicatorKey::Script(1), false))[0].action,
+            Action::ToggleVisible(IndicatorKey::Script(1))
+        );
+        assert!(item(IndicatorKey::Script(1), true).has_settings());
+        assert!(!item(IndicatorKey::BuiltIn(BuiltIn::Bollinger), true).has_settings());
     }
 
     fn text_pos(output: &egui::FullOutput, wanted: &str) -> Option<egui::Pos2> {
@@ -1711,7 +1675,10 @@ mod tests {
         let kinds: Vec<_> = items(&config, &card).iter().map(|item| item.kind).collect();
         assert_eq!(
             kinds,
-            vec![Kind::Script(script), Kind::BuiltIn(BuiltIn::Ema)]
+            vec![
+                IndicatorKey::Script(script),
+                IndicatorKey::BuiltIn(BuiltIn::Ema)
+            ]
         );
         for width in [600.0, 140.0, 64.0] {
             let used = drawn_width(&config, &card, width);

@@ -25,7 +25,7 @@ pub(super) struct LiveOverlays<'a> {
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
     pub scale_mode: Option<PriceScaleMode>,
-    pub overlay_action: Option<indicator_strip::Action>,
+    pub overlay_action: Option<indicator_action::Action>,
     pub on_overlay_card: bool,
     pub events: events::PointerOutcome,
     /// Whether a press on an event marker is the marker's this frame.

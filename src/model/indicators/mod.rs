@@ -80,6 +80,13 @@ impl IndicatorConfig {
     }
 }
 
+/// One indicator on a chart: a built-in, or a script instance by its id on the chart.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum IndicatorKey {
+    BuiltIn(BuiltIn),
+    Script(u64),
+}
+
 /// One of the chart's built-in indicators. The single list the chart UI and the MCP server
 /// both draw from: each can be applied once per chart, and only EMA takes a parameter.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

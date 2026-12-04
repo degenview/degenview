@@ -12,8 +12,7 @@ use crate::host::pine::subscription::{ChartFeed, ChartRun};
 use crate::model::alert::pine::ChartKey;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
-use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig};
-use crate::ui::chart::indicator_strip::Kind;
+use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig, IndicatorKey};
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
@@ -288,9 +287,9 @@ impl ChartWorkspace {
     pub fn apply_indicator_action(
         &mut self,
         chart_id: u64,
-        action: &ui::chart::indicator_strip::Action,
+        action: &ui::chart::indicator_action::Action,
     ) -> bool {
-        use ui::chart::indicator_strip::{Action, Kind};
+        use ui::chart::indicator_action::Action;
         // A chart that takes no indicators (a prediction market, a gauge) can still be told to
         // take one off, to clear what an older layout left on it; adding is refused.
         let takes_indicators = self
@@ -300,24 +299,11 @@ impl ChartWorkspace {
             .is_some_and(Chart::takes_indicators);
         match action {
             Action::Add(kind) => {
-                if !takes_indicators {
-                    return false;
-                }
-                self.remember_built_ins(chart_id);
-                if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
-                    kind.set_applied(&mut chart.indicators, true);
-                }
-                true
+                takes_indicators
+                    && self.edit_built_ins(chart_id, |config| kind.set_applied(config, true))
             }
             Action::Remove(kind) => {
-                if !self.charts.iter().any(|chart| chart.id == chart_id) {
-                    return false;
-                }
-                self.remember_built_ins(chart_id);
-                if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
-                    kind.set_applied(&mut chart.indicators, false);
-                }
-                true
+                self.edit_built_ins(chart_id, |config| kind.set_applied(config, false))
             }
             Action::AddScript(_) | Action::AddBundled(_) if !takes_indicators => false,
             Action::AddScript(script) => {
@@ -337,21 +323,15 @@ impl ChartWorkspace {
                 self.reset_points(chart_id, *id);
                 true
             }
-            Action::ToggleVisible(Kind::Script(id)) => {
+            Action::ToggleVisible(IndicatorKey::Script(id)) => {
                 self.toggle_script(chart_id, *id);
                 true
             }
-            Action::ToggleVisible(Kind::BuiltIn(kind)) => {
-                let chart = self.charts.iter_mut().find(|chart| chart.id == chart_id);
-                chart
-                    .map(|chart| kind.toggle_visible(&mut chart.indicators))
-                    .is_some()
+            Action::ToggleVisible(IndicatorKey::BuiltIn(kind)) => {
+                self.edit_built_ins(chart_id, |config| kind.toggle_visible(config))
             }
             Action::EmaPeriod(period) => {
-                let chart = self.charts.iter_mut().find(|chart| chart.id == chart_id);
-                chart
-                    .map(|chart| chart.indicators.ema_period = *period)
-                    .is_some()
+                self.edit_built_ins(chart_id, |config| config.ema_period = *period)
             }
             Action::OpenIndicatorSettings => {
                 self.settings_state = ChartSettingsState::default();
@@ -484,7 +464,7 @@ impl ChartWorkspace {
                 ))
             });
         if self.script_popover.is_some() {
-            self.select_indicator(chart_id, Kind::Script(instance_id));
+            self.select_indicator(chart_id, IndicatorKey::Script(instance_id));
         }
     }
 
@@ -554,6 +534,33 @@ mod tests {
     use crate::workspace::test_support::empty_workspace;
     use degenview_market_core::DataSource;
     use std::collections::HashMap;
+
+    #[test]
+    fn hiding_a_built_in_and_changing_the_ema_period_are_undo_steps() {
+        use crate::ui::chart::indicator_action::Action;
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(7);
+        let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let ema = IndicatorKey::BuiltIn(BuiltIn::Ema);
+        workspace.apply_indicator_action(chart, &Action::Add(BuiltIn::Ema));
+        let added = workspace.charts[0].indicators;
+        let steps = workspace.history.steps();
+
+        // The period it already has is no change, so no step.
+        workspace.apply_indicator_action(chart, &Action::EmaPeriod(added.ema_period));
+        assert_eq!(workspace.history.steps(), steps);
+
+        workspace.apply_indicator_action(chart, &Action::ToggleVisible(ema));
+        workspace.apply_indicator_action(chart, &Action::EmaPeriod(200));
+        assert_eq!(workspace.history.steps(), steps + 2);
+
+        workspace.undo(&ctx);
+        assert_eq!(workspace.charts[0].indicators.ema_period, added.ema_period);
+        assert!(BuiltIn::Ema.hidden(&workspace.charts[0].indicators));
+        workspace.undo(&ctx);
+        assert_eq!(workspace.charts[0].indicators, added);
+    }
 
     #[test]
     fn agent_script_changes_are_undoable_and_only_real_changes_take_a_step() {
@@ -845,11 +852,11 @@ mod tests {
         // The picker adds another copy of a bundled indicator each time it is asked.
         assert!(
             workspace
-                .apply_indicator_action(btc, &ui::chart::indicator_strip::Action::AddBundled(rsi))
+                .apply_indicator_action(btc, &ui::chart::indicator_action::Action::AddBundled(rsi))
         );
         assert!(
             workspace
-                .apply_indicator_action(btc, &ui::chart::indicator_strip::Action::AddBundled(rsi))
+                .apply_indicator_action(btc, &ui::chart::indicator_action::Action::AddBundled(rsi))
         );
         let ids: Vec<u64> = workspace.charts[0]
             .chart
@@ -1058,7 +1065,7 @@ mod tests {
 
     #[test]
     fn indicator_actions_apply_to_the_chart_they_name_only() {
-        use crate::ui::chart::indicator_strip::Action;
+        use crate::ui::chart::indicator_action::Action;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
         let a = workspace

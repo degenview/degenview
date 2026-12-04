@@ -123,6 +123,7 @@ Relevant files:
 
 - `src/model/indicators/mod.rs`
 - `src/ui/chart/indicator_strip.rs`
+- `src/ui/chart/indicator_action.rs`
 - `src/pine_host.rs`
 - `src/ui/pine/chart_render.rs`
 - `src/model/pine/instance.rs`

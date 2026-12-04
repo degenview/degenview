@@ -16,7 +16,7 @@ use crate::model::chart::clipboard::DrawingClip;
 use crate::model::chart::context::{
     ChartContext, Command, Facts, Live, OrderFacts, PaneFacts, PaperAccess, TemplateRow,
 };
-use crate::model::chart::object_tree::{IndicatorKey, Key as TreeKey};
+use crate::model::chart::object_tree::Key as TreeKey;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::template::ApplyScope;
 use crate::model::drawings::filing::{MAX_GROUP_DEPTH, new_group_id};
@@ -25,6 +25,7 @@ use crate::model::overlay::{Move, OverlayCommand};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::ScriptCommand;
 use crate::model::session_stats;
+use crate::model::{IndicatorConfig, IndicatorKey};
 use crate::ui::ContextRequest;
 use crate::ui::chart::context_menu::{self, MenuState, Outcome};
 use crate::ui::chart::object_tree::{self as tree_view, TreeAction, TreeState};
@@ -1134,7 +1135,7 @@ impl ChartWorkspace {
             }
             TreeAction::Settings(_) => {}
             TreeAction::ToggleShown(TreeKey::Indicator(IndicatorKey::BuiltIn(indicator))) => {
-                indicator.toggle_visible(&mut self.charts[index].indicators);
+                self.edit_built_ins(chart_id, |config| indicator.toggle_visible(config));
             }
             TreeAction::ToggleShown(TreeKey::Indicator(IndicatorKey::Script(id))) => {
                 self.toggle_script(chart_id, id);
@@ -1206,8 +1207,7 @@ impl ChartWorkspace {
                 self.copy_selection(ctx);
             }
             TreeAction::Delete(TreeKey::Indicator(IndicatorKey::BuiltIn(indicator))) => {
-                self.remember_built_ins(chart_id);
-                indicator.set_applied(&mut self.charts[index].indicators, false);
+                self.edit_built_ins(chart_id, |config| indicator.set_applied(config, false));
             }
             TreeAction::Delete(TreeKey::Indicator(IndicatorKey::Script(id))) => {
                 self.edit_script(chart_id, &ScriptCommand::Remove(id));
@@ -1271,11 +1271,23 @@ impl ChartWorkspace {
     // MARK: Removing indicators
 
     /// Puts the chart's built-in indicators on the undo stack before they change.
-    pub(in crate::workspace) fn remember_built_ins(&mut self, chart_id: u64) {
-        let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
-            return;
+    /// Changes a chart's built-in indicators; a change that makes a difference is one undo step.
+    /// Returns whether there is such a chart.
+    pub(in crate::workspace) fn edit_built_ins(
+        &mut self,
+        chart_id: u64,
+        edit: impl FnOnce(&mut IndicatorConfig),
+    ) -> bool {
+        let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
+            return false;
         };
-        self.history.record(chart_id, Snapshot::built_ins_of(chart));
+        let before = Snapshot::built_ins_of(chart);
+        let was = chart.indicators;
+        edit(&mut chart.indicators);
+        if chart.indicators != was {
+            self.history.record(chart_id, before);
+        }
+        true
     }
 
     /// Removes the chart's built-in indicators, scripts and compared markets as one undo step.

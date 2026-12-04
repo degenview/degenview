@@ -54,11 +54,11 @@ pub enum SetupEvent {
 
 impl ChartCard {
     /// The indicator the legend shows as selected.
-    pub fn set_selected_indicator(&mut self, selected: Option<indicator_strip::Kind>) {
+    pub fn set_selected_indicator(&mut self, selected: Option<IndicatorKey>) {
         self.selected_indicator = selected;
     }
 
-    pub(in crate::ui) fn selected_indicator(&self) -> Option<indicator_strip::Kind> {
+    pub(in crate::ui) fn selected_indicator(&self) -> Option<IndicatorKey> {
         self.selected_indicator
     }
 

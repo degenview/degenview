@@ -13,7 +13,8 @@ use super::{ChartCard, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP, View, trunc
 use crate::i18n::tr;
 use crate::model::overlay::feed::OverlayStatus;
 use crate::model::overlay::{Move, OverlayCommand, OverlayId, OverlayScale, ScaleChoice};
-use crate::ui::chart::indicator_strip::{self, Action};
+use crate::ui::chart::indicator_action::Action;
+use crate::ui::chart::indicator_strip;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{chart::settings::overlay_popover, kit, theme};
 use eframe::egui::{

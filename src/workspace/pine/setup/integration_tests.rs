@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::host::paper::PaperHost;
+use crate::model::IndicatorKey;
 use crate::model::pine::command::NewScript;
 use crate::pine::compiler::program::InputValue;
 use crate::store::{SharedStore, Store};
-use crate::ui::chart::indicator_strip::Kind;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::workspace::test_support::empty_workspace;
 use degenview_market_core::{DataSource, Kline};
@@ -225,12 +225,12 @@ fn a_click_that_only_shuts_a_menu_keeps_the_selection() {
     let id = window.scripts()[0].id;
     window
         .workspace
-        .select_indicator(window.chart, Kind::Script(id));
+        .select_indicator(window.chart, IndicatorKey::Script(id));
     window.click(PLOT);
     assert!(!egui::Popup::is_any_open(&window.screen.ctx));
     assert_eq!(
         window.workspace.selected_on(window.chart),
-        Some(Kind::Script(id))
+        Some(IndicatorKey::Script(id))
     );
     window.click(PLOT);
     assert_eq!(window.workspace.selected_on(window.chart), None);
@@ -263,7 +263,7 @@ fn clicks_on_the_chart_set_the_points_and_add_the_script() {
     // Selected from its chip, the script shows its points to drag.
     window
         .workspace
-        .select_indicator(window.chart, Kind::Script(window.scripts()[0].id));
+        .select_indicator(window.chart, IndicatorKey::Script(window.scripts()[0].id));
     window.settle();
     window.hover(Pos2::new(120.0, 640.0));
     window.picture("markers");

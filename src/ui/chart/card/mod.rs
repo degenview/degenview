@@ -10,6 +10,7 @@ use crate::host::pine::chart::{
 };
 use crate::host::pine::declaration::Declarations;
 use crate::i18n::tr;
+use crate::model::IndicatorKey;
 use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
 use crate::model::chart::countdown::{self, Countdown};
@@ -31,6 +32,7 @@ use crate::service::provider_message;
 use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};
 use crate::ui::chart::canvas::{self, CanvasStyle};
+use crate::ui::chart::indicator_action;
 use crate::ui::chart::indicator_strip;
 use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
@@ -101,7 +103,7 @@ pub struct ChartCardAction {
     pub settings_requested: bool,
     /// CoinMarketCap charts have no settings sheet, so removal lives in the header.
     pub remove_requested: bool,
-    pub indicator_action: Option<indicator_strip::Action>,
+    pub indicator_action: Option<indicator_action::Action>,
     /// A header SELL / BUY pill was clicked: open the order ticket on that side.
     pub quick_trade: Option<PaperOrderSide>,
     /// A live SELL / BUY pill was pressed: open the live ticket on that side.
@@ -178,7 +180,7 @@ pub struct ChartPointer {
     /// The chart's plot area, once allocated.
     pub rect: Option<Rect>,
     /// What a control on the overlay card asked for.
-    pub overlay_action: Option<indicator_strip::Action>,
+    pub overlay_action: Option<indicator_action::Action>,
     /// The pointer is on the overlay card, which takes it from the plot.
     pub on_overlay_card: bool,
 }
@@ -457,7 +459,7 @@ pub struct ChartCard {
     declarations: Declarations,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
-    selected_indicator: Option<indicator_strip::Kind>,
+    selected_indicator: Option<IndicatorKey>,
     /// The script whose points show.
     marked: Option<u64>,
     marker_drag: Option<points::MarkerDrag>,
