@@ -183,6 +183,8 @@ pub struct SyncCore<T: SyncTransport> {
     failure_streak: u32,
     pause: Option<PauseReason>,
     unapplied: HashSet<u64>,
+    /// What each batch not yet applied is going to remove, by record name.
+    removing: HashMap<u64, Vec<String>>,
     pending_state: Option<Vec<u8>>,
     next_batch: u64,
     reconcile_needed: bool,
@@ -265,6 +267,7 @@ impl<T: SyncTransport> SyncCore<T> {
             failure_streak: 0,
             pause: None,
             unapplied: HashSet::new(),
+            removing: HashMap::new(),
             pending_state: None,
             next_batch: 1,
             reconcile_needed: false,
@@ -931,6 +934,10 @@ impl<T: SyncTransport> SyncCore<T> {
         let id = self.next_batch;
         self.next_batch += 1;
         self.unapplied.insert(id);
+        if !deletions.is_empty() {
+            let names = deletions.iter().map(RecordName::render).collect();
+            self.removing.insert(id, names);
+        }
         self.effects.push(Effect::RemoteChanges(RemoteBatch {
             id,
             records,
@@ -983,14 +990,22 @@ impl<T: SyncTransport> SyncCore<T> {
             }
             Verdict::Accept(value) => {
                 // Our own upload coming back, or a duplicate delivery: already what we hold,
-                // or, with a delete of it waiting, the very version the user deleted.
+                // or, with a delete of it waiting, the very version the user deleted. Not so
+                // while a batch still to be applied removes it: this is then what comes after.
                 let known = lock(&self.store)
                     .entity_meta(record.name.kind, &record.name.id)
                     .ok()
                     .flatten();
-                if known.is_some_and(|meta| {
-                    meta.synced_hash.as_deref() == Some(sha256_hex(&record.payload).as_str())
-                }) {
+                let going = self
+                    .removing
+                    .values()
+                    .flatten()
+                    .any(|name| *name == raw.name);
+                if !going
+                    && known.is_some_and(|meta| {
+                        meta.synced_hash.as_deref() == Some(sha256_hex(&record.payload).as_str())
+                    })
+                {
                     return None;
                 }
                 Some(RemoteRecord {
@@ -1136,6 +1151,7 @@ impl<T: SyncTransport> SyncCore<T> {
     /// The host applied a remote batch locally.
     pub fn remote_applied(&mut self, batch_id: u64) {
         self.unapplied.remove(&batch_id);
+        self.removing.remove(&batch_id);
         let released = lock(&self.store).release_merged_edits();
         if let Err(error) = released {
             self.note_store_error("release merged changes for upload", &error);

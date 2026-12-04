@@ -3302,3 +3302,118 @@ fn an_older_mac_costs_an_unlinked_layout_nothing_and_makes_no_conflicts() {
         cloud.names()
     );
 }
+
+/// A delete called off leaves this Mac counting past the cloud: later changes are still taken.
+#[test]
+fn changes_arrive_after_a_delete_was_called_off() {
+    let named = |name: &str| vec![watchlist(10, name, &[(1, "AAA")], false)];
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &named("Tech"));
+    settle(&mut a, &mut b);
+    for name in ["One", "Two", "Three"] {
+        put(&b, &named(name));
+    }
+    put(&b, &[]);
+    put(&a, &named("Kept"));
+    a.run();
+    settle(&mut a, &mut b);
+    assert_eq!(rows(&b, "watchlist")[0]["name"], "Kept");
+    put(&a, &named("Later"));
+    settle(&mut a, &mut b);
+    assert_eq!(rows(&b, "watchlist")[0]["name"], "Later");
+}
+
+/// Both Macs delete the same thing: the second does not send a delete after hearing of the first,
+/// which would take anything put back meanwhile.
+#[test]
+fn a_delete_already_done_elsewhere_is_not_sent_again() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    put(&b, &[]);
+    put(&a, &[]);
+    a.core.request_sync();
+    a.run();
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.delete_attempts(), 1);
+    assert_eq!(outbox_len(&b), 0);
+}
+
+/// An upload is confirmed for something deleted here with no delete left to follow it (another
+/// Mac's delete had taken that one off the queue): the cloud has it again, so it is deleted anew.
+#[test]
+fn an_upload_confirmed_after_its_item_was_deleted_queues_the_delete_again() {
+    let cloud = MockCloud::new();
+    let a = mac(&cloud, "A", "acct", Some("acct"));
+    let list = || vec![watchlist(10, "Tech", &[(1, "AAA")], false)];
+    put(&a, &list());
+    let upload = a.store.lock().unwrap().outbox().unwrap()[0].clone();
+    put(&a, &[]);
+    let store = a.store.lock().unwrap();
+    store.cancel_outbox(upload.kind, &upload.sync_id).unwrap();
+    store
+        .ack_saved(upload.seq, upload.kind, &upload.sync_id, "sent", &[1], 1)
+        .unwrap();
+    let queued = store.outbox().unwrap();
+    assert_eq!(queued.len(), 1, "{queued:?}");
+    assert_eq!(queued[0].op, crate::store::sync::OutboxOp::Delete);
+}
+
+/// A layout goes by another Mac's delete while the cloud keeps a drawing of it that Mac never
+/// had. If the layout returns, so does the drawing, which iCloud does not send again.
+#[test]
+fn a_drawing_the_cloud_keeps_returns_with_its_layout() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put_layouts(
+        &a,
+        &[layout(10, "Main", &[(1, "BTC", &[(1, 1.0), (2, 2.0)])])],
+    );
+    settle(&mut a, &mut b);
+    let kept = cloud.record("layout.10").unwrap();
+    cloud.delete_from_elsewhere("layout.10", "Z");
+    cloud.delete_from_elsewhere("layoutdrawing.10.1.1", "Z");
+    settle(&mut a, &mut b);
+    assert!(rows(&b, "saved_view").is_empty());
+    cloud.put_from_elsewhere(kept, "Z");
+    settle(&mut a, &mut b);
+    assert_eq!(drawings_of(&rows(&b, "saved_view")[0], 1), [(2, 2.0)]);
+}
+
+/// A deletion not yet applied, then the same version put back: the second delivery looks like
+/// what this Mac still holds, and is what must be left once the deletion is applied.
+#[test]
+fn a_record_put_back_while_its_deletion_waits_is_not_taken_for_an_echo() {
+    let list = || vec![watchlist(10, "Tech", &[(1, "AAA")], false)];
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &list());
+    settle(&mut a, &mut b);
+    b.hold_applies = true;
+    put(&a, &[]);
+    a.core.request_sync();
+    a.run();
+    b.core.request_sync();
+    b.run();
+    put(&a, &list());
+    a.core.request_sync();
+    a.run();
+    b.core.request_sync();
+    b.run();
+    for id in std::mem::take(&mut b.unapplied) {
+        let batch = b.batches.iter().find(|batch| batch.id == id).unwrap();
+        let batch = batch.clone();
+        b.apply_to_store(&batch);
+        b.core.remote_applied(id);
+    }
+    b.hold_applies = false;
+    settle(&mut a, &mut b);
+    assert_eq!(rows(&b, "watchlist").len(), 1);
+    assert_eq!(rows(&a, "watchlist"), rows(&b, "watchlist"));
+}

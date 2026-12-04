@@ -7,6 +7,7 @@
 use super::apply::{layout, put_layouts, rows, watchlist};
 use super::core::{Mac, Raw, mac};
 use crate::model::encoding::sha256_hex;
+use crate::store::sync::Load;
 use crate::sync::engine::core::{Effect, SyncCore};
 use crate::sync::record::RecordName;
 use crate::sync::transport::TransportEvent;
@@ -124,7 +125,18 @@ impl World {
             .iter()
             .filter_map(|name| {
                 let held = version(&self.cloud, name)?;
-                let known = self.seen(who, name).as_ref() == Some(&held)
+                // Seen too when the row being deleted already reads as the cloud's does.
+                let parsed = RecordName::parse(name)?;
+                let shows = matches!(
+                    self.macs[who]
+                        .store
+                        .lock()
+                        .unwrap()
+                        .load_projected(parsed.kind, &parsed.id),
+                    Ok(Load::Found(row)) if row.hash == held
+                );
+                let known = shows
+                    || self.seen(who, name).as_ref() == Some(&held)
                     || self.own[who].get(name) == Some(&held);
                 (!known).then(|| (name.clone(), held))
             })
@@ -508,9 +520,9 @@ fn three_macs_doing_random_things_to_layouts_agree_and_lose_nothing_unseen() {
     seeds(40, 600, true);
 }
 
-/// Far longer, by hand: `cargo test ... long_random_sync -- --ignored`. Not clean yet: some
-/// seeds in a hundred still end with the Macs unalike (a watchlist's name, a drawing one Mac
-/// holds twice or lacks).
+/// Far longer, by hand: `cargo test ... long_random_sync -- --ignored`. Not clean yet: about one
+/// seed in sixty still ends with the Macs unalike (mostly a layout's drawings) or with a delete
+/// the check counts as destroying an unseen upload.
 #[test]
 #[ignore]
 fn long_random_sync() {

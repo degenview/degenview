@@ -333,6 +333,15 @@ is saved meanwhile: one from a fetch still out when it began would, after a quit
 records iCloud never sends again. A completion of a fetch asked before it began never ends it, which
 would otherwise remove everything it had not listed.
 
+**Keeping a delete and the cloud in step.** A delete waiting here is dropped when another Mac's
+deletion of the same item arrives: sent later, it would take whatever had been put back. An upload
+confirmed for something deleted here meanwhile queues the delete again. A fetched record is not
+dropped as already held while a batch still to be applied removes it. Once applied, a record's
+revision replaces this Mac's count unless an upload is waiting, so edits that never went up do not
+make later changes look old. A layout removed by another Mac's delete keeps what the cloud may
+still hold of its drawings set aside, to return if the layout does, and is not removed at all while
+a drawing of it is unconfirmed.
+
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that
 catch-up completes, anything it holds that iCloud no longer lists is treated as deleted elsewhere

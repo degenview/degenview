@@ -309,6 +309,17 @@ impl Store {
             )?;
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
+            // Deleted here while this was on its way, with no delete left to follow it: the cloud
+            // has the item again, so it is deleted anew (after the fetch every delete waits for).
+            let deleted: bool = self.connection.query_row(
+                "SELECT EXISTS (SELECT 1 FROM sync_entity
+                     WHERE entity_type = ?1 AND sync_id = ?2 AND deleted = 1)",
+                params![kind.prefix(), sync_id],
+                |row| row.get(0),
+            )?;
+            if deleted && !self.delete_queued(kind, sync_id)? {
+                self.enqueue(kind, sync_id, OutboxOp::Delete, OutboxState::Pending)?;
+            }
             Ok(())
         })
     }

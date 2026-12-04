@@ -464,6 +464,11 @@ impl<'a> Work<'a> {
         let (kind, id) = (name.kind, name.id.as_str());
         // A copy set aside is for a record that still exists: it must not come back later.
         self.store.remove_inbox(&name.render())?;
+        // Nor is a delete waiting here still wanted: the item is gone already, and one sent later
+        // would take whatever had been put back in the meantime.
+        if self.store.delete_queued(kind, id)? {
+            self.store.cancel_outbox(kind, id)?;
+        }
         if kind == EntityKind::Setting && !setting_is_portable(id) {
             // A setting this version keeps on the Mac is not deleted, or tracked, from iCloud.
             return Ok(());
