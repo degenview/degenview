@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use super::{INTERNAL_PREFIX, IntrabarObject, RunError, STRATEGY_SERIES, Session};
+use crate::pine::builtins::array;
 use crate::pine::runtime::arrays::Array;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::types::RuntimeContext;
@@ -213,9 +214,13 @@ impl Session {
         values
     }
 
-    /// Records the bar in every history. `builtins` are values of builtin variables the script
-    /// indexes (see `read_history_builtins`); a plain call from elsewhere passes none.
+    /// Confirms the bar, the chart's or a request's own: takes apart the slices it made that stop
+    /// looking through what they were taken from (`array::detach_slices`) and records it in every
+    /// history. `builtins` are values of builtin variables the script indexes (see
+    /// `read_history_builtins`); a plain call from elsewhere passes none.
     pub(crate) fn commit_histories(&mut self, bar: Kline, builtins: Vec<(String, RuntimeValue)>) {
+        let claims = self.slice_claims.bar();
+        array::detach_slices(&mut self.working, claims.since, &claims.claimed);
         let mut series: FastMap<String, RuntimeValue> = FastMap::default();
         series.insert("open".to_owned(), RuntimeValue::Float(bar.open));
         series.insert("high".to_owned(), RuntimeValue::Float(bar.high));

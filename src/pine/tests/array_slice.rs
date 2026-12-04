@@ -842,3 +842,146 @@ fn a_slice_end_follows_how_the_slice_is_held() {
         ]
     );
 }
+
+/// TradingView (2026-12-04): once a `var` or `varip` name has taken a slice of an array, a slice
+/// made later on the same bar comes apart from the array when the bar confirms. Each case writes
+/// `a.set(0, 9)` on a later bar.
+#[test]
+fn a_slice_taken_after_a_var_claimed_its_array_comes_apart() {
+    const A: &str = "cut(array<int> p) => p.slice(0, 3)\ntype B\n    array<int> v\n\
+                     var a = array.from(1, 2, 3, 4, 5, 6)\n";
+    const LINKED: &str = "[9, 2, 3]#3";
+    const APART: &str = "[1, 2, 3]#3";
+    for (declarations, first, second) in [
+        // Two `var`s of one array: the first keeps it.
+        (
+            "var x = a.slice(0, 3)\nvar y = a.slice(0, 3)\n",
+            LINKED,
+            APART,
+        ),
+        (
+            "varip x = a.slice(0, 3)\nvar y = a.slice(0, 3)\n",
+            LINKED,
+            APART,
+        ),
+        // Through a call, and a plain name's slice given to a `var`.
+        ("var x = cut(a)\nvar y = cut(a)\n", LINKED, APART),
+        (
+            "p = a.slice(0, 3)\nvar x = p\nvar y = a.slice(0, 3)\n",
+            LINKED,
+            APART,
+        ),
+        // A field claims nothing, but comes apart after a `var` has.
+        (
+            "var f = B.new(a.slice(0, 3))\nx = f.v\nvar y = a.slice(0, 3)\n",
+            LINKED,
+            LINKED,
+        ),
+        (
+            "var x = a.slice(0, 3)\nvar f = B.new(a.slice(0, 3))\ny = f.v\n",
+            LINKED,
+            APART,
+        ),
+        // Both made before either `var` had them.
+        (
+            "p = a.slice(0, 3)\nq = a.slice(0, 3)\nvar y = q\nvar x = p\n",
+            LINKED,
+            LINKED,
+        ),
+        // The claim stays when the name moves on.
+        (
+            "var x = a.slice(0, 3)\nvar y = a.slice(0, 3)\nif barstate.isfirst\n    x := a.slice(0, 3)\n",
+            APART,
+            APART,
+        ),
+    ] {
+        on_a_later_bar(
+            &format!("{A}{declarations}"),
+            "a.set(0, 9)\nout := s(x) + s(y)",
+            &format!("{first}{second}"),
+        );
+    }
+    // Slices taken on different bars claim nothing from each other.
+    on_a_later_bar(
+        &format!(
+            "{A}var x = a.slice(0, 3)\nvar array<int> y = na\nif bar_index == 1\n    y := a.slice(0, 3)\n"
+        ),
+        "a.set(0, 9)\nout := s(x) + s(y)",
+        "[9, 2, 3]#3[9, 2, 3]#3",
+    );
+    // Those that come apart share one copy, and still look into it where they did into the array.
+    on_a_later_bar(
+        &format!("{A}var x = a.slice(0, 2)\nvar y = a.slice(0, 4)\nvar z = a.slice(2, 6)\n"),
+        "y.set(2, 9)\nz.insert(0, 8)\nout := s(a) + s(x) + s(y) + s(z)",
+        "[1, 2, 3, 4, 5, 6]#6[1, 2]#2[1, 2, 8, 9]#4[8, 9, 4, 5, 6]#5",
+    );
+    // On the bar that takes them they are all the array's.
+    on_a_later_bar(
+        &format!(
+            "{A}var x = a.slice(0, 3)\nvar y = a.slice(0, 3)\nif barstate.isfirst\n    y.set(1, 7)\n"
+        ),
+        "out := s(a) + s(x)",
+        "[1, 7, 3, 4, 5, 6]#6[1, 7, 3]#3",
+    );
+}
+
+/// A request confirms the bars of its own series: a slice of a slice comes apart there too.
+#[test]
+fn a_request_takes_nested_slices_apart_as_the_chart_does() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+         var x = array.from(1.0, 2.0, 3.0, 4.0)\n\
+         var a = x.slice(0, 3)\n\
+         var b = a.slice(0, 2)\n\
+         b.push(close)\n\
+         chart = a.size()\n\
+         asked = request.security(syminfo.tickerid, \"1\", a.size())\n\
+         plot(chart)\n\
+         plot(asked)\n";
+    let data = bars(6, MINUTE_MS);
+    let session = run_script(source, &data, true, |_| {});
+    let plots = session.output().plots;
+    assert_eq!(plots[0].values, plots[1].values);
+    // Linked on the bar that took `b`, which grows `a` once.
+    assert_eq!(plots[0].values.last(), Some(&Some(4.0)));
+}
+
+/// A request claims on the bars of its own series, and leaves the chart's claims as they were.
+#[test]
+fn a_request_takes_sibling_slices_apart_as_the_chart_does() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+         var x = array.from(1.0, 2.0, 3.0)\n\
+         var a = x.slice(0, 2)\n\
+         var b = x.slice(0, 2)\n\
+         if bar_index == 2\n    x.set(0, 9.0)\n\
+         both() => a.get(0) * 10 + b.get(0)\n\
+         chart = both()\n\
+         asked = request.security(syminfo.tickerid, \"1\", both())\n\
+         plot(chart)\n\
+         plot(asked)\n";
+    let data = bars(4, MINUTE_MS);
+    let session = run_script(source, &data, true, |_| {});
+    let plots = session.output().plots;
+    assert_eq!(plots[0].values, plots[1].values);
+    assert_eq!(plots[0].values.last(), Some(&Some(91.0)));
+}
+
+/// What a request replays includes the `var` that claimed an array, though the expression never
+/// reads that name.
+#[test]
+fn a_request_replays_the_claim_of_a_slice_it_does_not_read() {
+    for claim in [
+        "var a = x.slice(0, 2)\n",
+        "var array<float> a = na\nif bar_index == 0\n    a := array.slice(x, 0, 2)\n",
+    ] {
+        let source = format!(
+            "//@version=6\nindicator(\"T\")\nvar x = array.from(1.0, 2.0, 3.0)\n{claim}\
+             var b = x.slice(0, 2)\nif bar_index == 2\n    x.set(0, 9.0)\n\
+             chart = b.get(0)\nasked = request.security(syminfo.tickerid, \"1\", b.get(0))\n\
+             plot(chart)\nplot(asked)\n"
+        );
+        let data = bars(4, MINUTE_MS);
+        let session = run_script(&source, &data, true, |_| {});
+        let plots = session.output().plots;
+        assert_eq!(plots[0].values, plots[1].values, "{claim}");
+    }
+}

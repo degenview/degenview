@@ -1489,6 +1489,7 @@ impl Session {
         });
         self.working.instructions = 0;
         self.working.bar_index += 1;
+        let chart_claims = self.slice_claims.enter_bar(self.working.next_reference);
 
         let flags = chart_bar.flags_of(
             candle,
@@ -1531,6 +1532,7 @@ impl Session {
             let builtins = self.read_history_builtins(&mut security_context);
             self.commit_histories(candle.clone(), builtins);
         }
+        self.slice_claims.leave_bar(chart_claims);
         let mut request_frame = self.leave_series(chart);
         if !commit {
             request_frame.working.rewind();

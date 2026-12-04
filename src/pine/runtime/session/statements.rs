@@ -202,11 +202,15 @@ impl Session {
             self.set_variable(name, value.clone());
             self.keep_intrabar(value.clone());
             context.record(mode, &self.intrabar_key);
+            self.declared_lasting(name, &value, context);
             return Ok(Step::normal(value));
         }
         let value = self.eval(expression, context)?;
         self.set_variable(name, value.clone());
         context.record(mode, name);
+        if mode == DeclarationMode::Variable {
+            self.declared_lasting(name, &value, context);
+        }
         Ok(Step::normal(value))
     }
 
@@ -253,6 +257,7 @@ impl Session {
             (value, ended)
         };
         self.set_variable(name, value.clone());
+        self.declared_lasting(name, &value, context);
         if intrabar {
             // `eval` may run a function that reuses the scratch key.
             self.fill_intrabar_key(name, context);
@@ -296,7 +301,7 @@ impl Session {
     /// Writes into `intrabar_key` where a `varip` name keeps its value between ticks. A global is its
     /// own name. A local of a user function is one per call site, in the place `invoke_with` keeps a
     /// persistent local between calls, so two calls (and a global of the same name) never share it.
-    fn fill_intrabar_key(&mut self, name: &str, context: &RuntimeContext) {
+    pub(super) fn fill_intrabar_key(&mut self, name: &str, context: &RuntimeContext) {
         use std::fmt::Write;
         self.intrabar_key.clear();
         if context.depth == 0 {
@@ -346,6 +351,7 @@ impl Session {
             .unwrap_or(RuntimeValue::Na);
         let value = operators::apply_assignment(op, &old, &rhs);
         self.set_variable(name, value.clone());
+        self.assigned_slice(name, &value, context);
         if !self.loop_initialized.is_empty() {
             self.fill_by_assignment(name, context);
         }

@@ -25,6 +25,7 @@ mod expressions;
 mod hooks;
 mod running;
 mod scalar;
+pub(crate) mod slice_claims;
 mod statements;
 
 /// The `strategy.*` readings a strategy keeps a history of, so `strategy.position_size[1]` works.
@@ -100,6 +101,8 @@ pub struct Session {
     intrabar_objects: Vec<IntrabarObject>,
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
+    /// The arrays a `var` has claimed on the running bar (`slice_claims`).
+    pub(crate) slice_claims: slice_claims::SliceClaims,
     /// Set when the script fails at run time: it stays stopped, as in TradingView, until `reset`.
     halted: Option<Diagnostic>,
     /// True while `load_history` replays bars: a failed bar is then settled once, afterwards, instead
