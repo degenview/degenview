@@ -19189,10 +19189,6 @@ msgstr "{label} 提示图片太大。"
 msgid "{label} took too long to answer."
 msgstr "{label} 响应超时。"
 
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
-
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
 msgstr "{label} …"
