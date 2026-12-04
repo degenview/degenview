@@ -166,7 +166,7 @@ impl Scope {
     pub fn placeholder(self) -> &'static str {
         match self {
             Self::Predictions => tr!("Search markets (e.g. Bitcoin, Fed, election)"),
-            Self::Dashboards => tr!("Filter indices and portfolio views"),
+            Self::Dashboards => tr!("Filter sentiment charts and portfolio views"),
             Self::Watchlists => tr!("Filter your watchlists"),
             Self::All | Self::Stocks | Self::Indices | Self::Crypto | Self::Forex => {
                 tr!("Search symbol…")

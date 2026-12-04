@@ -7024,7 +7024,7 @@ msgid "Filter by portfolio"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
+msgid "Filter sentiment charts and portfolio views"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs

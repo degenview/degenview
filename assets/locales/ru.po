@@ -6666,8 +6666,8 @@ msgid "Filter by portfolio"
 msgstr "Фильтр по портфелям"
 
 #: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
-msgstr "Фильтр индексов и портфелей"
+msgid "Filter sentiment charts and portfolio views"
+msgstr "Фильтр графиков настроений и видов портфеля"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"

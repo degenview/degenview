@@ -6181,8 +6181,8 @@ msgid "Filter by portfolio"
 msgstr "按投资组合筛选"
 
 #: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
-msgstr "筛选指数和投资组合视图"
+msgid "Filter sentiment charts and portfolio views"
+msgstr "筛选情绪图表和投资组合视图"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
