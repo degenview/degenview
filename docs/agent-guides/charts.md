@@ -129,8 +129,8 @@ Read [chart overlays](../chart-overlays.md) first.
 
 ## Drawings
 
-- Pinned to time+price. **Per market:** a chart's `drawings` are the set of the market it shows; the
-  other markets' sets wait in `parked_drawings` and are saved with it (`MarketDrawings`, each drawing
+- Pinned to time+price. **Per market:** a chart's `drawings` (`ChartDrawings`) read as the set of the
+  market it shows; the other markets' sets wait inside it and are saved with it (`MarketDrawings`, each drawing
   names its `market`). Never write code that reads or sets a chart's saved drawings as one list: go
   through `Chart::stored_drawings` / `set_stored_drawings` (docs/drawing-tools.md). Brush and ruler have own variants; every other tool (trend line, Fibonacci
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New
