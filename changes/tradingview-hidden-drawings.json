@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "The TradingView import preview says how many drawings arrive hidden or are not shown on their chart’s interval.",
+      "de": "Die Vorschau beim Import aus TradingView zeigt, wie viele Zeichnungen ausgeblendet ankommen oder im Intervall ihres Charts nicht angezeigt werden.",
+      "es": "La vista previa de la importación desde TradingView indica cuántos dibujos llegan ocultos o no se muestran en el intervalo de su gráfico.",
+      "ru": "Предпросмотр импорта из TradingView показывает, сколько рисунков придут скрытыми или не видны на интервале своего графика.",
+      "zh": "TradingView 导入预览会说明有多少绘图以隐藏状态导入，或在其图表周期上不显示。"
+    }
+  }
+]
