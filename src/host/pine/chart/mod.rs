@@ -54,12 +54,14 @@ pub(crate) fn last_candle_is_closed(candles: &[Kline], now_ms: i64) -> bool {
 }
 
 /// What a run over a series of bars depends on besides the script: the bars (by fingerprint), the
-/// visible range for a script that reads it, and whether the last bar has closed.
+/// visible range for a script that reads it, and whether the last bar has closed (for a script run,
+/// closed long enough ago that its feed is done with it).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct RunRevision {
     candles: u64,
     visible_range: Option<(i64, i64)>,
     last_is_closed: bool,
+    settle_delay_ms: Option<i64>,
 }
 
 impl RunRevision {
@@ -68,6 +70,7 @@ impl RunRevision {
             candles: candles_fingerprint(candles),
             visible_range,
             last_is_closed: last_candle_is_closed(candles, now_ms),
+            settle_delay_ms: Some(0),
         }
     }
 }
@@ -124,6 +127,10 @@ pub struct ChartFrame<'a> {
     pub theme: ChartTheme,
     /// The open times of the first and last bar on screen, for a script that reads them.
     pub visible_range: Option<(i64, i64)>,
+    /// How long after its close the newest bar may still change
+    /// ([`settle_delay_ms`](super::settle_delay_ms)); `None` until a newer one arrives. About how
+    /// these bars come, not what they are: a replay of a series is not another [`Series`].
+    pub settle_delay_ms: Option<i64>,
 }
 
 /// One run's `log.*()` messages. The epoch tells a restarted run from the one before it, which
@@ -444,7 +451,11 @@ impl ChartRuns {
         let revision = RunRevision {
             candles: bars.fingerprint,
             visible_range: chart.visible_range,
-            last_is_closed: last_candle_is_closed(chart.bars, now_ms),
+            // A script keeps the newest bar live while its feed may still finish it.
+            last_is_closed: chart.settle_delay_ms.is_some_and(|delay| {
+                last_candle_is_closed(chart.bars, now_ms.saturating_sub(delay))
+            }),
+            settle_delay_ms: chart.settle_delay_ms,
         };
         let bars = Arc::clone(&bars.bars);
         let visible_ids: HashSet<u64> = instances
@@ -515,6 +526,7 @@ impl ChartRuns {
                     bars: Arc::clone(&bars),
                     visible_range,
                     now_ms,
+                    settle_delay_ms: chart.settle_delay_ms,
                 });
                 run.busy_since.get_or_insert_with(Instant::now);
             }

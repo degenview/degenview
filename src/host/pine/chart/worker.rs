@@ -22,6 +22,8 @@ pub(super) struct WorkerRequest {
     pub(super) bars: Arc<Vec<Kline>>,
     pub(super) visible_range: Option<(i64, i64)>,
     pub(super) now_ms: i64,
+    /// How long after its close the newest of `bars` may still change.
+    pub(super) settle_delay_ms: Option<i64>,
 }
 
 pub(super) struct WorkerResult {
@@ -154,6 +156,7 @@ impl PineWorker {
                 };
                 let result = match &mut engine {
                     WorkerEngine::Ready(controller) => {
+                        controller.set_settle_delay(request.settle_delay_ms);
                         let update =
                             controller.update(&request.bars, request.visible_range, request.now_ms);
                         WorkerResult {

@@ -301,6 +301,21 @@ fn construct(modifier: Option<ticker::TickerModifier>, candles: Vec<Kline>) -> V
     }
 }
 
+/// How long after its close the newest of a chart's bars may still change, for a script that runs
+/// live over them ([`ExecutionController::with_settle_delay`]): the time its source takes to be done
+/// with a bar ([`DataSource::settle_delay_ms`]). Bars that do not come from the feed as they are
+/// (`by_clock`) close by the clock whatever the source may still send: a price-based chart's, which
+/// are finished by how they are built, and a bar replay's, which are history.
+///
+/// [`ExecutionController::with_settle_delay`]: crate::pine::runtime::execution::ExecutionController::with_settle_delay
+pub(crate) fn settle_delay_ms(source: DataSource, by_clock: bool) -> Option<i64> {
+    if by_clock {
+        Some(0)
+    } else {
+        source.settle_delay_ms()
+    }
+}
+
 /// `SOURCE:SYMBOL` resolves to that source; a bare symbol defaults to Binance, the chart's default
 /// source.
 fn resolve_symbol(symbol: &str) -> Option<(DataSource, String)> {

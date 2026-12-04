@@ -535,7 +535,9 @@ impl ChartCard {
         self.keep_view_on_its_bars(bars);
         self.begin_sync_frame();
         let series = self.pine_series(symbol, source, self.timeframe, candles);
-        let placed = self.pine_outputs(ui.ctx(), series, bars);
+        let by_clock = series.construction.is_some() || replay.active;
+        let settle_delay_ms = crate::host::pine::settle_delay_ms(source, by_clock);
+        let placed = self.pine_outputs(ui.ctx(), series, settle_delay_ms, bars);
         let outputs = frame::split_forced_overlays(placed, line);
         self.feed_table(bars, chart_type, line, source, indicators, &outputs);
         self.refresh_script_extent(&outputs, line, bars.len());
