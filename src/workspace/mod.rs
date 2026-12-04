@@ -142,6 +142,9 @@ pub struct PersistedWorkspace {
     /// have none and open linked, the default.
     #[serde(default)]
     pub sync: ChartSyncSettings,
+    /// Whether drawings on the same market are mirrored across the charts of this tab.
+    #[serde(default)]
+    pub sync_drawings: bool,
     /// The saved layout this tab has open, so a restart shows its name again instead of
     /// "Unnamed". Rows from before this field, and tabs on no layout, have none.
     #[serde(default)]
@@ -175,6 +178,8 @@ pub struct ChartWorkspace {
     columns: Vec<ChartColumn>,
     /// Which parts of horizontal navigation the charts share. Saved with the layout.
     sync: ChartSyncSettings,
+    /// Whether drawings on the same market are mirrored across the charts of this tab.
+    pub sync_drawings: bool,
     /// Carries one chart's navigation to the others of this workspace, and no further.
     sync_hub: SyncHub,
     focused: Option<u64>,
@@ -329,6 +334,7 @@ impl ChartWorkspace {
             charts: Vec::new(),
             columns: Vec::new(),
             sync: ChartSyncSettings::default(),
+            sync_drawings: false,
             sync_hub: SyncHub::default(),
             focused: None,
             next_id: 1,
@@ -419,6 +425,7 @@ impl ChartWorkspace {
             columns,
             focused,
             sync,
+            sync_drawings,
             active_view,
             custom_title,
             link,
@@ -444,6 +451,7 @@ impl ChartWorkspace {
         );
         workspace.watchlist_pane.set_visible(watchlist_visible);
         workspace.sync = sync;
+        workspace.sync_drawings = sync_drawings;
         workspace.focused = focused;
         workspace.custom_title = custom_title.filter(|title| !title.trim().is_empty());
         workspace.link = link;
@@ -1131,6 +1139,7 @@ mod tests {
                 horizontal_position: true,
                 horizontal_zoom: false,
             },
+            sync_drawings: false,
             active_view: Some(42),
             custom_title: Some("Earnings".into()),
             link: Some(LinkColor::Orange),

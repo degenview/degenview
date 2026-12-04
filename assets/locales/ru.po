@@ -23853,3 +23853,8 @@ msgstr "PAPER-ордер по {symbol} отменён: цены указаны �
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: цены указаны в {quote}, а счёт в {currency} не может их учесть"
+msgid "Sync drawings across charts"
+msgstr "Синхронизировать рисунки между графиками"
+
+msgid "Sync drawings across all charts"
+msgstr "Синхронизировать рисунки на всех графиках"

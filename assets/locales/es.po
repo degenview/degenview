@@ -22117,3 +22117,8 @@ msgstr "Orden simulada de {symbol} cancelada: cotiza en {quote}, que una cuenta 
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "Posición simulada de {quantity} {symbol} eliminada sin ganancias ni pérdidas: cotiza en {quote}, que una cuenta en {currency} no puede contabilizar"
+msgid "Sync drawings across charts"
+msgstr "Sincronizar dibujos entre gráficos"
+
+msgid "Sync drawings across all charts"
+msgstr "Sincronizar dibujos en todos los gráficos"

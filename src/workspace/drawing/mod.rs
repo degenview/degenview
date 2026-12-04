@@ -452,6 +452,183 @@ impl ChartWorkspace {
             self.apply_drawing_commands(id, commands);
         }
     }
+
+    /// Toggles drawing synchronization across the charts of the same market within this tab.
+    /// Turning it on merges all non-ruler drawings per market (focused chart first), deduplicates
+    /// identical shapes, resolves id collisions, and updates each chart in that market.
+    pub(in crate::workspace) fn toggle_sync_drawings(&mut self) {
+        self.sync_drawings = !self.sync_drawings;
+        if !self.sync_drawings {
+            return;
+        }
+        let mut by_market: HashMap<String, Vec<usize>> = HashMap::new();
+        for (idx, chart) in self.charts.iter().enumerate() {
+            if chart.is_market() {
+                by_market
+                    .entry(chart.drawing_market())
+                    .or_default()
+                    .push(idx);
+            }
+        }
+        let mut changed_charts = Vec::new();
+        for mut indices in by_market.into_values() {
+            if let Some(focused) = self.focused
+                && let Some(pos) = indices
+                    .iter()
+                    .position(|&idx| self.charts[idx].id == focused)
+            {
+                let focused_idx = indices.remove(pos);
+                indices.insert(0, focused_idx);
+            }
+            let mut max_id = indices
+                .iter()
+                .map(|&idx| &self.charts[idx])
+                .flat_map(|c| {
+                    c.drawings
+                        .iter()
+                        .filter(|d| !is_ruler(d))
+                        .map(Drawing::stored_id)
+                        .chain(std::iter::once(c.next_drawing_id.saturating_sub(1)))
+                })
+                .max()
+                .unwrap_or(0);
+            let mut used_ids: std::collections::HashSet<u64> = indices
+                .iter()
+                .flat_map(|&idx| self.charts[idx].drawings.iter())
+                .filter(|d| !is_ruler(d) && matches!(d, Drawing::Unreadable(_)))
+                .map(Drawing::stored_id)
+                .filter(|&id| id != 0)
+                .collect();
+            let mut merged: Vec<Drawing> = Vec::new();
+            let mut signatures: Vec<Drawing> = Vec::new();
+
+            for &idx in &indices {
+                for drawing in self.charts[idx].drawings.iter().filter(|d| !is_ruler(d)) {
+                    let sig = drawing.clone().with_id(0);
+                    if signatures.contains(&sig) {
+                        continue;
+                    }
+                    signatures.push(sig);
+                    let resolved = if matches!(drawing, Drawing::Unreadable(_)) {
+                        drawing.clone()
+                    } else {
+                        let id = drawing.stored_id();
+                        if id == 0 || !used_ids.insert(id) {
+                            max_id += 1;
+                            used_ids.insert(max_id);
+                            drawing.clone().with_id(max_id)
+                        } else {
+                            max_id = max_id.max(id);
+                            drawing.clone()
+                        }
+                    };
+                    merged.push(resolved);
+                }
+            }
+
+            let next_id = max_id + 1;
+            for &idx in &indices {
+                let chart = &mut self.charts[idx];
+                let current_non_rulers: Vec<&Drawing> =
+                    chart.drawings.iter().filter(|d| !is_ruler(d)).collect();
+                if current_non_rulers.len() != merged.len()
+                    || current_non_rulers.iter().zip(&merged).any(|(a, b)| *a != b)
+                {
+                    changed_charts.push(chart.id);
+                }
+                replace_non_rulers(chart, merged.clone(), next_id);
+            }
+        }
+        if !changed_charts.is_empty() {
+            self.layout.drawings_edited();
+            for chart_id in changed_charts {
+                self.history.forget_drawings(chart_id);
+                self.tools.forget_chart(chart_id);
+            }
+        }
+    }
+
+    /// Mirrors non-ruler drawings and `next_drawing_id` from `source_chart_id` to all other
+    /// market charts in this tab showing the same `drawing_market()`.
+    pub(in crate::workspace) fn mirror_drawings_from(&mut self, source_chart_id: u64) {
+        if !self.sync_drawings {
+            return;
+        }
+        let Some(source) = self
+            .charts
+            .iter()
+            .find(|c| c.id == source_chart_id && c.is_market())
+        else {
+            return;
+        };
+        let market = source.drawing_market();
+        let next_drawing_id = source.next_drawing_id;
+        let mirrored = non_rulers(source);
+        let mut overwritten = Vec::new();
+        for chart in &mut self.charts {
+            if chart.id != source_chart_id && chart.is_market() && chart.drawing_market() == market
+            {
+                replace_non_rulers(chart, mirrored.clone(), next_drawing_id);
+                overwritten.push(chart.id);
+            }
+        }
+        for chart_id in overwritten {
+            self.tools.forget_chart(chart_id);
+        }
+    }
+
+    /// Pulls non-ruler drawings and `next_drawing_id` into `target_chart_id` from another market
+    /// chart in this tab showing the same `drawing_market()`, if sync is enabled.
+    pub(in crate::workspace) fn sync_drawings_to_chart(&mut self, target_chart_id: u64) {
+        if !self.sync_drawings {
+            return;
+        }
+        let Some(target) = self
+            .charts
+            .iter()
+            .find(|c| c.id == target_chart_id && c.is_market())
+        else {
+            return;
+        };
+        let market = target.drawing_market();
+        let Some(source) = self
+            .charts
+            .iter()
+            .find(|c| c.id != target_chart_id && c.is_market() && c.drawing_market() == market)
+        else {
+            return;
+        };
+        let next_drawing_id = source.next_drawing_id;
+        let pulled = non_rulers(source);
+        if let Some(target) = self.charts.iter_mut().find(|c| c.id == target_chart_id) {
+            replace_non_rulers(target, pulled, next_drawing_id);
+        }
+    }
+}
+
+fn non_rulers(chart: &super::chart::Chart) -> Vec<Drawing> {
+    chart
+        .drawings
+        .iter()
+        .filter(|d| !is_ruler(d))
+        .cloned()
+        .collect()
+}
+
+fn replace_non_rulers(
+    chart: &mut super::chart::Chart,
+    non_rulers: Vec<Drawing>,
+    next_drawing_id: u64,
+) {
+    let rulers: Vec<Drawing> = chart
+        .drawings
+        .iter()
+        .filter(|d| is_ruler(d))
+        .cloned()
+        .collect();
+    chart.drawings = non_rulers;
+    chart.drawings.extend(rulers);
+    chart.next_drawing_id = chart.next_drawing_id.max(next_drawing_id);
 }
 
 #[cfg(test)]
@@ -461,6 +638,7 @@ mod tests {
     use crate::workspace::test_support::{
         candle, chart_with_drawings, drawing_ids, empty_workspace, rectangle, unreadable,
     };
+    use degenview_market_core::DataSource;
 
     #[test]
     fn drawings_planned_for_mcp_are_one_undo_step_and_keep_their_style_on_save() {
@@ -750,5 +928,117 @@ mod tests {
                 .map(|dialog| dialog.draft().text().to_owned()),
             Some("edited".to_owned())
         );
+    }
+
+    fn ruler(id: u64) -> Drawing {
+        Drawing::Ruler {
+            id,
+            a: crate::model::Anchor {
+                time_ms: 0,
+                price: 1.0,
+            },
+            b: crate::model::Anchor {
+                time_ms: 10,
+                price: 2.0,
+            },
+        }
+    }
+
+    /// Adds a market chart to `workspace` without the reuse `add_chart_for` does.
+    fn add_chart(workspace: &mut ChartWorkspace, id: u64, symbol: &str, ctx: &egui::Context) {
+        let chart = workspace.new_chart(id, symbol, DataSource::Binance, ctx);
+        workspace.charts.push(chart);
+    }
+
+    #[test]
+    fn sync_drawings_mirrors_add_edit_remove_within_same_market_only() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(20);
+        add_chart(&mut workspace, 1, "BTCUSDT", &ctx);
+        add_chart(&mut workspace, 2, "BTCUSDT", &ctx);
+        add_chart(&mut workspace, 3, "ETHUSDT", &ctx);
+        let (c1, c2, c3) = (1, 2, 3);
+
+        workspace.toggle_sync_drawings();
+        assert!(workspace.sync_drawings);
+
+        // Keep a ruler on c2 to verify it is preserved across mirrors.
+        workspace
+            .charts
+            .iter_mut()
+            .find(|c| c.id == c2)
+            .unwrap()
+            .drawings
+            .push(ruler(99));
+
+        // Add on c1 -> mirrored to c2, not c3.
+        workspace.apply_drawing_commands(c1, vec![DrawingCommand::Add(rectangle(1, 100))]);
+        assert_eq!(drawing_ids(&workspace, c1), [1]);
+        assert_eq!(drawing_ids(&workspace, c2), [1, 99]);
+        assert!(drawing_ids(&workspace, c3).is_empty());
+
+        // Edit on c2 -> mirrored to c1.
+        workspace.apply_drawing_commands(
+            c2,
+            vec![DrawingCommand::Replace {
+                id: 1,
+                drawing: rectangle(1, 250),
+            }],
+        );
+        assert_eq!(
+            workspace
+                .charts
+                .iter()
+                .find(|c| c.id == c1)
+                .unwrap()
+                .drawings[0],
+            rectangle(1, 250)
+        );
+
+        // Remove on c1 -> mirrored to c2 (c2 keeps its ruler).
+        workspace.apply_drawing_commands(c1, vec![DrawingCommand::Remove(1)]);
+        assert!(drawing_ids(&workspace, c1).is_empty());
+        assert_eq!(drawing_ids(&workspace, c2), [99]);
+    }
+
+    #[test]
+    fn toggle_sync_drawings_merges_deduplicates_and_resolves_id_collisions() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(21);
+        add_chart(&mut workspace, 1, "BTCUSDT", &ctx);
+        add_chart(&mut workspace, 2, "BTCUSDT", &ctx);
+
+        // c1 (not focused) has id=1 (at 100) and id=2 (at 200).
+        // c2 (focused) has id=1 (at 300, collides with c1's id=1), id=5 (at 500),
+        // and a duplicate of c1's at 100 with id=7.
+        {
+            let ch1 = workspace.charts.iter_mut().find(|c| c.id == 1).unwrap();
+            ch1.drawings = vec![rectangle(1, 100), rectangle(2, 200)];
+            ch1.next_drawing_id = 3;
+        }
+        {
+            let ch2 = workspace.charts.iter_mut().find(|c| c.id == 2).unwrap();
+            ch2.drawings = vec![
+                rectangle(1, 300),
+                rectangle(5, 500),
+                rectangle(7, 100),
+                ruler(88),
+            ];
+            ch2.next_drawing_id = 8;
+        }
+        workspace.focused = Some(2);
+
+        workspace.toggle_sync_drawings();
+        assert!(workspace.sync_drawings);
+
+        // The focused c2 comes first: keeps id=1 (at 300), id=5 (at 500), id=7 (at 100).
+        // c1's at 100 is deduplicated; c1's id=2 (at 200) keeps id=2.
+        // All non-ruler drawings are identical on both charts, c2 keeps ruler 88,
+        // and next_drawing_id is max_id + 1 = 8.
+        assert_eq!(drawing_ids(&workspace, 1), [1, 5, 7, 2]);
+        assert_eq!(drawing_ids(&workspace, 2), [1, 5, 7, 2, 88]);
+        for chart in &workspace.charts {
+            assert_eq!(chart.next_drawing_id, 8);
+        }
     }
 }

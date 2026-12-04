@@ -65,6 +65,15 @@ impl Snapshot {
         }
     }
 
+    /// Whether restoring this puts drawings on the chart.
+    fn changes_drawings(&self) -> bool {
+        match self {
+            Self::Drawings(_) => true,
+            Self::All(parts) => parts.iter().any(Self::changes_drawings),
+            _ => false,
+        }
+    }
+
     /// Whether restoring this puts indicators or scripts on the chart.
     fn holds_indicators(&self) -> bool {
         match self {
@@ -350,6 +359,7 @@ impl ChartWorkspace {
                 (!merge).then_some(Snapshot::Drawings(before)),
                 restyled.map(|id| (id, now)),
             );
+            self.mirror_drawings_from(chart_id);
         } else if restyled.is_none() {
             self.history.end_restyle_run();
         }
@@ -422,6 +432,7 @@ impl ChartWorkspace {
             };
             let layout = entry.before.changes_layout();
             let reloads = entry.before.changes_market();
+            let drawings = entry.before.changes_drawings();
             let Some(after) = entry.before.swap_into(chart) else {
                 continue;
             };
@@ -439,6 +450,8 @@ impl ChartWorkspace {
                     let item = self.favorite_item(chart);
                     self.announce_market(&item);
                 }
+            } else if drawings {
+                self.mirror_drawings_from(entry.chart_id);
             }
             return;
         }

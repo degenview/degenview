@@ -22178,3 +22178,8 @@ msgstr "PAPER-Order für {symbol} storniert: Der Markt notiert in {quote}, was e
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Der Markt notiert in {quote}, was ein Konto in {currency} nicht buchen kann"
+msgid "Sync drawings across charts"
+msgstr "Zeichnungen zwischen Charts synchronisieren"
+
+msgid "Sync drawings across all charts"
+msgstr "Zeichnungen in allen Charts synchronisieren"

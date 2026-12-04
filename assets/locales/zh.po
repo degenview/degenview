@@ -21914,3 +21914,8 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
+msgid "Sync drawings across charts"
+msgstr "在各图表间同步绘图"
+
+msgid "Sync drawings across all charts"
+msgstr "同步所有图表的绘图"
