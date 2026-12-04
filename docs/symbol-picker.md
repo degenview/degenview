@@ -128,8 +128,9 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   the amount beside it, trimmed of trailing zeros, only while both fit), one line with the exchange
   and, to its right, "Open 24/7" for crypto or the stock's market state (a long exchange name is cut
   before that is), the **last day's chart** (below), "Also trades as" (the other dollar markets of
-  the asset on Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC and Bitvavo, `SymbolSearch::related`;
-  clicking one uses it) and a **button** doing what Return does ("Replace chart", "Add chart",
+  the asset on Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo and Hyperliquid,
+  `SymbolSearch::related`; clicking one uses it. A market of a Hyperliquid builder dex shows none
+  and is listed under no other, as its ticker may be a different asset elsewhere) and a **button** doing what Return does ("Replace chart", "Add chart",
   "Compare", "Add to watchlist", "Add card"), with a chevron for the other actions. It is greyed
   when Compare or a watchlist already has the market, and an event header has none.
   `detail/layout.rs` places every part (the renderer only draws into its rects): other markets are

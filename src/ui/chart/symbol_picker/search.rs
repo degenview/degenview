@@ -425,7 +425,7 @@ impl Related {
             found.insert(asset.clone(), answer);
             false
         });
-        if !PROVIDERS.contains(&of.source) || of.source.is_stock() {
+        if !PROVIDERS.contains(&of.source) || of.source.is_stock() || is_builder(of) {
             return Some(Vec::new());
         }
         let asset = of.base_asset();
@@ -440,6 +440,11 @@ impl Related {
         }
         None
     }
+}
+
+/// A builder dex's market: its ticker says nothing about what trades elsewhere under it.
+fn is_builder(market: &SearchResult) -> bool {
+    market.source.is_builder_market(&market.full_symbol)
 }
 
 fn same(a: &SearchResult, b: &SearchResult) -> bool {
@@ -465,7 +470,8 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
             .unwrap_or_default()
             .into_iter()
             .filter(|hit| {
-                hit.base_asset().eq_ignore_ascii_case(asset)
+                !is_builder(hit)
+                    && hit.base_asset().eq_ignore_ascii_case(asset)
                     && hit.quote.as_deref().is_some_and(is_dollar_quote)
             })
             .collect()
@@ -715,5 +721,8 @@ mod tests {
         let found = related.get(&ctx, &btc).expect("held");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC-USD");
+
+        let builder = SearchResult::new(DataSource::Hyperliquid, "xyz:BTC", "xyz:BTC");
+        assert_eq!(related.get(&ctx, &builder), Some(Vec::new()));
     }
 }

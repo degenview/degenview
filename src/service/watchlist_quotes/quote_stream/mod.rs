@@ -12,6 +12,7 @@ use std::sync::mpsc::Sender;
 pub struct QuoteSocket {
     shutdown: Arc<AtomicBool>,
     products: Vec<VenueSymbol>,
+    changes: Arc<ws::Changes>,
 }
 
 impl QuoteSocket {
@@ -25,17 +26,40 @@ impl QuoteSocket {
         let finish = stream.finisher();
         let shutdown = Arc::new(AtomicBool::new(false));
         let thread_shutdown = Arc::clone(&shutdown);
+        let changes = Arc::new(ws::Changes::default());
+        let thread_changes = Arc::clone(&changes);
+        let in_place = stream.change(&products, &products).is_some();
         std::thread::spawn(move || {
-            ws::run(&session, &thread_shutdown, |text| {
+            let on_text = |text: &str| {
                 parse(text).into_iter().all(|mut tick| {
                     if let Some(finish) = &finish {
                         finish(&mut tick);
                     }
                     sender.send(tick).is_ok()
                 })
-            });
+            };
+            if in_place {
+                ws::run_changing(&session, &thread_changes, &thread_shutdown, on_text);
+            } else {
+                ws::run(&session, &thread_shutdown, on_text);
+            }
         });
-        Self { shutdown, products }
+        Self {
+            shutdown,
+            products,
+            changes,
+        }
+    }
+
+    /// Moves the open socket to `products`; `false` for a venue that has to open another.
+    pub fn retarget(&mut self, stream: &dyn QuoteStream, products: &[VenueSymbol]) -> bool {
+        let Some(messages) = stream.change(&self.products, products) else {
+            return false;
+        };
+        self.changes
+            .change(stream.open(products).0.subscribe, messages);
+        self.products = products.to_vec();
+        true
     }
 
     pub fn products(&self) -> &[VenueSymbol] {
@@ -52,6 +76,8 @@ impl Drop for QuoteSocket {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market::venue::socket::{Keepalive, Session};
+    use degenview_market::venue::streams::TickParser;
     use degenview_market_core::DataSource;
 
     fn connect(source: DataSource, products: &[&str], sender: Sender<StreamTick>) -> QuoteSocket {
@@ -63,6 +89,52 @@ mod tests {
             .map(|product| VenueSymbol::new(source, product))
             .collect();
         QuoteSocket::connect(stream, products, sender)
+    }
+
+    /// A venue on this machine whose subscription messages are the product names.
+    struct Local(u16);
+
+    impl QuoteStream for Local {
+        fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
+            let session = Session {
+                url: format!("ws://127.0.0.1:{}", self.0),
+                host: "127.0.0.1".to_owned(),
+                port: self.0,
+                subscribe: vec![products.iter().map(VenueSymbol::as_str).collect()],
+                max_data_silence: std::time::Duration::from_secs(60),
+                keepalive: Keepalive::Frame,
+            };
+            (session, |_| Vec::new())
+        }
+
+        fn change(&self, _: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {
+            Some(to.iter().map(|to| format!("+{}", to.as_str())).collect())
+        }
+    }
+
+    #[test]
+    fn a_changed_set_of_markets_keeps_the_connection() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (heard, hears) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            while let Ok(message) = socket.read() {
+                if let tungstenite::Message::Text(text) = message {
+                    let _ = heard.send(text.to_string());
+                }
+            }
+        });
+        let venue = Local(port);
+        let product = |name| VenueSymbol::new(DataSource::Hyperliquid, name);
+        let (sender, _receiver) = std::sync::mpsc::channel();
+        let mut socket = QuoteSocket::connect(&venue, vec![product("BTC")], sender);
+        let wait = std::time::Duration::from_secs(10);
+        assert_eq!(hears.recv_timeout(wait).unwrap(), "BTC");
+        assert!(socket.retarget(&venue, &[product("ETH")]));
+        assert_eq!(hears.recv_timeout(wait).unwrap(), "+ETH");
+        assert_eq!(socket.products(), [product("ETH")]);
     }
 
     /// Run with `cargo test --lib quote_stream::tests::live_bitvavo -- --ignored --nocapture`.

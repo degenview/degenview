@@ -50,11 +50,22 @@ impl QuoteSource for Hyperliquid {
                 None => self.book(market, dex),
             };
             match answer {
-                Ok(quotes) => outcome.quotes.extend(
-                    asked
-                        .iter()
-                        .filter_map(|id| Some(((*id).to_owned(), *quotes.get(*id)?))),
-                ),
+                Ok(book) => {
+                    for id in asked {
+                        match book.get(id) {
+                            Some(quote) => {
+                                outcome
+                                    .quotes
+                                    .extend(quote.map(|quote| (id.to_owned(), quote)));
+                            }
+                            // The answer is everything the venue lists there.
+                            None => {
+                                outcome.rejected.insert(id.to_owned());
+                                outcome.complete = true;
+                            }
+                        }
+                    }
+                }
                 Err(failure) => {
                     if failure.is_rate_limited() {
                         limited = Some(failure.clone());
@@ -71,11 +82,7 @@ impl QuoteSource for Hyperliquid {
 
 impl Hyperliquid {
     /// The prices of every market of one answer.
-    fn book(
-        &self,
-        market: Market,
-        dex: Option<&str>,
-    ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
+    fn book(&self, market: Market, dex: Option<&str>) -> Result<Book, ProviderError> {
         let asked = match (market, dex) {
             (Market::Spot, _) => query!({"type": "spotMetaAndAssetCtxs"}),
             (Market::Perpetual, None) => query!({"type": "metaAndAssetCtxs"}),
@@ -101,9 +108,13 @@ pub(super) fn context_quote(context: &Value) -> Option<SourceQuote> {
     })
 }
 
+/// Every market an answer lists, with its price if it has one.
+type Book = HashMap<String, Option<SourceQuote>>;
+
 /// Perpetuals: `[{"universe":[{"name":"BTC",…}]},[{"markPx":"…",…}]]`, paired by position. Spot:
-/// `[{"universe":[…],"tokens":[…]},[{"coin":"@107","markPx":"…",…}]]`.
-fn parse(market: Market, body: &str) -> Result<HashMap<String, SourceQuote>, ProviderError> {
+/// `[{"universe":[…],"tokens":[…]},[{"coin":"@107","markPx":"…",…}]]`. A list of nothing is not
+/// an answer: it would call every market unknown.
+fn parse(market: Market, body: &str) -> Result<Book, ProviderError> {
     let venue = Listing::new(DataSource::Hyperliquid, market);
     let unexpected = || ProviderError::malformed(venue, "unexpected price list");
     let answer = json(venue, body)?;
@@ -112,8 +123,8 @@ fn parse(market: Market, body: &str) -> Result<HashMap<String, SourceQuote>, Pro
     };
     let contexts = contexts.as_array().ok_or_else(unexpected)?;
     let named =
-        |name: &Value, context: &Value| Some((name.as_str()?.to_owned(), context_quote(context)?));
-    Ok(match market {
+        |name: &Value, context: &Value| Some((name.as_str()?.to_owned(), context_quote(context)));
+    let book: Book = match market {
         Market::Spot => contexts
             .iter()
             .filter_map(|context| named(context.get("coin")?, context))
@@ -126,5 +137,9 @@ fn parse(market: Market, body: &str) -> Result<HashMap<String, SourceQuote>, Pro
             .zip(contexts)
             .filter_map(|(listed, context)| named(listed.get("name")?, context))
             .collect(),
-    })
+    };
+    if book.is_empty() {
+        return Err(unexpected());
+    }
+    Ok(book)
 }

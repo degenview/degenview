@@ -447,7 +447,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     to a name it does not list **closes the connection** (the ticker one only answers an error), so
     a chart or overlay answered `ErrorKind::UnknownSymbol` is not streamed
     (`Chart::is_unlisted`). Weeks and months poll. REST quotes ask one question per dex
-    (`metaAndAssetCtxs`) and one for spot.
+    (`metaAndAssetCtxs`) and one for spot; a market the whole list lacks is rejected, so it is not
+    asked for again for ten minutes. The shared ticker socket changes what it carries on the open
+    connection (`QuoteStream::change`, `ws::run_changing`): the symbol picker's highlight changes
+    the set many times a minute, and a new connection each time would spend the thirty.
   - Kraken v2 `ohlc` subscribes with `snapshot:false` for all markets and uses server heartbeats
     and protocol pings. OKX `candle<bar>` uses the `/ws/v5/business` endpoint, one subscription for
     all markets and text `ping`/ `pong`. Binance streams the candle plan's base interval

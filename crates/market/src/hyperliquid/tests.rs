@@ -259,6 +259,34 @@ fn prices_are_asked_per_dex_and_a_dex_that_fails_fails_only_its_markets() {
 }
 
 #[test]
+fn a_market_the_whole_list_lacks_is_unknown_and_an_empty_list_names_none() {
+    let rig = Rig::new();
+    rig.http
+        .on("/info", PERPS)
+        .on("/info", r#"[{"universe":[]},[]]"#);
+    let venue = venue(&rig);
+    let requests =
+        ["BTC", "ETH", "NOPE"].map(|id| QuoteRequest::plain(DataSource::Hyperliquid, id));
+    let fetch = || {
+        venue
+            .fetch_quotes(Market::Perpetual, &requests)
+            .expect("a round")
+            .outcome
+    };
+    let outcome = fetch();
+    assert_eq!(
+        outcome.rejected.iter().collect::<Vec<_>>(),
+        ["NOPE"],
+        "ETH is listed, without a price"
+    );
+    assert!(outcome.complete);
+
+    let outcome = fetch();
+    assert!(outcome.rejected.is_empty());
+    assert_eq!(outcome.failed[0].0, ["BTC", "ETH", "NOPE"]);
+}
+
+#[test]
 fn spot_prices_name_their_own_pair_and_a_rate_limit_stops_the_round() {
     let rig = Rig::new();
     rig.http.on(

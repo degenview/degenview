@@ -47,6 +47,11 @@ impl Hyperliquid {
     }
 }
 
+/// What asks an open connection to `subscribe` to a channel, or to `unsubscribe` from it.
+pub(super) fn message(method: &str, subscription: &Value) -> String {
+    json!({"method": method, "subscription": subscription}).to_string()
+}
+
 /// A connection that subscribes to every one of `subscriptions`.
 pub(super) fn session(subscriptions: impl IntoIterator<Item = Value>) -> Session {
     Session {
@@ -55,9 +60,7 @@ pub(super) fn session(subscriptions: impl IntoIterator<Item = Value>) -> Session
         port: 443,
         subscribe: subscriptions
             .into_iter()
-            .map(|subscription| {
-                json!({"method": "subscribe", "subscription": subscription}).to_string()
-            })
+            .map(|subscription| message("subscribe", &subscription))
             .collect(),
         // A market nobody trades is quiet for minutes: the pongs say the socket is alive.
         max_data_silence: Duration::from_secs(600),

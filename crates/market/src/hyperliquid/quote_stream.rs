@@ -2,24 +2,46 @@
 //! volume of every market asked for, pushed when they change. One connection, one subscription per
 //! market (a name Hyperliquid does not list is answered with an `error` message and the connection
 //! stays). A spot pair is subscribed the same way and answered on `activeSpotAssetCtx`.
+//!
+//! The markets asked for change with every highlight of the symbol picker, and an address may open
+//! only 30 connections a minute, so the open connection subscribes and unsubscribes instead.
 
 use super::Hyperliquid;
 use super::quotes::context_quote;
-use super::wire::{MAX_SUBSCRIPTIONS, channel_message, session};
+use super::wire::{MAX_SUBSCRIPTIONS, channel_message, message, session};
 use crate::venue::socket::Session;
 use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, VenueSymbol};
-use serde_json::json;
+use serde_json::{Value, json};
+use std::collections::HashSet;
 
 /// The first markets the connection has room for; REST prices the rest.
+fn carried(products: &[VenueSymbol]) -> &[VenueSymbol] {
+    &products[..products.len().min(MAX_SUBSCRIPTIONS)]
+}
+
+fn subscription(product: &VenueSymbol) -> Value {
+    json!({"type": "activeAssetCtx", "coin": product.as_str()})
+}
+
 fn subscribe(products: &[VenueSymbol]) -> Session {
-    session(
-        products
-            .iter()
-            .take(MAX_SUBSCRIPTIONS)
-            .map(|product| json!({"type": "activeAssetCtx", "coin": product.as_str()})),
-    )
+    session(carried(products).iter().map(subscription))
+}
+
+/// Leaving first, so the connection never holds more than it may.
+fn resubscribe(from: &[VenueSymbol], to: &[VenueSymbol]) -> Vec<String> {
+    let (from, to) = (carried(from), carried(to));
+    let missing_from = |of: &[VenueSymbol], method: &'static str, set: &[VenueSymbol]| {
+        let set: HashSet<&str> = set.iter().map(VenueSymbol::as_str).collect();
+        of.iter()
+            .filter(|product| !set.contains(product.as_str()))
+            .map(|product| message(method, &subscription(product)))
+            .collect::<Vec<_>>()
+    };
+    let mut messages = missing_from(from, "unsubscribe", to);
+    messages.extend(missing_from(to, "subscribe", from));
+    messages
 }
 
 /// `{"channel":"activeAssetCtx","data":{"coin":"BTC","ctx":{"markPx":"…","prevDayPx":"…",
@@ -48,6 +70,10 @@ impl QuoteStream for Hyperliquid {
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
         (subscribe(products), parse_ticks)
     }
+
+    fn change(&self, from: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {
+        Some(resubscribe(from, to))
+    }
 }
 
 #[cfg(test)]
@@ -74,6 +100,29 @@ mod tests {
                 json!({"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": "@107"}}),
             ]
         );
+    }
+
+    #[test]
+    fn a_changed_set_leaves_and_joins_on_the_open_connection() {
+        let products = |names: &[&str]| -> Vec<VenueSymbol> {
+            names
+                .iter()
+                .map(|text| VenueSymbol::new(DataSource::Hyperliquid, text))
+                .collect()
+        };
+        let messages: Vec<Value> =
+            resubscribe(&products(&["BTC", "ETH"]), &products(&["BTC", "@107"]))
+                .iter()
+                .map(|message| serde_json::from_str(message).unwrap())
+                .collect();
+        assert_eq!(
+            messages,
+            [
+                json!({"method": "unsubscribe", "subscription": {"type": "activeAssetCtx", "coin": "ETH"}}),
+                json!({"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": "@107"}}),
+            ]
+        );
+        assert!(resubscribe(&products(&["BTC"]), &products(&["BTC"])).is_empty());
     }
 
     #[test]
