@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 const LETTERED_INDEX_CFDS: [&str; 2] = ["ESPIX", "CHINAH"];
 
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
-/// on Binance and Bybit (the same name on both: they are still two markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC and `BTC-EUR` on Bitvavo are different
+/// on Binance, Bybit and Bitget (the same name on all three: they are still three markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC and `BTC-EUR` on Bitvavo are different
 /// instruments.
 /// The currencies whose pairs [`DataSource::quoted_decimals`] knows.
 const CURRENCIES: [&str; 22] = [
@@ -24,6 +24,7 @@ pub enum DataSource {
     Okx,
     Kraken,
     Bybit,
+    Bitget,
     Gate,
     Mexc,
     Bitvavo,
@@ -46,6 +47,7 @@ impl DataSource {
             Self::Okx => "OKX",
             Self::Kraken => "Kraken",
             Self::Bybit => "Bybit",
+            Self::Bitget => "Bitget",
             Self::Gate => "Gate.io",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
@@ -69,6 +71,7 @@ impl DataSource {
             Self::Okx => "OKX",
             Self::Kraken => "KRAKEN",
             Self::Bybit => "BYBIT",
+            Self::Bitget => "BITGET",
             Self::Gate => "GATEIO",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
@@ -85,12 +88,13 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 17] = [
+    pub const ALL: [DataSource; 18] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
         DataSource::Kraken,
         DataSource::Bybit,
+        DataSource::Bitget,
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
@@ -131,6 +135,7 @@ impl DataSource {
             | Self::Okx
             | Self::Kraken
             | Self::Bybit
+            | Self::Bitget
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo => Some(30 * SECOND),
@@ -232,6 +237,7 @@ impl DataSource {
                 | Self::Okx
                 | Self::Kraken
                 | Self::Bybit
+                | Self::Bitget
                 | Self::Gate
                 | Self::Mexc
                 | Self::Bitvavo

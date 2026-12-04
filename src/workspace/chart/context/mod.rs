@@ -532,7 +532,7 @@ impl ChartWorkspace {
                 let instrument = InstrumentId::new(chart.source, &chart.symbol);
                 return vec![WorkspaceAction::OpenFinancials(instrument, None)];
             }
-            Command::ResetChartView => self.charts[index].chart.reset_view(),
+            Command::ResetChartView => self.charts[index].chart.reset_view_for_user(),
             Command::PaneSettings(_) => {
                 self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;
@@ -687,7 +687,7 @@ impl ChartWorkspace {
         let cell_selected = crate::ui::take_table_cell_selected(ctx);
         if self.indicator_picker.is_open()
             || self.sheet_over_charts()
-            || ctx.egui_wants_keyboard_input()
+            || !crate::ui::kit::focus::chords_reach(ui)
             || cell_selected
         {
             return;

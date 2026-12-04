@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "Option+R (Alt+R) resets the chart view, and “Reset chart view” is now in the chart’s right-click menu.",
+      "de": "Option+R (Alt+R) setzt die Chart-Ansicht zurück, und „Chart-Ansicht zurücksetzen“ steht jetzt im Rechtsklickmenü des Charts.",
+      "es": "Opción+R (Alt+R) restablece la vista del gráfico, y «Restablecer vista del gráfico» ya está en el menú contextual del gráfico.",
+      "ru": "Option+R (Alt+R) сбрасывает вид графика, а пункт «Сбросить вид графика» теперь есть в контекстном меню графика.",
+      "zh": "按 Option+R（Alt+R）即可重置图表视图，图表的右键菜单中现在也有“重置图表视图”。"
+    }
+  }
+]

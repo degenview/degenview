@@ -107,6 +107,8 @@ pub(super) struct PaneSlot<'a> {
     pub collapsed: bool,
     pub maximized: bool,
     pub name: &'a str,
+    /// Where the script's tables stand in the pane.
+    pub tables: &'a [Rect],
 }
 
 /// What the live chart adds to a frame, in the places it adds it.
@@ -143,7 +145,8 @@ pub(super) trait Overlays {
     /// The tooltip a script gave the label or table cell under the pointer.
     fn pine_tooltip(&mut self, _target: &HoverTarget) {}
 
-    /// Last, over the whole plot: alert lines, trading markers, the navigation pill.
+    /// Last, over the whole plot: alert lines, trading markers, the navigation pill. `tables` are
+    /// where the scripts' tables stand on the plot.
     fn finish(
         &mut self,
         _data: &FrameData,
@@ -151,6 +154,7 @@ pub(super) trait Overlays {
         _view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
+        _tables: &[Rect],
     ) {
     }
 }
@@ -167,14 +171,25 @@ pub(super) fn paint_pane_title(
     let wanted =
         layout.style.pane_buttons.wanted(hovered) || !shows_values(slot.rect) || slot.maximized;
     if wanted && buttons::pane_fits(slot.rect, layout.plot.right()) {
-        painter.text(
-            Pos2::new(slot.rect.left() + 8.0, slot.rect.top() + 6.0),
-            Align2::LEFT_TOP,
-            truncated(slot.name, 36),
-            FontId::proportional(11.0),
-            layout.style.text_color,
-        );
+        let (title, place) = pane_title(painter, layout, slot);
+        painter.galley(place.min, title, layout.style.text_color);
     }
+}
+
+/// A script pane's title as it is set, and where it stands. Known whether or not it is painted:
+/// the pane's buttons keep clear of it, and must not move as it comes and goes.
+pub(super) fn pane_title(
+    painter: &egui::Painter,
+    layout: &FrameLayout,
+    slot: &PaneSlot,
+) -> (std::sync::Arc<egui::Galley>, Rect) {
+    let title = painter.layout_no_wrap(
+        truncated(slot.name, 36),
+        FontId::proportional(11.0),
+        layout.style.text_color,
+    );
+    let place = Rect::from_min_size(slot.rect.min + egui::vec2(8.0, 6.0), title.size());
+    (title, place)
 }
 
 impl ChartCard {
@@ -608,9 +623,10 @@ impl ChartCard {
             Vec::new()
         };
         overlays.after_drawings(layer, &projection, drawing, layout);
-        for (pine_layer, _) in &pine_layers {
-            pine_layer.draw_tables(&clipped);
-        }
+        let tables: Vec<Rect> = pine_layers
+            .iter()
+            .flat_map(|(pine_layer, _)| pine_layer.draw_tables(&clipped))
+            .collect();
         overlays.after_tables(&main_painter, data, layout, view);
         // Script tooltips: only looked for while the pointer is over the plot.
         let pointer = overlays.pointer();
@@ -671,8 +687,9 @@ impl ChartCard {
             }
             // A strip (folded, or squeezed beside a maximized pane) has no room for a chart. A
             // script that still waits for its inputs has drawn nothing: not even a scale.
+            let mut pane_tables = Vec::new();
             if shows_values(*pane_rect) && self.pending_script(*id).is_none() {
-                let pane_tooltip = draw_script_pane(
+                let drawn = draw_script_pane(
                     painter,
                     *pane_rect,
                     plot,
@@ -685,7 +702,8 @@ impl ChartCard {
                     &tick_xs,
                     pointer,
                 );
-                tooltip = tooltip.or(pane_tooltip);
+                tooltip = tooltip.or(drawn.tooltip);
+                pane_tables = drawn.tables;
             }
             // The price axis' edge runs on through the pane.
             canvas::vertical(
@@ -707,6 +725,7 @@ impl ChartCard {
                         collapsed,
                         maximized,
                         name,
+                        tables: &pane_tables,
                     },
                 );
             }
@@ -809,7 +828,7 @@ impl ChartCard {
         }
 
         if main_visible {
-            overlays.finish(data, layout, view, &overlay_frame, &event_markers);
+            overlays.finish(data, layout, view, &overlay_frame, &event_markers, &tables);
         }
     }
 }

@@ -256,7 +256,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
     };
 
     match source {
-        DataSource::Binance | DataSource::Bybit => {
+        DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
             if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {

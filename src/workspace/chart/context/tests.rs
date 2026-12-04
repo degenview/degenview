@@ -1041,7 +1041,8 @@ fn the_menu_built_for_a_snapshot_matches_its_chart() {
             chart::context::Entry::Separator | chart::context::Entry::Heading(_) => None,
         })
         .collect();
-    assert_eq!(labels[0], "Copy price 120.00");
+    assert_eq!(labels[0], "Reset chart view");
+    assert_eq!(labels[1], "Copy price 120.00");
     assert!(
         labels
             .iter()

@@ -518,6 +518,60 @@ fn live_bybit_serves_candles_pairs_and_every_native() {
 
 #[test]
 #[ignore = "needs the network"]
+fn live_bitget_serves_candles_pairs_and_every_native_of_both_markets() {
+    let hits = search(&venues().bitget, "btc-usdt").expect("search");
+    assert_eq!(hits[0].symbol, "BTCUSDT");
+    assert!(hits.iter().any(|hit| hit.symbol == "BTCUSDT.P"));
+    for market in ["BTCUSDT", "BTCUSDT.P"] {
+        let fetch = |timeframe, wanted| {
+            venues()
+                .bitget
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol(DataSource::Bitget, market),
+                    timeframe,
+                    wanted,
+                ))
+                .unwrap_or_else(|error| panic!("{market} {timeframe}: {error:?}"))
+        };
+        for native in DataSource::Bitget.natives() {
+            // More than one page, so the history endpoint and its cursor are exercised.
+            let candles = fetch(*native, 500);
+            // Weeks and months reach back only to the market's listing.
+            if *native >= Timeframe::WEEK_1 {
+                assert!(candles.len() > 60, "{market} {native}: {}", candles.len());
+            } else {
+                assert_eq!(candles.len(), 500, "{market} {native}");
+            }
+            assert!(
+                candles.windows(2).all(|pair| {
+                    pair[0].open_time < pair[1].open_time
+                        && (*native >= Timeframe::MONTH_1
+                            || pair[1].open_time - pair[0].open_time == native.nominal_ms())
+                }),
+                "{market} {native} has a gap or a repeat"
+            );
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("after 1970")
+                .as_millis() as i64;
+            let newest = candles.last().expect("candles");
+            assert!(newest.close_time >= now - 5_000, "{market} {native} lags");
+        }
+        assert_eq!(fetch(Timeframe::parse("22m").unwrap(), 500).len(), 500);
+    }
+    let error = venues()
+        .bitget
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Bitget, "NOPEUSDT"),
+            Timeframe::HOUR_1,
+            5,
+        ))
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+}
+
+#[test]
+#[ignore = "needs the network"]
 fn live_mexc_serves_candles_pairs_and_every_native() {
     let mexc = &venues().mexc;
     let hits = search(mexc, "btc-usdt").expect("search");
@@ -878,13 +932,13 @@ fn live_gate_serves_candles_pairs_and_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
-/// Fetches ETH from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo and a Uniswap pool and compares their buckets. Run with
+/// Fetches ETH from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo and a Uniswap pool and compares their buckets. Run with
 /// `cargo test --release --lib live_sources_cut -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_sources_cut_the_same_buckets() {
     use degenview_market_core::DataSource::{
-        Binance, Bitvavo, Bybit, Coinbase, DexScreener, Gate, Kraken, Mexc, Okx,
+        Binance, Bitget, Bitvavo, Bybit, Coinbase, DexScreener, Gate, Kraken, Mexc, Okx,
     };
     let pool = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";
     let odd = ["5m", "22m", "3h", "4h", "6h", "12h", "2D", "3D", "2W", "6M"]
@@ -900,6 +954,7 @@ fn live_sources_cut_the_same_buckets() {
         let kraken = fetch(Kraken, "ETH/USD").unwrap();
         let bybit = fetch(Bybit, "ETHUSDT").unwrap();
         let gate = fetch(Gate, "ETH_USDT").unwrap();
+        let bitget = fetch(Bitget, "ETHUSDT").unwrap();
         let mexc = fetch(Mexc, "ETHUSDT").unwrap();
         let bitvavo = fetch(Bitvavo, "ETH-EUR").unwrap();
         // GeckoTerminal's free quota is small; a refusal skips it rather than failing the rest.
@@ -920,6 +975,7 @@ fn live_sources_cut_the_same_buckets() {
             opens(&bitvavo),
         );
         let d = dex.as_deref().map(opens);
+        let t = opens(&bitget);
         // Compare inside the range every source covers.
         let from = [
             b.first(),
@@ -930,6 +986,7 @@ fn live_sources_cut_the_same_buckets() {
             g.first(),
             m.first(),
             v.first(),
+            t.first(),
             d.as_ref().and_then(|d| d.first()),
         ]
         .into_iter()
@@ -960,6 +1017,7 @@ fn live_sources_cut_the_same_buckets() {
         assert_eq!(within(&b), within(&g), "{interval} binance vs gate");
         assert_eq!(within(&b), within(&m), "{interval} binance vs mexc");
         assert_eq!(within(&b), within(&v), "{interval} binance vs bitvavo");
+        assert_eq!(within(&b), within(&t), "{interval} binance vs bitget");
         if let Some(d) = &d {
             assert_eq!(within(&b), within(d), "{interval} binance vs dexscreener");
         }
