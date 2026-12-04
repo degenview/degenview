@@ -687,7 +687,7 @@ impl ChartWorkspace {
         let cell_selected = crate::ui::take_table_cell_selected(ctx);
         if self.indicator_picker.is_open()
             || self.sheet_over_charts()
-            || ctx.egui_wants_keyboard_input()
+            || !crate::ui::kit::focus::chords_reach(ui)
             || cell_selected
         {
             return;

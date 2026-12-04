@@ -755,3 +755,26 @@ fn a_reset_asked_for_outside_the_draw_is_followed_like_the_button() {
     assert_eq!(a.right, b.right, "the follower followed the reset");
     assert!(near(a.left, b.left, HOUR as f64));
 }
+
+#[test]
+fn a_reset_is_newer_than_a_linked_pan_the_chart_has_not_heard_yet() {
+    // After one step of the drag the first chart is still where it started, so the reset changes
+    // nothing there is to publish; after six it has been following and the reset moves it back.
+    for steps in [1, 6] {
+        let mut linked = Linked::pair(BOTH);
+        // The second chart is drawn after the first, which hears of a pan a frame later.
+        let from = linked.in_plot(1);
+        linked.frame(vec![egui::Event::PointerMoved(from)]);
+        linked.frame(vec![Linked::button(from, true)]);
+        for step in 1..=steps {
+            let at = from + Vec2::new(25.0 * step as f32, 0.0);
+            linked.frame(vec![egui::Event::PointerMoved(at)]);
+        }
+
+        linked.members[0].card.reset_view_for_user();
+        let at = from + Vec2::new(25.0 * steps as f32, 0.0);
+        linked.frame(vec![Linked::button(at, false)]);
+        linked.frames(4);
+        assert_eq!(linked.view(0), HorizontalViewport::default(), "{steps}");
+    }
+}
