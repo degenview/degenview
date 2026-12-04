@@ -3,6 +3,10 @@ use crate::market::index::{self, StockIndex};
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
 
+/// OANDA's index CFDs named without a number: the Spain 35 and the China H Shares (TradingView
+/// types both as indices and quotes them to one decimal, read 2026-12-04).
+const LETTERED_INDEX_CFDS: [&str; 2] = ["ESPIX", "CHINAH"];
+
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
 /// on Binance and Bybit (the same name on both: they are still two markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC and `BTC-EUR` on Bitvavo are different
 /// instruments.
@@ -195,16 +199,18 @@ impl DataSource {
         self.index(symbol).is_some() || self.is_index_cfd(symbol)
     }
 
-    /// Index CFDs are named for their index and its number (`US500`, `JPN225`); OANDA's bonds,
-    /// named for their years (`USB10Y`, `DE10YB`, `UK10YB`), are not among them.
+    /// Index CFDs are named for their index and its number (`US500`, `JPN225`), but for the few
+    /// of [`LETTERED_INDEX_CFDS`]; OANDA's bonds, named for their years (`USB10Y`, `DE10YB`,
+    /// `UK10YB`), are not among them.
     fn is_index_cfd(self, symbol: &str) -> bool {
         if !self.is_forex() || self.quote_asset(symbol).is_none() {
             return false;
         }
         let base = self.base_asset(symbol);
-        base.bytes().any(|byte| byte.is_ascii_digit())
-            && !base.ends_with('Y')
-            && !base.ends_with("YB")
+        LETTERED_INDEX_CFDS.contains(&base.as_str())
+            || (base.bytes().any(|byte| byte.is_ascii_digit())
+                && !base.ends_with('Y')
+                && !base.ends_with("YB"))
     }
 
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
@@ -483,6 +489,8 @@ mod tests {
             (Oanda, "SPX500_USD", true),
             (Oanda, "DE30_EUR", true),
             (Tiingo, "jpn225jpy", true),
+            (Oanda, "ESPIX_EUR", true),
+            (Oanda, "CHINAH_HKD", true),
             (Oanda, "USB10Y_USD", false),
             (Oanda, "DE10YB_EUR", false),
             (Tiingo, "xauusd", false),

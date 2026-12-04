@@ -16694,6 +16694,14 @@ msgstr "Typografie"
 msgid "US Dollar"
 msgstr "US-Dollar"
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr "Indizes suchen"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr "Gib einen Indexnamen oder Ticker ein: US500, DE30, JP225."
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "US indices"
 msgstr "US-Indizes"

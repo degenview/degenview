@@ -17984,6 +17984,14 @@ msgstr "Типографика"
 msgid "US Dollar"
 msgstr "Доллар США"
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr "Поиск индексов"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr "Введите название или тикер индекса: US500, DE30, JP225."
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "US indices"
 msgstr "Индексы США"

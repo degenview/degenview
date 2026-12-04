@@ -15010,6 +15010,10 @@ msgstr ""
 msgid "Search fonts"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Search logs"
 msgstr ""
@@ -18988,6 +18992,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type a ticker, a company or a pair: BTC, AAPL, ETHUSDT."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/mod.rs
