@@ -22,14 +22,19 @@ TradingView. Rows replaced the header's indicator chips
   else the last; no value reads `∅`.
 - Under the pointer the values give way to a bordered pill: eye, gear, `{}`, bin, `…`, 28x22 each.
 - A hidden indicator keeps its pane, a dimmed name and its crossed eye.
-- The toggle under the rows folds every row on every pane; folded it shows the count.
+- The toggle under the price chart's rows folds the rows of every pane. Folded it shows how many
+  rows the price chart has, only when more than one; with no price row there is no toggle and nothing
+  stays folded. TradingView also gives another pane a toggle for two or more rows, which this app,
+  one script to a pane, never has. Read from TradingView's `visibleDataSourceCount`,
+  `showCollapserWithOneIndicator` and `onlyOneSourceShown` (2026-12-04).
 
 ## What a row does
 
 - Click selects (a script then shows its [points](interactive-inputs.md)); double click opens the
   settings (scripts, EMA). Tab reaches rows and buttons.
 - Buttons: Hide/Show, Settings (scripts, EMA), Source code (saved scripts only), Remove, More.
-  Where the row has no room, source, bin and gear go in that order; the menu offers them all.
+  Where the row has no room, source, bin and gear go in that order (the menu offers them all), then
+  the name is cut: nothing reaches past the plot.
 - `…` or a right-click: Visual order (overlay scripts), EMA period, Source code, Reset points…, Pine
   logs, Hide/Show, Remove, Object tree, Settings….
 - Rows take the pointer from the plot (no pan, no drawing, the crosshair stays where it was); the
@@ -52,7 +57,8 @@ its value, and scripts' own candles.
 
 `PersistedChart.legend_collapsed` (left out while rows show). Hiding a script keeps its pane from the
 script's declaration, with no run: alerts and MCP are as before. A snapshot has the rows at rest,
-without the toggle; frozen outputs freeze the script names with them.
+without the toggle or the run's marks; frozen outputs freeze the scripts with them, so what is
+hidden or changed afterwards does not reach the picture.
 
 ## Not done
 

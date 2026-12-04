@@ -323,15 +323,6 @@ impl ChartCard {
         placed
     }
 
-    /// Whether a script's pane has nothing to draw: it waits for its inputs, or is hidden.
-    pub(super) fn pane_is_empty(&self, id: u64) -> bool {
-        self.pending_script(id).is_some()
-            || self
-                .instances
-                .iter()
-                .any(|instance| instance.id == id && !instance.visible)
-    }
-
     /// Takes a pane button. Order and removal change the chart's scripts, which the workspace does
     /// (`take_script_commands`); folding and maximizing are the pane's own layout.
     pub(super) fn apply_pane_action(&mut self, id: u64, action: PaneAction) {

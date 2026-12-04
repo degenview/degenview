@@ -196,3 +196,49 @@ fn the_settings_are_asked_for_at_the_gear_that_was_pressed() {
         "{anchor:?}"
     );
 }
+
+#[test]
+fn the_toggle_counts_the_price_charts_rows_only_and_a_single_one_goes_unnumbered() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness.card.add_pine_instance(None, "Saved name", PANE);
+    wait_for_run(&mut harness, id);
+    // Nothing on the price chart: no toggle, so a stored fold hides nothing.
+    harness.card.set_legend_collapsed(true);
+    at(&mut harness, "Osc");
+
+    harness.indicators.show_ema = true;
+    assert_eq!(
+        find(&mut harness, "Osc"),
+        None,
+        "folding hides the pane's row"
+    );
+    for count in ["1", "2"] {
+        assert_eq!(
+            find(&mut harness, count),
+            None,
+            "{count} with one row above"
+        );
+    }
+    harness.indicators.show_volume = true;
+    at(&mut harness, "2");
+    assert_eq!(
+        find(&mut harness, "3"),
+        None,
+        "the pane's row is not counted"
+    );
+}
+
+#[test]
+fn removing_the_last_price_row_unfolds_the_panes() {
+    let mut harness = with_ema();
+    let id = harness.card.add_pine_instance(None, "Saved name", PANE);
+    wait_for_run(&mut harness, id);
+    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    tap(&mut harness, toggle);
+    assert_eq!(find(&mut harness, "Osc"), None);
+
+    // No price row is left to hang a toggle on, so nothing may stay folded.
+    harness.indicators.show_ema = false;
+    at(&mut harness, "Osc");
+    assert!(harness.card.legend_toggle.is_none());
+}
