@@ -11,7 +11,7 @@ use crate::ports::fakes::Rig;
 use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
-    Alpaca, Binance, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate,
+    Alpaca, Binance, Bitget, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate,
     Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
@@ -50,6 +50,7 @@ fn a_time_range_of_candles_is_asked_of_fourteen_venues() {
             Okx,
             Kraken,
             Bybit,
+            Bitget,
             Gate,
             Mexc,
             Bitvavo,
@@ -92,6 +93,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_nine_venues_and_twelve_list
             Okx,
             Kraken,
             Bybit,
+            Bitget,
             Gate,
             Mexc,
             Bitvavo,
@@ -113,6 +115,8 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_nine_venues_and_twelve_list
             Listing::spot(Kraken),
             Listing::spot(Bybit),
             Listing::BYBIT_PERPETUAL,
+            Listing::spot(Bitget),
+            Listing::BITGET_PERPETUAL,
             Listing::spot(Gate),
             Listing::spot(Mexc),
             Listing::spot(Bitvavo),
@@ -132,6 +136,7 @@ fn watchlist_prices_come_from_a_ticker_socket_on_eight_venues() {
             Okx,
             Kraken,
             Bybit,
+            Bitget,
             Gate,
             Bitvavo,
             Hyperliquid,
@@ -165,6 +170,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Okx, Some(2_000)),
         (Kraken, Some(100)),
         (Bybit, Some(2_000)),
+        (Bitget, Some(5_000)),
         (Gate, Some(2_500)),
         (Mexc, Some(2_500)),
         (Bitvavo, Some(2_500)),

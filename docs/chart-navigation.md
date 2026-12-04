@@ -52,6 +52,7 @@ plot, by whether a drawing gesture claimed it (`DrawingLayer::claims_drag`, chec
 | Double-click the price axis | Autoscale at the natural scale. |
 | Double-click the time axis | Newest bars at the default spacing. |
 | Reset button | Both of the above. |
+| Alt+R (⌥R), the plot or time-axis menu's Reset chart view | The same, on the focused chart (the menu: the clicked one). Linked charts follow all three. A text field keeps the key. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
 | Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |

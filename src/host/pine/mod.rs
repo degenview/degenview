@@ -317,6 +317,7 @@ fn source_for_slug(slug: &str) -> Option<DataSource> {
         "OKX" => Some(DataSource::Okx),
         "KRAKEN" => Some(DataSource::Kraken),
         "BYBIT" => Some(DataSource::Bybit),
+        "BITGET" => Some(DataSource::Bitget),
         "GATEIO" => Some(DataSource::Gate),
         "MEXC" => Some(DataSource::Mexc),
         "BITVAVO" => Some(DataSource::Bitvavo),

@@ -227,6 +227,31 @@ mod tests {
         assert!(tick.quote.price > 0.0 && tick.quote.previous_day_price.is_some());
     }
 
+    /// Run with `cargo test --lib quote_stream::tests::live_bitget -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_bitget_streams_spot_and_perpetual_tickers_beside_an_unknown_product() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let _socket = connect(
+            DataSource::Bitget,
+            &["NOPEUSDT", "BTCUSDT", "BTCUSDT.P"],
+            sender,
+        );
+        let mut seen = std::collections::BTreeSet::new();
+        while seen.len() < 2 {
+            let tick = receiver
+                .recv_timeout(std::time::Duration::from_secs(30))
+                .expect("a tick in 30 s");
+            assert_eq!(tick.source, DataSource::Bitget);
+            assert!(tick.quote.price > 0.0 && tick.quote.previous_day_price.is_some());
+            seen.insert(tick.product_id);
+        }
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            ["BTCUSDT", "BTCUSDT.P"]
+        );
+    }
+
     /// Run with `cargo test --lib quote_stream::tests::live_gate -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]

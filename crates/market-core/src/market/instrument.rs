@@ -106,7 +106,7 @@ impl InstrumentId {
     /// Releases up to 0.6.0-rc.37 did so to some pairs (`BINANCE:SUSDTUSDT` for `SUSDT`), and
     /// builds without a venue's perpetuals do it to those (`BYBIT:BTCUSDT.PUSDT` for
     /// `BTCUSDT.P`), also to keys that sync brings them. Drawings and script alerts are filed by
-    /// key, and read theirs through this.
+    /// key, and read theirs through this. `None` on a venue those builds never saved keys of.
     pub fn current_key(key: &str) -> Option<String> {
         let (slug, symbol) = key.split_once(':')?;
         let source = DataSource::from_watchlist_slug(slug)?;
@@ -146,6 +146,20 @@ mod tests {
         }
         assert_eq!(InstrumentId::current_key("COINBASE:SUSDTUSDT"), None);
         assert_eq!(InstrumentId::current_key("nonsense"), None);
+    }
+
+    #[test]
+    fn a_key_of_a_venue_no_release_requoted_stays_the_markets() {
+        // Listed Bitget pairs that read as a requoted one: BGSOL/USDT, RMU/USDT and S/USDT.
+        for key in [
+            "BITGET:BGSOLUSDT",
+            "BITGET:RMUUSDT",
+            "BITGET:SUSDTUSDT",
+            "BITGET:BGSOLUSDT.P",
+        ] {
+            assert_eq!(InstrumentId::current_key(key), None, "{key}");
+            assert_eq!(InstrumentId::rekey(key).as_deref(), Some(key), "{key}");
+        }
     }
 
     #[test]
