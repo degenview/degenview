@@ -339,7 +339,7 @@ pub struct ChartCanvas {
 pub struct StatusLine {
     /// The bar's change beside the chart's title.
     pub bar_change: bool,
-    /// The indicators' names in the legend, and with them their inputs.
+    /// The indicators' names in the legend, and with them their inputs ([`StatusItem::parent`]).
     pub titles: bool,
     pub inputs: bool,
     pub values: bool,
@@ -372,7 +372,30 @@ pub enum StatusItem {
     Values,
 }
 
+impl StatusItem {
+    /// The switch this one is nested under: as on TradingView, inputs go with the names.
+    pub fn parent(self) -> Option<StatusItem> {
+        match self {
+            StatusItem::Inputs => Some(StatusItem::Titles),
+            StatusItem::ChartValues
+            | StatusItem::BarChange
+            | StatusItem::Titles
+            | StatusItem::Values => None,
+        }
+    }
+}
+
 impl ChartCanvas {
+    /// Whether `item` can have an effect: a nested switch needs the one above it on.
+    pub fn applies(&self, item: StatusItem) -> bool {
+        item.parent().is_none_or(|parent| self.writes(parent))
+    }
+
+    /// Whether the legend writes `item`: its switch is on and it applies.
+    pub fn writes(&self, item: StatusItem) -> bool {
+        self.shows(item) && self.applies(item)
+    }
+
     /// Whether `item` is on.
     pub fn shows(&self, item: StatusItem) -> bool {
         match item {

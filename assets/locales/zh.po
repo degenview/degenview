@@ -21917,6 +21917,10 @@ msgstr "当前 K 线的变动幅度，显示在图表标题旁。"
 msgid "Indicator inputs"
 msgstr "指标参数"
 
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "开启“指标名称”后才能显示指标参数。"
+
 #: src/ui/chart/settings/status_line.rs
 msgid "Indicator titles"
 msgstr "指标名称"
