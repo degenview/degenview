@@ -1063,6 +1063,28 @@ fn a_candle_completed_again_on_every_tick_is_completed_the_same() {
     }
 }
 
+/// A request that is not called when its candle commits leaves nothing behind for good.
+#[test]
+fn a_request_not_called_as_its_bar_closes_keeps_no_pile_of_copies() {
+    let (_, controller) = super::varip::live_run(
+        "var z = array.from(1, 2, 3)\n\
+         var kept = z.slice(0, 3)\n\
+         var copied = z.slice(0, 3)\n\
+         copied.set(0, copied.get(0) + 1)\n\
+         x = 0.0\n\
+         if not barstate.isconfirmed\n    \
+             x := request.security(syminfo.tickerid, timeframe.period, copied.get(0))\n\
+         plot(x)",
+        super::bench::bars(23, 60_000),
+        &crate::pine::compiler::NoLibraries,
+    );
+    assert!(
+        controller.carried_candles() <= 1,
+        "{}",
+        controller.carried_candles()
+    );
+}
+
 /// TradingView, live ticks (2026-12-04): such an object keeps its `varip` fields.
 #[test]
 fn an_object_a_tick_made_keeps_its_varip_fields_in_the_copy() {
