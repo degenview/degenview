@@ -321,6 +321,22 @@ impl Store {
             )?;
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
+            // Brought back here while its delete was on the way (an edit made elsewhere
+            // arrived): the cloud has dropped it, so it goes up again, or this Mac would keep
+            // what every other loses.
+            let restored: Option<String> = self
+                .connection
+                .query_row(
+                    "SELECT local_id FROM sync_entity
+                     WHERE entity_type = ?1 AND sync_id = ?2 AND deleted = 0",
+                    params![kind.prefix(), sync_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(local_id) = restored {
+                self.forget_synced(kind, sync_id)?;
+                self.queue_entity_upsert(kind, sync_id, &local_id)?;
+            }
             Ok(())
         })
     }

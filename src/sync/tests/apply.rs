@@ -926,7 +926,7 @@ fn trend(id: u64, price: f64) -> Value {
 /// A chart in a test layout: its id, symbol, and drawings as `(id, price)`.
 type TestChart<'a> = (u64, &'a str, &'a [(u64, f64)]);
 
-fn layout(id: u64, name: &str, charts: &[TestChart]) -> Raw {
+pub(super) fn layout(id: u64, name: &str, charts: &[TestChart]) -> Raw {
     let indicators = serde_json::to_value(crate::model::IndicatorConfig::default()).unwrap();
     let source = serde_json::to_value(DataSource::Binance).unwrap();
     let charts: Vec<Value> = charts
@@ -3130,4 +3130,57 @@ fn a_delete_made_while_an_edit_waits_to_be_applied_is_called_off() {
         assert_eq!(rows(mac, "saved_view")[0]["name"], "Renamed");
         assert_eq!(drawings_of(&rows(mac, "saved_view")[0], 1), [(1, 1.0)]);
     }
+}
+
+/// A fetch asked for before everything was to be fetched again has listed nothing: its
+/// completion must not be taken for the end of that catch-up, which removes what iCloud no
+/// longer lists.
+#[test]
+fn an_earlier_fetch_reporting_late_does_not_remove_everything() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    // Nothing the new fetch asks for is carried out yet.
+    b.core.transport_mut().manual = true;
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    b.deliver(TransportEvent::FetchComplete { id: 1 });
+    assert_eq!(rows(&b, "watchlist").len(), 1);
+}
+
+/// An edit that arrives while the delete is already on its way: the cloud drops the item, this
+/// Mac has it back, and so it goes up again.
+#[test]
+fn an_item_restored_while_its_delete_is_on_the_way_is_uploaded_again() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    b.core.transport_mut().manual = true;
+    put(&b, &[]);
+    b.core.request_sync();
+    assert!(b.core.transport_mut().run_command());
+    // The checkpoint of that fetch: another is asked for before its completion arrives.
+    let state = b.core.transport_mut().take_event().unwrap();
+    b.deliver(state);
+    b.core.poll();
+    let complete = b.core.transport_mut().take_event().unwrap();
+    b.deliver(complete);
+    // Waiting now: that second fetch, then the delete. The edit lands in between.
+    put(&a, &[watchlist(10, "Changed", &[(1, "AAA")], false)]);
+    a.run();
+    while b.core.transport_mut().run_command() {}
+    assert!(!cloud.names().contains(&"watchlist.10".to_string()));
+    b.core.transport_mut().manual = false;
+    b.run();
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.names(), ["watchlist.10"]);
+    assert_eq!(rows(&a, "watchlist"), rows(&b, "watchlist"));
+    assert_eq!(rows(&b, "watchlist")[0]["name"], "Changed");
+    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
 }

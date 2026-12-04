@@ -168,6 +168,9 @@ pub struct SyncCore<T: SyncTransport> {
     deletes: DeleteGate,
     /// The number of the newest fetch asked for.
     fetches: u64,
+    /// Deletes the cloud has confirmed, noted once what was fetched is applied: an edit among it
+    /// may bring one of them back, which only then shows.
+    deleted: Vec<(i64, RecordName)>,
     initial_fetch_done: bool,
     last_error: Option<(ErrorKind, String)>,
     /// Which operation `last_error` is about, when it is a database error.
@@ -191,6 +194,9 @@ pub struct SyncCore<T: SyncTransport> {
     /// months): the names iCloud still holds. iCloud does not replay deletions to a device that
     /// old, so whatever it no longer lists was deleted while this Mac was away.
     stale_seen: Option<HashSet<String>>,
+    /// The first fetch that can end that catch-up. One asked before it began may still report,
+    /// and has listed nothing: taken for the whole list, it would delete everything here.
+    stale_from: u64,
     /// Why the last requested deletion failed.
     cloud_delete_error: Option<String>,
 }
@@ -238,6 +244,7 @@ impl<T: SyncTransport> SyncCore<T> {
             fetch_completed: false,
             deletes: DeleteGate::default(),
             fetches: 0,
+            deleted: Vec::new(),
             initial_fetch_done: false,
             last_error: None,
             store_error_what: None,
@@ -253,6 +260,7 @@ impl<T: SyncTransport> SyncCore<T> {
             scripts: None,
             cloud_delete: CloudDelete::Idle,
             stale_seen: None,
+            stale_from: 0,
             cloud_delete_error: None,
         }
     }
@@ -325,6 +333,7 @@ impl<T: SyncTransport> SyncCore<T> {
         };
         if away && state.initial_sync_done {
             self.stale_seen = Some(HashSet::new());
+            self.stale_from = self.fetches + 1;
         }
         self.transport.send(TransportCommand::Start {
             zone: state.zone_name,
@@ -342,6 +351,7 @@ impl<T: SyncTransport> SyncCore<T> {
         self.cloud_delete_error = None;
         self.account = Account::Unknown;
         self.inflight.clear();
+        self.deleted.clear();
         self.fetch_in_flight = false;
         self.deletes = DeleteGate::default();
     }
@@ -710,6 +720,7 @@ impl<T: SyncTransport> SyncCore<T> {
     fn on_account_change(&mut self, change: AccountChange) {
         // The engine forgets what it had staged on any account change; the outbox is the record.
         self.inflight.clear();
+        self.deleted.clear();
         self.fetch_in_flight = false;
         self.deletes = DeleteGate::default();
         match change {
@@ -761,6 +772,7 @@ impl<T: SyncTransport> SyncCore<T> {
                     self.note_store_error("start over after iCloud reset its data", &error);
                 }
                 self.inflight.clear();
+                self.deleted.clear();
             }
         }
     }
@@ -772,6 +784,7 @@ impl<T: SyncTransport> SyncCore<T> {
     fn on_send_failed(&mut self, kind: ErrorKind, message: String) {
         self.on_error(kind, message);
         self.inflight.clear();
+        self.deleted.clear();
         let delay = super::outbox::backoff_ms(self.send_failures, 0, None);
         self.send_failures = self.send_failures.saturating_add(1);
         self.send_hold_until_ms = self.now() + delay;
@@ -814,6 +827,7 @@ impl<T: SyncTransport> SyncCore<T> {
         self.deletes = DeleteGate::default();
         if self.state().is_some_and(|s| s.initial_sync_done) {
             self.stale_seen = Some(HashSet::new());
+            self.stale_from = self.fetches + 1;
         }
         if let Some(state) = self.state() {
             self.transport.send(TransportCommand::Start {
@@ -1029,6 +1043,9 @@ impl<T: SyncTransport> SyncCore<T> {
         // An earlier one that never reported back never will now.
         self.deletes.asked.retain(|(asked, _)| *asked > id);
         self.flush_state();
+        if id < self.stale_from {
+            return;
+        }
         let Some(seen) = self.stale_seen.take() else {
             return;
         };
@@ -1074,6 +1091,7 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Err(error) = released {
             self.note_store_error("release merged changes for upload", &error);
         }
+        self.note_deleted();
         if self.refetch_if_asked() {
             return;
         }
@@ -1174,21 +1192,14 @@ impl<T: SyncTransport> SyncCore<T> {
             self.finish_upload_bookkeeping(failed);
         }
         for done in deleted {
-            self.inflight.remove(&done.outbox_seq);
             let Some(name) = RecordName::parse(&done.name) else {
+                self.inflight.remove(&done.outbox_seq);
                 continue;
             };
-            let store = lock(&self.store);
-            let mut failed = Vec::new();
-            failed.extend(
-                store
-                    .ack_deleted(done.outbox_seq, name.kind, &name.id)
-                    .err(),
-            );
-            failed.extend(store.set_last_send(now).err());
-            drop(store);
-            self.finish_upload_bookkeeping(failed);
+            // Still counted as on its way until noted, so it is not sent twice.
+            self.deleted.push((done.outbox_seq, name));
         }
+        self.note_deleted();
         for failure in failed {
             self.on_failure(failure, now);
         }
@@ -1248,6 +1259,22 @@ impl<T: SyncTransport> SyncCore<T> {
         } else {
             0
         };
+    }
+
+    fn note_deleted(&mut self) {
+        if !self.unapplied.is_empty() {
+            return;
+        }
+        let now = self.now();
+        for (seq, name) in std::mem::take(&mut self.deleted) {
+            self.inflight.remove(&seq);
+            let store = lock(&self.store);
+            let mut failed = Vec::new();
+            failed.extend(store.ack_deleted(seq, name.kind, &name.id).err());
+            failed.extend(store.set_last_send(now).err());
+            drop(store);
+            self.finish_upload_bookkeeping(failed);
+        }
     }
 
     /// The cloud changed this record since we last saw it. Stage 5 resolves last-writer-wins;

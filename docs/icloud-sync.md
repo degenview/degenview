@@ -318,8 +318,12 @@ is fetched again, because iCloud does not resend what did not change (noted on d
 deleted on its own, still waiting when its layout or portfolio is brought back, returns too (for
 transactions, whichever portfolio it was in: a deleted one no longer says).
 
-An upload that reaches iCloud between that fetch and the delete is still lost; CloudKit offers
-nothing that closes that gap.
+An upload that reaches iCloud between that fetch and the delete cannot be stopped. When the
+deleting Mac reads it after all, it restores the item and uploads it again: a delete is noted as
+done only once what was fetched is applied (`note_deleted`). If it never reads it, it is lost.
+
+A completion of a fetch asked before a catch-up from scratch began never ends that catch-up, which
+would otherwise remove everything it had not listed.
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that

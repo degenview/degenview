@@ -144,6 +144,12 @@ pub struct MockTransport {
     /// CloudKit sends no state update for a fetch that found nothing new; only "fetch complete".
     pub quiet_empty_fetch: bool,
     pub commands: Vec<TransportCommand>,
+    /// Commands wait until [`Self::run_command`] carries them out one at a time, as the bridge
+    /// does: a fetch can still be out while the core asks for more.
+    pub manual: bool,
+    /// Nothing reaches the cloud.
+    pub offline: bool,
+    queued: VecDeque<TransportCommand>,
 }
 
 impl MockTransport {
@@ -158,7 +164,30 @@ impl MockTransport {
             echo_own: false,
             quiet_empty_fetch: false,
             commands: Vec::new(),
+            manual: false,
+            offline: false,
+            queued: VecDeque::new(),
         }
+    }
+
+    /// Carries out the oldest waiting command; `false` when none waits.
+    pub fn run_command(&mut self) -> bool {
+        match self.queued.pop_front() {
+            Some(command) => {
+                self.execute(command);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn has_queued(&self) -> bool {
+        !self.queued.is_empty()
+    }
+
+    /// The oldest event not yet delivered.
+    pub fn take_event(&mut self) -> Option<TransportEvent> {
+        self.events.pop_front()
     }
 
     pub fn take_events(&mut self) -> Vec<TransportEvent> {
@@ -331,7 +360,8 @@ impl MockTransport {
                 Change::Deleted(name, writer) => (name, writer, true),
                 Change::Forgotten => continue,
             };
-            if writer == &self.device && !self.echo_own {
+            // From scratch iCloud lists everything it holds, this Mac's own writes included.
+            if writer == &self.device && !self.echo_own && self.token > 0 {
                 continue;
             }
             if !order.iter().any(|(n, _)| n == name) {
@@ -367,7 +397,24 @@ impl MockTransport {
 impl SyncTransport for MockTransport {
     fn send(&mut self, command: TransportCommand) {
         self.commands.push(command.clone());
+        if self.manual {
+            self.queued.push_back(command);
+        } else {
+            self.execute(command);
+        }
+    }
+}
+
+impl MockTransport {
+    fn execute(&mut self, command: TransportCommand) {
         match command {
+            TransportCommand::Send if self.offline => self.fail_all(ErrorKind::Network, None),
+            TransportCommand::Fetch { .. } if self.offline => {
+                self.events.push_back(TransportEvent::Error {
+                    kind: ErrorKind::Network,
+                    message: String::new(),
+                });
+            }
             TransportCommand::Start { engine_state, .. } => {
                 self.token = engine_state
                     .as_deref()
