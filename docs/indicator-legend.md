@@ -35,7 +35,7 @@ TradingView. Rows replaced the header's indicator chips
 - Rows take the pointer from the plot (no pan, no drawing, the crosshair stays where it was); the
   wheel still zooms. They answer nothing while a point or a bar is being picked, during Select
   portion, or during a drag begun on the plot.
-- Rows that do not fit their pane are left out. A folded pane keeps one compact row.
+- Rows that do not fit their pane are left out. A folded pane keeps one compact row, with its values, as TradingView does.
 
 ## Values
 

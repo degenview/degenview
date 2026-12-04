@@ -130,8 +130,13 @@ mod tests {
         let declarations = Declarations::default();
         let one = "//@version=6\nindicator(\"One\")\nplot(close)";
         let two = "//@version=6\nindicator(\"Two\")\nplot(close)";
+        let libraries = LibraryRegistry::revision();
         let first = declarations.of_instance(1, one);
-        assert!(Arc::ptr_eq(&first, &declarations.of_instance(1, one)));
+        let again = declarations.of_instance(1, one);
+        // Another test publishing a library in between compiles everything again, rightly.
+        if LibraryRegistry::revision() == libraries {
+            assert!(Arc::ptr_eq(&first, &again));
+        }
         assert_eq!(
             declarations.of_instance(1, two).title.as_deref(),
             Some("Two")
