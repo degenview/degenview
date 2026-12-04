@@ -144,7 +144,7 @@ impl ChartCard {
         index: Option<usize>,
         in_pane: bool,
     ) -> Row {
-        let declared = self.declarations.of(&instance.source);
+        let declared = self.declarations.of_instance(instance.id, &instance.source);
         let full_title = declared
             .title
             .clone()

@@ -255,36 +255,27 @@ impl IndicatorSeries {
         }
     }
 
-    /// Compute every enabled indicator over the full `candles` buffer, then trim to
-    /// the visible `[start, start + len)` tail so period indicators are warm at the
-    /// left edge.
-    pub fn compute(
-        candles: &[Kline],
-        start: usize,
-        len: usize,
-        config: &IndicatorConfig,
-    ) -> IndicatorSeries {
+    /// Every enabled indicator over the whole `candles` buffer, so period indicators are warm
+    /// wherever the chart is scrolled; the painters take their [`window`](Self::window).
+    pub fn compute(candles: &[Kline], config: &IndicatorConfig) -> IndicatorSeries {
         let mut series = IndicatorSeries::default();
         if candles.is_empty() {
             return series;
         }
-        let end = (start + len).min(candles.len());
-
         if config.show_ema {
-            series.ema = ema(candles, config.ema_period)[start..end].to_vec();
+            series.ema = ema(candles, config.ema_period);
         }
         if config.show_bollinger {
             let (upper, middle, lower) = bollinger(candles, BOLLINGER_PERIOD, BOLLINGER_MULTIPLIER);
             series.bollinger = Some(BollingerSeries {
-                upper: upper[start..end].to_vec(),
-                middle: middle[start..end].to_vec(),
-                lower: lower[start..end].to_vec(),
+                upper,
+                middle,
+                lower,
             });
         }
         if config.show_trend_flips {
             series.trend_flips =
-                supertrend_flips(candles, SUPERTREND_PERIOD, SUPERTREND_MULTIPLIER)[start..end]
-                    .to_vec();
+                supertrend_flips(candles, SUPERTREND_PERIOD, SUPERTREND_MULTIPLIER);
         }
         series
     }
@@ -572,12 +563,8 @@ mod tests {
             let started = std::time::Instant::now();
             let runs = 20;
             for _ in 0..runs {
-                std::hint::black_box(IndicatorSeries::compute(
-                    &candles,
-                    count - 120,
-                    120,
-                    &config,
-                ));
+                let series = IndicatorSeries::compute(&candles, &config);
+                std::hint::black_box(series.window(count - 120, count));
             }
             println!(
                 "{count:>7} candles: {:?} per frame",
