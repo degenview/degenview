@@ -108,8 +108,8 @@ impl DataSource {
             .find(|source| source.watchlist_slug().eq_ignore_ascii_case(slug))
     }
 
-    /// How long after a bar's close this source may still change it; `None` when only a newer bar
-    /// says one is finished. A script alert keeps the newest bar live until this has passed, so a
+    /// How long after a bar's close this source may still change the bar of `symbol`, the delay a
+    /// market is published late by included; `None` when only a newer bar says one is finished. A script alert keeps the newest bar live until this has passed, so a
     /// late value is a tick of it, and takes a correction to an older bar still within it as no new
     /// history: committed at the close, either would be a rewrite and a silent replay.
     ///
@@ -117,7 +117,15 @@ impl DataSource {
     /// minute bars up to 185 s after their close (its servers differ by cents, also on bars with a
     /// successor), GeckoTerminal filled one 105 s after its close, and CoinGecko delivers and
     /// finishes bars minutes late, at no fixed delay.
-    pub fn settle_delay_ms(self) -> Option<i64> {
+    pub fn settle_delay_ms(self, symbol: &str) -> Option<i64> {
+        let late = self
+            .data_delay(symbol)
+            .map_or(0, |delay| delay.as_millis() as i64);
+        self.source_settle_delay_ms().map(|settle| settle + late)
+    }
+
+    /// [`Self::settle_delay_ms`] of a market published on time.
+    fn source_settle_delay_ms(self) -> Option<i64> {
         const SECOND: i64 = 1_000;
         match self {
             Self::CoinGecko => None,
@@ -492,6 +500,40 @@ mod tests {
         ] {
             assert_eq!(source.is_index(symbol), index, "{source:?} {symbol}");
         }
+    }
+
+    #[test]
+    fn a_delay_belongs_to_a_market_not_to_its_provider() {
+        let quarter = Some(std::time::Duration::from_secs(900));
+        assert_eq!(DataSource::Yahoo.data_delay("^vix"), quarter);
+        assert_eq!(DataSource::Yahoo.data_delay("^RUT"), quarter);
+        for symbol in ["^GSPC", "AAPL", "^TNX"] {
+            assert_eq!(DataSource::Yahoo.data_delay(symbol), None, "{symbol}");
+        }
+        // The list is Yahoo's: another source's market of that name is not late.
+        assert_eq!(DataSource::Binance.data_delay("^VIX"), None);
+        // Settled bars must still be asked for until the late ones have arrived.
+        for source in DataSource::ALL {
+            for symbol in ["^VIX", "^RUT", "AAPL"] {
+                let delay = source.data_delay(symbol).unwrap_or_default();
+                assert!(delay.as_secs() < 20 * 60, "{source:?} {symbol}");
+            }
+        }
+    }
+
+    /// A one minute bar of a market published a quarter hour late arrives long after its close:
+    /// it may not count as settled then.
+    #[test]
+    fn a_late_markets_bars_settle_that_much_later() {
+        let (late, current) = ("^VIX", "^GSPC");
+        assert_eq!(DataSource::Yahoo.settle_delay_ms(current), Some(60_000));
+        assert_eq!(DataSource::Yahoo.settle_delay_ms(late), Some(960_000));
+        assert_eq!(DataSource::CoinGecko.settle_delay_ms("bitcoin"), None);
+        assert_eq!(DataSource::Yahoo.market_time_ms(late, 1_000_000), 100_000);
+        assert_eq!(
+            DataSource::Yahoo.market_time_ms(current, 1_000_000),
+            1_000_000
+        );
     }
 
     #[test]

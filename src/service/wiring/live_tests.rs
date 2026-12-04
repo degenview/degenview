@@ -1079,3 +1079,37 @@ fn live_yahoo_cuts_vix_on_its_own_day() {
         }
     }
 }
+
+/// Yahoo's quotes are as late as `DataSource::data_delay` declares: a declared delay covers what
+/// is measured (a price alert allows that and a minute), and a market declared current is. Run it
+/// in New York hours; a failure means Yahoo changed a market's delay.
+#[test]
+#[ignore = "needs the network and an open US session"]
+fn live_yahoo_quotes_are_as_late_as_declared() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let symbols = [
+        "^RUT", "^NYA", "^OEX", "^MID", "^VIX", "^GSPC", "^NDX", "^DJI", "AAPL",
+    ];
+    let requests: Vec<_> = symbols
+        .iter()
+        .map(|symbol| QuoteRequest::plain(DataSource::Yahoo, symbol))
+        .collect();
+    let fetched = venues()
+        .yahoo
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    let now = crate::clock::now_ms();
+    for symbol in symbols {
+        let at = fetched.outcome.quotes[symbol].timestamp_ms.expect("a time");
+        let age = (now - at) / 1000;
+        let delay = DataSource::Yahoo
+            .data_delay(symbol)
+            .map_or(0, |delay| delay.as_secs() as i64);
+        println!("{symbol:6} age {age:4} s, declared {delay} s");
+        assert!(
+            (delay - 60..delay + 60).contains(&age),
+            "{symbol}: {age} s old"
+        );
+    }
+}

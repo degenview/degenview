@@ -497,7 +497,8 @@ impl PineSubscriptionHost {
                 // the clock whatever its source may still send.
                 .map(|controller| match source_of(symbol_key) {
                     Some(source) if chart.construction.is_none() => {
-                        controller.with_settle_delay(source.settle_delay_ms())
+                        let symbol = symbol_key.split_once(':').map_or("", |(_, symbol)| symbol);
+                        controller.with_settle_delay(source.settle_delay_ms(symbol))
                     }
                     _ => controller,
                 })

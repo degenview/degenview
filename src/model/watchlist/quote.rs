@@ -217,6 +217,17 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
     }
 }
 
+/// How old a price's own time may be when a price alert judges it. A current market's price is
+/// as old as its row may be; a market published late ([`DataSource::data_delay`]) sends prices
+/// that are the delay old when they are new, with a minute for its own pace (VIX quotes reached
+/// 912 seconds on a 900 second delay).
+pub fn maximum_price_age_secs((symbol, source): (&str, DataSource)) -> i64 {
+    match source.data_delay(symbol) {
+        Some(delay) => delay.as_secs() as i64 + 60,
+        None => maximum_age_secs(source),
+    }
+}
+
 /// How long after its last refresh a price is still shown as current: a few poll
 /// intervals, so one missed round does not dim a row but a real outage does.
 pub fn maximum_age_secs(source: DataSource) -> i64 {

@@ -7,6 +7,7 @@
 //! not here.
 
 use super::search_text::normalize;
+use std::time::Duration;
 
 /// The decimal places an index level is published in.
 pub const DECIMALS: u8 = 2;
@@ -44,7 +45,15 @@ pub struct StockIndex {
     pub aliases: &'static [&'static str],
     pub volume: IndexVolume,
     pub hours: IndexHours,
+    /// How late Yahoo publishes it; `None` where it is current. Measured 2026-12-04 in the
+    /// session: quotes and candles of the delayed ones were 901 to 912 seconds old, the others'
+    /// 1 to 6. Yahoo's own `exchangeDataDelayedBy` says 15 for AAPL, which arrives in 2 seconds,
+    /// so it is not read.
+    pub delay: Option<Duration>,
 }
+
+/// The delay of the indices published late.
+const DELAYED: Option<Duration> = Some(Duration::from_secs(15 * 60));
 
 const fn index(
     symbol: &'static str,
@@ -58,6 +67,20 @@ const fn index(
         aliases,
         volume,
         hours: IndexHours::Stocks,
+        delay: None,
+    }
+}
+
+/// [`index`] published [`DELAYED`].
+const fn late(
+    symbol: &'static str,
+    name: &'static str,
+    aliases: &'static [&'static str],
+    volume: IndexVolume,
+) -> StockIndex {
+    StockIndex {
+        delay: DELAYED,
+        ..index(symbol, name, aliases, volume)
     }
 }
 
@@ -73,15 +96,15 @@ pub const STOCK_INDICES: [StockIndex; 11] = [
         &["DJI", "DJIA", "US30"],
         Always,
     ),
-    index("^RUT", "Russell 2000", &["RUT", "US2000"], Never),
-    index("^NYA", "NYSE Composite", &["NYA"], Never),
+    late("^RUT", "Russell 2000", &["RUT", "US2000"], Never),
+    late("^NYA", "NYSE Composite", &["NYA"], Never),
     index("^SOX", "PHLX Semiconductor", &["SOX"], Never),
-    index("^OEX", "S&P 100", &["OEX"], Never),
-    index("^MID", "S&P MidCap 400", &["SP400"], Never),
+    late("^OEX", "S&P 100", &["OEX"], Never),
+    late("^MID", "S&P MidCap 400", &["SP400"], Never),
     index("^SP600", "S&P SmallCap 600", &["SP600", "SML"], Intraday),
     StockIndex {
         hours: IndexHours::CboeFull,
-        ..index("^VIX", "Cboe Volatility Index", &["VIX"], Never)
+        ..late("^VIX", "Cboe Volatility Index", &["VIX"], Never)
     },
 ];
 
@@ -149,6 +172,21 @@ mod tests {
         assert!(found("").is_empty());
         assert!(found("AAPL").is_empty());
         assert_eq!(found("vix"), ["^VIX"]);
+    }
+
+    #[test]
+    fn five_indices_are_published_a_quarter_hour_late() {
+        let late: Vec<_> = STOCK_INDICES
+            .iter()
+            .filter(|index| index.delay.is_some())
+            .map(|index| index.symbol)
+            .collect();
+        assert_eq!(late, ["^RUT", "^NYA", "^OEX", "^MID", "^VIX"]);
+        assert!(
+            STOCK_INDICES
+                .iter()
+                .all(|index| index.delay.is_none_or(|delay| delay.as_secs() == 900))
+        );
     }
 
     #[test]

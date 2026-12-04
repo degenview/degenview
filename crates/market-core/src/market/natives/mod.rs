@@ -10,6 +10,7 @@ use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
 use crate::{TimeUnit, Timeframe};
+use std::time::Duration;
 
 const fn seconds(count: u16) -> Timeframe {
     native(count, TimeUnit::Second)
@@ -292,6 +293,50 @@ impl DataSource {
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
+        }
+    }
+
+    /// How late the prices of `symbol` are published; `None` where they are current. A provider
+    /// has a default and a market may say otherwise (a listed index's entry is authoritative, as
+    /// for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
+    /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
+    /// marks no delay for those, not knowing the plan.
+    pub fn data_delay(self, symbol: &str) -> Option<Duration> {
+        match self.index(symbol) {
+            Some(index) => index.delay,
+            None => self.default_delay(),
+        }
+    }
+
+    /// The market time the data of `symbol` arriving at `now_ms` has reached: what "has this bar
+    /// closed?" is asked of, since the last bar of a late market is still filling after the clock
+    /// passes its close.
+    pub fn market_time_ms(self, symbol: &str, now_ms: i64) -> i64 {
+        self.data_delay(symbol)
+            .map_or(now_ms, |delay| now_ms - delay.as_millis() as i64)
+    }
+
+    /// The delay of a provider's markets unless one has its own. Every provider has to say, so a
+    /// new one decides.
+    const fn default_delay(self) -> Option<Duration> {
+        match self {
+            Self::Binance
+            | Self::Coinbase
+            | Self::Okx
+            | Self::Kraken
+            | Self::Bybit
+            | Self::Gate
+            | Self::Mexc
+            | Self::Bitvavo
+            | Self::CoinGecko
+            | Self::DexScreener
+            | Self::Alpaca
+            | Self::Yahoo
+            | Self::Oanda
+            | Self::Tiingo
+            | Self::Polymarket
+            | Self::Kalshi
+            | Self::CoinMarketCap => None,
         }
     }
 
