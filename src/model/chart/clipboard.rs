@@ -7,14 +7,16 @@
 //!
 //! Pure: no egui, no clipboard access. The caller owns where the text comes from and goes.
 
+use crate::model::drawings::filing::new_group_id;
 use crate::model::drawings::{self, Anchor, Drawing, MAX_POINTS};
 use serde::{Deserialize, Serialize};
 
 const HEADER: &str = "degenview-clipboard/v1\n";
 const VERSION: u32 = 1;
 const KIND: &str = "drawings";
-/// The longest payload decoded: far above any hand-drawn selection, far below a memory problem.
-pub const MAX_BYTES: usize = 256 * 1024;
+/// The longest payload written or read: a full selection of the largest everyday drawings, grouped,
+/// far below a memory problem.
+pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 /// The most drawings one payload may carry.
 pub const MAX_DRAWINGS: usize = 500;
 
@@ -24,7 +26,7 @@ pub enum ClipError {
     /// Nothing DegenView wrote.
     #[error("The clipboard holds no DegenView drawings.")]
     NotDrawings,
-    /// Larger than [`MAX_BYTES`].
+    /// Larger than [`MAX_BYTES`], or more drawings or points than one payload may carry.
     #[error("The copied drawings are too large to paste.")]
     TooLarge,
     /// A DegenView payload this version cannot read.
@@ -58,12 +60,11 @@ pub struct DrawingClip {
 
 impl DrawingClip {
     /// The pasteable part of `drawings` (rulers are transient and unreadable rows are not ours to
-    /// copy); `None` when nothing is left.
+    /// copy); `None` when nothing is left. [`Self::encode`] says whether it is too much.
     pub fn copy<'a>(symbol: &str, drawings: impl IntoIterator<Item = &'a Drawing>) -> Option<Self> {
         let drawings: Vec<Drawing> = drawings
             .into_iter()
             .filter(|drawing| drawing.tool().is_some() && !drawing.is_ruler())
-            .take(MAX_DRAWINGS)
             .cloned()
             .collect();
         (!drawings.is_empty()).then(|| Self {
@@ -77,8 +78,17 @@ impl DrawingClip {
         self.drawings.len()
     }
 
-    /// The text for the clipboard.
-    pub fn encode(&self) -> String {
+    /// Whether a payload of `drawings` is more than one may carry, but for its bytes.
+    fn too_many(drawings: &[Drawing]) -> bool {
+        drawings.len() > MAX_DRAWINGS
+            || drawings.iter().map(|d| d.anchors().len()).sum::<usize>() > MAX_POINTS * 2
+    }
+
+    /// The text for the clipboard; refused when [`Self::decode`] would refuse it for its size.
+    pub fn encode(&self) -> Result<String, ClipError> {
+        if Self::too_many(&self.drawings) {
+            return Err(ClipError::TooLarge);
+        }
         let wire = Wire {
             version: VERSION,
             kind: KIND.to_owned(),
@@ -87,7 +97,11 @@ impl DrawingClip {
         };
         // A drawing is plain data; serializing it cannot fail.
         let json = serde_json::to_string(&wire).unwrap_or_default();
-        format!("{HEADER}{json}")
+        let text = format!("{HEADER}{json}");
+        if text.len() > MAX_BYTES {
+            return Err(ClipError::TooLarge);
+        }
+        Ok(text)
     }
 
     /// Reads and validates clipboard text.
@@ -101,17 +115,13 @@ impl DrawingClip {
             return Err(ClipError::Unsupported);
         }
         let sound = !wire.drawings.is_empty()
-            && wire.drawings.len() <= MAX_DRAWINGS
             && wire
                 .drawings
                 .iter()
-                .all(|drawing| drawing.tool().is_some() && !drawing.is_ruler())
-            && wire
-                .drawings
-                .iter()
-                .map(|d| d.anchors().len())
-                .sum::<usize>()
-                <= MAX_POINTS * 2;
+                .all(|drawing| drawing.tool().is_some() && !drawing.is_ruler());
+        if Self::too_many(&wire.drawings) {
+            return Err(ClipError::TooLarge);
+        }
         if !sound {
             return Err(ClipError::Invalid);
         }
@@ -140,6 +150,8 @@ impl DrawingClip {
         let shift_time = at.time_ms.saturating_sub(origin.time_ms);
         let shift_price = at.price - origin.price;
         let ratio = at.price / origin.price;
+        // The pasted drawings make groups of their own, not more members of the copied ones.
+        let mut groups = std::collections::HashMap::new();
         let mut placed = Vec::with_capacity(self.drawings.len());
         for (index, drawing) in self.drawings.iter().enumerate() {
             let mut copy = drawing.clone().with_id(first_id + index as u64);
@@ -156,6 +168,12 @@ impl DrawingClip {
             }
             copy.set_locked(false);
             copy.set_hidden(false);
+            if let Some(filing) = copy.filing_mut() {
+                for tag in &mut filing.groups {
+                    tag.id = *groups.entry(tag.id).or_insert_with(new_group_id);
+                    tag.rev = 0;
+                }
+            }
             placed.push(copy);
         }
         Ok(placed)
@@ -197,9 +215,35 @@ mod tests {
     }
 
     #[test]
+    fn a_pasted_group_is_a_group_of_its_own() {
+        use crate::model::drawings::filing::GroupTag;
+        let mut grouped = vec![
+            line(7, anchor(1_000, 100.0), anchor(2_000, 110.0)),
+            line(9, anchor(1_500, 90.0), anchor(2_500, 95.0)),
+        ];
+        for drawing in &mut grouped {
+            drawing.filing_mut().unwrap().groups = vec![GroupTag {
+                id: 5,
+                name: "Levels".into(),
+                rev: 0,
+            }];
+        }
+        let clip = DrawingClip::copy("BTCUSDT", &grouped).unwrap();
+        let back = DrawingClip::decode(&clip.encode().unwrap()).unwrap();
+        let pasted = back.placed(anchor(9_000, 100.0), false, 20).unwrap();
+        let tags: Vec<&GroupTag> = pasted
+            .iter()
+            .map(|d| &d.filing().unwrap().groups[0])
+            .collect();
+        assert_eq!(tags[0], tags[1], "still together");
+        assert_ne!(tags[0].id, 5, "not the group they were copied from");
+        assert_eq!(tags[0].name, "Levels");
+    }
+
+    #[test]
     fn a_copy_round_trips_through_text() {
         let original = clip();
-        let text = original.encode();
+        let text = original.encode().unwrap();
         assert!(text.starts_with("degenview-clipboard/v1\n"));
         assert_eq!(DrawingClip::decode(&text), Ok(original));
     }
@@ -297,7 +341,41 @@ mod tests {
             drawings: many,
         };
         let text = format!("{HEADER}{}", serde_json::to_string(&wire).unwrap());
-        assert_eq!(DrawingClip::decode(&text), Err(ClipError::Invalid));
+        assert_eq!(DrawingClip::decode(&text), Err(ClipError::TooLarge));
+    }
+
+    /// Copy refuses what Paste would, instead of reporting a copy nothing can take.
+    #[test]
+    fn what_cannot_be_pasted_is_not_copied() {
+        use crate::model::drawings::filing::{GroupTag, MAX_GROUP_DEPTH, MAX_NAME_CHARS};
+        let drawing = |id| line(id, anchor(0, 1.0), anchor(1, 2.0));
+        let filed = |count: u64, depth: u64, name: &str| -> Vec<Drawing> {
+            (1..=count)
+                .map(|id| {
+                    let mut drawing = drawing(id);
+                    drawing.filing_mut().unwrap().groups = (1..=depth)
+                        .map(|group| GroupTag {
+                            id: group,
+                            name: name.to_owned(),
+                            rev: 0,
+                        })
+                        .collect();
+                    drawing
+                })
+                .collect()
+        };
+        let copy = |drawings: &[Drawing]| DrawingClip::copy("X", drawings).unwrap().encode();
+
+        // A full selection, a few groups deep, goes and comes back.
+        let text = copy(&filed(MAX_DRAWINGS as u64, 5, "Weekly levels")).unwrap();
+        assert_eq!(DrawingClip::decode(&text).unwrap().count(), MAX_DRAWINGS);
+
+        let one_more = filed(MAX_DRAWINGS as u64 + 1, 0, "");
+        assert_eq!(copy(&one_more), Err(ClipError::TooLarge));
+        // Names are counted in characters, the payload in bytes.
+        let longest = "€".repeat(MAX_NAME_CHARS);
+        let deepest = filed(MAX_DRAWINGS as u64, MAX_GROUP_DEPTH as u64, &longest);
+        assert_eq!(copy(&deepest), Err(ClipError::TooLarge));
     }
 
     #[test]

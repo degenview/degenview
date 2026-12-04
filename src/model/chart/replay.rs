@@ -376,7 +376,17 @@ impl ReplayEngine {
         let Some(session) = &self.session else {
             return true;
         };
-        let (cursor, before) = (session.current_ms, self.status);
+        let cursor = session.current_ms;
+        self.rebase_at(timeline, cursor)
+    }
+
+    /// [`Self::rebase`], with the cursor put at or before `cursor`: on bars of another length
+    /// the same moment is another open time.
+    pub fn rebase_at(&mut self, timeline: Vec<i64>, cursor: i64) -> bool {
+        if self.session.is_none() {
+            return true;
+        }
+        let before = self.status;
         let mut valid = timeline;
         valid.sort_unstable();
         valid.dedup();

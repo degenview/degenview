@@ -93,6 +93,24 @@ impl ChartCard {
             return true;
         }
         if args.candles.is_empty() {
+            if let Some(gap) = self.replay_gap {
+                let note = match gap {
+                    ReplayGap::Loading => {
+                        tr!("Loading older candles for the replay\u{2026}").to_owned()
+                    }
+                    ReplayGap::Unavailable => tr!(
+                        "No {timeframe} candles this far back",
+                        timeframe = self.timeframe.map(Timeframe::label).unwrap_or_default()
+                    ),
+                };
+                painter.text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    note,
+                    FontId::proportional(13.0),
+                    theme::text_secondary(),
+                );
+            }
             return true;
         }
         if args.source == DataSource::CoinMarketCap
@@ -436,6 +454,9 @@ impl ChartCard {
         let _ = loading;
         self.quoted_decimals = source.quoted_decimals(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
+        // A Duplicate asked for from outside is for this draw. One that could not make it (no
+        // candles yet, a placeholder, a held pointer) must not make it later out of nowhere.
+        self.layer.forget_clone_request();
         self.end_sync_frame(source, candles);
         if let (Some(error), false, Some(rect)) = (error, candles.is_empty(), pointer.rect) {
             refresh_warning(ui, rect, error, source);

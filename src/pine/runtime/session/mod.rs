@@ -197,6 +197,9 @@ pub struct Session {
     pub(crate) drawing_limits: drawings::DrawingLimits,
     supplied_mintick: Option<f64>,
     pub(crate) deadline_at: Option<Instant>,
+    /// What the deadline is set and checked by: `Instant::now`, except in a test that must not
+    /// depend on how fast the machine is.
+    clock: fn() -> Instant,
     cancellation: Option<Arc<AtomicBool>>,
     /// The `break` or `continue` on its way out of a structure used for its value
     /// ([`Session::leave_value`]), until the statement holding that structure takes it.
@@ -323,6 +326,11 @@ impl Session {
 /// at once after a rebuild. Candles of none (`Some` of an empty list) is an answer, not a failure.
 pub struct SeriesAnswer {
     pub candles: Option<Arc<Vec<Kline>>>,
+    /// The open of the chart's last bar when `candles` were given: they hold nothing newer than
+    /// that chart reached.
+    pub reaches: Option<i64>,
+    /// Whether the last ask got no answer; `candles` are then the ones kept from before, if any.
+    pub failed: bool,
     pub asked: Instant,
 }
 
@@ -337,7 +345,8 @@ pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
 
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).
-enum IntrabarObject {
+#[derive(Clone, Debug)]
+pub(crate) enum IntrabarObject {
     Array(usize, Array),
     Map(usize, super::containers::Map),
     Matrix(usize, super::containers::Matrix),

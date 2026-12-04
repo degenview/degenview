@@ -1,8 +1,9 @@
 //! Which venues are enabled, what an upgrade keeps, and that choosing from Settings never waits on
 //! the lock the Settings window holds.
 
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use degenview_brokers::coinbase::SANDBOX_ID;
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
@@ -23,15 +24,9 @@ fn store() -> SharedStore {
     Arc::new(Mutex::new(Store::open_in_memory().expect("store")))
 }
 
-fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if ready() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for {what}");
+#[track_caller]
+fn wait_for(what: &str, ready: impl FnMut() -> bool) {
+    wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
 struct Rig {
@@ -367,7 +362,7 @@ fn choosing_a_venue_while_the_caller_holds_the_store_does_not_wait_for_it() {
         let _ = sender.send(());
     });
     receiver
-        .recv_timeout(Duration::from_secs(3))
+        .recv_timeout(JOB_DEADLINE)
         .expect("the choices returned while the store was locked");
     drop(held);
     wait_for("the last choice to be saved", || {

@@ -97,7 +97,7 @@ Get the latest build from the [releases page](https://github.com/degenview/degen
 
 | Platform | Install |
 | --- | --- |
-| **macOS** (Apple Silicon and Intel) | Open the `.dmg` and drag DegenView to Applications, or use Homebrew |
+| **macOS** (Apple Silicon) | Open the `.dmg` and drag DegenView to Applications, or use Homebrew |
 | **Windows** (x64 and ARM64) | Run the `-setup.exe`, or unzip the portable `.zip` |
 | **Linux** (x64 and arm64) | Use the `.tar.gz` or the Flatpak bundle |
 

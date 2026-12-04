@@ -881,6 +881,43 @@ fn what_a_slice_came_apart_onto_survives_a_tick() {
     );
 }
 
+/// A request on the chart's own timeframe runs the same work on its own series, so on live ticks
+/// too it reads what the chart reads: what a slice came apart onto is not rolled back there either.
+#[test]
+fn a_request_keeps_what_a_slice_came_apart_onto_between_ticks() {
+    let seen = super::varip::live_bar(
+        "var x = array.from(1, 2, 3, 4, 5, 6)\n\
+         var s = x.slice(0, 2)\n\
+         var t = s.slice(0, 2)\n\
+         var y = array.from(1, 2, 3, 4, 5, 6)\n\
+         var first = y.slice(0, 5)\n\
+         var second = y.slice(0, 5)\n\
+         var z = array.from(1, 2, 3)\n\
+         var kept = z.slice(0, 3)\n\
+         var copied = z.slice(0, 3)\n\
+         if barstate.islastconfirmedhistory or barstate.isrealtime\n    \
+             if t.size() > 0\n        t.pop()\n    \
+             second.pop()\n    \
+             copied.set(0, copied.get(0) + 1)\n\
+         plot(t.size())\n\
+         plot(second.size())\n\
+         plot(copied.get(0))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, t.size()))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, second.size()))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, copied.get(0)))",
+    );
+    // The history, two ticks and the close of the same bar: the chart's values, then the request's.
+    assert_eq!(
+        seen,
+        [
+            [1.0, 4.0, 2.0, 1.0, 4.0, 2.0],
+            [0.0, 3.0, 3.0, 0.0, 3.0, 3.0],
+            [0.0, 3.0, 4.0, 0.0, 3.0, 4.0],
+            [0.0, 2.0, 5.0, 0.0, 2.0, 5.0],
+        ]
+    );
+}
+
 /// TradingView, live ticks (2026-12-04): an object a tick made and put into such a copy is still
 /// there on the next one, but blank: it is not `na`, its fields are, a `bool` is `false`.
 #[test]
@@ -906,6 +943,55 @@ fn an_object_a_tick_made_stays_in_the_copy_without_its_fields() {
             [0.0, -1.0, 0.0, 1.0],
         ]
     );
+}
+
+/// TradingView, live ticks (2026-12-04): a claim counts for the slices of its own execution. One
+/// taken on a later tick stays linked (`later`, `after`); of two taken together one comes apart
+/// when the bar confirms, on whichever tick that was (`first`, `closing`).
+#[test]
+fn a_claim_counts_for_the_slices_of_its_execution() {
+    let seen = super::varip::live_bars(
+        "var A = array.from(1, 2, 3)\n\
+         var B = array.from(1, 2, 3)\n\
+         var C = array.from(1, 2, 3)\n\
+         varip array<int> claim = na\n\
+         varip array<int> later = na\n\
+         varip array<int> taken = na\n\
+         varip array<int> first = na\n\
+         var array<int> kept = na\n\
+         var array<int> closing = na\n\
+         var array<int> after = na\n\
+         varip int n = 0\n\
+         if barstate.isrealtime\n    \
+             n += 1\n    \
+             if n == 1\n        claim := A.slice(0, 2)\n        taken := B.slice(0, 2)\n        first := B.slice(0, 2)\n    \
+             if n == 2\n        later := A.slice(0, 2)\n    \
+             if barstate.isconfirmed and na(closing)\n        kept := C.slice(0, 2)\n        closing := C.slice(0, 2)\n        after := A.slice(0, 2)\n    \
+             if bar_index == 4\n        A.set(0, 9)\n        B.set(0, 9)\n        C.set(0, 9)\n\
+         plot(na(later) ? -1 : later.get(0))\n\
+         plot(na(first) ? -1 : first.get(0))\n\
+         plot(na(closing) ? -1 : closing.get(0))\n\
+         plot(na(after) ? -1 : after.get(0))",
+        2,
+        &crate::pine::compiler::NoLibraries,
+    );
+    assert_eq!(seen.last().expect("a bar"), &[9.0, 1.0, 1.0, 9.0]);
+}
+
+/// TradingView, live ticks (2026-12-04): such an object keeps its `varip` fields.
+#[test]
+fn an_object_a_tick_made_keeps_its_varip_fields_in_the_copy() {
+    let seen = super::varip::live_bar(
+        "type P\n    int v\n    varip int w\n\
+         var x = array.from(P.new(1, 1), P.new(2, 2))\n\
+         var s = x.slice(0, 2)\n\
+         var t = x.slice(0, 2)\n\
+         held = t.get(0)\n\
+         plot(nz(held.v, -1))\n\
+         plot(nz(held.w, -1))\n\
+         if barstate.isrealtime\n    t.set(0, P.new(5, 7))",
+    );
+    assert_eq!(seen, [[1.0, 1.0], [1.0, 1.0], [-1.0, 7.0], [-1.0, 7.0]]);
 }
 
 /// TradingView (2026-12-04): once a `var` or `varip` name has taken a slice of an array, a slice

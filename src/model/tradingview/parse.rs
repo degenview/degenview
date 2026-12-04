@@ -4,7 +4,7 @@
 
 use super::drawing::RawDrawing;
 use super::grid::Grid;
-use super::library::{Layout, LayoutChart, Library, Script, Study, TvWatchlist, WatchRow};
+use super::library::{Layout, LayoutChart, Library, Script, Study, TvGroup, TvWatchlist, WatchRow};
 use super::{TvSymbol, interval};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -56,6 +56,8 @@ struct LayoutBuild {
     page: Option<Page>,
     /// Drawing id to its newest state.
     drawings: BTreeMap<String, Change>,
+    /// Group id to its newest state.
+    groups: BTreeMap<String, TvGroup>,
     seen_at_ms: i64,
 }
 
@@ -90,12 +92,19 @@ pub fn library(mut documents: Vec<Fetched>) -> Library {
             }
             Document::Sources { layout, json } => {
                 let changes = sources(&json);
-                if changes.is_empty() {
+                let groups = drawing_groups(&json);
+                if changes.is_empty() && groups.is_empty() {
                     continue;
                 }
                 let build = layouts.entry(layout).or_default();
                 build.seen_at_ms = at_ms;
                 build.drawings.extend(changes);
+                for (id, group) in groups {
+                    match group {
+                        Some(group) => build.groups.insert(id, group),
+                        None => build.groups.remove(&id),
+                    };
+                }
             }
             Document::Watchlists { json, complete } => {
                 // A list missing from a newer list of all of them was deleted.
@@ -182,6 +191,7 @@ fn layout(id: String, build: LayoutBuild) -> Option<Layout> {
         grid,
         charts,
         drawings,
+        groups: build.groups,
         unreadable,
         seen_at_ms: build.seen_at_ms,
     })
@@ -397,6 +407,35 @@ fn sources(json: &str) -> Vec<(String, Change)> {
                 },
             };
             Some((id.clone(), change))
+        })
+        .collect()
+}
+
+/// The group changes of a sources response: a group named with `null` was deleted.
+fn drawing_groups(json: &str) -> Vec<(String, Option<TvGroup>)> {
+    let Ok(body) = serde_json::from_str::<Value>(json) else {
+        return Vec::new();
+    };
+    let Some(groups) = body
+        .get("payload")
+        .and_then(|payload| payload.get("drawing_groups"))
+        .and_then(Value::as_object)
+    else {
+        return Vec::new();
+    };
+    groups
+        .iter()
+        .filter_map(|(id, group)| {
+            if group.is_null() {
+                return Some((id.clone(), None));
+            }
+            let name = group.get("name")?.as_str()?.to_owned();
+            let parent = group
+                .get("parentId")
+                .and_then(Value::as_str)
+                .filter(|parent| !parent.is_empty())
+                .map(str::to_owned);
+            Some((id.clone(), Some(TvGroup { name, parent })))
         })
         .collect()
 }

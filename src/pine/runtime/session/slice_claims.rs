@@ -1,7 +1,7 @@
-//! Which arrays a `var` or `varip` name has claimed on the running bar. TradingView keeps one line
-//! of slices linked to an array once a bar confirms: after such a name has taken a slice of it, a
-//! slice made later on the same bar ends up on a copy (`builtins::array::detach_slices`). A field or
-//! a collection that holds a slice claims nothing.
+//! Which arrays a `var` or `varip` name has claimed in the running execution. TradingView keeps one
+//! line of slices linked to an array once a bar confirms: after such a name has taken a slice of
+//! it, a slice made later in the same execution ends up on a copy (`builtins::array::detach_slices`).
+//! A field or a collection that holds a slice claims nothing.
 
 use std::collections::HashSet;
 
@@ -26,6 +26,9 @@ pub(crate) struct BarClaims {
     pub(super) claimed: FastMap<usize, usize>,
     /// The last handle given out before the bar.
     pub(super) since: usize,
+    /// The last handle given out before the running execution: `since`, or past what earlier
+    /// ticks of the bar made and this one has back.
+    pub(super) before: usize,
 }
 
 impl SliceClaims {
@@ -38,8 +41,15 @@ impl SliceClaims {
             BarClaims {
                 claimed: FastMap::default(),
                 since,
+                before: since,
             },
         )
+    }
+
+    /// An execution after the bar's first has back what the earlier ones made, up to `before`:
+    /// the claims are its own, and only what it takes itself counts.
+    pub(crate) fn resumed(&mut self, before: usize) {
+        self.bar.before = before;
     }
 
     pub(crate) fn leave_bar(&mut self, outer: BarClaims) {
@@ -87,7 +97,7 @@ impl Session {
             if matches!(self.working.arrays.get(id), Some(Array::Window(_))))
     }
 
-    /// Claims the array under the slice `value`, if that slice was taken from it on this bar.
+    /// Claims the array under the slice `value`, if this execution took that slice from it.
     fn claim_slice(&mut self, value: &RuntimeValue) {
         let &RuntimeValue::Ref(RefKind::Array, mut id) = value else {
             return;
@@ -95,7 +105,7 @@ impl Session {
         // Down through the slices of slices, to the one taken from the array itself.
         while let Some(&Array::Window(window)) = self.working.arrays.get(&id) {
             if matches!(self.working.arrays.get(&window.parent), Some(Array::Own(_))) {
-                if id > self.slice_claims.bar.since {
+                if id > self.slice_claims.bar.before {
                     self.slice_claims
                         .bar
                         .claimed

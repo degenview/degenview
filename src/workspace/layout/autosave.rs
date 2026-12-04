@@ -119,6 +119,7 @@ mod tests {
         LayoutSnapshot {
             timeframe: Timeframe::HOUR_1,
             configs: vec![crate::model::ChartConfig {
+                timeframe: None,
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,

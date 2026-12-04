@@ -3,9 +3,12 @@
 //! DegenView by chart and market: a market's drawings go to the first chart that shows it, and
 //! those of a market no chart shows to the first chart, where switching to that market finds them.
 
-use super::{LeftOut, Mappings, Market, Placements, PlannedLayout};
+use super::{Fallback, LeftOut, Mappings, Market, Placements, PlannedLayout};
+use crate::i18n::tr_c;
 use crate::model::chart::kind::ChartType;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::drawings::filing::{GroupTag, MAX_GROUP_DEPTH, clean_name, new_group_id};
+use crate::model::drawings::groups as drawing_groups;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::indicators::EMA_PERIODS;
 use crate::model::pine::bundled;
@@ -74,6 +77,8 @@ fn chart_type(style: i64) -> Option<ChartType> {
 
 struct Building {
     chart: PersistedChart,
+    /// The chart's TradingView interval; `None` is one with no timeframe here.
+    interval: Option<Timeframe>,
     symbol: TvSymbol,
     drawings: BTreeMap<String, Vec<Drawing>>,
     next_drawing: u64,
@@ -93,7 +98,6 @@ pub(super) fn plan(
     let mut building: Vec<Building> = Vec::new();
     // The chart id given to the chart at each place of TradingView's list.
     let mut places: BTreeMap<usize, u64> = BTreeMap::new();
-    let mut timeframes: Vec<Timeframe> = Vec::new();
 
     let hidden = found.charts.iter().filter(|chart| !chart.shown).count();
     if hidden > 0 {
@@ -119,11 +123,23 @@ pub(super) fn plan(
                 }
             },
         };
-        match interval::timeframe(&source.interval) {
-            Some(timeframe) if !timeframes.contains(&timeframe) => timeframes.push(timeframe),
-            Some(_) => {}
-            None => left_out.push(LeftOut::Interval(source.interval.clone())),
-        }
+        let listing = InstrumentId::new(market.source, &market.symbol).listing();
+        let interval = match interval::timeframe(&source.interval) {
+            Some(timeframe) if listing.serves(timeframe) => Some(timeframe),
+            unusable => {
+                let entry = match unusable {
+                    Some(timeframe) => LeftOut::Unserved {
+                        source: market.source,
+                        timeframe,
+                    },
+                    None => LeftOut::Interval(source.interval.clone()),
+                };
+                if !left_out.contains(&entry) {
+                    left_out.push(entry);
+                }
+                None
+            }
+        };
         let id = building.len() as u64 + 1;
         let main = InstrumentId::new(market.source, &market.symbol);
         let mut appearance = *base;
@@ -134,6 +150,7 @@ pub(super) fn plan(
             }
         }
         let mut chart = PersistedChart {
+            timeframe: None,
             id,
             symbol: market.symbol.clone(),
             source: market.source,
@@ -165,12 +182,19 @@ pub(super) fn plan(
         indicators(source, &mut chart, library, &mut own_scripts, &mut left_out);
         places.insert(place, id);
         building.push(Building {
+            interval,
             chart,
             symbol: symbol.clone(),
             drawings: BTreeMap::new(),
             next_drawing: 1,
         });
     }
+
+    // The layout's shared timeframe is the first chart's; a chart on another keeps its own.
+    let fallback = fallback(&building, chosen);
+    let replacement = fallback
+        .as_ref()
+        .map_or(Timeframe::DAY_1, |fallback| fallback.timeframe);
 
     let drawings = if building.is_empty() {
         left_out.push(LeftOut::NoChart);
@@ -182,27 +206,29 @@ pub(super) fn plan(
             placements,
             ticks,
             &mut building,
+            replacement,
             &mut left_out,
         )
     };
 
+    let timeframe = building
+        .first()
+        .and_then(|built| built.interval)
+        .unwrap_or(replacement);
     let count = building.len();
     let charts: Vec<PersistedChart> = building
         .into_iter()
         .map(|mut built| {
-            for (market, drawings) in built.drawings {
+            let own = built.interval.unwrap_or(replacement);
+            built.chart.timeframe = (own != timeframe).then_some(own);
+            for (market, mut drawings) in built.drawings {
+                // TradingView's stacking numbers need not keep a group's drawings together.
+                drawing_groups::normalize(&mut drawings);
                 built.chart.drawings.put(&market, drawings);
             }
             built.chart
         })
         .collect();
-    let timeframe = chosen
-        .or_else(|| timeframes.first().copied())
-        .unwrap_or(Timeframe::DAY_1);
-    if timeframes.len() < 2 {
-        timeframes.clear();
-    }
-
     // TradingView's columns, without the places of charts that were left out.
     let columns = found
         .grid
@@ -223,13 +249,40 @@ pub(super) fn plan(
         source_id: found.id.clone(),
         name: found.display_name(),
         timeframe,
-        timeframes,
+        fallback,
         charts,
         columns,
         own_scripts,
         drawings,
         left_out,
     }
+}
+
+/// What the charts without a usable interval open on, when there is any such chart: one of the
+/// layout's other intervals that all their markets serve, or a day, which every market does.
+/// `chosen` is the person's pick among them.
+fn fallback(building: &[Building], chosen: Option<Timeframe>) -> Option<Fallback> {
+    let stranded: Vec<_> = building
+        .iter()
+        .filter(|built| built.interval.is_none())
+        .map(|built| InstrumentId::new(built.chart.source, &built.chart.symbol).listing())
+        .collect();
+    if stranded.is_empty() {
+        return None;
+    }
+    let mut choices: Vec<Timeframe> = Vec::new();
+    let others = building.iter().filter_map(|built| built.interval);
+    for timeframe in others.chain([Timeframe::DAY_1]) {
+        if !choices.contains(&timeframe) && stranded.iter().all(|listing| listing.serves(timeframe))
+        {
+            choices.push(timeframe);
+        }
+    }
+    let timeframe = chosen
+        .filter(|chosen| choices.contains(chosen))
+        .or_else(|| choices.first().copied())
+        .unwrap_or(Timeframe::DAY_1);
+    Some(Fallback { timeframe, choices })
 }
 
 /// For a layout none of whose charts has a market: the symbol most of its drawings are on, among
@@ -327,6 +380,56 @@ fn own_script<'a>(
         .find(|script| study.id.contains(script.id.as_str()))
 }
 
+/// The layout's groups as DegenView files drawings in them: an id of our own for each of
+/// TradingView's, so that two imports never make one group.
+struct Groups<'a> {
+    found: &'a Layout,
+    ids: BTreeMap<&'a str, u64>,
+}
+
+impl<'a> Groups<'a> {
+    fn of(found: &'a Layout) -> Self {
+        Self {
+            found,
+            ids: BTreeMap::new(),
+        }
+    }
+
+    /// The groups a drawing in `innermost` is in, the outermost first. A group TradingView no
+    /// longer describes (a deleted one a drawing still names) is no group, as TradingView reads
+    /// it.
+    fn path(&mut self, innermost: &str) -> Vec<GroupTag> {
+        let found = self.found;
+        let mut chain = Vec::new();
+        let mut next = found.groups.get_key_value(innermost);
+        while let Some((id, group)) = next {
+            // A loop, or nesting past the limit, ends the walk.
+            if chain.iter().any(|(seen, _)| *seen == id) || chain.len() == MAX_GROUP_DEPTH {
+                break;
+            }
+            chain.push((id, group));
+            next = group
+                .parent
+                .as_deref()
+                .and_then(|parent| found.groups.get_key_value(parent));
+        }
+        chain
+            .into_iter()
+            .rev()
+            .map(|(id, group)| GroupTag {
+                id: *self.ids.entry(id.as_str()).or_insert_with(new_group_id),
+                name: match clean_name(&group.name) {
+                    name if name.is_empty() => {
+                        tr_c!("a group of drawings in the Object tree", "Group").to_owned()
+                    }
+                    name => name,
+                },
+                rev: 0,
+            })
+            .collect()
+    }
+}
+
 /// Files the layout's drawings under its charts, bottom first; returns how many.
 fn file_drawings(
     found: &Layout,
@@ -334,11 +437,13 @@ fn file_drawings(
     placements: &Placements,
     ticks: &BTreeMap<&TvSymbol, f64>,
     building: &mut [Building],
+    replacement: Timeframe,
     left_out: &mut Vec<LeftOut>,
 ) -> usize {
     let mut ordered: Vec<&RawDrawing> = found.drawings.iter().collect();
     ordered.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
 
+    let mut groups = Groups::of(found);
     let mut filed = 0;
     let mut unmapped: BTreeMap<&TvSymbol, usize> = BTreeMap::new();
     let mut tools: BTreeMap<&str, usize> = BTreeMap::new();
@@ -356,18 +461,41 @@ fn file_drawings(
         };
         // The chart with TradingView's symbol, else one that opens on the market it became.
         let wanted = InstrumentId::new(market.source, &market.symbol).key();
-        let index = building
-            .iter()
-            .position(|chart| chart.symbol == raw.symbol)
-            .or_else(|| {
-                building.iter().position(|built| {
-                    InstrumentId::new(built.chart.source, &built.chart.symbol).key() == wanted
+        let mut candidates: Vec<usize> = (0..building.len())
+            .filter(|index| building[*index].symbol == raw.symbol)
+            .collect();
+        if candidates.is_empty() {
+            candidates = (0..building.len())
+                .filter(|index| {
+                    let built = &building[*index].chart;
+                    InstrumentId::new(built.source, &built.symbol).key() == wanted
                 })
-            })
-            .unwrap_or(0);
-        let target = &mut building[index];
+                .collect();
+        }
         // A drawing beside a bar is given the price worked out for it.
         let spot = Spot::of(raw, market);
+        let placed = spot
+            .as_ref()
+            .and_then(|spot| placements.get(spot).copied().flatten())
+            .map(|price| raw.at_price(price));
+        // Charts of one symbol keep their own intervals: a drawing limited to some of them goes
+        // to the first chart whose interval shows it.
+        let shows_it = (candidates.len() > 1)
+            .then(|| {
+                let source = placed.as_ref().unwrap_or(raw);
+                convert::convert(source, 1, ticks.get(&raw.symbol).copied()).ok()
+            })
+            .flatten()
+            .and_then(|probe| {
+                candidates.iter().copied().find(|index| {
+                    let interval = building[*index].interval.unwrap_or(replacement);
+                    probe.drawing.is_visible(interval)
+                })
+            });
+        let index = shows_it
+            .or_else(|| candidates.first().copied())
+            .unwrap_or(0);
+        let target = &mut building[index];
         if spot
             .as_ref()
             .is_some_and(|spot| !placements.contains_key(spot))
@@ -375,13 +503,13 @@ fn file_drawings(
             placing += 1;
             continue;
         }
-        let placed = spot
-            .and_then(|spot| placements.get(&spot).copied().flatten())
-            .map(|price| raw.at_price(price));
         let guessed = placed.is_some();
         let source = placed.as_ref().unwrap_or(raw);
         match convert::convert(source, target.next_drawing, ticks.get(&raw.symbol).copied()) {
-            Ok(converted) => {
+            Ok(mut converted) => {
+                if let (Some(group), Some(filing)) = (&raw.group, converted.drawing.filing_mut()) {
+                    filing.groups = groups.path(group);
+                }
                 let key = InstrumentId::new(market.source, &market.symbol).key();
                 let shown = InstrumentId::new(target.chart.source, &target.chart.symbol).key();
                 if key != shown {

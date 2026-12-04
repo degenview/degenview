@@ -287,14 +287,9 @@ mod tests {
         let lease = Lease::default();
         lease.renew(Duration::from_millis(100));
         let stream = stream(&lease, Notify::new(|| {}));
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while !stream.worker.shutdown.load(Ordering::Acquire) {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "the watchdog never fired"
-            );
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        crate::service::work_queue::wait_until("the watchdog never fired", || {
+            stream.worker.shutdown.load(Ordering::Acquire)
+        });
     }
 
     #[test]
@@ -328,11 +323,9 @@ mod tests {
         running.recv().unwrap();
         assert!(stream.is_running());
         release_one.send(()).unwrap();
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while stream.is_running() {
-            assert!(std::time::Instant::now() < deadline);
-            std::thread::yield_now();
-        }
+        crate::service::work_queue::wait_until("the first thread never ended", || {
+            !stream.is_running()
+        });
         // The other thread still runs, and the stream is still not to be trusted.
         assert!(stream.worker.running.load(Ordering::Acquire) == 1);
         assert!(!stream.is_running());

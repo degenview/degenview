@@ -185,18 +185,24 @@
       whatever holds the two: `var`, `varip`, a field, a function's local).
       `detach_slices` re-points the second at a copy nothing else names.
     - Two slices of one array come apart too (TradingView, 2026-12-04). Once a `var` or `varip`
-      name has taken a slice made on the running bar, also through a call, an `if` or a plain
-      name, the array is claimed for that bar: any slice made of it afterwards looks at a copy of
-      the elements from the bar's confirmation on, all of them at one shared copy. Slices made
-      before the claim, and slices of other bars, stay on the array. A field or a collection
-      claims nothing, a name that moves on or lets go keeps the claim, and slices of slices are
-      not counted (`runtime::session::slice_claims`).
+      name has taken a slice made in the running execution, also through a call, an `if` or a plain
+      name, the array is claimed for that execution (a historical bar; one tick of a live one): any
+      slice made of it afterwards in the same execution looks at a copy of the elements from the
+      bar's confirmation on, all of them at one shared copy. Which slices those are is settled as
+      the execution ends (`Window::parted`), so one that survives the tick still comes apart, and
+      one made on a later tick stays linked. Slices made before the claim, and in other
+      executions, stay on the array. A field or a collection claims nothing, a name that moves on
+      or lets go keeps the claim, and slices of slices are not counted
+      (`runtime::session::slice_claims`).
     - What a slice came apart onto, either way, is held by no name, and no live tick rolls it back
       (TradingView, 2026-12-04, also for a `var` slice): under a slice of a slice the copied
       window keeps its end, under a second slice of an array the copy keeps its elements. The
       slice itself still rolls back or not by how it is held (`RuntimeState::detached_copies`).
       An object the tick made and put into a copy is still there afterwards, blank: not `na`, its
-      fields `na` (a `bool` `false`). Not probed inside a request.
+      fields `na` (a `bool` `false`), its `varip` fields kept. A `request.*` series does the same
+      between the live ticks of one of its candles (`SecuritySite::carried`), so a request on the
+      chart's own timeframe reads what the chart reads, as on TradingView (probed 2026-12-04, 99
+      ticks).
     - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
     - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
       `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to
@@ -411,11 +417,24 @@
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
 - One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):
   `table.new` and a `table.set_position` that moves a table delete the script's other table there,
-  even when the newcomer has no cells; the deleted one leaves `table.all`, later calls on it do
-  nothing, and deleting the newer one brings nothing back. `force_overlay` tables have positions of
-  their own (also in an `overlay = true` script). Different scripts do not delete each other's:
-  they are painted over each other. Not copied: on TradingView `set_position` on an already deleted
-  table, to a position other than its last, still deletes the table there.
+  even when the newcomer has no cells; the deleted one leaves `table.all`, and deleting the newer one
+  brings nothing back. `force_overlay` tables have positions of their own (also in an
+  `overlay = true` script). Different scripts do not delete each other's: they are painted over each
+  other.
+- A deleted table (replaced or `table.delete`d) leaves a `DeletedTable` in
+  `RuntimeState::deleted_tables`, which `runtime::reclaim` drops once no handle is left. `table.cell`
+  and `table.clear` still check its grid (`PINE4013`); `table.set_position` to somewhere else than
+  it was last put deletes the table there; setters and `merge_cells` say nothing.
+- A position is `position.*` or TradingView's value of it (`top_left`). `na` or anything else stops
+  `table.new` and `table.set_position` (`PINE4044`), even on a deleted or `na` table. Our constants
+  still read as `position.top_left` in a script, unlike TradingView.
+- A column or row (measured 2026-12-04): `na` is the first one, and an `na` or missing end is the
+  start. `table.cell`, the setters, `merge_cells` and `table.clear` check every one against the grid;
+  a `table.clear` range that ends before it starts clears nothing.
+- Builtins have no required parameters in the checker, so calls TradingView refuses to compile run:
+  `table.new` with no position goes top right, and `table.clear` with no start clears the table.
+- Not copied: `table.cell` on an `na` table stops the script on TradingView ("number of columns is
+  0").
 - `table.cell_set_*` creates a blank cell if undefined (inferred). `text_font_family`
   (`font.family_default` / `font.family_monospace`) is stored as `FontFamily` on labels, boxes and
   cells and drawn through `chart_render::font_id` (egui's monospace face), measured in the same face.
@@ -531,6 +550,23 @@
   (even an empty list) is kept for the run, the bars of one history load, and not beyond: a rebuild
   (`Session::reset`) asks again, since the chart it answered for may have grown or a live candle moved on (the
   host's own cache answers a repeat of the same span cheaply).
+  A held answer also says how far the chart had reached (`SeriesAnswer::reaches`) and is asked for again
+  once the chart's last bar is newer than that and ends after the newest candle held, or where it ends if
+  the answer came while the chart was inside it: that candle may be half formed (`Session::has_outgrown`).
+  A bar replay step or an arriving history bar would otherwise read values frozen at the load. A day's
+  candle serves all its hours but the last; a series of the chart's own length or finer is asked for once
+  per bar. A request site keeps its place in a series by time (`SecuritySite::completed_through`), since a
+  series asked for again need not begin where the last one did. A candle the chart was inside at the last successful ask
+  is never committed (`SecurityRequest::may_be_half_formed`): if the ask on the bar that closes it
+  fails, the site keeps its last value until an ask succeeds. With `lookahead_on`, a half-formed candle
+  is shown as it stood at that ask until the bar that closes it. A failed extension keeps the old candles and waits `security_retry_after`. A history bar
+  applied after the load also moves `history_end`, so its intrabars are confirmed.
+  The host's `SeriesCache` answers such an ask from memory when the candles up to the chart's end are
+  final and it holds one past them, which a replay of a chart that was live mostly does; otherwise each
+  one is a request to the venue.
+  In a replay `lookahead_on` on another symbol shows the requested candle's final value, as TradingView's
+  Bar Replay does (probed 2026-12-04, a `"1W"` request on a 1D chart); the chart's own symbol is cut at the
+  replay position.
 - `strategy.*` statistics: `strategy_builtins::statistic`, computed from the broker per read (trade
   lists) except equity extremes, kept by `Broker` as bars arrive (`EquityExtremes`, rolled back with
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive

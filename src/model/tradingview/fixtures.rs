@@ -34,6 +34,23 @@ pub fn trend_line(id: &str) -> Value {
     )
 }
 
+/// A sources response that also says what its groups are.
+pub fn grouped_sources(layout: &str, at_ms: i64, drawings: &[Value], groups: Value) -> Fetched {
+    let map: serde_json::Map<String, Value> = drawings
+        .iter()
+        .map(|d| (d["id"].as_str().unwrap_or_default().to_owned(), d.clone()))
+        .collect();
+    Fetched {
+        at_ms,
+        folder: 0,
+        document: Document::Sources {
+            layout: layout.into(),
+            json: json!({"success": true, "payload": {"sources": map, "drawing_groups": groups}})
+                .to_string(),
+        },
+    }
+}
+
 pub fn sources(layout: &str, at_ms: i64, drawings: &[Value]) -> Fetched {
     let map: serde_json::Map<String, Value> = drawings
         .iter()

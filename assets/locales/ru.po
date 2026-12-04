@@ -4514,6 +4514,10 @@ msgstr "Создайте первый скрипт"
 msgid "Create a free Alpaca account."
 msgstr "Создайте бесплатный аккаунт Alpaca."
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "Создать группу рисунков"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "Создать новый скрипт"
@@ -5376,6 +5380,10 @@ msgstr "Доллар"
 msgid "Don't Sync"
 msgstr "Не синхронизировать"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "Больше не показывать"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "Не останавливаться на этом баре"
@@ -5981,6 +5989,10 @@ msgstr "Эндпоинты"
 msgid "Ends"
 msgstr "Заканчивается"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "Перейти в полноэкранный режим"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "Введите индекс бара или время, например 2026-10-24 12:00 (UTC)."
@@ -6265,6 +6277,10 @@ msgstr "Здесь отображаются исполнения ваших ор
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr "Выход"
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Выйти из полноэкранного режима"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
@@ -7151,6 +7167,15 @@ msgstr "Группа"
 msgid "Group transactions and track them together."
 msgstr "Группируйте транзакции и отслеживайте их вместе."
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "Группа {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Группы можно вкладывать не глубже {number} уровней."
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Поле номеров строк"
@@ -7311,6 +7336,10 @@ msgstr "Скрыть подробности, {caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "Скрыть панель избранного"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "Скрыть дерево объектов ({shortcut})"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -8793,6 +8822,10 @@ msgid "Link charts: position and zoom"
 msgstr "Связывание графиков: позиция и масштаб"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Связывание графиков: разные таймфреймы"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Связывание графиков: масштаб"
 
@@ -8910,6 +8943,14 @@ msgstr "Загрузка"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "Загрузка истории"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Загрузка более ранних свечей для воспроизведения…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "Нет свечей {timeframe} за такой давний период"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -10388,9 +10429,17 @@ msgstr "Скриптов пока нет"
 msgid "Collapse all"
 msgstr "Свернуть все"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "Свернуть группу"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "Развернуть все"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "Развернуть группу"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -10462,6 +10511,10 @@ msgstr "Не выбран ни один день недели, поэтому н
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Нет активных ордеров"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "Нет, оставить"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -14646,6 +14699,10 @@ msgstr "Показать ещё (показано {loaded} из {total})"
 msgid "Show more themes"
 msgstr "Показать больше тем"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "Показать дерево объектов ({shortcut})"
+
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
 msgstr "Показывать на"
@@ -15509,6 +15566,10 @@ msgstr "Синхронизировать сейчас"
 msgid "Sync horizontal position"
 msgstr "Синхронизировать позицию по времени"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Синхронизировать таймфрейм"
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
@@ -15528,6 +15589,10 @@ msgstr "Что синхронизировать"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Синхронизировать масштаб"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Если выключено, выбранный таймфрейм применяется только к выделенному графику."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -19060,6 +19125,10 @@ msgstr "Жёлтый"
 msgid "Yen"
 msgstr "Иена"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Да, удалить их"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Вчера"
@@ -19082,6 +19151,12 @@ msgstr ""
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Можно хранить не более {max} пользовательских тем."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "У этого символа есть заблокированные рисунки. Удалить и их тоже?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -21816,10 +21891,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "Демо"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "Группа"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -22488,10 +22563,6 @@ msgstr "Импорт из TradingView…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "Установите настольное приложение TradingView, войдите в аккаунт и откройте макеты и списки наблюдения, которые хотите перенести."
 
-#: src/ui/tradingview/preview.rs
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "У его графиков были разные интервалы. У макета DegenView он один:"
-
 #: src/ui/tradingview/mod.rs
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "Макеты, рисунки, списки наблюдения и скрипты, загруженные приложением TradingView."
@@ -22602,6 +22673,14 @@ msgstr "Сравнение с {symbol}: ему не сопоставлен ры�
 #: src/host/tradingview/apply.rs
 msgid "The script library couldn’t be opened."
 msgstr "Не удалось открыть библиотеку скриптов."
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Графики, интервал которых нельзя сохранить, откроются на:"
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "У {source} нет свечей {interval}"
 
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"
@@ -22786,6 +22865,10 @@ msgstr "Файл скрипта оказался бы вне библиотек�
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Подтверждение входных параметров"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Подтвердите удаление заблокированных рисунков"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

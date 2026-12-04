@@ -244,6 +244,7 @@ mod tests {
             parent,
             from: 0,
             len: 1,
+            parted: false,
         };
         source.arrays.insert(slice, Array::Window(window));
         let tuple = RuntimeValue::Tuple(vec![RuntimeValue::Ref(RefKind::Array, slice), array]);

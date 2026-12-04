@@ -142,9 +142,6 @@ jobs:
           - name: macos-arm64
             os: macos-latest
             target: aarch64-apple-darwin
-          - name: macos-x64
-            os: macos-15-intel
-            target: x86_64-apple-darwin
           - name: windows-x64
             os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -285,7 +282,7 @@ jobs:
           fi
           # Stapling and validating fetch the ticket from Apple's CloudKit, which now and then drops
           # the connection ("network connection was lost", exit 68) even though the build was
-          # Accepted; the Intel runner hits it most. Retry each step on its own, so a validate that
+          # Accepted. Retry each step on its own, so a validate that
           # cannot connect never makes a staple that already worked run again, and back off for
           # minutes rather than seconds.
           . ./tools/retry.sh
@@ -488,9 +485,7 @@ jobs:
             echo "| Platform | Arch | Link |"
             echo "| --- | --- | --- |"
             echo "| macOS (dmg) | arm64 | [DegenView-${RELEASE_TAG}-macos-arm64.dmg](${base}/DegenView-${RELEASE_TAG}-macos-arm64.dmg) |"
-            echo "| macOS (dmg) | x64 | [DegenView-${RELEASE_TAG}-macos-x64.dmg](${base}/DegenView-${RELEASE_TAG}-macos-x64.dmg) |"
             echo "| macOS (zip) | arm64 | [DegenView-${RELEASE_TAG}-macos-arm64.zip](${base}/DegenView-${RELEASE_TAG}-macos-arm64.zip) |"
-            echo "| macOS (zip) | x64 | [DegenView-${RELEASE_TAG}-macos-x64.zip](${base}/DegenView-${RELEASE_TAG}-macos-x64.zip) |"
             echo "| Windows (installer) | x64 | [DegenView-${RELEASE_TAG}-windows-x64-setup.exe](${base}/DegenView-${RELEASE_TAG}-windows-x64-setup.exe) |"
             echo "| Windows (installer) | arm64 | [DegenView-${RELEASE_TAG}-windows-arm64-setup.exe](${base}/DegenView-${RELEASE_TAG}-windows-arm64-setup.exe) |"
             echo "| Windows (portable) | x64 | [DegenView-${RELEASE_TAG}-windows-x64.zip](${base}/DegenView-${RELEASE_TAG}-windows-x64.zip) |"
@@ -516,12 +511,12 @@ jobs:
         run: tools/changelog.sh asset "$RELEASE_TAG" > "dist/DegenView-${RELEASE_TAG}-notes.json"
 
       # An immutable release cannot be amended, so check the whole set while it is still only files:
-      # exactly these thirteen names (the updater picks its zip by exact name, see
+      # exactly these eleven names (the updater picks its zip by exact name, see
       # `update::check::select_asset`), nothing missing, nothing stray, nothing empty.
       - name: Check the asset set
         run: |
           expected=$(for suffix in \
-            macos-arm64.zip macos-x64.zip macos-arm64.dmg macos-x64.dmg \
+            macos-arm64.zip macos-arm64.dmg \
             windows-x64.zip windows-arm64.zip windows-x64-setup.exe windows-arm64-setup.exe \
             linux-x64.tar.gz linux-arm64.tar.gz linux-x64.flatpak linux-arm64.flatpak \
             notes.json; do

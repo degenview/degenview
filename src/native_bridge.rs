@@ -152,6 +152,7 @@ mod menu_titles {
             // View.
             "openPineStudio:" => tr!("Pine Studio").to_string(),
             "openPortfolio:" => tr!("Portfolio").to_string(),
+            "toggleFullScreen:" => full_screen(false),
             // Window.
             "performMiniaturize:" => tr_c!("menu bar", "Minimize").to_string(),
             "moveTabToNewWindow:" => tr!("Move Tab to New Window").to_string(),
@@ -164,6 +165,15 @@ mod menu_titles {
             "openCoffee:" => tr!("Help supporting this project").to_string(),
             _ => return None,
         })
+    }
+
+    /// The title of View's full-screen item, which says what choosing it would do.
+    pub fn full_screen(is_full_screen: bool) -> String {
+        if is_full_screen {
+            tr!("Exit Full Screen").to_string()
+        } else {
+            tr!("Enter Full Screen").to_string()
+        }
     }
 
     /// The title of the Services submenu of the application menu, which has no action.
@@ -183,7 +193,7 @@ mod platform {
     use objc2::sel;
     use objc2_app_kit::{
         NSAccessibility, NSApplication, NSApplicationDelegate, NSEvent, NSEventMask,
-        NSEventModifierFlags, NSMenu, NSMenuItem, NSWindow,
+        NSEventModifierFlags, NSMenu, NSMenuItem, NSWindow, NSWindowStyleMask,
     };
     use objc2_foundation::{MainThreadMarker, NSString, ns_string};
     use std::cell::RefCell;
@@ -420,6 +430,29 @@ mod platform {
         Bool::new(enabled)
     }
 
+    /// `menuNeedsUpdate:` of the View menu: names the full-screen item for the window in front.
+    /// AppKit leaves a translated title alone, so it would keep saying "Enter" in full screen.
+    extern "C-unwind" fn name_full_screen_item(
+        _delegate: &AnyObject,
+        _selector: Sel,
+        menu: Option<&AnyObject>,
+    ) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let Some(item) = menu
+            .and_then(|menu| menu.downcast_ref::<NSMenu>())
+            .and_then(|menu| item_sending(menu, sel!(toggleFullScreen:)))
+        else {
+            return;
+        };
+        let is_full_screen = NSApplication::sharedApplication(mtm)
+            .keyWindow()
+            .is_some_and(|window| window.styleMask().contains(NSWindowStyleMask::FullScreen));
+        let title = menu_titles::full_screen(is_full_screen);
+        set_title(&item, &NSString::from_str(&title));
+    }
+
     fn push(command: NativeCommand) {
         if let Ok(mut commands) = COMMANDS.lock() {
             commands.push(command);
@@ -475,7 +508,7 @@ mod platform {
     /// every frame and writes only what differs. Windows without full-size content (Settings,
     /// Alerts) keep their native title bars untouched.
     pub fn center_traffic_lights(height: f64) {
-        use objc2_app_kit::{NSWindowButton, NSWindowStyleMask};
+        use objc2_app_kit::NSWindowButton;
         use objc2_foundation::{NSPoint, NSRect, NSSize};
 
         let Some(mtm) = MainThreadMarker::new() else {
@@ -571,6 +604,12 @@ mod platform {
         install_action(delegate_class, sel!(importTradingView:), import_tradingview);
         install_action(delegate_class, sel!(openGitHub:), open_github);
         install_action(delegate_class, sel!(openCoffee:), open_coffee);
+        // The View menu's `NSMenuDelegate` method.
+        install_action(
+            delegate_class,
+            sel!(menuNeedsUpdate:),
+            name_full_screen_item,
+        );
         install_action(
             delegate_class,
             sel!(saveCurrentLayout:),
@@ -715,13 +754,26 @@ mod platform {
         }
         menubar.addItem(&top_level(mtm, menu_titles::EDIT, &edit_menu));
 
-        // View: the two tabs that are one per app. Each opens its tab, or shows the one that is
-        // open, as the chart toolbar's buttons do.
+        // View: the two tabs that are one per app (each opens its tab, or shows the one that is
+        // open, as the chart toolbar's buttons do), and full screen.
         let view_menu = submenu(mtm, menu_titles::VIEW);
         for selector in [sel!(openPineStudio:), sel!(openPortfolio:)] {
             let item = menu_item(mtm, selector, ns_string!(""));
             unsafe { item.setTarget(Some(delegate)) };
             view_menu.addItem(&item);
+        }
+        view_menu.addItem(&NSMenuItem::separatorItem(mtm));
+        // macOS gets ⌃⌘F from this item; winit's menu bar has none. It has no target, so it goes
+        // to whichever window is in front.
+        let full_screen = menu_item(mtm, sel!(toggleFullScreen:), ns_string!("f"));
+        full_screen.setKeyEquivalentModifierMask(
+            NSEventModifierFlags::Control | NSEventModifierFlags::Command,
+        );
+        view_menu.addItem(&full_screen);
+        // SAFETY: the app delegate answers `menuNeedsUpdate:` (see `install_delegate_actions`)
+        // and lives as long as the app.
+        unsafe {
+            let _: () = objc2::msg_send![&*view_menu, setDelegate: delegate];
         }
         menubar.addItem(&top_level(mtm, menu_titles::VIEW, &view_menu));
 
@@ -1281,7 +1333,7 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 25] = [
+    const ACTIONS: [&str; 26] = [
         "openSettings:",
         "hide:",
         "hideOtherApplications:",
@@ -1298,6 +1350,7 @@ mod menu_title_tests {
         "renameSymbol:",
         "openPineStudio:",
         "openPortfolio:",
+        "toggleFullScreen:",
         "importTradingView:",
         "performMiniaturize:",
         "moveTabToNewWindow:",
@@ -1327,6 +1380,8 @@ mod menu_title_tests {
             let title = menu_titles::item(action).unwrap_or_default();
             assert!(!title.is_empty(), "{action} has no title");
         }
+        assert_eq!(menu_titles::full_screen(false), "Enter Full Screen");
+        assert_eq!(menu_titles::full_screen(true), "Exit Full Screen");
         assert_eq!(menu_titles::item("noSuchAction:"), None);
         for tag in [
             menu_titles::FILE,
@@ -1355,6 +1410,7 @@ mod menu_title_tests {
                     .starts_with('[')
             );
             assert!(menu_titles::services().starts_with('['));
+            assert!(menu_titles::full_screen(true).starts_with('['));
         });
     }
 

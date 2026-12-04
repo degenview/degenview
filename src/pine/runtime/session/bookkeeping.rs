@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::{INTERNAL_PREFIX, IntrabarObject, RunError, STRATEGY_SERIES, Session};
 use crate::pine::builtins::array;
@@ -121,14 +121,19 @@ impl Session {
                 self.intrabar_objects.push(captured);
             }
         }
-        self.capture_detached_copies(&seen);
+        let copies = self.detached_copies_written(&seen);
+        self.intrabar_objects.extend(copies);
     }
 
     /// What a slice came apart onto is never rolled back, whichever names the slice. An object the
-    /// tick made and put there stays, blank: its fields read `na`, unless `kept` (what `varip`
-    /// keeps) has it.
-    fn capture_detached_copies(&mut self, kept: &HashSet<(RefKind, usize)>) {
+    /// tick made and put there stays, blank: its fields read `na`, all but the `varip` ones,
+    /// unless `kept` (what `varip` keeps) has the object.
+    pub(crate) fn detached_copies_written(
+        &self,
+        kept: &HashSet<(RefKind, usize)>,
+    ) -> Vec<IntrabarObject> {
         let committed = self.working.committed_reference();
+        let mut captured = Vec::new();
         for &id in &self.working.detached_copies {
             // What the tick did not write, the rollback leaves alone: nothing to keep, and a copy
             // of a long array is not made on every tick.
@@ -145,20 +150,26 @@ impl Session {
                     && let Some(object) = self.working.instances.get(&target)
                 {
                     let mut blank = object.clone();
-                    for value in blank.fields.values_mut() {
+                    let lasting = self
+                        .varip_fields
+                        .iter()
+                        .find(|(type_name, _)| *type_name == object.type_name);
+                    for (name, value) in blank.fields.iter_mut() {
+                        if lasting.is_some_and(|(_, names)| names.contains(name)) {
+                            continue;
+                        }
                         *value = match value {
                             // A `bool` is never `na`.
                             RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
                             _ => RuntimeValue::Na,
                         };
                     }
-                    self.intrabar_objects
-                        .push(IntrabarObject::Object(target, blank));
+                    captured.push(IntrabarObject::Object(target, blank));
                 }
             }
-            self.intrabar_objects
-                .push(IntrabarObject::Array(id, array.clone()));
+            captured.push(IntrabarObject::Array(id, array.clone()));
         }
+        captured
     }
 
     /// Whether the object `id`, named by a `varip` variable or field, keeps its own fields no
@@ -307,7 +318,13 @@ impl Session {
     /// object the committed state has: one made on the tick that was rolled back is gone, as it is
     /// in TradingView, and its handle may by now belong to another object.
     pub(super) fn restore_intrabar_objects(&mut self) {
-        for captured in std::mem::take(&mut self.intrabar_objects) {
+        let captured = std::mem::take(&mut self.intrabar_objects);
+        self.put_back(captured);
+    }
+
+    /// Puts `captured` into the series now running, the chart's or a request's.
+    pub(crate) fn put_back(&mut self, captured: Vec<IntrabarObject>) {
+        for captured in captured {
             match captured {
                 IntrabarObject::Array(id, items) => {
                     self.working.arrays.insert(id, items);
@@ -366,13 +383,19 @@ impl Session {
         values
     }
 
+    /// Settles, as an execution ends, which of its slices come apart when the bar confirms.
+    pub(super) fn mark_parted_slices(&mut self) {
+        let claims = self.slice_claims.bar();
+        array::mark_parted_slices(&mut self.working, claims.before, &claims.claimed);
+    }
+
     /// Confirms the bar, the chart's or a request's own: takes apart the slices it made that stop
     /// looking through what they were taken from (`array::detach_slices`) and records it in every
     /// history. `builtins` are values of builtin variables the script indexes (see
     /// `read_history_builtins`); a plain call from elsewhere passes none.
     pub(crate) fn commit_histories(&mut self, bar: Kline, builtins: Vec<(String, RuntimeValue)>) {
-        let claims = self.slice_claims.bar();
-        array::detach_slices(&mut self.working, claims.since, &claims.claimed);
+        self.mark_parted_slices();
+        array::detach_slices(&mut self.working, self.slice_claims.bar().since);
         let mut series: FastMap<String, RuntimeValue> = FastMap::default();
         series.insert("open".to_owned(), RuntimeValue::Float(bar.open));
         series.insert("high".to_owned(), RuntimeValue::Float(bar.high));
@@ -470,7 +493,7 @@ impl Session {
         } else {
             0.0
         };
-        self.deadline_at = Instant::now().checked_add(Duration::from_secs_f64(seconds));
+        self.deadline_at = (self.clock)().checked_add(Duration::from_secs_f64(seconds));
     }
 
     pub(super) fn check_interruption(&self) -> Result<(), RunError> {
@@ -488,7 +511,7 @@ impl Session {
         }
         if self
             .deadline_at
-            .is_some_and(|deadline| Instant::now() >= deadline)
+            .is_some_and(|deadline| (self.clock)() >= deadline)
         {
             return Err(RunError::Script(Diagnostic::error(
                 "PINE8007",
