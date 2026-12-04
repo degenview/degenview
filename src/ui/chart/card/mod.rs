@@ -125,8 +125,8 @@ pub struct CrosshairInfo {
     /// readouts are drawn (no lines, no tags).
     pub frozen: bool,
     pub owner_id: u64,
-    /// Where the pointer is on the owner's plot, as a share of its width. Only the owner reads
-    /// it: another chart's plot has other bars under that share.
+    /// Where the pointer is on the owner's plot, as a share of its width; the column stands in
+    /// the middle of the slot under it. Only the owner reads it: another chart's plot has other bars under that share.
     pub x_fraction: f64,
     /// The period of the bar under the pointer, when the owner's slots are time. A price-based
     /// chart's are not, and then no other chart has a column to draw.

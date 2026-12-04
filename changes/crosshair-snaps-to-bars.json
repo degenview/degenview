@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The crosshair's vertical line now jumps from candle to candle and stands in the middle of each, as on TradingView.",
+      "de": "Die senkrechte Linie des Fadenkreuzes springt jetzt von Kerze zu Kerze und steht in deren Mitte, wie bei TradingView.",
+      "es": "La línea vertical del cursor en cruz salta ahora de vela en vela y se sitúa en el centro de cada una, como en TradingView.",
+      "ru": "Вертикальная линия перекрестия теперь переходит от свечи к свече и стоит посередине каждой, как в TradingView.",
+      "zh": "十字光标的竖线现在逐根 K 线跳动，停在每根 K 线的正中，与 TradingView 一致。"
+    }
+  }
+]

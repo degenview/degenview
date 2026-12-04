@@ -1453,6 +1453,43 @@ fn zoomed(visible: usize, right_offset: f64) -> Harness {
 }
 
 #[test]
+fn the_crosshair_column_jumps_from_the_middle_of_a_bar_to_the_next() {
+    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
+    let mut harness = zoomed(40, 0.0);
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some([255, 128, 0, 200]);
+    canvas.crosshair.dash = LineDash::Solid;
+    harness.draw();
+    let probe = harness.card.probe.expect("a frame was drawn");
+    let middle = |slot: f32| probe.plot.left() + probe.slot_width * (slot + 0.5 + probe.lead);
+    // The column drawn for a pointer `slot` bar slots past the first bar drawn.
+    let mut column = |slot: f32| {
+        let pointer = probe.plot.left() + probe.slot_width * (slot + probe.lead);
+        harness.crosshair = Some(CrosshairInfo {
+            frozen: false,
+            owner_id: 1,
+            x_fraction: f64::from((pointer - probe.plot.left()) / probe.plot.width()),
+            time: None,
+            level: None,
+        });
+        let (drawn, _) = harness.draw();
+        drawn
+            .segments
+            .iter()
+            .find(|(points, stroke)| stroke.color == colour && points[0].x == points[1].x)
+            .map(|(points, _)| points[0].x)
+            .expect("a column")
+    };
+    // Anywhere over a bar's slot, on a bar or in the empty space past the newest.
+    for bar in [10.0, 41.0] {
+        let drawn = [column(bar + 0.05), column(bar + 0.5), column(bar + 0.95)];
+        assert_eq!(drawn, [drawn[0]; 3]);
+        assert!((drawn[0] - middle(bar)).abs() <= 1.0, "{drawn:?}");
+        assert!((column(bar + 1.05) - middle(bar + 1.0)).abs() <= 1.0);
+    }
+}
+
+#[test]
 fn charts_of_any_zoom_draw_the_shared_crosshair_at_the_same_time() {
     let shared = 260.0 * HOUR as f64 + HOUR as f64 / 4.0;
     // The column stands on the bar holding that instant: its middle.

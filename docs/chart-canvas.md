@@ -106,7 +106,7 @@ opacity. Every row writes straight into the chart, which repaints at once.
 - **Crosshair.** Colour, opacity, thickness (1–4 pt) and style. The vertical line runs through the
   price chart and on through every pane; the horizontal line and price tag belong to the chart
   under the pointer. It is drawn above the series, the scripts and the drawings. Restyling does
-  not move it. (The crosshair follows the pointer freely; it does not snap to a bar.)
+  not move it. (The crosshair's vertical line stands in the middle of the bar slot under the pointer; only its horizontal line follows the pointer freely.)
 - **OHLC values.** On/off for the box of values in the plot's top-left corner while the pointer is
   over the chart (open, high, low, close, and volume, `Mkt`, constructed-bar and script-candle values
   where they apply). On by default. Off hides the whole box; the crosshair lines, the price and time
@@ -396,7 +396,8 @@ market, not the look.
 ## Known differences from TradingView
 
 - No per-pane background, grid or scale text settings; one canvas serves every pane.
-- The crosshair does not snap to bars or have TradingView's Magnet modes.
+- The crosshair has none of TradingView's Magnet modes: its horizontal line never snaps to a
+  bar's prices.
 - The watermark has no separate symbol/description/interval toggles or custom text.
 - Only solid/dashed/dotted line styles (TradingView's library has more).
 - Pine `chart.bg_color`/`fg_color` follow the app theme, not a custom backdrop.

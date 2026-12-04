@@ -110,7 +110,10 @@ unrevealed bars cannot be shown and nothing here steps replay.
 ## The crosshair
 
 The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot,
-and by the bar, as TradingView's: the chart under the pointer reports the **period** of the bar
+and by the bar, as TradingView's: every column stands in the **middle of a slot**, the pointer's own
+chart's too (`Slots::middle_under`: it jumps from bar to bar, through empty space as well, and a
+slot cut by the plot's edge past its middle gives way to its neighbour; only the horizontal line
+follows the pointer freely). The chart under the pointer reports the **period** of the bar
 under it (`TimeAxis::bar_period`), and every other chart marks, in the middle of its slot, its own
 bar for that period (`TimeAxis::slot_of`).
 
@@ -139,7 +142,8 @@ days, hours and weeks around Thanksgiving, 2026-12-04; the test
 A chart whose bar is off its screen draws no column. Price-based types (Renko, Kagi, ...) have no
 time: they neither report one nor draw another chart's column, but still draw their own crosshair
 under the pointer. `CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the
-crosshair. No setting was added. The readout's bar pick is made from the resulting x, as it was.
+crosshair, which turns it into a slot as it draws, so a pan or a new candle cannot leave the column
+between two bars. No setting was added. The readout's bar pick is made from the resulting x, as it was.
 
 A script pane shares the time axis, so a pointer in one reports a column like the plot does
 (`body::report_hover`). It has no place on the price scale: `CrosshairInfo.price` is `None` there,

@@ -385,7 +385,9 @@ pub(super) fn report_hover(
     pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
     pointer.hover_time = time.and_then(|axis| {
         let slots = view.geometry(plot, axis.len()).slots();
-        axis.bar_period(slots.at(position.x))
+        // The slot the column stands on, which at an edge of the plot is not always the pointer's.
+        let column = slots.middle_under(position.x, (plot.left(), plot.right()));
+        axis.bar_period(slots.at(column))
     });
     if on_plot {
         pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));

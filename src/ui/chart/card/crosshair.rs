@@ -14,7 +14,8 @@ enum Area {
 }
 
 impl ChartCard {
-    /// Where the crosshair's column lies on this chart's plot. The owner's is under its pointer.
+    /// Where the crosshair's column lies on this chart's plot: always the middle of a slot. The
+    /// owner's is the slot under its pointer, as TradingView's, which jumps from bar to bar.
     /// Any other chart's is on its own bar that holds the time of the bar under that pointer; a chart
     /// without a time scale, or one that does not reach the instant on screen, has none.
     pub(super) fn crosshair_column(
@@ -27,7 +28,8 @@ impl ChartCard {
         bars: &[Kline],
     ) -> Option<f32> {
         if crosshair.owner_id == chart_id {
-            return Some(plot.left() + plot.width() * crosshair.x_fraction as f32);
+            let pointer = plot.left() + plot.width() * crosshair.x_fraction as f32;
+            return Some(slots.middle_under(pointer, (plot.left(), plot.right())));
         }
         if !self.takes_part_in_sync(source) {
             return None;
