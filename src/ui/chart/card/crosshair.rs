@@ -4,6 +4,7 @@ use super::*;
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::sync::TimeAxis;
 use crate::model::chart::viewport::zoom::Slots;
+use crate::ui::chart::time_tag;
 use degenview_market_core::market::bucket::{Calendar, Grid};
 
 /// A part of the chart the crosshair's lines run through.
@@ -201,21 +202,14 @@ impl ChartCard {
         style: &CanvasStyle,
         grid: Grid,
     ) {
-        let time_tag = Rect::from_center_size(
-            Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
-            Vec2::new(self.time_tag_width(style), style.time_axis_height() - 6.0),
-        )
-        .intersect(Rect::from_min_max(
-            Pos2::new(plot.left(), plot.bottom()),
-            Pos2::new(plot.right(), rect.bottom()),
-        ));
-        painter.rect_filled(time_tag, 3.0, Color32::from_gray(79));
-        painter.text(
-            time_tag.center(),
-            Align2::CENTER_CENTER,
-            self.time_text(time_ms, grid),
-            style.time_font(),
-            Color32::WHITE,
+        time_tag::paint(
+            painter,
+            plot,
+            rect,
+            x,
+            time_tag::text(time_ms, self.timeframe, grid),
+            Color32::from_gray(79),
+            style,
         );
     }
 

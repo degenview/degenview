@@ -1552,9 +1552,10 @@ impl DrawingLayer {
         plot: Rect,
         proj: &Projection,
         style: &crate::ui::chart::canvas::CanvasStyle,
+        time_text: &dyn Fn(i64) -> String,
     ) {
         for tag in &self.tags {
-            draw::paint_tag(painter, *tag, rect, plot, proj, style);
+            draw::paint_tag(painter, *tag, rect, plot, proj, style, time_text);
         }
     }
 

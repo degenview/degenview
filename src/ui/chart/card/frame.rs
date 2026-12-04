@@ -15,6 +15,7 @@ use crate::i18n::tr;
 use crate::model::BuiltIn;
 use crate::model::chart::canvas::PaneHeights;
 use crate::ui::chart::legend as legend_ui;
+use crate::ui::chart::time_tag;
 use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
 use degenview_market_core::market::bucket::Grid;
 
@@ -648,7 +649,8 @@ impl ChartCard {
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
         if main_visible {
-            layer.paint_tags(&main_painter, rect, plot, &projection, style);
+            let time_text = |time_ms| time_tag::text(time_ms, self.timeframe, grid);
+            layer.paint_tags(&main_painter, rect, plot, &projection, style, &time_text);
         }
         // The bar under the crosshair, or else the last one: what the values line and the legend
         // name.
