@@ -472,7 +472,12 @@ fn show_row(
     );
     if !row.pending {
         if name.double_clicked() && row.has_settings {
-            outcome.action = Some(settings_action(row, resting));
+            // Under the pointer: the row can be as wide as the chart.
+            let x = name
+                .interact_pointer_pos()
+                .map_or(resting.left(), |at| at.x);
+            let anchor = Rect::from_x_y_ranges(x..=x, resting.y_range());
+            outcome.action = Some(settings_action(row, anchor));
         } else if name.clicked() {
             outcome.action = Some(Action::Select(row.key));
         }
@@ -491,7 +496,7 @@ fn show_row(
                 BUTTON,
             );
             outcome.covered.push(slot);
-            show_button(ui, painter, id, row, Button::Eye, slot, look, outcome, pill);
+            show_button(ui, painter, id, row, Button::Eye, slot, look, outcome);
         }
         return;
     }
@@ -514,7 +519,7 @@ fn show_row(
             ),
             BUTTON,
         );
-        show_button(ui, painter, id, row, button, slot, look, outcome, pill);
+        show_button(ui, painter, id, row, button, slot, look, outcome);
     }
 }
 
@@ -528,7 +533,6 @@ fn show_button(
     slot: Rect,
     look: Look,
     outcome: &mut Outcome,
-    anchor: Rect,
 ) {
     let response = ui
         .interact(slot, row_id.with(button), Sense::click())
@@ -552,7 +556,7 @@ fn show_button(
     }
     match button {
         Button::Eye => outcome.action = Some(Action::ToggleVisible(row.key)),
-        Button::Settings => outcome.action = Some(settings_action(row, anchor)),
+        Button::Settings => outcome.action = Some(settings_action(row, slot)),
         Button::Source => {
             if let IndicatorKey::Script(id) = row.key {
                 outcome.source = Some(id);

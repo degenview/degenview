@@ -288,7 +288,10 @@ fn the_price_scale_starts_below_the_header_while_the_plot_reaches_the_top() {
     let mut card = ChartCard::default();
     card.set_top_inset(HEADER_HEIGHT);
     card.set_snapshot_size_for_tests(Vec2::new(500.0, 345.0));
-    assert_eq!(card.snapshot_size(), Vec2::new(500.0, 300.0));
+    assert_eq!(
+        card.snapshot_size(),
+        Vec2::new(500.0, 345.0 - HEADER_HEIGHT)
+    );
     assert_eq!(card.below_header(plot).top(), plot.top() + HEADER_HEIGHT);
 }
 
@@ -323,13 +326,19 @@ fn the_price_range_covers_every_line_not_only_the_candles() {
     assert!(with_lines > 0.9 && with_lines > alone);
 }
 
+/// The leading choice's name and newest value.
+fn leader(card: &ChartCard) -> Option<(&str, f64)> {
+    card.leading_line()
+        .map(|(line, last)| (line.label.as_str(), last.close))
+}
+
 #[test]
 fn replay_cuts_lines_at_the_cutoff_and_the_leader_follows() {
     let mut card = ChartCard::default();
     card.set_series(two_lines());
-    assert_eq!(card.leading_choice(), Some(("Hold", 0.9)));
+    assert_eq!(leader(&card), Some(("Hold", 0.9)));
     card.set_series_cutoff(Some(0));
-    assert_eq!(card.leading_choice(), Some(("Hold", 0.5)));
+    assert_eq!(leader(&card), Some(("Hold", 0.5)));
     assert_eq!(card.series_points(&card.series[0]).count(), 1);
 }
 
@@ -541,7 +550,7 @@ fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
     let mut pressed = Vec::new();
     let mut x = 2.0;
     while x < width {
-        let at = egui::pos2(x, 22.0);
+        let at = egui::pos2(x, 10.0);
         let mut action = ChartCardAction::default();
         for (pressed_now, last) in [(true, false), (false, true)] {
             let mut events = vec![egui::Event::PointerMoved(at)];
@@ -769,18 +778,23 @@ fn a_stock_headers_suffix_gives_way_before_its_name_is_cut() {
 #[test]
 fn the_headers_change_follows_the_title_and_wraps_under_it_on_a_narrow_card() {
     use crate::ui::render_tests::Screen;
-    // Whether the change is on the price's row, under the title.
-    let below_title = |width: f32| {
+    // How far down the header the change stands.
+    let change_at = |width: f32| {
         let (_, output) = stock_header_frame(width, "MSFT", "Microsoft Corporation");
-        let top = |word: &str| {
-            Screen::position_of(&output, word)
-                .unwrap_or_else(|| panic!("{word} is lost at {width}"))
-                .y
-        };
-        (top("+7.60 (+2.94%)") - top("$266.10")).abs() < 4.0
+        assert!(
+            !Screen::words(&output)
+                .iter()
+                .any(|word| word.contains("266.10") && !word.contains('%')),
+            "no price under the title at {width}"
+        );
+        Screen::position_of(&output, "+7.60 (+2.94%)")
+            .unwrap_or_else(|| panic!("the change is lost at {width}"))
+            .y
     };
-    assert!(!below_title(900.0), "beside the title");
-    assert!(below_title(360.0), "beside the price");
+    assert!(
+        change_at(360.0) - change_at(900.0) > 8.0,
+        "beside the title where it fits, else on a row under it"
+    );
 }
 
 #[test]

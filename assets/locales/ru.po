@@ -20908,10 +20908,6 @@ msgstr "{label} сообщает, что изображение слишком �
 msgid "{label} took too long to answer."
 msgstr "{label} слишком долго не отвечал."
 
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
-
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
 msgstr "{label} …"

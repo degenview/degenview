@@ -57,9 +57,11 @@ use std::time::Instant;
 
 /// The least the price axis is wide, for a chart whose labels are short.
 const PRICE_AXIS_WIDTH: f32 = 44.0;
-/// The header row's height. The header is drawn over the top of the plot (`set_top_inset`), which
-/// reaches the card's top edge.
-pub const HEADER_HEIGHT: f32 = 45.0;
+/// The header's height: one row, the name and what follows it. The header is drawn over the top of
+/// the plot (`set_top_inset`), which reaches the card's top edge.
+pub const HEADER_HEIGHT: f32 = 30.0;
+/// Its height with a second row: the bar's change, where the title's row has no room for it.
+const HEADER_TWO_ROWS: f32 = 45.0;
 /// A plot shorter than this is not drawn: only the time axis stays.
 const MIN_PLOT_HEIGHT: f32 = 16.0;
 /// How many screens from the oldest bar held the view asks for an older page.
@@ -313,6 +315,8 @@ pub struct ChartCard {
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
+    /// Whether the header last drawn needed a second row.
+    header_wraps: std::cell::Cell<bool>,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -504,6 +508,7 @@ impl Default for ChartCard {
             axis_width: 0.0,
             bar_change: Default::default(),
             top_inset: 0.0,
+            header_wraps: Default::default(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,
@@ -879,14 +884,8 @@ impl ChartCard {
             .take_while(move |candle| cutoff.is_none_or(|cutoff| candle.open_time <= cutoff))
     }
 
-    /// The choice with the highest probability right now, for the header's readout.
-    fn leading_choice(&self) -> Option<(&str, f64)> {
-        self.leading_line()
-            .map(|(line, last)| (line.label.as_str(), last.close))
-    }
-
-    /// That choice's line and its newest point. What the header says of the leader, its price and
-    /// its change alike, comes from this one line.
+    /// The line of the choice with the highest probability right now and its newest point: what
+    /// the header's change is of.
     fn leading_line(&self) -> Option<(&SeriesLine, &Kline)> {
         self.series
             .iter()

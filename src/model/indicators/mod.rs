@@ -159,7 +159,7 @@ impl BuiltIn {
         match self {
             Self::Volume => tr_c!("indicator chip", "Vol"),
             Self::Ema => "EMA",
-            Self::Bollinger => "BB",
+            Self::Bollinger => tr!("Bollinger Bands"),
             Self::TrendFlips => tr!("Trend Flips"),
         }
     }
