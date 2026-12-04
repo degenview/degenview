@@ -445,6 +445,13 @@
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
   other calendar parts default to UTC, not the exchange zone, so stocks differ from TradingView;
   `syminfo.timezone` and `session.*` use the exchange zone.
+- Time zone names are TradingView's (`time::timezone::resolve`, probed 2026-12-04): IANA ids in
+  their own letter case without `EST`, `MST`, `HST`, `ROC`, `Factory` and `Etc/Unknown`; `Z`; `UTC`,
+  `GMT` or `UT` with `+h`, `+hh`, `+hmm`, `+hhmm`, `+hhmmss`, `+h:mm`, `+hh:mm` or `+hh:mm:ss` up
+  to 18 hours. Any other raises RE10133 here as PINE4042, also with an `na` time; `time()` and
+  `time_close()` alone take `""` and `na` as the exchange zone. Known gaps: `timestamp()` with an
+  `na` zone given by position is `na`, not an error; offsets in date strings are read by their own
+  parser, which does not refuse an unknown zone at compile time as TradingView does (CE10275).
 - `runtime.calculation.mode` = `Session::alert_mode` (set by `ExecutionController::with_alert_mode`
   for alert subscriptions). `timeframe.main_period` uses `Session::chart_bar_seconds`, set by the
   security evaluator while `bar_seconds` is the requested timeframe's. `weekofyear`: Sunday–Saturday,
