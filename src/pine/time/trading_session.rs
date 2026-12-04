@@ -64,11 +64,16 @@ impl TradingSession {
 
     /// Whether the moment described by `components` falls inside the session.
     pub fn contains(&self, components: &Components) -> bool {
+        self.window_at(components).is_some()
+    }
+
+    /// Which of the session's windows the moment falls in.
+    fn window_at(&self, components: &Components) -> Option<usize> {
         let minute = (components.hour * 60 + components.minute) as u32;
         let weekday = components.weekday as u32;
         self.windows
             .iter()
-            .any(|window| window.contains(minute, weekday))
+            .position(|window| window.contains(minute, weekday))
     }
 }
 
@@ -130,19 +135,20 @@ impl MarketSessions {
         }
     }
 
-    /// `^VIX`'s day on Chicago's clock, TradingView's zone for `CBOE:VIX`: one window from the
-    /// first candle to the day's close, as its grid holds candles. TradingView writes it as two
-    /// (`0215-0826,0830-1516`), which end after the last candle: `session.islastbar` asks whether
-    /// the next bar is outside the window, and would never find the day's last one.
+    /// `^VIX`'s day on Chicago's clock, TradingView's zone for `CBOE:VIX`: two windows, each with
+    /// a first and a last bar (measured 2026-12-04). TradingView ends the second at 15:16, a
+    /// minute after the day's closing value, which it draws as a candle of its own below 30
+    /// minutes. Here the value closes the last candle (see the provider), so the window ends where
+    /// the candles do: a window a minute longer would leave a 15 minute day without a last bar.
     fn cboe_full() -> Self {
         let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
         Self {
             zone: "America/Chicago",
-            regular: parse("0215-1515:23456"),
+            regular: parse("0215-0826:23456,0830-1515:23456"),
             premarket: None,
             postmarket: None,
             half_day: Some(HalfDay {
-                regular: parse("0215-1215:23456"),
+                regular: parse("0215-0826:23456,0830-1215:23456"),
                 postmarket: None,
             }),
         }
@@ -211,24 +217,29 @@ impl MarketSessions {
             .is_some_and(|session| session.contains(&self.local(millis)))
     }
 
-    fn same_day(&self, first: i64, second: i64) -> bool {
-        let (a, b) = (self.local(first), self.local(second));
-        (a.year, a.month, a.day) == (b.year, b.month, b.day)
+    /// Which run of a regular session the bar opening at `millis` is in: its local day and the
+    /// window of that day's hours.
+    fn regular_run(&self, millis: i64) -> Option<((i64, i64, i64), usize)> {
+        let local = self.local(millis);
+        let hours = self
+            .half_day(millis)
+            .map_or(&self.regular, |half| &half.regular);
+        let window = hours.window_at(&local)?;
+        Some(((local.year, local.month, local.day), window))
     }
 
     /// Whether the bar opening at `millis` starts a regular session: it is in one and the bar
-    /// before it (`previous`, when there is one) was not in the same day's.
+    /// before it (`previous`, when there is one) was not in the same window of the same day.
     pub fn starts_regular_session(&self, millis: i64, previous: Option<i64>) -> bool {
-        self.is_regular(millis)
-            && !previous
-                .is_some_and(|before| self.is_regular(before) && self.same_day(before, millis))
+        let run = self.regular_run(millis);
+        run.is_some() && previous.and_then(|before| self.regular_run(before)) != run
     }
 
     /// Whether the bar opening at `millis` and lasting `length` ends a regular session: it is in
-    /// one and the bar after it is not in the same day's.
+    /// one and the bar after it is not in the same window of the same day.
     pub fn ends_regular_session(&self, millis: i64, length: i64) -> bool {
-        let next = millis + length;
-        self.is_regular(millis) && !(self.is_regular(next) && self.same_day(millis, next))
+        let run = self.regular_run(millis);
+        run.is_some() && self.regular_run(millis + length) != run
     }
 }
 
@@ -425,10 +436,11 @@ mod tests {
         assert!(!sessions.is_regular(at(21, 15)));
     }
 
-    /// The day's last candle of any length ends the session, on a full day and a half one, and
-    /// the short candle before 09:30 does not.
+    /// TradingView's flags on `CBOE:VIX` (2026-12-04, 2 December and the half day of 27
+    /// November): the run before 09:30 New York and the run from it each have a first and a last
+    /// bar, at every length.
     #[test]
-    fn vix_days_last_bar_ends_the_session_at_every_length() {
+    fn each_of_vix_days_two_runs_has_a_first_and_a_last_bar() {
         let sessions = MarketSessions::of(&SymbolInfo {
             kind: "index".to_owned(),
             grid: Grid::CboeFull,
@@ -440,24 +452,34 @@ mod tests {
                 .expect("a time")
         };
         for (month, date, close) in [(12, 2, (16, 15)), (11, 27, (13, 15))] {
-            let end = at(month, date, close.0, close.1);
-            for minutes in [1, 3, 5, 15, 30, 45, 60, 240] {
+            let (open, second) = (at(month, date, 3, 15), at(month, date, 9, 30));
+            let close = at(month, date, close.0, close.1);
+            // The last minute the first run has prices for, and the day's close.
+            let runs = [(open, at(month, date, 9, 26)), (second, close)];
+            for minutes in [1, 3, 5, 15, 30, 45, 60, 120, 240] {
                 let timeframe = Timeframe::new(minutes, TimeUnit::Minute).expect("a length");
-                let last = Grid::CboeFull.bucket_start_ms(timeframe, end - 1);
                 let length = i64::from(minutes) * 60_000;
-                assert!(
-                    sessions.ends_regular_session(last, length),
-                    "{date}: {minutes}m"
-                );
-                let before = Grid::CboeFull.bucket_start_ms(timeframe, last - 1);
-                assert!(
-                    !sessions.ends_regular_session(before, length),
-                    "{date}: {minutes}m, the bar before"
-                );
+                let bucket = |t| Grid::CboeFull.bucket_start_ms(timeframe, t);
+                for (start, end) in runs {
+                    let last = bucket(end - 1);
+                    let what = format!("{date}: {minutes}m, the run to {end}");
+                    assert!(sessions.ends_regular_session(last, length), "{what}");
+                    if last > start {
+                        let before = bucket(last - 1);
+                        assert!(!sessions.ends_regular_session(before, length), "{what}");
+                    }
+                    let previous = (start == second).then(|| bucket(second - 5 * 60_000));
+                    assert!(sessions.starts_regular_session(start, previous), "{what}");
+                    let next = Grid::CboeFull.next_bucket_start_ms(timeframe, start);
+                    if next < end {
+                        assert!(
+                            !sessions.starts_regular_session(next, Some(start)),
+                            "{what}"
+                        );
+                    }
+                }
             }
         }
-        // 09:25, the last minute before the stock open, is the middle of the day.
-        assert!(!sessions.ends_regular_session(at(12, 2, 9, 25), 60_000));
     }
 
     #[test]
