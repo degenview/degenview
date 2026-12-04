@@ -45,6 +45,9 @@ switched off in Style is left out. `indicator(format, precision)` set the format
 chart's format on the price chart and automatic places in a pane. The title is `shorttitle`, else the
 `indicator()` title. Inputs follow `input(display=…)`; bools and colours are listed only when asked.
 
+The values line above the rows leaves out what a row says: the volume while the Volume row shows
+its value, and scripts' own candles.
+
 ## State
 
 `PersistedChart.legend_collapsed` (left out while rows show). Hiding a script keeps its pane from the

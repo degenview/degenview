@@ -152,3 +152,19 @@ fn a_picture_starts_its_rows_at_the_top_of_the_plot() {
     // The values line, then the first row: no gap the height of a header.
     assert!(row.y - rect.top() < 45.0, "{row:?} in {rect:?}");
 }
+
+#[test]
+fn the_volume_is_written_once() {
+    let mut harness = with_ema();
+    let written = |harness: &mut Harness| {
+        let (drawn, _) = harness.draw();
+        drawn
+            .texts
+            .iter()
+            .filter(|(_, text, _)| text.starts_with("Vol"))
+            .count()
+    };
+    assert_eq!(written(&mut harness), 1, "on the values line");
+    harness.indicators.show_volume = true;
+    assert_eq!(written(&mut harness), 1, "in its own row");
+}

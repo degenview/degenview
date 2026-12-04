@@ -184,6 +184,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::OpenSettings | Command::PaneSettings(_) => Icon::Sliders,
         Command::EditAlert(_) => Icon::Pencil,
         Command::PineLogs(_) => Icon::DocText,
+        Command::ToggleIndicator(_) => Icon::Eye,
         Command::IndicatorSettings(_) => Icon::Sliders,
         Command::IndicatorSource(_) => Icon::Braces,
         Command::CancelOrder(_) | Command::ClosePosition(_) => Icon::Xmark,
