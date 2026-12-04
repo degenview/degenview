@@ -705,7 +705,15 @@ impl ChartCard {
             // A strip (folded, or squeezed beside a maximized pane) has no room for a chart. A
             // script that still waits for its inputs has drawn nothing: not even a scale.
             let mut pane_tables = Vec::new();
-            if shows_values(*pane_rect) && !self.pane_is_empty(*id) {
+            // Asked of the frame's own scripts: a picture's are frozen, whatever the live
+            // ones have done since, and it has none waiting.
+            let hidden = data
+                .scripts
+                .unwrap_or(&self.instances)
+                .iter()
+                .any(|script| script.id == *id && !script.visible);
+            let waiting = data.scripts.is_none() && self.pending_script(*id).is_some();
+            if shows_values(*pane_rect) && !hidden && !waiting {
                 let drawn = draw_script_pane(
                     painter,
                     *pane_rect,

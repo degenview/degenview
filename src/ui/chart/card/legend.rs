@@ -131,10 +131,12 @@ impl ChartCard {
                 row.values.clear();
             }
         }
-        Plan {
-            stacks,
-            collapsed: self.legend_collapsed,
-        }
+        // With nothing on the price chart there is no toggle to unfold with, so nothing is folded.
+        let collapsed = self.legend_collapsed
+            && stacks
+                .iter()
+                .any(|stack| stack.pane.is_none() && !stack.rows.is_empty());
+        Plan { stacks, collapsed }
     }
 
     fn script_row(
@@ -174,10 +176,13 @@ impl ChartCard {
             }
             _ => Vec::new(),
         };
-        let failed = self
+        // A mark reports the live run, which a picture does not show.
+        let mark = if data.scripts.is_some() {
+            None
+        } else if self
             .pine_status(instance.id)
-            .is_some_and(|status| status.error.is_some());
-        let mark = if failed {
+            .is_some_and(|status| status.error.is_some())
+        {
             Some(Mark::Warning)
         } else {
             self.pine_busy(instance.id, Instant::now())
