@@ -378,6 +378,7 @@ impl Session {
             self.reclaim.collect(&mut self.working);
             self.intrabar.clear();
             self.intrabar_objects.clear();
+            self.drop_closed_carried(open_time);
             self.last_committed_open_time = Some(open_time);
         }
         self.last_open_time = Some(open_time);

@@ -102,7 +102,7 @@ pub struct Session {
     /// The same for the requests: what the last live tick of a candle left
     /// (`detached_copies_written`), by the call sites that lead to the request and then by the
     /// candle's open time. Not part of a site's own state, which a rewind may drop with the site.
-    pub(crate) request_carried: FastMap<Vec<usize>, FastMap<i64, Vec<IntrabarObject>>>,
+    pub(crate) request_carried: FastMap<Vec<usize>, FastMap<i64, CarriedCandle>>,
     /// The call sites of the requests now running, outermost first.
     pub(crate) request_path: Vec<usize>,
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
@@ -350,6 +350,9 @@ pub(super) const SECURITY_LIVE_REFRESH: Duration = Duration::from_secs(30);
 /// How long the provider is left alone after it gave no series: one ask a window bounds what a
 /// failing provider costs a live chart (each ask spends the host's retries).
 pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
+
+/// What the last live tick of a request's candle left: where the candle closes, and what goes back.
+pub(crate) type CarriedCandle = (i64, Vec<IntrabarObject>);
 
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).

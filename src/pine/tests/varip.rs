@@ -34,9 +34,18 @@ pub(super) fn live_bars(
 /// `live_bars` over the chart's own `candles`: all but the first three run live.
 pub(super) fn live_candles(
     source: &str,
-    mut candles: Vec<Kline>,
+    candles: Vec<Kline>,
     libraries: &dyn LibraryResolver,
 ) -> Vec<Vec<f64>> {
+    live_run(source, candles, libraries).0
+}
+
+/// `live_candles`, with the controller as the run left it.
+pub(super) fn live_run(
+    source: &str,
+    mut candles: Vec<Kline>,
+    libraries: &dyn LibraryResolver,
+) -> (Vec<Vec<f64>>, ExecutionController) {
     let source = format!("//@version=6\nindicator(\"T\")\n{source}");
     let lives = candles.split_off(HISTORY);
     let mut controller = ExecutionController::new(
@@ -84,7 +93,7 @@ pub(super) fn live_candles(
         )));
         seen.push(last(&controller.update(&snapshot, None, live.close_time)));
     }
-    seen
+    (seen, controller)
 }
 
 #[test]

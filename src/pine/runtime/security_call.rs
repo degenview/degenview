@@ -1620,7 +1620,8 @@ impl Session {
         }
         self.slice_claims.leave_bar(chart_claims);
         if !commit && chart_bar.realtime && value.is_ok() {
-            self.carry(candle.open_time);
+            let end = time::bucket::end(request.grid, candle.open_time, request.interval);
+            self.carry(candle.open_time, end);
         }
         let mut request_frame = self.leave_series(chart);
         if !commit {
@@ -1657,22 +1658,31 @@ impl Session {
         } else {
             candles.remove(&open_time)
         };
-        if let Some(kept) = kept {
+        if let Some((_, kept)) = kept {
             self.put_back(kept);
         }
     }
 
+    /// Drops what is left for candles that closed before the chart bar now confirmed opened: they
+    /// have taken it, or never will, as a request that is not called when its candle commits.
+    pub(crate) fn drop_closed_carried(&mut self, bar_open: i64) {
+        self.request_carried.retain(|_, candles| {
+            candles.retain(|_, (end, _)| *end > bar_open);
+            !candles.is_empty()
+        });
+    }
+
     /// Keeps what a live tick of the candle opening at `open_time` left for its next one: the
     /// candle's commit takes it. A request keeps its own `varip` values nowhere, so only the
-    /// detached copies.
-    fn carry(&mut self, open_time: i64) {
+    /// detached copies. `end` is where the candle closes.
+    fn carry(&mut self, open_time: i64, end: i64) {
         let kept = self.detached_copies_written(&HashSet::new());
         // Most scripts have none: they cost no entry.
         if !kept.is_empty() {
             self.request_carried
                 .entry(self.request_path.clone())
                 .or_default()
-                .insert(open_time, kept);
+                .insert(open_time, (end, kept));
         }
     }
 
