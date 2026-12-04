@@ -112,8 +112,8 @@ impl Session {
     }
 
     /// What a slice came apart onto is never rolled back, whichever names the slice. An object the
-    /// tick made and put there stays, blank: its fields read `na`, unless `kept` (what `varip`
-    /// keeps) has it.
+    /// tick made and put there stays, blank: its fields read `na`, all but the `varip` ones,
+    /// unless `kept` (what `varip` keeps) has the object.
     pub(crate) fn detached_copies_written(
         &self,
         kept: &HashSet<(RefKind, usize)>,
@@ -136,7 +136,14 @@ impl Session {
                     && let Some(object) = self.working.instances.get(&target)
                 {
                     let mut blank = object.clone();
-                    for value in blank.fields.values_mut() {
+                    let lasting = self
+                        .varip_fields
+                        .iter()
+                        .find(|(type_name, _)| *type_name == object.type_name);
+                    for (name, value) in blank.fields.iter_mut() {
+                        if lasting.is_some_and(|(_, names)| names.contains(name)) {
+                            continue;
+                        }
                         *value = match value {
                             // A `bool` is never `na`.
                             RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
@@ -263,13 +270,19 @@ impl Session {
         values
     }
 
+    /// Settles, as an execution ends, which of its slices come apart when the bar confirms.
+    pub(super) fn mark_parted_slices(&mut self) {
+        let claims = self.slice_claims.bar();
+        array::mark_parted_slices(&mut self.working, claims.before, &claims.claimed);
+    }
+
     /// Confirms the bar, the chart's or a request's own: takes apart the slices it made that stop
     /// looking through what they were taken from (`array::detach_slices`) and records it in every
     /// history. `builtins` are values of builtin variables the script indexes (see
     /// `read_history_builtins`); a plain call from elsewhere passes none.
     pub(crate) fn commit_histories(&mut self, bar: Kline, builtins: Vec<(String, RuntimeValue)>) {
-        let claims = self.slice_claims.bar();
-        array::detach_slices(&mut self.working, claims.since, &claims.claimed);
+        self.mark_parted_slices();
+        array::detach_slices(&mut self.working, self.slice_claims.bar().since);
         let mut series: FastMap<String, RuntimeValue> = FastMap::default();
         series.insert("open".to_owned(), RuntimeValue::Float(bar.open));
         series.insert("high".to_owned(), RuntimeValue::Float(bar.high));

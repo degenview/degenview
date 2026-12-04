@@ -31,6 +31,10 @@ pub struct Window {
     pub parent: usize,
     pub from: usize,
     pub len: usize,
+    /// Taken after a `var` had claimed its array in the same execution: it comes apart from the
+    /// array when the bar confirms (`builtins::array::detach_slices`). Settled when that
+    /// execution ends, and kept by a slice that survives the tick.
+    pub parted: bool,
 }
 
 impl Window {

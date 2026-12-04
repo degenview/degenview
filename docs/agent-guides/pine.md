@@ -185,20 +185,24 @@
       whatever holds the two: `var`, `varip`, a field, a function's local).
       `detach_slices` re-points the second at a copy nothing else names.
     - Two slices of one array come apart too (TradingView, 2026-12-04). Once a `var` or `varip`
-      name has taken a slice made on the running bar, also through a call, an `if` or a plain
-      name, the array is claimed for that bar: any slice made of it afterwards looks at a copy of
-      the elements from the bar's confirmation on, all of them at one shared copy. Slices made
-      before the claim, and slices of other bars, stay on the array. A field or a collection
-      claims nothing, a name that moves on or lets go keeps the claim, and slices of slices are
-      not counted (`runtime::session::slice_claims`).
+      name has taken a slice made in the running execution, also through a call, an `if` or a plain
+      name, the array is claimed for that execution (a historical bar; one tick of a live one): any
+      slice made of it afterwards in the same execution looks at a copy of the elements from the
+      bar's confirmation on, all of them at one shared copy. Which slices those are is settled as
+      the execution ends (`Window::parted`), so one that survives the tick still comes apart, and
+      one made on a later tick stays linked. Slices made before the claim, and in other
+      executions, stay on the array. A field or a collection claims nothing, a name that moves on
+      or lets go keeps the claim, and slices of slices are not counted
+      (`runtime::session::slice_claims`).
     - What a slice came apart onto, either way, is held by no name, and no live tick rolls it back
       (TradingView, 2026-12-04, also for a `var` slice): under a slice of a slice the copied
       window keeps its end, under a second slice of an array the copy keeps its elements. The
       slice itself still rolls back or not by how it is held (`RuntimeState::detached_copies`).
       An object the tick made and put into a copy is still there afterwards, blank: not `na`, its
-      fields `na` (a `bool` `false`). A `request.*` series does the same between the live ticks of
-      one of its candles (`SecuritySite::carried`), so a request on the chart's own timeframe
-      reads what the chart reads, as on TradingView (probed 2026-12-04, 99 ticks).
+      fields `na` (a `bool` `false`), its `varip` fields kept. A `request.*` series does the same
+      between the live ticks of one of its candles (`SecuritySite::carried`), so a request on the
+      chart's own timeframe reads what the chart reads, as on TradingView (probed 2026-12-04, 99
+      ticks).
     - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
     - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
       `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to

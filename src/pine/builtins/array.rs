@@ -180,6 +180,33 @@ fn insert(state: &mut RuntimeState, array: Array) -> usize {
     id
 }
 
+/// Run as an execution ends, before what it made is kept or committed: of the slices it took
+/// (numbered after `before`), marks those that took an array after a `var` had claimed it
+/// (`claimed`: the array, and the last handle given out when it was claimed).
+pub fn mark_parted_slices(
+    state: &mut RuntimeState,
+    before: usize,
+    claimed: &FastMap<usize, usize>,
+) {
+    if claimed.is_empty() {
+        return;
+    }
+    for id in before + 1..=state.next_reference {
+        let Some(&Array::Window(window)) = state.arrays.get(&id) else {
+            continue;
+        };
+        if matches!(state.arrays.get(&window.parent), Some(Array::Own(_)))
+            && claimed.get(&window.parent).is_some_and(|&mark| id > mark)
+        {
+            let parted = Window {
+                parted: true,
+                ..window
+            };
+            state.arrays.insert(id, Array::Window(parted));
+        }
+    }
+}
+
 /// Run as a bar confirms, for the slices made on it: `since` is the last handle given out before
 /// it. Two kinds stop looking through what they were taken from, each by being re-pointed at a copy
 /// nothing else names:
@@ -187,11 +214,11 @@ fn insert(state: &mut RuntimeState, array: Array) -> usize {
 /// - a slice of a slice stays linked to it only on the bar that took it: from then on TradingView
 ///   lets whatever names the first slice hold a window of its own, and the second keeps looking
 ///   through the one as it was;
-/// - a slice of an array taken after a `var` had claimed that array (`claimed`: the array, and the
-///   last handle given out when it was claimed) looks at a copy of the elements from then on.
+/// - a slice of an array taken after a `var` had claimed that array (`Window::parted`) looks at a
+///   copy of the elements from then on.
 ///
 /// Slices detached from the same thing keep sharing the one copy.
-pub fn detach_slices(state: &mut RuntimeState, since: usize, claimed: &FastMap<usize, usize>) {
+pub fn detach_slices(state: &mut RuntimeState, since: usize) {
     let mut copies: FastMap<usize, usize> = FastMap::default();
     // Handles grow, so a slice is reached after the one it was taken from.
     for id in since + 1..=state.next_reference {
@@ -200,7 +227,7 @@ pub fn detach_slices(state: &mut RuntimeState, since: usize, claimed: &FastMap<u
         };
         match state.arrays.get(&window.parent) {
             Some(Array::Window(_)) => {}
-            Some(Array::Own(_)) if claimed.get(&window.parent).is_some_and(|&mark| id > mark) => {}
+            Some(Array::Own(_)) if window.parted => {}
             _ => continue,
         }
         let copy = match copies.get(&window.parent) {
@@ -218,6 +245,7 @@ pub fn detach_slices(state: &mut RuntimeState, since: usize, claimed: &FastMap<u
         };
         let detached = Window {
             parent: copy,
+            parted: false,
             ..window
         };
         state.arrays.insert(id, Array::Window(detached));
@@ -678,6 +706,7 @@ impl Context<'_> {
             parent: self.id,
             from,
             len: to as usize - from,
+            parted: false,
         };
         Ok(allocate(state, Array::Window(window)))
     }

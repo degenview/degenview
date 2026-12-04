@@ -19,9 +19,18 @@ pub(super) fn live_bar(source: &str) -> Vec<Vec<f64>> {
 
 /// `live_bar` for a script that imports libraries.
 fn live_bar_with(source: &str, libraries: &dyn LibraryResolver) -> Vec<Vec<f64>> {
+    live_bars(source, 1, libraries)
+}
+
+/// `live_bar` over `count` realtime bars, one after the other.
+pub(super) fn live_bars(
+    source: &str,
+    count: usize,
+    libraries: &dyn LibraryResolver,
+) -> Vec<Vec<f64>> {
     let source = format!("//@version=6\nindicator(\"T\")\n{source}");
-    let mut candles: Vec<Kline> = bars(HISTORY + 1, 60_000);
-    let live = candles.pop().expect("a live bar");
+    let mut candles: Vec<Kline> = bars(HISTORY + count, 60_000);
+    let lives = candles.split_off(HISTORY);
     let mut controller = ExecutionController::new(
         &source,
         HashMap::new(),
@@ -47,22 +56,24 @@ fn live_bar_with(source: &str, libraries: &dyn LibraryResolver) -> Vec<Vec<f64>>
         None,
         candles[HISTORY - 1].close_time,
     ))];
-    let mut snapshot = candles.clone();
-    snapshot.push(live.clone());
-    seen.push(last(&controller.update(
-        &snapshot,
-        None,
-        live.open_time + 10_000,
-    )));
-    let mut changed = live.clone();
-    changed.close *= 1.001;
-    *snapshot.last_mut().expect("live bar") = changed;
-    seen.push(last(&controller.update(
-        &snapshot,
-        None,
-        live.open_time + 20_000,
-    )));
-    seen.push(last(&controller.update(&snapshot, None, live.close_time)));
+    let mut snapshot = candles;
+    for live in lives {
+        snapshot.push(live.clone());
+        seen.push(last(&controller.update(
+            &snapshot,
+            None,
+            live.open_time + 10_000,
+        )));
+        let mut changed = live.clone();
+        changed.close *= 1.001;
+        *snapshot.last_mut().expect("live bar") = changed;
+        seen.push(last(&controller.update(
+            &snapshot,
+            None,
+            live.open_time + 20_000,
+        )));
+        seen.push(last(&controller.update(&snapshot, None, live.close_time)));
+    }
     seen
 }
 

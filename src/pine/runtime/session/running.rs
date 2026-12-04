@@ -317,6 +317,7 @@ impl Session {
                 self.working.variables.insert(key, value);
             }
             self.restore_intrabar_objects();
+            self.slice_claims.resumed(self.working.next_reference);
         }
         let flags = BarFlags {
             is_first: self.working.bar_index == 0,
@@ -356,6 +357,7 @@ impl Session {
             self.finish_strategy_bar(candle.clone());
         }
         if !confirmed {
+            self.mark_parted_slices();
             self.capture_intrabar_objects();
         }
         if confirmed {
