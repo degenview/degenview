@@ -161,8 +161,73 @@
     cursor skips its successor (`[1,2,3,4,5]` removing `v <= 3` leaves `[2,4,5]`), an element
     pushed meanwhile is visited, and `clear()` ends the loop. A snapshot loop made BigBeluga's
     OrderFlow Volume S/R keep a different `topFlow`. Maps still refuse key changes (PINE4039).
-    The walked array is the one the loop started on, also if its variable is reassigned. Open:
-    TradingView's `array.slice()` is a window onto its parent, ours a copy.
+    The walked array is the one the loop started on, also if its variable is reassigned.
+  - **`array.slice()` is a window onto its array** (TradingView, measured 2026-12-02;
+    `runtime::arrays`, expected values in `tests/array_slice.rs`). It is the only function probed
+    that shares data: `copy`, `abs`, `sort_indices`, `matrix.row/col/submatrix/copy/transpose/
+    remove_row`, `matrix.add_row/add_col/concat` (their argument), `map.keys/values/copy/put_all`
+    are independent on TradingView too, and element objects are shared everywhere (shallow).
+    A handle in `RuntimeState::arrays` is `Array::Own` or `Array::Window { parent, from, len }`;
+    read and write only through `Table<Array>`'s methods, never by matching `Own` alone. A window
+    keeps its parent alive (`reclaim`) and counts as an alias of it for request slices
+    (`security_slice`, `shared_with`; a slice of a field counts as an alias of the object). What a `request.*` returns is a copy of what it shows
+    (`site_value`).
+    - On live ticks the array that holds the elements decides whether they survive: a write through
+      a `varip` slice of an ordinary array rolls back, one through an ordinary slice of a `varip`
+      array stays. The slice's end follows how the slice itself is held (TradingView,
+      2026-12-03): it survives where a `varip` variable or `varip` field names it, and rolls back
+      otherwise, also in a plain field of a `varip` object (`capture_intrabar_objects`).
+    - The positions are fixed: inserting into or removing from the parent slides elements under
+      the window. A resize through the window resizes the parent and moves the window's end, and
+      the end of every window it looks through. A slice of a slice looks through the first, on
+      the bar that takes it: once that bar confirms, a resize through the second no longer moves
+      the first's end, nor does the first's end bound the second (TradingView, 2026-12-03,
+      whatever holds the two: `var`, `varip`, a field, a function's local).
+      `detach_slices` re-points the second at a copy nothing else names.
+    - Two slices of one array come apart too (TradingView, 2026-12-04). Once a `var` or `varip`
+      name has taken a slice made in the running execution, also through a call, an `if` or a plain
+      name, the array is claimed for that execution (a historical bar; one tick of a live one): any
+      slice made of it afterwards in the same execution looks at a copy of the elements from the
+      bar's confirmation on, all of them at one shared copy. Which slices those are is settled as
+      the execution ends (`Window::parted`), so one that survives the tick still comes apart, and
+      one made on a later tick stays linked. Slices made before the claim, and in other
+      executions, stay on the array. A field or a collection claims nothing, a name that moves on
+      or lets go keeps the claim, and slices of slices are not counted
+      (`runtime::session::slice_claims`).
+    - What a slice came apart onto, either way, is held by no name, and no live tick rolls it back
+      (TradingView, 2026-12-04, also for a `var` slice): under a slice of a slice the copied
+      window keeps its end, under a second slice of an array the copy keeps its elements. The
+      slice itself still rolls back or not by how it is held (`RuntimeState::detached_copies`).
+      An object the tick made and put into a copy is still there afterwards, blank: not `na`, its
+      fields `na` (a `bool` `false`), its `varip` fields kept, with what those hold. A `request.*` series does
+      the same between the live ticks of one of its candles, whichever chart bar reads it, also
+      when first called on a live bar (`Session::request_carried`; not in the site's own state,
+      which a rewind may drop). So a request on the chart's own timeframe reads what the chart
+      reads, as on TradingView (probed 2026-12-04, 99 ticks; a higher timeframe carries too,
+      probed the same day, though TradingView runs it on fewer ticks than the chart).
+    - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
+    - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
+      `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to
+      the elements visible); `pop`, `shift` and reads do not (the windows above the one popped do,
+      as for a `remove`); `concat` appends at the stored end
+      and so fails. Parent shrunk below `from`: reads as empty; `copy`, `push`, `get` fail.
+      `copy` also fails when a slice further up the chain starts past its own parent.
+    - Slices nest only so deep (`MAX_SLICE_DEPTH`): eleven slices of a slice run, the twelfth is a
+      runtime error (TradingView: "more than 10 times"), also across bars, so
+      `a := a.slice(1, a.size())` stops on bar 11. Slices side by side and `copy()` do not count.
+      This is what keeps a chain of windows short.
+    - `sort`/`reverse` on a slice of a slice, however deep, reorder the whole outermost slice
+      (`Table::reordered`); `set`, `fill` and the resizing members stay within their own slice.
+    - Not matched: TradingView answers `sort`/`reverse` on a shrunk slice with "Internal server
+      study error"; we sort or reverse what it shows.
+    - Not matched (#971): a `var` name assigned another's slice, or the array itself
+      (`s := u`, `s := a`), gets a window or an array of its own on TradingView once the bar
+      confirms; here both names keep one. TradingView also fails with "id of array is na" on a
+      slice that came apart after the claiming name let go on the same bar; here it works.
+    - Not matched: TradingView treats a slice of an array that no variable holds (and a slice
+      built inline in a constructor, `T.new(x.slice(0, 2))`) as historical once its bar is past:
+      writing through it fails there and works here. On live ticks it keeps the writes of a `var`
+      slice over such an array (#982).
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**
     `call_binding::is_declared_call` says which, mirroring the chain's order: a builtin
     (`is_builtin_call`: `route_of`, plus the by-value names in `is_by_value`: `request.*`, `log.*`,
@@ -191,6 +256,28 @@
   imported types' `varip` fields indexed too); the bar's next tick gets them back. `intrabar`
   cleared at a new bar and at the close. Keep these out of `RuntimeState`: it is rolled back, and
   one extra set there once measured 11% slower with four sessions (`simultaneous_x4`).
+  - **`varip` keeps which object is named, not its fields** (TradingView, measured 2026-12-02/03,
+    #967; expected values in `tests/varip.rs`). The plain fields of an object named by a `varip`
+    variable or `varip` field, and what hangs under them, roll back
+    (`is_left_to_rollback`). An array under them that a slice from an earlier bar looks at is kept
+    (`sliced_under`): TradingView keeps what is written through a `var` or `varip` slice. An object
+    a `varip` array, map or matrix holds keeps everything. A
+    `chart.point` named by `varip` keeps its fields. An object made on a tick keeps them until a
+    bar confirms it.
+  - Not matched: for an object in a `varip` collection TradingView goes by the path the script
+    uses. Written through the collection or a plain name it stays kept, as here. Read or written
+    through a `var` or `varip` name it rolls back there and is kept here; so does one such a name
+    held first, or a `var` slice looks at. It also restores lazily: an array in a plain field
+    rolls back only on executions that read it through its object (`get`, not `size`), a lasting
+    slice or not. We roll it back always without a slice, and never with one.
+  - Not matched: TradingView goes by where an object was first stored. One from a `var` variable,
+    field or collection that a holder made on a tick also reaches (`W.new(x)`, `array.from(x)`,
+    `copy`) rolls back there and is kept here; a `var` array held that way is also cut loose from
+    the holder. One first stored in a `varip` array stays kept both there and here through copies
+    and moves, so "do not follow into older objects" would break `varip r = ...; r := r.copy()`.
+    Matching needs the origin tracked (measured 2026-12-03).
+  - Not matched (open): TradingView gives every `var` and object field its own copy of an array,
+    map or matrix once a bar confirms, with no `varip` involved; we keep sharing one.
 - Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed
