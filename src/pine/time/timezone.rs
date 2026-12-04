@@ -1,7 +1,7 @@
 //! Time zones for `hour(time, tz)`, `time(tf, session, tz)`, `timestamp(tz, …)` and
 //! `str.format_time`. Named zones come from the IANA database compiled into the app (`jiff`'s bundled copy),
 //! with each zone's own history of offsets and daylight-saving rules. Names compare
-//! case-insensitively. Fixed offsets (`UTC+3`, `GMT-05:30`, `Z`) work too. A name that is neither is
+//! case-insensitively. Fixed offsets (`UTC+3`, `GMT+0530`, `Z`) work too. A name that is neither is
 //! *unknown*: callers read it as UTC (`timestamp()` gives `na`), and `ignored_features` warns about
 //! such a name wherever it appears as a string literal.
 
@@ -39,7 +39,7 @@ pub fn resolve(name: &str) -> Option<Zone> {
     ZONES.get(name).ok().map(Zone::Named)
 }
 
-/// `UTC+3`, `GMT-05:30`, `utc - 5`: seconds east of UTC.
+/// `UTC+3`, `GMT-05:30`, `GMT+0530`, `utc - 5`: seconds east of UTC.
 fn fixed_offset(name: &str) -> Option<i64> {
     // Most names are IANA ids, asked about on every bar: build nothing for one that cannot be an
     // offset.
@@ -57,12 +57,15 @@ fn fixed_offset(name: &str) -> Option<i64> {
             Some('-') => -1,
             _ => return None,
         };
-        let digits: Vec<&str> = chars.as_str().split(':').collect();
-        let hours = digits.first()?.parse::<i64>().ok()?;
-        let minutes = digits
-            .get(1)
-            .and_then(|m| m.parse::<i64>().ok())
-            .unwrap_or(0);
+        let digits = chars.as_str();
+        let (hours, minutes) = match digits.split_once(':') {
+            Some((hours, minutes)) => (hours.parse::<i64>().ok()?, minutes.parse().unwrap_or(0)),
+            // Four digits are `hhmm`.
+            None => match digits.parse::<i64>().ok()? {
+                value if digits.len() == 4 => (value / 100, value % 100),
+                hours => (hours, 0),
+            },
+        };
         let seconds = sign * (hours * 3600 + minutes * 60);
         return (seconds.abs() <= 18 * 3600).then_some(seconds);
     }
@@ -106,8 +109,9 @@ impl Zone {
     }
 
     /// Seconds east of UTC for a wall-clock reading `local_ms` (the local time written as if it
-    /// were UTC). In the hour a spring-forward skips, and in the hour a fall-back repeats, the
-    /// offset from before the change applies: standard time in the first, daylight in the second.
+    /// were UTC). As TradingView reads them: in the hour a spring-forward skips, the offset from
+    /// before the change applies, and in the hour a fall-back repeats, the one from after it (the
+    /// second reading).
     pub fn offset_for_local(&self, local_ms: i64) -> i64 {
         let zone = match self {
             Self::Fixed(seconds) => return *seconds,
@@ -121,7 +125,8 @@ impl Zone {
             .offset()
         {
             AmbiguousOffset::Unambiguous { offset } => offset,
-            AmbiguousOffset::Gap { before, .. } | AmbiguousOffset::Fold { before, .. } => before,
+            AmbiguousOffset::Gap { before, .. } => before,
+            AmbiguousOffset::Fold { after, .. } => after,
         };
         i64::from(offset.seconds())
     }
@@ -147,6 +152,13 @@ mod tests {
             resolve("GMT+05:30").map(|z| z.offset_at(0)),
             Some(5 * HOUR + 1_800)
         );
+        for name in ["GMT+0530", "UTC+0530"] {
+            assert_eq!(
+                resolve(name).map(|z| z.offset_at(0)),
+                Some(5 * HOUR + 1_800),
+                "{name}"
+            );
+        }
         assert_eq!(resolve("UTC+99"), None);
         assert_eq!(resolve("UTCX"), None);
         assert_eq!(resolve("Mars/Olympus"), None);
@@ -225,10 +237,14 @@ mod tests {
         let local = |month, day, hour| calendar::make(2024, month, day, hour, 30, 0, 0).unwrap();
         // 02:30 does not happen on March 10; 01:30 happens twice on November 3.
         assert_eq!(new_york.offset_for_local(local(3, 10, 2)), -5 * HOUR);
-        assert_eq!(new_york.offset_for_local(local(11, 3, 1)), -4 * HOUR);
+        assert_eq!(new_york.offset_for_local(local(11, 3, 1)), -5 * HOUR);
         let sydney = resolve("Australia/Sydney").unwrap();
         assert_eq!(sydney.offset_for_local(local(10, 6, 2)), 10 * HOUR);
-        assert_eq!(sydney.offset_for_local(local(4, 7, 2)), 11 * HOUR);
+        assert_eq!(sydney.offset_for_local(local(4, 7, 2)), 10 * HOUR);
+        // Dublin counts its winter time as the daylight one; the order of the two is the same.
+        let dublin = resolve("Europe/Dublin").unwrap();
+        assert_eq!(dublin.offset_for_local(local(3, 31, 1)), 0);
+        assert_eq!(dublin.offset_for_local(local(10, 27, 1)), 0);
     }
 
     #[test]
