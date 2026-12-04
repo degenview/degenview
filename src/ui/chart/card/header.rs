@@ -63,7 +63,9 @@ impl ChartCard {
             .filter(|_| header_width >= 360.0);
         // The bar's change, longest first: price and percent where a price difference means
         // something, and the percent alone where it does not or the room is too tight.
-        let change = self.bar_change;
+        let change = self
+            .bar_change
+            .filter(|_| self.appearance.canvas.status_line.bar_change);
         let priced = !source.is_prediction_market() && source != DataSource::CoinMarketCap;
         let texts = |change: BarChange| {
             priced

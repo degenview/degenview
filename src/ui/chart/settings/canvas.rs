@@ -108,7 +108,6 @@ pub fn show(
         swatch(defaults.crosshair.stroke.color),
     );
     watermark_row(ui, canvas, swatch(defaults.watermark));
-    readout_row(ui, &mut canvas.ohlc_readout);
 
     ui.add_space(16.0);
     section_title(ui, tr!("Scales"), Some(tr!("The price and time axes.")));
@@ -387,22 +386,6 @@ fn watermark_row(ui: &mut Ui, canvas: &mut ChartCanvas, default: Rgba) {
         if let Some(index) = kit::menu_picker_fitted(ui, 120.0, &labels, selected, true) {
             watermark.mode = options[index].0;
         }
-    });
-}
-
-// MARK: Readout
-
-/// The line of values above the chart, on or off. The crosshair lines and tags stay either way.
-fn readout_row(ui: &mut Ui, on: &mut bool) {
-    let hint = if *on {
-        tr!(
-            "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
-        )
-    } else {
-        tr!("The values line above the chart is hidden. The crosshair stays.")
-    };
-    card::card(ui, Icon::Eye, tr!("Chart values"), Some(hint), |ui| {
-        card::switch(ui, on);
     });
 }
 

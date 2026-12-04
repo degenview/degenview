@@ -15779,10 +15779,6 @@ msgstr "El valor de cada barra que sigue el gráfico. Los scripts siguen leyendo
 msgid "The value of each candle the line follows."
 msgstr "El valor de cada vela que sigue la línea."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The values line above the chart is hidden. The crosshair stays."
-msgstr "La línea de valores sobre el gráfico está oculta. La cruz se mantiene."
-
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."
 msgstr "La plataforma rechazaría esta orden."
@@ -22105,3 +22101,39 @@ msgstr "Ocultar leyenda de indicadores"
 #: src/ui/chart/legend/mod.rs
 msgid "Show indicators legend"
 msgstr "Mostrar leyenda de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr "Variación de la vela"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr "El nombre de cada indicador en la leyenda, con sus parámetros."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr "Las lecturas de cada indicador, en los colores con que se dibuja."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr "Cuánto se movió la vela, junto al título del gráfico."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr "Parámetros de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr "Nombres de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
+msgstr "Valores de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Status line"
+msgstr "Línea de estado"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr "Los parámetros con que se calcula un indicador, tras su nombre."

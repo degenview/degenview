@@ -461,7 +461,8 @@ pub struct ChartCard {
     legend_covered: Vec<Rect>,
     #[cfg(test)]
     legend_toggle: Option<Rect>,
-    indicator_menu: Option<(IndicatorKey, Pos2)>,
+    /// The menu a row asked for: an indicator's, or the status line's.
+    indicator_menu: Option<(Option<IndicatorKey>, Pos2)>,
     configuring: Option<u64>,
     /// The highest instance id this card has given out.
     last_instance_id: u64,

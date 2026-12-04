@@ -377,16 +377,17 @@ fn reset_points_in_a_rows_menu_asks_for_the_points_again() {
     window.click(PLOT + vec2(220.0, -60.0));
     let before = window.scripts()[0].input_values();
 
-    let chip = window.at("Fixed Range");
-    window.hover(chip);
-    for pressed in [true, false] {
-        window.frame(vec![Event::PointerButton {
-            pos: chip,
-            button: PointerButton::Secondary,
-            pressed,
-            modifiers: Modifiers::NONE,
-        }]);
-    }
+    let row = window.at("Fixed Range");
+    window.hover(row);
+    // The pill's last button opens the indicator's menu.
+    let pill = window.workspace.charts[0]
+        .chart
+        .legend_rects()
+        .iter()
+        .copied()
+        .find(|rect| rect.contains(row))
+        .expect("the row under the pointer");
+    window.click(pill.right_center() - vec2(14.0, 0.0));
     window.settle();
     let item = window.at("Reset points…");
     window.click(item);

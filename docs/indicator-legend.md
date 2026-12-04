@@ -30,7 +30,10 @@ TradingView. Rows replaced the header's indicator chips
   settings (scripts, EMA). Tab reaches rows and buttons.
 - Buttons: Hide/Show, Settings (scripts, EMA), Source code (saved scripts only), Remove, More.
   Where the row has no room, source, bin and gear go in that order; the menu offers them all.
-- `…` or a right-click: Visual order (overlay scripts), EMA period, Source code, Reset points…, Pine
+- A right-click: Chart values, Bar change values, Indicator titles, Indicator inputs, Indicator
+  values, Settings… (the chart settings' Status line page). The switches are the chart's own
+  (`ChartCanvas::ohlc_readout` and `status_line`), so templates and layouts carry them.
+- `…`: Visual order (overlay scripts), EMA period, Source code, Reset points…, Pine
   logs, Hide/Show, Remove, Object tree, Settings….
 - Rows take the pointer from the plot (no pan, no drawing, the crosshair stays where it was); the
   wheel still zooms. They answer nothing while a point or a bar is being picked, during Select
@@ -57,5 +60,7 @@ without the toggle; frozen outputs freeze the script names with them.
 - No move-to-pane, merged panes or pin-to-scale.
 - The menu has no add-alert, indicator-on-indicator, favorite, "About", visibility on intervals or
   copy entries.
+- TradingView's per-indicator "Values/Inputs in status line" switches, the legend background opacity and
+  the "Symbol title" and "Last day change values" switches are not there.
 - Not probed on TradingView: script tables against the legend, whether `plotshape`/`plotchar` list
   values (they do not here), pane precision for low-priced markets, long rows on a narrow chart.

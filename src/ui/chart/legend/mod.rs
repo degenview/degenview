@@ -377,6 +377,8 @@ pub struct Outcome {
     pub action: Option<Action>,
     /// Open this indicator's menu here.
     pub menu: Option<(IndicatorKey, Pos2)>,
+    /// A row was right-clicked: open the status line's menu here.
+    pub status_menu: Option<Pos2>,
     /// Open this script's source.
     pub source: Option<u64>,
     /// The folding toggle was clicked.
@@ -426,10 +428,6 @@ fn show_row(
     }
     let id = Id::new(("legend-row", chart_id, row.key));
     let name_width = set.name_width(row);
-    let name_rect = Rect::from_min_size(
-        place.min,
-        vec2(name_width.min(place.width()), place.height()),
-    );
     let kept = fitting_buttons(row, name_width, place.width());
     let resting = Rect::from_min_size(
         place.min,
@@ -461,9 +459,9 @@ fn show_row(
     ui.ctx().data_mut(|data| data.insert_temp(id, open));
     outcome.covered.push(if open { pill } else { resting });
 
-    // The name takes the clicks: select, open the settings, open the menu. It also takes the
-    // drag, so a press on a row never pans the chart under it.
-    let name = ui.interact(name_rect, id, Sense::click_and_drag());
+    // The row takes the clicks: select, open the settings, open the menu. It also takes the
+    // drag, so a press on it never pans the chart under it. The pill's buttons lie over it.
+    let name = ui.interact(resting, id, Sense::click_and_drag());
     let name = crate::ui::accessibility::label(
         name,
         if row.visible {
@@ -474,12 +472,12 @@ fn show_row(
     );
     if !row.pending {
         if name.double_clicked() && row.has_settings {
-            outcome.action = Some(settings_action(row, name_rect));
+            outcome.action = Some(settings_action(row, resting));
         } else if name.clicked() {
             outcome.action = Some(Action::Select(row.key));
         }
         if name.secondary_clicked() {
-            outcome.menu = name.interact_pointer_pos().map(|at| (row.key, at));
+            outcome.status_menu = name.interact_pointer_pos();
         }
     }
     name.on_hover_text(&row.full_title);

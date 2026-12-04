@@ -94,6 +94,8 @@ opacity. Every row writes straight into the chart, which repaints at once.
   price chart and on through every pane; the horizontal line and price tag belong to the chart
   under the pointer. It is drawn above the series, the scripts and the drawings. Restyling does
   not move it. (The crosshair follows the pointer freely; it does not snap to a bar.)
+- **Status line.** The switches live on their own page: Chart values, Bar change values, and the
+  legend's titles, inputs and values (see [Indicator legend](indicator-legend.md)).
 - **Chart values.** On/off for the values line under the header (`card/values_line.rs`): one row, as
   TradingView's status line, with open, high, low, close and volume, `Mkt`, constructed-bar and
   script-candle values where they apply. It names the bar under the crosshair (a linked chart's too),

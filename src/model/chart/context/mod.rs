@@ -11,6 +11,7 @@ use crate::i18n::{tr, tr_n};
 use crate::model::PriceFormat;
 use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
+use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
@@ -30,6 +31,8 @@ pub enum Target {
     Pane {
         instance: u64,
     },
+    /// The status line: a right-click on a legend row.
+    StatusLine,
     /// An indicator's row in the chart's legend.
     Indicator {
         key: IndicatorKey,
@@ -189,6 +192,8 @@ pub struct Facts {
     pub templates: Vec<TemplateRow>,
     pub pane: Option<PaneFacts>,
     pub indicator: Option<IndicatorFacts>,
+    /// The status line's switches, as the chart's canvas holds them.
+    pub status: ChartCanvas,
     pub alert: Option<AlertState>,
     pub order: Option<OrderFacts>,
 }
@@ -218,6 +223,7 @@ impl Default for Facts {
             templates: Vec::new(),
             pane: None,
             indicator: None,
+            status: ChartCanvas::default(),
             alert: None,
             order: None,
         }
@@ -265,6 +271,8 @@ pub enum Command {
     PaneRemove(u64),
     PaneOrder(u64, VisualOrder),
     OpenPineStudio,
+    ToggleStatus(StatusItem),
+    OpenStatusSettings,
     ToggleIndicator(IndicatorKey),
     RemoveIndicator(IndicatorKey),
     IndicatorSettings(IndicatorKey),
@@ -565,6 +573,7 @@ pub fn menu(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         Target::TimeAxis => time_axis(),
         Target::Pane { instance } => pane(*instance, facts),
         Target::Indicator { key } => indicator(*key, facts),
+        Target::StatusLine => status_line(facts),
         Target::Alert { id } => alert(*id, facts),
         Target::Order { id } => order(*id, facts),
         Target::Position { key } => position(key),
@@ -581,6 +590,25 @@ fn grouped(groups: Vec<Vec<Item>>) -> Vec<Entry> {
         entries.extend(group.into_iter().map(Entry::item));
     }
     entries
+}
+
+/// The status line's switches, in TradingView's order.
+fn status_line(facts: &Facts) -> Vec<Entry> {
+    let switch = |item: StatusItem, label: &str| {
+        Item::new(Command::ToggleStatus(item), label).checked(facts.status.shows(item))
+    };
+    grouped(vec![
+        vec![
+            switch(StatusItem::ChartValues, tr!("Chart values")),
+            switch(StatusItem::BarChange, tr!("Bar change values")),
+        ],
+        vec![
+            switch(StatusItem::Titles, tr!("Indicator titles")),
+            switch(StatusItem::Inputs, tr!("Indicator inputs")),
+            switch(StatusItem::Values, tr!("Indicator values")),
+        ],
+        vec![Item::new(Command::OpenStatusSettings, tr!("Settings…"))],
+    ])
 }
 
 /// The `…` menu of a legend row, in TradingView's order, with what this app can do.
@@ -1128,7 +1156,7 @@ pub fn check(context: &ChartContext, live: &Live) -> Result<(), Stale> {
         return Err(Stale::ChartChanged);
     }
     let present = match &context.target {
-        Target::Background | Target::PriceAxis | Target::TimeAxis => true,
+        Target::Background | Target::PriceAxis | Target::TimeAxis | Target::StatusLine => true,
         Target::Pane { instance } => live.instances.contains(instance),
         Target::Indicator { key } => match key {
             IndicatorKey::BuiltIn(kind) => live.built_ins.contains(kind),

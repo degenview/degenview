@@ -292,6 +292,7 @@ impl ChartWorkspace {
             stats_open: self.context.stats_chart == Some(chart.id),
             scale_mode: chart.scale_mode,
             bar_countdown: appearance.canvas.bar_countdown,
+            status: appearance.canvas,
             bar_countdown_eligible: chart::countdown::eligible(
                 appearance.style.effective_type(chart.source),
                 chart.source,
@@ -607,6 +608,16 @@ impl ChartWorkspace {
             }
             Command::PaneOrder(instance, order) => {
                 self.edit_script(chart_id, &ScriptCommand::order(instance, order));
+            }
+            Command::ToggleStatus(item) => {
+                let mut appearance = self.charts[index].chart.appearance();
+                appearance.canvas.toggle(item);
+                self.charts[index].chart.set_appearance(appearance);
+            }
+            Command::OpenStatusSettings => {
+                self.settings_state = ChartSettingsState::default();
+                self.settings_state.tab = chart_settings::Tab::StatusLine;
+                self.settings_chart = Some(chart_id);
             }
             Command::ToggleIndicator(key) => {
                 self.apply_indicator_action(chart_id, &Action::ToggleVisible(key));

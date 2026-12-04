@@ -2133,6 +2133,11 @@ msgstr ""
 msgid "Band {number}"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 #: src/pine_studio/drawer/figures.rs
 msgid "Bar {bar}"
@@ -3177,7 +3182,8 @@ msgstr ""
 msgid "Chart type: {chart_type}"
 msgstr ""
 
-#: src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
 msgid "Chart values"
 msgstr ""
 
@@ -5976,6 +5982,14 @@ msgstr ""
 msgid "Each holding lists its quantity, cost, value and profit."
 msgstr ""
 
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr ""
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr ""
+
 #: src/ui/drawing/properties/levels.rs
 msgid "Each level is drawn on both sides of the median."
 msgstr ""
@@ -8011,6 +8025,10 @@ msgstr ""
 msgid "How far from the VWAP, either side."
 msgstr ""
 
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "How it was measured"
 msgstr ""
@@ -8392,8 +8410,23 @@ msgstr ""
 msgid "Indicator"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr ""
+
 #: src/model/alert/pine.rs
 msgid "Indicator removed"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
 msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
@@ -11894,7 +11927,7 @@ msgstr ""
 msgid "Open {layout}"
 msgstr ""
 
-#: src/ui/chart/settings/canvas.rs
+#: src/ui/chart/settings/status_line.rs
 msgid ""
 "Open, high, low and close above the chart, for the bar under the crosshair or "
 "else the last one."
@@ -16195,6 +16228,10 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+#: src/ui/chart/settings/mod.rs
+msgid "Status line"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Step Back (Shift–Left Arrow)"
 msgstr ""
@@ -17834,6 +17871,10 @@ msgstr ""
 msgid "The service sent nothing a card can show."
 msgstr ""
 
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 #: src/host/tab/link.rs
 #: src/host/tab/title.rs
@@ -17943,10 +17984,6 @@ msgstr ""
 
 #: src/ui/chart/settings/overlay.rs
 msgid "The value of each candle the line follows."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The values line above the chart is hidden. The crosshair stays."
 msgstr ""
 
 #: src/ui/trade/order_sheet/status.rs

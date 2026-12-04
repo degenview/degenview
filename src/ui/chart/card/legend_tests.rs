@@ -113,7 +113,7 @@ fn a_drag_begun_on_a_row_does_not_pan_the_chart() {
 }
 
 #[test]
-fn a_right_click_on_a_row_asks_for_the_indicators_menu() {
+fn a_right_click_on_a_row_asks_for_the_status_line_menu() {
     let mut harness = with_ema();
     let name = at(&mut harness, "EMA") + Vec2::new(4.0, 6.0);
     harness.held_button = egui::PointerButton::Secondary;
@@ -121,10 +121,27 @@ fn a_right_click_on_a_row_asks_for_the_indicators_menu() {
     let (_, pointer) = harness.frame();
     assert_eq!(
         pointer.context.map(|request| request.target),
-        Some(Target::Indicator {
-            key: IndicatorKey::BuiltIn(BuiltIn::Ema)
-        })
+        Some(Target::StatusLine)
     );
+}
+
+#[test]
+fn the_status_line_switches_take_names_inputs_and_values_out_of_the_rows() {
+    use crate::model::chart::canvas::StatusItem;
+    let mut harness = with_ema();
+    let toggle = |harness: &mut Harness, item| {
+        let mut appearance = harness.card.appearance();
+        appearance.canvas.toggle(item);
+        harness.card.set_appearance(appearance);
+    };
+    toggle(&mut harness, StatusItem::Inputs);
+    assert_eq!(find(&mut harness, "20 close"), None);
+    at(&mut harness, "EMA");
+    toggle(&mut harness, StatusItem::Inputs);
+    // Without the names there is nothing for the inputs to follow.
+    toggle(&mut harness, StatusItem::Titles);
+    assert_eq!(find(&mut harness, "EMA"), None);
+    assert_eq!(find(&mut harness, "20 close"), None);
 }
 
 #[test]

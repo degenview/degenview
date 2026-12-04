@@ -16923,10 +16923,6 @@ msgstr ""
 msgid "The value of each candle the line follows."
 msgstr "Значение каждой свечи, по которому строится линия."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The values line above the chart is hidden. The crosshair stays."
-msgstr "Строка значений над графиком скрыта. Перекрестие остаётся."
-
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."
 msgstr "Площадка отклонит этот ордер."
@@ -23834,3 +23830,39 @@ msgstr "Скрыть легенду индикаторов"
 #: src/ui/chart/legend/mod.rs
 msgid "Show indicators legend"
 msgstr "Показать легенду индикаторов"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr "Изменение бара"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr "Название каждого индикатора в легенде вместе с его параметрами."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr "Показания каждого индикатора цветами, которыми он рисует."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr "Насколько изменился бар — рядом с названием графика."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr "Параметры индикаторов"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr "Названия индикаторов"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
+msgstr "Значения индикаторов"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Status line"
+msgstr "Строка состояния"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr "Параметры расчёта индикатора после его названия."

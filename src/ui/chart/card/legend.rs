@@ -119,6 +119,19 @@ impl ChartCard {
                 strip,
             });
         }
+        let shown = self.appearance.canvas.status_line;
+        for row in stacks.iter_mut().flat_map(|stack| &mut stack.rows) {
+            // Inputs go with the names, as on TradingView.
+            if !shown.titles {
+                row.title.clear();
+            }
+            if !shown.titles || !shown.inputs {
+                row.inputs.clear();
+            }
+            if !shown.values {
+                row.values.clear();
+            }
+        }
         Plan {
             stacks,
             collapsed: self.legend_collapsed,
@@ -213,7 +226,11 @@ impl ChartCard {
             ctx.request_repaint();
         }
         // The menu opens from the next frame's request, as an alert tag's does.
-        if let Some(menu) = outcome.menu {
+        let menu = outcome
+            .menu
+            .map(|(key, at)| (Some(key), at))
+            .or(outcome.status_menu.map(|at| (None, at)));
+        if let Some(menu) = menu {
             self.indicator_menu = Some(menu);
             ctx.request_repaint();
         }
@@ -228,6 +245,12 @@ impl ChartCard {
     /// The script whose settings popover is up, so its row keeps its buttons.
     pub fn set_configuring(&mut self, script: Option<u64>) {
         self.configuring = script;
+    }
+
+    /// Where rows, pills and the toggle stood last frame, for tests that press their buttons.
+    #[cfg(test)]
+    pub fn legend_rects(&self) -> &[Rect] {
+        &self.legend_covered
     }
 
     pub fn legend_collapsed(&self) -> bool {

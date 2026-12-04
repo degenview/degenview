@@ -796,3 +796,35 @@ fn a_legend_rows_menu_offers_what_its_indicator_can_do() {
     };
     assert_eq!(labels(IndicatorKey::Script(9), waiting), ["Remove"]);
 }
+
+#[test]
+fn the_status_line_menu_checks_what_is_on() {
+    use crate::model::chart::canvas::{ChartCanvas, StatusItem};
+    let mut status = ChartCanvas::default();
+    status.toggle(StatusItem::Inputs);
+    let facts = Facts {
+        status,
+        ..Facts::default()
+    };
+    let mut asked = context(None);
+    asked.target = Target::StatusLine;
+    let rows: Vec<(String, bool)> = menu(&asked, &facts)
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Item(item) => Some((item.label, item.checked)),
+            Entry::Separator | Entry::Heading(_) => None,
+        })
+        .collect();
+    let rows: Vec<(&str, bool)> = rows.iter().map(|(l, c)| (l.as_str(), *c)).collect();
+    assert_eq!(
+        rows,
+        [
+            ("Chart values", true),
+            ("Bar change values", true),
+            ("Indicator titles", true),
+            ("Indicator inputs", false),
+            ("Indicator values", true),
+            ("Settings…", false),
+        ]
+    );
+}
