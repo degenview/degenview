@@ -453,13 +453,17 @@
   (`Session::reset`) asks again, since the chart it answered for may have grown or a live candle moved on (the
   host's own cache answers a repeat of the same span cheaply).
   A held answer also says how far the chart had reached (`SeriesAnswer::reaches`) and is asked for again
-  once the chart's last bar is newer than that and ends after the newest candle held
-  (`Session::has_outgrown`): a bar replay step or an arriving history bar would otherwise read values frozen
-  at the load. A day's candle serves all its hours; a series of the chart's own length or finer is asked for
-  once per bar. A failed extension keeps the old candles and waits `security_retry_after`. A history bar
+  once the chart's last bar is newer than that and ends after the newest candle held, or where it ends if
+  the answer came while the chart was inside it: that candle may be half formed (`Session::has_outgrown`).
+  A bar replay step or an arriving history bar would otherwise read values frozen at the load. A day's
+  candle serves all its hours but the last; a series of the chart's own length or finer is asked for once
+  per bar. A request site keeps its place in a series by time (`SecuritySite::completed_through`), since a
+  series asked for again need not begin where the last one did. With `lookahead_on`, a half-formed candle
+  is shown as it stood at that ask until the bar that closes it. A failed extension keeps the old candles and waits `security_retry_after`. A history bar
   applied after the load also moves `history_end`, so its intrabars are confirmed.
-  The host's `SeriesCache` answers such an ask from memory while it holds a candle at or past the chart's
-  end, which a replay of a chart that was live does; otherwise each one is a request to the venue.
+  The host's `SeriesCache` answers such an ask from memory when the candles up to the chart's end are
+  final and it holds one past them, which a replay of a chart that was live mostly does; otherwise each
+  one is a request to the venue.
   In a replay `lookahead_on` on another symbol shows the requested candle's final value, as TradingView's
   Bar Replay does (probed 2026-12-04, a `"1W"` request on a 1D chart); the chart's own symbol is cut at the
   replay position.

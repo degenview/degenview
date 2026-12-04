@@ -731,7 +731,8 @@ impl Session {
 
     /// Whether the chart has reached candles that `known`, the answer for `key`, may not hold: its
     /// last bar is newer than the one the answer was asked for, and ends after the newest of
-    /// `candles` does (a day's candle serves all its hours). A provider that failed to extend the
+    /// `candles` does, or where it does if the answer came before (a day's candle serves all its
+    /// hours but the last). A provider that failed to extend the
     /// answer is left alone for [`Session::security_retry_after`].
     fn has_outgrown(&self, key: &SecurityKey, known: &SeriesAnswer, candles: &[Kline]) -> bool {
         let Some(last) = self
@@ -745,7 +746,12 @@ impl Session {
         }
         candles.last().is_none_or(|newest| {
             let grid = self.series_grid(&key.symbol);
-            self.chart_end(last) > time::bucket::end(grid, newest.open_time, key.interval)
+            let end = time::bucket::end(grid, newest.open_time, key.interval);
+            let reached = self.chart_end(last);
+            // A candle asked for while the chart was inside it may be only as far as the chart had
+            // come, so it is asked for again on the bar that closes it, not only past it.
+            reached > end
+                || reached == end && known.reaches.is_none_or(|then| self.chart_end(then) < end)
         })
     }
 
@@ -1234,9 +1240,14 @@ impl Session {
                 .reading(candles, request.interval, request.grid);
         // `calc_bars_count`: older candles are never evaluated.
         let first = self.first_counted(candles, &bar, request.recent_bars);
-        if let Some(first) = first {
-            state.completed_candles = state.completed_candles.max(first);
-        }
+        // The candles the site has taken in, and those the count leaves out. Found by time: a
+        // series asked for again need not begin where the last one did.
+        let mut done = state
+            .completed_through
+            .map_or(0, |through| {
+                candles.partition_point(|candle| candle.open_time <= through)
+            })
+            .max(first.unwrap_or(0));
         // The candle this bar reads: the one open at its start, or the first the count leaves
         // when that one is older and the counted one opens inside the bar.
         let open_at_start = last_index(bar.open_time, candles);
@@ -1251,29 +1262,29 @@ impl Session {
         let mut fresh = false;
         if context.flags.is_confirmed {
             let chart_close = self.bar_end(&bar);
-            while state.completed_candles < candles.len() {
-                let candle = &candles[state.completed_candles];
+            while let Some(candle) = candles.get(done) {
                 if time::bucket::end(request.grid, candle.open_time, request.interval) > chart_close
                 {
                     break;
                 }
                 state.last_result =
                     self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
-                state.completed_candles += 1;
+                state.completed_through = Some(candle.open_time);
+                done += 1;
                 fresh = true;
             }
         }
         let mut result = state.last_result.clone();
         if (request.lookahead_on || context.flags.is_realtime)
             && let Some(index) = held
-            && index >= state.completed_candles
+            && index >= done
         {
             result =
                 self.evaluate_higher_timeframe(state, &candles[index], request, chart, false)?;
         }
         let opens = held.is_some_and(|index| state.bucket != Some(candles[index].open_time));
         let closes = held.is_some_and(|index| {
-            index >= state.completed_candles
+            index >= done
                 && time::bucket::end(request.grid, candles[index].open_time, request.interval)
                     <= self.bar_end(&bar)
         });

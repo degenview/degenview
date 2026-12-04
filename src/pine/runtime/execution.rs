@@ -1258,8 +1258,8 @@ mod tests {
         );
         assert_eq!(
             asked.load(std::sync::atomic::Ordering::SeqCst),
-            2,
-            "the load, and the first hour of the second day"
+            3,
+            "the load, the hour that closes the first day, and the first of the second"
         );
     }
 
@@ -1282,5 +1282,90 @@ mod tests {
             "asked again"
         );
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3);
+    }
+
+    /// One hourly request of "OTHER" over a chart stepped from 11 bars to 15, one at a time: the
+    /// values of the stepped bars.
+    fn stepped(
+        timeframe: &str,
+        provider: Box<dyn crate::pine::runtime::support::SecurityDataProvider>,
+    ) -> Vec<Option<f64>> {
+        let mut controller = ExecutionController::new(
+            &format!(
+                "//@version=6\nindicator(\"T\")\n\
+                 plot(request.security(\"OTHER\", \"{timeframe}\", close))"
+            ),
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            Some(provider),
+            None,
+        )
+        .expect("valid controller")
+        .with_bar_seconds(3600.0);
+        let mut update = controller.update(&hours(11), None, AFTER);
+        for count in 12..=15 {
+            update = controller.update(&hours(count), None, AFTER);
+            assert!(!update.rebuilt);
+        }
+        assert!(update.error.is_none(), "{:?}", update.error);
+        update.output.plots[0].values[10..].to_vec()
+    }
+
+    /// 5h candles folded from the hours the chart reaches, so the newest is only half formed.
+    struct FoldedToTheChart;
+    impl crate::pine::runtime::support::SecurityDataProvider for FoldedToTheChart {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            _key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            let reached = chart.end_ms / HOUR;
+            let candle = |first: i64| Kline {
+                close_time: (first + 5) * HOUR - 1,
+                ..bar(first * HOUR, (reached.min(first + 5) - 1) as f64)
+            };
+            Some((0..reached).step_by(5).map(candle).collect())
+        }
+    }
+
+    #[test]
+    fn a_half_formed_candle_is_asked_for_again_on_the_bar_that_closes_it() {
+        // The chart opens inside the third bucket; its last bar, hour 14, closes it.
+        assert_eq!(
+            stepped("300", Box::new(FoldedToTheChart)),
+            [Some(9.0), Some(9.0), Some(9.0), Some(9.0), Some(14.0)]
+        );
+    }
+
+    /// Only the newest three hourly candles the chart reaches.
+    struct NewestThree;
+    impl crate::pine::runtime::support::SecurityDataProvider for NewestThree {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            _key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            let all = hours(chart.end_ms / HOUR);
+            Some(all[all.len().saturating_sub(3)..].to_vec())
+        }
+    }
+
+    #[test]
+    fn a_series_whose_oldest_candle_drops_out_still_moves_on() {
+        assert_eq!(
+            stepped("60", Box::new(NewestThree)),
+            [Some(10.0), Some(11.0), Some(12.0), Some(13.0), Some(14.0)]
+        );
     }
 }
