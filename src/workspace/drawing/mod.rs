@@ -13,7 +13,7 @@ use crate::model::{Drawing, DrawingCommand};
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::drawing::properties::{self, DrawingProperties};
 use eframe::egui;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Instant;
 use tools::LockedRemoval;
 
@@ -68,6 +68,7 @@ pub(super) fn merge_remote_markets(
     local: &MarketDrawings,
     remote: &MarketDrawings,
 ) -> MarketDrawings {
+    let local = &renumber_new(base, local, remote);
     let markets: BTreeSet<&str> = [base, local, remote]
         .into_iter()
         .flat_map(|drawings| drawings.sets().map(|(market, _)| market))
@@ -79,53 +80,54 @@ pub(super) fn merge_remote_markets(
             merge_remote_drawings(base.get(market), local.get(market), remote.get(market)),
         );
     }
-    separate_ids(merged, base, remote)
+    merged
 }
 
-/// Ids are unique per chart, not per market: a layout's sync records are keyed by chart and id, so
-/// two drawings with one id would be one record and a drawing would be lost. Markets merge on
-/// their own, so a drawing made here that takes an id a drawing of another market holds is given
-/// a fresh one; the drawing that was saved or arrived keeps its id (as the sync engine does for a
-/// saved local drawing). A drawing this version cannot read is never renumbered: it came from a row.
-fn separate_ids(
-    merged: MarketDrawings,
+/// `local` with fresh ids where a drawing made here since the last save took the id of one made
+/// elsewhere: another tab or Mac counts from the same number. Ids are unique per chart, across
+/// markets (a layout's sync records are keyed by chart and id), and the merge matches by them, so
+/// without this one of the two drawings would be dropped. The drawing that was stored keeps its
+/// id, as in the sync engine. A drawing this version cannot read came from a row and keeps its own.
+fn renumber_new(
     base: &MarketDrawings,
+    local: &MarketDrawings,
     remote: &MarketDrawings,
 ) -> MarketDrawings {
-    let mut uses: HashMap<u64, usize> = HashMap::new();
-    for id in merged.all().map(Drawing::stored_id).filter(|id| *id != 0) {
-        *uses.entry(id).or_default() += 1;
-    }
-    if uses.values().all(|count| *count == 1) {
-        return merged;
-    }
-    let mut fresh = [&merged, base, remote]
+    let saved: HashSet<(&str, u64)> = base
+        .sets()
+        .flat_map(|(market, set)| set.iter().map(move |d| (market, d.stored_id())))
+        .collect();
+    let theirs: HashMap<u64, (&str, &Drawing)> = remote
+        .sets()
+        .flat_map(|(market, set)| set.iter().map(move |d| (d.stored_id(), (market, d))))
+        .collect();
+    let mut fresh = [base, local, remote]
         .into_iter()
         .filter_map(MarketDrawings::highest_id)
         .max()
         .unwrap_or(0);
-    let mut separated = MarketDrawings::default();
-    for (market, drawings) in merged.sets() {
-        let known = |id: u64| {
-            [base, remote]
-                .into_iter()
-                .any(|saved| saved.get(market).iter().any(|d| d.stored_id() == id))
-        };
+    let mut renumbered = MarketDrawings::default();
+    for (market, drawings) in local.sets() {
         let set = drawings
             .iter()
             .map(|drawing| {
                 let id = drawing.stored_id();
-                let shared = uses.get(&id).is_some_and(|count| *count > 1);
-                if !shared || known(id) || matches!(drawing, Drawing::Unreadable(_)) {
+                let taken = id != 0
+                    && !saved.contains(&(market, id))
+                    && !matches!(drawing, Drawing::Unreadable(_))
+                    && theirs
+                        .get(&id)
+                        .is_some_and(|&(at, other)| at != market || other != drawing);
+                if !taken {
                     return drawing.clone();
                 }
                 fresh += 1;
                 drawing.clone().with_id(fresh)
             })
             .collect();
-        separated.put(market, set);
+        renumbered.put(market, set);
     }
-    separated
+    renumbered
 }
 
 /// Drawings the strip's lock and hide controls act on: everything but the transient ruler and
