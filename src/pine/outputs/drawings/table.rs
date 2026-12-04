@@ -346,7 +346,8 @@ pub(super) fn merge_table_cells(
 }
 
 /// `table.clear`: the cells from `(start_column, start_row)` to `(end_column, end_row)`. An end the
-/// script leaves out is the start, so `table.clear(t, 0, 0)` clears one cell.
+/// script leaves out is the start, so `table.clear(t, 0, 0)` clears one cell. A column or row range
+/// the script says nothing about, which TradingView refuses to compile, is the whole of it.
 pub(super) fn clear_table_cells(
     args: &[Arg],
     state: &mut RuntimeState,
@@ -369,13 +370,20 @@ pub(super) fn clear_table_cells(
         &[start_row, end_row],
         range,
     )?;
-    let (Some(start_column), Some(start_row), Some(mut table)) =
-        (start_column, start_row, state.tables.get(id).cloned())
-    else {
+    let range_of = |name: &str, start: Option<i64>, end: Option<i64>, size: usize| {
+        if b.contains_key(name) {
+            start.map(|start| start..=end.unwrap_or(start))
+        } else {
+            Some(0..=end.unwrap_or(size as i64 - 1))
+        }
+    };
+    let (Some(columns), Some(rows), Some(mut table)) = (
+        range_of("start_column", start_column, end_column, grid.0),
+        range_of("start_row", start_row, end_row, grid.1),
+        state.tables.get(id).cloned(),
+    ) else {
         return Ok(RuntimeValue::Void);
     };
-    let columns = start_column..=end_column.unwrap_or(start_column);
-    let rows = start_row..=end_row.unwrap_or(start_row);
     table.cells.retain(|cell| {
         !(columns.contains(&(cell.column as i64)) && rows.contains(&(cell.row as i64)))
     });

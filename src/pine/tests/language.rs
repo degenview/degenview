@@ -6548,7 +6548,10 @@ fn table_clear_without_an_end_clears_one_cell_row_or_column() {
          \x20       for r = 0 to 1\n\
          \x20           table.cell(t, c, r, str.tostring(c) + str.tostring(r))\n\
          table.clear(one, 0, 0)\n\
-         table.clear(row, 0, 0, 1)",
+         table.clear(row, 0, 0, 1)\n\
+         all = table.new(position.bottom_left, 2, 2)\n\
+         table.cell(all, 1, 1, \"x\")\n\
+         table.clear(all)",
         1,
     );
     let left: Vec<Vec<String>> = session
@@ -6557,5 +6560,6 @@ fn table_clear_without_an_end_clears_one_cell_row_or_column() {
         .iter()
         .map(|table| table.cells.iter().map(|cell| cell.text.clone()).collect())
         .collect();
-    assert_eq!(left, [vec!["01", "10", "11"], vec!["01", "11"]]);
+    // With no cell named at all, the whole table.
+    assert_eq!(left, [vec!["01", "10", "11"], vec!["01", "11"], vec![]]);
 }
