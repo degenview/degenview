@@ -4,6 +4,7 @@
 use super::*;
 use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
+use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
 use crate::pine::outputs::{MarkerLocation, YLocation};
 
@@ -400,6 +401,12 @@ pub(super) fn own_scale(
     PriceScale::linear(minimum, maximum, band.top, band.height)
 }
 
+/// How a script's pane writes its numbers: as its declaration says, else with places chosen for
+/// the value.
+pub(super) fn pane_format(pine: &VisualOutput) -> ValueFormat {
+    ValueFormat::declared(pine.format.as_deref(), pine.precision, PriceFormat::AUTO)
+}
+
 /// The value labels a script pane writes on its axis, with the value each stands at and whether it
 /// is bold. The painter and the axis width both read this, so the axis is as wide as the labels it
 /// draws.
@@ -435,14 +442,16 @@ pub(super) fn pane_labels(
     }
     let ticks: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
     let step = tick_step(&ticks);
+    let format = pane_format(pine);
     marks
         .into_iter()
         .map(|mark| {
-            // A tick that is zero up to rounding reads "0", not eight decimals of nothing.
-            let label = if mark.value.abs() < (high - low).abs() * 1e-9 {
-                "0".to_owned()
-            } else {
-                PriceFormat::AUTO.format_tick(mark.value, step)
+            // A tick that is zero up to rounding is zero: "0", not eight decimals of nothing, or
+            // zero as the declared format writes it, never "-0".
+            let zero = mark.value.abs() < (high - low).abs() * 1e-9;
+            let label = match format {
+                ValueFormat::Price(_) if zero => "0".to_owned(),
+                _ => format.tick(if zero { 0.0 } else { mark.value }, step),
             };
             (mark.value, label, mark.bold)
         })
@@ -519,19 +528,24 @@ pub(super) fn readable_pane_scale(
         .then(|| pane_scale(pine, visible, shown, pane_plot(price_plot, pane), slot))
 }
 
-/// The crosshair's tag for a value in a script pane. A script's values are not prices, so the
-/// chart's price format is not theirs. One pane writes every tag with the same places, taken from
-/// its range: a thousandth of it or finer, which is finer than a pointer can aim. So a value near
-/// zero on a wide range is not given digits nobody can mean, and the longest tag is at one of the
-/// range's ends.
-pub(super) fn pane_tag_label(scale: &PriceScale, value: f64) -> String {
-    let span = (scale.maximum - scale.minimum).abs();
-    let places = (3.0 - span.log10().floor()).clamp(0.0, f64::from(MAX_DECIMALS)) as u8;
-    let format = PriceFormat {
-        decimals: Some(places),
-        small: SmallPrices::Decimals,
-    };
-    scale.tag_label(format, value)
+/// The crosshair's tag for a value in the pane of `pine`: in the script's declared format. A
+/// script's values are not prices, so without one the chart's price format is not theirs either:
+/// one pane writes every tag with the same places, taken from its range: a thousandth of it or
+/// finer, which is finer than a pointer can aim. So a value near zero on a wide range is not given
+/// digits nobody can mean, and the longest tag is at one of the range's ends.
+pub(super) fn pane_tag_label(pine: &VisualOutput, scale: &PriceScale, value: f64) -> String {
+    match pane_format(pine) {
+        ValueFormat::Price(_) => {
+            let span = (scale.maximum - scale.minimum).abs();
+            let places = (3.0 - span.log10().floor()).clamp(0.0, f64::from(MAX_DECIMALS)) as u8;
+            let format = PriceFormat {
+                decimals: Some(places),
+                small: SmallPrices::Decimals,
+            };
+            scale.tag_label(format, value)
+        }
+        declared => declared.text(Some(value)),
+    }
 }
 
 /// The own pane under the candles for `overlay=false` scripts, ported from `PineScriptPaneView`:

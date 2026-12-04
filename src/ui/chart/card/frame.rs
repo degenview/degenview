@@ -340,7 +340,7 @@ impl ChartCard {
                         view.slot_width,
                     ) {
                         for value in [scale.minimum, scale.maximum] {
-                            widest = widest.max(measure(&pane_tag_label(&scale, value)));
+                            widest = widest.max(measure(&pane_tag_label(pine, &scale, value)));
                         }
                     }
                 }

@@ -484,6 +484,8 @@ impl Session {
             behind_chart: self.program.declaration.overlay
                 && self.program.declaration.behind_chart.unwrap_or(false),
             scale_none: self.program.declaration.scale_none,
+            format: self.program.declaration.format.clone(),
+            precision: self.program.declaration.precision,
         }
     }
 }

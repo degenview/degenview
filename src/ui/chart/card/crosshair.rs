@@ -122,7 +122,10 @@ impl ChartCard {
                     let y = scale.y(value);
                     pane.y_range()
                         .contains(y)
-                        .then(|| (Area::Pane(index), y, pane_tag_label(&scale, value)))
+                        .then(|| {
+                            let label = pane_tag_label(pane_outputs[index].1, &scale, value);
+                            (Area::Pane(index), y, label)
+                        })
                 }
             })
             .filter(|(area, ..)| {

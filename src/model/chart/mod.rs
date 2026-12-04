@@ -21,4 +21,5 @@ pub mod sync;
 pub mod synthetic;
 pub mod table;
 pub mod template;
+pub mod value_format;
 pub mod viewport;

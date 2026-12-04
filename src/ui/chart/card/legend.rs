@@ -4,9 +4,8 @@ use super::frame::{FrameData, FrameLayout};
 use super::scripts::shows_values;
 use super::*;
 use crate::model::BuiltIn;
-use crate::model::chart::legend::{
-    Mark, Row, ValueFormat, built_in_row, inputs_text, script_values,
-};
+use crate::model::chart::legend::{Mark, Row, built_in_row, inputs_text, script_values};
+use crate::model::chart::value_format::ValueFormat;
 use crate::ui::chart::indicator_action::Action;
 use crate::ui::chart::legend::{Look, Outcome, Plan, Stack};
 use std::time::Instant;

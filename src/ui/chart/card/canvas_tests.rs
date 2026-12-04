@@ -2198,7 +2198,9 @@ fn a_pane_tag_keeps_its_ranges_places_and_is_longest_at_an_end() {
         (-0.002, 0.003, 0.0012345, "0.001234"),
     ] {
         let scale = PriceScale::linear(low, high, 0.0, 100.0);
-        assert_eq!(pane_tag_label(&scale, value), expected, "{low}..{high}");
+        let pine = Default::default();
+        let tag = pane_tag_label(&pine, &scale, value);
+        assert_eq!(tag, expected, "{low}..{high}");
     }
     for (low, high) in [
         (-1.2, 1.2),
@@ -2210,12 +2212,50 @@ fn a_pane_tag_keeps_its_ranges_places_and_is_longest_at_an_end() {
         (1_000_000.0, 9_000_000.0),
     ] {
         let scale = PriceScale::linear(low, high, 0.0, 100.0);
-        let length = |value| pane_tag_label(&scale, value).chars().count();
+        let pine = Default::default();
+        let length = |value| pane_tag_label(&pine, &scale, value).chars().count();
         let longest = length(low).max(length(high));
         for step in 0..=20_000 {
             let value = low + (high - low) * f64::from(step) / 20_000.0;
             assert!(length(value) <= longest, "{value} in {low}..{high}");
         }
+    }
+}
+
+/// A pane's scale writes numbers as its script declares them, ticks and the crosshair's tag
+/// alike, as on TradingView.
+#[test]
+fn a_panes_scale_follows_the_declared_format() {
+    for (format, value, written) in [
+        ("format.percent", "close / 1000", "%"),
+        ("format.volume", "close * 1000", "K"),
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let source = format!("//@version=6\nindicator(\"P\", format = {format})\nplot({value})\n");
+        let id = harness.card.add_pine_instance(None, "P", &source);
+        wait_for_run(&mut harness, id);
+        let (drawn, _) = harness.draw();
+        let plot = harness.card.probe.expect("a plot").plot;
+        // Under the price plot and right of it: the pane's scale. The time axis stands between.
+        let labels: Vec<&str> = drawn
+            .texts
+            .iter()
+            .filter(|(at, ..)| at.x > plot.right() && at.y > plot.bottom() + 30.0)
+            .map(|(_, text, _)| text.as_str())
+            .filter(|text| *text != "0")
+            .collect();
+        assert!(labels.len() >= 2, "{format}: {labels:?}");
+        assert!(
+            labels.iter().all(|text| text.ends_with(written)),
+            "{format}: {labels:?}"
+        );
+
+        let pine = crate::pine::compiler::program::VisualOutput {
+            format: Some(format.trim_start_matches("format.").to_owned()),
+            ..Default::default()
+        };
+        let scale = PriceScale::linear(0.0, 5_000.0, 0.0, 100.0);
+        assert!(pane_tag_label(&pine, &scale, 2_500.0).ends_with(written));
     }
 }
 
