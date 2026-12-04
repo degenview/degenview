@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Pasted drawings are placed as in TradingView: on another chart of the same market they keep their times and prices, instead of jumping to the mouse pointer. Locked and hidden drawings stay so.",
+      "de": "Eingefügte Zeichnungen werden wie in TradingView platziert: Auf einem anderen Chart desselben Markts behalten sie Zeiten und Preise, statt zum Mauszeiger zu springen. Gesperrte und ausgeblendete Zeichnungen bleiben es.",
+      "es": "Los dibujos pegados se colocan como en TradingView: en otro gráfico del mismo mercado conservan sus horas y precios en lugar de saltar al puntero. Los dibujos bloqueados y ocultos siguen así.",
+      "ru": "Вставленные рисунки располагаются как в TradingView: на другом графике того же рынка они сохраняют время и цены, а не переносятся к указателю мыши. Заблокированные и скрытые рисунки остаются такими.",
+      "zh": "粘贴的绘图按 TradingView 的方式放置：在同一市场的另一图表上保留原来的时间和价格，而不是跳到鼠标指针处。锁定和隐藏的绘图保持原状态。"
+    }
+  }
+]

@@ -31,6 +31,7 @@ pub use chart::card::ContextRequest;
 #[cfg(test)]
 pub use chart::card::HoverLevel;
 pub use chart::card::PREVIEW_INSTANCE;
+pub use chart::card::PlotMap;
 pub use chart::card::supports_alerts;
 pub use chart::card::take_table_cell_selected;
 pub use chart::card::{

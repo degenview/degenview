@@ -253,7 +253,12 @@ impl ChartWorkspace {
         chart
     }
 
-    fn add_chart_with_symbol(&mut self, symbol: &str, source: DataSource, ctx: &egui::Context) {
+    pub(in crate::workspace) fn add_chart_with_symbol(
+        &mut self,
+        symbol: &str,
+        source: DataSource,
+        ctx: &egui::Context,
+    ) {
         let id = self.fresh_id();
         let chart = self.new_chart(id, symbol, source, ctx);
         self.charts.push(chart);
