@@ -71,7 +71,6 @@ mod tests {
     use crate::service::keychain::api_keys::MemoryBackend;
     use crate::service::keychain::gated_backend::{Gate, gated};
     use std::sync::mpsc;
-    use std::time::Duration;
 
     fn store() -> ProxyPasswordStore {
         ProxyPasswordStore::with_backend(Box::new(MemoryBackend::default()))
@@ -112,7 +111,9 @@ mod tests {
             scope.spawn(move || {
                 let _ = sender.send(ask());
             });
-            let answered = answer.recv_timeout(Duration::from_secs(1)).is_ok();
+            let answered = answer
+                .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
+                .is_ok();
             gate.release();
             answered
         })
