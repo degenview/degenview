@@ -28,8 +28,16 @@ pub(super) fn live_bars(
     count: usize,
     libraries: &dyn LibraryResolver,
 ) -> Vec<Vec<f64>> {
+    live_candles(source, bars(HISTORY + count, 60_000), libraries)
+}
+
+/// `live_bars` over the chart's own `candles`: all but the first three run live.
+pub(super) fn live_candles(
+    source: &str,
+    mut candles: Vec<Kline>,
+    libraries: &dyn LibraryResolver,
+) -> Vec<Vec<f64>> {
     let source = format!("//@version=6\nindicator(\"T\")\n{source}");
-    let mut candles: Vec<Kline> = bars(HISTORY + count, 60_000);
     let lives = candles.split_off(HISTORY);
     let mut controller = ExecutionController::new(
         &source,
@@ -41,7 +49,9 @@ pub(super) fn live_bars(
         None,
         None,
     )
-    .expect("valid script");
+    .expect("valid script")
+    // As the chart does: candles with gaps do not tell their own length.
+    .with_timeframe_seconds(60.0);
     let last = |update: &crate::pine::runtime::execution::ExecutionUpdate| -> Vec<f64> {
         assert!(update.error.is_none(), "{:?}", update.error);
         update

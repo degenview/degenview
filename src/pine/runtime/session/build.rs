@@ -189,6 +189,8 @@ impl Session {
             reclaim,
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),
+            request_carried: FastMap::default(),
+            request_path: Vec::new(),
             intrabar_key: String::new(),
             slice_claims: Default::default(),
             halted: None,
