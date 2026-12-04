@@ -10,6 +10,7 @@ pub mod favorites;
 pub mod filing;
 pub mod groups;
 pub mod market;
+pub mod patch;
 pub mod regression;
 pub mod style;
 pub mod template;

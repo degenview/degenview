@@ -367,7 +367,10 @@ and saved layouts; new fields default. A chart's drawings decode one by one
 stays in the list as `Drawing::Unreadable` and is written back byte for byte, instead of costing
 the whole tab or layout. Geometry with a non-finite number or too few points is treated the same.
 
-Undo is the workspace's existing stack of per-chart drawing lists. One batch of commands is one
+Undo is the workspace's stack of steps. A drawing step holds what a batch did drawing by drawing
+(`model::drawings::patch`): taking it back restores a drawing only while it is still as the step
+left it, so a change from another tab or Mac is never undone, and merging one in keeps the steps.
+The stacking order goes back only if nobody else restacked. One batch of commands is one
 step; a batch that changes nothing, or only the transient ruler, is none. Restyles that arrive in
 a burst (dragging a colour picker) merge into one step (800 ms, same drawing). The properties
 dialog edits a copy shown live and commits once.
