@@ -127,6 +127,7 @@ fn stub_related(asset: &str) -> Vec<SearchResult> {
 
 const STUB: Backend = Backend {
     search: stub_search,
+    known: |_, _| Vec::new(),
     related: stub_related,
     trending: stub_trending,
     coin_names: stub_coin_names,
