@@ -154,9 +154,12 @@ pub fn inputs_text(schema: &InputSchema, stored: &HashMap<String, InputValue>) -
         if input.display & DISPLAY_STATUS_LINE == 0 {
             continue;
         }
-        let Some(held) = schema.held(&input.id, stored) else {
-            continue;
-        };
+        // The definition is in hand: no search by id, which `InputSchema::held` does.
+        let held = stored
+            .get(&input.id)
+            .unwrap_or(&input.default_value)
+            .clone()
+            .typed(input.kind);
         // A choice reads by its title where the choices have titles of their own (an enum).
         let titled = input.options.as_ref().and_then(|options| {
             let chosen = options.iter().position(|option| *option == held)?;

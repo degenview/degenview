@@ -314,7 +314,7 @@ impl ChartCard {
             if placed.len() > before || instance.id == PREVIEW_INSTANCE {
                 continue;
             }
-            let declared = self.declarations.of(&instance.source);
+            let declared = self.declarations.of_instance(instance.id, &instance.source);
             if declared.valid && !declared.overlay {
                 placed.push((Arc::default(), VisualOrder::Script, instance.id));
             }
