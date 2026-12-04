@@ -2547,10 +2547,10 @@ fn a_maximized_pane_stays_clear_of_the_header() {
     }
 }
 
-/// A pane squeezed to a strip beside a maximized one has no room for its chart: it shows its
-/// name alone, as a folded pane does.
+/// A pane squeezed to a strip beside a maximized one has no room for its chart: it keeps its
+/// legend row, name first, and draws nothing else, as a folded pane does.
 #[test]
-fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_name() {
+fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_legend_row() {
     let mut harness = with_panes(ChartCanvas::default());
     let ids = harness.card.pane_ids.clone();
     // The first maximized leaves the second a strip at the bottom of the chart.
@@ -2564,7 +2564,12 @@ fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_name() {
         .filter(|(at, ..)| at.y > strip)
         .map(|(_, text, _)| text.as_str())
         .collect();
-    assert_eq!(names, [harness.card.script_name(ids[1])]);
+    // The row's values follow the name once the run is in.
+    assert_eq!(names.first(), Some(&harness.card.script_name(ids[1])));
+    assert!(
+        names[1..].iter().all(|value| value.parse::<f64>().is_ok()),
+        "{names:?}"
+    );
     let lines = drawn
         .paths
         .iter()
