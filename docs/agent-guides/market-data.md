@@ -268,6 +268,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `productType=USDT-FUTURES` where spot is `spot` (`crates/market/src/bitget/wire.rs`), and
   `instType` on the one public socket. The USDC perpetuals are named `BTCPERP` and are **not
   offered**. Bitget has no order book, liquidations or taker flow in this app.
+- **Bitget's 24h change is read from `change24h`** (a fraction), on REST and the socket, spot and
+  perpetuals. The spot socket's `open24h` is not the price 24 hours ago: on 2026-12-04 it was
+  51,150 beside a `change24h` and a REST `open` that both put that price at 52,868.
 - **Bybit perpetuals** (checked 2026-12-03) are v5's `category=linear` where spot is
   `category=spot` (`crates/market/src/bybit/wire.rs`), and `/v5/public/linear` for the sockets;
   everything else about the requests is the same, and klines have the same intervals. The linear

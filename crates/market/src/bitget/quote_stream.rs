@@ -1,5 +1,5 @@
 //! Bitget's `ticker` channel on the public socket, for spot and perpetuals alike: every push is a
-//! whole ticker, with the last trade, the price 24 hours ago and the volumes.
+//! whole ticker, with the last trade, the change over 24 hours and the volumes.
 
 use super::Bitget;
 use super::quotes::ticker;
@@ -12,7 +12,7 @@ use degenview_market_core::{DataSource, VenueSymbol};
 use serde_json::{Value, json};
 
 /// `{"arg":{"instType":"SPOT","channel":"ticker","instId":"ETHUSDT"},"data":[{"instId":"ETHUSDT",
-/// "lastPr":"…","open24h":"…","baseVolume":"…","quoteVolume":"…","ts":"…"}]}`.
+/// "lastPr":"…","change24h":"…","baseVolume":"…","quoteVolume":"…","ts":"…"}]}`.
 fn parse_tick(text: &str) -> Option<StreamTick> {
     let value: Value = serde_json::from_str(text).ok()?;
     let arg = value.get("arg")?;
@@ -74,14 +74,26 @@ mod tests {
         );
     }
 
+    /// A push as the spot socket sent it: its `open24h` is not the price its own change is
+    /// measured from.
+    #[test]
+    fn a_spot_ticks_change_is_the_one_it_reports_not_one_from_its_open() {
+        let text = r#"{"arg":{"instType":"SPOT","channel":"ticker","instId":"BTCUSDT"},"data":[{"instId":"BTCUSDT","lastPr":"48306.31","open24h":"51150.02","change24h":"-0.08630","ts":"1796415305000"}]}"#;
+        let quote = parse_tick(text).expect("tick").quote;
+        assert_eq!(quote.previous_day_price.map(f64::round), Some(52_869.0));
+    }
+
     #[test]
     fn a_tick_is_named_as_the_app_names_its_market() {
-        let text = r#"{"action":"snapshot","arg":{"instType":"USDT-FUTURES","channel":"ticker","instId":"BTCUSDT"},"data":[{"instId":"BTCUSDT","lastPr":"49127.2","open24h":"52001.4","baseVolume":"161233","quoteVolume":"8327141705","ts":"1796410986462"}]}"#;
+        let text = r#"{"action":"snapshot","arg":{"instType":"USDT-FUTURES","channel":"ticker","instId":"BTCUSDT"},"data":[{"instId":"BTCUSDT","lastPr":"49127.2","change24h":"-0.05527","open24h":"52001.4","baseVolume":"161233","quoteVolume":"8327141705","ts":"1796410986462"}]}"#;
         let tick = parse_tick(text).expect("tick");
         assert_eq!(tick.source, DataSource::Bitget);
         assert_eq!(tick.product_id, "BTCUSDT.P");
         assert_eq!(tick.quote.price, 49_127.2);
-        assert_eq!(tick.quote.previous_day_price, Some(52_001.4));
+        assert_eq!(
+            tick.quote.previous_day_price.map(f64::round),
+            Some(52_001.0)
+        );
         assert_eq!(tick.quote.timestamp_ms, Some(1_796_410_986_462));
         for ignored in [
             r#"{"event":"subscribe","arg":{"instType":"SPOT","channel":"ticker","instId":"BTCUSDT"}}"#,

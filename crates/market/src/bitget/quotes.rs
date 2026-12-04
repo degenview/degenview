@@ -6,7 +6,7 @@ use super::{BASE_URL, Bitget};
 use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
-use crate::venue::ticker::{DOLLAR_QUOTES, number};
+use crate::venue::ticker::{DOLLAR_QUOTES, from_change_percent, number};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
@@ -43,8 +43,9 @@ impl QuoteSource for Bitget {
 
 /// One Bitget ticker: the pair and its price, with the change measured against the price 24 hours
 /// ago and the turnover as the volume of a dollar-quoted pair, the units traded otherwise. The
-/// socket and the futures list name the old price `open24h`, the spot list `open`; REST names the
-/// pair `symbol`, the socket `instId`.
+/// price 24 hours ago comes from `change24h`, a fraction: the spot socket's `open24h` is another
+/// price, which that field and the spot list's `open` do not agree with (measured 2026-12-04).
+/// REST names the pair `symbol`, the socket `instId`.
 pub(super) fn ticker(ticker: &Value) -> Option<(String, SourceQuote)> {
     let id = ticker
         .get("instId")
@@ -52,12 +53,8 @@ pub(super) fn ticker(ticker: &Value) -> Option<(String, SourceQuote)> {
         .as_str()?
         .to_uppercase();
     let price = number(ticker.get("lastPr")).filter(|price| *price > 0.0)?;
-    let mut quote = SourceQuote {
-        price,
-        previous_day_price: number(ticker.get("open24h").or_else(|| ticker.get("open")))
-            .filter(|open| *open > 0.0),
-        ..SourceQuote::default()
-    };
+    let change = number(ticker.get("change24h")).map(|fraction| fraction * 100.0);
+    let mut quote = from_change_percent(price, change);
     let dollar_quoted = DOLLAR_QUOTES.iter().any(|quote| id.ends_with(quote));
     if let (true, Some(turnover)) = (dollar_quoted, number(ticker.get("quoteVolume"))) {
         quote.volume_24h = Some(turnover);
@@ -114,9 +111,9 @@ mod tests {
         rig.http.on(
             "/spot/market/tickers",
             r#"{"code":"00000","data":[
-                {"symbol":"BTCUSDT","lastPr":"49023.42","open":"51863.18","baseVolume":"22770","quoteVolume":"1177669788"},
-                {"symbol":"ETHBTC","lastPr":"0.05","open":"0.049","baseVolume":"2000","quoteVolume":"100"},
-                {"symbol":"DEADUSDT","lastPr":"0","open":"1","baseVolume":"1","quoteVolume":"1"}
+                {"symbol":"BTCUSDT","lastPr":"49023.42","change24h":"-0.05","baseVolume":"22770","quoteVolume":"1177669788"},
+                {"symbol":"ETHBTC","lastPr":"0.05","change24h":"0.02","baseVolume":"2000","quoteVolume":"100"},
+                {"symbol":"DEADUSDT","lastPr":"0","change24h":"0","baseVolume":"1","quoteVolume":"1"}
             ]}"#,
         );
         let outcome = Bitget::new(&rig.context())
@@ -144,7 +141,7 @@ mod tests {
         assert_eq!(outcome.rejected, HashSet::from(["GONEUSDT".to_owned()]));
         assert_eq!(outcome.quotes.len(), 2);
         let btc = &outcome.quotes["BTCUSDT"];
-        assert_eq!(btc.previous_day_price, Some(51_863.18));
+        assert_eq!(btc.previous_day_price.map(f64::round), Some(51_604.0));
         assert_eq!(
             (btc.volume_24h, btc.volume_kind),
             (Some(1_177_669_788.0), Some(VolumeKind::QuoteCurrency))
@@ -157,15 +154,17 @@ mod tests {
         let rig = Rig::new();
         rig.http.on(
             "/mix/market/tickers?productType=USDT-FUTURES",
-            r#"{"code":"00000","data":[{"symbol":"BTCUSDT","lastPr":"48984","open24h":"51832.3","quoteVolume":"2","baseVolume":"1"}]}"#,
+            r#"{"code":"00000","data":[{"symbol":"BTCUSDT","lastPr":"48984","change24h":"-0.1","quoteVolume":"2","baseVolume":"1"}]}"#,
         );
         let outcome = Bitget::new(&rig.context())
             .fetch_quotes(Market::Perpetual, &[request("BTCUSDT.P")])
             .expect("priced")
             .outcome;
         assert_eq!(
-            outcome.quotes["BTCUSDT.P"].previous_day_price,
-            Some(51_832.3)
+            outcome.quotes["BTCUSDT.P"]
+                .previous_day_price
+                .map(f64::round),
+            Some(54_427.0)
         );
     }
 
