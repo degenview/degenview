@@ -180,25 +180,41 @@ fn insert(state: &mut RuntimeState, array: Array) -> usize {
     id
 }
 
-/// Run as a bar confirms. A slice of a slice stays linked to it only on the bar that took it:
-/// from then on TradingView lets whatever names the first slice hold a window of its own, and the
-/// second keeps looking through the one as it was. Re-pointing the second at a copy nothing else
-/// names is the same seen from the script. `since` is the last handle given out before the bar, so
-/// only the slices made on it are looked at.
-pub fn detach_nested_slices(state: &mut RuntimeState, since: usize) {
-    // Two slices of the same slice keep sharing what they look through.
+/// Run as a bar confirms, for the slices made on it: `since` is the last handle given out before
+/// it. Two kinds stop looking through what they were taken from, each by being re-pointed at a copy
+/// nothing else names:
+///
+/// - a slice of a slice stays linked to it only on the bar that took it: from then on TradingView
+///   lets whatever names the first slice hold a window of its own, and the second keeps looking
+///   through the one as it was;
+/// - a slice of an array taken after a `var` had claimed that array (`claimed`: the array, and the
+///   last handle given out when it was claimed) looks at a copy of the elements from then on.
+///
+/// Slices detached from the same thing keep sharing the one copy.
+pub fn detach_slices(state: &mut RuntimeState, since: usize, claimed: &FastMap<usize, usize>) {
     let mut copies: FastMap<usize, usize> = FastMap::default();
     // Handles grow, so a slice is reached after the one it was taken from.
     for id in since + 1..=state.next_reference {
         let Some(&Array::Window(window)) = state.arrays.get(&id) else {
             continue;
         };
-        let Some(&Array::Window(parent)) = state.arrays.get(&window.parent) else {
-            continue;
+        match state.arrays.get(&window.parent) {
+            Some(Array::Window(_)) => {}
+            Some(Array::Own(_)) if claimed.get(&window.parent).is_some_and(|&mark| id > mark) => {}
+            _ => continue,
+        }
+        let copy = match copies.get(&window.parent) {
+            Some(&copy) => copy,
+            None => {
+                // The window or the elements, as they are as the bar ends.
+                let Some(kept) = state.arrays.get(&window.parent).cloned() else {
+                    continue;
+                };
+                let copy = insert(state, kept);
+                copies.insert(window.parent, copy);
+                copy
+            }
         };
-        let copy = *copies
-            .entry(window.parent)
-            .or_insert_with(|| insert(state, Array::Window(parent)));
         let detached = Window {
             parent: copy,
             ..window

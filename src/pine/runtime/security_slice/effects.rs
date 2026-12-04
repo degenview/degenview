@@ -182,6 +182,8 @@ pub(super) struct Walker<'w, 'a> {
     pub effects: Vec<Effect<'a>>,
     /// Where the statement being walked starts.
     current: usize,
+    /// The `var` and `varip` names declared globally so far.
+    lasting: HashSet<&'a str>,
     /// Where in `effects` the effects of each statement of a block are. Kept when asked for.
     pub spans: Option<HashMap<*const Statement, Range<usize>>>,
 }
@@ -201,6 +203,7 @@ impl<'w, 'a> Walker<'w, 'a> {
             pending: Vec::new(),
             effects: Vec::new(),
             current: 0,
+            lasting: HashSet::new(),
             spans: None,
         }
     }
@@ -236,10 +239,21 @@ impl<'w, 'a> Walker<'w, 'a> {
                         self.effects.push(Effect::Assigned(name));
                     }
                 }
+                if let Statement::Declaration { mode, value, .. } = statement
+                    && *mode != DeclarationMode::Ordinary
+                {
+                    if let Some(Binding::Global(name)) = self.bindings.declaration(statement) {
+                        self.lasting.insert(name);
+                    }
+                    self.claim(value);
+                }
             }
-            Statement::Assignment { .. } => {
+            Statement::Assignment { value, .. } => {
                 if let Some(Binding::Global(name)) = self.bindings.target(statement) {
                     self.effects.push(Effect::Assigned(name));
+                    if self.lasting.contains(name) {
+                        self.claim(value);
+                    }
                 }
             }
             Statement::FieldAssignment { target, .. } => {
@@ -281,6 +295,17 @@ impl<'w, 'a> Walker<'w, 'a> {
                     self.pending.push((local, origin));
                 }
             }
+        }
+    }
+
+    /// A `var` or `varip` name taking a slice claims the array under it: what other slices of it
+    /// show from then on depends on that statement having run (`runtime::session::slice_claims`),
+    /// so it counts as a change to the array. Only a slice written there is seen.
+    fn claim(&mut self, value: &'a Expression) {
+        if is_slice_call(value)
+            && let Some(root) = written_root(self.bindings, value)
+        {
+            self.mutate(root);
         }
     }
 
@@ -484,6 +509,19 @@ fn written_root<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Bi
             ..
         } if name == "array.slice" => written_root(bindings, collection_argument(arguments)?),
         _ => bindings.root(value),
+    }
+}
+
+/// `array.slice(samples, …)` or `samples.slice(…)`.
+fn is_slice_call(value: &Expression) -> bool {
+    match value {
+        Expression::Call {
+            name, target: None, ..
+        } => name.ends_with(".slice"),
+        Expression::MethodCall {
+            name, target: None, ..
+        } => name == "slice",
+        _ => false,
     }
 }
 

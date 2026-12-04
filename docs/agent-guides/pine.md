@@ -183,7 +183,14 @@
       the bar that takes it: once that bar confirms, a resize through the second no longer moves
       the first's end, nor does the first's end bound the second (TradingView, 2026-12-03,
       whatever holds the two: `var`, `varip`, a field, a function's local).
-      `detach_nested_slices` re-points the second at a copy nothing else names.
+      `detach_slices` re-points the second at a copy nothing else names.
+    - Two slices of one array come apart too (TradingView, 2026-12-04). Once a `var` or `varip`
+      name has taken a slice made on the running bar, also through a call, an `if` or a plain
+      name, the array is claimed for that bar: any slice made of it afterwards looks at a copy of
+      the elements from the bar's confirmation on, all of them at one shared copy. Slices made
+      before the claim, and slices of other bars, stay on the array. A field or a collection
+      claims nothing, a name that moves on or lets go keeps the claim, and slices of slices are
+      not counted (`runtime::session::slice_claims`).
     - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
     - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
       `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to
@@ -199,6 +206,10 @@
       (`Table::reordered`); `set`, `fill` and the resizing members stay within their own slice.
     - Not matched: TradingView answers `sort`/`reverse` on a shrunk slice with "Internal server
       study error"; we sort or reverse what it shows.
+    - Not matched (#971): a `var` name assigned another's slice, or the array itself
+      (`s := u`, `s := a`), gets a window or an array of its own on TradingView once the bar
+      confirms; here both names keep one. TradingView also fails with "id of array is na" on a
+      slice that came apart after the claiming name let go on the same bar; here it works.
     - Not matched: TradingView treats a slice of an array that no variable holds (and a slice
       built inline in a constructor, `T.new(x.slice(0, 2))`) as historical once its bar is past:
       writing through it fails there and works here. On live ticks it keeps the writes of a `var`

@@ -189,6 +189,7 @@ impl Session {
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),
             intrabar_key: String::new(),
+            slice_claims: Default::default(),
             halted: None,
             bulk_replay: false,
             varip_fields,
