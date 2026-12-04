@@ -198,7 +198,7 @@
       An object the tick made and put into a copy is still there afterwards, blank: not `na`, its
       fields `na` (a `bool` `false`). A `request.*` series does the same between the live ticks of
       one of its candles (`SecuritySite::carried`), so a request on the chart's own timeframe
-      reads what the chart reads. Inferred from that equality, not probed on TradingView.
+      reads what the chart reads, as on TradingView (probed 2026-12-04, 99 ticks).
     - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
     - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
       `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to
