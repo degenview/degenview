@@ -24,15 +24,20 @@ impl SymbolSearch for Yahoo {
         if query.is_empty() {
             return Ok(Found::none());
         }
-        let mut hits: Vec<SearchResult> = index::matching(query).map(index_hit).collect();
-        match self.search_listed(query) {
-            Ok(listed) => hits.extend(listed),
-            // The indices are known here, and their candles do not come through the search: a
-            // search Yahoo refuses (a rate limit) must not hide them.
-            Err(_) if !hits.is_empty() => {}
-            Err(error) => return Err(error),
+        let mut found = self.known_tickers(query);
+        found.hits.extend(self.search_listed(query)?);
+        Ok(found)
+    }
+
+    /// The indices: their list is this venue's own, and their candles do not come through the
+    /// search, so a search Yahoo refuses (a rate limit) need not hide them.
+    fn known_tickers(&self, query: &str) -> Found {
+        let query = query.trim();
+        if query.is_empty() {
+            return Found::none();
         }
-        Ok(Found::ranked(hits, query.to_uppercase(), Cut::First(HITS)))
+        let hits = index::matching(query).map(index_hit).collect();
+        Found::ranked(hits, query.to_uppercase(), Cut::First(HITS))
     }
 }
 
@@ -191,19 +196,21 @@ mod tests {
     }
 
     #[test]
-    fn a_search_yahoo_refuses_still_finds_an_index_and_fails_otherwise() {
+    fn a_search_yahoo_refuses_fails_and_still_knows_the_indices() {
         let rig = Rig::new();
         rig.http.on_raw("/v1/finance/search?", 429, "", &[]);
-        let found = venue(&rig).search_tickers("spx").expect("found");
-        assert_eq!(found.hits.len(), 1);
-        assert_eq!(found.hits[0].full_symbol, "^GSPC");
-        rig.http.on_raw("/v1/finance/search?", 429, "", &[]);
+        // The refusal is told even where an index matches: `dow` also names a stock.
         assert!(
             venue(&rig)
-                .search_tickers("apple")
+                .search_tickers("spx")
                 .unwrap_err()
                 .is_rate_limited()
         );
+        let known = venue(&rig).known_tickers(" spx ");
+        assert_eq!(known.hits.len(), 1);
+        assert_eq!(known.hits[0].full_symbol, "^GSPC");
+        assert!(venue(&rig).known_tickers("apple").hits.is_empty());
+        assert!(venue(&rig).known_tickers("  ").hits.is_empty());
     }
 
     #[test]
