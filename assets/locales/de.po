@@ -7540,6 +7540,10 @@ msgid "Its answers are fixed examples. The balances, orders and fills do not cha
 msgstr "Die Antworten sind feste Beispiele. Guthaben, Orders und Ausführungen ändern sich nicht, wenn du eine Order aufgibst, bearbeitest oder stornierst, und es gibt keine Live-Preise."
 
 #: src/host/mcp/confirmation.rs
+msgid "Its drawings go with it, except synced ones."
+msgstr "Die zugehörigen Zeichnungen werden mit entfernt, außer den synchronisierten."
+
+#: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
 msgstr "Die zugehörigen Zeichnungen werden mit entfernt."
 
@@ -9797,6 +9801,16 @@ msgid "{count} of them is synced and goes from other charts too."
 msgid_plural "{count} of them are synced and go from other charts too."
 msgstr[0] "{count} davon ist synchronisiert und verschwindet auch aus anderen Charts."
 msgstr[1] "{count} davon sind synchronisiert und verschwinden auch aus anderen Charts."
+
+#: src/host/mcp/confirmation.rs
+msgid ""
+"{count} of them is synced and goes from other charts too. The user can undo it"
+" in the app."
+msgid_plural ""
+"{count} of them are synced and go from other charts too. The user can undo it "
+"in the app."
+msgstr[0] "{count} davon ist synchronisiert und verschwindet auch aus anderen Charts. Das lässt sich in der App rückgängig machen."
+msgstr[1] "{count} davon sind synchronisiert und verschwinden auch aus anderen Charts. Das lässt sich in der App rückgängig machen."
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."

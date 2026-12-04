@@ -8599,6 +8599,10 @@ msgid ""
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
+msgid "Its drawings go with it, except synced ones."
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
 msgstr ""
 
@@ -21515,6 +21519,16 @@ msgstr[1] ""
 #: src/workspace/drawing/mod.rs
 msgid "{count} of them is synced and goes from other charts too."
 msgid_plural "{count} of them are synced and go from other charts too."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/host/mcp/confirmation.rs
+msgid ""
+"{count} of them is synced and goes from other charts too. The user can undo it"
+" in the app."
+msgid_plural ""
+"{count} of them are synced and go from other charts too. The user can undo it "
+"in the app."
 msgstr[0] ""
 msgstr[1] ""
 

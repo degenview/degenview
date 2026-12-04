@@ -8115,6 +8115,10 @@ msgstr ""
 "отсутствуют."
 
 #: src/host/mcp/confirmation.rs
+msgid "Its drawings go with it, except synced ones."
+msgstr "Его рисунки удаляются вместе с ним, кроме синхронизированных."
+
+#: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
 msgstr "Его рисунки переносятся вместе с ним."
 
@@ -10504,6 +10508,17 @@ msgid_plural "{count} of them are synced and go from other charts too."
 msgstr[0] "{count} из них синхронизирован и исчезнет и с других графиков."
 msgstr[1] "{count} из них синхронизированы и исчезнут и с других графиков."
 msgstr[2] "{count} из них синхронизированы и исчезнут и с других графиков."
+
+#: src/host/mcp/confirmation.rs
+msgid ""
+"{count} of them is synced and goes from other charts too. The user can undo it"
+" in the app."
+msgid_plural ""
+"{count} of them are synced and go from other charts too. The user can undo it "
+"in the app."
+msgstr[0] "{count} из них синхронизирован и исчезнет и с других графиков. Пользователь может отменить это в приложении."
+msgstr[1] "{count} из них синхронизированы и исчезнут и с других графиков. Пользователь может отменить это в приложении."
+msgstr[2] "{count} из них синхронизированы и исчезнут и с других графиков. Пользователь может отменить это в приложении."
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
