@@ -300,6 +300,8 @@ fn the_magnet_works_on_a_log_scale() {
 // MARK: A rig that plays the workspace
 
 struct Rig {
+    /// The last removal left for the workspace to ask about.
+    remove_requested: Option<Vec<u64>>,
     ctx: egui::Context,
     time: f64,
     layer: DrawingLayer,
@@ -367,6 +369,7 @@ fn sample_picture() -> crate::model::annotation::image_content::Content {
 impl Rig {
     fn new() -> Self {
         let mut rig = Self {
+            remove_requested: None,
             ctx: egui::Context::default(),
             time: 0.0,
             layer: DrawingLayer::default(),
@@ -1482,6 +1485,7 @@ fn shapes_survive_extreme_and_broken_anchors() {
             locked: false,
             hidden: false,
             visibility: Visibility::ALL,
+            filing: Default::default(),
         };
         rig.drawings = vec![drawing];
         // Painting and hit-testing must neither panic nor hang.
@@ -1500,6 +1504,7 @@ fn shapes_survive_extreme_and_broken_anchors() {
         locked: false,
         hidden: false,
         visibility: Visibility::ALL,
+        filing: Default::default(),
     };
     rig.drawings = vec![nan, Drawing::Unreadable(serde_json::Value::Null)];
     rig.click(POINTS[2]);
@@ -1633,6 +1638,7 @@ impl Rig {
         let proj = projection(&self.data, &self.scale);
         self.layer.run(action, ids, None, &mut frame, &proj);
         self.next_id = frame.next_id;
+        self.remove_requested = frame.remove_requested.take();
         if let Some(select) = frame.select.take() {
             self.selected = select;
         }
@@ -1734,14 +1740,36 @@ fn lock_hide_and_unhide_are_edits_and_leave_the_drawing_in_place() {
 }
 
 #[test]
-fn deleting_skips_locked_drawings() {
+fn a_locked_drawing_stays_and_deleting_several_with_one_asks_first() {
     let mut rig = Rig::new();
     let a = rig.rect_with(0.0);
     let b = rig.rect_with(300.0);
     rig.run(Action::ToggleLock, &[b]);
+    rig.run(Action::Delete, &[b]);
+    assert_eq!(rig.ids(), vec![a, b]);
+    assert_eq!(rig.remove_requested, None, "one locked drawing just stays");
     rig.run(Action::Delete, &[a, b]);
-    assert_eq!(rig.ids(), vec![b]);
-    assert_eq!(rig.drawings.len(), 1);
+    assert_eq!(rig.ids(), vec![a, b], "nothing goes before the answer");
+    assert_eq!(rig.remove_requested, Some(vec![a, b]));
+}
+
+/// The Object tree's Duplicate does not wait for the pointer to be one that edits drawings.
+#[test]
+fn a_duplicate_asked_for_from_outside_happens_whatever_the_pointer_holds() {
+    for cursor in [
+        CursorMode::Cross,
+        CursorMode::Demonstration,
+        CursorMode::Eraser,
+    ] {
+        let mut rig = Rig::new();
+        let a = rig.rect_with(0.0);
+        rig.cursor = cursor;
+        rig.layer.request_clone(vec![a]);
+        rig.frame(Vec::new());
+        assert_eq!(rig.drawings.len(), 2, "{cursor:?}");
+        rig.frame(Vec::new());
+        assert_eq!(rig.drawings.len(), 2, "once");
+    }
 }
 
 #[test]

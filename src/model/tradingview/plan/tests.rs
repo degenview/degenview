@@ -359,3 +359,82 @@ fn a_drawing_goes_to_the_chart_that_shows_the_market_it_became() {
         layout.left_out
     );
 }
+
+/// TradingView's groups as its sources responses give them: a drawing names its innermost group,
+/// a group the one it is in.
+#[test]
+fn groups_and_names_come_over_as_they_were_in_the_object_tree() {
+    use crate::model::drawings::groups::{self, Node};
+    use serde_json::json;
+
+    let drawing = |id: &str, group: Option<&str>, z: i64, title: &str| {
+        let mut source = fixtures::drawing(
+            id,
+            "LineToolTrendLine",
+            "BINANCE:BTCUSDT",
+            json!({ "title": title }),
+            &[(0, 1.0), (1, 2.0)],
+        );
+        if let Some(group) = group {
+            source["groupId"] = json!(group);
+        }
+        source["state"]["zorder"] = json!(z);
+        source
+    };
+    let fetched = vec![
+        fixtures::layout_page("Ab", 1),
+        fixtures::grouped_sources(
+            "Ab",
+            2,
+            &[
+                drawing("top", None, 50, "Loose"),
+                drawing("inner", Some("sub"), 40, ""),
+                // Stacked between its group's drawings, but not one of them: the group is
+                // kept together where its lowest drawing is.
+                drawing("between", None, 30, "Between"),
+                drawing("outer", Some("lv"), 20, "High"),
+                drawing("unknown", Some("zz"), 10, ""),
+                drawing("moved", Some("gone"), 5, "Moved"),
+            ],
+            json!({
+                "lv": {"id": "lv", "name": "Levels", "symbol": "BINANCE:BTCUSDT"},
+                "sub": {"id": "sub", "name": "Weekly", "parentId": "lv"},
+                "gone": {"id": "gone", "name": "Old"},
+            }),
+        ),
+        // A later delta: a group deleted and its drawing taken out of it.
+        fixtures::grouped_sources(
+            "Ab",
+            3,
+            &[drawing("moved", None, 5, "Moved")],
+            json!({"gone": null}),
+        ),
+    ];
+    let library = parse::library(fetched);
+    let layout = first_layout(&library, &mapped());
+
+    fn shape(nodes: &[Node]) -> String {
+        nodes
+            .iter()
+            .map(|node| match node {
+                Node::Drawing(drawing) => {
+                    let name = &drawing.filing().unwrap().name;
+                    if name.is_empty() {
+                        "-".to_owned()
+                    } else {
+                        name.clone()
+                    }
+                }
+                Node::Group(group) => format!("{}[{}]", group.name, shape(&group.children)),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    let set = layout.charts[0].drawings.get(&key);
+    assert_eq!(
+        shape(&groups::build(set)),
+        "Loose Between Levels[Weekly[-] High] - Moved",
+        "the drawing naming an unknown group is in none"
+    );
+}

@@ -4,6 +4,7 @@
 use super::ChartWorkspace;
 use super::chart::{Chart, MarketState};
 use super::drawing::is_ruler;
+use crate::model::drawings::groups;
 use crate::model::overlay::OverlayId;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
@@ -88,7 +89,11 @@ impl Snapshot {
     fn swap_into(self, chart: &mut Chart) -> Option<Snapshot> {
         Some(match self {
             Self::Drawings(drawings) => {
+                // Going back is an edit like any other: what it makes of the groups is the newest,
+                // so a computer that has the undone claim does not redo it.
+                let was = groups::claims(&chart.drawings);
                 let current = std::mem::replace(&mut chart.drawings, drawings);
+                groups::supersede(&was, &mut chart.drawings);
                 Self::Drawings(current.into_iter().filter(|d| !is_ruler(d)).collect())
             }
             Self::BuiltIns(config) => {

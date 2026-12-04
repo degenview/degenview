@@ -5,7 +5,7 @@
 //! drawing records and their ids stay as they were) and each drawing's body names its market.
 //! A drawing that names none is dropped on reading.
 
-use super::{DRAWING_FORMAT, Drawing, lenient};
+use super::{Drawing, FILED_FORMAT, MARKET_FORMAT, groups, lenient};
 use degenview_market_core::InstrumentId;
 use serde::ser::SerializeSeq;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -52,6 +52,13 @@ impl MarketDrawings {
             self.sets.remove(market);
         } else {
             self.sets.insert(market.to_owned(), drawings);
+        }
+    }
+
+    /// Brings every group's drawings together, as rows merged from elsewhere may not be.
+    pub fn normalize(&mut self) {
+        for set in self.sets.values_mut() {
+            groups::normalize(set);
         }
     }
 
@@ -127,7 +134,9 @@ fn filed(market: &str, drawing: &Drawing) -> Result<Value, serde_json::Error> {
     let mut value = serde_json::to_value(drawing)?;
     if let Some(body) = body(&mut value) {
         body.insert("market".into(), market.into());
-        body.insert("since".into(), DRAWING_FORMAT.into());
+        let filed = drawing.filing().is_some_and(|filing| !filing.is_empty());
+        let since = if filed { FILED_FORMAT } else { MARKET_FORMAT };
+        body.insert("since".into(), since.into());
     }
     Ok(value)
 }
@@ -196,7 +205,7 @@ mod tests {
         );
         for value in &values {
             let body = value.as_object().unwrap().values().next().unwrap();
-            assert_eq!(body["since"], DRAWING_FORMAT);
+            assert_eq!(body["since"], MARKET_FORMAT);
         }
     }
 

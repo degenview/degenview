@@ -3,6 +3,7 @@
 use super::TvSymbol;
 use super::drawing::RawDrawing;
 use super::grid::Grid;
+use std::collections::BTreeMap;
 
 /// Everything found, newest first within each list.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -49,6 +50,14 @@ pub struct Contents {
     pub lines: usize,
 }
 
+/// A group of drawings. Its drawings say they are in it ([`RawDrawing::group`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TvGroup {
+    pub name: String,
+    /// The group it is in.
+    pub parent: Option<String>,
+}
+
 /// A saved chart layout.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layout {
@@ -60,6 +69,8 @@ pub struct Layout {
     /// Every chart the layout stores, the shown ones first. Never empty.
     pub charts: Vec<LayoutChart>,
     pub drawings: Vec<RawDrawing>,
+    /// The Object Tree's groups of drawings, by TradingView's id.
+    pub groups: BTreeMap<String, TvGroup>,
     /// Drawings whose newest state could not be read.
     pub unreadable: usize,
     /// When TradingView last fetched any of it, in epoch milliseconds.
