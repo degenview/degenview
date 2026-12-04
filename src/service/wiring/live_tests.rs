@@ -1051,3 +1051,31 @@ fn live_tiingo_streams_the_forming_half_hour_of_a_pair() {
     assert!(candle.open_time <= now && now - candle.open_time < 30 * 60_000);
     assert!(candle.low <= candle.close && candle.close <= candle.high);
 }
+
+/// `^VIX` through the app's own fetch: whatever the day, its hours and half hours open on its two
+/// runs (from 03:15 and from 09:30 New York) and nowhere outside them.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_cuts_vix_on_its_own_day() {
+    use degenview_market_core::market::session;
+    for (timeframe, minutes) in [(Timeframe::MINUTE_30, 30), (Timeframe::HOUR_1, 60)] {
+        let candles = fetch_klines(DataSource::Yahoo, "^VIX", timeframe, 200).expect("candles");
+        assert!(candles.len() > 60, "{}", candles.len());
+        for candle in &candles {
+            let day = session::local_day(candle.open_time);
+            let into = (candle.open_time - session::midnight_ms(day)) / 60_000;
+            let anchor = if into < 570 { 195 } else { 570 };
+            assert!((195..975).contains(&into), "{into}");
+            assert_eq!((into - anchor) % minutes, 0, "{timeframe} opens at {into}");
+            println!(
+                "{timeframe} {day} {:02}:{:02} o={:.2} h={:.2} l={:.2} c={:.2}",
+                into / 60,
+                into % 60,
+                candle.open,
+                candle.high,
+                candle.low,
+                candle.close
+            );
+        }
+    }
+}
