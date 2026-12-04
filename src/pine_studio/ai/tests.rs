@@ -2,7 +2,7 @@ use super::*;
 use crate::service::llm::ChatMessage;
 use crate::service::llm::mock::MockProvider;
 use crate::service::work_queue::wait_until;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 fn request() -> ChatRequest {
     ChatRequest {
@@ -651,16 +651,16 @@ fn stopping_a_request_keeps_the_draft_as_a_proposal() {
         Mode::Edit,
         wake(),
     );
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !assistant
-        .steps
-        .iter()
-        .any(|entry| matches!(entry, Entry::Tool(step) if step.outcome.is_some()))
-    {
-        assert!(assistant.poll().is_none());
-        assert!(Instant::now() < deadline, "the edit never happened");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    wait_until("the edit never happened", || {
+        let edited = assistant
+            .steps
+            .iter()
+            .any(|entry| matches!(entry, Entry::Tool(step) if step.outcome.is_some()));
+        if !edited {
+            assert!(assistant.poll().is_none());
+        }
+        edited
+    });
     assistant.stop(&no_problems);
     let proposal = assistant.proposal.clone().expect("the edit is kept");
     assert_eq!(

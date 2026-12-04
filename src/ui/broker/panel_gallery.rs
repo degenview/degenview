@@ -304,15 +304,13 @@ fn an_edit_is_previewed_confirmed_and_sent_as_an_edit_never_a_cancel_and_replace
                 });
         })
     };
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while !state.edit_ready() {
-        assert!(
-            Instant::now() < deadline,
-            "the broker's preview of the edit should arrive"
-        );
-        run(vec![], &mut state);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_until("the broker's preview of the edit should arrive", || {
+        let there = state.edit_ready();
+        if !there {
+            run(vec![], &mut state);
+        }
+        there
+    });
     state.press_edit_review();
     run(vec![], &mut state);
     run(vec![], &mut state);
@@ -493,12 +491,13 @@ fn an_edit_cannot_be_reviewed_before_or_without_the_brokers_preview() {
     assert!(!state.edit_confirming(), "no review before the preview");
 
     // The preview fails: still not reviewable, and the edit is never sent.
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while !state.edit_preview_failed() {
-        assert!(Instant::now() < deadline, "the preview should fail");
-        run(vec![], &mut state);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_until("the preview should fail", || {
+        let there = state.edit_preview_failed();
+        if !there {
+            run(vec![], &mut state);
+        }
+        there
+    });
     assert!(
         !state.edit_review_enabled(),
         "the Review button is off when the broker could not preview"
@@ -515,15 +514,13 @@ fn an_edit_cannot_be_reviewed_before_or_without_the_brokers_preview() {
     // Once the broker can preview and is asked again, the review opens.
     rig.exchange.rest.with_state(|s| s.fail_preview = false);
     state.retry_edit_preview();
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while !state.edit_ready() {
-        assert!(
-            Instant::now() < deadline,
-            "the second preview should arrive"
-        );
-        run(vec![], &mut state);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_until("the second preview should arrive", || {
+        let there = state.edit_ready();
+        if !there {
+            run(vec![], &mut state);
+        }
+        there
+    });
     run(vec![], &mut state);
     assert!(state.edit_review_enabled(), "and on again once it did");
     state.press_edit_review();
@@ -563,12 +560,13 @@ fn a_review_of_an_edit_does_not_survive_the_order_changing_under_it() {
                 });
         })
     };
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while !state.edit_ready() {
-        assert!(Instant::now() < deadline, "the preview should arrive");
-        run(vec![], &mut state);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_until("the preview should arrive", || {
+        let there = state.edit_ready();
+        if !there {
+            run(vec![], &mut state);
+        }
+        there
+    });
     state.press_edit_review();
     run(vec![], &mut state);
     run(vec![], &mut state);

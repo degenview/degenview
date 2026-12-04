@@ -4,7 +4,7 @@
 
 use crate::service::work_queue::wait_until;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
@@ -173,14 +173,10 @@ impl Rig {
         state: &mut SheetState,
         venue: Option<TradingVenue>,
     ) {
-        let deadline = Instant::now() + Duration::from_secs(8);
-        loop {
+        wait_until("the order never became sendable", || {
             self.frames(screen, state, venue, 2);
-            if state.button_enabled_for_test() {
-                return;
-            }
-            assert!(Instant::now() < deadline, "the order never became sendable");
-        }
+            state.button_enabled_for_test()
+        });
     }
 
     fn press(

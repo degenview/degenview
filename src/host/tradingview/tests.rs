@@ -780,9 +780,8 @@ fn only_what_is_still_chosen_is_searched_for_a_few_at_a_time() {
     }
 
     // Everything but the first is taken out of the selection while those are under way.
-    for _ in 0..all.len() {
-        release.send(()).unwrap();
-    }
+    // The gate is opened for good: a symbol takes more than one search to give up on.
+    drop(release);
     wait_until("the search never ended", || {
         let answered = mappings.has_answer(&all[0]);
         if !answered {
