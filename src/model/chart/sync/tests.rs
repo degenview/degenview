@@ -1077,6 +1077,14 @@ fn a_longer_bar_is_the_calendar_week_month_or_year_it_names() {
         &[on(2025, 1, 1), on(2026, 1, 1)],
     );
     assert_eq!(marked(&round, 1.5, &years), 1.0);
+    // A week that runs from January into February marks January, where it starts.
+    let weekly = candles(Some(Grid::Utc), Timeframe::WEEK_1, &[on(2024, 1, 29)]);
+    let monthly = candles(
+        Some(Grid::Utc),
+        Timeframe::MONTH_1,
+        &[on(2024, 1, 1), on(2024, 2, 1)],
+    );
+    assert_eq!(marked(&weekly, 0.5, &monthly), 0.0);
     // Labor Day 2026 is the Monday of its week; a crypto chart on it marks that week of a stock.
     let weeks = candles(stock, Timeframe::WEEK_1, &[on(2026, 8, 31), on(2026, 9, 7)]);
     let days = candles(Some(Grid::Utc), Timeframe::DAY_1, &[on(2026, 9, 7)]);

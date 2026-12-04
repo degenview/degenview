@@ -372,8 +372,9 @@ impl<'a> TimeAxis<'a> {
         self.period_of(x.floor() as i64)
     }
 
-    /// The slot of this chart's bar for another chart's `shared` period: the one that shares the
-    /// most of that time, the first of equals, and where none does (a weekend) the last before it.
+    /// The slot of this chart's bar for another chart's `shared` period. A chart of much longer
+    /// bars marks the one holding its start; otherwise the bar that shares the most of that time,
+    /// the first of equals, and where none does (a weekend) the last before it.
     pub fn slot_of(&self, shared: BarPeriod) -> Option<f64> {
         let from = shared.from;
         let first = self.bars.first()?.open_time;
@@ -399,6 +400,13 @@ impl<'a> TimeAxis<'a> {
                 break;
             }
             slot += 1;
+        }
+        // A bar of a far coarser chart holds the whole of what is shared, or its start: that
+        // one, as TradingView's, though a week may run on into the next month.
+        let holder = self.span_of(slot)?;
+        let length = |period: BarPeriod| period.until.saturating_sub(period.from);
+        if from < holder.until && length(holder) / 2 >= length(shared) {
+            return Some(slot as f64);
         }
         let (mut best, mut most) = (slot, 0);
         for candidate in slot..slot + 64 {

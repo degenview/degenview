@@ -118,7 +118,10 @@ bar for that period (`TimeAxis::slot_of`).
   is in, midnight to midnight UTC, whatever hour its provider stamps it at (UTC midnight, New York
   midnight, the evening before); a shorter bar covers its timeframe's length from its open. A line's
   points (prediction markets) reach to the next point.
-- The other chart marks its bar that shares the **most** of that period, the first of equals; where
+- A chart of much longer bars (twice the period or more) marks the one holding the period's start:
+  a week running from January into February is January's.
+- Otherwise the other chart marks its bar that shares the **most** of that period, the first of
+  equals; where
   none does (a stock chart under a crypto Saturday) its last bar before it. A currency pair's dates
   begin the evening before, so its Thursday evening hours are Friday's.
 - So over a stock's Friday a crypto chart shows Friday, an hourly stock chart that session's first
