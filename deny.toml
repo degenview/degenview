@@ -9,7 +9,6 @@
 # The platforms that ship (release.yml). Dependencies only another platform needs are not checked.
 targets = [
     "aarch64-apple-darwin",
-    "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc",
     "aarch64-pc-windows-msvc",
     "x86_64-unknown-linux-gnu",

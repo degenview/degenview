@@ -6464,3 +6464,182 @@ fn a_script_has_one_table_per_position() {
         ]
     );
 }
+
+/// TradingView, measured on 2026-12-03 (issue #1025): `na`, or a string that names no position,
+/// stops the script. Its value of `position.top_left` is `top_left`.
+#[test]
+fn a_table_position_must_name_one() {
+    let none = "string p = close > 0 ? na : position.top_left\n";
+    for statement in [
+        "t = table.new(p, 1, 1)",
+        "t = table.new(\"Top_Left\", 1, 1)",
+        "t = table.new(position.top_left, 1, 1)\ntable.set_position(t, p)",
+        "t = table.new(position.top_left, 1, 1)\ntable.set_position(t, \"\")",
+        // Whatever the handle names.
+        "t = table.new(position.top_left, 1, 1)\ntable.delete(t)\ntable.set_position(t, p)",
+        "table t = na\ntable.set_position(t, p)",
+    ] {
+        let source = format!("{none}{statement}");
+        assert_eq!(runtime_error_code(&source), "PINE4044", "{statement}");
+    }
+    let session = run(
+        "a = table.new(position.top_left, 1, 1)\n\
+         b = table.new(\"top_left\", 1, 1)\n\
+         held = array.includes(table.all, a)",
+        1,
+    );
+    assert_eq!(value(&session, "held"), RuntimeValue::Bool(false));
+}
+
+/// TradingView, measured on 2026-12-03 (issue #1026): `table.cell` and `table.clear` check the grid
+/// of a table that is deleted or replaced; the setters and `table.merge_cells` say nothing.
+#[test]
+fn a_deleted_table_still_has_its_grid() {
+    let replaced = "t = table.new(position.top_left, 2, 1)\n\
+                    newer = table.new(position.top_left, 3, 3)\n";
+    let deleted = "t = table.new(position.top_left, 2, 1)\ntable.delete(t)\n";
+    for gone in [replaced, deleted] {
+        for call in [
+            "table.cell(t, 2, 0)",
+            "table.cell(t, 0, 1)",
+            "table.cell(t, -1, 0)",
+            "table.cell(t, int(na), 1)",
+            "table.clear(t, int(na), 1)",
+            "table.clear(t, 2, 0)",
+            "table.clear(t, 0, 0, 0, 1)",
+        ] {
+            let source = format!("{gone}{call}");
+            assert_eq!(runtime_error_code(&source), "PINE4013", "{source}");
+        }
+        run(
+            &format!(
+                "{gone}table.cell(t, 1, 0, \"x\")\n\
+                 table.cell(t, int(na), 0)\n\
+                 table.clear(t, 0, 0)\n\
+                 table.cell_set_text(t, 5, 5, \"x\")\n\
+                 table.merge_cells(t, 0, 0, 5, 5)\n"
+            ),
+            1,
+        );
+    }
+    // A live table's `table.clear` is checked too.
+    let live = "t = table.new(position.top_left, 2, 1)\ntable.clear(t, 0, 0, 2, 0)";
+    assert_eq!(runtime_error_code(live), "PINE4013");
+}
+
+/// TradingView, measured on 2026-12-03 (issue #1023): moving a deleted table deletes the table at
+/// the target, unless that is where it was last put.
+#[test]
+fn a_deleted_table_still_has_its_place() {
+    let session = run(
+        "e = table.new(position.top_left, 1, 1)\n\
+         table.delete(e)\n\
+         f = table.new(position.top_center, 1, 1)\n\
+         table.set_position(e, position.top_center)\n\
+         moved = array.includes(table.all, f)\n\
+         g = table.new(position.top_center, 1, 1)\n\
+         table.set_position(e, position.top_center)\n\
+         stayed = array.includes(table.all, g)\n\
+         h = table.new(position.top_left, 1, 1)\n\
+         table.set_position(e, position.top_left)\n\
+         back = array.includes(table.all, h)\n\
+         returned = array.includes(table.all, e)\n\
+         // `force_overlay` positions are separate here too.\n\
+         w = table.new(position.top_right, 1, 1, force_overlay = true)\n\
+         table.delete(w)\n\
+         plain = table.new(position.bottom_right, 1, 1)\n\
+         forced = table.new(position.bottom_right, 1, 1, force_overlay = true)\n\
+         table.set_position(w, position.bottom_right)\n\
+         plain_held = array.includes(table.all, plain)\n\
+         forced_held = array.includes(table.all, forced)\n\
+         // A replaced table is as deleted as one `table.delete` took.\n\
+         old = table.new(position.middle_left, 1, 1)\n\
+         newer = table.new(position.middle_left, 1, 1)\n\
+         s = table.new(position.middle_right, 1, 1)\n\
+         table.set_position(old, position.middle_right)\n\
+         target_held = array.includes(table.all, s)\n\
+         newer_held = array.includes(table.all, newer)",
+        1,
+    );
+    for (name, expected) in [
+        ("moved", false),
+        ("stayed", true),
+        ("back", false),
+        ("returned", false),
+        ("plain_held", true),
+        ("forced_held", false),
+        ("target_held", false),
+        ("newer_held", true),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::Bool(expected),
+            "{name}"
+        );
+    }
+}
+
+/// TradingView, measured on 2026-12-03: an end `table.clear` is not given is the start.
+#[test]
+fn table_clear_without_an_end_clears_one_cell_row_or_column() {
+    let session = run(
+        "one = table.new(position.top_left, 2, 2)\n\
+         row = table.new(position.top_right, 2, 2)\n\
+         for t in array.from(one, row)\n\
+         \x20   for c = 0 to 1\n\
+         \x20       for r = 0 to 1\n\
+         \x20           table.cell(t, c, r, str.tostring(c) + str.tostring(r))\n\
+         table.clear(one, 0, 0)\n\
+         table.clear(row, 0, 0, 1)\n\
+         all = table.new(position.bottom_left, 2, 2)\n\
+         table.cell(all, 1, 1, \"x\")\n\
+         table.clear(all)",
+        1,
+    );
+    let left: Vec<Vec<String>> = session
+        .output()
+        .tables
+        .iter()
+        .map(|table| table.cells.iter().map(|cell| cell.text.clone()).collect())
+        .collect();
+    // With no cell named at all, the whole table.
+    assert_eq!(left, [vec!["01", "10", "11"], vec!["01", "11"], vec![]]);
+}
+
+/// TradingView, measured on 2026-12-04: an `na` column or row is the first one, and an `na` end is
+/// the start. Every one is checked against the grid.
+#[test]
+fn an_na_column_or_row_is_the_first() {
+    let session = run(
+        "int none = na\n\
+         t = table.new(position.top_left, 2, 2)\n\
+         table.cell(t, none, 1, \"cell\")\n\
+         table.cell(t, 1, none, \"gone\")\n\
+         table.cell_set_text(t, none, none, \"set\")\n\
+         table.clear(t, 1, none, none, none)\n\
+         table.cell(t, 1, 1, \"merged\")\n\
+         table.merge_cells(t, none, 1, 1, none)",
+        1,
+    );
+    let tables = session.output().tables;
+    let cells: Vec<_> = tables[0]
+        .cells
+        .iter()
+        .map(|cell| (cell.column, cell.row, cell.column_span, cell.text.as_str()))
+        .collect();
+    // The merged row keeps its first cell.
+    assert_eq!(cells, [(0, 0, 1, "set"), (0, 1, 2, "cell")]);
+    let table = "int none = na\nt = table.new(position.top_left, 1, 1)\n";
+    for call in [
+        "table.cell_set_text(t, none, 9, \"x\")",
+        "table.cell_set_text(t, 9, none, \"x\")",
+        "table.merge_cells(t, none, 0, 9, 0)",
+        "table.merge_cells(t, 0, 0, 9, none)",
+    ] {
+        assert_eq!(
+            runtime_error_code(&format!("{table}{call}")),
+            "PINE4013",
+            "{call}"
+        );
+    }
+}

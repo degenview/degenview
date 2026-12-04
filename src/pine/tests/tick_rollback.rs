@@ -208,6 +208,10 @@ if volume == 111
     table.cell(table.new(position.top_right, 1, 1), 0, 0, \"new\")
 if volume == 222
     table.set_position(mover, position.top_right)
+var dead = table.new(position.bottom_left, 1, 1)
+table.delete(dead)
+if volume == 333
+    table.set_position(dead, position.top_left)
 ";
     let held = |session: &Session| -> Vec<String> {
         assert!(!session.is_halted());
@@ -233,6 +237,13 @@ if volume == 222
     ] {
         run(&mut session, &with_volume(volume), tick);
         assert_eq!(held(&session), during);
+        run(&mut session, bar, tick);
+        assert_eq!(held(&session), before);
+    }
+    // Where a deleted table was last put is taken back too: moving it there deletes again.
+    for _ in 0..2 {
+        run(&mut session, &with_volume(333.0), tick);
+        assert_eq!(held(&session), ["TopRight kept"]);
         run(&mut session, bar, tick);
         assert_eq!(held(&session), before);
     }

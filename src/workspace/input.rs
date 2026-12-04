@@ -36,6 +36,10 @@ impl ChartWorkspace {
         if !typing && ui.input_mut(|input| shortcut::HIDE_DRAWINGS.consume(input)) {
             self.tools.toggle_hide_all();
         }
+        // Option+O types a character on a Mac, so a text field keeps it.
+        if !typing && ui.input_mut(|input| shortcut::OBJECT_TREE.consume(input)) {
+            self.toggle_object_tree();
+        }
         // Alt (Option) and a letter arm a line tool, like the strip's tile does. Option+letter
         // types a character on a Mac, so a text field keeps it.
         if !typing {

@@ -29,6 +29,8 @@ pub enum ChartTypeError {
 pub struct ChartSummary {
     pub id: u64,
     pub instrument: InstrumentId,
+    /// This chart's own timeframe, which need not be the focused chart's.
+    pub timeframe: Timeframe,
     pub display_symbol: String,
     pub is_line_chart: bool,
     /// How the chart draws its bars (candles for a market that draws a line).
@@ -47,6 +49,7 @@ pub struct ChartSummary {
 /// so nothing is cloned until a tool decides what it returns.
 pub struct ChartData<'a> {
     pub instrument: InstrumentId,
+    pub timeframe: Timeframe,
     pub chart_type: crate::model::ChartType,
     /// The market's own candles, cut at the replay position as the chart shows them.
     pub candles: &'a [Kline],
@@ -87,6 +90,7 @@ impl ChartWorkspace {
         ordered
             .map(|chart| ChartSummary {
                 id: chart.id,
+                timeframe: chart.timeframe_in(self.shared_timeframe),
                 instrument: InstrumentId::new(chart.source, &chart.symbol),
                 display_symbol: chart.source.display_symbol(&chart.symbol),
                 is_line_chart: chart.source.is_line_chart(),
@@ -125,8 +129,9 @@ impl ChartWorkspace {
             .charts
             .iter()
             .find(|chart| chart.id == chart_id && chart.is_market())?;
-        let replay_ms = self.replay.cut_ms();
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         Some(ChartData {
+            timeframe: chart.timeframe_in(self.shared_timeframe),
             instrument: InstrumentId::new(chart.source, &chart.symbol),
             chart_type: chart.chart.effective_chart_type(chart.source),
             candles: displayed_candles(&chart.candles, replay_ms),
@@ -236,7 +241,10 @@ impl ChartWorkspace {
         source: DataSource,
         ctx: &egui::Context,
     ) -> Chart {
-        let mut chart = Chart::new(id, symbol, source, self.timeframe, ctx);
+        // With unlinked timeframes a new chart starts on the one the user is looking at.
+        let timeframe = self.timeframe();
+        let mut chart = Chart::new(id, symbol, source, timeframe, ctx);
+        chart.own_timeframe = (timeframe != self.shared_timeframe).then_some(timeframe);
         let chosen = degenview_market_core::lock::lock(&self.store).default_chart_template_cached();
         if let Some(look) = &chosen.look {
             let scope = crate::model::chart::template::scope_for_new_chart(look, source);
@@ -297,7 +305,7 @@ impl ChartWorkspace {
         result: &SearchResult,
         ctx: &egui::Context,
     ) {
-        let timeframe = self.timeframe;
+        let shared = self.shared_timeframe;
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return;
         };
@@ -307,7 +315,7 @@ impl ChartWorkspace {
             None => (result.symbol.clone(), Vec::new()),
         };
         chart.set_prediction(title, series);
-        chart.fetch(timeframe, ctx);
+        chart.fetch(chart.timeframe_in(shared), ctx);
     }
 
     /// The macOS-style alert behind a header ✕.
@@ -339,38 +347,6 @@ impl ChartWorkspace {
         if result.is_some() {
             self.removing_chart = None;
         }
-    }
-
-    /// Puts every chart on `timeframe` and reloads its candles: what the toolbar's timeframe
-    /// buttons do. Replay re-bases and rulers (which measure bars of the old timeframe) go.
-    pub(in crate::workspace) fn reload_for_timeframe(
-        &mut self,
-        timeframe: Timeframe,
-        ctx: &egui::Context,
-    ) {
-        self.timeframe = timeframe;
-        self.replay.rebase_on_new_bars();
-        self.drop_rulers();
-        self.forget_views(None);
-        self.link_state.series_changed();
-        for chart in &mut self.charts {
-            chart.chart.reset_view();
-            chart.candles.clear();
-            chart.reset_history();
-            chart.forget_live();
-            chart.fetch(self.timeframe, ctx);
-        }
-    }
-
-    /// Moves the whole workspace to `timeframe` for an agent. `false` when it already was there,
-    /// so nothing reloads.
-    pub fn set_timeframe_for_mcp(&mut self, timeframe: Timeframe, ctx: &egui::Context) -> bool {
-        if self.timeframe == timeframe {
-            return false;
-        }
-        self.reload_for_timeframe(timeframe, ctx);
-        self.announce_timeframe();
-        true
     }
 
     /// Switches a market chart's type, as the chart's type menu does. `Ok(false)` when it already
@@ -423,6 +399,11 @@ impl ChartWorkspace {
             column.chart_ids.retain(|id| *id != chart_id);
         }
         self.columns.retain(|column| !column.chart_ids.is_empty());
+        // The replay moves onto another chart's bars.
+        if self.replay.steps_through(chart_id) {
+            self.replay.rebase_on_new_bars(None);
+            self.replay.forget_source_chart();
+        }
     }
 
     pub(in crate::workspace) fn focus_chart(&mut self, chart_id: u64) {
@@ -461,12 +442,16 @@ impl ChartWorkspace {
     /// The chart shows another market than its candles: loads them, and forgets what refers to
     /// the old ones (the views a zoom could go back to, the series Tab Linking compares).
     pub(in crate::workspace) fn market_changed(&mut self, chart_id: u64, ctx: &egui::Context) {
-        let timeframe = self.timeframe;
+        let shared = self.shared_timeframe;
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
+            let timeframe = chart.timeframe_in(shared);
             chart.chart.reset_view();
             chart.chart.abort_drawing();
             chart.fetch(timeframe, ctx);
         }
+        // The replay moves onto the new market's bars at the moment it had reached. Until then
+        // the charts stay cut by the bars it came from.
+        self.replay.rebase_on_new_bars(Some(chart_id));
         self.tools.forget_chart(chart_id);
         self.link_state.series_changed();
         self.forget_views(Some(chart_id));
