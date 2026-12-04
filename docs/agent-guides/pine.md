@@ -437,6 +437,8 @@
     A stock's `""` is unmeasured.
     Ordinary `ta.*` still pushes history per loop iteration (audit items 20/21).
 
+- `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is
+  (always `"regular"`); read on TradingView 2026-12-04.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
   UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the

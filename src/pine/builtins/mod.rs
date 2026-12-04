@@ -62,7 +62,8 @@ pub fn color(name: &str) -> Option<u32> {
 }
 
 /// A named constant that is not a color. Enumeration-like values and `display.*`/`dayofweek.*`
-/// are integers because scripts do arithmetic on them; the rest evaluate to their own name.
+/// are integers because scripts do arithmetic on them. `format.*` and `session.*` hold the bare
+/// word TradingView gives, which a script can print; the rest here evaluate to their own name.
 pub fn constant(name: &str) -> Option<RuntimeValue> {
     match name {
         "display.none" => Some(RuntimeValue::Int(0)),
@@ -88,6 +89,9 @@ pub fn constant(name: &str) -> Option<RuntimeValue> {
         "format.volume" => Some(RuntimeValue::String("volume".to_owned())),
         "format.percent" => Some(RuntimeValue::String("percent".to_owned())),
         "format.mintick" => Some(RuntimeValue::String("mintick".to_owned())),
+        // TradingView's values too, which `syminfo.session` gives.
+        "session.regular" => Some(RuntimeValue::String("regular".to_owned())),
+        "session.extended" => Some(RuntimeValue::String("extended".to_owned())),
         "strategy.long"
         | "strategy.short"
         | "strategy.cash"

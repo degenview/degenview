@@ -4366,6 +4366,49 @@ fn every_bar_of_a_daily_chart_is_a_whole_session() {
     assert_eq!(value(&session, "market"), RuntimeValue::Bool(true));
 }
 
+/// TradingView's texts (`runtime.error(syminfo.session)` on CBOE:VIX prints `regular`).
+#[test]
+fn the_session_constants_are_the_words_tradingview_prints() {
+    let session = run(
+        "printed = str.tostring(syminfo.session)\n\
+         regular = session.regular\n\
+         extended = session.extended\n\
+         same = syminfo.session == session.regular\n\
+         word = syminfo.session == \"regular\"\n\
+         other = syminfo.session == session.extended",
+        2,
+    );
+    for (name, text) in [
+        ("printed", "regular"),
+        ("regular", "regular"),
+        ("extended", "extended"),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+    assert_eq!(value(&session, "same"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "word"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "other"), RuntimeValue::Bool(false));
+}
+
+/// A constant folded before the run (an input's default and options) has the same text.
+#[test]
+fn an_input_of_session_constants_offers_the_same_words() {
+    let session = run(
+        "picked = input.string(session.regular, \"S\", options = [session.regular, session.extended])\n\
+         same = picked == syminfo.session",
+        2,
+    );
+    assert_eq!(
+        value(&session, "picked"),
+        RuntimeValue::String("regular".into())
+    );
+    assert_eq!(value(&session, "same"), RuntimeValue::Bool(true));
+}
+
 #[test]
 fn syminfo_names_the_session_the_zone_and_the_contract() {
     let session = run_for(
@@ -4382,7 +4425,7 @@ fn syminfo_names_the_session_the_zone_and_the_contract() {
     );
     assert_eq!(
         value(&session, "mode"),
-        RuntimeValue::String("session.regular".into())
+        RuntimeValue::String("regular".into())
     );
     assert_eq!(value(&session, "main"), RuntimeValue::String(String::new()));
     assert_eq!(value(&session, "contract"), RuntimeValue::Na);
