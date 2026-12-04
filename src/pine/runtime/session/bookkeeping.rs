@@ -107,14 +107,19 @@ impl Session {
                 self.intrabar_objects.push(captured);
             }
         }
-        self.capture_detached_copies(&seen);
+        let copies = self.detached_copies_written(&seen);
+        self.intrabar_objects.extend(copies);
     }
 
     /// What a slice came apart onto is never rolled back, whichever names the slice. An object the
     /// tick made and put there stays, blank: its fields read `na`, unless `kept` (what `varip`
     /// keeps) has it.
-    fn capture_detached_copies(&mut self, kept: &HashSet<(RefKind, usize)>) {
+    pub(crate) fn detached_copies_written(
+        &self,
+        kept: &HashSet<(RefKind, usize)>,
+    ) -> Vec<IntrabarObject> {
         let committed = self.working.committed_reference();
+        let mut captured = Vec::new();
         for &id in &self.working.detached_copies {
             // What the tick did not write, the rollback leaves alone: nothing to keep, and a copy
             // of a long array is not made on every tick.
@@ -138,13 +143,12 @@ impl Session {
                             _ => RuntimeValue::Na,
                         };
                     }
-                    self.intrabar_objects
-                        .push(IntrabarObject::Object(target, blank));
+                    captured.push(IntrabarObject::Object(target, blank));
                 }
             }
-            self.intrabar_objects
-                .push(IntrabarObject::Array(id, array.clone()));
+            captured.push(IntrabarObject::Array(id, array.clone()));
         }
+        captured
     }
 
     /// The handles a variable that is not `varip` holds, itself or inside a collection or an
@@ -194,7 +198,13 @@ impl Session {
     /// object the committed state has: one made on the tick that was rolled back is gone, as it is
     /// in TradingView, and its handle may by now belong to another object.
     pub(super) fn restore_intrabar_objects(&mut self) {
-        for captured in std::mem::take(&mut self.intrabar_objects) {
+        let captured = std::mem::take(&mut self.intrabar_objects);
+        self.put_back(captured);
+    }
+
+    /// Puts `captured` into the series now running, the chart's or a request's.
+    pub(crate) fn put_back(&mut self, captured: Vec<IntrabarObject>) {
+        for captured in captured {
             match captured {
                 IntrabarObject::Array(id, items) => {
                     self.working.arrays.insert(id, items);

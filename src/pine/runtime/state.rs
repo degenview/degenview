@@ -1,6 +1,7 @@
 //! Everything a script run accumulates, plus the alert event and `request.security` site the
 //! state holds. Ported from `PineRuntimeState.swift`, `PineAlertEvent.swift`, `PineSecuritySite.swift`.
 
+use super::session::IntrabarObject;
 use std::sync::Arc;
 
 use super::arrays::Array;
@@ -82,6 +83,10 @@ pub struct SecuritySite {
     /// The chart bar this site last answered, and what it answered, for a second call.
     pub processed_bar: Option<i64>,
     pub bar_result: SiteValue,
+    /// What the last live tick of a candle still forming left in `state`, with the candle's open
+    /// time: the copies slices came apart onto, which a tick does not roll back here either. No
+    /// part of a checkpoint, so the chart's own rollback leaves it.
+    pub(crate) carried: Option<(i64, Vec<IntrabarObject>)>,
     /// Checkpoints not yet rewound (`rewind`).
     pub(super) marks: Vec<SiteMark>,
 }
@@ -103,6 +108,7 @@ impl Default for SecuritySite {
             last_result: SiteValue::na(),
             processed_bar: None,
             bar_result: SiteValue::na(),
+            carried: None,
             marks: Vec::new(),
         }
     }

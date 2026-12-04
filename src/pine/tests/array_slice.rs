@@ -881,6 +881,43 @@ fn what_a_slice_came_apart_onto_survives_a_tick() {
     );
 }
 
+/// A request on the chart's own timeframe runs the same work on its own series, so on live ticks
+/// too it reads what the chart reads: what a slice came apart onto is not rolled back there either.
+#[test]
+fn a_request_keeps_what_a_slice_came_apart_onto_between_ticks() {
+    let seen = super::varip::live_bar(
+        "var x = array.from(1, 2, 3, 4, 5, 6)\n\
+         var s = x.slice(0, 2)\n\
+         var t = s.slice(0, 2)\n\
+         var y = array.from(1, 2, 3, 4, 5, 6)\n\
+         var first = y.slice(0, 5)\n\
+         var second = y.slice(0, 5)\n\
+         var z = array.from(1, 2, 3)\n\
+         var kept = z.slice(0, 3)\n\
+         var copied = z.slice(0, 3)\n\
+         if barstate.islastconfirmedhistory or barstate.isrealtime\n    \
+             if t.size() > 0\n        t.pop()\n    \
+             second.pop()\n    \
+             copied.set(0, copied.get(0) + 1)\n\
+         plot(t.size())\n\
+         plot(second.size())\n\
+         plot(copied.get(0))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, t.size()))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, second.size()))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, copied.get(0)))",
+    );
+    // The history, two ticks and the close of the same bar: the chart's values, then the request's.
+    assert_eq!(
+        seen,
+        [
+            [1.0, 4.0, 2.0, 1.0, 4.0, 2.0],
+            [0.0, 3.0, 3.0, 0.0, 3.0, 3.0],
+            [0.0, 3.0, 4.0, 0.0, 3.0, 4.0],
+            [0.0, 2.0, 5.0, 0.0, 2.0, 5.0],
+        ]
+    );
+}
+
 /// TradingView, live ticks (2026-12-04): an object a tick made and put into such a copy is still
 /// there on the next one, but blank: it is not `na`, its fields are, a `bool` is `false`.
 #[test]

@@ -6,7 +6,7 @@
 //! other symbol's / finer-timeframe candles; the chart's own higher timeframe is folded from the
 //! chart's bars.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::fast_hash::FastMap;
@@ -1490,6 +1490,17 @@ impl Session {
         self.working.instructions = 0;
         self.working.bar_index += 1;
         let chart_claims = self.slice_claims.enter_bar(self.working.next_reference);
+        // A live tick of the chart is a tick of this series too: what the last one of the same
+        // candle left goes back, as on the chart (`Session::capture_intrabar_objects`).
+        if chart_bar.realtime
+            && site
+                .carried
+                .as_ref()
+                .is_some_and(|(open_time, _)| *open_time == candle.open_time)
+            && let Some((_, kept)) = site.carried.take()
+        {
+            self.put_back(kept);
+        }
 
         let flags = chart_bar.flags_of(
             candle,
@@ -1533,6 +1544,11 @@ impl Session {
             self.commit_histories(candle.clone(), builtins);
         }
         self.slice_claims.leave_bar(chart_claims);
+        if !commit && chart_bar.realtime && value.is_ok() {
+            // A request keeps its own `varip` values nowhere, so only the detached copies.
+            let kept = self.detached_copies_written(&HashSet::new());
+            site.carried = Some((candle.open_time, kept));
+        }
         let mut request_frame = self.leave_series(chart);
         if !commit {
             request_frame.working.rewind();

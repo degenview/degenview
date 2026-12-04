@@ -337,7 +337,8 @@ pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
 
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).
-enum IntrabarObject {
+#[derive(Clone, Debug)]
+pub(crate) enum IntrabarObject {
     Array(usize, Array),
     Map(usize, super::containers::Map),
     Matrix(usize, super::containers::Matrix),
