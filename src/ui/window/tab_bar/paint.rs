@@ -3,9 +3,9 @@
 
 use super::geometry::{close_rect, slot_of};
 use super::{
-    ICON_SIZE, LOGO_SIZE, Look, SEPARATOR_HEIGHT, TAB_GAP, TEXT_SIZE, TabBar, TabView, UNDERLINE,
+    FOOT, ICON_SIZE, LOGO_SIZE, Look, SEPARATOR_HEIGHT, TAB_GAP, TEXT_SIZE, TabBar, TabView,
+    UNDERLINE,
 };
-use crate::model::InstrumentId;
 use crate::model::tab;
 use crate::model::tab::title::{Detail, Segments, TabChart};
 use crate::model::tab::windows::TabId;
@@ -13,6 +13,7 @@ use crate::model::watchlist::quote::Direction;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_market_core::InstrumentId;
 use eframe::egui::{
     self, Color32, CornerRadius, Painter, Rect, Shadow, Stroke, StrokeKind, Ui, Vec2, pos2,
 };
@@ -89,7 +90,7 @@ impl TabBar<'_> {
             painter.vline(
                 x,
                 (cy - SEPARATOR_HEIGHT / 2.0)..=(cy + SEPARATOR_HEIGHT / 2.0),
-                Stroke::new(1.0, theme::separator()),
+                Stroke::new(1.0, theme::border()),
             );
         }
     }
@@ -105,8 +106,8 @@ impl TabBar<'_> {
         let fade = |color: Color32| color.gamma_multiply(look.opacity);
         let raised = look.active || look.lifted;
         let corners = CornerRadius {
-            nw: 8,
-            ne: 8,
+            nw: TAB_RADIUS,
+            ne: TAB_RADIUS,
             sw: 0,
             se: 0,
         };
@@ -122,7 +123,7 @@ impl TabBar<'_> {
             );
         }
         let fill = if raised {
-            theme::background()
+            theme::chrome()
         } else if look.hovered {
             theme::ink(14)
         } else {
@@ -135,13 +136,6 @@ impl TabBar<'_> {
                 corners,
                 Stroke::new(1.0, fade(theme::separator())),
                 StrokeKind::Inside,
-            );
-        } else if look.active {
-            // Joins the tab to the content below by hiding the strip's bottom rule under it.
-            painter.hline(
-                rect.x_range(),
-                rect.bottom() - 0.5,
-                Stroke::new(1.5, theme::background()),
             );
         }
         if let Some(link) = tab.link {
@@ -238,9 +232,9 @@ impl TabBar<'_> {
                         clipped.galley(pos2(x, cy - name.size().y / 2.0), name, secondary);
                         if overflows {
                             let mut base = if raised {
-                                theme::background()
-                            } else {
                                 theme::chrome()
+                            } else {
+                                theme::tab_strip()
                             };
                             if look.hovered && !raised {
                                 base = base.blend(theme::ink(14));
@@ -372,10 +366,93 @@ impl TabBar<'_> {
     }
 }
 
+/// Segments in each of the showing tab's curves.
+const CURVE_STEPS: usize = 8;
+/// The radius of a tab's top corners.
+const TAB_RADIUS: u8 = 8;
+
+/// The concave curves either side of the showing tab's bottom, which run its fill out into the
+/// bar below.
+pub(super) fn paint_feet(painter: &Painter, tab: Rect) {
+    let fill = theme::chrome();
+    for (edge, outward) in [(tab.left(), -1.0), (tab.right(), 1.0)] {
+        let corner = pos2(edge, tab.bottom());
+        let centre = pos2(edge + outward * FOOT, tab.bottom() - FOOT);
+        // From up the tab's side round to out along the bar.
+        let curve: Vec<_> = (0..=CURVE_STEPS)
+            .map(|step| {
+                let angle = step as f32 / CURVE_STEPS as f32 * std::f32::consts::FRAC_PI_2;
+                centre + Vec2::new(-outward * FOOT * angle.cos(), FOOT * angle.sin())
+            })
+            .collect();
+        // The shape is concave, so it is a fan from its square corner, not a polygon. The
+        // outline runs along the curve and smooths the edge the mesh leaves hard.
+        let mut mesh = egui::Mesh::default();
+        mesh.colored_vertex(corner, fill);
+        for point in &curve {
+            mesh.colored_vertex(*point, fill);
+        }
+        for step in 1..=CURVE_STEPS as u32 {
+            mesh.add_triangle(0, step, step + 1);
+        }
+        painter.add(egui::Shape::mesh(mesh));
+    }
+}
+
+/// The thin line under the strip, which goes round the showing tab instead of under it, so the
+/// tab and the bar below are one shape. `tab` is clipped to `clip`, where the tabs show; the
+/// line runs the whole width of `strip` whatever is scrolled out.
+pub(super) fn paint_outline(painter: &Painter, strip: Rect, clip: Rect, tab: Option<Rect>) {
+    let stroke = Stroke::new(1.0, theme::border());
+    let y = strip.bottom() - 0.5;
+    let Some(tab) = tab else {
+        painter.hline(strip.x_range(), y, stroke);
+        return;
+    };
+    // Not `clamp`: a strip too narrow for any tab has a clip turned inside out. A tab scrolled
+    // out of sight leaves no gap.
+    let shown = |x: f32| x.max(clip.left()).min(clip.right());
+    let (from, to) = (shown(tab.left() - FOOT), shown(tab.right() + FOOT));
+    painter.hline(strip.left()..=from, y, stroke);
+    painter.hline(to..=strip.right(), y, stroke);
+
+    let (left, right, top) = (tab.left() + 0.5, tab.right() - 0.5, tab.top() + 0.5);
+    let radius = f32::from(TAB_RADIUS);
+    let foot = Vec2::new(FOOT + 0.5, y - (tab.bottom() - FOOT));
+    // A quarter of an ellipse from `from` quarter turns, clockwise from east.
+    let arc = |centre: egui::Pos2, radii: Vec2, from: f32, backwards: bool| {
+        (0..=CURVE_STEPS).map(move |step| {
+            let along = step as f32 / CURVE_STEPS as f32;
+            let along = if backwards { 1.0 - along } else { along };
+            let angle = (from + along) * std::f32::consts::FRAC_PI_2;
+            centre + Vec2::new(radii.x * angle.cos(), radii.y * angle.sin())
+        })
+    };
+    let foot_y = tab.bottom() - FOOT;
+    let mut path = Vec::new();
+    path.extend(arc(pos2(left - foot.x, foot_y), foot, 0.0, true));
+    path.extend(arc(
+        pos2(left + radius, top + radius),
+        Vec2::splat(radius),
+        2.0,
+        false,
+    ));
+    path.extend(arc(
+        pos2(right - radius, top + radius),
+        Vec2::splat(radius),
+        3.0,
+        false,
+    ));
+    path.extend(arc(pos2(right + foot.x, foot_y), foot, 1.0, true));
+    painter
+        .with_clip_rect(painter.clip_rect().intersect(clip))
+        .add(egui::Shape::line(path, stroke));
+}
+
 /// A soft edge on a strip whose tabs run on past it: the strip's colour fading in over them.
 pub(super) fn fade_edge(painter: &Painter, clip: Rect, left: bool) {
     const WIDTH: f32 = 18.0;
-    let solid = theme::chrome();
+    let solid = theme::tab_strip();
     let (from, to) = if left {
         (clip.left() + WIDTH, clip.left())
     } else {

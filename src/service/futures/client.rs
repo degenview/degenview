@@ -12,7 +12,7 @@ use super::types::{
     BrokerServerInfo, FuturesAccount, FuturesOrder, FuturesPosition, FuturesSnapshot, FuturesTrade,
     InsertFuturesOrder,
 };
-use crate::service::market::tqsdk::{
+use crate::service::tqsdk::{
     TqWebSocket, USER_AGENT, authenticate_session, connect_ws_with_headers, merge_diff,
 };
 
@@ -134,7 +134,7 @@ pub fn authenticate_and_resolve_td(
     broker_id: &str,
     account_id: &str,
 ) -> Result<(String, BrokerServerInfo), String> {
-    let (token, _) = authenticate_session().map_err(|e| e.to_string())?;
+    let (token, _) = authenticate_session().map_err(|e| format!("{e:?}"))?;
     let info = resolve_td_url(&token, shinny_user, broker_id, account_id)?;
     Ok((token, info))
 }

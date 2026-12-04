@@ -12,6 +12,7 @@
 
 use super::studio::StudioSession;
 use super::*;
+use crate::i18n::tr;
 use crate::model::Tool;
 use crate::model::chart::snapshot::selection::{self, MIN_SIDE};
 use crate::ui::snapshot_studio::capture::{
@@ -143,15 +144,14 @@ impl ChartWorkspace {
     /// take it from each other.
     pub(in crate::workspace) fn begin_portion_selection(&mut self) {
         if self.snapshot_busy() {
-            self.say("A snapshot is already being made.", true);
+            self.say(tr!("A snapshot is already being made."), true);
             return;
         }
         if self.market_charts() == 0 {
-            self.say("There is no chart to take a picture of yet.", true);
+            self.say(tr!("There is no chart to take a picture of yet."), true);
             return;
         }
-        self.tools.disarm();
-        self.tools.disarm_zoom();
+        self.tools.put_down();
         self.snapshot.selecting = Some(Selecting::default());
     }
 
@@ -256,7 +256,8 @@ impl ChartWorkspace {
         portion: Option<Rect>,
     ) -> Result<ChartCapture, CaptureError> {
         let options = self.snapshot_prefs().options();
-        let mut parts = self.chart_parts(ctx, index, options.include_trading);
+        let mut parts =
+            self.chart_parts(ctx, index, options.include_trading, crate::clock::now_ms());
         parts.logo = cached_logo_image(ctx, &parts.symbol, parts.source);
         ChartCapture::new(
             &self.charts[index].chart,

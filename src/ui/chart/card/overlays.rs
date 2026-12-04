@@ -7,12 +7,14 @@
 //! price range, the lines, the tags and the readout, so they cannot disagree.
 //!
 //! The chart's bars are the time axis: an overlay has a value on a bar or it has none (see
-//! `model::overlay::align`), and a bar without one breaks the line. Replay needs nothing of its
-//! own: the bars the card is given are already cut at the replay cursor, and an overlay candle
-//! can only land on one of them.
+//! `model::overlay::align`), and a bar without one breaks the line. In a replay the bars the
+//! card is given are already cut, but that is not enough: another market's candle on the same bar
+//! may still be forming (a crypto day under a stock's, whose session closed hours earlier). So
+//! every read of an overlay's candles goes through `shown_candles`, which keeps the ones that
+//! were over when the replayed bar was, on that market's own grid.
 
 use super::{ChartCard, View};
-use crate::lock::lock;
+use crate::model::PriceFormat;
 use crate::model::chart;
 use crate::model::chart::kind::{ChartType, PriceSource};
 use crate::model::chart::price_scale::PriceScaleMode;
@@ -21,12 +23,13 @@ use crate::model::overlay::align::{Aligned, align};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::scale::{Mapping, legend_value, mappings};
 use crate::model::overlay::{ChartOverlay, OverlayId, OverlayList};
-use crate::model::{DataSource, Kline, PriceFormat, Timeframe};
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::{
     chart::{price_text, series},
     theme,
 };
+use degenview_market_core::lock::lock;
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -59,6 +62,8 @@ struct MemoKey {
     last: i64,
     source: PriceSource,
     bar_ms: i64,
+    /// How many of the market's candles a replay lets through.
+    candles: usize,
 }
 
 /// Why an overlay is or is not on the chart right now.
@@ -173,11 +178,12 @@ fn color32(color: Rgba) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)
 }
 
-/// Black or white text, whichever reads on `fill`.
-fn on_color(fill: Color32) -> Color32 {
+/// Black or white text, whichever reads on `fill`: dark on the greens and lighter colours white
+/// text washes out on, white on reds and darker fills.
+pub(super) fn on_color(fill: Color32) -> Color32 {
     let luminance =
         0.299 * f32::from(fill.r()) + 0.587 * f32::from(fill.g()) + 0.114 * f32::from(fill.b());
-    if luminance > 170.0 {
+    if luminance > 140.0 {
         Color32::BLACK
     } else {
         Color32::WHITE
@@ -235,14 +241,35 @@ impl ChartCard {
     pub fn overlay_last_price(&self, id: OverlayId) -> Option<f64> {
         let overlay = self.overlay.config.get(id)?;
         let feed = self.overlay_feed(id)?;
-        feed.candles.iter().rev().find_map(|candle| {
-            let value = overlay.source.value(candle);
-            (value.is_finite() && value > 0.0).then_some(value)
-        })
+        self.shown_candles(overlay, feed)
+            .iter()
+            .rev()
+            .find_map(|candle| {
+                let value = overlay.source.value(candle);
+                (value.is_finite() && value > 0.0).then_some(value)
+            })
+    }
+
+    fn feed_timeframe(&self) -> Timeframe {
+        self.timeframe.unwrap_or(Timeframe::HOUR_1)
     }
 
     fn bar_ms(&self) -> i64 {
-        self.timeframe.unwrap_or(Timeframe::HOUR_1).nominal_ms()
+        self.feed_timeframe().nominal_ms()
+    }
+
+    /// The candles of `overlay`'s market that may be seen: all of them live, in a replay those
+    /// that were over by its moment.
+    fn shown_candles<'f>(&self, overlay: &ChartOverlay, feed: &'f OverlayFeed) -> &'f [Kline] {
+        let Some(end) = self.replay_end else {
+            return &feed.candles;
+        };
+        let timeframe = self.feed_timeframe();
+        let grid = overlay.instrument.source.grid();
+        let over = feed
+            .candles
+            .partition_point(|candle| grid.session_end_ms(timeframe, candle.open_time) <= end);
+        &feed.candles[..over]
     }
 
     /// Resolves the overlays against `bars[start..end]`. `reference` is the main series'
@@ -265,10 +292,11 @@ impl ChartCard {
         let mut memo = lock(&state.memo);
         let mut resolved: Vec<(&ChartOverlay, &OverlayFeed, Arc<Aligned>)> = Vec::new();
         for (overlay, feed) in state.config.iter().zip(&state.feeds) {
+            let candles = self.shown_candles(overlay, feed);
             let wanted = supported
                 && overlay.visible
                 && !matches!(feed.status, OverlayStatus::Blocked(_))
-                && !feed.candles.is_empty();
+                && !candles.is_empty();
             let values = if wanted {
                 let key = MemoKey {
                     revision: feed.revision,
@@ -279,6 +307,7 @@ impl ChartCard {
                     last,
                     source: overlay.source,
                     bar_ms,
+                    candles: candles.len(),
                 };
                 match memo.get(&overlay.id) {
                     Some(held) if held.key == key => held.values.clone(),
@@ -287,7 +316,7 @@ impl ChartCard {
                             bars,
                             start..end,
                             bar_ms,
-                            &feed.candles,
+                            candles,
                             bar_ms,
                             overlay.source,
                         ));
@@ -416,7 +445,8 @@ impl ChartCard {
         frame: &OverlayFrame,
         view: &View,
         style: &CanvasStyle,
-        main_tag_y: Option<f32>,
+        last_price_tag: Option<TagBand>,
+        session: Option<SessionTag>,
     ) {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
@@ -443,7 +473,25 @@ impl ChartCard {
                 _ => inside.push(tag),
             }
         }
-        for (y, fill, text) in spread(axis, half, plot, main_tag_y) {
+        if let Some(session) = &session {
+            axis.push((session.y, session.color, session.price.clone()));
+        }
+        for (y, fill, text) in spread(axis, half, plot, last_price_tag) {
+            // "Pre" or "Post" beside the session's tag, wherever it was placed.
+            if let Some(session) = session
+                .as_ref()
+                .filter(|session| session.color == fill && session.price == text)
+            {
+                let ink = on_color(fill);
+                let name =
+                    axis_painter.layout_no_wrap(session.name.to_owned(), style.price_font(), ink);
+                let chip = Rect::from_min_max(
+                    Pos2::new(plot.right() - name.size().x - 7.0, y - half),
+                    Pos2::new(plot.right() + 1.0, y + half),
+                );
+                axis_painter.rect_filled(chip, 3.0, fill);
+                axis_painter.galley(chip.center() - name.size() / 2.0, name, ink);
+            }
             let tag = Rect::from_min_max(
                 Pos2::new(plot.right() + 3.0, y - half),
                 Pos2::new(rect.right() - 3.0, y + half),
@@ -505,35 +553,120 @@ impl ChartCard {
     }
 }
 
-/// Pushes tags apart so neighbours do not stack, keeping them in the plot; top to bottom.
-fn spread(
-    mut tags: Vec<(f32, Color32, String)>,
+/// Where the last price's tag stands on the axis, top to bottom: one row of the price, or two
+/// with the countdown under it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct TagBand {
+    pub top: f32,
+    pub bottom: f32,
+}
+
+/// The tag of a pre or post market price, and the word that stands beside it.
+pub(super) struct SessionTag {
+    pub y: f32,
+    pub color: Color32,
+    pub price: String,
+    pub name: &'static str,
+}
+
+/// One tag on the axis: where it is centred, what it is filled with, what it says.
+type AxisTag = (f32, Color32, String);
+
+/// Pushes tags apart so neighbours do not stack, keeping them in the plot and clear of `avoid`
+/// (the last price's tag, which the chart itself draws); top to bottom.
+///
+/// The room the tags have is the plot less `avoid`: the stretch above it and the stretch below
+/// it. A tag keeps the side of `avoid` it was on; one that its side has no room for goes to the
+/// other, nearest first, so no tag is ever pushed back over `avoid` by the edge of the plot. Only
+/// when there are more tags than the axis holds do they stack over the whole plot, as when there
+/// is nothing to avoid.
+pub(super) fn spread(
+    tags: Vec<AxisTag>,
     half: f32,
     plot: Rect,
-    fixed: Option<f32>,
-) -> Vec<(f32, Color32, String)> {
-    // A tag that sits on one the chart itself draws (its last price) steps off it, to the side it
-    // was already on, instead of hiding it.
-    if let Some(fixed) = fixed {
-        let gap = 2.0 * half + 1.0;
-        for tag in &mut tags {
-            if (tag.0 - fixed).abs() < gap {
-                tag.0 = if tag.0 >= fixed {
-                    fixed + gap
-                } else {
-                    fixed - gap
-                };
-            }
+    avoid: Option<TagBand>,
+) -> Vec<AxisTag> {
+    let Some(band) = avoid else {
+        return stack(tags, half, plot);
+    };
+    let above = Span::new(plot.top(), band.top - 1.0);
+    let below = Span::new(band.bottom + 1.0, plot.bottom());
+    let (above_room, below_room) = (above.capacity(half), below.capacity(half));
+    let middle = (band.top + band.bottom) / 2.0;
+    let (mut upper, mut lower): (Vec<_>, Vec<_>) = tags.into_iter().partition(|tag| tag.0 < middle);
+    // Nearest to the band first on both sides.
+    upper.sort_by(|a, b| b.0.total_cmp(&a.0));
+    lower.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut over_upper = upper.split_off(above_room.min(upper.len()));
+    let mut over_lower = lower.split_off(below_room.min(lower.len()));
+    let spill_down = over_upper.len().min(below_room - lower.len());
+    let spill_up = over_lower.len().min(above_room - upper.len());
+    lower.extend(over_upper.drain(..spill_down));
+    upper.extend(over_lower.drain(..spill_up));
+    if !over_upper.is_empty() || !over_lower.is_empty() {
+        let all = upper
+            .into_iter()
+            .chain(lower)
+            .chain(over_upper)
+            .chain(over_lower);
+        return stack(all.collect(), half, plot);
+    }
+    let mut placed = stack(upper, half, above.rect(plot));
+    placed.extend(stack(lower, half, below.rect(plot)));
+    placed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    placed
+}
+
+/// A stretch of the axis between two heights.
+struct Span {
+    top: f32,
+    bottom: f32,
+}
+
+impl Span {
+    fn new(top: f32, bottom: f32) -> Self {
+        Self { top, bottom }
+    }
+
+    /// How many tags of height `2 * half` fit, one point apart.
+    fn capacity(&self, half: f32) -> usize {
+        let length = self.bottom - self.top;
+        if length < 2.0 * half {
+            0
+        } else {
+            ((length + 1.0) / (2.0 * half + 1.0)).floor() as usize
         }
     }
+
+    /// The plot narrowed to this stretch, which is all `stack` reads of it.
+    fn rect(&self, plot: Rect) -> Rect {
+        Rect::from_min_max(
+            Pos2::new(plot.left(), self.top),
+            Pos2::new(plot.right(), self.bottom.max(self.top)),
+        )
+    }
+}
+
+/// Spreads tags that sit closer than a tag is tall, top to bottom, inside the plot: pushed down
+/// from the top, then back up from the bottom, so a pile at an edge keeps its spacing instead
+/// of collapsing onto one height.
+fn stack(mut tags: Vec<AxisTag>, half: f32, plot: Rect) -> Vec<AxisTag> {
+    let pitch = 2.0 * half + 1.0;
+    let (lowest, highest) = (plot.top() + half, plot.bottom() - half);
     tags.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut floor = f32::MIN;
+    let mut floor = lowest;
     for tag in &mut tags {
-        tag.0 = tag
-            .0
-            .max(floor)
-            .clamp(plot.top() + half, plot.bottom() - half);
-        floor = tag.0 + 2.0 * half + 1.0;
+        tag.0 = tag.0.max(floor);
+        floor = tag.0 + pitch;
+    }
+    let mut ceiling = highest;
+    for tag in tags.iter_mut().rev() {
+        tag.0 = tag.0.min(ceiling);
+        ceiling = tag.0 - pitch;
+    }
+    // More tags than the plot holds: they overlap, but stay in it.
+    for tag in &mut tags {
+        tag.0 = tag.0.clamp(lowest, highest.max(lowest));
     }
     tags
 }

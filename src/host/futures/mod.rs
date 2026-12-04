@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::lock::lock;
+use degenview_market_core::lock::lock;
 pub use crate::service::futures::{
     FuturesAccount, FuturesOffset, FuturesOrder, FuturesOrderDirection, FuturesPosition,
     FuturesPriceType, FuturesSnapshot, FuturesTrade, InsertFuturesOrder, TqTradeHandle,

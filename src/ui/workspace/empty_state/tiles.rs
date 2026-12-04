@@ -2,12 +2,13 @@
 //! the note a tab shows when it has nothing yet.
 
 use super::{EmptyStateAction, LayoutSummary};
-use crate::model::market::trend::Trend;
-use crate::model::{DataSource, InstrumentId};
+use crate::i18n::{tr, tr_n};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::sparkline::{self, ChangeText};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{self, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use std::collections::HashMap;
 
@@ -49,7 +50,7 @@ impl<'a> Frame<'a> {
 
     /// Notes that `market` is on screen and returns what is known of its week.
     fn trend(&mut self, market: &Market) -> Option<&'a Trend> {
-        let instrument = InstrumentId::new(market.source, market.api_symbol);
+        let instrument = InstrumentId::new(market.source, market.canonical_symbol);
         let trends = self.trends;
         let trend = trends.get(&instrument.key());
         self.wanted.push(instrument);
@@ -62,7 +63,7 @@ pub struct Market<'a> {
     /// The ticker the artwork is looked up by.
     pub icon_symbol: &'a str,
     /// The id the provider takes, to read its week by.
-    pub api_symbol: &'a str,
+    pub canonical_symbol: &'a str,
     pub source: DataSource,
     pub title: &'a str,
     pub subtitle: Option<&'a str>,
@@ -207,12 +208,23 @@ fn market_content(
 
 /// One market as a tile: artwork, ticker, name and its week.
 pub fn market_tile(ui: &mut Ui, rect: Rect, id: Id, market: Market, frame: &mut Frame) -> Response {
-    let response = tile(ui, rect, id, &format!("Add {} to this tab", market.title));
+    let response = tile(
+        ui,
+        rect,
+        id,
+        &tr!("Add {market} to this tab", market = market.title),
+    );
     let response = crate::ui::accessibility::label(
         response,
         market.subtitle.map_or_else(
             || market.title.to_owned(),
-            |subtitle| format!("{}, {subtitle}", market.title),
+            |subtitle| {
+                tr!(
+                    "{market}, {subtitle}",
+                    market = market.title,
+                    subtitle = subtitle
+                )
+            },
         ),
     );
     let trend = frame.trend(&market);
@@ -231,13 +243,19 @@ pub fn market_tile(ui: &mut Ui, rect: Rect, id: Id, market: Market, frame: &mut 
 pub fn market_row(ui: &mut Ui, rect: Rect, id: Id, market: Market, frame: &mut Frame) -> Response {
     let response = ui
         .interact(rect, id, Sense::click())
-        .on_hover_text(format!("Add {} to this tab", market.title))
+        .on_hover_text(tr!("Add {market} to this tab", market = market.title))
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(
         response,
         market.subtitle.map_or_else(
             || market.title.to_owned(),
-            |subtitle| format!("{}, {subtitle}", market.title),
+            |subtitle| {
+                tr!(
+                    "{market}, {subtitle}",
+                    market = market.title,
+                    subtitle = subtitle
+                )
+            },
         ),
     );
     if response.hovered() {
@@ -371,9 +389,12 @@ pub fn more_tile(ui: &mut Ui, rect: Rect, hidden: usize) -> Response {
         ui,
         rect,
         Id::new("empty-favorites-more"),
-        "Show every favorite in the watchlist",
+        tr!("Show every favorite in the watchlist"),
     );
-    let response = crate::ui::accessibility::label(response, format!("{hidden} more favorites"));
+    let response = crate::ui::accessibility::label(
+        response,
+        tr_n!(hidden, "{count} more favorite", "{count} more favorites"),
+    );
     let bounds = rect.shrink2(vec2(14.0, 0.0));
     icons::paint(
         ui.painter(),
@@ -387,7 +408,7 @@ pub fn more_tile(ui: &mut Ui, rect: Rect, hidden: usize) -> Response {
     let left = bounds.left() + 42.0;
     let title = kit::galley(
         ui,
-        &format!("{hidden} more"),
+        &tr!("{hidden} more", hidden = hidden),
         size::BODY + 1.0,
         SEMIBOLD,
         theme::text_primary(),
@@ -395,7 +416,7 @@ pub fn more_tile(ui: &mut Ui, rect: Rect, hidden: usize) -> Response {
     );
     let subtitle = kit::galley(
         ui,
-        "Open watchlist",
+        tr!("Open watchlist"),
         size::CAPTION + 1.0,
         REGULAR,
         theme::text_secondary(),
@@ -419,19 +440,22 @@ pub fn layout_card(ui: &mut Ui, rect: Rect, layout: &LayoutSummary) -> Response 
         ui,
         rect,
         Id::new(("empty-layout", layout.id)),
-        &format!("Open {}", layout.name),
+        &tr!("Open {layout}", layout = layout.name),
     );
-    let subtitle = format!(
-        "{} · {}",
-        if layout.chart_count == 1 {
-            "1 chart".to_owned()
-        } else {
-            format!("{} charts", layout.chart_count)
-        },
-        layout.timeframe
+    let subtitle = tr_n!(
+        layout.chart_count,
+        "{count} chart · {timeframe}",
+        "{count} charts · {timeframe}",
+        timeframe = &layout.timeframe
     );
-    let response =
-        crate::ui::accessibility::label(response, format!("{}, {subtitle}", layout.name));
+    let response = crate::ui::accessibility::label(
+        response,
+        tr!(
+            "{layout}, {subtitle}",
+            layout = layout.name,
+            subtitle = subtitle
+        ),
+    );
     let inner = rect.shrink2(vec2(14.0, 12.0));
     let name = kit::galley(
         ui,

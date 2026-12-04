@@ -1,24 +1,25 @@
 //! Presentation of paper-trading values: labels for the enums, the number formats, and the
 //! colour rules. The engine keeps full precision; only what the screens show is rounded here.
 
-use crate::format::civil_from_days;
+use crate::i18n::{tr, tr_c};
 use crate::model::paper::{
     PaperCurrency, PaperInstrument, PaperOrderEventKind, PaperOrderRole, PaperOrderSide,
     PaperOrderType, PaperPositionSide,
 };
+use degenview_market_core::calendar::civil_from_days;
 
 impl PaperOrderSide {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Buy => "Buy",
-            Self::Sell => "Sell",
+            Self::Buy => tr_c!("side", "Buy"),
+            Self::Sell => tr_c!("side", "Sell"),
         }
     }
 
     pub fn badge_text(self) -> &'static str {
         match self {
-            Self::Buy => "BUY",
-            Self::Sell => "SELL",
+            Self::Buy => tr_c!("badge", "BUY"),
+            Self::Sell => tr_c!("badge", "SELL"),
         }
     }
 
@@ -28,17 +29,10 @@ impl PaperOrderSide {
 }
 
 impl PaperPositionSide {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Long => "Long",
-            Self::Short => "Short",
-        }
-    }
-
     pub fn badge_text(self) -> &'static str {
         match self {
-            Self::Long => "LONG",
-            Self::Short => "SHORT",
+            Self::Long => tr_c!("badge", "LONG"),
+            Self::Short => tr_c!("badge", "SHORT"),
         }
     }
 
@@ -48,21 +42,12 @@ impl PaperPositionSide {
 }
 
 impl PaperOrderType {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Market => "Market",
-            Self::Limit => "Limit",
-            Self::Stop => "Stop",
-            Self::StopLimit => "Stop Limit",
-        }
-    }
-
     pub fn badge_text(self) -> &'static str {
         match self {
-            Self::Market => "MKT",
-            Self::Limit => "LMT",
-            Self::Stop => "STP",
-            Self::StopLimit => "STP LMT",
+            Self::Market => tr_c!("badge", "MKT"),
+            Self::Limit => tr_c!("badge", "LMT"),
+            Self::Stop => tr_c!("badge", "STP"),
+            Self::StopLimit => tr_c!("badge", "STP LMT"),
         }
     }
 }
@@ -70,9 +55,9 @@ impl PaperOrderType {
 impl PaperOrderRole {
     pub fn badge_text(self) -> &'static str {
         match self {
-            Self::Entry => "ENTRY",
-            Self::TakeProfit => "TP",
-            Self::StopLoss => "SL",
+            Self::Entry => tr_c!("badge", "ENTRY"),
+            Self::TakeProfit => tr_c!("badge", "TP"),
+            Self::StopLoss => tr_c!("badge", "SL"),
         }
     }
 }
@@ -89,14 +74,14 @@ pub enum BadgeTone {
 impl PaperOrderEventKind {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Placed => "Placed",
-            Self::Accepted => "Accepted",
-            Self::PartiallyFilled => "Partial fill",
-            Self::Filled => "Filled",
-            Self::Modified => "Modified",
-            Self::Canceled => "Canceled",
-            Self::Rejected => "Rejected",
-            Self::Expired => "Expired",
+            Self::Placed => tr!("Placed"),
+            Self::Accepted => tr!("Accepted"),
+            Self::PartiallyFilled => tr!("Partial fill"),
+            Self::Filled => tr!("Filled"),
+            Self::Modified => tr!("Modified"),
+            Self::Canceled => tr!("Canceled"),
+            Self::Rejected => tr!("Rejected"),
+            Self::Expired => tr!("Expired"),
         }
     }
 
@@ -274,21 +259,15 @@ fn round_half_even(value: f64, digits: usize) -> f64 {
     rounded / scale
 }
 
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
 /// "Oct 9, 14:03:07" in the viewer's time zone.
 pub fn timestamp(epoch_ms: i64, utc_offset_secs: i64) -> String {
     let seconds = epoch_ms.div_euclid(1_000) + utc_offset_secs;
-    let (_, month, day) = civil_from_days(seconds.div_euclid(86_400));
+    let (year, month, day) = civil_from_days(seconds.div_euclid(86_400));
     let rest = seconds.rem_euclid(86_400);
-    format!(
-        "{} {day}, {:02}:{:02}:{:02}",
-        MONTHS[(month - 1) as usize],
-        rest / 3_600,
-        rest % 3_600 / 60,
-        rest % 60
+    crate::i18n::datetime::month_day_time(
+        (year, month, day),
+        (rest / 3_600, rest % 3_600 / 60, rest % 60),
+        true,
     )
 }
 
@@ -334,7 +313,7 @@ pub fn margin_buffer_level(ratio: f64) -> BufferLevel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn instrument(tick: f64, step: f64) -> PaperInstrument {
         let mut instrument = PaperInstrument::chart("BTCUSDT", "Bitcoin", DataSource::Binance);
@@ -432,7 +411,6 @@ mod tests {
     fn labels_match_the_swift_app() {
         assert_eq!(PaperOrderSide::Buy.badge_text(), "BUY");
         assert_eq!(PaperPositionSide::Short.badge_text(), "SHORT");
-        assert_eq!(PaperOrderType::StopLimit.label(), "Stop Limit");
         assert_eq!(PaperOrderType::StopLimit.badge_text(), "STP LMT");
         assert_eq!(PaperOrderRole::TakeProfit.badge_text(), "TP");
         assert_eq!(PaperOrderEventKind::PartiallyFilled.label(), "Partial fill");

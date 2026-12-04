@@ -2,8 +2,8 @@
 //! the monogram that stands in for one, and the data source's corner badge.
 
 use super::{BOLD, galley_on, source_logo, window};
-use crate::model::DataSource;
 use crate::service::image::icon;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
@@ -23,8 +23,9 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, symbol: &str, source: DataSource) {
         | DataSource::Bybit
         | DataSource::Gate
         | DataSource::Mexc
+        | DataSource::Bitvavo
         | DataSource::CoinGecko => Some((DataSource::Binance, format!("{base}USDT"))),
-        DataSource::Alpaca => Some((DataSource::Alpaca, base.clone())),
+        DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
         _ => None,
     };
     if let Some((source, market)) = &lookup

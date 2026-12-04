@@ -1,8 +1,7 @@
 # UI style
 
-Default look and controls of every window, sheet, panel and card. Reference: the Settings window
-(`src/ui/settings/window.rs`) beside the main window. New UI follows it. Existing UI is not audited:
-do not restyle screens you were not asked to touch, and do not copy their older habits.
+Use the Settings window (`src/ui/settings/window.rs`) as the reference for new UI.
+Limit restyling to the requested screens.
 
 ## Rules
 
@@ -13,6 +12,9 @@ do not restyle screens you were not asked to touch, and do not copy their older 
   visible lighter gray, not faint), radius `kit::CARD_RADIUS` (10). Build cards with `kit::card_frame`.
   No gradients, lit top edge or drop shadows; shadows only for things floating above the app (menus,
   popovers, dialogs).
+- **The chart grid is the exception.** Its cards are square and fill the grid edge to edge, told
+  apart by one hairline seam; no gaps, radius or margin (`ui::workspace::grid_card`). Only focus and
+  replay outline a card.
 - **Icons stand alone.** Bare, in `theme::text_secondary()` (`text_primary()` when the row is
   selected): no tile, disc, circle, rounded square or colour behind. Cards use `kit::paint_card_badge`
   (18px, no tile); sidebars 16px icons. Exception: a brand logo (broker, data source) keeps its own
@@ -22,20 +24,24 @@ do not restyle screens you were not asked to touch, and do not copy their older 
 - **Colour means state or data.** Selected row `theme::selected_tint`, status `kit::status_badge`,
   a series or price its own colour. Chrome, icons, controls neutral. Never blue; see
   Buttons and Links below.
+- **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, the showing tab
+  `theme::chrome()` like the bar below, with curved feet. A hairline runs under the strip and round the
+  showing tab, never between it and the bar (`paint_outline`; the panel has no separator of its own).
 - **Native window controls.** Secondary windows (Settings, Alerts) keep the platform title bar and
   close / minimise / zoom. Only tab windows draw their own strip (`ui::window::chrome`). Never draw an
   in-window title bar, gear-and-title header or close button in a window that has one.
 - **Finished.** Design ships complete: every state (empty, loading, error, hover, disabled, long text) is designed, spacing and alignment are exact, and you have looked at it in a picture before pushing.
-- **Busy states use the candle indicator.** `kit::loading::LoadingIndicator` (a scrolling mini
-  candle chart), never `egui::Spinner`, for any work-in-progress UI. `.size(n)` is the side of a
-  square: below 20 it is 3 candles, from 20 it has wicks, from 28 it takes `theme::UP`/`DOWN`;
-  smaller it is `theme::text_secondary()`. `.color(c)` forces one colour at any size (a button's
-  text colour). `.paint_at(ui, rect)` mirrors `Spinner::paint_at`. It repaints itself while shown.
-  A pane with nothing to show yet uses `kit::loading::message(ui, area, text)` (a 40 indicator over
-  its text, centred); a progress toast puts a 48 one above its text, as the snapshot notice does.
-  Every busy state in the app uses it: the large ones above, and the small inline ones (Test
-  buttons, busy buttons, field adornments, import rows) at 10-16.
+- **Busy states.** Use `kit::loading::LoadingIndicator` throughout. Square size below 20 gives
+  three candles, 20 adds wicks, 28 adds `theme::UP`/ `DOWN`; smaller sizes use
+  `text_secondary()`. Use `.color(c)` for a single colour and `.paint_at(ui, rect)` for a
+  given rect. It repaints itself. Use 10–16 pt inline, `kit::loading::message` (40 pt) for
+  an empty pane and 48 pt above progress-toast text.
+
 - **Lists that scroll say so.** A scrolling list in a sheet keeps its bar in view (`kit::scroll::keep_bars_visible` around the `ScrollArea`) and fades the edge that has more past it (`kit::scroll::Beyond::of` from the area's offset, content and viewport, then `fade_edges`), so a cut list never looks finished. The update sheet is the reference.
+- **Folding rows.** A group that opens and closes is a `kit::disclosure::row` (bare chevron, title, date or detail, notes at the right; gray; hover plate and focus ring inset from the card's corners), with its body under it inside a `CollapsingState`. Return and Space toggle it; give the state a stable id and key it by what it is about, not by its label. The update sheet is the reference.
+- **Localization.** Use `tr!` for text and stable `egui::Id`s independent of labels. Allow
+  wrapping or icon fallback and check `DEGENVIEW_LOCALE=en-XA`. See [Localization](../localization.md).
+
 - **One scale of text.** Page title `kit::size::TITLE2 + 3`, section heading `HEADLINE` bold, body
   `BODY`, hints `CAPTION` in `text_secondary`. Sizes only from `kit::size`.
 
@@ -49,7 +55,7 @@ do not restyle screens you were not asked to touch, and do not copy their older 
   buttons), `TALL_HEIGHT` 28 in a header row. Never paint your own
   track or plate; a header control that sits beside them (an account chip, a venue pill) uses
   `outline::paint_track` and `outline::TALL_HEIGHT`/`RADIUS`, so a row of them shares one edge.
-- **Menus.** `kit::menu_row`, `menu_item`, `menu_heading`, `menu_separator`, `menu_submenu` inside `kit::menu_popup` or `kit::context_popup`, after `kit::menu_scope`. Never bare egui buttons, radios, checkboxes or menu buttons. `ui.close()` for actions that dismiss; toggles keep it open.
+- **Menus.** `kit::menu_row`, `menu_item`, `menu_heading`, `menu_separator`, `menu_submenu` inside `kit::menu_popup` or `kit::context_popup`, after `kit::menu_scope`. Never bare egui buttons, radios, checkboxes or menu buttons. `ui.close()` for actions that dismiss; toggles keep it open. A popup that holds controls (a field, a picker) closes only on a click outside it: egui's own default closes it on any click, so never use `egui::Popup::menu` bare for one. A popup that may sit in a dialog or holds a field is shown with `kit::show_popup`: Esc then closes it alone, and closing it from its trigger keeps what was typed.
 - **Menu sizing.** Fit to the longest row, never wider: `kit::fitted_menu` / `fitted_menu_rows` for button menus, `fitted_context_menu` for right-clicks, `menu_fit` / `menu_fit_rows` inside popups. Helpers measure dynamic menus only while open. Test fixed-width menus against `kit::menu_width_for_rows` (see `menu_widths_fit_their_rows` in `watchlist/sidebar/tests.rs`). Never guess widths with `set_min_width` or `set_width`. Check visually that the longest label ends one row inset from the edge.
 - **Buttons are neutral, never blue.** No blue accent in fills, borders, labels or outlines. Use `kit::sheet_button` (`prominent`), `kit::push_button`, footer Primary, or `theme::card_fill` / `card_border` with `text_primary`. Large sheet actions: `kit::large_prominent_button`; destructive: `kit::destructive_sheet_button`. Accent colours are for data and state, not controls. Compare new buttons with neighbouring sheets; existing accent buttons are not all audited.
 - **Links are gray.** Underlined `theme::text_secondary()` for hyperlinks and link-like text, never blue. Add no decorative accent use; do not change selection/focus colours unless asked.
@@ -81,7 +87,8 @@ content they act on.
 | --- | --- |
 | Text (`text`) | `text`, `galley` (one line, cut mid-word), `galley_words` (cut at a word), `galley_rows` (wrapped, up to n lines), `digits`, `paragraph`, `size::*`, `REGULAR`…`BOLD` |
 | Palette (`palette`) | `Tone`, `primary`, `hairline`, `window`, `control`, `GREEN`/`ORANGE`/`RED`; byte alphas with `theme::with_alpha_byte`, opacities with `theme::with_alpha` |
-| Pills (`pill`) | `status_badge`, `paint_status_badge`, `paint_chip`, `paint_count`, `value_chip` |
+| Favorite star (`star`) | `star_button` (a target of its own on a menu row or chip, made after it), `paint_star` |
+| Pills (`pill`) | `status_badge`, `paint_status_badge`, `paint_chip`, `paint_count`, `value_chip`, `tile_chip_starred` |
 | Market logos (`ticker_icon`) | `ticker_icon`, `chart_icon`, `cached_logo` (the icon cache's logo in a circle, asking for it when missing), `round_image`, `monogram_with`, `source_badge` |
 | Outlined look (`outline`) | the one look of segmented controls, tab bars and pickers: `paint_track`, `paint_plate`, `paint_divider`, `HEIGHT`, `RADIUS` |
 | Tabs (`tab_bar`) | `tab_bar`, `tab_bar_slim`, `tab_bar_regular` |

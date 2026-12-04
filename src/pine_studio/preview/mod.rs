@@ -5,14 +5,15 @@
 //! The preview never raises alerts: it only ever calls `ChartCard::set_pine_source`, which runs
 //! the script for drawing, never the alert path.
 
-use super::inputs::{InputValues, InputsStore};
+use super::inputs::InputsStore;
 use crate::model::pine::script::ScriptType;
-use crate::model::{DataSource, Kline, Timeframe};
 use crate::pine::compiler::program::{InputSchema, InputValue};
-use crate::service::ProviderError;
+use crate::pine::inputs::values::InputValues;
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::ui::ChartCard;
+use degenview_market::error::ProviderError;
+use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -65,9 +66,11 @@ impl PreviewMarket {
                 | DataSource::Bybit
                 | DataSource::Gate
                 | DataSource::Mexc
+                | DataSource::Bitvavo
                 | DataSource::CoinGecko
                 | DataSource::DexScreener
                 | DataSource::Alpaca
+                | DataSource::Yahoo
         )
     }
 
@@ -167,8 +170,6 @@ pub struct PreviewState {
     picking_range: bool,
     /// The bars that were dragged over (open times, ms), until the Logs tab takes them.
     picked_range: Option<(i64, i64)>,
-    /// The picker asked to open Settings (Stocks need Alpaca keys).
-    pending_settings: bool,
 }
 
 fn inputs_path() -> Option<std::path::PathBuf> {
@@ -184,7 +185,7 @@ pub(super) struct Summary {
     pub title: String,
     pub price: Option<String>,
     pub timeframe: Timeframe,
-    pub source: DataSource,
+    pub listing: Listing,
 }
 
 impl PreviewState {
@@ -200,7 +201,7 @@ impl PreviewState {
                 .price_line()
                 .map(|(price, change)| format!("{price}  {}", signed_percent(change))),
             timeframe: self.timeframe,
-            source: self.market.source,
+            listing: InstrumentId::new(self.market.source, self.market.ticker.as_str()).listing(),
         }
     }
 }

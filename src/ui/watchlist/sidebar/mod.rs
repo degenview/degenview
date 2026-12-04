@@ -5,8 +5,7 @@
 //! `WatchlistAction`s; the workspace applies them to the store. Which list a window
 //! shows, its filter and its highlighted row live in `WatchlistSidebarState`.
 
-use crate::model::InstrumentId;
-use crate::model::market::trend::Trend;
+use crate::i18n::tr;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::{Filter, Flags, Row};
 use crate::model::watchlist::quote::WatchlistQuote;
@@ -16,12 +15,16 @@ use crate::model::watchlist::{
     WatchlistInstrument, WatchlistNotice, WatchlistSort,
 };
 use crate::service::work_queue::Pending;
+use crate::ui::fundamentals::financials::Place;
+use crate::ui::fundamentals::summary::SummaryState;
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use crate::ui::watchlist::style;
 use content::content;
-use detail::{detail_height, detail_panel};
-use eframe::egui::{self, Align, Id, RichText, Sense, Stroke, Vec2};
+use degenview_fundamentals::{Day, Snapshot};
+use degenview_market_core::InstrumentId;
+use degenview_market_core::market::trend::{DayVolume, Trend};
+use eframe::egui::{self, Align, RichText, Sense, Stroke, Vec2};
 use header::{filter_field, header};
 use modals::modals;
 use std::collections::HashMap;
@@ -45,6 +48,13 @@ pub enum WatchlistAction {
         list: Option<EntryId>,
     },
     CreateAlert(WatchlistInstrument),
+    /// A button under the detail card's fundamentals.
+    OpenFinancials {
+        instrument: InstrumentId,
+        place: Place,
+    },
+    /// The button that sets up the SEC contact address.
+    OpenSecSettings,
     // Lists.
     CreateList {
         name: String,
@@ -156,6 +166,13 @@ pub struct WatchlistSidebarInput<'a> {
     pub error: Option<&'a WatchlistNotice>,
     /// What the last import did, shown in the import sheet.
     pub import_report: Option<&'a ImportReport>,
+    /// What is known about a market that is a stock, asking for it to be refreshed; `None` for
+    /// any other market. Asked only for the market the detail card shows.
+    pub fundamentals: &'a dyn Fn(&InstrumentId) -> Option<Snapshot>,
+    /// The date in New York.
+    pub today: Day,
+    /// The market's newest daily volume and its average, once read.
+    pub volume: &'a dyn Fn(&InstrumentId) -> Option<DayVolume>,
 }
 
 #[derive(Clone, Debug)]
@@ -171,33 +188,36 @@ enum PromptKind {
 impl PromptKind {
     fn title(&self) -> &'static str {
         match self {
-            Self::NewList | Self::NewListWith(_) => "New Watchlist",
-            Self::RenameList(_) => "Rename Watchlist",
-            Self::CopyList(_) => "Make a Copy",
-            Self::NewSection(_) => "New Section",
-            Self::RenameSection { .. } => "Rename Section",
+            Self::NewList | Self::NewListWith(_) => tr!("New Watchlist"),
+            Self::RenameList(_) => tr!("Rename Watchlist"),
+            Self::CopyList(_) => tr!("Make a Copy"),
+            Self::NewSection(_) => tr!("New Section"),
+            Self::RenameSection { .. } => tr!("Rename Section"),
         }
     }
 
     fn message(&self) -> String {
         match self {
-            Self::NewList => "Name the new watchlist.".to_owned(),
+            Self::NewList => tr!("Name the new watchlist.").to_owned(),
             Self::NewListWith(item) => {
-                format!("Name the new watchlist. {} will be added to it.", item.name)
+                tr!(
+                    "Name the new watchlist. {name} will be added to it.",
+                    name = item.shown_name()
+                )
             }
-            Self::RenameList(_) => "Enter a new name.".to_owned(),
-            Self::CopyList(_) => "Name the copy.".to_owned(),
-            Self::NewSection(_) => "Sections group symbols under a heading.".to_owned(),
-            Self::RenameSection { .. } => "Enter a new name.".to_owned(),
+            Self::RenameList(_) => tr!("Enter a new name.").to_owned(),
+            Self::CopyList(_) => tr!("Name the copy.").to_owned(),
+            Self::NewSection(_) => tr!("Sections group symbols under a heading.").to_owned(),
+            Self::RenameSection { .. } => tr!("Enter a new name.").to_owned(),
         }
     }
 
     fn confirm(&self) -> &'static str {
         match self {
-            Self::NewList | Self::NewListWith(_) => "Create",
-            Self::RenameList(_) | Self::RenameSection { .. } => "Rename",
-            Self::CopyList(_) => "Copy",
-            Self::NewSection(_) => "Create",
+            Self::NewList | Self::NewListWith(_) => tr!("Create"),
+            Self::RenameList(_) | Self::RenameSection { .. } => tr!("Rename"),
+            Self::CopyList(_) => tr!("Copy"),
+            Self::NewSection(_) => tr!("Create"),
         }
     }
 }
@@ -220,6 +240,10 @@ pub struct WatchlistSidebarState {
     import_picker: Option<Pending<Result<Option<String>, String>>>,
     import_error: Option<String>,
     shows_detail: bool,
+    /// The fundamentals under the detail card.
+    summary: SummaryState,
+    /// The market the detail card drew this frame, for the volume feed.
+    detail_demand: Option<InstrumentId>,
     drag: Option<Drag>,
     synced_focus: Option<String>,
     synced_list: Option<EntryId>,
@@ -247,6 +271,8 @@ impl Default for WatchlistSidebarState {
             import_error: None,
             // The detail card under the rows is on until the user hides it.
             shows_detail: true,
+            summary: SummaryState::default(),
+            detail_demand: None,
             drag: None,
             synced_focus: None,
             synced_list: None,
@@ -313,6 +339,11 @@ impl WatchlistSidebarState {
         &self.demand
     }
 
+    /// The market whose daily candles the detail card drawn last frame needs, for its volume.
+    pub fn detail_demand(&self) -> Option<&InstrumentId> {
+        self.detail_demand.as_ref()
+    }
+
     /// Markets whose month of closes the rows drawn this frame chart; none when the chart is off.
     pub fn trend_demand(&self) -> &[InstrumentId] {
         if self.demands_trends {
@@ -369,6 +400,7 @@ pub fn show(
     }
     state.demand.clear();
     state.demands_trends = false;
+    state.detail_demand = None;
     state.filter_blurred = false;
     let list = state.resolved(input.lists);
 
@@ -388,7 +420,7 @@ pub fn show(
         centered_message(
             ui,
             Icon::Triangle,
-            "Watchlists Unavailable",
+            tr!("Watchlists Unavailable"),
             &WatchlistError::PersistenceUnavailable.to_string(),
         );
     } else if let Some(list) = list {
@@ -412,35 +444,15 @@ pub fn show(
             })
             .collect();
         if state.shows_detail {
-            let detail_height = state
-                .selected_entry
-                .and_then(|id| list.instruments().find(|item| item.id == id))
-                .map_or(0.0, |item| {
-                    detail_height((input.quote)(&item.instrument).as_ref())
-                });
-            if detail_height > 0.0 {
-                egui::Panel::bottom(Id::new(("watchlist-detail", list.id)))
-                    .exact_size(detail_height)
-                    .resizable(false)
-                    .frame(
-                        egui::Frame::new()
-                            .fill(theme::chrome())
-                            .inner_margin(egui::Margin::ZERO),
-                    )
-                    .show(ui, |ui| {
-                        egui::ScrollArea::vertical()
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| detail_panel(ui, state, input, list));
-                    });
-            }
+            detail::show(ui, state, input, list, &mut actions);
         }
         content(ui, state, input, list, &rows, &mut actions);
     } else {
         centered_message(
             ui,
             Icon::List,
-            "No Watchlists",
-            "Create a watchlist from the menu above.",
+            tr!("No Watchlists"),
+            tr!("Create a watchlist from the menu above."),
         );
     }
 

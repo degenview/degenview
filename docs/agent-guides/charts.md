@@ -18,8 +18,13 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   screens). Watchlist uses `PriceFormat::AUTO`.
 - Automatic precision deliberately differs from Swift: no decimals from 1,000, two from 1, four
   significant digits below 1 (`0.5864`, `0.05864`, `0.003142`), leading-zero count below `0.001`
-  (`0.0₅278`). Axis ticks add places their spacing needs, and below 1 take the same places across
-  the whole axis (`0.1100`, `0.0900`). Grid ticks: `format_tick`; `ui::chart::price_text`
+  (`0.0₅278`). The places come from the price's own decade, never from its rounded label
+  (`0.9999` is in the tenths). Axis ticks add places their spacing needs, and below 1 take the
+  same places across the whole axis (`0.1100`, `0.0900`; a step of 0.1 reads `0.80`, `0.90`,
+  `1.00`). The spacing is `tick_step`, kept to nine digits so float error in a difference of
+  ticks never changes a label. Grid ticks: `format_tick` (the ticks themselves come from
+  `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
+  the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
@@ -34,13 +39,32 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   Vertical pan converts pixels via `scale.height`, not `plot.height()`.
 - Snapshot: no header, zero inset, `snapshot_size()` drops the strip; geometry is the plot below the
   header.
+- The title reads like TradingView's legend: the market's name, then the timeframe, then the
+  exchange where the provider names one (`Apple Inc. · 1D · NASDAQ`; `ChartCard::header_name` and
+  `header_context`). A stock's company and exchange (`StockListing`, Alpaca's asset list) reach the
+  card through the workspace's `StockListings` book (`workspace/chart/listing.rs`), fetched on a
+  worker and held for the session; until it answers the header shows the ticker and timeframe. As the card narrows the
+  exchange goes first, then the timeframe, and only then is the name cut (`header_contexts`, longest
+  first); a prediction market or index has neither. Other providers list no exchange, so only Alpaca's stocks show one.
+- After the title comes one bar's change (`card/legend_change.rs`), as TradingView's legend reads
+  it (measured 2026-12-03): close against the previous bar's close, `+7.60 (+2.94%)`, for the bar
+  under the crosshair and else the last one; a bar that did not move has no sign. Where the title
+  row cannot hold all of it, it wraps beside the price under the title. Prediction markets and
+  indices show the percent alone, and a chart of several outcomes names the leading one's, as the
+  price beside it does.
+- Where the plot draws bars, its colour is the one that bar is drawn in, not the change's sign:
+  `SeriesFrame::tint` shares the painters' own rules (`barcolor()`, the type's colours). On a line
+  or area (and a line chart) it is green or red by the close against the previous one:
+  TradingView tints it with the line colour, which is blue here and says nothing of the direction.
+  The live frame (`body`) sets it; the shared painter takes `&self`, so a snapshot cannot change
+  it.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
 
 ## Navigation
 
 - `model::chart::viewport::ChartViewport` is the only view state (bars, fractional offset from
-  newest bar, manual price range), edited by gestures in `ui/chart/card/navigation.rs`. Never keep
+  newest bar, manual price range), edited by gestures in `ui/chart/card/navigation/`. Never keep
   another offset or range in a painter, the drawing layer or Pine rendering.
 - Continuous window, edge bars may be cut: clip to the plot, place bars with `Window::lead`, never
   an integer count of blank slots.
@@ -66,22 +90,21 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 
 ## Compared markets (overlays)
 
-Read [chart overlays](../chart-overlays.md) first. Short rules:
+Read [chart overlays](../chart-overlays.md) first.
 
-- Config: `Chart::overlays` (`OverlayList`); data: workspace's `OverlayHub`. Card gets both via
-  `ChartCard::set_overlays`, fetches nothing. Scripts, alerts, drawings, orders, MCP tools read only
-  `Chart::symbol`/`source`/`candles`; a test pins it.
-- Candles map to chart bars via `model::overlay::align::align` (span midpoint, bars in view only),
-  never by index or open time. Missing bar is `None`: no forward fill.
-- Rebasing/fitting: `model::overlay::scale`; painters never repeat it. Lines painted in
-  `paint_frame` (so snapshots get them), not in `Overlays`.
-- Edits: `OverlayCommand`s via `apply_overlay_command` (one undo step, none if unchanged).
-- No header-strip chips: controls are the overlay card's (`chart_card/overlay_card.rs`), settings
-  `overlay_settings::body`, shared by Compare page and popover. Edit that one body, not copies.
-- Nothing caps the count; bound the *work* (in-flight requests, refresh rate, bars in view), never
-  the list.
+- Give the card `Chart::overlays` config and the workspace's `OverlayHub` data via
+  `ChartCard::set_overlays`. The card never fetches. Scripts, alerts, drawings, orders and MCP
+  use only the main market's `Chart::symbol`/ `source`/ `candles`.
+- Align visible bars by span midpoint with `model::overlay::align::align` and leave missing
+  values `None`. Rebase and fit in `model::overlay::scale`. Paint lines in `paint_frame` for
+  snapshots too.
+- Use `apply_overlay_command` for one undo step when changed. Put controls in the overlay
+  card without header chips. Share `overlay_settings::body` between Compare and popover.
+  Bound requests, refresh and visible-bar work while allowing any overlay count.
 
 ## Types, canvas, and templates
+
+- The countdown to a bar's close (`model::chart::countdown`) is a function of the clock, resolved by the workspace once a frame (`Chart::bar_countdown`) and pushed into the card (`ChartCard::set_countdown`); the card and the snapshot path never read the clock. It lives on the last-price tag (`draw_last_price`), never as a widget or overlay, and the axis is measured with its widest text whatever it shows ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
 
 - Never modify canonical candles. `model::chart::synthetic` builds price-based types; cached
   `constructed_series` feeds scale, indicators, Pine, alerts, drawings, replay. Standard types keep
@@ -95,10 +118,10 @@ Read [chart overlays](../chart-overlays.md) first. Short rules:
 - `ChartAppearance::canvas` is presentation-only: never alters candles, rebuilds constructed bars,
   or reruns indicators/Pine. New colors: `Option<Rgba>` (`None` follows theme).
 - Resolve canvas/theme once per frame with `CanvasStyle::resolve`; painters never read canvas colors
-  from `theme::*`. Grid and axis labels share `canvas::{price_ticks,time_ticks}`. Price range,
+  from `theme::*`. Grid and axis labels share `degenview_chart_core::axis::{price,time}` (via `PriceScale::axis_ticks` and `ChartCard::time_labels`). Price range,
   visible-window, pane-split geometry stay pure in `model/chart/canvas/mod.rs`.
-- Pane order/collapse live on `PineInstance`; maximize is card view state. Buttons report clicks,
-  `ChartCard` applies them.
+- Pane order lives in the `PineInstance` list, collapse and dragged height in `PineInstance::pane`
+  (`PaneLayout`); maximize is card view state. Buttons report clicks, `ChartCard` applies them.
 - Templates snapshot `ChartAppearance`. Apply with `ChartCard::apply_template`; plan all
   apply-to-all changes before applying any, so type changes go through `set_chart_type`.
   `ChartTemplateStore` re-reads before writes, refuses to overwrite undecodable rows.
@@ -171,6 +194,9 @@ Read [chart overlays](../chart-overlays.md) first. Short rules:
 
 ## Context menus
 
+- A right-click on the plot with a drawing tool or Zoom In armed only puts it down (axes open their menu) (`ChartCard::context_request`
+  is the one arbiter; `DrawingTools::put_down` is the one way to let go, shared with Esc). Never add
+  a second place that decides what a right-click does.
 - One menu per right-click: drawing's (`ui::drawing::layer::menu`), else chart's
   (`model::chart::context` builds, `ui::chart::context_menu` draws, `workspace/chart/context/mod.rs` runs).
   New entry: a `Command`, a row in the model's `menu`, an arm in `run_context_command`. Menus never
@@ -194,37 +220,36 @@ Read [chart overlays](../chart-overlays.md) first. Short rules:
   by name, re-read at most every 2 s, only while a menu or the Scripts page is open; never call
   `ScriptStore::all_scripts` per frame):
   - Toolbar Indicators picker (card header has no "+") reports `Action::AddScript`; workspace
-    applies it with `add_pine_instance_to`, one undo step.
+    applies it with `add_script`, one undo step.
   - Chart settings Scripts page: a switch per saved script. First switch-on adds an instance; after
     that the switch is only `PineInstance::visible`, so inputs, style, order survive switching off.
-    Removal is the row's separate x. No workspace handle, so edits aren't undoable.
+    Removal is the row's separate x. The page reports `ChartSettingsAction::AddScript` / `Script`.
 - Session statistics (`model::session_stats`, `ui::chart::session_stats_view`): read the market's own held
   candles cut at the replay position, never a constructed type's bars; answer once per change of
   bars or question (cached, never per frame). Panel state is card state, unsaved, in no template.
   Every answer carries sample size and a 95% interval and is a historical frequency, never a
   forecast. [Session statistics](../session-stats.md).
+- Scripts are added and changed only through `ChartWorkspace::{add_script, insert_script,
+  edit_script}`, one undo step per real change. `add_script` is a person's add and may first ask
+  for inputs on the chart ([Interactive inputs](../interactive-inputs.md)); `insert_script` asks
+  nothing (MCP). A view, the card's pane buttons
+  included, reports a `model::pine::command::ScriptCommand`; it never writes the card's list.
+  Restoring a saved chart (`set_pine_instances`) is not a change.
 - Undo: one typed stack (`Snapshot`) of drawings, or indicators and scripts. Bulk changes = one
   `apply_drawing_commands` batch or one `remember_indicators` entry.
   [Chart context menus](../chart-context-menu.md).
 
 ## Snapshots
 
-- A snapshot is the live frame: `ChartCard::paint_snapshot` uses the same
-  `frame_layout`/`paint_frame` as `body_inner` (`ui/chart/card/frame.rs`). Never a second chart
-  painter: add to `paint_frame`, or the `Overlays` hook if live-only (anything pointer-reachable).
-  `snapshot_tests.rs` compares both frames shape for shape and fails on drift.
-- `paint_snapshot` is `&self`, read-only: no Pine run, cache write, viewport/pane/replay change. New
-  chart state it reads must be cloneable or `Arc`.
-- A snapshot that must differ from the live frame (other bars, frozen outputs, no indicators, a
-  restyled canvas) says so in `SnapshotInput.frame`; the live viewport is never moved to take one.
-  `view()` and `frame_layout()` read a `Framing` (viewport and script extent), never `self.viewport`
-  directly.
-- The Screenshot Studio's composer (`ui/snapshot_studio/compose/`) is the only presentation layer
-  around `paint_snapshot`: backdrop, shadow, title block, mark and layout positions. It never draws
-  a chart itself; a preview and an export are one `compose::paint` at two scales. The Studio's
-  look (style, size, backdrop, include) is remembered in `snapshot.prefs.studio`; the area, framing
-  and selection belong to one capture and are never stored.
-  [Chart snapshots](../snapshots.md).
+- Share `frame_layout` and `paint_frame` between `ChartCard::paint_snapshot` and `body_inner`.
+  Put pointer-only additions in `Overlays`. `snapshot_tests.rs` checks frame parity.
+- Keep `paint_snapshot` read-only, with cloneable or `Arc` state. Use `SnapshotInput.frame`
+  for overrides (bars, frozen outputs, indicators or canvas). `view()` and `frame_layout()`
+  use `Framing` for viewport and script extent. Capturing never moves the live viewport.
+- `ui/snapshot_studio/compose/` adds backdrop, shadow, title, mark and layout around
+  `paint_snapshot`. Preview and export share `compose::paint` at different scales. Persist the
+  look in `snapshot.prefs.studio` and keep area, framing and selection in the capture.
+
 - Frame frozen on the UI thread in one pass; saving, rasterizing, PNG, upload run on
   `work_queue::SNAPSHOTS`, handing clipboard/browser work back as an `Outcome`. Never report a copy,
   save or open before it happened.

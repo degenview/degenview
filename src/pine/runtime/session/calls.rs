@@ -1,7 +1,7 @@
 //! Calls: dispatch by route and name, argument binding, collection and method calls, field
 //! access, and invoking the script's own functions.
 
-use super::{CallFrame, INTERNAL_PREFIX, SavedNames, Session, Step};
+use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
 use crate::pine::builtins::array::Bound;
 use crate::pine::compiler::program::InputValue;
 use crate::pine::runtime::fast_hash::FastMap;
@@ -10,6 +10,7 @@ use crate::pine::runtime::types::{RuntimeContext, RuntimeFunction};
 use crate::pine::runtime::user_methods::Supplied;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::{AssignmentOperator, Expression};
+use crate::pine::syntax::rename;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{
     builtins::alert, builtins::array, builtins::map, builtins::math, builtins::matrix,
@@ -66,7 +67,7 @@ impl Session {
         if crate::pine::runtime::call_binding::is_input_call(name) {
             return self.input_call(name, site, range, context);
         }
-        if let Some(value) = self.scalar_call(name, arguments, range, context)? {
+        if let Some(value) = self.scalar_call(name, arguments, site, range, context)? {
             return Ok(value);
         }
         if let Some(value) = self.collection_call(name, arguments, range, context)? {
@@ -122,7 +123,18 @@ impl Session {
             return self.alert_call(name, arguments, site, range, context);
         }
         if name == "request.security" {
-            return self.security_call(arguments, site, range, context);
+            // Sites are numbered per source: a library's are looked up under the library.
+            let blank = match &context.scope {
+                None => self.program.request_blanks.get(&site),
+                Some(library) => self
+                    .linkage
+                    .request_blanks
+                    .get(library)
+                    .and_then(|blanks| blanks.get(&site)),
+            }
+            .copied();
+            let value = self.security_call(arguments, site, range, context)?;
+            return Ok(value.or_blank(blank.unwrap_or_default()));
         }
         if name == "request.security_lower_tf" {
             return self.security_lower_tf_call(arguments, site, range, context);
@@ -135,56 +147,38 @@ impl Session {
         {
             return self.footprint_function(namespace, member, arguments, range, context);
         }
-        // `levels.push(x)`: the lexer reads `name.member` as one dotted name, so a variable (or
-        // parameter) holding an array, map or matrix reaches here as a call to `levels.push`.
-        if let Some((receiver, member)) = name.rsplit_once('.') {
-            let expression = Expression::Identifier(receiver.to_owned(), range);
-            // `l.delete()` and `l.set_x1(…)` on a drawing variable that is still `na` do nothing, as
-            // the same calls on a missing id do in Pine; a `get_*` gives `na`.
-            if let Ok(RuntimeValue::Na) = self.eval(&expression, context)
-                && (member == "delete" || member.starts_with("set_") || member.starts_with("get_"))
-                && !self.methods.contains_key(member)
-            {
-                return Ok(if member.starts_with("get_") {
-                    RuntimeValue::Na
-                } else {
-                    RuntimeValue::Void
-                });
-            }
-            if let Ok(value) = self.eval(&expression, context)
-                && (matches!(value, RuntimeValue::Ref(..)) || self.methods.contains_key(member))
-            {
-                return self.method_call_on_value(
-                    &expression,
-                    member,
-                    arguments,
-                    site,
-                    range,
-                    context,
-                );
-            }
+        if let Some(value) = self.receiver_call(name, arguments, site, range, context)? {
+            return Ok(value);
         }
         // Any name still unhandled is genuinely unknown.
         Err(Diagnostic::error(
             "PINE4007",
             DiagnosticCategory::Runtime,
-            format!("Unknown or unsupported function '{name}'."),
+            format!(
+                "Unknown or unsupported function '{}'.",
+                rename::display_text(name)
+            ),
             range,
         ))
     }
 
     /// The value an `input.*` call stands for: the user's override, or the declared default, of
-    /// the variable it is assigned to. A call that isn't a plain declaration reads `na`.
+    /// its input. Every call is one (`InputCollector`); only one the collector never saw reads `na`.
     pub(crate) fn input_value(
         &mut self,
         site: usize,
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let Some(variable) = self.input_variables.get(&site) else {
+        // The settings are the script's. A library's call sites are numbered from zero like the
+        // script's own, so a call run for a library (its scope is set) finds none of them.
+        if context.scope.is_some() {
+            return Ok(RuntimeValue::Na);
+        }
+        let Some(id) = self.input_ids.get(&site) else {
             return Ok(RuntimeValue::Na);
         };
-        Ok(match self.inputs.get(variable).cloned() {
+        Ok(match self.inputs.get(id).cloned() {
             Some(InputValue::Int(value)) => RuntimeValue::Int(value),
             Some(InputValue::Float(value)) => RuntimeValue::Float(value),
             Some(InputValue::Bool(value)) => RuntimeValue::Bool(value),
@@ -240,6 +234,58 @@ impl Session {
                 })
             })
             .collect()
+    }
+
+    /// `levels.push(x)`: the lexer reads `name.member` as one dotted name, so a variable (or
+    /// parameter) holding an array, map or matrix reaches here as a call to `levels.push`. `None`
+    /// when the name before the last dot holds nothing the member can be called on.
+    pub(crate) fn receiver_call(
+        &mut self,
+        name: &str,
+        arguments: &[crate::pine::syntax::ast::Argument],
+        site: usize,
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<Option<RuntimeValue>, Diagnostic> {
+        let Some((receiver, member)) = name.rsplit_once('.') else {
+            return Ok(None);
+        };
+        // Read as an identifier expression is, without building one on every call. A head that names
+        // no value leaves the call unknown. A limit or a cancellation reached while reading it is
+        // what stops the script, so that error goes up unchanged.
+        let read = self
+            .budget()
+            .and_then(|()| self.resolve_identifier(receiver, range, context));
+        let value = match read {
+            Ok(value) => value,
+            Err(error)
+                if matches!(
+                    error.category,
+                    DiagnosticCategory::Resource | DiagnosticCategory::Cancellation
+                ) =>
+            {
+                return Err(error);
+            }
+            Err(_) => return Ok(None),
+        };
+        // `l.delete()` and `l.set_x1(…)` on a drawing variable that is still `na` do nothing, as the
+        // same calls on a missing id do in Pine; a `get_*` gives `na`.
+        if value == RuntimeValue::Na
+            && (member == "delete" || member.starts_with("set_") || member.starts_with("get_"))
+            && !self.methods.contains_key(member)
+        {
+            return Ok(Some(if member.starts_with("get_") {
+                RuntimeValue::Na
+            } else {
+                RuntimeValue::Void
+            }));
+        }
+        if matches!(value, RuntimeValue::Ref(..)) || self.methods.contains_key(member) {
+            return self
+                .method_call_on_read(value, member, arguments, site, range, context)
+                .map(Some);
+        }
+        Ok(None)
     }
 
     /// Binds arguments by parameter name list (positional first, then named, then `na`), the
@@ -313,6 +359,26 @@ impl Session {
         map::call_positional(name, &slots[..count], &mut self.working, range).map(Some)
     }
 
+    /// `array.size` or `array.get` with only positional arguments, as `map_call_positional` runs a
+    /// map call; `receiver` is the array when it is written `a.size()`.
+    #[inline(never)]
+    fn array_read_positional(
+        &mut self,
+        read: array::Read,
+        receiver: Option<&RuntimeValue>,
+        arguments: &[crate::pine::syntax::ast::Argument],
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<Option<RuntimeValue>, Diagnostic> {
+        let count = read.operands();
+        let Some(slots) = self.positional_operands(receiver, arguments, count, context)? else {
+            return Ok(None);
+        };
+        let [first, second, _] = &slots;
+        read.run(&[Some(first), Some(second)], &self.working, range)
+            .map(Some)
+    }
+
     /// Runs one `array.*`/`map.*`/`matrix.*` call, or `None` when the name is none of them.
     pub(crate) fn collection_call(
         &mut self,
@@ -333,6 +399,12 @@ impl Session {
                 self.mintick,
                 range,
             )?;
+            return Ok(Some(value));
+        }
+        if let Some(read) = name.strip_prefix("array.").and_then(array::Read::of)
+            && let Some(value) =
+                self.array_read_positional(read, None, arguments, range, context)?
+        {
             return Ok(Some(value));
         }
         let parameters = if array::handles(name) {
@@ -369,6 +441,19 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         let value = self.eval(receiver, context)?;
+        self.method_call_on_read(value, member, arguments, site, range, context)
+    }
+
+    /// `method_call_on_value` for a receiver the caller has already read, so it is not read again.
+    fn method_call_on_read(
+        &mut self,
+        value: RuntimeValue,
+        member: &str,
+        arguments: &[crate::pine::syntax::ast::Argument],
+        site: usize,
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
         if self.methods.contains_key(member)
             && let Some(result) =
                 self.call_user_method(member, value.clone(), arguments, site, range, context)?
@@ -444,6 +529,13 @@ impl Session {
                 ));
             }
         };
+        if prefix == "array"
+            && let Some(read) = array::Read::of(member)
+            && let Some(result) =
+                self.array_read_positional(read, Some(&value), arguments, range, context)?
+        {
+            return Ok(result);
+        }
         if prefix == "map"
             && let Some(full) = map::qualified(member)
         {
@@ -556,9 +648,10 @@ impl Session {
             }
         };
         if let Some(object) = self.working.instances.get_mut(&id) {
-            object.fields.insert(name.clone(), assigned);
+            object.fields.insert(name.clone(), assigned.clone());
         }
-        Ok(Step::normal(RuntimeValue::Void))
+        // As a variable's reassignment, the line's value is what it stored.
+        Ok(Step::normal(assigned))
     }
 
     pub(crate) fn site_key(&self, site: usize, context: &RuntimeContext) -> usize {
@@ -601,7 +694,10 @@ impl Session {
             return Err(Diagnostic::error(
                 "PINE8005",
                 DiagnosticCategory::Resource,
-                format!("Call depth limit exceeded in '{call_name}'."),
+                format!(
+                    "Call depth limit exceeded in '{}'.",
+                    rename::display_text(call_name)
+                ),
                 range,
             ));
         }
@@ -609,21 +705,14 @@ impl Session {
         let prefix = self.site_key(site, context);
         let stash_key = |local: &str| format!("{INTERNAL_PREFIX}fn:{prefix}:{local}");
 
-        // A function sees its own names and the script's, never its caller's (Pine's scopes are
-        // lexical): the globals the calling function's locals hide come back for the call.
-        let uncovered = self.uncover_caller_globals();
         // What the variables of these names hold, put back when the call ends.
         let saved: SavedNames = function
             .saved_order
             .iter()
             .map(|local| (local.clone(), self.working.variables.get(local).cloned()))
             .collect();
-        // An ordinary local hides an outer variable of its name only from its declaration on: to
-        // the end of the call at the body's top level, to the end of its block in a branch or loop
-        // (`run_block` puts the outer value back). So above the declaration, and outside a
-        // block that declares it, the name still reads the global.
-        // A `var` local that has run before resumes with its value; on the first call it is left
-        // unset so its declaration initialises it rather than taking a global's value.
+        // A `var` local this call site has declared resumes with its value; until then it is left
+        // unset, which is what makes its declaration initialise it.
         for local in function.persistent_locals.iter() {
             match self.working.variables.get(&stash_key(local)).cloned() {
                 Some(value) => {
@@ -653,29 +742,15 @@ impl Session {
             Some(function.locals.clone())
         };
         if self.hooks.is_some() {
-            let first_statement = function
-                .body
-                .first()
-                .map(|first| first.range().start.offset);
             self.hook_enter_function(
                 call_name,
                 range,
                 function.scope.as_deref(),
-                first_statement,
+                function.declared_at,
                 &saved,
-                &uncovered,
             );
         }
-        self.call_frames.push(CallFrame {
-            saved,
-            global_locals: function.global_locals,
-        });
         let result = self.run(&function.body, context);
-        let saved = self
-            .call_frames
-            .pop()
-            .map(|frame| frame.saved)
-            .unwrap_or_default();
         if self.hooks.is_some() {
             self.hook_leave_function();
         }
@@ -686,22 +761,23 @@ impl Session {
         context.history_locals = caller_history_locals;
 
         // What the call leaves in a local that is read as `local[n]` becomes that call site's next
-        // value of the series, one per bar.
+        // value of the series, one per bar. A local the call did not reach (its block did not run)
+        // keeps its last committed value, so `local[n]` is the value as of the bar `n` back.
         if result.is_ok() {
             let bar = self.working.bar_index;
             for local in function.history_locals.iter() {
+                let key = format!("fn:{prefix}:{local}");
+                let series = self.working.histories.entry(key.clone()).or_default();
                 let value = self
                     .working
                     .variables
                     .get(local)
+                    .or_else(|| series.last())
                     .cloned()
                     .unwrap_or(RuntimeValue::Na);
-                let key = format!("fn:{prefix}:{local}");
-                let series = self.working.histories.entry(key.clone()).or_default();
+                self.reclaim.note(&key, &value);
                 if self.working.local_history_bar.get(&key) == Some(&bar) {
-                    if let Some(last) = series.last_mut() {
-                        *last = value;
-                    }
+                    series.replace_last(value);
                 } else {
                     series.push(value);
                     self.working.local_history_bar.insert(key, bar);
@@ -709,20 +785,19 @@ impl Session {
             }
         }
         let value = match result {
-            Ok((_, value)) => value,
+            // Before the locals are put back: what they hold says whether a name is a bool.
+            Ok((_, value)) => self.finish_empty(value, function.blank, &function.body),
             Err(error) => {
                 self.restore_saved(saved);
-                self.cover_caller_globals(uncovered);
                 return Err(error);
             }
         };
+        // Only a `var` that has been declared has a value to keep: one in a block no call has run
+        // yet stays undeclared, which an `na` stored for it would not.
         for local in function.persistent_locals.iter() {
-            let value = self
-                .working
-                .variables
-                .get(local)
-                .cloned()
-                .unwrap_or(RuntimeValue::Na);
+            let Some(value) = self.working.variables.get(local).cloned() else {
+                continue;
+            };
             let key = stash_key(local);
             // A `varip` local keeps the value the call left for the next tick of this bar as well.
             if !self.intrabar.is_empty()
@@ -733,7 +808,6 @@ impl Session {
             self.working.variables.insert(key, value);
         }
         self.restore_saved(saved);
-        self.cover_caller_globals(uncovered);
         Ok(value)
     }
 
@@ -744,51 +818,6 @@ impl Session {
                 self.working.variables.insert(local, previous);
             } else {
                 self.working.variables.remove(&local);
-            }
-        }
-    }
-
-    /// Sets each name the calling function's locals give a value of their own, over a global, back
-    /// to the global's value (what it held when the caller began: every call begins on the globals).
-    /// Returns the caller's own values, by their place in its `saved`, for `cover_caller_globals`.
-    /// Empty for a call from the script's top level, and for a caller whose locals hide no global.
-    fn uncover_caller_globals(&mut self) -> Vec<(usize, Option<RuntimeValue>)> {
-        let Some(caller) = self.call_frames.last() else {
-            return Vec::new();
-        };
-        let mut uncovered = Vec::new();
-        let globals = &caller.saved[..caller.global_locals];
-        for (index, (name, global)) in globals.iter().enumerate() {
-            let Some(global) = global else {
-                continue;
-            };
-            let own = match self.working.variables.get_mut(name) {
-                Some(slot) => Some(std::mem::replace(slot, global.clone())),
-                None => {
-                    self.working.variables.insert(name.clone(), global.clone());
-                    None
-                }
-            };
-            uncovered.push((index, own));
-        }
-        uncovered
-    }
-
-    /// Gives the caller its own values back once the call is over.
-    fn cover_caller_globals(&mut self, uncovered: Vec<(usize, Option<RuntimeValue>)>) {
-        let Some(caller) = self.call_frames.last() else {
-            return;
-        };
-        for (index, own) in uncovered {
-            let name = &caller.saved[index].0;
-            match (own, self.working.variables.get_mut(name)) {
-                (Some(own), Some(slot)) => *slot = own,
-                (Some(own), None) => {
-                    self.working.variables.insert(name.clone(), own);
-                }
-                (None, _) => {
-                    self.working.variables.remove(name);
-                }
             }
         }
     }
@@ -813,20 +842,20 @@ impl Session {
                     if i == 0
                         && let Some(value) = receiver.take()
                     {
-                        bound.insert(parameter.name.clone(), value);
+                        bound.insert(parameter.slot.clone(), value);
                     } else if let Some(named) = arguments
                         .iter()
                         .find(|a| a.name.as_deref() == Some(&parameter.name))
                     {
-                        bound.insert(parameter.name.clone(), self.eval(&named.value, context)?);
+                        bound.insert(parameter.slot.clone(), self.eval(&named.value, context)?);
                     } else if let Some(argument) =
                         i.checked_sub(offset).and_then(|n| positional.get(n))
                     {
-                        bound.insert(parameter.name.clone(), self.eval(&argument.value, context)?);
+                        bound.insert(parameter.slot.clone(), self.eval(&argument.value, context)?);
                     } else if let Some(fallback) = &parameter.default_value {
-                        bound.insert(parameter.name.clone(), self.eval(fallback, context)?);
+                        bound.insert(parameter.slot.clone(), self.eval(fallback, context)?);
                     } else {
-                        bound.insert(parameter.name.clone(), RuntimeValue::Na);
+                        bound.insert(parameter.slot.clone(), RuntimeValue::Na);
                     }
                 }
             }
@@ -848,11 +877,11 @@ impl Session {
                         None => positional.get_mut(i).and_then(Option::take),
                     };
                     if let Some(value) = given {
-                        bound.insert(parameter.name.clone(), value);
+                        bound.insert(parameter.slot.clone(), value);
                     } else if let Some(fallback) = &parameter.default_value {
-                        bound.insert(parameter.name.clone(), self.eval(fallback, context)?);
+                        bound.insert(parameter.slot.clone(), self.eval(fallback, context)?);
                     } else {
-                        bound.insert(parameter.name.clone(), RuntimeValue::Na);
+                        bound.insert(parameter.slot.clone(), RuntimeValue::Na);
                     }
                 }
             }

@@ -1,8 +1,9 @@
 //! The busiest prediction markets, shown while the Predictions tab's box is empty.
 
-use crate::model::DataSource;
 use crate::service::work_queue::{self, Pending};
-use crate::service::{ProviderError, SearchResult};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui;
 use std::time::{Duration, Instant};
 
@@ -50,7 +51,7 @@ impl Trending {
     pub fn refresh(&mut self, ctx: &egui::Context) {
         if let Some(inbox) = &mut self.inbox
             && let Some(answer) =
-                inbox.poll_or(|| Err(ProviderError::other("The trending list stopped loading.")))
+                inbox.poll_or(|| Err(ProviderError::interrupted(DataSource::Polymarket)))
         {
             self.inbox = None;
             let lifetime = match answer {
@@ -67,8 +68,10 @@ impl Trending {
             return;
         }
         let fetch = self.fetch;
-        self.inbox = Some(work_queue::start_search(PROVIDER, Some(ctx), move || {
-            fetch(PROVIDER, LIMIT)
-        }));
+        self.inbox = Some(work_queue::start_search(
+            PROVIDER,
+            Some(ctx.into()),
+            move || fetch(PROVIDER, LIMIT),
+        ));
     }
 }

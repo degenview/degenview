@@ -2,16 +2,17 @@
 //!
 //! What the user does in a linked tab is queued in an outbox at the places the user acts (the
 //! symbol picker, the watchlist, the timeframe buttons). What the group tells the tab is applied
-//! with the commands those same places call (`switch_chart`, `reload_for_timeframe`) and never
+//! with the commands those same places call (`switch_chart`, `apply_timeframe`) and never
 //! touches the outbox, so a delivery cannot be announced again: the loop guard is structural, not
 //! a comparison of values.
 
 use super::ChartWorkspace;
 use crate::host::tab::link::TabLinkHost;
-use crate::model::InstrumentId;
+use crate::i18n::tr;
 use crate::model::chart::sync::{ChartSyncSettings, SyncHub};
 use crate::model::tab::link::{LinkKind, LinkOutbox, LinkSignal, Member};
 use crate::model::watchlist::WatchlistInstrument;
+use degenview_market_core::InstrumentId;
 use eframe::egui;
 
 /// A symbol a group asked this tab to show, until it has proved it can load. If the first fetch
@@ -38,6 +39,14 @@ pub(super) struct LinkState {
     pub(super) hub: SyncHub,
     /// What the hub was last told to carry; a change resets it so nothing stale is replayed.
     pub(super) view_settings: ChartSyncSettings,
+}
+
+#[cfg(test)]
+impl LinkState {
+    /// A delivery sequence newer than any applied.
+    pub(in crate::workspace) fn next_for_fuzz(&self) -> u64 {
+        self.applied.iter().max().copied().unwrap_or(0) + 1
+    }
 }
 
 /// The "chart" that navigated, as far as the hub is concerned: no real chart has this id.
@@ -86,7 +95,7 @@ impl ChartWorkspace {
         if self.link.is_some() {
             self.link_state
                 .outbox
-                .push(LinkSignal::Timeframe(self.timeframe));
+                .push(LinkSignal::Timeframe(self.timeframe()));
         }
     }
 
@@ -108,6 +117,8 @@ impl ChartWorkspace {
         match (self.link, &self.link_state.host) {
             (Some(color), Some(host)) => host.toggles(color).viewport(),
             _ => ChartSyncSettings {
+                timeframe: false,
+                relinked: false,
                 horizontal_position: false,
                 horizontal_zoom: false,
             },
@@ -129,12 +140,12 @@ impl ChartWorkspace {
                 self.focused_market_chart()
                     .map(|chart| Box::new(self.favorite_item(chart)))
             }),
-            timeframe: self.timeframe,
+            timeframe: self.timeframe(),
         }
     }
 
-    /// Shows `item` on a chart as a link does, which is no undo step of its own: the drawing steps
-    /// taken on the market the chart leaves would otherwise be undone onto the new one.
+    /// Shows `item` on a chart as a link does, which is no undo step of its own: steps taken on
+    /// the market the chart leaves that do not fit the new one are forgotten.
     fn switch_chart_outside_undo(
         &mut self,
         chart_id: u64,
@@ -142,8 +153,23 @@ impl ChartWorkspace {
         ctx: &egui::Context,
     ) {
         if self.switch_chart(chart_id, item, ctx) {
-            self.history.forget_drawings(chart_id);
+            let takes_indicators = self
+                .charts
+                .iter()
+                .any(|chart| chart.id == chart_id && chart.takes_indicators());
+            self.history
+                .forget_for_new_market(chart_id, takes_indicators);
         }
+    }
+
+    #[cfg(test)]
+    pub(in crate::workspace) fn switch_chart_for_fuzz(
+        &mut self,
+        chart_id: u64,
+        item: &crate::model::watchlist::WatchlistInstrument,
+        ctx: &egui::Context,
+    ) {
+        self.switch_chart_outside_undo(chart_id, item, ctx);
     }
 
     /// Applies what the group says. Returns whether anything on the tab changed.
@@ -151,7 +177,8 @@ impl ChartWorkspace {
     /// * The symbol goes to the focused market chart only, keeping its settings, indicators,
     ///   drawings and timeframe; a tab with no market chart (blank, or a portfolio card in
     ///   focus) has nothing to change.
-    /// * The timeframe is the whole tab's.
+    /// * The timeframe is the whole tab's, or the focused chart's while its timeframes are
+    ///   unlinked.
     /// * A tab in replay takes neither: a symbol or timeframe change would move the replay's
     ///   timeline from under it. It catches up with the group's next change.
     /// * A delivery older than one already applied is dropped.
@@ -171,7 +198,7 @@ impl ChartWorkspace {
                 let chart_id = chart.id;
                 let previous = self.favorite_item(chart);
                 let shows_it = chart.source == item.instrument.source
-                    && crate::model::InstrumentId::new(chart.source, &chart.symbol)
+                    && degenview_market_core::InstrumentId::new(chart.source, &chart.symbol)
                         .is_same_market(&item.instrument);
                 if shows_it {
                     false
@@ -186,11 +213,10 @@ impl ChartWorkspace {
                 }
             }
             LinkSignal::Timeframe(timeframe) => {
-                if self.replay.is_bar_visible() || self.timeframe == *timeframe {
+                if self.replay.is_bar_visible() || self.timeframe() == *timeframe {
                     false
                 } else {
-                    self.reload_for_timeframe(*timeframe, ctx);
-                    true
+                    self.apply_timeframe(*timeframe, ctx)
                 }
             }
             // The focused chart follows it before it next draws (`follow_sync`), once it has bars:
@@ -246,9 +272,10 @@ impl ChartWorkspace {
             // Not announced: this is putting back what the tab had, not a choice of the user's.
             self.switch_chart_outside_undo(chart_id, &previous, ctx);
             self.say(
-                format!(
-                    "Couldn\u{2019}t load {}. This tab kept {}.",
-                    market.symbol, previous.name
+                tr!(
+                    "Couldn\u{2019}t load {symbol}. This tab kept {previous}.",
+                    symbol = market.symbol,
+                    previous = previous.name
                 ),
                 true,
             );

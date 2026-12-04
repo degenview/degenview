@@ -7,6 +7,7 @@ pub mod card;
 pub mod csv;
 pub mod editor;
 pub mod format;
+pub mod gaps;
 pub mod history;
 pub mod ledger;
 pub mod statistics;
@@ -15,7 +16,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
+use gaps::UnpricedHistory;
 
 /// The currency a portfolio or transaction is denominated in.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -60,12 +62,12 @@ impl PortfolioCurrency {
 
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::Usd => "US Dollar",
-            Self::Eur => "Euro",
-            Self::Gbp => "British Pound",
-            Self::Jpy => "Japanese Yen",
-            Self::Chf => "Swiss Franc",
-            Self::Btc => "Bitcoin",
+            Self::Usd => crate::i18n::tr!("US Dollar"),
+            Self::Eur => crate::i18n::tr!("Euro"),
+            Self::Gbp => crate::i18n::tr!("British Pound"),
+            Self::Jpy => crate::i18n::tr!("Japanese Yen"),
+            Self::Chf => crate::i18n::tr!("Swiss Franc"),
+            Self::Btc => crate::i18n::tr!("Bitcoin"),
         }
     }
 }
@@ -302,6 +304,9 @@ pub struct PortfolioLedgerSnapshot {
     pub selected_portfolio_id: Option<u64>,
     #[serde(default)]
     pub invalidated_after: HashMap<u64, i64>,
+    /// Portfolios whose stored history leaves out an asset it could not price.
+    #[serde(default)]
+    pub unpriced_history: HashMap<u64, UnpricedHistory>,
 }
 
 /// A market price for one asset, fetched live.

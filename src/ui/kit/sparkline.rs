@@ -4,8 +4,8 @@
 //! the shape can be tested.
 
 use crate::model::chart::price_format::PriceFormat;
-use crate::model::market::trend::Trend;
 use crate::ui::theme;
+use degenview_market_core::market::trend::Trend;
 use eframe::egui::epaint::{ColorMode, PathStroke};
 use eframe::egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, pos2};
 use std::sync::Arc;
@@ -98,6 +98,16 @@ pub fn paint(painter: &Painter, rect: Rect, trend: Option<&Trend>) {
         Some(_) => {}
         None => paint_loading(painter, rect),
     }
+}
+
+/// Draws `closes` as a chart filling `rect`: a line in `color` with a soft fade under it.
+pub fn paint_area(painter: &Painter, rect: Rect, closes: &[f32], color: Color32) {
+    if closes.len() < 2 {
+        return;
+    }
+    let line = points(closes, rect);
+    fade_fill(painter, &line, rect.bottom(), color, FILL_ALPHA, |_| 1.0);
+    painter.add(Shape::line(line, Stroke::new(1.5, color)));
 }
 
 /// How faint the oldest close of a trail is, against the newest at full strength.

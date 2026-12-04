@@ -3,6 +3,7 @@
 
 pub mod alert;
 pub mod array;
+mod decimal_pattern;
 pub mod map;
 pub mod market_values;
 pub mod math;
@@ -81,6 +82,12 @@ pub fn constant(name: &str) -> Option<RuntimeValue> {
         "math.e" => Some(RuntimeValue::Float(std::f64::consts::E)),
         "math.phi" => Some(RuntimeValue::Float((1.0 + 5.0_f64.sqrt()) / 2.0)),
         "math.rphi" => Some(RuntimeValue::Float((5.0_f64.sqrt() - 1.0) / 2.0)),
+        // The bare word, as on TradingView, where a script can print or compare it.
+        "format.inherit" => Some(RuntimeValue::String("inherit".to_owned())),
+        "format.price" => Some(RuntimeValue::String("price".to_owned())),
+        "format.volume" => Some(RuntimeValue::String("volume".to_owned())),
+        "format.percent" => Some(RuntimeValue::String("percent".to_owned())),
+        "format.mintick" => Some(RuntimeValue::String("mintick".to_owned())),
         "strategy.long"
         | "strategy.short"
         | "strategy.cash"
@@ -92,11 +99,6 @@ pub fn constant(name: &str) -> Option<RuntimeValue> {
         | "strategy.oca.none"
         | "strategy.oca.cancel"
         | "strategy.oca.reduce"
-        | "format.inherit"
-        | "format.price"
-        | "format.volume"
-        | "format.percent"
-        | "format.mintick"
         | "order.ascending"
         | "order.descending"
         | "strategy.direction.long"

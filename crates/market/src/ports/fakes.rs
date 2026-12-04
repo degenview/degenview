@@ -1,0 +1,501 @@
+//! Stand-ins for the ports, so a venue's tests run on recorded answers: no network, no Keychain,
+//! no disk (the lookup cache and the archive are in memory), and a clock that stands still.
+
+use super::archive::{CandleArchive, Coverage, Error as ArchiveError, Merge, Series};
+use super::cache::{CacheStore, Cached};
+use super::clock::Clock;
+use super::context::MarketContext;
+use super::credentials::Credentials;
+use super::tqsdk_md::{TqSdkMd, TqSdkSession};
+use super::diagnostics::Diagnostics;
+use super::http::{self, Answer, Error, Http, Pace, Request, Retry};
+use super::ledger::RequestLedger;
+use super::tqsdk_md::{TqSdkMd, TqSdkSession};
+use crate::catalog::registry::Registry;
+use crate::error::{ErrorKind, ProviderError};
+use crate::tqsdk::catalog::FuturesAsset;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::market::quote::SourceQuote;
+use degenview_market_core::{DataSource, Kline};
+use serde_json::Value;
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// A request as the venue made it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Sent {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub retry: Retry,
+    pub max_body_bytes: Option<u64>,
+    pub pace: Option<Pace>,
+}
+
+struct Route {
+    fragment: String,
+    replies: VecDeque<Result<Answer, Error>>,
+}
+
+/// Answers by what the address contains. A route is tried in the order it was added, and each
+/// reply is given once: a request nothing is left for fails like a dropped connection, and shows
+/// in [`Self::urls`].
+#[derive(Default)]
+pub struct FakeHttp {
+    routes: Mutex<Vec<Route>>,
+    sent: Mutex<Vec<Sent>>,
+}
+
+impl FakeHttp {
+    /// The next request whose address contains `fragment` is answered `body`.
+    pub fn on(&self, fragment: &str, body: &str) -> &Self {
+        self.on_raw(fragment, 200, body, &[])
+    }
+
+    /// The next request whose address contains `fragment` is answered with `status`, `body` and
+    /// these `Set-Cookie` values. [`Http::get`] reads a status from 400 up as a failure, as the
+    /// transport does; [`Http::get_raw`] gives the answer as it is.
+    pub fn on_raw(&self, fragment: &str, status: u16, body: &str, set_cookies: &[&str]) -> &Self {
+        self.reply(
+            fragment,
+            Ok(Answer {
+                status,
+                body: body.to_owned(),
+                set_cookies: set_cookies
+                    .iter()
+                    .map(|&cookie| cookie.to_owned())
+                    .collect(),
+            }),
+        )
+    }
+
+    /// The next request whose address contains `fragment` fails with `error`.
+    pub fn fail(&self, fragment: &str, error: Error) -> &Self {
+        self.reply(fragment, Err(error))
+    }
+
+    fn reply(&self, fragment: &str, reply: Result<Answer, Error>) -> &Self {
+        let mut routes = lock(&self.routes);
+        match routes.iter_mut().find(|route| route.fragment == fragment) {
+            Some(route) => route.replies.push_back(reply),
+            None => routes.push(Route {
+                fragment: fragment.to_owned(),
+                replies: VecDeque::from([reply]),
+            }),
+        }
+        self
+    }
+
+    pub fn sent(&self) -> Vec<Sent> {
+        lock(&self.sent).clone()
+    }
+
+    pub fn urls(&self) -> Vec<String> {
+        self.sent().into_iter().map(|sent| sent.url).collect()
+    }
+}
+
+impl FakeHttp {
+    fn answer(&self, request: &Request<'_>) -> Result<Answer, Error> {
+        lock(&self.sent).push(Sent {
+            url: request.url.to_owned(),
+            headers: request
+                .headers
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect(),
+            retry: request.retry,
+            max_body_bytes: request.max_body_bytes,
+            pace: request.pace,
+        });
+        lock(&self.routes)
+            .iter_mut()
+            .filter(|route| request.url.contains(&route.fragment))
+            .find_map(|route| route.replies.pop_front())
+            .unwrap_or_else(|| {
+                Err(Error::Network(format!(
+                    "no reply recorded for {}",
+                    request.url
+                )))
+            })
+    }
+}
+
+impl Http for FakeHttp {
+    fn get(&self, request: &Request<'_>) -> Result<String, Error> {
+        let answer = self.answer(request)?;
+        match answer.status {
+            400.. => Err(Error::Status(answer.status)),
+            _ => Ok(answer.body),
+        }
+    }
+
+    fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
+        self.answer(request)
+    }
+}
+
+/// A clock that stands where it was put.
+pub struct FixedClock(AtomicI64);
+
+impl FixedClock {
+    pub fn at(now_ms: i64) -> Self {
+        Self(AtomicI64::new(now_ms))
+    }
+
+    pub fn advance(&self, by: Duration) {
+        self.0.fetch_add(by.as_millis() as i64, Ordering::SeqCst);
+    }
+}
+
+impl Clock for FixedClock {
+    fn now_ms(&self) -> i64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// The keys the user has saved, and how often a venue asked for each.
+#[derive(Default)]
+pub struct FakeCredentials {
+    alpaca: Mutex<Option<(String, String)>>,
+    oanda: Mutex<Option<OandaCredentials>>,
+    tqsdk: Mutex<Option<(String, String)>>,
+    cmc: Mutex<Option<String>>,
+    tiingo: Mutex<Option<String>>,
+    alpaca_lookups: AtomicUsize,
+    oanda_lookups: AtomicUsize,
+    tqsdk_lookups: AtomicUsize,
+    cmc_lookups: AtomicUsize,
+}
+
+impl FakeCredentials {
+    pub fn save_alpaca(&self, key_id: &str, secret_key: &str) {
+        *lock(&self.alpaca) = Some((key_id.to_owned(), secret_key.to_owned()));
+    }
+
+    pub fn save_oanda(&self, login: OandaCredentials) {
+        *lock(&self.oanda) = Some(login);
+    }
+
+    pub fn save_tqsdk(&self, username: &str, password: &str) {
+        *lock(&self.tqsdk) = Some((username.to_owned(), password.to_owned()));
+    }
+
+    pub fn save_tiingo(&self, token: &str) {
+        *lock(&self.tiingo) = Some(token.to_owned());
+    }
+
+    pub fn save_cmc(&self, key: &str) {
+        *lock(&self.cmc) = Some(key.to_owned());
+    }
+
+    pub fn alpaca_lookups(&self) -> usize {
+        self.alpaca_lookups.load(Ordering::SeqCst)
+    }
+
+    pub fn oanda_lookups(&self) -> usize {
+        self.oanda_lookups.load(Ordering::SeqCst)
+    }
+
+    pub fn tqsdk_lookups(&self) -> usize {
+        self.tqsdk_lookups.load(Ordering::SeqCst)
+    }
+
+    pub fn cmc_lookups(&self) -> usize {
+        self.cmc_lookups.load(Ordering::SeqCst)
+    }
+}
+
+impl Credentials for FakeCredentials {
+    fn alpaca(&self) -> Option<(String, String)> {
+        self.alpaca_lookups.fetch_add(1, Ordering::SeqCst);
+        lock(&self.alpaca).clone()
+    }
+
+    fn oanda(&self) -> Option<OandaCredentials> {
+        self.oanda_lookups.fetch_add(1, Ordering::SeqCst);
+        lock(&self.oanda).clone()
+    }
+
+    fn tqsdk(&self) -> Option<(String, String)> {
+        self.tqsdk_lookups.fetch_add(1, Ordering::SeqCst);
+        lock(&self.tqsdk).clone()
+    }
+
+    fn cmc(&self) -> Option<String> {
+        self.cmc_lookups.fetch_add(1, Ordering::SeqCst);
+        lock(&self.cmc).clone()
+    }
+
+    fn tiingo(&self) -> Option<String> {
+        lock(&self.tiingo).clone()
+    }
+}
+
+/// Lookups kept in memory, aged by the clock they are built with. Two catalogs over one of these
+/// are a launch and a relaunch.
+pub struct MemoryCache {
+    clock: Arc<FixedClock>,
+    entries: Mutex<HashMap<(String, String), (i64, Value)>>,
+}
+
+impl MemoryCache {
+    pub fn new(clock: Arc<FixedClock>) -> Self {
+        Self {
+            clock,
+            entries: Mutex::default(),
+        }
+    }
+}
+
+impl CacheStore for MemoryCache {
+    fn get_value(&self, namespace: &str, key: &str, ttl: Duration) -> Option<Cached<Value>> {
+        let (at_ms, value) = lock(&self.entries)
+            .get(&(namespace.to_owned(), key.to_owned()))?
+            .clone();
+        let age = Duration::from_millis(
+            self.clock
+                .now_ms()
+                .saturating_sub(at_ms)
+                .max(0)
+                .unsigned_abs(),
+        );
+        Some(Cached {
+            value,
+            age,
+            fresh: age < ttl,
+        })
+    }
+
+    fn put_value(&self, namespace: &str, key: &str, value: Value) {
+        lock(&self.entries).insert(
+            (namespace.to_owned(), key.to_owned()),
+            (self.clock.now_ms(), value),
+        );
+    }
+}
+
+/// A TqSdk DIFF gateway that answers nothing: offline venue tests never open Shinny.
+#[derive(Default)]
+pub struct FakeTqSdkMd;
+
+impl TqSdkMd for FakeTqSdkMd {
+    fn authenticate(&self, _: &str, _: &str) -> Result<TqSdkSession, ProviderError> {
+        Err(ProviderError::new(DataSource::TqSdk, ErrorKind::MissingKey))
+    }
+
+    fn chart_klines(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: i64,
+        _: u32,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        Err(ProviderError::new(
+            DataSource::TqSdk,
+            ErrorKind::Transport(http::Error::Network("offline".into())),
+        ))
+    }
+
+    fn ins_query(&self, _: &str, _: &str) -> Result<Vec<FuturesAsset>, ProviderError> {
+        Ok(Vec::new())
+    }
+
+    fn quotes(
+        &self,
+        _: &str,
+        _: &str,
+        _: &[String],
+    ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
+        Ok(HashMap::new())
+    }
+}
+
+/// The four ports as fakes, and the context a venue is built from.
+pub struct Rig {
+    pub http: Arc<FakeHttp>,
+    pub clock: Arc<FixedClock>,
+    pub credentials: Arc<FakeCredentials>,
+    pub cache: Arc<MemoryCache>,
+    pub archive: Arc<MemoryArchive>,
+    pub ledger: Arc<MemoryLedger>,
+    pub diagnostics: Arc<MemoryDiagnostics>,
+    pub catalogs: Arc<Registry>,
+    pub tqsdk_md: Arc<FakeTqSdkMd>,
+}
+
+impl Default for Rig {
+    fn default() -> Self {
+        let clock = Arc::new(FixedClock::at(Self::NOON));
+        Self {
+            http: Arc::default(),
+            cache: Arc::new(MemoryCache::new(Arc::clone(&clock))),
+            clock,
+            credentials: Arc::default(),
+            archive: Arc::default(),
+            ledger: Arc::default(),
+            diagnostics: Arc::default(),
+            catalogs: Arc::default(),
+            tqsdk_md: Arc::default(),
+        }
+    }
+}
+
+impl Rig {
+    /// Noon UTC on 2026-11-16.
+    pub const NOON: i64 = 1_794_830_400_000;
+
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn context(&self) -> MarketContext {
+        MarketContext {
+            http: self.http.clone(),
+            clock: self.clock.clone(),
+            credentials: self.credentials.clone(),
+            cache: self.cache.clone(),
+            archive: self.archive.clone(),
+            ledger: self.ledger.clone(),
+            diagnostics: self.diagnostics.clone(),
+            catalogs: self.catalogs.clone(),
+            tqsdk_md: self.tqsdk_md.clone(),
+        }
+    }
+}
+
+/// An archive in memory: what a venue stored and downloaded, as the app's would keep it.
+#[derive(Default)]
+pub struct MemoryArchive {
+    candles: Mutex<HashMap<Series, BTreeMap<i64, Kline>>>,
+    coverage: Mutex<HashMap<Series, Coverage>>,
+}
+
+impl MemoryArchive {
+    /// Empties it, as deleting the history does.
+    pub fn clear(&self) {
+        lock(&self.candles).clear();
+        lock(&self.coverage).clear();
+    }
+}
+
+impl CandleArchive for MemoryArchive {
+    fn candles(
+        &self,
+        series: &Series,
+        start_ms: i64,
+        end_ms: i64,
+        max: usize,
+    ) -> Result<Vec<Kline>, ArchiveError> {
+        let stored = lock(&self.candles);
+        let Some(candles) = stored.get(series) else {
+            return Ok(Vec::new());
+        };
+        let mut newest: Vec<Kline> = candles
+            .range(start_ms..end_ms.max(start_ms))
+            .rev()
+            .take(max)
+            .map(|(_, candle)| candle.clone())
+            .collect();
+        newest.reverse();
+        Ok(newest)
+    }
+
+    fn store(
+        &self,
+        series: &Series,
+        candles: &[Kline],
+        downloaded: Option<Coverage>,
+    ) -> Result<(), ArchiveError> {
+        let mut stored = lock(&self.candles);
+        let held = stored.entry(series.clone()).or_default();
+        for candle in candles {
+            held.insert(candle.open_time, candle.clone());
+        }
+        if let Some(span) = downloaded {
+            let mut coverage = lock(&self.coverage);
+            let joined = coverage.get(series).map_or(span, |held| held.joined(span));
+            coverage.insert(series.clone(), joined);
+        }
+        Ok(())
+    }
+
+    fn merge(
+        &self,
+        series: &Series,
+        open_time: i64,
+        merge: &mut Merge<'_>,
+    ) -> Result<(), ArchiveError> {
+        let mut stored = lock(&self.candles);
+        let held = stored.entry(series.clone()).or_default();
+        let coverage = lock(&self.coverage).get(series).copied();
+        if let Some(candle) = merge(held.get(&open_time), coverage) {
+            held.insert(open_time, candle);
+        }
+        Ok(())
+    }
+
+    fn coverage(&self, series: &Series) -> Result<Option<Coverage>, ArchiveError> {
+        Ok(lock(&self.coverage).get(series).copied())
+    }
+}
+
+/// A ledger in memory.
+#[derive(Default)]
+pub struct MemoryLedger {
+    downloads: Mutex<Vec<(DataSource, i64, usize)>>,
+    requests: Mutex<Vec<(DataSource, i64)>>,
+}
+
+impl RequestLedger for MemoryLedger {
+    fn record_request(&self, source: DataSource, at_ms: i64) -> Result<(), ArchiveError> {
+        lock(&self.requests).push((source, at_ms));
+        Ok(())
+    }
+
+    fn requests_since(&self, source: DataSource, since_ms: i64) -> Result<u64, ArchiveError> {
+        Ok(lock(&self.requests)
+            .iter()
+            .filter(|(of, at)| *of == source && *at >= since_ms)
+            .count() as u64)
+    }
+
+    fn record_download(
+        &self,
+        source: DataSource,
+        at_ms: i64,
+        candles: usize,
+    ) -> Result<(), ArchiveError> {
+        lock(&self.downloads).push((source, at_ms, candles));
+        Ok(())
+    }
+
+    fn downloaded_since(&self, source: DataSource, since_ms: i64) -> Result<u64, ArchiveError> {
+        Ok(lock(&self.downloads)
+            .iter()
+            .filter(|(of, at, _)| *of == source && *at >= since_ms)
+            .map(|(_, _, candles)| *candles as u64)
+            .sum())
+    }
+}
+
+/// The lines venues noted, in memory.
+#[derive(Default)]
+pub struct MemoryDiagnostics {
+    lines: Mutex<Vec<String>>,
+}
+
+impl MemoryDiagnostics {
+    pub fn lines(&self) -> Vec<String> {
+        lock(&self.lines).clone()
+    }
+}
+
+impl Diagnostics for MemoryDiagnostics {
+    fn note(&self, source: DataSource, line: &str) {
+        lock(&self.lines).push(format!("{}: {line}", source.watchlist_slug()));
+    }
+}

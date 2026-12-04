@@ -395,8 +395,10 @@ impl Parser {
         let condition = self.expression(0)?;
         let when_true = self.indented_block("if")?;
         let mut when_false = Vec::new();
+        let mut else_if = false;
         if self.take(TokenKind::Else) {
             if self.take(TokenKind::If) {
+                else_if = true;
                 if let Some(chained) = self.if_statement() {
                     self.record_end(&chained);
                     when_false = vec![chained];
@@ -412,7 +414,9 @@ impl Parser {
             condition,
             when_true,
             when_false,
+            else_if,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -424,6 +428,7 @@ impl Parser {
             condition,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -474,6 +479,7 @@ impl Parser {
             subject,
             arms,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -510,7 +516,7 @@ impl Parser {
             collection,
             body,
             range: start,
-            shadows: [None; 2],
+            blank: Default::default(),
         })
     }
 
@@ -562,7 +568,7 @@ impl Parser {
             step,
             body,
             range: start,
-            shadows: None,
+            blank: Default::default(),
         })
     }
 
@@ -606,7 +612,6 @@ impl Parser {
             names,
             value,
             range,
-            shadows: Vec::new(),
         })
     }
 
@@ -664,6 +669,7 @@ impl Parser {
             parameters,
             body,
             range,
+            blank: Default::default(),
         })
     }
 
@@ -698,6 +704,7 @@ impl Parser {
             default_value = self.expression(0);
         }
         Some(Parameter {
+            slot: name.clone(),
             name,
             type_ref,
             qualifier,
@@ -713,12 +720,16 @@ impl Parser {
         }
         let token = self.current().clone();
         self.advance();
-        if token.kind == TokenKind::If || token.kind == TokenKind::Switch {
-            let block = if token.kind == TokenKind::If {
-                self.if_statement()
-            } else {
-                self.switch_statement()
-            }?;
+        // A structure used for its value: `x = if …`, `x = for …`.
+        let held = match token.kind {
+            TokenKind::If => Some(self.if_statement()),
+            TokenKind::Switch => Some(self.switch_statement()),
+            TokenKind::For => Some(self.for_statement()),
+            TokenKind::While => Some(self.while_statement()),
+            _ => None,
+        };
+        if let Some(held) = held {
+            let block = held?;
             self.record_end(&block);
             return Some(Expression::Statement(Box::new(block), token.range));
         }
@@ -898,29 +909,63 @@ impl Parser {
 
     fn generic_map_constructor(&mut self, lhs: Expression) -> Extension {
         self.advance();
-        let _ = self.type_argument();
+        let key = self.template_argument();
         self.expect(
             TokenKind::Comma,
             "Expected ',' between the key and value types.",
         );
-        let _ = self.type_argument();
+        let value = self.template_argument();
         self.expect(TokenKind::Greater, "Expected '>'.");
         if !self.take(TokenKind::LeftParen) {
             self.error("PINE2008", "Expected '('.", self.current().range);
             return Extension::Finished(lhs);
         }
-        self.call_suffix(lhs)
+        let mut call = self.call_suffix(lhs);
+        if let (
+            Extension::Extended(Expression::Call { type_arguments, .. }),
+            Some(key),
+            Some(value),
+        ) = (&mut call, key, value)
+        {
+            *type_arguments = Some(Box::new([key, value]));
+        }
+        call
     }
 
     fn generic_matrix_constructor(&mut self, lhs: Expression) -> Extension {
         self.advance();
-        let _ = self.type_argument();
+        let element = self.template_argument();
         self.expect(TokenKind::Greater, "Expected '>'.");
         if !self.take(TokenKind::LeftParen) {
             self.error("PINE2008", "Expected '('.", self.current().range);
             return Extension::Finished(lhs);
         }
-        self.call_suffix(lhs)
+        let range = lhs.range();
+        let mut call = self.call_suffix(lhs);
+        let is_bool = element
+            .as_ref()
+            .is_some_and(|element| element.kind == ValueType::Bool);
+        if let (Extension::Extended(Expression::Call { type_arguments, .. }), Some(element)) =
+            (&mut call, element)
+        {
+            *type_arguments = Some(Box::new([element]));
+        }
+        // A bool matrix nothing was put in holds `false`, so it is built as if given that: v6 has
+        // no `na` bool.
+        if is_bool && let Extension::Extended(Expression::Call { arguments, .. }) = &mut call {
+            let positional = arguments.iter().filter(|a| a.name.is_none()).count();
+            let named = arguments
+                .iter()
+                .any(|a| a.name.as_deref() == Some("initial_value"));
+            if positional < 3 && !named {
+                arguments.push(Argument {
+                    name: Some("initial_value".to_owned()),
+                    value: Expression::Literal(Literal::Bool(false), range),
+                    name_range: None,
+                });
+            }
+        }
+        call
     }
 
     fn call_suffix(&mut self, lhs: Expression) -> Extension {
@@ -943,6 +988,7 @@ impl Parser {
                 Extension::Extended(Expression::Call {
                     name,
                     arguments,
+                    type_arguments: None,
                     site: self.call_site,
                     range,
                     route: None,
@@ -1108,7 +1154,6 @@ impl Parser {
             mode,
             value,
             range,
-            shadows: None,
         })
     }
 
@@ -1181,6 +1226,11 @@ impl Parser {
                 .peek(2)
                 .is_some_and(|t| t.kind == TokenKind::RightBracket)
         {
+            // `float[]` is an array of floats; `array[]`, `matrix[]` and `map[]` are nothing.
+            if is_collection_type(kind) {
+                let message = format!("\"{}\" is not a valid type keyword.", value_type_name(kind));
+                self.error("CE10025", &message, self.current().range);
+            }
             self.advance();
             self.advance();
             self.advance();
@@ -1195,7 +1245,7 @@ impl Parser {
         if kind == ValueType::Array && next.kind == TokenKind::Less {
             self.advance();
             self.advance();
-            let element = self.type_reference();
+            let element = self.annotated_element(ValueType::Array);
             self.expect(TokenKind::Greater, "Expected '>'.");
             self.annotated_arguments = element.into_iter().collect();
             return Some(ValueType::Array);
@@ -1203,7 +1253,7 @@ impl Parser {
         if kind == ValueType::Matrix && next.kind == TokenKind::Less {
             self.advance();
             self.advance();
-            let element = self.type_reference();
+            let element = self.annotated_element(ValueType::Matrix);
             self.expect(TokenKind::Greater, "Expected '>'.");
             self.annotated_arguments = element.into_iter().collect();
             return Some(ValueType::Matrix);
@@ -1211,12 +1261,12 @@ impl Parser {
         if kind == ValueType::Map && next.kind == TokenKind::Less {
             self.advance();
             self.advance();
-            let key = self.type_reference();
+            let key = self.template_argument();
             self.expect(
                 TokenKind::Comma,
                 "Expected ',' between the key and value types.",
             );
-            let value = self.type_reference();
+            let value = self.template_argument();
             self.expect(TokenKind::Greater, "Expected '>'.");
             self.annotated_arguments = key.into_iter().chain(value).collect();
             return Some(ValueType::Map);
@@ -1246,12 +1296,46 @@ impl Parser {
 
     /// The text of a type used as a generic argument, for `array.new<float>` (`array.new_float`).
     fn type_argument(&mut self) -> Option<String> {
-        let reference = self.type_reference()?;
+        let reference = self.template_argument()?;
         Some(
             reference
                 .name
                 .unwrap_or_else(|| value_type_name(reference.kind).to_owned()),
         )
+    }
+
+    /// The element of an `array<…>` or `matrix<…>` annotation: `template_argument` with the
+    /// message TradingView gives there.
+    fn annotated_element(&mut self, container: ValueType) -> Option<TypeRef> {
+        let range = self.current().range;
+        let reference = self.type_reference()?;
+        if is_collection_type(reference.kind) {
+            let container = if container == ValueType::Matrix {
+                "Matrix"
+            } else {
+                "Arrays"
+            };
+            let element = value_type_name(reference.kind);
+            let message = format!("{container} of type {element} are not supported.");
+            self.error("CE10025", &message, range);
+        }
+        Some(reference)
+    }
+
+    /// A type argument of an `array`, `matrix` or `map`: `type_reference`, refusing a collection.
+    /// TradingView cannot store a collection in a collection (`array<array<float>>`); the way round
+    /// is a user-defined type with the inner collection as a field.
+    fn template_argument(&mut self) -> Option<TypeRef> {
+        let range = self.current().range;
+        let reference = self.type_reference()?;
+        if is_collection_type(reference.kind) {
+            self.error(
+                "CE10025",
+                "Cannot use a collection in a type template of another collection. Create a user-defined type with that collection as a field and use it instead.",
+                range,
+            );
+        }
+        Some(reference)
     }
 
     /// A type written inside `<…>`: a keyword, a collection with its own arguments, or a (dotted)
@@ -1281,9 +1365,14 @@ impl Parser {
         }
         let mut arguments = Vec::new();
         if self.take(TokenKind::Less) {
-            arguments.extend(self.type_reference());
+            let argument = |parser: &mut Self| match kind {
+                ValueType::Array | ValueType::Matrix => parser.annotated_element(kind),
+                ValueType::Map => parser.template_argument(),
+                _ => parser.type_reference(),
+            };
+            arguments.extend(argument(self));
             while self.take(TokenKind::Comma) {
-                arguments.extend(self.type_reference());
+                arguments.extend(argument(self));
             }
             self.expect(TokenKind::Greater, "Expected '>'.");
         }
@@ -1388,11 +1477,13 @@ impl Parser {
             return None;
         };
         let name = name.clone();
+        let range = self.current().range;
         self.advance();
         if !self.take(TokenKind::Assign) {
             return Some(EnumMember {
                 name: name.clone(),
                 title: name,
+                range,
             });
         }
         let TokenKind::String(title) = &self.current().kind else {
@@ -1405,7 +1496,7 @@ impl Parser {
         };
         let title = title.clone();
         self.advance();
-        Some(EnumMember { name, title })
+        Some(EnumMember { name, title, range })
     }
 
     // MARK: Types
@@ -1474,6 +1565,7 @@ impl Parser {
             return None;
         };
         let name = name.clone();
+        let range = self.current().range;
         self.advance();
         let mut default_value = None;
         if self.take(TokenKind::Assign) {
@@ -1484,6 +1576,7 @@ impl Parser {
             type_ref,
             default_value,
             persistent,
+            range,
         })
     }
 
@@ -1579,24 +1672,11 @@ fn exportable_name(statement: &Statement) -> Option<&str> {
 }
 
 fn value_type_name(kind: ValueType) -> &'static str {
-    match kind {
-        ValueType::Int => "int",
-        ValueType::Float => "float",
-        ValueType::Bool => "bool",
-        ValueType::String => "string",
-        ValueType::Color => "color",
-        ValueType::Line => "line",
-        ValueType::Label => "label",
-        ValueType::Box => "box",
-        ValueType::Table => "table",
-        ValueType::Linefill => "linefill",
-        ValueType::Polyline => "polyline",
-        ValueType::Array => "array",
-        ValueType::Object => "object",
-        ValueType::Map => "map",
-        ValueType::Matrix => "matrix",
-        ValueType::Time => "time",
-    }
+    kind.name()
+}
+
+fn is_collection_type(kind: ValueType) -> bool {
+    matches!(kind, ValueType::Array | ValueType::Matrix | ValueType::Map)
 }
 
 fn object_type(name: &str) -> Option<ValueType> {

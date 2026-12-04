@@ -1,7 +1,8 @@
-//! The header row drawn over the top of the plot: the market and its prices, the change in view,
+//! The header row drawn over the top of the plot: the market, its bar's change and its price,
 //! the indicator legend and the header's buttons.
 
 use super::*;
+use crate::i18n::tr;
 
 impl ChartCard {
     /// Header row. Reordering has its own handle so clicking the market title
@@ -21,12 +22,14 @@ impl ChartCard {
         drag_id: u64,
     ) {
         let header_width = ui.available_width();
-        let price_change = self.visible_move(candles);
-        // The change sits beside the price now, so the right end holds the star and little else.
+        let currency = source.price_currency(symbol);
+        // The body sets the card's own copy; the header is drawn from the market it is given.
+        let places = source.quoted_decimals(symbol);
+        // The right end holds the star and little else.
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
-                .map(|last| self.appearance.price_format().format(last.close))
+                .map(|last| self.price_format().format(last.close))
         } else {
             None
         };
@@ -60,6 +63,28 @@ impl ChartCard {
             0.0
         };
         let show_replay_badge = replaying && header_width >= 430.0;
+        let session_badge = self
+            .shown_extended_quote()
+            .map(|extended| extended.session)
+            .filter(|_| header_width >= 360.0);
+        // The bar's change, longest first: price and percent where a price difference means
+        // something, and the percent alone where it does not or the room is too tight.
+        let change = self.bar_change;
+        let priced = !source.is_prediction_market() && source != DataSource::CoinMarketCap;
+        let texts = |change: BarChange| {
+            priced
+                .then(|| {
+                    let pinned = self.appearance.price_format();
+                    change.text(Some(PriceFormat {
+                        decimals: pinned.decimals.or(places),
+                        ..pinned
+                    }))
+                })
+                .into_iter()
+                .chain([change.text(None)])
+                .collect::<Vec<_>>()
+        };
+        let mut inline_change = None;
         ui.allocate_ui_with_layout(
             Vec2::new(ui.available_width(), HEADER_HEIGHT),
             egui::Layout::left_to_right(egui::Align::Center),
@@ -75,7 +100,7 @@ impl ChartCard {
                     }
                 })
                 .response
-                .on_hover_text("Drag to reorder charts");
+                .on_hover_text(tr!("Drag to reorder charts"));
                 ui.vertical(|ui| {
                     ui.set_width(title_content_width);
                     ui.spacing_mut().item_spacing.y = -3.0;
@@ -97,19 +122,53 @@ impl ChartCard {
                         let title_max_width = (title_content_width
                             - 26.0
                             - indicator_space
-                            - if show_replay_badge { 72.0 } else { 0.0 })
+                            - if show_replay_badge { 72.0 } else { 0.0 }
+                            - if session_badge.is_some() { 104.0 } else { 0.0 })
                         .max(20.0);
+                        // What follows the name is dropped step by step (exchange, then
+                        // timeframe) before the name itself is cut short to make room.
+                        let name = self.header_name(symbol, source);
+                        let measure = |ui: &egui::Ui, text: &str, size: f32| {
+                            ui.painter()
+                                .layout_no_wrap(
+                                    text.to_owned(),
+                                    egui::FontId::proportional(size),
+                                    theme::text_primary(),
+                                )
+                                .size()
+                                .x
+                        };
+                        let name_width = measure(ui, &name, 13.0);
+                        let gap = ui.spacing().item_spacing.x;
+                        // The dot is a label of its own, so each part costs a gap.
+                        let dot_width = measure(ui, "·", 12.0) + gap;
+                        let context = self.header_contexts(source).into_iter().find(|context| {
+                            name_width + gap + dot_width + measure(ui, context, 12.0)
+                                <= title_max_width
+                        });
+                        // The bar's change follows the title where the row holds all of it, and
+                        // else wraps under it, as TradingView's legend does.
+                        let before_change = name_width
+                            + context.as_ref().map_or(0.0, |context| {
+                                gap + dot_width + measure(ui, context, 12.0)
+                            });
+                        if let Some(change) = change
+                            && let Some(text) = texts(change).into_iter().next()
+                            && before_change + gap + measure(ui, &text, 12.0) <= title_max_width
+                        {
+                            inline_change = Some((text, change.color));
+                        }
+                        let name_max_width = match context {
+                            Some(_) => name_width + 4.0,
+                            None => title_max_width,
+                        };
                         if ui
                             .scope(|ui| {
-                                ui.set_max_width(title_max_width);
+                                ui.set_max_width(name_max_width);
                                 ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(self.display_title(symbol, source))
-                                            .size(13.0)
-                                            .strong(),
-                                    )
-                                    .truncate()
-                                    .sense(Sense::click()),
+                                    egui::Label::new(egui::RichText::new(name).size(13.0).strong())
+                                        .truncate()
+                                        .sense(Sense::click()),
                                 )
                             })
                             .inner
@@ -118,11 +177,23 @@ impl ChartCard {
                         {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
+                        if let Some(context) = context {
+                            ui.label(
+                                egui::RichText::new("·")
+                                    .size(12.0)
+                                    .color(theme::text_secondary()),
+                            );
+                            ui.label(
+                                egui::RichText::new(context)
+                                    .size(12.0)
+                                    .color(theme::text_secondary()),
+                            );
+                        }
                         if show_replay_badge {
                             // The size and fill of an indicator pill (chart_indicator_strip).
                             let label = crate::ui::kit::galley(
                                 ui,
-                                "Replay",
+                                tr!("Replay"),
                                 10.0,
                                 crate::ui::kit::MEDIUM,
                                 crate::ui::kit::primary(0.7),
@@ -151,7 +222,13 @@ impl ChartCard {
                                 label,
                                 crate::ui::kit::primary(0.7),
                             );
-                            response.on_hover_text("Historical replay");
+                            response.on_hover_text(tr!("Historical replay"));
+                        }
+                        if let Some(session) = session_badge {
+                            session_pill(ui, session);
+                        }
+                        if let Some((text, color)) = &inline_change {
+                            ui.label(egui::RichText::new(text).size(12.0).color(*color));
                         }
                         // CoinMarketCap's indices aren't price series: nothing to overlay.
                         if source != DataSource::CoinMarketCap {
@@ -177,15 +254,15 @@ impl ChartCard {
                                             } else if let Some((label, price)) =
                                                 self.leading_choice()
                                             {
-                                                format!(
-                                                    "{label} · {}",
-                                                    format::headline(price, true)
+                                                tr!(
+                                                    "{label} · {price}",
+                                                    label = label,
+                                                    price = format::chance(price)
                                                 )
+                                            } else if source.is_prediction_market() {
+                                                format::chance(last.close)
                                             } else {
-                                                format::headline(
-                                                    last.close,
-                                                    source.is_prediction_market(),
-                                                )
+                                                format::headline(last.close, &currency, places)
                                             },
                                         )
                                         .size(11.0)
@@ -197,39 +274,25 @@ impl ChartCard {
                             if price.clicked() {
                                 action.settings_requested = source != DataSource::CoinMarketCap;
                             }
-                            // The change over the bars on screen, beside the price it moved:
-                            // in price and percent where a price difference means something,
-                            // and the percent alone where it does not or the row is too tight.
-                            if let Some((amount, percent)) = price_change {
-                                let color = if percent >= 0.0 {
-                                    theme::UP
-                                } else {
-                                    theme::DOWN
-                                };
+                            if inline_change.is_none()
+                                && let Some(change) = change
+                            {
                                 let room = title_content_width - price.rect.width() - 6.0;
-                                let wide = !source.is_prediction_market()
-                                    && source != DataSource::CoinMarketCap;
-                                let measure = |text: &str| {
+                                let fits = texts(change).into_iter().find(|text| {
                                     ui.painter()
                                         .layout_no_wrap(
-                                            text.to_owned(),
+                                            text.clone(),
                                             egui::FontId::proportional(11.0),
-                                            color,
+                                            change.color,
                                         )
                                         .size()
                                         .x
-                                };
-                                let full = change_text(wide.then_some(amount), percent);
-                                let short = change_text(None, percent);
-                                let text = if measure(&full) <= room {
-                                    Some(full)
-                                } else if measure(&short) <= room {
-                                    Some(short)
-                                } else {
-                                    None
-                                };
-                                if let Some(text) = text {
-                                    ui.label(egui::RichText::new(text).color(color).size(11.0));
+                                        <= room
+                                });
+                                if let Some(text) = fits {
+                                    ui.label(
+                                        egui::RichText::new(text).color(change.color).size(11.0),
+                                    );
                                 }
                             }
                         });
@@ -243,7 +306,7 @@ impl ChartCard {
                             Icon::Xmark,
                             27.0,
                             theme::text_secondary(),
-                            "Remove Chart",
+                            tr!("Remove Chart"),
                         )
                         .clicked()
                     {
@@ -260,9 +323,9 @@ impl ChartCard {
                         theme::text_secondary()
                     };
                     let favorite_tip = if is_favorite {
-                        "Remove from watchlist"
+                        tr!("Remove from watchlist")
                     } else {
-                        "Add to watchlist"
+                        tr!("Add to watchlist")
                     };
                     ui.spacing_mut().item_spacing.x = 4.0;
                     // At the header's top, not centred in it: the star then sits the same distance
@@ -280,7 +343,7 @@ impl ChartCard {
                         )
                         .inner;
                     favorite.context_menu(|ui| {
-                        ui.label(egui::RichText::new("Add to Watchlist").small().weak());
+                        ui.label(egui::RichText::new(tr!("Add to Watchlist")).small().weak());
                         for list in watchlists {
                             let mut included = list.contains_market;
                             if ui.checkbox(&mut included, &list.name).changed() {
@@ -380,18 +443,41 @@ fn pills_beside_star<R>(
     .inner
 }
 
-/// `+$67.13 (+0.10%)`, or `+0.10%` when the amount is left out (prediction markets quote
-/// probabilities, so a price difference means nothing there).
-pub(super) fn change_text(amount: Option<f64>, percent: f64) -> String {
-    let sign = if percent >= 0.0 { "+" } else { "-" };
-    match amount {
-        Some(amount) => format!(
-            "{sign}{} ({sign}{:.2}%)",
-            format::headline(amount.abs(), false),
-            percent.abs()
+/// "Pre-market" or "Post-market" beside a stock's name while its session is shut, with the icon in
+/// the session's colour; the size and fill of the replay badge.
+fn session_pill(ui: &mut egui::Ui, session: ExtendedSession) {
+    let (words, icon) = match session {
+        ExtendedSession::Pre => (tr!("Pre-market"), crate::ui::icons::Icon::SunMaxFill),
+        ExtendedSession::Post => (tr!("Post-market"), crate::ui::icons::Icon::MoonFill),
+    };
+    let label = crate::ui::kit::galley(
+        ui,
+        words,
+        10.0,
+        crate::ui::kit::MEDIUM,
+        crate::ui::kit::primary(0.7),
+        f32::INFINITY,
+    );
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(8.0 + 9.0 + 4.0 + label.size().x + 8.0, 20.0),
+        Sense::hover(),
+    );
+    ui.painter()
+        .rect_filled(rect, 10.0, crate::ui::kit::primary(0.06));
+    crate::ui::icons::paint(
+        ui.painter(),
+        Rect::from_center_size(
+            Pos2::new(rect.left() + 8.0 + 4.5, rect.center().y),
+            Vec2::splat(9.0),
         ),
-        None => format!("{sign}{:.2}%", percent.abs()),
-    }
+        icon,
+        theme::extended_session(session),
+    );
+    ui.painter().galley(
+        Pos2::new(rect.left() + 21.0, rect.center().y - label.size().y / 2.0),
+        label,
+        crate::ui::kit::primary(0.7),
+    );
 }
 
 /// The "Chart settings" hover hint, except where a chart has no settings to open.
@@ -406,7 +492,7 @@ impl SettingsTip for egui::Response {
         } else {
             // The plot's crosshair cursor is set before the header is drawn over it.
             self.on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text("Chart settings")
+                .on_hover_text(tr!("Chart settings"))
         }
     }
 }

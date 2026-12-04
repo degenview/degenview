@@ -43,9 +43,10 @@ use super::render::{
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
-    PriceFormat, Timeframe, Tool,
+    PriceFormat, Tool,
 };
 use crate::ui::chart::card::PriceScale;
+use degenview_market_core::Timeframe;
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
@@ -109,14 +110,17 @@ pub struct DrawingFrame<'a> {
     pub select: Option<Vec<u64>>,
     /// An Escape press was spent cancelling a draft or edit on this card.
     pub escape_consumed: bool,
-    /// A drawing was committed and `keep_drawing` is off: return to the crosshair.
-    pub disarm: bool,
+    /// The held tool is to be put down, back to the crosshair: a drawing was committed with
+    /// `keep_drawing` off, or the chart was right-clicked.
+    pub put_down: bool,
     /// The user asked to edit this drawing's properties (double-click or Enter).
     pub open_properties: Option<u64>,
     /// A style was copied from a drawing (menu).
     pub style_copied: Option<(Tool, DrawingStyle)>,
     /// The menu's Copy: the workspace copies the selected drawings.
     pub copy_requested: bool,
+    /// A removal of several drawings, some locked: the workspace asks about those.
+    pub remove_requested: Option<Vec<u64>>,
     /// A right-click on empty chart (no drawing under it, nothing else claiming it): the chart's
     /// own menu opens there.
     pub background_click: Option<Pos2>,
@@ -156,6 +160,23 @@ pub enum LinkRequest {
 }
 
 impl<'a> DrawingFrame<'a> {
+    /// Removes `ids`. A single locked drawing stays; several with a locked one among them are
+    /// left for the workspace to ask about, so that nothing is half done meanwhile.
+    pub(super) fn remove(&mut self, ids: &[u64]) {
+        let locked = |id: &u64| self.drawings.iter().any(|d| d.id() == *id && d.locked());
+        if ids.len() > 1 && ids.iter().any(locked) {
+            self.remove_requested = Some(ids.to_vec());
+            return;
+        }
+        let gone: Vec<u64> = ids.iter().copied().filter(|id| !locked(id)).collect();
+        if gone.is_empty() {
+            return;
+        }
+        self.commands
+            .extend(gone.into_iter().map(DrawingCommand::Remove));
+        self.select = Some(Vec::new());
+    }
+
     pub fn new(drawings: &'a [Drawing], tool: Tool, selected: Option<u64>, next_id: u64) -> Self {
         Self {
             drawings,
@@ -175,10 +196,11 @@ impl<'a> DrawingFrame<'a> {
             commands: Vec::new(),
             select: None,
             escape_consumed: false,
-            disarm: false,
+            put_down: false,
             open_properties: None,
             style_copied: None,
             copy_requested: false,
+            remove_requested: None,
             background_click: None,
             reveal_all: false,
             pending_content: None,
@@ -250,6 +272,12 @@ impl<'a> DrawingFrame<'a> {
     pub fn with_cursor(mut self, cursor: CursorMode) -> Self {
         self.cursor = cursor;
         self
+    }
+
+    /// Whether `response` is a right-click the chart is to answer. A long touch is egui's
+    /// right-click, and when it shows the values it is not also a menu.
+    pub(in crate::ui) fn is_menu_click(&self, response: &Response) -> bool {
+        response.secondary_clicked() && !(self.long_press_values && response.long_touched())
     }
 
     /// The pointer erases drawings.
@@ -346,6 +374,19 @@ impl Projection<'_> {
             time_ms: self.time(point.x),
             price: self.scale.price(point.y),
         }
+    }
+
+    /// The anchor on the bar whose slot holds `point`, at that bar's open (also before the first
+    /// bar and after the last), and whether the magnet took the price from the bar.
+    pub(in crate::ui) fn bar_anchor(&self, point: Pos2, magnet: MagnetMode) -> (Anchor, bool) {
+        if let Some(snapped) = snap::snap(point, self, magnet) {
+            return (snapped, true);
+        }
+        let anchor = Anchor {
+            time_ms: self.times.time_at(self.index_at(point.x).round()),
+            price: self.scale.price(point.y),
+        };
+        (anchor, false)
     }
 
     fn key(&self) -> ProjectionKey {
@@ -457,6 +498,8 @@ pub(in crate::ui) struct DrawingLayer {
     textures: draw::Textures,
     /// Where the pointer was on the plot last frame, for the picture waiting to be placed.
     pointer: Option<Pos2>,
+    /// Drawings asked to be duplicated from outside the chart.
+    pending_clone: Option<Vec<u64>>,
     /// The right-click menu, while it is open.
     menu: Option<menu::MenuState>,
     /// The frame the layer last ran on: a gap means the card was not shown, and a gesture
@@ -738,9 +781,7 @@ impl DrawingLayer {
             let double = response.double_clicked() || response.triple_clicked();
             self.click(point, modifiers, double, frame, proj);
         }
-        // A long touch is egui's right-click; when it shows the values it is not also a menu.
-        if response.secondary_clicked()
-            && !(frame.long_press_values && response.long_touched())
+        if frame.is_menu_click(response)
             && let Some(point) = response
                 .interact_pointer_pos()
                 .or(pointer)
@@ -790,9 +831,9 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
-        let (escape, enter, delete, backspace) = ui.input(|input| {
+        let escape = crate::ui::kit::focus::escape_below_popups(ui.ctx());
+        let (enter, delete, backspace) = ui.input(|input| {
             (
-                input.key_pressed(egui::Key::Escape),
                 input.key_pressed(egui::Key::Enter),
                 input.key_pressed(egui::Key::Delete),
                 input.key_pressed(egui::Key::Backspace),
@@ -859,12 +900,8 @@ impl DrawingLayer {
         }
         if self.gesture.is_none() && !typing {
             if (delete || backspace) && !frame.selected.is_empty() {
-                for id in &frame.selected {
-                    if frame.drawings.iter().any(|d| d.id() == *id && !d.locked()) {
-                        frame.commands.push(DrawingCommand::Remove(*id));
-                    }
-                }
-                frame.select = Some(Vec::new());
+                let ids = frame.selected.clone();
+                frame.remove(&ids);
             } else if enter
                 && let [id] = frame.selected[..]
                 && frame.drawings.iter().any(|d| d.id() == id && !d.locked())
@@ -927,6 +964,9 @@ impl DrawingLayer {
             }
             return;
         }
+        if Self::ends_measurement(frame) {
+            return;
+        }
         let tool = frame.tool;
         let anchor = Self::anchor_for(tool, press, egui::Modifiers::NONE, frame, proj);
         self.gesture = Some(Gesture::Draft(Draft {
@@ -936,6 +976,18 @@ impl DrawingLayer {
             dragging: true,
             placed_at_press: 0,
         }));
+    }
+
+    /// With Keep drawing off a tool is one-shot. The ruler's result is read after it is placed, so
+    /// its one-shot ends at the next press: the measurement stays up until then, and the press
+    /// puts the tool down (the workspace takes the measurement with it) instead of starting
+    /// another. Reports whether it did.
+    fn ends_measurement(frame: &mut DrawingFrame) -> bool {
+        let ends = frame.tool == Tool::Ruler
+            && !frame.keep_drawing
+            && frame.drawings.iter().any(Drawing::is_ruler);
+        frame.put_down |= ends;
+        ends
     }
 
     fn begin_press_in_draft(&mut self) {
@@ -1156,6 +1208,9 @@ impl DrawingLayer {
                 }
             }
             tool => {
+                if Self::ends_measurement(frame) {
+                    return;
+                }
                 let anchor = Self::anchor_for(tool, point, modifiers, frame, proj);
                 let draft = Draft {
                     tool,
@@ -1214,18 +1269,19 @@ impl DrawingLayer {
     }
 
     fn secondary_click(&mut self, point: Pos2, frame: &mut DrawingFrame, proj: &Projection) {
-        // A right-click finishes an open shape (a polyline's documented alternative to a
-        // double-click) and abandons a drawing of a fixed number of points that is half placed;
-        // otherwise it opens the menu of what is under it.
-        if let Some(Gesture::Draft(draft)) = self.gesture.take() {
-            if is_open(draft.tool) && draft.placed.len() >= 2 {
-                self.finish_open(draft, false, frame, proj);
-            } else if !matches!(draft.tool.spec().placement, Placement::Points(_)) {
-                self.gesture = Some(Gesture::Draft(draft));
-            }
-            return;
-        }
         self.open_menu(point, frame, proj);
+    }
+
+    /// The held tool is being put down (a right-click on the plot or a script pane): an open
+    /// shape (a polyline's documented alternative to a double-click) with two or more vertices
+    /// is finished, and anything else half placed is let go.
+    pub(in crate::ui) fn release(&mut self, frame: &mut DrawingFrame, proj: &Projection) {
+        if let Some(Gesture::Draft(draft)) = self.gesture.take()
+            && is_open(draft.tool)
+            && draft.placed.len() >= 2
+        {
+            self.finish_open(draft, false, frame, proj);
+        }
     }
 
     /// Finishes a path or polyline: commits it when it has enough vertices, else drops it.
@@ -1343,9 +1399,11 @@ impl DrawingLayer {
         if tool.caps().has(Caps::CONTENT) {
             // What was chosen is used up: the next one is chosen again.
             frame.content_used = true;
-            frame.disarm = true;
+            frame.put_down = true;
         } else if !frame.keep_drawing && tool != Tool::Ruler {
-            frame.disarm = true;
+            // The ruler is read once placed, so its one-shot ends at the next press instead
+            // (`ends_measurement`).
+            frame.put_down = true;
         }
     }
 
@@ -1539,6 +1597,7 @@ impl DrawingLayer {
                     locked: false,
                     hidden: false,
                     visibility: Default::default(),
+                    filing: Default::default(),
                 })
             }
         };

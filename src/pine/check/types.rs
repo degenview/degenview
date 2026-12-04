@@ -18,6 +18,10 @@ pub enum Ty {
     /// A user-defined (or library, or `chart.point`) type, by its short name.
     Udt(String),
     Enum(String),
+    /// What `plot()` returns. No script can write the type; only `fill()` takes the value.
+    Plot,
+    /// What `hline()` returns, likewise.
+    Hline,
     Any,
 }
 
@@ -60,6 +64,7 @@ impl Ty {
     pub fn accepts(&self, argument: &Self) -> Option<Fit> {
         match (self, argument) {
             (Self::Any, _) | (_, Self::Any) => Some(Fit::Loose),
+            (Self::Plot, Self::Plot) | (Self::Hline, Self::Hline) => Some(Fit::Exact),
             (Self::Scalar(declared), Self::Scalar(given)) => {
                 if declared == given {
                     Some(Fit::Exact)
@@ -90,6 +95,18 @@ impl Ty {
         }
     }
 
+    /// Whether a variable declared as `self` may hold a value of type `given`. A call may widen what
+    /// it passes (a `map<int, float>` for a `map<float, float>` parameter, as TradingView takes it),
+    /// but a variable holding the value would share a map whose types differ from its own, which
+    /// TradingView refuses.
+    pub fn assignable(&self, given: &Self) -> bool {
+        match self.accepts(given) {
+            None => false,
+            Some(Fit::Widened) => !matches!(self, Self::Map(..)),
+            Some(_) => true,
+        }
+    }
+
     /// The type as a script spells it, for diagnostics.
     pub fn describe(&self) -> String {
         match self {
@@ -98,6 +115,8 @@ impl Ty {
             Self::Matrix(element) => format!("matrix<{}>", element.describe()),
             Self::Map(key, value) => format!("map<{}, {}>", key.describe(), value.describe()),
             Self::Udt(name) | Self::Enum(name) => name.clone(),
+            Self::Plot => "plot".to_owned(),
+            Self::Hline => "hline".to_owned(),
             Self::Any => "unknown".to_owned(),
         }
     }

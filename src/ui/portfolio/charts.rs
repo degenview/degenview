@@ -2,7 +2,10 @@
 //! (with its legend) and the portfolio-value line. The geometry and data preparation are
 //! pure functions with tests; the `show_*` functions only paint them.
 
+use crate::i18n::datetime;
+use crate::i18n::tr;
 use crate::model::portfolio::format::PortfolioValueFormatter;
+use crate::model::portfolio::gaps::UnpricedAsset;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::model::portfolio::{PortfolioCurrency, PortfolioHolding, PortfolioSnapshot};
 use crate::ui::accessibility;
@@ -10,10 +13,12 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading;
 use crate::ui::kit::{
     self,
-    time_text::{clock_time, date_text},
+    time_text::{clock_time, date_time_text},
 };
 use crate::ui::portfolio::empty;
+use crate::ui::portfolio::history_notice;
 use crate::ui::theme;
+use degenview_market_core::calendar::civil_from_days;
 use eframe::egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use std::f32::consts::{PI, TAU};
 
@@ -67,7 +72,7 @@ pub fn slices(holdings: &[PortfolioHolding]) -> Vec<Slice> {
     if !rest.is_empty() {
         result.push(Slice {
             id: "other".to_owned(),
-            label: format!("Other ({})", rest.len()),
+            label: tr!("Other ({count})", count = rest.len()),
             share: rest.iter().map(|h| h.allocation).sum(),
             value: Some(rest.iter().filter_map(|h| h.current_value).sum()),
             color: OTHER_COLOR,
@@ -114,8 +119,8 @@ pub fn show_allocation(
             ui,
             area,
             empty::Scene::Allocation,
-            "No Allocations",
-            "Priced holdings appear here.",
+            tr!("No Allocations"),
+            tr!("Priced holdings appear here."),
         );
         return;
     }
@@ -201,9 +206,9 @@ pub fn show_allocation(
             let caption = kit::galley(
                 ui,
                 if holdings.len() == 1 {
-                    "Asset"
+                    tr!("Asset")
                 } else {
-                    "Assets"
+                    tr!("Assets")
                 },
                 10.0,
                 kit::REGULAR,
@@ -297,10 +302,10 @@ pub fn show_allocation(
                 accessibility::label_as(
                     response,
                     egui::WidgetType::Label,
-                    format!(
-                        "{}, {} of portfolio",
-                        slice.label,
-                        formatter.percent(slice.share, 1)
+                    tr!(
+                        "{name}, {share} of portfolio",
+                        name = slice.label,
+                        share = formatter.percent(slice.share, 1)
                     ),
                 );
             }
@@ -482,16 +487,16 @@ pub fn date_label(range: PortfolioHistoryRange, ms: i64, utc_offset_secs: i64) -
     match range {
         PortfolioHistoryRange::OneDay => clock_time(ms, utc_offset_secs),
         PortfolioHistoryRange::OneWeek | PortfolioHistoryRange::OneMonth => {
-            let text = date_text(ms + utc_offset_secs * 1_000);
-            // "Oct 9, 2026" → "Oct 9"
-            text.split(',').next().unwrap_or(&text).to_owned()
+            let (year, month, day) =
+                civil_from_days((ms + utc_offset_secs * 1_000).div_euclid(86_400_000));
+            // "Oct 9"
+            datetime::month_day(year, month, day)
         }
         PortfolioHistoryRange::OneYear | PortfolioHistoryRange::All => {
-            let text = date_text(ms + utc_offset_secs * 1_000);
-            // "Oct 9, 2026" → "Oct 2026"
-            let month = text.split(' ').next().unwrap_or("");
-            let year = text.rsplit(' ').next().unwrap_or("");
-            format!("{month} {year}")
+            let (year, month, _) =
+                civil_from_days((ms + utc_offset_secs * 1_000).div_euclid(86_400_000));
+            // "Oct 2026"
+            datetime::month_year_short(year, month)
         }
     }
 }
@@ -506,6 +511,9 @@ pub struct HistoryInput<'a> {
     pub loading_message: &'a str,
     pub now_ms: i64,
     pub utc_offset_secs: i64,
+    /// What the history leaves out and why: when it is empty, this says so instead of calling the
+    /// portfolio new.
+    pub unpriced: &'a [UnpricedAsset],
 }
 
 pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
@@ -527,7 +535,7 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
     if input.privacy {
         let label = kit::galley(
             ui,
-            "Values hidden",
+            tr!("Values hidden"),
             12.0,
             kit::REGULAR,
             theme::text_secondary(),
@@ -541,13 +549,22 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
         return;
     }
     let Some((minimum, maximum)) = value_bounds(&points) else {
-        empty::compact(
-            ui,
-            rect,
-            empty::Scene::History,
-            "No History Yet",
-            "History builds from transaction dates and available market candles.",
-        );
+        match history_notice::why_empty(input.unpriced) {
+            Some(reason) => empty::compact(
+                ui,
+                rect,
+                empty::Scene::History,
+                tr!("History Unavailable"),
+                &reason,
+            ),
+            None => empty::compact(
+                ui,
+                rect,
+                empty::Scene::History,
+                tr!("No History Yet"),
+                tr!("History builds from transaction dates and available market candles."),
+            ),
+        }
         return;
     };
 
@@ -675,11 +692,7 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
         painter.circle(spot, 4.5, tint, Stroke::new(1.5, theme::background()));
 
         let value = input.currency.format(points[index].value);
-        let when = format!(
-            "{} {}",
-            date_text(points[index].timestamp + input.utc_offset_secs * 1_000),
-            clock_time(points[index].timestamp, input.utc_offset_secs)
-        );
+        let when = date_time_text(points[index].timestamp, input.utc_offset_secs);
         let value_galley = painter.layout_no_wrap(
             value,
             FontId::proportional(13.0),
@@ -694,9 +707,11 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
             value_galley.size().x.max(when_galley.size().x) + 20.0,
             value_galley.size().y + when_galley.size().y + 14.0,
         );
-        let x = spot
-            .x
-            .clamp(plot.left() + size.x / 2.0, plot.right() - size.x / 2.0);
+        let x = crate::ui::kit::fit::keep_within(
+            spot.x,
+            plot.left() + size.x / 2.0,
+            plot.right() - size.x / 2.0,
+        );
         let above = spot.y - size.y - 12.0;
         let y = if above >= plot.top() - 4.0 {
             above
@@ -733,8 +748,8 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::PortfolioAsset;
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
     fn holding(ticker: &str, allocation: f64, value: Option<f64>) -> PortfolioHolding {

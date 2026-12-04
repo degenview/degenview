@@ -1,7 +1,7 @@
 use super::*;
 use crate::model::webhook::WebhookHttpMethod;
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use crate::ui::webhook::settings::WebhookTestState;
-use std::time::Instant;
 
 #[test]
 fn a_test_runs_off_the_ui_thread_and_its_result_lands_later() {
@@ -32,16 +32,75 @@ fn a_test_runs_off_the_ui_thread_and_its_result_lands_later() {
     assert_eq!(host.tests.len(), 1, "the request is in flight, not awaited");
 
     let ctx = egui::Context::default();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !host.tests.is_empty() && Instant::now() < deadline {
+    wait_until("the webhook test never ended", || {
         host.collect_test_results(&ctx);
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert!(host.tests.is_empty());
+        host.tests.is_empty()
+    });
     assert!(matches!(
         host.state.webhooks.test_state(7),
         WebhookTestState::Failed { .. }
     ));
+}
+
+#[test]
+fn saving_an_endpoint_drops_what_was_tested_before() {
+    let store = Store::open_in_memory().unwrap();
+    let endpoint = WebhookEndpoint::new("Hook", "not a url", 0);
+    store
+        .replace_webhook_endpoints(std::slice::from_ref(&endpoint))
+        .unwrap();
+    let mut host = SettingsHost::default();
+    let test = |host: &mut SettingsHost| {
+        host.apply_webhook(
+            WebhookSettingsAction::Test {
+                endpoint: Box::new(endpoint.clone()),
+                message: "{}".into(),
+            },
+            &store,
+            std::slice::from_ref(&endpoint),
+            0,
+            &mut Vec::new(),
+        );
+    };
+    let save = |host: &mut SettingsHost| {
+        host.save(
+            crate::ui::webhook::editor::WebhookEditorResult {
+                id: Some(endpoint.id),
+                name: "Hook".into(),
+                description: String::new(),
+                url: "https://example.com/new".into(),
+                method: WebhookHttpMethod::Post,
+                headers: Vec::new(),
+                secret: String::new(),
+                is_enabled: true,
+            },
+            &store,
+            std::slice::from_ref(&endpoint),
+            1,
+        );
+    };
+
+    // In flight.
+    test(&mut host);
+    save(&mut host);
+    assert!(host.tests.is_empty());
+
+    // Finished.
+    test(&mut host);
+    let ctx = egui::Context::default();
+    wait_until("the webhook test never ended", || {
+        host.collect_test_results(&ctx);
+        host.tests.is_empty()
+    });
+    assert_ne!(
+        host.state.webhooks.test_state(endpoint.id),
+        WebhookTestState::NotTested
+    );
+    save(&mut host);
+    assert_eq!(
+        host.state.webhooks.test_state(endpoint.id),
+        WebhookTestState::NotTested
+    );
 }
 
 #[test]
@@ -143,7 +202,7 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
         let _ = done.send(host.state.snapshots.status.take());
     });
     let status = finished
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(JOB_DEADLINE)
         .expect("the settings did not wait on a lock they already hold");
     assert!(status.is_none_or(|status| !status.is_error));
     let prefs = snapshots.prefs();

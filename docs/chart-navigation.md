@@ -33,7 +33,9 @@ The offset counts from the **newest** bar. Two consequences are deliberate:
   pointer, as there; the compensation for a held view is applied to the drag too.
 
 The Canvas right margin stays the default placement of the newest bar; panning into empty space is
-temporary viewport state and never writes the Canvas setting.
+temporary viewport state and never writes the Canvas setting. It goes on until two bars are left on
+screen (`MIN_BARS_AHEAD`, Lightweight Charts' minimum), so what a script or a drawing put ahead of
+the last bar can be brought into view.
 
 ## Gestures
 
@@ -52,8 +54,8 @@ plot, by whether a drawing gesture claimed it (`DrawingLayer::claims_drag`, chec
 | Reset button | Both of the above. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
-| Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). egui turns both into one zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
-| Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range as dragging the axis does (`VerticalViewport::stretch`, applied to the current range each frame; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
+| Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
+| Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
 | Sideways trackpad swipe | Scrolls through time (swiping right shows older bars). Mostly vertical swipes still zoom. |
 | Escape during a drag | The view returns to where the press found it; the rest of the drag is ignored. The Escape is reported as consumed so nothing else answers it. |
 | Cursor | The chosen cursor's pointer over the plot (crosshair for Cross, hidden for Dot, the platform arrow for Arrow, unless a drawing chose one; [Chart cursors](chart-cursors.md)), a grabbing hand while panning, resize arrows on the axes. |
@@ -67,6 +69,27 @@ A drag ends with the button: if egui reports the button up (released outside the
 focus) the gesture is dropped, so there is no stuck drag.
 
 Linking the charts of a workspace is built on this viewport: see [linked charts](chart-sync.md).
+
+## Wheel speed
+
+Measured on tradingview.com (Chrome, macOS) with wheel events of known size, reading the time
+scale's bar spacing and the price scale's range before and after; the rules are in
+`chart_card/navigation/wheel.rs`.
+
+- A wheel is read in browser pixels. A trackpad's points are pixels. A line (a mouse wheel) is 40
+  pixels on macOS, where a slow notch is a tenth of a line, 100 on Linux, where a notch is one line,
+  and on Windows a third of 100 for each line of the "lines to scroll at a time" setting (120 for
+  "one screen at a time"), which winit does not apply (`service::system::mouse`).
+- Over the chart, bar spacing changes by `pixels / 100`, clamped to ±1, times a tenth, for each
+  event. Ctrl/⌘ changes only the anchor, not the speed.
+- Over the price axis, the range is scaled by `s / (s + 0.15 × pixels)`, `s` being the pointer's
+  height over the bottom of the scale plus a fifth of the scale's height.
+
+Checked in virtual machines: Edge and tradingview.com on Windows 11 (100% and 150% display scale,
+lines settings 0 to "one screen": no correction for the scale), and Firefox on Fedora (Wayland,
+132 pixels a notch, a full step). Not compared: trackpads on Windows and Linux, X11, Chromium on
+Linux, the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here it is
+100). Bars are whole here, so a single slow macOS notch may only show with the next one.
 
 ## Zoom In
 
@@ -173,18 +196,33 @@ in bars, not pixels); a symbol or timeframe change resets it as before (`reset_v
 
 ## Older history
 
-`model::market::history` holds the pure rules; `workspace::Chart::{request_older, receive_older}` own the
+`degenview_market_core::market::history` holds the pure rules; `workspace::Chart::{request_older, receive_older}` own the
 request. When the view is within two screens of the oldest candle held (`ChartCard::near_oldest_bar`),
 or right after the first fetch (`OlderHistory::untouched`, so the first page is already there when
-the user scrolls), the chart asks `service::fetch_klines_range` for the 1,000 candles before it,
+the user scrolls), or while a script on the chart is visible and the chart holds fewer than
+`history::SCRIPT_DEPTH` candles (5,000, what TradingView's Basic plan runs a script over; a script
+keeps state over days, so over the first 500 candles it draws less than it does there), the chart
+asks `service::fetch_candles` (`Span::Between` from 0) for the 1,000 candles before it,
 through the work queue. One request is out at a time, a failure waits 15 s, an empty page marks the
-start of history, and a page for a market or timeframe the chart has left is dropped. A refresh
-keeps the older candles it did not bring (`history::with_older`) once a page has been loaded or
-while one is in flight (a bar that opened meanwhile moves the oldest bar held, and the page, asked
-for with the old end, would leave it missing); the chart holds at most 100,000 candles.
+start of history, and a page for a market or timeframe the chart has left is dropped; the chart
+holds at most 100,000 candles; a full series drops its oldest 1,000 at once and is not paged back
+where it was cut.
 
-`DataSource::supports_older_history(timeframe)` says what can page. Coarser bars (1w, 1M, 3M, 1Y)
-are folded from finer pages with `model::market::bucket::fold`, whose first bucket is dropped when the
+A refresh asks for the newest candles and never forgets the ones before them
+(`history::refreshed`), paged or not: a provider that answers a window of its latest candles moves
+the window on with every new bar, and a series that moved with it would be another history each
+time (scripts would start over, silently, and a new bar's once-per-bar alerts would be lost with
+the replay). The series starts again only when it does not have the candle an answer begins with:
+what lies between is unknown (a sleeping computer, or a live candle added after an outage), and what
+was known of the older history is forgotten with it. An empty answer changes nothing. One gap is not
+seen: a live feed that kept adding candles for longer than an answer spans while every refresh failed,
+with candles of its own missing. Line charts (prediction markets,
+CoinMarketCap) are the window they were asked for, so each answer replaces them.
+
+`service::pages_back(source, timeframe)` says what can page: a source whose venue serves older
+pages (`Candles::serves_ranges`) and whose history goes on past one page of its base candles
+(`DataSource::history_outlasts_a_page`, which only GeckoTerminal's 180 days limit). Coarser bars (1w, 1M, 3M, 1Y)
+are folded from finer pages with `bucket::Grid::fold`, whose first bucket is dropped when the
 page was cut by the request, so a bar is never split across two pages.
 
 | Provider | Older pages |
@@ -192,13 +230,14 @@ page was cut by the request, so a bar is never split across two pages.
 | Binance | Yes, every timeframe (3M / 1Y fold monthly klines). |
 | Coinbase | Yes, every timeframe (daily or hourly pages of 290, folded). Not verified live. 1m to 4h (for Pine's requests, not the chart) were fetched live once: no gaps, bars on UTC boundaries. |
 | MEXC | Yes, in windows: its `/klines` ignores an `endTime` alone, so an older page is a `startTime` + `endTime` window of up to 500 candles, up to 20,000 base candles a request. One-minute candles reach back about a month, 5- to 30-minute ones at least 320 days, hours and up years. Its oldest days, weeks and months (before about 2018-12) are cut at UTC+8 midnight and are left out, so daily history starts where it is on the grid. Bucket opens match Binance's (`live_sources_cut_the_same_buckets`). |
+| Bitvavo | Yes, every timeframe (pages of 1,440 with an `end`, the moment by which a candle has closed, spaced 100 ms, at most 20,000 base candles a request). Back to the market's first candle (2019). |
 | Gate.io | Yes, to a limit: it refuses a request that reaches 10,000 points back in the interval asked for, so a chart holds the newest 8,900 candles of an interval (a week of 1m, a month of 5m, a year of 1h, 24 years of 1D), then an older page is empty. Pages of 1,000 with a `to` cursor, folded. Bucket opens match Binance's (`live_sources_cut_the_same_buckets`). |
 | Bybit | Yes, every timeframe (`kline` pages of 1,000 with an `end` cursor, folded, at most 60 pages = 60,000 base candles). Bucket opens match Binance's (`live_sources_cut_the_same_buckets`). Weeks and months reach back only to the 2021 listing. |
 | Kraken | Once. Its `OHLC` always answers the newest 720 candles of an interval (`since` cannot page back), so a chart holds 12 hours of 1m, 30 days of 1h, 120 days of 4h and 2 years of 1D: the first 500 load with the chart, the first older page brings the other 220 and the next one is empty. 1W / 1M / 1Y fold from those days, and a fold's first fragment is dropped. |
 | OKX | Yes, every timeframe (`history-candles` pages of 300 with an `after` cursor, folded; spaced 100 ms for its 20 requests per 2 seconds). Bucket opens match Binance and Coinbase (`live_sources_cut_the_same_buckets`). |
 | Alpaca | Yes, every timeframe (needs the API keys; `start`/`end` bars). Not verified live. |
-| DexScreener | Hourly only. GeckoTerminal's free API serves the last 180 days (`before_timestamp` older than that is HTTP 401, taken as the start of history), so daily bars arrive whole (about 180) and 1W / 1M / 3M / 1Y are shallow by nature. |
-| CoinGecko, prediction markets, CoinMarketCap | No: no time-range fetch is implemented. The chart stops at what a refresh brings. |
+| DexScreener | Hourly only. A first candle that began before the 180 days is left out. GeckoTerminal's free API serves the last 180 days (`before_timestamp` older than that is HTTP 401, taken as the start of history), so daily bars arrive whole (about 180) and 1W / 1M / 3M / 1Y are shallow by nature. |
+| CoinGecko, prediction markets, CoinMarketCap | No: no time-range fetch is implemented. The chart reaches back to its first load (CoinGecko keeps what later refreshes leave behind; line charts do not). |
 
 There is no loading indicator; the view does not move while a page loads.
 
@@ -250,9 +289,8 @@ compared.
 **Not verified against TradingView.** TradingView's public docs do not state axis-drag direction,
 double-click behavior, right-side whitespace limits, or when autoscale turns off. These are
 inferred: dragging the body vertically turns autoscale off; dragging the price axis keeps it on
-(the app's existing behavior); the time axis stretches with the newest bar fixed; whitespace is
-bounded so that 20 bars remain on screen; the 4 pt vertical lock-in. Check them against the
-product before calling any of them final.
+(the app's existing behavior); the time axis stretches with the newest bar fixed; the 4 pt
+vertical lock-in. Check them against the product before calling any of them final.
 
 ## Not done
 

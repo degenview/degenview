@@ -1,10 +1,9 @@
 //! Changing and reading drawings: `*.set_*`, `*.get_*` and `*.delete`.
 
-use super::coordinates::{known_index, known_price, point_coordinates, x_index};
+use super::coordinates::{known_index, known_price, point_coordinates, x_coordinate};
 use super::names::size_of;
-use super::table::set_cell_setter;
-use super::{Arg, FromName, parse, runtime_error, unknown_function};
-use crate::model::Kline;
+use super::table::{place_table, set_cell_setter};
+use super::{Arg, FromName, bind_slots, parameters, parse, runtime_error, unknown_function};
 use crate::pine::outputs::{
     BoxOutput, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle, LinefillOutput,
     TableOutput,
@@ -12,6 +11,7 @@ use crate::pine::outputs::{
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
+use degenview_market_core::Kline;
 
 /// `line.set_*`, `label.set_*`, `box.set_*`, `table.set_*`, `linefill.*` getters and `*.delete`.
 pub(super) fn mutate_drawing(
@@ -22,20 +22,17 @@ pub(super) fn mutate_drawing(
     bar_seconds: f64,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
-    let values: Vec<RuntimeValue> = args.iter().map(|arg| arg.value.clone()).collect();
-    let target = values.first().cloned().unwrap_or(RuntimeValue::Na);
-    let a = values.get(1).cloned().unwrap_or(RuntimeValue::Na);
-    let b = values.get(2).cloned().unwrap_or(RuntimeValue::Na);
     let member = name.rsplit('.').next().unwrap_or(name);
     let namespace = name.split('.').next().unwrap_or(name);
+    if namespace == "table" && member.starts_with("cell_set_") {
+        return set_cell_setter(name, args, state, range);
+    }
+    let [target, a, b] = bind_slots(args, parameters(name));
     if name == "table.delete" {
         if let RuntimeValue::Ref(RefKind::Table, id) = target {
             state.tables.remove(&id);
         }
         return Ok(RuntimeValue::Void);
-    }
-    if namespace == "table" && member.starts_with("cell_set_") {
-        return set_cell_setter(member, args, state, range);
     }
     match namespace {
         "line" => with_line(target, member, a, b, state, bar, bar_seconds, range),
@@ -76,21 +73,24 @@ fn with_line(
         state.lines.remove(&id);
         return Ok(RuntimeValue::Void);
     }
+    let anchored = line.time_anchored;
     let result = match member {
         "set_first_point" | "set_second_point" => {
-            let Some((x, y)) = set_point(&a, line.time_anchored, bar, bar_seconds, state) else {
+            let Some((x, y)) = point_coordinates(&a, anchored, bar, bar_seconds, state) else {
                 return Ok(RuntimeValue::Void);
             };
-            let setter = if member == "set_first_point" {
-                "set_xy1"
+            // Already a bar index and a price: not read as a time again.
+            if member == "set_first_point" {
+                (line.x1, line.y1) = (x, y);
             } else {
-                "set_xy2"
-            };
-            mutate_line(&mut line, setter, &x, &y, range)?
+                (line.x2, line.y2) = (x, y);
+            }
+            RuntimeValue::Void
         }
         _ => {
-            let x = x_index(a, line.time_anchored, bar, bar_seconds, state);
-            mutate_line(&mut line, member, &x, &b, range)?
+            let resolve_x =
+                |value: &RuntimeValue| x_coordinate(value, anchored, bar, bar_seconds, state);
+            mutate_line(&mut line, member, &a, &b, resolve_x, range)?
         }
     };
     state.lines.insert(id, line);
@@ -118,14 +118,18 @@ fn with_label(
         state.labels.remove(&id);
         return Ok(RuntimeValue::Void);
     }
+    let anchored = label.time_anchored;
     let result = if member == "set_point" {
-        let Some((x, y)) = set_point(&a, label.time_anchored, bar, bar_seconds, state) else {
+        let Some((x, y)) = point_coordinates(&a, anchored, bar, bar_seconds, state) else {
             return Ok(RuntimeValue::Void);
         };
-        mutate_label(&mut label, "set_xy", &x, &y, range)?
+        // Already a bar index and a price: not read as a time again.
+        (label.x, label.y) = (x, y);
+        RuntimeValue::Void
     } else {
-        let x = x_index(a, label.time_anchored, bar, bar_seconds, state);
-        mutate_label(&mut label, member, &x, &b, range)?
+        let resolve_x =
+            |value: &RuntimeValue| x_coordinate(value, anchored, bar, bar_seconds, state);
+        mutate_label(&mut label, member, &a, &b, resolve_x, range)?
     };
     state.labels.insert(id, label);
     Ok(result)
@@ -152,21 +156,24 @@ fn with_box(
         state.boxes.remove(&id);
         return Ok(RuntimeValue::Void);
     }
+    let anchored = boxed.time_anchored;
     let result = match member {
         "set_top_left_point" | "set_bottom_right_point" => {
-            let Some((x, y)) = set_point(&a, boxed.time_anchored, bar, bar_seconds, state) else {
+            let Some((x, y)) = point_coordinates(&a, anchored, bar, bar_seconds, state) else {
                 return Ok(RuntimeValue::Void);
             };
-            let setter = if member == "set_top_left_point" {
-                "set_lefttop"
+            // Already a bar index and a price: not read as a time again.
+            if member == "set_top_left_point" {
+                (boxed.left, boxed.top) = (x, y);
             } else {
-                "set_rightbottom"
-            };
-            mutate_box(&mut boxed, setter, &x, &y, range)?
+                (boxed.right, boxed.bottom) = (x, y);
+            }
+            RuntimeValue::Void
         }
         _ => {
-            let x = x_index(a, boxed.time_anchored, bar, bar_seconds, state);
-            mutate_box(&mut boxed, member, &x, &b, range)?
+            let resolve_x =
+                |value: &RuntimeValue| x_coordinate(value, anchored, bar, bar_seconds, state);
+            mutate_box(&mut boxed, member, &a, &b, resolve_x, range)?
         }
     };
     state.boxes.insert(id, boxed);
@@ -191,7 +198,8 @@ fn with_table(
         return Ok(RuntimeValue::Void);
     }
     let result = mutate_table(&mut table, member, &a, range)?;
-    state.tables.insert(id, table);
+    // `set_position` can move it onto another table.
+    place_table(state, table);
     Ok(result)
 }
 
@@ -217,36 +225,27 @@ fn with_linefill(
     Ok(result)
 }
 
-/// The bar index and price of the `chart.point` in `value`, as runtime values.
-fn set_point(
-    value: &RuntimeValue,
-    anchored_to_time: bool,
-    bar: &Kline,
-    bar_seconds: f64,
-    state: &RuntimeState,
-) -> Option<(RuntimeValue, RuntimeValue)> {
-    let (index, price) = point_coordinates(value, anchored_to_time, bar, bar_seconds, state)?;
-    Some((RuntimeValue::Int(index), RuntimeValue::Float(price)))
-}
-
+/// `resolve_x` reads an argument as a horizontal coordinate (a bar index, or a time converted to
+/// one when the drawing is anchored to time). Only the setters that write an x call it.
 fn mutate_line(
     line: &mut LineOutput,
     member: &str,
     a: &RuntimeValue,
     b: &RuntimeValue,
+    resolve_x: impl Fn(&RuntimeValue) -> Option<i64>,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match member {
-        "set_x1" => line.x1 = a.int_value().unwrap_or(line.x1),
-        "set_x2" => line.x2 = a.int_value().unwrap_or(line.x2),
+        "set_x1" => line.x1 = resolve_x(a).unwrap_or(line.x1),
+        "set_x2" => line.x2 = resolve_x(a).unwrap_or(line.x2),
         "set_y1" => line.y1 = a.number().unwrap_or(line.y1),
         "set_y2" => line.y2 = a.number().unwrap_or(line.y2),
         "set_xy1" => {
-            line.x1 = a.int_value().unwrap_or(line.x1);
+            line.x1 = resolve_x(a).unwrap_or(line.x1);
             line.y1 = b.number().unwrap_or(line.y1);
         }
         "set_xy2" => {
-            line.x2 = a.int_value().unwrap_or(line.x2);
+            line.x2 = resolve_x(a).unwrap_or(line.x2);
             line.y2 = b.number().unwrap_or(line.y2);
         }
         "set_color" => line.color = color_value(Some(a), None).unwrap_or(0),
@@ -270,18 +269,21 @@ fn mutate_line(
     Ok(RuntimeValue::Void)
 }
 
+/// `resolve_x` reads an argument as a horizontal coordinate (a bar index, or a time converted to
+/// one when the drawing is anchored to time). Only the setters that write an x call it.
 fn mutate_label(
     label: &mut LabelOutput,
     member: &str,
     a: &RuntimeValue,
     b: &RuntimeValue,
+    resolve_x: impl Fn(&RuntimeValue) -> Option<i64>,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match member {
-        "set_x" => label.x = a.int_value().unwrap_or(label.x),
+        "set_x" => label.x = resolve_x(a).unwrap_or(label.x),
         "set_y" => label.y = a.number().unwrap_or(label.y),
         "set_xy" => {
-            label.x = a.int_value().unwrap_or(label.x);
+            label.x = resolve_x(a).unwrap_or(label.x);
             label.y = b.number().unwrap_or(label.y);
         }
         "set_text" => label.text = a.text_value().unwrap_or("").to_owned(),
@@ -298,7 +300,10 @@ fn mutate_label(
             label.text_align = parse(a.text_value(), label.text_align, label.text_align);
         }
         "set_yloc" => label.yloc = parse(a.text_value(), label.yloc, label.yloc),
-        "set_text_font_family" | "set_text_formatting" => {}
+        "set_text_font_family" => {
+            label.font_family = parse(a.text_value(), label.font_family, label.font_family);
+        }
+        "set_text_formatting" => {}
         "get_x" => return Ok(known_index(label.x)),
         "get_y" => return Ok(known_price(label.y)),
         "get_text" => return Ok(RuntimeValue::String(label.text.clone())),
@@ -307,24 +312,27 @@ fn mutate_label(
     Ok(RuntimeValue::Void)
 }
 
+/// `resolve_x` reads an argument as a horizontal coordinate (a bar index, or a time converted to
+/// one when the drawing is anchored to time). Only the setters that write an x call it.
 fn mutate_box(
     boxed: &mut BoxOutput,
     member: &str,
     a: &RuntimeValue,
     b: &RuntimeValue,
+    resolve_x: impl Fn(&RuntimeValue) -> Option<i64>,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match member {
-        "set_left" => boxed.left = a.int_value().unwrap_or(boxed.left),
-        "set_right" => boxed.right = a.int_value().unwrap_or(boxed.right),
+        "set_left" => boxed.left = resolve_x(a).unwrap_or(boxed.left),
+        "set_right" => boxed.right = resolve_x(a).unwrap_or(boxed.right),
         "set_top" => boxed.top = a.number().unwrap_or(boxed.top),
         "set_bottom" => boxed.bottom = a.number().unwrap_or(boxed.bottom),
         "set_lefttop" => {
-            boxed.left = a.int_value().unwrap_or(boxed.left);
+            boxed.left = resolve_x(a).unwrap_or(boxed.left);
             boxed.top = b.number().unwrap_or(boxed.top);
         }
         "set_rightbottom" => {
-            boxed.right = a.int_value().unwrap_or(boxed.right);
+            boxed.right = resolve_x(a).unwrap_or(boxed.right);
             boxed.bottom = b.number().unwrap_or(boxed.bottom);
         }
         "set_bgcolor" => boxed.background_color = color_value(Some(a), None),
@@ -357,7 +365,14 @@ fn mutate_box(
                 boxed.text_vertical_align,
             );
         }
-        "set_text_wrap" | "set_text_font_family" | "set_text_formatting" => {}
+        "set_text_font_family" => {
+            boxed.text_font_family = parse(
+                a.text_value(),
+                boxed.text_font_family,
+                boxed.text_font_family,
+            );
+        }
+        "set_text_wrap" | "set_text_formatting" => {}
         "get_left" => return Ok(known_index(boxed.left)),
         "get_right" => return Ok(known_index(boxed.right)),
         "get_top" => return Ok(known_price(boxed.top)),

@@ -25,10 +25,36 @@ state is marked **doc** or **lib**; what they do not state, and was chosen here,
 **inferred**. Nothing was compared pixel for pixel against TradingView (no access), so the visual
 parity checklist at the end is a manual test matrix, not a result.
 
+## Tool strip tiles
+
+Every tile of the rail that opens a menu (Cursors, Lines, Fibonacci and Gann, Patterns, Forecasting,
+Shapes, Text and notes) follows one rule, `tool_sidebar::flyout_tile`, so a click never means two
+things. Observed on TradingView, signed in, on its Cursor, Trendline, Fib and Measure tiles:
+
+- **The tile arms what it shows**, the last tool used from its menu, and opens nothing. Arming
+  closes any menu that was open and takes the pointer from whatever was in hand.
+- **A tile whose tool is already in hand opens its menu on the click**, and the next click shuts
+  it; the tool stays armed. The Cursors tile is lit while nothing else is in hand, so the cursor is
+  a tool in this rule: with a tool or Zoom In in hand its click picks the cursor, with the cursor
+  in hand its click opens the cursor menu.
+- **The arrow opens the menu and never arms**: the small triangle in the tile's bottom-right corner,
+  a `FLYOUT_CORNER` square. TradingView's arrow is a strip down the tile's right edge; the corner is
+  the app's choice, the behaviour is the same. It toggles the menu whatever is in hand. The Right
+  arrow key does the same on a focused tile.
+- **Picking a row arms it at once**, closes the menu and becomes what the tile shows.
+- **Escape shuts an open menu and nothing else** (`close_menu_on_escape`, called first in
+  `ChartWorkspace::ui`: egui closes a popup on Escape as the rail draws, so a call after the rail,
+  in the grid, finds it already shut and the chart disarms the tool too; a frame test guards the order); the next Escape puts the tool down. Another tile's click closes the menu and arms.
+- Single-tool tiles (Ruler, Zoom in) arm and stay armed: a second click does not put them down.
+  The shortcuts and the favorites bar still toggle (`toggle_tool`); only the tiles never do.
+- **Inferred, not seen:** TradingView arms a tool on a synthetic right-click of a tile; the app does
+  nothing on a right-click (it used to open the menu), which keeps one gesture per meaning. Menu
+  rows highlight no armed tool here.
+
 ## Lines, channels and pitchforks
 
 The Lines tile (second on the strip) shows the last tool used from its menu and opens
-LINES / CHANNELS / PITCHFORKS from its corner, a right-click or the Right arrow. The Fibonacci and
+LINES / CHANNELS / PITCHFORKS from its arrow (see [Tool strip tiles](#tool-strip-tiles)). The Fibonacci and
 Gann tools have the tile below it and are in neither menu. Alt (Option on a Mac) with **T**, **H**, **V** and **C** arms
 the trend line, horizontal line, vertical line and crossline (**doc**, community posts); **J** arms
 the horizontal ray (TradingView's default, which no help page states: **inferred**). Hotkeys leave
@@ -213,7 +239,7 @@ One controller (`ui/drawing/layer/`). A tool's `Placement` decides how anchors a
 - `Single`: one click.
 - `Points(n)`: a drag places the first two anchors, clicks place the rest; click-click works too.
 - `Open`: a click adds a vertex; a double-click, Return, Esc (with at least two vertices),
-  or a right-click finishes; Backspace takes the last vertex back; a click near the first vertex of
+  or a right-click on the plot or a script pane finishes; Backspace takes the last vertex back; a click near the first vertex of
   a polyline closes it. At most 5,000 vertices.
 
 Esc, switching tool, losing window focus, or the card going unseen (another tab) abandons a draft
@@ -262,8 +288,8 @@ bar over the window: a grip of dots, then one button per favorite.
   the next move saves a window place. It is saved when the grip is let go, not while it moves. The bar is
   not shown while a portion of the chart is being selected or a replay start is being picked. Over the
   toolbar it covers what is under it, as any floating bar does; drag it away to reach that.
-- **Escape.** An open menu of the bar takes Escape first (`favorites_bar::close_menu_on_escape`, called before the
-  charts are drawn, as the scale menu does): it closes the menu and spends the key, so a draft, the armed tool and the
+- **Escape.** An open menu of the bar takes Escape first (`favorites_bar::close_menu_on_escape`, called first in
+  `ChartWorkspace::ui`, before any panel draws): it closes the menu and spends the key, so a draft, the armed tool and the
   selection behind it stay as they were.
 - **Layer.** The bar is a `Middle`-order area: above the charts, below every popup and menu (so a flyout
   open while its first star makes the bar appear keeps the pointer), the selected drawing's toolbar and the
@@ -282,6 +308,11 @@ the replay cursor, so it cannot reach a bar replay has not shown.
 Keep drawing (on by default, which is how the tools always behaved here) stays on the tool after
 a drawing; off returns to the crosshair. Magnet, keep drawing and the grouped tile's tool persist.
 
+The ruler is read after it is placed, so with Keep drawing off it stays armed and on screen until
+the next click or drag, which puts the tool down and takes the measurement with it (`ends_measurement`
+in the layer, `ChartWorkspace::put_down_tool`). On, that click starts another measurement. The report
+asked for this; it was not observed on TradingView.
+
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
 
@@ -297,6 +328,20 @@ coordinates, text or visibility, and apply to the same tool only. A tool's defau
 the `drawing.defaults` setting. They are separate from chart appearance templates and share only
 the naming rules. Like the chart templates, the store re-reads the table before every write and
 refuses to write over a row it cannot decode.
+
+**The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
+in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style
+tab, makes the next trend line 4 px; the colour stuck the same way. It is per tool (a ray stayed at
+its own 2 px until its thickness was changed, then kept the 3 px picked), leaves drawings already on
+the chart as they are and survives a reload. Here `ChartWorkspace::remember_restyle` writes the
+restyled drawing's whole `DrawingStyle` as the tool's default: from the toolbar and Paste style
+(`DrawingCommand::Style`) and from the dialog on OK when its user chose a look there
+(`DrawingProperties::has_new_look`; moving an anchor or editing the text is none, and after Forget
+default only a later change counts). `DrawingTemplateStore::remember` compares with the stored
+defaults, not a tab's copy of them.
+**Inferred, not probed:** that every other style field
+(dash, extension, heads, text style) is kept the same way, which follows from TradingView saving the
+drawing's properties; Reset and Forget default in the dialog's template menu still work.
 
 The properties dialog follows the chart settings pages: every card of a page sits 8 px apart,
 a page with more than one group of controls titles each group (Line, Arrowheads, Shape, Extend,
@@ -332,18 +377,23 @@ A drawing edit does not mark a saved layout as unsaved, but an Autosave layout w
 ## Replay, synthetic charts, panes
 
 Drawings project through the bars the chart draws: the constructed series on Renko, Kagi and the
-others, and the replay-truncated candles during replay. Times between bars interpolate and times
-beyond the data extrapolate at the average interval, so a drawing anchored after the replay cursor
+others, and the replay-truncated candles during replay. Times between bars interpolate. Times
+beyond the data count the bars the series can have there (`bucket::Calendar`: a stock's nights and
+weekends are none, a half day holds fewer; holidays are not known and count as weekdays); bars
+that follow no clock the app knows (a price-based chart type, a line chart's points, Oanda's weekend-closed markets:
+`DataSource::bar_clock`) extrapolate at their average interval. So a drawing anchored after the replay cursor
 stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an
 anchor; per-timeframe visibility is only a predicate on what is shown.
 
 Visibility is a `u8` mask with one fixed bit per `VisibilityRow` (Hours 0, Days 1, Weeks 2, Months 3,
 Quarters 4, Years 5, Minutes 6); a timeframe is shown under its row (`VisibilityRow::of`: minutes,
-hours, days, weeks, 1-2M Months, 3-6M Quarters, 7-12M Years), and the page lists the seven rows in
+hours, days, weeks, 1-2M Months, 3-6M Quarters, 7-12M Years; seconds share the Minutes row, since the
+mask has no bit left, and its label reads "Second and minute candles"), and the page lists the seven rows in
 the order Minutes, Hours, Days, Weeks, Months, Quarters, Years. Bit 7 marks a mask written with
 the Minutes bit. A mask without it was saved before minutes existed (the old "every timeframe" is
 `63`): its minutes follow its Hours bit, so such a drawing is still visible wherever it was and
 on minutes if it showed on hours. The last visible row cannot be hidden.
+An anchor's time is edited through the shared date picker (`kit::date_picker`), which steps hours and minutes: on a chart of seconds an anchor nobody touched keeps its exact time, and one the user picks again lands on a whole minute. The picker has no seconds stepper.
 
 Drawings are main-pane only. Indicator panes are separate coordinate spaces and a drawing is never
 reinterpreted as a pane value.
@@ -376,8 +426,8 @@ reinterpreted as a pane value.
 - **Bar-index coordinate field.** The Coordinates tab edits price and a UTC date-time, the latter
   with the calendar pop-over and hour/minute stepper of `ui/kit/date_picker.rs` (pure egui, so the
   same on every platform; no typed entry). A bar number is not offered.
-- **Groups and an object tree**; a multi-selection is moved, locked, hidden and deleted together
-  but not grouped.
+- **Groups** are made and arranged in the [Object tree](chart-context-menu.md#object-tree), not on
+  the chart: there is no "group" entry in a drawing's own menu.
 - **Unverified against TradingView**: the Arc's three-point construction, the Curve control
   semantics (a true Bézier control, not a through-point), the angle formula, whether Return finishes
   a path, the floating toolbar's exact buttons, and every visual (line weights, handle sizes, fill
@@ -411,11 +461,11 @@ placement, selected (handles, halo, toolbar), hovered, locked, with text, and un
 | Fill alpha over dark and light chart backgrounds | Rectangle, Ellipse, Arc |
 | Arrow-mark size staying fixed while zooming the price axis | up and down |
 | Handle size and hit area on a trackpad | rectangle corners |
-| Grouped menu: clipping at the window edge, scrolling in a short window, keyboard | tile corner |
+| Grouped menu: clipping at the window edge, scrolling in a short window, keyboard | tile arrow |
 | Floating toolbar placement above, below and for a shape larger than the plot | big circle |
 | Properties dialog pages and the template menu | every tool |
 | Properties dialog: equal gaps after every heading, inputs aligned on the right edge, one hairline above the footer, no resize when switching tabs | trend line, Fib, Arrow, Rectangle, arrow mark, Brush |
-| Lines menu: width, row alignment, shortcut column, scrolling in a short window, keyboard | Lines tile corner |
+| Lines menu: width, row alignment, shortcut column, scrolling in a short window, keyboard | Lines tile arrow |
 | Text along a line: sharpness at 1x and 2x, readable at every slope, above/on/below, a very short line | trend line, extended line, channel |
 | "Add text" place and the editor: IME, clipboard, Return/Shift+Return/Escape, no shortcut firing | selected trend line |
 | Option+T/H/J/V/C while typing in the editor and in a text field | macOS |

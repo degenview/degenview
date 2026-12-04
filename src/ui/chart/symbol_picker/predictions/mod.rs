@@ -10,8 +10,9 @@ pub use events::{
 };
 pub use trending::{PROVIDER as TRENDING_PROVIDER, Trending};
 
-use crate::model::DataSource;
-use crate::service::SearchResult;
+use crate::i18n::tr_n;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 
 /// An event with several choices, as the header row above them.
 #[derive(Clone, Debug, PartialEq)]
@@ -32,18 +33,15 @@ impl EventHead {
 
     /// What the header says under the title: how many choices, and the likeliest.
     pub fn summary(&self) -> String {
-        let count = format!(
-            "{} choice{}",
-            self.choices,
-            if self.choices == 1 { "" } else { "s" }
-        );
         match self.lead.price {
-            Some(chance) => format!(
-                "{count} · {} {}",
-                self.lead.symbol,
-                crate::format::headline(chance, true)
+            Some(chance) => tr_n!(
+                self.choices,
+                "{count} choice · {symbol} {chance}",
+                "{count} choices · {symbol} {chance}",
+                symbol = self.lead.symbol,
+                chance = crate::format::chance(chance)
             ),
-            None => count,
+            None => tr_n!(self.choices, "{count} choice", "{count} choices"),
         }
     }
 }
@@ -76,7 +74,7 @@ pub(super) fn items(events: &Events, ticked: Option<&SearchResult>) -> Vec<super
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::EventInfo;
+    use degenview_market::venue::search::EventInfo;
 
     fn choice(event: &str, label: &str, price: f64) -> SearchResult {
         SearchResult {

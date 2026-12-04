@@ -14,7 +14,7 @@
 //! comes back when it does.
 
 use crate::clock::now_ms;
-use crate::lock::lock;
+use crate::i18n::tr;
 use crate::model::editor_theme::codec;
 use crate::model::editor_theme::{
     BUNDLED_FONT, BuiltInTheme, ColorKey, EditorPrefs, EditorTheme, Rgba, SYSTEM_FONT, ThemeBook,
@@ -27,6 +27,7 @@ use crate::store::Store;
 use crate::store::editor_theme::Loaded;
 use crate::ui::editor_appearance::{self, Appearance, EditorFont};
 use crate::ui::theme::{self, EditorFontSource};
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -364,14 +365,19 @@ impl Inner {
         if self.themes_dirty && self.themes_unwritable.is_none() {
             match store.replace_editor_themes(self.book.saved()) {
                 Ok(()) => self.themes_dirty = false,
-                Err(error) => self.notice = Some(format!("Could not save your themes: {error}")),
+                Err(error) => {
+                    self.notice = Some(tr!("Could not save your themes: {error}", error = error))
+                }
             }
         }
         if self.prefs_dirty {
             match store.set_editor_prefs(&self.prefs) {
                 Ok(()) => self.prefs_dirty = false,
                 Err(error) => {
-                    self.notice = Some(format!("Could not save the editor settings: {error}"))
+                    self.notice = Some(tr!(
+                        "Could not save the editor settings: {error}",
+                        error = error
+                    ))
                 }
             }
         }
@@ -665,7 +671,7 @@ impl EditorThemeHost {
     /// The answer is `None` when they cancel; [`Self::import`] takes the text.
     pub fn choose_file(&self) -> FileRead {
         let ctx = self.lock().ctx.clone();
-        work_queue::SNAPSHOTS.start(ctx.as_ref(), || {
+        work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), || {
             files::choose_and_read(codec::MAX_FILE_BYTES)
         })
     }
@@ -677,7 +683,9 @@ impl EditorThemeHost {
         let (stem, text) = self.export(source)?;
         let ctx = self.lock().ctx.clone();
         let name = stem.clone();
-        let job = work_queue::SNAPSHOTS.start(ctx.as_ref(), move || files::save(&name, &text));
+        let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), move || {
+            files::save(&name, &text)
+        });
         Ok((stem, job))
     }
 

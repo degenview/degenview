@@ -2,10 +2,13 @@
 
 use super::alerts::AlertRequest;
 use super::{ChartWorkspace, WorkspaceAction};
-use crate::model::{ChartType, DataSource, Timeframe};
+use crate::host::tradingview::Start;
+use crate::i18n::tr;
+use crate::model::ChartType;
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
+use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -42,22 +45,27 @@ impl ChartWorkspace {
         };
         let snapshot_shortcut =
             |action| crate::ui::shortcut::snapshot(action).map(|shortcut| shortcut.label());
-        let pinned = self
+        let (pinned, favorites) = self
             .store
             .lock()
-            .map(|store| store.pinned_timeframes_cached())
+            .map(|store| {
+                (
+                    store.pinned_timeframes_cached(),
+                    store.favorite_timeframes_cached(),
+                )
+            })
             .unwrap_or_default();
-        let sources: Vec<DataSource> = self
-            .charts
-            .iter()
-            .filter(|chart| chart.is_market())
-            .map(|chart| chart.source)
+        let sources: Vec<Listing> = self
+            .charts_a_pick_reaches()
+            .map(|chart| InstrumentId::new(chart.source, chart.symbol.as_str()).listing())
             .collect();
         let input = toolbar::ToolbarInput {
-            timeframe: self.timeframe,
+            timeframe: self.timeframe(),
+            can_pick_timeframe: self.can_pick_timeframe(),
             pinned: &pinned,
+            favorites: &favorites,
             sources: &sources,
-            layout_name: self.layout.active_view_name().unwrap_or("Unnamed"),
+            layout_name: self.layout.active_view_name().unwrap_or(tr!("Unnamed")),
             // Autosave keeps a layout clean in the user's eyes: "(unsaved)" only shows while
             // nothing is going to save it.
             unsaved: dirty && !(autosave_on && !self.layout.autosave_failed()),
@@ -70,6 +78,8 @@ impl ChartWorkspace {
             active_layout: active_view_id,
             watchlist_visible: self.watchlist_pane.is_visible(),
             market_flow_visible: self.market_flow.is_visible(),
+            object_tree_visible: self.object_tree_open(),
+            can_list_objects: self.object_tree_open() || self.object_tree_target().is_some(),
             symbol: symbol.as_deref(),
             chart: self
                 .focused_market_chart()
@@ -98,23 +108,30 @@ impl ChartWorkspace {
         };
         for action in toolbar::show(ui, &input) {
             match action {
-                ToolbarAction::SetTimeframe(timeframe) => self.set_timeframe(timeframe, ctx),
+                ToolbarAction::SetTimeframe(timeframe) => self.pick_timeframe(timeframe, ctx),
                 ToolbarAction::PinTimeframe(timeframe) => {
                     self.pin_timeframe(timeframe);
-                    self.set_timeframe(timeframe, ctx);
+                    self.pick_timeframe(timeframe, ctx);
                 }
                 ToolbarAction::UnpinTimeframe(timeframe) => self.unpin_timeframe(timeframe),
+                ToolbarAction::ToggleFavoriteTimeframe(timeframe) => {
+                    self.toggle_favorite_timeframe(timeframe);
+                }
                 ToolbarAction::OpenSymbolSearch => self.open_symbol_picker(),
                 ToolbarAction::SaveLayout => save_clicked = true,
                 ToolbarAction::CopyLayout => copy_clicked = true,
                 ToolbarAction::RenameLayout => rename_clicked = true,
                 ToolbarAction::ToggleAutosave => autosave_toggled = true,
                 ToolbarAction::OpenLayout(id) => open_id = Some(id),
+                ToolbarAction::ImportTradingView => {
+                    self.open_tradingview_import(Start::Welcome, ctx)
+                }
                 ToolbarAction::DeleteLayout(id) => delete_id = Some(id),
                 ToolbarAction::ToggleWatchlist => {
                     self.watchlist_pane.toggle();
                 }
                 ToolbarAction::ToggleMarketFlow => self.market_flow.toggle(),
+                ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
                 ToolbarAction::OpenPineStudio => {
                     actions.push(WorkspaceAction::OpenPineScripts);
@@ -161,16 +178,6 @@ impl ChartWorkspace {
         actions
     }
 
-    /// Puts the tab on `timeframe`, as the timeframe picker does, and tells the tabs linked to it.
-    /// Picking the timeframe it is on reloads the charts and announces nothing.
-    fn set_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
-        let changed = self.timeframe != timeframe;
-        self.reload_for_timeframe(timeframe, ctx);
-        if changed {
-            self.announce_timeframe();
-        }
-    }
-
     /// Keeps a custom timeframe among the picker's chips (a preset or a pinned one changes
     /// nothing). A preference: a write that fails leaves the chip out.
     fn pin_timeframe(&self, timeframe: Timeframe) {
@@ -182,6 +189,12 @@ impl ChartWorkspace {
     fn unpin_timeframe(&self, timeframe: Timeframe) {
         if let Ok(store) = self.store.lock() {
             let _ = store.unpin_timeframe(timeframe);
+        }
+    }
+
+    fn toggle_favorite_timeframe(&self, timeframe: Timeframe) {
+        if let Ok(store) = self.store.lock() {
+            let _ = store.toggle_favorite_timeframe(timeframe);
         }
     }
 
@@ -242,7 +255,7 @@ mod tests {
 
     #[test]
     fn pinning_and_unpinning_change_the_shared_list_and_presets_never_join_it() {
-        use crate::model::{TimeUnit, Timeframe};
+        use degenview_market_core::{TimeUnit, Timeframe};
         let workspace = empty_workspace(1);
         let pinned = |workspace: &super::ChartWorkspace| {
             workspace.store.lock().unwrap().pinned_timeframes_cached()
@@ -253,6 +266,19 @@ mod tests {
         assert_eq!(*pinned(&workspace), [custom]);
         workspace.unpin_timeframe(custom);
         assert!(pinned(&workspace).is_empty());
+    }
+
+    #[test]
+    fn starring_changes_the_shared_favorites() {
+        use degenview_market_core::Timeframe;
+        let workspace = empty_workspace(1);
+        let favorites = |workspace: &super::ChartWorkspace| {
+            workspace.store.lock().unwrap().favorite_timeframes_cached()
+        };
+        workspace.toggle_favorite_timeframe(Timeframe::HOUR_4);
+        assert_eq!(*favorites(&workspace), [Timeframe::HOUR_4]);
+        workspace.toggle_favorite_timeframe(Timeframe::HOUR_4);
+        assert!(favorites(&workspace).is_empty());
     }
 
     #[test]

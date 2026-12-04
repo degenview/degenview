@@ -7,7 +7,10 @@ pub mod quote;
 pub mod text;
 
 use crate::clock::now_ms;
-use crate::model::{DataSource, InstrumentId};
+use crate::i18n::{tr, tr_c};
+use degenview_market_core::market::asset_name::company_name;
+use degenview_market_core::market::well_known;
+use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -87,18 +90,21 @@ impl WatchlistNotice {
 impl WatchlistError {
     pub fn notice(&self) -> WatchlistNotice {
         let title = match self {
-            Self::Duplicate(_) => "Already in Watchlist",
-            Self::NotFound => "Item Not Found",
-            Self::EmptyName | Self::NameTooLong | Self::InvalidName => "Invalid Name",
-            Self::AmbiguousSection(_) => "Ambiguous Section",
-            Self::ListFull => "Watchlist Full",
-            Self::TooManyLists => "Too Many Watchlists",
-            Self::PersistenceUnavailable => "Changes Turned Off",
-            Self::SaveFailed => "Couldn\u{2019}t Save",
+            Self::Duplicate(_) => tr!("Already in Watchlist"),
+            Self::NotFound => tr!("Item Not Found"),
+            Self::EmptyName | Self::NameTooLong | Self::InvalidName => tr!("Invalid Name"),
+            Self::AmbiguousSection(_) => tr!("Ambiguous Section"),
+            Self::ListFull => tr!("Watchlist Full"),
+            Self::TooManyLists => tr!("Too Many Watchlists"),
+            Self::PersistenceUnavailable => tr!("Changes Turned Off"),
+            Self::SaveFailed => tr!("Couldn\u{2019}t Save"),
         };
         let message = match self {
             Self::Duplicate(name) => {
-                format!("\u{201c}{name}\u{201d} is already in this watchlist.")
+                tr!(
+                    "\u{201c}{name}\u{201d} is already in this watchlist.",
+                    name = name
+                )
             }
             other => format!("{other}."),
         };
@@ -129,24 +135,24 @@ impl WatchlistColumn {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Last => "Last",
-            Self::Change => "Chg",
-            Self::ChangePercent => "Chg%",
-            Self::Volume => "Vol",
-            Self::Exchange => "Exchange",
-            Self::Status => "Status",
+            Self::Last => tr!("Last"),
+            Self::Change => tr!("Chg"),
+            Self::ChangePercent => tr!("Chg%"),
+            Self::Volume => tr!("Vol"),
+            Self::Exchange => tr!("Exchange"),
+            Self::Status => tr!("Status"),
         }
     }
 
     /// Spoken name, since the header is abbreviated.
     pub fn accessibility_title(self) -> &'static str {
         match self {
-            Self::Last => "Last price",
-            Self::Change => "Change",
-            Self::ChangePercent => "Change percent",
-            Self::Volume => "Volume",
-            Self::Exchange => "Exchange",
-            Self::Status => "Market status",
+            Self::Last => tr!("Last price"),
+            Self::Change => tr_c!("price change, spoken in full", "Change"),
+            Self::ChangePercent => tr!("Change percent"),
+            Self::Volume => tr!("Volume"),
+            Self::Exchange => tr!("Exchange"),
+            Self::Status => tr!("Market status"),
         }
     }
 
@@ -186,12 +192,12 @@ impl WatchlistSortKey {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Manual => "Manual",
-            Self::Symbol => "Symbol",
-            Self::Last => "Last",
-            Self::Change => "Change",
-            Self::ChangePercent => "Change %",
-            Self::Volume => "Volume",
+            Self::Manual => tr!("Manual"),
+            Self::Symbol => tr!("Symbol"),
+            Self::Last => tr!("Last"),
+            Self::Change => tr_c!("price change, column header", "Change"),
+            Self::ChangePercent => tr!("Change %"),
+            Self::Volume => tr!("Volume"),
         }
     }
 }
@@ -258,12 +264,12 @@ impl WatchlistFlag {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Red => "Red",
-            Self::Orange => "Orange",
-            Self::Yellow => "Yellow",
-            Self::Green => "Green",
-            Self::Blue => "Blue",
-            Self::Purple => "Purple",
+            Self::Red => tr!("Red"),
+            Self::Orange => tr!("Orange"),
+            Self::Yellow => tr!("Yellow"),
+            Self::Green => tr!("Green"),
+            Self::Blue => tr!("Blue"),
+            Self::Purple => tr!("Purple"),
         }
     }
 }
@@ -330,6 +336,17 @@ impl WatchlistSection {
     }
 }
 
+/// What a stock's row is called: the company without the security its listing appends
+/// ("Apple Inc. Common Stock" is "Apple Inc."). A listing that is only the ticker takes the name
+/// of a well-known company, else stays the ticker.
+fn stock_name(listed: &str, ticker: &str) -> String {
+    let listed = listed.trim();
+    if listed.is_empty() || listed.eq_ignore_ascii_case(ticker) {
+        return well_known::company(ticker).map_or_else(|| listed.to_owned(), str::to_owned);
+    }
+    company_name(listed)
+}
+
 /// One market in a watchlist. Carries only what is needed to find the market again
 /// and to label it before a quote arrives; prices are transient and never stored.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -350,6 +367,11 @@ pub struct WatchlistInstrument {
     /// identity (`PortfolioCard::instrument_id`) and nothing is quoted.
     #[serde(default)]
     pub card: Option<crate::model::portfolio::card::PortfolioCard>,
+    /// The company a stock saved by its ticker alone is shown as, once the provider's list says.
+    /// Only what this run learned: never saved and never synced, so it cannot count as an edit of
+    /// the row (an edit beats another Mac's removal of it). `shown_name` reads it.
+    #[serde(skip)]
+    pub resolved_name: Option<String>,
 }
 
 impl WatchlistInstrument {
@@ -374,6 +396,7 @@ impl WatchlistInstrument {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 
@@ -387,14 +410,16 @@ impl WatchlistInstrument {
             (symbol.to_owned(), String::new(), Some(symbol.to_owned()))
         } else {
             match source {
-                DataSource::Alpaca => {
-                    let parts: Vec<&str> = symbol.split(" — ").collect();
-                    let name = if parts.len() > 1 {
-                        parts[1..].join(" — ")
-                    } else {
-                        symbol.to_owned()
+                DataSource::Alpaca | DataSource::Yahoo => {
+                    let name = match symbol.split_once(" — ") {
+                        Some((_, company)) => company.to_owned(),
+                        None => symbol.to_owned(),
                     };
-                    (name, full_symbol.to_uppercase(), None)
+                    (
+                        stock_name(&name, full_symbol),
+                        full_symbol.to_uppercase(),
+                        None,
+                    )
                 }
                 DataSource::TqSdk => {
                     let parts: Vec<&str> = symbol.split(" — ").collect();
@@ -429,6 +454,25 @@ impl WatchlistInstrument {
             display_name,
             ..Self::new(InstrumentId::new(source, full_symbol), name, label)
         }
+    }
+
+    /// The name to show: the row's own, or the company this run resolved for a stock saved by
+    /// its ticker alone.
+    pub fn shown_name(&self) -> &str {
+        self.resolved_name
+            .as_deref()
+            .filter(|_| self.is_named_by_ticker())
+            .unwrap_or(&self.name)
+    }
+
+    /// A stock whose name is only its ticker: it was saved before anything said the company.
+    pub fn is_named_by_ticker(&self) -> bool {
+        self.card.is_none()
+            && self.instrument.source.is_stock()
+            && self
+                .name
+                .trim()
+                .eq_ignore_ascii_case(&self.instrument.symbol)
     }
 
     /// A copy under a new identity, for duplicated lists.
@@ -515,6 +559,28 @@ impl Watchlist {
         self.entries.iter().filter_map(WatchlistEntry::instrument)
     }
 
+    /// Shows the stocks saved under their ticker alone (from a chart's star, a typed or imported
+    /// list, an assistant) as the company `company` knows for it, without changing the rows: see
+    /// `WatchlistInstrument::resolved_name`. A name someone or a search gave is left as it is.
+    /// Returns whether a row's shown name changed.
+    pub fn resolve_companies(&mut self, company: &dyn Fn(&InstrumentId) -> Option<String>) -> bool {
+        let mut changed = false;
+        for entry in &mut self.entries {
+            let WatchlistEntry::Instrument(item) = entry else {
+                continue;
+            };
+            if !item.is_named_by_ticker() {
+                continue;
+            }
+            let name = company(&item.instrument);
+            if name.is_some() && item.resolved_name != name {
+                item.resolved_name = name;
+                changed = true;
+            }
+        }
+        changed
+    }
+
     pub fn sections(&self) -> impl Iterator<Item = &WatchlistSection> {
         self.entries.iter().filter_map(WatchlistEntry::section)
     }
@@ -551,6 +617,7 @@ impl Watchlist {
     /// stays) and a repeated row id gets a fresh one. Returns whether anything changed.
     pub fn repair(&mut self) -> bool {
         let mut changed = self.collapse_duplicate_markets();
+        changed |= self.rename_stocks();
         let mut ids = std::collections::HashSet::new();
         for entry in &mut self.entries {
             if !ids.insert(entry.id()) {
@@ -560,6 +627,26 @@ impl Watchlist {
                     WatchlistEntry::Section(section) => section.id = fresh,
                 }
                 ids.insert(fresh);
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Gives a stock row the name `stock_name` would give it today: rows saved with the listing's
+    /// "Common Stock", or with the bare ticker of a well-known company. Returns whether any changed.
+    fn rename_stocks(&mut self) -> bool {
+        let mut changed = false;
+        for entry in &mut self.entries {
+            let WatchlistEntry::Instrument(item) = entry else {
+                continue;
+            };
+            if item.instrument.source != DataSource::Alpaca || item.card.is_some() {
+                continue;
+            }
+            let name = stock_name(&item.name, &item.instrument.symbol);
+            if name != item.name {
+                item.name = name;
                 changed = true;
             }
         }
@@ -949,7 +1036,7 @@ mod tests {
     }
 
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn item(symbol: &str) -> WatchlistInstrument {
         WatchlistInstrument::new(
@@ -957,6 +1044,64 @@ mod tests {
             symbol,
             symbol.trim_end_matches("USDT"),
         )
+    }
+
+    #[test]
+    fn a_stock_saved_by_its_ticker_is_shown_as_its_company_without_the_row_changing() {
+        let stock = |symbol: &str, name: &str| {
+            WatchlistInstrument::new(InstrumentId::new(DataSource::Alpaca, symbol), name, symbol)
+        };
+        let mut list = Watchlist::new("Stocks");
+        for row in [
+            stock("ANT", "ANT"),
+            stock("AAPL", "My Apple"),
+            stock("MSFT", "msft"),
+            stock("NOPE", "NOPE"),
+        ] {
+            list.add(row, None).unwrap();
+        }
+        // A coin that happens to share a ticker with a company is not a stock.
+        list.add(item("ANTUSDT"), None).unwrap();
+        let company = |instrument: &InstrumentId| match instrument.symbol.as_str() {
+            "ANT" => Some("Anthropic, PBC Class A".to_owned()),
+            "AAPL" => Some("Apple Inc.".to_owned()),
+            "MSFT" => Some("Microsoft Corporation".to_owned()),
+            _ => None,
+        };
+        let saved = serde_json::to_string(&list).unwrap();
+        assert!(list.resolve_companies(&company));
+        // What is saved and synced is what it was: the company is not an edit of the row.
+        assert_eq!(serde_json::to_string(&list).unwrap(), saved);
+        let names: Vec<_> = list
+            .instruments()
+            .map(WatchlistInstrument::shown_name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Anthropic, PBC Class A",
+                "My Apple",
+                "Microsoft Corporation",
+                "NOPE",
+                "ANTUSDT"
+            ]
+        );
+        assert!(
+            !list.resolve_companies(&company),
+            "a second pass changes nothing"
+        );
+        // A row renamed afterwards shows its own name, not the company found for the old one.
+        let ant = list.instruments().next().unwrap().id;
+        let renamed = list
+            .entries
+            .iter_mut()
+            .find_map(|entry| match entry {
+                WatchlistEntry::Instrument(row) if row.id == ant => Some(row),
+                _ => None,
+            })
+            .unwrap();
+        renamed.name = "Claude Corp".to_owned();
+        assert_eq!(renamed.shown_name(), "Claude Corp");
     }
 
     #[test]
@@ -1107,6 +1252,36 @@ mod tests {
         assert_eq!(labels, ["BTC", "ETH"]);
         assert_eq!(list.sections().count(), 1);
         assert!(!list.repair(), "nothing left to drop");
+    }
+
+    #[test]
+    fn repair_renames_stocks_saved_with_their_security_kind_or_only_a_ticker() {
+        let stock = |ticker: &str, name: &str| {
+            WatchlistInstrument::new(InstrumentId::new(DataSource::Alpaca, ticker), name, ticker)
+        };
+        let mut list = Watchlist::new("L");
+        list.entries.push(WatchlistEntry::Instrument(stock(
+            "NVDA",
+            "NVIDIA Corporation Common Stock",
+        )));
+        list.entries
+            .push(WatchlistEntry::Instrument(stock("MSFT", "MSFT")));
+        list.entries
+            .push(WatchlistEntry::Instrument(stock("ZZZZ", "ZZZZ")));
+        list.entries
+            .push(WatchlistEntry::Instrument(item("BTCUSDT")));
+        assert!(list.repair());
+        let names: Vec<&str> = list.instruments().map(|item| item.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "NVIDIA Corporation",
+                "Microsoft Corporation",
+                "ZZZZ",
+                "BTCUSDT"
+            ]
+        );
+        assert!(!list.repair(), "a second pass changes nothing");
     }
 
     #[test]
@@ -1362,6 +1537,22 @@ mod tests {
             ("Apple Inc.", "AAPL")
         );
         assert_eq!(stock.instrument.symbol, "aapl");
+
+        // The listing's security kind is not part of the name, and a bare ticker of a
+        // well-known company is named for it.
+        let listed = WatchlistInstrument::from_market(
+            DataSource::Alpaca,
+            "TSLA — Tesla, Inc. Common Stock",
+            "TSLA",
+        );
+        assert_eq!(listed.name, "Tesla, Inc.");
+        let bare = WatchlistInstrument::from_market(DataSource::Alpaca, "MSFT", "MSFT");
+        assert_eq!(
+            (bare.name.as_str(), bare.label.as_str()),
+            ("Microsoft Corporation", "MSFT")
+        );
+        let unknown = WatchlistInstrument::from_market(DataSource::Alpaca, "ZZZZ", "ZZZZ");
+        assert_eq!(unknown.name, "ZZZZ");
 
         let market =
             WatchlistInstrument::from_market(DataSource::Polymarket, "Will it rain?", "9876");

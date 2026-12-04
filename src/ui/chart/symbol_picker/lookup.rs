@@ -1,13 +1,13 @@
 //! What the search box asks for: the text, or a `VENUE:SYMBOL` read as a venue and a symbol.
 //!
 //! `BINANCE:BTCUSDT` and `NASDAQ:AAPL` (the watchlist import's own format,
-//! [`crate::model::market::venue`]) search the symbol on that venue alone, whatever the pull-down
+//! [`degenview_market_core::market::venue`]) search the symbol on that venue alone, whatever the pull-down
 //! says. A prefix no provider serves (`KUCOIN:BTCUSDT`) is never dropped silently: the symbol is
 //! searched on every venue of the tab, and the list says the prefix was not understood.
 
 use super::search::{PREDICTION_PROVIDERS, PROVIDERS, Scope};
-use crate::model::DataSource;
-use crate::model::market::venue::{self, VenueQuery};
+use degenview_market_core::DataSource;
+use degenview_market_core::market::venue::{self, VenueQuery};
 
 /// A prefix this long or longer is a phrase with a colon in it, not a venue.
 const MAX_PREFIX_CHARS: usize = 12;
@@ -232,9 +232,13 @@ mod tests {
                 "Bybit",
                 "Gate.io",
                 "MEXC",
+                "Bitvavo",
                 "DEXScreener",
                 "CoinGecko",
                 "Alpaca",
+                "Yahoo Finance",
+                "Tiingo",
+                "Oanda",
                 "TqSdk"
             ]
         );
@@ -242,6 +246,13 @@ mod tests {
             names(&of("coinbase:btc", Scope::All), Scope::All),
             ["Coinbase"]
         );
-        assert_eq!(names(&of("btc", Scope::Stocks), Scope::Stocks), ["Alpaca"]);
+        assert_eq!(
+            names(&of("btc", Scope::Stocks), Scope::Stocks),
+            ["Alpaca", "Yahoo Finance"]
+        );
+        assert_eq!(
+            names(&of("eur", Scope::Forex), Scope::Forex),
+            ["Tiingo", "Oanda"]
+        );
     }
 }

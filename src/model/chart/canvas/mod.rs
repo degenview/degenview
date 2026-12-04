@@ -16,7 +16,10 @@
 //! visible window, the margin transform, the pane split) lives here so it is tested without a
 //! window.
 
+use crate::i18n::{tr, tr_c};
+use crate::model::chart::events::EventMarkers;
 use crate::model::chart::kind::{LineDash, Rgba};
+use crate::model::pine::instance::PaneLayout;
 use serde::{Deserialize, Serialize};
 
 // MARK: Background
@@ -33,10 +36,10 @@ pub enum BackgroundMode {
 impl BackgroundMode {
     pub const ALL: [Self; 2] = [Self::Solid, Self::Gradient];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Solid => "Solid",
-            Self::Gradient => "Gradient",
+            Self::Solid => tr_c!("background", "Solid"),
+            Self::Gradient => tr!("Gradient"),
         }
     }
 }
@@ -112,11 +115,11 @@ pub enum WatermarkMode {
 impl WatermarkMode {
     pub const ALL: [Self; 3] = [Self::Hidden, Self::Symbol, Self::Replay];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Hidden => "Hidden",
-            Self::Symbol => "Symbol",
-            Self::Replay => "Replay mode",
+            Self::Hidden => tr!("Hidden"),
+            Self::Symbol => tr!("Symbol"),
+            Self::Replay => tr!("Replay mode"),
         }
     }
 
@@ -144,9 +147,11 @@ pub struct WatermarkAppearance {
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScaleTextSize {
-    #[default]
     Pt10,
     Pt11,
+    /// The default: the app's font is proportional, and set smaller than this it is crowded on a
+    /// display of one pixel per point.
+    #[default]
     Pt12,
     Pt13,
     Pt14,
@@ -212,11 +217,11 @@ pub enum ButtonVisibility {
 impl ButtonVisibility {
     pub const ALL: [Self; 3] = [Self::Always, Self::OnHover, Self::Never];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Always => "Always visible",
-            Self::OnHover => "Visible on mouse over",
-            Self::Never => "Never visible",
+            Self::Always => tr!("Always visible"),
+            Self::OnHover => tr!("Visible on mouse over"),
+            Self::Never => tr!("Never visible"),
         }
     }
 
@@ -314,6 +319,23 @@ pub struct ChartCanvas {
     /// Whether the box of values (open, high, low, close, volume…) under the crosshair is shown.
     /// The crosshair itself is drawn either way.
     pub ohlc_readout: bool,
+    /// Whether the last price's tag on the axis also tells how long the forming bar has left.
+    /// A row with the setting on is written without the key, so a build that predates it
+    /// reads and writes the same row back.
+    #[serde(skip_serializing_if = "is_default_countdown")]
+    pub bar_countdown: bool,
+    /// Which corporate events are marked on a stock's chart. Written only when changed, for the
+    /// same reason.
+    #[serde(skip_serializing_if = "is_default_events")]
+    pub events: EventMarkers,
+}
+
+fn is_default_events(events: &EventMarkers) -> bool {
+    *events == EventMarkers::default()
+}
+
+fn is_default_countdown(on: &bool) -> bool {
+    *on == ChartCanvas::default().bar_countdown
 }
 
 impl Default for ChartCanvas {
@@ -330,6 +352,8 @@ impl Default for ChartCanvas {
             buttons: ChartButtons::default(),
             margins: ChartMargins::default(),
             ohlc_readout: true,
+            bar_countdown: true,
+            events: EventMarkers::default(),
         }
     }
 }
@@ -346,107 +370,7 @@ impl ChartCanvas {
     }
 }
 
-// MARK: Price ticks
-
-/// The prices a scale labels, which the horizontal grid is drawn at too: one list, so a grid line
-/// can never sit away from its label.
-///
-/// `minimum..=maximum` is the scale's range; `max_count` is how many fit at the label spacing.
-/// A linear scale gets multiples of a "nice" step (1, 2, 2.5 or 5 × a power of ten). A
-/// logarithmic one gets 1/2/5 × a power of ten, thinned until they fit, or the same linear
-/// multiples while the range is too narrow for decades to mean anything.
-pub fn price_ticks(minimum: f64, maximum: f64, logarithmic: bool, max_count: usize) -> Vec<f64> {
-    if !(minimum.is_finite() && maximum.is_finite()) || minimum >= maximum || max_count == 0 {
-        return Vec::new();
-    }
-    let max_count = max_count.min(MAX_TICKS);
-    if logarithmic && minimum > 0.0 && maximum / minimum >= 3.0 {
-        return logarithmic_ticks(minimum, maximum, max_count);
-    }
-    let step = nice_step((maximum - minimum) / max_count as f64);
-    if !(step.is_finite() && step > 0.0) {
-        return Vec::new();
-    }
-    let ticks = multiples(minimum, maximum, step);
-    // A scale that has room for two labels never gets one: halve the step once.
-    if ticks.len() < 2 && max_count >= 2 {
-        let finer = multiples(minimum, maximum, step / 2.0);
-        if finer.len() > ticks.len() {
-            return finer;
-        }
-    }
-    ticks
-}
-
-/// The multiples of `step` inside `minimum..=maximum`.
-fn multiples(minimum: f64, maximum: f64, step: f64) -> Vec<f64> {
-    let first = (minimum / step).ceil();
-    let last = (maximum / step).floor();
-    if !(first.is_finite() && last.is_finite()) || last - first > MAX_TICKS as f64 {
-        return Vec::new();
-    }
-    (first as i64..=last as i64)
-        .map(|index| index as f64 * step)
-        .collect()
-}
-
-const MAX_TICKS: usize = 40;
-
-/// The smallest 1, 2, 2.5 or 5 × 10ⁿ that is at least `raw`.
-fn nice_step(raw: f64) -> f64 {
-    if !(raw.is_finite() && raw > 0.0) {
-        return f64::NAN;
-    }
-    let magnitude = 10f64.powf(raw.log10().floor());
-    [1.0, 2.0, 2.5, 5.0, 10.0]
-        .into_iter()
-        .map(|mantissa| mantissa * magnitude)
-        .find(|step| *step >= raw * (1.0 - 1e-9))
-        .unwrap_or(10.0 * magnitude)
-}
-
-fn logarithmic_ticks(minimum: f64, maximum: f64, max_count: usize) -> Vec<f64> {
-    let (low_decade, high_decade) = (
-        minimum.log10().floor() as i32,
-        maximum.log10().ceil() as i32,
-    );
-    // The decades alone first, then ever more of them in each decade, while they still fit.
-    let ladders: [&[f64]; 4] = [
-        &[1.0],
-        &[1.0, 3.0],
-        &[1.0, 2.0, 5.0],
-        &[1.0, 2.0, 3.0, 5.0, 7.0],
-    ];
-    let mut best = Vec::new();
-    for mantissas in ladders {
-        let ticks: Vec<f64> = (low_decade..=high_decade)
-            .flat_map(|decade| mantissas.iter().map(move |m| m * 10f64.powi(decade)))
-            .filter(|value| *value >= minimum && *value <= maximum)
-            .collect();
-        if ticks.len() > max_count {
-            break;
-        }
-        best = ticks;
-    }
-    if best.is_empty() {
-        // Fewer than one decade tick fits (a wide range, a tiny pane): thin the decades.
-        let decades: Vec<f64> = (low_decade..=high_decade)
-            .map(|decade| 10f64.powi(decade))
-            .filter(|value| *value >= minimum && *value <= maximum)
-            .collect();
-        let stride = decades.len().div_ceil(max_count.max(1)).max(1);
-        best = decades.into_iter().step_by(stride).collect();
-    }
-    best
-}
-
-/// How many labels a scale of `height` points holds at `spacing` between them.
-pub fn tick_budget(height: f32, spacing: f32) -> usize {
-    if !(height.is_finite() && spacing.is_finite()) || height <= 0.0 || spacing <= 0.0 {
-        return 0;
-    }
-    ((height / spacing).floor() as usize).max(1)
-}
+// MARK: Price axis width
 
 /// Room the price axis keeps around its widest label: the label's right inset plus the margin a
 /// price tag needs on both sides.
@@ -466,49 +390,27 @@ pub fn axis_width(widest_label: f32, floor: f32, ceiling: f32) -> f32 {
     stepped.clamp(floor, ceiling.max(floor))
 }
 
-// MARK: Time ticks
-
-/// Which of the `len` shown bars carry a time label and a vertical grid line: every `step`-th bar
-/// counted from the first bar of the whole series (`first_shown` is the index of the first shown
-/// bar), so a label stays on its bar while the chart pans instead of sliding to another one.
-/// `label_width` is how wide one label is drawn, in points.
-pub fn time_ticks(first_shown: usize, len: usize, slot_width: f32, label_width: f32) -> Vec<usize> {
-    let step = time_tick_step(slot_width, label_width);
-    (0..len)
-        .filter(|index| (first_shown + index).is_multiple_of(step))
-        .collect()
-}
-
-/// The least room between two time labels' centres, in points.
-const TIME_LABEL_SPACING: f32 = 100.0;
-/// The least gap between two time labels, in points.
-const TIME_LABEL_GAP: f32 = 16.0;
-
-/// A label about every 100 points, however many bars share them (a price-based chart may show a
-/// dozen bars across the plot), or further apart when labels `label_width` wide would not leave
-/// a gap between them: a large axis font, or a picture's larger text.
-pub fn time_tick_step(slot_width: f32, label_width: f32) -> usize {
-    let slot = if slot_width.is_finite() {
-        slot_width.max(1.0)
-    } else {
-        1.0
-    };
-    let label = if label_width.is_finite() {
-        label_width.max(0.0)
-    } else {
-        0.0
-    };
-    let spacing = TIME_LABEL_SPACING.max(label + TIME_LABEL_GAP);
-    ((spacing / slot).ceil() as usize).clamp(1, 1_000_000)
-}
-
 // MARK: Price range
+
+/// The most of the height left between the margins that room for markers takes: measured on
+/// TradingView, which keeps the values about a quarter of a short pane.
+pub const MARKER_ROOM_SHARE: f64 = 0.705;
 
 /// The prices the scale spans for data from `low` to `high`, leaving `margins.top` and
 /// `margins.bottom` percent of the plot's height above and below it. Margins change where the
 /// data sits in the plot, never the prices themselves. A logarithmic scale leaves them in log
 /// space, so they are the same share of the height at every price.
-pub fn price_range(low: f64, high: f64, margins: ChartMargins, logarithmic: bool) -> (f64, f64) {
+///
+/// `room` is kept free beyond the margins: shares of the plot's height over the data and under
+/// it, which a script's markers ask for. Room that does not fit gives way, keeping its two sides
+/// in proportion, to [`MARKER_ROOM_SHARE`] of what the margins leave.
+pub fn price_range(
+    low: f64,
+    high: f64,
+    margins: ChartMargins,
+    room: (f64, f64),
+    logarithmic: bool,
+) -> (f64, f64) {
     if !(low.is_finite() && high.is_finite()) {
         return (0.0, 1.0);
     }
@@ -520,6 +422,14 @@ pub fn price_range(low: f64, high: f64, margins: ChartMargins, logarithmic: bool
     let margins = margins.sanitized();
     let top = f64::from(margins.top) / 100.0;
     let bottom = f64::from(margins.bottom) / 100.0;
+    let (above, below) = (room.0.max(0.0), room.1.max(0.0));
+    let spare = MARKER_ROOM_SHARE * (1.0 - top - bottom).max(0.0);
+    let fit = if above + below > spare {
+        spare / (above + below)
+    } else {
+        1.0
+    };
+    let (top, bottom) = (top + above * fit, bottom + below * fit);
     let usable = 1.0 - top - bottom;
     if logarithmic && low > 0.0 {
         let (low, high) = (low.ln(), high.ln());
@@ -543,7 +453,8 @@ fn spread(low: f64, high: f64, top: f64, bottom: f64, usable: f64) -> (f64, f64)
     // A flat series still needs a span, or it would have no scale at all.
     let floor = (middle.abs() * 1e-4).max(1e-9);
     let span = (high - low).max(floor);
-    let total = span / usable.max(0.2);
+    // Positive: sanitized margins leave a fifth, and marker room takes only a share of that.
+    let total = span / usable;
     let centred = if high - low < floor {
         // Centre the flat series on its margins' weight rather than on one edge.
         middle - span / 2.0
@@ -611,18 +522,37 @@ pub fn visible_window(len: usize, visible: usize, right_offset: f64, reserved: u
 
 /// Height of a collapsed pane: its title strip.
 pub const COLLAPSED_PANE_HEIGHT: f32 = 24.0;
-/// The share of the chart the expanded script panes share.
+/// The share of the chart the expanded panes take by default: a pane nobody dragged has this share
+/// divided by the number of expanded panes.
 pub const PANE_SHARE: f32 = 0.3;
 /// The least the main chart keeps while panes share the rest.
 const MIN_MAIN_HEIGHT: f32 = 90.0;
+/// The least an expanded pane keeps when the chart has room: its title strip and a few rows. A
+/// chart too short for that gives its panes less, never under [`COLLAPSED_PANE_HEIGHT`], the height
+/// their buttons need.
+pub const MIN_PANE_HEIGHT: f32 = 48.0;
 /// The smallest a maximized pane is worth drawing.
 const MIN_MAXIMIZED_HEIGHT: f32 = 60.0;
 
 /// What the layout needs to know of one script pane.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PaneSpec {
     pub id: u64,
     pub collapsed: bool,
+    /// The height the user dragged the pane to, as a fraction of the chart's height. `None` is the
+    /// default: [`PANE_SHARE`] of the chart split equally between the expanded panes.
+    pub share: Option<f32>,
+}
+
+impl PaneSpec {
+    /// The pane of script `id`, laid out as `layout` says.
+    pub fn of(id: u64, layout: PaneLayout) -> Self {
+        Self {
+            id,
+            collapsed: layout.collapsed,
+            share: layout.share,
+        }
+    }
 }
 
 /// The vertical split of a chart into its main area (plot and time axis) and its script panes.
@@ -631,18 +561,21 @@ pub struct PaneHeights {
     pub main: f32,
     /// One height per pane, in order.
     pub panes: Vec<f32>,
-    /// The main area is only its time axis: a pane is maximized.
+    /// A pane is maximized: the main area keeps only what it must (see [`split_panes`]).
     pub main_collapsed: bool,
 }
 
-/// Splits `total` points of height. Expanded panes share [`PANE_SHARE`] of it, a collapsed pane is
-/// its title strip, and a maximized pane takes everything but the strips and the time axis. A
-/// chart too short for any of that keeps the plain split.
+/// Splits `total` points of height. An expanded pane has the height it was dragged to, or its part
+/// of [`PANE_SHARE`]; a collapsed pane is its title strip, and a maximized pane takes everything
+/// but the strips and `kept`, what the main area holds on to meanwhile: its time axis and, over
+/// that, whatever is drawn across the chart's top. The main chart takes what the panes leave, down to its
+/// minimum, below which the panes give way (see `pane_limits`). Every height is a difference of
+/// rounded edges, so a pane's height only changes when one of its own edges moves.
 pub fn split_panes(
     total: f32,
     panes: &[PaneSpec],
     maximized: Option<u64>,
-    time_axis: f32,
+    kept: f32,
 ) -> PaneHeights {
     let total = if total.is_finite() {
         total.max(0.0)
@@ -660,10 +593,10 @@ pub fn split_panes(
         && panes.iter().any(|pane| pane.id == id)
     {
         let strips = (panes.len() - 1) as f32 * COLLAPSED_PANE_HEIGHT;
-        let room = total - time_axis - strips;
+        let room = total - kept - strips;
         if room >= MIN_MAXIMIZED_HEIGHT {
             return PaneHeights {
-                main: time_axis,
+                main: kept,
                 panes: panes
                     .iter()
                     .map(|pane| {
@@ -679,42 +612,125 @@ pub fn split_panes(
         }
     }
     let expanded = panes.iter().filter(|pane| !pane.collapsed).count();
-    let collapsed = panes.len() - expanded;
-    let strips = collapsed as f32 * COLLAPSED_PANE_HEIGHT;
-    let mut shared = if expanded == 0 {
-        0.0
-    } else {
-        (total * PANE_SHARE).round()
-    };
-    // The main chart keeps its minimum: the panes give way, down to nothing but their strips.
-    let allowed = (total - MIN_MAIN_HEIGHT.min(total * 0.6) - strips).max(0.0);
-    shared = shared.min(allowed);
-    let each = if expanded == 0 {
-        0.0
-    } else {
-        (shared / expanded as f32).round()
-    };
-    let mut heights: Vec<f32> = panes
+    let strips = (panes.len() - expanded) as f32 * COLLAPSED_PANE_HEIGHT;
+    let (floor, budget) = pane_limits(total, expanded, strips);
+    let default_height = total * PANE_SHARE / expanded.max(1) as f32;
+    // Each expanded pane wants its dragged height or its part of the default, but at least the
+    // floor. What the panes want beyond their floors is cut back, in proportion, to what the
+    // budget leaves above them; the floors themselves are kept.
+    let wanted: Vec<f32> = panes
         .iter()
+        .filter(|pane| !pane.collapsed)
         .map(|pane| {
-            if pane.collapsed {
-                COLLAPSED_PANE_HEIGHT
-            } else {
-                each
-            }
+            pane.share
+                .map_or(default_height, |share| total * share.clamp(0.0, 1.0))
+                .max(floor)
         })
         .collect();
-    // Rounding leaves the last expanded pane the remainder, so the split fills the area exactly.
-    if let Some(last) = panes.iter().rposition(|pane| !pane.collapsed) {
-        let used: f32 = heights.iter().sum::<f32>() - heights[last];
-        heights[last] = (shared + strips - used).max(0.0);
-    }
+    let extra_wanted: f32 = wanted.iter().map(|height| height - floor).sum();
+    let extra_room = (budget - floor * expanded as f32).max(0.0);
+    let keep = if extra_wanted > extra_room {
+        extra_room / extra_wanted
+    } else {
+        1.0
+    };
+    let mut wanted = wanted.into_iter();
+    let mut edge = 0.0;
+    let mut rounded_edge = 0.0;
+    let heights: Vec<f32> = panes
+        .iter()
+        .map(|pane| {
+            edge += if pane.collapsed {
+                COLLAPSED_PANE_HEIGHT
+            } else {
+                floor + (wanted.next().unwrap_or(floor) - floor) * keep
+            };
+            let height = edge.round() - rounded_edge;
+            rounded_edge += height;
+            height
+        })
+        .collect();
     let main = (total - heights.iter().sum::<f32>()).max(0.0);
     PaneHeights {
         main,
         panes: heights,
         main_collapsed: false,
     }
+}
+
+/// What the main chart keeps of `total` while it has panes under it.
+fn main_floor(total: f32) -> f32 {
+    MIN_MAIN_HEIGHT.min(total * 0.6)
+}
+
+/// The least each of `expanded` panes keeps and the most they take together, on a chart `total`
+/// high whose collapsed panes take `strips`. The main chart keeps its minimum and the panes share
+/// the rest, down to [`COLLAPSED_PANE_HEIGHT`] each: below that the main chart gives way, down to
+/// nothing on a chart too short for its panes' strips. The drag of a line and the split read the
+/// same limits, so a pane is never dragged to a height the split would change.
+fn pane_limits(total: f32, expanded: usize, strips: f32) -> (f32, f32) {
+    if expanded == 0 {
+        return (0.0, 0.0);
+    }
+    let count = expanded as f32;
+    let room = (total - main_floor(total) - strips).max(0.0);
+    let floor = (room / count).clamp(COLLAPSED_PANE_HEIGHT, MIN_PANE_HEIGHT);
+    let budget = room.max(floor * count).min((total - strips).max(0.0));
+    (floor.min(budget / count), budget)
+}
+
+/// The heights, as fractions of `total`, that dragging the line above pane `index` by `up` points
+/// (down when negative) leaves the expanded panes with, measured from the `start` split the drag
+/// began on. As in a chart's own panes, the pane below the line takes what the one above it gives
+/// up: the nearest expanded pane above, or the main chart when there is none. Neither goes under
+/// the floor the split keeps it at. A collapsed pane, a maximized chart, a chart with no height and
+/// a `start` that is not the split of `panes` have no line to drag.
+pub fn drag_divider(
+    total: f32,
+    start: &PaneHeights,
+    panes: &[PaneSpec],
+    index: usize,
+    up: f32,
+) -> Vec<(u64, f32)> {
+    let below = panes.get(index).filter(|pane| !pane.collapsed);
+    if start.main_collapsed
+        || start.panes.len() != panes.len()
+        || !total.is_finite()
+        || total <= 0.0
+        || !up.is_finite()
+    {
+        return Vec::new();
+    }
+    let Some(below) = below else {
+        return Vec::new();
+    };
+    let expanded = panes.iter().filter(|pane| !pane.collapsed).count();
+    let strips = (panes.len() - expanded) as f32 * COLLAPSED_PANE_HEIGHT;
+    let (floor, _) = pane_limits(total, expanded, strips);
+    let above = panes[..index].iter().rposition(|pane| !pane.collapsed);
+    let (above_height, above_least) = match above {
+        Some(above) => (start.panes[above], floor),
+        None => (start.main, main_floor(total)),
+    };
+    let shrink = (start.panes[index] - floor).max(0.0);
+    let grow = (above_height - above_least).max(0.0);
+    let moved = up.clamp(-shrink, grow);
+    panes
+        .iter()
+        .enumerate()
+        .filter(|(_, pane)| !pane.collapsed)
+        .map(|(at, pane)| {
+            let height = start.panes[at]
+                + if pane.id == below.id {
+                    moved
+                } else if Some(at) == above {
+                    -moved
+                } else {
+                    0.0
+                };
+            (pane.id, height / total)
+        })
+        .collect()
 }
 
 #[cfg(test)]

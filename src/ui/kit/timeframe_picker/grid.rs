@@ -1,6 +1,7 @@
 //! The chips the picker lists, and how the arrow keys move between them. Pure: no drawing.
 
-use crate::model::{Section, Timeframe};
+use crate::i18n::tr;
+use degenview_market_core::{Section, Timeframe};
 
 /// Chips in one row.
 pub(super) const COLUMNS: usize = 4;
@@ -14,27 +15,34 @@ pub(super) enum Step {
     Right,
 }
 
-/// The presets and the pinned timeframes, grouped by section and sorted by duration within one.
+/// The presets, the pinned timeframes and the favorites, grouped by section and sorted by
+/// duration within one. A favorite is listed whether or not it is still pinned (the two lists sync
+/// apart), so its star is always there to take back.
 pub(super) struct Grid {
     sections: Vec<(Section, Vec<Timeframe>)>,
 }
 
 impl Grid {
-    pub(super) fn new(pinned: &[Timeframe]) -> Self {
-        let sections = [Section::Minutes, Section::Hours, Section::DaysAndUp]
-            .into_iter()
-            .map(|section| {
-                let mut shown: Vec<Timeframe> = Vec::new();
-                for timeframe in Timeframe::PRESETS.iter().chain(pinned) {
-                    if timeframe.section() == section && !shown.contains(timeframe) {
-                        shown.push(*timeframe);
-                    }
+    pub(super) fn new(pinned: &[Timeframe], favorites: &[Timeframe]) -> Self {
+        let sections = [
+            Section::Seconds,
+            Section::Minutes,
+            Section::Hours,
+            Section::DaysAndUp,
+        ]
+        .into_iter()
+        .map(|section| {
+            let mut shown: Vec<Timeframe> = Vec::new();
+            for timeframe in Timeframe::PRESETS.iter().chain(pinned).chain(favorites) {
+                if timeframe.section() == section && !shown.contains(timeframe) {
+                    shown.push(*timeframe);
                 }
-                // Stable: lengths that tie (`7D` and `1W`) keep the order they were met in.
-                shown.sort_by_key(|timeframe| timeframe.nominal_ms());
-                (section, shown)
-            })
-            .collect();
+            }
+            // Stable: lengths that tie (`7D` and `1W`) keep the order they were met in.
+            shown.sort_by_key(|timeframe| timeframe.nominal_ms());
+            (section, shown)
+        })
+        .collect();
         Self { sections }
     }
 
@@ -96,8 +104,9 @@ impl Grid {
 /// A section's heading.
 pub(super) fn title(section: Section) -> &'static str {
     match section {
-        Section::Minutes => "Minutes",
-        Section::Hours => "Hours",
-        Section::DaysAndUp => "Days and up",
+        Section::Seconds => tr!("Seconds"),
+        Section::Minutes => tr!("Minutes"),
+        Section::Hours => tr!("Hours"),
+        Section::DaysAndUp => tr!("Days and up"),
     }
 }

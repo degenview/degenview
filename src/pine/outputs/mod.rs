@@ -2,6 +2,7 @@
 //! ported from `Pine/Model/*.swift`.
 
 pub mod drawings;
+pub mod rebase;
 pub mod style_overrides;
 pub mod visuals;
 
@@ -48,6 +49,14 @@ pub enum Size {
     Huge,
     /// A text size given as a number: TradingView's point size, where `size.normal` is 14.
     Points(u16),
+}
+
+/// `font.family_*`: the face a label's, box's or table cell's text is drawn in.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum FontFamily {
+    #[default]
+    Default,
+    Monospace,
 }
 
 impl Size {
@@ -126,6 +135,28 @@ impl LineExtend {
 
     pub fn extends_right(self) -> bool {
         matches!(self, Self::Right | Self::Both)
+    }
+
+    /// The same extension with the two sides swapped.
+    pub fn mirrored(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+            other => other,
+        }
+    }
+
+    /// The sides both extend: how far the fill between two lines runs on.
+    pub fn shared(self, other: Self) -> Self {
+        match (
+            self.extends_left() && other.extends_left(),
+            self.extends_right() && other.extends_right(),
+        ) {
+            (true, true) => Self::Both,
+            (true, false) => Self::Left,
+            (false, true) => Self::Right,
+            (false, false) => Self::None,
+        }
     }
 }
 
@@ -221,8 +252,21 @@ impl MarkerLocation {
         }
     }
 
+    /// Whether the marker stands at the low side: under its bar or on the pane's bottom edge.
     pub fn is_below(self) -> bool {
         matches!(self, Self::BelowBar | Self::Bottom)
+    }
+
+    /// Whether the marker stands off its bar's high or low, not off an edge of the pane or at a
+    /// price.
+    pub fn hangs_off_bar(self) -> bool {
+        matches!(self, Self::AboveBar | Self::BelowBar)
+    }
+
+    /// Whether a marker's `text` goes under its shape: past it, away from the bar, under a bar, and
+    /// towards the inside of the pane at an edge. Above it otherwise.
+    pub fn text_below(self) -> bool {
+        matches!(self, Self::BelowBar | Self::Top)
     }
 }
 
@@ -369,6 +413,7 @@ pub struct LabelOutput {
     pub text_color: u32,
     pub style: LabelStyle,
     pub size: Size,
+    pub font_family: FontFamily,
     pub tooltip: Option<String>,
     pub text_align: TextAlign,
     pub yloc: YLocation,
@@ -399,6 +444,7 @@ pub struct BoxOutput {
     pub text: String,
     pub text_color: u32,
     pub text_size: Size,
+    pub text_font_family: FontFamily,
     pub text_horizontal_align: TextAlign,
     pub text_vertical_align: TextAlign,
     pub time_anchored: bool,
@@ -439,6 +485,7 @@ pub struct TableCell {
     pub text_color: u32,
     pub background_color: Option<u32>,
     pub text_size: Size,
+    pub text_font_family: FontFamily,
     pub column_span: usize,
     pub row_span: usize,
     pub text_horizontal_align: TextAlign,
@@ -495,6 +542,10 @@ pub struct HorizontalLine {
     pub title: Option<String>,
     /// `hline.style_*`: solid, dotted or dashed (TradingView's default).
     pub style: LineStyle,
+    /// `linewidth`, in pixels: at least 1, 1 when the script gives none (TradingView's default).
+    pub width: usize,
+    /// A hidden level stays in the output, as a hidden plot does: a `fill()` may span it.
+    pub display: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -552,11 +603,30 @@ pub struct FillGradient {
     pub bottom_color: u32,
 }
 
+/// The two outputs a `fill()` spans, by id: two plots or two hlines, never one of each.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FillAnchors {
+    Plots(usize, usize),
+    Hlines(usize, usize),
+}
+
+impl FillAnchors {
+    pub fn has_plot(self, id: usize) -> bool {
+        matches!(self, Self::Plots(a, b) if a == id || b == id)
+    }
+
+    pub fn has_hline(self, id: usize) -> bool {
+        matches!(self, Self::Hlines(a, b) if a == id || b == id)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct FillOutput {
     pub id: usize,
-    pub plot_a: usize,
-    pub plot_b: usize,
+    pub anchors: FillAnchors,
+    /// Every colour of the call is a `const`: a band between hlines then belongs to no bar and
+    /// spans the pane. Set when the run's output is read.
+    pub constant: bool,
     pub colors: Vec<Option<u32>>,
     pub title: Option<String>,
     pub gradients: Vec<Option<FillGradient>>,
@@ -765,8 +835,21 @@ mod tests {
         assert!(!MarkerShape::Circle.points_down());
         assert!(MarkerLocation::BelowBar.is_below());
         assert!(!MarkerLocation::AboveBar.is_below());
+        assert!(MarkerLocation::BelowBar.text_below() && MarkerLocation::Top.text_below());
+        assert!(!MarkerLocation::AboveBar.text_below() && !MarkerLocation::Bottom.text_below());
+        assert!(!MarkerLocation::Top.hangs_off_bar() && !MarkerLocation::Bottom.hangs_off_bar());
         assert!(LineExtend::Both.extends_left() && LineExtend::Both.extends_right());
         assert!(!LineExtend::Right.extends_left());
+        use LineExtend::{Both, Left, None, Right};
+        for (a, b, shared) in [
+            (Both, Both, Both),
+            (Both, Right, Right),
+            (Left, Both, Left),
+            (Left, Right, None),
+            (Right, None, None),
+        ] {
+            assert_eq!((a.shared(b), b.shared(a)), (shared, shared), "{a:?} {b:?}");
+        }
     }
 
     #[test]

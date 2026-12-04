@@ -10,7 +10,6 @@ use std::collections::HashSet;
 
 use super::number_format;
 use crate::clock::now_ms;
-use crate::model::Kline;
 use crate::model::alert::message::{AlertMessageContext, render};
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::outputs::drawings::{Arg, bind};
@@ -18,6 +17,7 @@ use crate::pine::runtime::state::{AlertEvent, RuntimeState};
 use crate::pine::runtime::types::BarFlags;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::Kline;
 use frequency::AlertFrequency;
 
 const ALERT_LIMIT: usize = 200;
@@ -47,7 +47,7 @@ pub fn call(
         let b = bind(args, &["message", "freq"]);
         let message = b
             .get("message")
-            .map(|value| number_format::format(value, None, mintick))
+            .map(|value| number_format::text(value, mintick))
             .unwrap_or_default();
         let mut frequency = AlertFrequency::OncePerBar;
         if let Some(name) = b.get("freq").and_then(RuntimeValue::text_value) {

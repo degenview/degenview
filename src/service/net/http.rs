@@ -2,12 +2,14 @@
 //! remain at their call sites; this only bounds network work and classifies failures.
 
 use super::agent::FollowingAgent;
+use crate::i18n::tr;
 use std::sync::LazyLock;
 use std::time::Duration;
 use ureq::http::Response;
 
 const TIMEOUT: Duration = Duration::from_secs(12);
-const MAX_BODY_BYTES: u64 = 8 * 1024 * 1024;
+/// The most a body may hold unless the caller asks for more.
+pub(in crate::service) const MAX_BODY_BYTES: u64 = 8 * 1024 * 1024;
 
 static AGENT: LazyLock<FollowingAgent> = LazyLock::new(|| {
     FollowingAgent::new(|config| {
@@ -63,10 +65,26 @@ pub enum Retry {
 pub enum Error {
     #[error("HTTP {0}")]
     Status(u16),
-    #[error("response exceeds {0} bytes")]
+    #[error("{}", body_too_large(.0))]
     BodyTooLarge(u64),
     #[error("{0}")]
     Network(String),
+}
+
+fn body_too_large(limit: &u64) -> String {
+    tr!("response exceeds {limit} bytes", limit = limit)
+}
+
+impl Error {
+    /// A failure that asking again may not repeat: the transport failed, or the server said it
+    /// was busy or broken (408, 425, 429, 5xx). A refusal of this request (4xx) or a body too big
+    /// is not.
+    pub fn is_transient(&self) -> bool {
+        matches!(
+            self,
+            Self::Status(408 | 425 | 429 | 500..=599) | Self::Network(_)
+        )
+    }
 }
 
 pub fn get_text(url: &str, headers: &[(&str, &str)], retry: Retry) -> Result<String, Error> {
@@ -95,6 +113,58 @@ pub fn get_text_with_limit(
         max_body_bytes,
         std::thread::sleep,
     )
+}
+
+/// An answer of any status: what [`get_raw`] gives back.
+pub struct Raw {
+    pub status: u16,
+    pub body: String,
+    /// Every `Set-Cookie` of the final answer (redirects are followed, only the last one counts).
+    pub set_cookies: Vec<String>,
+}
+
+/// One GET whose answer is returned whatever its status, with its cookies. No retry: the caller
+/// reads the status. A body that cannot be read in full is an `Err` for a 2xx answer only; an
+/// error page that breaks off is an empty body, its status and cookies still being the answer.
+pub fn get_raw(url: &str, headers: &[(&str, &str)], max_body_bytes: u64) -> Result<Raw, Error> {
+    raw_with(&*AGENT, url, headers, max_body_bytes)
+}
+
+fn raw_with(
+    agent: &impl Get,
+    url: &str,
+    headers: &[(&str, &str)],
+    max_body_bytes: u64,
+) -> Result<Raw, Error> {
+    let mut response = match agent.get_url(url, headers) {
+        Ok(response) => response,
+        Err(ureq::Error::StatusCode(code)) => return Err(Error::Status(code)),
+        Err(error) => return Err(Error::Network(error.to_string())),
+    };
+    let status = response.status().as_u16();
+    let set_cookies = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .map(str::to_owned)
+        .collect();
+    let body = match response
+        .body_mut()
+        .with_config()
+        .limit(max_body_bytes)
+        .read_to_string()
+    {
+        Ok(body) => body,
+        Err(ureq::Error::BodyExceedsLimit(limit)) => return Err(Error::BodyTooLarge(limit)),
+        Err(_) if status >= 300 => String::new(),
+        Err(error) => return Err(Error::Network(error.to_string())),
+    };
+    Ok(Raw {
+        status,
+        body,
+        set_cookies,
+    })
 }
 
 fn retry_delay(retry_after: Option<&str>, attempt: usize, random: u32) -> Duration {
@@ -170,10 +240,7 @@ fn fetch<T>(
             Err(ureq::Error::StatusCode(code)) => (Err(Error::Status(code)), None),
             Err(error) => (Err(Error::Network(error.to_string())), None),
         };
-        let should_retry = matches!(
-            result,
-            Err(Error::Status(408 | 425 | 429 | 500..=599)) | Err(Error::Network(_))
-        );
+        let should_retry = result.as_ref().err().is_some_and(Error::is_transient);
         if attempt + 1 == attempts || !should_retry {
             return result;
         }
@@ -221,6 +288,25 @@ mod tests {
         );
         thread.join().unwrap();
         assert_eq!(count.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn an_error_answer_comes_back_with_its_cookies() {
+        let (url, count, thread) = serve(&[(
+            404,
+            "Set-Cookie: A3=one; Path=/; HttpOnly\r\nSet-Cookie: B=two\r\n",
+        )]);
+        let agent = ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .build(),
+        );
+        let raw = raw_with(&agent, &url, &[], MAX_BODY_BYTES).unwrap();
+        thread.join().unwrap();
+        assert_eq!(raw.status, 404);
+        assert_eq!(raw.body, "error");
+        assert_eq!(raw.set_cookies, ["A3=one; Path=/; HttpOnly", "B=two"]);
+        assert_eq!(count.load(Ordering::SeqCst), 1);
     }
 
     #[test]

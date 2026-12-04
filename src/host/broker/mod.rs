@@ -17,8 +17,11 @@
 //! registry. Live trading has no path to Pine scripts, alerts, webhooks or MCP.
 
 #[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
 mod tests;
 
+use crate::i18n::tr;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -33,7 +36,6 @@ use degenview_brokers::{
     ProductId, Quote, RuntimeConfig, SecretStore, Session, Waker,
 };
 
-use crate::lock::lock;
 use crate::model::broker;
 use crate::model::broker::prefs::{AllPrefs, BrokerPrefs};
 use crate::service::keychain::broker_secrets::BrokerSecrets;
@@ -41,6 +43,7 @@ use crate::service::net::proxy::BrokerNetwork;
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::trading::task::Task;
+use degenview_market_core::lock::lock;
 
 /// The setting that holds submissions sent and not yet confirmed.
 pub const PENDING_KEY: &str = "broker.pending";
@@ -388,12 +391,15 @@ impl BrokerHost {
     ) -> Pending<Result<Session, BrokerError>> {
         let env = self.env.clone();
         let broker = degenview_brokers::registry::by_id(id);
-        work_queue::start(self.waker.context.get(), move || match broker {
-            Some(broker) => broker
-                .connect(&credentials, &env)
-                .map(|connection| connection.session().clone()),
-            None => Err(BrokerError::invalid("That broker is not available.")),
-        })
+        work_queue::start(
+            self.waker.context.get().map(Into::into),
+            move || match broker {
+                Some(broker) => broker
+                    .connect(&credentials, &env)
+                    .map(|connection| connection.session().clone()),
+                None => Err(BrokerError::invalid(tr!("That broker is not available."))),
+            },
+        )
     }
 
     /// Replaces the record of unconfirmed orders with something that is not one, as a damaged
@@ -586,7 +592,7 @@ fn operation(receiver: Receiver<Result<(), String>>) -> Operation {
         Ok(answer) => Some(answer),
         Err(mpsc::TryRecvError::Empty) => None,
         Err(mpsc::TryRecvError::Disconnected) => {
-            Some(Err("The secret store stopped answering.".to_owned()))
+            Some(Err(tr!("The secret store stopped answering.").to_owned()))
         }
     })
 }

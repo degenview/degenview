@@ -4,6 +4,7 @@
 //! session is at most one undo step and a cancelled one is none.
 
 use crate::format;
+use crate::i18n::tr;
 use crate::model::chart::template::TemplateId;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::{Caps, Drawing, Geometry, Tool};
@@ -65,14 +66,14 @@ enum Tab {
 impl Tab {
     fn title(self) -> &'static str {
         match self {
-            Self::Style => "Style",
-            Self::Inputs => "Inputs",
-            Self::Levels => "Levels",
-            Self::Text => "Text",
-            Self::Content => "Image",
-            Self::Link => "Link",
-            Self::Coordinates => "Coordinates",
-            Self::Visibility => "Visibility",
+            Self::Style => tr!("Style"),
+            Self::Inputs => tr!("Inputs"),
+            Self::Levels => tr!("Levels"),
+            Self::Text => tr!("Text"),
+            Self::Content => tr!("Image"),
+            Self::Link => tr!("Link"),
+            Self::Coordinates => tr!("Coordinates"),
+            Self::Visibility => tr!("Visibility"),
         }
     }
 
@@ -124,6 +125,9 @@ pub struct DrawingProperties {
     pub chart_id: u64,
     draft: Drawing,
     tool: Tool,
+    /// The look the user has not chosen here: the one the dialog opened with, or the one it
+    /// showed when they forgot the tool's default. OK remembers a look only when it differs.
+    look_baseline: Option<DrawingStyle>,
     tab: Tab,
     coordinates: Vec<CoordinateText>,
     /// No frame has been drawn yet, so a calendar an earlier dialog left open is still to close.
@@ -197,6 +201,7 @@ impl DrawingProperties {
             chart_id,
             draft: drawing.clone(),
             tool,
+            look_baseline: drawing.style().copied(),
             tab: Tab::Style,
             coordinates: Vec::new(),
             fresh: true,
@@ -220,6 +225,12 @@ impl DrawingProperties {
     /// The drawing as edited so far; the chart shows it in place of the stored one.
     pub fn draft(&self) -> &Drawing {
         &self.draft
+    }
+
+    /// Whether OK would give the drawing a look the user chose, one to remember for the
+    /// tool's next drawing.
+    pub fn has_new_look(&self) -> bool {
+        self.draft.style().copied() != self.look_baseline
     }
 
     /// Whether the user asked for another picture since this was last called.
@@ -287,7 +298,7 @@ impl DrawingProperties {
         }
         // Escape and Return belong to an open calendar before they reach the dialog.
         let calendar_open = self.calendar_open(ctx);
-        let window = egui::Window::new("Drawing properties")
+        let window = egui::Window::new(tr!("Drawing properties"))
             .id(Id::new(("drawing-properties", self.draft.id())))
             .title_bar(false)
             .resizable(false)
@@ -366,7 +377,7 @@ impl DrawingProperties {
 
     fn body(&mut self, ui: &mut Ui, templates: &mut DrawingTemplateStore) -> Outcome {
         ui.add_space(sheet::INSET as f32);
-        let subtitle = "Changes show on the chart; OK keeps them";
+        let subtitle = tr!("Changes show on the chart; OK keeps them");
         sheet::inset(ui, |ui| {
             sheet::header(
                 ui,
@@ -430,10 +441,10 @@ impl DrawingProperties {
         }
         let mut outcome = Outcome::Open;
         sheet::footer(ui, |ui| {
-            if kit::sheet_button(ui, "OK", true, true).clicked() {
+            if kit::sheet_button(ui, tr!("OK"), true, true).clicked() {
                 outcome = Outcome::Apply(Box::new(self.draft.clone()));
             }
-            if kit::sheet_button(ui, "Cancel", false, true).clicked() {
+            if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
                 outcome = Outcome::Cancel;
             }
         });

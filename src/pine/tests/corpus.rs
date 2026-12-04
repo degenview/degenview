@@ -10,12 +10,12 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::model::Kline;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::compiler::{self, LibraryResolver};
 use crate::pine::runtime::session::{RunError, Session};
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
+use degenview_market_core::Kline;
 
 #[derive(Deserialize)]
 struct ManifestEntry {
@@ -263,8 +263,9 @@ fn run(source: &str, bars: &[Kline], libraries: &dyn LibraryResolver) -> Outcome
                 .sum();
             let mut outcome = Outcome::ok(warnings);
             outcome.drawn = format!(
-                "plots={}/{plotted} markers={} bg={} fills={} lines={} labels={} boxes={} tables={} alerts={} trades={}",
+                "plots={}/{plotted} values={:016x} markers={} bg={} fills={} lines={} labels={} boxes={} tables={} alerts={} trades={}",
                 output.plots.len(),
+                super::bench::checksum(output),
                 output.markers.len(),
                 output.backgrounds.len(),
                 output.fills.len(),

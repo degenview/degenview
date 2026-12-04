@@ -19,6 +19,20 @@ fn places_for(value: Decimal) -> u32 {
     }
 }
 
+/// The places of a tick that only says a market has no coarser one (`PaperInstrument::chart`).
+const UNCOUNTED_PLACES: u32 = 8;
+
+/// The places a price is written at in a market counted in `increment`: the market's own, where it
+/// says them (a currency pair's five), else no more than a price of this size needs.
+fn places_of(increment: Decimal, value: Decimal) -> u32 {
+    let own = increment.normalize().scale();
+    if own < UNCOUNTED_PLACES {
+        own
+    } else {
+        own.min(places_for(value))
+    }
+}
+
 /// A price clicked on the chart, moved onto the market's tick: the nearest multiple of
 /// `increment`. A market counted in powers of ten (1e-8) also drops the places a price of this
 /// size does not need, so a click on a bitcoin chart reads `90,123.45`, not eight decimals.
@@ -29,19 +43,19 @@ pub fn snap_price(value: Decimal, increment: Decimal) -> Decimal {
     let snapped = (value / increment).round() * increment;
     let tick = increment.normalize();
     if tick.mantissa() == 1 {
-        snapped.round_dp(tick.scale().min(places_for(snapped)))
+        snapped.round_dp(places_of(tick, snapped))
     } else {
         snapped.normalize()
     }
 }
 
-/// A price at the market's own number of places (`1,234.50`), but never more than a price of its
-/// size needs: a market that counts in 1e-8 does not make `90,000.00000000` of a bitcoin. Without
-/// an increment, what it is.
+/// A price at the market's own number of places (`1,234.50`, `1.08132`). A market that counts in
+/// 1e-8 does not make `90,000.00000000` of a bitcoin ([`places_of`]). Without an increment, what
+/// it is.
 pub fn price_label(value: Decimal, increment: Option<Decimal>) -> String {
     match increment {
         Some(increment) => {
-            let places = increment.normalize().scale().min(places_for(value));
+            let places = places_of(increment, value);
             price_at(value.round_dp(places), Decimal::new(1, places))
         }
         None => crate::model::broker::ticket::display(value.normalize()),
@@ -120,6 +134,22 @@ mod tests {
         assert_eq!(
             price_move_text(1234.5, 2.0, Some(dec("0.01"))),
             "+1,234.50 (+2.00%)"
+        );
+    }
+
+    #[test]
+    fn a_currency_pair_is_written_at_its_own_places_whatever_its_size() {
+        let pipette = Some(dec("0.00001"));
+        assert_eq!(price_label(dec("1.08132"), pipette), "1.08132");
+        assert_eq!(
+            price_label(dec("2651.235"), Some(dec("0.001"))),
+            "2,651.235"
+        );
+        assert_eq!(snap_price(dec("1.081324"), dec("0.00001")), dec("1.08132"));
+        // A market with no tick of its own is still written as a price of its size needs.
+        assert_eq!(
+            price_label(dec("90123.45678901"), Some(dec("0.00000001"))),
+            "90,123.46"
         );
     }
 

@@ -6,32 +6,17 @@
 //! exact instant it opened with. The calendar arithmetic is pure and
 //! tested; only `show` paints.
 
-use crate::format::{civil_from_days, days_from_civil};
+use crate::i18n::tr;
 use crate::model::portfolio::editor::{date_text, parse_date_text};
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, time_text::date_time_text};
 use crate::ui::theme;
+use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, Id, PopupCloseBehavior, Pos2, Rect, Sense, Stroke,
     StrokeKind, Ui, Vec2, pos2, vec2,
 };
-
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-const WEEKDAYS: [&str; 7] = ["M", "T", "W", "T", "F", "S", "S"];
 
 const CELL: Vec2 = Vec2::new(34.0, 28.0);
 const POPOVER_WIDTH: f32 = 7.0 * CELL.x;
@@ -205,7 +190,7 @@ pub fn show(
         Icon::Calendar,
         theme::text_secondary(),
     );
-    let response = accessibility::label(response, format!("Date and time, {label}"));
+    let response = accessibility::label(response, tr!("Date and time, {label}", label = label));
     show_popover(ui, id, &response, text, utc_offset_secs)
 }
 
@@ -272,7 +257,7 @@ fn popover(
     let (header, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 26.0), Sense::hover());
     let title = kit::galley(
         ui,
-        &format!("{} {year}", MONTHS[(month - 1) as usize]),
+        &crate::i18n::datetime::month_year(year, month),
         kit::size::BODY,
         SEMIBOLD,
         theme::text_primary(),
@@ -309,10 +294,11 @@ fn popover(
 
     // Weekday initials.
     let (weekdays, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 20.0), Sense::hover());
-    for (index, initial) in WEEKDAYS.iter().enumerate() {
+    for index in 0..7 {
+        let initial = crate::i18n::datetime::weekday_initial(index);
         let galley = kit::galley(
             ui,
-            initial,
+            &initial,
             kit::size::CAPTION,
             MEDIUM,
             theme::text_tertiary(),
@@ -407,7 +393,7 @@ fn popover(
     let (time_row, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 30.0), Sense::hover());
     let label = kit::galley(
         ui,
-        "Time",
+        tr!("Time"),
         kit::size::BODY,
         REGULAR,
         theme::text_secondary(),
@@ -461,7 +447,7 @@ fn popover(
         .on_hover_cursor(CursorIcon::PointingHand);
     let now_label = kit::galley(
         ui,
-        "Now",
+        tr!("Now"),
         kit::size::BODY,
         MEDIUM,
         theme::SYSTEM_ACCENT,
@@ -548,8 +534,10 @@ fn stepper(ui: &mut Ui, id: Id, rect: Rect, value: i64, modulus: i64) -> i64 {
             )));
         edit.store(ui.ctx(), edit_id);
     }
+    // Esc drops what was typed and is spent here, so the calendar around the field stays.
+    let cancelled = crate::ui::kit::focus::left_by_escape(&response);
     let mut typed = None;
-    if response.lost_focus() && text != shown {
+    if !cancelled && response.lost_focus() && text != shown {
         typed = text
             .parse::<i64>()
             .ok()
@@ -655,6 +643,22 @@ mod tests {
             26,
             2 * 3_600,
         )
+    }
+
+    #[test]
+    fn escape_out_of_a_typed_hour_drops_it_and_goes_no_further() {
+        let id = Id::new("hour");
+        let (values, left_over) = crate::ui::kit::focus::testing::type_then_press(
+            id.with("edit"),
+            Some("09"),
+            egui::Key::Escape,
+            |ui| {
+                let rect = Rect::from_min_size(ui.max_rect().min, vec2(60.0, 28.0));
+                Some(stepper(ui, id, rect, 13, 24))
+            },
+        );
+        assert!(values.iter().all(|value| *value == 13), "{values:?}");
+        assert!(!left_over);
     }
 
     #[test]

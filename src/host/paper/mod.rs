@@ -5,6 +5,7 @@
 //! host therefore persists and publishes every candidate engine state, including a domain-error
 //! result, while still refusing all writes after an initial load failure.
 
+use crate::i18n::{tr, tr_n};
 use crate::model::paper::engine::PaperTradingEngine;
 use crate::model::paper::prefs::{KEY as PREFS_KEY, PaperPrefs};
 use crate::model::paper::{
@@ -21,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 pub enum PaperHostError {
     #[error("Could not load paper trading: {0}")]
     Load(String),
-    #[error("{}", .0.message())]
+    #[error("{}", .0.text())]
     Engine(PaperTradingError),
     #[error("Could not save paper trading: {0}")]
     Persistence(String),
@@ -78,7 +79,12 @@ fn check_integrity(snapshot: &PaperTradingSnapshot) -> Result<(), PaperHostError
     match issues.first() {
         None => Ok(()),
         Some(first) => Err(PaperHostError::Integrity(if issues.len() > 1 {
-            format!("{first} (and {} more)", issues.len() - 1)
+            tr_n!(
+                issues.len() - 1,
+                "{first} (and {count} more)",
+                "{first} (and {count} more)",
+                first = first
+            )
         } else {
             first.clone()
         })),
@@ -117,6 +123,7 @@ impl PaperHost {
                     unheard_fills: 0,
                 };
                 host.refresh_ownership();
+                host.retire_unbookable();
                 host
             }
             Err(error) => Self {
@@ -169,8 +176,29 @@ impl PaperHost {
                 self.engine = PaperTradingEngine::new(snapshot);
                 self.revision = self.revision.wrapping_add(1);
                 self.refresh_ownership();
+                self.retire_unbookable();
             }
             Err(error) => self.last_error = Some(error),
+        }
+    }
+
+    /// Retires what the accounts this Mac runs hold in markets their currency cannot book (see
+    /// [`PaperTradingEngine::retire_unbookable`]), left by an earlier build here or on the Mac
+    /// that ran the account before. A mirror is left to its owner.
+    fn retire_unbookable(&mut self) {
+        let stale: Vec<u64> = self
+            .snapshot()
+            .accounts
+            .iter()
+            .map(|account| account.id)
+            .filter(|id| !self.elsewhere.contains_key(id) && self.engine.has_unbookable(*id))
+            .collect();
+        for id in stale {
+            // A save that fails is reported by `apply`; the engine still never fills such an order.
+            let _ = self.apply(|engine| {
+                engine.retire_unbookable(id);
+                Ok(())
+            });
         }
     }
 
@@ -534,6 +562,10 @@ impl PaperHost {
         }
 
         let mut candidate = PaperTradingEngine::new(self.engine.snapshot().clone());
+        // A mirror being taken over was never swept here: the Mac that ran it may be older.
+        if let Some(id) = account.filter(|id| self.elsewhere.contains_key(id)) {
+            candidate.retire_unbookable(id);
+        }
         let result = operation(&mut candidate);
         if let Err(error) = check_integrity(candidate.snapshot()) {
             self.last_error = Some(error.clone());
@@ -600,13 +632,14 @@ impl PaperHost {
 /// What a mirrored account says about itself, in one quiet line.
 pub fn owner_text(elsewhere: &Elsewhere) -> String {
     if elsewhere.paused {
-        "Paused: two Macs changed this account. Placing an order here takes it over.".to_owned()
+        tr!("Paused: two Macs changed this account. Placing an order here takes it over.")
+            .to_owned()
     } else if elsewhere.name.is_empty() {
-        "Running on another Mac. Placing an order here takes it over.".to_owned()
+        tr!("Running on another Mac. Placing an order here takes it over.").to_owned()
     } else {
-        format!(
-            "Running on {}. Placing an order here takes it over.",
-            elsewhere.name
+        tr!(
+            "Running on {name}. Placing an order here takes it over.",
+            name = elsewhere.name
         )
     }
 }

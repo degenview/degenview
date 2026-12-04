@@ -7,32 +7,46 @@
 //! counter the recorder takes out of the clock it reads. What the script *does* with the data is
 //! still timed.
 
+use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
 
-use crate::model::Kline;
+use super::clock::Clock;
 use crate::pine::runtime::support::{ChartSpan, SecurityDataProvider, SecurityKey};
+use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 pub struct WaitMeter {
     inner: Box<dyn SecurityDataProvider>,
     waited: Arc<AtomicU64>,
+    clock: RefCell<Box<dyn Clock>>,
 }
 
 impl WaitMeter {
-    pub fn new(inner: Box<dyn SecurityDataProvider>, waited: Arc<AtomicU64>) -> Self {
-        Self { inner, waited }
+    pub fn new(
+        inner: Box<dyn SecurityDataProvider>,
+        waited: Arc<AtomicU64>,
+        clock: Box<dyn Clock>,
+    ) -> Self {
+        Self {
+            inner,
+            waited,
+            clock: RefCell::new(clock),
+        }
     }
 
     fn timed<T>(&self, ask: impl FnOnce(&dyn SecurityDataProvider) -> T) -> T {
-        let started = Instant::now();
+        let started = self.clock.borrow_mut().now_ns();
         let answer = ask(self.inner.as_ref());
+        let ended = self.clock.borrow_mut().now_ns();
         self.waited
-            .fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
+            .fetch_add(ended.saturating_sub(started), Ordering::Relaxed);
         answer
     }
 }
 
+// A method left to the trait's default would answer for the provider this one stands in front of.
+#[deny(clippy::missing_trait_methods)]
 impl SecurityDataProvider for WaitMeter {
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
         self.timed(|inner| inner.candles(key))
@@ -40,5 +54,10 @@ impl SecurityDataProvider for WaitMeter {
 
     fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
         self.timed(|inner| inner.candles_over(key, chart))
+    }
+
+    /// Not a fetch, so not a wait.
+    fn grid(&self, symbol: &str) -> Grid {
+        self.inner.grid(symbol)
     }
 }

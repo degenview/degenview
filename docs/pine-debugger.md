@@ -195,8 +195,8 @@ that), and anything stateful.
 
 ## Pine specifics
 
-* **Historical bars** step as above. **Realtime**: an unconfirmed last bar runs as a tick over a
-  clone of the committed state; stepping through it works, `var` rolls back and `varip` keeps
+* **Historical bars** step as above. **Realtime**: an unconfirmed last bar runs as a tick on top of
+  the committed state, which the next execution takes back; stepping through it works, `var` rolls back and `varip` keeps
   counting, the bar context says Realtime / Unconfirmed. A session holds a frozen snapshot, so it
   runs the last bar once as a tick, then ends; it does not follow later ticks.
 * **Synthetic chart types** (Renko, Heikin Ashi, …): the debugger is fed whatever bars it is given.
@@ -299,6 +299,10 @@ specifics, realtime, sessions, stress) and `pine_studio::debug_*` (through the w
 pine::tests::bench -- --ignored --nocapture` prints one workload per line, with
 `--features alloc-count` adding allocations and peak memory. Pictures: `DEGENVIEW_GALLERY_DIR=… cargo
 test --lib pine_studio::debug::gallery -- --ignored`.
+
+A narrated walkthrough of the panel is recorded from the real app by `tools/tutorial-video` (the
+`pine-debugger` tutorial). Its clicks are positions inside the panel, so retake it, and measure the new
+ones with `probe.py`, when the panel's layout changes.
 
 ## Not verified / limitations
 

@@ -9,13 +9,14 @@ mod tiles;
 
 pub use tabs::Tab;
 
-use crate::model::market::trend::Trend;
+use crate::i18n::tr;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{DataSource, InstrumentId, Timeframe};
 use crate::ui::chart::picker_kit::recents::RecentMarket;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{self, Color32, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::collections::HashMap;
 
@@ -34,7 +35,8 @@ pub struct LayoutSummary {
     pub id: u64,
     pub name: String,
     pub chart_count: usize,
-    pub timeframe: Timeframe,
+    /// The timeframes of its charts, as one text (`1D`, or `1h/4h`).
+    pub timeframe: String,
     /// The first few markets, as `(source, symbol)`.
     pub previews: Vec<(DataSource, String)>,
 }
@@ -70,6 +72,7 @@ pub enum EmptyStateAction {
     RemoveRecent(usize),
     ClearRecents,
     ShowFavorites,
+    ImportTradingView,
 }
 
 pub struct EmptyStateOutput {
@@ -104,6 +107,10 @@ pub fn show(ui: &mut Ui, input: &EmptyStateInput, state: &mut EmptyStateState) -
                     if launcher(ui).clicked() {
                         frame.actions.push(EmptyStateAction::AddChart);
                     }
+                    ui.add_space(12.0);
+                    if import_link(ui).clicked() {
+                        frame.actions.push(EmptyStateAction::ImportTradingView);
+                    }
                 });
                 ui.add_space(24.0);
                 let items = Tab::ALL.map(|tab| (tab, tab.title(), tab.icon()));
@@ -136,7 +143,7 @@ fn centred<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
 fn hero(ui: &mut Ui, has_history: bool) {
     centred_line(
         ui,
-        "Start a new chart",
+        tr!("Start a new chart"),
         size::TITLE2 + 11.0,
         SEMIBOLD,
         theme::text_primary(),
@@ -145,9 +152,9 @@ fn hero(ui: &mut Ui, has_history: bool) {
     centred_line(
         ui,
         if has_history {
-            "Search a market, or pick up where you left off."
+            tr!("Search a market, or pick up where you left off.")
         } else {
-            "Search crypto, stocks and prediction markets."
+            tr!("Search crypto, stocks and prediction markets.")
         },
         size::BODY + 2.0,
         REGULAR,
@@ -166,12 +173,45 @@ fn centred_line(ui: &mut Ui, text: &str, font: f32, weight: f32, color: Color32)
     );
 }
 
+/// The way in for someone who already has charts elsewhere: a quiet, centred link.
+fn import_link(ui: &mut Ui) -> egui::Response {
+    let text = tr!("Import from TradingView\u{2026}");
+    let galley = kit::galley(
+        ui,
+        text,
+        size::SUBHEADLINE + 1.0,
+        REGULAR,
+        theme::text_secondary(),
+        ui.available_width(),
+    );
+    let (row, _) =
+        ui.allocate_exact_size(vec2(ui.available_width(), galley.size().y), Sense::hover());
+    let rect = Rect::from_center_size(row.center(), galley.size());
+    let response = ui
+        .interact(rect, ui.id().with("import-tradingview"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let response = crate::ui::accessibility::label(response, text);
+    let color = if response.hovered() {
+        theme::text_primary()
+    } else {
+        theme::text_secondary()
+    };
+    ui.painter()
+        .galley_with_override_text_color(rect.min, galley, color);
+    ui.painter().hline(
+        rect.x_range(),
+        rect.bottom(),
+        egui::Stroke::new(1.0, color.gamma_multiply(0.5)),
+    );
+    response
+}
+
 /// A search box that is really a button: it opens the symbol picker, where the typing happens.
 fn launcher(ui: &mut Ui) -> egui::Response {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), LAUNCHER_HEIGHT), Sense::click());
-    let response = crate::ui::accessibility::label(response, "Search markets")
-        .on_hover_text("Search markets")
+    let response = crate::ui::accessibility::label(response, tr!("Search markets"))
+        .on_hover_text(tr!("Search markets"))
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let hovered = response.hovered();
     tiles::surface(ui, rect, rect.height() / 2.0, hovered);
@@ -204,7 +244,7 @@ fn launcher(ui: &mut Ui) -> egui::Response {
     );
     let prompt = kit::galley(
         ui,
-        "Search crypto, stocks, prediction markets…",
+        tr!("Search crypto, stocks, prediction markets…"),
         size::BODY + 2.0,
         REGULAR,
         theme::text_secondary(),
@@ -221,6 +261,7 @@ fn launcher(ui: &mut Ui) -> egui::Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::Timeframe;
 
     fn favorite(symbol: &str) -> WatchlistInstrument {
         WatchlistInstrument {
@@ -231,6 +272,7 @@ mod tests {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 
@@ -239,6 +281,9 @@ mod tests {
             symbol: symbol.into(),
             full_symbol: symbol.into(),
             source: DataSource::Binance,
+            base: None,
+            quote: None,
+            names: Default::default(),
         }
     }
 
@@ -247,7 +292,7 @@ mod tests {
             id: 3,
             name: "Majors".into(),
             chart_count: 2,
-            timeframe: Timeframe::DAY_1,
+            timeframe: Timeframe::DAY_1.label(),
             previews: vec![(DataSource::Binance, "BTCUSDT".into())],
         }
     }
@@ -314,6 +359,7 @@ mod tests {
 
     #[test]
     fn suggestions_always_include_stocks() {
+        use degenview_market_core::market::well_known;
         let trends = HashMap::new();
         let input = EmptyStateInput {
             favorites: &[],
@@ -322,7 +368,9 @@ mod tests {
             layouts: &[],
             trends: &trends,
         };
-        assert_eq!(wanted(&input, Tab::Suggestions), 20);
+        // Every starter coin and stock asks for its week.
+        let starters = well_known::COINS.len() + well_known::STOCKS.len();
+        assert_eq!(wanted(&input, Tab::Suggestions), starters);
     }
 
     #[test]
@@ -363,6 +411,7 @@ mod tests {
     fn gallery_of_the_page() {
         use crate::ui::render_tests::{Screen, gallery_dir};
         use crate::ui::theme::AppTheme;
+        use degenview_market_core::market::well_known;
         if gallery_dir().is_none() {
             return;
         }
@@ -384,16 +433,13 @@ mod tests {
                 id: 2,
                 name: "Tech stocks".into(),
                 chart_count: 1,
-                timeframe: Timeframe::HOUR_4,
+                timeframe: Timeframe::HOUR_4.label(),
                 previews: vec![(DataSource::Alpaca, "NVDA".into())],
             },
         ];
         // A week for every market on the page: some climbing, some falling.
         let mut trends = HashMap::new();
-        let symbols = [
-            "BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "DOGE", "AVAX", "DOT", "LINK",
-        ];
-        for (index, base) in symbols.iter().enumerate() {
+        for (index, base) in well_known::COINS.map(|coin| coin.ticker).iter().enumerate() {
             let slope = if index % 4 == 1 { -0.6 } else { 1.0 };
             let week: Vec<f32> = (0..7)
                 .map(|day| 10.0 + slope * day as f32 + ((day * 5 + index * 3) % 4) as f32 * 0.7)
@@ -405,11 +451,10 @@ mod tests {
                 );
             }
         }
-        for (index, ticker) in [
-            "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "SPY", "QQQ", "AMD",
-        ]
-        .into_iter()
-        .enumerate()
+        for (index, ticker) in well_known::STOCKS
+            .map(|stock| stock.ticker)
+            .into_iter()
+            .enumerate()
         {
             let slope = if index % 3 == 1 { -0.5 } else { 0.8 };
             let week: Vec<f32> = (0..7)

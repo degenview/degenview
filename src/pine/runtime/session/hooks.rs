@@ -20,6 +20,8 @@ impl Session {
         // Logpoints write to the Pine Logs, and the script's own `log.*()` calls are what a person
         // debugging wants to read too.
         self.logs.enable();
+        // The debugger shows the values of any earlier bar, collections included.
+        self.reclaim.keep_everything();
         self.hooks = Some(Box::new(Hooks::Debug(debug)));
     }
 
@@ -50,16 +52,23 @@ impl Session {
         let Some(mut hooks) = self.hooks.take() else {
             return Ok(());
         };
+        // A statement the session added is not in the script: nothing stops at it, and its time
+        // is part of the statement it was taken from.
+        let synthetic = statement.is_synthetic();
         let outcome = match &mut *hooks {
+            Hooks::Debug(_) if synthetic => Ok(()),
             Hooks::Debug(debug) => debug.before_statement(self, statement, context),
             Hooks::Profile(profile) => {
                 // Library code is not timed: its offsets belong to another text, and its time is
                 // part of the statement that called it. Walking past a function's declaration runs
                 // nothing; its calls are timed in `invoke`.
+                let offset = statement.range().start.offset;
                 if context.scope.is_some() || matches!(statement, Statement::Function { .. }) {
                     profile.enter_untimed();
+                } else if synthetic {
+                    profile.enter_run_ahead(offset);
                 } else {
-                    profile.enter_statement(statement.range().start.offset);
+                    profile.enter_statement(offset);
                 }
                 Ok(())
             }
@@ -73,9 +82,19 @@ impl Session {
     #[inline(never)]
     pub(super) fn hook_after(&mut self, statement: &Statement, context: &RuntimeContext) {
         match self.hooks.as_deref_mut() {
+            Some(Hooks::Debug(_)) if statement.is_synthetic() => {}
             Some(Hooks::Debug(debug)) => debug.after_statement(statement, context),
             Some(Hooks::Profile(profile)) => profile.exit(),
             None => {}
+        }
+    }
+
+    /// The statement was left unfinished by a `break` or `continue`: it declares nothing.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn hook_cut(&mut self) {
+        if let Some(Hooks::Profile(profile)) = self.hooks.as_deref_mut() {
+            profile.exit();
         }
     }
 
@@ -105,8 +124,7 @@ impl Session {
     }
 
     /// A user function's body is about to run, called from the call at `range`. `saved` is what its
-    /// locals' names held as it began, `uncovered` the calling function's own values of the names
-    /// that read the global again during the call (`Session::uncover_caller_globals`).
+    /// locals' names held as it began.
     #[cold]
     #[inline(never)]
     pub(super) fn hook_enter_function(
@@ -114,30 +132,23 @@ impl Session {
         call_name: &str,
         range: SourceRange,
         scope: Option<&str>,
-        first_statement: Option<usize>,
+        declared_at: usize,
         saved: &[(String, Option<RuntimeValue>)],
-        uncovered: &[(usize, Option<RuntimeValue>)],
     ) {
         match self.hooks.as_deref_mut() {
             Some(Hooks::Debug(debug)) => {
-                // The caller's own values come first: a frame reads a name from its nearest callee
-                // that set it aside.
-                let caller = self.call_frames.last();
-                let shadowed = uncovered
-                    .iter()
-                    .filter_map(|(index, own)| {
-                        caller.map(|caller| (caller.saved[*index].0.clone(), own.clone()))
-                    })
-                    .chain(saved.iter().cloned())
-                    .collect();
-                debug.enter_function(call_name, range, scope, shadowed);
+                debug.enter_function(
+                    &crate::pine::syntax::rename::display_text(call_name),
+                    range,
+                    scope,
+                    saved.to_vec(),
+                );
             }
-            Some(Hooks::Profile(profile)) => match first_statement {
-                Some(first) if scope.is_none() => {
-                    profile.enter_function(first, range.start.offset);
-                }
-                _ => profile.enter_untimed(),
-            },
+            // A library's offsets belong to another text: its calls are not timed.
+            Some(Hooks::Profile(profile)) if scope.is_none() => {
+                profile.enter_function(declared_at, range.start.offset);
+            }
+            Some(Hooks::Profile(profile)) => profile.enter_untimed(),
             None => {}
         }
     }

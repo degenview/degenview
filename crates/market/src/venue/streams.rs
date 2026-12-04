@@ -1,0 +1,80 @@
+//! A venue's sockets: the forming candle of a chart's market, and the prices of a watchlist's.
+
+use crate::venue::socket::{Frame, Session};
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::quote::SourceQuote;
+use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
+use std::sync::Arc;
+
+/// Turns one message of a venue's candle stream into `(symbol, kline)`.
+pub type CandleParser = Arc<dyn Fn(Frame<'_>) -> Option<(String, Kline)> + Send + Sync>;
+
+/// What a candle feed runs: the connections to open and how to read their messages.
+pub struct CandleSockets {
+    pub sessions: Vec<Session>,
+    pub parse: CandleParser,
+}
+
+impl CandleSockets {
+    /// Sockets whose messages are all text.
+    pub fn text(
+        sessions: Vec<Session>,
+        parse: impl Fn(&str) -> Option<(String, Kline)> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            sessions,
+            parse: Arc::new(move |frame| match frame {
+                Frame::Text(text) => parse(text),
+                Frame::Binary(_) => None,
+            }),
+        }
+    }
+}
+
+/// A venue whose chart takes its forming candle from a socket instead of waiting for the next
+/// refresh.
+pub trait CandleStream: Send + Sync {
+    /// The listings whose candles the socket follows.
+    fn listings(&self) -> &'static [Listing];
+
+    /// The sockets of `base` candles for `symbols` of `listing`; `None` when the venue's socket
+    /// cannot carry that candle length.
+    fn open(
+        &self,
+        listing: Listing,
+        symbols: &[VenueSymbol],
+        base: Timeframe,
+    ) -> Option<CandleSockets>;
+}
+
+/// One update from a ticker socket: the market as the venue names it, and its price.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StreamTick {
+    pub source: DataSource,
+    pub product_id: String,
+    pub quote: SourceQuote,
+}
+
+/// Turns one text message of a venue's ticker socket into the ticks it carries: none for a
+/// message that is not a price, several where a venue puts many markets in one.
+pub type TickParser = fn(&str) -> Vec<StreamTick>;
+
+/// What a venue adds to a tick its parser read, from what only the venue holds.
+pub type TickFinisher = Arc<dyn Fn(&mut StreamTick) + Send + Sync>;
+
+/// A venue whose watchlist prices come from one shared ticker socket, REST filling in.
+pub trait QuoteStream: Send + Sync {
+    /// Whether the socket prices `market`'s markets; the others are polled.
+    fn carries(&self, market: Market) -> bool {
+        market == Market::Spot
+    }
+
+    /// The ticker of `products` and how to read it.
+    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser);
+
+    /// For a venue whose tick is more than its message says (Tiingo keeps each quote and adds the
+    /// price a day ago from its archive).
+    fn finisher(&self) -> Option<TickFinisher> {
+        None
+    }
+}

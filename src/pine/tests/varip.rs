@@ -5,15 +5,15 @@
 use std::collections::HashMap;
 
 use super::bench::{bars, limits, symbol};
-use crate::model::Kline;
 use crate::pine::compiler::{LibraryResolver, NoLibraries};
 use crate::pine::runtime::execution::ExecutionController;
+use degenview_market_core::Kline;
 
 const HISTORY: usize = 3;
 
 /// The last value of every plot after the history and after each of the live bar's three
 /// executions: its first tick, a changed tick and its close.
-fn live_bar(source: &str) -> Vec<Vec<f64>> {
+pub(super) fn live_bar(source: &str) -> Vec<Vec<f64>> {
     live_bar_with(source, &NoLibraries)
 }
 
@@ -82,6 +82,45 @@ fn a_varip_local_in_a_function_counts_per_call_site_through_the_ticks() {
             vec![4.0, 40.0],
             vec![5.0, 50.0],
             vec![6.0, 60.0]
+        ]
+    );
+}
+
+#[test]
+fn a_functions_block_first_run_on_the_live_bar_initializes_its_var_and_varip() {
+    let seen = live_bar(
+        "f() =>\n    r = 0\n    if bar_index == 3\n        var int n = 10\n        n += 1\n        r := n\n    r\n\
+         g() =>\n    r = 0\n    if bar_index == 3\n        varip int n = 10\n        n += 1\n        r := n\n    r\n\
+         plot(f())\n\
+         plot(g())",
+    );
+    // The block does not run in the history. On the live bar `var` is rolled back to uninitialized
+    // before each execution, `varip` keeps counting.
+    assert_eq!(
+        seen,
+        [
+            vec![0.0, 0.0],
+            vec![11.0, 11.0],
+            vec![11.0, 12.0],
+            vec![11.0, 13.0]
+        ]
+    );
+}
+
+#[test]
+fn a_var_and_a_varip_named_like_a_builtin_behave_as_any_other_on_ticks() {
+    let seen = live_bar(
+        "var second = 0\nsecond += 1\n\
+         varip minute = 0\nminute += 1\n\
+         plot(second)\nplot(minute)",
+    );
+    assert_eq!(
+        seen,
+        [
+            vec![3.0, 3.0],
+            vec![4.0, 4.0],
+            vec![4.0, 5.0],
+            vec![4.0, 6.0]
         ]
     );
 }
@@ -205,24 +244,26 @@ fn a_varip_field_of_an_imported_type_keeps_its_value_through_the_ticks() {
 }
 
 #[test]
-fn an_array_inside_a_varip_array_keeps_what_was_pushed_on_earlier_ticks() {
+fn an_array_held_by_an_object_in_a_varip_array_keeps_what_was_pushed_on_earlier_ticks() {
     let seen = live_bar(
-        "varip array<array<int>> outer = array.new<array<int>>()\n\
-         if array.size(outer) == 0\n    array.push(outer, array.new<int>())\n\
-         array.push(array.get(outer, 0), bar_index)\n\
-         plot(array.size(array.get(outer, 0)))",
+        "type Row\n    array<int> items\n\
+         varip array<Row> outer = array.new<Row>()\n\
+         if array.size(outer) == 0\n    array.push(outer, Row.new(array.new<int>()))\n\
+         array.push(array.get(outer, 0).items, bar_index)\n\
+         plot(array.size(array.get(outer, 0).items))",
     );
     assert_eq!(seen, [vec![3.0], vec![4.0], vec![5.0], vec![6.0]]);
 }
 
 #[test]
-fn an_array_made_on_a_tick_and_held_by_a_varip_array_survives_the_rollback() {
+fn an_array_made_on_a_tick_and_held_by_an_object_in_a_varip_array_survives_the_rollback() {
     let seen = live_bar(
-        "varip array<array<int>> outer = array.new<array<int>>()\n\
-         if barstate.isrealtime and array.size(outer) == 0\n    array.push(outer, array.new<int>())\n\
-         if array.size(outer) > 0\n    array.push(array.get(outer, 0), 1)\n\
+        "type Row\n    array<int> items\n\
+         varip array<Row> outer = array.new<Row>()\n\
+         if barstate.isrealtime and array.size(outer) == 0\n    array.push(outer, Row.new(array.new<int>()))\n\
+         if array.size(outer) > 0\n    array.push(array.get(outer, 0).items, 1)\n\
          plot(array.size(outer))\n\
-         plot(array.size(outer) > 0 ? array.size(array.get(outer, 0)) : 0)",
+         plot(array.size(outer) > 0 ? array.size(array.get(outer, 0).items) : 0)",
     );
     assert_eq!(
         seen,
@@ -256,4 +297,70 @@ fn varip_references_that_point_at_each_other_do_not_loop() {
          plot(a.other.hits)",
     );
     assert_eq!(seen, [vec![3.0], vec![4.0], vec![5.0], vec![6.0]]);
+}
+
+#[test]
+fn a_var_loop_filled_on_the_live_bar_is_rolled_back_with_the_tick() {
+    // No pass finishes before the live bar. There the first tick fills both; `var` is rolled back
+    // and filled again by each tick, `varip` keeps the first tick's value.
+    let seen = live_bar(
+        "var int tries = 0\n\
+         var a = for i = 0 to 2\n    tries += 1\n    if bar_index < 3\n        break\n    close\n\
+         varip b = for i = 0 to 2\n    if bar_index < 3\n        break\n    close\n\
+         plot(nz(a))\nplot(tries)\nplot(nz(b))",
+    );
+    let live = bars(HISTORY + 1, 60_000)[HISTORY].close;
+    let changed = live * 1.001;
+    assert_eq!(
+        seen,
+        [
+            vec![0.0, 3.0, 0.0],
+            vec![live, 4.0, live],
+            vec![changed, 4.0, live],
+            vec![changed, 4.0, live]
+        ]
+    );
+}
+
+#[test]
+fn a_librarys_own_request_of_a_bool_is_false_before_it_has_a_value() {
+    struct Library;
+    impl LibraryResolver for Library {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "user/Mine/1").then(|| {
+                "//@version=6\nlibrary(\"Mine\")\n\
+                 export daily() =>\n    \
+                 request.security(syminfo.tickerid, \"60\", close < 0)\n"
+                    .to_owned()
+            })
+        }
+    }
+    let seen = live_bar_with(
+        "import user/Mine/1 as mine\n\
+         plot(str.tostring(mine.daily()) == \"false\" ? 1 : 0)",
+        &Library,
+    );
+    assert_eq!(seen, vec![vec![1.0]; 4]);
+}
+
+#[test]
+fn a_librarys_bool_and_var_loop_behave_as_the_scripts_do() {
+    struct Library;
+    impl LibraryResolver for Library {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "user/Mine/1").then(|| {
+                "//@version=6\nlibrary(\"Mine\")\n\
+                 export below(float x) =>\n    if x < 0\n        x > -1\n\
+                 export first(int n) =>\n    var v = for i = 0 to n\n        bar_index * 10 + i\n    v\n"
+                    .to_owned()
+            })
+        }
+    }
+    let seen = live_bar_with(
+        "import user/Mine/1 as mine\n\
+         plot(mine.below(close) == false ? 1 : 0)\n\
+         plot(mine.first(3))",
+        &Library,
+    );
+    assert_eq!(seen, vec![vec![1.0, 0.0]; 4]);
 }

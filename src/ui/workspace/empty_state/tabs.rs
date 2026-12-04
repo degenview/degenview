@@ -3,9 +3,11 @@
 use super::EmptyStateAction;
 use super::EmptyStateInput;
 use super::tiles::{self, Frame, Market};
-use crate::model::DataSource;
+use crate::i18n::tr;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::well_known;
 use eframe::egui::{Id, Ui};
 
 /// Most columns of tiles; five fill the page's width the way the markets are named.
@@ -21,33 +23,6 @@ const CLEAR_ROOM: f32 = 70.0;
 const SPARE_ROWS: f32 = 4.0;
 const MIN_ROWS: f32 = 3.0;
 
-/// Starter crypto markets: ticker and name.
-const CRYPTO: [(&str, &str); 10] = [
-    ("BTC", "Bitcoin"),
-    ("ETH", "Ethereum"),
-    ("SOL", "Solana"),
-    ("BNB", "BNB"),
-    ("XRP", "XRP"),
-    ("ADA", "Cardano"),
-    ("DOGE", "Dogecoin"),
-    ("AVAX", "Avalanche"),
-    ("DOT", "Polkadot"),
-    ("LINK", "Chainlink"),
-];
-/// Starter stocks and ETFs: ticker and name.
-const STOCKS: [(&str, &str); 10] = [
-    ("AAPL", "Apple"),
-    ("MSFT", "Microsoft"),
-    ("NVDA", "NVIDIA"),
-    ("AMZN", "Amazon"),
-    ("GOOGL", "Alphabet"),
-    ("META", "Meta"),
-    ("TSLA", "Tesla"),
-    ("SPY", "S&P 500"),
-    ("QQQ", "Nasdaq 100"),
-    ("AMD", "AMD"),
-];
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Tab {
     Recent,
@@ -61,10 +36,10 @@ impl Tab {
 
     pub fn title(self) -> &'static str {
         match self {
-            Tab::Recent => "Recent",
-            Tab::Favorites => "Favorites",
-            Tab::Suggestions => "Suggestions",
-            Tab::Layouts => "Layouts",
+            Tab::Recent => tr!("Recent"),
+            Tab::Favorites => tr!("Favorites"),
+            Tab::Suggestions => tr!("Suggestions"),
+            Tab::Layouts => tr!("Layouts"),
         }
     }
 
@@ -103,7 +78,11 @@ pub fn show(ui: &mut Ui, tab: Tab, input: &EmptyStateInput, frame: &mut Frame) {
 
 fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
     if input.recents.is_empty() {
-        tiles::note(ui, Icon::ClockArrow, "Markets you open will show up here.");
+        tiles::note(
+            ui,
+            Icon::ClockArrow,
+            tr!("Markets you open will show up here."),
+        );
         return;
     }
     // The list takes the room the page has left under it, less a few rows, never fewer than
@@ -123,7 +102,7 @@ fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
                 Id::new(("empty-recent", index)),
                 Market {
                     icon_symbol: &market.symbol,
-                    api_symbol: &market.full_symbol,
+                    canonical_symbol: &market.full_symbol,
                     source: market.source,
                     title: &market.symbol,
                     subtitle: Some(market.source.display_name()),
@@ -131,8 +110,8 @@ fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
                 },
                 frame,
             );
-            kit::fitted_context_menu(ui, &response, &[("Remove from Recent", None)], |ui| {
-                if kit::menu_item(ui, Icon::Trash, "Remove from Recent", true, false) {
+            kit::fitted_context_menu(ui, &response, &[(tr!("Remove from Recent"), None)], |ui| {
+                if kit::menu_item(ui, Icon::Trash, tr!("Remove from Recent"), true, false) {
                     frame.actions.push(EmptyStateAction::RemoveRecent(index));
                     ui.close();
                 }
@@ -143,7 +122,7 @@ fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
         },
     );
     ui.add_space(12.0);
-    if tiles::link_row(ui, "Clear") {
+    if tiles::link_row(ui, tr!("Clear")) {
         frame.actions.push(EmptyStateAction::ClearRecents);
     }
 }
@@ -153,7 +132,7 @@ fn favorites(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
         tiles::note(
             ui,
             Icon::Star,
-            "Star a market in the watchlist and it will show up here.",
+            tr!("Star a market in the watchlist and it will show up here."),
         );
         return;
     }
@@ -177,10 +156,10 @@ fn favorites(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
                 Id::new(("empty-favorite", item.id)),
                 Market {
                     icon_symbol: &item.label,
-                    api_symbol: &item.instrument.api_symbol(),
+                    canonical_symbol: &item.instrument.canonical_symbol(),
                     source: item.instrument.source,
                     title: &item.label,
-                    subtitle: Some(&item.name),
+                    subtitle: Some(item.shown_name()),
                     badged: true,
                 },
                 frame,
@@ -194,9 +173,17 @@ fn favorites(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
 }
 
 fn suggestions(ui: &mut Ui, frame: &mut Frame) {
-    starters(ui, &CRYPTO, DataSource::Binance, "empty-crypto", frame);
+    let coins = well_known::COINS.map(|coin| (coin.ticker, coin.name));
+    starters(ui, &coins, DataSource::Binance, "empty-crypto", frame);
     tiles::separator(ui);
-    starters(ui, &STOCKS, DataSource::Alpaca, "empty-stock", frame);
+    let stocks = well_known::STOCKS.map(|stock| (stock.ticker, stock.name));
+    starters(
+        ui,
+        &stocks,
+        crate::service::keychain::api_keys::stock_source(),
+        "empty-stock",
+        frame,
+    );
 }
 
 /// A grid of starter markets from one provider: crypto is quoted in USDT, stocks by ticker.
@@ -231,7 +218,7 @@ fn starters(
                 Id::new((id, ticker)),
                 Market {
                     icon_symbol: ticker,
-                    api_symbol: &symbol,
+                    canonical_symbol: &symbol,
                     source,
                     title: ticker,
                     subtitle: Some(name),
@@ -254,7 +241,7 @@ fn layouts(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
         tiles::note(
             ui,
             Icon::Books,
-            "Save a layout from the layout menu and it will show up here.",
+            tr!("Save a layout from the layout menu and it will show up here."),
         );
         return;
     }
@@ -278,9 +265,9 @@ fn layouts(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
 mod tests {
     use super::*;
     use crate::model::watchlist::WatchlistInstrument;
-    use crate::model::{InstrumentId, Timeframe};
     use crate::ui::chart::picker_kit::recents::RecentMarket;
     use crate::ui::workspace::empty_state::LayoutSummary;
+    use degenview_market_core::{InstrumentId, Timeframe};
     use std::collections::HashMap;
 
     fn favorite() -> WatchlistInstrument {
@@ -292,6 +279,7 @@ mod tests {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 
@@ -300,6 +288,9 @@ mod tests {
             symbol: "ETHUSDT".into(),
             full_symbol: "ETHUSDT".into(),
             source: DataSource::Binance,
+            base: None,
+            quote: None,
+            names: Default::default(),
         }
     }
 
@@ -308,7 +299,7 @@ mod tests {
             id: 1,
             name: "Majors".into(),
             chart_count: 2,
-            timeframe: Timeframe::DAY_1,
+            timeframe: Timeframe::DAY_1.label(),
             previews: Vec::new(),
         }
     }

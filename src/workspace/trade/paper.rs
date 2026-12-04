@@ -3,10 +3,10 @@
 use crate::host::paper::PaperHost;
 use crate::model::paper::{PaperCurrency, PaperInstrument, PaperQuote};
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness};
-use crate::model::{DataSource, InstrumentId};
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::{Chart, REFRESH_INTERVAL};
+use degenview_market_core::{DataSource, InstrumentId};
 use std::time::{Duration, Instant};
 
 const PAPER_QUOTE_FLUSH_INTERVAL: Duration = Duration::from_millis(500);
@@ -19,12 +19,13 @@ impl ChartWorkspace {
     pub(in crate::workspace) fn sync_paper_quotes(&mut self, host: &mut PaperHost) {
         let now = Instant::now();
         let wall_clock = crate::clock::now_ms();
-        let timeframe = self.timeframe;
+        let shared_timeframe = self.shared_timeframe;
         let mut snapshot_demand = Vec::new();
         for chart in &mut self.charts {
             if !chart.is_market() || !Self::supports_paper_trading(chart.source) {
                 continue;
             }
+            let timeframe = chart.timeframe_in(shared_timeframe);
             let instrument = Self::paper_instrument(chart);
             if !self.trade.panel_visible && !host.tracks(&instrument.key) {
                 continue;
@@ -225,9 +226,9 @@ fn paper_quote(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Timeframe;
     use crate::workspace::chart::displayed_candles;
     use crate::workspace::test_support::{candle, empty_workspace};
+    use degenview_market_core::Timeframe;
     use eframe::egui;
     use std::collections::HashMap;
 
@@ -355,7 +356,7 @@ mod tests {
 
     fn workspace_with_alpaca_chart(timeframe: Timeframe, close: f64) -> ChartWorkspace {
         let mut workspace = empty_workspace(7);
-        workspace.timeframe = timeframe;
+        workspace.shared_timeframe = timeframe;
         let ctx = egui::Context::default();
         workspace.add_chart_for(&InstrumentId::new(DataSource::Alpaca, "AAPL"), &ctx);
         let chart = workspace.charts.last_mut().expect("chart");

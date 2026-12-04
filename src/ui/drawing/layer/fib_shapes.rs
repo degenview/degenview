@@ -208,10 +208,9 @@ fn level_span(style: &DrawingStyle, plot: Rect, anchors: &[Pos2]) -> (f32, f32) 
     if style.extend_right {
         right = plot.right() + OFF_PLOT;
     }
-    (
-        left.clamp(plot.left() - OFF_PLOT, plot.right() + OFF_PLOT),
-        right.clamp(plot.left() - OFF_PLOT, plot.right() + OFF_PLOT),
-    )
+    let kept =
+        |x| crate::ui::kit::fit::keep_within(x, plot.left() - OFF_PLOT, plot.right() + OFF_PLOT);
+    (kept(left), kept(right))
 }
 
 /// The rectangle between two horizontal levels over `span`, cut to the plot, as a fill band.

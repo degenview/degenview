@@ -1,0 +1,418 @@
+//! Yahoo candles: `chart/{symbol}?interval=&period1=&period2=` answers parallel arrays, `timestamp`
+//! and `indicators.quote[0].{open,high,low,close,volume}`, oldest first, with `null` where a row
+//! has no trade. Adapted from yfinance-rs (MIT), see `NOTICE.md`.
+//!
+//! Yahoo serves a window, not a count, and bounds it by how fine the bars are: 1 minute reaches back
+//! 30 days and is answered 8 days at a time, 5 to 30 minutes reach back 60 days. Always asked with a
+//! `period1` and `period2`: `range=max` is silently coarsened by Yahoo. Prices are split-adjusted
+//! only (the `quote` arrays, never `adjclose`), as TradingView shows a stock and as Alpaca's bars are
+//! asked for.
+
+use super::Yahoo;
+use super::auth::Auth;
+use super::wire::{
+    CHART_STATUSES, CHART_URL, api_error, is_empty_range, is_symbol, is_us_stock, json,
+    path_segment, price,
+};
+use crate::candles::plan;
+use crate::error::{ErrorKind, ProviderError};
+use crate::venue::candles::{CandleRequest, CandleSource, Span};
+use degenview_market_core::market::session;
+use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
+use serde_json::Value;
+
+const DAY_MS: i64 = 86_400_000;
+/// The most bars one fetch keeps.
+const MAX_BARS: usize = 20_000;
+
+/// The `interval` Yahoo takes for a length it serves natively.
+fn token(timeframe: Timeframe) -> String {
+    match timeframe.unit() {
+        TimeUnit::Minute => format!("{}m", timeframe.count()),
+        TimeUnit::Day => format!("{}d", timeframe.count()),
+        unit => unreachable!("Yahoo's natives hold no {unit:?} bars"),
+    }
+}
+
+/// How far back from now Yahoo serves bars of this length (it answers an error for a `period1`
+/// older). A little under its documented 30 and 60 days, which are counted from a moment of its
+/// own. Days go back to the start of trading.
+fn reach_ms(timeframe: Timeframe) -> Option<i64> {
+    match (timeframe.unit(), timeframe.count()) {
+        (TimeUnit::Minute, 1) => Some(29 * DAY_MS),
+        (TimeUnit::Minute, _) => Some(59 * DAY_MS),
+        _ => None,
+    }
+}
+
+/// The longest window one request may span: Yahoo refuses a 1 minute request over 8 days.
+fn window_ms(timeframe: Timeframe) -> i64 {
+    match (timeframe.unit(), timeframe.count()) {
+        (TimeUnit::Minute, 1) => 7 * DAY_MS,
+        _ => i64::MAX / 4,
+    }
+}
+
+/// How much wall-clock time a bar's worth of data spans on average: a session is 6.5 of 24 hours and
+/// five days of seven.
+fn gap_factor(timeframe: Timeframe) -> f64 {
+    if timeframe.is_intraday() { 6.0 } else { 2.0 }
+}
+
+/// The shortest window worth asking for: a long weekend or a holiday holds no bar, a day's
+/// included (the newest daily bar, asked for after a Monday holiday, is a Friday's).
+fn min_lookback_ms(_: Timeframe) -> i64 {
+    7 * DAY_MS
+}
+
+/// 1970-01-01: Yahoo's days begin well after it, and an earlier `period1` costs it nothing.
+const EARLIEST_MS: i64 = 0;
+
+fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
+    let span =
+        (timeframe.nominal_ms() as f64 * requested.max(1) as f64 * gap_factor(timeframe)) as i64;
+    (now_ms - span.max(min_lookback_ms(timeframe))).max(EARLIEST_MS)
+}
+
+/// The earliest time a request for bars of `timeframe` may start at.
+fn earliest_start_ms(timeframe: Timeframe, now_ms: i64) -> i64 {
+    reach_ms(timeframe).map_or(EARLIEST_MS, |reach| now_ms - reach)
+}
+
+impl CandleSource for Yahoo {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let CandleRequest {
+            symbol,
+            timeframe,
+            span,
+        } = *request;
+        let plan = plan(DataSource::Yahoo, timeframe)?;
+        let requested = plan.base_count(span.count()).min(MAX_BARS);
+        let now = self.clock.now_ms();
+        let base = plan.base();
+        let earliest = earliest_start_ms(base, now);
+        match span {
+            Span::Latest(_) => {
+                let since = lookback_start_ms(base, requested as i64, now).max(earliest);
+                let bars = self.fetch_bars(symbol.as_str(), base, since, now, requested)?;
+                // A market with no bar in the newest window has nothing to chart.
+                if bars.is_empty() {
+                    return Err(ProviderError::new(DataSource::Yahoo, ErrorKind::NoData));
+                }
+                Ok(plan.shape_since(bars, requested, since, span.count()))
+            }
+            Span::Between {
+                start_ms,
+                end_ms,
+                max,
+            } => {
+                let start = start_ms.max(earliest);
+                if start >= end_ms {
+                    return Ok(Vec::new());
+                }
+                let bars: Vec<Kline> = self
+                    .fetch_bars(symbol.as_str(), base, start, end_ms, requested)?
+                    .into_iter()
+                    .filter(|bar| bar.open_time < end_ms)
+                    .collect();
+                Ok(plan.shape_since(bars, requested, start, max))
+            }
+        }
+    }
+}
+
+impl Yahoo {
+    /// The newest `limit` bars of `bar` that open from `start_ms` to `end_ms`, oldest first, asked
+    /// for in windows Yahoo serves, newest window first.
+    fn fetch_bars(
+        &self,
+        symbol: &str,
+        bar: Timeframe,
+        start_ms: i64,
+        end_ms: i64,
+        limit: usize,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        if !is_symbol(symbol) {
+            return Err(ProviderError::new(
+                DataSource::Yahoo,
+                ErrorKind::UnknownSymbol,
+            ));
+        }
+        let window = window_ms(bar);
+        let mut bars: Vec<Kline> = Vec::new();
+        let mut hi = end_ms;
+        while hi > start_ms && bars.len() < limit {
+            let lo = (hi - window).max(start_ms);
+            bars.extend(self.fetch_window(symbol, bar, lo, hi)?);
+            hi = lo;
+        }
+        bars.sort_by_key(|candle| candle.open_time);
+        bars.dedup_by_key(|candle| candle.open_time);
+        let excess = bars.len().saturating_sub(limit);
+        bars.drain(..excess);
+        Ok(bars)
+    }
+
+    fn fetch_window(
+        &self,
+        symbol: &str,
+        bar: Timeframe,
+        start_ms: i64,
+        end_ms: i64,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        let url = format!(
+            "{CHART_URL}/{}?interval={}&period1={}&period2={}&includePrePost=false",
+            path_segment(symbol),
+            token(bar),
+            start_ms.div_euclid(1000),
+            (end_ms + 999).div_euclid(1000),
+        );
+        let answer = self.send_answer(&url, Auth::Cookie)?;
+        // A window with no bar (older than the listing) is an empty range, not a failure.
+        if is_empty_range(answer.status, &answer.body) {
+            return Ok(Vec::new());
+        }
+        if !(200..=299).contains(&answer.status) {
+            return Err(ProviderError::http_with(
+                DataSource::Yahoo,
+                CHART_STATUSES,
+                crate::ports::http::Error::Status(answer.status),
+            ));
+        }
+        parse_bars(&answer.body, bar)
+    }
+}
+
+/// Where a bar of `timeframe` that opens at `open_ms` ends: a millisecond before the next opens.
+fn close_ms(timeframe: Timeframe, open_ms: i64) -> i64 {
+    open_ms + timeframe.nominal_ms() - 1
+}
+
+/// Where Yahoo's bar stamped `stamp_ms` opens here: an intraday bar where it is stamped, a day's at
+/// the UTC midnight of its trading date (Yahoo stamps it at the session's open, 09:30 New York).
+///
+/// While a session trades, Yahoo ends an intraday answer with the price now, stamped at the moment
+/// it was read (not on a bar's boundary) with no volume. It is the forming bar's only figure, so it
+/// is put in the bar it falls in, and the next answer's finished bar takes its place.
+fn open_ms(timeframe: Timeframe, stamp_ms: i64) -> i64 {
+    if timeframe.is_intraday() {
+        stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
+    } else {
+        session::local_day(stamp_ms) * DAY_MS
+    }
+}
+
+/// `{"chart":{"result":[{"timestamp":[…],"indicators":{"quote":[{"open":[…],…}]}}],"error":null}}`.
+/// A row with a missing price is left out, its neighbours kept.
+fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError> {
+    let value = json(body)?;
+    let chart = value
+        .get("chart")
+        .ok_or_else(|| ProviderError::malformed(DataSource::Yahoo, "no chart"))?;
+    if let Some(error) = chart.get("error").filter(|error| !error.is_null()) {
+        return Err(api_error(error));
+    }
+    let Some(result) = chart.pointer("/result/0") else {
+        return Ok(Vec::new());
+    };
+    // Which market this is, before its prices are taken for dollars on the New York session.
+    let meta = |name: &str| {
+        result
+            .pointer(&format!("/meta/{name}"))
+            .and_then(Value::as_str)
+    };
+    if !is_us_stock(
+        meta("exchangeName"),
+        meta("instrumentType"),
+        meta("currency"),
+    ) {
+        return Err(ProviderError::new(
+            DataSource::Yahoo,
+            ErrorKind::UnknownSymbol,
+        ));
+    }
+    let stamps = result
+        .get("timestamp")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let column = |name: &str| {
+        result
+            .pointer(&format!("/indicators/quote/0/{name}"))
+            .and_then(Value::as_array)
+    };
+    let (open, high, low, close, volume) = (
+        column("open"),
+        column("high"),
+        column("low"),
+        column("close"),
+        column("volume"),
+    );
+    let at = |column: Option<&Vec<Value>>, row: usize| column?.get(row)?.as_f64();
+    let mut out = Vec::with_capacity(stamps.len());
+    for (row, stamp) in stamps.iter().enumerate() {
+        let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
+            stamp.as_i64(),
+            at(open, row),
+            at(high, row),
+            at(low, row),
+            at(close, row),
+        ) else {
+            continue;
+        };
+        let opened = open_ms(length, stamp * 1000);
+        out.push(Kline {
+            open_time: opened,
+            close_time: close_ms(length, opened),
+            open: price(o),
+            high: price(h),
+            low: price(l),
+            close: price(c),
+            volume: at(volume, row).unwrap_or(0.0),
+        });
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::fakes::Rig;
+    use crate::venue::candles::CandleRequest;
+    use crate::yahoo::tests::{DAYS, MINUTES, venue};
+    use degenview_market_core::VenueSymbol;
+
+    fn symbol(text: &str) -> VenueSymbol {
+        VenueSymbol::new(DataSource::Yahoo, text)
+    }
+
+    #[test]
+    fn a_row_with_no_price_is_left_out_and_its_neighbours_kept() {
+        let bars = parse_bars(MINUTES, Timeframe::MINUTE_5).expect("bars");
+        assert_eq!(bars.len(), 2);
+        assert_eq!(bars[0].open_time, 1_794_580_200_000);
+        assert_eq!(bars[0].close_time, 1_794_580_200_000 + 300_000 - 1);
+        assert_eq!(
+            (bars[0].open, bars[0].high, bars[0].low, bars[0].close),
+            (100.0, 101.0, 99.0, 100.5)
+        );
+        assert_eq!(bars[0].volume, 1000.0);
+        // A null volume is none traded.
+        assert_eq!(bars[1].volume, 0.0);
+    }
+
+    #[test]
+    fn the_price_now_that_ends_an_intraday_answer_is_the_forming_bar_not_a_bar_of_its_own() {
+        // 1796222829 is nine seconds into the minute that opens at 1796222820.
+        let body = r#"{"chart":{"result":[{"meta":{"currency":"USD","exchangeName":"NMS",
+        "instrumentType":"EQUITY"},"timestamp":[1796222760,1796222829],
+        "indicators":{"quote":[{"open":[350.12,350.99],"high":[350.87,350.99],"low":[350.12,350.99],
+        "close":[350.795,350.99],"volume":[151098,0]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::MINUTE_1).expect("bars");
+        assert_eq!(bars.len(), 2);
+        assert_eq!(bars[1].open_time, 1_796_222_820_000);
+        assert_eq!(bars[1].close_time, 1_796_222_820_000 + 60_000 - 1);
+        assert_eq!(bars[1].close, 350.99);
+        assert_eq!(bars[0].open_time % 60_000, 0);
+    }
+
+    #[test]
+    fn a_days_bar_opens_at_the_utc_midnight_of_its_trading_date() {
+        let bars = parse_bars(DAYS, Timeframe::DAY_1).expect("bars");
+        // Stamped 09:30 New York on 2026-11-13, 14:30 UTC.
+        assert_eq!(bars[2].open_time, 1_794_528_000_000);
+        assert_eq!(bars[0].open_time % DAY_MS, 0);
+        assert_eq!(bars[0].close_time, bars[0].open_time + DAY_MS - 1);
+    }
+
+    #[test]
+    fn a_chart_error_is_an_unknown_symbol_or_a_refusal_in_yahoos_words() {
+        let missing = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found"}}}"#;
+        assert_eq!(
+            parse_bars(missing, Timeframe::DAY_1).unwrap_err().kind,
+            ErrorKind::UnknownSymbol
+        );
+        let other = r#"{"chart":{"result":null,"error":{"code":"Bad Request","description":"interval not served"}}}"#;
+        assert_eq!(
+            parse_bars(other, Timeframe::DAY_1).unwrap_err().kind,
+            ErrorKind::Refused(Some("interval not served".to_owned()))
+        );
+        assert!(parse_bars("[", Timeframe::DAY_1).is_err());
+    }
+
+    #[test]
+    fn the_newest_bars_are_one_window_with_both_ends_named() {
+        let rig = Rig::new();
+        rig.http.on("/v8/finance/chart/AAPL?", DAYS);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&symbol("aapl"), Timeframe::DAY_1, 3))
+            .expect("bars");
+        let sent = rig.http.sent();
+        assert_eq!(sent.len(), 1);
+        let now_s = Rig::NOON / 1000;
+        // Three bars, looked for at least a week back (the weekends and holidays between sessions).
+        assert_eq!(
+            sent[0].url,
+            format!(
+                "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&period1={}&period2={}&includePrePost=false",
+                now_s - 7 * 86_400,
+                now_s
+            )
+        );
+        assert!(!bars.is_empty());
+    }
+
+    #[test]
+    fn a_minute_request_is_asked_a_week_at_a_time_newest_first_and_stops_at_its_reach() {
+        let rig = Rig::new();
+        for _ in 0..8 {
+            rig.http.on("/v8/finance/chart/AAPL?", MINUTES);
+        }
+        let start = Rig::NOON - 40 * DAY_MS;
+        let end = Rig::NOON;
+        venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::MINUTE_1,
+                start,
+                end,
+                100_000,
+            ))
+            .expect("bars");
+        let urls = rig.http.urls();
+        // 29 days of reach, in 7-day windows (7 + 7 + 7 + 7 + 1).
+        assert_eq!(urls.len(), 5, "{urls:?}");
+        assert!(urls[0].contains(&format!("period2={}", end / 1000)));
+    }
+
+    #[test]
+    fn a_range_that_ends_before_the_reach_is_empty_without_a_request() {
+        let rig = Rig::new();
+        let now = Rig::NOON;
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::MINUTE_5,
+                now - 200 * DAY_MS,
+                now - 100 * DAY_MS,
+                500,
+            ))
+            .expect("bars");
+        assert!(bars.is_empty());
+        assert!(rig.http.sent().is_empty());
+    }
+
+    #[test]
+    fn text_that_is_not_a_ticker_is_never_sent() {
+        let rig = Rig::new();
+        let error = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("A/../B"),
+                Timeframe::DAY_1,
+                3,
+            ))
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+        assert!(rig.http.sent().is_empty());
+    }
+}

@@ -5,12 +5,13 @@
 use degenview_brokers::{Decimal, Side};
 use eframe::egui::{self, Color32, Id, Rect, Sense, Ui, Vec2, pos2, vec2};
 
-use crate::model::DataSource;
+use crate::i18n::tr;
 use crate::trading::model::OrderClass;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use degenview_brokers::model::ticket::parse_decimal;
+use degenview_market_core::DataSource;
 
 /// The height of a box the user types in or picks from.
 pub const FIELD_HEIGHT: f32 = 40.0;
@@ -110,9 +111,14 @@ pub fn market_hero(ui: &mut Ui, hero: &Hero) {
         }
     }
     let room = (rect.right() - left - right_width - 10.0).max(40.0);
+    // `symbol` is the market's id; its name is how the source writes it.
+    let name = hero.source.map_or_else(
+        || hero.symbol.to_owned(),
+        |source| source.display_symbol(hero.symbol),
+    );
     let symbol = kit::galley(
         ui,
-        hero.symbol,
+        &name,
         kit::size::BODY + 1.0,
         kit::SEMIBOLD,
         theme::text_primary(),
@@ -248,8 +254,10 @@ pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_erro
         );
         inner.spacing_mut().item_spacing.x = 4.0;
         // Right to left: + is the last button, − sits before it.
-        for (icon, direction, hint) in [(Icon::Plus, 1, "Increase"), (Icon::Minus, -1, "Decrease")]
-        {
+        for (icon, direction, hint) in [
+            (Icon::Plus, 1, tr!("Increase")),
+            (Icon::Minus, -1, tr!("Decrease")),
+        ] {
             if step_button(&mut inner, icon, hint) {
                 let current = parse_decimal(text).ok().flatten().or(start);
                 if let Some(current) = current {
@@ -355,8 +363,8 @@ pub fn side_tabs(ui: &mut Ui, side: &mut Side) {
         egui::StrokeKind::Inside,
     );
     for (index, (value, label, tint)) in [
-        (Side::Buy, "Buy", theme::UP),
-        (Side::Sell, "Sell", theme::DOWN),
+        (Side::Buy, tr!("Buy"), theme::UP),
+        (Side::Sell, tr!("Sell"), theme::DOWN),
     ]
     .into_iter()
     .enumerate()
@@ -366,7 +374,7 @@ pub fn side_tabs(ui: &mut Ui, side: &mut Side) {
             vec2(half, HEIGHT),
         );
         let response = ui
-            .interact(tab, Id::new(("trade-side-tab", label)), Sense::click())
+            .interact(tab, Id::new(("trade-side-tab", index)), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let response = crate::ui::accessibility::label(response, label);
         let chosen = *side == value;
@@ -430,7 +438,7 @@ pub fn class_tiles(
             vec2(width, HEIGHT),
         );
         let response = ui
-            .interact(tile, Id::new(("trade-class-tile", *label)), Sense::click())
+            .interact(tile, Id::new(("trade-class-tile", index)), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let response = crate::ui::accessibility::label(response, *label);
         let chosen = *class == *value;

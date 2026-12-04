@@ -5,8 +5,8 @@
 //! token is untouched. Rendering finishes before the Content-Type is decided, so a
 //! template that only becomes JSON once its values are in still goes out as JSON.
 
-use crate::format::civil_from_days;
 use crate::model::alert::AlertTriggerEvent;
+use degenview_market_core::calendar::civil_from_days;
 
 /// What a price alert with a webhook but no message of its own posts.
 pub const DEFAULT_PRICE_ALERT_TEMPLATE: &str = "{{ticker}} alert: {{close}}";
@@ -148,7 +148,7 @@ pub fn webhook_template(message: Option<&str>) -> &str {
 pub fn context_for_event(event: &AlertTriggerEvent, now_ms: i64) -> AlertMessageContext {
     let candle = event.candle.as_ref();
     AlertMessageContext {
-        ticker: Some(event.asset.instrument.api_symbol()),
+        ticker: Some(event.asset.instrument.canonical_symbol()),
         exchange: Some(event.asset.instrument.source.display_name().to_owned()),
         interval: candle.map(|candle| trading_view_interval(&candle.interval)),
         open: candle.map(|candle| candle.open),
@@ -323,9 +323,9 @@ mod tests {
 
     fn trigger(origin: AlertEventOrigin, timestamp_ms: i64) -> AlertTriggerEvent {
         use crate::model::alert::{
-            AlertAsset, AlertCandleSnapshot, AlertCurrency, AlertDeliveryRecord,
+            AlertAsset, AlertCandleSnapshot, AlertDeliveryRecord, PriceUnit,
         };
-        use crate::model::{DataSource, InstrumentId};
+        use degenview_market_core::{DataSource, InstrumentId};
         AlertTriggerEvent {
             id: 1,
             alert_id: 2,
@@ -336,7 +336,7 @@ mod tests {
             ),
             observed_value: 70_050.0,
             target: 70_000.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             timestamp_ms,
             quote_fingerprint: "f".into(),
             origin,

@@ -10,11 +10,14 @@ pub mod bar;
 mod button;
 mod card;
 pub mod color_picker;
+pub mod column_chart;
 mod confirm;
 pub mod date_picker;
 pub mod dialog;
+pub mod disclosure;
 pub mod error_notice;
 mod field;
+pub mod fit;
 pub mod focus;
 mod form;
 pub mod header_controls;
@@ -23,6 +26,7 @@ pub mod icon_tabs;
 pub mod keycap;
 pub mod loading;
 pub mod markdown_view;
+pub mod matching;
 mod menu;
 pub(in crate::ui) mod outline;
 mod page;
@@ -32,11 +36,15 @@ pub mod popover;
 pub mod ruler;
 pub mod scroll;
 pub mod search_box;
+pub mod series_chart;
 pub mod sheet;
+pub mod sheet_parts;
 pub mod source_logo;
 pub mod sparkline;
 pub mod split;
+mod star;
 mod tab_bar;
+pub mod table;
 mod text;
 mod ticker_icon;
 pub mod time_text;
@@ -46,11 +54,14 @@ pub use autosave::Autosave;
 pub use button::{
     FooterButton, cta_button, destructive_button, destructive_sheet_button, footer_button,
     hover_button, large_button, large_prominent_button, neutral_button, open_button, push_button,
-    sheet_button, sheet_button_focusable, tinted_button,
+    push_button_width, sheet_button, sheet_button_focusable, sheet_button_width, tinted_button,
 };
 pub use card::{CARD_RADIUS, card_frame, divider, paint_card_badge, paint_well, panel_divider};
 pub use confirm::{Alert, Confirm, ConfirmOutcome, Notice, alert, confirm, notice, notice_with};
-pub use field::{FIELD_HEIGHT, field, field_frame, input_frame, plain_field, search_field};
+pub use field::{
+    FIELD_HEIGHT, field, field_frame, field_hint, field_title, input_frame, plain_field,
+    search_field,
+};
 pub use form::{
     Segment, StepDirection, color_well, paint_switch, segmented, segmented_filling, segments,
     segments_width, stepper, stepper_arrows, switch,
@@ -58,20 +69,21 @@ pub use form::{
 pub use menu::{
     HEADING_INSET, MenuRow, context_popup, fitted_context_menu, fitted_context_menu_min,
     fitted_menu, fitted_menu_rows, menu_fill, menu_fit, menu_fit_rows, menu_frame, menu_heading,
-    menu_item, menu_item_marked, menu_item_with_shortcut, menu_picker, menu_picker_hinted,
-    menu_popup, menu_row, menu_scope, menu_separator, menu_submenu,
+    menu_item, menu_item_marked, menu_item_with_shortcut, menu_picker, menu_picker_fitted,
+    menu_picker_hinted, menu_popup, menu_row, menu_scope, menu_separator, menu_submenu, show_popup,
 };
 pub(crate) use menu::{MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, menu_width_for, menu_width_for_rows};
 pub use page::{empty_state, footer_bar, footer_bar_with, notice_card};
 pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
-    chip_size, paint_chip, paint_count, paint_status_badge, status_badge, status_badge_size,
-    tile_chip, tile_chip_text_width, value_chip,
+    StarredChip, chip_size, paint_chip, paint_count, paint_status_badge, status_badge,
+    status_badge_size, tile_chip_starred, tile_chip_text_width, value_chip,
 };
+pub use star::{paint_star, star_button};
 pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
 pub use text::{
-    BOLD, MEDIUM, REGULAR, SEMIBOLD, digits, galley, galley_on, galley_rows, galley_words,
-    paragraph, size, text,
+    BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
+    galley_rows, galley_words, paragraph, size, text,
 };
 pub use ticker_icon::{
     cached_logo, chart_icon, chart_icon_with_label, monogram_on, monogram_with, round_image,

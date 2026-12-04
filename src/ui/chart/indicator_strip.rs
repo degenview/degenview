@@ -1,6 +1,7 @@
 //! Compact, Swift-style controls for the indicators applied to a chart.
 
 use super::card::ChartCard;
+use crate::i18n::{tr, tr_n};
 pub use crate::model::BuiltIn;
 use crate::model::overlay::{OverlayCommand, OverlayId};
 use crate::model::pine::bundled::BundledIndicator;
@@ -35,6 +36,10 @@ pub enum Action {
     EmaPeriod(usize),
     /// Open (or put away) a script's settings popover, pointing at the chip `Rect`.
     ConfigureScript(u64, Rect),
+    /// Ask for every point of a script again, by clicks on the chart.
+    ResetPoints(u64),
+    /// Select an indicator: a script then shows its points on the chart.
+    Select(Kind),
     OpenIndicatorSettings,
     /// Open the Pine logs pane on a script.
     OpenPineLogs(u64),
@@ -50,8 +55,10 @@ struct Item {
     title: String,
     visible: bool,
     error: bool,
-    /// The script is still running and has been for a while.
+    /// The script is still running and has been for a while, or waits for its inputs.
     busy: bool,
+    /// The script waits for its inputs and is not on the chart yet: it can only be taken off.
+    pending: bool,
 }
 
 /// What a chip says about its script beside the name.
@@ -87,6 +94,15 @@ impl Mark {
 /// were applied, so they stay behind the scripts rather than jumping to the left when added.
 fn items(config: &IndicatorConfig, card: &ChartCard) -> Vec<Item> {
     let now = Instant::now();
+    // The newest first, and a script still being added is newer than any on the chart.
+    let waiting = card.pending_scripts().iter().rev().map(|pending| Item {
+        kind: Kind::Script(pending.id),
+        title: pending.name.clone(),
+        visible: true,
+        error: false,
+        busy: true,
+        pending: true,
+    });
     let scripts = card.pine_instances().iter().rev().map(|instance| Item {
         kind: Kind::Script(instance.id),
         title: instance.name.clone(),
@@ -95,6 +111,7 @@ fn items(config: &IndicatorConfig, card: &ChartCard) -> Vec<Item> {
             .pine_status(instance.id)
             .is_some_and(|status| status.error.is_some()),
         busy: card.pine_busy(instance.id, now),
+        pending: false,
     });
     let built_ins = BuiltIn::ALL
         .into_iter()
@@ -105,8 +122,9 @@ fn items(config: &IndicatorConfig, card: &ChartCard) -> Vec<Item> {
             visible: !kind.hidden(config),
             error: false,
             busy: false,
+            pending: false,
         });
-    scripts.chain(built_ins).collect()
+    waiting.chain(scripts).chain(built_ins).collect()
 }
 
 /// Which script's settings popover is up, as (chart id, instance id), so its chip keeps its
@@ -164,7 +182,6 @@ impl BuiltIn {
     pub(in crate::ui) fn icon(self) -> Icon {
         match self {
             Self::Volume => Icon::BarChart,
-            Self::Rsi => Icon::Waveform,
             Self::Ema => Icon::ChartUptrend,
             Self::Bollinger => Icon::Bands,
             Self::TrendFlips => Icon::Cycle,
@@ -182,6 +199,7 @@ impl Item {
             visible,
             error: false,
             busy: false,
+            pending: false,
         }
     }
 
@@ -202,7 +220,7 @@ impl Item {
     }
 
     fn has_settings(&self) -> bool {
-        matches!(self.kind, Kind::Script(_) | Kind::BuiltIn(BuiltIn::Ema))
+        !self.pending && matches!(self.kind, Kind::Script(_) | Kind::BuiltIn(BuiltIn::Ema))
     }
 
     fn title_galley(&self, ui: &Ui, visible_color: Color32) -> Arc<Galley> {
@@ -247,8 +265,11 @@ pub fn show(
     ui.spacing_mut().item_spacing.x = SPACING;
 
     if !items.is_empty() {
-        // Keep room for one chip's hover controls.
-        let budget = ui.available_width() - CONTROLS_RESERVE;
+        // Two chips can be open at once, the hovered one and one held open by its settings or by
+        // the keyboard: room for both is kept whether or not they are, so opening one never
+        // refolds the strip or pushes it past its room. A lone chip needs one.
+        let open_at_once = items.len().min(2) as f32;
+        let budget = ui.available_width() - open_at_once * CONTROLS_RESERVE;
         let inline = items.len().min(VISIBLE_CHIP_LIMIT);
         let pill_width = |label: &str| {
             ui.painter()
@@ -277,24 +298,24 @@ pub fn show(
         };
         if chips_fit {
             for item in items.iter().take(inline) {
-                chip(ui, item, config, chart_id, &mut action);
+                chip(ui, item, card, config, chart_id, &mut action);
             }
             if items.len() > inline {
                 let overflow = &items[inline..];
                 let label = format!("+{}", overflow.len());
-                let tooltip = format!(
-                    "{} more indicator{}",
+                let tooltip = tr_n!(
                     overflow.len(),
-                    if overflow.len() == 1 { "" } else { "s" }
+                    "{count} more indicator",
+                    "{count} more indicators"
                 );
                 let pill = count_pill(ui, None, &label, &tooltip);
-                overflow_list(ui, &pill, overflow, config, chart_id, &mut action);
+                overflow_list(ui, &pill, overflow, card, config, chart_id, &mut action);
             }
         } else {
             let label = items.len().to_string();
-            let tooltip = format!("{} indicators", items.len());
+            let tooltip = tr_n!(items.len(), "{count} indicator", "{count} indicators");
             let pill = count_pill(ui, Some(Icon::ChartLine), &label, &tooltip);
-            overflow_list(ui, &pill, &items, config, chart_id, &mut action);
+            overflow_list(ui, &pill, &items, card, config, chart_id, &mut action);
         }
     }
 
@@ -441,10 +462,12 @@ fn remove_action(item: &Item) -> Action {
 /// indicator, built-ins before scripts, each with its controls. It stays up while a chip's
 /// settings popover is open, so the indicators stay in view as they are configured; a press
 /// elsewhere or Esc puts it away.
+#[allow(clippy::too_many_arguments)]
 fn overflow_list(
     ui: &Ui,
     anchor: &egui::Response,
     items: &[Item],
+    card: &ChartCard,
     config: &IndicatorConfig,
     chart_id: u64,
     action: &mut Option<Action>,
@@ -459,6 +482,7 @@ fn overflow_list(
         open = !open;
     }
     if open {
+        let mut wants_the_chart = false;
         let dismissed = popover::show(
             &ctx,
             anchor.id.with("overflow"),
@@ -468,7 +492,7 @@ fn overflow_list(
             false,
             |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                list_header(ui, "Indicators", items.len());
+                list_header(ui, tr!("Indicators"), items.len());
                 let mut picked = None;
                 let rows = |ui: &mut Ui, picked: &mut Option<Action>| {
                     let group_of = |item: &Item| match item.kind {
@@ -478,7 +502,7 @@ fn overflow_list(
                     let groups = (0..2)
                         .filter(|group| items.iter().any(|i| group_of(i) == *group))
                         .count();
-                    for (heading, wanted) in [("Built-in", 0), ("Scripts", 1)] {
+                    for (heading, wanted) in [(tr!("Built-in"), 0), (tr!("Scripts"), 1)] {
                         let group: Vec<&Item> =
                             items.iter().filter(|i| group_of(i) == wanted).collect();
                         if group.is_empty() {
@@ -488,7 +512,7 @@ fn overflow_list(
                             kit::menu_heading(ui, heading);
                         }
                         for item in group {
-                            list_row(ui, item, config, chart_id, picked);
+                            list_row(ui, item, card, config, chart_id, picked);
                         }
                     }
                 };
@@ -501,6 +525,7 @@ fn overflow_list(
                 } else {
                     rows(ui, &mut picked);
                 }
+                wants_the_chart = matches!(picked, Some(Action::ResetPoints(_)));
                 // A chip's settings hang off the whole list, so the list stays in view.
                 *action = match picked {
                     Some(Action::ConfigureScript(id, _)) => Some(Action::ConfigureScript(
@@ -511,7 +536,9 @@ fn overflow_list(
                 };
             },
         );
-        if dismissed && open_script_popover(&ctx).is_none_or(|(chart, _)| chart != chart_id) {
+        if wants_the_chart
+            || (dismissed && open_script_popover(&ctx).is_none_or(|(chart, _)| chart != chart_id))
+        {
             open = false;
         }
     }
@@ -563,6 +590,7 @@ fn list_header(ui: &mut Ui, title: &str, count: usize) {
 fn list_row(
     ui: &mut Ui,
     item: &Item,
+    card: &ChartCard,
     config: &IndicatorConfig,
     chart_id: u64,
     action: &mut Option<Action>,
@@ -570,9 +598,11 @@ fn list_row(
     let id = ui.id().with(("indicator-row", item.kind));
     let (rect, body) = ui.allocate_exact_size(vec2(ui.available_width(), LIST_ROW), Sense::click());
     let dim = if item.visible { 1.0 } else { 0.5 };
-    let open = egui::Popup::is_id_open(ui.ctx(), id.with("period"))
-        || matches!(item.kind, Kind::Script(script) if open_script_popover(ui.ctx()) == Some((chart_id, script)));
-    if body.hovered() || open {
+    let open = matches!(item.kind, Kind::Script(script) if open_script_popover(ui.ctx()) == Some((chart_id, script)));
+    if card.selected_indicator() == Some(item.kind) {
+        ui.painter()
+            .rect_filled(rect, 7.0, theme::selected_tint(body.hovered()));
+    } else if body.hovered() || open {
         ui.painter().rect_filled(rect, 7.0, kit::primary(0.07));
     }
 
@@ -597,15 +627,26 @@ fn list_row(
             &label,
         )
     };
-    if place(ui, 2, Icon::Xmark, format!("Remove {}", item.title), true).clicked() {
+    if place(
+        ui,
+        2,
+        Icon::Xmark,
+        tr!("Remove {title}", title = item.title),
+        true,
+    )
+    .clicked()
+    {
         *action = Some(remove_action(item));
     }
     for control in control_buttons(item).into_iter().rev() {
         let response = place(
             ui,
-            usize::from(control.label == "Settings"),
+            usize::from(matches!(
+                control.action,
+                Action::OpenIndicatorSettings | Action::ConfigureScript(..)
+            )),
             control.icon,
-            format!("{} {}", control.label, item.title),
+            (control.describe)(&item.title),
             false,
         );
         if response.clicked() {
@@ -655,33 +696,11 @@ fn list_row(
         );
     }
 
-    let body = crate::ui::accessibility::label(
-        body,
-        if item.has_settings() {
-            format!("{} settings", item.title)
-        } else {
-            format!(
-                "{}, {}",
-                item.title,
-                if item.visible { "shown" } else { "hidden" }
-            )
-        },
-    );
-    if body.clicked() {
-        match item.kind {
-            Kind::BuiltIn(BuiltIn::Ema) => {}
-            Kind::Script(script) => *action = Some(Action::ConfigureScript(script, rect)),
-            Kind::BuiltIn(_) => *action = Some(Action::ToggleVisible(item.kind)),
-        }
+    let body = crate::ui::accessibility::label(body, chip_description(item));
+    if let Some(asked) = click_action(item, &body, rect) {
+        *action = Some(asked);
     }
-    if item.kind == Kind::BuiltIn(BuiltIn::Ema) {
-        egui::Popup::menu(&body)
-            .id(id.with("period"))
-            .frame(kit::menu_frame())
-            .gap(6.0)
-            .show(|ui| ema_menu(ui, config, action));
-    }
-    item_context_menu(ui, &body, item, rect, config, action);
+    item_context_menu(ui, &body, item, rect, card, config, action);
 }
 
 /// One applied indicator: a quiet name capsule with a small x at its right end that removes it,
@@ -689,6 +708,7 @@ fn list_row(
 fn chip(
     ui: &mut Ui,
     item: &Item,
+    card: &ChartCard,
     config: &IndicatorConfig,
     chart_id: u64,
     action: &mut Option<Action>,
@@ -698,13 +718,21 @@ fn chip(
         .ctx()
         .data(|data| data.get_temp::<bool>(id).unwrap_or(false));
     // The settings popup keeps the controls up while the pointer is inside it.
-    let popup_open = egui::Popup::is_id_open(ui.ctx(), id.with("period"))
-        || matches!(item.kind, Kind::Script(script) if open_script_popover(ui.ctx()) == Some((chart_id, script)));
-    let controls = hovered || popup_open;
+    let popup_open = matches!(item.kind, Kind::Script(script) if open_script_popover(ui.ctx()) == Some((chart_id, script)));
+    let selected = card.selected_indicator() == Some(item.kind);
     let opacity = if item.visible { 1.0 } else { 0.55 };
 
     let name = item.title_galley(ui, name_color(item.visible));
     let buttons = control_buttons(item);
+    // Selecting only tints a chip: it never changes a width, so no chip moves from under a click.
+    // The keyboard gets the controls by standing on the chip, which a click never does. A chip
+    // with none (a script still waiting for its inputs) never makes room for them.
+    let keyboard = ui.memory(|memory| memory.focused()).is_some_and(|focus| {
+        focus == id.with("name")
+            || focus == id.with("remove")
+            || (0..buttons.len()).any(|index| focus == id.with(("control", index)))
+    });
+    let controls = (hovered || popup_open || keyboard) && !buttons.is_empty();
     let controls_width = if controls {
         SPACING + buttons.len() as f32 * CONTROL_SIZE + (buttons.len() - 1) as f32
     } else {
@@ -718,8 +746,12 @@ fn chip(
     let fill = if hovered || popup_open { 0.10 } else { 0.06 };
     ui.painter()
         .rect_filled(rect, CAPSULE_HEIGHT / 2.0, kit::primary(fill * opacity));
+    if selected {
+        ui.painter()
+            .rect_filled(rect, CAPSULE_HEIGHT / 2.0, theme::selected_tint(hovered));
+    }
 
-    // The name: opens the settings when there are any, otherwise it just shows or hides.
+    // A click selects, a double click opens the settings, on the name or beside it.
     let name_rect = Rect::from_min_size(
         pos2(rect.left() + CAPSULE_PADDING, rect.top()),
         vec2(name.size().x, CAPSULE_HEIGHT),
@@ -727,42 +759,17 @@ fn chip(
     let name_response = ui
         .interact(name_rect, id.with("name"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let name_response = crate::ui::accessibility::label(
-        name_response,
-        if item.has_settings() {
-            format!("{} settings", item.title)
-        } else {
-            format!(
-                "{}, {}",
-                item.title,
-                if item.visible { "shown" } else { "hidden" }
-            )
-        },
-    );
-    let name_response = if item.has_settings() {
-        name_response.on_hover_text(format!("Edit {}", item.title))
-    } else {
-        name_response
-    };
+    let name_response = crate::ui::accessibility::label(name_response, chip_description(item));
     let mut x = name_rect.right();
     ui.painter().galley(
         pos2(name_rect.left(), rect.center().y - name.size().y / 2.0),
         name,
         name_color(item.visible),
     );
-    if name_response.clicked() {
-        match item.kind {
-            Kind::BuiltIn(BuiltIn::Ema) => {}
-            Kind::Script(script) => *action = Some(Action::ConfigureScript(script, rect)),
-            Kind::BuiltIn(_) => *action = Some(Action::ToggleVisible(item.kind)),
-        }
-    }
-    if item.kind == Kind::BuiltIn(BuiltIn::Ema) {
-        egui::Popup::menu(&name_response)
-            .id(id.with("period"))
-            .frame(kit::menu_frame())
-            .gap(6.0)
-            .show(|ui| ema_menu(ui, config, action));
+    // The chip answers the pointer as one, though the name lies over it: left and right alike.
+    let clicks = body.union(name_response);
+    if let Some(asked) = click_action(item, &clicks, rect) {
+        *action = Some(asked);
     }
     if let Some(mark) = item.mark() {
         x += SPACING;
@@ -779,7 +786,7 @@ fn chip(
                 ),
                 Vec2::splat(CONTROL_SIZE),
             );
-            let label = format!("{} {}", button.label, item.title);
+            let label = (button.describe)(&item.title);
             let response = icon_button(
                 ui,
                 slot,
@@ -811,7 +818,7 @@ fn chip(
         Vec2::splat(CONTROL_SIZE),
     );
     let strength = if controls { 0.6 } else { 0.32 };
-    let label = format!("Remove {}", item.title);
+    let label = tr!("Remove {title}", title = item.title);
     if icon_button(
         ui,
         remove,
@@ -835,35 +842,67 @@ fn chip(
         .is_some_and(|pos| rect.contains(pos));
     ui.ctx()
         .data_mut(|data| data.insert_temp(id, under_pointer));
-    item_context_menu(ui, &body, item, rect, config, action);
+    item_context_menu(ui, &clicks, item, rect, card, config, action);
 }
 
 struct Control {
     icon: Icon,
-    label: &'static str,
+    /// What the control does to the indicator titled so, for its tooltip and screen readers.
+    describe: fn(&str) -> String,
     action: Action,
+}
+
+/// What a click on a chip or row asks: a double click the settings, where there are any, a
+/// single one to select. A script still waiting for its inputs takes neither.
+fn click_action(item: &Item, response: &egui::Response, anchor: Rect) -> Option<Action> {
+    if item.pending {
+        return None;
+    }
+    if response.double_clicked() && item.has_settings() {
+        return Some(match item.kind {
+            Kind::Script(script) => Action::ConfigureScript(script, anchor),
+            Kind::BuiltIn(_) => Action::OpenIndicatorSettings,
+        });
+    }
+    response.clicked().then_some(Action::Select(item.kind))
+}
+
+/// What a chip says to a screen reader: whether its indicator is shown.
+fn chip_description(item: &Item) -> String {
+    if item.visible {
+        tr!("{title}, shown", title = item.title)
+    } else {
+        tr!("{title}, hidden", title = item.title)
+    }
 }
 
 /// The eye and, where the indicator has settings, the settings control. Removing is the x.
 fn control_buttons(item: &Item) -> Vec<Control> {
+    if item.pending {
+        return Vec::new();
+    }
     let mut buttons = vec![Control {
         icon: if item.visible {
             Icon::Eye
         } else {
             Icon::EyeSlash
         },
-        label: if item.visible { "Hide" } else { "Show" },
+        describe: if item.visible {
+            |title| tr!("Hide {title}", title = title)
+        } else {
+            |title| tr!("Show {title}", title = title)
+        },
         action: Action::ToggleVisible(item.kind),
     }];
     match item.kind {
         Kind::BuiltIn(BuiltIn::Ema) => buttons.push(Control {
             icon: Icon::Sliders,
-            label: "Settings",
+            describe: |title| tr!("Settings {title}", title = title),
             action: Action::OpenIndicatorSettings,
         }),
         Kind::Script(id) => buttons.push(Control {
             icon: Icon::Sliders,
-            label: "Settings",
+            describe: |title| tr!("Settings {title}", title = title),
             action: Action::ConfigureScript(id, Rect::NOTHING),
         }),
         Kind::BuiltIn(_) => {}
@@ -886,9 +925,8 @@ pub(crate) fn menu_heading(ui: &mut Ui, title: &str) {
 }
 
 fn ema_menu(ui: &mut Ui, config: &IndicatorConfig, action: &mut Option<Action>) {
-    ui.set_width(130.0);
     ui.spacing_mut().item_spacing.y = 0.0;
-    menu_heading(ui, "EMA period");
+    menu_heading(ui, tr!("EMA period"));
     for period in EMA_PERIODS {
         if kit::menu_item_marked(
             ui,
@@ -908,26 +946,49 @@ fn item_context_menu(
     body: &egui::Response,
     item: &Item,
     chip: Rect,
+    card: &ChartCard,
     config: &IndicatorConfig,
     action: &mut Option<Action>,
 ) {
-    body.context_menu(|ui| item_menu(ui, item, chip, config, action));
+    body.context_menu(|ui| item_menu(ui, item, chip, card, config, action));
 }
 
 fn item_menu(
     ui: &mut Ui,
     item: &Item,
     chip: Rect,
+    card: &ChartCard,
     config: &IndicatorConfig,
     action: &mut Option<Action>,
 ) {
-    ui.set_width(180.0);
     ui.spacing_mut().item_spacing.y = 0.0;
+    if item.pending {
+        kit::menu_fit_rows(ui, &[(tr!("Remove"), None)]);
+        if kit::menu_item(ui, Icon::Trash, tr!("Remove"), true, true) {
+            *action = Some(remove_action(item));
+            ui.close();
+        }
+        return;
+    }
+    let resettable = matches!(item.kind, Kind::Script(id) if card.has_point_inputs(id));
     let (icon, label) = if item.visible {
-        (Icon::EyeSlash, "Hide")
+        (Icon::EyeSlash, tr!("Hide"))
     } else {
-        (Icon::Eye, "Show")
+        (Icon::Eye, tr!("Show"))
     };
+    let mut rows = vec![(label, None)];
+    if matches!(item.kind, Kind::Script(_)) {
+        rows.push((tr!("Settings…"), None));
+        rows.extend(resettable.then(|| (tr!("Reset points…"), None)));
+        rows.push((tr!("Pine logs"), None));
+    }
+    rows.push((tr!("Remove"), None));
+    let periods = EMA_PERIODS.map(|period| period.to_string());
+    if item.kind == Kind::BuiltIn(BuiltIn::Ema) {
+        // Not the heading: it is smaller and starts further left than any row.
+        rows.extend(periods.iter().map(|period| (period.as_str(), None)));
+    }
+    kit::menu_fit_rows(ui, &rows);
     if kit::menu_item(ui, icon, label, true, false) {
         *action = Some(Action::ToggleVisible(item.kind));
         ui.close();
@@ -938,11 +999,15 @@ fn item_menu(
             ema_menu(ui, config, action);
         }
         Kind::Script(id) => {
-            if kit::menu_item(ui, Icon::Sliders, "Settings…", true, false) {
+            if kit::menu_item(ui, Icon::Sliders, tr!("Settings…"), true, false) {
                 *action = Some(Action::ConfigureScript(id, chip));
                 ui.close();
             }
-            if kit::menu_item(ui, Icon::DocText, "Pine logs", true, false) {
+            if resettable && kit::menu_item(ui, Icon::Target, tr!("Reset points…"), true, false) {
+                *action = Some(Action::ResetPoints(id));
+                ui.close();
+            }
+            if kit::menu_item(ui, Icon::DocText, tr!("Pine logs"), true, false) {
                 *action = Some(Action::OpenPineLogs(id));
                 ui.close();
             }
@@ -950,7 +1015,7 @@ fn item_menu(
         Kind::BuiltIn(_) => {}
     }
     kit::menu_separator(ui);
-    if kit::menu_item(ui, Icon::Trash, "Remove", true, true) {
+    if kit::menu_item(ui, Icon::Trash, tr!("Remove"), true, true) {
         *action = Some(remove_action(item));
         ui.close();
     }
@@ -959,7 +1024,7 @@ fn item_menu(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     #[test]
     fn built_in_visibility_keeps_the_applied_chip() {
@@ -1049,11 +1114,10 @@ mod tests {
         let empty = IndicatorConfig::default();
         let full = IndicatorConfig {
             show_volume: true,
-            show_rsi: true,
             show_ema: true,
             show_bollinger: true,
             show_trend_flips: true,
-            hide_rsi: true,
+            hide_bollinger: true,
             ..IndicatorConfig::default()
         };
         let mut card = ChartCard::default();
@@ -1074,8 +1138,8 @@ mod tests {
     fn the_x_removes_a_built_in_or_a_script_and_every_chip_has_one() {
         let item = |kind| Item::bare(kind, "x", true);
         assert_eq!(
-            remove_action(&item(Kind::BuiltIn(BuiltIn::Rsi))),
-            Action::Remove(BuiltIn::Rsi)
+            remove_action(&item(Kind::BuiltIn(BuiltIn::Bollinger))),
+            Action::Remove(BuiltIn::Bollinger)
         );
         assert_eq!(
             remove_action(&item(Kind::Script(7))),
@@ -1101,7 +1165,6 @@ mod tests {
         use crate::ui::render_tests::Screen;
         let config = IndicatorConfig {
             show_volume: true,
-            show_rsi: true,
             show_ema: true,
             show_bollinger: true,
             show_trend_flips: true,
@@ -1123,7 +1186,7 @@ mod tests {
             })
         };
         let last = frame(&mut screen, Vec::new());
-        let pill = text_pos(&last, "+3").expect("three chips fold into a pill");
+        let pill = text_pos(&last, "+2").expect("two chips fold into a pill");
         let click = |pressed| egui::Event::PointerButton {
             pos: pill,
             button: egui::PointerButton::Primary,
@@ -1144,6 +1207,364 @@ mod tests {
     }
 
     #[test]
+    fn a_right_click_on_the_name_opens_the_menu_with_the_ema_periods() {
+        use crate::ui::render_tests::Screen;
+        let card = ChartCard::default();
+        let config = IndicatorConfig {
+            show_ema: true,
+            ..IndicatorConfig::default()
+        };
+        let mut screen = Screen::new(egui::vec2(420.0, 380.0));
+        let frame = |screen: &mut Screen, events: Vec<egui::Event>| {
+            screen.run(events, |ui| {
+                ui.add_space(24.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(20.0);
+                    show(ui, &card, &config, 1);
+                });
+            })
+        };
+        let last = frame(&mut screen, Vec::new());
+        let name = text_pos(&last, "EMA 20").expect("the chip");
+        frame(&mut screen, vec![egui::Event::PointerMoved(name)]);
+        for pressed in [true, false] {
+            let press = egui::Event::PointerButton {
+                pos: name,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(&mut screen, vec![press]);
+        }
+        let mut last = frame(&mut screen, Vec::new());
+        for _ in 0..4 {
+            last = frame(&mut screen, Vec::new());
+        }
+        let words = Screen::words(&last);
+        for wanted in ["Hide", "EMA period", "200", "Remove"] {
+            assert!(words.iter().any(|word| word == wanted), "{words:?}");
+        }
+        assert_eq!(Screen::truncated_text(&last), Vec::<String>::new());
+        screen.save("ema-menu", last);
+    }
+
+    #[test]
+    fn a_hovered_chip_beside_a_selected_one_stays_within_the_strips_room() {
+        use crate::ui::render_tests::Screen;
+        let config = IndicatorConfig::default();
+        for width in (120..420).step_by(4) {
+            let width = width as f32;
+            let mut card = ChartCard::default();
+            let first = card.add_pine_instance(None, "Squeeze Momentum", "plot(close)");
+            card.add_pine_instance(None, "Trend", "plot(close)");
+            card.set_selected_indicator(Some(Kind::Script(first)));
+            let mut screen = Screen::new(egui::vec2(width, 120.0));
+            // One frame: what it drew, and how far the strip's right edge is past its room.
+            let frame = |screen: &mut Screen, events: Vec<egui::Event>| {
+                let mut past = 0.0;
+                let output = screen.run(events, |ui| {
+                    let room = ui.max_rect().right();
+                    let strip = ui.horizontal(|ui| {
+                        show(ui, &card, &config, 1);
+                    });
+                    past = strip.response.rect.right() - room;
+                });
+                (output, past)
+            };
+            frame(&mut screen, Vec::new());
+            let (last, _) = frame(&mut screen, Vec::new());
+            let Some(other) = text_pos(&last, "Trend") else {
+                continue;
+            };
+            frame(&mut screen, vec![egui::Event::PointerMoved(other)]);
+            let mut past = 0.0;
+            for _ in 0..20 {
+                past = frame(&mut screen, Vec::new()).1;
+            }
+            assert!(past <= 0.5, "{width}: {past} past its room");
+        }
+    }
+
+    #[test]
+    fn a_double_click_on_another_chip_than_the_selected_one_opens_its_settings() {
+        use crate::ui::render_tests::Screen;
+        // All along the name: a chip that slid left would put its eye under the right end.
+        for across in (-32..=32).step_by(8) {
+            let mut card = ChartCard::default();
+            // The newest chip stands leftmost: the selection is to the left of the chip clicked.
+            let clicked = card.add_pine_instance(None, "Trend Follower", "plot(close)");
+            let selected = card.add_pine_instance(None, "Squeeze Momentum", "plot(close)");
+            card.set_selected_indicator(Some(Kind::Script(selected)));
+            let config = IndicatorConfig::default();
+            let mut screen = Screen::new(egui::vec2(700.0, 120.0));
+            // Each frame here is a tenth of a second: room for those between the two clicks.
+            screen
+                .ctx
+                .options_mut(|options| options.input_options.max_double_click_delay = 1.0);
+            let mut asked = Vec::new();
+            let mut frame = |screen: &mut Screen, card: &mut ChartCard, events| {
+                let mut now = None;
+                let output = screen.run(events, |ui| {
+                    ui.horizontal(|ui| {
+                        now = show(ui, card, &config, 1);
+                    });
+                });
+                // As the workspace does with a selection.
+                if let Some(Action::Select(kind)) = &now {
+                    card.set_selected_indicator(Some(*kind));
+                }
+                asked.extend(now);
+                output
+            };
+            let name =
+                |output: &egui::FullOutput| text_pos(output, "Trend Follower").expect("the chip");
+            frame(&mut screen, &mut card, Vec::new());
+            let rest = name(&frame(&mut screen, &mut card, Vec::new()));
+            // Onto the chip, then to the spot once it has opened.
+            let moved = vec![egui::Event::PointerMoved(rest)];
+            frame(&mut screen, &mut card, moved);
+            frame(&mut screen, &mut card, Vec::new());
+            let at =
+                name(&frame(&mut screen, &mut card, Vec::new())) + egui::vec2(across as f32, 0.0);
+            let moved = vec![egui::Event::PointerMoved(at)];
+            frame(&mut screen, &mut card, moved);
+            for _ in 0..2 {
+                for pressed in [true, false] {
+                    let press = egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    };
+                    frame(&mut screen, &mut card, vec![press]);
+                }
+                // A person's second click comes frames later, on whatever stands there by then.
+                for _ in 0..2 {
+                    frame(&mut screen, &mut card, Vec::new());
+                }
+            }
+            assert_eq!(asked.len(), 2, "{across}: {asked:?}");
+            assert_eq!(asked[0], Action::Select(Kind::Script(clicked)), "{across}");
+            assert!(
+                matches!(asked[1], Action::ConfigureScript(id, _) if id == clicked),
+                "{across}: {asked:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn selecting_moves_no_chip_and_the_keyboard_opens_one_by_standing_on_it() {
+        use crate::ui::render_tests::Screen;
+        let mut card = ChartCard::default();
+        // The newest chip stands leftmost: what opens it moves the older one.
+        card.add_pine_instance(None, "Trend Follower", "plot(close)");
+        let first = card.add_pine_instance(None, "Squeeze Momentum", "plot(close)");
+        let config = IndicatorConfig::default();
+        let mut screen = Screen::new(egui::vec2(700.0, 120.0));
+        let frame = |screen: &mut Screen, card: &ChartCard, events: Vec<egui::Event>| {
+            screen.run(events, |ui| {
+                ui.horizontal(|ui| {
+                    show(ui, card, &config, 1);
+                });
+            })
+        };
+        let second = |output: &egui::FullOutput| text_pos(output, "Trend Follower").expect("chip");
+        frame(&mut screen, &card, Vec::new());
+        let rest = second(&frame(&mut screen, &card, Vec::new()));
+        card.set_selected_indicator(Some(Kind::Script(first)));
+        frame(&mut screen, &card, Vec::new());
+        assert_eq!(second(&frame(&mut screen, &card, Vec::new())), rest);
+
+        let tab = egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let opened = (0..4).any(|_| {
+            frame(&mut screen, &card, vec![tab.clone()]);
+            second(&frame(&mut screen, &card, Vec::new())).x > rest.x
+        });
+        assert!(opened, "Tab onto the first chip shows its controls");
+    }
+
+    #[test]
+    fn a_chip_under_the_keyboard_and_one_under_the_pointer_both_fit() {
+        use crate::ui::render_tests::Screen;
+        let config = IndicatorConfig::default();
+        for width in (120..420).step_by(4) {
+            let width = width as f32;
+            let mut card = ChartCard::default();
+            card.add_pine_instance(None, "Trend", "plot(close)");
+            card.add_pine_instance(None, "Squeeze Momentum", "plot(close)");
+            let mut screen = Screen::new(egui::vec2(width, 120.0));
+            let frame = |screen: &mut Screen, events: Vec<egui::Event>| {
+                let mut past = 0.0;
+                let output = screen.run(events, |ui| {
+                    let room = ui.max_rect().right();
+                    let strip = ui.horizontal(|ui| {
+                        show(ui, &card, &config, 1);
+                    });
+                    past = strip.response.rect.right() - room;
+                });
+                (output, past)
+            };
+            frame(&mut screen, Vec::new());
+            let (last, _) = frame(&mut screen, Vec::new());
+            let Some(other) = text_pos(&last, "Trend") else {
+                continue;
+            };
+            // Tab onto the leftmost chip's name, then the pointer onto the other chip.
+            let tab = egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            for _ in 0..2 {
+                frame(&mut screen, vec![tab.clone()]);
+                frame(&mut screen, Vec::new());
+            }
+            let other = text_pos(&frame(&mut screen, Vec::new()).0, "Trend").unwrap_or(other);
+            frame(&mut screen, vec![egui::Event::PointerMoved(other)]);
+            let mut past = 0.0;
+            for _ in 0..20 {
+                past = frame(&mut screen, Vec::new()).1;
+            }
+            assert!(past <= 0.5, "{width}: {past} past its room");
+        }
+    }
+
+    #[test]
+    fn selecting_a_chip_never_folds_the_strip() {
+        use crate::ui::render_tests::Screen;
+        let config = IndicatorConfig::default();
+        let name = "Squeeze Momentum";
+        let shown = |width: f32, selected: bool| {
+            let mut card = ChartCard::default();
+            let id = card.add_pine_instance(None, name, "plot(close)");
+            card.set_selected_indicator(selected.then_some(Kind::Script(id)));
+            let mut screen = Screen::new(egui::vec2(width, 120.0));
+            let frame = |screen: &mut Screen| {
+                screen.run(Vec::new(), |ui| {
+                    ui.horizontal(|ui| {
+                        show(ui, &card, &config, 1);
+                    });
+                })
+            };
+            frame(&mut screen);
+            text_pos(&frame(&mut screen), name).is_some()
+        };
+        for width in (80..400).step_by(4) {
+            let width = width as f32;
+            assert_eq!(shown(width, false), shown(width, true), "{width}");
+        }
+    }
+
+    #[test]
+    fn a_click_on_a_name_selects_and_a_double_click_opens_the_settings() {
+        use crate::ui::render_tests::Screen;
+        let mut card = ChartCard::default();
+        let id = card.add_pine_instance(None, "Squeeze Momentum", "plot(close)");
+        let config = IndicatorConfig::default();
+        let mut screen = Screen::new(egui::vec2(560.0, 120.0));
+        let mut asked = Vec::new();
+        let mut frame = |screen: &mut Screen, events: Vec<egui::Event>| {
+            screen.run(events, |ui| {
+                ui.add_space(24.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(20.0);
+                    asked.extend(show(ui, &card, &config, 1));
+                });
+            })
+        };
+        let last = frame(&mut screen, Vec::new());
+        let name = text_pos(&last, "Squeeze Momentum").expect("the chip");
+        let press = |pressed| egui::Event::PointerButton {
+            pos: name,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut screen, vec![egui::Event::PointerMoved(name)]);
+        frame(&mut screen, Vec::new());
+        for _ in 0..2 {
+            frame(&mut screen, vec![press(true)]);
+            frame(&mut screen, vec![press(false)]);
+        }
+        assert_eq!(asked.len(), 2, "{asked:?}");
+        assert_eq!(asked[0], Action::Select(Kind::Script(id)));
+        assert!(
+            matches!(asked[1], Action::ConfigureScript(script, _) if script == id),
+            "{asked:?}"
+        );
+    }
+
+    #[test]
+    fn a_waiting_scripts_chip_stays_put_under_the_pointer_and_its_x_removes_it() {
+        use crate::ui::chart::card::{PendingScript, SetupView};
+        use crate::ui::render_tests::Screen;
+        let mut card = ChartCard::default();
+        card.set_setup_view(SetupView {
+            pending: vec![PendingScript {
+                id: 7,
+                name: "Waiting".into(),
+                overlay: true,
+            }],
+            pick: None,
+            press_spent: false,
+        });
+        let config = IndicatorConfig::default();
+        let mut screen = Screen::new(egui::vec2(560.0, 120.0));
+        let asked = std::cell::RefCell::new(Vec::new());
+        let frame = |screen: &mut Screen, events: Vec<egui::Event>| {
+            screen.run(events, |ui| {
+                ui.add_space(24.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(20.0);
+                    asked.borrow_mut().extend(show(ui, &card, &config, 1));
+                });
+            })
+        };
+        let last = frame(&mut screen, Vec::new());
+        let name = text_pos(&last, "Waiting").expect("the chip");
+        frame(&mut screen, vec![egui::Event::PointerMoved(name)]);
+        let mut hovered = frame(&mut screen, Vec::new());
+        for _ in 0..3 {
+            hovered = frame(&mut screen, Vec::new());
+        }
+        assert_eq!(
+            text_pos(&hovered, "Waiting"),
+            Some(name),
+            "it does not move"
+        );
+
+        // The x sits at the chip's right end, past the name and its loading mark: clicking
+        // along the chip, nothing happens before it.
+        for step in 1..120 {
+            let at = name + egui::vec2(step as f32, 0.0);
+            frame(&mut screen, vec![egui::Event::PointerMoved(at)]);
+            for pressed in [true, false] {
+                frame(
+                    &mut screen,
+                    vec![egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    }],
+                );
+            }
+            if !asked.borrow().is_empty() {
+                break;
+            }
+        }
+        assert_eq!(*asked.borrow(), [Action::RemoveScript(7)]);
+    }
+
+    #[test]
     fn a_failure_outranks_a_run_in_progress_and_each_takes_room() {
         let mut item = Item::bare(Kind::Script(1), "Script", true);
         assert_eq!(item.mark_room(), 0.0);
@@ -1159,7 +1580,7 @@ mod tests {
     fn chip_titles_and_controls_follow_the_indicator() {
         let item = |kind, visible| Item::bare(kind, "x", visible);
         assert_eq!(
-            control_buttons(&item(Kind::BuiltIn(BuiltIn::Rsi), true)).len(),
+            control_buttons(&item(Kind::BuiltIn(BuiltIn::Bollinger), true)).len(),
             1
         );
         assert_eq!(
@@ -1202,11 +1623,10 @@ mod tests {
         }
         let config = IndicatorConfig {
             show_volume: true,
-            show_rsi: true,
             show_ema: true,
             show_bollinger: true,
             show_trend_flips: true,
-            hide_rsi: true,
+            hide_bollinger: true,
             ..IndicatorConfig::default()
         };
         let mut card = ChartCard::default();
@@ -1259,12 +1679,12 @@ mod tests {
     fn card_comparing(symbols: &[&str]) -> ChartCard {
         use crate::model::overlay::OverlayList;
         use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
-        let main = crate::model::InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let main = degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT");
         let mut list = OverlayList::new();
         for symbol in symbols {
             list.add(
                 &main,
-                crate::model::InstrumentId::new(DataSource::Binance, *symbol),
+                degenview_market_core::InstrumentId::new(DataSource::Binance, *symbol),
                 None,
             );
         }

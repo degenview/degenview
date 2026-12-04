@@ -352,7 +352,10 @@ fn a_picked_time_reads_back_as_the_same_utc_minute() {
     use crate::model::portfolio::editor::date_text;
     // The picker writes `date_text(.., 0)`; the dialog reads it with `parse_timestamp`.
     let picked = 1_800_000_060_000;
-    assert_eq!(format::parse_timestamp(&date_text(picked, 0)), Some(picked));
+    assert_eq!(
+        degenview_market_core::calendar::parse_timestamp(&date_text(picked, 0)),
+        Some(picked)
+    );
 }
 
 #[test]
@@ -565,4 +568,171 @@ fn gallery_of_the_new_pages() {
         }
         screen.save(name, last.expect("a frame"));
     }
+}
+
+/// The dialog's pages in the pseudo-locale, in both themes: their words come through `tr!`, so
+/// none shows without brackets, and the longer text fits the sheet: no label is cut. With
+/// `DEGENVIEW_GALLERY_DIR` set the pictures are written out to look at.
+#[test]
+fn the_dialog_draws_in_the_pseudo_locale() {
+    use crate::i18n::{Locale, tr, with_locale};
+    use crate::ui::render_tests::{Screen, gallery_dir};
+    use crate::ui::theme::{AppTheme, RestoreDefaultTheme};
+    let _theme = RestoreDefaultTheme;
+    with_locale(Locale::PSEUDO, || {
+        for (name, tool, tab, expected) in [
+            (
+                "trend-line-style",
+                Tool::TrendLine,
+                Tab::Style,
+                vec![tr!("Template"), tr!("Thickness"), tr!("Arrowheads")],
+            ),
+            (
+                "long-inputs",
+                Tool::LongPosition,
+                Tab::Inputs,
+                vec![tr!("Account"), tr!("Lot size"), tr!("Leverage")],
+            ),
+            (
+                "fib-levels",
+                Tool::FibRetracement,
+                Tab::Levels,
+                vec![tr!("Restore defaults"), tr!("Add level")],
+            ),
+            (
+                "text",
+                Tool::Rectangle,
+                Tab::Text,
+                vec![tr!("Font"), tr!("Text color"), tr!("Bold")],
+            ),
+        ] {
+            for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+                let mut dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
+                dialog.tab = tab;
+                let mut store = templates();
+                let mut screen = Screen::new(vec2(900.0, 900.0));
+                crate::ui::theme::apply(&screen.ctx, app_theme);
+                let mut last = None;
+                for _ in 0..4 {
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        dialog.show(ui.ctx(), &mut store);
+                    }));
+                }
+                let last = last.expect("a frame");
+                let shown = Screen::words(&last);
+                for word in expected.iter().chain(&[tr!("OK"), tr!("Cancel")]) {
+                    assert!(word.starts_with('['), "{word} is not in the pseudo-locale");
+                    assert!(
+                        shown.iter().any(|text| text == word),
+                        "{name} {theme_name}: {word} is not drawn: {shown:?}"
+                    );
+                }
+                assert_eq!(
+                    Screen::truncated_text(&last),
+                    Vec::<String>::new(),
+                    "{name} {theme_name}: a label was cut"
+                );
+                if gallery_dir().is_some() {
+                    screen.save(&format!("drawing-dialog-pseudo-{name}-{theme_name}"), last);
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn escape_in_the_text_box_leaves_the_box_before_the_dialog() {
+    use crate::ui::kit::focus::testing::type_into;
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Text;
+
+    type_into(&ctx, Id::new("drawing-text"), Some("note"), |events| {
+        frame(&ctx, &mut dialog, &mut store, events);
+    });
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(frame(&ctx, &mut dialog, &mut store, escape), Outcome::Open);
+    assert_eq!(dialog.draft.text(), "note");
+}
+
+#[test]
+fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
+    use crate::ui::kit::focus::testing::type_into;
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Coordinates;
+    let before = dialog.draft.anchors()[0].price;
+    let edit = Id::new(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
+
+    type_into(&ctx, edit, Some("5"), |events| {
+        frame(&ctx, &mut dialog, &mut store, events);
+    });
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(frame(&ctx, &mut dialog, &mut store, escape), Outcome::Open);
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, Vec::new()),
+        Outcome::Open
+    );
+    assert_eq!(dialog.draft.anchors()[0].price, before);
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, escape),
+        Outcome::Cancel
+    );
+}
+
+#[test]
+fn escape_closes_an_open_popup_before_the_dialog() {
+    use crate::ui::render_tests::Clicker;
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Style;
+    let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
+    let mut outcomes = Vec::new();
+    let mut body = |ui: &mut eframe::egui::Ui| match dialog.show(ui.ctx(), &mut store) {
+        Outcome::Open => {}
+        ended => outcomes.push(ended),
+    };
+    screen.frame(Vec::new(), &mut body);
+    screen.frame(Vec::new(), &mut body);
+    screen.click(tr!("Fill color"), &mut body);
+    assert!(screen.popup_open());
+
+    screen.frame(vec![key(Key::Escape)], &mut body);
+    screen.frame(Vec::new(), &mut body);
+    assert!(!screen.popup_open(), "Esc closes the picker");
+    screen.frame(vec![key(Key::Escape)], &mut body);
+    assert_eq!(outcomes, [Outcome::Cancel], "only the second Esc cancels");
+}
+
+#[test]
+fn only_a_look_chosen_in_the_dialog_is_new() {
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.draft.set_text("edited");
+    assert!(!dialog.has_new_look(), "text is no look");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    assert!(dialog.has_new_look());
+}
+
+#[test]
+fn forgetting_the_default_is_not_undone_by_ok() {
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    store.set_default(Tool::Rectangle, &style).expect("set");
+
+    dialog.forget_default(&mut store).expect("forget");
+    assert!(store.defaults().is_empty());
+    assert!(!dialog.has_new_look(), "OK must not bring it back");
+
+    // A look chosen after forgetting is a new choice.
+    style.stroke.width = 3.0;
+    dialog.set_style(style);
+    assert!(dialog.has_new_look());
 }

@@ -2,11 +2,12 @@
 
 use super::capture::cached_logo_image;
 use super::fixtures::{CHART_ID, chart_capture, parts, single};
+use crate::model::ChartCanvas;
 use crate::model::chart::snapshot::framing::Framing;
-use crate::model::{ChartCanvas, DataSource};
 use crate::ui::chart::card::studio_fixture::Fixture;
 use crate::ui::chart::card::{ChartCard, SnapshotFrame};
 use crate::ui::snapshot_studio::capture::ChartCapture;
+use degenview_market_core::DataSource;
 use eframe::egui::{Pos2, Rect, pos2};
 
 fn geometry_of(
@@ -45,8 +46,8 @@ fn indicators_hidden_in_the_chart_and_hidden_drawings_do_not_count() {
         .drawings
         .iter_mut()
         .for_each(|drawing| drawing.set_hidden(true));
-    hidden_parts.indicators.show_rsi = true;
-    hidden_parts.indicators.hide_rsi = true;
+    hidden_parts.indicators.show_ema = true;
+    hidden_parts.indicators.hide_ema = true;
     let capture = ChartCapture::new(fixture.card(), hidden_parts, 1.0, None).expect("captured");
     assert!(!capture.has_drawings(), "a hidden drawing is not drawn");
     assert!(
@@ -64,12 +65,10 @@ fn a_capture_is_the_size_of_the_chart_and_starts_as_the_chart_was() {
     let again = geometry_of(
         fixture.card(),
         &capture,
-        SnapshotFrame {
-            viewport: Some(Framing::default().viewport(capture.base(), capture.base().plot)),
-            ..SnapshotFrame::default()
-        },
+        SnapshotFrame::exactly(Framing::default().viewport(capture.base(), capture.base().plot)),
     );
     assert_eq!((again.start, again.end), (live.start, live.end));
+    assert_eq!((again.lead, again.slot_width), (live.lead, live.slot_width));
     assert!((again.minimum - live.minimum).abs() < 1e-6);
     assert!((again.maximum - live.maximum).abs() < 1e-6);
     assert_eq!(capture.base().plot, live.plot.size());
@@ -87,10 +86,7 @@ fn a_portion_is_a_capture_of_the_selection_showing_the_bars_it_covered() {
     let shown = geometry_of(
         fixture.card(),
         &portion,
-        SnapshotFrame {
-            viewport: Some(Framing::default().viewport(portion.base(), portion.base().plot)),
-            ..SnapshotFrame::default()
-        },
+        SnapshotFrame::exactly(Framing::default().viewport(portion.base(), portion.base().plot)),
     );
     // The bars across the selection, a slot of the live chart each.
     let across = f64::from(selection.width() / live.slot_width);
@@ -134,4 +130,33 @@ fn a_capture_is_frozen_from_what_the_card_was_given() {
 fn a_market_with_no_logo_of_its_own_has_none_to_freeze() {
     let ctx = eframe::egui::Context::default();
     assert!(cached_logo_image(&ctx, "CMC-TOP", DataSource::CoinMarketCap).is_none());
+}
+
+#[test]
+fn a_portion_holds_the_slots_selected_whatever_the_chart_keeps_free() {
+    // The script keeps far more slots free than some of these selections are wide.
+    let fixture = Fixture::reaching(300, 60);
+    let whole = chart_capture(&fixture, CHART_ID, None);
+    let slot = whole.base().plot.x / whole.base().bars_in_view as f32;
+    for selected in [8.0, 30.0, 90.0] {
+        let rect = Rect::from_min_max(pos2(40.0, 20.0), pos2(40.0 + selected * slot, 260.0));
+        let part = chart_capture(&fixture, CHART_ID, Some(rect));
+        assert!(
+            (part.base().bars_in_view - f64::from(selected)).abs() <= 1.0,
+            "{} slots held, {selected} selected",
+            part.base().bars_in_view
+        );
+        // The Width dial still halves what a picture with so many free slots shows.
+        let wide = Framing {
+            width: 2.0,
+            ..Framing::default()
+        };
+        let shown = wide.viewport(part.base(), part.base().plot).horizontal;
+        assert!(
+            (shown.visible as f64 - part.base().bars_in_view / 2.0).abs() <= 1.0,
+            "{} slots at 2×, of {}",
+            shown.visible,
+            part.base().bars_in_view
+        );
+    }
 }

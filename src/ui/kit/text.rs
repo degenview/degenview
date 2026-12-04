@@ -39,6 +39,32 @@ pub fn galley(
     galley_on(ui.painter(), value, size, weight, color, max_width)
 }
 
+/// A one-line galley at `size`, or at the smaller size that makes all of it fit `max_width`: for a
+/// miniature of something, which shows every word of it and has no room to wrap or to cut.
+pub fn galley_fitted(
+    ui: &Ui,
+    value: &str,
+    size: f32,
+    weight: f32,
+    color: Color32,
+    max_width: f32,
+) -> Arc<Galley> {
+    // Laid out as wide as it likes, to learn how wide it wants to be.
+    let natural = paragraph(ui, value, size, weight, color, 100_000.0);
+    let width = natural.size().x;
+    if width <= max_width {
+        return natural;
+    }
+    galley(
+        ui,
+        value,
+        size * max_width / width,
+        weight,
+        color,
+        max_width,
+    )
+}
+
 /// [`galley`] for code that paints on a bare [`Painter`], such as a picture of a chart.
 pub fn galley_on(
     painter: &Painter,
@@ -127,6 +153,30 @@ pub fn paragraph(
     color: Color32,
     width: f32,
 ) -> Arc<Galley> {
+    aligned_paragraph(ui, value, size, weight, color, width, egui::Align::Min)
+}
+
+/// [`paragraph`] with every line centred on the point the galley is painted at.
+pub fn centered_paragraph(
+    ui: &Ui,
+    value: &str,
+    size: f32,
+    weight: f32,
+    color: Color32,
+    width: f32,
+) -> Arc<Galley> {
+    aligned_paragraph(ui, value, size, weight, color, width, egui::Align::Center)
+}
+
+fn aligned_paragraph(
+    ui: &Ui,
+    value: &str,
+    size: f32,
+    weight: f32,
+    color: Color32,
+    width: f32,
+    align: egui::Align,
+) -> Arc<Galley> {
     let mut job = LayoutJob::default();
     job.append(
         value,
@@ -139,6 +189,7 @@ pub fn paragraph(
         },
     );
     job.wrap.max_width = width.max(1.0);
+    job.halign = align;
     ui.painter().layout_job(job)
 }
 

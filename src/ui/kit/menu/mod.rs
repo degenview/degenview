@@ -10,7 +10,7 @@ pub use fit::{
     fitted_context_menu, fitted_context_menu_min, fitted_menu, fitted_menu_rows, menu_fit,
     menu_fit_rows,
 };
-pub use picker::{menu_picker, menu_picker_hinted};
+pub use picker::{menu_picker, menu_picker_fitted, menu_picker_hinted};
 
 use super::{RED, REGULAR, SEMIBOLD, galley, hairline, primary, size};
 use crate::ui::icons::{self, Icon};
@@ -315,6 +315,33 @@ pub fn menu_popup<'a>(response: &egui::Response) -> egui::Popup<'a> {
     egui::Popup::menu(response)
         .frame(menu_frame())
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+}
+
+/// Shows `popup`, which hangs off `trigger`: the way to show one that may sit in a dialog or hold
+/// a field. Esc is the open popup's alone, so the dialog under it does not take the same press as
+/// Cancel. A click on the trigger closes it only after its body has drawn once more, so a field in
+/// it sees that it was left and keeps what was typed.
+pub fn show_popup<R>(
+    trigger: &egui::Response,
+    popup: egui::Popup<'_>,
+    body: impl FnOnce(&mut Ui) -> R,
+) -> Option<egui::InnerResponse<R>> {
+    let id = egui::Popup::default_response_id(trigger);
+    let closing = trigger.clicked() && egui::Popup::is_id_open(&trigger.ctx, id);
+    let popup = if closing {
+        popup.open_memory(None)
+    } else {
+        popup
+    };
+    let shown = popup.show(body);
+    if closing {
+        egui::Popup::close_id(&trigger.ctx, id);
+    }
+    // A field in the body that Esc ended has spent the press already, and egui kept the popup open.
+    if shown.is_some() {
+        crate::ui::kit::focus::take_escape(&trigger.ctx);
+    }
+    shown
 }
 
 /// `menu_popup` for a right-click on `response`, opening at the pointer.

@@ -14,14 +14,15 @@
 //! background; a *failed* lookup is never stored. The image bytes behind a URL are cached
 //! separately (`image::loader`).
 //!
-//! Equities (Alpaca) are kept out of every coin-oriented step: an absent logo must become a
+//! Equities (every stock source: Alpaca, Yahoo) are kept out of every coin-oriented step: an absent logo must become a
 //! monogram, never a plausible but wrong crypto match. Polymarket artwork is looked up by
 //! token; the other prediction markets have none. Callers draw a monogram until `get_url` has an answer.
 
-use crate::lock::lock;
-use crate::model::DataSource;
 use crate::service::cache::lookup::{self, Hit, LookupCache};
-use serde::{Deserialize, Serialize};
+use crate::service::discovery::coin_index;
+use degenview_market::venue::coins::CoinDirectory;
+use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -29,30 +30,25 @@ use std::time::{Duration, Instant};
 
 const STATIC_CDN: &str =
     "https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color";
-const STOCK_CDN: &str = "https://raw.githubusercontent.com/nvstly/icons/main/ticker_icons";
-const COINGECKO: &str = "https://api.coingecko.com/api/v3";
+/// Company artwork by ticker, widest first (ETFs, share classes and newer listings such as
+/// Anthropic's `ANT`; 41 of 41 sampled tickers, 2026-12-02). A 404 for a ticker it does not know.
+const STOCK_CDN: &str = "https://financialmodelingprep.com/image-stock";
+/// What `STOCK_CDN` lacks or if it goes away: 29 of the same 41, no ETF or share class.
+const STOCK_FALLBACK_CDN: &str = "https://raw.githubusercontent.com/nvstly/icons/main/ticker_icons";
 const DEXSCREENER: &str = "https://api.dexscreener.com/latest/dex";
 
-/// Persisted answers: `(source, ticker) → artwork URL`, and the top-coins snapshot.
+/// Persisted answers: `(source, ticker) → artwork URL`.
 const URL_NAMESPACE: &str = "icon_url";
-const COIN_INDEX_NAMESPACE: &str = "coin_index";
-const SNAPSHOT_KEY: &str = "top";
 /// The lookup namespaces this module reads on its first frame; `cache::control::launch` loads
 /// them before then.
-pub const NAMESPACES: [&str; 2] = [URL_NAMESPACE, COIN_INDEX_NAMESPACE];
+pub const NAMESPACES: [&str; 2] = [URL_NAMESPACE, coin_index::NAMESPACE];
 /// How long a found artwork is trusted before it is re-resolved in the background.
 const URL_TTL: Duration = Duration::from_secs(30 * 86_400);
-/// How long the persisted top-coins snapshot is used without being fetched again.
-const SNAPSHOT_TTL: Duration = Duration::from_secs(86_400);
 /// How long an exhausted lookup is remembered before the chain runs again.
 const NEGATIVE_TTL: Duration = Duration::from_secs(86_400);
 /// How soon a lookup that *failed* (offline, rate-limited) is tried again. A clean miss waits
 /// out `NEGATIVE_TTL`; a failure says nothing about whether the coin has artwork.
 const FAILURE_RETRY: Duration = Duration::from_secs(180);
-/// Coins pulled into the market snapshot.
-const MAX_COINS: usize = 250;
-/// Minimum spacing between snapshot attempts: a failed refresh must not re-fire for every card.
-const REFRESH_RETRY: Duration = Duration::from_secs(300);
 /// Longest string still plausibly a ticker; anything longer is a contract address.
 const MAX_SYMBOL_LENGTH: usize = 12;
 
@@ -185,9 +181,7 @@ pub fn clear_memory() {
     if let Ok(mut lookups) = symbol_lookups().lock() {
         lookups.clear();
     }
-    if let Ok(mut state) = snapshot_state().lock() {
-        *state = SnapshotState::new();
-    }
+    coin_index::clear();
 }
 
 /// The symbol reduced to its base asset, used by the symbol-keyed steps of the chain.
@@ -199,7 +193,8 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Gate
-        | DataSource::Mexc => source.base_asset(symbol).to_lowercase(),
+        | DataSource::Mexc
+        | DataSource::Bitvavo => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
     }
 }
@@ -210,7 +205,10 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
 fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, bool) {
     // A Polymarket token names its own artwork; Kalshi has none.
     if source == DataSource::Polymarket {
-        return match crate::service::market::polymarket::artwork_for_token(ticker) {
+        return match crate::service::wiring::venues()
+            .polymarket
+            .artwork_for_token(ticker)
+        {
             Ok(url) => (url, false),
             Err(()) => (None, true),
         };
@@ -222,24 +220,21 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     {
         return (None, false);
     }
-    if source == DataSource::Alpaca {
-        return (stock_icon(ticker), false);
+    if source.is_stock() {
+        return stock_icon(ticker);
     }
     let mut symbol = base.to_owned();
     let mut failed = false;
 
     // 1. Market snapshot: Binance/Coinbase base symbols and top-ranked coin ids.
-    let (snapshot, snapshot_failed) = snapshot();
-    failed |= snapshot_failed;
+    let (coins, coins_failed) = coin_index::load();
+    failed |= coins_failed;
     let by_source = match source {
-        DataSource::CoinGecko => snapshot
-            .by_id
-            .get(&ticker.to_lowercase())
-            .or_else(|| snapshot.by_symbol.get(&symbol)),
-        _ => snapshot.by_symbol.get(&symbol),
+        DataSource::CoinGecko => coins.by_id(ticker).or_else(|| coins.by_symbol(&symbol)),
+        _ => coins.by_symbol(&symbol),
     };
-    if let Some(url) = by_source {
-        return (Some(url.clone()), false);
+    if let Some(coin) = by_source {
+        return (Some(coin.image.clone()), false);
     }
 
     // 2. Source-specific lookups.
@@ -260,8 +255,8 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
                     && !resolved.is_empty()
                 {
                     symbol = resolved.to_lowercase();
-                    if let Some(url) = snapshot.by_symbol.get(&symbol) {
-                        return (Some(url.clone()), false);
+                    if let Some(coin) = coins.by_symbol(&symbol) {
+                        return (Some(coin.image.clone()), false);
                     }
                 }
             }
@@ -337,42 +332,16 @@ fn resolve_symbol(symbol: &str) -> (Option<String>, bool) {
     (found, failed)
 }
 
-/// CoinGecko `/search` reaches every listed coin. Prefers an exact symbol match and, among
-/// those, the best-ranked coin, so "btc" resolves to bitcoin rather than a same-ticker copycat.
+/// The biggest coin CoinGecko lists under `base`, which reaches every listed coin.
 fn coingecko_search_icon(base: &str) -> Result<Option<String>, ()> {
-    crate::service::net::rate_limit::coingecko().wait_for_slot();
-    let url = format!("{COINGECKO}/search?query={base}");
-    let body =
-        crate::service::net::http::get_text(&url, &[], crate::service::net::http::Retry::Transient)
-            .map_err(|_| ())?;
-    let value: Value = serde_json::from_str(&body).map_err(|_| ())?;
-    Ok(best_search_icon(&value, base))
+    coin_directory()?.artwork_for_symbol(base).map_err(|_| ())
 }
 
-fn best_search_icon(value: &Value, base: &str) -> Option<String> {
-    let coins = value.get("coins")?.as_array()?;
-    let exact: Vec<&Value> = coins
-        .iter()
-        .filter(|coin| {
-            coin.get("symbol")
-                .and_then(Value::as_str)
-                .is_some_and(|symbol| symbol.eq_ignore_ascii_case(base))
-        })
-        .collect();
-    let candidates: Vec<&Value> = if exact.is_empty() {
-        coins.iter().collect()
-    } else {
-        exact
-    };
-    let best = candidates.into_iter().min_by_key(|coin| {
-        coin.get("market_cap_rank")
-            .and_then(Value::as_i64)
-            .unwrap_or(i64::MAX)
-    })?;
-    best.get("large")
-        .or_else(|| best.get("thumb"))
-        .and_then(Value::as_str)
-        .map(str::to_owned)
+/// What CoinGecko says about coins: its venue's, asked through the registry.
+fn coin_directory() -> Result<&'static dyn CoinDirectory, ()> {
+    crate::service::for_source(DataSource::CoinGecko)
+        .coins()
+        .ok_or(())
 }
 
 /// A plain file in a public repo: no API, no rate limit, 404 on miss. The 404 is checked here
@@ -381,183 +350,72 @@ fn static_icon(symbol: &str) -> Option<String> {
     verified(format!("{STATIC_CDN}/{}.png", symbol.to_lowercase()))
 }
 
-/// Company artwork for Alpaca equities, keyed by uppercase exchange ticker.
-fn stock_icon(ticker: &str) -> Option<String> {
+/// Company artwork for equities of any stock source, keyed by uppercase exchange ticker: the first
+/// of two public sets that has one. The answer says whether a set could not be asked (or answered
+/// with an error) and none had it, so that miss is retried soon rather than remembered for a day.
+fn stock_icon(ticker: &str) -> (Option<String>, bool) {
     let ticker = ticker.trim().to_uppercase();
-    if !is_plausible_symbol(&ticker) {
-        return None;
+    if !is_stock_ticker(&ticker) {
+        return (None, false);
     }
-    verified(format!("{STOCK_CDN}/{ticker}.png"))
+    first_found(
+        [STOCK_CDN, STOCK_FALLBACK_CDN]
+            .into_iter()
+            .map(|cdn| probe(format!("{cdn}/{ticker}.png"))),
+    )
+}
+
+/// The first artwork found, asking no further once there is one, and whether a probe failed on
+/// the way (which matters only when none was found).
+fn first_found(
+    answers: impl IntoIterator<Item = Result<Option<String>, ()>>,
+) -> (Option<String>, bool) {
+    let mut failed = false;
+    for answer in answers {
+        match answer {
+            Ok(Some(url)) => return (Some(url), false),
+            Ok(None) => {}
+            Err(()) => failed = true,
+        }
+    }
+    (None, failed)
+}
+
+/// A US stock ticker, as listed: letters and digits, with a share class after a `.` or `-`
+/// (`BRK.B`, `BRK-B`). Stricter than `is_plausible_symbol`, which would refuse the class.
+fn is_stock_ticker(ticker: &str) -> bool {
+    let (head, class) = match ticker.split_once(['.', '-']) {
+        Some((head, class)) => (head, Some(class)),
+        None => (ticker, None),
+    };
+    let word = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric());
+    word(head) && class.is_none_or(word) && ticker.len() <= MAX_SYMBOL_LENGTH
+}
+
+/// Whether `url` serves an image: the URL if so, nothing for an answer that says there is none
+/// (404, or 410 for one taken down), an error for anything else (a 403 that refuses the request,
+/// a 5xx, a rate limit, no connection), which says nothing about the ticker.
+fn probe(url: String) -> Result<Option<String>, ()> {
+    verdict(crate::service::net::http::head_status(&url).ok(), url)
+}
+
+fn verdict(status: Option<u16>, url: String) -> Result<Option<String>, ()> {
+    match status {
+        Some(200) => Ok(Some(url)),
+        Some(404 | 410) => Ok(None),
+        _ => Err(()),
+    }
 }
 
 fn verified(url: String) -> Option<String> {
     (crate::service::net::http::head_status(&url).ok()? == 200).then_some(url)
 }
 
-// MARK: Market snapshot
-
-/// One coin of the market-cap ranking, as stored. The `name` is kept with the rest so a name for
-/// a ticker symbol never needs a second request.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-struct Coin {
-    id: String,
-    symbol: String,
-    name: String,
-    image: String,
-}
-
-#[derive(Clone, Default)]
-struct Snapshot {
-    by_symbol: HashMap<String, String>,
-    by_id: HashMap<String, String>,
-}
-
-impl Snapshot {
-    /// The coins are in market-cap order, so the first coin of a symbol keeps it: "btc" is
-    /// bitcoin, not batcat.
-    fn from_coins(coins: &[Coin]) -> Self {
-        let mut snapshot = Self::default();
-        for coin in coins {
-            snapshot
-                .by_symbol
-                .entry(coin.symbol.to_lowercase())
-                .or_insert_with(|| coin.image.clone());
-            snapshot
-                .by_id
-                .insert(coin.id.to_lowercase(), coin.image.clone());
-        }
-        snapshot
-    }
-}
-
-struct SnapshotState {
-    data: Snapshot,
-    loaded: bool,
-    last_attempt: Option<Instant>,
-}
-
-impl SnapshotState {
-    fn new() -> Self {
-        Self {
-            data: Snapshot::default(),
-            loaded: false,
-            last_attempt: None,
-        }
-    }
-}
-
-fn snapshot_state() -> &'static Mutex<SnapshotState> {
-    static STATE: OnceLock<Mutex<SnapshotState>> = OnceLock::new();
-    STATE.get_or_init(|| Mutex::new(SnapshotState::new()))
-}
-
-/// Serialises refreshes: the first caller fetches, the rest wait on the lock and find the
-/// snapshot loaded.
-fn snapshot_refresh() -> &'static Mutex<()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    LOCK.get_or_init(|| Mutex::new(()))
-}
-
-/// The top coins by market cap, indexed by symbol and by id, and whether the fetch failed.
-/// Used from storage while it is under a day old, fetched otherwise (once per launch, a failure
-/// retried no sooner than `REFRESH_RETRY` later), and kept in storage for the next launch. A
-/// stored snapshot of any age still stands in when the fetch fails.
-fn snapshot() -> (Snapshot, bool) {
-    if let Ok(state) = snapshot_state().lock()
-        && state.loaded
-    {
-        return (state.data.clone(), false);
-    }
-    let _refreshing = snapshot_refresh().lock();
-    let stored =
-        lookup::shared().get::<Vec<Coin>>(COIN_INDEX_NAMESPACE, SNAPSHOT_KEY, SNAPSHOT_TTL);
-    {
-        let Ok(mut state) = snapshot_state().lock() else {
-            return (Snapshot::default(), true);
-        };
-        if state.loaded {
-            return (state.data.clone(), false);
-        }
-        if let Some(hit) = stored.as_ref().filter(|hit| hit.fresh) {
-            state.data = Snapshot::from_coins(&hit.value);
-            state.loaded = true;
-            return (state.data.clone(), false);
-        }
-        if state
-            .last_attempt
-            .is_some_and(|at| at.elapsed() < REFRESH_RETRY)
-        {
-            return (state.data.clone(), true);
-        }
-        state.last_attempt = Some(Instant::now());
-    }
-    let fetched = fetch_coins();
-    let Ok(mut state) = snapshot_state().lock() else {
-        return (Snapshot::default(), true);
-    };
-    match (fetched, stored) {
-        (Some(coins), _) => {
-            lookup::shared().put(COIN_INDEX_NAMESPACE, SNAPSHOT_KEY, &coins);
-            state.data = Snapshot::from_coins(&coins);
-            state.loaded = true;
-            (state.data.clone(), false)
-        }
-        (None, Some(stale)) => {
-            state.data = Snapshot::from_coins(&stale.value);
-            state.loaded = true;
-            (state.data.clone(), false)
-        }
-        (None, None) => (state.data.clone(), true),
-    }
-}
-
-fn fetch_coins() -> Option<Vec<Coin>> {
-    crate::service::net::rate_limit::coingecko().wait_for_slot();
-    let url = format!(
-        "{COINGECKO}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page={MAX_COINS}&sparkline=false"
-    );
-    let body =
-        crate::service::net::http::get_text(&url, &[], crate::service::net::http::Retry::Transient)
-            .ok()?;
-    parse_coins(&body)
-}
-
-/// The coins of a `/coins/markets` response that have an id, a symbol and artwork.
-fn parse_coins(body: &str) -> Option<Vec<Coin>> {
-    let coins: Vec<Value> = serde_json::from_str(body).ok()?;
-    let coins: Vec<Coin> = coins
-        .iter()
-        .filter_map(|coin| {
-            let text = |field: &str| coin.get(field).and_then(Value::as_str);
-            Some(Coin {
-                id: text("id")?.to_owned(),
-                symbol: text("symbol")?.to_owned(),
-                name: text("name").unwrap_or_default().to_owned(),
-                image: text("image")?.to_owned(),
-            })
-        })
-        .collect();
-    (!coins.is_empty()).then_some(coins)
-}
-
 // MARK: Source-specific
 
 /// A coin's artwork by CoinGecko id, for ids outside the snapshot.
 fn coingecko_icon_by_id(id: &str) -> Result<Option<String>, ()> {
-    crate::service::net::rate_limit::coingecko().wait_for_slot();
-    let url = format!(
-        "{COINGECKO}/coins/markets?vs_currency=usd&ids={}&per_page=1&sparkline=false",
-        id.to_lowercase()
-    );
-    let body =
-        crate::service::net::http::get_text(&url, &[], crate::service::net::http::Retry::Transient)
-            .map_err(|_| ())?;
-    let coins: Vec<Value> = serde_json::from_str(&body).map_err(|_| ())?;
-    Ok(coins
-        .first()
-        .and_then(|coin| coin.get("image"))
-        .and_then(Value::as_str)
-        .map(str::to_owned))
+    coin_directory()?.artwork_of(id).map_err(|_| ())
 }
 
 struct DexPairIcon {
@@ -771,59 +629,6 @@ mod tests {
         assert_eq!(base_symbol(DataSource::Mexc, "SEIUSDT"), "sei");
     }
 
-    fn parse_snapshot(body: &str) -> Option<Snapshot> {
-        parse_coins(body).map(|coins| Snapshot::from_coins(&coins))
-    }
-
-    #[test]
-    fn the_snapshot_is_indexed_by_symbol_and_id_and_the_biggest_coin_owns_a_symbol() {
-        let body = r#"[
-            {"id":"bitcoin","symbol":"btc","name":"Bitcoin","image":"https://x/bitcoin.png"},
-            {"id":"sei-network","symbol":"sei","name":"Sei","image":"https://x/sei.png"},
-            {"id":"batcat","symbol":"btc","name":"Batcat","image":"https://x/batcat.png"},
-            {"id":"broken"}
-        ]"#;
-        let snapshot = parse_snapshot(body).expect("snapshot");
-        assert_eq!(snapshot.by_symbol["btc"], "https://x/bitcoin.png");
-        assert_eq!(snapshot.by_symbol["sei"], "https://x/sei.png");
-        assert_eq!(snapshot.by_id["sei-network"], "https://x/sei.png");
-        assert_eq!(snapshot.by_id["batcat"], "https://x/batcat.png");
-        assert!(!snapshot.by_id.contains_key("broken"));
-        // The names ride along into the stored snapshot.
-        let coins = parse_coins(body).expect("coins");
-        assert_eq!(coins[0].name, "Bitcoin");
-        assert_eq!(coins[1].name, "Sei");
-        assert!(parse_snapshot("[]").is_none());
-        assert!(parse_snapshot("not json").is_none());
-    }
-
-    #[test]
-    fn search_prefers_an_exact_symbol_and_the_best_rank() {
-        let value: Value = serde_json::from_str(
-            r#"{"coins":[
-                {"symbol":"SEIX","large":"https://x/seix.png","market_cap_rank":3},
-                {"symbol":"SEI","large":"https://x/copy.png","market_cap_rank":900},
-                {"symbol":"SEI","large":"https://x/sei.png","market_cap_rank":120},
-                {"symbol":"SEI","thumb":"https://x/none.png"}
-            ]}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            best_search_icon(&value, "sei").as_deref(),
-            Some("https://x/sei.png")
-        );
-        // With no exact symbol the best-ranked coin of any symbol answers.
-        let loose: Value = serde_json::from_str(
-            r#"{"coins":[{"symbol":"AAA","large":"https://x/a.png","market_cap_rank":50}]}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            best_search_icon(&loose, "zzz").as_deref(),
-            Some("https://x/a.png")
-        );
-        assert!(best_search_icon(&serde_json::json!({"coins": []}), "sei").is_none());
-    }
-
     #[test]
     fn a_dex_pair_gives_its_artwork_and_the_real_ticker() {
         let body = r#"{"pairs":[
@@ -844,5 +649,57 @@ mod tests {
         assert!(!is_plausible_symbol(""));
         assert!(!is_plausible_symbol("5zpyutju9ee6jfymdgok"));
         assert!(!is_plausible_symbol("so-l"));
+    }
+
+    #[test]
+    fn a_share_class_is_a_stock_ticker_and_odd_text_is_not() {
+        for ticker in ["AAPL", "BRK.B", "BRK-B", "CRWV", "BF.A"] {
+            assert!(is_stock_ticker(ticker), "{ticker}");
+        }
+        for ticker in [
+            "",
+            ".B",
+            "BRK.",
+            "BRK.B.C",
+            "BRK B",
+            "BRK/B",
+            "../x",
+            "AAAAAAAAAAAAA",
+        ] {
+            assert!(!is_stock_ticker(ticker), "{ticker}");
+        }
+    }
+
+    #[test]
+    fn a_miss_is_final_only_when_no_set_failed() {
+        let url = || Some("https://example.test/ANT.png".to_owned());
+        assert_eq!(first_found([Ok(None), Ok(None)]), (None, false));
+        // A set that could not answer, with the other saying none: retried soon, not cached.
+        assert_eq!(first_found([Err(()), Ok(None)]), (None, true));
+        assert_eq!(first_found([Ok(None), Err(())]), (None, true));
+        // Any set having it is the answer, whatever the other did.
+        assert_eq!(first_found([Err(()), Ok(url())]), (url(), false));
+        let mut asked = 0;
+        let found = first_found(std::iter::from_fn(|| {
+            asked += 1;
+            Some(Ok(url()))
+        }));
+        assert_eq!(found, (url(), false));
+        assert_eq!(
+            asked, 1,
+            "the second set is not asked once the first has it"
+        );
+    }
+
+    #[test]
+    fn only_a_404_or_410_says_there_is_no_artwork() {
+        let url = || "https://example.test/ANT.png".to_owned();
+        assert_eq!(verdict(Some(200), url()), Ok(Some(url())));
+        assert_eq!(verdict(Some(404), url()), Ok(None));
+        assert_eq!(verdict(Some(410), url()), Ok(None));
+        // A refusal, a server fault, a rate limit and no answer at all say nothing of the ticker.
+        for status in [Some(403), Some(429), Some(500), Some(503), None] {
+            assert_eq!(verdict(status, url()), Err(()), "{status:?}");
+        }
     }
 }

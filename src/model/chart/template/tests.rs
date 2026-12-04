@@ -14,6 +14,7 @@ fn styled() -> ChartAppearance {
     appearance.canvas.background.top = Some([9, 9, 9, 255]);
     appearance.canvas.horizontal_grid.visible = false;
     appearance.canvas.margins.right = 33;
+    appearance.canvas.bar_countdown = false;
     appearance.style.chart_type = ChartType::Renko;
     appearance.style.renko.size.method = SizeMethod::Traditional;
     appearance.style.renko.size.amount = 25.0;
@@ -360,6 +361,17 @@ fn appearance_and_canvas_takes_the_template_whole_but_the_axis_decimals() {
 }
 
 #[test]
+fn a_template_decides_the_countdown_whichever_way_it_is_set() {
+    let mut off = ChartAppearance::default();
+    off.canvas.bar_countdown = false;
+    let on = ChartAppearance::default();
+    for scope in [ApplyScope::AppearanceAndCanvas, ApplyScope::ColorsAndCanvas] {
+        assert!(!scope.merge(&on, &off).canvas.bar_countdown, "{scope:?}");
+        assert!(scope.merge(&off, &on).canvas.bar_countdown, "{scope:?}");
+    }
+}
+
+#[test]
 fn colors_and_canvas_keeps_the_target_type_and_what_its_bars_are_built_from() {
     let mut target = ChartAppearance::default();
     target.style.chart_type = ChartType::Kagi;
@@ -408,7 +420,7 @@ fn scopes_have_labels_and_hints() {
 
 // MARK: Apply to all
 
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
 
 #[test]
 fn applying_to_all_skips_the_source_and_gives_each_chart_what_its_market_allows() {

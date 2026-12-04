@@ -136,8 +136,8 @@ same `OverlayCommand`s through `apply_overlay_command`, so each is one undo step
 
 `OverlayHub` holds one entry per market (`InstrumentId::key()`), shared by every overlay on every chart
 of the workspace that names it, and dropped when the last holder goes. It composes the services the
-chart uses (`service::fetch_klines`, `fetch_klines_range`, `work_queue::submit_for`,
-`model::market::live`, `OlderHistory`) and adds no service of its own.
+chart uses (`service::fetch_klines`, `fetch_candles`, `work_queue::submit_for`,
+`degenview_market_core::market::live`, `OlderHistory`) and adds no service of its own.
 
 * **Per frame**: `sync_chart` tells the hub what a chart's overlays name (a comparison, no allocation,
   when nothing changed); `poll` drains answers and starts what is due; the workspace hands each card
@@ -154,7 +154,7 @@ chart uses (`service::fetch_klines`, `fetch_klines_range`, `work_queue::submit_f
   Other providers refresh over REST.
 * **Errors**: a failing market shows its own error, is retried after 15 s (45 s for CoinGecko and
   DexScreener) and never touches the others or the chart. A missing Alpaca key is that error. A
-  market whose source has no candles at the chart's timeframe (`ProviderError::UnsupportedInterval`,
+  market whose source has no candles at the chart's timeframe (`ErrorKind::Unsupported`,
   "CoinGecko has no 1m history") is `OverlayStatus::Blocked` with that text, like "Same market as the
   chart": nothing is requested for it until the timeframe changes, which resets every overlay.
 

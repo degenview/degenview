@@ -1,7 +1,7 @@
 //! A data source's logo, the same artwork the Swift app ships in its asset catalog, bundled into
 //! the binary so it draws without a network round trip.
 
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, ImageSource, Rect, Ui, Vec2};
 
 fn source(source: DataSource) -> ImageSource<'static> {
@@ -13,11 +13,15 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Bybit => egui::include_image!("../../../assets/source_logos/bybit.svg"),
         DataSource::Gate => egui::include_image!("../../../assets/source_logos/gateio.svg"),
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
+        DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
         DataSource::CoinGecko => egui::include_image!("../../../assets/source_logos/coingecko.png"),
         DataSource::DexScreener => {
             egui::include_image!("../../../assets/source_logos/dexscreener.png")
         }
         DataSource::Alpaca => egui::include_image!("../../../assets/source_logos/alpaca.png"),
+        DataSource::Yahoo => egui::include_image!("../../../assets/source_logos/yahoo.svg"),
+        DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
+        DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
         DataSource::TqSdk => egui::include_image!("../../../assets/source_logos/tqsdk.svg"),
         DataSource::Polymarket => {
             egui::include_image!("../../../assets/source_logos/polymarket.png")

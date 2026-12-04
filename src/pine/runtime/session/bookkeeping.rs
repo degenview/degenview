@@ -3,15 +3,15 @@
 
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::{INTERNAL_PREFIX, IntrabarObject, RunError, STRATEGY_SERIES, Session};
-use crate::model::Kline;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::strategy::builtins;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::Kline;
 
 impl Session {
     /// Keeps what a `varip` variable points at, the `varip` fields of every object, and everything
@@ -122,7 +122,7 @@ impl Session {
 
     /// The value of each builtin variable the script reads a history of, as this bar left it. A name
     /// the script declares itself is a variable and is recorded with the others.
-    pub(super) fn read_history_builtins(
+    pub(crate) fn read_history_builtins(
         &mut self,
         context: &mut RuntimeContext,
     ) -> Vec<(String, RuntimeValue)> {
@@ -146,12 +146,7 @@ impl Session {
 
     /// Records the bar in every history. `builtins` are values of builtin variables the script
     /// indexes (see `read_history_builtins`); a plain call from elsewhere passes none.
-    pub(crate) fn commit_histories(
-        &mut self,
-        bar: Kline,
-        releasing_committed: bool,
-        builtins: Vec<(String, RuntimeValue)>,
-    ) {
+    pub(crate) fn commit_histories(&mut self, bar: Kline, builtins: Vec<(String, RuntimeValue)>) {
         let mut series: FastMap<String, RuntimeValue> = FastMap::default();
         series.insert("open".to_owned(), RuntimeValue::Float(bar.open));
         series.insert("high".to_owned(), RuntimeValue::Float(bar.high));
@@ -173,7 +168,7 @@ impl Session {
         series.insert("time".to_owned(), RuntimeValue::Int(bar.open_time));
         series.insert(
             "time_close".to_owned(),
-            RuntimeValue::Int(bar.open_time + (self.bar_seconds * 1000.0) as i64),
+            RuntimeValue::Int(self.bar_end(&bar)),
         );
         series.insert(
             "bar_index".to_owned(),
@@ -191,9 +186,6 @@ impl Session {
         }
 
         let mut histories = std::mem::take(&mut self.working.histories);
-        if releasing_committed {
-            self.committed.histories.clear();
-        }
         let builtin: HashSet<String> = series.keys().cloned().collect();
         let own = self
             .working
@@ -203,6 +195,7 @@ impl Session {
             .map(|(name, value)| (name.clone(), value.clone()));
         for (name, value) in series.into_iter().chain(builtins).chain(own) {
             if !name.starts_with(INTERNAL_PREFIX) {
+                self.reclaim.note(&name, &value);
                 histories.entry(name).or_default().push(value);
             }
         }
@@ -219,6 +212,7 @@ impl Session {
                 .get(&key)
                 .cloned()
                 .unwrap_or(RuntimeValue::Na);
+            self.reclaim.note(&key, &value);
             histories.entry(key).or_default().push(value);
         }
         self.working.histories = histories;
@@ -250,7 +244,7 @@ impl Session {
         } else {
             0.0
         };
-        self.deadline_at = Instant::now().checked_add(Duration::from_secs_f64(seconds));
+        self.deadline_at = (self.clock)().checked_add(Duration::from_secs_f64(seconds));
     }
 
     pub(super) fn check_interruption(&self) -> Result<(), RunError> {
@@ -268,7 +262,7 @@ impl Session {
         }
         if self
             .deadline_at
-            .is_some_and(|deadline| Instant::now() >= deadline)
+            .is_some_and(|deadline| (self.clock)() >= deadline)
         {
             return Err(RunError::Script(Diagnostic::error(
                 "PINE8007",

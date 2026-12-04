@@ -22,6 +22,7 @@ enum Rule {
     Europe,
     Australia,
     NewZealand,
+    Brazil,
 }
 
 /// A resolved zone: its standard offset east of UTC in seconds and its daylight-saving rule.
@@ -62,7 +63,7 @@ const ZONES: &[(&str, i64, Rule)] = &[
     ("America/Bogota", -5 * HOUR, Rule::None),
     ("America/Lima", -5 * HOUR, Rule::None),
     ("America/Caracas", -4 * HOUR, Rule::None),
-    ("America/Sao_Paulo", -3 * HOUR, Rule::None),
+    ("America/Sao_Paulo", -3 * HOUR, Rule::Brazil),
     ("America/Argentina/Buenos_Aires", -3 * HOUR, Rule::None),
     ("America/Buenos_Aires", -3 * HOUR, Rule::None),
     ("Europe/London", 0, Rule::Europe),
@@ -218,9 +219,12 @@ impl Zone {
     fn in_daylight_time(&self, utc_ms: i64) -> bool {
         let year = calendar::components(utc_ms + self.standard * 1_000).year;
         let (start, end) = self.transitions(year);
+        if start == end {
+            return false;
+        }
         match self.rule {
             // Southern hemisphere: daylight time spans the new year.
-            Rule::Australia | Rule::NewZealand => utc_ms >= start || utc_ms < end,
+            Rule::Australia | Rule::NewZealand | Rule::Brazil => utc_ms >= start || utc_ms < end,
             _ => utc_ms >= start && utc_ms < end,
         }
     }
@@ -257,6 +261,28 @@ impl Zone {
                 at(9, last_sunday(year, 9), 2 * HOUR - s),
                 at(4, nth_sunday(year, 4, 1), 2 * HOUR - s),
             ),
+            Rule::Brazil => {
+                // Brazil observed DST until February 2019 (abolished in April 2019).
+                if year > 2019 {
+                    (0, 0)
+                } else {
+                    let (start_month, start_day) = if year == 2018 {
+                        (11, nth_sunday(year, 11, 1))
+                    } else if year < 2018 {
+                        (10, nth_sunday(year, 10, 3))
+                    } else {
+                        (0, 0)
+                    };
+                    let end_day = nth_sunday(year, 2, 3);
+                    let start_utc = if start_month > 0 {
+                        at(start_month, start_day, -s)
+                    } else {
+                        i64::MAX
+                    };
+                    let end_utc = at(2, end_day, -(s + HOUR));
+                    (start_utc, end_utc)
+                }
+            }
             Rule::None => (0, 0),
         }
     }

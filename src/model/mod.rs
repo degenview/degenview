@@ -4,17 +4,14 @@ pub mod broker;
 pub mod changelog;
 pub mod chart;
 pub mod cursor;
-pub mod depth;
 pub mod drawings;
 pub mod editor_theme;
 pub mod encoding;
-pub mod exchange;
 pub mod fib;
 pub mod forecast;
 pub mod ids;
 pub mod indicators;
-pub mod liquidation;
-pub mod market;
+pub mod labels;
 pub mod mcp;
 pub mod overlay;
 pub mod paper;
@@ -23,9 +20,13 @@ pub mod pine;
 pub mod portfolio;
 pub mod session_stats;
 pub mod tab;
-pub mod taker_flow;
+pub mod timezone;
+pub mod tradingview;
 pub mod watchlist;
 pub mod webhook;
+
+#[cfg(test)]
+mod i18n_tests;
 
 pub use chart::appearance::ChartAppearance;
 pub use chart::canvas::ChartCanvas;
@@ -48,12 +49,7 @@ pub use drawings::{
 };
 pub use indicators::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, BollingerSeries, BuiltIn, EMA_DEFAULT_PERIOD,
-    EMA_PERIODS, IndicatorConfig, IndicatorSeries, RSI_OVERBOUGHT, RSI_OVERSOLD, RSI_PERIOD,
-    SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
+    EMA_PERIODS, IndicatorConfig, IndicatorSeries, RSI_PERIOD, SUPERTREND_MULTIPLIER,
+    SUPERTREND_PERIOD,
 };
 pub use indicators::{bollinger, ema, rsi, supertrend_flips};
-pub use market::instrument::InstrumentId;
-pub use market::kline::Kline;
-pub use market::pm_series::PmSeries;
-pub use market::source::DataSource;
-pub use market::timeframe::{Section, TimeUnit, Timeframe, TimeframeParseError};

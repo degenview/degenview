@@ -1,16 +1,17 @@
 use super::appearance::{PRICE_SAMPLES, decimals_hint, price_axis, scale_hint, small_prices_hint};
-use super::scripts::{RowEvent, apply_events};
+use super::scripts::{RowEvent, action_for};
 use super::*;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::model::pine::script::{LocalScript, ScriptType};
-use crate::model::{DataSource, IndicatorConfig, PriceFormat, SmallPrices};
+use crate::model::{IndicatorConfig, PriceFormat, SmallPrices};
 use crate::store::SharedStore;
 use crate::store::Store;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::pine::script_catalog;
+use degenview_market_core::DataSource;
 use eframe::egui;
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -38,11 +39,11 @@ fn draw_in(
                     title: "BTC/USDT",
                     symbol: "BTCUSDT",
                     source: DataSource::Binance,
-                    loaded_candles: 0,
                     indicators,
                     card,
                     scale_mode: PriceScaleMode::Regular,
                     store: &store,
+                    events_errors: &[],
                 },
             );
         });
@@ -54,9 +55,17 @@ fn draw_in(
 fn coinmarketcap_charts_offer_only_the_pages_that_apply_to_them() {
     assert_eq!(
         Tab::for_source(DataSource::CoinMarketCap),
-        &[Tab::Appearance, Tab::Canvas]
+        [Tab::Appearance, Tab::Canvas]
     );
-    assert_eq!(Tab::for_source(DataSource::Binance), &Tab::ALL);
+    assert!(!Tab::for_source(DataSource::Binance).contains(&Tab::Events));
+    // A prediction market draws a line: there is nothing for a script to run over.
+    assert!(!Tab::for_source(DataSource::Polymarket).contains(&Tab::Scripts));
+    assert!(!Tab::for_source(DataSource::Kalshi).contains(&Tab::Scripts));
+}
+
+#[test]
+fn only_a_stock_chart_offers_the_events_page() {
+    assert_eq!(Tab::for_source(DataSource::Alpaca), &Tab::ALL);
 }
 
 #[test]
@@ -87,13 +96,13 @@ fn the_sheet_draws_each_page_empty_and_with_scripts() {
 fn the_compare_page_lists_every_market_however_many_and_says_what_is_wrong_with_one() {
     use crate::model::overlay::OverlayList;
     use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
-    let main = crate::model::InstrumentId::new(DataSource::Binance, "BTCUSDT");
+    let main = degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT");
     let mut list = OverlayList::new();
     let mut feeds = Vec::new();
     for n in 0..40 {
         list.add(
             &main,
-            crate::model::InstrumentId::new(DataSource::Binance, format!("S{n}USDT")),
+            degenview_market_core::InstrumentId::new(DataSource::Binance, format!("S{n}USDT")),
             None,
         );
         feeds.push(OverlayFeed::empty(match n {
@@ -121,11 +130,11 @@ fn the_compare_page_lists_every_market_however_many_and_says_what_is_wrong_with_
                     title: "BTC/USDT",
                     symbol: "BTCUSDT",
                     source: DataSource::Binance,
-                    loaded_candles: 0,
                     indicators: &mut indicators,
                     card: &mut card,
                     scale_mode: PriceScaleMode::Percent,
                     store: &store,
+                    events_errors: &[],
                 },
             );
         });
@@ -192,48 +201,38 @@ fn the_scripts_page_lists_saved_scripts_with_and_without_a_search_field() {
 }
 
 #[test]
-fn switching_a_script_on_applies_it_and_off_keeps_its_settings() {
-    use crate::pine::compiler::program::InputValue;
+fn each_row_asks_for_the_change_it_names() {
     let script = Arc::new(crate::ui::pine::script_catalog::sample(
         "abc",
         "Squeeze",
         ScriptType::Indicator,
     ));
     let mut card = ChartCard::default();
-    apply_events(&mut card, &[], vec![RowEvent::Enable(script.clone())]);
+    let id = card.add_pine_instance(Some("abc".into()), "Squeeze", "plot(close)");
     let instances = card.pine_instances().to_vec();
-    assert_eq!(instances.len(), 1);
-    assert_eq!(instances[0].script_id.as_deref(), Some("abc"));
-    assert!(instances[0].visible);
-
-    card.set_pine_instance_inputs(
-        instances[0].id,
-        &HashMap::from([("len".to_owned(), InputValue::Int(21))]),
+    assert_eq!(
+        action_for(&instances, RowEvent::Enable(script.clone())),
+        Some(ChartSettingsAction::AddScript(NewScript::new(
+            Some(script.id.clone()),
+            &script.name,
+            &script.source,
+        )))
     );
-    card.set_pine_instance_style(
-        instances[0].id,
-        HashMap::from([("plot.0.color".to_owned(), "#ff0000".to_owned())]),
+    assert_eq!(
+        action_for(&instances, RowEvent::ToggleVisible(id)),
+        Some(ChartSettingsAction::Script(ScriptCommand::show(id, false)))
     );
-    let id = instances[0].id;
-    apply_events(&mut card, &instances, vec![RowEvent::ToggleVisible(id)]);
-    let off = card.pine_instances()[0].clone();
-    assert!(!off.visible);
-    assert!(!off.inputs.is_empty() && !off.style_overrides.is_empty());
-
-    let instances = card.pine_instances().to_vec();
-    apply_events(&mut card, &instances, vec![RowEvent::ToggleVisible(id)]);
-    let on = card.pine_instances()[0].clone();
-    assert!(on.visible);
-    assert_eq!(on.inputs, off.inputs);
-    assert_eq!(card.pine_instances().len(), 1, "never a second instance");
-
-    let instances = card.pine_instances().to_vec();
-    apply_events(&mut card, &instances, vec![RowEvent::Duplicate(id)]);
-    assert_eq!(card.pine_instances().len(), 2);
-    assert!(card.pine_instances()[1].inputs.is_empty());
-    let instances = card.pine_instances().to_vec();
-    apply_events(&mut card, &instances, vec![RowEvent::Remove(id)]);
-    assert_eq!(card.pine_instances().len(), 1);
+    assert_eq!(
+        action_for(&instances, RowEvent::Duplicate(id)),
+        Some(ChartSettingsAction::AddScript(NewScript::another(
+            &instances[0]
+        )))
+    );
+    assert_eq!(
+        action_for(&instances, RowEvent::Remove(id)),
+        Some(ChartSettingsAction::Script(ScriptCommand::Remove(id)))
+    );
+    assert_eq!(action_for(&instances, RowEvent::ToggleVisible(99)), None);
 }
 
 #[test]
@@ -283,7 +282,14 @@ fn the_example_prices_follow_the_chosen_format() {
 fn tabs_have_titles() {
     assert_eq!(
         Tab::ALL.map(Tab::title),
-        ["Indicators", "Scripts", "Compare", "Appearance", "Canvas"]
+        [
+            "Indicators",
+            "Scripts",
+            "Compare",
+            "Appearance",
+            "Canvas",
+            "Events"
+        ]
     );
 }
 
@@ -327,11 +333,11 @@ fn appearance_text(source: DataSource) -> String {
                     title: "Chart",
                     symbol: "SYM",
                     source,
-                    loaded_candles: 0,
                     indicators: &mut indicators,
                     card: &mut card,
                     scale_mode: PriceScaleMode::Regular,
                     store: &store,
+                    events_errors: &[],
                 },
             );
         });
@@ -438,11 +444,11 @@ fn gallery_of_the_scripts_page() {
                         title: "BTC/USDT",
                         symbol: "BTCUSDT",
                         source: DataSource::Binance,
-                        loaded_candles: 0,
                         indicators: &mut indicators,
                         card: &mut card,
                         scale_mode: PriceScaleMode::Regular,
                         store: &store,
+                        events_errors: &[],
                     },
                 );
             }));
@@ -455,7 +461,7 @@ fn gallery_of_the_scripts_page() {
 fn card_with_overlays(count: usize) -> ChartCard {
     use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
     use crate::model::overlay::{OverlayCommand, OverlayList, ScaleChoice};
-    let main = crate::model::InstrumentId::new(DataSource::Binance, "BTCUSDT");
+    let main = degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT");
     let names = [
         "ETHUSDT",
         "SOLUSDT",
@@ -477,7 +483,7 @@ fn card_with_overlays(count: usize) -> ChartCard {
             .map_or_else(|| format!("COIN{n}USDT"), |name| (*name).to_owned());
         list.add(
             &main,
-            crate::model::InstrumentId::new(DataSource::Binance, name),
+            degenview_market_core::InstrumentId::new(DataSource::Binance, name),
             None,
         );
     }
@@ -505,7 +511,7 @@ fn card_with_overlays(count: usize) -> ChartCard {
                 7 => OverlayStatus::Blocked("Same market as the chart".into()),
                 _ => OverlayStatus::Ready,
             });
-            feed.candles = std::sync::Arc::new(vec![crate::model::Kline {
+            feed.candles = std::sync::Arc::new(vec![degenview_market_core::Kline {
                 open_time: 0,
                 close_time: 1,
                 open: 1.0,
@@ -554,15 +560,151 @@ fn gallery_of_the_compare_page() {
                         title: "BTC/USDT",
                         symbol: "BTCUSDT",
                         source: DataSource::Binance,
-                        loaded_candles: 0,
                         indicators: &mut indicators,
                         card: &mut card,
                         scale_mode: mode,
                         store: &store,
+                        events_errors: &[],
                     },
                 );
             }));
         }
         screen.save(name, last.expect("a frame"));
     }
+}
+
+/// Every page of the chart settings in the pseudo-locale, in both appearances: the headings,
+/// descriptions, hints and controls all go through `tr!`, and the longer text still fits.
+/// `DEGENVIEW_GALLERY_DIR=<dir>` writes the pictures.
+#[test]
+fn every_page_draws_in_the_pseudo_locale() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::chart::painted_text;
+    use crate::ui::render_tests::{Screen, gallery_dir};
+
+    let _theme = crate::ui::theme::RestoreDefaultTheme;
+    for (theme_name, app_theme) in [
+        ("dark", crate::ui::theme::AppTheme::Dark),
+        ("light", crate::ui::theme::AppTheme::Light),
+    ] {
+        for (name, tab) in [
+            ("indicators", Tab::Indicators),
+            ("scripts", Tab::Scripts),
+            ("compare", Tab::Overlays),
+            ("appearance", Tab::Appearance),
+            ("canvas", Tab::Canvas),
+        ] {
+            let mut screen = Screen::new(egui::vec2(820.0, 900.0));
+            crate::ui::theme::apply(&screen.ctx, app_theme);
+            script_catalog::publish(&screen.ctx, library());
+            let mut state = ChartSettingsState {
+                tab,
+                ..ChartSettingsState::default()
+            };
+            let mut card = card_with_overlays(if tab == Tab::Overlays { 3 } else { 0 });
+            let mut indicators = IndicatorConfig::default();
+            let store = test_store();
+            let mut last = None;
+            with_locale(Locale::PSEUDO, || {
+                for _ in 0..4 {
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        let _ = show(
+                            ui.ctx(),
+                            &mut state,
+                            ChartSettingsContext {
+                                title: "BTC/USDT",
+                                symbol: "BTCUSDT",
+                                source: DataSource::Binance,
+                                indicators: &mut indicators,
+                                card: &mut card,
+                                scale_mode: PriceScaleMode::Regular,
+                                store: &store,
+                                events_errors: &[],
+                            },
+                        );
+                    }));
+                }
+            });
+            let last = last.take().expect("a frame");
+            let texts = painted_text::of(&last);
+            assert!(
+                texts.iter().filter(|text| text.starts_with('[')).count() >= 5,
+                "{name} wrote little through tr!: {texts:#?}"
+            );
+            if gallery_dir().is_some() {
+                eprintln!("{name}: {:?}", painted_text::unbracketed(&texts));
+                screen.save(&format!("pseudo-chart-settings-{name}-{theme_name}"), last);
+            }
+        }
+    }
+}
+
+/// The first Esc in a number field leaves the field and the sheet stays; the next one closes it.
+#[test]
+fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
+    use crate::ui::kit::focus::testing::{key, type_into};
+    let ctx = egui::Context::default();
+    let store = test_store();
+    let mut state = ChartSettingsState {
+        tab: Tab::Canvas,
+        ..Default::default()
+    };
+    let mut card = ChartCard::default();
+    let mut indicators = IndicatorConfig::default();
+    let before = card.appearance().canvas.margins.right;
+    let mut actions = Vec::new();
+    let mut frame = |events: Vec<egui::Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1200.0, 900.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            actions.extend(show(
+                ui.ctx(),
+                &mut state,
+                ChartSettingsContext {
+                    title: "BTC/USDT",
+                    symbol: "BTCUSDT",
+                    source: DataSource::Binance,
+                    indicators: &mut indicators,
+                    card: &mut card,
+                    scale_mode: PriceScaleMode::Regular,
+                    store: &store,
+                    events_errors: &[],
+                },
+            ));
+        });
+        output.textures_delta.clear();
+        (actions.len(), card.appearance().canvas.margins.right)
+    };
+    let edit = egui::Id::new(("chart-canvas", "BTCUSDT"))
+        .with("margin-right")
+        .with("edit");
+    let escape = || vec![key(egui::Key::Escape, egui::Modifiers::NONE)];
+
+    type_into(&ctx, edit, Some("33"), |events| {
+        frame(events);
+    });
+    frame(escape());
+    let after = frame(Vec::new());
+    assert_eq!(
+        after,
+        (0, before),
+        "the sheet stays and the margin is as it was"
+    );
+    assert_eq!(
+        frame(escape()),
+        (1, before),
+        "the next Esc closes the sheet"
+    );
+
+    type_into(&ctx, edit, Some("33"), |events| {
+        frame(events);
+    });
+    frame(vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
+    assert_eq!(frame(Vec::new()).1, 33, "Return keeps it");
 }

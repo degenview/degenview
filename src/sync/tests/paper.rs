@@ -59,7 +59,11 @@ fn open(host: &mut PaperHost, name: &str) -> u64 {
 pub(in crate::sync) fn limit_buy(account: u64, price: f64) -> PaperOrderRequest {
     PaperOrderRequest {
         account_id: account,
-        instrument: PaperInstrument::chart("BTCUSDT", "BTCUSDT", crate::model::DataSource::Binance),
+        instrument: PaperInstrument::chart(
+            "BTCUSDT",
+            "BTCUSDT",
+            degenview_market_core::DataSource::Binance,
+        ),
         side: PaperOrderSide::Buy,
         kind: PaperOrderType::Limit,
         quantity: 1.0,
@@ -352,6 +356,7 @@ fn grow_journal(mac: &Mac, account: u64, entries: u64, width: usize, varied: boo
                 account_id: account,
                 timestamp: entry as i64,
                 message,
+                note: None,
             });
     }
     store.save_paper_trading(&snapshot).unwrap();

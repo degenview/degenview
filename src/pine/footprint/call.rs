@@ -13,15 +13,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::Footprint;
-use crate::model::Kline;
 use crate::pine::builtins::array;
 use crate::pine::footprint;
 use crate::pine::runtime::session::Session;
-use crate::pine::runtime::support::{MAX_INTRABAR_CANDLES, SecurityKey};
+use crate::pine::runtime::support::{MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::Argument;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::Kline;
 
 /// How many of the newest bars keep their footprint. A script reaches back with `fp[n]` within its
 /// `max_bars_back`, which is far less; a handle to a bar that has left reads as `na`.
@@ -230,12 +230,12 @@ impl Session {
         let seconds = INTRABAR_SECONDS.iter().copied().find(|seconds| {
             *seconds < self.bar_seconds
                 && (self.bar_seconds / seconds).fract() == 0.0
-                && span_ms as f64 / (seconds * 1000.0) <= MAX_INTRABAR_CANDLES as f64
+                && span_ms as f64 / (seconds * 1000.0) <= MAX_SERIES_CANDLES as f64
         })?;
         let key = SecurityKey {
             symbol: self.symbol.ticker_id.clone(),
             interval: seconds,
-            recent_bars: 0,
+            depth: SeriesDepth::Chart,
         };
         let inside = |candles: &[Kline]| {
             let first = candles.partition_point(|candle| candle.open_time < bar.open_time);
@@ -244,6 +244,7 @@ impl Session {
         };
         if let Some(held) = self.security_series.get(&key) {
             let covered = held
+                .candles
                 .as_ref()
                 .is_some_and(|candles| !inside(candles).is_empty());
             if realtime {
@@ -258,7 +259,8 @@ impl Session {
         if realtime && self.footprints.live_is_due(bar.open_time) {
             self.footprints.live = Some((bar.open_time, Instant::now()));
         }
-        let candles = self.series(key)?;
+        // The footprint cache above decides when its series is fetched again: no second policy.
+        let candles = self.series(key, false)?;
         let found = inside(&candles);
         (!found.is_empty()).then_some((candles, found))
     }

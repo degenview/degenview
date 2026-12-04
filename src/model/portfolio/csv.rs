@@ -7,12 +7,13 @@
 //! export writes them, so a file exported here imports here). Error line numbers still count
 //! non-empty records, header = line 1, as before.
 
-use crate::format::{civil_from_days, days_from_civil};
-use crate::model::DataSource;
+use crate::i18n::{tr, tr_n};
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioHolding, PortfolioSnapshot,
     PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
 };
+use degenview_market_core::DataSource;
+use degenview_market_core::calendar::{civil_from_days, parse_iso8601};
 use std::collections::{HashMap, HashSet};
 
 pub const HEADER: &str = "portfolio,asset_id,symbol,name,source,type,quantity,price,currency,fee,fee_currency,date,notes,external_id";
@@ -96,24 +97,8 @@ pub fn parse_type(text: &str) -> Option<PortfolioTransactionType> {
     ALL_TYPES.into_iter().find(|kind| type_name(*kind) == text)
 }
 
-const ALL_SOURCES: [DataSource; 13] = [
-    DataSource::Binance,
-    DataSource::Coinbase,
-    DataSource::Okx,
-    DataSource::Kraken,
-    DataSource::Bybit,
-    DataSource::Gate,
-    DataSource::Mexc,
-    DataSource::CoinGecko,
-    DataSource::DexScreener,
-    DataSource::Alpaca,
-    DataSource::Polymarket,
-    DataSource::Kalshi,
-    DataSource::CoinMarketCap,
-];
-
 pub fn parse_source(text: &str) -> Option<DataSource> {
-    ALL_SOURCES
+    DataSource::ALL
         .into_iter()
         .find(|source| source.display_name() == text)
 }
@@ -192,80 +177,6 @@ fn number(value: f64) -> String {
 }
 
 // MARK: Dates
-
-/// "2024-03-05T14:30:00Z", "…:00.250Z" or "…:00+02:00" → epoch milliseconds.
-pub fn parse_iso8601(text: &str) -> Option<i64> {
-    let text = text.trim();
-    let (date, rest) = text.split_once(['T', 't'])?;
-    let mut parts = date.split('-');
-    let (year, month, day) = (
-        parts.next()?.parse::<i64>().ok()?,
-        parts.next()?.parse::<i64>().ok()?,
-        parts.next()?.parse::<i64>().ok()?,
-    );
-    if parts.next().is_some() || date.len() != 10 {
-        return None;
-    }
-    let (clock, offset_secs) = split_offset(rest)?;
-    let (clock, fraction) = match clock.split_once('.') {
-        Some((clock, fraction)) => (clock, Some(fraction)),
-        None => (clock, None),
-    };
-    let mut hms = clock.split(':');
-    let (hour, minute, second) = (
-        hms.next()?.parse::<i64>().ok()?,
-        hms.next()?.parse::<i64>().ok()?,
-        hms.next()?.parse::<i64>().ok()?,
-    );
-    if hms.next().is_some() || clock.len() != 8 {
-        return None;
-    }
-    let millis = match fraction {
-        None => 0,
-        Some(digits) if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) => {
-            let padded = format!("{digits:0<3}");
-            padded[..3].parse::<i64>().ok()?
-        }
-        Some(_) => return None,
-    };
-    if !(1..=12).contains(&month)
-        || !(1..=days_in_month(year, month)).contains(&day)
-        || hour > 23
-        || minute > 59
-        || second > 59
-    {
-        return None;
-    }
-    let seconds = days_from_civil(year, month, day) * 86_400 + hour * 3_600 + minute * 60 + second
-        - offset_secs;
-    Some(seconds * 1_000 + millis)
-}
-
-/// Splits the clock from its `Z` / `±hh:mm` / `±hhmm` suffix; the offset is in seconds.
-fn split_offset(rest: &str) -> Option<(&str, i64)> {
-    if let Some(clock) = rest.strip_suffix(['Z', 'z']) {
-        return Some((clock, 0));
-    }
-    let index = rest.rfind(['+', '-'])?;
-    let (clock, suffix) = rest.split_at(index);
-    let sign = if suffix.starts_with('-') { -1 } else { 1 };
-    let digits: String = suffix[1..].chars().filter(|c| *c != ':').collect();
-    if digits.len() != 4 || !digits.chars().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    let hours: i64 = digits[..2].parse().ok()?;
-    let minutes: i64 = digits[2..].parse().ok()?;
-    Some((clock, sign * (hours * 3_600 + minutes * 60)))
-}
-
-fn days_in_month(year: i64, month: i64) -> i64 {
-    match month {
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
 
 /// Epoch milliseconds → "2024-03-05T14:30:00.250Z".
 pub fn format_iso8601(epoch_ms: i64) -> String {
@@ -387,7 +298,7 @@ fn decimal(text: &str) -> Option<f64> {
 pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPreview {
     let records = parse_records(csv);
     let Some(header) = records.first() else {
-        return CsvPreview::failed("The CSV is empty.");
+        return CsvPreview::failed(tr!("The CSV is empty."));
     };
     let mut indexes: HashMap<String, usize> = HashMap::new();
     for (index, name) in header.iter().enumerate() {
@@ -398,7 +309,10 @@ pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPrevi
         .filter(|name| !indexes.contains_key(*name))
         .collect();
     if !missing.is_empty() {
-        return CsvPreview::failed(format!("Missing columns: {}.", missing.join(", ")));
+        return CsvPreview::failed(tr!(
+            "Missing columns: {columns}.",
+            columns = missing.join(", ")
+        ));
     }
     let mut result = CsvPreview::default();
     for (offset, record) in records.iter().skip(1).enumerate() {
@@ -416,14 +330,15 @@ pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPrevi
         let Some(portfolio) = named.next() else {
             result
                 .errors
-                .push(format!("Line {line}: unknown portfolio."));
+                .push(tr!("Line {line}: unknown portfolio.", line = line));
             continue;
         };
         if named.next().is_some() {
             // Which one the rows belong to cannot be told from the name.
-            result.errors.push(format!(
-                "Line {line}: more than one portfolio is named \"{}\".",
-                value("portfolio")
+            result.errors.push(tr!(
+                "Line {line}: more than one portfolio is named \"{name}\".",
+                line = line,
+                name = value("portfolio")
             ));
             continue;
         }
@@ -436,28 +351,31 @@ pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPrevi
         );
         let (Some(source), Some(kind), Some(quantity), Some(currency), Some(timestamp)) = fields
         else {
-            result.errors.push(format!(
-                "Line {line}: invalid source, type, quantity, currency, or ISO-8601 date."
+            result.errors.push(tr!(
+                "Line {line}: invalid source, type, quantity, currency, or ISO-8601 date.",
+                line = line
             ));
             continue;
         };
         if value("asset_id").trim().is_empty() {
             result
                 .errors
-                .push(format!("Line {line}: missing asset_id."));
+                .push(tr!("Line {line}: missing asset_id.", line = line));
             continue;
         }
         let price = decimal(value("price")).filter(|price| *price >= 0.0);
         if price.is_none() && !value("price").trim().is_empty() {
-            result.errors.push(format!(
-                "Line {line}: the price is not a number of zero or more."
+            result.errors.push(tr!(
+                "Line {line}: the price is not a number of zero or more.",
+                line = line
             ));
             continue;
         }
         let fee = decimal(value("fee")).filter(|fee| *fee >= 0.0);
         if fee.is_none() && !value("fee").trim().is_empty() {
-            result.errors.push(format!(
-                "Line {line}: the fee is not a number of zero or more."
+            result.errors.push(tr!(
+                "Line {line}: the fee is not a number of zero or more.",
+                line = line
             ));
             continue;
         }
@@ -492,8 +410,9 @@ pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPrevi
             updated_at: mint.now_ms,
         };
         if transaction.external_transaction_id.is_none() {
-            result.warnings.push(format!(
-                "Line {line}: no external_id; repeat imports cannot be deduplicated reliably."
+            result.warnings.push(tr!(
+                "Line {line}: no external_id; repeat imports cannot be deduplicated reliably.",
+                line = line
             ));
         }
         result.transactions.push(transaction);
@@ -561,10 +480,11 @@ impl CmcPreview {
             let mut symbols: Vec<&str> = skipped.iter().map(|row| row.token.as_str()).collect();
             symbols.sort();
             symbols.dedup();
-            warnings.push(format!(
-                "Skipped {} transactions for unmapped tickers: {}. Only mapped tickers will be imported.",
+            warnings.push(tr_n!(
                 skipped.len(),
-                symbols.join(", ")
+                "Skipped {count} transactions for unmapped tickers: {tickers}. Only mapped tickers will be imported.",
+                "Skipped {count} transactions for unmapped tickers: {tickers}. Only mapped tickers will be imported.",
+                tickers = symbols.join(", ")
             ));
         }
         let mut transactions = Vec::new();
@@ -584,10 +504,10 @@ impl CmcPreview {
                     .copied()
                     .filter(|rate| *rate > 0.0)
                 else {
-                    errors.push(format!(
-                        "Line {}: supply the historical {} → USD rate or skip this transaction.",
-                        row.line,
-                        fee_currency.code()
+                    errors.push(tr!(
+                        "Line {line}: supply the historical {currency} → USD rate or skip this transaction.",
+                        line = row.line,
+                        currency = fee_currency.code()
                     ));
                     continue;
                 };
@@ -676,7 +596,7 @@ pub fn preview_coinmarketcap(csv: &str) -> CmcPreview {
     let records = parse_records(csv);
     let Some(header) = records.first() else {
         return CmcPreview {
-            errors: vec!["The CoinMarketCap CSV is empty.".to_owned()],
+            errors: vec![tr!("The CoinMarketCap CSV is empty.").to_owned()],
             ..CmcPreview::default()
         };
     };
@@ -709,7 +629,9 @@ pub fn preview_coinmarketcap(csv: &str) -> CmcPreview {
     ) = columns
     else {
         return CmcPreview {
-            errors: vec!["This is not a recognized CoinMarketCap transaction export.".to_owned()],
+            errors: vec![
+                tr!("This is not a recognized CoinMarketCap transaction export.").to_owned(),
+            ],
             ..CmcPreview::default()
         };
     };
@@ -730,28 +652,32 @@ pub fn preview_coinmarketcap(csv: &str) -> CmcPreview {
             cmc_decimal(field(total_index)),
         );
         let (Some(kind), Some(timestamp), Some(price), Some(amount), Some(total)) = parsed else {
-            result.errors.push(format!(
-                "Line {line}: invalid date, token, type, price, amount, or total value."
+            result.errors.push(tr!(
+                "Line {line}: invalid date, token, type, price, amount, or total value.",
+                line = line
             ));
             continue;
         };
         if token.is_empty() {
-            result.errors.push(format!(
-                "Line {line}: invalid date, token, type, price, amount, or total value."
+            result.errors.push(tr!(
+                "Line {line}: invalid date, token, type, price, amount, or total value.",
+                line = line
             ));
             continue;
         }
         let fee = cmc_decimal(field(fee_index)).unwrap_or(0.0);
         let fee_currency = parse_currency(&field(fee_currency_index).to_uppercase());
         if fee != 0.0 && fee_currency.is_none() {
-            result.errors.push(format!(
-                "Line {line}: fee currency is missing or unsupported."
+            result.errors.push(tr!(
+                "Line {line}: fee currency is missing or unsupported.",
+                line = line
             ));
             continue;
         }
         if (price * amount - total).abs() > f64::max(0.02, total * 0.001) {
-            result.warnings.push(format!(
-                "Line {line}: total value differs from price × amount."
+            result.warnings.push(tr!(
+                "Line {line}: total value differs from price × amount.",
+                line = line
             ));
         }
         let id = format!(
@@ -775,7 +701,7 @@ pub fn preview_coinmarketcap(csv: &str) -> CmcPreview {
     if offset.is_none() {
         result
             .warnings
-            .push("The date header had no usable UTC offset; UTC was used.".to_owned());
+            .push(tr!("The date header had no usable UTC offset; UTC was used.").to_owned());
     }
     result
 }
@@ -828,44 +754,7 @@ mod tests {
     }
 
     #[test]
-    fn timestamps_read_every_iso_form_and_write_milliseconds() {
-        assert_eq!(parse_iso8601("1970-01-01T00:00:00Z"), Some(0));
-        assert_eq!(
-            parse_iso8601("2024-03-05T14:30:00Z"),
-            Some(1_709_649_000_000)
-        );
-        assert_eq!(
-            parse_iso8601("2024-03-05T14:30:00.250Z"),
-            Some(1_709_649_000_250)
-        );
-        assert_eq!(
-            parse_iso8601("2024-03-05T16:30:00+02:00"),
-            Some(1_709_649_000_000)
-        );
-        assert_eq!(
-            parse_iso8601("2024-03-05T09:00:00-0530"),
-            Some(1_709_649_000_000)
-        );
-        assert_eq!(
-            parse_iso8601("2024-03-05T14:30:00.5Z"),
-            Some(1_709_649_000_500)
-        );
-        for bad in [
-            "",
-            "2024-03-05",
-            "2024-13-05T00:00:00Z",
-            "2024-02-30T00:00:00Z",
-            "2024-03-05T25:00:00Z",
-            "2024-03-05T14:30:00",
-            "yesterday",
-        ] {
-            assert_eq!(parse_iso8601(bad), None, "{bad}");
-        }
-        assert_eq!(
-            parse_iso8601("2024-02-29T00:00:00Z"),
-            Some(1_709_164_800_000),
-            "leap day"
-        );
+    fn timestamps_write_milliseconds_and_read_back() {
         assert_eq!(
             format_iso8601(1_709_649_000_250),
             "2024-03-05T14:30:00.250Z"
@@ -1214,7 +1103,7 @@ mod tests {
         for kind in ALL_TYPES {
             assert_eq!(parse_type(type_name(kind)), Some(kind));
         }
-        for source in ALL_SOURCES {
+        for source in DataSource::ALL {
             assert_eq!(parse_source(source.display_name()), Some(source));
         }
         assert_eq!(

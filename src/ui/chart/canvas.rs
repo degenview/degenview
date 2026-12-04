@@ -23,6 +23,16 @@ pub enum Fill {
     },
 }
 
+impl Fill {
+    /// The colour at the foot of the plot.
+    pub fn foot(self) -> Color32 {
+        match self {
+            Self::Solid(color) => color,
+            Self::Gradient { bottom, .. } => bottom,
+        }
+    }
+}
+
 /// One kind of line, resolved: its stroke and how it is broken up.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineStyle {
@@ -51,6 +61,8 @@ pub struct CanvasStyle {
     pub pane_buttons: ButtonVisibility,
     /// Whether the crosshair carries its box of values.
     pub ohlc_readout: bool,
+    /// Whether the last price's tag carries the time the forming bar has left.
+    pub bar_countdown: bool,
 }
 
 /// What a picture of the chart changes in its canvas without touching the chart's settings.
@@ -126,7 +138,7 @@ pub struct ThemeColors {
 impl ThemeColors {
     pub fn current() -> Self {
         Self {
-            surface: theme::surface(),
+            surface: theme::chart_surface(),
             grid: theme::grid(),
             text: theme::text_secondary(),
             border: theme::border(),
@@ -178,6 +190,7 @@ impl CanvasStyle {
             navigation: canvas.buttons.navigation,
             pane_buttons: canvas.buttons.pane,
             ohlc_readout: canvas.ohlc_readout,
+            bar_countdown: canvas.bar_countdown,
         }
     }
 
@@ -197,12 +210,20 @@ impl CanvasStyle {
         self
     }
 
+    /// The price axis, the tags on it and the countdown: the app's own font.
     pub fn price_font(&self) -> FontId {
-        FontId::monospace(self.price_size)
+        FontId::proportional(self.price_size)
     }
 
+    /// How far the countdown's row is from the price's: the distance between their centres, 12
+    /// points at the default size. TradingView sets both in one size, a line apart.
+    pub fn countdown_pitch(&self) -> f32 {
+        (self.price_size * 1.2).round()
+    }
+
+    /// The time axis and the tags on it: the app's own font.
     pub fn time_font(&self) -> FontId {
-        FontId::monospace(self.time_size)
+        FontId::proportional(self.time_size)
     }
 
     /// Half the height of a price tag on the axis: the label with a margin, 9 points at the
@@ -221,14 +242,10 @@ impl CanvasStyle {
         base * (self.price_size / 10.0).max(1.0)
     }
 
-    /// The label spacing in a script pane, which is short: closer than the price chart's.
-    pub fn pane_tick_spacing(&self) -> f32 {
-        (self.price_size * 2.8).max(28.0)
-    }
-
-    /// The label spacing the horizontal grid and the price axis share.
-    pub fn price_tick_spacing(&self) -> f32 {
-        (self.price_size * 5.6).max(52.0)
+    /// The least distance between two price labels, which the horizontal grid and the price axis
+    /// share: two and a half font sizes, as TradingView keeps them.
+    pub fn price_label_gap(&self) -> f32 {
+        degenview_chart_core::axis::price::min_gap(self.price_size)
     }
 }
 
@@ -258,6 +275,18 @@ pub fn dash_pattern(dash: LineDash, width: f32) -> Option<(f32, f32)> {
     }
 }
 
+/// `path` broken into dashes. Each one is a path of its own, not egui's `LineSegment`: egui
+/// snaps a level or upright segment to pixel centres after pulling its ends in, which shrinks a
+/// dash of one physical pixel (a dot on a 1× display) to nothing.
+pub fn dashed(path: &[Pos2], stroke: Stroke, dash: f32, gap: f32) -> impl Iterator<Item = Shape> {
+    Shape::dashed_line(path, stroke, dash, gap)
+        .into_iter()
+        .map(|piece| match piece {
+            Shape::LineSegment { points, stroke } => Shape::line(points.to_vec(), stroke),
+            other => other,
+        })
+}
+
 /// Draws `from → to` in `style`.
 pub fn stroke_segment(painter: &Painter, from: Pos2, to: Pos2, style: LineStyle) {
     if !(from.is_finite() && to.is_finite()) {
@@ -268,7 +297,7 @@ pub fn stroke_segment(painter: &Painter, from: Pos2, to: Pos2, style: LineStyle)
             painter.line_segment([from, to], style.stroke);
         }
         Some((dash, gap)) => {
-            painter.extend(Shape::dashed_line(&[from, to], style.stroke, dash, gap));
+            painter.extend(dashed(&[from, to], style.stroke, dash, gap));
         }
     }
 }
@@ -451,8 +480,8 @@ mod tests {
             assert_eq!(style.text_color, colors.text);
             assert_eq!(style.scale_line, colors.border);
             assert_eq!(style.watermark, colors.ink);
-            assert_eq!(style.price_size, 10.0);
-            assert_eq!(style.time_size, 9.0);
+            assert_eq!(style.price_size, 12.0);
+            assert_eq!(style.time_size, 11.0);
             assert_eq!(style.crosshair.dash, LineDash::Dashed);
         }
     }
@@ -506,7 +535,7 @@ mod tests {
         let Fill::Gradient { top, bottom } = CanvasStyle::resolve(&canvas).fill else {
             panic!("a gradient");
         };
-        assert_eq!(top, theme::surface());
+        assert_eq!(top, theme::chart_surface());
         assert_ne!(bottom, top);
     }
 
@@ -528,15 +557,15 @@ mod tests {
     fn the_scale_size_grows_the_axis_geometry() {
         let mut canvas = ChartCanvas::default();
         let base = CanvasStyle::resolve(&canvas);
-        assert_eq!(base.tag_half_height(), 9.0);
-        assert_eq!(base.time_axis_height(), 24.0);
-        assert_eq!(base.min_axis_width(82.0), 82.0);
+        assert_eq!(base.tag_half_height(), 10.0);
+        assert_eq!(base.time_axis_height(), 28.0);
+        assert!((base.min_axis_width(82.0) - 98.4).abs() < 1e-3);
         canvas.scales.text_size = crate::model::chart::canvas::ScaleTextSize::Pt18;
         let large = CanvasStyle::resolve(&canvas);
         assert!(large.tag_half_height() > base.tag_half_height());
         assert!(large.time_axis_height() > base.time_axis_height());
-        assert!(large.min_axis_width(82.0) > 82.0);
-        assert!(large.price_tick_spacing() > base.price_tick_spacing());
+        assert!(large.min_axis_width(82.0) > base.min_axis_width(82.0));
+        assert!(large.price_label_gap() > base.price_label_gap());
     }
 
     #[test]
@@ -643,16 +672,57 @@ mod tests {
         let (_, shapes) = ctx_with(|painter| {
             horizontal(painter, (0.0, 100.0), 20.0, style);
         });
-        let pieces: Vec<[Pos2; 2]> = shapes
+        let pieces: Vec<Vec<Pos2>> = shapes
             .iter()
             .filter_map(|clipped| match &clipped.shape {
-                Shape::LineSegment { points, .. } => Some(*points),
+                Shape::Path(path) => Some(path.points.clone()),
                 _ => None,
             })
             .collect();
         assert!(pieces.len() > 5, "{} pieces", pieces.len());
         for piece in pieces {
             assert!(piece.iter().all(|point| (0.0..=100.001).contains(&point.x)));
+        }
+    }
+
+    /// Whether the shape puts any area on screen once egui has tessellated it.
+    fn leaves_ink(shape: Shape, pixels_per_point: f32) -> bool {
+        let mut tessellator = egui::epaint::Tessellator::new(
+            pixels_per_point,
+            Default::default(),
+            [1, 1],
+            Vec::new(),
+        );
+        let mut mesh = Mesh::default();
+        tessellator.tessellate_shape(shape, &mut mesh);
+        mesh.indices.as_chunks::<3>().0.iter().any(|triangle| {
+            let [a, b, c] = triangle.map(|index| mesh.vertices[index as usize].pos);
+            let (ab, ac) = (b - a, c - a);
+            (ab.x * ac.y - ab.y * ac.x).abs() > 1e-3
+        })
+    }
+
+    /// The last price is a one-point dotted line: on a 1× display each dot is a single pixel,
+    /// and every one of them has to reach the screen wherever the plot happens to start.
+    #[test]
+    fn every_dot_of_a_dotted_line_shows_at_every_scale() {
+        let style = LineStyle {
+            stroke: Stroke::new(1.0, Color32::WHITE),
+            dash: LineDash::Dotted,
+        };
+        for pixels_per_point in [1.0, 1.5, 2.0] {
+            for start in [0.0, 0.25, 0.5, 0.75] {
+                let (_, shapes) = ctx_with(|painter| {
+                    horizontal(painter, (start, start + 40.0), 20.0, style);
+                    vertical(painter, 20.0, (start, start + 40.0), style);
+                });
+                assert!(shapes.len() >= 20, "{} dots", shapes.len());
+                let lost = shapes
+                    .into_iter()
+                    .filter(|clipped| !leaves_ink(clipped.shape.clone(), pixels_per_point))
+                    .count();
+                assert_eq!(lost, 0, "at {pixels_per_point}×, starting at {start}");
+            }
         }
     }
 

@@ -6,12 +6,13 @@
 //! as a plain `UpdateView` both UIs draw. Nothing here is persisted: a launch starts unchecked.
 
 use crate::build_info::VERSION;
-use crate::lock::lock;
-use crate::model::changelog::{Coverage, ReleaseNotes};
+use crate::i18n::tr;
+use crate::model::changelog::ReleaseNotes;
 use crate::service::update::check::{self, Channel, Release, UpdateOutcome};
 use crate::service::update::install::{self, Prepared, Progress, Stage};
 use crate::service::work_queue;
 use crate::store::{SharedStore, Store};
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use review::ReviewState;
 use std::collections::HashSet;
@@ -32,7 +33,9 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 const RETRY_INTERVAL: Duration = Duration::from_secs(30 * 60);
 /// What an available update says about itself until `install_target` has answered. On macOS that
 /// runs `codesign`, which must not hold up the first window.
-const PENDING_TARGET: &str = "Checking whether this copy can update itself…";
+fn pending_target() -> &'static str {
+    tr!("Checking whether this copy can update itself…")
+}
 
 /// Where installing the available release has got to.
 #[derive(Clone)]
@@ -67,7 +70,7 @@ struct State {
     last_failed: bool,
     install: Install,
     /// The app bundle an update can replace, or why there is none (a `cargo run` build). Starts as
-    /// `PENDING_TARGET` and is resolved on the update worker (`tick`), never while the app starts.
+    /// `pending_target()` and is resolved on the update worker (`tick`), never while the app starts.
     target: Result<PathBuf, String>,
     /// The lookup has not been started yet.
     target_pending: bool,
@@ -135,11 +138,9 @@ pub enum Phase {
         installable: bool,
         /// Why it cannot, when it cannot.
         note: Option<String>,
-        /// What changed after this build, up to this release. Shared: every window clones the view
-        /// each frame.
-        notes: Arc<ReleaseNotes>,
-        /// What those notes could not read: releases they say nothing about.
-        coverage: Coverage,
+        /// What changed after this build, up to this release; none when the release's notes could
+        /// not be had. Shared: every window clones the view each frame.
+        notes: Option<Arc<ReleaseNotes>>,
     },
     Installing(Progress),
     Ready {
@@ -178,7 +179,10 @@ impl UpdateHost {
     /// Starts on the running version's own channel (a release candidate keeps getting release
     /// candidates until the user picks one).
     pub fn new() -> Self {
-        let host = Self::with_target(Err(PENDING_TARGET.to_owned()), Channel::of_version(VERSION));
+        let host = Self::with_target(
+            Err(pending_target().to_owned()),
+            Channel::of_version(VERSION),
+        );
         host.lock().target_pending = true;
         host
     }
@@ -233,7 +237,7 @@ impl UpdateHost {
     /// on offer.
     #[cfg(test)]
     pub(crate) fn stand_at(&self, phase: &Phase) {
-        let release = |installable: bool, notes: Arc<ReleaseNotes>, coverage: Coverage| Release {
+        let release = |installable: bool, notes: Option<Arc<ReleaseNotes>>| Release {
             tag: "v9.9.9".to_owned(),
             version: "9.9.9".to_owned(),
             url: "https://example.test/release".to_owned(),
@@ -244,8 +248,15 @@ impl UpdateHost {
                 sha256: "00".repeat(32),
             }),
             manual_only: None,
+            notes_asset: notes.is_none().then(|| {
+                Box::new(check::ReleaseAsset {
+                    name: "DegenView-9.9.9-notes.json".to_owned(),
+                    url: "https://example.test/notes.json".to_owned(),
+                    size: 10,
+                    sha256: "00".repeat(32),
+                })
+            }),
             notes,
-            coverage,
         };
         {
             let mut state = self.lock();
@@ -260,20 +271,15 @@ impl UpdateHost {
                     version,
                     installable,
                     notes,
-                    coverage,
                     ..
                 } => {
-                    let mut offer = release(*installable, Arc::clone(notes), *coverage);
+                    let mut offer = release(*installable, notes.clone());
                     offer.version.clone_from(version);
                     state.last = Some((UpdateOutcome::Available(offer), Instant::now()));
                 }
                 Phase::Installing(progress) => {
                     state.last = Some((
-                        UpdateOutcome::Available(release(
-                            true,
-                            Arc::default(),
-                            Coverage::default(),
-                        )),
+                        UpdateOutcome::Available(release(true, Some(Arc::default()))),
                         Instant::now(),
                     ));
                     state.install = Install::Working(*progress);
@@ -287,11 +293,7 @@ impl UpdateHost {
                 }
                 Phase::InstallFailed { message, .. } => {
                     state.last = Some((
-                        UpdateOutcome::Available(release(
-                            true,
-                            Arc::default(),
-                            Coverage::default(),
-                        )),
+                        UpdateOutcome::Available(release(true, Some(Arc::default()))),
                         Instant::now(),
                     ));
                     state.install = Install::Failed {
@@ -394,7 +396,7 @@ impl UpdateHost {
     /// `manual`: a check someone asked for. A scheduled one leaves a failed install's error in
     /// place until it finds a different release (`finish_check`), so it is not wiped unseen.
     fn start_check(&self, ctx: &egui::Context, manual: bool) {
-        let channel = {
+        let (channel, previous) = {
             let mut state = self.lock();
             if state.checking || matches!(state.install, Install::Working(_)) {
                 return;
@@ -404,7 +406,11 @@ impl UpdateHost {
             if manual && matches!(state.install, Install::Failed { .. }) {
                 state.install = Install::Idle;
             }
-            state.channel
+            let previous = match &state.last {
+                Some((UpdateOutcome::Available(release), _)) => Some(release.clone()),
+                _ => None,
+            };
+            (state.channel, previous)
         };
         if cfg!(test) {
             return;
@@ -412,7 +418,7 @@ impl UpdateHost {
         let host = self.clone();
         let ctx = ctx.clone();
         work_queue::UPDATES.submit(move || {
-            host.finish_check(check::check(VERSION, channel), channel);
+            host.finish_check(check::check(VERSION, channel, previous.as_ref()), channel);
             host.repaint(&ctx);
         });
     }
@@ -549,7 +555,7 @@ impl UpdateHost {
                 applied,
                 version,
             } => (prepared.clone(), *applied, version.clone()),
-            _ => return Err("There is no update ready to install.".to_owned()),
+            _ => return Err(tr!("There is no update ready to install.").to_owned()),
         };
         // Outside the lock: this renames the bundle on disk. Not again after a quit that was
         // called off and is now asked for a second time: the new version is already in place, and
@@ -654,15 +660,14 @@ fn available_phase(release: &Release, target: &Result<PathBuf, String>) -> Phase
     } else if let Err(reason) = target {
         Some(reason.clone())
     } else {
-        Some("This release has no download for this computer.".to_owned())
+        Some(tr!("This release has no download for this computer.").to_owned())
     };
     Phase::Available {
         version: release.version.clone(),
         url: release.url.clone(),
         installable,
         note,
-        notes: Arc::clone(&release.notes),
-        coverage: release.coverage,
+        notes: release.notes.clone(),
     }
 }
 
@@ -673,10 +678,15 @@ fn check_due(state: &State, now: Instant) -> bool {
     if state.checking || matches!(state.install, Install::Working(_) | Install::Ready { .. }) {
         return false;
     }
+    // An update whose notes could not be had is asked about again soon, as after a failure.
+    let notes_missing = matches!(
+        &state.last,
+        Some((UpdateOutcome::Available(release), _)) if release.notes_missing()
+    );
     match state.last_started {
         None => now.saturating_duration_since(state.born) >= FIRST_CHECK_DELAY,
         Some(started) => {
-            let wait = if state.last_failed {
+            let wait = if state.last_failed || notes_missing {
                 RETRY_INTERVAL
             } else {
                 CHECK_INTERVAL
@@ -689,6 +699,7 @@ fn check_due(state: &State, now: Instant) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::changelog::{Change, Group};
     use crate::service::update::check::ReleaseAsset;
 
     fn release(manual_only: Option<&'static str>, with_asset: bool) -> Release {
@@ -703,15 +714,19 @@ mod tests {
                 sha256: "00".repeat(32),
             }),
             manual_only,
-            notes: Arc::new(notes()),
-            coverage: Coverage::default(),
+            notes_asset: None,
+            notes: Some(Arc::new(notes())),
         }
     }
 
     fn notes() -> ReleaseNotes {
         ReleaseNotes {
-            new: vec!["A new thing.".to_owned()],
-            fixed: vec!["A fixed thing.".to_owned()],
+            groups: vec![Group {
+                version: "9.9.9".to_owned(),
+                new: vec![Change::english("A new thing.")],
+                fixed: vec![Change::english("A fixed thing.")],
+                ..Group::default()
+            }],
             ..ReleaseNotes::default()
         }
     }
@@ -760,8 +775,7 @@ mod tests {
                 url: "https://example.test/release".to_owned(),
                 installable: true,
                 note: None,
-                notes: Arc::new(notes()),
-                coverage: Coverage::default(),
+                notes: Some(Arc::new(notes())),
             }
         );
     }
@@ -965,6 +979,19 @@ mod tests {
         assert!(check_due(&state, born + RETRY_INTERVAL));
         state.last_failed = false;
 
+        // So is an update whose notes could not be had.
+        let mut missing = release(None, true);
+        missing.notes = None;
+        missing.notes_asset = missing.asset.clone().map(Box::new);
+        state.last = Some((UpdateOutcome::Available(missing), born));
+        assert!(!check_due(
+            &state,
+            born + RETRY_INTERVAL - Duration::from_secs(1)
+        ));
+        assert!(check_due(&state, born + RETRY_INTERVAL));
+        state.last = Some((UpdateOutcome::Available(release(None, true)), born));
+        assert!(!check_due(&state, born + RETRY_INTERVAL));
+
         // Never while one runs, an install runs, or a restart waits.
         state.checking = true;
         assert!(!check_due(&state, born + CHECK_INTERVAL * 2));
@@ -988,7 +1015,7 @@ mod tests {
         // Until the worker answers, the update is on offer but not yet installable.
         assert!(matches!(
             host.view().phase,
-            Phase::Available { installable: false, note: Some(ref note), .. } if note == PENDING_TARGET
+            Phase::Available { installable: false, note: Some(ref note), .. } if note == pending_target()
         ));
         // The lookup is started once, by the first tick.
         host.tick(&ctx());

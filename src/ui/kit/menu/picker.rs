@@ -24,6 +24,44 @@ pub fn menu_picker(
     menu_picker_hinted(ui, width, labels, selected, enabled, "")
 }
 
+/// `menu_picker` whose trigger is wide enough to show every choice whole, and never narrower than
+/// `min_width`: for a picker whose choices are words the app writes, which a translation can
+/// lengthen. A trigger of a fixed width suits a choice the user types, which is cut with an
+/// ellipsis there.
+pub fn menu_picker_fitted(
+    ui: &mut Ui,
+    min_width: f32,
+    labels: &[String],
+    selected: usize,
+    enabled: bool,
+) -> Option<usize> {
+    let widest = labels
+        .iter()
+        .map(|label| {
+            galley(
+                ui,
+                label,
+                size::BODY,
+                REGULAR,
+                theme::text_primary(),
+                f32::INFINITY,
+            )
+            .size()
+            .x
+        })
+        .fold(0.0_f32, f32::max);
+    menu_picker(
+        ui,
+        min_width.max(widest.ceil() + TRIGGER_INSET),
+        labels,
+        selected,
+        enabled,
+    )
+}
+
+/// The room a picker's trigger keeps beside its text: the left padding and the chevron.
+const TRIGGER_INSET: f32 = 30.0;
+
 /// `menu_picker` that shows `hint`, quietly, while `selected` is not one of `labels`.
 pub fn menu_picker_hinted(
     ui: &mut Ui,
@@ -40,11 +78,18 @@ pub fn menu_picker_hinted(
         theme::text_tertiary()
     };
     let current = chosen_label.unwrap_or(hint);
-    let text = galley(ui, current, size::BODY, REGULAR, color, width - 30.0);
+    let text = galley(
+        ui,
+        current,
+        size::BODY,
+        REGULAR,
+        color,
+        width - TRIGGER_INSET,
+    );
     let truncated = galley(ui, current, size::BODY, REGULAR, color, f32::INFINITY)
         .size()
         .x
-        > width - 30.0 + 0.5;
+        > width - TRIGGER_INSET + 0.5;
     let sense = if enabled {
         Sense::click()
     } else {
@@ -100,30 +145,30 @@ pub fn menu_picker_hinted(
         width
     };
     let mut chosen = None;
-    egui::Popup::menu(&response)
+    let popup = egui::Popup::menu(&response)
         .frame(menu_frame())
-        .width(menu_width)
-        .show(|ui| {
-            ui.set_min_width(menu_width - MENU_FRAME_MARGIN);
-            egui::ScrollArea::vertical()
-                .max_height(MENU_MAX_HEIGHT)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    for (index, label) in labels.iter().enumerate() {
-                        let (clicked, row) =
-                            menu_item_marked_response(ui, Icon::Check, label, index == selected);
-                        if index == selected
-                            && !ui.data(|data| data.get_temp::<bool>(scrolled).unwrap_or(false))
-                        {
-                            row.scroll_to_me(Some(egui::Align::Center));
-                            ui.data_mut(|data| data.insert_temp(scrolled, true));
-                        }
-                        if clicked {
-                            chosen = Some(index);
-                            ui.close();
-                        }
+        .width(menu_width);
+    super::show_popup(&response, popup, |ui| {
+        ui.set_min_width(menu_width - MENU_FRAME_MARGIN);
+        egui::ScrollArea::vertical()
+            .max_height(MENU_MAX_HEIGHT)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for (index, label) in labels.iter().enumerate() {
+                    let (clicked, row) =
+                        menu_item_marked_response(ui, Icon::Check, label, index == selected);
+                    if index == selected
+                        && !ui.data(|data| data.get_temp::<bool>(scrolled).unwrap_or(false))
+                    {
+                        row.scroll_to_me(Some(egui::Align::Center));
+                        ui.data_mut(|data| data.insert_temp(scrolled, true));
                     }
-                });
-        });
+                    if clicked {
+                        chosen = Some(index);
+                        ui.close();
+                    }
+                }
+            });
+    });
     chosen
 }

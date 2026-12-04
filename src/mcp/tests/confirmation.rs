@@ -6,6 +6,7 @@ use super::{ALL, Harness, call, error_code};
 use crate::mcp::confirm::PENDING_TTL;
 use crate::mcp::paper::PaperCommand;
 use crate::model::mcp::{McpAuditKind, McpAuditOutcome};
+use crate::service::work_queue::wait_until;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
@@ -54,7 +55,7 @@ fn a_high_impact_call_is_held_with_a_typed_question_and_changes_nothing() {
             .as_u64()
             .is_some_and(|s| s > 100 && s <= 120)
     );
-    assert!(content["operation"].as_str().unwrap().contains(REMOVE));
+    assert_eq!(content["operation"], json!("Remove a chart"));
     assert!(
         content["next_step"]
             .as_str()
@@ -225,12 +226,11 @@ fn the_activity_log_shows_the_call_that_was_held_the_answer_and_the_call_that_ra
     harness.confirmations().approve(Instant::now(), id);
     assert_eq!(remove(&url, "tok")["isError"], json!(false));
 
-    let deadline = Instant::now() + Duration::from_secs(3);
     let mut rows = Vec::new();
-    while rows.len() < 3 && Instant::now() < deadline {
+    wait_until("the three rows were never queued", || {
         rows.extend(harness.shared.audit().take(0, false));
-        std::thread::sleep(Duration::from_millis(20));
-    }
+        rows.len() >= 3
+    });
     let summary: Vec<_> = rows
         .iter()
         .map(|row| (row.kind, row.outcome, row.code.as_str(), row.tool.as_str()))
@@ -300,7 +300,7 @@ fn a_dry_run_is_never_asked_about() {
     use crate::model::paper::{PaperInstrument, PaperOrderRequest};
     let instrument: PaperInstrument = serde_json::from_value(json!({
         "key": "BINANCE:BTCUSDT",
-        "source": serde_json::to_value(crate::model::DataSource::Binance).unwrap(),
+        "source": serde_json::to_value(degenview_market_core::DataSource::Binance).unwrap(),
     }))
     .unwrap();
     let request = Box::new(PaperOrderRequest {
@@ -336,11 +336,11 @@ mod summaries {
     use crate::clock::now_ms;
     use crate::host::mcp::confirmation as describe;
     use crate::mcp::bridge::McpError;
-    use crate::model::DataSource;
     use crate::model::paper::{
         PaperAccountSettings, PaperCurrency, PaperInstrument, PaperOrderChanges, PaperOrderRequest,
         PaperOrderSide, PaperOrderType, PaperQuote, PaperTimeInForce,
     };
+    use degenview_market_core::DataSource;
 
     fn instrument() -> PaperInstrument {
         PaperInstrument::chart("BTCUSDT", "Bitcoin", DataSource::Binance)
@@ -398,7 +398,7 @@ mod summaries {
         let placed =
             describe::place_order(&host, &request(account, PaperOrderType::Limit, Some(48.5)))
                 .unwrap();
-        assert_eq!(placed.action, "Place a paper order");
+        assert_eq!(placed.client_line(), "Place a paper order");
         assert!(placed.target.starts_with("Buy 0.5 "), "{}", placed.target);
         assert!(placed.target.contains("limit 48.5") && placed.target.contains("“Main”"));
         assert_eq!(placed.note.as_deref(), Some("Simulated money."));
@@ -473,7 +473,7 @@ mod summaries {
         let mut store = crate::store::watchlist::WatchlistStore::new(shared);
         let id = store.create_list("Swing trades", None).unwrap();
         let summary = describe::delete_watchlist(&store, id).unwrap();
-        assert_eq!(summary.action, "Delete a watchlist");
+        assert_eq!(summary.client_line(), "Delete a watchlist");
         assert_eq!(summary.target, "“Swing trades” with 0 markets");
         assert!(matches!(
             describe::delete_watchlist(&store, id + 1),
@@ -513,7 +513,7 @@ fn a_credential_is_told_the_action_it_asked_for_never_what_the_app_found_out() {
     let text = result.to_string();
     assert_eq!(
         result["structuredContent"]["operation"],
-        json!("Run degenview_delete_price_alert")
+        json!("Delete a price alert")
     );
     // The stand-in app describes the target as "the stub's target"; that is the user's to read.
     assert!(!text.contains("stub's target"), "{text}");

@@ -1,8 +1,9 @@
 use super::*;
-use crate::model::DataSource;
+use crate::model::portfolio::gaps::{HistoryGap, UnpricedHistory};
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioCurrency, PortfolioSnapshot, PortfolioTransaction,
 };
+use degenview_market_core::DataSource;
 use std::collections::HashMap;
 
 fn portfolio(id: u64) -> Portfolio {
@@ -53,6 +54,16 @@ fn ledger_round_trips() {
         }],
         selected_portfolio_id: Some(3),
         invalidated_after: HashMap::from([(3, 2_500)]),
+        unpriced_history: HashMap::from([(
+            3,
+            UnpricedHistory {
+                from: 2_000,
+                gaps: [("binance:BTCUSDT".to_owned(), HistoryGap::Unreachable)].into(),
+                retry_at: Some(9_000),
+                attempts: 2,
+                ..Default::default()
+            },
+        )]),
     };
     store.save_portfolio_ledger(&snapshot).expect("save");
 
@@ -62,6 +73,7 @@ fn ledger_round_trips() {
     assert_eq!(loaded.historical_snapshots.len(), 1);
     assert_eq!(loaded.selected_portfolio_id, Some(3));
     assert_eq!(loaded.invalidated_after.get(&3), Some(&2_500));
+    assert_eq!(loaded.unpriced_history, snapshot.unpriced_history);
 }
 
 // MARK: Sync tracking
@@ -295,17 +307,373 @@ fn an_empty_ledger_is_clean() {
     assert!(loaded.portfolios.is_empty());
     assert_eq!(loaded.selected_portfolio_id, None);
     assert!(loaded.invalidated_after.is_empty());
+    assert!(loaded.unpriced_history.is_empty());
+}
+
+/// A store that holds these portfolios, with no transactions.
+fn store_of_portfolios(ids: &[u64]) -> Store {
+    let store = Store::open_in_memory().expect("open");
+    store
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+            portfolios: ids.iter().map(|id| portfolio(*id)).collect(),
+            ..Default::default()
+        })
+        .unwrap();
+    store
+}
+
+fn unpriced(from: i64) -> UnpricedHistory {
+    UnpricedHistory {
+        from,
+        gaps: [("binance:BTCUSDT".to_owned(), HistoryGap::NotListed)].into(),
+        ..Default::default()
+    }
 }
 
 #[test]
-fn unreadable_ledger_setting_fails_the_load() {
+fn a_deleted_portfolios_unpriced_mark_goes_with_its_history() {
+    let store = store_of_portfolios(&[1, 2]);
+    store
+        .set_unpriced_history(&HashMap::from([(1, unpriced(5)), (2, unpriced(6))]))
+        .unwrap();
+    store
+        .forget_portfolio_history(&std::collections::BTreeSet::from([1]))
+        .unwrap();
+    let kept = store.portfolio_ledger().unwrap().unpriced_history;
+    assert_eq!(kept, HashMap::from([(2, unpriced(6))]));
+    store
+        .forget_portfolio_history(&std::collections::BTreeSet::from([2]))
+        .unwrap();
+    assert!(
+        store
+            .setting_strict::<HashMap<u64, UnpricedHistory>>(KEY_UNPRICED_HISTORY)
+            .unwrap()
+            .is_none(),
+        "no marks left: the key is removed, not stored empty"
+    );
+}
+
+#[test]
+fn recording_what_could_not_be_priced_touches_no_point() {
+    let store = store_of_portfolios(&[1]);
+    let point = PortfolioSnapshot {
+        portfolio_id: 1,
+        timestamp: 10,
+        value: 5.0,
+        net_contributions: 1.0,
+        realized_pnl: 0.0,
+        unrealized_pnl: 0.0,
+        is_complete: true,
+    };
+    store
+        .replace_portfolio_history(
+            1,
+            0,
+            std::slice::from_ref(&point),
+            &HashMap::from([(1, 3)]),
+            &HashMap::new(),
+        )
+        .unwrap();
+    store
+        .set_unpriced_history(&HashMap::from([(1, unpriced(0))]))
+        .unwrap();
+    let loaded = store.portfolio_ledger().unwrap();
+    assert_eq!(loaded.historical_snapshots, vec![point]);
+    assert_eq!(loaded.invalidated_after, HashMap::from([(1, 3)]));
+    assert_eq!(loaded.unpriced_history, HashMap::from([(1, unpriced(0))]));
+}
+
+#[test]
+fn a_mark_an_older_version_wrote_still_loads() {
     let store = Store::open_in_memory().expect("open");
     store
         .connection
         .execute(
-            "INSERT INTO setting (key, value) VALUES ('portfolio.invalidatedAfter', 'bad')",
-            [],
+            "INSERT INTO setting (key, value) VALUES ('portfolio.unpricedHistory', ?1)",
+            [r#"{"4":{"from":100,"assets":["binance:BTCUSDT"],"retry_at":900}}"#],
         )
-        .expect("seed");
-    assert!(store.portfolio_ledger().is_err());
+        .unwrap();
+    let loaded = store
+        .portfolio_ledger()
+        .expect("an old mark does not block the load");
+    let mark = &loaded.unpriced_history[&4];
+    assert!(mark.gaps.is_empty() && mark.is_due(900));
+}
+
+fn seed_marks(store: &Store, value: &str) {
+    store
+        .connection
+        .execute(
+            "INSERT OR REPLACE INTO setting (key, value) VALUES ('portfolio.unpricedHistory', ?1)",
+            [value],
+        )
+        .unwrap();
+}
+
+#[test]
+fn a_mark_with_a_reason_this_version_does_not_know_costs_only_its_portfolio() {
+    let store = Store::open_in_memory().expect("open");
+    store
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+            portfolios: vec![portfolio(3), portfolio(4)],
+            transactions: vec![transaction(9, 3)],
+            unpriced_history: HashMap::from([(3, unpriced(100)), (4, unpriced(200))]),
+            ..Default::default()
+        })
+        .unwrap();
+    // A newer build wrote a gap this one has no name for, for portfolio 3 only.
+    let mut marks: serde_json::Value = store.setting_strict(KEY_UNPRICED_HISTORY).unwrap().unwrap();
+    marks["3"]["gaps"]["binance:BTCUSDT"] = "a_reason_from_the_future".into();
+    seed_marks(&store, &marks.to_string());
+
+    let loaded = store
+        .portfolio_ledger()
+        .expect("a derived mark never blocks the load");
+    assert_eq!(
+        loaded.transactions.len(),
+        1,
+        "the person's data is all there"
+    );
+    assert_eq!(
+        loaded.unpriced_history[&4],
+        unpriced(200),
+        "the other mark is as it was"
+    );
+    let unreadable = &loaded.unpriced_history[&3];
+    assert_eq!(
+        unreadable.from, 100,
+        "it still says where the stretch began"
+    );
+    assert!(
+        unreadable.gaps.is_empty() && unreadable.is_due(0),
+        "and that it is to be rebuilt"
+    );
+}
+
+fn point(portfolio_id: u64) -> PortfolioSnapshot {
+    PortfolioSnapshot {
+        portfolio_id,
+        timestamp: 5_000,
+        value: 1.0,
+        net_contributions: 1.0,
+        realized_pnl: 0.0,
+        unrealized_pnl: 0.0,
+        is_complete: true,
+    }
+}
+
+/// Portfolios 5 and 6 hold a transaction from timestamp 1,000 and 2,000, and have stored points;
+/// 7 has a transaction and no points.
+fn store_with_history() -> Store {
+    let store = Store::open_in_memory().expect("open");
+    let mut early = transaction(1, 5);
+    early.timestamp = 1_000;
+    store
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+            portfolios: vec![portfolio(5), portfolio(6), portfolio(7)],
+            transactions: vec![
+                transaction(2, 5),
+                early,
+                transaction(3, 6),
+                transaction(4, 7),
+            ],
+            historical_snapshots: vec![point(5), point(6)],
+            ..Default::default()
+        })
+        .unwrap();
+    store
+}
+
+#[test]
+fn a_mark_that_cannot_be_read_at_all_is_rebuilt_from_its_portfolios_first_transaction() {
+    let store = store_with_history();
+    // 5's entry has no numeric "from", 7's is no object, 8 has no transactions and "x" is no
+    // portfolio; 6 has no entry.
+    seed_marks(
+        &store,
+        r#"{"x":{"from":1},"5":{"from":"later"},"7":"nothing","8":{"gaps":{}}}"#,
+    );
+    let marks = store
+        .portfolio_ledger()
+        .expect("never blocks the load")
+        .unpriced_history;
+    assert_eq!(
+        marks,
+        HashMap::from([
+            (5, UnpricedHistory::to_rebuild_from(1_000)),
+            (7, UnpricedHistory::to_rebuild_from(2_000)),
+        ]),
+        "the entry of a portfolio with transactions stands in, nothing else does"
+    );
+    assert!(marks[&5].is_due(0));
+}
+
+#[test]
+fn a_setting_that_cannot_be_read_at_all_marks_every_portfolio_with_stored_points() {
+    let store = store_with_history();
+    for value in ["not json", "[1, 2]", "7"] {
+        seed_marks(&store, value);
+        let marks = store
+            .portfolio_ledger()
+            .expect("never blocks the load")
+            .unpriced_history;
+        assert_eq!(
+            marks,
+            HashMap::from([
+                (5, UnpricedHistory::to_rebuild_from(1_000)),
+                (6, UnpricedHistory::to_rebuild_from(2_000)),
+            ]),
+            "{value}"
+        );
+    }
+    // Nothing stored is not unreadable: complete history has no mark.
+    store.remove_setting(KEY_UNPRICED_HISTORY).unwrap();
+    assert!(
+        store
+            .portfolio_ledger()
+            .unwrap()
+            .unpriced_history
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_portfolio_can_be_deleted_whose_mark_cannot_be_read() {
+    let store = Store::open_in_memory().expect("open");
+    store
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+            portfolios: vec![portfolio(3), portfolio(4)],
+            unpriced_history: HashMap::from([(3, unpriced(100)), (4, unpriced(200))]),
+            ..Default::default()
+        })
+        .unwrap();
+    let mut marks: serde_json::Value = store.setting_strict(KEY_UNPRICED_HISTORY).unwrap().unwrap();
+    marks["3"]["gaps"]["binance:BTCUSDT"] = "a_reason_from_the_future".into();
+    seed_marks(&store, &marks.to_string());
+    store
+        .forget_portfolio_history(&std::collections::BTreeSet::from([3]))
+        .expect("deleting does not need the mark");
+    assert_eq!(
+        store.portfolio_ledger().unwrap().unpriced_history,
+        HashMap::from([(4, unpriced(200))])
+    );
+}
+
+#[test]
+fn deleting_a_portfolio_leaves_an_unreadable_setting_saying_so() {
+    let store = store_with_history();
+    seed_marks(&store, "not json");
+    store
+        .forget_portfolio_history(&std::collections::BTreeSet::from([5]))
+        .unwrap();
+    assert_eq!(
+        store.portfolio_ledger().unwrap().unpriced_history,
+        HashMap::from([(6, UnpricedHistory::to_rebuild_from(2_000))]),
+        "the portfolio that remains with points is still marked"
+    );
+}
+
+#[test]
+fn what_the_person_entered_is_still_read_strictly() {
+    let store = Store::open_in_memory().expect("open");
+    store
+        .connection
+        .execute("INSERT INTO portfolio_transaction (id, portfolio_id, timestamp, position, payload) VALUES ('1', '3', 0, 0, 'not json')", [])
+        .unwrap();
+    assert!(
+        store.portfolio_ledger().is_err(),
+        "a transaction that does not decode blocks the load"
+    );
+}
+
+#[test]
+fn a_ledger_older_than_a_sync_that_deleted_a_portfolio_does_not_bring_its_marks_back() {
+    let store = store_of_portfolios(&[1, 2]);
+    // The host loaded both, and then a sync deleted portfolio 2.
+    store
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+            portfolios: vec![portfolio(1)],
+            ..Default::default()
+        })
+        .unwrap();
+    // A rebuild of portfolio 1 is stored from what the host holds, which still has 2's.
+    store
+        .replace_portfolio_history(
+            1,
+            0,
+            &[point(1)],
+            &HashMap::from([(1, 3), (2, 4)]),
+            &HashMap::from([(1, unpriced(0)), (2, unpriced(0))]),
+        )
+        .unwrap();
+    // And one of 2, which is gone.
+    store
+        .replace_portfolio_history(
+            2,
+            0,
+            &[point(2)],
+            &HashMap::from([(1, 3), (2, 4)]),
+            &HashMap::from([(1, unpriced(0)), (2, unpriced(0))]),
+        )
+        .unwrap();
+    let loaded = store.portfolio_ledger().unwrap();
+    assert_eq!(loaded.unpriced_history, HashMap::from([(1, unpriced(0))]));
+    assert_eq!(loaded.invalidated_after, HashMap::from([(1, 3)]));
+    assert_eq!(loaded.historical_snapshots, vec![point(1)]);
+    // The same for a mark stored on its own.
+    store
+        .set_unpriced_history(&HashMap::from([(2, unpriced(0))]))
+        .unwrap();
+    assert!(
+        store
+            .portfolio_ledger()
+            .unwrap()
+            .unpriced_history
+            .is_empty()
+    );
+}
+
+fn seed_stale_days(store: &Store, value: &str) {
+    store
+        .connection
+        .execute(
+            "INSERT OR REPLACE INTO setting (key, value) VALUES ('portfolio.invalidatedAfter', ?1)",
+            [value],
+        )
+        .unwrap();
+}
+
+#[test]
+fn stale_days_that_cannot_be_read_stale_the_history_from_the_first_transaction() {
+    use crate::model::portfolio::history::{DAY_MS, rebuild_start_fresh};
+    let store = store_with_history();
+    let now = 10 * DAY_MS;
+    // The whole setting, one entry that is no time and one that is: the person's data loads
+    // either way, and what cannot be read asks for the whole history again.
+    for (value, stale) in [
+        ("bad", HashMap::from([(5, 1_000), (6, 2_000)])),
+        (
+            r#"{"5":"later","6":3000,"x":1}"#,
+            HashMap::from([(5, 1_000), (6, 3_000)]),
+        ),
+    ] {
+        seed_stale_days(&store, value);
+        let loaded = store.portfolio_ledger().expect("derived data never blocks");
+        assert_eq!(loaded.invalidated_after, stale, "{value}");
+        assert_eq!(loaded.transactions.len(), 4, "{value}");
+        assert_eq!(
+            rebuild_start_fresh(5, &loaded, now, 0),
+            Some(0),
+            "{value}: the day of the first transaction"
+        );
+    }
+    // Writing a stale day on top of an unreadable setting goes on from what stands in.
+    seed_stale_days(&store, "bad");
+    store
+        .invalidate_portfolio_history(&std::collections::BTreeMap::from([(7, 500)]))
+        .expect("an edit is not blocked either");
+    assert_eq!(
+        store.portfolio_ledger().unwrap().invalidated_after,
+        HashMap::from([(5, 1_000), (6, 2_000), (7, 500)])
+    );
 }

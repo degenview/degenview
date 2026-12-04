@@ -2,11 +2,11 @@
 //! and the empty state. Painting only; the sorting and filtering rules live next to each table so
 //! they can be tested.
 
-use crate::model::DataSource;
 use crate::model::portfolio::PortfolioAsset;
 use crate::model::portfolio::format::Tone;
 use crate::service;
 use crate::ui::{kit, theme};
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, RichText, Sense, Vec2};
 
 pub fn tone_color(tone: Tone) -> Color32 {
@@ -35,7 +35,7 @@ pub fn paint_asset_icon(ui: &egui::Ui, rect: egui::Rect, asset: &PortfolioAsset)
     let looked_up =
         !asset.source.is_prediction_market() && asset.source != DataSource::CoinMarketCap;
     if looked_up {
-        let market = service::portfolio::history::market_symbol(asset);
+        let market = service::portfolio::daily::market_symbol(asset);
         if kit::cached_logo(
             ui,
             rect,
@@ -56,16 +56,6 @@ pub fn paint_asset_icon(ui: &egui::Ui, rect: egui::Rect, asset: &PortfolioAsset)
     kit::monogram_with(ui, rect, &ticker, 0.42, None);
 }
 
-/// `noun` is `(singular, plural)`.
-pub fn count_text(shown: usize, total: usize, noun: (&str, &str)) -> String {
-    let word = |n: usize| if n == 1 { noun.0 } else { noun.1 };
-    if shown == total {
-        format!("{total} {}", word(total))
-    } else {
-        format!("{shown} of {total} {}", word(total))
-    }
-}
-
 /// A centred empty state inside the table area.
 pub fn empty_state(ui: &mut egui::Ui, title: &str, detail: &str) {
     ui.add_space(50.0);
@@ -79,19 +69,6 @@ pub fn empty_state(ui: &mut egui::Ui, title: &str, detail: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn counts_read_naturally() {
-        let assets = ("asset", "assets");
-        assert_eq!(count_text(1, 1, assets), "1 asset");
-        assert_eq!(count_text(3, 3, assets), "3 assets");
-        assert_eq!(count_text(0, 0, assets), "0 assets");
-        assert_eq!(count_text(2, 5, assets), "2 of 5 assets");
-        assert_eq!(
-            count_text(1, 1, ("transaction", "transactions")),
-            "1 transaction"
-        );
-    }
 
     #[test]
     fn tones_map_to_the_gain_and_loss_colours() {

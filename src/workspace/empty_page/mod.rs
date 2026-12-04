@@ -1,12 +1,13 @@
 //! The empty page a tab shows before it has a chart, and the slow reads behind it.
 
 use super::ChartWorkspace;
-use crate::model::DataSource;
+use crate::host::tradingview::Start;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::service::SearchResult;
-use crate::service::market::trend::TrendLoader;
+use crate::service::discovery::trend::TrendLoader;
 use crate::ui::chart::picker_kit::recents;
 use crate::ui::workspace::empty_state::{self, EmptyStateAction, EmptyStateState};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui;
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,7 +38,7 @@ impl Default for EmptyPageCache {
             was_focused: false,
             last_drawn: None,
             state: EmptyStateState::default(),
-            trends: TrendLoader::new(TREND_DAYS),
+            trends: TrendLoader::new(TREND_DAYS, crate::service::glance_klines),
         }
     }
 }
@@ -56,6 +57,23 @@ const EMPTY_PAGE_REVEAL_GAP: Duration = Duration::from_millis(900);
 pub(super) struct EmptyPageData {
     recents: Vec<recents::RecentMarket>,
     layouts: Vec<empty_state::LayoutSummary>,
+}
+
+/// The timeframes a saved layout's market charts are on, each once, in chart order (`1h/4h`).
+fn intervals_of(view: &crate::model::SavedView) -> String {
+    let mut intervals = Vec::new();
+    for chart in view.charts.iter().filter(|chart| chart.card.is_none()) {
+        let timeframe = chart.timeframe.unwrap_or(view.timeframe);
+        if !intervals.contains(&timeframe) {
+            intervals.push(timeframe);
+        }
+    }
+    if intervals.is_empty() {
+        intervals.push(view.timeframe);
+    }
+    // Codes joined tight: a tile is narrow, and a worded list of four is cut off in it.
+    let labels: Vec<String> = intervals.iter().map(|each| each.label()).collect();
+    labels.join("/")
 }
 
 impl ChartWorkspace {
@@ -118,6 +136,9 @@ impl ChartWorkspace {
                     self.add_from_search(&page.recents[index].result(), &ctx);
                 }
                 EmptyStateAction::OpenLayout(id) => self.request_open_saved_view(id, &ctx),
+                EmptyStateAction::ImportTradingView => {
+                    self.open_tradingview_import(Start::Welcome, &ctx)
+                }
                 EmptyStateAction::OpenSuggestion(source, symbol, display) => {
                     self.add_from_search(
                         &SearchResult {
@@ -128,6 +149,7 @@ impl ChartWorkspace {
                             event: None,
                             base: None,
                             quote: None,
+                            names: Default::default(),
                         },
                         &ctx,
                     );
@@ -160,7 +182,7 @@ impl ChartWorkspace {
                 id: view.id,
                 name: view.name.clone(),
                 chart_count: view.charts.len(),
-                timeframe: view.timeframe,
+                timeframe: intervals_of(view),
                 previews: view
                     .charts
                     .iter()

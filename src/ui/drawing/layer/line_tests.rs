@@ -5,7 +5,8 @@
 use super::shape::{Screen, Tag, TextPlace};
 use super::*;
 use crate::model::chart::kind::PriceSource;
-use crate::model::{DrawingStyle, Kline, PitchforkVariant};
+use crate::model::{DrawingStyle, PitchforkVariant};
+use degenview_market_core::Kline;
 use eframe::egui::{Rect, Vec2, pos2};
 
 pub(super) const PLOT: Rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 400.0));
@@ -39,7 +40,7 @@ pub(super) fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projec
         pixels_per_point: 2.0,
         format: PriceFormat::AUTO,
         scale,
-        times: TimeIndex::new(data),
+        times: TimeIndex::new(data, None),
         start: 0,
         slot_width: 100.0,
         lead: 0.0,

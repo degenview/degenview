@@ -1,4 +1,4 @@
-use crate::lock::lock;
+use degenview_market_core::lock::lock;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -37,6 +37,7 @@ impl RateLimiter {
 static COINGECKO: OnceLock<RateLimiter> = OnceLock::new();
 static GECKOTERMINAL: OnceLock<RateLimiter> = OnceLock::new();
 static KRAKEN: OnceLock<RateLimiter> = OnceLock::new();
+static TIINGO: OnceLock<RateLimiter> = OnceLock::new();
 
 pub fn coingecko() -> &'static RateLimiter {
     COINGECKO.get_or_init(|| RateLimiter::new(Duration::from_secs(4)))
@@ -52,4 +53,11 @@ pub fn kraken() -> &'static RateLimiter {
 
 pub fn geckoterminal() -> &'static RateLimiter {
     GECKOTERMINAL.get_or_init(|| RateLimiter::new(Duration::from_millis(2_200)))
+}
+
+/// Tiingo's free plan counts requests by the hour and the day, for the account: that budget is
+/// kept in the candle archive, which every process shares (`degenview_market::tiingo`). Here only
+/// a second between two requests, so a burst of downloads stays polite.
+pub fn tiingo() -> &'static RateLimiter {
+    TIINGO.get_or_init(|| RateLimiter::new(Duration::from_secs(1)))
 }

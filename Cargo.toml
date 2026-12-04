@@ -1,10 +1,38 @@
-[package]
-name = "degenview"
-version = "0.6.0-rc.33"
+# The app and the crates it is built on: the market code (crates/market-core, crates/market) and the
+# axes of a chart (crates/chart-core).
+# `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
+# the whole workspace and not only the app package.
+[workspace]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
+
+[workspace.package]
 edition = "2024"
 rust-version = "1.95"
-description = "A native macOS market dashboard, rewritten in Rust"
 license = "GPL-3.0-only"
+
+# The dependencies the crates share, so one line states each version.
+[workspace.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+# Error enums derive their messages (`#[error("...")]`) instead of hand-written Display and Error
+# impls. Already in the tree through rustls, rmcp and others; derive only, no runtime.
+thiserror = "2.0.21"
+# The market code: the pure types of a market and the venues that supply them (docs/architecture.md).
+# Path dependencies inside this workspace only. The version is the crate's own, which never changes
+# (`publish = false`): without one, `cargo deny` counts a path dependency as a wildcard.
+degenview-market-core = { path = "crates/market-core", version = "0.0.0" }
+degenview-market = { path = "crates/market", version = "0.0.0" }
+# The chart axes: which times and prices a chart labels and which labels are bold (docs/chart-canvas.md).
+degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
+
+[package]
+name = "degenview"
+version = "0.6.0-rc.43"
+edition.workspace = true
+rust-version.workspace = true
+description = "A native macOS market dashboard, rewritten in Rust"
+license.workspace = true
 
 [features]
 # `corpus` pulls in the slow community-Pine corpus test (src/pine/corpus_tests.rs). Off by
@@ -43,14 +71,29 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 # Oversize sync payloads (a long paper-trading history) are deflated to fit one CloudKit record.
 # Already in the tree through the image crates.
 flate2 = "1"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+# TradingView import: the app's HTTP cache holds brotli and zstd bodies beside gzip.
+brotli-decompressor = "~6.3.1"
+ruzstd = "0.9.1"
+serde.workspace = true
+serde_json.workspace = true
 sha2 = "0.10.9"
-# Error enums derive their messages (`#[error("...")]`) instead of hand-written Display and Error
-# impls. Already in the tree through rustls, rmcp and others; derive only, no runtime.
-thiserror = "2.0.21"
+thiserror.workspace = true
+# Interface languages (`i18n`, docs/localization.md): gettext `.po` catalogs (a parser that follows gettext's grammar), the languages the
+# system is set to, CLDR locale fallback, and dates and lists written the way a language writes them. ICU4X
+# formatters use their compiled-in data (every language, about 1.5 MB in a release build); no
+# build script and no data files to ship.
+ferrocat-po = { version = "3.6.0", default-features = false }
+sys-locale = "0.3.2"
+icu_locale = "2.4.0"
+icu_locale_core = "2.4.0"
+icu_calendar = "2.4.0"
+icu_datetime = "2.4.0"
+icu_time = "2.4.0"
+icu_list = "2.4.0"
+# Script names that differ only in how an accent is spelt are one file on APFS (`script_name::key`).
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 hmac = "0.12.1"
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 # 3.5.1 percent-encodes proxy credentials; `Spec::build` relies on it (3.4.x mangles `@`, `:`, `/`).
 ureq = { version = "3.5.1", features = ["socks-proxy"] }
@@ -82,10 +125,19 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
 degenview-brokers = { version = "=0.4.0", features = ["coinbase"] }
+# The market's own crates: its pure types, and the venues that serve them behind ports the app
+# implements (the network, the clock, the credentials, the cache).
+degenview-market-core.workspace = true
+degenview-market.workspace = true
+degenview-chart-core.workspace = true
+# Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
+# published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
+# follows the proxy setting.
+degenview-fundamentals = { version = "=0.1.1", default-features = false }
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
 [target.'cfg(target_os = "linux")'.dependencies]
-oo7 = "0.6"
+oo7 = "0.7"
 # The XDG file chooser portal, which a Flatpak has no other way to reach a file through. No GTK:
 # `rfd` talks to the portal itself and loads libdbus when a dialog opens.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
@@ -95,11 +147,12 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 x11rb = { version = "0.14", default-features = false }
 
 # `Win32_Media_Audio`: `PlaySoundW` for `service::sound`.
+# `Win32_UI_WindowsAndMessaging`: the wheel's lines setting (`service::system::mouse`).
 # Secret storage on Windows: Credential Manager (`service::keychain::windows_credentials`) and DPAPI for the MCP
 # TLS key file (`mcp::transport::tls_protect`). Already in the tree (eframe, mio, tokio); generated bindings,
 # no dependencies of its own.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry"] }
+windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
@@ -170,5 +223,15 @@ lto = "thin"
 strip = true
 
 [dev-dependencies]
+# The fake ports and venues the app's own tests build the market from (`degenview-market`'s
+# `test-support` feature); no release build has them.
+degenview-market = { workspace = true, features = ["test-support"] }
+# `i18n` tests: read the `tr!` calls out of the source (both already in the tree) and check the
+# gettext plural formulas of the catalogs against CLDR (`icu_plurals`). The layout tests read the
+# source as Rust with the same two (`visit`).
+syn = { version = "3", features = ["full", "visit"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
 degenview-brokers = { version = "=0.4.0", features = ["testing"] }
+degenview-fundamentals = { version = "=0.1.1", default-features = false, features = ["testing"] }

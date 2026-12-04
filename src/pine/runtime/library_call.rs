@@ -156,8 +156,9 @@ impl Session {
         Ok(Some(RuntimeValue::String(format!("{key}.{member}"))))
     }
 
-    /// Evaluates a library constant, caching the value (a reference is never cached: it names a
-    /// value in the library's own state).
+    /// Evaluates a library constant, caching the value. One that holds a reference, in a tuple too,
+    /// is never cached: the handle belongs to the state that was running, which would not know the
+    /// session still has it.
     fn library_constant(
         &mut self,
         name: &str,
@@ -192,7 +193,7 @@ impl Session {
         let value = self.eval(&expression, &mut inner);
         self.constants_in_progress.remove(&key);
         let value = value?;
-        if matches!(value, RuntimeValue::Ref(_, _)) {
+        if value.holds_reference() {
             return Ok(Some(value));
         }
         self.library_constants.insert(key, value.clone());

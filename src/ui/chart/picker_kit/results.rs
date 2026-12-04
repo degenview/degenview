@@ -1,11 +1,11 @@
 //! Result rows and the grouped result well the portfolio pickers list markets in.
 
 use super::artwork::result_icon;
-use crate::model::DataSource;
-use crate::service::SearchResult;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 const RESULT_ROW_HEIGHT: f32 = 38.0;
@@ -62,7 +62,10 @@ pub(crate) fn result_row(
     right = check.left() - 10.0;
     if let Some(price) = result.price {
         let label = painter.layout_no_wrap(
-            format!("${}", crate::format::price(price)),
+            crate::format::in_currency(
+                &crate::format::price(price),
+                Some(&result.source.price_currency(&result.full_symbol)),
+            ),
             FontId::monospace(size::CALLOUT - 0.5),
             theme::text_secondary(),
         );

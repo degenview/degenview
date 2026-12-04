@@ -209,12 +209,7 @@ impl Env<'_> {
 
     fn has_history(&self, name: &str) -> bool {
         // An input is the same on every bar: there is no series to look back through.
-        if self
-            .session
-            .input_variables
-            .values()
-            .any(|input| input == name)
-        {
+        if self.session.input_variables.contains(name) {
             return false;
         }
         self.session
@@ -250,6 +245,7 @@ pub(crate) fn variables(
     let mut groups: [Vec<Variable>; 4] = Default::default();
     // Declaration order, oldest first, reads like the source.
     for entry in entries.into_iter().rev() {
+        let display = entry.display();
         let value = env.frame_value(frame, &entry.name);
         let assigned = match entry.kind {
             DeclarationKind::Parameter | DeclarationKind::Loop => true,
@@ -271,14 +267,15 @@ pub(crate) fn variables(
             Group::Local
         };
         let mut variable = match (&value, assigned) {
-            (Some(value), true) => describe(env, frame, &entry.name, value),
-            _ => unassigned(&entry.name),
+            (Some(value), true) => {
+                let mut variable = describe(env, frame, &entry.name, value);
+                display.clone_into(&mut variable.name);
+                variable
+            }
+            _ => unassigned(display),
         };
         variable.declaration = Some(entry.kind);
-        variable.changed = assigned
-            && previous
-                .get(&entry.name)
-                .is_some_and(|p| *p != variable.full);
+        variable.changed = assigned && previous.get(display).is_some_and(|p| *p != variable.full);
         groups[group_index(group)].push(variable);
     }
     let shadowed: std::collections::HashSet<&str> = groups
@@ -363,7 +360,7 @@ fn row(
         value: shortened(&full),
         full: truncate(&full, FULL_LIMIT),
         type_name,
-        is_na: matches!(value, RuntimeValue::Na),
+        is_na: value.is_na(),
         assigned: true,
         changed: false,
         declaration: None,
@@ -406,13 +403,10 @@ fn summarize(env: &Env<'_>, value: &RuntimeValue) -> (String, String) {
     match value {
         RuntimeValue::Na => ("na".to_owned(), "na".to_owned()),
         RuntimeValue::Void => ("void".to_owned(), "void".to_owned()),
-        RuntimeValue::Int(_) => (
-            number_format::format(value, None, env.mintick()),
-            "int".to_owned(),
-        ),
+        RuntimeValue::Int(_) => (number_format::text(value, env.mintick()), "int".to_owned()),
         RuntimeValue::Float(x) if !x.is_finite() => ("NaN".to_owned(), "float".to_owned()),
         RuntimeValue::Float(_) => (
-            number_format::format(value, None, env.mintick()),
+            number_format::text(value, env.mintick()),
             "float".to_owned(),
         ),
         RuntimeValue::Bool(flag) => (flag.to_string(), "bool".to_owned()),
@@ -570,6 +564,7 @@ fn resolve(env: &mut Env<'_>, reference: &ValueRef) -> Result<Node, InspectError
             Node::Value(
                 evaluate::evaluate(
                     env.session,
+                    env.map,
                     env.frames,
                     reference.frame,
                     env.context,
@@ -910,7 +905,14 @@ pub enum Watched {
 
 /// Evaluates `expression` in `frame` without changing the script.
 pub(crate) fn watch(env: &mut Env<'_>, frame: usize, expression: &DebugExpression) -> Watched {
-    match evaluate::evaluate(env.session, env.frames, frame, env.context, expression) {
+    match evaluate::evaluate(
+        env.session,
+        env.map,
+        env.frames,
+        frame,
+        env.context,
+        expression,
+    ) {
         Ok(value) => {
             let (full, type_name) = summarize(env, &value);
             let expand = is_compound(&value).then(|| ValueRef {
@@ -936,5 +938,19 @@ pub(crate) fn plain_text(env: &Env<'_>, value: &RuntimeValue) -> String {
         RuntimeValue::String(text) => text.clone(),
         RuntimeValue::Na => "na".to_owned(),
         other => summarize(env, other).0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_is_na_when_na_would_say_so() {
+        let is_na =
+            |value: RuntimeValue| row("x".into(), String::new(), String::new(), &value, None).is_na;
+        assert!(is_na(RuntimeValue::Na));
+        assert!(is_na(RuntimeValue::Float(f64::INFINITY)));
+        assert!(!is_na(RuntimeValue::Float(1.0)));
     }
 }

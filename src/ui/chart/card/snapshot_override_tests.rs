@@ -21,9 +21,57 @@ if barstate.islast
     line.new(bar_index, close, bar_index + 12, close * 5)
 ";
 
+/// A plot that is the close until bar 200, then twenty times it: far above anything the
+/// candles of a chart scrolled back to bars 160-200 reach.
+const JUMPING_OVERLAY: &str = "//@version=6
+indicator(\"Jumping overlay\", overlay = true)
+plot(bar_index < 200 ? close : close * 20)
+";
+const JUMPING_PANE: &str = "//@version=6
+indicator(\"Jumping pane\")
+plot(bar_index < 200 ? close : close * 20)
+";
+const FAR_DRAWING: &str = "//@version=6
+indicator(\"Far drawing\", overlay = true)
+if barstate.islast
+    line.new(bar_index, close, bar_index + 500, close)
+";
+
+/// A plot twenty times the close, far above the candles; `scale` is the declaration's argument.
+fn far_overlay(scale: &str) -> String {
+    format!(
+        "//@version=6
+indicator(\"Far overlay\", overlay = true{scale})
+plot(close * 20)
+"
+    )
+}
+
+/// A line drawn on the last bar, anchored 50 bars ahead and extended left across every bar on
+/// screen, at twenty times the close; `rise` is how far its second end lies above its first.
+fn extended_line_script(extend: &str, rise: f64) -> String {
+    format!(
+        "//@version=6
+indicator(\"Extended\", overlay = true)
+if barstate.islast
+    line.new(bar_index + 50, close * 20, bar_index + 60, close * 20 + {rise:?}, extend = extend.{extend})
+"
+    )
+}
+
+/// A pane with the close and a label two slots past the last bar, at a price far below it.
+const MARGIN_LABEL_PANE: &str = "//@version=6
+indicator(\"Margin label\")
+plot(close)
+if barstate.islast
+    label.new(bar_index + 2, 99.0, \"x\")
+";
+
 fn painted(harness: &Harness, input: &SnapshotInput) -> Vec<ClippedShape> {
     let rect = Rect::from_min_size(Pos2::ZERO, harness.card.snapshot_size());
     let ctx = egui::Context::default();
+    // The fonts `snapshot_geometry` measures with, so labels are as wide here as there.
+    crate::ui::theme::install_offscreen(&ctx);
     let raw = egui::RawInput {
         screen_rect: Some(rect),
         ..Default::default()
@@ -102,6 +150,426 @@ fn an_override_viewport_draws_exactly_the_bars_and_prices_asked_for() {
         .collect();
     assert!(axis.len() >= 3, "{axis:?}");
     assert!(axis.iter().all(|price| (150.0..=300.0).contains(price)));
+}
+
+/// The chart scrolled back to bars 160-200 of 300, prices left to fit.
+fn scrolled_back() -> ChartViewport {
+    showing(
+        HorizontalViewport {
+            visible: 40,
+            right_offset: 120.0,
+        },
+        None,
+    )
+}
+
+#[test]
+fn scripts_scrolled_back_fit_the_prices_on_screen_not_the_newest_bars() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let overlay = harness
+        .card
+        .add_pine_instance(None, "Jumping overlay", JUMPING_OVERLAY);
+    wait_for_run(&mut harness, overlay);
+    let pane = harness
+        .card
+        .add_pine_instance(None, "Jumping pane", JUMPING_PANE);
+    wait_for_run(&mut harness, pane);
+    settled(&mut harness);
+    assert_eq!(harness.card.pane_count(), 1);
+
+    let mut input = input(&harness, false);
+    input.frame.viewport = Some(scrolled_back());
+    let view = geometry(&harness, &input).view;
+    assert!(view.end <= 200, "only bars before the jump are on screen");
+    assert!(
+        view.maximum < 400.0,
+        "the price axis ends at {}: the candles are not squeezed under today's overlay",
+        view.maximum
+    );
+    let axis: Vec<f64> = gather(&painted(&harness, &input))
+        .texts
+        .iter()
+        .filter(|(pos, ..)| pos.x > view.plot.right() && pos.y > view.plot.bottom())
+        .filter_map(|(_, text, _)| text.replace(',', "").parse().ok())
+        .collect();
+    assert!(axis.len() >= 2, "the pane writes its scale: {axis:?}");
+    assert!(
+        axis.iter().all(|value| *value < 400.0),
+        "the pane's scale fits the bars on screen: {axis:?}"
+    );
+    // At the right edge the same scripts do reach today's values.
+    input.frame.viewport = Some(showing(
+        HorizontalViewport {
+            visible: 40,
+            right_offset: 0.0,
+        },
+        None,
+    ));
+    assert!(geometry(&harness, &input).view.maximum > 1_000.0);
+}
+
+#[test]
+fn only_a_level_extended_across_the_screen_is_on_the_scrolled_back_axis() {
+    let maximum_scrolled_back = |extend: &str, rise: f64| {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let id =
+            harness
+                .card
+                .add_pine_instance(None, "Extended", &extended_line_script(extend, rise));
+        wait_for_run(&mut harness, id);
+        settled(&mut harness);
+        let mut input = input(&harness, false);
+        input.frame.viewport = Some(scrolled_back());
+        geometry(&harness, &input).view.maximum
+    };
+    assert!(
+        maximum_scrolled_back("left", 0.0) > 4_000.0,
+        "a level's price fits the axis wherever it crosses the bars on screen"
+    );
+    assert!(
+        maximum_scrolled_back("none", 0.0) < 400.0,
+        "the same level without extend is far off screen"
+    );
+    for rise in [1.0, 10.0, 1_000.0] {
+        assert!(
+            maximum_scrolled_back("left", rise) < 400.0,
+            "a line rising {rise} does not stretch the axis, as on TradingView"
+        );
+    }
+}
+
+#[test]
+fn a_scale_none_overlay_leaves_the_price_axis_to_the_candles() {
+    let maximum = |scale: &str| {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let id = harness
+            .card
+            .add_pine_instance(None, "Far overlay", &far_overlay(scale));
+        wait_for_run(&mut harness, id);
+        settled(&mut harness);
+        let input = input(&harness, false);
+        geometry(&harness, &input).view.maximum
+    };
+    assert!(
+        maximum("") > 4_000.0,
+        "an overlay on the price axis stretches it to its own values"
+    );
+    let own = maximum(", scale = scale.none");
+    assert!(own < 400.0, "the candles keep their range: {own}");
+}
+
+/// The stroked path with the most points on the plot: a script's plot, the longest line there.
+fn longest_path(drawn: &Drawn) -> &[Pos2] {
+    drawn
+        .paths
+        .iter()
+        .max_by_key(|points| points.len())
+        .expect("a path was stroked")
+}
+
+#[test]
+fn a_scale_none_overlay_is_fitted_to_its_own_hidden_scale_inside_the_plot() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id =
+        harness
+            .card
+            .add_pine_instance(None, "Far overlay", &far_overlay(", scale = scale.none"));
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    let mut input = input(&harness, false);
+    input.frame.viewport = Some(showing(
+        HorizontalViewport {
+            visible: 100,
+            right_offset: 0.0,
+        },
+        None,
+    ));
+    let view = geometry(&harness, &input).view;
+    let drawn = gather(&painted(&harness, &input));
+    let line = longest_path(&drawn);
+    assert!(line.len() >= 90, "the plot is drawn: {} points", line.len());
+    let (top, bottom) = line
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(top, bottom), point| {
+            (top.min(point.y), bottom.max(point.y))
+        });
+    assert!(
+        top >= view.plot.top() && bottom <= view.plot.bottom(),
+        "inside the plot: {top}..{bottom} of {:?}",
+        view.plot
+    );
+    assert!(
+        bottom - top > view.plot.height() * 0.4,
+        "fitted to the plot, not a sliver at the edge: {top}..{bottom} of {:?}",
+        view.plot
+    );
+    // The same plot on the price axis would be off the plot, and the candles a sliver.
+    let mut on_axis = Harness::new(ChartCanvas::default());
+    let id = on_axis
+        .card
+        .add_pine_instance(None, "Far overlay", &far_overlay(""));
+    wait_for_run(&mut on_axis, id);
+    settled(&mut on_axis);
+    let mut shared = self::input(&on_axis, false);
+    shared.frame.viewport = input.frame.viewport;
+    let shared_view = geometry(&on_axis, &shared).view;
+    assert!(shared_view.maximum - shared_view.minimum > 10.0 * (view.maximum - view.minimum));
+}
+
+/// A 0-100 oscillator on the hidden scale, with a marker under every bar.
+const OSCILLATOR_WITH_MARKERS: &str = "//@version=6
+indicator(\"Oscillator\", overlay = true, scale = scale.none)
+plot(50 + 40 * math.sin(bar_index / 5.0))
+plotshape(true, location = location.belowbar, style = shape.circle, color = color.fuchsia)
+";
+
+#[test]
+fn what_hangs_off_a_candle_stays_on_the_candles_when_the_script_has_its_own_scale() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness
+        .card
+        .add_pine_instance(None, "Oscillator", OSCILLATOR_WITH_MARKERS);
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    let mut input = input(&harness, false);
+    input.frame.viewport = Some(showing(
+        HorizontalViewport {
+            visible: 60,
+            right_offset: 0.0,
+        },
+        None,
+    ));
+    let view = geometry(&harness, &input).view;
+    let drawn = gather(&painted(&harness, &input));
+    let fuchsia = Color32::from_rgb(0xe0, 0x40, 0xfb);
+    let markers: Vec<Pos2> = drawn
+        .circles
+        .iter()
+        .filter(|(_, fill)| *fill == fuchsia)
+        .map(|(centre, _)| *centre)
+        .collect();
+    assert!(
+        markers.len() >= 50,
+        "a marker under each bar: {}",
+        markers.len()
+    );
+    assert!(
+        markers
+            .iter()
+            .all(|at| at.y > view.plot.top() && at.y < view.plot.bottom()),
+        "under the candles, on the plot, not on the oscillator's scale: {markers:?} in {:?}",
+        view.plot
+    );
+}
+
+#[test]
+fn absolute_markers_of_a_scale_none_overlay_are_fitted_to_the_plot() {
+    // Alone, and far above the oscillator they come with.
+    for body in [
+        "plotshape(close, style = shape.circle, location = location.absolute, color = color.fuchsia)",
+        "plot(50 + 40 * math.sin(bar_index / 5.0))
+plotshape(500, style = shape.circle, location = location.absolute, color = color.fuchsia)",
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let source = format!(
+            "//@version=6
+indicator(\"Markers\", overlay = true, scale = scale.none)
+{body}
+"
+        );
+        let id = harness.card.add_pine_instance(None, "Markers", &source);
+        wait_for_run(&mut harness, id);
+        settled(&mut harness);
+        let mut input = input(&harness, false);
+        input.frame.viewport = Some(showing(
+            HorizontalViewport {
+                visible: 60,
+                right_offset: 0.0,
+            },
+            None,
+        ));
+        let view = geometry(&harness, &input).view;
+        let drawn = gather(&painted(&harness, &input));
+        let fuchsia = Color32::from_rgb(0xe0, 0x40, 0xfb);
+        let markers: Vec<Pos2> = drawn
+            .circles
+            .iter()
+            .filter(|(_, fill)| *fill == fuchsia)
+            .map(|(centre, _)| *centre)
+            .collect();
+        assert!(markers.len() >= 50, "{body}: {}", markers.len());
+        assert!(
+            markers.iter().all(|at| view.plot.contains(*at)),
+            "{body}: {markers:?} in {:?}",
+            view.plot
+        );
+    }
+}
+
+#[test]
+fn a_scale_none_overlay_follows_the_bars_on_screen() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness.card.add_pine_instance(
+        None,
+        "Jumping overlay",
+        "//@version=6
+indicator(\"Jumping scale none\", overlay = true, scale = scale.none)
+plot(bar_index < 200 ? close : close * 20)
+",
+    );
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    let mut input = input(&harness, false);
+    input.frame.viewport = Some(scrolled_back());
+    let view = geometry(&harness, &input).view;
+    let drawn = gather(&painted(&harness, &input));
+    let line = longest_path(&drawn);
+    let (top, bottom) = line
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(top, bottom), point| {
+            (top.min(point.y), bottom.max(point.y))
+        });
+    assert!(
+        bottom - top > view.plot.height() * 0.2,
+        "the hidden scale fits the bars before the jump, not today's values: {top}..{bottom}"
+    );
+}
+
+#[test]
+fn a_pane_label_in_the_right_margin_is_on_the_panes_axis() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness
+        .card
+        .add_pine_instance(None, "Margin label", MARGIN_LABEL_PANE);
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    let mut input = input(&harness, false);
+    input.frame.viewport = Some(showing(
+        HorizontalViewport {
+            visible: 40,
+            right_offset: 0.0,
+        },
+        None,
+    ));
+    let view = geometry(&harness, &input).view;
+    let axis: Vec<f64> = gather(&painted(&harness, &input))
+        .texts
+        .iter()
+        .filter(|(pos, ..)| pos.x > view.plot.right() && pos.y > view.plot.bottom())
+        .filter_map(|(_, text, _)| text.replace(',', "").parse().ok())
+        .collect();
+    let lowest = axis.iter().copied().fold(f64::MAX, f64::min);
+    assert!(
+        lowest < 120.0,
+        "the pane reaches the label at 99 (the close is above 200): {axis:?}"
+    );
+}
+
+#[test]
+fn a_drawing_far_past_the_last_bar_reserves_the_same_few_slots_at_every_zoom() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness
+        .card
+        .add_pine_instance(None, "Far drawing", FAR_DRAWING);
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    for visible in [20, 40, 120, 300] {
+        let mut input = input(&harness, false);
+        input.frame.viewport = Some(showing(
+            HorizontalViewport {
+                visible,
+                right_offset: 0.0,
+            },
+            None,
+        ));
+        let view = geometry(&harness, &input).view;
+        assert_eq!(view.reserved, 20, "{visible} candles");
+    }
+}
+
+#[test]
+fn selecting_a_portion_of_a_chart_with_a_far_drawing_shows_all_of_it() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness
+        .card
+        .add_pine_instance(None, "Far drawing", FAR_DRAWING);
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    let mut input = input(&harness, false);
+    input.frame.viewport = Some(showing(
+        HorizontalViewport {
+            visible: 120,
+            right_offset: 100.0,
+        },
+        None,
+    ));
+    let before = geometry(&harness, &input).view;
+    // Seventy slots from the middle of the plot: far fewer than are shown.
+    let left = before.plot.left() + before.slot_width * 30.0;
+    let selection = Selection::between(
+        (left, before.plot.top()),
+        (left + before.slot_width * 70.0, before.plot.bottom()),
+        (
+            before.plot.left(),
+            before.plot.top(),
+            before.plot.right(),
+            before.plot.bottom(),
+        ),
+    );
+    input.frame = SnapshotFrame::exactly(before.viewport_for(&selection).expect("a viewport"));
+    let after = geometry(&harness, &input).view;
+    let slots = after.plot.width() / after.slot_width;
+    assert!((slots - 70.0).abs() <= 1.0, "{slots} slots, 70 selected");
+}
+
+/// A line drawn from the last bar to 40 slots ahead, more than the chart reserves.
+const LINE_AHEAD: &str = "//@version=6
+indicator(\"Line ahead\", overlay = true)
+if barstate.islast
+    line.new(bar_index, close, bar_index + 40, close)
+";
+
+#[test]
+fn panning_past_the_newest_bar_keeps_the_candle_width_and_reaches_a_far_drawing() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness
+        .card
+        .add_pine_instance(None, "Line ahead", LINE_AHEAD);
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    for visible in [40, 100, 200] {
+        let at = |right_offset| {
+            let mut input = input(&harness, false);
+            let horizontal = HorizontalViewport {
+                visible,
+                right_offset,
+            };
+            input.frame.viewport = Some(showing(horizontal, None));
+            geometry(&harness, &input).view
+        };
+        let resting = at(0.0);
+        let horizontal = HorizontalViewport {
+            visible,
+            right_offset: 0.0,
+        };
+        let furthest = horizontal.offset_limits(resting.total).0;
+        for step in 1..=4 {
+            let panned = at(furthest * f64::from(step) / 4.0);
+            assert_eq!(
+                (panned.reserved, panned.slot_width),
+                (resting.reserved, resting.slot_width),
+                "{visible} candles, step {step} of the pan"
+            );
+        }
+        let panned = at(furthest);
+        let slot = (panned.total - 1 + 40 - panned.start) as f32 + panned.lead + 0.5;
+        let end = panned.plot.left() + panned.slot_width * slot;
+        assert!(
+            end <= panned.plot.right(),
+            "{visible} candles: the line ends at {end}, the plot at {}",
+            panned.plot.right()
+        );
+    }
 }
 
 #[test]
@@ -195,7 +663,7 @@ fn a_rectangle_on_the_plot_round_trips_through_a_viewport() {
         );
         let viewport = base.viewport_for(&selection).expect("a viewport");
         assert!(viewport.vertical.manual.is_some());
-        input.frame.viewport = Some(viewport);
+        input.frame = SnapshotFrame::exactly(viewport);
         let framed = geometry(&harness, &input).view;
 
         let slot_at = |view: &ViewGeometry, x: f32| {
@@ -256,7 +724,7 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
     let extent = format!("{:?}", harness.card.script_extent);
     let near_oldest = harness.card.near_oldest;
     let own = dumped(&painted(&harness, &input(&harness, false)));
-    let frozen = harness.card.snapshot_outputs();
+    let frozen = harness.card.snapshot_outputs(&input(&harness, false));
     let mut overridden = input(&harness, false);
     overridden.frame = SnapshotFrame {
         viewport: Some(showing(
@@ -266,6 +734,7 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
             },
             Some((120.0, 180.0)),
         )),
+        reserved: Some(30),
         outputs: Some(&frozen),
         include_indicators: false,
         restyle: Restyle {
@@ -357,7 +826,7 @@ fn without_indicators_an_overlay_script_reserves_no_slots_and_widens_no_scale() 
 #[test]
 fn frozen_outputs_are_drawn_whatever_the_scripts_do_afterwards() {
     let (mut harness, id) = busy_harness();
-    let frozen = harness.card.snapshot_outputs();
+    let frozen = harness.card.snapshot_outputs(&input(&harness, false));
     let before = dumped(&painted(&harness, &input(&harness, false)));
     let tall = geometry(&harness, &input(&harness, false));
 
@@ -457,4 +926,276 @@ fn a_restyle_that_changes_nothing_changes_nothing() {
         });
         assert_eq!(odd.price_size, style.price_size, "{scale}");
     }
+}
+
+/// The vertical reach of the vertices painted in `colour`.
+fn reach_of(drawn: &Drawn, colour: Color32) -> Option<(f32, f32)> {
+    drawn
+        .meshes
+        .iter()
+        .flat_map(|mesh| &mesh.vertices)
+        .filter(|vertex| vertex.color == colour)
+        .map(|vertex| vertex.pos.y)
+        .fold(None, |reach, y| {
+            let (top, bottom) = reach.unwrap_or((y, y));
+            Some((top.min(y), bottom.max(y)))
+        })
+}
+
+const FUCHSIA: Color32 = Color32::from_rgb(0xe0, 0x40, 0xfb);
+
+/// A band between two hidden plots far from the candles' prices: only `fill()` draws.
+fn hidden_band(declaration: &str) -> String {
+    format!(
+        "//@version=6
+indicator(\"Hidden band\"{declaration})
+a = plot(30 + 10 * math.sin(bar_index / 5.0), display = display.none)
+b = plot(70 + 10 * math.sin(bar_index / 5.0), display = display.none)
+fill(a, b, color = color.fuchsia)
+"
+    )
+}
+
+/// The chart at rest on 60 candles with `source` on it, and what it paints.
+fn painted_at_rest(source: &str) -> (Harness, SnapshotGeometry, Drawn) {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness.card.add_pine_instance(None, "Probe", source);
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    let mut at_rest = input(&harness, false);
+    at_rest.frame.viewport = Some(showing(
+        HorizontalViewport {
+            visible: 60,
+            right_offset: 0.0,
+        },
+        None,
+    ));
+    let measured = geometry(&harness, &at_rest);
+    let drawn = gather(&painted(&harness, &at_rest));
+    (harness, measured, drawn)
+}
+
+#[test]
+fn a_fill_between_hidden_plots_lands_on_its_own_scale() {
+    // On the hidden scale it shares the plot with the candles; in a pane it sits below them.
+    let (_, overlay, drawn) = painted_at_rest(&hidden_band(", overlay = true, scale = scale.none"));
+    let plot = overlay.view.plot;
+    let (top, bottom) = reach_of(&drawn, FUCHSIA).expect("the band is painted");
+    assert!(
+        top >= plot.top() && bottom <= plot.bottom() && bottom - top > plot.height() * 0.5,
+        "scale.none: {top}..{bottom} of {plot:?}"
+    );
+    let (harness, pane, drawn) = painted_at_rest(&hidden_band(""));
+    let below = pane.view.plot.bottom();
+    let (top, bottom) = reach_of(&drawn, FUCHSIA).expect("the band is painted");
+    let height = harness.card.snapshot_size().y;
+    assert!(
+        top >= below && bottom <= height && bottom - top > (height - below) * 0.4,
+        "pane: {top}..{bottom} between {below} and {height}"
+    );
+}
+
+#[test]
+fn absolute_markers_alone_land_in_their_pane() {
+    let (harness, pane, drawn) = painted_at_rest(
+        "//@version=6
+indicator(\"Markers only\")
+plotshape(bar_index, style = shape.circle, location = location.absolute, color = color.fuchsia)
+",
+    );
+    let (below, height) = (pane.view.plot.bottom(), harness.card.snapshot_size().y);
+    let markers: Vec<f32> = drawn
+        .circles
+        .iter()
+        .filter(|(_, fill)| *fill == FUCHSIA)
+        .map(|(centre, _)| centre.y)
+        .collect();
+    assert!(markers.len() >= 50, "{}", markers.len());
+    assert!(
+        markers.iter().all(|y| *y > below && *y < height),
+        "between {below} and {height}: {markers:?}"
+    );
+}
+
+#[test]
+fn a_forced_overlay_fill_anchor_does_not_stretch_the_pane() {
+    let (_, pane, drawn) = painted_at_rest(
+        "//@version=6
+indicator(\"Forced\")
+a = plot(5 + math.sin(bar_index / 5.0))
+b = plot(close * 20, force_overlay = true)
+fill(a, b, color = color.fuchsia)
+",
+    );
+    let axis: Vec<f64> = drawn
+        .texts
+        .iter()
+        .filter(|(pos, ..)| pos.x > pane.view.plot.right() && pos.y > pane.view.plot.bottom())
+        .filter_map(|(_, text, _)| text.replace(',', "").parse().ok())
+        .collect();
+    assert!(axis.len() >= 2, "{axis:?}");
+    assert!(axis.iter().all(|value| *value < 20.0), "{axis:?}");
+}
+
+#[test]
+fn label_shapes_hang_off_the_candles_when_the_script_has_its_own_scale() {
+    let (_, measured, drawn) = painted_at_rest(
+        "//@version=6
+indicator(\"Signals\", overlay = true, scale = scale.none)
+plot(50 + 40 * math.sin(bar_index / 5.0))
+plotshape(bar_index % 5 == 0, style = shape.labelup, location = location.belowbar, text = \"BUY\")
+plotshape(bar_index % 7 == 0, style = shape.labeldown, location = location.abovebar, text = \"SELL\")
+",
+    );
+    // A bubble under the lowest candle may hang past the plot's edge by its own height. On the
+    // script's 0-100 scale a candle's price would be thousands of points away.
+    let plot = measured.view.plot.expand(40.0);
+    for word in ["BUY", "SELL"] {
+        let at: Vec<Pos2> = drawn
+            .texts
+            .iter()
+            .filter(|(_, text, _)| text == word)
+            .map(|(pos, ..)| *pos)
+            .collect();
+        assert!(at.len() >= 7, "{word}: {}", at.len());
+        assert!(
+            at.iter().all(|at| plot.contains(*at)),
+            "{word}: {at:?} in {plot:?}"
+        );
+    }
+}
+
+#[test]
+fn the_price_axis_reaches_an_overlays_markers_and_hidden_fill() {
+    let (_, measured, drawn) = painted_at_rest(
+        "//@version=6
+indicator(\"On price\", overlay = true)
+a = plot(close * 1.5, display = display.none)
+b = plot(close * 1.6, display = display.none)
+fill(a, b, color = color.fuchsia)
+plotshape(close * 0.5, style = shape.circle, location = location.absolute, color = color.fuchsia)
+",
+    );
+    let plot = measured.view.plot;
+    let (top, bottom) = reach_of(&drawn, FUCHSIA).expect("the band is painted");
+    assert!(
+        top >= plot.top() && bottom <= plot.bottom(),
+        "{top}..{bottom}"
+    );
+    let markers: Vec<Pos2> = drawn
+        .circles
+        .iter()
+        .filter(|(_, fill)| *fill == FUCHSIA)
+        .map(|(centre, _)| *centre)
+        .collect();
+    assert!(markers.len() >= 50, "{}", markers.len());
+    assert!(markers.iter().all(|at| plot.contains(*at)), "{markers:?}");
+}
+
+/// A script that stops with an error at bar 200 of 300: its output ends there.
+fn stopping(declaration: &str) -> String {
+    format!(
+        "//@version=6
+{declaration}
+plot(close * 20)
+if bar_index == 200
+    runtime.error(\"stop\")
+"
+    )
+}
+
+#[test]
+fn a_script_that_stopped_partway_is_ranged_over_the_bars_it_drew() {
+    for declaration in [
+        "indicator(\"Stops\")",
+        "indicator(\"Stops\", overlay = true)",
+        "indicator(\"Stops\", overlay = true, scale = scale.none)",
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let id = harness
+            .card
+            .add_pine_instance(None, "Stops", &stopping(declaration));
+        wait_for_run(&mut harness, id);
+        settled(&mut harness);
+        let at = |right_offset| {
+            let mut shot = input(&harness, false);
+            shot.frame.viewport = Some(showing(
+                HorizontalViewport {
+                    visible: 60,
+                    right_offset,
+                },
+                None,
+            ));
+            let view = geometry(&harness, &shot).view;
+            (view, gather(&painted(&harness, &shot)))
+        };
+        // Past where it stopped there is nothing of it, so the candles have the axis.
+        let (newest, _) = at(0.0);
+        assert!(newest.maximum < 500.0, "{declaration}: {}", newest.maximum);
+        // Over the bars it ran, its values are fitted wherever they are drawn.
+        let (back, drawn) = at(150.0);
+        let on_axis = !declaration.contains("scale.none") && declaration.contains("overlay");
+        assert_eq!(
+            back.maximum > 1_000.0,
+            on_axis,
+            "{declaration}: {}",
+            back.maximum
+        );
+        let line = drawn
+            .paths
+            .iter()
+            .max_by_key(|points| points.len())
+            .expect("a path");
+        let height = harness.card.snapshot_size().y;
+        assert!(
+            line.len() >= 40 && line.iter().all(|p| p.y >= 0.0 && p.y <= height),
+            "{declaration}: {} points {line:?}",
+            line.len()
+        );
+    }
+}
+
+#[test]
+fn force_overlay_sends_a_scale_none_scripts_values_to_the_price_scale() {
+    // As on TradingView: the forced line lies on the candles and the axis reaches it, while the
+    // rest stays on the hidden scale.
+    let source = |forced: &str| {
+        format!(
+            "//@version=6
+indicator(\"Forced\", overlay = true, scale = scale.none)
+plot(50 + 40 * math.sin(bar_index / 5.0))
+plot({forced}, color = color.fuchsia, force_overlay = true)
+"
+        )
+    };
+    let (_, far, _) = painted_at_rest(&source("close * 3"));
+    assert!(far.view.maximum > 600.0, "{}", far.view.maximum);
+    let (harness, on_candles, drawn) = painted_at_rest(&source("close"));
+    let view = on_candles.view;
+    assert!(view.maximum < 400.0, "{}", view.maximum);
+    let forced: Vec<Pos2> = drawn
+        .paths
+        .iter()
+        .max_by_key(|points| points.len())
+        .expect("a path")
+        .clone();
+    assert!(forced.len() >= 50);
+    // Every path point of one of the two plots is a close, on the price scale.
+    let closes = &harness.candles[view.start..view.end];
+    let y = |price: f64| {
+        let share = (price - view.minimum) / (view.maximum - view.minimum);
+        view.plot.top()
+            + view.top_inset
+            + (view.plot.height() - view.top_inset) * (1.0 - share as f32)
+    };
+    assert!(
+        drawn.paths.iter().any(|path| {
+            path.len() == closes.len()
+                && path
+                    .iter()
+                    .zip(closes)
+                    .all(|(point, bar)| (point.y - y(bar.close)).abs() < 1.0)
+        }),
+        "no path follows the closes"
+    );
 }

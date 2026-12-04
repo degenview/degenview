@@ -7,6 +7,7 @@ pub(in crate::workspace) mod tool_rail;
 pub(in crate::workspace) mod tools;
 
 use super::ChartWorkspace;
+use crate::i18n::{tr, tr_n};
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::{Drawing, DrawingCommand};
 use crate::store::drawing_template::DrawingTemplateStore;
@@ -14,6 +15,7 @@ use crate::ui::drawing::properties::{self, DrawingProperties};
 use eframe::egui;
 use std::collections::{BTreeSet, HashMap};
 use std::time::Instant;
+use tools::LockedRemoval;
 
 /// Rulers are transient measurements: never persisted, never in undo history.
 pub(super) fn is_ruler(drawing: &Drawing) -> bool {
@@ -55,6 +57,8 @@ pub(super) fn merge_remote_drawings(
             merged.push(drawing.clone());
         }
     }
+    // What the other computer added to a group stands apart from it until now.
+    crate::model::drawings::groups::normalize(&mut merged);
     merged
 }
 
@@ -167,6 +171,23 @@ impl ChartWorkspace {
         templates
     }
 
+    /// Makes the look the user just gave drawings the look new drawings of the same tool start
+    /// with, as TradingView does: pick 4 px on a trend line and the next trend line is 4 px, with
+    /// the colour, dash and the rest of what was set. It is per tool (a ray keeps its own look),
+    /// reaches only drawings made afterwards and survives a restart. Measured on TradingView
+    /// for the toolbar's thickness menu and the Settings dialog alike.
+    ///
+    /// A save failure is dropped: the drawing is restyled all the same, and the explicit
+    /// "Make default" in the dialog reports such an error.
+    pub(super) fn remember_restyle<'a>(&mut self, drawings: impl IntoIterator<Item = &'a Drawing>) {
+        for drawing in drawings {
+            let (Some(tool), Some(style)) = (drawing.tool(), drawing.style()) else {
+                continue;
+            };
+            let _ = self.drawing_templates().remember(tool, style);
+        }
+    }
+
     /// Saves the strip's options when they changed.
     pub(super) fn save_drawing_prefs(&mut self) {
         let prefs = self.tools.prefs;
@@ -192,6 +213,109 @@ impl ChartWorkspace {
             .and_then(|drawing| DrawingProperties::new(chart_id, drawing));
     }
 
+    /// Removes a group or a selection of drawings as one undo step. When some of them are
+    /// locked it asks first whether they go too, as TradingView does, unless the user has said
+    /// not to be asked again.
+    pub(super) fn remove_drawings(&mut self, chart_id: u64, drawings: Vec<u64>) {
+        if self.locked_among(chart_id, &drawings).is_empty() {
+            self.discard_drawings(chart_id, &drawings, false);
+            return;
+        }
+        match self.drawing_templates().prefs().remove_locked {
+            Some(locked_too) => self.discard_drawings(chart_id, &drawings, locked_too),
+            None => {
+                self.tools.locked_removal = Some(LockedRemoval {
+                    chart_id,
+                    drawings,
+                    remember: false,
+                });
+            }
+        }
+    }
+
+    fn locked_among(&self, chart_id: u64, drawings: &[u64]) -> Vec<u64> {
+        self.charts
+            .iter()
+            .filter(|chart| chart.id == chart_id)
+            .flat_map(|chart| &chart.drawings)
+            .filter(|drawing| drawing.locked() && drawings.contains(&drawing.id()))
+            .map(Drawing::id)
+            .collect()
+    }
+
+    fn discard_drawings(&mut self, chart_id: u64, drawings: &[u64], locked_too: bool) {
+        let kept = if locked_too {
+            Vec::new()
+        } else {
+            self.locked_among(chart_id, drawings)
+        };
+        let gone: Vec<u64> = drawings
+            .iter()
+            .copied()
+            .filter(|id| !kept.contains(id))
+            .collect();
+        let commands = gone.iter().copied().map(DrawingCommand::Remove).collect();
+        self.apply_drawing_commands(chart_id, commands);
+        for id in gone {
+            self.tools.deselect(id);
+        }
+    }
+
+    /// The answer about locked drawings: take them too or keep them, and whether to remember
+    /// that for next time.
+    pub(super) fn answer_locked_removal(&mut self, locked_too: bool) {
+        let Some(removal) = self.tools.locked_removal.take() else {
+            return;
+        };
+        if removal.remember {
+            self.drawing_templates().set_remove_locked(locked_too);
+        }
+        self.discard_drawings(removal.chart_id, &removal.drawings, locked_too);
+    }
+
+    /// The question about the locked drawings of a removal.
+    pub(super) fn confirm_locked_removal(&mut self, ctx: &egui::Context) {
+        use crate::ui::kit::dialog::{self, Dialog, Outcome};
+        let Some(removal) = &mut self.tools.locked_removal else {
+            return;
+        };
+        let mut spec = Dialog::new(
+            crate::ui::icons::Icon::Trash,
+            crate::ui::kit::RED,
+            tr!("Confirm to remove locked drawings"),
+            tr!(
+                "You have locked drawings on this symbol. Do you want to remove the locked drawings too?"
+            ),
+            tr!("Yes, remove them"),
+        );
+        // Closing the dialog removes nothing; keeping the locked ones is a choice of its own,
+        // and Return picks neither until Tab has moved to one.
+        spec.dismiss = "";
+        spec.leading = Some(tr!("No, keep them"));
+        spec.destructive = true;
+        spec.cautious = true;
+        let remember = &mut removal.remember;
+        let outcome = dialog::show(ctx, egui::Id::new("remove-locked-drawings"), &spec, |ui| {
+            ui.add_space(14.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                crate::ui::kit::switch(ui, remember, tr!("Don't show again"));
+                ui.label(crate::ui::kit::text(
+                    tr!("Don't show again"),
+                    crate::ui::kit::size::BODY,
+                    crate::ui::kit::REGULAR,
+                    crate::ui::theme::text_secondary(),
+                ));
+            });
+        });
+        match outcome {
+            Some(Outcome::Accepted) => self.answer_locked_removal(true),
+            Some(Outcome::Leading) => self.answer_locked_removal(false),
+            Some(Outcome::Dismissed) => self.tools.locked_removal = None,
+            None => {}
+        }
+    }
+
     /// The alert behind "Remove all drawings".
     pub(super) fn confirm_drawings_removal(&mut self, ctx: &egui::Context) {
         let Some(chart_id) = self.tools.confirm_remove else {
@@ -208,18 +332,19 @@ impl ChartWorkspace {
             self.tools.confirm_remove = None;
             return;
         }
-        let message = format!(
-            "{count} drawing{} will be removed from this chart. You can undo it.",
-            if count == 1 { "" } else { "s" }
+        let message = tr_n!(
+            count,
+            "{count} drawing will be removed from this chart. You can undo it.",
+            "{count} drawings will be removed from this chart. You can undo it."
         );
         let result = crate::ui::kit::confirm(
             ctx,
             egui::Id::new("remove-drawings"),
             &crate::ui::kit::Confirm {
                 icon: crate::ui::icons::Icon::Trash,
-                title: "Remove all drawings?",
+                title: tr!("Remove all drawings?"),
                 message: &message,
-                destructive: "Remove All",
+                destructive: tr!("Remove All"),
             },
         );
         match result {
@@ -270,6 +395,10 @@ impl ChartWorkspace {
             properties::Outcome::Open => self.tools.properties = Some(dialog),
             properties::Outcome::Cancel => {}
             properties::Outcome::Apply(drawing) => {
+                // Moving an anchor or editing the text leaves the tool's default alone.
+                if dialog.has_new_look() {
+                    self.remember_restyle([&*drawing]);
+                }
                 self.apply_drawing_commands(
                     chart_id,
                     vec![DrawingCommand::Replace {

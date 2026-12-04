@@ -4,11 +4,12 @@
 //! rule (what may be saved, what the badge says, what a test reports) is a plain method tested
 //! against in-memory stores and a scripted provider.
 
+use crate::i18n::{tr, tr_n};
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
 use crate::service::llm::prefs::AiPrefs;
 use crate::service::llm::report::ErrorReport;
 use crate::service::llm::{HttpProvider, LlmError, LlmProvider, ProviderKind, validate_base_url};
-use crate::service::work_queue::{self, Pending};
+use crate::service::work_queue;
 use crate::ui::icons::Icon;
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{Autosave, destructive_button, field, open_button};
@@ -17,6 +18,7 @@ use crate::ui::kit::{
     error_notice::{self, ErrorEvent, ErrorNotice},
 };
 use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::connection_test::ConnectionTest;
 use crate::ui::settings::window::{card, section, status_message};
 use crate::ui::{kit, theme};
 use eframe::egui;
@@ -42,13 +44,16 @@ pub struct AiSettingsState {
     /// The provider, model and server being edited; saved as they are typed (`autosave`).
     pub draft: AiPrefs,
     pub key_input: String,
+    /// What saving or removing last said.
     pub status: Option<StatusMessage>,
-    test: Option<Pending<Result<usize, ErrorReport>>>,
+    /// A test of what the Test button would send.
+    test: ConnectionTest<TestRequest, Result<usize, ErrorReport>>,
     autosave: Autosave,
 }
 
 /// What the Test button needs to build its provider, taken from the page so the saved key can be
 /// read on the worker.
+#[derive(Clone, PartialEq)]
 pub struct TestRequest {
     kind: ProviderKind,
     base_url: String,
@@ -96,7 +101,7 @@ impl AiSettingsState {
     }
 
     pub fn is_testing(&self) -> bool {
-        self.test.is_some()
+        self.test.is_running()
     }
 
     /// Why the draft is not saved, if it is not.
@@ -104,13 +109,13 @@ impl AiSettingsState {
         let kind = self.kind();
         if kind == ProviderKind::Compatible {
             if self.draft.compatible_base_url.trim().is_empty() {
-                return Some("Enter the server's base URL.".to_owned());
+                return Some(tr!("Enter the server's base URL.").to_owned());
             }
             if let Err(message) = validate_base_url(&self.draft.compatible_base_url) {
                 return Some(message);
             }
             if self.draft.model(kind).is_empty() {
-                return Some("Enter the model name your server expects.".to_owned());
+                return Some(tr!("Enter the model name your server expects.").to_owned());
             }
         }
         None
@@ -119,21 +124,21 @@ impl AiSettingsState {
     pub fn badge(&self, store: &AiKeyStore) -> (&'static str, Tone) {
         let kind = self.kind();
         if store.is_configured(kind) {
-            ("API key saved", Tone::Good)
+            (tr!("API key saved"), Tone::Good)
         } else if kind.env_key_present() {
-            ("Key from environment", Tone::Good)
+            (tr!("Key from environment"), Tone::Good)
         } else if kind.needs_key() {
-            ("No API key", Tone::Neutral)
+            (tr!("No API key"), Tone::Neutral)
         } else {
-            ("No key needed for a local server", Tone::Neutral)
+            (tr!("No key needed for a local server"), Tone::Neutral)
         }
     }
 
     pub fn field_title(&self, store: &AiKeyStore) -> &'static str {
         if store.is_configured(self.kind()) {
-            "Replace API Key"
+            tr!("Replace API Key")
         } else {
-            "API Key"
+            tr!("API Key")
         }
     }
 
@@ -161,10 +166,10 @@ impl AiSettingsState {
         // Saving the provider and model says nothing; only a key has a result worth showing.
         if !self.key_input.trim().is_empty() {
             self.status = Some(match store.save(kind, &self.key_input) {
-                Ok(()) => StatusMessage::ok(crate::platform::saved_securely()),
-                Err(error) => StatusMessage::error(format!(
-                    "The key could not be saved for later ({}). It works until you quit DegenView.",
-                    error.0
+                Ok(()) => StatusMessage::saved_securely(),
+                Err(error) => StatusMessage::error(tr!(
+                    "The key could not be saved for later ({error}). It works until you quit DegenView.",
+                    error = error.0
                 )),
             });
         }
@@ -175,8 +180,9 @@ impl AiSettingsState {
 
     pub fn remove_key(&mut self, store: &AiKeyStore) {
         store.remove(self.kind());
+        self.test.forget();
         self.key_input.clear();
-        self.status = Some(StatusMessage::ok("Key removed."));
+        self.status = Some(StatusMessage::ok(tr!("Key removed.")));
     }
 
     /// What the Test button tests: the provider and server of the draft, and the typed key.
@@ -197,37 +203,43 @@ impl AiSettingsState {
         repaint: Option<&egui::Context>,
         provider: impl FnOnce() -> Result<Box<dyn LlmProvider>, LlmError> + Send + 'static,
     ) {
-        if self.test.is_some() {
-            return;
-        }
         self.status = None;
-        self.test = Some(work_queue::SNAPSHOTS.start(repaint, move || {
-            provider()
-                .and_then(|provider| provider.list_models())
-                .map(|models| models.len())
-                .map_err(|error| error.report())
-        }));
+        let tested = self.test_request();
+        self.test.start(tested, || {
+            work_queue::SNAPSHOTS.start(repaint.map(Into::into), move || {
+                provider()
+                    .and_then(|provider| provider.list_models())
+                    .map(|models| models.len())
+                    .map_err(|error| error.report())
+            })
+        });
     }
 
     pub fn poll_test(&mut self) {
-        let Some(test) = &mut self.test else {
-            return;
-        };
-        let Some(outcome) = test.poll_or(|| {
-            Err(ErrorReport::message(
-                "The connection test stopped unexpectedly.",
-            ))
-        }) else {
-            return;
-        };
-        self.test = None;
-        self.status = Some(match outcome {
-            Ok(1) => StatusMessage::ok("Connection successful. 1 model available."),
-            Ok(count) => {
-                StatusMessage::ok(format!("Connection successful. {count} models available."))
-            }
-            Err(report) => StatusMessage::failure(report),
+        let current = self.test_request();
+        self.test.follow(&current, |outcome| match outcome {
+            Some(Ok(count)) => StatusMessage::ok(tr_n!(
+                count,
+                "Connection successful. {count} model available.",
+                "Connection successful. {count} models available."
+            )),
+            Some(Err(report)) => StatusMessage::failure(report),
+            None => StatusMessage::failure(ErrorReport::message(tr!(
+                "The connection test stopped unexpectedly."
+            ))),
         });
+    }
+
+    /// What the page reports: what the test of this input said, and what saving did.
+    pub fn statuses(&self) -> impl Iterator<Item = StatusMessage> {
+        let tested = self.test.answer(&self.test_request()).cloned();
+        [tested, self.status.clone()].into_iter().flatten()
+    }
+
+    /// Puts away what the page reports, as closing its failure card does.
+    pub fn dismiss_statuses(&mut self) {
+        self.test.forget();
+        self.status = None;
     }
 }
 
@@ -235,10 +247,11 @@ impl AiSettingsState {
 
 fn key_page(kind: ProviderKind) -> Option<(&'static str, &'static str)> {
     match kind {
-        ProviderKind::OpenAi => Some(("Get API Key", "https://platform.openai.com/api-keys")),
-        ProviderKind::Anthropic => {
-            Some(("Get API Key", "https://console.anthropic.com/settings/keys"))
-        }
+        ProviderKind::OpenAi => Some((tr!("Get API Key"), "https://platform.openai.com/api-keys")),
+        ProviderKind::Anthropic => Some((
+            tr!("Get API Key"),
+            "https://console.anthropic.com/settings/keys",
+        )),
         ProviderKind::Compatible => None,
     }
 }
@@ -261,7 +274,7 @@ pub fn body(
     ui.add_space(18.0);
     failure_card(ui, state);
 
-    section(ui, "Provider", None, |ui| {
+    section(ui, tr!("Provider"), None, |ui| {
         card(ui, |ui| {
             let options: Vec<(ProviderKind, &str)> = ProviderKind::ALL
                 .into_iter()
@@ -276,10 +289,24 @@ pub fn body(
             let kind = state.kind();
             let mut model = state.draft.model(kind);
             let suggestion = kind.default_model();
-            let hint = (!suggestion.is_empty())
-                .then(|| format!("Model names change often. Suggested: {suggestion}."));
+            let hint = (!suggestion.is_empty()).then(|| {
+                tr!(
+                    "Model names change often. Suggested: {suggestion}.",
+                    suggestion = suggestion
+                )
+            });
             let edit = ui
-                .vertical(|ui| field(ui, "Model", hint.as_deref(), suggestion, &mut model, false))
+                .vertical(|ui| {
+                    field(
+                        ui,
+                        ("ai-model", kind),
+                        tr!("Model"),
+                        hint.as_deref(),
+                        suggestion,
+                        &mut model,
+                        false,
+                    )
+                })
                 .inner;
             state.autosave.watch(&edit, false);
             state.draft.set_model(kind, &model);
@@ -288,10 +315,9 @@ pub fn body(
                     .vertical(|ui| {
                         field(
                             ui,
-                            "Server Base URL",
-                            Some(
-                                "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac.",
-                            ),
+                            "ai-base-url",
+                            tr!("Server Base URL"),
+                            Some(crate::platform::ai_server_url_hint()),
                             "http://localhost:11434/v1",
                             &mut state.draft.compatible_base_url,
                             false,
@@ -311,17 +337,27 @@ pub fn body(
     ui.add_space(18.0);
 
     let (title, hint) = (state.field_title(store), state.field_hint(store));
-    section(ui, "API access", None, |ui| {
+    section(ui, tr!("API access"), None, |ui| {
         card(ui, |ui| {
             let key = ui
-                .vertical(|ui| field(ui, title, Some(hint), "", &mut state.key_input, true))
+                .vertical(|ui| {
+                    field(
+                        ui,
+                        ("ai-key", state.kind()),
+                        title,
+                        Some(hint),
+                        "",
+                        &mut state.key_input,
+                        true,
+                    )
+                })
                 .inner;
             state.autosave.watch(&key, true);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
                 if state.is_testing() {
                     ui.add(LoadingIndicator::new().size(14.0));
-                } else if kit::sheet_button(ui, "Test Connection", false, state.can_save())
+                } else if kit::sheet_button(ui, tr!("Test Connection"), false, state.can_save())
                     .clicked()
                 {
                     let request = state.test_request();
@@ -333,16 +369,16 @@ pub fn body(
                     open_button(ui, label, url);
                 }
                 if store.is_configured(state.kind())
-                    && destructive_button(ui, "Remove Key").clicked()
+                    && destructive_button(ui, tr!("Remove Key")).clicked()
                 {
                     state.remove_key(store);
                 }
             });
         });
         // A failure with more to say is a card at the top; the rest is one line here.
-        if let Some(status) = state.status.as_ref().filter(|status| !needs_card(status)) {
+        for status in state.statuses().filter(|status| !needs_card(status)) {
             ui.add_space(8.0);
-            status_message(ui, &status.text, status.is_error);
+            status_message(ui, &status.text(), status.is_error);
         }
     });
     if state.autosave.due(ui.ctx()) {
@@ -359,25 +395,26 @@ pub fn body(
         ui,
         Icon::InfoCircle,
         theme::text_secondary(),
-        "Your script is sent to the provider",
-        Some(&format!(
-            "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+        tr!("Your script is sent to the provider"),
+        Some(&tr!(
+            "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage.",
+            provider = provider
         )),
         None,
     );
     ui.add_space(18.0);
-    section(ui, "Conversations", None, |ui| {
+    section(ui, tr!("Conversations"), None, |ui| {
         card(ui, |ui| {
             ui.add(
                 egui::Label::new(kit::text(
-                    "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced.",
+                    crate::platform::ai_history_hint(),
                     kit::size::SUBHEADLINE + 1.0,
                     kit::REGULAR,
                     theme::text_secondary(),
                 ))
                 .wrap(),
             );
-            if destructive_button(ui, "Clear saved conversations").clicked() {
+            if destructive_button(ui, tr!("Clear saved conversations")).clicked() {
                 actions.push(AiAction::ClearHistory);
             }
         });
@@ -392,18 +429,14 @@ pub(crate) fn needs_card(status: &StatusMessage) -> bool {
 
 /// The full error at the top of the page, where it is seen without scrolling, until it is dismissed or another result replaces it.
 fn failure_card(ui: &mut egui::Ui, state: &mut AiSettingsState) {
-    let Some(report) = state
-        .status
-        .as_ref()
-        .and_then(|status| status.report.as_ref())
-    else {
+    let Some(report) = state.statuses().find_map(|status| status.report) else {
         return;
     };
-    let notice = ErrorNotice::new("ai-settings", report)
+    let notice = ErrorNotice::new("ai-settings", &report)
         .detail_lines(4)
         .dismissable();
     if error_notice::show(ui, &notice) == Some(ErrorEvent::Dismiss) {
-        state.status = None;
+        state.dismiss_statuses();
     }
     ui.add_space(18.0);
 }
@@ -413,7 +446,7 @@ mod tests {
     use super::*;
     use crate::service::keychain::api_keys::MemoryBackend;
     use crate::service::llm::mock::MockProvider;
-    use std::time::{Duration, Instant};
+    use crate::service::work_queue::wait_until;
 
     fn store() -> AiKeyStore {
         AiKeyStore::with_backend(Box::new(MemoryBackend::default()))
@@ -426,12 +459,10 @@ mod tests {
     }
 
     fn wait_for_test(state: &mut AiSettingsState) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while state.is_testing() {
-            assert!(Instant::now() < deadline, "the test never finished");
+        wait_until("the test never finished", || {
             state.poll_test();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !state.is_testing()
+        });
     }
 
     #[test]
@@ -546,18 +577,15 @@ mod tests {
         state.start_test(None, move || Ok(Box::new(mock)));
         assert!(state.is_testing());
         wait_for_test(&mut state);
-        assert_eq!(
-            state.status,
-            Some(StatusMessage::ok(
-                "Connection successful. 2 models available."
-            ))
-        );
+        assert!(state.statuses().eq([StatusMessage::ok(
+            "Connection successful. 2 models available."
+        )]));
 
         let mut mock = MockProvider::replying(vec![]);
         mock.models = Err(LlmError::auth("bad key"));
         state.start_test(None, move || Ok(Box::new(mock)));
         wait_for_test(&mut state);
-        let status = state.status.clone().unwrap();
+        let status = state.statuses().next().unwrap();
         assert!(status.is_error);
         assert!(status.report.unwrap().detail.contains("bad key"));
     }
@@ -567,7 +595,29 @@ mod tests {
         let mut state = state();
         state.start_test(None, || Err(LlmError::Config("Add your key.".to_owned())));
         wait_for_test(&mut state);
-        assert_eq!(state.status, Some(StatusMessage::error("Add your key.")));
+        assert!(state.statuses().eq([StatusMessage::error("Add your key.")]));
+    }
+
+    #[test]
+    fn a_test_answers_only_for_the_key_and_provider_it_tried() {
+        let store = store();
+        let mut state = state();
+        state.key_input = "typed".to_owned();
+        state.start_test(None, || Err(LlmError::Config("refused".to_owned())));
+        wait_for_test(&mut state);
+        assert_eq!(state.statuses().count(), 1);
+        state.key_input.push('x');
+        assert_eq!(state.statuses().count(), 0);
+
+        state.start_test(None, || Err(LlmError::Config("refused".to_owned())));
+        state.select(ProviderKind::Anthropic);
+        wait_for_test(&mut state);
+        assert_eq!(state.statuses().count(), 0);
+
+        state.start_test(None, || Err(LlmError::Config("refused".to_owned())));
+        wait_for_test(&mut state);
+        state.remove_key(&store);
+        assert!(state.statuses().eq([StatusMessage::ok("Key removed.")]));
     }
 
     #[test]

@@ -6,18 +6,18 @@ use crate::mcp::chart::drawings::{DrawingEdit, NewDrawing};
 use crate::mcp::chart::{ChartCommand, data};
 use crate::mcp::confirm::Summary;
 use crate::mcp::indicator::{IndicatorValuesResult, ReadingMeta, ReadingRequest, indicator_values};
+use crate::mcp::tools::{IndicatorTarget, McpIndicator};
 use crate::mcp::types::{
     AddChartResult, AddChartStatus, AddIndicatorResult, CandlesResult, ChartInfo, ChartStatus,
     ChartsResult, DrawingsChangeResult, DrawingsResult, DrawingsStatus, IndicatorStatus,
     IndicatorsInfo, PineInstanceInfo, WorkspaceInfo,
 };
-use crate::model::{
-    BuiltIn, ChartType, DataSource, Drawing, DrawingCommand, IndicatorConfig, InstrumentId,
-    Timeframe,
-};
+use crate::model::pine::bundled;
+use crate::model::{ChartType, Drawing, DrawingCommand, IndicatorConfig};
 use crate::workspace::{
     ChartSummary, ChartTypeError, ChartWorkspace, IndicatorError, IndicatorOutcome, RemoveOutcome,
 };
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui;
 
 /// Runs a chart command on the app thread, on the workspace it names.
@@ -169,9 +169,13 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Bybit => "bybit",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
+        DataSource::Bitvavo => "bitvavo",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",
+        DataSource::Yahoo => "yahoo",
+        DataSource::Oanda => "oanda",
+        DataSource::Tiingo => "tiingo",
         DataSource::TqSdk => "tqsdk",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
@@ -189,7 +193,7 @@ pub fn workspace_info(workspace: &ChartWorkspace, active: bool) -> WorkspaceInfo
     }
 }
 
-fn chart_info(workspace: &ChartWorkspace, chart: ChartSummary) -> ChartInfo {
+fn chart_info(chart: ChartSummary) -> ChartInfo {
     let indicators = chart.indicators;
     let status = if chart.error.is_some() {
         ChartStatus::Error
@@ -204,14 +208,14 @@ fn chart_info(workspace: &ChartWorkspace, chart: ChartSummary) -> ChartInfo {
         source: source_slug(chart.instrument.source).to_owned(),
         symbol: chart.instrument.symbol.clone(),
         display_symbol: chart.display_symbol,
-        timeframe: workspace.timeframe().label(),
+        timeframe: chart.timeframe.label(),
         chart_type: if chart.is_line_chart {
             "line"
         } else {
             chart.chart_type.slug()
         }
         .to_owned(),
-        indicators: indicators_info(indicators),
+        indicators: indicators_info(indicators, &chart.bundled_shown),
         pine_instances: chart
             .pine_instances
             .into_iter()
@@ -227,11 +231,11 @@ fn chart_info(workspace: &ChartWorkspace, chart: ChartSummary) -> ChartInfo {
 }
 
 /// What the chart draws now: applied and not hidden with its eye.
-fn indicators_info(config: IndicatorConfig) -> IndicatorsInfo {
+fn indicators_info(config: IndicatorConfig, bundled_shown: &[&str]) -> IndicatorsInfo {
     let drawn = config.drawn();
     IndicatorsInfo {
         volume: drawn.show_volume,
-        rsi: drawn.show_rsi,
+        rsi: bundled_shown.contains(&"rsi"),
         ema: drawn.show_ema,
         ema_period: config.ema_period,
         bollinger: drawn.show_bollinger,
@@ -239,16 +243,41 @@ fn indicators_info(config: IndicatorConfig) -> IndicatorsInfo {
     }
 }
 
-/// Applies a built-in indicator through the workspace's own method and describes the result.
+/// The chart's indicators as they are now, once a change is done.
+fn indicators_now(workspace: &ChartWorkspace, chart_id: u64) -> Result<IndicatorsInfo, McpError> {
+    workspace
+        .chart_summaries()
+        .into_iter()
+        .find(|chart| chart.id == chart_id)
+        .map(|chart| indicators_info(chart.indicators, &chart.bundled_shown))
+        .ok_or_else(|| no_chart(workspace, chart_id))
+}
+
+/// Applies an indicator through the workspace's own method and describes the result. A built-in
+/// goes on the price plot; RSI is the bundled Pine indicator, in a pane of its own.
 pub fn apply_indicator(
     workspace: &mut ChartWorkspace,
     chart_id: u64,
-    indicator: BuiltIn,
+    indicator: McpIndicator,
     ema_period: Option<usize>,
 ) -> Result<AddIndicatorResult, McpError> {
     let workspace_id = workspace.id();
-    match workspace.apply_indicator(chart_id, indicator, ema_period) {
-        Ok((outcome, config)) => Ok(AddIndicatorResult {
+    let applied = match indicator.target() {
+        IndicatorTarget::BuiltIn(kind) => workspace
+            .apply_indicator(chart_id, kind, ema_period)
+            .map(|(outcome, _)| outcome),
+        IndicatorTarget::Bundled(id) => {
+            if ema_period.is_some() {
+                Err(IndicatorError::NoParameters)
+            } else {
+                bundled::find(id)
+                    .ok_or(IndicatorError::NoSuchChart)
+                    .and_then(|found| workspace.apply_bundled_indicator(chart_id, found))
+            }
+        }
+    };
+    match applied {
+        Ok(outcome) => Ok(AddIndicatorResult {
             workspace_id: workspace_id.to_string(),
             chart_id: chart_id.to_string(),
             indicator: indicator.id().to_owned(),
@@ -257,18 +286,18 @@ pub fn apply_indicator(
                 IndicatorOutcome::Updated => IndicatorStatus::Updated,
                 IndicatorOutcome::AlreadyApplied => IndicatorStatus::AlreadyApplied,
             },
-            indicators: indicators_info(config),
+            indicators: indicators_now(workspace, chart_id)?,
         }),
         Err(IndicatorError::NoSuchChart) => Err(McpError::NotFound(format!(
             "No chart {chart_id} in workspace {workspace_id}"
         ))),
         Err(IndicatorError::UnsupportedOnLineChart) => Err(McpError::Unsupported(format!(
             "{} is not available on line charts",
-            indicator.menu_title()
+            indicator.title()
         ))),
         Err(IndicatorError::NoParameters) => Err(McpError::InvalidArgument(format!(
             "{} has no parameters",
-            indicator.menu_title()
+            indicator.title()
         ))),
         Err(IndicatorError::InvalidEmaPeriod) => Err(McpError::InvalidArgument(format!(
             "EMA period must be one of {:?}",
@@ -283,7 +312,7 @@ pub fn charts_result(workspace: &ChartWorkspace) -> ChartsResult {
         charts: workspace
             .chart_summaries()
             .into_iter()
-            .map(|chart| chart_info(workspace, chart))
+            .map(chart_info)
             .collect(),
     }
 }
@@ -304,6 +333,10 @@ pub fn add_chart(
         chart_id: outcome.chart_id.to_string(),
         instrument: instrument.key(),
         source: source_slug(instrument.source).to_owned(),
+        timeframe: chart
+            .as_ref()
+            .map_or_else(|| workspace.timeframe(), |chart| chart.timeframe)
+            .label(),
         symbol: chart.as_ref().map_or_else(
             || instrument.symbol.clone(),
             |chart| chart.instrument.symbol.clone(),
@@ -312,7 +345,6 @@ pub fn add_chart(
             || instrument.source.display_symbol(&instrument.symbol),
             |chart| chart.display_symbol,
         ),
-        timeframe: workspace.timeframe().label(),
         status: if outcome.created {
             AddChartStatus::Created
         } else {
@@ -341,12 +373,9 @@ pub fn chart_candles(
     let meta = data::CandleMeta {
         workspace_id: workspace.id(),
         chart_id,
-        older_supported: data
-            .instrument
-            .source
-            .supports_older_history(workspace.timeframe()),
+        older_supported: crate::service::pages_back(data.instrument.source, data.timeframe),
         instrument: data.instrument,
-        timeframe: workspace.timeframe().label(),
+        timeframe: data.timeframe.label(),
         chart_type: data.chart_type,
         replay_ms: data.replay_ms,
         now_ms: now_ms(),
@@ -453,15 +482,23 @@ pub fn remove_drawings(
     drawings_changed(workspace, chart_id, DrawingsStatus::Removed, &removed)
 }
 
-/// Takes a built-in indicator off a chart through the workspace's own method.
+/// Takes an indicator off a chart through the workspace's own method.
 pub fn remove_indicator(
     workspace: &mut ChartWorkspace,
     chart_id: u64,
-    indicator: BuiltIn,
+    indicator: McpIndicator,
 ) -> Result<AddIndicatorResult, McpError> {
     let workspace_id = workspace.id();
-    match workspace.remove_indicator(chart_id, indicator) {
-        Ok((outcome, config)) => Ok(AddIndicatorResult {
+    let removed = match indicator.target() {
+        IndicatorTarget::BuiltIn(kind) => workspace
+            .remove_indicator(chart_id, kind)
+            .map(|(outcome, _)| outcome),
+        IndicatorTarget::Bundled(id) => bundled::find(id)
+            .ok_or(IndicatorError::NoSuchChart)
+            .and_then(|found| workspace.remove_bundled_indicator(chart_id, found)),
+    };
+    match removed {
+        Ok(outcome) => Ok(AddIndicatorResult {
             workspace_id: workspace_id.to_string(),
             chart_id: chart_id.to_string(),
             indicator: indicator.id().to_owned(),
@@ -469,7 +506,7 @@ pub fn remove_indicator(
                 RemoveOutcome::Removed => IndicatorStatus::Removed,
                 RemoveOutcome::NotApplied => IndicatorStatus::NotApplied,
             },
-            indicators: indicators_info(config),
+            indicators: indicators_now(workspace, chart_id)?,
         }),
         Err(_) => Err(no_chart(workspace, chart_id)),
     }
@@ -491,7 +528,7 @@ pub fn indicator_readings(
         workspace_id: workspace.id(),
         chart_id,
         instrument: data.instrument.key(),
-        timeframe: workspace.timeframe().label(),
+        timeframe: data.timeframe.label(),
         chart_type: data.chart_type.slug().to_owned(),
         constructed: constructed.is_some(),
         replay_ms: data.replay_ms,
@@ -515,8 +552,8 @@ pub fn session_statistics(
         workspace_id: workspace.id(),
         chart_id,
         instrument: data.instrument.key(),
-        timeframe: workspace.timeframe().label(),
-        bar_ms: workspace.timeframe().nominal_ms(),
+        timeframe: data.timeframe.label(),
+        bar_ms: data.timeframe.nominal_ms(),
         hours: crate::model::session_stats::MarketHours::for_source(data.instrument.source),
     };
     crate::mcp::session_stats::session_stats(&meta, data.candles, query)
@@ -544,7 +581,7 @@ fn chart_now(workspace: &ChartWorkspace, chart_id: u64) -> Option<ChartInfo> {
         .chart_summaries()
         .into_iter()
         .find(|chart| chart.id == chart_id)?;
-    Some(chart_info(workspace, summary))
+    Some(chart_info(summary))
 }
 
 /// Switches a market chart's type through the chart's own method.

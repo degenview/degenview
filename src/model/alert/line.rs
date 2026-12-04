@@ -4,17 +4,16 @@
 //! horizontal line at its level, in the chart's own price units. Pure: it reads the alerts and
 //! the FX rates the app holds and says nothing about drawing.
 
-use crate::model::InstrumentId;
-use crate::model::alert::{AlertCondition, AlertCurrency, AlertId, AlertState, PriceAlert};
+use crate::model::alert::{AlertCondition, AlertId, AlertState, FxRates, PriceAlert};
 use crate::model::chart::context::{AlertSide, alert_side};
 use crate::model::paper::ticket::rounded_to_increment;
-use std::collections::HashMap;
+use degenview_market_core::InstrumentId;
 
 /// One alert on one chart.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AlertLine {
     pub id: AlertId,
-    /// The level in the chart's prices (USD).
+    /// The level in the chart's prices: the market's quote.
     pub price: f64,
     pub paused: bool,
     /// Whether the alert fires when the price rises to the level.
@@ -45,24 +44,16 @@ pub fn dropped_level(price: f64, tick: f64) -> Option<f64> {
 }
 
 /// The lines for the chart of `market`: its active and paused alerts that have a level. Levels
-/// are converted to USD with `rates` (USD → currency); an alert in a currency with no rate is
-/// left off rather than drawn at a guessed level.
-pub fn lines_for(
-    alerts: &[PriceAlert],
-    market: &InstrumentId,
-    rates: &HashMap<AlertCurrency, f64>,
-) -> Vec<AlertLine> {
+/// are brought back to the market's quote with `rates`; an alert converted with a rate that is not
+/// known is left off rather than drawn at a guessed level.
+pub fn lines_for(alerts: &[PriceAlert], market: &InstrumentId, rates: &FxRates) -> Vec<AlertLine> {
     alerts
         .iter()
         .filter(|alert| alert.asset.instrument == *market)
         .filter(|alert| matches!(alert.state, AlertState::Active | AlertState::Paused))
         .filter_map(|alert| {
             let level = alert.condition.target().filter(|level| level.is_finite())?;
-            let rate = if alert.currency == AlertCurrency::Usd {
-                1.0
-            } else {
-                *rates.get(&alert.currency).filter(|rate| **rate > 0.0)?
-            };
+            let rate = alert.unit.rate(&alert.asset, rates)?;
             Some(AlertLine {
                 id: alert.id,
                 price: level / rate,
@@ -84,8 +75,10 @@ pub fn lines_for(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::alert::{AlertAsset, AlertCondition};
+    use crate::model::alert::{AlertCurrency, PriceUnit};
+    use degenview_market_core::DataSource;
+    use std::collections::HashMap;
 
     fn market(symbol: &str) -> InstrumentId {
         InstrumentId::new(DataSource::Binance, symbol)
@@ -152,7 +145,7 @@ mod tests {
     #[test]
     fn another_currency_is_converted_or_left_off() {
         let mut euro = alert(1, "BTCUSDT", AlertCondition::CrossesAbove { target: 90.0 });
-        euro.currency = AlertCurrency::Eur;
+        euro.unit = PriceUnit::Converted(AlertCurrency::Eur);
         let alerts = [euro];
         assert!(lines_for(&alerts, &market("BTCUSDT"), &HashMap::new()).is_empty());
         let rates = HashMap::from([(AlertCurrency::Eur, 0.9)]);
@@ -160,6 +153,21 @@ mod tests {
         assert!((lines[0].price - 100.0).abs() < 1e-9);
         let bad = HashMap::from([(AlertCurrency::Eur, 0.0)]);
         assert!(lines_for(&alerts, &market("BTCUSDT"), &bad).is_empty());
+    }
+
+    #[test]
+    fn a_euro_markets_lines_stand_at_its_own_prices() {
+        let market = InstrumentId::new(DataSource::Coinbase, "BTC-EUR");
+        let mut own = alert(1, "BTCUSDT", AlertCondition::CrossesAbove { target: 90.0 });
+        own.asset.instrument = market.clone();
+        let mut dollars = own.clone();
+        dollars.id = 2;
+        dollars.unit = PriceUnit::Converted(AlertCurrency::Usd);
+        let rates = HashMap::from([(AlertCurrency::Eur, 0.9)]);
+        let lines = lines_for(&[own, dollars], &market, &rates);
+        assert_eq!(lines[0].price, 90.0);
+        // 90 dollars at 0.9 euros each.
+        assert!((lines[1].price - 81.0).abs() < 1e-9);
     }
 
     #[test]

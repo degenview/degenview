@@ -5,6 +5,7 @@ use eframe::egui::{
     pos2, vec2,
 };
 
+use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
@@ -121,7 +122,7 @@ pub fn flat_filter(ui: &mut Ui, id: Id, value: &mut String, hint: &str, width: f
             .margin(Margin::ZERO)
             .vertical_align(Align::Center),
     );
-    if response.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+    if kit::focus::left_by_escape(&response) {
         value.clear();
     }
     if !value.is_empty() {
@@ -132,7 +133,7 @@ pub fn flat_filter(ui: &mut Ui, id: Id, value: &mut String, hint: &str, width: f
             clear,
             id.with("clear"),
             Icon::XmarkCircleFill,
-            "Clear filter",
+            tr!("Clear filter"),
             true,
             true,
         )
@@ -240,4 +241,43 @@ pub fn pill(ui: &Ui, left: f32, center_y: f32, text: &str, color: Color32) -> f3
         color,
     );
     rect.right()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn escape_in_the_filter_clears_it() {
+        let ctx = egui::Context::default();
+        let id = Id::new("filter");
+        let mut value = String::from("clo");
+        let mut frame = |events: Vec<egui::Event>, focus: bool| {
+            let raw = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                if focus {
+                    ui.memory_mut(|memory| memory.request_focus(id));
+                }
+                flat_filter(ui, id, &mut value, "Filter", 200.0);
+            });
+            output.textures_delta.clear();
+        };
+        frame(Vec::new(), false);
+        frame(Vec::new(), true);
+        frame(Vec::new(), false);
+        frame(
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            false,
+        );
+        assert_eq!(value, "");
+    }
 }

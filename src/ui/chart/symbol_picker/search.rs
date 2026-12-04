@@ -3,19 +3,28 @@
 //! One search asks every provider of the chosen scope at once, each on its provider's workers (so
 //! rate-limited providers keep their lanes), and keeps each answer under `(query, provider)`.
 //! Moving between scopes or venues therefore re-reads what was already fetched and asks only for
-//! what is missing. The answers of the market tabs are merged by `service::market::search_rank`,
+//! what is missing. The answers of the market tabs are merged by `service::discovery::rank`,
 //! so "btc" lists every dollar market for BTC on every exchange before BTC priced in lira. A
 //! prediction market has no pair to rank: its answers stay in provider order, each provider's own
 //! order inside it.
 
 use super::PickMode;
-use crate::model::DataSource;
-use crate::service::market::search_rank::{self, is_dollar_quote};
+use crate::i18n::tr;
+use crate::service::discovery::coin_index::CoinIndex;
+use crate::service::discovery::names::{self, Listed};
+use crate::service::discovery::rank;
+use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
-use crate::service::{self, ProviderError, SearchResult};
-use crate::ui::chart::picker_kit::suggestions::{CRYPTO_SUGGESTIONS, STOCK_SUGGESTIONS};
+use crate::service::{self};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::currency::is_dollar_quote;
+use degenview_market_core::market::well_known;
 use eframe::egui;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// How long the box waits after a keystroke before it asks.
@@ -25,7 +34,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 11] = [
+pub const PROVIDERS: [DataSource; 15] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -33,9 +42,14 @@ pub const PROVIDERS: [DataSource; 11] = [
     DataSource::Bybit,
     DataSource::Gate,
     DataSource::Mexc,
+    DataSource::Bitvavo,
     DataSource::DexScreener,
     DataSource::CoinGecko,
     DataSource::Alpaca,
+    DataSource::Yahoo,
+    // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
+    DataSource::Tiingo,
+    DataSource::Oanda,
     DataSource::TqSdk,
 ];
 
@@ -45,11 +59,13 @@ pub const PREDICTION_PROVIDERS: [DataSource; 2] = [DataSource::Polymarket, DataS
 /// What the market tabs narrow the list to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Scope {
-    /// Crypto, stocks and futures together.
+    /// Crypto, stocks, futures and forex together.
     All,
     Stocks,
     Futures,
     Crypto,
+    /// Oanda's and Tiingo's forex, metals and index CFDs.
+    Forex,
     /// Polymarket and Kalshi: events with their choices.
     Predictions,
     /// CoinMarketCap's market-wide indices and the portfolio views. Nothing is searched.
@@ -59,11 +75,12 @@ pub enum Scope {
 }
 
 impl Scope {
-    pub const TABS: [Self; 7] = [
+    pub const TABS: [Self; 8] = [
         Self::All,
         Self::Stocks,
         Self::Futures,
         Self::Crypto,
+        Self::Forex,
         Self::Predictions,
         Self::Dashboards,
         Self::Watchlists,
@@ -71,22 +88,27 @@ impl Scope {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::All => "All",
-            Self::Stocks => "Stocks",
-            Self::Futures => "Futures",
-            Self::Crypto => "Crypto",
-            Self::Predictions => "Predictions",
-            Self::Dashboards => "Dashboards",
-            Self::Watchlists => "Watchlists",
+            Self::All => tr!("All"),
+            Self::Stocks => tr!("Stocks"),
+            Self::Futures => tr!("Futures"),
+            Self::Crypto => tr!("Crypto"),
+            Self::Forex => tr!("Forex"),
+            Self::Predictions => tr!("Predictions"),
+            Self::Dashboards => tr!("Dashboards"),
+            Self::Watchlists => tr!("Watchlists"),
         }
     }
 
     pub fn includes(self, source: DataSource) -> bool {
         match self {
             Self::All | Self::Watchlists => PROVIDERS.contains(&source),
-            Self::Stocks => source == DataSource::Alpaca,
+            Self::Stocks => source.is_stock(),
             Self::Futures => source == DataSource::TqSdk,
-            Self::Crypto => PROVIDERS.contains(&source) && source != DataSource::Alpaca,
+            Self::Forex => source.is_forex(),
+            Self::Crypto => PROVIDERS.contains(&source)
+                && !source.is_stock()
+                && !source.is_forex()
+                && source != DataSource::TqSdk,
             Self::Predictions => PREDICTION_PROVIDERS.contains(&source),
             Self::Dashboards => source == DataSource::CoinMarketCap,
         }
@@ -130,39 +152,51 @@ impl Scope {
     /// The text the search box asks for.
     pub fn placeholder(self) -> &'static str {
         match self {
-            Self::Predictions => "Search markets (e.g. Bitcoin, Fed, election)",
-            Self::Dashboards => "Filter indices and portfolio views",
-            Self::Watchlists => "Filter your watchlists",
-            Self::All | Self::Stocks | Self::Futures | Self::Crypto => "Search symbol…",
+            Self::Predictions => tr!("Search markets (e.g. Bitcoin, Fed, election)"),
+            Self::Dashboards => tr!("Filter indices and portfolio views"),
+            Self::Watchlists => tr!("Filter your watchlists"),
+            Self::All | Self::Stocks | Self::Futures | Self::Crypto | Self::Forex => {
+                tr!("Search symbol…")
+            }
         }
     }
 }
 
 /// Markets offered before anything is typed and nothing has been picked yet: the largest crypto
-/// dollar pairs and the biggest US stocks, from the lists in `picker_kit::suggestions`.
+/// dollar pairs and the biggest US stocks ([`well_known`]).
 pub fn popular() -> Vec<SearchResult> {
-    let crypto = CRYPTO_SUGGESTIONS.iter().map(|base| {
-        let symbol = format!("{base}USDT");
-        SearchResult::new(DataSource::Binance, symbol.clone(), symbol).pair(*base, "USDT")
+    let crypto = well_known::COINS.iter().map(|coin| {
+        let symbol = format!("{}USDT", coin.ticker);
+        SearchResult::new(DataSource::Binance, symbol.clone(), symbol).pair(coin.ticker, "USDT")
     });
-    let stocks = STOCK_SUGGESTIONS
+    let source = crate::service::keychain::api_keys::stock_source();
+    let stocks = well_known::STOCKS
         .iter()
-        .map(|ticker| SearchResult::new(DataSource::Alpaca, *ticker, *ticker));
+        .map(|stock| SearchResult::new(source, stock.ticker, stock.ticker));
     crypto.chain(stocks).collect()
 }
 
 /// What kind of market a provider lists, as the list's right-hand column says it.
 pub fn market_kind(source: DataSource) -> &'static str {
     match source {
-        DataSource::Alpaca => "Stock",
-        DataSource::Polymarket | DataSource::Kalshi => "Prediction",
-        DataSource::CoinMarketCap => "Index",
-        _ => "Crypto",
+        DataSource::Alpaca | DataSource::Yahoo => tr!("Stock"),
+        DataSource::Oanda | DataSource::Tiingo => tr!("Forex"),
+        DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
+        DataSource::CoinMarketCap => tr!("Index"),
+        _ => tr!("Crypto"),
     }
 }
 
-/// How a market trades, for the "also trades as" column.
-pub fn trading_kind(source: DataSource) -> &'static str {
+/// [`market_kind`] of one hit: a perpetual says that it is one.
+pub fn hit_kind(result: &SearchResult) -> &'static str {
+    match result.market() {
+        Market::Perpetual => tr!("Perpetual"),
+        Market::Spot => market_kind(result.source),
+    }
+}
+
+/// The category a venue is listed under in the venue pull-down.
+pub fn venue_group(source: DataSource) -> &'static str {
     match source {
         DataSource::Binance
         | DataSource::Coinbase
@@ -170,18 +204,40 @@ pub fn trading_kind(source: DataSource) -> &'static str {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Gate
-        | DataSource::Mexc => "Spot",
-        DataSource::DexScreener => "DEX",
-        DataSource::CoinGecko => "Aggregate",
-        DataSource::Alpaca => "Stock",
+        | DataSource::Mexc
+        | DataSource::Bitvavo => tr!("Crypto exchanges"),
+        DataSource::DexScreener | DataSource::CoinGecko => tr!("DEX & aggregators"),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Oanda | DataSource::Tiingo => {
+            tr!("Stocks & forex")
+        }
+        DataSource::TqSdk => tr!("Futures"),
+        DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
+        DataSource::CoinMarketCap => tr!("Index"),
+    }
+}
+
+/// How a market trades, for the "also trades as" column.
+pub fn trading_kind(result: &SearchResult) -> &'static str {
+    if result.market() == Market::Perpetual {
+        return tr!("Perpetual");
+    }
+    match result.source {
+        DataSource::Binance
+        | DataSource::Coinbase
+        | DataSource::Okx
+        | DataSource::Kraken
+        | DataSource::Bybit
+        | DataSource::Gate
+        | DataSource::Mexc
+        | DataSource::Bitvavo => tr!("Spot"),
+        DataSource::DexScreener => tr!("DEX"),
+        DataSource::CoinGecko => tr!("Aggregate"),
+        DataSource::Alpaca | DataSource::Yahoo => tr!("Stock"),
         _ => "",
     }
 }
 
 type Answer = Result<Vec<SearchResult>, ProviderError>;
-
-/// What a search that ended without an answer (its worker panicked) shows for its provider.
-const STOPPED: &str = "The search stopped unexpectedly.";
 
 /// Where the answers come from: the providers, or canned ones under test.
 #[derive(Clone, Copy)]
@@ -191,6 +247,12 @@ pub struct Backend {
     pub related: fn(&str) -> Vec<SearchResult>,
     /// The busiest prediction markets, for the Predictions tab while the box is empty.
     pub trending: fn(DataSource, usize) -> Result<Vec<SearchResult>, ProviderError>,
+    /// The top coins, for the names of markets whose exchange lists none.
+    pub coin_names: fn() -> Arc<CoinIndex>,
+    /// The names the exchanges that publish them list.
+    pub listed_names: fn() -> Arc<Listed>,
+    /// The candles the preview's chart draws.
+    pub candles: Fetch,
 }
 
 impl Backend {
@@ -198,6 +260,9 @@ impl Backend {
         search: service::search,
         related: related_markets,
         trending: service::trending,
+        coin_names: names::load_coins,
+        listed_names: service::listed_asset_names,
+        candles: service::glance_klines,
     };
 }
 
@@ -258,7 +323,7 @@ impl SymbolSearch {
     ) -> Listing {
         let answers = &mut self.answers;
         self.pending.retain(|slot, search| {
-            let Some(answer) = search.poll_or(|| Err(ProviderError::other(STOPPED))) else {
+            let Some(answer) = search.poll_or(|| Err(ProviderError::interrupted(slot.1))) else {
                 return true;
             };
             answers.insert(slot.clone(), answer);
@@ -300,7 +365,7 @@ impl SymbolSearch {
         let results = if scope == Scope::Predictions {
             groups.concat()
         } else {
-            search_rank::merge_ranked(groups, query)
+            rank::merge_ranked(groups, query)
         };
         Listing {
             results,
@@ -320,7 +385,8 @@ impl SymbolSearch {
             let source = *source;
             let search = self.backend.search;
             let query = slot.0.clone();
-            let job = work_queue::start_search(source, Some(ctx), move || search(source, &query));
+            let job =
+                work_queue::start_search(source, Some(ctx.into()), move || search(source, &query));
             self.pending.insert(slot, job);
         }
     }
@@ -362,7 +428,7 @@ impl Related {
             found.insert(asset.clone(), answer);
             false
         });
-        if !PROVIDERS.contains(&of.source) || of.source == DataSource::Alpaca {
+        if !PROVIDERS.contains(&of.source) || of.source.is_stock() {
             return Some(Vec::new());
         }
         let asset = of.base_asset();
@@ -372,7 +438,7 @@ impl Related {
         if !self.asking.contains_key(&asset) {
             let lookup = self.lookup;
             let of = asset.clone();
-            let job = work_queue::start(Some(ctx), move || lookup(&of));
+            let job = work_queue::start(Some(ctx.into()), move || lookup(&of));
             self.asking.insert(asset, job);
         }
         None
@@ -393,6 +459,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
         DataSource::Bybit,
         DataSource::Gate,
         DataSource::Mexc,
+        DataSource::Bitvavo,
     ]
     .into_iter()
     .map(|source| {
@@ -406,7 +473,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
             .collect()
     })
     .collect();
-    search_rank::merge_ranked(groups, asset)
+    rank::merge_ranked(groups, asset)
         .into_iter()
         .take(RELATED_LIMIT + 1)
         .collect()
@@ -415,15 +482,22 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market::error::ErrorKind;
 
     #[test]
     fn the_scopes_cover_their_own_markets() {
         assert!(Scope::All.includes(DataSource::Binance));
         assert!(Scope::All.includes(DataSource::Alpaca));
+        assert!(Scope::All.includes(DataSource::Oanda));
         assert!(Scope::Crypto.includes(DataSource::DexScreener));
         assert!(!Scope::Crypto.includes(DataSource::Alpaca));
+        assert!(!Scope::Crypto.includes(DataSource::Oanda));
         assert!(Scope::Stocks.includes(DataSource::Alpaca));
         assert!(!Scope::Stocks.includes(DataSource::Coinbase));
+        assert!(Scope::Forex.includes(DataSource::Oanda));
+        assert!(Scope::Forex.includes(DataSource::Tiingo));
+        assert!(!Scope::Crypto.includes(DataSource::Tiingo));
+        assert!(!Scope::Forex.includes(DataSource::Binance));
         assert!(Scope::Predictions.includes(DataSource::Polymarket));
         assert!(Scope::Predictions.includes(DataSource::Kalshi));
         assert!(!Scope::Predictions.includes(DataSource::Binance));
@@ -433,7 +507,13 @@ mod tests {
         assert!(!Scope::Dashboards.searches());
         assert!(Scope::Predictions.searches());
         // Prediction markets and indices never leak into the tabs that list spot markets.
-        for scope in [Scope::All, Scope::Stocks, Scope::Crypto, Scope::Watchlists] {
+        for scope in [
+            Scope::All,
+            Scope::Stocks,
+            Scope::Crypto,
+            Scope::Forex,
+            Scope::Watchlists,
+        ] {
             assert!(!scope.includes(DataSource::Polymarket));
             assert!(!scope.includes(DataSource::Kalshi));
             assert!(!scope.includes(DataSource::CoinMarketCap));
@@ -444,7 +524,7 @@ mod tests {
     fn a_mode_offers_only_the_tabs_it_can_use() {
         assert_eq!(Scope::tabs(PickMode::Chart), Scope::TABS);
         assert_eq!(Scope::tabs(PickMode::Add), Scope::TABS);
-        // A market compared over a chart is a crypto, stock or futures market.
+        // A market compared over a chart is a crypto, stock, futures or forex market.
         assert_eq!(
             Scope::tabs(PickMode::Compare),
             [
@@ -452,12 +532,13 @@ mod tests {
                 Scope::Stocks,
                 Scope::Futures,
                 Scope::Crypto,
+                Scope::Forex,
                 Scope::Watchlists
             ]
         );
         // A watchlist's own markets are already in the sidebar being added to.
         assert!(!Scope::tabs(PickMode::Watchlist).contains(&Scope::Watchlists));
-        assert_eq!(Scope::Crypto.next(PickMode::Compare), Scope::Watchlists);
+        assert_eq!(Scope::Crypto.next(PickMode::Compare), Scope::Forex);
         assert_eq!(Scope::Dashboards.next(PickMode::Watchlist), Scope::All);
     }
 
@@ -474,9 +555,28 @@ mod tests {
     }
 
     #[test]
+    fn the_popular_stocks_open_on_yahoo_until_alpaca_keys_are_known_to_be_saved() {
+        // Tests never see a saved key.
+        let stocks: Vec<_> = popular()
+            .into_iter()
+            .filter(|hit| hit.source.is_stock())
+            .collect();
+        assert!(!stocks.is_empty());
+        assert!(stocks.iter().all(|hit| hit.source == DataSource::Yahoo));
+    }
+
+    #[test]
     fn a_scope_offers_only_its_own_venues() {
-        assert_eq!(Scope::Stocks.venues(), [DataSource::Alpaca]);
+        assert_eq!(
+            Scope::Stocks.venues(),
+            [DataSource::Alpaca, DataSource::Yahoo]
+        );
+        assert_eq!(
+            Scope::Forex.venues(),
+            [DataSource::Tiingo, DataSource::Oanda]
+        );
         assert!(!Scope::Crypto.venues().contains(&DataSource::Alpaca));
+        assert!(!Scope::Crypto.venues().contains(&DataSource::Oanda));
         assert_eq!(Scope::All.venues().len(), PROVIDERS.len());
         assert_eq!(Scope::Watchlists.venues().len(), PROVIDERS.len());
         assert_eq!(Scope::Predictions.venues(), PREDICTION_PROVIDERS);
@@ -505,9 +605,13 @@ mod tests {
             DataSource::Bybit,
             DataSource::Gate,
             DataSource::Mexc,
+            DataSource::Bitvavo,
             DataSource::DexScreener,
             DataSource::CoinGecko,
-            DataSource::TqSdk,
+            DataSource::Yahoo,
+            DataSource::Oanda,
+            DataSource::Tiingo,
+    DataSource::TqSdk,
         ] {
             search
                 .answers
@@ -546,7 +650,10 @@ mod tests {
         let mut search = SymbolSearch::default();
         search.answers.insert(
             ("aapl".into(), DataSource::Alpaca),
-            Err(ProviderError::other("Add your Alpaca API key in Settings")),
+            Err(ProviderError::new(
+                DataSource::Alpaca,
+                ErrorKind::MissingKey,
+            )),
         );
         let listing = search.listing(&ctx, "aapl", Scope::Stocks, None);
         assert_eq!(listing.errors.len(), 1);

@@ -5,12 +5,12 @@
 
 use std::collections::HashMap;
 
-use crate::model::Kline;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
+use degenview_market_core::Kline;
 
 fn bars(count: usize) -> Vec<Kline> {
     (0..count)
@@ -141,6 +141,57 @@ fn overloads_by_primitive_receiver_type_report_na() {
 }
 
 #[test]
+fn an_unresolved_call_takes_the_overload_that_fits_best_not_the_first_that_fits() {
+    let session = run(
+        "method describe(float this) =>\n    \"float\"\n\
+         method describe(int this) =>\n    \"int\"\n\
+         tag(x) =>\n    x.describe()\n\
+         a = tag(1)\n\
+         b = tag(1.5)\n\
+         c = tag(float(na))\n",
+        1,
+    );
+    assert_eq!(text(&session, "a"), "int");
+    assert_eq!(text(&session, "b"), "float");
+    // `na` fits every overload alike, so the first declared takes it.
+    assert_eq!(text(&session, "c"), "float");
+}
+
+#[test]
+fn a_collection_member_keeps_its_types_in_both_spellings() {
+    let session = run(
+        "method describe(map<string, int> this) =>\n    \"int map\"\n\
+         method describe(map<string, float> this) =>\n    \"float map\"\n\
+         method describe(array<int> this) =>\n    \"int array\"\n\
+         method describe(array<float> this) =>\n    \"float array\"\n\
+         m = map.new<string, float>()\n\
+         a = array.from(1.5, 2.5)\n\
+         map_method = m.copy().describe()\n\
+         map_function = map.copy(m).describe()\n\
+         slice_method = a.slice(0, 1).describe()\n\
+         slice_function = array.slice(a, 0, 1).describe()\n",
+        1,
+    );
+    assert_eq!(text(&session, "map_method"), "float map");
+    assert_eq!(text(&session, "map_function"), "float map");
+    assert_eq!(text(&session, "slice_method"), "float array");
+    assert_eq!(text(&session, "slice_function"), "float array");
+}
+
+#[test]
+fn a_loop_index_of_an_unknown_collection_picks_the_int_overload() {
+    let session = run(
+        "method describe(float this) =>\n    \"float\"\n\
+         method describe(int this) =>\n    \"int\"\n\
+         keep(x) =>\n    x\n\
+         var string kind = \"\"\n\
+         for [i, s] in keep(str.split(\"a,b\", \",\"))\n    kind := i.describe()\n",
+        1,
+    );
+    assert_eq!(text(&session, "kind"), "int");
+}
+
+#[test]
 fn a_five_argument_fill_overload_wins_only_when_all_arguments_are_given() {
     let session = run(
         "method fill(array<float> srcArray, float innerValue, float outerValue, float lowerBound, float upperBound) =>\n\
@@ -245,6 +296,17 @@ fn a_method_called_on_some_bars_sees_its_previous_call() {
     );
     // Bars 0, 2, 4 run it: the previous call was two bars back.
     assert_eq!(float(&session, "r"), 2.0);
+}
+
+#[test]
+fn a_local_of_a_method_block_keeps_its_value_on_bars_the_block_does_not_run() {
+    let session = run(
+        "method lag(float value) =>\n    out = 0.0\n    if bar_index % 2 == 0\n        seen = value\n        out := nz(seen[1], -1.0)\n    out\n\
+         r = close.lag()",
+        5,
+    );
+    // Bar 4 runs the block; `seen` was last set on bar 2 (close 103), which bar 3 carried.
+    assert_eq!(float(&session, "r"), 103.0);
 }
 
 #[test]
@@ -804,4 +866,13 @@ fn a_method_in_an_alert_condition_alerts_as_its_function_twin_does() {
     let by_method = ticked(&alerting(true));
     assert_eq!(by_method, ticked(&alerting(false)));
     assert!(by_method.iter().any(|(.., alerts)| *alerts > 0));
+}
+
+#[test]
+fn no_overload_names_the_receiver_as_written() {
+    let error = super::no_overload("b#12.area", crate::pine::SourceRange::ZERO);
+    assert_eq!(
+        error.message,
+        "No overload of 'b.area' accepts these arguments."
+    );
 }

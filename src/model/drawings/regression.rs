@@ -14,8 +14,8 @@
 //! On a logarithmic price scale the fit is made on `ln(price)`, so the line is a constant growth
 //! rate and the bands scale with the price.
 
-use crate::model::Kline;
 use crate::model::chart::kind::PriceSource;
+use degenview_market_core::Kline;
 
 /// The fitted line of a run of bars.
 #[derive(Clone, Copy, Debug, PartialEq)]

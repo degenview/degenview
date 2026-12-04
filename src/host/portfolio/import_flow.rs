@@ -7,6 +7,7 @@
 //! and the sheets' state types.
 
 use crate::host::portfolio::PortfolioHost;
+use crate::i18n::tr;
 use crate::model::portfolio;
 use crate::model::portfolio::csv::{CmcPreview, CsvPreview, Mint};
 use crate::model::portfolio::{PortfolioAsset, PortfolioCurrency, PortfolioTransaction};
@@ -25,8 +26,9 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 pub const CSV_FILENAME: &str = "degenview-portfolio-transactions.csv";
 pub const HOLDINGS_FILENAME: &str = "degenview-portfolio-holdings.csv";
 pub const HISTORY_FILENAME: &str = "degenview-portfolio-history.csv";
-pub const NEEDS_DESTINATION: &str =
-    "Select the destination portfolio before importing CoinMarketCap transactions.";
+pub fn needs_destination() -> &'static str {
+    tr!("Select the destination portfolio before importing CoinMarketCap transactions.")
+}
 
 /// Looks a bare ticker up on the exchanges.
 pub type Resolver = Arc<dyn Fn(&str, PortfolioCurrency) -> Option<PortfolioAsset> + Send + Sync>;
@@ -238,17 +240,19 @@ impl PortfolioImportFlow {
     // MARK: Starting
 
     fn read_file_job(ctx: &egui::Context, prompt: &'static str) -> Pending<FileResult> {
-        work_queue::SNAPSHOTS.start(Some(ctx), move || match file_dialog::choose_csv(prompt) {
-            Ok(Some(path)) => file_dialog::read_text(&path).map(Some),
-            Ok(None) => Ok(None),
-            Err(message) => Err(message),
+        work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
+            match file_dialog::choose_csv(prompt) {
+                Ok(Some(path)) => file_dialog::read_text(&path).map(Some),
+                Ok(None) => Ok(None),
+                Err(message) => Err(message),
+            }
         })
     }
 
     pub fn begin_import_csv(&mut self, ctx: &egui::Context) {
         self.jobs.push(Job::Csv(Self::read_file_job(
             ctx,
-            "Choose a transactions CSV to import",
+            tr!("Choose a transactions CSV to import"),
         )));
     }
 
@@ -259,11 +263,11 @@ impl PortfolioImportFlow {
         destination: Option<(u64, PortfolioCurrency)>,
     ) {
         let Some((portfolio_id, currency)) = destination else {
-            self.notice = Some(NEEDS_DESTINATION.to_owned());
+            self.notice = Some(needs_destination().to_owned());
             return;
         };
         self.jobs.push(Job::Cmc {
-            inbox: Self::read_file_job(ctx, "Choose a CoinMarketCap transactions export"),
+            inbox: Self::read_file_job(ctx, tr!("Choose a CoinMarketCap transactions export")),
             portfolio_id,
             currency,
         });
@@ -272,14 +276,13 @@ impl PortfolioImportFlow {
     /// Asks where to save `text` and writes it.
     pub fn begin_export(&mut self, ctx: &egui::Context, text: String, default_name: &str) {
         let default_name = default_name.to_owned();
-        let job =
-            work_queue::SNAPSHOTS.start(Some(ctx), move || {
-                match file_dialog::choose_save_path("Export", &default_name) {
-                    Ok(Some(path)) => file_dialog::write_text(&path, &text).map(|()| Some(path)),
-                    Ok(None) => Ok(None),
-                    Err(message) => Err(message),
-                }
-            });
+        let job = work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
+            match file_dialog::choose_save_path(tr!("Export"), &default_name) {
+                Ok(Some(path)) => file_dialog::write_text(&path, &text).map(|()| Some(path)),
+                Ok(None) => Ok(None),
+                Err(message) => Err(message),
+            }
+        });
         self.jobs.push(Job::Export(job));
     }
 
@@ -395,10 +398,10 @@ impl PortfolioImportFlow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
-    use crate::service::market::fx_rates::Conversion;
+    use crate::service::fx::Conversion;
+    use crate::service::work_queue::wait_until;
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
-    use std::time::{Duration, Instant};
 
     struct FakeFx;
 
@@ -460,12 +463,10 @@ mod tests {
     }
 
     fn settle(flow: &mut CmcFlow) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while flow.is_busy() && Instant::now() < deadline {
+        wait_until("the import never settled", || {
             flow.poll();
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        flow.poll();
+            !flow.is_busy()
+        });
     }
 
     #[test]
@@ -547,7 +548,7 @@ mod tests {
     fn a_cmc_import_needs_a_destination_portfolio() {
         let mut flow = PortfolioImportFlow::with_resolver(Arc::new(FakeFx), resolver());
         flow.begin_import_cmc(&egui::Context::default(), None);
-        assert_eq!(flow.notice.as_deref(), Some(NEEDS_DESTINATION));
+        assert_eq!(flow.notice.as_deref(), Some(needs_destination()));
         assert!(!flow.is_active(), "no dialog opened");
     }
 }

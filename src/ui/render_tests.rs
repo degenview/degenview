@@ -1,8 +1,10 @@
-//! Writing frames of egui as PNGs, for the tests that are run by hand to look at a screen the way
-//! a person would. They are `#[ignore]`d and only write when `DEGENVIEW_GALLERY_DIR` names a
-//! folder, so a normal test run neither needs nor leaves anything.
+//! Headless screens for tests: one that is clicked ([`Clicker`]), and frames written as PNGs by
+//! the tests that are run by hand to look at a screen the way a person would. Those are
+//! `#[ignore]`d and only write when `DEGENVIEW_GALLERY_DIR` names a folder, so a normal test run
+//! neither needs nor leaves anything.
 
 use crate::service::snapshot::{export, raster};
+use crate::ui::accessibility::AccessNodes;
 use eframe::egui::{self, TexturesDelta, Vec2};
 use std::path::PathBuf;
 
@@ -53,6 +55,44 @@ impl Screen {
         output
     }
 
+    /// The text `output` (a frame this screen ran) shows cut short with an ellipsis, in full: a label
+    /// that did not fit its room. A text that has an ellipsis of its own ("Drawing the image…")
+    /// does not count; only an ellipsis the layout added does. A page drawn in the pseudo-locale,
+    /// which is 40% longer than English, must report none.
+    pub(crate) fn truncated_text(output: &egui::FullOutput) -> Vec<String> {
+        let ellipses = |text: &str| text.matches('…').count();
+        painted_texts(output)
+            .into_iter()
+            .filter(|text| {
+                let shown: String = text
+                    .galley
+                    .rows
+                    .iter()
+                    .flat_map(|row| row.glyphs.iter().map(|glyph| glyph.chr))
+                    .collect();
+                ellipses(&shown) > ellipses(text.galley.text())
+            })
+            .map(|text| text.galley.text().to_owned())
+            .collect()
+    }
+
+    /// Every text `output` (a frame this screen ran) paints, as written in the source: the words of
+    /// a screen, for the tests that check a page is drawn in the language they run in.
+    pub(crate) fn words(output: &egui::FullOutput) -> Vec<String> {
+        painted_texts(output)
+            .into_iter()
+            .map(|text| text.galley.text().to_owned())
+            .collect()
+    }
+
+    /// Where the first text reading `word` was painted.
+    pub(crate) fn position_of(output: &egui::FullOutput, word: &str) -> Option<egui::Pos2> {
+        painted_texts(output)
+            .into_iter()
+            .find(|text| text.galley.text() == word)
+            .map(|text| text.pos)
+    }
+
     /// Writes `output` (a frame this screen ran) as `name`.png in the gallery folder.
     pub(crate) fn save(&mut self, name: &str, output: egui::FullOutput) {
         let Some(dir) = gallery_dir() else {
@@ -72,9 +112,124 @@ impl Screen {
     }
 }
 
+/// A screen whose widgets a test clicks, for what only a whole press and release shows: what a
+/// popup does when something in it, or beside it, is clicked.
+pub(crate) struct Clicker {
+    screen: Screen,
+    nodes: AccessNodes,
+    /// Every text of the last frame, and where it was painted.
+    texts: Vec<(String, egui::Rect)>,
+}
+
+impl Clicker {
+    pub(crate) fn new(size: Vec2) -> Self {
+        let screen = Screen::new(size);
+        let nodes = AccessNodes::start(&screen.ctx);
+        Self {
+            screen,
+            nodes,
+            texts: Vec::new(),
+        }
+    }
+
+    pub(crate) fn popup_open(&self) -> bool {
+        egui::Popup::is_any_open(&self.screen.ctx)
+    }
+
+    pub(crate) fn frame(&mut self, events: Vec<egui::Event>, body: &mut impl FnMut(&mut egui::Ui)) {
+        let output = self.screen.run(events, body);
+        self.texts = painted_texts(&output)
+            .into_iter()
+            .map(|text| (text.galley.text().to_owned(), text.visual_bounding_rect()))
+            .collect();
+        self.nodes.absorb(output);
+    }
+
+    /// Clicks `at` and lets the screen settle.
+    pub(crate) fn click_at(&mut self, at: egui::Pos2, body: &mut impl FnMut(&mut egui::Ui)) {
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.frame(vec![egui::Event::PointerMoved(at)], body);
+        self.frame(vec![button(true)], body);
+        self.frame(vec![button(false)], body);
+        for _ in 0..2 {
+            self.frame(Vec::new(), body);
+        }
+    }
+
+    /// Clicks the text `shown` on the last frame: a row that has no name of its own.
+    pub(crate) fn click_text(&mut self, shown: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let rect = self
+            .texts
+            .iter()
+            .find(|(text, _)| text == shown)
+            .unwrap_or_else(|| panic!("{shown:?} is not on screen"))
+            .1;
+        self.click_at(rect.center(), body);
+    }
+
+    /// Clicks the widget a screen reader calls `name`, or the field holding that text.
+    pub(crate) fn click(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let bounds = self
+            .nodes
+            .find(name)
+            .and_then(|node| node.bounds())
+            .unwrap_or_else(|| panic!("nothing named {name:?} on screen"));
+        let center = egui::pos2(
+            ((bounds.x0 + bounds.x1) / 2.0) as f32,
+            ((bounds.y0 + bounds.y1) / 2.0) as f32,
+        );
+        self.click_at(center, body);
+    }
+}
+
+/// Every text shape of a frame, grouped shapes opened: the one walk `Screen::words` and
+/// `Screen::truncated_text` share.
+fn painted_texts(output: &egui::FullOutput) -> Vec<&egui::epaint::TextShape> {
+    fn visit<'a>(shape: &'a egui::epaint::Shape, found: &mut Vec<&'a egui::epaint::TextShape>) {
+        match shape {
+            egui::epaint::Shape::Vec(shapes) => shapes.iter().for_each(|shape| visit(shape, found)),
+            egui::epaint::Shape::Text(text) => found.push(text),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for clipped in &output.shapes {
+        visit(&clipped.shape, &mut found);
+    }
+    found
+}
+
 impl Drop for Screen {
     fn drop(&mut self) {
         // Kept for later pictures, never handed on: say so, or egui objects to dropping them.
         self.textures.clear();
+    }
+}
+
+impl Screen {
+    /// The words of `texts` (a frame's `Screen::words`) that read as English interface text but carry
+    /// no pseudo-locale brackets: a literal nobody put through `tr!`. Text with no lowercase run of
+    /// three letters (a glyph, a number, a ticker) and the `known` data (a symbol, a layout name) are
+    /// not counted. A page drawn in the pseudo-locale must report none.
+    pub(crate) fn untranslated<'a>(texts: &'a [String], known: &[&str]) -> Vec<&'a str> {
+        texts
+            .iter()
+            .map(String::as_str)
+            .filter(|text| !text.trim().is_empty())
+            .filter(|text| !text.contains('[') && !text.contains(']'))
+            .filter(|text| !known.iter().any(|known| text.contains(known)))
+            .filter(|text| {
+                let mut run = 0;
+                text.chars().any(|c| {
+                    run = if c.is_ascii_lowercase() { run + 1 } else { 0 };
+                    run >= 3
+                })
+            })
+            .collect()
     }
 }

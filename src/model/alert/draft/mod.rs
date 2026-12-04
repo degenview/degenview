@@ -3,13 +3,13 @@
 //! derived here, so the sheet and MCP follow one set of rules and the rules are testable without
 //! a window.
 
+use crate::i18n::tr;
 use crate::model::alert::message::AlertMessageContext;
 use crate::model::alert::{
-    AlertAsset, AlertCondition, AlertCurrency, AlertFrequency, AlertState, PriceAlert,
+    AlertAsset, AlertCondition, AlertFrequency, AlertState, FxRates, PriceAlert, PriceUnit,
 };
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::model::webhook::EndpointId;
-use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Direction {
@@ -24,10 +24,10 @@ impl Direction {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Above => "Above",
-            Self::Below => "Below",
-            Self::Rises => "Rises",
-            Self::Falls => "Falls",
+            Self::Above => tr!("Above"),
+            Self::Below => tr!("Below"),
+            Self::Rises => tr!("Rises"),
+            Self::Falls => tr!("Falls"),
         }
     }
 
@@ -37,10 +37,10 @@ impl Direction {
 
     pub fn blurb(self) -> &'static str {
         match self {
-            Self::Above => "Notify me when the price crosses above a level.",
-            Self::Below => "Notify me when the price crosses below a level.",
-            Self::Rises => "Notify me when the price climbs by a percentage from now.",
-            Self::Falls => "Notify me when the price drops by a percentage from now.",
+            Self::Above => tr!("Notify me when the price crosses above a level."),
+            Self::Below => tr!("Notify me when the price crosses below a level."),
+            Self::Rises => tr!("Notify me when the price climbs by a percentage from now."),
+            Self::Falls => tr!("Notify me when the price drops by a percentage from now."),
         }
     }
 }
@@ -78,7 +78,7 @@ pub struct PriceAlertDraft {
     pub direction: Direction,
     pub target: String,
     pub percent: String,
-    currency: AlertCurrency,
+    unit: PriceUnit,
     pub frequency: AlertFrequency,
     pub note: String,
     pub sends_to_webhooks: bool,
@@ -87,23 +87,19 @@ pub struct PriceAlertDraft {
     /// The price a percentage alert counts from; fixed when the sheet opens (or kept from
     /// the saved alert).
     reference: Option<f64>,
-    /// The market now, in the chosen currency; the host refreshes it while the sheet is open.
+    /// The market now, in the chosen unit; the host refreshes it while the sheet is open.
     current_price: Option<f64>,
 }
 
 impl PriceAlertDraft {
-    /// `default_currency` is the asset's own quote currency when it is one an alert can use.
-    pub fn new(
-        asset: AlertAsset,
-        existing: Option<PriceAlert>,
-        default_currency: Option<AlertCurrency>,
-    ) -> Self {
+    /// A new alert is in the market's own quote; an existing one keeps its unit.
+    pub fn new(asset: AlertAsset, existing: Option<PriceAlert>) -> Self {
         let mut state = Self {
             asset,
             direction: Direction::Above,
             target: String::new(),
             percent: String::new(),
-            currency: default_currency.unwrap_or(AlertCurrency::Usd),
+            unit: PriceUnit::Quote,
             frequency: AlertFrequency::Once,
             note: String::new(),
             sends_to_webhooks: false,
@@ -114,7 +110,7 @@ impl PriceAlertDraft {
             existing: None,
         };
         if let Some(alert) = existing {
-            state.currency = alert.currency;
+            state.unit = alert.unit;
             state.frequency = alert.frequency;
             state.note = alert.note.clone();
             state.sends_to_webhooks = !alert.webhook_endpoint_ids.is_empty();
@@ -155,8 +151,13 @@ impl PriceAlertDraft {
         &self.asset
     }
 
-    pub fn currency(&self) -> AlertCurrency {
-        self.currency
+    pub fn unit(&self) -> PriceUnit {
+        self.unit
+    }
+
+    /// `value` as the alert being made states a price.
+    pub fn format_price(&self, value: f64) -> String {
+        self.unit.format_price(&self.asset, value)
     }
 
     pub fn current_price(&self) -> Option<f64> {
@@ -167,18 +168,18 @@ impl PriceAlertDraft {
         self.reference
     }
 
-    /// Picks the currency. The price and the percentage reference were in the old one, so both
+    /// Picks the unit. The price and the percentage reference were in the old one, so both
     /// are dropped until the host feeds a price in the new one.
-    pub fn set_currency(&mut self, currency: AlertCurrency) {
-        if currency != self.currency {
-            self.currency = currency;
+    pub fn set_unit(&mut self, unit: PriceUnit) {
+        if unit != self.unit {
+            self.unit = unit;
             self.current_price = None;
             self.reference = None;
         }
     }
 
     /// Feeds the market price (the sheet's host calls this every frame while it is open). A
-    /// percentage alert counts from the first price it sees, and again after a currency change.
+    /// percentage alert counts from the first price it sees, and again after a unit change.
     pub fn set_current_price(&mut self, price: Option<f64>) {
         if let Some(price) = price {
             self.current_price = Some(price);
@@ -188,19 +189,15 @@ impl PriceAlertDraft {
         }
     }
 
-    /// Feeds the market's quote (USD; `rates` are USD → currency). A price that is not live, or a
-    /// currency with no FX rate yet, leaves the draft without one rather than a wrong number.
-    pub fn feed_quote(
-        &mut self,
-        quote: Option<&WatchlistQuote>,
-        rates: &HashMap<AlertCurrency, f64>,
-    ) {
-        self.set_current_price(converted_price(quote, self.currency, rates));
+    /// Feeds the market's quote. A price that is not live, or a conversion with no FX rate yet,
+    /// leaves the draft without one rather than a wrong number.
+    pub fn feed_quote(&mut self, quote: Option<&WatchlistQuote>, rates: &FxRates) {
+        self.set_current_price(converted_price(quote, &self.asset, self.unit, rates));
     }
 
-    /// The chosen currency is not the quotes' own, so the draft's host needs FX rates.
+    /// The chosen unit is not the quote's own, so the draft's host needs FX rates.
     pub fn needs_fx_rates(&self) -> bool {
-        self.currency != AlertCurrency::Usd
+        self.unit.needs_rates()
     }
 
     // MARK: Parsing and hints
@@ -237,7 +234,7 @@ impl PriceAlertDraft {
                 let level = price * (1.0 + f64::from(percent) / 100.0);
                 TargetOffset {
                     percent,
-                    target_text: self.currency.plain_price_text(level),
+                    target_text: self.unit.plain_price_text(&self.asset, level),
                 }
             })
             .collect()
@@ -256,22 +253,24 @@ impl PriceAlertDraft {
         );
         if self.direction == Direction::Above && level <= price {
             return Some((
-                format!(
-                    "{signed} from now. The price is already above this level; it fires after dropping below and crossing back up."
+                tr!(
+                    "{signed} from now. The price is already above this level; it fires after dropping below and crossing back up.",
+                    signed = signed
                 ),
                 HintTone::Warning,
             ));
         }
         if self.direction == Direction::Below && level >= price {
             return Some((
-                format!(
-                    "{signed} from now. The price is already below this level; it fires after rising above and crossing back down."
+                tr!(
+                    "{signed} from now. The price is already below this level; it fires after rising above and crossing back down.",
+                    signed = signed
                 ),
                 HintTone::Warning,
             ));
         }
         Some((
-            format!("{signed} from the current price"),
+            tr!("{signed} from the current price", signed = signed),
             HintTone::Neutral,
         ))
     }
@@ -304,32 +303,43 @@ impl PriceAlertDraft {
     pub fn summary(&self) -> Option<String> {
         let condition = self.condition()?;
         let ticker = &self.asset.symbol;
-        let price = |value: f64| self.currency.format_price(value);
+        let price = |value: f64| self.format_price(value);
         let what = match &condition {
-            AlertCondition::CrossesAbove { target } => {
-                format!("{ticker} crosses above {}", price(*target))
-            }
-            AlertCondition::CrossesBelow { target } => {
-                format!("{ticker} crosses below {}", price(*target))
-            }
+            AlertCondition::CrossesAbove { target } => tr!(
+                "{ticker} crosses above {price}",
+                ticker = ticker,
+                price = price(*target)
+            ),
+            AlertCondition::CrossesBelow { target } => tr!(
+                "{ticker} crosses below {price}",
+                ticker = ticker,
+                price = price(*target)
+            ),
             AlertCondition::RisesBy {
                 percent, target, ..
-            } => {
-                format!("{ticker} rises {}% to {}", plain(*percent), price(*target))
-            }
+            } => tr!(
+                "{ticker} rises {percent}% to {price}",
+                ticker = ticker,
+                percent = plain(*percent),
+                price = price(*target)
+            ),
             AlertCondition::FallsBy {
                 percent, target, ..
-            } => {
-                format!("{ticker} falls {}% to {}", plain(*percent), price(*target))
-            }
+            } => tr!(
+                "{ticker} falls {percent}% to {price}",
+                ticker = ticker,
+                percent = plain(*percent),
+                price = price(*target)
+            ),
             AlertCondition::Unsupported { .. } => return None,
         };
+        // A separator between two short phrases, not a sentence built from pieces.
         Some(format!(
             "{what} · {}",
             if self.frequency == AlertFrequency::Once {
-                "once"
+                tr!("once")
             } else {
-                "every time"
+                tr!("every time")
             }
         ))
     }
@@ -343,7 +353,7 @@ impl PriceAlertDraft {
             .clone()
             .unwrap_or_else(|| PriceAlert::new(self.asset.clone(), condition.clone(), now_ms));
         alert.condition = condition;
-        alert.currency = self.currency;
+        alert.unit = self.unit;
         alert.frequency = self.frequency;
         alert.note = self.note.clone();
         alert.webhook_endpoint_ids = if self.sends_to_webhooks {
@@ -361,14 +371,14 @@ impl PriceAlertDraft {
     /// own market.
     pub fn example_context(&self, now_ms: i64) -> AlertMessageContext {
         AlertMessageContext {
-            ticker: Some(self.asset.instrument.api_symbol()),
+            ticker: Some(self.asset.instrument.canonical_symbol()),
             exchange: Some(self.asset.source().display_name().to_owned()),
             interval: Some("1".to_owned()),
             // A converted quote carries float noise (`83356.00999999998`); show what a person
             // would read, as the alert states prices.
             close: self
                 .current_price
-                .and_then(|price| self.currency.plain_price_text(price).parse().ok()),
+                .and_then(|price| self.unit.plain_price_text(&self.asset, price).parse().ok()),
             time_ms: Some(now_ms),
             now_ms,
             ..AlertMessageContext::default()
@@ -381,25 +391,19 @@ fn plain(value: f64) -> String {
     format!("{value}")
 }
 
-/// The live USD quote in `currency` (`rates` are USD → currency), or `None` while it is stale,
-/// missing, or the rate is unknown.
+/// The live quote of `asset`'s market in `unit`, or `None` while it is stale, missing, or the
+/// rate is unknown.
 pub fn converted_price(
     quote: Option<&WatchlistQuote>,
-    currency: AlertCurrency,
-    rates: &HashMap<AlertCurrency, f64>,
+    asset: &AlertAsset,
+    unit: PriceUnit,
+    rates: &FxRates,
 ) -> Option<f64> {
     let quote = quote.filter(|quote| quote.freshness == Freshness::Live)?;
-    let usd = quote
+    let price = quote
         .last
         .filter(|price| price.is_finite() && *price > 0.0)?;
-    if currency == AlertCurrency::Usd {
-        return Some(usd);
-    }
-    rates
-        .get(&currency)
-        .copied()
-        .filter(|rate| rate.is_finite() && *rate > 0.0)
-        .map(|rate| usd * rate)
+    Some(price * unit.rate(asset, rates)?)
 }
 
 #[cfg(test)]

@@ -546,7 +546,7 @@ pub(crate) struct AppliedProxy {
 impl AppliedProxy {
     pub(crate) fn new(config: ProxyConfig) -> Self {
         static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let guard = crate::lock::lock(&ONE_AT_A_TIME);
+        let guard = degenview_market_core::lock::lock(&ONE_AT_A_TIME);
         apply(config, None);
         Self { _serial: guard }
     }

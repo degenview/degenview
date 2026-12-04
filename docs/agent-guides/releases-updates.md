@@ -22,7 +22,7 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
   tags (so it moves on to `0.6.0`). Nothing saved: a build starts on its own channel.
 - `update::check::check` reads `releases?per_page=30`, up to three pages (`/releases/latest` omits
   prereleases; the list is ordered by creation, so RCs can push the newest stable past page one).
-  Stops after the first page holding an accepted release not newer than the running build; skips
+  Stops after the page holding the running build's own release (or a short page); skips
   drafts and unaccepted/unparseable tags; takes the highest version. Strict SemVer: only dotted `rc.N`
   is an RC (`rc1`, `RC.1` offered nowhere). Never offers anything not newer than the running build, so
   a channel switch cannot downgrade. Every trust rule below applies to RCs.
@@ -33,128 +33,83 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
   without git; `DEGENVIEW_BUILD_ID` overrides. Shown in Settings ▸ About and the copied build info.
   Informational: nothing reads it back, never sent anywhere. Each release has its tag commit's id.
 
-1. Land on `main`; require a clean tree plus test, clippy, and fmt checks.
-2. Preview with `tools/release.sh <version> --dry-run`. The script starts by fetching `origin/main`
-   and refuses unless the local `main` is exactly that commit (also with `--dry-run`, so the
-   preview shows the section for what would ship): behind, it says to `git pull --ff-only`; ahead
-   or diverged, `main` holds commits that never went through a pull request. The release commit is
-   cut from the local `main` and the tag goes on it, so a stale `main` would publish a tag that
-   misses what was already merged.
-3. Run `tools/release.sh <version>` (`--yes` skips confirmation): creates `release/v<version>`,
-   bumps Cargo files, writes the changelog section and deletes the fragments, opens a PR,
-   merge-commits it, then creates and pushes a signed tag on the release commit (not `main`'s tip:
-   a pull request merged while the release was open would ship in the tag without a changelog line). Before tagging it checks `main` contains that commit, its `Cargo.toml` has
-   the version and `changes/` holds only `README.md`; any failure says no tag was created. Hyphenated
-   versions publish as GitHub prereleases; only Release Candidate offers `-rc.N`.
-4. The tag-triggered Release workflow verifies tag identity/version, builds macOS arm64/x64 (zip +
-   disk image each), Windows x64/ARM64 (zip + per-user installer each), Linux x64/arm64 tarballs and a
-   Flatpak per Linux CPU, then publishes. Watch with `gh run watch`; confirm all twelve assets.
+1. Start on clean `main` with tests, Clippy and fmt passing. Run
+   `tools/release.sh <version> --dry-run`. The script fetches and requires local `main` to equal
+   `origin/main`, including for previews. If behind, use `git pull --ff-only`; ahead or diverged
+   commits may have missed review.
+2. With the user's chosen version, run `tools/release.sh <version>` (`--yes` skips confirmation).
+   It creates `release/v<version>`, updates Cargo and the changelog, consumes fragments, opens
+   and merge-commits the PR, then signs and pushes the tag on the release commit. It verifies
+   `main` contains that commit, Cargo's version matches and only `changes/README.md` remains.
+   Never squash or rebase the release PR, or reuse or move a published tag. Fix a bad release
+   with a new version and rerun a failed tagged build through the Release workflow dispatch.
+3. Watch with `gh run watch` and verify all eleven assets: macOS arm64 zip and disk image,
+   Windows x64/ARM64 zip and installer, Linux x64/arm64 tarball and Flatpak, and the notes file. Hyphenated versions
+   publish as GitHub prereleases. The workflow uses the tagged commit, including its notes step.
 
-Release notes: curated, not generated from commits; see [Release notes and the
-changelog](#release-notes-and-the-changelog). The workflow runs from the tag's commit, so a
-notes-step change must be on `main` first.
-
-Release builds restore **no build cache**: whatever could write one would end up signed in the next
-release. (`release-cache.yml` and its weekly glibc check are gone; `release.yml` runs that check on
-every Linux build.) Slower is intended. `ci.yml` and check workflows use `rust-cache` on PRs only.
-
-Flatpak: reusable `flatpak.yml`, called by `release.yml` as the `flatpak` job, which the `release`
-job needs (bundle exists before the immutable release publishes). Builds from source in the Flatpak
-SDK for x86_64 and aarch64, no shared cache. Also runs on PRs touching `packaging/flatpak/**`, weekly
-on `main`, and on demand (`flatpak-check.yml`, x86_64 only; releases build arm64 too): the only
-pre-tag manifest check. Dependency changes do not trigger it. Details and what is unverified:
-[Flatpak](../flatpak.md). The updater ignores the Flatpak asset; it picks only macOS/Windows zip
-suffixes.
-
-Stapling fetches the ticket from Apple's CloudKit, which drops now and then (worst on `macos-x64`,
-the Intel runner: "network connection was lost", `stapler` exit 68). `stapler staple` and
-`stapler validate` retry separately, ~ten minutes total; if only `validate` cannot reach Apple, the
-offline `codesign --verify` and `spctl --assess` checks still run. Still failing on a tag: re-run the
-failed job; the tag stays. Retry is `retry` in `tools/retry.sh`, sourced by the app and disk-image
-steps (steps share no shell state; a shared file prevents drift); `tools/test-retry.sh` runs in
-`macos-dmg-check.yml`.
-
-Never squash/rebase the release PR or reuse/move a published tag. Fix a bad release with a new
-version. Re-run a failed tagged build through the Release workflow dispatch.
+- Releases build without a cache. CI caches from pushes to `main` only, and PRs can restore
+  that cache. See [Build hardening](#build-hardening).
+- The Release workflow calls `flatpak.yml` for both CPUs in the Flatpak SDK before publishing.
+  `flatpak-check.yml` is the pre-tag x86_64 manifest check (manifest PRs, weekly and on demand,
+  no dependency trigger). The updater ignores Flatpak bundles. See [Flatpak](../flatpak.md).
+- Separate retries cover `stapler staple` and `stapler validate` (~10 min total, for
+  exit 68). A validate connectivity failure still runs `codesign --verify` and
+  `spctl --assess`. App and disk image steps source `tools/retry.sh`;
+  `tools/test-retry.sh` runs in `macos-dmg-check.yml`. Rerun the failed tag job if needed.
 
 ## Release notes and the changelog
 
-What a person using the app notices, per release, in plain words. Three stages, one format.
+1. **Fragments.** Follow [changes/README.md](../../changes/README.md) and the
+   [changelog rules](../../AGENTS.md#changelog): `changes/<slug>.json`, each change with a kind, a
+   rank 0-10 and its text in every language. `tools/changelog.sh check` is the format validator
+   used by CI and Rust tests; it needs `jq`.
+2. **Archive.** `tools/release.sh` calls `tools/changelog.sh insert`, which writes
+   `release-notes.json` (`{"versions": [{"version", "date", "changes"}]}`, newest first, each holding
+   only what first shipped in it) and the English `CHANGELOG.md` section, both by rank, and commits
+   them with the removed fragments and the version bump. Preview with `--dry-run`. Invalid,
+   untracked, ignored or modified fragments fail before edits. Empty releases still get a heading and
+   an entry. Candidate releases up to 0.6.0-rc.41 are in `CHANGELOG.md` only.
+3. **Release page.** `tools/changelog.sh notes <tag> <prev>`:
+   - A candidate: its `CHANGELOG.md` section, then one folded `<details>` block per language.
+   - A stable release: everything since the previous stable release under `# Changes since <prev>`,
+     by rank, without candidate-only fixes, then the language blocks. Its own section comes first,
+     inside an HTML comment: apps up to rc.41 read it, and would list the rest twice. Changes from
+     before `release-notes.json` are listed last, in English only.
+   The workflow appends Full diff and Downloads. GitHub takes 125,000 characters, so there is no
+   commit list, the lists drop their least important changes past their share, and the job fails
+   before publishing if the body is still over.
+4. **Notes asset.** `tools/changelog.sh asset <tag>` is the archive from that version down, at most
+   1 MiB (then `"older_omitted": true`), published as `DegenView-<tag>-notes.json`.
 
-1. **Fragments.** A pull request with a user-visible change adds `changes/<short-slug>.md`: one change
-   per line, `new: <text>`, `fixed: <text>` or `fixed-rc: <text>`, nothing else (`changes/README.md`
-   has the rules, tone and examples). Many parallel pull requests each add their own file, so none
-   conflict. Small tweaks (polish, moved or renamed buttons, copy) and internal-only work
-   (refactors, tests, CI, docs) add none. One change is one line: a stack of pull requests building
-   a feature adds it once, a follow-up to something unreleased edits that line instead of adding
-   one. `fixed:` is for a bug that reached a stable release; `fixed-rc:` for one that only ever
-   shipped in release candidates. `tools/changelog.sh` is the only validator of the format: it also
-   refuses the same change text on two lines, naming both `file:line`s. CI's lint job runs `check`,
-   and `cargo test` runs the script (the repository's fragments, and scratch trees for what it
-   rejects and for the render, insert and notes round trip); no Rust code restates the grammar, so
-   the two cannot disagree.
-2. **`CHANGELOG.md`**, newest first. `tools/release.sh` renders the fragments into a new section
-   (`tools/changelog.sh render|insert`), deletes them and commits both with the version bump in the
-   release pull request. `--dry-run` prints the section; a malformed fragment fails with
-   `file:line` before anything is touched, and so does one that is untracked, ignored or has
-   uncommitted changes (it names the file; otherwise `git rm` would fail after the Cargo and
-   changelog edits). A release with no fragments still gets its heading.
-   `fixed-rc:` lines render under `### Fixed in release candidates`, after `### Fixed`, and the
-   subsection is left out when empty. Run `tools/release.sh <v> --dry-run` before cutting a release
-   and merge or reword the fragments in a normal pull request first. Never edit old sections by
-   hand beyond fixing wording before the release.
-3. **The release body** (`release.yml`, "Generate release notes"): `tools/changelog.sh notes <tag>
-   <prev>` copies the sections after the previous release (stable: after the previous stable, so
-   `0.6.0` carries every `0.6.0-rc.N` section; release candidate: after the previous tag) verbatim
-   with no wrapper heading, then the commit list folded in `<details><summary>All commits</summary>`,
-   the Full diff line and the Downloads table. A tag with no section writes only the rest. For a
-   stable tag each `### Fixed in release candidates` subsection (the aggregate's and the candidates'
-   own) is wrapped in an HTML comment, a `<!-- release-candidate fixes` line before its heading and
-   a `-->` line after its last entry, so GitHub does not show bugs a reader coming from a stable
-   release never had; a candidate's notes show them. A section that held only those fixes is wrapped
-   whole in one such comment, heading included (an empty release's own heading stays). They are
-   hidden, not dropped, because a fix first shipped in the stable release is in no candidate's body,
-   and a person on `0.6.0-rc.1` reads it only here. `check` refuses a change containing `<!--` or
-   `-->`, which would break the comment. Releases before the changelog existed keep their commit-list bodies.
+### What the app reads
 
-The shape is a contract with the app. `model::changelog::parse` reads release bodies for the update
-sheet: a `## <version> ...` heading (optional `v`) opens a section, `### New` / `### Fixed` /
-`### Fixed in release candidates` set the list (the last is `Section::fixed_rc`), `- ` bullets are
-the entries; any other `#`/`##` heading ends the section (so `## Downloads` and the old
-`## Changes since ...` commit-log bodies yield nothing) and `<details>` blocks are skipped. The
-comment's two marker lines are neither headings nor bullets, so they are ignored and what is
-between them is read like any other text.
-`model::changelog::notes_for_range` builds the sheet's lists. `service::update::check` only maps each
-`ReleaseDto` to a `ListedRelease` (tag, draft, whether the release workflow wrote it, body) and calls
-it; the policy is pure and tested in `model/changelog/tests.rs`. It reads the sections of every
-published release the workflow wrote, keeps those after the running version up to the offered one,
-newest first, one per version (the release of that version wins over a repeat in a later body), and
-hands them to `ReleaseNotes::from_sections(sections, include_rc_fixes)`, passing true only when the
-running version is a prerelease: then the candidate fixes follow each section's own fixes in the
-sheet's Fixed list; otherwise they are dropped and not counted as omitted (`Section::omitted_rc`
-holds what the caps left out of them, added to `omitted` only then), so a person updating from a
-stable version never sees them, whatever the release body holds. `Version` (SemVer order, `Stability`)
-lives beside it in `model::changelog` so the updater's channels and the range read a tag the same
-way. What the lists cannot say is `Coverage`, not part of `ReleaseNotes`, carried on
-`check::Release::coverage` and `Phase::Available::coverage`: `unsummarized` is the published
-releases in the range (any author, drafts excluded) whose version no trusted body has a section for,
-such as releases from before the changelog; `check_pages` reads at most three pages of 30 releases
-and, when it stops there without a short last page, a 404 or a release at or below the running
-version, sets `history_incomplete` (releases it never read are not in `unsummarized`). The sheet's
-closing lines come from `ReleaseNotes::footnotes(&Coverage)` and the sheet only draws them: when the
-lists are not empty it ends with what the caps left out ("And N more changes in the full release
-notes.", or without a count when a body was cut short), "N releases since your version have no
-summary, so their changes are not listed." and "Older releases are not listed here, so some changes
-may be missing."; with nothing to list it shows only "No summary of changes is available for this
-version." Changing the headings or bullets in `tools/changelog.sh` or the workflow breaks
-the sheet. `cargo test` runs the script on the fragments and checks `CHANGELOG.md` against the same rules, so
-CI catches a malformed one; the archive is checked section by section, since the caps below are for one
-release body and the file grows with every release. Input is bounded (64 KiB body, 64 sections, 100 entries per list per
-section, 400 characters per entry, 300 entries per merged list). A body over 64 KiB is cut back to
-its last whole line and the section being read there is `truncated`; the sheet then ends with "And
-more changes in the full release notes." instead of a count, which would be too low. Not verified: a real release body
-produced by the workflow, and the sheet against a live GitHub reply; both wait for the first
-release cut with fragments.
+The app reads the release's notes **file**, not its page (`model::changelog`). The page is for
+people and for apps up to 0.6.0-rc.41, whose contract (`## <version>` sections with `### New` /
+`### Fixed` / `### Fixed in release candidates` bullets; other `#`/`##` headings end a section;
+`<details>` skipped; comment contents read) the workflow still honours. `model/changelog/body.rs`
+keeps that parser as a test helper, and `pipeline_tests.rs` pins what a page must give it.
+
+- `service::update::check` offers a release, selects `DegenView-<tag>-notes.json` with
+  `select_sized` (exact name, GitHub's digest, at most `MAX_NOTES_BYTES`) and only from an immutable
+  release the workflow published (a manual-download release has no assets selected, so no notes).
+  `with_notes` downloads it with `download::get_within` (HTTPS, GitHub hosts only, 20 s), checks
+  size and SHA-256, and reads it. The previous check's notes are kept while the asset is unchanged.
+  A failed download never hides the update: `Release::notes_missing` makes the schedule retry in
+  30 minutes, and the sheet says the notes could not be loaded.
+- `ReleaseNotes::read(file, running, offered)` groups the versions in `(running, offered]`, newest
+  first, each by rank. A stable build folds each candidate into the stable version after it and
+  hides candidate-only fixes; a candidate build lists every version and shows those fixes with the
+  fixes. Language is chosen when drawing (`Change::text(i18n::current())`, English as fallback). The
+  file is bounded (2 MiB, 500 versions, 500 changes per version, 1,000 characters per text) and an
+  entry it cannot read is skipped, not fatal. A file without the offered version is no notes.
+- Releases before 0.6.0-rc.42 have no such file; an app with this code never offers one. Shared
+  `Version` / `Stability` define SemVer order for both channels and the notes range.
+
+Tests exercise fragment validation, render/insert/notes/asset round trips and the page contract
+(`pipeline_tests.rs`, unix only: they run `tools/changelog.sh`), the reading and folding of the file
+(`tests.rs`), the fetch rules with an injected downloader (`service/update/check.rs`) and the sheet
+(`ui/window/update_sheet/tests.rs`). Live GitHub replies and the first real download are unverified
+until a candidate updates to the next one.
 
 ## Trust and packaging
 
@@ -171,11 +126,13 @@ release cut with fragments.
 - Release must be immutable and authored by `github-actions[bot]`; a hand-made one (maintainer
   included) is manual-download only, as are old mutable releases. Keep Immutable releases enabled.
   Upload assets before publication, never afterward.
-- Keep suffixes `-macos-arm64.zip`/`-macos-x64.zip` with the `DegenView.app` layout, and
+- Keep the suffix `-macos-arm64.zip` with the `DegenView.app` layout, and
   `-windows-x64.zip` with `degenview.exe` at the zip root. The updater takes only the asset named
   exactly `DegenView-<tag><suffix>` and checks GitHub's digest. The release job requires `dist/` to
-  hold exactly the twelve expected names; `gh release create "$TAG" dist/*` drafts, uploads and
+  hold exactly the eleven expected names; `gh release create "$TAG" dist/*` drafts, uploads and
   publishes; the workflow verifies release and assets last.
+- **No Intel macOS build.** macOS ships for Apple Silicon only. An Intel install from an earlier
+  release is still told about new versions, with "This release has no download for this computer."
 - macOS signing: Developer ID Application certificate in a throwaway keychain, sign via
   `tools/bundle.sh`, notarize with `notarytool` (App Store Connect API key), staple the `.app`, then
   zip. Secrets: README. Each bundle embeds its own Developer ID provisioning profile
@@ -272,8 +229,8 @@ image, and the `.dmg` name can never match `-macos-<arch>.zip` (test-pinned). Ke
   ID bundle with login item and profile (identical file modes after copy).
 - **Verified on CI**: `macos-dmg-check` passes with dmgbuild 1.6.5 on `macos-latest` (arm64) Python
   (PR #247).
-- **Not verified**: image signing/notarization/stapling, Gatekeeper on a quarantined download, the
-  Intel leg (`macos-15-intel`), until an RC goes through the workflow. Dark appearance not looked at.
+- **Not verified**: image signing/notarization/stapling, Gatekeeper on a quarantined download,
+  until an RC goes through the workflow. Dark appearance not looked at.
 
 ## Homebrew
 
@@ -283,7 +240,7 @@ the Release Candidate set), from tap `degenview/homebrew-degenview` (checkout
 after `brew tap` needs `brew trust`. Like the Flatpak repo the tap **pulls** (six-hourly workflow);
 nothing here holds a token for it. Never add a "bump the tap" step to `release.yml`.
 
-- Casks install the `-macos-<arm64|x64>.zip` (not `.dmg`): zip name and root `DegenView.app` are a
+- Casks install the `-macos-arm64.zip` (not `.dmg`): zip name and root `DegenView.app` are a
   tap contract too.
 - Tap's `scripts/bump.sh` verifies each zip (`gh release verify`, `verify-asset`,
   `gh attestation verify --signer-workflow .../release.yml`) and writes the downloaded bytes' sha256.
@@ -296,8 +253,7 @@ nothing here holds a token for it. Never add a "bump the tap" step to `release.y
 - **Verified**: `scripts/bump.sh` against v0.6.0-rc.15 (all steps pass, hashes equal API digests);
   `brew style`, `brew audit --cask --strict --online` (only "is a GitHub pre-release" for rc) and
   `brew fetch --cask` (hash checked) on a local tap copy, Homebrew 7.0.12, macOS.
-- **Not verified**: `brew install`, `brew uninstall --zap`, in-app update of a brew install, the
-  Intel cask, the tap's GitHub workflows (never run on GitHub), the stable cask against a real final
+- **Not verified**: `brew install`, `brew uninstall --zap`, in-app update of a brew install, the tap's GitHub workflows (never run on GitHub), the stable cask against a real final
   release (none exists; text audited with the rc file's contents).
 
 ## Linux glibc baseline
@@ -426,21 +382,44 @@ Not verified on Windows: the `MessageBoxW` path is `main`'s existing startup-err
 
 ### Startup diagnostics
 
-A start that stalls before a window shows leaves nothing at all (no panic, no dialog).
-`src/crash_report.rs` also writes `startup.log` in the data directory (`%APPDATA%\es.nico.degenview`),
-rewritten every launch: version, build, OS, then the stages reached (database open, graphics ready
-with the wgpu adapter and backend, first tab window drawn, first frame presented). "Drawn" is the UI
-callback running; "presented" is logged when the screenshot the first frame asked for comes back,
-which needs the frame painted and the GPU done with it, so a driver that hangs in rendering stops
-the log at "drawn". The last line says where a start that shows nothing stopped; a start that returns an error adds `failed: ...`. Panics go to `crash.log`
-(see Panics on Windows above).
+`src/crash_report.rs` rewrites `startup.log` in the data directory on launch
+(`%APPDATA%\es.nico.degenview` on Windows). It records version/build/OS, database, adapter/backend,
+first tab drawn and first frame presented. Drawn means the UI callback ran; presented means
+the first screenshot returned. An error adds `failed: ...`; panics go to `crash.log`.
 
-CI job `smoke-windows` (x64 and ARM64) builds the release exe, launches it against a scratch
-`APPDATA` and waits for "first frame presented" in `startup.log`, then checks it is still running
-15 s later. The runners have no GPU, so wgpu uses the WARP software adapter: this proves the startup
-path and window loop, not a real driver (an old Intel driver, a VM, an overlay that hooks DXGI).
-Ask a reporter for both logs, the Windows version and whether SmartScreen appeared; try
-`set WGPU_BACKEND=gl` or `dx12` from `cmd` to separate a backend problem.
+`smoke-windows` (x64/ARM64) runs a release build under scratch `APPDATA`, waits for presentation
+and checks the process 15 s later. WARP verifies software startup only. For reports, collect
+both logs, Windows version and any SmartScreen result. Try `set WGPU_BACKEND=gl` or `dx12` in
+`cmd` to isolate the backend.
+
+### Graphics backend
+
+`src/graphics/` selects wgpu backends. Native driver faults during probing can kill a process
+before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
+
+| File | Owns |
+| --- | --- |
+| `ladder.rs` | Windows `dx12` → `gl` → `vulkan`, macOS `metal`, elsewhere `vulkan+gl` → `gl` → `vulkan` |
+| `record.rs` | Pure `Record` / `Attempt` transitions: `open`, `select`, `fail`, `confirm` |
+| `persist.rs` | Best-effort `graphics.json` in the data directory |
+| `session.rs` | In-memory state for one launch, persisted at each transition |
+| `presentation.rs` | Evidence that frames reached the screen |
+| `mod.rs` | `start`, `Outcome`, `Selection`, `observe_frame` |
+
+- `select` records an attempt with a per-process launch id. `open` treats an earlier unconfirmed
+  attempt (crash, hang or kill, including shortly after launch) as failed for this build and logs
+  the skip. Reset when all rungs fail or the build changes. `confirm` clears only this launch's
+  on-disk mark. Simultaneous starts can still race because there is no file lock.
+- A clean graphics error advances immediately via `Session::fail`, even without a writable file.
+  The persisted record only carries memory between launches.
+- `graphics::observe_frame`, from every window, confirms when the first screenshot returns or
+  when a render-pass paint callback continues through `presentation::HEALTHY_AFTER` (10 s) for
+  drivers that never finish readback. A normal return also confirms. Running the UI callback
+  alone proves little because egui-wgpu can skip frames without a surface texture.
+- `WGPU_BACKEND` overrides selection and bypasses persistence and retries. Deleting
+  `graphics.json` resets the record. For startup failures collect it with `startup.log` to see
+  which rungs failed. Unit tests cover policy and `smoke-windows` covers DX12 on WARP. A real
+  Windows driver remains unverified.
 
 ### Windows installer
 
@@ -496,31 +475,28 @@ executables). Deploy Production's CloudKit schema before a release that changes 
   check or a channel switch clears it directly.
 - `install_target` (runs `codesign` on macOS) is looked up on the update worker by the first tick, not
   at app start; until then an available update says so and is not installable.
-- **Review sheet.** Clicking the tab-bar mark or About's **Update…** on an available update opens
-  `ui::window::update_sheet` (New / Fixed lists, Update and Cancel); installing starts only from its
-  Update. A build that cannot install gets the same sheet with **View Release** as the primary
-  (About's button reads **View Release…**, so the page opens only from the sheet). The primary
-  button takes the keyboard focus when the sheet opens (`kit::focus::start_on`, as in `kit::dialog`)
-  and the sheet reads no Return of its own: the Return that pressed About's button must not confirm
-  the sheet in the same frame. `start_on` asks for the focus from the frame after the opening one,
-  because egui runs no sizing pass for a sheet it has drawn before, so a focused button would answer
-  the opening Return. Update installs the version the sheet drew
-  (`UpdateHost::install(ctx, version)` does nothing when a check has replaced the offer meanwhile,
-  and the sheet stays open on the new one); a version drawn for the first time in a frame is not
-  answered either (`UpdateHost::note_shown`), so a Return meant for the old offer does not install
-  the new one. Cancel always counts. The list takes the height the window leaves after the
-  rest of the sheet (measured on the previous frame), between 96 and 360 pt, so the footer stays
-  inside the app's smallest windows. The
-  host holds which window shows it (`UpdateHost::review`, `review_open_in`, `close_review`, `close_review_in`
-  over `host::update::review::ReviewState`; memory only, one window; a window that is closing, Settings
-  and tab windows, calls `close_review_in` with its viewport so a reused viewport id does not bring the
-  sheet back): asking (`review_open_in`) changes nothing; the sheet ends where the offer changes
-  (`State::settle`, run by a channel switch, a check's answer, an install starting or ending), when
-  the phase leaves `Available`, and does not return for a later update. A failed install retries from the mark without
-  the sheet. The notes are `Phase::Available::notes` (an `Arc`) with their `coverage`:
-  `model::changelog::notes_for_range` merges the sections of every release body `update::check`
-  read in that check (see Release notes above), whatever the channel; no extra request. Not
-  verified in a real window or against a live GitHub reply.
+- **Review sheet.** The tab-bar mark or About's **Update…** opens `ui::window::update_sheet`.
+  Only its primary button installs, or opens **View Release** for a noninstallable build.
+  `kit::focus::start_on` focuses on the frame after opening. The sheet reads no Return itself,
+  so the opening keypress cannot confirm it. `UpdateHost::install(ctx, version)` targets the
+  version the user saw; `note_shown` prevents confirming a replacement in its first frame.
+  Cancel always counts. The list gets the remaining height (96–400 pt), measured against
+  last frame's chrome to keep the footer visible.
+- The sheet lists one folded group per version (`kit::disclosure::row`, a card inside the sheet):
+  the newest open, the rest closed, each row showing its date and how many new and fixed changes
+  it holds. From two versions on, a line above the card says how many there are and opens or closes
+  them all. Four versions or more keep the card at one height whichever are open, so a row does
+  not move under the pointer. Rows are focusable (Return and Space toggle, never install). Open
+  state is egui's `CollapsingState`, keyed by the offered version, so a new offer starts fresh.
+  Code between backticks in a change is drawn in monospace. Pictures:
+  `update_sheet_gallery` (ignored test); only English was looked at.
+- Review state lives in `host::update::review::ReviewState` (memory, one window).
+  `review_open_in` is read-only. Closing windows call `close_review_in` before reuse of a
+  viewport id. `State::settle` closes reviews on a changed offer or leaving `Available`.
+  Retry a failed install from the mark without a sheet. `Phase::Available` carries the notes
+  (`Option<Arc>`, none when they could not be had) from the same check. Real window and live reply
+  checks are unverified.
+
 - Tab-bar indicator and About card render `UpdateView::Phase`; UI never reads host internals. The
   indicator reserves strip space. Progress: 0–5% signature, 5–90% download, 90–100% unpack. Workers
   repaint only viewports that drew the state.

@@ -6,6 +6,7 @@
 //! per field of the descriptor. Nothing here knows which provider it is drawing, so a new provider
 //! needs no code on this page.
 
+use crate::i18n::tr;
 use crate::model::chart::snapshot::{FieldValues, SnapshotPrefs};
 use crate::service::keychain::snapshot_secrets::{SecretState, SnapshotSecrets};
 use crate::service::snapshot::providers::{
@@ -13,7 +14,7 @@ use crate::service::snapshot::providers::{
     SnapshotProvider,
 };
 use crate::service::snapshot::upload::{self, UreqTransport};
-use crate::service::work_queue::{self, Pending};
+use crate::service::work_queue;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone;
 use crate::ui::kit::loading::LoadingIndicator;
@@ -21,6 +22,7 @@ use crate::ui::kit::{Autosave, destructive_button, field};
 use crate::ui::paper::form;
 use crate::ui::settings::brokers::{fitted, gray_link, muted, step_row, titled_group};
 use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::connection_test::ConnectionTest;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::window::status_message;
 use crate::ui::{kit, theme};
@@ -39,6 +41,9 @@ pub struct CardInput<'a> {
     pub secrets: &'a Arc<SnapshotSecrets>,
 }
 
+/// What a test tries: the settings as typed and the secrets typed over the saved ones.
+type TestSubject = (FieldValues, BTreeMap<String, String>);
+
 /// What the user is doing in one row.
 #[derive(Default)]
 pub struct ProviderForm {
@@ -50,9 +55,8 @@ pub struct ProviderForm {
     /// The saved settings the fields were last filled from.
     loaded_from: Option<FieldValues>,
     autosave: Autosave,
-    test: Option<Pending<Result<(), String>>>,
-    /// What the last test said.
-    test_status: Option<StatusMessage>,
+    /// A test of what the fields hold.
+    test: ConnectionTest<TestSubject, Result<(), String>>,
     /// What the last save said.
     pub status: Option<StatusMessage>,
 }
@@ -188,6 +192,13 @@ impl ProviderForm {
                 == Readiness::Ready
     }
 
+    fn test_subject(&self, descriptor: &ProviderDescriptor, saved: &FieldValues) -> TestSubject {
+        (
+            self.settings_as_typed(descriptor, saved),
+            self.typed_secrets(descriptor),
+        )
+    }
+
     /// Uploads a one-pixel image with what is typed (else saved), on the snapshot workers.
     fn start_test(
         &mut self,
@@ -196,43 +207,35 @@ impl ProviderForm {
         saved: &FieldValues,
         secrets: &Arc<SnapshotSecrets>,
     ) {
-        if self.test.is_some() {
-            return;
-        }
-        let descriptor = provider.descriptor();
-        let destination = Destination::new(provider, self.settings_as_typed(descriptor, saved));
-        let typed = self.typed_secrets(descriptor);
+        let subject = self.test_subject(provider.descriptor(), saved);
+        let (settings, typed) = subject.clone();
+        let destination = Destination::new(provider, settings);
         let store = Arc::clone(secrets);
-        self.test_status = None;
-        self.test = Some(work_queue::SNAPSHOTS.start(Some(repaint), move || {
-            // Read here, on the worker: the secure storage may prompt.
-            let mut secrets = store.read_all(provider);
-            for (key, value) in typed {
-                secrets.insert(&key, value);
-            }
-            let label = destination.label();
-            upload::test(&UreqTransport::default(), &destination, &secrets)
-                .map_err(|error| error.message(&label))
-        }));
+        self.test.start(subject, || {
+            work_queue::SNAPSHOTS.start(Some(repaint.into()), move || {
+                // Read here, on the worker: the secure storage may prompt.
+                let mut secrets = store.read_all(provider);
+                for (key, value) in typed {
+                    secrets.insert(&key, value);
+                }
+                let label = destination.label();
+                upload::test(&UreqTransport::default(), &destination, &secrets)
+                    .map_err(|error| error.message(&label))
+            })
+        });
     }
 
-    fn poll_test(&mut self, label: &str) {
-        let Some(test) = &mut self.test else {
-            return;
-        };
-        let Some(outcome) = test.poll_or(|| Err("The test stopped unexpectedly.".to_owned()))
-        else {
-            return;
-        };
-        self.test = None;
-        self.test_status = Some(match outcome {
-            Ok(()) => StatusMessage::ok(format!("{label} accepted a test image.")),
-            Err(message) => StatusMessage::error(message),
+    fn poll_test(&mut self, descriptor: &ProviderDescriptor, saved: &FieldValues, label: &str) {
+        let current = self.test_subject(descriptor, saved);
+        self.test.follow(&current, |outcome| match outcome {
+            Some(Ok(())) => StatusMessage::ok(tr!("{label} accepted a test image.", label = label)),
+            Some(Err(message)) => StatusMessage::error(message),
+            None => StatusMessage::error(tr!("The test stopped unexpectedly.")),
         });
     }
 
     pub fn is_testing(&self) -> bool {
-        self.test.is_some()
+        self.test.is_running()
     }
 }
 
@@ -245,9 +248,9 @@ fn state_badge(
 ) -> Option<(&'static str, Tone)> {
     match (enabled, readiness) {
         (false, _) => None,
-        (true, _) if checking => Some(("Checking", Tone::Neutral)),
-        (true, Readiness::Ready) => Some(("Active", Tone::Good)),
-        (true, Readiness::Needs(_)) => Some(("Setup needed", Tone::Warning)),
+        (true, _) if checking => Some((tr!("Checking"), Tone::Neutral)),
+        (true, Readiness::Ready) => Some((tr!("Active"), Tone::Good)),
+        (true, Readiness::Needs(_)) => Some((tr!("Setup needed"), Tone::Warning)),
     }
 }
 
@@ -264,7 +267,7 @@ pub fn provider_card(
     let descriptor = provider.descriptor();
     let settings = input.prefs.settings_of(descriptor.id);
     form.sync_with(descriptor, &settings);
-    form.poll_test(&provider.label(&settings));
+    form.poll_test(descriptor, &settings, &provider.label(&settings));
     if form.is_testing() {
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(150));
@@ -341,15 +344,15 @@ fn body(
 ) {
     let descriptor = provider.descriptor();
     if !descriptor.setup_steps.is_empty() {
-        titled_group(ui, "Set up", |ui| {
+        titled_group(ui, tr!("Set up"), |ui| {
             for (index, step) in descriptor.setup_steps.iter().enumerate() {
-                step_row(ui, index + 1, step);
+                step_row(ui, index + 1, step.text());
             }
         });
     }
-    muted(ui, descriptor.notice);
+    muted(ui, descriptor.notice.text());
     for link in descriptor.links {
-        gray_link(ui, link.label, link.url);
+        gray_link(ui, link.label.text(), link.url);
     }
     if !descriptor.fields.is_empty() {
         ui.add_space(4.0);
@@ -360,8 +363,9 @@ fn body(
             FieldKind::Text => {
                 let response = field(
                     ui,
-                    spec.title,
-                    Some(spec.hint),
+                    ("snapshot-field", descriptor.id, spec.key),
+                    spec.title.text(),
+                    Some(spec.hint.text()),
                     spec.placeholder,
                     form.values.entry(spec.key.to_owned()).or_default(),
                     false,
@@ -379,7 +383,8 @@ fn body(
                 let hint = secret_hint(spec, state);
                 let response = field(
                     ui,
-                    spec.title,
+                    ("snapshot-field", descriptor.id, spec.key),
+                    spec.title.text(),
                     Some(&hint),
                     spec.placeholder,
                     form.values.entry(spec.key.to_owned()).or_default(),
@@ -406,8 +411,9 @@ fn body(
         ui.add_space(4.0);
         actions_row(ui, provider, input, form, settings, present, actions);
     }
-    for status in [&form.test_status, &form.status].into_iter().flatten() {
-        status_message(ui, &status.text, status.is_error);
+    let tested = form.test.answer(&form.test_subject(descriptor, settings));
+    for status in [tested, form.status.as_ref()].into_iter().flatten() {
+        status_message(ui, &status.text(), status.is_error);
     }
 }
 
@@ -428,22 +434,24 @@ fn actions_row(
         if descriptor.testable {
             let testing = form.is_testing();
             let can_test = !testing && form.ready_as_typed(provider, settings, present.clone());
-            if kit::sheet_button(ui, "Test", false, can_test)
-                .on_hover_text("Sends a one-pixel test image to check the settings.")
+            if kit::sheet_button(ui, tr!("Test"), false, can_test)
+                .on_hover_text(tr!("Sends a one-pixel test image to check the settings."))
                 .clicked()
             {
                 form.start_test(ui.ctx(), provider, settings, input.secrets);
             }
             if testing {
                 ui.add(LoadingIndicator::new().size(14.0));
-                muted(ui, "Checking…");
+                muted(ui, tr!("Checking…"));
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             for spec in descriptor.secret_fields() {
                 if input.secrets.state(descriptor.id, spec) == SecretState::Saved
-                    && destructive_button(ui, spec.remove_label).clicked()
+                    && destructive_button(ui, spec.remove_label.text()).clicked()
                 {
+                    // A test used the saved secret, which no field shows.
+                    form.test.forget();
                     actions.push(SnapshotsAction::RemoveSecret {
                         provider: descriptor.id,
                         field: spec.key,
@@ -458,12 +466,15 @@ fn actions_row(
 fn secret_hint(spec: &FieldSpec, state: SecretState) -> String {
     match (state, spec.env) {
         (SecretState::Saved, _) => {
-            "Saved in your system's secure storage. Type a new one to replace it.".to_owned()
+            tr!("Saved in your system's secure storage. Type a new one to replace it.").to_owned()
         }
         (SecretState::FromEnvironment, Some(variable)) => {
-            format!("Taken from {variable}. Type one to use it instead.")
+            tr!(
+                "Taken from {variable}. Type one to use it instead.",
+                variable = variable
+            )
         }
-        _ => spec.hint.to_owned(),
+        _ => spec.hint.text().to_owned(),
     }
 }
 
@@ -476,7 +487,7 @@ fn choice_field(
 ) -> bool {
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.label(kit::text(
-        spec.title,
+        spec.title.text(),
         kit::size::SUBHEADLINE + 1.0,
         kit::MEDIUM,
         theme::text_primary(),
@@ -484,7 +495,7 @@ fn choice_field(
     ui.add_space(6.0);
     let labels: Vec<String> = choices
         .iter()
-        .map(|choice| choice.label.to_owned())
+        .map(|choice| choice.label.text().to_owned())
         .collect();
     let selected = choices
         .iter()
@@ -496,10 +507,10 @@ fn choice_field(
         })
         .unwrap_or(0);
     let picked = form::dropdown_field(ui, &labels, selected, true);
-    if !spec.hint.is_empty() {
+    if !spec.hint.text().is_empty() {
         ui.add_space(6.0);
         ui.label(kit::text(
-            spec.hint,
+            spec.hint.text(),
             kit::size::CAPTION + 0.5,
             kit::REGULAR,
             theme::text_secondary(),
@@ -540,17 +551,22 @@ fn header(
     );
     // Said in words as well: at a narrow width the state is only a coloured dot.
     let word = match (enabled, readiness) {
-        (false, _) => "off",
-        (true, _) if checking => "on, checking",
-        (true, Readiness::Ready) => "on",
-        (true, Readiness::Needs(_)) => "on, setup needed",
+        (false, _) => tr!("off"),
+        (true, _) if checking => tr!("on, checking"),
+        (true, Readiness::Ready) => tr!("on"),
+        (true, Readiness::Needs(_)) => tr!("on, setup needed"),
     };
     let response = crate::ui::accessibility::label(
         response,
-        format!(
-            "{}, {word}, {}",
-            descriptor.name,
-            if open { "expanded" } else { "collapsed" }
+        tr!(
+            "{name}, {state}, {fold}",
+            name = descriptor.name.text(),
+            state = word,
+            fold = if open {
+                tr!("expanded")
+            } else {
+                tr!("collapsed")
+            }
         ),
     )
     .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -581,7 +597,12 @@ fn header(
     );
     let mut on = enabled;
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(slot));
-    let flipped = kit::switch(&mut child, &mut on, &format!("Use {}", descriptor.name)).clicked();
+    let flipped = kit::switch(
+        &mut child,
+        &mut on,
+        &tr!("Use {name}", name = descriptor.name.text()),
+    )
+    .clicked();
 
     let left = tile.right() + 12.0;
     let right = slot.left() - 12.0;
@@ -603,11 +624,11 @@ fn header(
     let summary_text = if enabled && !checking && matches!(readiness, Readiness::Ready) {
         provider.status_line(settings)
     } else {
-        descriptor.summary.to_owned()
+        descriptor.summary.text().to_owned()
     };
     let name = fitted(
         ui,
-        descriptor.name,
+        descriptor.name.text(),
         kit::size::HEADLINE,
         kit::SEMIBOLD,
         theme::text_primary(),
@@ -904,7 +925,7 @@ mod tests {
         let key = imgbb_descriptor().field("key").unwrap();
         assert!(secret_hint(key, SecretState::Saved).contains("secure storage"));
         assert!(secret_hint(key, SecretState::FromEnvironment).contains("DEGENVIEW_IMGBB_KEY"));
-        assert_eq!(secret_hint(key, SecretState::Missing), key.hint);
+        assert_eq!(secret_hint(key, SecretState::Missing), key.hint.text());
         let token = host_descriptor().field("token").unwrap();
         assert!(
             secret_hint(token, SecretState::FromEnvironment).contains("DEGENVIEW_SNAPSHOT_TOKEN")
@@ -917,7 +938,7 @@ mod tests {
             let descriptor = provider.descriptor();
             for field in descriptor.secret_fields() {
                 assert!(
-                    !field.remove_label.is_empty(),
+                    !field.remove_label.msgid().is_empty(),
                     "{}.{} needs a remove button label",
                     descriptor.id,
                     field.key

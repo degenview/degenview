@@ -8,10 +8,10 @@ use crate::clock::now_ms;
 use crate::model::paper::{
     PaperAccount, PaperAccountMetrics, PaperAccountSettings, PaperClosedTrade,
     PaperCommissionConfiguration, PaperCurrency, PaperFill, PaperFillPriceSource, PaperInstrument,
-    PaperJournalEntry, PaperOrder, PaperOrderChanges, PaperOrderEvent, PaperOrderEventKind,
-    PaperOrderRequest, PaperOrderRole, PaperOrderSide, PaperOrderStatus, PaperOrderType,
-    PaperPosition, PaperPositionSide, PaperQuote, PaperTimeInForce, PaperTradingError,
-    PaperTradingSnapshot,
+    PaperJournalEntry, PaperNote, PaperOrder, PaperOrderChanges, PaperOrderEvent,
+    PaperOrderEventKind, PaperOrderRequest, PaperOrderRole, PaperOrderSide, PaperOrderStatus,
+    PaperOrderType, PaperPosition, PaperPositionSide, PaperQuote, PaperTimeInForce,
+    PaperTradingError, PaperTradingSnapshot,
 };
 
 pub struct PaperTradingEngine {
@@ -19,6 +19,9 @@ pub struct PaperTradingEngine {
     next_id: u64,
     quote_max_age_ms: i64,
 }
+
+/// How old a price may be and still fill an order.
+pub const QUOTE_MAX_AGE_MS: i64 = 30_000;
 
 impl PaperTradingEngine {
     pub fn new(snapshot: PaperTradingSnapshot) -> Self {
@@ -38,7 +41,7 @@ impl PaperTradingEngine {
         Self {
             snapshot,
             next_id,
-            quote_max_age_ms: 30_000,
+            quote_max_age_ms: QUOTE_MAX_AGE_MS,
         }
     }
 
@@ -85,6 +88,10 @@ impl PaperTradingEngine {
         self.journal(
             id,
             format!("PAPER account created with {initial_balance} {currency:?}"),
+            PaperNote::AccountCreated {
+                balance: initial_balance,
+                currency,
+            },
         );
         Ok(id)
     }
@@ -143,6 +150,10 @@ impl PaperTradingEngine {
         self.journal(
             id,
             format!("PAPER account reset to {initial_balance} {currency:?}"),
+            PaperNote::AccountReset {
+                balance: initial_balance,
+                currency,
+            },
         );
         Ok(())
     }
@@ -213,9 +224,15 @@ impl PaperTradingEngine {
                 "{} {} {} {:?} order submitted",
                 side_label(request.side),
                 request.quantity,
-                request.instrument.symbol,
+                request.instrument.written(),
                 request.kind
             ),
+            PaperNote::OrderSubmitted {
+                side: request.side,
+                quantity: request.quantity,
+                symbol: request.instrument.written(),
+                kind: request.kind,
+            },
         );
 
         match self.try_accept(
@@ -231,7 +248,14 @@ impl PaperTradingEngine {
                 order.rejection_reason = Some(error.message());
                 order.updated_at = timestamp;
                 self.replace(order.clone());
-                self.event(order, PaperOrderEventKind::Rejected, error.message());
+                self.event(
+                    order,
+                    PaperOrderEventKind::Rejected,
+                    error.message(),
+                    PaperNote::Rejected {
+                        error: error.clone(),
+                    },
+                );
                 Err(error)
             }
         }
@@ -261,6 +285,7 @@ impl PaperTradingEngine {
             order.clone(),
             PaperOrderEventKind::Accepted,
             "PAPER order accepted".to_owned(),
+            PaperNote::OrderAccepted,
         );
         self.evaluate(order.id, Some((take_profit, stop_loss)))
     }
@@ -288,6 +313,7 @@ impl PaperTradingEngine {
             order,
             PaperOrderEventKind::Canceled,
             "PAPER order canceled".to_owned(),
+            PaperNote::OrderCanceled,
         );
         Ok(())
     }
@@ -344,6 +370,7 @@ impl PaperTradingEngine {
             order.clone(),
             PaperOrderEventKind::Modified,
             "PAPER order modified".to_owned(),
+            PaperNote::OrderModified,
         );
         match self.evaluate(order.id, None) {
             Err(error @ PaperTradingError::InsufficientFunds { .. }) => {
@@ -423,7 +450,102 @@ impl PaperTradingEngine {
         order.reserved_margin = 0.0;
         order.updated_at = now_ms();
         self.replace(order.clone());
-        self.event(order, PaperOrderEventKind::Rejected, error.message());
+        self.event(
+            order,
+            PaperOrderEventKind::Rejected,
+            error.message(),
+            PaperNote::Rejected {
+                error: error.clone(),
+            },
+        );
+    }
+
+    // MARK: Currencies
+
+    /// Whether the account holds a working order or a position in a market its currency cannot
+    /// book. Only builds that priced every market in dollars left such rows.
+    pub fn has_unbookable(&self, account_id: u64) -> bool {
+        let Ok(account) = self.account(account_id) else {
+            return false;
+        };
+        let unbookable = |instrument: &PaperInstrument| account.check_currency(instrument).is_err();
+        self.snapshot.orders.iter().any(|order| {
+            order.account_id == account_id
+                && order.status.is_working()
+                && unbookable(&order.instrument)
+        }) || self
+            .snapshot
+            .positions
+            .iter()
+            .any(|position| position.account_id == account_id && unbookable(&position.instrument))
+    }
+
+    /// Cancels those orders and removes those positions at their entry price, so neither profit
+    /// nor loss is booked from a price that is not in the account's money. Both are written to
+    /// the journal. Fills, closed trades and cash booked before stay as they were.
+    pub fn retire_unbookable(&mut self, account_id: u64) {
+        let Ok(account) = self.account(account_id) else {
+            return;
+        };
+        let currency = account.base_currency;
+        let orders: Vec<PaperOrder> = self
+            .snapshot
+            .orders
+            .iter()
+            .filter(|order| {
+                order.account_id == account_id
+                    && order.status.is_working()
+                    && account.check_currency(&order.instrument).is_err()
+            })
+            .cloned()
+            .collect();
+        for mut order in orders {
+            order.status = PaperOrderStatus::Canceled;
+            order.reserved_margin = 0.0;
+            order.updated_at = now_ms();
+            self.replace(order.clone());
+            let symbol = order.instrument.written();
+            let quote = order.instrument.quote_currency();
+            self.event(
+                order,
+                PaperOrderEventKind::Canceled,
+                format!(
+                    "PAPER order for {symbol} canceled: it is priced in {quote}, which a {} account cannot book",
+                    currency.code()
+                ),
+                PaperNote::OrderRetired {
+                    symbol,
+                    quote,
+                    currency,
+                },
+            );
+        }
+        let (retired, kept): (Vec<PaperPosition>, Vec<PaperPosition>) =
+            std::mem::take(&mut self.snapshot.positions)
+                .into_iter()
+                .partition(|position| {
+                    position.account_id == account_id
+                        && account.check_currency(&position.instrument).is_err()
+                });
+        self.snapshot.positions = kept;
+        for position in retired {
+            let quantity = position.quantity();
+            let symbol = position.instrument.written();
+            let quote = position.instrument.quote_currency();
+            self.journal(
+                account_id,
+                format!(
+                    "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {} account cannot book",
+                    currency.code()
+                ),
+                PaperNote::PositionRetired {
+                    quantity,
+                    symbol,
+                    quote,
+                    currency,
+                },
+            );
+        }
     }
 
     // MARK: Metrics
@@ -517,6 +639,14 @@ impl PaperTradingEngine {
         if !order.status.is_working() {
             return Ok(());
         }
+        // An order stored before currencies were checked never fills, retired or not.
+        if self
+            .account(order.account_id)?
+            .check_currency(&order.instrument)
+            .is_err()
+        {
+            return Ok(());
+        }
         let Some(quote) = self.snapshot.quotes.get(&order.instrument.key).cloned() else {
             if order.kind == PaperOrderType::Market {
                 return Err(PaperTradingError::NoMarketData);
@@ -558,6 +688,7 @@ impl PaperTradingEngine {
                         order.clone(),
                         PaperOrderEventKind::Modified,
                         "Stop triggered; PAPER stop-limit activated".to_owned(),
+                        PaperNote::StopTriggered,
                     );
                 }
                 if order.stop_triggered && limit_eligible(&order, executable) {
@@ -648,13 +779,25 @@ impl PaperTradingEngine {
             kind,
             format!(
                 "Filled {} {} @ {} [{:?}]; commission {}",
-                quantity, order.instrument.symbol, price, source, commission
+                quantity,
+                order.instrument.written(),
+                price,
+                source,
+                commission
             ),
+            PaperNote::Filled {
+                quantity,
+                symbol: order.instrument.written(),
+                price,
+                source,
+                commission,
+            },
         );
         if realized != 0.0 {
             self.journal(
                 order.account_id,
                 format!("Realized gross P&L {} before commission", realized),
+                PaperNote::RealizedPnl { amount: realized },
             );
         }
         if order.status == PaperOrderStatus::Filled {
@@ -857,6 +1000,7 @@ impl PaperTradingEngine {
             child,
             PaperOrderEventKind::Accepted,
             format!("PAPER {role:?} protection activated"),
+            PaperNote::ProtectionActivated { role },
         );
     }
 
@@ -885,6 +1029,7 @@ impl PaperTradingEngine {
                 order,
                 PaperOrderEventKind::Canceled,
                 "PAPER OCO counterpart canceled".to_owned(),
+                PaperNote::OcoCounterpartCanceled,
             );
         }
     }
@@ -921,16 +1066,27 @@ impl PaperTradingEngine {
             let reduces = (signed > 0.0 && order.side == PaperOrderSide::Sell)
                 || (signed < 0.0 && order.side == PaperOrderSide::Buy);
             if !reduces {
-                let message = if size == 0.0 {
-                    "PAPER protection canceled; the position is closed"
+                let (message, note) = if size == 0.0 {
+                    (
+                        "PAPER protection canceled; the position is closed",
+                        PaperNote::ProtectionClosed,
+                    )
                 } else {
-                    "PAPER protection canceled; the position reversed"
+                    (
+                        "PAPER protection canceled; the position reversed",
+                        PaperNote::ProtectionReversed,
+                    )
                 };
                 self.snapshot.orders[index].status = PaperOrderStatus::Canceled;
                 self.snapshot.orders[index].reserved_margin = 0.0;
                 self.snapshot.orders[index].updated_at = now_ms();
                 let order = self.snapshot.orders[index].clone();
-                self.event(order, PaperOrderEventKind::Canceled, message.to_owned());
+                self.event(
+                    order,
+                    PaperOrderEventKind::Canceled,
+                    message.to_owned(),
+                    note,
+                );
             } else if order.original_quantity > order.filled_quantity + size {
                 self.snapshot.orders[index].original_quantity =
                     self.snapshot.orders[index].filled_quantity + size;
@@ -940,6 +1096,7 @@ impl PaperTradingEngine {
                     order,
                     PaperOrderEventKind::Modified,
                     format!("PAPER protection resized to the remaining {size}"),
+                    PaperNote::ProtectionResized { size },
                 );
             }
         }
@@ -952,6 +1109,7 @@ impl PaperTradingEngine {
         request: &PaperOrderRequest,
         account: &PaperAccount,
     ) -> Result<(), PaperTradingError> {
+        account.check_currency(&request.instrument)?;
         if request.quantity < request.instrument.minimum_quantity {
             return Err(PaperTradingError::InvalidQuantity(format!(
                 "Quantity must be at least {}.",
@@ -963,17 +1121,6 @@ impl PaperTradingEngine {
             request.instrument.quantity_increment,
             false,
         )?;
-        if request.instrument.quote_currency != account.base_currency
-            && !(matches!(
-                request.instrument.quote_currency,
-                PaperCurrency::Usdt | PaperCurrency::Usdc
-            ) && account.base_currency == PaperCurrency::Usd)
-        {
-            return Err(PaperTradingError::UnsupportedCurrencyConversion {
-                from: request.instrument.quote_currency,
-                to: account.base_currency,
-            });
-        }
         match request.kind {
             PaperOrderType::Market => {}
             PaperOrderType::Limit => {
@@ -1201,7 +1348,13 @@ impl PaperTradingEngine {
         }
     }
 
-    fn event(&mut self, order: PaperOrder, kind: PaperOrderEventKind, message: String) {
+    fn event(
+        &mut self,
+        order: PaperOrder,
+        kind: PaperOrderEventKind,
+        message: String,
+        note: PaperNote,
+    ) {
         let account_id = order.account_id;
         let event_id = self.mint();
         self.snapshot.order_events.push(PaperOrderEvent {
@@ -1211,18 +1364,20 @@ impl PaperTradingEngine {
             kind,
             timestamp: now_ms(),
             message: message.clone(),
+            note: Some(note.clone()),
             order,
         });
-        self.journal(account_id, message);
+        self.journal(account_id, message, note);
     }
 
-    fn journal(&mut self, account_id: u64, message: String) {
+    fn journal(&mut self, account_id: u64, message: String, note: PaperNote) {
         let entry_id = self.mint();
         self.snapshot.journal.push(PaperJournalEntry {
             id: entry_id,
             account_id,
             timestamp: now_ms(),
             message,
+            note: Some(note),
         });
     }
 
@@ -1341,7 +1496,7 @@ mod tests {
     use super::*;
 
     fn instrument(symbol: &str) -> PaperInstrument {
-        PaperInstrument::chart(symbol, symbol, crate::model::DataSource::Binance)
+        PaperInstrument::chart(symbol, symbol, degenview_market_core::DataSource::Binance)
     }
 
     fn quote(key: &str, last: f64) -> PaperQuote {
@@ -1381,6 +1536,37 @@ mod tests {
             )
             .unwrap();
         (engine, id)
+    }
+
+    #[test]
+    fn what_the_account_says_of_a_market_writes_its_name_not_its_id() {
+        let (mut engine, account) = engine_with_account();
+        let mut order = request(account, PaperOrderType::Limit, 1.0);
+        order.instrument = PaperInstrument::chart(
+            "eurusd",
+            "EURUSD",
+            degenview_market_core::DataSource::Tiingo,
+        );
+        engine.submit(order).unwrap();
+        let said =
+            engine
+                .snapshot()
+                .order_events
+                .iter()
+                .find_map(|event| match event.note.as_ref()? {
+                    PaperNote::OrderSubmitted { symbol, .. } => Some(symbol.clone()),
+                    _ => None,
+                });
+        assert_eq!(said.as_deref(), Some("EURUSD"));
+    }
+
+    #[test]
+    fn a_currency_pair_is_counted_in_the_places_it_is_quoted_in() {
+        let tick = |symbol, source| PaperInstrument::chart(symbol, symbol, source).tick_size;
+        use degenview_market_core::DataSource::{Binance, Tiingo};
+        assert_eq!(tick("eurusd", Tiingo), 0.000_01);
+        assert_eq!(tick("usdjpy", Tiingo), 0.001);
+        assert_eq!(tick("BTCUSDT", Binance), 0.000_000_01);
     }
 
     #[test]
@@ -1797,5 +1983,58 @@ mod tests {
             .unwrap();
         assert!(engine.snapshot().positions.is_empty());
         assert!(working_protection(&engine).is_empty());
+    }
+    /// The table writes each line from its note, so the note must say what the stored English
+    /// sentence says: a sentence and its note that drift apart would show two different stories.
+    #[test]
+    fn every_line_of_the_history_has_a_note_that_says_what_the_sentence_says() {
+        let (mut engine, account) = small_engine(1_000.0, PaperAccountSettings::default());
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine
+            .submit(PaperOrderRequest {
+                take_profit: Some(120.0),
+                stop_loss: Some(90.0),
+                ..request(account, PaperOrderType::Market, 1.0)
+            })
+            .unwrap();
+        let resting = engine.submit(sell_limit(account, 1.0)).unwrap();
+        engine.cancel(resting).unwrap();
+        // Too big for the account: refused, and the refusal is a line too.
+        assert!(
+            engine
+                .submit(request(account, PaperOrderType::Market, 500.0))
+                .is_err()
+        );
+        // The market takes the position out through its take-profit.
+        engine.process(quote("Binance:BTCUSDT", 130.0)).unwrap();
+
+        let snapshot = engine.snapshot();
+        assert!(
+            snapshot.order_events.len() >= 6,
+            "the scenario writes lines"
+        );
+        for event in &snapshot.order_events {
+            let note = event.note.as_ref().expect("every event has a note");
+            assert_eq!(note.text(), event.message, "{:?}", event.kind);
+        }
+        for entry in &snapshot.journal {
+            let note = entry.note.as_ref().expect("every journal line has a note");
+            assert_eq!(note.text(), entry.message);
+        }
+    }
+
+    #[test]
+    fn a_line_written_before_notes_existed_shows_its_sentence() {
+        let old = r#"{"id":1,"account_id":1,"timestamp":5,"message":"PAPER account created with 1000 Usd"}"#;
+        let entry: PaperJournalEntry = serde_json::from_str(old).expect("old rows still read");
+        assert_eq!(entry.note, None);
+        assert_eq!(entry.text(), "PAPER account created with 1000 Usd");
+        // A new line stores its note, and an old build skips what it does not know.
+        let written = serde_json::to_value(PaperJournalEntry {
+            note: Some(PaperNote::OrderAccepted),
+            ..entry
+        })
+        .unwrap();
+        assert_eq!(written["note"]["note"], "order_accepted");
     }
 }

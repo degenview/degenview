@@ -77,6 +77,31 @@ pub fn nested_blocks(statement: &Statement) -> Vec<&[Statement]> {
     blocks
 }
 
+/// The blocks of each `if`, `switch` or loop `statement` uses for its value (`x = if …`), each as
+/// the one statement it is.
+pub fn value_blocks(statement: &Statement) -> Vec<&[Statement]> {
+    fn values<'a>(expression: &'a Expression, found: &mut Vec<&'a [Statement]>) {
+        match expression {
+            Expression::Statement(inner, _) => found.push(std::slice::from_ref(inner)),
+            other => children(other)
+                .into_iter()
+                .for_each(|child| values(child, found)),
+        }
+    }
+    let mut found = Vec::new();
+    for expression in expressions(statement) {
+        values(expression, &mut found);
+    }
+    found
+}
+
+/// Every block directly under `statement`: its [`value_blocks`] and its [`nested_blocks`].
+pub fn blocks_within(statement: &Statement) -> Vec<&[Statement]> {
+    let mut found = value_blocks(statement);
+    found.extend(nested_blocks(statement));
+    found
+}
+
 /// `nested_blocks` without building the list, for code that runs once per executed statement.
 pub fn for_each_nested_block<'a>(statement: &'a Statement, mut visit: impl FnMut(&'a [Statement])) {
     match statement {
@@ -212,6 +237,66 @@ pub fn for_each_statement_mut(
     }
 }
 
+/// Calls `visit` on every expression of `statements`, at any depth: the ones each statement owns
+/// (`expressions`) and everything inside them, outer first, including the statements an expression
+/// holds (`x = if …`).
+pub fn for_each_expression_mut(
+    statements: &mut [Statement],
+    visit: &mut impl FnMut(&mut Expression),
+) {
+    for_each_statement_mut(statements, &mut |statement| {
+        for expression in expressions_mut(statement) {
+            walk_expression_mut(expression, visit);
+        }
+    });
+}
+
+/// Calls `visit` on `expression` and every expression inside it, outer first. The statements an
+/// expression holds are not entered.
+pub fn walk_expression_mut(expression: &mut Expression, visit: &mut impl FnMut(&mut Expression)) {
+    visit(expression);
+    for child in children_mut(expression) {
+        walk_expression_mut(child, visit);
+    }
+}
+
+/// `expressions`, mutably.
+fn expressions_mut(statement: &mut Statement) -> Vec<&mut Expression> {
+    match statement {
+        Statement::Declaration { value, .. }
+        | Statement::Assignment { value, .. }
+        | Statement::TupleDeclaration { value, .. } => vec![value],
+        Statement::FieldAssignment { target, value, .. } => vec![target, value],
+        Statement::Expression(expression) => vec![expression],
+        Statement::Conditional { condition, .. } | Statement::WhileLoop { condition, .. } => {
+            vec![condition]
+        }
+        Statement::Once { condition, .. } => condition.iter_mut().collect(),
+        Statement::ForRange { from, to, step, .. } => {
+            let mut out = vec![from, to];
+            if let Some(step) = step {
+                out.push(step);
+            }
+            out
+        }
+        Statement::ForIn { collection, .. } => vec![collection],
+        Statement::Switch { subject, arms, .. } => {
+            let mut out = Vec::new();
+            if let Some(subject) = subject {
+                out.push(subject);
+            }
+            out.extend(arms.iter_mut().filter_map(|arm| arm.condition.as_mut()));
+            out
+        }
+        Statement::LoopControl(_, _) | Statement::Function { .. } => Vec::new(),
+        Statement::TypeDeclaration { fields, .. } => fields
+            .iter_mut()
+            .filter_map(|f| f.default_value.as_mut())
+            .collect(),
+        Statement::EnumDeclaration { .. } => Vec::new(),
+    }
+}
+
 fn held_statements(expression: &mut Expression, visit: &mut impl FnMut(&mut Statement)) {
     if let Expression::Statement(statement, _) = expression {
         for_each_statement_mut(std::slice::from_mut(statement.as_mut()), visit);
@@ -221,14 +306,15 @@ fn held_statements(expression: &mut Expression, visit: &mut impl FnMut(&mut Stat
     }
 }
 
-/// Names that are the target of `:=` or a compound assignment anywhere in `statements`.
+/// Names that are the target of `:=` or a compound assignment anywhere in `statements`, blocks
+/// used as values (`x = if …`) included.
 pub fn assigned_names(statements: &[Statement]) -> std::collections::HashSet<String> {
     let mut names = std::collections::HashSet::new();
     for statement in statements {
         if let Statement::Assignment { name, .. } = statement {
             names.insert(name.clone());
         }
-        for block in nested_blocks(statement) {
+        for block in blocks_within(statement) {
             names.extend(assigned_names(block));
         }
     }
@@ -248,34 +334,76 @@ pub fn for_each_call_with_args<'a>(
     statements: &'a [Statement],
     visit: &mut impl FnMut(&'a str, &'a [super::ast::Argument], SourceRange),
 ) {
+    for_each_call_site(statements, &mut |site| {
+        if !site.method {
+            visit(site.name, site.arguments, site.range);
+        }
+    });
+}
+
+/// One call as written, with the number the checker knows it by.
+pub struct CallSite<'a> {
+    /// The callee as written: a name, a dotted path (`levels.top`), or for a method called on
+    /// another expression (`f().top(x)`) the method's name alone.
+    pub name: &'a str,
+    pub arguments: &'a [super::ast::Argument],
+    pub site: usize,
+    pub range: SourceRange,
+    /// A method called on something that is not a plain variable path.
+    pub method: bool,
+}
+
+/// Visits every call at any depth, including methods called on other expressions, which
+/// [`for_each_call_with_args`] leaves out.
+pub fn for_each_call_site<'a>(statements: &'a [Statement], visit: &mut impl FnMut(CallSite<'a>)) {
     for statement in statements {
         for expression in expressions(statement) {
-            for_each_call_in_expression(expression, visit);
+            for_each_call_site_in_expression(expression, visit);
         }
         for block in nested_blocks(statement) {
-            for_each_call_with_args(block, visit);
+            for_each_call_site(block, visit);
         }
     }
 }
 
-fn for_each_call_in_expression<'a>(
+fn for_each_call_site_in_expression<'a>(
     expression: &'a Expression,
-    visit: &mut impl FnMut(&'a str, &'a [super::ast::Argument], SourceRange),
+    visit: &mut impl FnMut(CallSite<'a>),
 ) {
     match expression {
         Expression::Call {
             name,
             arguments,
+            site,
             range,
             ..
-        } => visit(name, arguments, *range),
+        } => visit(CallSite {
+            name,
+            arguments,
+            site: *site,
+            range: *range,
+            method: false,
+        }),
+        Expression::MethodCall {
+            name,
+            arguments,
+            site,
+            range,
+            ..
+        } => visit(CallSite {
+            name,
+            arguments,
+            site: *site,
+            range: *range,
+            method: true,
+        }),
         Expression::Statement(statement, _) => {
-            for_each_call_with_args(std::slice::from_ref(statement.as_ref()), visit);
+            for_each_call_site(std::slice::from_ref(statement.as_ref()), visit);
         }
         _ => {}
     }
     for child in children(expression) {
-        for_each_call_in_expression(child, visit);
+        for_each_call_site_in_expression(child, visit);
     }
 }
 
@@ -478,10 +606,24 @@ switch
     true => e := 3
 h() =>
     f := 4
+j = 0
+k = 0
+l = 0
+x = if true
+    j := 5
+    j
+y = switch
+    true =>
+        k += 1
+        k
+if true
+    z = if true
+        l := 6
+        l
 ",
         );
         let names = assigned_names(&statements);
-        for name in ["a", "b", "c", "d", "e", "f"] {
+        for name in ["a", "b", "c", "d", "e", "f", "j", "k", "l"] {
             assert!(names.contains(name), "{name} missing from {names:?}");
         }
         assert!(!names.contains("g"));

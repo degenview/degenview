@@ -6,13 +6,15 @@ use degenview_brokers::model::ticket::parse_decimal;
 use degenview_brokers::{Decimal, MarketRef, Side};
 
 use crate::host::futures::{FuturesConnection, FuturesHost};
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
 use crate::model::broker::chart::Unavailable as ChartUnavailable;
 use crate::model::broker::venue::TradingVenue;
 use crate::service::futures::{
     FuturesOffset, FuturesOrder, FuturesOrderDirection, FuturesPriceType, InsertFuturesOrder,
 };
-use crate::service::market::tqsdk::asset_meta;
+fn asset_meta(symbol: &str) -> Option<degenview_market::tqsdk::FuturesAsset> {
+    crate::service::tqsdk_asset_meta(symbol)
+}
 use crate::trading::backend::TradingBackend;
 use crate::trading::draft::{
     CancelResult, DraftCheck, DraftField, DraftIssue, Estimate, PreviewResult, SubmitResult,
@@ -329,6 +331,7 @@ impl TradingBackend for FuturesBackend {
                     tag: None,
                     unconfirmed: false,
                     pending: false,
+                    market_order: order.price_type.eq_ignore_ascii_case("ANY"),
                     fees: Decimal::ZERO,
                 }
             })

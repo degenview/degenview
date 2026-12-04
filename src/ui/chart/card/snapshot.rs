@@ -5,17 +5,21 @@
 //! again, builds the constructed bars without keeping them, and draws drawings and markers with
 //! nothing to point at: no crosshair, selection, hover, drag, button or tooltip.
 
+use super::events::Placed as PlacedEvent;
 use super::frame::{
     Decor, FrameData, FrameLayout, Overlays, PaneSlot, Placed, paint_pane_title,
     split_forced_overlays,
 };
 use super::overlays::OverlayFrame;
 use super::*;
+use crate::i18n::tr;
+use crate::model::chart::countdown::Countdown;
 use crate::model::chart::snapshot::SnapshotDimensions;
 use crate::model::{Drawing, Tool};
 use crate::service::snapshot::raster::Scene;
 use crate::ui::chart::canvas::Restyle;
 use crate::ui::chart::snapshot_scene::{self, Images};
+use degenview_market_core::market::quote::ExtendedQuote;
 
 /// What a snapshot is made from besides the card itself: the data the workspace holds.
 pub struct SnapshotInput<'a> {
@@ -32,6 +36,10 @@ pub struct SnapshotInput<'a> {
     pub images: Option<&'a Images>,
     pub hide_all_drawings: bool,
     pub replay_active: bool,
+    /// The time the forming bar had left when the picture was taken, frozen with it.
+    pub countdown: Option<Countdown>,
+    /// The pre or post market price when the picture was taken.
+    pub extended: Option<ExtendedQuote>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,
     pub frame: SnapshotFrame<'a>,
@@ -44,6 +52,9 @@ pub struct SnapshotFrame<'a> {
     /// The bars and prices to draw instead of the card's own (a manual price range wins, as on
     /// the chart). It may show fewer bars than a chart ever does.
     pub viewport: Option<ChartViewport>,
+    /// The free slots kept past the newest bar, instead of the right margin or what the drawn
+    /// scripts ask for. The offset of `viewport` counts from them.
+    pub reserved: Option<usize>,
     /// The scripts' outputs as they were frozen, instead of their last runs now.
     pub outputs: Option<&'a FrozenOutputs>,
     /// Draw the built-in indicators and the scripts' outputs, panes included. Off, the price
@@ -52,10 +63,24 @@ pub struct SnapshotFrame<'a> {
     pub restyle: Restyle,
 }
 
+impl SnapshotFrame<'_> {
+    /// Draws exactly the slots of `viewport`, none added past its bars, as a viewport worked out
+    /// for a picture counts them (Select portion, the Studio's framing): what is drawn, and
+    /// whether the indicators are, moves nothing.
+    pub fn exactly(viewport: ChartViewport) -> Self {
+        Self {
+            viewport: Some(viewport),
+            reserved: Some(0),
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for SnapshotFrame<'_> {
     fn default() -> Self {
         Self {
             viewport: None,
+            reserved: None,
             outputs: None,
             include_indicators: true,
             restyle: Restyle::default(),
@@ -103,10 +128,10 @@ pub enum SnapshotError {
 }
 
 impl SnapshotError {
-    pub const fn message(self) -> &'static str {
+    pub fn message(self) -> &'static str {
         match self {
-            Self::Empty => "There is nothing on this chart to take a picture of yet.",
-            Self::Unsupported => "This chart cannot be saved as an image.",
+            Self::Empty => tr!("There is nothing on this chart to take a picture of yet."),
+            Self::Unsupported => tr!("This chart cannot be saved as an image."),
         }
     }
 }
@@ -128,6 +153,8 @@ impl Overlays for SnapshotOverlays<'_> {
         layout: &FrameLayout,
         view: &View,
         _overlays: &OverlayFrame,
+        _events: &[PlacedEvent],
+        _tables: &[Rect],
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
         lines::paint(
@@ -135,7 +162,7 @@ impl Overlays for SnapshotOverlays<'_> {
             layout.plot,
             &view.scale,
             &self.card.alert_lines,
-            self.card.appearance.price_format(),
+            self.card.price_format(),
             &self.card.alert_open,
         );
         if self.include_trading {
@@ -194,15 +221,20 @@ impl ChartCard {
         self.body_rect = Rect::from_min_size(egui::Pos2::ZERO, size);
     }
 
-    /// The scripts' last runs, in the order the chart draws them. Unlike [`Self::pine_outputs`]
-    /// it starts and requests nothing.
-    pub(super) fn last_pine_outputs(&self) -> Vec<Placed> {
-        self.pine.last_outputs(&self.instances)
+    /// The scripts' last runs over the chart `input` pictures, in the order it draws them, laid on
+    /// its `bars`. Unlike [`Self::pine_outputs`] it starts and requests nothing.
+    fn last_pine_outputs(&self, input: &SnapshotInput, bars: &[Kline]) -> Vec<Placed> {
+        let series = self.pine_series(input.symbol, input.source, self.timeframe, input.candles);
+        self.pine.last_outputs(&self.instances, &series, bars)
     }
 
     /// The scripts' last runs, frozen for a snapshot to draw whatever happens to them next.
-    pub fn snapshot_outputs(&self) -> FrozenOutputs {
-        FrozenOutputs(self.last_pine_outputs())
+    pub fn snapshot_outputs(&self, input: &SnapshotInput) -> FrozenOutputs {
+        let constructed = self.constructed_for(input.candles, self.plotted_type(input.source));
+        let bars = constructed
+            .as_ref()
+            .map_or(input.candles, |built| built.klines.as_slice());
+        FrozenOutputs(self.last_pine_outputs(input, bars))
     }
 
     /// Lays the snapshot out in `rect` of `painter` and hands what it finds to `then`, the one
@@ -219,18 +251,15 @@ impl ChartCard {
             return Err(SnapshotError::Empty);
         }
         let source = input.source;
-        if source == DataSource::CoinMarketCap && crate::model::market::cmc::is_latest(input.symbol)
+        if source == DataSource::CoinMarketCap
+            && degenview_market_core::market::cmc::is_latest(input.symbol)
         {
             return Err(SnapshotError::Unsupported);
         }
         let frame = &input.frame;
         let style = CanvasStyle::resolve(&self.appearance.canvas).restyled(frame.restyle);
         let line = source.is_line_chart();
-        let chart_type = if line {
-            ChartType::Candles
-        } else {
-            self.appearance.style.effective_type(source)
-        };
+        let chart_type = self.plotted_type(source);
         let constructed = self.constructed_for(candles, chart_type);
         let bars: &[Kline] = constructed
             .as_ref()
@@ -238,7 +267,7 @@ impl ChartCard {
         let outputs = match (frame.include_indicators, frame.outputs) {
             (false, _) => Vec::new(),
             (true, Some(frozen)) => split_forced_overlays(frozen.0.clone(), line),
-            (true, None) => split_forced_overlays(self.last_pine_outputs(), line),
+            (true, None) => split_forced_overlays(self.last_pine_outputs(input, bars), line),
         };
         let indicators = if frame.include_indicators {
             *input.indicators
@@ -246,10 +275,14 @@ impl ChartCard {
             IndicatorConfig::default()
         };
         let viewport = frame.viewport.as_ref().unwrap_or(&self.viewport);
-        let extent = self.extent_of(viewport, &outputs, line, bars.len());
+        let extent = self.extent_of(viewport, &outputs, line, bars.len(), frame.reserved);
         let framing = Framing {
             viewport,
             extent: &extent,
+            reserved: frame
+                .reserved
+                .unwrap_or_else(|| self.reserved_slots_with(&extent)),
+            extended: input.extended.map(|extended| extended.price),
         };
         let data = FrameData {
             symbol: input.symbol,
@@ -262,6 +295,8 @@ impl ChartCard {
             constructed: constructed.as_deref(),
             outputs: &outputs,
             indicators: &indicators,
+            countdown: input.countdown,
+            extended: input.extended,
         };
         let layout = self.frame_layout(&data, framing, rect, 0.0, painter, &style);
         let view = self

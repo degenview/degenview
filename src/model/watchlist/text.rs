@@ -14,12 +14,14 @@
 //! TradingView compatibility is best effort: exchange prefixes DegenView has no
 //! provider for are reported as skipped, never guessed at.
 
-use crate::model::market::venue::{self, VenueQuery};
+use crate::i18n::{tr, tr_n};
 use crate::model::watchlist::{
     MAX_NAME_CHARS, Watchlist, WatchlistEntry, WatchlistError, WatchlistInstrument,
     WatchlistSection,
 };
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::market::grammar::perpetual::split_market;
+use degenview_market_core::market::venue::{self, VenueQuery};
+use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Row {
@@ -65,26 +67,29 @@ pub struct ImportReport {
 
 impl ImportReport {
     pub fn summary(&self) -> String {
-        let plural = |count: usize| if count == 1 { "" } else { "s" };
-        let mut parts = vec![format!("Added {} symbol{}", self.added, plural(self.added))];
+        let mut parts = vec![tr_n!(
+            self.added,
+            "Added {count} symbol",
+            "Added {count} symbols"
+        )];
         if self.sections_added > 0 {
-            parts.push(format!(
-                "{} section{}",
+            parts.push(tr_n!(
                 self.sections_added,
-                plural(self.sections_added)
+                "{count} section",
+                "{count} sections"
             ));
         }
         if self.duplicates > 0 {
-            parts.push(format!("{} already in the list", self.duplicates));
+            parts.push(tr!("{count} already in the list", count = self.duplicates));
         }
         let skipped = self.skipped.len() + self.skipped_not_shown;
         if skipped > 0 {
-            parts.push(format!("{skipped} skipped"));
+            parts.push(tr!("{skipped} skipped", skipped = skipped));
         }
         if self.truncated {
-            parts.push("stopped early: too much to import".to_owned());
+            parts.push(tr!("stopped early: too much to import").to_owned());
         }
-        parts.join(", ")
+        crate::i18n::join_list(&parts)
     }
 }
 
@@ -250,7 +255,19 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
     };
 
     match source {
-        DataSource::Binance | DataSource::Bybit | DataSource::Mexc => {
+        DataSource::Binance | DataSource::Bybit => {
+            let symbol = rest.to_uppercase();
+            let pair = split_market(&symbol).0;
+            if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {
+                return Err(tr!(
+                    "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)",
+                    exchange = source.display_name()
+                )
+                .to_string());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
+        DataSource::Mexc => {
             let symbol = rest.to_uppercase();
             if !(3..=20).contains(&symbol.len()) || !symbol.chars().all(is_upper_alphanumeric) {
                 return Err(format!(
@@ -260,7 +277,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Coinbase | DataSource::Okx => {
+        DataSource::Coinbase | DataSource::Okx | DataSource::Bitvavo => {
             let symbol = rest.to_uppercase();
             let valid = symbol.split_once('-').is_some_and(|(base, quote)| {
                 [base, quote]
@@ -270,6 +287,9 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             if !valid {
                 return Err(match source {
                     DataSource::Okx => "OKX spot markets are written BASE-QUOTE, like BTC-USDT",
+                    DataSource::Bitvavo => {
+                        tr!("Bitvavo markets are written BASE-QUOTE, like BTC-EUR")
+                    }
                     _ => "Coinbase products are written BASE-QUOTE, like BTC-USD",
                 }
                 .to_owned());
@@ -288,6 +308,27 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol.replace('_', "/"), &symbol))
         }
+        DataSource::Oanda => {
+            let symbol = rest.to_uppercase();
+            let valid = symbol.split_once('_').is_some_and(|(base, quote)| {
+                [base, quote]
+                    .iter()
+                    .all(|part| !part.is_empty() && part.chars().all(is_upper_alphanumeric))
+            });
+            if !valid {
+                return Err(
+                    tr!("Oanda instruments are written BASE_QUOTE, like EUR_USD").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol.replace('_', "/"), &symbol))
+        }
+        DataSource::Tiingo => {
+            let symbol = source.display_symbol(&rest);
+            if source.quote_asset(&rest).is_none() {
+                return Err(tr!("Tiingo instruments are written like EURUSD or XAUUSD").to_owned());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Kraken => {
             let valid = rest.split_once('/').is_some_and(|(base, quote)| {
                 [base, quote]
@@ -297,10 +338,10 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             if !valid {
                 return Err("Kraken markets are written BASE/QUOTE, like BTC/USD".to_owned());
             }
-            let symbol = InstrumentId::new(source, rest.as_str()).api_symbol();
+            let symbol = InstrumentId::new(source, rest.as_str()).canonical_symbol();
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Alpaca => stock(&rest),
+        DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
         DataSource::TqSdk => tqsdk_futures(&rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
@@ -358,7 +399,7 @@ fn capitalized(word: &str) -> String {
     })
 }
 
-fn stock(symbol: &str) -> Result<WatchlistInstrument, String> {
+fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String> {
     let upper = symbol.to_uppercase();
     // 1-5 letters, optionally followed by `.` or `-` and one letter (BRK.B).
     let (head, class) = match upper.split_once(['.', '-']) {
@@ -372,7 +413,7 @@ fn stock(symbol: &str) -> Result<WatchlistInstrument, String> {
     if !valid {
         return Err("Not a US stock ticker".to_owned());
     }
-    Ok(item(DataSource::Alpaca, &upper, &upper, &upper))
+    Ok(item(source, &upper, &upper, &upper))
 }
 
 fn tqsdk_futures(symbol: &str) -> Result<WatchlistInstrument, String> {
@@ -536,9 +577,24 @@ mod tests {
     }
 
     #[test]
+    fn a_perpetual_is_imported_and_exported_as_it_is_written() {
+        let parsed = parse("BINANCE:BTCUSDT.P\nbinance:ethusdt.p\nMEXC:BTCUSDT.P");
+        let symbols: Vec<String> = parsed
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Instrument(item) => Some(line_for(item)),
+                Row::Section(_) => None,
+            })
+            .collect();
+        assert_eq!(symbols, ["BINANCE:BTCUSDT.P", "BINANCE:ETHUSDT.P"]);
+        assert_eq!(parsed.skipped.len(), 1, "MEXC has no perpetuals here");
+    }
+
+    #[test]
     fn unsupported_rows_are_reported_with_their_line_and_never_block_good_ones() {
         let parsed = parse(
-            "BINANCE:BTCUSDT\nCME:ES1!\nBTC\nBINANCE:BTCUSDT.P\nCOINBASE:BTCUSD\nPOLYMARKET:9\n\
+            "BINANCE:BTCUSDT\nCME:ES1!\nBTC\nBINANCE:BTCUSDT_261225\nCOINBASE:BTCUSD\nPOLYMARKET:9\n\
              CMC:fear\nNASDAQ:TOOLONGX\nBINANCE:\n\nBINANCE:ETHUSDT",
         );
         assert_eq!(parsed.rows.len(), 2);
@@ -554,7 +610,7 @@ mod tests {
                 (3, "Missing exchange prefix, expected SOURCE:SYMBOL"),
                 (
                     4,
-                    "Not a Binance spot symbol (perpetuals and futures aren't supported)"
+                    "Not a Binance symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
                 ),
                 (5, "Coinbase products are written BASE-QUOTE, like BTC-USD"),
                 (
@@ -607,6 +663,25 @@ mod tests {
     }
 
     #[test]
+    fn oanda_rows_are_instruments_written_base_underscore_quote() {
+        let parsed = parse("OANDA:eur_usd\nOANDA:EURUSD\nOANDA:EUR-USD\nOANDA:EUR_USD_PERP");
+        assert_eq!(parsed.rows.len(), 1);
+        let Row::Instrument(item) = &parsed.rows[0] else {
+            panic!("an instrument");
+        };
+        assert_eq!(item.instrument.key(), "OANDA:EUR_USD");
+        assert_eq!(item.name, "EUR/USD");
+        assert_eq!(
+            parsed
+                .skipped
+                .iter()
+                .map(|skipped| skipped.reason.as_str())
+                .collect::<Vec<_>>(),
+            ["Oanda instruments are written BASE_QUOTE, like EUR_USD"; 3]
+        );
+    }
+
+    #[test]
     fn gate_rows_are_spot_pairs_written_base_underscore_quote() {
         let parsed =
             parse("GATEIO:btc_usdt\nGATEIO:BTCUSDT\nGATEIO:BTC_USDT_PERP\nGATEIO:BTC-USDT");
@@ -627,20 +702,24 @@ mod tests {
     }
 
     #[test]
-    fn bybit_rows_are_spot_symbols_written_without_a_separator() {
+    fn bybit_rows_are_spot_symbols_and_perpetuals_written_without_a_separator() {
         let parsed = parse("BYBIT:btcusdt\nBYBIT:BTCUSDT.P\nBYBIT:BTC-USDT");
-        assert_eq!(parsed.rows.len(), 1);
+        assert_eq!(parsed.rows.len(), 2);
         let Row::Instrument(item) = &parsed.rows[0] else {
             panic!("an instrument");
         };
         assert_eq!(item.instrument.key(), "BYBIT:BTCUSDT");
+        let Row::Instrument(perp) = &parsed.rows[1] else {
+            panic!("an instrument");
+        };
+        assert_eq!(perp.instrument.key(), "BYBIT:BTCUSDT.P");
         assert_eq!(
             parsed
                 .skipped
                 .iter()
                 .map(|skipped| skipped.reason.as_str())
                 .collect::<Vec<_>>(),
-            ["Not a Bybit spot symbol (perpetuals and futures aren't supported)"; 2]
+            ["Not a Bybit symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"]
         );
     }
 
@@ -705,7 +784,7 @@ mod tests {
         assert_eq!(list.sections().count(), 1);
         assert_eq!(
             report.summary(),
-            "Added 1 symbol, 1 already in the list, 1 skipped"
+            "Added 1 symbol, 1 already in the list, and 1 skipped"
         );
         // The new market landed inside the reused section.
         let eth = list
@@ -723,7 +802,7 @@ mod tests {
             sections_added: 2,
             ..ImportReport::default()
         };
-        assert_eq!(report.summary(), "Added 2 symbols, 2 sections");
+        assert_eq!(report.summary(), "Added 2 symbols and 2 sections");
         assert_eq!(
             ImportReport {
                 added: 1,
@@ -731,7 +810,7 @@ mod tests {
                 ..ImportReport::default()
             }
             .summary(),
-            "Added 1 symbol, 1 section"
+            "Added 1 symbol and 1 section"
         );
     }
 

@@ -5,8 +5,7 @@
 //! projection can touch the network, so it runs off the UI thread and publishes an immutable
 //! snapshot when every historical/current conversion is ready.
 
-use crate::lock::lock;
-use crate::model::InstrumentId;
+use crate::i18n::tr;
 use crate::model::portfolio::accounting::{holdings, unique_assets};
 use crate::model::portfolio::history::DAY_MS;
 use crate::model::portfolio::{
@@ -14,8 +13,10 @@ use crate::model::portfolio::{
     PortfolioTransaction,
 };
 use crate::model::watchlist::quote::Freshness;
-use crate::service::market::fx_rates::{Conversion, FxRateService};
+use crate::service::fx::{Conversion, FxRateService};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use degenview_market_core::InstrumentId;
+use degenview_market_core::lock::lock;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -570,10 +571,10 @@ fn historical_conversion(
         .and_then(|by_date| by_date.get(&timestamp))
         .cloned()
         .unwrap_or_else(|| {
-            Err(format!(
-                "Exchange rate from {} to {} is unavailable.",
-                from.display_name(),
-                to.display_name()
+            Err(tr!(
+                "Exchange rate from {from} to {to} is unavailable.",
+                from = from.display_name(),
+                to = to.display_name()
             ))
         })
 }
@@ -600,9 +601,9 @@ fn aggregate_history(points: &[PortfolioSnapshot]) -> Vec<PortfolioSnapshot> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::{Portfolio, PortfolioSource, PortfolioTransactionType};
     use crate::model::watchlist::quote::WatchlistQuote;
+    use degenview_market_core::DataSource;
 
     struct FakeFx;
 

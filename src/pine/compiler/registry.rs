@@ -119,7 +119,7 @@ const OTHER_FUNCTIONS: [&str; 32] = [
 ];
 
 /// `ta.*` functions the session evaluates inline, outside `ta::SUPPORTED` and `extra::FUNCTIONS`.
-const TA_INLINE: [&str; 12] = [
+const TA_INLINE: [&str; 15] = [
     "ta.barssince",
     "ta.vwap",
     "ta.dmi",
@@ -132,6 +132,9 @@ const TA_INLINE: [&str; 12] = [
     "ta.pivotlow",
     "ta.sar",
     "ta.supertrend",
+    "ta.macd",
+    "ta.stdev",
+    "ta.variance",
 ];
 
 /// `str.*` functions the session evaluates inline rather than from `strings::SUPPORTED`.
@@ -175,7 +178,19 @@ pub fn is_value(name: &str) -> bool {
         || builtins::color(name).is_some()
         || builtins::constant(name).is_some()
         || compiler::is_named_constant(name)
-        || extra::VARIABLES.contains(&name)
+        || extra::variable(name).is_some()
+}
+
+/// The builtin types whose functions can be called as methods of a value.
+const METHOD_NAMESPACES: [&str; 10] = [
+    "array", "map", "matrix", "line", "label", "box", "table", "linefill", "polyline", "str",
+];
+
+/// Whether some builtin type has a method called `member`.
+pub fn is_builtin_method(member: &str) -> bool {
+    METHOD_NAMESPACES
+        .iter()
+        .any(|namespace| is_function(&format!("{namespace}.{member}")))
 }
 
 /// The registered functions of `namespace`, for suggesting the name that was meant.

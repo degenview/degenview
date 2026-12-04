@@ -9,9 +9,9 @@ use eframe::egui;
 
 impl ChartWorkspace {
     pub(super) fn handle_keyboard(&mut self, ui: &egui::Ui) {
-        // The Studio has the keyboard: none of these shortcuts, the snapshot ones included, act
-        // on the charts under it.
-        if self.studio_open() {
+        // A sheet over the charts has the keyboard: none of these shortcuts, the snapshot ones
+        // included, act on the charts under it.
+        if self.sheet_over_charts() {
             return;
         }
         // Not under another picker, and not while typing: the field keeps Ctrl+K where it means
@@ -35,6 +35,10 @@ impl ChartWorkspace {
         }
         if !typing && ui.input_mut(|input| shortcut::HIDE_DRAWINGS.consume(input)) {
             self.tools.toggle_hide_all();
+        }
+        // Option+O types a character on a Mac, so a text field keeps it.
+        if !typing && ui.input_mut(|input| shortcut::OBJECT_TREE.consume(input)) {
+            self.toggle_object_tree();
         }
         // Alt (Option) and a letter arm a line tool, like the strip's tile does. Option+letter
         // types a character on a Mac, so a text field keeps it.

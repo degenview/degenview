@@ -3,9 +3,9 @@
 
 use std::collections::HashSet;
 
-use crate::model::Kline;
-use crate::pine::syntax::ast::{DeclarationMode, Expression, Parameter, Statement};
-use crate::pine::syntax::traversal::nested_blocks;
+use crate::pine::syntax::ast::{Blank, DeclarationMode, Expression, Parameter, Statement};
+use crate::pine::syntax::traversal::blocks_within;
+use degenview_market_core::Kline;
 
 /// How a block of statements ended.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -93,11 +93,8 @@ pub struct RuntimeFunction {
     pub body: std::sync::Arc<Vec<Statement>>,
     /// Parameters and every name declared in the body; restored after each call.
     pub locals: std::sync::Arc<HashSet<String>>,
-    /// `locals` in the order of a call's `saved`: the `global_locals` that are also the names of
-    /// script globals come first.
+    /// `locals` as a list, the order of a call's `saved`.
     pub saved_order: std::sync::Arc<Vec<String>>,
-    /// How many of `saved_order`'s names, from the start, a script global has too.
-    pub global_locals: usize,
     /// `var`/`varip` locals, which persist per call site between calls.
     pub persistent_locals: std::sync::Arc<HashSet<String>>,
     /// The locals (and parameters) whose history the body reads: only those keep a series.
@@ -106,11 +103,16 @@ pub struct RuntimeFunction {
     pub scope: Option<String>,
     /// Whether the importing script may call it (a library's helpers are private).
     pub is_exported: bool,
+    /// Where its declaration starts in the source: what names the function to the profiler. The
+    /// body cannot, since the session may put statements of its own ahead of the first one.
+    pub declared_at: usize,
+    /// What a call gives where the body's last line gives nothing.
+    pub blank: Blank,
 }
 
 impl RuntimeFunction {
-    pub fn new(parameters: Vec<Parameter>, body: Vec<Statement>) -> Self {
-        let mut locals: HashSet<String> = parameters.iter().map(|p| p.name.clone()).collect();
+    pub fn new(parameters: Vec<Parameter>, body: Vec<Statement>, declared_at: usize) -> Self {
+        let mut locals: HashSet<String> = parameters.iter().map(|p| p.slot.clone()).collect();
         let mut persistent = HashSet::new();
         collect_declarations(&body, &mut locals, &mut persistent);
         // Shared, so handing a function to a call does not copy its body.
@@ -125,25 +127,13 @@ impl RuntimeFunction {
             body: body.into(),
             locals: locals.into(),
             saved_order: saved_order.into(),
-            global_locals: 0,
             persistent_locals: persistent.into(),
             history_locals: history.into(),
             scope: None,
             is_exported: true,
+            declared_at,
+            blank: Blank::Na,
         }
-    }
-
-    /// Puts the locals that share a name with one of the script's `globals` first in
-    /// `saved_order`: the names a call of this function hides a global under.
-    pub fn mark_globals(&mut self, globals: &HashSet<String>) {
-        let (mut order, others): (Vec<String>, Vec<String>) = self
-            .saved_order
-            .iter()
-            .cloned()
-            .partition(|local| globals.contains(local));
-        self.global_locals = order.len();
-        order.extend(others);
-        self.saved_order = order.into();
     }
 }
 
@@ -154,15 +144,10 @@ fn collect_declarations(
 ) {
     for statement in statements {
         match statement {
-            Statement::Declaration {
-                name, mode, value, ..
-            } => {
+            Statement::Declaration { name, mode, .. } => {
                 names.insert(name.clone());
                 if *mode != DeclarationMode::Ordinary {
                     persistent.insert(name.clone());
-                }
-                if let Expression::Statement(block, _) = value {
-                    collect_declarations(std::slice::from_ref(block.as_ref()), names, persistent);
                 }
             }
             Statement::ForRange { variable, .. } => {
@@ -181,7 +166,7 @@ fn collect_declarations(
             }
             _ => {}
         }
-        for block in nested_blocks(statement) {
+        for block in blocks_within(statement) {
             collect_declarations(block, names, persistent);
         }
     }

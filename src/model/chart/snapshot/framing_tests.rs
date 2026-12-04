@@ -39,7 +39,7 @@ fn window_of(view: &ChartViewport, base: &Base) -> (f64, usize) {
         base.total_bars,
         view.horizontal.visible,
         view.horizontal.right_offset,
-        base.reserved,
+        0,
     );
     (window.start as f64 - f64::from(window.lead), window.slots)
 }
@@ -68,8 +68,9 @@ fn framed(width: f64, height: f64, dx: f64, dy: f64) -> Framing {
 fn the_default_framing_is_the_view_the_capture_started_with() {
     let base = base();
     let view = Framing::default().viewport(&base, PLOT);
-    assert_eq!(view.horizontal.visible, 100);
-    assert!(near(view.horizontal.right_offset, 20.0));
+    // All 110 slots, the 10 free ones among them: the picture reserves none.
+    assert_eq!(view.horizontal.visible, 110);
+    assert!(near(view.horizontal.right_offset, 10.0));
     assert!(near(centre_of(&view, &base), base.start_bar_center));
     let range = range_of(&view);
     assert!(
@@ -94,9 +95,9 @@ fn the_base_is_read_from_the_view_the_chart_draws() {
 fn twice_the_width_shows_half_the_bars_and_half_the_width_twice() {
     let base = base();
     let double = framed(2.0, 1.0, 0.0, 0.0).viewport(&base, PLOT);
-    assert_eq!(double.horizontal.visible, 45, "(110 / 2) - 10 free slots");
+    assert_eq!(double.horizontal.visible, 55, "110 / 2");
     let half = framed(0.5, 1.0, 0.0, 0.0).viewport(&base, PLOT);
-    assert_eq!(half.horizontal.visible, 210, "(110 * 2) - 10 free slots");
+    assert_eq!(half.horizontal.visible, 220, "110 * 2");
 }
 
 #[test]
@@ -117,11 +118,11 @@ fn a_wider_composition_shows_more_bars_of_the_same_width() {
     let base = base();
     let wide = Framing::default().viewport(&base, vec2(1_600.0, 400.0));
     assert_eq!(
-        wide.horizontal.visible, 210,
-        "twice the room, twice the bars"
+        wide.horizontal.visible, 220,
+        "twice the room, twice the slots"
     );
     let narrow = Framing::default().viewport(&base, vec2(400.0, 400.0));
-    assert_eq!(narrow.horizontal.visible, 45);
+    assert_eq!(narrow.horizontal.visible, 55);
 }
 
 #[test]
@@ -132,7 +133,7 @@ fn a_slot_keeps_the_captures_width_times_the_dial_to_within_a_half_slot() {
         for across in [500.0_f32, 800.0, 1_333.0] {
             let plot = vec2(across, 400.0);
             let view = framed(width, 1.0, 0.0, 0.0).viewport(&base, plot);
-            let slots = view.horizontal.visible as f64 + 10.0;
+            let slots = view.horizontal.visible as f64;
             let slot = f64::from(plot.x) / slots;
             let wanted = capture_slot * width;
             // The bar count is whole: the error is at most half a slot over the plot.
@@ -159,6 +160,95 @@ fn a_chart_may_show_fewer_than_twenty_bars() {
     );
     let view = framed(2.0, 1.0, 0.0, 0.0).viewport(&few, PLOT);
     assert_eq!(view.horizontal.visible, 15);
+}
+
+#[test]
+fn a_picture_that_is_mostly_free_space_keeps_a_bar_however_it_is_framed() {
+    let base = |visible, right_offset, reserved| {
+        Base::from_view(
+            &HorizontalViewport {
+                visible,
+                right_offset,
+            },
+            PriceRange::new(1.0, 2.0),
+            false,
+            300,
+            reserved,
+            PLOT,
+        )
+    };
+    let bases = [
+        // A selection of the last two bars and the free slots after them.
+        base(2, 0.0, 8),
+        // A chart whose free slots outnumber the bars of a narrowed picture.
+        base(120, 0.0, 200),
+        // Panned into empty space.
+        base(120, -100.0, 10),
+    ];
+    for base in bases {
+        for width in [MIN, 1.0, 1.4, MAX] {
+            for dx in [-1e6, -20.0, 0.0, 20.0, 1e6] {
+                let framing = framed(width, 1.0, dx, 0.0);
+                for framing in [framing, framing.settle(&base, PLOT)] {
+                    let view = framing.viewport(&base, PLOT).horizontal;
+                    let window = visible_window(300, view.visible, view.right_offset, 0);
+                    assert!(window.count() >= 1, "{width} {dx}: {view:?} of {base:?}");
+                }
+            }
+        }
+        let bounds = framed(MAX, 1.0, 0.0, 0.0).bounds(&base, PLOT);
+        assert!(bounds.dx.0 <= 0.0 && bounds.dx.1 >= 0.0, "{bounds:?}");
+    }
+}
+
+#[test]
+fn a_capture_panned_into_empty_space_keeps_a_bar_however_it_is_narrowed() {
+    // Two bars left at the left edge: the furthest a chart pans.
+    let panned = Base::from_view(
+        &HorizontalViewport {
+            visible: 120,
+            right_offset: -118.0,
+        },
+        PriceRange::new(1.0, 2.0),
+        false,
+        500,
+        10,
+        PLOT,
+    );
+    for width in [1.0, 1.1, 1.5, MAX] {
+        let view = framed(width, 1.0, 0.0, 0.0).viewport(&panned, PLOT);
+        let window = visible_window(
+            500,
+            view.horizontal.visible,
+            view.horizontal.right_offset,
+            0,
+        );
+        assert!(window.count() >= 1, "{width}: {:?}", view.horizontal);
+    }
+}
+
+#[test]
+fn a_narrowed_capture_of_empty_space_moves_with_the_first_pull() {
+    let panned = Base::from_view(
+        &HorizontalViewport {
+            visible: 120,
+            right_offset: -118.0,
+        },
+        PriceRange::new(1.0, 2.0),
+        false,
+        500,
+        10,
+        PLOT,
+    );
+    let at_rest = framed(MAX, 1.0, 0.0, 0.0);
+    let bounds = at_rest.bounds(&panned, PLOT);
+    assert!(bounds.dx.0 < -10.0, "room toward older bars: {bounds:?}");
+    let start = at_rest.viewport(&panned, PLOT).horizontal.right_offset;
+    let pulled = framed(MAX, 1.0, -10.0, 0.0)
+        .viewport(&panned, PLOT)
+        .horizontal
+        .right_offset;
+    assert!((pulled - start - 10.0).abs() < 1e-6, "{start} to {pulled}");
 }
 
 #[test]
@@ -617,7 +707,7 @@ fn a_base_with_no_plot_is_drawn_unscaled_instead_of_failing() {
     let mut base = base();
     base.plot = vec2(0.0, 0.0);
     let view = Framing::default().viewport(&base, PLOT);
-    assert_eq!(view.horizontal.visible, 100);
+    assert_eq!(view.horizontal.visible, 110);
     let range = range_of(&view);
     assert!(near(range.minimum, 100.0) && near(range.maximum, 200.0));
 }

@@ -6,10 +6,9 @@
 use crate::clock::now_ms;
 use crate::host::lease_map::{LeaseMap, Running};
 use crate::host::memo::Memo;
-use crate::host::repaint_of;
-use crate::lock::lock;
-use crate::model::depth::{DepthMarket, DepthRecord, DepthSnapshot, View};
 use crate::service::depth::{DepthFeed, new_record};
+use degenview_market_core::depth::{DepthMarket, DepthRecord, DepthSnapshot, View};
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -63,7 +62,7 @@ impl DepthHost {
                     market.clone(),
                     Arc::clone(record),
                     lease.clone(),
-                    repaint_of(ctx),
+                    ctx.into(),
                 )
             },
         );
@@ -89,7 +88,9 @@ fn snapshot(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::depth::{BookEvent, Event, Levels, Link, Price, Snapshot, SnapshotAndDeltas};
+    use degenview_market_core::depth::{
+        BookEvent, Event, Levels, Link, Price, Snapshot, SnapshotAndDeltas,
+    };
 
     const NOW: i64 = 5_000_000_000;
 

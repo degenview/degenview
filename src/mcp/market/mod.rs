@@ -5,14 +5,16 @@
 
 pub mod tools;
 
+use crate::i18n::tr;
 use crate::mcp::chart::data::iso;
-use crate::mcp::confirm::{Confirm, Gate};
+use crate::mcp::confirm::{Confirm, Gate, Operation};
 use crate::mcp::market::tools::{CREATE_WATCHLIST, DELETE_WATCHLIST, UPDATE_WATCHLIST};
-use crate::model::watchlist::quote::{ChangeBasis, Freshness, VolumeKind, WatchlistQuote};
+use crate::model::watchlist::quote::{ChangeBasis, Freshness, WatchlistQuote};
 use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
-use crate::model::{DataSource, InstrumentId};
-use crate::service::SearchResult;
 use crate::store::watchlist::ListChanges;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::quote::VolumeKind;
+use degenview_market_core::{DataSource, InstrumentId};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -57,12 +59,12 @@ impl Confirm for WatchlistCommand {
         }
     }
 
-    fn plain_summary(&self) -> Option<(String, String)> {
+    fn plain_summary(&self) -> Option<(Operation, String)> {
         Some(match self {
-            Self::Create { name, .. } => ("Create a watchlist".to_owned(), name.clone()),
+            Self::Create { name, .. } => (Operation::CreateWatchlist, name.clone()),
             Self::Update { watchlist_id, .. } => (
-                "Change a watchlist".to_owned(),
-                format!("watchlist {watchlist_id}"),
+                Operation::ChangeWatchlist,
+                tr!("watchlist {id}", id = watchlist_id),
             ),
             _ => return None,
         })
@@ -86,9 +88,13 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Bybit => "bybit",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
+        DataSource::Bitvavo => "bitvavo",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",
+        DataSource::Yahoo => "yahoo",
+        DataSource::Oanda => "oanda",
+        DataSource::Tiingo => "tiingo",
         DataSource::TqSdk => "tqsdk",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
@@ -320,7 +326,7 @@ fn market_entry(
         title: item
             .display_name
             .clone()
-            .unwrap_or_else(|| item.name.clone()),
+            .unwrap_or_else(|| item.shown_name().to_owned()),
         label: (!item.label.is_empty()).then(|| item.label.clone()),
         source: Some(source_id(instrument.source).to_owned()),
         symbol: Some(instrument.symbol.clone()),
@@ -449,6 +455,7 @@ mod tests {
             event: None,
             base: None,
             quote: None,
+            names: Default::default(),
         }
     }
 
@@ -483,6 +490,7 @@ mod tests {
             timestamp_ms: Some(1_760_918_400_000),
             freshness: Freshness::MarketClosed,
             note: None,
+            extended: None,
         };
         let info = quote_info(&id, Some(&quote));
         assert_eq!(info.status, "market_closed");

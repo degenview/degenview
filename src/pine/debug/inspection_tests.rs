@@ -94,6 +94,65 @@ plot(result)
 ";
 
 #[test]
+fn a_variable_the_session_adds_for_a_lazy_history_is_not_shown() {
+    let (probe, captured) = capture_all();
+    // Line 5 is `plot(x)`, after the statement whose call the session ran ahead of it.
+    at_lines(
+        "cond = bar_index % 2 == 0\nx = cond ? ta.sma(close, 3)[1] : na\nplot(x)\n",
+        4,
+        &[5],
+        probe,
+    );
+    let captured = captured.lock().unwrap();
+    assert!(!captured.is_empty());
+    for stop in captured.iter() {
+        for (_, rows) in &stop.frames {
+            assert!(rows.iter().any(|(_, name, _)| name == "x"));
+            assert!(
+                rows.iter().all(|(_, name, _)| !name.starts_with('\u{1}')),
+                "{rows:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_var_first_declared_on_a_later_call_shows_the_value_it_counts_from() {
+    // The block runs from bar 2. Line 8 is `r := n`, after `n += 1`.
+    let (probe, captured) = capture_all();
+    at_lines(
+        "f() =>\n    r = 0\n    if bar_index >= 2\n        var int n = 10\n        n += 1\n        r := n\n    r\nplot(f())\n",
+        4,
+        &[8],
+        probe,
+    );
+    let seen: Vec<Option<String>> = captured
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|stop| value_of(&stop.frames[0].1, "n"))
+        .collect();
+    assert_eq!(seen, [Some("11".to_owned()), Some("12".to_owned())]);
+}
+
+#[test]
+fn a_pair_loop_name_of_an_outer_variable_shows_that_variable() {
+    // Line 6 is `total += level`: `level` there is the global, whatever the loop's array holds.
+    let (probe, captured) = capture_all();
+    at_lines(
+        "level = 100.0\ntotal = 0.0\nfor [i, level] in array.from(1.0)\n    total += level\nplot(total)\n",
+        1,
+        &[6],
+        probe,
+    );
+    let captured = captured.lock().unwrap();
+    let rows = &captured[0].frames[0].1;
+    assert_eq!(value_of(rows, "level"), Some("100".to_owned()), "{rows:?}");
+    assert_eq!(value_of(rows, "i"), Some("0".to_owned()), "{rows:?}");
+    assert!(rows.iter().all(|row| row.1 != "_"), "{rows:?}");
+}
+
+#[test]
 fn variables_are_grouped_by_scope_with_their_current_values() {
     let (probe, captured) = capture_all();
     // Line 8 is `twice + 1`, inside the function, on the third bar.
@@ -482,6 +541,33 @@ plot(length + konst + close)
 }
 
 #[test]
+fn a_series_keeps_its_history_when_a_blocks_input_shares_its_name() {
+    let expandable: Arc<Mutex<Marks>> = Arc::default();
+    let sink = Arc::clone(&expandable);
+    let probe: Probe = Box::new(move |_, view| {
+        *sink.lock().unwrap() = view
+            .variables(0)
+            .iter()
+            .flat_map(|group| group.variables.iter())
+            .map(|variable| (variable.name.clone(), variable.expand.is_some()))
+            .collect();
+    });
+    at_lines(
+        "level = close\n\
+         if close > 0\n    level = input.int(3, \"Level\")\n    plot(level)\n\
+         plot(level[1])\n",
+        8,
+        &[7],
+        probe,
+    );
+    let expandable = expandable.lock().unwrap();
+    assert!(
+        expandable.contains(&("level".to_owned(), true)),
+        "{expandable:?}"
+    );
+}
+
+#[test]
 fn a_reference_from_an_earlier_stop_is_stale_once_the_script_has_moved_on() {
     let body = "var arr = array.new_float(0)
 array.push(arr, close)
@@ -670,6 +756,91 @@ plot(y)
 }
 
 #[test]
+fn a_watch_and_the_variables_name_a_local_that_hides_a_global_by_its_own_name() {
+    // The block's `u` is a variable of its own in the interpreter (`u#…`); the script and the
+    // debugger call it `u`, and inside the block `u` is that one.
+    let body = "u = -99.0
+if bar_index > 0
+    u = bar_index * 10.0
+    plot(u)
+";
+    let results = watches(body, 3, 6, 0, &["u", "u * 2", "u[1]"]);
+    assert_eq!(results[0], "u => 20 (float)");
+    assert_eq!(results[1], "u * 2 => 40 (float)");
+    assert_eq!(results[2], "u[1] => 10 (float)");
+
+    let (probe, captured) = capture_all();
+    at_lines(body, 3, &[6], probe);
+    let captured = captured.lock().unwrap();
+    let rows = &captured.last().expect("a stop").frames[0].1;
+    let named_u: Vec<_> = rows.iter().filter(|(_, name, _)| name == "u").collect();
+    assert_eq!(named_u.len(), 1, "{rows:?}");
+    assert_eq!(named_u[0].2, "20");
+    assert!(
+        rows.iter().all(|(_, name, _)| !name.contains('#')),
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn a_frame_names_a_method_called_on_a_renamed_local_as_written() {
+    // `b` in `f` hides the global `b`; the stack says `b.area()`, not the interpreter's `b#…`.
+    let body = "type B
+    float v = 1.0
+method area(B self) =>
+    self.v
+b = B.new()
+f() =>
+    b = B.new()
+    b.area()
+r = f()
+";
+    let (probe, captured) = capture_all();
+    // Line 6 is `self.v`, inside the method.
+    at_lines(body, 1, &[6], probe);
+    let captured = captured.lock().unwrap();
+    let labels: Vec<&String> = captured
+        .iter()
+        .flat_map(|stop| stop.frames.iter().map(|(label, _)| label))
+        .collect();
+    assert!(
+        labels.iter().any(|label| *label == "b.area()"),
+        "{labels:?}"
+    );
+    assert!(
+        labels.iter().all(|label| !label.contains('#')),
+        "{labels:?}"
+    );
+}
+
+/// A function whose locals hide the globals of their names; line 9 is `x`, inside it.
+const HIDING_NAMESPACE: &str = "math = 1.0
+levels = array.new_float(2)
+f() =>
+    math = -2.0
+    levels = array.new_float(3)
+    x = math * 1
+    x
+r = f()
+";
+
+#[test]
+fn a_watch_calls_a_builtin_by_its_written_name_on_a_renamed_local() {
+    // `math` is the local -2 here (held as `math#…`): `math.abs(math)` is the builtin applied to it,
+    // and `levels.size()` is the local array's own method.
+    let results = watches(
+        HIDING_NAMESPACE,
+        1,
+        9,
+        0,
+        &["math.abs(math)", "levels.size()", "math * 3"],
+    );
+    assert_eq!(results[0], "math.abs(math) => 2 (float)");
+    assert_eq!(results[1], "levels.size() => 3 (int)");
+    assert_eq!(results[2], "math * 3 => -6 (float)");
+}
+
+#[test]
 fn a_watch_that_returns_a_collection_can_be_expanded() {
     let body = "var arr = array.new_float(0)
 array.push(arr, close)
@@ -833,7 +1004,74 @@ fn evaluating_a_watch_leaves_the_interpreters_state_exactly_as_it_was() {
         "undefined + 1",
     ] {
         let expression = parse_expression(text).unwrap();
-        let _ = super::evaluate::evaluate(&mut session, &[], 0, &context, &expression);
+        let _ = super::evaluate::evaluate(
+            &mut session,
+            &super::SourceMap::default(),
+            &[],
+            0,
+            &context,
+            &expression,
+        );
     }
     assert_eq!(format!("{:?}", session.working), before);
+}
+
+#[test]
+fn a_call_s_result_has_a_series_to_open_and_an_input_has_none() {
+    let expandable: Arc<Mutex<Marks>> = Arc::default();
+    let sink = Arc::clone(&expandable);
+    let probe: Probe = Box::new(move |_, view| {
+        *sink.lock().unwrap() = view
+            .variables(0)
+            .iter()
+            .flat_map(|group| group.variables.iter())
+            .map(|variable| (variable.name.clone(), variable.expand.is_some()))
+            .collect();
+    });
+    at_lines(
+        "length = input.int(3, \"Length\")\n\
+         average = ta.sma(close, length)\n\
+         plot(average[1] + length[1])\n",
+        8,
+        &[5],
+        probe,
+    );
+    let expandable = expandable.lock().unwrap();
+    assert!(
+        expandable.contains(&("average".to_owned(), true)),
+        "{expandable:?}"
+    );
+    assert!(
+        expandable.contains(&("length".to_owned(), false)),
+        "{expandable:?}"
+    );
+}
+
+#[test]
+fn a_source_input_is_a_series_and_keeps_its_history() {
+    let expandable: Arc<Mutex<Marks>> = Arc::default();
+    let sink = Arc::clone(&expandable);
+    let probe: Probe = Box::new(move |_, view| {
+        *sink.lock().unwrap() = view
+            .variables(0)
+            .iter()
+            .flat_map(|group| group.variables.iter())
+            .map(|variable| (variable.name.clone(), variable.expand.is_some()))
+            .collect();
+    });
+    at_lines(
+        "outer = input.source(close, \"Outer\")\n\
+         if close > 0\n    price = input.source(close, \"Price\")\n    plot(price[1])\n\
+         plot(outer[1])\n",
+        8,
+        &[6],
+        probe,
+    );
+    let expandable = expandable.lock().unwrap();
+    for name in ["outer", "price"] {
+        assert!(
+            expandable.contains(&(name.to_owned(), true)),
+            "{name}: {expandable:?}"
+        );
+    }
 }

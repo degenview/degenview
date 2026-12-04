@@ -1,10 +1,11 @@
 //! Fixtures the workspace modules' tests share.
 
 use super::ChartWorkspace;
-use crate::model::{DataSource, Drawing, InstrumentId, Kline, Timeframe, Tool};
+use crate::model::{Drawing, Tool};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
+use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 

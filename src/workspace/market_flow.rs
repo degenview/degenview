@@ -7,11 +7,11 @@ use super::ChartWorkspace;
 use crate::host::depth::DepthHost;
 use crate::host::liquidation::LiquidationHost;
 use crate::host::taker_flow::TakerFlowHost;
-use crate::model::depth::{DepthMarket, market_of};
-use crate::model::taker_flow::asset_of;
 use crate::ui::market_flow::{
     self, Action, Body, BookBody, BookFeed, FlowBody, MarketFlowState, Mode,
 };
+use degenview_market_core::depth::{DepthMarket, market_of};
+use degenview_market_core::taker_flow::asset_of;
 use eframe::egui;
 
 /// The feeds every window shares, one per mode.
@@ -113,8 +113,9 @@ impl ChartWorkspace {
                     .as_ref()
                     .zip(depth.as_deref())
                     .map(|(market, snapshot)| BookFeed {
-                        exchange: market.venue.exchange.name(),
+                        venue: market.venue,
                         symbol: &market.symbol,
+                        quote: market.quote.as_deref(),
                         snapshot,
                     });
                 dock(ui, id, &mut pane.view, &Body::Book(BookBody { feed }))

@@ -1,0 +1,29 @@
+//! The ports a venue is built with.
+
+use super::archive::CandleArchive;
+use super::cache::CacheStore;
+use super::clock::Clock;
+use super::credentials::Credentials;
+use super::tqsdk_md::TqSdkMd;
+use super::diagnostics::Diagnostics;
+use super::http::Http;
+use super::ledger::RequestLedger;
+use crate::catalog::registry::Registry;
+use std::sync::Arc;
+
+#[derive(Clone)]
+pub struct MarketContext {
+    pub http: Arc<dyn Http>,
+    pub clock: Arc<dyn Clock>,
+    pub credentials: Arc<dyn Credentials>,
+    pub cache: Arc<dyn CacheStore>,
+    /// Candles a rationed provider downloaded, kept for good.
+    pub archive: Arc<dyn CandleArchive>,
+    /// The requests and rows a rationed provider's plan has been asked for.
+    pub ledger: Arc<dyn RequestLedger>,
+    /// Where failures nobody is waiting on are written down.
+    pub diagnostics: Arc<dyn Diagnostics>,
+    /// The catalogs built from this context, which forget their lists when the cache is cleared.
+    pub catalogs: Arc<Registry>,
+    pub tqsdk_md: Arc<dyn TqSdkMd>,
+}

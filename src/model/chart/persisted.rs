@@ -7,7 +7,8 @@ use crate::model::drawings::market::MarketDrawings;
 use crate::model::overlay::OverlayList;
 use crate::model::pine::instance::PineInstance;
 use crate::model::portfolio::card::PortfolioCard;
-use crate::model::{ChartAppearance, DataSource, IndicatorConfig};
+use crate::model::{ChartAppearance, IndicatorConfig};
+use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -15,6 +16,10 @@ pub struct PersistedChart {
     pub id: u64,
     pub symbol: String,
     pub source: DataSource,
+    /// The chart's own timeframe, set while the layout's timeframes are unlinked; `None` follows
+    /// the layout's. Left out of the row then, as older builds write it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeframe: Option<degenview_market_core::Timeframe>,
     /// The log switch of builds before the four scale modes. Still written (it is
     /// `scale_mode == Logarithmic`) so such a build opens the layout a newer one saved; read only
     /// when `scale_mode` is missing, i.e. a row an older build wrote.
@@ -46,7 +51,7 @@ pub struct PersistedChart {
     pub title: Option<String>,
     /// Prediction markets: the choices drawn together as lines; empty for a single market.
     #[serde(default)]
-    pub pm_series: Vec<crate::model::PmSeries>,
+    pub pm_series: Vec<degenview_market_core::PmSeries>,
     /// Provider artwork retained so a chart added to a watchlist keeps its image.
     #[serde(default)]
     pub image_url: Option<String>,
@@ -78,6 +83,7 @@ mod tests {
 
     fn chart() -> PersistedChart {
         PersistedChart {
+            timeframe: None,
             id: 1,
             symbol: "BTCUSDT".into(),
             source: DataSource::Binance,
@@ -404,8 +410,8 @@ mod tests {
 
     #[test]
     fn overlays_round_trip_and_an_old_row_has_none() {
-        use crate::model::InstrumentId;
         use crate::model::overlay::OverlayList;
+        use degenview_market_core::InstrumentId;
         let mut saved = chart();
         let main = InstrumentId::new(DataSource::Binance, "BTCUSDT");
         saved.overlays.add(
