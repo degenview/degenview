@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{Duration, Instant};
 
+use super::arrays::Array;
 use super::fast_hash::FastMap;
 use super::state::{AlertEvent, RuntimeState};
 use super::support::{LibraryLinkage, SecurityDataProvider};
@@ -24,6 +25,7 @@ mod expressions;
 mod hooks;
 mod running;
 mod scalar;
+pub(crate) mod slice_claims;
 mod statements;
 
 /// The `strategy.*` readings a strategy keeps a history of, so `strategy.position_size[1]` works.
@@ -97,8 +99,16 @@ pub struct Session {
     /// unconfirmed tick and put back at the start of the next, because the objects live in the
     /// rolled-back state. Cleared with `intrabar`.
     intrabar_objects: Vec<IntrabarObject>,
+    /// The same for the requests: what the last live tick of a candle left
+    /// (`detached_copies_written`), by the call sites that lead to the request and then by the
+    /// candle's open time. Not part of a site's own state, which a rewind may drop with the site.
+    pub(crate) request_carried: FastMap<Vec<usize>, FastMap<i64, CarriedCandle>>,
+    /// The call sites of the requests now running, outermost first.
+    pub(crate) request_path: Vec<usize>,
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
+    /// The arrays a `var` has claimed on the running bar (`slice_claims`).
+    pub(crate) slice_claims: slice_claims::SliceClaims,
     /// Set when the script fails at run time: it stays stopped, as in TradingView, until `reset`.
     halted: Option<Diagnostic>,
     /// True while `load_history` replays bars: a failed bar is then settled once, afterwards, instead
@@ -312,6 +322,8 @@ impl Session {
         self.uncommitted = false;
         self.intrabar.clear();
         self.intrabar_objects.clear();
+        self.request_carried.clear();
+        self.request_path.clear();
         self.halted = None;
         self.last_open_time = None;
         self.last_committed_open_time = None;
@@ -355,10 +367,14 @@ pub(super) const SECURITY_LIVE_REFRESH: Duration = Duration::from_secs(30);
 /// failing provider costs a live chart (each ask spends the host's retries).
 pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
 
+/// What the last live tick of a request's candle left: where the candle closes, and what goes back.
+pub(crate) type CarriedCandle = (i64, Vec<IntrabarObject>);
+
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).
-enum IntrabarObject {
-    Array(usize, Vec<RuntimeValue>),
+#[derive(Clone, Debug)]
+pub(crate) enum IntrabarObject {
+    Array(usize, Array),
     Map(usize, super::containers::Map),
     Matrix(usize, super::containers::Matrix),
     Object(usize, super::containers::Object),

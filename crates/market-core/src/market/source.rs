@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 const LETTERED_INDEX_CFDS: [&str; 2] = ["ESPIX", "CHINAH"];
 
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
-/// on Binance, Bybit and Bitget (the same name on all three: they are still three markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC and `BTC-EUR` on Bitvavo are different
+/// on Binance, Bybit and Bitget (the same name on all three: they are still three markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC, `BTC-EUR` on Bitvavo and `BTC` on Hyperliquid are different
 /// instruments.
 /// The currencies whose pairs [`DataSource::quoted_decimals`] knows.
 const CURRENCIES: [&str; 22] = [
@@ -28,6 +28,7 @@ pub enum DataSource {
     Gate,
     Mexc,
     Bitvavo,
+    Hyperliquid,
     CoinGecko,
     DexScreener,
     Alpaca,
@@ -51,6 +52,7 @@ impl DataSource {
             Self::Gate => "Gate.io",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
+            Self::Hyperliquid => "Hyperliquid",
             Self::CoinGecko => "CoinGecko",
             Self::DexScreener => "DEXScreener",
             Self::Alpaca => "Alpaca (IEX)",
@@ -75,6 +77,7 @@ impl DataSource {
             Self::Gate => "GATEIO",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
+            Self::Hyperliquid => "HYPERLIQUID",
             Self::CoinGecko => "COINGECKO",
             Self::DexScreener => "DEXSCREENER",
             Self::Alpaca => "ALPACA",
@@ -88,7 +91,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 18] = [
+    pub const ALL: [DataSource; 19] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -98,6 +101,7 @@ impl DataSource {
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
+        DataSource::Hyperliquid,
         DataSource::CoinGecko,
         DataSource::DexScreener,
         DataSource::Alpaca,
@@ -138,7 +142,8 @@ impl DataSource {
             | Self::Bitget
             | Self::Gate
             | Self::Mexc
-            | Self::Bitvavo => Some(30 * SECOND),
+            | Self::Bitvavo
+            | Self::Hyperliquid => Some(30 * SECOND),
             Self::Alpaca
             | Self::Yahoo
             | Self::Oanda
@@ -241,6 +246,7 @@ impl DataSource {
                 | Self::Gate
                 | Self::Mexc
                 | Self::Bitvavo
+                | Self::Hyperliquid
                 | Self::DexScreener
                 | Self::Alpaca
                 | Self::Yahoo
@@ -302,6 +308,39 @@ impl DataSource {
     /// an aggregator's coin id): a pair's parts are never guessed.
     pub fn quote_asset(self, symbol: &str) -> Option<String> {
         grammar::of(self).quote_asset(symbol.trim())
+    }
+
+    /// Whether the ids `a` and `b` name one market: in any case, but where the venue tells its
+    /// names apart by it.
+    pub fn same_id(self, a: &str, b: &str) -> bool {
+        self.id_key(a) == self.id_key(b)
+    }
+
+    /// `id` written so that the ids of one market are equal: what to file by.
+    pub fn id_key(self, id: &str) -> String {
+        if grammar::of(self).folds_case() {
+            id.to_lowercase()
+        } else {
+            id.to_owned()
+        }
+    }
+
+    /// Whether the market's id says nothing to a reader, so its search label is its title.
+    pub fn is_opaque(self, symbol: &str) -> bool {
+        grammar::of(self).is_opaque(symbol.trim())
+    }
+
+    /// The coin `symbol` trades in multiples of; its name and artwork are looked up in place of
+    /// the market's own asset.
+    pub fn multiple_of(self, symbol: &str) -> Option<String> {
+        grammar::of(self).multiple_of(symbol.trim())
+    }
+
+    /// Whether the market is one of a dex a third party deployed on Hyperliquid (HIP-3,
+    /// `xyz:SP500`). Its ticker may be a share's or a commodity's, so no coin's name or artwork is
+    /// looked up by it.
+    pub fn is_builder_market(self, symbol: &str) -> bool {
+        self == Self::Hyperliquid && symbol.contains(':')
     }
 
     /// What a market's prices are in: the quote its pair spells out, else US dollars, which is

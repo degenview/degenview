@@ -7,7 +7,7 @@ use crate::service::{
 };
 use DataSource::{
     Alpaca, Binance, Bitget, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate,
-    Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, Yahoo,
+    Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, Yahoo,
 };
 use degenview_market::error::ErrorKind;
 use degenview_market::venue::Venue;
@@ -68,7 +68,19 @@ fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_han
     // pools while a page of the base candles is short of its 180 days (from 1m up to the 8h
     // folded from 4h; no seconds, and 12h and longer are first-fetch cap); no line chart.
     let exchanges = [
-        Binance, Coinbase, Okx, Kraken, Bybit, Bitget, Gate, Mexc, Bitvavo, Alpaca, Yahoo, Oanda,
+        Binance,
+        Coinbase,
+        Okx,
+        Kraken,
+        Bybit,
+        Bitget,
+        Gate,
+        Mexc,
+        Bitvavo,
+        Hyperliquid,
+        Alpaca,
+        Yahoo,
+        Oanda,
         Tiingo,
     ];
     let pools = [

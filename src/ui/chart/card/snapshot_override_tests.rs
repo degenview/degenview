@@ -901,6 +901,20 @@ fn frozen_outputs_are_drawn_whatever_the_scripts_do_afterwards() {
     assert_eq!(geometry(&harness, &kept), tall);
 }
 
+#[test]
+fn a_frozen_pane_keeps_its_plot_when_the_live_script_is_hidden() {
+    let (mut harness, id) = busy_harness();
+    let frozen = harness.card.snapshot_outputs(&input(&harness, false));
+    let before = dumped(&painted(&harness, &input(&harness, false)));
+
+    harness.card.set_pine_visible(id, false);
+    settled(&mut harness);
+
+    let mut kept = input(&harness, false);
+    kept.frame.outputs = Some(&frozen);
+    assert_eq!(dumped(&painted(&harness, &kept)), before);
+}
+
 // MARK: Restyle
 
 fn grid_segments(drawn: &Drawn, style: &CanvasStyle) -> usize {

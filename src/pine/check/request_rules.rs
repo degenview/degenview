@@ -1080,7 +1080,7 @@ mod tests {
                  close\n    else\n        open\n    y\nx = {REQUEST}f())"
             ),
             // Not compiled there: a function's own array, handed state through a parameter; a
-            // collection reached through a method, an element, or two functions.
+            // collection reached through a method, or two functions.
             format!(
                 "f(v) =>\n    a = array.new_float()\n    array.push(a, v)\n    \
                  {REQUEST}array.sum(a))\nx = f(strategy.opentrades)"
@@ -1088,10 +1088,6 @@ mod tests {
             format!(
                 "method add(array<float> this, float v) => this.push(v)\n\
                  s = array.new_float()\ns.add(strategy.opentrades)\nx = {REQUEST}s.size())"
-            ),
-            format!(
-                "type Z\n    float v\nzones = array.new<Z>()\n\
-                 array.get(zones, 0).v := strategy.opentrades\nx = {REQUEST}array.size(zones))"
             ),
             format!(
                 "s = array.new_float()\nfill(v) => array.push(s, v)\ng(w) => fill(w)\n\
@@ -1111,12 +1107,6 @@ mod tests {
             format!(
                 "len = 20\na = array.from(len, strategy.opentrades)\n\
                  x = {REQUEST}ta.sma(close, len))\nplot(array.size(a))"
-            ),
-            // TradingView rejects this form of field assignment outright; the engine takes it, and
-            // must then taint the collection, not every `array.*`.
-            format!(
-                "type Z\n    bool hit\nzones = array.new<Z>()\nif strategy.opentrades > 0\n    \
-                 array.get(zones, 0).hit := true\nx = {REQUEST}array.avg(array.from(high, low)))"
             ),
             // Only the overload the call picks fills its array.
             format!(

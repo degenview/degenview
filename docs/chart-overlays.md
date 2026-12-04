@@ -70,7 +70,7 @@ An overlay with no usable value in view, or a chart with no reference price, is 
 plot, one line per run of bars (lines break at gaps); a single isolated bar is a dot. Order is the list's
 order. Last value: a tag on the axis for a chart-scale line (it reads as the axis does), a pill in the
 plot's right edge for an own-scale line; neighbours are pushed apart. The price range grows to fit
-rebased lines. The crosshair adds a ring on each line and the overlay card under the OHLC box (see
+rebased lines. The crosshair adds a ring on each line and the overlay card under the values line (see
 [Overlay card](#overlay-card-and-settings)); rows that do not fit are counted ("+N more") and stay in
 the Compare page and the Object tree. Lines are painted by `paint_frame`, the frame snapshots share, so snapshots include them
 (`snapshot_tests` compares the two shape for shape).
@@ -82,20 +82,20 @@ later candle. Paging older history follows the chart's own oldest candle, never 
 ## Overlay card and settings
 
 There are no chips for compared markets next to the ticker. They live on the **overlay card**
-(`ui/chart/card/overlay_card.rs`), the box under the OHLC box that shows while the pointer is on the
+(`ui/chart/card/overlay_card.rs`), the box under the values line that shows while the pointer is on the
 chart. One row per market on the chart, hidden and blocked ones included so they can be shown again
 or removed: colour dot, name, the value at the crosshair bar (the market's own change on the Percent
 and Indexed axes, its price otherwise; a dash where it has no candle or nothing in view; "hidden" for a
 hidden one). A hovered row shows an eye, a settings button and an x; clicking the row opens the
 settings too, and a right-click opens the menu (Settings…, Hide/Show, Scale ▸ Chart's / Its own /
 Scale of …, Visual order ▸ Bring to front / forward, Send backward / to back, Remove). The tooltip names
-the market, the provider and how its data is doing; over one of the row's buttons it gives way to that button's own tooltip (egui shows one tooltip per layer and keeps the row's up while the pointer is anywhere in the row). A row is as tall as the OHLC box's text, so the card with one market is as tall as that box. At rest the card is as wide as its text; while the
+the market, the provider and how its data is doing; over one of the row's buttons it gives way to that button's own tooltip (egui shows one tooltip per layer and keeps the row's up while the pointer is anywhere in the row). At rest the card is as wide as its text; while the
 pointer is on it (or a settings popover is up) it widens by the room of the three buttons. Rows that do
 not fit are counted ("+N more").
 
 The card takes the pointer, so a press on it does not pan the chart, and the plot under it sees no
 hover. While the pointer is on the card the chart keeps a *frozen* crosshair (`CrosshairInfo::frozen`,
-set by `freeze` in `workspace/grid.rs` from `ChartPointer::on_overlay_card`): the OHLC box, the rings and
+set by `freeze` in `workspace/grid.rs` from `ChartPointer::on_overlay_card`): the values line, the rings and
 the card stay on the bar the pointer left, and the lines and the price and time tags go. The card also
 remembers, per chart, the bar and the place it was last drawn at (`Memo` in `overlay_card.rs`, in egui
 temp memory), which keeps it up while a market's settings popover is open with the pointer elsewhere.

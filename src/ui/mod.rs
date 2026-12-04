@@ -28,7 +28,6 @@ pub mod workspace;
 
 pub use alert::lines::AlertMove;
 pub use chart::card::ContextRequest;
-pub use chart::card::HEADER_HEIGHT as CHART_HEADER_HEIGHT;
 #[cfg(test)]
 pub use chart::card::HoverLevel;
 pub use chart::card::PREVIEW_INSTANCE;

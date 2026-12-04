@@ -136,6 +136,14 @@ impl PineInstance {
             .collect()
     }
 
+    /// The saved script of the user's this instance came from, whose source the editor can open:
+    /// none for a bundled indicator, or a script put on the chart without being saved.
+    pub fn saved_script_id(&self) -> Option<&str> {
+        self.script_id
+            .as_deref()
+            .filter(|id| !id.starts_with(crate::model::pine::bundled::SCRIPT_ID_PREFIX))
+    }
+
     pub fn set_input_values(&mut self, values: &HashMap<String, InputValue>) {
         self.inputs = values
             .iter()
@@ -220,5 +228,15 @@ mod tests {
             serde_json::from_value::<PineInstance>(json).unwrap(),
             instance
         );
+    }
+
+    #[test]
+    fn only_a_saved_script_has_source_to_open() {
+        use crate::model::pine::bundled;
+        let from = |script_id: Option<String>| PineInstance::new(1, script_id, "S", "src");
+        let rsi = bundled::find("rsi").expect("bundled");
+        assert_eq!(from(Some(bundled::script_id(rsi))).saved_script_id(), None);
+        assert_eq!(from(None).saved_script_id(), None);
+        assert_eq!(from(Some("mine".into())).saved_script_id(), Some("mine"));
     }
 }

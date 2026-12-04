@@ -97,6 +97,7 @@ impl ChartCard {
         // Every candidate is taken, so one that is not chosen cannot open on a later frame.
         let marker = self.paper.menu.take();
         let alert = self.alert_menu.take();
+        let indicator = self.indicator_menu.take();
         // The layer reports a plot click it did not use (no drawing, no draft to finish).
         let background = drawing.background_click.take();
         if let Some(marker) = marker {
@@ -105,6 +106,14 @@ impl ChartCard {
                 time_ms: None,
                 price: None,
                 target: marker.target,
+            });
+        }
+        if let Some((key, at)) = indicator {
+            return Some(ContextRequest {
+                at,
+                time_ms: None,
+                price: None,
+                target: key.map_or(Target::StatusLine, |key| Target::Indicator { key }),
             });
         }
         if let Some(menu) = alert {

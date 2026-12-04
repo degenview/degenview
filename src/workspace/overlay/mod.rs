@@ -17,7 +17,7 @@
 
 pub(in crate::workspace) mod actions;
 
-use super::chart::CANDLE_LIMIT;
+use super::chart::{CANDLE_LIMIT, is_rationed};
 use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
@@ -151,6 +151,8 @@ struct Series {
     older_inbox: Option<Receiver<Result<Vec<Kline>, ProviderError>>>,
     /// The newest bar the live feed delivered: a refresh begun before it keeps it.
     live: Option<LiveMark>,
+    /// The last answer was that the source lists no such market: it is not streamed.
+    unlisted: bool,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
     live_fold: LiveFold,
 }
@@ -182,6 +184,7 @@ impl Series {
             older_inbox: None,
             live: None,
             live_fold: LiveFold::default(),
+            unlisted: false,
         }
     }
 
@@ -233,8 +236,15 @@ impl Series {
 }
 
 /// How long after a request a market is asked again, with `active` markets being refreshed.
-pub(super) fn refresh_after(source: DataSource, active: usize, settled: bool) -> Duration {
-    let floor = if service::is_paced(source) {
+pub(super) fn refresh_after(
+    source: DataSource,
+    active: usize,
+    settled: bool,
+    since_push: Option<Duration>,
+) -> Duration {
+    let floor = if let Some(poll) = source.metered_poll(since_push) {
+        poll
+    } else if service::is_paced(source) {
         SLOW_MIN_REFRESH
     } else if settled {
         SETTLED_POLL
@@ -245,7 +255,7 @@ pub(super) fn refresh_after(source: DataSource, active: usize, settled: bool) ->
 }
 
 fn retry_after(source: DataSource) -> Duration {
-    if service::is_paced(source) {
+    if is_rationed(source) {
         SLOW_RETRY_AFTER
     } else {
         RETRY_AFTER
@@ -424,6 +434,7 @@ impl OverlayHub {
                             series.instrument.source,
                             active,
                             series.settled(crate::clock::now_ms()),
+                            series.live.map(|mark| mark.age()),
                         ) =>
                 {
                     2
@@ -470,10 +481,7 @@ impl OverlayHub {
                 || listing
                     .plan(series.timeframe)
                     .is_none_or(|plan| plan.base() != base)
-                || !series
-                    .instrument
-                    .canonical_symbol()
-                    .eq_ignore_ascii_case(symbol)
+                || !source.same_id(&series.instrument.canonical_symbol(), symbol)
             {
                 continue;
             }
@@ -503,7 +511,9 @@ impl OverlayHub {
         let mut streamed: Vec<(Timeframe, VenueSymbol)> = self
             .series
             .values()
-            .filter(|series| series.instrument.listing() == listing && series.shown())
+            .filter(|series| {
+                series.instrument.listing() == listing && series.shown() && !series.unlisted
+            })
             .map(|series| (series.timeframe, series.instrument.venue_symbol()))
             .collect();
         // A stable order, so that a feed is not reconnected for the map's.
@@ -683,6 +693,7 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
             series.set_candles(refreshed.candles);
             series.status = OverlayStatus::Ready;
             series.retry_at = None;
+            series.unlisted = false;
         }
         // No candle of the source reaches this timeframe: asking again would change nothing, so
         // the overlay waits for another timeframe (`reset`) instead of being retried.
@@ -691,6 +702,7 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
             series.retry_at = None;
         }
         Err(error) => {
+            series.unlisted = error.is_unknown_symbol();
             series.status = OverlayStatus::Error(provider_message::message(&error).into());
             series.retry_at = Some(now + retry_after(series.instrument.source));
         }
