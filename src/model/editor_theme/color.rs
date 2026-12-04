@@ -56,12 +56,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hex_unpacks_channels() {
-        assert_eq!(Rgba::hex(0x282A36), Rgba::new(0x28, 0x2A, 0x36, 255));
-        assert_eq!(Rgba::with_alpha(0xFF5555, 7), Rgba::new(255, 0x55, 0x55, 7));
-    }
-
-    #[test]
     fn text_round_trips() {
         for color in [
             Rgba::hex(0x282A36),

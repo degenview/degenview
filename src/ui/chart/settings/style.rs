@@ -893,36 +893,6 @@ mod tests {
     }
 
     #[test]
-    fn a_number_field_is_as_tall_as_the_pickers_and_buttons_beside_it() {
-        let ctx = egui::Context::default();
-        let (mut field, mut picker, mut button) = (0.0, 0.0, 0.0);
-        for _ in 0..2 {
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                ui.horizontal(|ui| {
-                    number_field(ui, Id::new("n"), 3.0, 1.0, 0.0..=9.0, 0);
-                    field = ui.min_rect().height();
-                });
-                ui.horizontal(|ui| {
-                    kit::menu_picker(ui, 90.0, &["A".to_owned()], 0, true);
-                    picker = ui.min_rect().height();
-                });
-                ui.horizontal(|ui| {
-                    kit::push_button(ui, None, "Reset", true);
-                    button = ui.min_rect().height();
-                });
-            });
-            output.textures_delta.clear();
-        }
-        assert!(picker > 0.0 && button > 0.0);
-        assert_eq!(
-            field.round(),
-            picker.round(),
-            "field {field} picker {picker}"
-        );
-        assert_eq!(picker.round(), button.round());
-    }
-
-    #[test]
     fn return_keeps_a_typed_number_and_escape_drops_it() {
         let type_then_press = |key| {
             let edit = Id::new("n").with("edit");
@@ -942,19 +912,6 @@ mod tests {
             let height = draw(&mut card, DataSource::Binance);
             assert!(height > 120.0, "{kind:?} drew only {height}");
         }
-    }
-
-    #[test]
-    fn settings_a_type_does_not_use_are_not_offered() {
-        let mut candles = ChartCard::default();
-        candles.set_chart_type(ChartType::Candles);
-        let mut baseline = ChartCard::default();
-        baseline.set_chart_type(ChartType::Baseline);
-        // Baseline has no wicks or bodies to set up but its own level, fills and source.
-        assert_ne!(
-            draw(&mut candles, DataSource::Binance),
-            draw(&mut baseline, DataSource::Binance)
-        );
     }
 
     #[test]

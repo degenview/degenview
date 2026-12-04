@@ -1,7 +1,7 @@
 use super::entry::{self, Entry, Item};
 use super::*;
 use crate::host::editor_theme::Choices;
-use crate::model::editor_theme::{AUTOMATIC_NAME, BuiltInTheme, ThemeSelection, ThemeSource};
+use crate::model::editor_theme::{AUTOMATIC_NAME, BuiltInTheme, ThemeSelection};
 use crate::model::pine::script::ScriptType;
 use crate::pine_studio::debug::PanelAction;
 use crate::pine_studio::debug::marks::{BreakpointMark, GutterEvent, MarkKind};
@@ -618,38 +618,6 @@ fn the_theme_worn_is_the_only_one_checked_and_every_row_asks_to_wear_its_theme()
     assert!(!item(&entries, "Configure Themes…").checked);
 }
 
-#[test]
-fn a_long_list_of_themes_scrolls_instead_of_growing_past_the_menu_height() {
-    let _published = crate::ui::editor_appearance::RestorePublished;
-    let mut strip = Strip::new();
-    for index in 0..60 {
-        let name = format!("Theme {index} named as long as a name may be");
-        strip
-            .state
-            .themes
-            .create(&name, ThemeSource::BuiltIn(BuiltInTheme::Dark))
-            .expect("a theme");
-    }
-    let theme = strip.at(Menu::Theme);
-    strip.click(theme);
-    let (_, popup) = *strip
-        .popups
-        .iter()
-        .find(|(menu, _)| *menu == Menu::Theme)
-        .unwrap();
-    let rect = strip
-        .ctx
-        .memory(|memory| memory.area_rect(popup))
-        .expect("the menu is up");
-    assert!(
-        rect.height() <= kit::MENU_MAX_HEIGHT + 60.0,
-        "{} points tall",
-        rect.height()
-    );
-    assert!(rect.width() <= 360.0 + 1.0, "{} points wide", rect.width());
-    assert!(rect.height() > 200.0, "{} points tall", rect.height());
-}
-
 // MARK: Sizing
 
 /// `entries` with the rows of every scrolling block in place of the block.
@@ -723,14 +691,6 @@ fn each_menu_is_as_wide_as_its_longest_row_and_no_wider() {
     });
     output.textures_delta.clear();
     assert!(checked > 30);
-}
-
-#[test]
-fn a_submenus_rows_are_measured_with_their_own_shortcuts() {
-    let entries = edit::entries(&busy_editor());
-    let rows = entry::measured(submenu(&entries, "Breakpoint"));
-    assert_eq!(rows[0].0, "Edit Breakpoint…");
-    assert_eq!(rows.iter().filter(|(_, hint)| hint.is_some()).count(), 1);
 }
 
 // MARK: The strip

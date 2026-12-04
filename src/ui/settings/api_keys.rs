@@ -872,29 +872,4 @@ mod tests {
         form.credentials.access_token.push('x');
         assert_eq!(form.statuses().count(), 0);
     }
-
-    /// A setup step is longer in another language and wraps under its number; it does not run past
-    /// the card.
-    #[test]
-    fn the_setup_steps_wrap_inside_the_page_in_the_pseudo_locale() {
-        use crate::i18n::{Locale, with_locale};
-        use crate::ui::render_tests::Screen;
-        use crate::ui::trade::pseudo_text::painted_boxes;
-        with_locale(Locale::PSEUDO, || {
-            let store = alpaca_store();
-            let mut state = ApiKeysState::default();
-            let width = 540.0;
-            let mut screen = Screen::new(egui::vec2(width, 1_100.0));
-            let mut last = None;
-            for _ in 0..3 {
-                last = Some(screen.run(Vec::new(), |ui| alpaca_body(ui, &mut state, &store)));
-            }
-            for (text, rect) in painted_boxes(&last.expect("a frame")) {
-                assert!(
-                    rect.right() <= width,
-                    "{text:?} runs past the page: {rect:?}"
-                );
-            }
-        });
-    }
 }

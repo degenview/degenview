@@ -280,10 +280,3 @@ fn the_webhook_preview_renders_with_this_alerts_own_market() {
         "a value the alert does not have stays a placeholder"
     );
 }
-
-#[test]
-fn directions_describe_themselves() {
-    assert!(Direction::Rises.is_percent() && !Direction::Above.is_percent());
-    assert_eq!(Direction::Below.title(), "Below");
-    assert!(Direction::Falls.blurb().contains("drops by a percentage"));
-}

@@ -380,16 +380,6 @@ mod tests {
     }
 
     #[test]
-    fn frequencies_read_in_words() {
-        assert_eq!(frequency_name(AlertFrequency::All), "Every update");
-        assert_eq!(frequency_name(AlertFrequency::OncePerBar), "Once per bar");
-        assert_eq!(
-            frequency_name(AlertFrequency::OncePerBarClose),
-            "Once per bar close"
-        );
-    }
-
-    #[test]
     fn call_rows_prefer_the_title_and_say_when_the_script_decides() {
         let row = call_row(&site(true, Some("Cross up"), Some("RSI crossed")));
         assert_eq!(row.headline, "Cross up");

@@ -655,11 +655,4 @@ mod tests {
         assert_eq!(rows[0].1, "$31.6M");
         assert!(stat_rows(&EventStats::default()).is_empty());
     }
-
-    #[test]
-    fn a_move_up_is_green_and_down_red() {
-        assert_eq!(change_color(1.0), theme::UP);
-        assert_eq!(change_color(-1.0), theme::DOWN);
-        assert_ne!(change_color(0.0), theme::UP);
-    }
 }

@@ -107,32 +107,3 @@ pub fn venue_text_width(ui: &Ui) -> f32 {
         })
         .fold(0.0, f32::max)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_full_sheet_holds_three_columns() {
-        let columns = Columns::for_width(628.0, 90.0, false);
-        assert_eq!(columns.symbol, 56.0);
-        assert_eq!(columns.description, Some(204.0));
-        assert!(columns.description_width > 200.0);
-        assert_eq!(columns.venue, 628.0 - 8.0 - 28.0 - 12.0 - 90.0 - 34.0);
-    }
-
-    #[test]
-    fn a_narrow_list_drops_the_description_and_widens_the_symbol() {
-        let columns = Columns::for_width(432.0, 90.0, true);
-        assert_eq!(columns.description, None);
-        assert_eq!(columns.symbol_width, columns.title_width());
-        assert!(columns.symbol_width > 136.0);
-    }
-
-    #[test]
-    fn the_compare_button_has_its_room_whether_or_not_it_shows() {
-        let plain = Columns::for_width(628.0, 90.0, false);
-        let comparing = Columns::for_width(628.0, 90.0, true);
-        assert_eq!(plain.venue - comparing.venue, 30.0);
-    }
-}

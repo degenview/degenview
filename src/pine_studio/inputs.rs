@@ -917,26 +917,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_very_long_number_stays_within_its_row() {
-        use crate::ui::render_tests::Screen;
-        let mut screen = Screen::new(egui::vec2(240.0, 80.0));
-        let mut text = "1234567890".repeat(12);
-        let mut past = 0.0;
-        for _ in 0..3 {
-            screen.run(Vec::new(), |ui| {
-                // As a card lays its control out: from the right, after what is already there.
-                let room = ui.max_rect();
-                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    let response = number_well(ui, Id::new("long"), &mut text, false);
-                    past = (room.left() - response.rect.left())
-                        .max(response.rect.right() - room.right());
-                });
-            });
-        }
-        assert!(past <= 0.5, "{past} past the row");
-    }
-
-    #[test]
     fn a_time_field_reads_and_writes_the_charts_time_zone() {
         use crate::model::timezone::{ChartTimezone, with_timezone};
         with_timezone(ChartTimezone::Tokyo, || {

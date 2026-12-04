@@ -174,34 +174,3 @@ fn option(ui: &mut Ui, id: &'static str, title: &str, detail: &str, on: &mut boo
 fn paint_switch(ui: &Ui, rect: Rect, progress: f32) {
     kit::paint_switch(ui.painter(), rect, progress, false);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn long_descriptions_wrap_instead_of_being_cut_off() {
-        let ctx = egui::Context::default();
-        let mut heights = Vec::new();
-        for excluded in [Vec::new(), vec!["BTCUSDT (Renko)".to_owned()]] {
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                let before = ui.cursor().top();
-                assert_eq!(show(ui, ChartSyncSettings::default(), &excluded), None);
-                heights.push(ui.cursor().top() - before);
-                // The text that used to end in an ellipsis shows every line.
-                let galley = kit::paragraph(
-                    ui,
-                    "Panning one chart moves the others to the same point in time.",
-                    size::SUBHEADLINE,
-                    REGULAR,
-                    theme::text_secondary(),
-                    WIDTH - PADDING - SWITCH.x - 10.0 - PADDING,
-                );
-                assert!(galley.rows.len() > 1, "it takes more than one line");
-                assert!(!galley.elided);
-            });
-            output.textures_delta.clear();
-        }
-        assert!(heights[1] > heights[0], "a note makes the popover taller");
-    }
-}

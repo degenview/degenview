@@ -544,13 +544,6 @@ impl Open {
     }
 }
 
-#[cfg(test)]
-impl SwatchState {
-    pub(super) fn rects_for_tests(&self) -> &[(usize, Rect)] {
-        &self.rects
-    }
-}
-
 /// Where the swatch of the colour at `start` is, if it is on screen (tests read it).
 #[cfg(test)]
 pub(super) fn swatch_rect(state: &EditorState, start: usize) -> Option<Rect> {

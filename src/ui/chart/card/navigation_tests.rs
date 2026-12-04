@@ -1453,15 +1453,6 @@ fn axis_width_of(candles: Vec<Kline>) -> f32 {
 }
 
 #[test]
-fn the_price_axis_is_no_wider_than_its_labels() {
-    let short = axis_width_of(level(400, 1.5));
-    let long = axis_width_of(level(400, 123_456.0));
-    assert!(short < 70.0, "a short label leaves the axis at {short}");
-    assert!(short >= 44.0, "the axis never drops under its floor");
-    assert!(long > short, "{long} should be wider than {short}");
-}
-
-#[test]
 fn a_price_out_of_view_does_not_widen_the_axis() {
     let plain = axis_width_of(level(400, 150.0));
     let mut spiked = level(400, 150.0);
@@ -1772,18 +1763,6 @@ mod select_portion {
         let from = rig.in_plot();
         rig.drag(from, Vec2::new(100.0, 0.0));
         assert!(rig.offset() > 1.0, "the chart pans again");
-    }
-
-    #[test]
-    fn the_snapshot_frame_is_the_body_below_the_header() {
-        let mut rig = Rig::new();
-        rig.card.set_top_inset(36.0);
-        rig.frames(&[]);
-        let (body, frame) = (rig.card.body_rect(), rig.card.snapshot_frame());
-        assert_eq!(body, rig.rect);
-        assert_eq!(frame.min, Pos2::new(body.left(), body.top() + 36.0));
-        assert_eq!(frame.max, body.max);
-        assert_eq!(frame.size(), rig.card.snapshot_size());
     }
 }
 

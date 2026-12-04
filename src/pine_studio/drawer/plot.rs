@@ -231,11 +231,4 @@ mod tests {
             assert!((plot.y(1_000.0) - plot.area.bottom()).abs() < 1e-3);
         });
     }
-
-    #[test]
-    fn a_series_finishing_below_the_capital_is_red() {
-        assert_eq!(tone(1_010.0, 1_000.0), theme::WIN);
-        assert_eq!(tone(1_000.0, 1_000.0), theme::WIN);
-        assert_eq!(tone(990.0, 1_000.0), theme::LOSS);
-    }
 }

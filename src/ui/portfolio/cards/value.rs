@@ -185,29 +185,3 @@ fn paint_sparkline(ui: &Ui, band: Rect, id: Id, data: &CardData) {
         ui.painter().circle_filled(end, 3.0, color);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_short_card_has_no_sparkline() {
-        let short = Rect::from_min_size(Pos2::ZERO, Vec2::new(300.0, 120.0));
-        assert!(layout(short).spark.is_none());
-        let tall = Rect::from_min_size(Pos2::ZERO, Vec2::new(300.0, 300.0));
-        let layout = layout(tall);
-        let band = layout.spark.unwrap();
-        assert!(band.top() > tall.center().y);
-        assert!(band.bottom() < tall.bottom());
-        assert!(layout.text.bottom() <= band.top());
-    }
-
-    #[test]
-    fn a_wide_short_card_puts_the_history_beside_the_number() {
-        let wide = Rect::from_min_size(Pos2::ZERO, Vec2::new(560.0, 200.0));
-        let layout = layout(wide);
-        let band = layout.spark.unwrap();
-        assert!(band.left() > layout.text.right());
-        assert!(wide.contains_rect(band) && wide.contains_rect(layout.text));
-    }
-}

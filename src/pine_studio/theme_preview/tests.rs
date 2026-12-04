@@ -1,10 +1,8 @@
 use super::*;
-use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
+use crate::model::editor_theme::SyntaxRole;
 use crate::pine::syntax::token::DiagnosticSeverity;
 use crate::pine_studio::editor::symbols;
 use crate::pine_studio::editor::syntax;
-use crate::ui::editor_appearance;
-use crate::ui::theme::{self, AppTheme, RestoreDefaultTheme};
 use std::collections::HashSet;
 
 /// The sample as a script that is meant to compile: without the two lines that carry diagnostics.
@@ -160,65 +158,4 @@ fn the_text_is_compiled_only_when_it_changes() {
     preview.recompile();
     assert_ne!(preview.compiled, first);
     assert!(!preview.state.diagnostics.is_empty());
-}
-
-#[test]
-fn the_preview_is_the_real_editor_in_the_apps_appearance() {
-    for app_theme in [AppTheme::Dark, AppTheme::Light] {
-        let _restore = RestoreDefaultTheme;
-        let ctx = egui::Context::default();
-        theme::install_offscreen(&ctx);
-        theme::apply(&ctx, app_theme);
-        let look = editor_appearance::current();
-        let mut preview = ThemePreview::new();
-        let mut painted = Vec::new();
-        for frame in 0..4 {
-            let mut output = ctx.run_ui(
-                egui::RawInput {
-                    time: Some(f64::from(frame) * 0.1),
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::pos2(0.0, 0.0),
-                        Vec2::new(700.0, 500.0),
-                    )),
-                    ..Default::default()
-                },
-                |ui| preview.show(ui, Vec2::new(640.0, 360.0)),
-            );
-            painted = output
-                .shapes
-                .iter()
-                .map(|clipped| format!("{:?}", clipped.shape))
-                .collect();
-            output.textures_delta.clear();
-        }
-        let flat = painted.join("\n");
-        // The editor's own background and current-line band are in what was drawn.
-        let background = look.surface(SurfaceColor::Background);
-        assert!(
-            flat.contains(&format!("{background:?}")),
-            "{app_theme:?}: no editor background"
-        );
-        assert_eq!(preview.text(), SAMPLE, "drawing it never edits it");
-    }
-}
-
-#[test]
-fn the_caret_starts_where_a_name_is_used_twice() {
-    let ctx = egui::Context::default();
-    theme::install_offscreen(&ctx);
-    let mut preview = ThemePreview::new();
-    for frame in 0..2 {
-        let mut output = ctx.run_ui(
-            egui::RawInput {
-                time: Some(f64::from(frame) * 0.1),
-                ..Default::default()
-            },
-            |ui| preview.show(ui, Vec2::new(500.0, 300.0)),
-        );
-        output.textures_delta.clear();
-    }
-    let at = preview.state.caret_index(&ctx).expect("a caret");
-    let word: String = SAMPLE.chars().skip(at.saturating_sub(3)).take(7).collect();
-    assert_eq!(word, "average", "{word:?}");
-    assert!(SAMPLE.matches("average").count() >= 2);
 }

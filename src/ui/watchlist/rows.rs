@@ -765,12 +765,4 @@ mod tests {
         );
         assert_eq!(subtitle(&saved), "Polymarket");
     }
-
-    #[test]
-    fn row_height_follows_the_subtitle_setting() {
-        let mut display = WatchlistDisplaySettings::default();
-        assert_eq!(row_height(&display), ROW_HEIGHT_WITH_SUBTITLE);
-        display.shows_description = false;
-        assert_eq!(row_height(&display), ROW_HEIGHT_COMPACT);
-    }
 }

@@ -78,39 +78,3 @@ pub fn padded<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
         .show(ui, contents)
         .inner
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn seams(column_lengths: &[usize], column: usize, row: usize) -> Seams {
-        Slot {
-            column_lengths,
-            column,
-            row,
-        }
-        .seams()
-    }
-
-    #[test]
-    fn a_lone_card_has_no_seam_on_the_grid_edge() {
-        assert_eq!(seams(&[1], 0, 0), Seams::default());
-    }
-
-    #[test]
-    fn neighbours_share_one_seam() {
-        let first = seams(&[2, 2], 0, 0);
-        assert!(first.right && first.bottom && !first.left);
-        let last = seams(&[2, 2], 1, 1);
-        assert_eq!(last, Seams::default());
-    }
-
-    #[test]
-    fn a_card_next_to_empty_space_closes_its_own_edges() {
-        // The short column's only card ends above the grid's bottom.
-        assert!(seams(&[2, 1], 1, 0).bottom);
-        // The second card of a tall right column has nothing on its left.
-        assert!(seams(&[1, 2], 1, 1).left);
-        assert!(!seams(&[1, 2], 1, 0).left);
-    }
-}

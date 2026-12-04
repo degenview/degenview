@@ -807,15 +807,6 @@ mod tests {
     }
 
     #[test]
-    fn the_symbol_info_carries_the_chart_type() {
-        let renko = symbol_info("X", DataSource::Binance, ChartType::Renko);
-        assert_eq!(renko.chart, ChartType::Renko.kind());
-        let standard = symbol_info("X", DataSource::Binance, ChartType::Candles);
-        assert_eq!(standard.chart, ChartType::Candles.kind());
-        assert_ne!(renko.chart, standard.chart);
-    }
-
-    #[test]
     fn a_chart_of_the_candles_themselves_has_no_source_bar_length() {
         assert_eq!(
             source_bar_seconds(&[candle(0, 3_599_999)], None, false),

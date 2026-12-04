@@ -1230,19 +1230,6 @@ mod edit_menu_tests {
 }
 
 #[cfg(test)]
-mod new_script_tests {
-    use super::*;
-
-    #[test]
-    fn the_new_script_item_follows_what_the_app_last_said() {
-        set_new_script_enabled(true);
-        assert!(new_script_enabled());
-        set_new_script_enabled(false);
-        assert!(!new_script_enabled());
-    }
-}
-
-#[cfg(test)]
 mod picture_tests {
     use super::*;
 

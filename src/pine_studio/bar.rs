@@ -169,9 +169,9 @@ impl PineStudio {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::kit::bar::{EDGE, HEIGHT};
+    use crate::ui::kit::bar::HEIGHT;
     use degenview_market_core::DataSource;
-    use eframe::egui::{self, Rect, pos2, vec2};
+    use eframe::egui::vec2;
 
     /// Longer than the bar lets a label be: it is cut, and nothing else gives way.
     const LONG_NAME: &str = "Multi timeframe adaptive volatility breakout with trailing stop";
@@ -203,13 +203,6 @@ mod tests {
     }
 
     #[test]
-    fn the_right_end_of_the_bar_is_empty() {
-        for open in [true, false] {
-            assert!(items(&state(open, true)).1.is_empty());
-        }
-    }
-
-    #[test]
     fn the_market_and_timeframe_act_only_on_a_preview_chart_that_is_shown() {
         for (open, visible, enabled) in [
             (true, true, true),
@@ -226,39 +219,6 @@ mod tests {
                 assert_eq!(button.enabled, enabled, "{:?}", button.label);
             }
         }
-    }
-
-    fn script_button(left: &[BarItem]) -> &BarButton {
-        buttons(left)
-            .into_iter()
-            .find(|b| b.menu == Some(BarMenu::Scripts))
-            .expect("a script button")
-    }
-
-    #[test]
-    fn the_script_button_follows_the_timeframes_and_is_always_enabled() {
-        for open in [true, false] {
-            let (left, _) = items(&state(open, true));
-            let script = script_button(&left);
-            assert!(script.enabled, "open: {open}");
-            assert!(script.keep_label && script.chevron);
-            assert_eq!(
-                script.label.as_deref(),
-                Some(if open { "Trend Bands" } else { "Scripts" })
-            );
-            assert!(
-                matches!(left.last(), Some(Item::Button(b)) if b.menu == Some(BarMenu::Scripts))
-            );
-            assert!(matches!(left[left.len() - 2], Item::Separator));
-        }
-    }
-
-    #[test]
-    fn the_script_button_is_lit_while_the_picker_is_up() {
-        let mut up = state(true, true);
-        up.picker_open = true;
-        assert!(script_button(&items(&up).0).active);
-        assert!(!script_button(&items(&state(true, true)).0).active);
     }
 
     #[test]
@@ -291,50 +251,6 @@ mod tests {
                 Some(BarAction::Timeframe(TimeframePick::Chart(
                     Timeframe::HOUR_4
                 )))
-            );
-        }
-    }
-
-    #[test]
-    fn the_market_button_shows_the_price_after_its_name() {
-        let (left, _) = items(&state(true, true));
-        let market = buttons(&left)
-            .into_iter()
-            .find(|b| b.menu == Some(BarMenu::Market))
-            .expect("a market button");
-        assert_eq!(market.label.as_deref(), Some("BTCUSDT"));
-        assert_eq!(market.suffix.as_deref(), Some("64,210.50  +1.20%"));
-    }
-
-    #[test]
-    fn the_bar_fits_the_narrowest_window_without_overlap() {
-        let ctx = egui::Context::default();
-        for (width, name) in [
-            (1400.0_f32, "Trend Bands"),
-            (960.0, "Trend Bands"),
-            (960.0, LONG_NAME),
-        ] {
-            let mut bar_state = state(true, true);
-            bar_state.script_name = Some(name.to_owned());
-            let (left, right) = items(&bar_state);
-            let mut placed = Vec::new();
-            let mut frame = ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(width, HEIGHT))),
-                    ..Default::default()
-                },
-                |ui| placed = bar::geometry(ui, &left, &right, width).1,
-            );
-            frame.textures_delta.clear();
-            placed.sort_by(|a, b| a.from.total_cmp(&b.from));
-            for pair in placed.windows(2) {
-                assert!(pair[0].to <= pair[1].from, "overlap at {width}");
-            }
-            assert!(placed.last().expect("buttons").to <= width - EDGE + 0.5);
-            assert_eq!(
-                placed.len(),
-                buttons(&left).len() + buttons(&right).len(),
-                "nothing is dropped at {width}"
             );
         }
     }

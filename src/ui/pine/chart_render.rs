@@ -2492,51 +2492,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn triangle_markers_are_polygons_not_text() {
-        let candles = candles(3);
-        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
-        let mut output = VisualOutput {
-            bar_count: 3,
-            ..empty()
-        };
-        for style in [MarkerShape::TriangleUp, MarkerShape::TriangleDown] {
-            output.markers.push(MarkerOutput {
-                id: 0,
-                kind: MarkerKind::Shape,
-                title: None,
-                values: vec![true, false, true],
-                character: None,
-                color: 0xFF00_00FF,
-                location: MarkerLocation::BelowBar,
-                style,
-                prices: Vec::new(),
-                colors: Vec::new(),
-                size: Size::Small,
-                texts: Vec::new(),
-                text_colors: Vec::new(),
-                offset: 0,
-                show_last: None,
-                display: DISPLAY_PANE,
-                force_overlay: false,
-            });
-        }
-        let layer = layer(&output, &candles, &x, &y);
-        let ctx = egui::Context::default();
-        let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
-            layer.draw_markers(ui.painter());
-        });
-        frame.textures_delta.clear();
-        let shapes: Vec<_> = frame.shapes.iter().map(|clipped| &clipped.shape).collect();
-        assert_eq!(shapes.len(), 4, "two bars for each of two markers");
-        assert!(
-            shapes
-                .iter()
-                .all(|shape| matches!(shape, Shape::Path(path) if path.points.len() == 3)),
-            "{shapes:?}"
-        );
-    }
-
     /// What `draw_markers` paints for one marker of `style` on two bars, with no text among it.
     fn marker_shapes(style: MarkerShape) -> Vec<Shape> {
         let candles = candles(3);

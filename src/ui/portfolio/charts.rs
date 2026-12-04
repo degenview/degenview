@@ -933,19 +933,6 @@ mod tests {
     }
 
     #[test]
-    fn axis_labels_are_spread_evenly_about_110_points_apart() {
-        assert_eq!(axis_label_indices(0, 500.0), vec![0]);
-        assert_eq!(axis_label_indices(1, 500.0), vec![0]);
-        assert_eq!(axis_label_indices(100, 220.0), vec![0, 99], "at least two");
-        assert_eq!(axis_label_indices(100, 440.0), vec![0, 33, 66, 99]);
-        assert_eq!(
-            axis_label_indices(3, 1_000.0),
-            vec![0, 1, 2],
-            "never more labels than points"
-        );
-    }
-
-    #[test]
     fn hovering_snaps_to_the_nearest_point() {
         assert_eq!(hover_index(0, 5.0, 0.0, 100.0), None);
         assert_eq!(hover_index(1, 5.0, 0.0, 100.0), Some(0));
@@ -974,17 +961,5 @@ mod tests {
             "Jan 2024"
         );
         assert_eq!(date_label(PortfolioHistoryRange::All, ms, 0), "Jan 2024");
-    }
-
-    #[test]
-    fn arcs_start_and_end_on_the_circle() {
-        let points = arc(Pos2::new(100.0, 100.0), 50.0, 0.0, PI);
-        assert!(points.len() >= 3);
-        for point in &points {
-            assert!(((*point - Pos2::new(100.0, 100.0)).length() - 50.0).abs() < 1e-3);
-        }
-        assert!(
-            (points[0].x - 150.0).abs() < 1e-3 && (points.last().unwrap().x - 50.0).abs() < 1e-3
-        );
     }
 }

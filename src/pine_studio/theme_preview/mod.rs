@@ -104,12 +104,6 @@ impl ThemePreview {
         editor.set_clip_rect(rect.intersect(ui.clip_rect()));
         show(&mut editor, &mut self.state);
     }
-
-    /// The text in the preview, for tests.
-    #[cfg(test)]
-    pub fn text(&self) -> &str {
-        &self.state.source
-    }
 }
 
 #[cfg(test)]

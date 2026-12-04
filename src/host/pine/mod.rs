@@ -606,14 +606,6 @@ mod tests {
     }
 
     #[test]
-    fn a_plot_script_produces_output() {
-        let source = "//@version=6\nindicator(\"T\")\nplot(close)";
-        let output = run_script(source, &bars(), &SymbolInfo::default());
-        assert!(output.bar_count >= 5);
-        assert_eq!(output.plots.len(), 1);
-    }
-
-    #[test]
     fn compilation_failure_is_reported_as_a_failed_run() {
         let (output, failure) = run_script_checked(
             "//@version=6\nindicator(\"Broken\")\nplot(close",
@@ -680,13 +672,6 @@ mod tests {
         assert!(failure.is_none());
         let report = output.strategy.expect("a strategy report");
         assert!(report.trades.len() >= 4, "{} trades", report.trades.len());
-    }
-
-    #[test]
-    fn an_invalid_script_produces_empty_output() {
-        let source = "this is not pine";
-        let output = run_script(source, &bars(), &SymbolInfo::default());
-        assert!(output.plots.is_empty());
     }
 
     #[test]

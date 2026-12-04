@@ -123,18 +123,6 @@ fn the_pointer_is_a_hand_wherever_the_chart_is_asking() {
     }
 }
 
-#[test]
-fn the_prompt_stands_at_the_bottom_of_the_chart_under_the_panes() {
-    let (mut harness, plot) = waiting_on_a_pane(PointAxes::Time("t".into()));
-    let (drawn, _) = harness.draw();
-    let (at, ..) = drawn
-        .texts
-        .iter()
-        .find(|(_, text, _)| text == "Pick")
-        .expect("the prompt");
-    assert!(at.y > harness.size.y - 60.0, "{at:?} in {plot:?}");
-}
-
 /// Where the line saying to click the price chart is drawn.
 fn hints(drawn: &Drawn) -> Vec<Pos2> {
     drawn

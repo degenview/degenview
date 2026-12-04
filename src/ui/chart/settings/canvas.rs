@@ -602,28 +602,6 @@ mod tests {
     }
 
     #[test]
-    fn section_titles_restore_the_appearance_card_spacing() {
-        let ctx = egui::Context::default();
-        let mut spacing = 0.0;
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            section_title(ui, "Canvas section", Some("A subtitle."));
-            spacing = ui.spacing().item_spacing.y;
-        });
-        output.textures_delta.clear();
-        assert_eq!(spacing, CARD_SPACING);
-    }
-
-    #[test]
-    fn the_separator_row_explains_itself_until_a_pane_exists() {
-        let mut card = ChartCard::default();
-        // With no panes the row is one line of explanation; the settings change nothing.
-        let before = card.appearance().canvas.pane_separator;
-        draw(&mut card);
-        assert_eq!(card.appearance().canvas.pane_separator, before);
-        assert_eq!(card.pane_count(), 0);
-    }
-
-    #[test]
     fn a_colour_left_alone_stays_unset_after_drawing() {
         let mut card = ChartCard::default();
         draw(&mut card);

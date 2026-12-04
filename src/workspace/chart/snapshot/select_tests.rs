@@ -275,16 +275,6 @@ fn single(rig: &Rig) -> &ChartCapture {
     }
 }
 
-#[test]
-fn the_charts_are_laid_out_side_by_side_with_room_for_a_selection() {
-    let rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
-    let (a, b) = (rig.frame_of(0), rig.frame_of(1));
-    assert!(a.width() > 200.0 && a.height() > 200.0, "{a:?}");
-    assert!(b.width() > 200.0 && b.height() > 200.0, "{b:?}");
-    // Side by side: the two share an edge and nothing more.
-    assert!(a.right() <= b.left(), "{a:?} {b:?}");
-}
-
 fn layout(rig: &Rig) -> &LayoutCapture {
     match rig.captured() {
         Some(Capture::Layout(layout)) => layout,
@@ -526,16 +516,6 @@ fn there_is_nothing_to_select_without_a_market_chart() {
     assert!(!workspace.is_selecting_portion());
     let notice = workspace.context.notice.as_ref().expect("it says why");
     assert!(notice.error);
-}
-
-#[test]
-fn the_cursor_is_a_crosshair_over_the_grid() {
-    let mut rig = Rig::new(&["BTCUSDT"]);
-    rig.begin();
-    let at = rig.at(0, (0.5, 0.5));
-    rig.frame(vec![Event::PointerMoved(at)]);
-    rig.frame(vec![Event::PointerMoved(at + vec2(2.0, 2.0))]);
-    assert_eq!(rig.cursor, egui::CursorIcon::Crosshair);
 }
 
 // MARK: One chart

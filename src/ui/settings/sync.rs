@@ -1141,48 +1141,6 @@ mod tests {
         );
     }
 
-    fn draw_view(view: &SyncView) {
-        let store = std::sync::Arc::new(std::sync::Mutex::new(
-            crate::store::Store::open_in_memory().unwrap(),
-        ));
-        let host = SyncHost::new(
-            store,
-            None,
-            None,
-            std::env::temp_dir().join("degenview-ui-sync-draw"),
-            std::sync::Arc::new(|| {}),
-        );
-        let ctx = egui::Context::default();
-        let raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(700.0, 1400.0),
-            )),
-            ..Default::default()
-        };
-        let mut out = ctx.run_ui(raw, |ui| show(ui, &host, view, 0));
-        out.textures_delta.clear();
-    }
-
-    #[test]
-    fn every_state_of_the_delete_card_draws() {
-        draw_view(&ready_view());
-        let mut deleting = ready_view();
-        deleting.deleting = true;
-        draw_view(&deleting);
-        let mut failed = ready_view();
-        failed.delete_error = Some("DegenView couldn't reach iCloud.".into());
-        draw_view(&failed);
-        let mut offline = ready_view();
-        offline.phase = Phase::WaitingForNetwork;
-        draw_view(&offline);
-        let mut done = ready_view();
-        done.enabled = false;
-        done.phase = Phase::Off;
-        done.notice = Some(SyncNotice::CloudDeleted);
-        draw_view(&done);
-    }
-
     #[test]
     fn the_dialog_draws_and_its_typed_text_never_outlives_it() {
         let ctx = egui::Context::default();

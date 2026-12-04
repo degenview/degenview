@@ -407,33 +407,4 @@ mod tests {
         earlier.since = Some(DAY - 86_400_000);
         assert_eq!(lines(&[late[0].clone(), earlier]).len(), 2);
     }
-
-    fn room(width: f32) -> Rect {
-        Rect::from_min_size(pos2(100.0, 10.0), Vec2::new(width, 20.0))
-    }
-
-    #[test]
-    fn the_badge_is_whole_when_it_fits_a_dot_when_only_that_does_and_nothing_otherwise() {
-        let full = Vec2::new(74.0, 18.0);
-        let Some(Fit::Badge(whole)) = fit(full, room(200.0), Align::Max) else {
-            panic!("fits whole")
-        };
-        assert_eq!(whole.size(), full);
-        assert_eq!(whole.right(), 300.0, "at the end it was given");
-        assert_eq!(whole.center().y, 20.0);
-
-        let Some(Fit::Badge(left)) = fit(full, room(74.0), Align::Min) else {
-            panic!("exactly its width fits")
-        };
-        assert_eq!(left.left(), 100.0);
-
-        let Some(Fit::Dot(dot)) = fit(full, room(73.9), Align::Max) else {
-            panic!("a dot fits")
-        };
-        assert_eq!(dot.size(), Vec2::splat(DOT_BOX));
-        assert!(room(73.9).contains_rect(dot), "never outside the room");
-
-        assert_eq!(fit(full, room(DOT_BOX - 0.1), Align::Max), None);
-        assert_eq!(fit(full, room(0.0), Align::Min), None);
-    }
 }

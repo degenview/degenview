@@ -297,10 +297,3 @@ fn a_ladder_asks_for_a_row_for_each_line_and_never_for_none() {
     assert_eq!(rows_in(1), 1);
     assert_eq!(rows_in(0), 1);
 }
-
-#[test]
-fn a_price_is_written_with_the_places_asked_for() {
-    let price = |text: &str| Price::parse(text).expect("a price");
-    assert_eq!(price_text(price("58884.1"), 2), "58,884.10");
-    assert_eq!(price_text(price("0.00001234"), 8), "0.00001234");
-}

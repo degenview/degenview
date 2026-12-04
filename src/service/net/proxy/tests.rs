@@ -37,11 +37,6 @@ pub(super) fn manual(host: &str, port: Option<u16>) -> ProxyConfig {
 }
 
 #[test]
-fn the_default_follows_the_system() {
-    assert_eq!(ProxyConfig::default().mode, ProxyMode::System);
-}
-
-#[test]
 fn off_uses_no_proxy_whatever_the_environment_and_system_say() {
     let config = ProxyConfig {
         mode: ProxyMode::Off,

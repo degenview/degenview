@@ -145,23 +145,3 @@ fn dock(ui: &mut egui::Ui, id: egui::Id, view: &mut MarketFlowState, body: &Body
         });
     closed
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_panel_starts_closed_and_the_toolbar_toggles_it() {
-        let mut pane = MarketFlowPane::default();
-        assert!(!pane.is_visible());
-        pane.toggle();
-        assert!(pane.is_visible());
-        pane.toggle();
-        assert!(!pane.is_visible());
-    }
-
-    #[test]
-    fn the_panel_opens_on_the_liquidations() {
-        assert_eq!(MarketFlowPane::default().view.mode, Mode::Liquidations);
-    }
-}

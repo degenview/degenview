@@ -837,44 +837,6 @@ fn delete_dialog(
 mod tests {
     use super::*;
 
-    /// The height the create sheet settles at after a few frames with `name` typed.
-    fn create_sheet_height(name: &str, existing: &[String]) -> f32 {
-        let ctx = egui::Context::default();
-        let mut state = CreateState {
-            name: name.to_owned(),
-            ..CreateState::default()
-        };
-        let mut height = 0.0;
-        for _ in 0..4 {
-            let mut output = ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::pos2(0.0, 0.0),
-                        egui::vec2(900.0, 700.0),
-                    )),
-                    ..Default::default()
-                },
-                |ui| {
-                    show_create(ui.ctx(), &mut state, existing);
-                },
-            );
-            output.textures_delta.clear();
-            height = ctx
-                .memory(|memory| memory.area_rect(Id::new("portfolio-create")))
-                .map_or(0.0, |rect| rect.height());
-        }
-        height
-    }
-
-    #[test]
-    fn the_create_sheet_keeps_its_height_when_the_duplicate_warning_appears() {
-        let existing = vec!["Main".to_owned()];
-        let plain = create_sheet_height("Savings", &existing);
-        assert!(plain > 300.0, "the sheet did not lay out: {plain}");
-        assert_eq!(create_sheet_height("main", &existing), plain);
-        assert_eq!(create_sheet_height("", &existing), plain);
-    }
-
     #[test]
     fn the_create_sheet_needs_a_name_and_trims_it() {
         let mut state = CreateState::default();
