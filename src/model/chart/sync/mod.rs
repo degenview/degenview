@@ -397,7 +397,8 @@ impl<'a> TimeAxis<'a> {
 
     /// The slot of this chart's bar for another chart's `shared` period. A chart of much longer
     /// bars marks the one holding its start; otherwise the bar that shares the most of that time,
-    /// the first of equals, and where none does (a weekend) the last before it.
+    /// the first of equals, and where none does (a weekend, a holiday) the first after it, as
+    /// TradingView.
     pub fn slot_of(&self, shared: BarPeriod) -> Option<f64> {
         let from = shared.from;
         let first = self.bars.first()?.open_time;
@@ -452,6 +453,10 @@ impl<'a> TimeAxis<'a> {
             if share > 0 && share == span.until.saturating_sub(span.from) {
                 break;
             }
+        }
+        // Nothing trades in that time: the next bar, not the one already over.
+        if most == 0 && span_of(slot)?.from <= from {
+            best = slot + 1;
         }
         Some(best as f64)
     }

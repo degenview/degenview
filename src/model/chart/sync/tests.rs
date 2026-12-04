@@ -978,12 +978,13 @@ fn charts_of_days_stamped_differently_mark_the_same_date() {
             }
         }
     }
-    // A market that never closes: the 13th is Friday for all, and its weekend is that Friday.
+    // A market that never closes: the 13th is Friday for all, and a stock's next bar after its
+    // weekend is Monday, where TradingView puts it.
     let round = round_days();
     for follower in &providers {
         assert_eq!(marked(&round, 12.5, follower), 9.0);
-        assert_eq!(marked(&round, 13.5, follower), 9.0, "Saturday");
-        assert_eq!(marked(&round, 14.5, follower), 9.0, "Sunday");
+        assert_eq!(marked(&round, 13.5, follower), 10.0, "Saturday");
+        assert_eq!(marked(&round, 14.5, follower), 10.0, "Sunday");
         assert_eq!(marked(follower, 9.5, &round), 12.0, "and back");
     }
 }
@@ -1139,14 +1140,18 @@ fn a_gap_or_a_late_stamp_does_not_reach_the_next_session() {
         Timeframe::HOUR_1,
         &[date(12) + 7 * HOUR, date(12) + 15 * HOUR],
     );
-    assert_eq!(marked(&gappy, 0.5, &hours), 0.0, "07:00 is before the open");
-    // Sunday's point runs 45 seconds into Monday: still the weekend, so Friday's bar.
+    assert_eq!(
+        marked(&gappy, 0.5, &hours),
+        1.0,
+        "07:00: the session still to open"
+    );
+    // Sunday's point runs 45 seconds into Monday: still the weekend, so the next bar, Monday's.
     let stock = weekdays_stamped(Some(Grid::UsEquities), 0);
     let daily = line(
         Timeframe::DAY_1,
         &[date(14) + 17_000, date(15) + 45_000, date(16) + 12_000],
     );
-    assert_eq!(marked(&daily, 0.5, &stock), 9.0);
+    assert_eq!(marked(&daily, 0.5, &stock), 10.0);
 }
 
 fn timeframe(count: u16, unit: TimeUnit) -> Timeframe {
@@ -1214,6 +1219,66 @@ fn daily_points_on_a_monthly_tab_each_mark_themselves() {
         TimeAxis::new(Box::leak(points.into_boxed_slice())).of_points(Some(Timeframe::MONTH_1));
     for slot in 0..39 {
         assert_eq!(marked(&line, f64::from(slot) + 0.5, &line), f64::from(slot));
+    }
+}
+
+/// TradingView's own answers (`setExternalPosition` on its chart, 2026-12-04) for AAPL and
+/// BTCUSDT around Thanksgiving: Thursday 26 November is a holiday and the 28th a Saturday.
+#[test]
+fn linked_charts_mark_the_bars_tradingview_marks() {
+    let open = |day: i64| on(2026, 11, day) + 14 * HOUR + HOUR / 2;
+    let stock = Some(Grid::UsEquities);
+    // AAPL's days: 23, 24, 25, 27, 30 November and 1 December.
+    let days = candles(
+        stock,
+        Timeframe::DAY_1,
+        &[23, 24, 25, 27, 30, 31].map(|day| on(2026, 11, day)),
+    );
+    // Its hours: the first of each of those sessions.
+    let hours = candles(
+        stock,
+        Timeframe::HOUR_1,
+        &[open(25), open(27), open(30), open(31)],
+    );
+    let weeks = candles(
+        stock,
+        Timeframe::WEEK_1,
+        &[on(2026, 11, 23), on(2026, 11, 30)],
+    );
+    let btc = candles(
+        Some(Grid::Utc),
+        Timeframe::DAY_1,
+        &(23..=31).map(|day| on(2026, 11, day)).collect::<Vec<_>>(),
+    );
+    // AAPL days to BTC days: 25, 27, 30 November, 1 December.
+    for (slot, day) in [(2.0, 25), (3.0, 27), (4.0, 30), (5.0, 31)] {
+        assert_eq!(
+            marked(&days, slot + 0.5, &btc),
+            f64::from(day - 23),
+            "{day}"
+        );
+    }
+    // AAPL days to AAPL hours: that session's first bar. To weeks: the week holding the day.
+    for (slot, hour, week) in [
+        (2.0, 0.0, 0.0),
+        (3.0, 1.0, 0.0),
+        (4.0, 2.0, 1.0),
+        (5.0, 3.0, 1.0),
+    ] {
+        assert_eq!(marked(&days, slot + 0.5, &hours), hour);
+        assert_eq!(marked(&days, slot + 0.5, &weeks), week);
+    }
+    // BTC's holiday and weekend: AAPL marks the next session; its week still holds them.
+    for (day, daily, hour, week) in [
+        (26, 3.0, 1.0, 0.0),
+        (28, 4.0, 2.0, 0.0),
+        (29, 4.0, 2.0, 0.0),
+        (30, 4.0, 2.0, 1.0),
+    ] {
+        let x = f64::from(day - 23) + 0.5;
+        assert_eq!(marked(&btc, x, &days), daily, "{day}");
+        assert_eq!(marked(&btc, x, &hours), hour, "{day}");
+        assert_eq!(marked(&btc, x, &weeks), week, "{day}");
     }
 }
 

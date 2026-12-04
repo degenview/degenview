@@ -122,15 +122,17 @@ bar for that period (`TimeAxis::slot_of`).
 - A chart of much longer bars (twice the period or more) marks the one holding the period's start:
   a week running from January into February is January's.
 - Otherwise the other chart marks its bar that shares the **most** of that period, the first of
-  equals; where
-  none does (a stock chart under a crypto Saturday) its last bar before it. A currency pair's dates
-  begin the evening before, so its Thursday evening hours are Friday's.
+  equals; where none does (a stock chart under a crypto Saturday or a holiday) its first bar after
+  it, which is Monday's. A currency pair's dates begin the evening before, so for hours its
+  Thursday evening is Friday; dates are matched with dates.
 - So over a stock's Friday a crypto chart shows Friday, an hourly stock chart that session's first
   bar, and a month that begins on a Sunday starts with Monday's. A prediction market's point stamped
   seconds after the hour is that hour's.
 
-TradingView reports the hovered bar's time, a stock day as its session open
-(`timeScale().points().roughTime`, read from its chart 2026-12-04); it was not compared pair by pair.
+These are TradingView's answers too, measured by handing its own `setExternalPosition` the time
+one chart shares (`points().roughTime`) and reading the bar the other marks (AAPL and BTCUSDT,
+days, hours and weeks around Thanksgiving, 2026-12-04; the test
+`linked_charts_mark_the_bars_tradingview_marks`).
 A chart whose bar is off its screen draws no column. Price-based types (Renko, Kagi, ...) have no
 time: they neither report one nor draw another chart's column, but still draw their own crosshair
 under the pointer. `CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the
