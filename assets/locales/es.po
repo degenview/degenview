@@ -8210,6 +8210,10 @@ msgid "Link charts: position and zoom"
 msgstr "Vincular gráficos: posición y zoom"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Vincular gráficos: marcos temporales separados"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Vincular gráficos: zoom"
 
@@ -8321,6 +8325,14 @@ msgstr "Cargando"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "Cargando historial"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Cargando velas anteriores para la repetición…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "No hay velas de {timeframe} tan atrás"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -14585,6 +14597,10 @@ msgstr "Sincronizar ahora"
 msgid "Sync horizontal position"
 msgstr "Sincronizar posición horizontal"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Sincronizar marco temporal"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "La sincronización está desactivada. Todo lo de este Mac sigue aquí y tus otros Mac preguntarán qué hacer con sus copias."
@@ -14600,6 +14616,10 @@ msgstr "Qué sincronizar"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Sincronizar nivel de zoom"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Desactivado, el marco temporal que elija solo se aplica al gráfico seleccionado."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -20910,9 +20930,6 @@ msgstr "Importar desde TradingView…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "Instala la app de escritorio de TradingView, inicia sesión y abre los diseños y las listas de seguimiento que quieras traer."
 
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "Sus gráficos tenían intervalos distintos. Un diseño de DegenView tiene uno:"
-
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "Diseños, dibujos, listas de seguimiento y scripts que la app de TradingView ha cargado."
 
@@ -20989,6 +21006,14 @@ msgstr "La comparación con {symbol}: no tiene mercado"
 
 msgid "The script library couldn’t be opened."
 msgstr "No se pudo abrir la biblioteca de scripts."
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Los gráficos cuyo intervalo no se puede conservar se abren en:"
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} no tiene velas de {interval}"
 
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "El intervalo {interval} no es una temporalidad aquí"

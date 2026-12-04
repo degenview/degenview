@@ -830,3 +830,18 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
         }
     }
 }
+
+/// The chart's bars are cut by a replay already; another market's candle on the last of them may
+/// still be forming, and neither the line nor the legend may know how it ends.
+#[test]
+fn a_replay_hides_a_compared_candle_that_was_not_over() {
+    let mut chart = harness(&[("ETHUSDT", market(300, |n| 4_000.0 + n as f64))]);
+    chart.card.set_timeframe(Timeframe::HOUR_1);
+    let id = chart.card.overlay_list().as_slice()[0].id;
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_299.0));
+    // Half way through the hour that opens at 200.
+    chart.card.set_replay_end(Some(200 * HOUR + HOUR / 2));
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_199.0));
+    chart.card.set_replay_end(Some(201 * HOUR));
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_200.0));
+}

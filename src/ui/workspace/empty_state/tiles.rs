@@ -446,7 +446,7 @@ pub fn layout_card(ui: &mut Ui, rect: Rect, layout: &LayoutSummary) -> Response 
         layout.chart_count,
         "{count} chart · {timeframe}",
         "{count} charts · {timeframe}",
-        timeframe = layout.timeframe
+        timeframe = &layout.timeframe
     );
     let response = crate::ui::accessibility::label(
         response,

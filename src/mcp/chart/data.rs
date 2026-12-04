@@ -51,7 +51,7 @@ pub struct CandleMeta {
     pub workspace_id: u64,
     pub chart_id: u64,
     pub instrument: InstrumentId,
-    /// The workspace timeframe's label (`1D`).
+    /// This chart's timeframe label (`1D`).
     pub timeframe: String,
     pub chart_type: ChartType,
     /// Whether the market can serve older history than the chart holds.

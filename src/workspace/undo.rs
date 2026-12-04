@@ -446,8 +446,14 @@ impl ChartWorkspace {
 
     pub(super) fn drop_rulers(&mut self) {
         for chart in &mut self.charts {
-            chart.drawings.retain(|drawing| !is_ruler(drawing));
+            chart.drop_rulers();
         }
+    }
+}
+
+impl Chart {
+    pub(super) fn drop_rulers(&mut self) {
+        self.drawings.retain(|drawing| !is_ruler(drawing));
     }
 }
 

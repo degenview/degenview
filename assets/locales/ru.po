@@ -8834,6 +8834,10 @@ msgid "Link charts: position and zoom"
 msgstr "Связывание графиков: позиция и масштаб"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Связывание графиков: разные таймфреймы"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Связывание графиков: масштаб"
 
@@ -8951,6 +8955,14 @@ msgstr "Загрузка"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "Загрузка истории"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Загрузка более ранних свечей для воспроизведения…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "Нет свечей {timeframe} за такой давний период"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -15570,6 +15582,10 @@ msgstr "Синхронизировать сейчас"
 msgid "Sync horizontal position"
 msgstr "Синхронизировать позицию по времени"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Синхронизировать таймфрейм"
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
@@ -15589,6 +15605,10 @@ msgstr "Что синхронизировать"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Синхронизировать масштаб"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Если выключено, выбранный таймфрейм применяется только к выделенному графику."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -22572,10 +22592,6 @@ msgstr "Импорт из TradingView…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "Установите настольное приложение TradingView, войдите в аккаунт и откройте макеты и списки наблюдения, которые хотите перенести."
 
-#: src/ui/tradingview/preview.rs
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "У его графиков были разные интервалы. У макета DegenView он один:"
-
 #: src/ui/tradingview/mod.rs
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "Макеты, рисунки, списки наблюдения и скрипты, загруженные приложением TradingView."
@@ -22686,6 +22702,14 @@ msgstr "Сравнение с {symbol}: ему не сопоставлен ры�
 #: src/host/tradingview/apply.rs
 msgid "The script library couldn’t be opened."
 msgstr "Не удалось открыть библиотеку скриптов."
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Графики, интервал которых нельзя сохранить, откроются на:"
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "У {source} нет свечей {interval}"
 
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"

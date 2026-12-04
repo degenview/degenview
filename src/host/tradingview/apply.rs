@@ -162,7 +162,7 @@ fn add_layouts(
                 candle_count: 0,
                 last_opened_at_ms: None,
                 autosave: None,
-                sync: Default::default(),
+                sync: layout.sync(),
             }
         })
         .collect();

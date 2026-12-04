@@ -9,7 +9,6 @@ use crate::store::scripts::ScriptStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::store::{SharedStore, Store};
 use degenview_market::venue::search::SearchResult;
-use degenview_market_core::Timeframe;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -652,8 +651,8 @@ fn rebuilding_the_preview_does_not_read_the_script_library_again() {
     preview(&mut import, &ctx);
     let once = opened.load(Ordering::SeqCst);
     assert_eq!(once, 1);
-    for timeframe in [Timeframe::HOUR_1, Timeframe::DAY_1, Timeframe::MINUTE_5] {
-        import.act(Action::SetTimeframe("Ab".into(), timeframe), &ctx);
+    for _ in 0..3 {
+        import.act(Action::ToggleLayout("Ab".into()), &ctx);
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             import.show(ui.ctx());
         });

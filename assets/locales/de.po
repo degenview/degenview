@@ -8210,6 +8210,10 @@ msgid "Link charts: position and zoom"
 msgstr "Charts verknüpfen: Position und Zoom"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Charts verknüpfen: getrennte Zeiteinheiten"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Charts verknüpfen: Zoom"
 
@@ -8321,6 +8325,14 @@ msgstr "Wird geladen"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "Verlauf lädt"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Ältere Kerzen für die Wiedergabe werden geladen …"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "Keine {timeframe}-Kerzen so weit zurück"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -14585,6 +14597,10 @@ msgstr "Jetzt synchronisieren"
 msgid "Sync horizontal position"
 msgstr "Horizontale Position synchronisieren"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Zeiteinheit synchronisieren"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "Die Synchronisation ist aus. Auf diesem Mac ist noch alles vorhanden, und deine anderen Macs fragen, was mit ihren Kopien geschehen soll."
@@ -14600,6 +14616,10 @@ msgstr "Was synchronisieren"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Zoomstufe synchronisieren"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Aus: Die gewählte Zeiteinheit gilt nur für den ausgewählten Chart."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -20928,10 +20948,6 @@ msgstr "Aus TradingView importieren …"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "Installiere die Desktop-App von TradingView, melde dich an und öffne die Layouts und Watchlists, die du übernehmen willst."
 
-#: src/ui/tradingview/preview.rs
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "Die Charts hatten verschiedene Intervalle. Ein DegenView-Layout hat nur eines:"
-
 #: src/ui/tradingview/mod.rs
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "Layouts, Zeichnungen, Watchlists und Skripte, die die TradingView-App geladen hat."
@@ -21033,6 +21049,14 @@ msgstr "Der Vergleich mit {symbol}: Ihm ist kein Markt zugeordnet"
 #: src/host/tradingview/apply.rs
 msgid "The script library couldn’t be opened."
 msgstr "Die Skriptbibliothek konnte nicht geöffnet werden."
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Charts, deren Intervall nicht beibehalten werden kann, öffnen mit:"
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} hat keine {interval}-Kerzen"
 
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"
