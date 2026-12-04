@@ -57,15 +57,16 @@ fn anchor(time_ms: i64, price: f64) -> Anchor {
 }
 
 /// Seven well-separated points inside the plot: the longest tool takes seven, and the first four
-/// are what the tools of three or four points have always been placed with.
+/// are what the tools of three or four points have always been placed with. Each stands in the
+/// middle of a bar's 100 px slot, where a point placed there lands.
 const POINTS: [Pos2; 7] = [
-    pos2(200.0, 200.0),
-    pos2(420.0, 110.0),
-    pos2(640.0, 270.0),
-    pos2(520.0, 340.0),
-    pos2(720.0, 150.0),
-    pos2(800.0, 300.0),
-    pos2(880.0, 120.0),
+    pos2(250.0, 200.0),
+    pos2(450.0, 110.0),
+    pos2(650.0, 270.0),
+    pos2(550.0, 340.0),
+    pos2(750.0, 150.0),
+    pos2(850.0, 300.0),
+    pos2(950.0, 120.0),
 ];
 
 // MARK: Projection and editing
@@ -247,7 +248,9 @@ fn a_duplicate_is_offset_unlocked_and_has_its_own_id() {
     assert!(!copy.locked());
     let (before, after) = (original.anchors(), copy.anchors());
     let moved = proj.point(after[0]) - proj.point(before[0]);
-    assert!((moved - edit::DUPLICATE_OFFSET).length() < 0.5, "{moved:?}");
+    // A bar here is wider than the offset: the copy takes the next one.
+    let offset = vec2(proj.slot_width, edit::DUPLICATE_OFFSET.y);
+    assert!((moved - offset).length() < 0.5, "{moved:?}");
 }
 
 // MARK: The magnet
@@ -992,7 +995,7 @@ fn every_placed_tool_can_be_selected_moved_and_deleted() {
         let at = rig.body(id);
 
         // Drag the body: every anchor moves, in one step.
-        rig.drag(at, at + vec2(40.0, 25.0));
+        rig.drag(at, at + vec2(100.0, 25.0));
         assert_eq!(rig.undo_steps, steps + 1, "{tool:?} move is one step");
         let after = rig.last().anchors();
         assert_eq!(after.len(), before.len());
@@ -1144,7 +1147,7 @@ fn shift_click_builds_a_selection_that_moves_together_in_one_step() {
     rig.modifiers = Modifiers::NONE;
     assert_eq!(rig.selected.len(), 2, "{:?}", rig.selected);
     let before: Vec<_> = rig.drawings.iter().map(Drawing::anchors).collect();
-    rig.drag(b, b + vec2(60.0, 0.0));
+    rig.drag(b, b + vec2(100.0, 0.0));
     assert_eq!(rig.undo_steps, steps + 1, "moving a selection is one step");
     for (index, old) in before.iter().enumerate() {
         assert!(
@@ -1340,6 +1343,60 @@ fn vertices_are_added_by_double_click_on_a_selected_path_is_not_a_properties_req
     assert_eq!(rig.opened, Some(id));
 }
 
+// MARK: Bars
+
+/// The anchor in the middle of bar `index` of the rig's minute bars, 100 px each.
+fn on_bar(anchor: Anchor, index: i64) {
+    assert_eq!(anchor.time_ms, index * 60_000, "{anchor:?}");
+}
+
+#[test]
+fn a_point_lands_on_the_bar_under_the_pointer_and_keeps_the_pointers_price() {
+    let mut rig = Rig::with_tool(Tool::TrendLine);
+    // Anywhere in a bar's slot, past the newest of the ten bars too.
+    rig.click(pos2(203.0, 200.0));
+    rig.click(pos2(1297.0 - 300.0, 110.0));
+    let anchors = rig.last().anchors();
+    on_bar(anchors[0], 2);
+    on_bar(anchors[1], 9);
+    assert!((anchors[0].price - rig.scale.price(200.0)).abs() < 1e-6);
+
+    // A dragged end steps to the bar under the pointer.
+    rig.tool = Tool::Cursor;
+    rig.settle();
+    let end = rig.px(anchors[0]);
+    rig.drag(end, pos2(490.0, 300.0));
+    on_bar(rig.last().anchors()[0], 4);
+    on_bar(rig.last().anchors()[1], 9);
+}
+
+#[test]
+fn a_drawing_moves_by_the_bars_the_pointer_crosses_and_stays_on_them() {
+    let mut rig = Rig::with_tool(Tool::TrendLine);
+    rig.click(POINTS[0]);
+    rig.click(POINTS[1]);
+    rig.tool = Tool::Cursor;
+    rig.selected = vec![rig.last().id()];
+    rig.settle();
+    let grab = rig
+        .px(rig.last().anchors()[0])
+        .lerp(rig.px(rig.last().anchors()[1]), 0.5);
+    // Within the slot it was grabbed in: only up and down.
+    rig.drag(grab, grab + vec2(30.0, 40.0));
+    on_bar(rig.last().anchors()[0], 2);
+    on_bar(rig.last().anchors()[1], 4);
+    // Into the next slot: one bar.
+    rig.settle();
+    let (a, b) = (
+        rig.px(rig.last().anchors()[0]),
+        rig.px(rig.last().anchors()[1]),
+    );
+    let grab = a.lerp(b, (380.0 - a.x) / (b.x - a.x));
+    rig.drag(grab, grab + vec2(40.0, 0.0));
+    on_bar(rig.last().anchors()[0], 3);
+    on_bar(rig.last().anchors()[1], 5);
+}
+
 // MARK: Shift, magnet and freehand
 
 #[test]
@@ -1348,7 +1405,8 @@ fn shift_squares_a_rectangle_and_circles_an_ellipse_and_levels_a_line() {
         let mut rig = Rig::with_tool(tool);
         rig.modifiers = Modifiers::SHIFT;
         rig.click(POINTS[0]);
-        rig.click(pos2(500.0, 260.0));
+        // Wider than tall by the pointer: the square takes the width, two bars of it.
+        rig.click(pos2(450.0, 160.0));
         let anchors = rig.last().anchors();
         let (a, b) = (rig.px(anchors[0]), rig.px(anchors[1]));
         let size = b - a;

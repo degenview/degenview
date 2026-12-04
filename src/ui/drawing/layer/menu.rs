@@ -7,7 +7,7 @@ use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::DrawingStyle;
-use crate::model::{Caps, Drawing, DrawingCommand, Geometry, Tool};
+use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{chart::series, kit, shortcut, theme};
@@ -1035,8 +1035,11 @@ impl DrawingLayer {
                         .or_else(|| screen.outlines.first().map(|path| (path.clone(), true)));
                     if let Some((path, closed)) = path
                         && let Some(segment) = nearest_segment(&path, closed, point)
-                        && let Some(changed) =
-                            edit::with_inserted_vertex(drawing, segment, proj.anchor(point))
+                        && let Some(changed) = edit::with_inserted_vertex(
+                            drawing,
+                            segment,
+                            proj.bar_anchor(point, MagnetMode::Off).0,
+                        )
                     {
                         replace(frame, changed);
                     }

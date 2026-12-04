@@ -9,5 +9,16 @@
       "ru": "Вертикальная линия перекрестия теперь переходит от свечи к свече и стоит посередине каждой, как в TradingView.",
       "zh": "十字光标的竖线现在逐根 K 线跳动，停在每根 K 线的正中，与 TradingView 一致。"
     }
+  },
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Drawing points now land on the candle under the pointer, and a dragged drawing moves candle by candle, as on TradingView. Brush strokes stay freehand.",
+      "de": "Punkte von Zeichnungen landen jetzt auf der Kerze unter dem Zeiger, und eine verschobene Zeichnung bewegt sich Kerze für Kerze, wie bei TradingView. Pinselstriche bleiben freihändig.",
+      "es": "Los puntos de los dibujos caen ahora en la vela bajo el puntero, y un dibujo arrastrado se mueve vela a vela, como en TradingView. Los trazos de pincel siguen siendo a mano alzada.",
+      "ru": "Точки рисунков теперь ставятся на свечу под указателем, а перетаскиваемый рисунок движется по свечам, как в TradingView. Штрихи кисти остаются свободными.",
+      "zh": "绘图的点现在落在指针下方的 K 线上，拖动绘图时逐根 K 线移动，与 TradingView 一致。画笔笔迹仍为自由手绘。"
+    }
   }
 ]

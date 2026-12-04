@@ -9,7 +9,7 @@ use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{Anchor, Tool};
+use crate::model::{Anchor, MagnetMode, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
@@ -60,11 +60,11 @@ pub(super) fn request(
     let finite = |price: f64| price.is_finite().then_some(price);
     let (time_ms, price, target) = match spot {
         Spot::Plot => {
-            let Anchor { time_ms, price } = projection.anchor(at);
+            let Anchor { time_ms, price } = projection.bar_anchor(at, MagnetMode::Off).0;
             (Some(time_ms), finite(price), Target::Background)
         }
         Spot::PriceAxis => (None, finite(scale.price(at.y)), Target::PriceAxis),
-        Spot::TimeAxis => (Some(projection.time(at.x)), None, Target::TimeAxis),
+        Spot::TimeAxis => (Some(projection.bar_time(at.x)), None, Target::TimeAxis),
         Spot::Pane(index) => match pane_ids.get(index) {
             Some(&instance) => (None, None, Target::Pane { instance }),
             None => (None, None, Target::Background),

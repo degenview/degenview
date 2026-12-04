@@ -118,8 +118,8 @@ pub(super) fn resize_box(a: Anchor, b: Anchor, handle: BoxHandle, to: Anchor) ->
 }
 
 /// `original` after dragging `part` from `press` to `now`. `target` is where an anchor handle
-/// lands (the pointer, or the magnet's pick); a body drag moves every anchor by the pointer's
-/// pixel delta, which keeps it right on a log scale too.
+/// lands (the pointer's bar, with the magnet's price); a body drag moves every anchor by the
+/// bars the pointer crossed and by its pixels up or down, which keeps it right on a log scale too.
 /// `edited`, with a Gann square's ratio of price to time held at what `original` had while one of
 /// its corners moves: the corner takes the price its bars-wide box would have at that ratio.
 /// Anything else, or a box with no ratio to hold, is `edited` as it was.
@@ -167,9 +167,15 @@ pub(super) fn edited(
     proj: &Projection,
 ) -> Drawing {
     let delta = now - press;
+    // A drawing moves by whole bars, stepping when the crosshair does.
+    let stepped = Vec2::new(
+        proj.slots_between(press.x, now.x) as f32 * proj.slot_width,
+        delta.y,
+    );
     let mut result = original.clone();
     match part {
-        Part::Body => translate(&mut result, delta, proj),
+        Part::Body if pinned(&result) => translate(&mut result, delta, proj),
+        Part::Body => translate(&mut result, stepped, proj),
         // A pinned table has no anchor to set: its corner moves with the pointer instead.
         Part::Anchor(_) if pinned(&result) => translate(&mut result, delta, proj),
         Part::Anchor(index) => {
@@ -244,7 +250,7 @@ pub(super) fn edited(
         },
         Part::Label => {
             if let Some(label) = result.anchors_mut().into_iter().nth(1) {
-                *label = proj.anchor(proj.point(*label) + delta);
+                *label = shifted(*label, stepped, proj);
             }
         }
         Part::Width => {
@@ -281,8 +287,8 @@ fn dragged_width(original: &Drawing, proj: &Projection, press: Pos2, now: Pos2) 
     ))
 }
 
-/// Moves a drawing by `delta` px on screen. A drawing at chart points moves every anchor, which
-/// keeps it right on a log scale too; a table pinned to the screen moves its pinned place by the
+/// Moves a drawing by `delta` px on screen, to the nearest whole bar across. A drawing at chart
+/// points moves every anchor, which keeps it right on a log scale too; a table pinned to the screen moves its pinned place by the
 /// same fraction of the plot.
 pub(super) fn translate(drawing: &mut Drawing, delta: Vec2, proj: &Projection) {
     if let Some(Geometry::Table(table)) = drawing.geometry_mut()
@@ -294,8 +300,27 @@ pub(super) fn translate(drawing: &mut Drawing, delta: Vec2, proj: &Projection) {
         return;
     }
     for anchor in drawing.anchors_mut() {
-        *anchor = proj.anchor(proj.point(*anchor) + delta);
+        *anchor = shifted(*anchor, delta, proj);
     }
+}
+
+/// `anchor` moved by `delta` px, across by the nearest count of bars. It is counted in bars, not
+/// read back off the screen, so a point on a bar stays exactly on one, and one between two (a
+/// brush stroke's) keeps its place there.
+fn shifted(anchor: Anchor, delta: Vec2, proj: &Projection) -> Anchor {
+    let bars = f64::from(delta.x / proj.slot_width).round();
+    let time_ms = if bars == 0.0 || !bars.is_finite() {
+        anchor.time_ms
+    } else {
+        proj.times
+            .time_at(proj.times.index_of(anchor.time_ms) + bars)
+    };
+    let price = if delta.y == 0.0 {
+        anchor.price
+    } else {
+        proj.scale.price(proj.scale.y(anchor.price) + delta.y)
+    };
+    Anchor { time_ms, price }
 }
 
 /// Whether the drawing is a table pinned to the screen.
@@ -438,7 +463,10 @@ fn keep_channel_width(
         _ => return,
     };
     if let Some(y) = lines::y_at(edge_a, edge_b, pc.x) {
-        *new_c = proj.anchor(Pos2::new(pc.x, y + offset));
+        *new_c = Anchor {
+            time_ms: c.time_ms,
+            price: proj.scale.price(y + offset),
+        };
     }
 }
 
@@ -487,11 +515,16 @@ pub(super) fn without_vertex(drawing: &Drawing, index: usize) -> Option<Drawing>
     Some(result)
 }
 
-/// A copy of `drawing` under `id`, moved by [`DUPLICATE_OFFSET`] on screen so it does not sit
+/// A copy of `drawing` under `id`, moved by [`DUPLICATE_OFFSET`] on screen, and at least a bar
+/// across (a vertical line has nowhere else to go), so it does not sit
 /// exactly on the original, and unlocked.
 pub(super) fn duplicate(drawing: &Drawing, id: u64, proj: &Projection) -> Drawing {
     let mut copy = drawing.clone().with_id(id);
-    translate(&mut copy, DUPLICATE_OFFSET, proj);
+    let mut offset = DUPLICATE_OFFSET;
+    if !pinned(&copy) {
+        offset.x = (offset.x / proj.slot_width).round().max(1.0) * proj.slot_width;
+    }
+    translate(&mut copy, offset, proj);
     copy.set_locked(false);
     copy
 }

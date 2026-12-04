@@ -6,6 +6,7 @@ use super::events;
 use super::frame::FrameLayout;
 use super::*;
 use crate::i18n::tr;
+use crate::model::MagnetMode;
 use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
 use crate::service::provider_message;
@@ -391,7 +392,7 @@ pub(super) fn report_hover(
     });
     if on_plot {
         pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
-        pointer.hover_anchor = Some(projection.anchor(position));
+        pointer.hover_anchor = Some(projection.bar_anchor(position, MagnetMode::Off).0);
     } else if let Some((pane, (id, pine))) = on_pane {
         let shown = &layout.bars[view.start..view.end];
         pointer.hover_level =

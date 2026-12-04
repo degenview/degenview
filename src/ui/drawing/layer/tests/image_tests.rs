@@ -251,10 +251,10 @@ fn moving_a_picture_moves_both_corners_and_keeps_its_size() {
     let (mut rig, id) = placed_image();
     let before = rect_of(&rig);
     let grab = rig.body(id);
-    rig.drag(grab, grab + vec2(70.0, 30.0));
+    rig.drag(grab, grab + vec2(100.0, 30.0));
     let after = rect_of(&rig);
     assert!((after.size() - before.size()).length() < 1.0);
-    assert!(((after.min - before.min) - vec2(70.0, 30.0)).length() < 1.5);
+    assert!(((after.min - before.min) - vec2(100.0, 30.0)).length() < 1.5);
 }
 
 // MARK: Replacing, opacity, shape

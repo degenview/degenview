@@ -297,6 +297,24 @@ bar over the window: a grip of dots, then one button per favorite.
   other is clicked.
 - **Not done.** No keyboard way to reorder, no per-chart list, no star on the ruler or Zoom In.
 
+## Points stand on bars
+
+The time of a placed or dragged point is the open of the bar under the pointer, empty space past
+either end included: the bar the crosshair's column stands on (`Projection::bar_anchor`). The price
+is the pointer's own. A drawing dragged whole (and a note's label) steps by the bars the pointer
+crosses, counted in time so a point on a bar stays exactly on one; a point between two bars (a
+brush stroke's, one placed by an older build or on a shorter timeframe) keeps its place between
+them until its own handle is dragged. A duplicate moves at least one bar across.
+`Projection::anchor` stays exact, for screen points worked out from a shape's own size (a picture's
+corner, a pinned table let loose, a fixed Gann square's corner). A Shift constraint is applied
+before the point takes its bar, so a square or a 45 degree line can be up to half a bar off.
+
+Checked live on TradingView (BTCUSDT 1m, magnet off, 2026-12-04): trend line points land mid-bar,
+a dragged end steps bar to bar, a dragged line moves in whole bars, and the stored points of its
+brush (`getPoints`) carry bar times too. **Not matched:** our freehand strokes keep the pointer's
+own times. TradingView draws its brush smoothed, which is not built here, and snapped samples
+without it would be a staircase.
+
 ## Magnet and Keep drawing
 
 The strip's magnet cycles Off → Weak → Strong. Strong snaps an anchor to the open, high, low or
