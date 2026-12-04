@@ -3,6 +3,7 @@
 
 use super::{Hooks, RunError, Session};
 use crate::pine::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
+use crate::pine::outputs::drawings;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::AlertEvent;
 #[cfg(test)]
@@ -325,6 +326,7 @@ impl Session {
             is_confirmed: confirmed,
             is_last_confirmed_history: !realtime && (is_last_history.unwrap_or(is_last)),
         };
+        let bar_end = self.bar_end(&event.candle);
         let candle = event.candle;
         let mut context = RuntimeContext::new(candle.clone(), flags);
         if self.is_strategy() {
@@ -377,6 +379,7 @@ impl Session {
             self.last_committed_open_time = Some(open_time);
         }
         self.last_open_time = Some(open_time);
+        self.last_bar_end = bar_end;
         Ok(flags)
     }
 
@@ -435,7 +438,7 @@ impl Session {
             .cloned()
             .collect();
         let bar_count = (w.bar_index + 1) as usize;
-        VisualOutput {
+        let mut output = VisualOutput {
             overlay: self.program.declaration.overlay,
             bar_count,
             plots: sorted_by_id(&w.plots)
@@ -494,7 +497,15 @@ impl Session {
             behind_chart: self.program.declaration.overlay
                 && self.program.declaration.behind_chart.unwrap_or(false),
             scale_none: self.program.declaration.scale_none,
-        }
+        };
+        // A bar that has not closed is in no history yet.
+        let recorded = w.histories.get("time").map_or(0, |times| times.len());
+        let forming = self
+            .last_open_time
+            .filter(|_| (w.bar_index + 1) as usize > recorded)
+            .map(|open| (open, self.last_bar_end));
+        drawings::place_by_time(&mut output, w, forming, self.bar_seconds);
+        output
     }
 }
 
