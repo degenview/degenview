@@ -5,6 +5,7 @@
 //!
 //! A group gives way to a script's tables: Pine pins them to the plot's corners at the same inset,
 //! so each group slides along its edge to the first place clear of them (see [`clear_place`]).
+//! A pane's group keeps clear of the pane's title as well.
 //!
 //! These functions only draw and report a click. The chart card applies the action to its own
 //! viewport and Pine instance list, so there is one zoom/scroll state and one pane order.
@@ -21,11 +22,11 @@ const BUTTON: f32 = 20.0;
 const GAP: f32 = 2.0;
 const PADDING: f32 = 2.0;
 const INSET: f32 = 10.0;
-/// The gap a group keeps from a script table it slides past.
+/// The gap a sliding group keeps from a script table or a pane's title.
 const CLEARANCE: f32 = 6.0;
 /// What a pane's group sits in from the right of its pane.
 const PANE_RIGHT: f32 = 6.0;
-/// The room a pane keeps at its left for its title.
+/// The least room a pane needs for a title beside its buttons.
 const PANE_TITLE: f32 = 80.0;
 /// How long a group takes to fade in or out.
 const FADE: f32 = 0.12;
@@ -168,15 +169,13 @@ pub fn navigation_rects(plot: Rect, tables: &[Rect]) -> (Rect, [Rect; 5]) {
 }
 
 /// The group's pill and button rects, along the top-right of `pane` (left of `right`), or further
-/// left where a script table stands in that corner.
-pub fn pane_rects(pane: Rect, right: f32, tables: &[Rect]) -> (Rect, [Rect; 5]) {
+/// left where a script table stands in that corner. It never slides over the pane's `title`.
+pub fn pane_rects(pane: Rect, right: f32, title: Rect, tables: &[Rect]) -> (Rect, [Rect; 5]) {
     let size = vec2(group_width(5), BUTTON + 2.0 * PADDING);
     let top = pane.top() + (4.0f32).min((pane.height() - size.y).max(0.0) / 2.0);
-    let lane = Rect::from_x_y_ranges(
-        pane.left() + PANE_TITLE..=right - PANE_RIGHT,
-        top..=top + size.y,
-    );
-    let pill = clear_place(lane, size.x, Edge::Right, tables);
+    let lane = Rect::from_x_y_ranges(pane.left()..=right - PANE_RIGHT, top..=top + size.y);
+    let taken: Vec<Rect> = tables.iter().copied().chain([title]).collect();
+    let pill = clear_place(lane, size.x, Edge::Right, &taken);
     (pill, button_rects(pill))
 }
 
@@ -187,32 +186,29 @@ enum Edge {
     Right,
 }
 
-/// Where a group `width` wide stands in `lane`: at its `home` end when no table is in the way,
-/// else just past the nearest tables, towards the other end. With no clear place it stays home:
-/// a script never takes a chart's controls away, and a maximized pane's buttons are the only way
-/// back.
-fn clear_place(lane: Rect, width: f32, home: Edge, tables: &[Rect]) -> Rect {
+/// Where a group `width` wide stands in `lane`: at its `home` end when nothing `taken` is in
+/// the way, else just past the nearest of it, towards the other end. With no clear place it stays
+/// home: a script never takes a chart's controls away, and a maximized pane's buttons are the only
+/// way back.
+fn clear_place(lane: Rect, width: f32, home: Edge, taken: &[Rect]) -> Rect {
     let at = |left: f32| Rect::from_x_y_ranges(left..=left + width, lane.y_range());
     let blocked = |place: Rect| {
-        tables.iter().any(|table| {
-            let table = table.expand(CLEARANCE);
-            place.left() < table.right()
-                && table.left() < place.right()
-                && place.top() < table.bottom()
-                && table.top() < place.bottom()
+        taken.iter().any(|other| {
+            let other = other.expand(CLEARANCE);
+            place.left() < other.right()
+                && other.left() < place.right()
+                && place.top() < other.bottom()
+                && other.top() < place.bottom()
         })
     };
     let (start, mut lefts): (f32, Vec<f32>) = match home {
         Edge::Left => (
             lane.left(),
-            tables.iter().map(|t| t.right() + CLEARANCE).collect(),
+            taken.iter().map(|t| t.right() + CLEARANCE).collect(),
         ),
         Edge::Right => (
             lane.right() - width,
-            tables
-                .iter()
-                .map(|t| t.left() - CLEARANCE - width)
-                .collect(),
+            taken.iter().map(|t| t.left() - CLEARANCE - width).collect(),
         ),
     };
     lefts.retain(|left| (lane.left()..=lane.right() - width).contains(left));
@@ -241,8 +237,7 @@ fn button_rects(pill: Rect) -> [Rect; 5] {
 
 /// Whether a pane is tall and wide enough for its buttons beside a title.
 pub fn pane_fits(pane: Rect, right: f32) -> bool {
-    pane.height() >= BUTTON + 2.0 * PADDING
-        && right - PANE_RIGHT - (pane.left() + PANE_TITLE) >= group_width(5)
+    pane.height() >= BUTTON + 2.0 * PADDING && right - pane.left() >= group_width(5) + PANE_TITLE
 }
 
 // MARK: Drawing
@@ -333,14 +328,16 @@ pub fn navigation(
     clicked
 }
 
-/// One script pane's buttons along its top-right, clear of the script `tables` drawn in it.
-/// `hovered` is whether the pointer is over the pane. Returns the button clicked this frame.
+/// One script pane's buttons along its top-right, clear of the script `tables` drawn in it and of
+/// the pane's `title`. `hovered` is whether the pointer is over the pane. Returns the button
+/// clicked this frame.
 #[allow(clippy::too_many_arguments)]
 pub fn pane(
     ui: &mut Ui,
     id: Id,
     pane: Rect,
     right: f32,
+    title: Rect,
     tables: &[Rect],
     style: &CanvasStyle,
     state: PaneState,
@@ -349,7 +346,7 @@ pub fn pane(
     if !pane_fits(pane, right) {
         return None;
     }
-    let (pill, rects) = pane_rects(pane, right, tables);
+    let (pill, rects) = pane_rects(pane, right, title, tables);
     let over_group = ui.rect_contains_pointer(pill.expand(4.0));
     // A collapsed or maximized pane keeps its buttons: they are the only way back.
     let visibility = if state.collapsed || state.maximized {
@@ -430,7 +427,7 @@ mod tests {
         let pane_rect = Rect::from_min_size(Pos2::new(20.0, 400.0), vec2(600.0, 90.0));
         let right = 520.0;
         assert!(pane_fits(pane_rect, right));
-        let (pill, buttons) = pane_rects(pane_rect, right, &[]);
+        let (pill, buttons) = pane_rects(pane_rect, right, title_in(pane_rect, 60.0), &[]);
         assert!(pane_rect.contains_rect(pill));
         assert!(pill.right() < right);
         assert!(pill.top() >= pane_rect.top());
@@ -441,12 +438,17 @@ mod tests {
             vec2(600.0, crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT),
         );
         assert!(pane_fits(strip, right));
-        let (strip_pill, _) = pane_rects(strip, right, &[]);
+        let (strip_pill, _) = pane_rects(strip, right, title_in(strip, 60.0), &[]);
         assert!(strip.contains_rect(strip_pill) || strip_pill.height() <= strip.height() + 6.0);
         assert!(!pane_fits(
             Rect::from_min_size(Pos2::ZERO, vec2(100.0, 90.0)),
             100.0
         ));
+    }
+
+    /// A pane title `width` wide, where a pane sets it.
+    fn title_in(pane: Rect, width: f32) -> Rect {
+        Rect::from_min_size(pane.min + vec2(8.0, 6.0), vec2(width, 13.0))
     }
 
     /// A table as Pine pins it: `size` at a corner of `area`, `TABLE_MARGIN` in from its edges.
@@ -515,30 +517,44 @@ mod tests {
         );
     }
 
+    /// A script pane, its right edge and the area its script draws in: the pane's plot runs under
+    /// the price chart's, 8 points into the pane.
+    fn script_pane() -> (Rect, f32, Rect) {
+        let pane = Rect::from_min_size(Pos2::new(20.0, 400.0), vec2(600.0, 90.0));
+        let right = 520.0;
+        let plot =
+            Rect::from_x_y_ranges(pane.left()..=right, pane.top() + 8.0..=pane.bottom() - 8.0);
+        (pane, right, plot)
+    }
+
     #[test]
     fn a_top_right_table_keeps_a_panes_buttons_beside_it() {
-        let pane_rect = Rect::from_min_size(Pos2::new(20.0, 400.0), vec2(600.0, 90.0));
-        let right = 520.0;
-        // The pane's plot runs under the price chart's, 8 points into the pane.
-        let pane_plot = Rect::from_x_y_ranges(
-            pane_rect.left()..=right,
-            pane_rect.top() + 8.0..=pane_rect.bottom() - 8.0,
-        );
+        let (pane_rect, right, pane_plot) = script_pane();
+        let title = title_in(pane_rect, 60.0);
+        let home = pane_rects(pane_rect, right, title, &[]).0;
         let table = table_at_top_right(pane_plot, vec2(90.0, 30.0));
-        assert!(table.intersects(pane_rects(pane_rect, right, &[]).0));
-        let (pill, _) = pane_rects(pane_rect, right, &[table]);
-        assert!(clear_of(pill, &[table]), "{pill:?} covers {table:?}");
+        assert!(table.intersects(home));
+        let (pill, _) = pane_rects(pane_rect, right, title, &[table]);
+        assert!(clear_of(pill, &[table, title]), "{pill:?} covers {table:?}");
         assert_eq!(pill.right(), table.left() - CLEARANCE);
-        assert!(
-            pill.left() >= pane_rect.left() + PANE_TITLE,
-            "clear of the title"
-        );
         // A table as wide as the pane leaves them home, the only way back from a maximized pane.
         let wide = table_at_top_right(pane_plot, vec2(pane_plot.width() - 20.0, 30.0));
-        assert_eq!(
-            pane_rects(pane_rect, right, &[wide]).0,
-            pane_rects(pane_rect, right, &[]).0
-        );
+        assert_eq!(pane_rects(pane_rect, right, title, &[wide]).0, home);
+    }
+
+    #[test]
+    fn a_panes_buttons_never_slide_over_its_title() {
+        let (pane_rect, right, pane_plot) = script_pane();
+        let table = table_at_top_right(pane_plot, vec2(200.0, 30.0));
+        // A short title leaves room left of the table.
+        let short = title_in(pane_rect, 25.0);
+        let (pill, _) = pane_rects(pane_rect, right, short, &[table]);
+        assert!(clear_of(pill, &[table, short]));
+        // A long one does not: the buttons stay home rather than cover it.
+        let long = title_in(pane_rect, 212.0);
+        let (pill, _) = pane_rects(pane_rect, right, long, &[table]);
+        assert!(clear_of(pill, &[long]), "{pill:?} covers {long:?}");
+        assert_eq!(pill, pane_rects(pane_rect, right, long, &[]).0);
     }
 
     #[test]

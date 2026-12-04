@@ -171,14 +171,25 @@ pub(super) fn paint_pane_title(
     let wanted =
         layout.style.pane_buttons.wanted(hovered) || !shows_values(slot.rect) || slot.maximized;
     if wanted && buttons::pane_fits(slot.rect, layout.plot.right()) {
-        painter.text(
-            Pos2::new(slot.rect.left() + 8.0, slot.rect.top() + 6.0),
-            Align2::LEFT_TOP,
-            truncated(slot.name, 36),
-            FontId::proportional(11.0),
-            layout.style.text_color,
-        );
+        let (title, place) = pane_title(painter, layout, slot);
+        painter.galley(place.min, title, layout.style.text_color);
     }
+}
+
+/// A script pane's title as it is set, and where it stands. Known whether or not it is painted:
+/// the pane's buttons keep clear of it, and must not move as it comes and goes.
+pub(super) fn pane_title(
+    painter: &egui::Painter,
+    layout: &FrameLayout,
+    slot: &PaneSlot,
+) -> (std::sync::Arc<egui::Galley>, Rect) {
+    let title = painter.layout_no_wrap(
+        truncated(slot.name, 36),
+        FontId::proportional(11.0),
+        layout.style.text_color,
+    );
+    let place = Rect::from_min_size(slot.rect.min + egui::vec2(8.0, 6.0), title.size());
+    (title, place)
 }
 
 impl ChartCard {

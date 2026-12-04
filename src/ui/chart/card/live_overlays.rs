@@ -2,7 +2,7 @@
 //! point at.
 
 use super::events::{self, Placed as PlacedEvent};
-use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot, paint_pane_title};
+use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot, paint_pane_title, pane_title};
 use super::overlays::OverlayFrame;
 use super::*;
 use crate::ui::chart::scale_menu;
@@ -124,6 +124,7 @@ impl Overlays for LiveOverlays<'_> {
             egui::Id::new(("pane-buttons", self.chart_id, slot.id)),
             slot.rect,
             layout.plot.right(),
+            pane_title(painter, layout, slot).1,
             slot.tables,
             &layout.style,
             buttons::PaneState {

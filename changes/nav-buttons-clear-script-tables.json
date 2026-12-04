@@ -1,6 +1,6 @@
 [
   {
-    "kind": "fixed-rc",
+    "kind": "fixed",
     "rank": 2,
     "text": {
       "en": "A script's table in a corner of the chart is no longer covered by the chart's navigation or pane buttons: they move beside it.",
