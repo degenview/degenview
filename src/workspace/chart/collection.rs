@@ -137,7 +137,7 @@ impl ChartWorkspace {
             candles: displayed_candles(&chart.candles, replay_ms),
             replay_ms,
             drawings: &chart.drawings,
-            next_drawing_id: chart.next_drawing_id,
+            next_drawing_id: chart.drawings.next_id(),
         })
     }
 

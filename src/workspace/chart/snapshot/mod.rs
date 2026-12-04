@@ -226,7 +226,7 @@ impl ChartWorkspace {
         let drawings = if hidden {
             Vec::new()
         } else {
-            chart.drawings.clone()
+            chart.drawings.to_vec()
         };
         ChartParts {
             chart_id: chart.id,

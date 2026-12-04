@@ -2,7 +2,7 @@
 
 pub(in crate::workspace) mod collection;
 pub(in crate::workspace) mod context;
-mod drawing_sets;
+pub(in crate::workspace) mod drawing_sets;
 pub(in crate::workspace) mod extended;
 pub(in crate::workspace) mod listing;
 pub(in crate::workspace) mod live;
@@ -12,14 +12,13 @@ pub(in crate::workspace) mod symbol_picker;
 
 use super::PersistedChart;
 use crate::host::portfolio::card::CardRuntime;
+use crate::model::IndicatorConfig;
 use crate::model::chart::countdown::{Countdown, CountdownInput};
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::drawings::market::MarketDrawings;
 use crate::model::overlay::OverlayList;
 use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{Drawing, IndicatorConfig};
 use crate::service::{self};
 use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
@@ -30,6 +29,7 @@ use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
+use drawing_sets::ChartDrawings;
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -70,12 +70,8 @@ pub(super) struct Chart {
     pub(super) chart: ChartCard,
     pub(super) scale_mode: PriceScaleMode,
     pub(super) indicators: IndicatorConfig,
-    /// The drawings of the market the chart shows ([`drawing_sets`]).
-    pub(super) drawings: Vec<Drawing>,
-    /// The drawings of the markets the chart showed before, by market key.
-    pub(super) parked_drawings: MarketDrawings,
-    /// The next id a drawing takes: one counter for every market, ids being unique per chart.
-    pub(super) next_drawing_id: u64,
+    /// What is drawn on the chart ([`drawing_sets`]).
+    pub(super) drawings: ChartDrawings,
     pub(super) last_paper_quote: Option<(f64, Instant)>,
     /// Wall-clock time (epoch ms) the candles last arrived from the provider or its live feed.
     /// Paper trading stamps its quotes with this, never with the time they are read.
@@ -171,9 +167,7 @@ impl Chart {
             chart: ChartCard::default(),
             scale_mode: PriceScaleMode::default(),
             indicators: IndicatorConfig::default(),
-            drawings: Vec::new(),
-            parked_drawings: MarketDrawings::default(),
-            next_drawing_id: 1,
+            drawings: ChartDrawings::default(),
             last_paper_quote: None,
             last_data_ms: None,
             data_timeframe: None,

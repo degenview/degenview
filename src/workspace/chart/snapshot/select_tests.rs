@@ -646,7 +646,7 @@ fn the_replays_cut_candles_are_what_the_capture_shows() {
 fn hidden_drawings_are_not_in_the_capture() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-    rig.workspace.charts[index].drawings = vec![rectangle(1, 100 * HOUR)];
+    *rig.workspace.charts[index].drawings.shown_mut() = vec![rectangle(1, 100 * HOUR)];
     rig.settle();
     rig.begin();
     rig.drag(rig.at(0, (0.2, 0.2)), rig.at(0, (0.8, 0.8)));
@@ -793,7 +793,7 @@ fn a_skipped_frame_cancels() {
 fn escape_is_spent_on_the_selection_and_the_next_one_is_the_workspaces() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-    rig.workspace.charts[index].drawings = vec![rectangle(1, 100 * HOUR)];
+    *rig.workspace.charts[index].drawings.shown_mut() = vec![rectangle(1, 100 * HOUR)];
     rig.workspace.tools.select(rig.ids[0], vec![1]);
     rig.begin();
     rig.escape();
@@ -815,7 +815,7 @@ fn escape_is_spent_on_the_selection_and_the_next_one_is_the_workspaces() {
 fn the_charts_stand_back_while_it_runs() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-    rig.workspace.charts[index].drawings = vec![rectangle(1, 100 * HOUR)];
+    *rig.workspace.charts[index].drawings.shown_mut() = vec![rectangle(1, 100 * HOUR)];
     rig.workspace.toggle_tool(Tool::TrendLine);
     rig.settle();
     rig.begin();
@@ -885,18 +885,18 @@ fn nothing_is_written_not_an_undo_step_not_a_save_not_a_drawing() {
 fn freezing_leaves_the_live_chart_as_it_was() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-    rig.workspace.charts[index].drawings = vec![rectangle(1, 100 * HOUR)];
+    *rig.workspace.charts[index].drawings.shown_mut() = vec![rectangle(1, 100 * HOUR)];
     rig.settle();
     let (view, drawings, candles) = (
         rig.view_of(0),
-        rig.workspace.charts[index].drawings.clone(),
+        rig.workspace.charts[index].drawings.to_vec(),
         rig.workspace.charts[index].candles.clone(),
     );
     rig.begin();
     rig.drag(rig.at(0, (0.1, 0.1)), rig.at(0, (0.9, 0.9)));
     assert!(rig.captured().is_some());
     assert_eq!(rig.view_of(0), view);
-    assert_eq!(rig.workspace.charts[index].drawings, drawings);
+    assert_eq!(*rig.workspace.charts[index].drawings, drawings);
     assert_eq!(rig.workspace.charts[index].candles, candles);
     rig.settle();
     assert_eq!(rig.view_of(0), view);
