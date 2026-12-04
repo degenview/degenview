@@ -425,7 +425,7 @@ impl Related {
             found.insert(asset.clone(), answer);
             false
         });
-        if !PROVIDERS.contains(&of.source) || of.source.is_stock() || is_builder(of) {
+        if !PROVIDERS.contains(&of.source) || of.source.is_stock() || has_free_ticker(of) {
             return Some(Vec::new());
         }
         let asset = of.base_asset();
@@ -442,9 +442,20 @@ impl Related {
     }
 }
 
-/// A builder dex's market: its ticker says nothing about what trades elsewhere under it.
-fn is_builder(market: &SearchResult) -> bool {
-    market.source.is_builder_market(&market.full_symbol)
+/// A market anyone may list under any ticker: a Hyperliquid spot pair or builder dex market. Its
+/// ticker says nothing about what trades elsewhere under it (`TRUMP/USDC` there is not that coin).
+fn has_free_ticker(market: &SearchResult) -> bool {
+    market.source == DataSource::Hyperliquid
+        && (market.market() == Market::Spot || market.source.is_builder_market(&market.full_symbol))
+}
+
+/// Whether `hit` is a dollar market of `asset`. A market naming no quote (a Hyperliquid
+/// perpetual) is priced in what its venue prices in.
+fn is_dollar_market_of(hit: &SearchResult, asset: &str) -> bool {
+    let currency = || hit.source.price_currency(&hit.full_symbol);
+    !has_free_ticker(hit)
+        && hit.base_asset().eq_ignore_ascii_case(asset)
+        && is_dollar_quote(&hit.quote.clone().unwrap_or_else(currency))
 }
 
 fn same(a: &SearchResult, b: &SearchResult) -> bool {
@@ -469,11 +480,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
         service::search(source, asset)
             .unwrap_or_default()
             .into_iter()
-            .filter(|hit| {
-                !is_builder(hit)
-                    && hit.base_asset().eq_ignore_ascii_case(asset)
-                    && hit.quote.as_deref().is_some_and(is_dollar_quote)
-            })
+            .filter(|hit| is_dollar_market_of(hit, asset))
             .collect()
     })
     .collect();
@@ -722,7 +729,21 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC-USD");
 
-        let builder = SearchResult::new(DataSource::Hyperliquid, "xyz:BTC", "xyz:BTC");
-        assert_eq!(related.get(&ctx, &builder), Some(Vec::new()));
+        for free in ["xyz:BTC", "@142"] {
+            let market = SearchResult::new(DataSource::Hyperliquid, free, free);
+            assert_eq!(related.get(&ctx, &market), Some(Vec::new()), "{free}");
+        }
+    }
+
+    #[test]
+    fn only_hyperliquids_own_perpetuals_are_related_to_a_coin() {
+        let hyperliquid = |id: &str| SearchResult::new(DataSource::Hyperliquid, id, id);
+        let related = |hit: SearchResult| is_dollar_market_of(&hit, "TRUMP");
+        assert!(related(hyperliquid("TRUMP")));
+        assert!(!related(hyperliquid("@9").pair("TRUMP", "USDC")));
+        assert!(!related(hyperliquid("xyz:TRUMP")));
+        assert!(related(
+            SearchResult::new(DataSource::Binance, "TRUMPUSDT", "TRUMPUSDT").pair("TRUMP", "USDT")
+        ));
     }
 }
