@@ -49,14 +49,19 @@ pub struct Stack {
 /// A chart's legend for one frame.
 pub struct Plan {
     pub stacks: Vec<Stack>,
-    /// The toggle under the price chart's rows has folded every row away.
+    /// The toggle under the price chart's rows has folded every row away, on every pane.
     pub collapsed: bool,
 }
 
 impl Plan {
-    /// How many indicators the legend stands for.
-    pub fn count(&self) -> usize {
-        self.stacks.iter().map(|stack| stack.rows.len()).sum()
+    /// How many indicators the price chart's legend lists: what its toggle stands for, as on
+    /// TradingView, where each pane counts its own.
+    pub fn price_count(&self) -> usize {
+        self.stacks
+            .iter()
+            .filter(|stack| stack.pane.is_none())
+            .map(|stack| stack.rows.len())
+            .sum()
     }
 }
 
@@ -180,9 +185,11 @@ pub fn row_reach(painter: &egui::Painter, stack: &Stack, look: Look) -> Rect {
     else {
         return Rect::NOTHING;
     };
-    let set = set(painter, row, place.width(), look);
-    let pill = set.name_width(row) + buttons(row).len() as f32 * BUTTON.x;
-    let width = set.width(row).max(pill).min(place.width());
+    let room = place.width();
+    let rest = set(painter, row, room - eye_room(row), look).width(row) + eye_room(row);
+    let width = rest
+        .max(pill(painter, row, room, look).width(row))
+        .min(room);
     Rect::from_min_size(place.min, vec2(width, place.height()))
 }
 
@@ -324,6 +331,37 @@ fn fitting_buttons(row: &Row, name: f32, room: f32) -> Vec<Button> {
     kept
 }
 
+/// The room a row at rest keeps beside it: a hidden indicator's crossed eye, the way back.
+fn eye_room(row: &Row) -> f32 {
+    if row.visible { 0.0 } else { BUTTON.x }
+}
+
+/// A row under the pointer: its buttons, and its name set to the room they leave.
+struct Pill {
+    set: Set,
+    buttons: Vec<Button>,
+}
+
+impl Pill {
+    fn width(&self, row: &Row) -> f32 {
+        self.set.name_width(row) + self.buttons.len() as f32 * BUTTON.x
+    }
+}
+
+/// The pill of `row` at most `room` wide: buttons the menu also offers go first, then the name
+/// gives way to the ones left.
+fn pill(painter: &egui::Painter, row: &Row, room: f32, look: Look) -> Pill {
+    let whole = set(painter, row, room, look);
+    let buttons = fitting_buttons(row, whole.name_width(row), room);
+    let spare = room - buttons.len() as f32 * BUTTON.x;
+    let set = if whole.name_width(row) > spare {
+        set(painter, row, spare, look)
+    } else {
+        whole
+    };
+    Pill { set, buttons }
+}
+
 fn icon(button: Button, row: &Row) -> Icon {
     match button {
         Button::Eye if row.visible => Icon::Eye,
@@ -421,24 +459,18 @@ fn show_row(
     live: Live,
     outcome: &mut Outcome,
 ) {
-    let set = set(painter, row, place.width(), look);
+    let room = place.width();
+    let rest = set(painter, row, room - eye_room(row), look);
     if !live.interactive {
-        paint_resting(Some(ui), painter, row, &set, place, look);
+        paint_resting(Some(ui), painter, row, &rest, place, look);
         return;
     }
     let id = Id::new(("legend-row", chart_id, row.key));
-    let name_width = set.name_width(row);
-    let kept = fitting_buttons(row, name_width, place.width());
-    let resting = Rect::from_min_size(
-        place.min,
-        vec2(set.width(row).min(place.width()), place.height()),
-    );
+    let hover = pill(painter, row, room, look);
+    let resting = Rect::from_min_size(place.min, vec2(rest.width(row).min(room), place.height()));
     let pill = Rect::from_min_size(
         pos2(place.left(), place.center().y - BUTTON.y / 2.0 - 1.0),
-        vec2(
-            name_width + kept.len() as f32 * BUTTON.x,
-            (BUTTON.y + 2.0).min(place.height()),
-        ),
+        vec2(hover.width(row), (BUTTON.y + 2.0).min(place.height())),
     );
     let was_open = ui
         .ctx()
@@ -449,9 +481,9 @@ fn show_row(
     } else {
         resting
     };
-    let focused = ui
-        .memory(|memory| memory.focused())
-        .is_some_and(|focus| focus == id || kept.iter().any(|button| focus == id.with(*button)));
+    let focused = ui.memory(|memory| memory.focused()).is_some_and(|focus| {
+        focus == id || hover.buttons.iter().any(|button| focus == id.with(*button))
+    });
     let under_pointer = ui.rect_contains_pointer(reach);
     let selected = live.selected == Some(row.key);
     let configuring = matches!(row.key, IndicatorKey::Script(id) if live.open == Some(id));
@@ -488,7 +520,7 @@ fn show_row(
     name.on_hover_text(&row.full_title);
 
     if !open {
-        paint_resting(Some(ui), painter, row, &set, place, look);
+        paint_resting(Some(ui), painter, row, &rest, place, look);
         // A hidden indicator keeps its crossed eye in view: the way back.
         if !row.visible {
             let slot = Rect::from_min_size(
@@ -510,8 +542,9 @@ fn show_row(
     if selected {
         painter.rect_filled(pill, 4.0, theme::selected_tint(under_pointer));
     }
-    paint_name(Some(ui), painter, row, &set, place);
-    for (at, button) in kept.into_iter().enumerate() {
+    paint_name(Some(ui), painter, row, &hover.set, place);
+    let name_width = hover.set.name_width(row);
+    for (at, button) in hover.buttons.into_iter().enumerate() {
         let slot = Rect::from_min_size(
             pos2(
                 pill.left() + name_width + at as f32 * BUTTON.x,
@@ -568,7 +601,7 @@ fn show_button(
 }
 
 /// The toggle under the price chart's rows: folds every row on every pane away, and brings them
-/// back. Folded it also says how many indicators there are.
+/// back. Folded it also says how many rows the price chart has, where that is more than one.
 fn show_toggle(
     ui: &mut Ui,
     painter: &egui::Painter,
@@ -578,7 +611,7 @@ fn show_toggle(
     live: Live,
     outcome: &mut Outcome,
 ) {
-    let count = plan.count();
+    let count = plan.price_count();
     let Some(price) = plan.stacks.iter().find(|stack| stack.pane.is_none()) else {
         return;
     };
@@ -590,7 +623,7 @@ fn show_toggle(
     } else {
         places(price, true).len()
     };
-    let number = plan.collapsed.then(|| {
+    let number = (plan.collapsed && count > 1).then(|| {
         painter.layout_no_wrap(
             count.to_string(),
             FontId::proportional(TEXT_SIZE - 1.0),
@@ -655,3 +688,6 @@ fn show_toggle(
         );
     }
 }
+
+#[cfg(test)]
+mod tests;

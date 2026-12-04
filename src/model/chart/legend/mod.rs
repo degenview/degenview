@@ -77,8 +77,9 @@ impl ValueFormat {
     pub fn declared(format: Option<&str>, precision: Option<i64>, inherited: PriceFormat) -> Self {
         let places = precision.map(|places| places.clamp(0, 16) as u8);
         match format {
-            Some("format.volume") => Self::Volume,
-            Some("format.percent") => Self::Percent(places.unwrap_or(2)),
+            // A compiled declaration holds the constant's value, not its name.
+            Some("volume") => Self::Volume,
+            Some("percent") => Self::Percent(places.unwrap_or(2)),
             _ => places.map_or(Self::Price(inherited), Self::Fixed),
         }
     }

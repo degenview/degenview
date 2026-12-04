@@ -46,11 +46,23 @@ fn a_declared_format_wins_over_the_inherited_one() {
     let text =
         |format, precision, value| ValueFormat::declared(format, precision, inherited).text(value);
     assert_eq!(text(None, Some(4), Some(-1.5)), "-1.5000");
-    assert_eq!(text(Some("format.volume"), None, Some(5_600_000.0)), "5.6M");
-    assert_eq!(text(Some("format.percent"), None, Some(12.345)), "12.35%");
+    assert_eq!(text(Some("volume"), None, Some(5_600_000.0)), "5.6M");
+    assert_eq!(text(Some("percent"), None, Some(12.345)), "12.35%");
     assert_eq!(text(None, None, Some(-0.25)), inherited.format(-0.25));
     assert_eq!(text(None, None, None), NO_VALUE);
     assert_eq!(text(None, Some(2), Some(f64::NAN)), NO_VALUE);
+}
+
+#[test]
+fn the_format_a_compiled_declaration_holds_is_understood() {
+    let written = |format: &str, value: f64| {
+        let source = format!("//@version=6\nindicator(\"T\", format = {format})\nplot(close)\n");
+        let declared = compiler::compile(&source, Limits::default(), &LibraryRegistry).declaration;
+        let format = declared.format.as_deref();
+        ValueFormat::declared(format, declared.precision, PriceFormat::AUTO).text(Some(value))
+    };
+    assert_eq!(written("format.percent", 12.345), "12.35%");
+    assert_eq!(written("format.volume", 5_600_000.0), "5.6M");
 }
 
 #[test]
