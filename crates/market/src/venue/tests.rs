@@ -12,7 +12,7 @@ use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Bitget, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate,
-    Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, Yahoo,
+    Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, TqSdk, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -41,7 +41,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_fourteen_venues() {
+fn a_time_range_of_candles_is_asked_of_fifteen_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -85,7 +85,7 @@ fn a_venue_without_a_time_range_refuses_one_asked_of_it_directly_and_makes_no_re
 }
 
 #[test]
-fn a_chart_takes_its_forming_candle_from_a_socket_on_nine_venues_and_twelve_listings() {
+fn a_chart_takes_its_forming_candle_from_a_socket_on_eleven_venues_and_fifteen_listings() {
     assert_eq!(
         having(|venue| venue.candle_stream().is_some()),
         [
@@ -98,6 +98,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_nine_venues_and_twelve_list
             Mexc,
             Bitvavo,
             Hyperliquid,
+            TqSdk,
             Tiingo
         ]
     );
@@ -122,6 +123,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_nine_venues_and_twelve_list
             Listing::spot(Bitvavo),
             Listing::spot(Hyperliquid),
             Listing::new(Hyperliquid, Market::Perpetual),
+            Listing::spot(TqSdk),
             Listing::spot(Tiingo),
         ]
     );
@@ -178,6 +180,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (CoinGecko, Some(250)),
         (DexScreener, Some(30)),
         (Alpaca, Some(200)),
+        (TqSdk, Some(50)),
         (Yahoo, Some(50)),
         (Oanda, Some(100)),
         (Tiingo, Some(100)),

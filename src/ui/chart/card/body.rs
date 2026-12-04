@@ -43,7 +43,14 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
         ticker: symbol.to_owned(),
         ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
         currency: source.price_currency(symbol),
-        kind: if source.is_stock() { "stock" } else { "crypto" }.to_owned(),
+        kind: if matches!(source, DataSource::TqSdk) {
+            "futures"
+        } else if source.is_stock() {
+            "stock"
+        } else {
+            "crypto"
+        }
+        .to_owned(),
         base_currency: None,
         chart: chart_type.kind(),
         grid: source.grid(),

@@ -303,6 +303,9 @@ pub const GECKOTERMINAL_PAGE: usize = 1_000;
 /// How far back GeckoTerminal's free API reaches, in days.
 pub const GECKOTERMINAL_HISTORY_DAYS: i64 = 180;
 
+/// TqSdk serves one-minute candles natively; longer charts fold from them.
+const TQSDK: [Timeframe; 1] = [Timeframe::MINUTE_1];
+
 impl DataSource {
     /// The candle lengths the source serves itself, shortest first. Empty for a source that has no
     /// candles to ask for (CoinGecko builds them from prices, the line charts are not candles).
@@ -319,6 +322,7 @@ impl DataSource {
             Self::Bitvavo => &BITVAVO,
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
+            Self::TqSdk => &TQSDK,
             Self::Yahoo => &YAHOO,
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
@@ -378,6 +382,7 @@ impl DataSource {
             | Self::Bitvavo
             | Self::Hyperliquid
             | Self::Alpaca
+            | Self::TqSdk
             | Self::Yahoo
             | Self::Oanda
             | Self::Tiingo

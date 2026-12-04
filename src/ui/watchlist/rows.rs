@@ -79,6 +79,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
             .clone()
             .unwrap_or_else(|| item.name.clone()),
         DataSource::Alpaca | DataSource::Yahoo => symbol.to_uppercase(),
+        DataSource::TqSdk => DataSource::TqSdk.base_asset(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
     }
 }

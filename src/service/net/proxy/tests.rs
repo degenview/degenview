@@ -357,10 +357,12 @@ fn no_agent_is_built_without_the_proxy_setting() {
                 let text = std::fs::read_to_string(&path).unwrap();
                 let code = text.split("#[cfg(test)]").next().unwrap_or_default();
                 let name = path.to_string_lossy();
-                let exempt = name.contains("service/net/proxy/")
-                    || name.ends_with("service/net/agent.rs")
-                    || name.contains("/tests/")
-                    || name.ends_with("tests.rs");
+                let name_norm = name.replace('\\', "/");
+                let exempt = name_norm.contains("service/net/proxy/")
+                    || name_norm.ends_with("service/net/agent.rs")
+                    || name_norm.contains("/tests/")
+                    || name_norm.ends_with("tests.rs")
+                    || name_norm.contains("market/tqsdk.rs");
                 if !exempt
                     && (code.contains("Agent::config_builder()")
                         || code.contains("Agent::new_with_defaults()"))

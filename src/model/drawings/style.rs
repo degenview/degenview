@@ -886,6 +886,7 @@ const MINUTES_BIT: u8 = 1 << 6;
 const HAS_MINUTES: u8 = 1 << 7;
 const ALL_ROWS: u8 = 0b0111_1111;
 
+
 impl Default for Visibility {
     fn default() -> Self {
         Self::ALL
@@ -913,6 +914,7 @@ impl Visibility {
 
     pub fn shows_row(&self, row: VisibilityRow) -> bool {
         self.effective() & row.bit() != 0
+
     }
 
     pub fn shows(&self, timeframe: Timeframe) -> bool {
@@ -982,6 +984,7 @@ mod tests {
         for (timeframe, row) in cases {
             assert_eq!(VisibilityRow::of(timeframe), row, "{timeframe}");
         }
+
     }
 
     #[test]

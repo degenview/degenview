@@ -35,7 +35,7 @@ impl ChangeBasis {
             | DataSource::DexScreener
             | DataSource::Oanda
             | DataSource::Tiingo => Self::Rolling24h,
-            DataSource::Alpaca | DataSource::Yahoo => Self::PreviousClose,
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::TqSdk => Self::PreviousClose,
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
     }
@@ -208,7 +208,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
-        | DataSource::Tiingo => 5,
+        | DataSource::Tiingo
+        | DataSource::TqSdk => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
         DataSource::Bitvavo | DataSource::DexScreener | DataSource::Hyperliquid => 10,
@@ -232,7 +233,8 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
-        | DataSource::Tiingo => 45,
+        | DataSource::Tiingo
+        | DataSource::TqSdk => 45,
         DataSource::DexScreener | DataSource::Hyperliquid => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,

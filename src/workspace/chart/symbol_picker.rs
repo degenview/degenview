@@ -121,6 +121,7 @@ impl ChartWorkspace {
             Some(Output::OpenAlpacaSettings) => actions.push(WorkspaceAction::OpenAlpacaSettings),
             Some(Output::OpenOandaSettings) => actions.push(WorkspaceAction::OpenOandaSettings),
             Some(Output::OpenTiingoSettings) => actions.push(WorkspaceAction::OpenTiingoSettings),
+            Some(Output::OpenTqSdkSettings) => actions.push(WorkspaceAction::OpenTqSdkSettings),
             None => {}
         }
         if !self.symbol_picker.is_open() {

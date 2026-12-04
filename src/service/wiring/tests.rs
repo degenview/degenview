@@ -182,7 +182,7 @@ mod credentials {
     use super::super::credentials::KeychainCredentials;
     use crate::service::keychain::api_keys::{
         AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, CMC_KEY, MemoryBackend,
-        OandaCredentialsStore, TIINGO_KEY,
+        OandaCredentialsStore, TIINGO_KEY, TqSdkCredentialsStore,
     };
     use degenview_market::ports::credentials::Credentials;
     use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
@@ -190,6 +190,7 @@ mod credentials {
     struct Stores {
         alpaca: AlpacaCredentialsStore,
         oanda: OandaCredentialsStore,
+        tqsdk: TqSdkCredentialsStore,
         cmc: ApiKeyStore,
         tiingo: ApiKeyStore,
     }
@@ -199,6 +200,7 @@ mod credentials {
         Stores {
             alpaca: AlpacaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             oanda: OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
+            tqsdk: TqSdkCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             cmc: ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default())),
             tiingo: ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default())),
         }
@@ -208,6 +210,7 @@ mod credentials {
         KeychainCredentials::over(
             &stores.alpaca,
             &stores.oanda,
+            &stores.tqsdk,
             &stores.cmc,
             &stores.tiingo,
             env,

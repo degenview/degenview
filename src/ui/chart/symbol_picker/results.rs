@@ -245,7 +245,12 @@ impl SymbolPicker {
                 );
                 return;
             }
-            Scope::All | Scope::Stocks | Scope::Crypto | Scope::Forex | Scope::Predictions => {}
+            Scope::All
+            | Scope::Stocks
+            | Scope::Futures
+            | Scope::Crypto
+            | Scope::Forex
+            | Scope::Predictions => {}
         }
         if let Some(venue) = lookup.outside(self.scope) {
             widgets::no_results(

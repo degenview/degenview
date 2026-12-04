@@ -19,6 +19,86 @@ const MAX_PAGES: usize = 60;
 /// The most candles a request can page back to: `MAX_PAGES` pages of `PAGE_BUCKETS`.
 const MAX_CANDLES: usize = PAGE_BUCKETS as usize * MAX_PAGES;
 
+struct Granularity {
+    source_secs: i64,
+    target_secs: i64,
+    per_target: usize,
+}
+
+impl Granularity {
+    fn for_interval(interval: &str) -> Option<Granularity> {
+        match interval {
+            // Coinbase serves 1, 5 and 15 minutes, 1, 6 hours and 1 day; 30m and 4h are folded.
+            // The chart offers 1H and up; the shorter ones are what Pine's `request.security` asks for.
+            "1m" => Some(Granularity {
+                source_secs: 60,
+                target_secs: 60,
+                per_target: 1,
+            }),
+            "3m" => Some(Granularity {
+                source_secs: 60,
+                target_secs: 180,
+                per_target: 3,
+            }),
+            "5m" => Some(Granularity {
+                source_secs: 300,
+                target_secs: 300,
+                per_target: 1,
+            }),
+            "15m" => Some(Granularity {
+                source_secs: 900,
+                target_secs: 900,
+                per_target: 1,
+            }),
+            "30m" => Some(Granularity {
+                source_secs: 900,
+                target_secs: 1_800,
+                per_target: 2,
+            }),
+            "1h" => Some(Granularity {
+                source_secs: 3_600,
+                target_secs: 3_600,
+                per_target: 1,
+            }),
+            "4h" => Some(Granularity {
+                source_secs: 3_600,
+                target_secs: 14_400,
+                per_target: 4,
+            }),
+            "1d" => Some(Granularity {
+                source_secs: 86_400,
+                target_secs: 86_400,
+                per_target: 1,
+            }),
+            "1w" => Some(Granularity {
+                source_secs: 86_400,
+                target_secs: 604_800,
+                per_target: 7,
+            }),
+            "1M" => Some(Granularity {
+                source_secs: 86_400,
+                target_secs: 2_592_000,
+                per_target: 31,
+            }),
+            "3M" => Some(Granularity {
+                source_secs: 86_400,
+                target_secs: 7_776_000,
+                per_target: 92,
+            }),
+            "1Y" => Some(Granularity {
+                source_secs: 86_400,
+                target_secs: 31_536_000,
+                per_target: 366,
+            }),
+            _ => None,
+        }
+    }
+
+    fn needs_aggregation(&self) -> bool {
+        self.source_secs != self.target_secs
+    }
+}
+
 impl Coinbase {
     /// The candles to ask for to end with `limit` of `plan`'s target, and how many seconds each
     /// lasts. A request is capped at what the paging can reach: a longer one gives fewer candles

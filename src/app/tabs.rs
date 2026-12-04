@@ -129,6 +129,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenSecSettings => AppAction::OpenSecSettings,
                     WorkspaceAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
+                    WorkspaceAction::OpenTqSdkSettings => AppAction::OpenTqSdkSettings,
                     WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
                     WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
                     WorkspaceAction::SetAlertState { id, state } => {

@@ -491,6 +491,16 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - `service::cache::patched` merges a tail into a held series by open time: the tail's copy of a candle
   wins and a held candle the tail skips stays. A tail that does not reach back to the series is
   fetched whole.
+
+- One `BinanceLiveFeed` per workspace: updates the forming candle, reconnects with backoff. Charts
+  and compared markets fold a live kline with `model::market::live::apply_live` only (replace the
+  newest bar or append; a kline older than the newest is dropped, so candles stay ascending), and
+  every chart of the symbol takes it. A current-or-newer WebSocket bar beats an older REST snapshot
+  (`live::merge_fetched`) only if the socket delivered after that request began (`LiveMark::guard_for`):
+  when it goes quiet, REST refreshes update the forming bar again. Binance public REST and the live
+  kline socket use the market-data-only hosts (`data-api.binance.vision`,
+  `data-stream.binance.vision`): `api.binance.com` answers HTTP 451 in restricted regions.
+
 - `service::cache::fetch`: a failed tail refresh falls back to the whole fetch, except a rate limit,
   which is returned.
 - Visible watchlists share one ticker socket per source whose venue has a `QuoteStream` (Coinbase: last

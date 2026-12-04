@@ -107,6 +107,10 @@ impl Directory {
                     .and_then(|quote| currency_name(&quote))
                     .map(str::to_owned),
             },
+            DataSource::TqSdk => AssetNames {
+                base: own.base.or_else(|| Some(base)),
+                quote: None,
+            },
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => {
                 AssetNames::default()
             }

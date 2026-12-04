@@ -12,7 +12,7 @@ use crate::model::labels;
 use crate::model::mcp::McpAction;
 use crate::platform;
 use crate::service::keychain::api_keys::{
-    AlpacaCredentialsStore, ApiKeyStore, OandaCredentialsStore,
+    AlpacaCredentialsStore, ApiKeyStore, OandaCredentialsStore, TqSdkCredentialsStore,
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{Tone, time_text::relative_time};
@@ -41,6 +41,7 @@ pub enum SettingsSection {
     Alpaca,
     Oanda,
     Tiingo,
+    TqSdk,
     Brokers,
     CoinMarketCap,
     SecEdgar,
@@ -56,12 +57,13 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
+        Self::TqSdk,
         Self::Brokers,
         Self::CoinMarketCap,
         Self::SecEdgar,
@@ -90,6 +92,7 @@ impl SettingsSection {
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
+            Self::TqSdk => "TqSdk",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
             Self::SecEdgar => "SEC EDGAR",
@@ -113,6 +116,7 @@ impl SettingsSection {
             Self::Alpaca => Color32::from_rgb(255, 159, 10),
             Self::Oanda => Color32::from_rgb(0, 166, 81),
             Self::Tiingo => Color32::from_rgb(88, 86, 214),
+            Self::TqSdk => Color32::from_rgb(245, 158, 11),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
             Self::SecEdgar => Color32::from_rgb(125, 150, 185),
@@ -136,6 +140,7 @@ impl SettingsSection {
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
             Self::Tiingo => "tiingo",
+            Self::TqSdk => "tqsdk",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "secedgar",
@@ -378,6 +383,7 @@ impl SettingsSection {
             Self::Alpaca => Icon::AlpacaMark,
             Self::Oanda => Icon::OandaMark,
             Self::Tiingo => Icon::TiingoMark,
+            Self::TqSdk => Icon::ChartLine,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::Gauge,
             Self::SecEdgar => Icon::DocText,
@@ -531,6 +537,15 @@ pub fn show(
                 },
             );
             actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
+        }
+        SettingsSection::TqSdk => {
+            let store = TqSdkCredentialsStore::shared();
+            page_shell(
+                &mut page,
+                section,
+                "Connect TqSdk (Shinny) to chart and trade Chinese futures contracts in DegenView.",
+                |ui| api_keys::tqsdk_body(ui, &mut state.api_keys, store, Some(input.trading_hub)),
+            );
         }
         SettingsSection::Brokers => {
             page_shell(

@@ -104,6 +104,8 @@ pub enum WorkspaceAction {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page (the symbol picker's "Set up Tiingo to search forex" notice).
     OpenTiingoSettings,
+    /// Open Settings on the TqSdk page (the symbol picker's futures notice).
+    OpenTqSdkSettings,
     /// Open Settings on the Brokers page (the live trading panel).
     OpenBrokerSettings,
     /// Open Settings on the Snapshots page (the camera menu's "Configure Snapshots…").

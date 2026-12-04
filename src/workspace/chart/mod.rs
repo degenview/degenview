@@ -242,7 +242,8 @@ impl Chart {
             | DataSource::Alpaca
             | DataSource::Yahoo
             | DataSource::Oanda
-            | DataSource::Tiingo => self.source.display_symbol(&self.symbol),
+            | DataSource::Tiingo
+            | DataSource::TqSdk => self.source.display_symbol(&self.symbol),
             DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {
                 self.source.display_symbol(&self.symbol)
             }
