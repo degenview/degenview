@@ -385,12 +385,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   request still turns the count into a start time.
 - A series is fetched whole **once**. `host::pine::security_cache::SeriesCache` holds it per series,
   chart start and chart bar length, and every later ask (the 30 s live refresh, a new chart bar, a
-  rebuilt session) fetches from the newest held candle on and splices that in, so the older candles
-  keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
+  rebuilt session) fetches from the newest held candle on, or from the first that may have changed if
+  that is older, and splices that in, so the older candles keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
   candles of OKX: 25 s), and the script waits for every one of them. The whole series is fetched again
-  only when the newer candles leave a hole, the chart's start moves, or the app restarts; a source's
-  later correction of an older candle is not picked up until then. Candles opening at or after the
-  chart's end are never given, so a bar replay does not read ahead.
+  only when the newer candles leave a hole, the chart's start moves, or the app restarts. A candle is
+  final once it was fetched `DataSource::settle_delay_ms` after its close and no ask's end cut it off
+  (a source that folds finer candles gives that one half formed); a source's correction later than
+  that is not picked up until then. An ask whose candles are all final, with one held past them, is
+  answered from memory however old the fetch. Candles opening at or after the chart's end are never
+  given.
 - `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
   open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,

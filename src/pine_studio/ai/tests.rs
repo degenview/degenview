@@ -1,7 +1,8 @@
 use super::*;
 use crate::service::llm::ChatMessage;
 use crate::service::llm::mock::MockProvider;
-use std::time::{Duration, Instant};
+use crate::service::work_queue::wait_until;
+use std::time::Duration;
 
 fn request() -> ChatRequest {
     ChatRequest {
@@ -31,14 +32,7 @@ fn run(replies: Vec<Result<Vec<String>, LlmError>>, base: &str) -> Assistant {
         Mode::Edit,
         wake(),
     );
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let finished = loop {
-        if let Some(finished) = assistant.poll() {
-            break finished;
-        }
-        assert!(Instant::now() < deadline, "the reply never finished");
-        std::thread::sleep(Duration::from_millis(2));
-    };
+    let finished = wait_for_end(&mut assistant);
     assistant.finish(finished, &|_| Vec::new());
     assistant
 }
@@ -78,12 +72,7 @@ fn a_proposal_carries_the_diagnostics_count_of_its_script() {
         Mode::Edit,
         wake(),
     );
-    let finished = loop {
-        if let Some(finished) = assistant.poll() {
-            break finished;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    };
+    let finished = wait_for_end(&mut assistant);
     let diagnostic = |severity| Diagnostic {
         code: "X".into(),
         severity,
@@ -151,12 +140,7 @@ fn a_failed_request_puts_the_message_back_for_another_try() {
         Mode::Edit,
         wake(),
     );
-    let finished = loop {
-        if let Some(finished) = assistant.poll() {
-            break finished;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    };
+    let finished = wait_for_end(&mut assistant);
     assistant.finish(finished, &|_| Vec::new());
     assert_eq!(assistant.input, "make it red");
     assert!(
@@ -234,14 +218,7 @@ fn run_in(mode: Mode, replies: Vec<Result<Vec<String>, LlmError>>, base: &str) -
         mode,
         wake(),
     );
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let finished = loop {
-        if let Some(finished) = assistant.poll() {
-            break finished;
-        }
-        assert!(Instant::now() < deadline, "the reply never finished");
-        std::thread::sleep(Duration::from_millis(2));
-    };
+    let finished = wait_for_end(&mut assistant);
     assistant.finish(finished, &|_| Vec::new());
     assistant
 }
@@ -411,12 +388,10 @@ fn nothing_rewinds_while_a_request_runs() {
 #[test]
 fn a_model_list_arrives_filtered_or_as_an_error() {
     let wait = |assistant: &mut Assistant, kind: ProviderKind| {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while matches!(assistant.models.get(&kind), Some(ModelList::Loading)) {
-            assert!(Instant::now() < deadline, "no answer");
+        wait_until("no answer", || {
             assistant.poll_models();
-            std::thread::sleep(Duration::from_millis(2));
-        }
+            !matches!(assistant.models.get(&kind), Some(ModelList::Loading))
+        });
     };
     let mut assistant = Assistant::default();
     let mut provider = MockProvider::replying(vec![]);
@@ -486,14 +461,12 @@ fn start_agent(assistant: &mut Assistant, mode: Mode, base: &str, provider: Mock
 }
 
 fn wait_for_end(assistant: &mut Assistant) -> Finished {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        if let Some(finished) = assistant.poll() {
-            return finished;
-        }
-        assert!(Instant::now() < deadline, "the request never finished");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    let mut finished = None;
+    wait_until("the request never finished", || {
+        finished = assistant.poll();
+        finished.is_some()
+    });
+    finished.expect("finished")
 }
 
 fn run_agent(mode: Mode, base: &str, turns: Vec<Result<Scripted, LlmError>>) -> Assistant {
@@ -678,16 +651,16 @@ fn stopping_a_request_keeps_the_draft_as_a_proposal() {
         Mode::Edit,
         wake(),
     );
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !assistant
-        .steps
-        .iter()
-        .any(|entry| matches!(entry, Entry::Tool(step) if step.outcome.is_some()))
-    {
-        assert!(assistant.poll().is_none());
-        assert!(Instant::now() < deadline, "the edit never happened");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    wait_until("the edit never happened", || {
+        let edited = assistant
+            .steps
+            .iter()
+            .any(|entry| matches!(entry, Entry::Tool(step) if step.outcome.is_some()));
+        if !edited {
+            assert!(assistant.poll().is_none());
+        }
+        edited
+    });
     assistant.stop(&no_problems);
     let proposal = assistant.proposal.clone().expect("the edit is kept");
     assert_eq!(

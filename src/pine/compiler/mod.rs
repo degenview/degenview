@@ -615,7 +615,9 @@ fn constant_timestamp(
             positional.push(value);
         }
     }
-    timestamp::evaluate(&positional, &named).map(RuntimeValue::Int)
+    // A zone that is none is left to the run, which stops there.
+    let value = timestamp::evaluate(&positional, &named).ok()?;
+    value.map(RuntimeValue::Int)
 }
 
 fn constant_color(
