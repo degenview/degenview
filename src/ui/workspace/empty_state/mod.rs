@@ -35,7 +35,7 @@ pub struct LayoutSummary {
     pub id: u64,
     pub name: String,
     pub chart_count: usize,
-    /// The timeframes of its charts, as one text (`1D`, or `1h, 4h`).
+    /// The timeframes of its charts, as one text (`1D`, or `1h/4h`).
     pub timeframe: String,
     /// The first few markets, as `(source, symbol)`.
     pub previews: Vec<(DataSource, String)>,

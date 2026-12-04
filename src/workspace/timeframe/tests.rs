@@ -510,3 +510,40 @@ fn script_alerts_are_fed_each_charts_own_timeframe() {
         assert_eq!(feeds, expected);
     }
 }
+
+/// Everything an agent can ask about names the timeframe of what it is about.
+#[test]
+fn the_mcp_answers_follow_each_charts_timeframe() {
+    use crate::host::mcp::chart::{
+        chart_candles, session_statistics, set_timeframe, workspace_info,
+    };
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    workspace.focus_chart(second);
+    workspace.pick_timeframe(Timeframe::WEEK_1, &ctx);
+    answer(&mut workspace, 0, series(HOUR, 0, 48));
+
+    // The focused chart is the weekly one; the hourly one's answers say hourly.
+    assert_eq!(workspace_info(&workspace, true).timeframe, "1W");
+    let candles = chart_candles(&workspace, first, 10, None).expect("candles");
+    assert_eq!(candles.timeframe, "1h");
+    let query = crate::mcp::session_stats::Query {
+        outcome: crate::model::session_stats::Outcome::DayUp,
+        filter: Default::default(),
+    };
+    let statistics = session_statistics(&workspace, first, &query);
+    // Hourly bars are fine enough for a day's statistics; the weekly label would refuse them.
+    assert_eq!(statistics.expect("statistics").timeframe, "1h");
+
+    let moved = set_timeframe(&mut workspace, Timeframe::DAY_1, &ctx);
+    assert_eq!(
+        (moved.timeframe.as_str(), moved.status.as_str()),
+        ("1D", "changed")
+    );
+    assert_eq!(timeframes(&workspace), [Timeframe::DAY_1; 2]);
+    assert!(
+        !workspace.sync.timeframe,
+        "the person's switch stays as it was"
+    );
+}

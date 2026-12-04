@@ -59,7 +59,7 @@ pub(super) struct EmptyPageData {
     layouts: Vec<empty_state::LayoutSummary>,
 }
 
-/// The timeframes a saved layout's market charts are on, each once, in chart order.
+/// The timeframes a saved layout's market charts are on, each once, in chart order (`1h/4h`).
 fn intervals_of(view: &crate::model::SavedView) -> String {
     let mut intervals = Vec::new();
     for chart in view.charts.iter().filter(|chart| chart.card.is_none()) {
@@ -71,8 +71,9 @@ fn intervals_of(view: &crate::model::SavedView) -> String {
     if intervals.is_empty() {
         intervals.push(view.timeframe);
     }
+    // Codes joined tight: a tile is narrow, and a worded list of four is cut off in it.
     let labels: Vec<String> = intervals.iter().map(|each| each.label()).collect();
-    crate::i18n::join_list(&labels)
+    labels.join("/")
 }
 
 impl ChartWorkspace {
