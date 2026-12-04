@@ -167,6 +167,9 @@ impl LinkToggles {
     /// already has: Time is the position, Date range is the zoom.
     pub const fn viewport(self) -> ChartSyncSettings {
         ChartSyncSettings {
+            // The group's interval is its own switch, applied to the tab, not to a hub.
+            timeframe: false,
+            relinked: false,
             horizontal_position: self.time,
             horizontal_zoom: self.date_range,
         }

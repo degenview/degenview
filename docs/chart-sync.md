@@ -1,6 +1,7 @@
 # Linked charts
 
-How panning and zooming one chart of a workspace carries over to the others. The brief this
+What the charts of a workspace share: the timeframe, and how panning and zooming one carries over
+to the others. The brief this
 implements is the "Linked Chart Zoom and Horizontal Position" document; this file records what was
 built, what is verified, and what is not.
 
@@ -28,6 +29,53 @@ DegenView-specific:
 - Position and zoom are **two** switches, not one "date range" switch (the brief's request).
 - Different timeframes and different widths are first-class (see below).
 - Charts with price-based types opt out, and the popover says which.
+
+## Timeframes
+
+`ChartSyncSettings::timeframe`, on by default, keeps every chart of a layout on one timeframe.
+Code: `workspace/timeframe/`.
+
+The tab has one shared timeframe (`ChartWorkspace::shared_timeframe`); a chart may hold its own
+(`Chart::own_timeframe`, `PersistedChart::timeframe`), only while the switch is off. Everything that
+needs a chart's candles asks `Chart::timeframe_in`; what speaks for the tab (toolbar, title, Tab
+Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
+
+- **Turning it off** moves nothing. The toolbar then changes the focused chart alone, and a new
+  chart starts on the focused chart's timeframe. With a portfolio card in focus no chart is
+  selected, so the timeframe buttons are greyed and every chart keeps its own.
+- **Turning it on** puts every chart on the focused chart's timeframe at once. Charts already on it
+  keep their candles.
+- Live streams are opened per listing **and candle length**; compared markets are fetched per
+  market **and timeframe**.
+- A Tab Linking interval change reaches the focused chart only. The MCP `set_timeframe` tool stays
+  workspace-wide: it moves every chart.
+- A market or timeframe change on the replayed chart reloads it and re-enters at the moment reached;
+  the wait for older candles lasts as long as requests for them fail (Stop ends it).
+- **Replay** steps the bars of the chart it started on (`ReplaySource`), whatever is focused
+  later; only a change of that chart's timeframe, or removing it (another takes over), moves it
+  onto new bars. The new bars are entered at the moment reached, on the last that was over by
+  then, once the reloaded history reaches that far. Every other chart shows the bars that are over
+  by the end of the replayed one (`ReplayState::cut_for`), also on the same timeframe, because
+  providers stamp the same day differently: a daily chart never shows a day an hourly
+  replay is still inside, a stock replay never shows a crypto day still forming, and a bar cut
+  short at midnight ends at midnight. Compared markets are cut by the same moment, each on its own
+  grid (`ReplayState::end_ms`, the card's `shown_candles`). The partly formed bar is not built.
+- A short timeframe's loaded history covers less time, so a replay may start before it. Such a chart
+  fetches older candles until it shows enough (`Chart::replay_wants_older`), and with none to show
+  says whether they are coming or the history does not reach that far (`ReplayGap`).
+- MCP answers about a chart name that chart's timeframe (`ChartSummary`, `ChartData`); replay
+  answers name the replayed one; workspace answers name the focused chart's.
+- Older builds ignore a chart's own timeframe and the switch, and drop both from every `tab` and
+  `saved_view` row they write. Each write of those tables also records them in the local setting
+  `chart.keptTimeframes` (`store::chart::kept_timeframes`), which a read puts back on a row that no
+  longer says whether its timeframes are linked, unless the layout's shared timeframe was changed
+  there, the tab shows another layout or the chart another market. The app's own writes replace the
+  records; rows iCloud Sync passes on keep them. Sync itself works on the stored rows (it keeps a
+  hash of each), so only what the app reads is restored. A linked row carries
+  no `timeframe` key (older builds' rows byte for byte); one linked again carries
+  `timeframe_relinked`. The record is this machine's own and is not synced, so a
+  machine that never wrote a layout cannot restore it.
+- A TradingView import keeps each chart's interval ([TradingView import](tradingview-import.md)).
 
 ## The model
 
@@ -153,7 +201,8 @@ cards have no time axis and are ignored (the control is disabled with fewer than
 
 ## Settings and persistence
 
-`ChartSyncSettings { horizontal_position, horizontal_zoom }`, both **on** by default, lives in
+`ChartSyncSettings { timeframe, horizontal_position, horizontal_zoom }`, all **on** by default,
+lives in
 `PersistedWorkspace.sync`, `SavedView.sync` and `LayoutSnapshot.sync` (all `#[serde(default)]`, so
 rows saved before linking open linked and nothing is migrated; a saved choice, including
 `ChartSyncSettings::UNLINKED`, is kept). The brief asked for both off so that existing layouts keep
@@ -168,9 +217,9 @@ every chart where it is. Changing a switch resets the hub, so a stale event is n
 ## UI
 
 A tile on the left tool strip, under the hide-all-drawings eye behind its own separator: a chain on a
-grey wash (never the blue accent) while linked, a broken chain while not, and not drawn at all while
+grey wash (never the blue accent) while anything is linked, a broken chain while nothing is, and not drawn at all while
 the layout holds a single chart (or on a window too short for the options). It opens a popover to
-the right of the strip with two switches, each a full-width row with its description. Rows take the keyboard (Tab, Space or
+the right of the strip with three switches, each a full-width row with its description. Rows take the keyboard (Tab, Space or
 Enter) and show a focus ring, carry checkbox accessibility info, and use the app's theme colors.
 
 ## Measurements

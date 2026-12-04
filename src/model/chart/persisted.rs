@@ -16,6 +16,10 @@ pub struct PersistedChart {
     pub id: u64,
     pub symbol: String,
     pub source: DataSource,
+    /// The chart's own timeframe, set while the layout's timeframes are unlinked; `None` follows
+    /// the layout's. Left out of the row then, as older builds write it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeframe: Option<degenview_market_core::Timeframe>,
     /// The log switch of builds before the four scale modes. Still written (it is
     /// `scale_mode == Logarithmic`) so such a build opens the layout a newer one saved; read only
     /// when `scale_mode` is missing, i.e. a row an older build wrote.
@@ -79,6 +83,7 @@ mod tests {
 
     fn chart() -> PersistedChart {
         PersistedChart {
+            timeframe: None,
             id: 1,
             symbol: "BTCUSDT".into(),
             source: DataSource::Binance,
