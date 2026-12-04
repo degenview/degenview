@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts that read another symbol or a shorter timeframe now keep updating as you step through bar replay.",
+      "de": "Pine-Skripte, die ein anderes Symbol oder einen kürzeren Zeitrahmen lesen, werden jetzt auch beim schrittweisen Bar-Replay weiter aktualisiert.",
+      "es": "Los scripts de Pine que leen otro símbolo o un marco temporal más corto ahora siguen actualizándose al avanzar paso a paso en la repetición de barras.",
+      "ru": "Скрипты Pine, читающие другой инструмент или меньший таймфрейм, теперь продолжают обновляться при пошаговом воспроизведении баров.",
+      "zh": "读取其他品种或更小周期的 Pine 脚本现在会在 K 线回放逐步前进时持续更新。"
+    }
+  }
+]

@@ -2,6 +2,7 @@
 //! preview chart's bars, the gutter, the toolbar's commands and the shortcuts, persistence, and the
 //! session's end with the script, the tab and the window.
 
+use crate::service::work_queue::wait_until;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -579,11 +580,9 @@ fn closing_the_window_ends_the_session_thread() {
     assert!(alive.strong_count() > 0);
     let Rig { manager, .. } = &mut rig;
     manager.debug.end_session();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while alive.strong_count() > 0 && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert_eq!(alive.strong_count(), 0, "the thread outlived its session");
+    wait_until("the thread outlived its session", || {
+        alive.strong_count() == 0
+    });
 }
 
 #[test]

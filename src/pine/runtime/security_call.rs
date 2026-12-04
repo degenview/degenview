@@ -257,8 +257,22 @@ struct SecurityRequest {
     /// every one.
     recent_bars: usize,
     foreign: Option<Arc<Vec<Kline>>>,
+    /// Where the chart ended when `foreign` was asked for ([`SecurityRequest::may_be_half_formed`]).
+    /// None for the chart's own symbol, and for a provider that was not told.
+    asked_end: Option<i64>,
     /// Where the series' market cuts its buckets (the chart's for its own symbol).
     grid: Grid,
+}
+
+impl SecurityRequest {
+    /// Whether `candle` of `foreign` may be only as far as the chart had come when the series was
+    /// asked for, the chart then ending inside it: so it stays until an ask past it succeeds.
+    fn may_be_half_formed(&self, candle: &Kline) -> bool {
+        self.asked_end.is_some_and(|asked| {
+            candle.open_time < asked
+                && asked < time::bucket::end(self.grid, candle.open_time, self.interval)
+        })
+    }
 }
 
 // MARK: Entry points
@@ -458,6 +472,7 @@ impl Session {
                 gaps_on: false,
                 recent_bars,
                 foreign: None,
+                asked_end: None,
                 grid,
             };
             return self.serve_intrabars(&candles, &request, site, context);
@@ -481,6 +496,7 @@ impl Session {
                     gaps_on: false,
                     recent_bars,
                     foreign: None,
+                    asked_end: None,
                     grid: self.symbol.grid,
                 },
                 site,
@@ -618,14 +634,18 @@ impl Session {
             && self.bar_seconds > 0.0
             && !time::bucket::nests(interval, self.bar_seconds);
         let recent_bars = calc_bars_count(&values);
+        let mut asked_end = None;
         let foreign = if !is_chart_symbol || straddles {
             let key = SecurityKey {
                 symbol: symbol_name.clone(),
                 interval,
                 depth: SeriesDepth::of(recent_bars),
             };
-            match self.series(key, context.flags.is_realtime) {
-                Some(candles) => Some(candles),
+            match self.series(key.clone(), context.flags.is_realtime) {
+                Some(candles) => {
+                    asked_end = self.asked_end(&key);
+                    Some(candles)
+                }
                 None if straddles => {
                     return Err(self.unfoldable_timeframe(interval, range));
                 }
@@ -654,13 +674,16 @@ impl Session {
                 == Some("barmerge.gaps_on"),
             recent_bars,
             foreign,
+            asked_end,
             grid,
         }))
     }
 
     /// The provider's candles for `key`: asked once while it answers, and again once
     /// [`Session::security_retry_after`] has passed if it did not (a series it could not give is a
-    /// moment, not a fact; see [`SeriesAnswer`]). On a realtime bar a series is asked for again once
+    /// moment, not a fact; see [`SeriesAnswer`]). A series is asked for again when the chart has
+    /// grown past it ([`Session::has_outgrown`]): a bar replay stepping forward, or a history bar
+    /// arriving, reaches candles the answer could not hold. On a realtime bar it is also asked for once
     /// [`Session::security_live_refresh`] has passed, since candles open after it was fetched: the
     /// live bar's intrabars (or another symbol's newest candle) would otherwise stay as they were at
     /// the load, and a new live bar would find none (`realtime`: the request is on a realtime bar).
@@ -672,15 +695,20 @@ impl Session {
     ) -> Option<Arc<Vec<Kline>>> {
         let mut previous = None;
         if let Some(known) = self.security_series.get(&key) {
-            let refresh = realtime
-                && known.candles.is_some()
-                && known.asked.elapsed() >= self.security_live_refresh;
-            if !refresh
-                && (known.candles.is_some() || known.asked.elapsed() < self.security_retry_after)
-            {
+            let ask = match &known.candles {
+                Some(candles) => {
+                    realtime && known.asked.elapsed() >= self.security_live_refresh
+                        || self.has_outgrown(&key, known, candles)
+                }
+                None => known.asked.elapsed() >= self.security_retry_after,
+            };
+            if !ask {
                 return known.candles.clone();
             }
-            previous = known.candles.clone();
+            previous = known
+                .candles
+                .clone()
+                .map(|candles| (candles, known.reaches));
         }
         // The spacing is the nominal length a request's timeframe is compared with.
         let span = match (self.first_bar_time, self.last_bar_time) {
@@ -704,15 +732,54 @@ impl Session {
         if let Some(deadline) = self.deadline_at.as_mut() {
             *deadline += asked.elapsed();
         }
-        let answer = answer.or(previous);
+        let failed = answer.is_none();
+        let (answer, reaches) = match (answer, previous) {
+            (Some(candles), _) => (Some(candles), self.last_bar_time),
+            (None, Some((kept, reaches))) => (Some(kept), reaches),
+            (None, None) => (None, self.last_bar_time),
+        };
         self.security_series.insert(
             key,
             SeriesAnswer {
                 candles: answer.clone(),
+                reaches,
+                failed,
                 asked: std::time::Instant::now(),
             },
         );
         answer
+    }
+
+    /// Where the chart ended when the series held for `key` was asked for.
+    fn asked_end(&self, key: &SecurityKey) -> Option<i64> {
+        let reaches = self.security_series.get(key)?.reaches?;
+        (self.bar_seconds > 0.0).then(|| self.chart_end(reaches))
+    }
+
+    /// Whether the chart has reached candles that `known`, the answer for `key`, may not hold: its
+    /// last bar is newer than the one the answer was asked for, and ends after the newest of
+    /// `candles` does, or where it does if the answer came before (a day's candle serves all its
+    /// hours but the last). A provider that failed to extend the
+    /// answer is left alone for [`Session::security_retry_after`].
+    fn has_outgrown(&self, key: &SecurityKey, known: &SeriesAnswer, candles: &[Kline]) -> bool {
+        let Some(last) = self
+            .last_bar_time
+            .filter(|last| Some(*last) > known.reaches)
+        else {
+            return false;
+        };
+        if known.failed && known.asked.elapsed() < self.security_retry_after {
+            return false;
+        }
+        candles.last().is_none_or(|newest| {
+            let grid = self.series_grid(&key.symbol);
+            let end = time::bucket::end(grid, newest.open_time, key.interval);
+            let reached = self.chart_end(last);
+            // A candle asked for while the chart was inside it may be only as far as the chart had
+            // come, so it is asked for again on the bar that closes it, not only past it.
+            reached > end
+                || reached == end && known.reaches.is_none_or(|then| self.chart_end(then) < end)
+        })
     }
 
     /// Where the chart whose last bar opens at `last` ends, exclusive as a provider's range is: the
@@ -1200,9 +1267,14 @@ impl Session {
                 .reading(candles, request.interval, request.grid);
         // `calc_bars_count`: older candles are never evaluated.
         let first = self.first_counted(candles, &bar, request.recent_bars);
-        if let Some(first) = first {
-            state.completed_candles = state.completed_candles.max(first);
-        }
+        // The candles the site has taken in, and those the count leaves out. Found by time: a
+        // series asked for again need not begin where the last one did.
+        let mut done = state
+            .completed_through
+            .map_or(0, |through| {
+                candles.partition_point(|candle| candle.open_time <= through)
+            })
+            .max(first.unwrap_or(0));
         // The candle this bar reads: the one open at its start, or the first the count leaves
         // when that one is older and the counted one opens inside the bar.
         let open_at_start = last_index(bar.open_time, candles);
@@ -1217,29 +1289,31 @@ impl Session {
         let mut fresh = false;
         if context.flags.is_confirmed {
             let chart_close = self.bar_end(&bar);
-            while state.completed_candles < candles.len() {
-                let candle = &candles[state.completed_candles];
+            while let Some(candle) = candles.get(done) {
                 if time::bucket::end(request.grid, candle.open_time, request.interval) > chart_close
+                    || request.may_be_half_formed(candle)
                 {
                     break;
                 }
                 state.last_result =
                     self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
-                state.completed_candles += 1;
+                state.completed_through = Some(candle.open_time);
+                done += 1;
                 fresh = true;
             }
         }
         let mut result = state.last_result.clone();
         if (request.lookahead_on || context.flags.is_realtime)
             && let Some(index) = held
-            && index >= state.completed_candles
+            && index >= done
         {
             result =
                 self.evaluate_higher_timeframe(state, &candles[index], request, chart, false)?;
         }
         let opens = held.is_some_and(|index| state.bucket != Some(candles[index].open_time));
         let closes = held.is_some_and(|index| {
-            index >= state.completed_candles
+            index >= done
+                && !request.may_be_half_formed(&candles[index])
                 && time::bucket::end(request.grid, candles[index].open_time, request.interval)
                     <= self.bar_end(&bar)
         });
@@ -1320,6 +1394,7 @@ impl Session {
             gaps_on: false,
             recent_bars: 0,
             foreign: None,
+            asked_end: None,
             grid,
         };
         let chart = chart.reading(candles, interval, grid);
