@@ -71,8 +71,8 @@ impl ChartCard {
             .enumerate()
             .map(|(index, candle)| Pos2::new(x_for(index), scale.y(candle.close)))
             .collect();
-        for pair in points.windows(2) {
-            let color = colors.side(pair[1].y <= pair[0].y);
+        for (index, pair) in points.windows(2).enumerate() {
+            let color = colors.segment(candles[index].close, candles[index + 1].close);
             painter.line_segment([pair[0], pair[1]], Stroke::new(1.5, color));
         }
     }
@@ -449,6 +449,28 @@ impl ChartCard {
             text.paint(painter, Align2::LEFT_CENTER, Pos2::new(left, *row_y));
         }
         Some(TagBand { top, bottom })
+    }
+
+    /// The "D" beside the last price's tag, on the line at `y`: the price is published late.
+    pub(super) fn paint_delay_chip(
+        painter: &egui::Painter,
+        plot: Rect,
+        y: f32,
+        style: &CanvasStyle,
+    ) {
+        let half = style.tag_half_height();
+        let ink = on_color(theme::ORANGE);
+        let letter = painter.layout_no_wrap(
+            crate::model::labels::delay_badge().to_owned(),
+            style.price_font(),
+            ink,
+        );
+        let chip = Rect::from_min_max(
+            Pos2::new(plot.right() - letter.size().x - 7.0, y - half),
+            Pos2::new(plot.right() + 1.0, y + half),
+        );
+        painter.rect_filled(chip, 3.0, theme::ORANGE);
+        painter.galley(chip.center() - letter.size() / 2.0, letter, ink);
     }
 
     /// The dotted line of a pre or post market price, in the session's colour. Returns the tag

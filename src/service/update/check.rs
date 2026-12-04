@@ -157,8 +157,6 @@ struct AssetDto {
 fn platform_suffix() -> Option<&'static str> {
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         Some("-macos-arm64.zip")
-    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
-        Some("-macos-x64.zip")
     } else if cfg!(all(windows, target_arch = "x86_64")) {
         // The zip `release.yml` builds for Windows: `degenview.exe` at its root.
         Some("-windows-x64.zip")
@@ -428,7 +426,6 @@ mod tests {
         let digest = format!("sha256:{}", "ab".repeat(32));
         let assets: Vec<String> = [
             "macos-arm64.zip",
-            "macos-x64.zip",
             "windows-x64.zip",
             "windows-arm64.zip",
             "linux-x64.tar.gz",
@@ -713,7 +710,6 @@ mod tests {
         let workflow = include_str!("../../../.github/workflows/release.yml");
         for suffix in [
             "macos-arm64.zip",
-            "macos-x64.zip",
             "windows-x64.zip",
             "windows-arm64.zip",
             "linux-x64.tar.gz",
@@ -762,7 +758,7 @@ mod tests {
         let digest = format!("sha256:{}", "AB".repeat(32));
         let assets = vec![
             asset(
-                "DegenView-v1.0.0-macos-x64.zip",
+                "DegenView-v1.0.0-windows-x64.zip",
                 "v1.0.0/x64",
                 10,
                 Some(&digest),

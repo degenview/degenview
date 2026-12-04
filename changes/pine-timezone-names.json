@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A Pine script that passes a time zone TradingView does not know, such as EST or an empty text, now stops with TradingView's error instead of reading it as UTC.",
+      "de": "Ein Pine-Skript, das eine TradingView unbekannte Zeitzone übergibt, etwa EST oder einen leeren Text, bricht jetzt mit der Fehlermeldung von TradingView ab, statt sie als UTC zu lesen.",
+      "es": "Un script de Pine que pasa una zona horaria que TradingView no conoce, como EST o un texto vacío, ahora se detiene con el error de TradingView en lugar de interpretarla como UTC.",
+      "ru": "Скрипт Pine, передающий часовой пояс, неизвестный TradingView, например EST или пустую строку, теперь останавливается с ошибкой TradingView, а не читает его как UTC.",
+      "zh": "当 Pine 脚本传入 TradingView 无法识别的时区（如 EST 或空文本）时，现在会像 TradingView 一样报错并停止，而不是按 UTC 处理。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine's timestamp() no longer ignores a time zone given as timezone = ….",
+      "de": "timestamp() in Pine ignoriert eine als timezone = … angegebene Zeitzone nicht mehr.",
+      "es": "timestamp() de Pine ya no ignora una zona horaria indicada como timezone = ….",
+      "ru": "Функция timestamp() в Pine больше не игнорирует часовой пояс, заданный как timezone = ….",
+      "zh": "Pine 的 timestamp() 不再忽略以 timezone = … 指定的时区。"
+    }
+  }
+]

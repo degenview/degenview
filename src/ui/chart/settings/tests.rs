@@ -54,18 +54,19 @@ fn draw_in(
 #[test]
 fn coinmarketcap_charts_offer_only_the_pages_that_apply_to_them() {
     assert_eq!(
-        Tab::for_source(DataSource::CoinMarketCap),
+        Tab::for_market(DataSource::CoinMarketCap, "AAPL"),
         [Tab::Appearance, Tab::Canvas]
     );
-    assert!(!Tab::for_source(DataSource::Binance).contains(&Tab::Events));
+    assert!(!Tab::for_market(DataSource::Binance, "AAPL").contains(&Tab::Events));
     // A prediction market draws a line: there is nothing for a script to run over.
-    assert!(!Tab::for_source(DataSource::Polymarket).contains(&Tab::Scripts));
-    assert!(!Tab::for_source(DataSource::Kalshi).contains(&Tab::Scripts));
+    assert!(!Tab::for_market(DataSource::Polymarket, "AAPL").contains(&Tab::Scripts));
+    assert!(!Tab::for_market(DataSource::Kalshi, "AAPL").contains(&Tab::Scripts));
 }
 
 #[test]
 fn only_a_stock_chart_offers_the_events_page() {
-    assert_eq!(Tab::for_source(DataSource::Alpaca), &Tab::ALL);
+    assert_eq!(Tab::for_market(DataSource::Alpaca, "AAPL"), &Tab::ALL);
+    assert!(!Tab::for_market(DataSource::Yahoo, "^GSPC").contains(&Tab::Events));
 }
 
 #[test]
@@ -285,6 +286,7 @@ fn tabs_have_titles() {
         [
             "Indicators",
             "Scripts",
+            "Status line",
             "Compare",
             "Appearance",
             "Canvas",

@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use super::{Log, Table};
 use crate::pine::builtins::ta;
+use crate::pine::runtime::arrays::Array;
 use crate::pine::runtime::state::{RuntimeState, SecuritySite};
 use crate::pine::runtime::value::RuntimeValue;
 
@@ -179,7 +180,7 @@ fn populated() -> RuntimeState {
     site.inputs.push(number(1.0));
     site.highs.push(1.0);
     state.ta_states.insert(7, site);
-    state.arrays.insert(1, vec![number(3.0)]);
+    state.arrays.insert(1, Array::Own(vec![number(3.0)]));
     state.securities.insert(9, request);
     state
 }
@@ -203,10 +204,10 @@ fn a_state_goes_back_with_its_sites_arrays_and_requests() {
     site.sar = Some([1.0; 4]);
     site.dmi = Some(Default::default());
     state.ta_states.insert(8, ta::State::default());
-    state.arrays.get_mut(&1).expect("array").push(number(4.0));
-    state.arrays.insert(2, Vec::new());
+    state.arrays.insert_at(1, 1, [number(4.0)]).expect("array");
+    state.arrays.insert(2, Array::Own(Vec::new()));
     let request = state.securities.get_mut(&9).expect("request site");
-    request.completed_candles = 3;
+    request.completed_through = Some(3);
     let history = request.state.histories.get_mut("close").expect("history");
     history.push(number(2.0));
     state.securities.insert(10, SecuritySite::default());
@@ -222,10 +223,10 @@ fn a_state_goes_back_with_its_sites_arrays_and_requests() {
     assert_eq!((site.inputs.len(), site.highs.len()), (1, 1));
     assert!(site.sar.is_none() && site.dmi.is_none());
     assert_eq!(state.arrays.len(), 1);
-    assert_eq!(state.arrays[&1], [number(3.0)]);
+    assert_eq!(state.arrays[&1].own(), [number(3.0)]);
     assert_eq!(state.securities.len(), 1);
     let request = &state.securities[&9];
-    assert_eq!(request.completed_candles, 0);
+    assert_eq!(request.completed_through, None);
     assert_eq!(request.state.histories["close"].len(), 1);
     assert!(!state.rewind());
 }

@@ -7,9 +7,11 @@
 //! price range, the lines, the tags and the readout, so they cannot disagree.
 //!
 //! The chart's bars are the time axis: an overlay has a value on a bar or it has none (see
-//! `model::overlay::align`), and a bar without one breaks the line. Replay needs nothing of its
-//! own: the bars the card is given are already cut at the replay cursor, and an overlay candle
-//! can only land on one of them.
+//! `model::overlay::align`), and a bar without one breaks the line. In a replay the bars the
+//! card is given are already cut, but that is not enough: another market's candle on the same bar
+//! may still be forming (a crypto day under a stock's, whose session closed hours earlier). So
+//! every read of an overlay's candles goes through `shown_candles`, which keeps the ones that
+//! were over when the replayed bar was, on that market's own grid.
 
 use super::{ChartCard, View};
 use crate::model::PriceFormat;
@@ -60,6 +62,8 @@ struct MemoKey {
     last: i64,
     source: PriceSource,
     bar_ms: i64,
+    /// How many of the market's candles a replay lets through.
+    candles: usize,
 }
 
 /// Why an overlay is or is not on the chart right now.
@@ -237,14 +241,36 @@ impl ChartCard {
     pub fn overlay_last_price(&self, id: OverlayId) -> Option<f64> {
         let overlay = self.overlay.config.get(id)?;
         let feed = self.overlay_feed(id)?;
-        feed.candles.iter().rev().find_map(|candle| {
-            let value = overlay.source.value(candle);
-            (value.is_finite() && value > 0.0).then_some(value)
-        })
+        self.shown_candles(overlay, feed)
+            .iter()
+            .rev()
+            .find_map(|candle| {
+                let value = overlay.source.value(candle);
+                (value.is_finite() && value > 0.0).then_some(value)
+            })
+    }
+
+    fn feed_timeframe(&self) -> Timeframe {
+        self.timeframe.unwrap_or(Timeframe::HOUR_1)
     }
 
     fn bar_ms(&self) -> i64 {
-        self.timeframe.unwrap_or(Timeframe::HOUR_1).nominal_ms()
+        self.feed_timeframe().nominal_ms()
+    }
+
+    /// The candles of `overlay`'s market that may be seen: all of them live, in a replay those
+    /// that were over by its moment.
+    fn shown_candles<'f>(&self, overlay: &ChartOverlay, feed: &'f OverlayFeed) -> &'f [Kline] {
+        let Some(end) = self.replay_end else {
+            return &feed.candles;
+        };
+        let timeframe = self.feed_timeframe();
+        let instrument = &overlay.instrument;
+        let grid = instrument.source.market_grid(&instrument.symbol);
+        let over = feed
+            .candles
+            .partition_point(|candle| grid.session_end_ms(timeframe, candle.open_time) <= end);
+        &feed.candles[..over]
     }
 
     /// Resolves the overlays against `bars[start..end]`. `reference` is the main series'
@@ -267,10 +293,11 @@ impl ChartCard {
         let mut memo = lock(&state.memo);
         let mut resolved: Vec<(&ChartOverlay, &OverlayFeed, Arc<Aligned>)> = Vec::new();
         for (overlay, feed) in state.config.iter().zip(&state.feeds) {
+            let candles = self.shown_candles(overlay, feed);
             let wanted = supported
                 && overlay.visible
                 && !matches!(feed.status, OverlayStatus::Blocked(_))
-                && !feed.candles.is_empty();
+                && !candles.is_empty();
             let values = if wanted {
                 let key = MemoKey {
                     revision: feed.revision,
@@ -281,6 +308,7 @@ impl ChartCard {
                     last,
                     source: overlay.source,
                     bar_ms,
+                    candles: candles.len(),
                 };
                 match memo.get(&overlay.id) {
                     Some(held) if held.key == key => held.values.clone(),
@@ -289,7 +317,7 @@ impl ChartCard {
                             bars,
                             start..end,
                             bar_ms,
-                            &feed.candles,
+                            candles,
                             bar_ms,
                             overlay.source,
                         ));
@@ -420,6 +448,7 @@ impl ChartCard {
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
         session: Option<SessionTag>,
+        delayed_tag: Option<TagBand>,
     ) {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
@@ -479,7 +508,8 @@ impl ChartCard {
                 on_color(fill),
             );
         }
-        for (y, fill, text) in spread(inside, half, plot, None) {
+        // A late market's "D" stands inside the plot, where these tags are.
+        for (y, fill, text) in spread(inside, half, plot, delayed_tag) {
             let galley =
                 plot_painter.layout_no_wrap(text.clone(), style.price_font(), Color32::WHITE);
             let width = galley.size().x + 10.0;

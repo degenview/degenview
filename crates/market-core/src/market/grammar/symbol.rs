@@ -2,7 +2,8 @@
 
 use super::of;
 use crate::exchange::Market;
-use crate::{DataSource, Listing};
+use crate::market::bucket::{FoldPlan, Grid};
+use crate::{DataSource, Listing, Timeframe};
 
 /// What a venue is asked for: the market's id in its venue's grammar (`BTC`, `btcusdt` and
 /// `BTC/USDT` are Binance's `BTCUSDT`), built where text a person typed or a file saved becomes a
@@ -39,5 +40,48 @@ impl VenueSymbol {
 
     pub fn listing(&self) -> Listing {
         Listing::new(self.source, self.market())
+    }
+
+    /// Where this market's candles are cut ([`DataSource::market_grid`]).
+    pub fn grid(&self) -> Grid {
+        self.source.market_grid(&self.id)
+    }
+
+    /// How `timeframe` is made from this market's candles: the lengths its [`Listing`] serves, cut
+    /// on the hours the market keeps ([`DataSource::market_grid`]). Ask this, not the listing,
+    /// where the market is known. A listing says which feed serves a market, not when it trades.
+    pub fn plan(&self, timeframe: Timeframe) -> Option<FoldPlan> {
+        FoldPlan::in_grid(self.grid(), timeframe, self.listing().natives())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A market on its source's hours is made as its source's are.
+    #[test]
+    fn a_market_is_made_from_the_candles_its_source_makes_it_from() {
+        let lengths = [
+            Timeframe::SECOND_1,
+            Timeframe::MINUTE_1,
+            Timeframe::MINUTE_30,
+            Timeframe::HOUR_1,
+            Timeframe::DAY_1,
+            Timeframe::WEEK_1,
+        ];
+        for source in DataSource::ALL {
+            for text in ["AAPL", "^GSPC", "BTCUSDT", "EUR_USD"] {
+                let symbol = VenueSymbol::new(source, text);
+                assert_eq!(source.market_grid(symbol.as_str()), source.grid());
+                for timeframe in lengths {
+                    assert_eq!(
+                        symbol.plan(timeframe),
+                        symbol.listing().plan(timeframe),
+                        "{source:?} {text}"
+                    );
+                }
+            }
+        }
     }
 }

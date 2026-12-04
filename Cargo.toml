@@ -28,7 +28,7 @@ degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.42"
+version = "0.6.0-rc.43"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -90,6 +90,9 @@ icu_calendar = "2.4.0"
 icu_datetime = "2.4.0"
 icu_time = "2.4.0"
 icu_list = "2.4.0"
+# The IANA time zone database for Pine's zone names (`pine::time::timezone`), compiled in so that
+# every platform reads the same zones. Only offsets are asked of it.
+jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
 # Script names that differ only in how an accent is spelt are one file on APFS (`script_name::key`).
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 hmac = "0.12.1"

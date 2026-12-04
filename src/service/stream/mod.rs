@@ -21,18 +21,35 @@ const REPAINT_EVERY_MS: i64 = 250;
 const WATCH_EVERY: Duration = Duration::from_millis(250);
 
 /// The time until which the viewer wants the feed, in milliseconds since the epoch.
-#[derive(Clone, Default)]
-pub struct Lease(Arc<AtomicI64>);
+#[derive(Clone)]
+pub struct Lease {
+    until: Arc<AtomicI64>,
+    /// Tells the time, in the same milliseconds; a test brings its own.
+    clock: fn() -> i64,
+}
+
+impl Default for Lease {
+    fn default() -> Self {
+        Self::with_clock(now_ms)
+    }
+}
 
 impl Lease {
+    fn with_clock(clock: fn() -> i64) -> Self {
+        Self {
+            until: Arc::default(),
+            clock,
+        }
+    }
+
     /// Wanted for `span` from now.
     pub fn renew(&self, span: Duration) {
-        self.0
-            .store(now_ms() + span.as_millis() as i64, Ordering::Release);
+        self.until
+            .store((self.clock)() + span.as_millis() as i64, Ordering::Release);
     }
 
     fn is_held(&self) -> bool {
-        now_ms() < self.0.load(Ordering::Acquire)
+        (self.clock)() < self.until.load(Ordering::Acquire)
     }
 }
 
@@ -97,7 +114,7 @@ impl Worker {
 
     /// Asks for a repaint, at most every 250 ms however many messages arrive.
     pub fn wake(&self) {
-        let now = now_ms();
+        let now = (self.lease.clock)();
         if now - self.last_repaint.load(Ordering::Relaxed) >= REPAINT_EVERY_MS {
             self.last_repaint.store(now, Ordering::Relaxed);
             self.repaint.notify();
@@ -246,21 +263,24 @@ mod tests {
 
     #[test]
     fn a_feed_is_wanted_only_while_its_lease_is_held() {
-        let lease = Lease::default();
-        let stream = stream(&lease, Notify::new(|| {}));
-        assert!(!stream.worker.is_wanted(), "no lease yet");
-        lease.renew(Duration::from_secs(5));
-        assert!(stream.worker.is_wanted());
-        lease.renew(Duration::ZERO);
-        assert!(!stream.worker.is_wanted());
+        // On no stream: a watchdog would end one whose lease is not held yet.
+        let worker = Worker::detached(false);
+        assert!(!worker.is_wanted(), "no lease yet");
+        worker.lease.renew(Duration::from_secs(60));
+        assert!(worker.is_wanted());
+        worker.lease.renew(Duration::ZERO);
+        assert!(!worker.is_wanted());
     }
 
     #[test]
     fn a_burst_asks_for_one_repaint() {
+        static NOW: AtomicI64 = AtomicI64::new(REPAINT_EVERY_MS);
+        let lease = Lease::with_clock(|| NOW.load(Ordering::SeqCst));
+        lease.renew(Duration::from_secs(60));
         let asked = Arc::new(AtomicUsize::new(0));
         let counter = Arc::clone(&asked);
         let stream = stream(
-            &Lease::default(),
+            &lease,
             Notify::new(move || {
                 counter.fetch_add(1, Ordering::Relaxed);
             }),
@@ -269,6 +289,10 @@ mod tests {
             stream.worker.wake();
         }
         assert_eq!(asked.load(Ordering::Relaxed), 1);
+
+        NOW.fetch_add(REPAINT_EVERY_MS, Ordering::SeqCst);
+        stream.worker.wake();
+        assert_eq!(asked.load(Ordering::Relaxed), 2, "the next burst");
     }
 
     #[test]
@@ -287,25 +311,41 @@ mod tests {
         let lease = Lease::default();
         lease.renew(Duration::from_millis(100));
         let stream = stream(&lease, Notify::new(|| {}));
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while !stream.worker.shutdown.load(Ordering::Acquire) {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "the watchdog never fired"
-            );
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        crate::service::work_queue::wait_until("the watchdog never fired", || {
+            stream.worker.shutdown.load(Ordering::Acquire)
+        });
     }
 
     #[test]
     fn a_renewed_lease_keeps_the_threads() {
-        let lease = Lease::default();
+        // Time moves only when the test says so: a loaded machine cannot let the lease lapse
+        // between two renewals.
+        static NOW: AtomicI64 = AtomicI64::new(0);
+        static READS: AtomicUsize = AtomicUsize::new(0);
+        let lease = Lease::with_clock(|| {
+            READS.fetch_add(1, Ordering::SeqCst);
+            NOW.load(Ordering::SeqCst)
+        });
+        let span = Duration::from_millis(400);
+        lease.renew(span);
         let stream = stream(&lease, Notify::new(|| {}));
+        let shut_down = || stream.worker.shutdown.load(Ordering::Acquire);
+        // Once the renewals are done only the watchdog reads the clock. The second read after
+        // `seen` shows that it kept the stream at the first.
+        let watch_twice = || {
+            let seen = READS.load(Ordering::SeqCst);
+            crate::service::work_queue::wait_until("the watchdog stopped looking", || {
+                shut_down() || READS.load(Ordering::SeqCst) >= seen + 2
+            });
+            assert!(!shut_down());
+        };
+        watch_twice();
         for _ in 0..6 {
-            lease.renew(Duration::from_millis(400));
-            std::thread::sleep(Duration::from_millis(150));
+            NOW.fetch_add(300, Ordering::SeqCst);
+            lease.renew(span);
         }
-        assert!(!stream.worker.shutdown.load(Ordering::Acquire));
+        // Long past the first span by now.
+        watch_twice();
     }
 
     #[test]
@@ -328,11 +368,9 @@ mod tests {
         running.recv().unwrap();
         assert!(stream.is_running());
         release_one.send(()).unwrap();
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while stream.is_running() {
-            assert!(std::time::Instant::now() < deadline);
-            std::thread::yield_now();
-        }
+        crate::service::work_queue::wait_until("the first thread never ended", || {
+            !stream.is_running()
+        });
         // The other thread still runs, and the stream is still not to be trusted.
         assert!(stream.worker.running.load(Ordering::Acquire) == 1);
         assert!(!stream.is_running());

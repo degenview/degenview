@@ -8,7 +8,7 @@
 mod preview;
 mod sections;
 
-use super::indicator_strip::Action;
+use super::indicator_action::Action;
 use crate::i18n::{tr, tr_n};
 use crate::model::IndicatorConfig;
 use crate::model::indicators::catalog::{self, CatalogEntry, EntryKey, Family, Origin};

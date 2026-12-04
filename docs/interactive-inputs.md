@@ -77,7 +77,7 @@ Probed live on TradingView; "manual" marks what comes from the Pine manual alone
   state machine (pick, sheet, done). It holds only what was clicked or edited.
 - `workspace/pine/setup` queues the setups. **A script being added is not on the chart**: the
   session owns the `PineInstance` (its id reserved with `ChartCard::reserve_instance_id`), and the
-  card only gets a `SetupView` (chip, empty pane, point asked). Saving, sync, MCP, alerts and runs
+  card only gets a `SetupView` (legend row, empty pane, point asked). Saving, sync, MCP, alerts and runs
   read `pine_instances()`, so none of them can see it. Finishing is one undo step; giving up leaves
   none.
 - `ChartWorkspace::add_script` is the way a person adds a script (indicator picker, chart menus,
@@ -90,17 +90,17 @@ Probed live on TradingView; "manual" marks what comes from the Pine manual alone
 
 ## Selecting an indicator
 
-Every legend chip and list row works the same: a click selects, a double click opens the settings
-where there are any (scripts, EMA), the eye and the x are as before, and the right-click menu holds
-the rest (EMA period included). The selection is one per workspace
-(`workspace/pine/selection.rs`), exclusive with the drawing selection; Esc and a click on an empty
-plot let go. A selected Volume, Bollinger or trend-flip chip is only highlighted. Markers are drawn
+A click on a [legend row](indicator-legend.md) selects, a double click opens the settings where
+there are any (scripts, EMA). The selection is one per workspace (`workspace/pine/selection.rs`),
+exclusive with the drawing selection; Esc and a click on an empty plot let go. A selected Volume,
+Bollinger or trend-flip row only keeps its buttons showing. Rows answer no pointer while a point is
+being asked for. Markers are drawn
 live only (never in a snapshot) and claim the chart's own primary press, as drawing and zoom
 gestures do, so dragging one never pans.
 
 ## Not done
 
-- A click on a script's plotted line does not select it (TradingView does); only its chip does.
+- A click on a script's plotted line does not select it (TradingView does); only its legend row does.
 - `inline` inputs are not laid out on one row in the settings or the sheet.
 - Time inputs are a text field, not a date picker.
 - The Pine Studio preview does not ask; it uses its Inputs tab.

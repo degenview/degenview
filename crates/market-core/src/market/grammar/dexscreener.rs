@@ -8,4 +8,8 @@ impl SymbolGrammar for Grammar {
     fn display(&self, symbol: &str) -> String {
         symbol.to_owned()
     }
+
+    fn is_opaque(&self, _id: &str) -> bool {
+        true
+    }
 }

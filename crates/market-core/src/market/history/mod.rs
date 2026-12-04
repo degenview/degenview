@@ -85,6 +85,11 @@ impl OlderHistory {
         self.retry_at = Some(now + RETRY_AFTER);
     }
 
+    /// The provider has said it has nothing older.
+    pub fn is_exhausted(&self) -> bool {
+        self.exhausted
+    }
+
     /// A request was dropped (the market or timeframe changed under it).
     pub fn abandoned(&mut self) {
         self.in_flight = false;

@@ -403,13 +403,10 @@ fn summarize(env: &Env<'_>, value: &RuntimeValue) -> (String, String) {
     match value {
         RuntimeValue::Na => ("na".to_owned(), "na".to_owned()),
         RuntimeValue::Void => ("void".to_owned(), "void".to_owned()),
-        RuntimeValue::Int(_) => (
-            number_format::format(value, None, env.mintick()),
-            "int".to_owned(),
-        ),
+        RuntimeValue::Int(_) => (number_format::text(value, env.mintick()), "int".to_owned()),
         RuntimeValue::Float(x) if !x.is_finite() => ("NaN".to_owned(), "float".to_owned()),
         RuntimeValue::Float(_) => (
-            number_format::format(value, None, env.mintick()),
+            number_format::text(value, env.mintick()),
             "float".to_owned(),
         ),
         RuntimeValue::Bool(flag) => (flag.to_string(), "bool".to_owned()),
@@ -420,7 +417,7 @@ fn summarize(env: &Env<'_>, value: &RuntimeValue) -> (String, String) {
             format!("tuple ({})", items.len()),
         ),
         RuntimeValue::Ref(kind, id) => match kind {
-            RefKind::Array => match state.arrays.get(id) {
+            RefKind::Array => match state.arrays.items(*id) {
                 Some(items) => (
                     format!("size {}", items.len()),
                     generic("array", elements_type(items)),
@@ -602,7 +599,7 @@ fn resolve(env: &mut Env<'_>, reference: &ValueRef) -> Result<Node, InspectError
                     env.session
                         .working
                         .arrays
-                        .get(&id)
+                        .items(id)
                         .and_then(|items| items.get(*index))
                         .cloned()
                         .ok_or(InspectError::Gone)?,
@@ -796,7 +793,7 @@ pub(crate) fn expand(
                     .session
                     .working
                     .arrays
-                    .get(id)
+                    .items(*id)
                     .ok_or(InspectError::Gone)?;
                 total = values.len();
                 let page: Vec<(usize, RuntimeValue)> = values

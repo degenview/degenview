@@ -328,6 +328,95 @@ pub struct ChartCanvas {
     /// same reason.
     #[serde(skip_serializing_if = "is_default_events")]
     pub events: EventMarkers,
+    /// What the status line and the indicator legend write. Written only when changed.
+    #[serde(skip_serializing_if = "StatusLine::is_default")]
+    pub status_line: StatusLine,
+}
+
+/// TradingView's status-line switches, beside "Chart values" (`ohlc_readout`).
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct StatusLine {
+    /// The bar's change beside the chart's title.
+    pub bar_change: bool,
+    /// The indicators' names in the legend, and with them their inputs ([`StatusItem::parent`]).
+    pub titles: bool,
+    pub inputs: bool,
+    pub values: bool,
+}
+
+impl Default for StatusLine {
+    fn default() -> Self {
+        Self {
+            bar_change: true,
+            titles: true,
+            inputs: true,
+            values: true,
+        }
+    }
+}
+
+impl StatusLine {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// One status-line switch.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StatusItem {
+    ChartValues,
+    BarChange,
+    Titles,
+    Inputs,
+    Values,
+}
+
+impl StatusItem {
+    /// The switch this one is nested under: as on TradingView, inputs go with the names.
+    pub fn parent(self) -> Option<StatusItem> {
+        match self {
+            StatusItem::Inputs => Some(StatusItem::Titles),
+            StatusItem::ChartValues
+            | StatusItem::BarChange
+            | StatusItem::Titles
+            | StatusItem::Values => None,
+        }
+    }
+}
+
+impl ChartCanvas {
+    /// Whether `item` can have an effect: a nested switch needs the one above it on.
+    pub fn applies(&self, item: StatusItem) -> bool {
+        item.parent().is_none_or(|parent| self.writes(parent))
+    }
+
+    /// Whether the legend writes `item`: its switch is on and it applies.
+    pub fn writes(&self, item: StatusItem) -> bool {
+        self.shows(item) && self.applies(item)
+    }
+
+    /// Whether `item` is on.
+    pub fn shows(&self, item: StatusItem) -> bool {
+        match item {
+            StatusItem::ChartValues => self.ohlc_readout,
+            StatusItem::BarChange => self.status_line.bar_change,
+            StatusItem::Titles => self.status_line.titles,
+            StatusItem::Inputs => self.status_line.inputs,
+            StatusItem::Values => self.status_line.values,
+        }
+    }
+
+    pub fn toggle(&mut self, item: StatusItem) {
+        let switch = match item {
+            StatusItem::ChartValues => &mut self.ohlc_readout,
+            StatusItem::BarChange => &mut self.status_line.bar_change,
+            StatusItem::Titles => &mut self.status_line.titles,
+            StatusItem::Inputs => &mut self.status_line.inputs,
+            StatusItem::Values => &mut self.status_line.values,
+        };
+        *switch = !*switch;
+    }
 }
 
 fn is_default_events(events: &EventMarkers) -> bool {
@@ -354,6 +443,7 @@ impl Default for ChartCanvas {
             ohlc_readout: true,
             bar_countdown: true,
             events: EventMarkers::default(),
+            status_line: StatusLine::default(),
         }
     }
 }

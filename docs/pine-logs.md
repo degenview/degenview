@@ -75,7 +75,7 @@ a script drops its run and with it its history; changing the app theme starts a 
 
 ## The pane
 
-Opened from a script's chip menu or pane menu (docked on the right of its chart, one pane per tab).
+Opened from a script's legend row menu or pane menu (docked on the right of its chart, one pane per tab).
 Title and close, with a script selector beside them when the chart has more than one script (two
 copies of one script read `Name` and `Name #2`); then one toolbar row: the search field and the
 bar range on the left, the logging switch and the level filter (a funnel, with a dot while a level

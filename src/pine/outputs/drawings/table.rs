@@ -1,31 +1,35 @@
-//! Tables: `table.new`, `table.cell`, the `table.cell_set_*` setters, `table.merge_cells` and
-//! `table.clear`.
+//! Tables: `table.new`, `table.delete`, `table.set_position`, `table.cell`, the `table.cell_set_*`
+//! setters, `table.merge_cells` and `table.clear`. Which tables of a script are live is decided
+//! here; a deleted one leaves a [`DeletedTable`].
+
+use std::collections::HashMap;
 
 use super::names::size_of;
 use super::{
-    Arg, OPAQUE_BLACK, allocate, bind, count, force_overlay, parameters, parse, runtime_error,
-    width_or,
+    Arg, FromName, OPAQUE_BLACK, allocate, bind, bind_slots, count, force_overlay, parameters,
+    parse, runtime_error, width_or,
 };
 use crate::pine::outputs::{FontFamily, Size, TableCell, TableOutput, TablePosition, TextAlign};
-use crate::pine::runtime::state::RuntimeState;
+use crate::pine::runtime::state::{DeletedTable, RuntimeState};
 use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
 
 pub(super) fn new_table(
     args: &[Arg],
     state: &mut RuntimeState,
+    range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     let b = bind(args, parameters("table.new"));
+    let position = match b.get("position") {
+        Some(value) => position_of("table.new", value, range)?,
+        None => TablePosition::TopRight,
+    };
     let id = allocate(state);
-    state.tables.insert(
-        id,
+    place_table(
+        state,
         TableOutput {
             id,
-            position: parse(
-                b.get("position").and_then(RuntimeValue::text_value),
-                TablePosition::TopRight,
-                TablePosition::TopRight,
-            ),
+            position,
             columns: count(b.get("columns")),
             rows: count(b.get("rows")),
             background_color: color_value(b.get("bgcolor"), None),
@@ -40,6 +44,147 @@ pub(super) fn new_table(
     Ok(RuntimeValue::Ref(RefKind::Table, id))
 }
 
+/// The position a script gave `function`. As on TradingView, `na` or a string that names no
+/// position stops the script.
+fn position_of(
+    function: &str,
+    value: &RuntimeValue,
+    range: SourceRange,
+) -> Result<TablePosition, Diagnostic> {
+    let name = value.text_value();
+    name.and_then(TablePosition::from_name).ok_or_else(|| {
+        runtime_error(
+            "PINE4044",
+            format!(
+                "Invalid value of the 'position' argument ('{}') in the '{function}' function.",
+                name.unwrap_or_default()
+            ),
+            range,
+        )
+    })
+}
+
+/// Puts a new or moved table in the state. As on TradingView, a script has one table per
+/// position: any other one there is deleted, even if this one has no cells. `force_overlay` tables
+/// have positions of their own, on the main chart.
+fn place_table(state: &mut RuntimeState, table: TableOutput) {
+    delete_others_at(state, table.id, table.position, table.force_overlay);
+    state.tables.insert(table.id, table);
+}
+
+fn delete_others_at(
+    state: &mut RuntimeState,
+    id: usize,
+    position: TablePosition,
+    force_overlay: bool,
+) {
+    // At most one: every table gets to its position through here.
+    let held = state.tables.iter().find(|(other, held)| {
+        **other != id && held.position == position && held.force_overlay == force_overlay
+    });
+    if let Some(other) = held.map(|(other, _)| *other) {
+        delete_table(state, other);
+    }
+}
+
+/// Takes a table off the chart, keeping what its handle can still ask.
+fn delete_table(state: &mut RuntimeState, id: usize) {
+    if let Some(table) = state.tables.remove(&id) {
+        let deleted = DeletedTable {
+            columns: table.columns,
+            rows: table.rows,
+            position: table.position,
+            force_overlay: table.force_overlay,
+        };
+        state.deleted_tables.insert(id, deleted);
+    }
+}
+
+/// `table.delete`.
+pub(super) fn delete_table_call(
+    args: &[Arg],
+    state: &mut RuntimeState,
+) -> Result<RuntimeValue, Diagnostic> {
+    let [target] = bind_slots(args, parameters("table.delete"));
+    if let RuntimeValue::Ref(RefKind::Table, id) = target {
+        delete_table(state, id);
+    }
+    Ok(RuntimeValue::Void)
+}
+
+/// `table.set_position`. The position is checked whatever the handle names, as on TradingView.
+pub(super) fn set_table_position(
+    args: &[Arg],
+    state: &mut RuntimeState,
+    range: SourceRange,
+) -> Result<RuntimeValue, Diagnostic> {
+    let [target, position] = bind_slots(args, parameters("table.set_position"));
+    let position = position_of("table.set_position", &position, range)?;
+    let RuntimeValue::Ref(RefKind::Table, id) = target else {
+        return Ok(RuntimeValue::Void);
+    };
+    if let Some(table) = state.tables.get(&id).cloned() {
+        place_table(state, TableOutput { position, ..table });
+    } else if let Some(mut deleted) = state.deleted_tables.get(&id).copied()
+        && deleted.position != position
+    {
+        // It stays deleted; only a move away from where it was last put deletes anything.
+        delete_others_at(state, id, position, deleted.force_overlay);
+        deleted.position = position;
+        state.deleted_tables.insert(id, deleted);
+    }
+    Ok(RuntimeValue::Void)
+}
+
+/// The columns and rows of a table, live or deleted.
+fn grid_of(state: &RuntimeState, id: usize) -> Option<(usize, usize)> {
+    let live = state.tables.get(&id).map(|t| (t.columns, t.rows));
+    live.or_else(|| {
+        let deleted = state.deleted_tables.get(&id);
+        deleted.map(|t| (t.columns, t.rows))
+    })
+}
+
+/// A column or row to write at, or to start from. As on TradingView, `na` is the first one. `None`
+/// when the call gives none at all, which TradingView refuses to compile.
+fn index_of(bound: &HashMap<String, RuntimeValue>, name: &str) -> Option<i64> {
+    let value = bound.get(name)?;
+    if value.is_na() {
+        Some(0)
+    } else {
+        value.int_value()
+    }
+}
+
+/// The column or row a range ends at: `na`, or none, is where it starts.
+fn end_of(bound: &HashMap<String, RuntimeValue>, name: &str, start: i64) -> i64 {
+    let end = bound.get(name).and_then(RuntimeValue::int_value);
+    end.unwrap_or(start)
+}
+
+/// Stops the script for a column or row outside the grid.
+fn check_in_grid(
+    function: &str,
+    (columns, rows): (usize, usize),
+    asked_columns: &[i64],
+    asked_rows: &[i64],
+    range: SourceRange,
+) -> Result<(), Diagnostic> {
+    let outside = |asked: &[i64], size: usize| {
+        asked
+            .iter()
+            .any(|&index| usize::try_from(index).map_or(true, |index| index >= size))
+    };
+    if outside(asked_columns, columns) || outside(asked_rows, rows) {
+        return Err(runtime_error(
+            "PINE4013",
+            format!("{function} position is outside the table's {columns}×{rows} grid."),
+            range,
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn set_table_cell(
     args: &[Arg],
     state: &mut RuntimeState,
@@ -49,25 +194,16 @@ pub(super) fn set_table_cell(
     let Some(RuntimeValue::Ref(RefKind::Table, id)) = b.get("table_id") else {
         return Ok(RuntimeValue::Void);
     };
+    let Some(grid) = grid_of(state, *id) else {
+        return Ok(RuntimeValue::Void);
+    };
+    let (Some(column), Some(row)) = (index_of(&b, "column"), index_of(&b, "row")) else {
+        return Ok(RuntimeValue::Void);
+    };
+    check_in_grid("table.cell", grid, &[column], &[row], range)?;
     let Some(mut table) = state.tables.get(id).cloned() else {
         return Ok(RuntimeValue::Void);
     };
-    let (Some(column), Some(row)) = (
-        b.get("column").and_then(RuntimeValue::int_value),
-        b.get("row").and_then(RuntimeValue::int_value),
-    ) else {
-        return Ok(RuntimeValue::Void);
-    };
-    if column < 0 || row < 0 || column as usize >= table.columns || row as usize >= table.rows {
-        return Err(runtime_error(
-            "PINE4013",
-            format!(
-                "table.cell position is outside the table's {}×{} grid.",
-                table.columns, table.rows
-            ),
-            range,
-        ));
-    }
     table
         .cells
         .retain(|cell| cell.column != column as usize || cell.row != row as usize);
@@ -168,22 +304,10 @@ pub(super) fn set_cell_setter(
     let Some(table) = state.tables.get_mut(id) else {
         return Ok(RuntimeValue::Void);
     };
-    let (Some(column), Some(row)) = (
-        b.get("column").and_then(RuntimeValue::int_value),
-        b.get("row").and_then(RuntimeValue::int_value),
-    ) else {
+    let (Some(column), Some(row)) = (index_of(&b, "column"), index_of(&b, "row")) else {
         return Ok(RuntimeValue::Void);
     };
-    if column < 0 || row < 0 || column as usize >= table.columns || row as usize >= table.rows {
-        return Err(runtime_error(
-            "PINE4013",
-            format!(
-                "{name} position is outside the table's {}×{} grid.",
-                table.columns, table.rows
-            ),
-            range,
-        ));
-    }
+    check_in_grid(name, (table.columns, table.rows), &[column], &[row], range)?;
     let Some(value) = b.get(property) else {
         return Ok(RuntimeValue::Void);
     };
@@ -214,29 +338,24 @@ pub(super) fn merge_table_cells(
     let Some(mut table) = state.tables.get(id).cloned() else {
         return Ok(RuntimeValue::Void);
     };
-    let (Some(start_column), Some(start_row), Some(end_column), Some(end_row)) = (
-        b.get("start_column").and_then(RuntimeValue::int_value),
-        b.get("start_row").and_then(RuntimeValue::int_value),
-        b.get("end_column").and_then(RuntimeValue::int_value),
-        b.get("end_row").and_then(RuntimeValue::int_value),
-    ) else {
+    let (Some(start_column), Some(start_row)) =
+        (index_of(&b, "start_column"), index_of(&b, "start_row"))
+    else {
         return Ok(RuntimeValue::Void);
     };
-    let in_grid = start_column >= 0
-        && start_row >= 0
-        && (start_column as usize) < table.columns
-        && (start_row as usize) < table.rows
-        && end_column >= start_column
-        && (end_column as usize) < table.columns
-        && end_row >= start_row
-        && (end_row as usize) < table.rows;
-    if !in_grid {
+    let end_column = end_of(&b, "end_column", start_column);
+    let end_row = end_of(&b, "end_row", start_row);
+    check_in_grid(
+        "table.merge_cells",
+        (table.columns, table.rows),
+        &[start_column, end_column],
+        &[start_row, end_row],
+        range,
+    )?;
+    if end_column < start_column || end_row < start_row {
         return Err(runtime_error(
             "PINE4013",
-            format!(
-                "table.merge_cells range is outside the table's {}×{} grid.",
-                table.columns, table.rows
-            ),
+            "table.merge_cells cannot end above or left of where it starts.".to_owned(),
             range,
         ));
     }
@@ -257,34 +376,48 @@ pub(super) fn merge_table_cells(
     Ok(RuntimeValue::Void)
 }
 
+/// `table.clear`: the cells from `(start_column, start_row)` to `(end_column, end_row)`, so
+/// `table.clear(t, 0, 0)` clears one cell. TradingView refuses to compile a call without a start; the
+/// checker here does not require builtin arguments, so with no start at all the whole table is
+/// cleared, as it always was.
 pub(super) fn clear_table_cells(
     args: &[Arg],
     state: &mut RuntimeState,
+    range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     let b = bind(args, parameters("table.clear"));
     let Some(RuntimeValue::Ref(RefKind::Table, id)) = b.get("table_id") else {
         return Ok(RuntimeValue::Void);
     };
-    let Some(mut table) = state.tables.get(id).cloned() else {
+    let Some(grid) = grid_of(state, *id) else {
         return Ok(RuntimeValue::Void);
     };
-    let columns = b
-        .get("start_column")
-        .and_then(RuntimeValue::int_value)
-        .unwrap_or(0)
-        ..=b.get("end_column")
-            .and_then(RuntimeValue::int_value)
-            .unwrap_or(table.columns as i64 - 1);
-    let rows = b
-        .get("start_row")
-        .and_then(RuntimeValue::int_value)
-        .unwrap_or(0)
-        ..=b.get("end_row")
-            .and_then(RuntimeValue::int_value)
-            .unwrap_or(table.rows as i64 - 1);
-    table.cells.retain(|cell| {
-        !(columns.contains(&(cell.column as i64)) && rows.contains(&(cell.row as i64)))
-    });
-    state.tables.insert(*id, table);
+    if !b.contains_key("start_column") && !b.contains_key("start_row") {
+        if let Some(table) = state.tables.get_mut(id) {
+            table.cells.clear();
+        }
+        return Ok(RuntimeValue::Void);
+    }
+    let (Some(start_column), Some(start_row)) =
+        (index_of(&b, "start_column"), index_of(&b, "start_row"))
+    else {
+        return Ok(RuntimeValue::Void);
+    };
+    let end_column = end_of(&b, "end_column", start_column);
+    let end_row = end_of(&b, "end_row", start_row);
+    check_in_grid(
+        "table.clear",
+        grid,
+        &[start_column, end_column],
+        &[start_row, end_row],
+        range,
+    )?;
+    if let Some(table) = state.tables.get_mut(id) {
+        // A range that ends before it starts holds no cell.
+        table.cells.retain(|cell| {
+            !((start_column..=end_column).contains(&(cell.column as i64))
+                && (start_row..=end_row).contains(&(cell.row as i64)))
+        });
+    }
     Ok(RuntimeValue::Void)
 }

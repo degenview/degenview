@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts can use any time zone name, such as Asia/Bahrain or Asia/Jerusalem, with that zone's own daylight saving and history.",
+      "de": "Pine-Skripte können jeden Zeitzonennamen verwenden, etwa Asia/Bahrain oder Asia/Jerusalem, mit der Sommerzeit und Geschichte dieser Zone.",
+      "es": "Los scripts de Pine pueden usar cualquier nombre de zona horaria, como Asia/Bahrain o Asia/Jerusalem, con el horario de verano y el historial de esa zona.",
+      "ru": "Скрипты Pine могут использовать любое название часового пояса, например Asia/Bahrain или Asia/Jerusalem, с его собственным летним временем и историей.",
+      "zh": "Pine 脚本可以使用任意时区名称（如 Asia/Bahrain 或 Asia/Jerusalem），并采用该时区自身的夏令时和历史规则。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine time zones written as GMT+0530 or UTC+0530 are no longer read as UTC.",
+      "de": "Pine-Zeitzonen in der Schreibweise GMT+0530 oder UTC+0530 werden nicht mehr als UTC gelesen.",
+      "es": "Las zonas horarias de Pine escritas como GMT+0530 o UTC+0530 ya no se interpretan como UTC.",
+      "ru": "Часовые пояса Pine в записи GMT+0530 или UTC+0530 больше не читаются как UTC.",
+      "zh": "Pine 中写作 GMT+0530 或 UTC+0530 的时区不再被当作 UTC。"
+    }
+  }
+]

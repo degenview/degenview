@@ -291,7 +291,9 @@ mod tests {
 
     fn items(state: &RuntimeState, array: &RuntimeValue) -> Vec<RuntimeValue> {
         match array {
-            RuntimeValue::Ref(RefKind::Array, id) => state.arrays[id].clone(),
+            RuntimeValue::Ref(RefKind::Array, id) => {
+                state.arrays.items(*id).expect("array").to_vec()
+            }
             other => panic!("not an array: {other:?}"),
         }
     }

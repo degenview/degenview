@@ -2,6 +2,7 @@
 //! builtin names the script declares itself, and the state before the first bar.
 
 use std::collections::{HashMap, HashSet};
+use std::time::Instant;
 
 use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
 use crate::pine::Limits;
@@ -91,7 +92,7 @@ impl Session {
                 _ => {}
             }
         }
-        let shadowing_builtins = declared_builtin_names(&program.statements);
+        let declared_builtins = declared_builtin_names(&program.statements);
         // Over the script's types and the imported ones, which are keyed `"<library>::<Name>"` here
         // and on the objects built from them.
         let varip_fields: Vec<(String, Vec<String>)> = types
@@ -107,7 +108,7 @@ impl Session {
             })
             .collect();
         let history_builtins =
-            history_builtin_names(&program.statements, &linkage, &shadowing_builtins);
+            history_builtin_names(&program.statements, &linkage, &declared_builtins);
         let security_slices = security_slice::build(&program.statements);
         let reclaim = Reclaimer::new(&program);
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
@@ -188,7 +189,10 @@ impl Session {
             reclaim,
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),
+            request_carried: FastMap::default(),
+            request_path: Vec::new(),
             intrabar_key: String::new(),
+            slice_claims: Default::default(),
             halted: None,
             bulk_replay: false,
             varip_fields,
@@ -197,7 +201,6 @@ impl Session {
             security_slices,
             theme: crate::pine::compiler::program::ChartTheme::DARK,
             security_depth: 0,
-            shadowing_builtins,
             history_builtins,
             #[cfg(any(test, feature = "corpus"))]
             ignore_routes: false,
@@ -205,6 +208,7 @@ impl Session {
             last_bar_time: None,
             first_bar_time: None,
             history_end: None,
+            history_close: None,
             now_ms: None,
             visible_range,
             last_committed_open_time: None,
@@ -228,6 +232,7 @@ impl Session {
             drawing_limits,
             supplied_mintick,
             deadline_at: None,
+            clock: Instant::now,
             cancellation: None,
             leaving: None,
             first_pass: None,
@@ -247,9 +252,8 @@ impl Session {
                 .unwrap_or_default(),
         );
         // The trading days the risk rules count are the exchange's.
-        broker.zone = Some(
-            crate::pine::time::trading_session::MarketSessions::for_kind(&self.symbol.kind).zone(),
-        );
+        broker.zone =
+            Some(crate::pine::time::trading_session::MarketSessions::of(&self.symbol).zone());
         RuntimeState {
             broker,
             ..RuntimeState::before_first_bar()

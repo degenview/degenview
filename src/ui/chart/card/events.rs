@@ -153,7 +153,8 @@ impl ChartCard {
     /// The markers of the events in view, at the foot of `plot`.
     pub(super) fn event_markers(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Placed> {
         // The candles' own clock, whatever is drawn from them.
-        let (Some(timeframe), Some(grid)) = (self.timeframe, data.source.bar_clock()) else {
+        let (Some(timeframe), Some(grid)) = (self.timeframe, data.source.bar_clock(data.symbol))
+        else {
             return Vec::new();
         };
         let calendar = Calendar { grid, timeframe };

@@ -1,5 +1,6 @@
 use super::*;
 use crate::model::BuiltIn;
+use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::{fixtures, parse};
 use degenview_market_core::{DataSource, InstrumentId};
 
@@ -58,7 +59,14 @@ fn a_layout_becomes_charts_in_its_grid_with_their_drawings() {
     assert_eq!(layout.charts.len(), 2);
     assert_eq!(layout.columns.len(), 2);
     assert_eq!(layout.timeframe, Timeframe::MINUTE_5);
-    assert_eq!(layout.timeframes, [Timeframe::MINUTE_5, Timeframe::HOUR_1]);
+    assert_eq!(layout.intervals(), [Timeframe::MINUTE_5, Timeframe::HOUR_1]);
+    // Each chart keeps its interval: the first is the shared one, the second its own.
+    assert_eq!(layout.charts[0].timeframe, None);
+    assert_eq!(layout.charts[1].timeframe, Some(Timeframe::HOUR_1));
+    assert!(
+        !layout.sync().timeframe,
+        "linking would put them back on one"
+    );
     assert!(layout.left_out.contains(&LeftOut::HiddenCharts(1)));
     let btc = &layout.charts[0];
     assert_eq!(btc.source, DataSource::Binance);
@@ -357,5 +365,214 @@ fn a_drawing_goes_to_the_chart_that_shows_the_market_it_became() {
             .any(|entry| matches!(entry, LeftOut::OtherMarket { .. })),
         "{:?}",
         layout.left_out
+    );
+}
+
+#[test]
+fn charts_on_one_interval_import_linked() {
+    let mut library = library();
+    for chart in &mut library.layouts[0].charts {
+        chart.interval = "60".into();
+    }
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let layout = &plan.layouts[0];
+    assert_eq!(layout.timeframe, Timeframe::HOUR_1);
+    assert!(layout.charts.iter().all(|chart| chart.timeframe.is_none()));
+    assert!(layout.sync().timeframe);
+}
+
+#[test]
+fn a_chart_on_an_interval_there_is_no_timeframe_for_takes_the_shared_one() {
+    let mut library = library();
+    library.layouts[0].charts[0].interval = "bogus".into();
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let layout = &plan.layouts[0];
+    assert!(layout.left_out.contains(&LeftOut::Interval("bogus".into())));
+    assert_eq!(layout.timeframe, Timeframe::HOUR_1);
+    assert!(layout.charts.iter().all(|chart| chart.timeframe.is_none()));
+}
+
+/// A stock mapped to Alpaca, which has no seconds candles, beside a crypto chart.
+fn seconds_on_a_stock(other_interval: &str, picked: Option<Timeframe>) -> Plan {
+    let mut library = library();
+    library.layouts[0].charts[0].interval = "30S".into();
+    library.layouts[0].charts[1].interval = other_interval.into();
+    let mut mappings = mapped();
+    mappings.found(
+        symbol("BINANCE:BTCUSDT"),
+        Match::Substitute(market(DataSource::Alpaca, "AAPL")),
+    );
+    let mut selection = Selection::all(&library);
+    if let Some(timeframe) = picked {
+        let id = library.layouts[0].id.clone();
+        selection.fallbacks.insert(id, timeframe);
+    }
+    plan(
+        &library,
+        &selection,
+        &mappings,
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    )
+}
+
+#[test]
+fn an_interval_the_mapped_market_has_no_candles_for_is_flagged_and_replaced() {
+    let layout = seconds_on_a_stock("60", None).layouts.remove(0);
+    assert!(layout.left_out.contains(&LeftOut::Unserved {
+        source: DataSource::Alpaca,
+        timeframe: Timeframe::parse("30s").unwrap(),
+    }));
+    assert_eq!(
+        layout.fallback,
+        Some(Fallback {
+            timeframe: Timeframe::HOUR_1,
+            choices: vec![Timeframe::HOUR_1, Timeframe::DAY_1],
+        })
+    );
+    assert_eq!(layout.intervals(), [Timeframe::HOUR_1]);
+}
+
+#[test]
+fn the_person_picks_what_a_replaced_interval_becomes() {
+    let layout = seconds_on_a_stock("60", Some(Timeframe::DAY_1))
+        .layouts
+        .remove(0);
+    assert_eq!(layout.timeframe, Timeframe::DAY_1);
+    assert_eq!(layout.charts[0].timeframe, None);
+    assert_eq!(layout.charts[1].timeframe, Some(Timeframe::HOUR_1));
+}
+
+/// A day is on offer because every market has it.
+#[test]
+fn every_market_serves_the_last_resort_interval() {
+    for source in DataSource::ALL {
+        assert!(source.serves(Timeframe::DAY_1), "{source:?}");
+    }
+    assert!(degenview_market_core::Listing::BINANCE_PERPETUAL.serves(Timeframe::DAY_1));
+}
+
+/// Two charts of one symbol on their own intervals: a drawing shown on minutes only goes to the
+/// minute chart, not to the first.
+#[test]
+fn a_drawing_limited_to_some_intervals_goes_to_a_chart_that_shows_it() {
+    let mut library = library();
+    let charts = &mut library.layouts[0].charts;
+    charts[0].interval = "1D".into();
+    charts[1].interval = "15".into();
+    charts[1].symbol = charts[0].symbol.clone();
+    let line = fixtures::drawing(
+        "minutes",
+        "LineToolTrendLine",
+        "BINANCE:BTCUSDT",
+        serde_json::json!({"intervalsVisibilities": {"days": false}}),
+        &[(0, 100.0), (1, 120.0)],
+    );
+    library.layouts[0].drawings = vec![RawDrawing::read("minutes", &line).unwrap()];
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    let charts = &plan.layouts[0].charts;
+    assert_eq!(charts[0].drawings.get(&key).len(), 0);
+    assert_eq!(charts[1].drawings.get(&key).len(), 1);
+}
+
+/// TradingView's groups as its sources responses give them: a drawing names its innermost group,
+/// a group the one it is in.
+#[test]
+fn groups_and_names_come_over_as_they_were_in_the_object_tree() {
+    use crate::model::drawings::groups::{self, Node};
+    use serde_json::json;
+
+    let drawing = |id: &str, group: Option<&str>, z: i64, title: &str| {
+        let mut source = fixtures::drawing(
+            id,
+            "LineToolTrendLine",
+            "BINANCE:BTCUSDT",
+            json!({ "title": title }),
+            &[(0, 1.0), (1, 2.0)],
+        );
+        if let Some(group) = group {
+            source["groupId"] = json!(group);
+        }
+        source["state"]["zorder"] = json!(z);
+        source
+    };
+    let fetched = vec![
+        fixtures::layout_page("Ab", 1),
+        fixtures::grouped_sources(
+            "Ab",
+            2,
+            &[
+                drawing("top", None, 50, "Loose"),
+                drawing("inner", Some("sub"), 40, ""),
+                // Stacked between its group's drawings, but not one of them: the group is
+                // kept together where its lowest drawing is.
+                drawing("between", None, 30, "Between"),
+                drawing("outer", Some("lv"), 20, "High"),
+                drawing("unknown", Some("zz"), 10, ""),
+                drawing("moved", Some("gone"), 5, "Moved"),
+            ],
+            json!({
+                "lv": {"id": "lv", "name": "Levels", "symbol": "BINANCE:BTCUSDT"},
+                "sub": {"id": "sub", "name": "Weekly", "parentId": "lv"},
+                "gone": {"id": "gone", "name": "Old"},
+            }),
+        ),
+        // A later delta: a group deleted and its drawing taken out of it.
+        fixtures::grouped_sources(
+            "Ab",
+            3,
+            &[drawing("moved", None, 5, "Moved")],
+            json!({"gone": null}),
+        ),
+    ];
+    let library = parse::library(fetched);
+    let layout = first_layout(&library, &mapped());
+
+    fn shape(nodes: &[Node]) -> String {
+        nodes
+            .iter()
+            .map(|node| match node {
+                Node::Drawing(drawing) => {
+                    let name = &drawing.filing().unwrap().name;
+                    if name.is_empty() {
+                        "-".to_owned()
+                    } else {
+                        name.clone()
+                    }
+                }
+                Node::Group(group) => format!("{}[{}]", group.name, shape(&group.children)),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    let set = layout.charts[0].drawings.get(&key);
+    assert_eq!(
+        shape(&groups::build(set)),
+        "Loose Between Levels[Weekly[-] High] - Moved",
+        "the drawing naming an unknown group is in none"
     );
 }

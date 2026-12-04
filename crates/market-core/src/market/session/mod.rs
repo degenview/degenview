@@ -29,6 +29,11 @@ pub const CLOSE_MS: i64 = 16 * HOUR_MS;
 /// A half day closes this far into the New York day: 13:00.
 pub const EARLY_CLOSE_MS: i64 = 13 * HOUR_MS;
 
+/// Cboe starts calculating `^VIX` this far into the New York day: 03:15.
+pub const CBOE_OPEN_MS: i64 = 3 * HOUR_MS + HOUR_MS / 4;
+/// How long after the stock close Cboe goes on calculating it: to 16:15, 13:15 on a half day.
+pub const CBOE_LATE_MS: i64 = HOUR_MS / 4;
+
 /// UTC offset of America/New_York at `t_ms`, in milliseconds: -5 h, or -4 h during US daylight
 /// time (02:00 local on the second Sunday of March to 02:00 on the first Sunday of November).
 pub fn eastern_offset_ms(t_ms: i64) -> i64 {

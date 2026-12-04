@@ -1,0 +1,71 @@
+//@version=6
+indicator("zzW", calc_bars_count = 2500, max_bars_back = 1000)
+// Each built-in against a plain Pine version of the rule in docs/pine-ta-parity.md. `bad` counts
+// the bars on which the two differ, `seen` the bars on which the rule gives a value.
+var int[] bad = array.new_int(7, 0)
+var int[] seen = array.new_int(7, 0)
+refExtreme(float src, int len, bool high_, bool offset) =>
+    var float[] values = array.new_float()
+    var int[] bars = array.new_int()
+    if not na(src)
+        array.push(values, src)
+        array.push(bars, bar_index)
+    float result = na
+    count = array.size(values)
+    if bar_index >= len - 1 and count > 0
+        float best = na
+        int at = 0
+        for i = count - 1 to math.max(0, count - len)
+            value = array.get(values, i)
+            if na(best) or (high_ ? value > best : value < best)
+                best := value
+                at := array.get(bars, i)
+        result := offset ? at - bar_index : best
+    result
+refRank(float src, int len) =>
+    float result = na
+    if bar_index >= len
+        int below = 0
+        if not na(src)
+            for i = 1 to len
+                if not na(src[i]) and src[i] <= src
+                    below += 1
+        result := 100.0 * below / len
+    result
+refRun(float src, bool up) =>
+    var int run = 0
+    if not na(src) and not na(src[1])
+        run := (up ? src > src[1] : src < src[1]) ? run + 1 : 0
+    run
+note(int k, float got, float want) =>
+    if na(got) != na(want) or not na(want) and math.abs(got - want) > 1e-8 * math.max(1.0, math.abs(want))
+        array.set(bad, k, array.get(bad, k) + 1)
+    if not na(want)
+        array.set(seen, k, array.get(seen, k) + 1)
+check(float src, simple int len) =>
+    note(0, ta.highest(src, len), refExtreme(src, len, true, false))
+    note(1, ta.lowest(src, len), refExtreme(src, len, false, false))
+    note(2, ta.highestbars(src, len), refExtreme(src, len, true, true))
+    note(3, ta.lowestbars(src, len), refExtreme(src, len, false, true))
+    note(4, ta.percentrank(src, len), refRank(src, len))
+    note(5, ta.rising(src, len) ? 1.0 : 0.0, refRun(src, true) >= len ? 1.0 : 0.0)
+    note(6, ta.falling(src, len) ? 1.0 : 0.0, refRun(src, false) >= len ? 1.0 : 0.0)
+    true
+late = bar_index < 400 ? na : close
+ties = bar_index % 11 < 4 ? na : math.round(close / 200)
+runs = bar_index % 700 > 400 ? na : close - open
+warm = ta.stdev(close, 100) / ta.sma(close, 300)
+x0 = check(late, 3)
+x1 = check(late, 20)
+x2 = check(late, 100)
+x3 = check(ties, 3)
+x4 = check(ties, 20)
+x5 = check(ties, 100)
+x6 = check(runs, 3)
+x7 = check(runs, 20)
+x8 = check(runs, 100)
+x9 = check(warm, 3)
+x10 = check(warm, 20)
+x11 = check(warm, 100)
+plot(array.sum(bad), "bad")
+plot(array.min(seen), "seen")

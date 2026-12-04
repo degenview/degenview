@@ -1,13 +1,14 @@
 //! The Studio as the workspace runs it: opened by a real selection over a real grid, driven by
 //! pointer and keyboard events and by the actions the window reports.
 
-use super::super::select_tests::{HOUR, Rig, wait_until};
+use super::super::select_tests::{HOUR, Rig};
 use super::*;
 use crate::model::Tool;
 use crate::model::chart::snapshot::framing::{Dial, Step};
 use crate::model::chart::snapshot::studio::{AspectRatio, Background, Include, StudioPrefs, Style};
 use crate::model::chart::snapshot::{SnapshotPrefs, SnapshotScale, layout_file_name};
 use crate::service::snapshot::export::ExportError;
+use crate::service::work_queue::wait_until;
 use crate::store::SharedStore;
 use crate::ui::shortcut;
 use crate::workspace::test_support::rectangle;

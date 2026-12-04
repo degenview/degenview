@@ -2,8 +2,9 @@
 //! mock exchange. Always-run tests type orders and press the button; the pictures are written by
 //! hand: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib sheet_gallery`.
 
+use crate::service::work_queue::wait_until;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
@@ -33,15 +34,9 @@ struct Rig {
     with_face: std::cell::Cell<bool>,
 }
 
-fn wait(what: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if ready() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for {what}");
+#[track_caller]
+fn wait(what: &str, ready: impl FnMut() -> bool) {
+    wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
 fn rig() -> Rig {
@@ -178,14 +173,10 @@ impl Rig {
         state: &mut SheetState,
         venue: Option<TradingVenue>,
     ) {
-        let deadline = Instant::now() + Duration::from_secs(8);
-        loop {
+        wait_until("the order never became sendable", || {
             self.frames(screen, state, venue, 2);
-            if state.button_enabled_for_test() {
-                return;
-            }
-            assert!(Instant::now() < deadline, "the order never became sendable");
-        }
+            state.button_enabled_for_test()
+        });
     }
 
     fn press(
