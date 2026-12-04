@@ -136,6 +136,7 @@ mod tests {
                 retry: Retry::Never,
                 max_body_bytes: None,
                 pace: None,
+                body: None,
             }]
         );
         assert_eq!(outcome.rejected, HashSet::from(["GONEUSDT".to_owned()]));

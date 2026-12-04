@@ -3,7 +3,7 @@ use crate::model::chart;
 use crate::model::chart::context::{QuickOrder, Target};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::NewScript;
-use crate::model::{Anchor, Tool};
+use crate::model::{Anchor, IndicatorKey, Tool};
 use degenview_market_core::Kline;
 use eframe::egui::{OutputCommand, pos2};
 
@@ -509,7 +509,7 @@ fn paste_adds_new_drawings_at_the_click_as_one_undoable_step() {
     assert!(rig.copied()[0].starts_with("degenview-clipboard/v1\n"));
 
     let context = rig.open(target, 200.0);
-    let indicator = crate::ui::chart::indicator_strip::Kind::Script(1);
+    let indicator = IndicatorKey::Script(1);
     rig.workspace.select_indicator(target, indicator);
     rig.run(context, Command::Paste);
     assert_eq!(
@@ -671,11 +671,10 @@ fn indicator_history_and_drawing_history_share_one_stack_in_order() {
     let chart = rig.chart("BTCUSDT", 100.0);
     rig.workspace
         .apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(1, 0))]);
-    BuiltIn::Ema.set_applied(&mut rig.chart_mut(chart).indicators, true);
-    rig.workspace.remember_built_ins(chart);
-    BuiltIn::Ema.set_applied(&mut rig.chart_mut(chart).indicators, false);
+    rig.workspace
+        .edit_built_ins(chart, |config| BuiltIn::Ema.set_applied(config, true));
     rig.workspace.undo(&rig.ctx);
-    assert!(BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
+    assert!(!BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
     assert_eq!(rig.drawing_ids(chart), [1], "the drawing is still there");
     rig.workspace.undo(&rig.ctx);
     assert!(rig.drawing_ids(chart).is_empty());
@@ -1445,7 +1444,7 @@ fn a_drop_in_the_tree_reorders_compared_markets_and_undo_restores_the_order() {
 
 #[test]
 fn a_drop_in_the_tree_reorders_scripts_and_undo_restores_the_order() {
-    use crate::model::chart::object_tree::{IndicatorKey, Key as TreeKey};
+    use crate::model::chart::object_tree::Key as TreeKey;
     use crate::ui::chart::object_tree::TreeAction;
     let (mut rig, chart) = tree_rig();
     {
@@ -1497,7 +1496,7 @@ fn a_drop_in_the_tree_reorders_scripts_and_undo_restores_the_order() {
 
 #[test]
 fn the_tree_hides_and_removes_indicators_and_scripts() {
-    use crate::model::chart::object_tree::{IndicatorKey, Key as TreeKey};
+    use crate::model::chart::object_tree::Key as TreeKey;
     use crate::ui::chart::object_tree::TreeAction;
     let (mut rig, chart) = tree_rig();
     {

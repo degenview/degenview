@@ -33,6 +33,7 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
+            | DataSource::Hyperliquid
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Alpaca
@@ -85,8 +86,15 @@ pub(crate) fn result_icon(ui: &Ui, rect: Rect, result: &SearchResult) {
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
-        | DataSource::CoinGecko => {
-            ticker_icon(ui, rect, &base, DataSource::Binance, &format!("{base}USDT"));
+        | DataSource::Hyperliquid
+        | DataSource::CoinGecko
+            if !result.source.is_builder_market(&result.full_symbol) =>
+        {
+            let coin = result
+                .source
+                .multiple_of(&result.full_symbol)
+                .unwrap_or_else(|| base.clone());
+            ticker_icon(ui, rect, &base, DataSource::Binance, &format!("{coin}USDT"));
         }
         source => ticker_icon(ui, rect, &base, source, &result.full_symbol),
     }

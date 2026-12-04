@@ -2088,6 +2088,10 @@ msgstr "Precio de Bitcoin"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Los mercados de Bitvavo se escriben BASE-COTIZADA, como BTC-EUR"
 
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+msgstr "Los mercados de Hyperliquid se escriben como BTC, xyz:SP500 o PURR/USDC"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "Azul"
@@ -10151,8 +10155,8 @@ msgid "OBV"
 msgstr "OBV"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "Valores OHLC"
+msgid "Chart values"
+msgstr "Valores del gráfico"
 
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
@@ -10488,8 +10492,8 @@ msgid "Open {layout}"
 msgstr "Abrir {layout}"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "Open, high, low and close under the crosshair, with volume where the market has it."
-msgstr "Apertura, máximo, mínimo y cierre bajo la cruz, con volumen si el mercado lo tiene."
+msgid "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+msgstr "Apertura, máximo, mínimo y cierre sobre el gráfico, de la vela bajo la cruz o, si no, de la última."
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -12149,10 +12153,6 @@ msgstr[1] "Quitar {count} indicadores"
 msgid "Remove {name} from this chart"
 msgstr "Quitar {name} de este gráfico"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
-msgstr "Quitar {title}"
-
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "Eliminado"
@@ -13586,10 +13586,6 @@ msgstr "Configura tu cuenta de Oanda en Ajustes antes de usar sus gráficos."
 #: src/ui/drawing/layer/menu.rs src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr "Ajustes"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr "Ajustes de {title}"
 
 #: src/model/chart/context/mod.rs src/native_bridge.rs
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
@@ -15802,10 +15798,6 @@ msgstr "El valor de cada barra que sigue el gráfico. Los scripts siguen leyendo
 #: src/ui/chart/settings/overlay.rs
 msgid "The value of each candle the line follows."
 msgstr "El valor de cada vela que sigue la línea."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr "El cuadro de valores bajo la cruz está oculto. La cruz se mantiene."
 
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."
@@ -18760,12 +18752,6 @@ msgid_plural "{count} hr. ago"
 msgstr[0] "hace {count} h"
 msgstr[1] "hace {count} h"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] "{count} indicador"
-msgstr[1] "{count} indicadores"
-
 #: src/workspace/chart/context/mod.rs
 msgid "{count} indicator will be removed from this chart. Saved scripts are kept, and you can undo it."
 msgid_plural "{count} indicators will be removed from this chart. Saved scripts are kept, and you can undo it."
@@ -18911,12 +18897,6 @@ msgid "{count} more in the orders panel"
 msgid_plural "{count} more in the orders panel"
 msgstr[0] "{count} más en el panel de órdenes"
 msgstr[1] "{count} más en el panel de órdenes"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
-msgstr[0] "{count} indicador más"
-msgstr[1] "{count} indicadores más"
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "{count} more point: drag it on the chart."
@@ -19392,10 +19372,6 @@ msgstr "{label} dice que la imagen es demasiado grande."
 #: src/model/chart/snapshot/mod.rs
 msgid "{label} took too long to answer."
 msgstr "{label} ha tardado demasiado en responder."
-
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
 
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
@@ -22154,3 +22130,51 @@ msgstr "Orden simulada de {symbol} cancelada: cotiza en {quote}, que una cuenta 
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "Posición simulada de {quantity} {symbol} eliminada sin ganancias ni pérdidas: cotiza en {quote}, que una cuenta en {currency} no puede contabilizar"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr "Ocultar leyenda de indicadores"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr "Mostrar leyenda de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr "Variación de la vela"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr "El nombre de cada indicador en la leyenda, con sus parámetros."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr "Las lecturas de cada indicador, en los colores con que se dibuja."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr "Cuánto se movió la vela, junto al título del gráfico."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr "Parámetros de indicadores"
+
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "Active «Nombres de indicadores» para mostrar los parámetros."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr "Nombres de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
+msgstr "Valores de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Status line"
+msgstr "Línea de estado"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr "Los parámetros con que se calcula un indicador, tras su nombre."

@@ -56,6 +56,14 @@ impl Directory {
         let base = result.base_asset();
         let quote = result.quote_asset();
         match result.source {
+            // A third party's market may carry a coin's ticker without being that coin: only
+            // what its dex calls it names it.
+            DataSource::Hyperliquid if result.source.is_builder_market(&result.full_symbol) => {
+                AssetNames {
+                    base: own.base.or_else(|| result.company().and_then(sanitize)),
+                    quote: own.quote,
+                }
+            }
             DataSource::Binance
             | DataSource::Coinbase
             | DataSource::Okx
@@ -64,8 +72,12 @@ impl Directory {
             | DataSource::Bitget
             | DataSource::Gate
             | DataSource::Mexc
-            | DataSource::Bitvavo => AssetNames {
-                base: own.base.or_else(|| self.coin(&base)),
+            | DataSource::Bitvavo
+            | DataSource::Hyperliquid => AssetNames {
+                base: own.base.or_else(|| {
+                    let multiple = result.source.multiple_of(&result.full_symbol);
+                    self.coin(multiple.as_deref().unwrap_or(&base))
+                }),
                 quote: own.quote.or_else(|| {
                     let quote = quote?;
                     currency_name(&quote)
@@ -152,6 +164,7 @@ fn title_case(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market::venue::search::NAME_SEPARATOR;
 
     fn directory() -> Directory {
         Directory {
@@ -174,6 +187,15 @@ mod tests {
 
     fn some(text: &str) -> Option<String> {
         Some(text.to_owned())
+    }
+
+    #[test]
+    fn a_builder_market_is_named_by_its_dex_and_never_by_a_coin() {
+        let market =
+            |label: &str| names(SearchResult::new(DataSource::Hyperliquid, label, "xyz:BTC"));
+        let named = format!("xyz:BTC{NAME_SEPARATOR}Gold (BTC)");
+        assert_eq!(market(&named), (some("Gold (BTC)"), None));
+        assert_eq!(market("xyz:BTC"), (None, None));
     }
 
     #[test]

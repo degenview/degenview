@@ -19,6 +19,16 @@ const SETTLING_MS: i64 = 20 * 60_000;
 /// ages a stock's data is held to.
 pub const SETTLED_POLL: Duration = Duration::from_secs(20);
 
+/// How long after a socket delivered a bar it still stands in for asking again.
+const STREAM_FRESH: Duration = Duration::from_secs(10);
+
+/// How often a [`DataSource::metered_poll`] source is asked while its socket delivers: the
+/// answer only mends what the socket missed.
+const METERED_STREAMING_POLL: Duration = Duration::from_secs(60);
+
+/// And while it does not: well under the 30 seconds after which paper trading refuses a price.
+const METERED_QUIET_POLL: Duration = Duration::from_secs(15);
+
 /// An Alpaca stock data feed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AlpacaFeed {
@@ -66,6 +76,20 @@ impl DataSource {
         let day = session::local_day(now_ms);
         let moving = session::open_ms(day)..session::close_ms(day) + SETTLING_MS;
         !(session::is_trading_day(day) && moving.contains(&now_ms))
+    }
+
+    /// How often candles are asked of a source that weighs every request against one small
+    /// allowance per address (Hyperliquid: 1,200 a minute, 20 or more a request): seldom while
+    /// its socket brings the bar, oftener while it does not. `since_push` is how long ago the
+    /// socket last delivered one of the series. `None` for a source with no such allowance.
+    pub fn metered_poll(self, since_push: Option<Duration>) -> Option<Duration> {
+        (self == Self::Hyperliquid).then(|| {
+            if since_push.is_some_and(|age| age < STREAM_FRESH) {
+                METERED_STREAMING_POLL
+            } else {
+                METERED_QUIET_POLL
+            }
+        })
     }
 
     /// Whether this source answers from what is kept on this computer (Tiingo's archive): the
@@ -120,6 +144,16 @@ mod tests {
         ] {
             assert!(!source.bars_are_settled(saturday), "{source:?}");
         }
+    }
+
+    #[test]
+    fn a_metered_source_is_asked_seldom_only_while_its_socket_delivers() {
+        let poll =
+            |age: Option<u64>| DataSource::Hyperliquid.metered_poll(age.map(Duration::from_secs));
+        assert_eq!(poll(None), Some(METERED_QUIET_POLL));
+        assert_eq!(poll(Some(1)), Some(METERED_STREAMING_POLL));
+        assert_eq!(poll(Some(10)), Some(METERED_QUIET_POLL));
+        assert_eq!(DataSource::Binance.metered_poll(None), None);
     }
 
     #[test]

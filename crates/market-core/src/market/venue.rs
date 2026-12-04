@@ -71,6 +71,7 @@ mod tests {
             ("BITGET", DataSource::Bitget),
             ("GATEIO", DataSource::Gate),
             ("MEXC", DataSource::Mexc),
+            ("HYPERLIQUID", DataSource::Hyperliquid),
             ("COINGECKO", DataSource::CoinGecko),
             ("DEXSCREENER", DataSource::DexScreener),
             ("ALPACA", DataSource::Alpaca),

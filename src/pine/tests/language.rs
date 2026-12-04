@@ -2909,6 +2909,48 @@ fn a_request_reading_a_variable_with_a_lazy_history_replays_the_hoisted_call() {
 }
 
 #[test]
+fn a_request_replays_a_write_through_a_slice_that_has_no_name() {
+    for write in [
+        "array.set(array.slice(samples, 0, 1), 0, close)",
+        "array.slice(samples, 0, 1).set(0, close)",
+        "store(array.slice(samples, 0, 1))",
+    ] {
+        let source = format!(
+            "store(array<float> a) =>\n    a.set(0, close)\nsamples = array.new_float(2, 0.0)\n{write}\n\
+             y = request.security(syminfo.tickerid, timeframe.period, array.sum(samples))\n\
+             plot(close, \"x\")\nplot(y, \"y\")"
+        );
+        let x = plot_values(&source, 20, "x");
+        assert_eq!(plot_values(&source, 20, "y"), x, "{write}");
+    }
+}
+
+#[test]
+fn a_request_replays_a_write_through_a_named_slice_of_a_field() {
+    for (slice, read) in [
+        ("holder.items.slice(0, 1)", "holder.items"),
+        ("array.slice(holder.items, 0, 1)", "holder.items"),
+        ("holder.items.slice(0, 2).slice(0, 1)", "holder.items"),
+        ("outer.holder.items.slice(0, 1)", "outer.holder.items"),
+        (
+            "array.slice(outer.holder.items, 0, 1)",
+            "outer.holder.items",
+        ),
+    ] {
+        let source = format!(
+            "type Holder\n    array<float> items\ntype Outer\n    Holder holder\n\
+             holder = Holder.new(array.new_float(2, 0.0))\n\
+             outer = Outer.new(Holder.new(array.new_float(2, 0.0)))\n\
+             view = {slice}\nview.set(0, close)\n\
+             y = request.security(syminfo.tickerid, timeframe.period, array.sum({read}))\n\
+             plot(close, \"x\")\nplot(y, \"y\")"
+        );
+        let x = plot_values(&source, 20, "x");
+        assert_eq!(plot_values(&source, 20, "y"), x, "{slice}");
+    }
+}
+
+#[test]
 fn a_lazy_history_inside_a_request_expression_still_runs() {
     let source = "y = request.security(syminfo.tickerid, timeframe.period, int(close) % 2 == 1 ? ta.sma(close, 3)[1] : na)\nplot(y, \"y\")";
     assert_eq!(plot_values(source, 12, "y").len(), 12);
@@ -3178,9 +3220,8 @@ fn a_for_in_over_an_array_walks_the_live_array() {
 }
 
 /// Every expected text was read off TradingView (probed 2026-12-02): the elements a `for ... in`
-/// visits while the array changes under it, then the array afterwards.
-/// Not here: a loop over `w.slice()` that sees `w` change. TradingView's slice is a window onto
-/// its parent; ours is a copy, with or without a loop.
+/// visits while the array changes under it, then the array afterwards. A loop over a slice is in
+/// `array_slice.rs`.
 #[test]
 fn a_for_in_over_a_changing_array_matches_tradingview() {
     let cases = [
@@ -5067,9 +5108,10 @@ fn the_input_arguments_that_change_nothing_are_warned_about() {
         "a = input.int(1, \"A\", display = display.none)\n\
          b = input.text_area(\"x\", \"B\", active = close > open)\nplot(a)",
     );
+    // `display` is honoured: the legend lists inputs by it.
     assert_eq!(
         codes.iter().filter(|c| *c == "PINE7001").count(),
-        2,
+        1,
         "{codes:?}"
     );
 }
