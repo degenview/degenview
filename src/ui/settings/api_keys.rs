@@ -634,7 +634,7 @@ fn key_form(
 mod tests {
     use super::*;
     use crate::service::keychain::api_keys::{CMC_KEY, MemoryBackend, TIINGO_KEY};
-    use std::time::{Duration, Instant};
+    use crate::service::work_queue::wait_until;
 
     fn alpaca_store() -> AlpacaCredentialsStore {
         AlpacaCredentialsStore::with_backend(Box::new(MemoryBackend::default()))
@@ -795,11 +795,17 @@ mod tests {
     }
 
     fn wait_for_test(form: &mut KeyForm) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while form.is_testing() && Instant::now() < deadline {
+        wait_until("the test never finished", || {
             form.poll_test();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !form.is_testing()
+        });
+    }
+
+    fn wait_for_oanda_test(form: &mut OandaForm) {
+        wait_until("the test never finished", || {
+            form.poll_test();
+            !form.is_testing()
+        });
     }
 
     #[test]
@@ -855,19 +861,12 @@ mod tests {
         form.start_test(None, |_| Ok(()));
         form.credentials.environment = OandaEnvironment::Practice;
         form.save(&store);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while form.is_testing() && Instant::now() < deadline {
-            form.poll_test();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        wait_for_oanda_test(&mut form);
         assert!(form.statuses().eq([&StatusMessage::saved_securely()]));
 
         // An answer that already arrived goes as soon as the fields change.
         form.start_test(None, |_| Ok(()));
-        while form.is_testing() && Instant::now() < deadline {
-            form.poll_test();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        wait_for_oanda_test(&mut form);
         assert_eq!(form.statuses().count(), 1);
         form.credentials.access_token.push('x');
         assert_eq!(form.statuses().count(), 0);

@@ -627,6 +627,7 @@ impl AssetPickerState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::work_queue::wait_until;
     use degenview_market::error::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
@@ -673,11 +674,10 @@ mod tests {
     }
 
     fn wait(state: &mut AssetPickerState) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while state.is_loading() && Instant::now() < deadline {
+        wait_until("the search never ended", || {
             state.receive();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !state.is_loading()
+        });
     }
 
     #[test]
