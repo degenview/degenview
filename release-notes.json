@@ -1,6 +1,287 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.43",
+      "date": "2026-12-04",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Drawings can be organized into groups inside groups in the Object tree, which now has its own toolbar button (Alt+O). Select several drawings to move, copy, hide, lock or delete them together, and give drawings names.",
+            "de": "Zeichnungen lassen sich im Objektbaum in Gruppen und Untergruppen ordnen. Er hat jetzt eine eigene Schaltfläche in der Symbolleiste (Alt+O). Mehrere ausgewählte Zeichnungen können zusammen verschoben, kopiert, ausgeblendet, gesperrt oder gelöscht werden, und Zeichnungen können Namen bekommen.",
+            "es": "Los dibujos se pueden organizar en grupos dentro de grupos en el árbol de objetos, que ahora tiene su propio botón en la barra de herramientas (Alt+O). Selecciona varios dibujos para moverlos, copiarlos, ocultarlos, bloquearlos o eliminarlos a la vez, y ponles nombre.",
+            "ru": "Рисунки в дереве объектов можно раскладывать по группам и вложенным группам, а у самого дерева теперь есть своя кнопка на панели инструментов (Alt+O). Несколько выбранных рисунков можно вместе перемещать, копировать, скрывать, блокировать или удалять, а рисункам можно давать имена.",
+            "zh": "可以在对象树中将绘图整理到多层嵌套的分组里，对象树现在在工具栏上有专属按钮（Alt+O）。选中多个绘图后可以一起移动、复制、隐藏、锁定或删除，还可以给绘图命名。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "DegenView for macOS now needs a Mac with Apple Silicon: new releases have no download for Intel Macs.",
+            "de": "DegenView für macOS braucht jetzt einen Mac mit Apple Silicon: Neue Versionen haben keinen Download für Intel-Macs.",
+            "es": "DegenView para macOS ahora requiere un Mac con Apple Silicon: las versiones nuevas no tienen descarga para Mac con Intel.",
+            "ru": "DegenView для macOS теперь требует Mac с Apple Silicon: в новых версиях нет загрузки для Mac на Intel.",
+            "zh": "macOS 版 DegenView 现在需要搭载 Apple Silicon 的 Mac：新版本不再提供适用于 Intel Mac 的下载。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Bybit perpetual futures can be charted next to spot, written BTCUSDT.P, with live candles, watchlist prices and their own order book.",
+            "de": "Bybit-Perpetual-Futures lassen sich neben dem Spotmarkt im Chart anzeigen, geschrieben BTCUSDT.P, mit Live-Kerzen, Watchlist-Kursen und eigenem Orderbuch.",
+            "es": "Los futuros perpetuos de Bybit se pueden graficar junto al spot, escritos BTCUSDT.P, con velas en vivo, precios en las listas de seguimiento y su propio libro de órdenes.",
+            "ru": "Бессрочные фьючерсы Bybit можно открывать на графиках рядом со спотом (записываются как BTCUSDT.P): с живыми свечами, ценами в списках наблюдения и собственным стаканом.",
+            "zh": "现在可以在现货之外查看 Bybit 永续合约图表，写作 BTCUSDT.P，支持实时 K 线、自选列表价格和独立的订单簿。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Forex pairs, metals and index CFDs from Tiingo's free plan, with price history kept on your computer and daily candles that start at 5 pm New York.",
+            "de": "Devisenpaare, Metalle und Index-CFDs aus dem kostenlosen Tarif von Tiingo, mit auf deinem Computer gespeicherter Kurshistorie und Tageskerzen, die um 17 Uhr New Yorker Zeit beginnen.",
+            "es": "Pares de divisas, metales y CFD de índices del plan gratuito de Tiingo, con el historial de precios guardado en tu ordenador y velas diarias que empiezan a las 17:00 de Nueva York.",
+            "ru": "Валютные пары, металлы и CFD на индексы из бесплатного тарифа Tiingo: история цен хранится на вашем компьютере, а дневные свечи начинаются в 17:00 по Нью-Йорку.",
+            "zh": "通过 Tiingo 免费套餐提供外汇货币对、金属和指数差价合约，价格历史保存在您的电脑上，日线从纽约时间下午 5 点开始。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Importing from TradingView now brings over drawing groups and the names you gave drawings.",
+            "de": "Der Import aus TradingView übernimmt jetzt auch Zeichnungsgruppen und die Namen, die du Zeichnungen gegeben hast.",
+            "es": "La importación desde TradingView ahora trae también los grupos de dibujos y los nombres que pusiste a tus dibujos.",
+            "ru": "При импорте из TradingView теперь переносятся группы рисунков и данные вами имена рисунков.",
+            "zh": "从 TradingView 导入时，现在会一并带入绘图分组以及你给绘图起的名称。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "OANDA forex prices show all their decimals on the price axis, in watchlists, on tabs, in price alerts and in paper trading, such as 1.08372 instead of 1.08.",
+            "de": "Devisenkurse von OANDA zeigen auf der Preisachse, in Watchlists, in Tabs, in Preisalarmen und im Paper-Trading alle Nachkommastellen, etwa 1,08372 statt 1,08.",
+            "es": "Los precios de divisas de OANDA muestran todos sus decimales en el eje de precios, en las listas de seguimiento, en las pestañas, en las alertas de precio y en el trading simulado, por ejemplo 1,08372 en lugar de 1,08.",
+            "ru": "Котировки валют OANDA показывают все знаки после запятой на шкале цен, в списках наблюдения, на вкладках, в ценовых оповещениях и в демо-торговле, например 1,08372 вместо 1,08.",
+            "zh": "OANDA 外汇价格在价格轴、自选列表、标签页、价格提醒和模拟交易中显示全部小数位，例如显示 1.08372 而不是 1.08。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The gain or loss beside a chart's title now works like TradingView's: one bar's change from the previous close, following the crosshair, instead of the change across the bars on screen.",
+            "de": "Der Gewinn oder Verlust neben dem Charttitel funktioniert jetzt wie bei TradingView: die Veränderung einer Kerze gegenüber dem vorherigen Schlusskurs, dem Fadenkreuz folgend, statt der Veränderung über alle sichtbaren Kerzen.",
+            "es": "La ganancia o pérdida junto al título del gráfico funciona ahora como en TradingView: la variación de una vela respecto al cierre anterior, siguiendo la cruz del cursor, en lugar de la variación de las velas en pantalla.",
+            "ru": "Прибыль или убыток рядом с названием графика теперь работают как в TradingView: изменение одной свечи относительно предыдущего закрытия, следующее за перекрестием, а не изменение по всем видимым свечам.",
+            "zh": "图表标题旁的涨跌现在与 TradingView 一致：显示单根 K 线相对前一收盘价的变化，并随十字光标移动，而不再是屏幕内全部 K 线的变化。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Pine scripts now write numbers as on TradingView: str.format and the logs group thousands (1,234.568), str.tostring rounds halves up (2.5 with \"#\" is 3), and a matrix shows its rows instead of NaN. Quotes in str.format templates also work as there, so an apostrophe must be doubled to show. A number format TradingView rejects, such as \"0#\", now stops the script with an error.",
+            "de": "Pine-Skripte schreiben Zahlen jetzt wie TradingView: str.format und die Logs gruppieren Tausender (1,234.568), str.tostring rundet halbe Werte auf (2.5 mit \"#\" ergibt 3), und eine Matrix zeigt ihre Zeilen statt NaN. Auch Anführungszeichen in str.format-Vorlagen wirken wie dort: Ein Apostroph muss verdoppelt werden, um zu erscheinen. Ein Zahlenformat, das TradingView ablehnt, etwa \"0#\", bricht das Skript jetzt mit einem Fehler ab.",
+            "es": "Los scripts de Pine ahora escriben los números como en TradingView: str.format y los registros agrupan los millares (1,234.568), str.tostring redondea las mitades hacia arriba (2.5 con \"#\" es 3) y una matriz muestra sus filas en lugar de NaN. Las comillas en las plantillas de str.format también funcionan como allí, así que un apóstrofo debe duplicarse para mostrarse. Un formato numérico que TradingView rechaza, como \"0#\", ahora detiene el script con un error.",
+            "ru": "Скрипты Pine теперь выводят числа как в TradingView: str.format и логи разделяют тысячи (1,234.568), str.tostring округляет половины вверх (2.5 с \"#\" даёт 3), а матрица показывает свои строки вместо NaN. Кавычки в шаблонах str.format тоже работают как там: чтобы апостроф отобразился, его нужно удвоить. Формат числа, который TradingView отклоняет, например \"0#\", теперь останавливает скрипт с ошибкой.",
+            "zh": "Pine 脚本现在与 TradingView 一样输出数字：str.format 和日志按千位分组（1,234.568），str.tostring 逢五进一（2.5 使用 \"#\" 得到 3），矩阵会显示各行，而不是 NaN。str.format 模板中的引号也按其规则处理，因此撇号要写两次才会显示。TradingView 拒绝的数字格式（例如 \"0#\"）现在会让脚本报错停止。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Pine tables at the same position no longer pile up on top of each other: as on TradingView, a script shows only the newest one there.",
+            "de": "Pine-Tabellen an derselben Position stapeln sich nicht mehr übereinander: Wie auf TradingView zeigt ein Skript dort nur die neueste.",
+            "es": "Las tablas de Pine en la misma posición ya no se amontonan unas sobre otras: como en TradingView, un script muestra allí solo la más reciente.",
+            "ru": "Таблицы Pine в одной и той же позиции больше не накладываются друг на друга: как в TradingView, скрипт показывает там только самую новую.",
+            "zh": "同一位置的 Pine 表格不再层层叠加：与 TradingView 一样，一个脚本在该位置只显示最新的表格。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Pine indicators that meet missing values, such as highest, lowest, money flow or Hull moving averages, now show the same values as TradingView.",
+            "de": "Pine-Indikatoren, die auf fehlende Werte treffen, etwa Höchst- und Tiefstwerte, Money Flow oder Hull-Durchschnitte, zeigen jetzt dieselben Werte wie TradingView.",
+            "es": "Los indicadores Pine que encuentran valores ausentes, como máximos, mínimos, flujo de dinero o medias Hull, muestran ahora los mismos valores que TradingView.",
+            "ru": "Индикаторы Pine, встречающие пропущенные значения (например, максимумы, минимумы, денежный поток или средние Халла), теперь показывают те же значения, что и TradingView.",
+            "zh": "遇到缺失值的 Pine 指标（例如最高值、最低值、资金流量或 Hull 均线）现在显示与 TradingView 相同的数值。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "An anchored VWAP in a Pine script now stays empty until its first anchor and after a missing price, as on TradingView.",
+            "de": "Ein verankerter VWAP in einem Pine-Skript bleibt jetzt bis zum ersten Anker und nach einem fehlenden Kurs leer, wie auf TradingView.",
+            "es": "Un VWAP anclado en un script Pine queda ahora vacío hasta su primer anclaje y tras un precio ausente, como en TradingView.",
+            "ru": "Привязанный VWAP в скрипте Pine теперь остаётся пустым до первой привязки и после пропущенной цены, как в TradingView.",
+            "zh": "Pine 脚本中的锚定 VWAP 现在在首个锚点之前以及价格缺失之后保持空白，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "In Pine scripts, a var or varip named like a built-in value, such as second or minute, now keeps counting from bar to bar instead of starting over.",
+            "de": "In Pine-Skripten zählt eine var- oder varip-Variable, die wie ein eingebauter Wert heißt, etwa second oder minute, jetzt von Kerze zu Kerze weiter, statt neu zu beginnen.",
+            "es": "En los scripts de Pine, una var o varip con el nombre de un valor integrado, como second o minute, ahora sigue contando de vela en vela en lugar de empezar de nuevo.",
+            "ru": "В скриптах Pine переменная var или varip с именем встроенного значения, например second или minute, теперь продолжает счёт от свечи к свече, а не начинается заново.",
+            "zh": "在 Pine 脚本中，与内置值同名（例如 second 或 minute）的 var 或 varip 变量现在会在各根 K 线之间持续累计，而不是每次重新开始。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine for loops now check their end before every pass, as on TradingView, so a loop whose end changes while it runs, such as over a growing array, runs the right number of times.",
+            "de": "Pine-for-Schleifen prüfen ihr Ende jetzt wie TradingView vor jedem Durchlauf, sodass eine Schleife, deren Ende sich währenddessen ändert, etwa über ein wachsendes Array, richtig oft läuft.",
+            "es": "Los bucles for de Pine ahora comprueban su final antes de cada pasada, como en TradingView, así que un bucle cuyo final cambia mientras se ejecuta, por ejemplo sobre un array que crece, se repite las veces correctas.",
+            "ru": "Циклы for в Pine теперь проверяют конец перед каждым проходом, как в TradingView, поэтому цикл, конец которого меняется во время выполнения, например по растущему массиву, выполняется нужное число раз.",
+            "zh": "Pine 的 for 循环现在与 TradingView 一样在每次迭代前检查终值，因此终值在运行中发生变化的循环（例如遍历不断增长的数组）会执行正确的次数。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine scripts now round to the tick as on TradingView: math.round_to_mintick takes a half such as 1.005 up to 1.01, not down.",
+            "de": "Pine-Skripte runden jetzt wie TradingView auf den Tick: math.round_to_mintick rundet einen halben Tick wie bei 1.005 auf 1.01 auf, nicht ab.",
+            "es": "Los scripts de Pine ahora redondean al tick como en TradingView: math.round_to_mintick redondea una mitad como 1.005 hacia arriba, a 1.01, y no hacia abajo.",
+            "ru": "Скрипты Pine теперь округляют до тика как в TradingView: math.round_to_mintick округляет половину, например 1.005, вверх до 1.01, а не вниз.",
+            "zh": "Pine 脚本现在与 TradingView 一样按最小变动价位取整：math.round_to_mintick 将 1.005 这样的半个价位向上取为 1.01，而不是向下。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine indicators that run a calculation only on some bars, such as inside a condition, now show the same values as TradingView for moving averages, momentum and change, CCI, percent rank, pivots, highest or lowest values, Parabolic SAR, Williams %R and pivot point levels.",
+            "de": "Pine-Indikatoren, die eine Berechnung nur auf manchen Kerzen ausführen, etwa innerhalb einer Bedingung, zeigen jetzt bei gleitenden Durchschnitten, Momentum und Veränderung, CCI, Perzentilrang, Pivots, Höchst- und Tiefstwerten, Parabolic SAR, Williams %R und Pivot-Punkt-Niveaus dieselben Werte wie TradingView.",
+            "es": "Los indicadores Pine que calculan algo solo en algunas velas, por ejemplo dentro de una condición, muestran ahora los mismos valores que TradingView en medias móviles, momentum y variación, CCI, rango percentil, pivotes, valores máximos o mínimos, SAR parabólico, Williams %R y niveles de puntos pivote.",
+            "ru": "Индикаторы Pine, выполняющие расчёт только на части свечей, например внутри условия, теперь показывают те же значения, что и TradingView, для скользящих средних, моментума и изменения, CCI, процентильного ранга, пивотов, максимумов и минимумов, Parabolic SAR, Williams %R и уровней точек разворота.",
+            "zh": "仅在部分 K 线上执行计算（例如在条件语句内）的 Pine 指标，其移动平均线、动量与变化值、CCI、百分位排名、枢轴点、最高值或最低值、抛物线 SAR、威廉指标 %R 以及枢轴点位现在与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine scripts now detect a crossover that happens across a missing value, as TradingView does.",
+            "de": "Pine-Skripte erkennen jetzt wie TradingView eine Kreuzung, die über einen fehlenden Wert hinweg stattfindet.",
+            "es": "Los scripts Pine detectan ahora, como TradingView, un cruce que se produce a través de un valor ausente.",
+            "ru": "Скрипты Pine теперь, как и TradingView, обнаруживают пересечение, происходящее через пропущенное значение.",
+            "zh": "Pine 脚本现在与 TradingView 一样，能够检测跨越缺失值发生的交叉。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine pivot highs and lows are now found around missing values, as TradingView does.",
+            "de": "Pine findet Pivot-Hochs und -Tiefs jetzt auch um fehlende Werte herum, wie TradingView.",
+            "es": "Los máximos y mínimos pivote de Pine se encuentran ahora también alrededor de valores ausentes, como en TradingView.",
+            "ru": "Пивот-максимумы и минимумы в Pine теперь находятся и рядом с пропущенными значениями, как в TradingView.",
+            "zh": "Pine 的枢轴高点和低点现在在缺失值附近也能识别，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine ta.cross no longer reports a cross when two equal values separate on the side they came from, as on TradingView.",
+            "de": "Pine ta.cross meldet keine Kreuzung mehr, wenn sich zwei gleiche Werte wieder auf die Seite trennen, von der sie kamen, wie bei TradingView.",
+            "es": "ta.cross de Pine ya no indica un cruce cuando dos valores iguales se separan hacia el lado del que venían, como en TradingView.",
+            "ru": "ta.cross в Pine больше не сообщает о пересечении, когда равные значения расходятся в ту же сторону, откуда пришли, как в TradingView.",
+            "zh": "当两个相等的值又朝原来的一侧分开时，Pine 的 ta.cross 不再报告交叉，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "On macOS, ⌃⌘F and View ▸ Enter Full Screen switch the window in front to full screen and back.",
+            "de": "Unter macOS schaltest du mit ⌃⌘F oder Darstellung ▸ Vollbildmodus aktivieren das vorderste Fenster in den Vollbildmodus und zurück.",
+            "es": "En macOS, ⌃⌘F y Visualización ▸ Usar pantalla completa ponen la ventana de delante a pantalla completa y la devuelven.",
+            "ru": "В macOS сочетание ⌃⌘F и пункт «Вид» ▸ «Перейти в полноэкранный режим» разворачивают переднее окно на весь экран и возвращают обратно.",
+            "zh": "在 macOS 上，按 ⌃⌘F 或选择“显示”▸“进入全屏幕”，可让最前面的窗口进入或退出全屏。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine scripts can call methods on the lists of their drawings, such as table.all.size().",
+            "de": "Pine-Skripte können Methoden auf den Listen ihrer Zeichnungen aufrufen, etwa table.all.size().",
+            "es": "Los scripts de Pine pueden llamar a métodos sobre las listas de sus dibujos, como table.all.size().",
+            "ru": "Скрипты Pine могут вызывать методы у списков своих графических объектов, например table.all.size().",
+            "zh": "Pine 脚本可以在其绘图列表上调用方法，例如 table.all.size()。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine correlation is now 0, as on TradingView, when one of the two series does not move.",
+            "de": "Die Pine-Korrelation ist jetzt wie bei TradingView 0, wenn sich eine der beiden Reihen nicht bewegt.",
+            "es": "La correlación de Pine es ahora 0, como en TradingView, cuando una de las dos series no se mueve.",
+            "ru": "Корреляция в Pine теперь равна 0, как в TradingView, когда один из двух рядов не меняется.",
+            "zh": "当两个序列之一没有变化时，Pine 相关系数现在为 0，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine scripts that reuse a built-in value's name for their own variable or parameter and then read it, which TradingView accepts, are no longer refused with an error.",
+            "de": "Pine-Skripte, die den Namen eines eingebauten Werts für eine eigene Variable oder einen Parameter verwenden und diesen dann lesen, was TradingView erlaubt, werden nicht mehr mit einem Fehler abgelehnt.",
+            "es": "Los scripts de Pine que reutilizan el nombre de un valor integrado para su propia variable o parámetro y luego lo leen, algo que TradingView admite, ya no se rechazan con un error.",
+            "ru": "Скрипты Pine, которые используют имя встроенного значения для своей переменной или параметра, а затем читают его, что TradingView допускает, больше не отклоняются с ошибкой.",
+            "zh": "Pine 脚本若将内置值的名称用于自己的变量或参数并随后读取它（TradingView 允许这样做），现在不会再报错拒绝。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine CCI now shows 0, as on TradingView, where its first values do not move.",
+            "de": "Der Pine-CCI zeigt jetzt wie bei TradingView 0, wenn sich seine ersten Werte nicht bewegen.",
+            "es": "El CCI de Pine muestra ahora 0, como en TradingView, cuando sus primeros valores no se mueven.",
+            "ru": "CCI в Pine теперь показывает 0, как в TradingView, когда его первые значения не меняются.",
+            "zh": "当最初的数值没有变化时，Pine 的 CCI 现在显示 0，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine pivot point levels now appear at the first anchor a script sees, as on TradingView.",
+            "de": "Pine zeigt Pivot-Punkt-Niveaus jetzt schon beim ersten Anker, den ein Skript sieht, wie bei TradingView.",
+            "es": "Los niveles de puntos pivote de Pine aparecen ahora en el primer ancla que ve un script, como en TradingView.",
+            "ru": "Уровни точек разворота в Pine теперь появляются уже на первом якоре, который видит скрипт, как в TradingView.",
+            "zh": "Pine 的枢轴点位现在从脚本看到的第一个锚点起就会显示，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine scripts that declare a name like a built-in value and read that built-in in the same line, such as open = open * 2, are now refused with an error, as on TradingView.",
+            "de": "Pine-Skripte, die einen Namen wie einen eingebauten Wert deklarieren und diesen Wert in derselben Zeile lesen, etwa open = open * 2, werden jetzt wie bei TradingView mit einem Fehler abgelehnt.",
+            "es": "Los scripts de Pine que declaran un nombre igual al de un valor integrado y leen ese valor en la misma línea, como open = open * 2, ahora se rechazan con un error, como en TradingView.",
+            "ru": "Скрипты Pine, которые объявляют имя встроенного значения и читают это значение в той же строке, например open = open * 2, теперь отклоняются с ошибкой, как в TradingView.",
+            "zh": "如果 Pine 脚本声明了与内置值同名的变量，并在同一行读取该内置值（例如 open = open * 2），现在会像 TradingView 一样报错拒绝。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.42",
       "date": "2026-12-03",
       "changes": [
