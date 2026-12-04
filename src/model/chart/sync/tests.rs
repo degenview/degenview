@@ -1115,6 +1115,40 @@ fn a_line_stamped_after_the_boundary_is_matched_to_its_own_point() {
     assert_eq!(marked(&other, 1.5, &late), 1.0);
 }
 
+/// As Polymarket and Kalshi answer: gaps of hours in an hourly line, and daily points seconds
+/// after midnight. Neither reaches into a stock's next session.
+#[test]
+fn a_gap_or_a_late_stamp_does_not_reach_the_next_session() {
+    let line = |every, opens: &[i64]| {
+        let bars: Vec<Kline> = opens
+            .iter()
+            .map(|&open| points(open, 0, 1).remove(0))
+            .collect();
+        TimeAxis::new(Box::leak(bars.into_boxed_slice())).of_points(Some(every))
+    };
+    // Thursday 12th's last hourly stock bar and Friday 13th's first.
+    let hours = candles(
+        Some(Grid::UsEquities),
+        Timeframe::HOUR_1,
+        &[
+            date(11) + 20 * HOUR + HOUR / 2,
+            date(12) + 14 * HOUR + HOUR / 2,
+        ],
+    );
+    let gappy = line(
+        Timeframe::HOUR_1,
+        &[date(12) + 7 * HOUR, date(12) + 15 * HOUR],
+    );
+    assert_eq!(marked(&gappy, 0.5, &hours), 0.0, "07:00 is before the open");
+    // Sunday's point runs 45 seconds into Monday: still the weekend, so Friday's bar.
+    let stock = weekdays_stamped(Some(Grid::UsEquities), 0);
+    let daily = line(
+        Timeframe::DAY_1,
+        &[date(14) + 17_000, date(15) + 45_000, date(16) + 12_000],
+    );
+    assert_eq!(marked(&daily, 0.5, &stock), 9.0);
+}
+
 fn timeframe(count: u16, unit: TimeUnit) -> Timeframe {
     Timeframe::new(count, unit).expect("a timeframe")
 }

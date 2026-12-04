@@ -27,6 +27,7 @@ impl ChartCard {
         let timeframe = self.timeframe.filter(|_| !source.is_prediction_market());
         TimeAxis::new(candles)
             .of_length(timeframe)
+            .of_points(self.timeframe.filter(|_| source.is_prediction_market()))
             .counted_by(self.bar_calendar(drawn, source))
     }
 

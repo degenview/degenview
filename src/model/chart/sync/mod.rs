@@ -134,6 +134,8 @@ pub struct TimeAxis<'a> {
     calendar: Option<Calendar>,
     /// The bars' length, where they are candles of one.
     timeframe: Option<Timeframe>,
+    /// The longest a line's point lasts: the spacing it was asked for.
+    step: Option<i64>,
 }
 
 impl<'a> TimeAxis<'a> {
@@ -142,13 +144,24 @@ impl<'a> TimeAxis<'a> {
             bars,
             calendar: None,
             timeframe: None,
+            step: None,
         }
     }
 
     /// The same scale, for candles of this length. Not for a line whose points merely follow a
-    /// timeframe (a prediction market).
+    /// timeframe (a prediction market): see [`Self::of_points`].
     pub fn of_length(self, timeframe: Option<Timeframe>) -> Self {
         Self { timeframe, ..self }
+    }
+
+    /// The same scale, for a line whose points were asked for `every` so often: stamped when they
+    /// were taken and not on a boundary, and none lasting longer than that, so a gap in the line
+    /// is not read as one long point.
+    pub fn of_points(self, every: Option<Timeframe>) -> Self {
+        Self {
+            step: every.map(Timeframe::nominal_ms),
+            ..self
+        }
     }
 
     /// The same scale, with the bars to come counted by the series' calendar.
@@ -335,7 +348,8 @@ impl<'a> TimeAxis<'a> {
                 .and_then(|i| self.bars.get(i))
                 .map(|bar| bar.close_time - bar.open_time + 1)
                 .filter(|length| *length > 1)
-                .unwrap_or_else(|| next.saturating_sub(open)),
+                .unwrap_or_else(|| next.saturating_sub(open))
+                .min(self.step.unwrap_or(i64::MAX)),
         };
         let mut until = open.saturating_add(length.max(1));
         if next > open {
@@ -415,7 +429,8 @@ impl<'a> TimeAxis<'a> {
                 break;
             }
             let share = span.shared_with(shared);
-            if share > most {
+            // A few seconds of a stamp running late are no time in common.
+            if share > most && share >= length(span).min(length(shared)) / 20 {
                 (best, most) = (candidate, share);
             }
             // A bar wholly within: no later one of its length shares more.
