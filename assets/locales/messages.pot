@@ -2316,10 +2316,6 @@ msgstr ""
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr ""
 
-#: src/model/watchlist/text.rs
-msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
-msgstr ""
-
 #: src/model/tab/link/mod.rs
 #: src/model/watchlist/mod.rs
 msgid "Blue"
@@ -4605,6 +4601,10 @@ msgstr ""
 
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t rename the layout: {error}"
+msgstr ""
+
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
 msgstr ""
 
 #: src/workspace/layout/mod.rs
@@ -8140,6 +8140,10 @@ msgstr ""
 #: src/ui/kit/color_picker/inline.rs
 #: src/ui/kit/color_picker/mod.rs
 msgid "Hue"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs

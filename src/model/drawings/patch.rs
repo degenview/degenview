@@ -177,11 +177,12 @@ fn common(list: &[u64], other: &[u64]) -> Vec<u64> {
 }
 
 /// Whether two states of a drawing are one to the user. A group's revision only counts edits, and
-/// an undo raises it.
+/// an undo raises it; the stacking number follows the order, which a step keeps on its own.
 fn same(a: &Drawing, b: &Drawing) -> bool {
     fn unversioned(drawing: &Drawing) -> Drawing {
         let mut drawing = drawing.clone();
         if let Some(filing) = drawing.filing_mut() {
+            filing.z = None;
             for group in &mut filing.groups {
                 group.rev = 0;
             }

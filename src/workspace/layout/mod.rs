@@ -53,6 +53,7 @@ impl ChartWorkspace {
             custom_title: self.custom_title.clone(),
             link: self.link,
             unsaved: self.unsaved_base(),
+            shared: self.shared.unsaved.clone(),
         }
     }
 
@@ -296,12 +297,15 @@ impl ChartWorkspace {
 
     /// First save of an unnamed layout (or a copy): mints a new identity.
     pub(super) fn save_named(&mut self, name: String, autosave: Option<bool>) -> bool {
+        let previous = self.layout.active_view_id;
+        let carried = self.shared_within(previous);
         let view = self.build_view(new_id(), name, now_ms(), Some(now_ms()), autosave);
         let (id, name) = (view.id, view.name.clone());
         match self.upsert_view(view) {
             Ok(()) => {
                 self.layout.active_view_id = Some(id);
                 self.layout.active_view_name = Some(name);
+                self.share_in_new_layout(id, carried, previous.is_some());
                 self.mark_clean();
                 self.layout.autosave = AutosaveState::default();
                 true
@@ -419,6 +423,9 @@ impl ChartWorkspace {
     }
 
     pub(super) fn delete_saved_view(&mut self, id: u64) {
+        let open = self.layout.active_view_id == Some(id);
+        // Deleting the layout removes what is shared within it; an open tab keeps its own copy.
+        let carried = open.then(|| self.shared_within(Some(id)));
         let result = self
             .store
             .lock()
@@ -435,11 +442,13 @@ impl ChartWorkspace {
             return;
         }
         // The tab keeps its charts and becomes unnamed.
-        if self.layout.active_view_id == Some(id) {
+        if let Some(carried) = carried {
             self.layout.active_view_id = None;
             self.layout.active_view_name = None;
             self.layout.autosave = AutosaveState::default();
+            self.keep_as_unsaved(carried);
         }
+        self.follow_shared_drawings();
     }
 
     /// Drops everything that refers to a chart or its drawings by id. A layout's ids start over,
@@ -482,6 +491,8 @@ impl ChartWorkspace {
         self.forget_replaced_charts();
         self.layout.active_view_id = Some(view.id);
         self.layout.active_view_name = Some(view.name.clone());
+        self.drop_unsaved_shared();
+        self.follow_shared_drawings();
         self.set_baseline();
         self.layout.autosave = AutosaveState::default();
         let _ = self.update_active_view(|opened| opened.last_opened_at_ms = Some(now_ms()));

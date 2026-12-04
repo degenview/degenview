@@ -146,7 +146,7 @@ pub(super) fn versioned(drawing: &Drawing) -> Result<Value, serde_json::Error> {
     }
     let mut value = serde_json::to_value(drawing)?;
     if let Some(body) = body(&mut value) {
-        let filed = drawing.filing().is_some_and(|filing| !filing.is_empty());
+        let filed = drawing.filing().is_some_and(|filing| filing.is_filed());
         let since = if filed { FILED_FORMAT } else { MARKET_FORMAT };
         body.insert("since".into(), since.into());
     }

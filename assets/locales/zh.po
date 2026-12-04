@@ -4098,6 +4098,10 @@ msgstr "无法加载 {symbol}。此标签页保留为 {previous}。"
 msgid "Couldn’t rename the layout: {error}"
 msgstr "无法重命名布局：{error}"
 
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
+msgstr "无法保存绘图：{error}"
+
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t save the layout: {error}"
 msgstr "无法保存布局：{error}"

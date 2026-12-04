@@ -51,6 +51,11 @@ impl LayoutSession {
         self.active_view_name = Some(name);
     }
 
+    /// Something the user did could not be saved: the alert says what.
+    pub(in crate::workspace) fn report(&mut self, error: String) {
+        self.error = Some(error);
+    }
+
     /// A chart's drawings changed: an Autosave layout now has something to write.
     pub(in crate::workspace) fn drawings_edited(&mut self) {
         self.drawings_version += 1;

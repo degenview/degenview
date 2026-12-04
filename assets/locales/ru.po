@@ -4445,6 +4445,10 @@ msgstr "Не удалось загрузить {symbol}. На этой вкла�
 msgid "Couldn’t rename the layout: {error}"
 msgstr "Не удалось переименовать макет: {error}"
 
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
+msgstr "Не удалось сохранить рисунок: {error}"
+
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t save the layout: {error}"
 msgstr "Не удалось сохранить макет: {error}"

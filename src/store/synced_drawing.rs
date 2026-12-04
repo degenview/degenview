@@ -11,6 +11,30 @@ use std::collections::HashSet;
 pub const TABLE: &str = "synced_drawing";
 
 impl Store {
+    /// A counter the database itself raises on every change to the rows, whoever makes it, so a
+    /// reader can ask cheaply whether to read them again.
+    pub(in crate::store) fn create_synced_revision(&self) -> rusqlite::Result<()> {
+        self.connection.execute_batch(
+            "CREATE TABLE IF NOT EXISTS synced_revision (n INTEGER NOT NULL);
+             INSERT INTO synced_revision (n)
+                SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM synced_revision);",
+        )?;
+        for event in ["INSERT", "UPDATE", "DELETE"] {
+            self.connection.execute_batch(&format!(
+                "CREATE TRIGGER IF NOT EXISTS {TABLE}_{event} AFTER {event} ON {TABLE}
+                 BEGIN UPDATE synced_revision SET n = n + 1; END;"
+            ))?;
+        }
+        Ok(())
+    }
+
+    /// Changes whenever a shared drawing does.
+    pub fn synced_revision(&self) -> rusqlite::Result<i64> {
+        self.connection
+            .prepare_cached("SELECT n FROM synced_revision")?
+            .query_row([], |row| row.get(0))
+    }
+
     /// Every shared drawing this build can read, in no particular order.
     pub fn synced_drawings(&self) -> rusqlite::Result<Vec<SyncedDrawing>> {
         let mut statement = self
@@ -26,7 +50,6 @@ impl Store {
             .collect())
     }
 
-    #[allow(dead_code)] // The app that shares drawings comes next.
     /// Writes `rows` over those of the same ids. With sync on, what changed is queued for upload
     /// in the same step.
     pub fn put_synced_drawings(&self, rows: &[SyncedDrawing]) -> rusqlite::Result<()> {

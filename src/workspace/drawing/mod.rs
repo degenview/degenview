@@ -6,6 +6,7 @@ pub(in crate::workspace) mod links;
 pub(in crate::workspace) mod tool_rail;
 pub(in crate::workspace) mod tools;
 
+pub(in crate::workspace) mod shared;
 use super::ChartWorkspace;
 use crate::i18n::{tr, tr_n};
 use crate::model::drawings::market::MarketDrawings;

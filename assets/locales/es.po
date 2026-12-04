@@ -4129,6 +4129,10 @@ msgstr "No se ha podido cargar {symbol}. Esta pestaña mantiene {previous}."
 msgid "Couldn’t rename the layout: {error}"
 msgstr "No se ha podido renombrar el diseño: {error}"
 
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
+msgstr "No se ha podido guardar el dibujo: {error}"
+
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t save the layout: {error}"
 msgstr "No se ha podido guardar el diseño: {error}"

@@ -2,6 +2,7 @@
 //! step.
 
 use super::ChartWorkspace;
+use super::chart::drawing_sets::SharedChanges;
 use super::chart::{Chart, MarketState};
 use crate::model::drawings::patch::DrawingPatch;
 use crate::model::overlay::OverlayId;
@@ -86,9 +87,14 @@ impl Snapshot {
     /// Puts this snapshot on `chart` and returns what the chart held, to undo the undo. `None` when
     /// it cannot be put back (a view of bars the chart no longer shows, drawings all changed
     /// elsewhere since): nothing changed.
-    fn swap_into(self, chart: &mut Chart) -> Option<Snapshot> {
+    fn swap_into(self, chart: &mut Chart, shared: &mut SharedChanges) -> Option<Snapshot> {
         Some(match self {
-            Self::Drawings(step) => Self::Drawings(chart.drawings.revert(&step)?),
+            Self::Drawings(step) => {
+                let market = chart.drawing_market();
+                let (inverse, changes) = chart.drawings.revert(&market, &step)?;
+                *shared = changes;
+                Self::Drawings(inverse)
+            }
             Self::BuiltIns(config) => {
                 Self::BuiltIns(std::mem::replace(&mut chart.indicators, config))
             }
@@ -121,7 +127,7 @@ impl Snapshot {
             Self::All(parts) => Self::All(
                 parts
                     .into_iter()
-                    .map(|part| part.swap_into(chart))
+                    .map(|part| part.swap_into(chart, shared))
                     .collect::<Option<Vec<_>>>()?,
             ),
         })
@@ -335,7 +341,8 @@ impl ChartWorkspace {
             chart.drawings.without_rulers()
         };
         // One batch is one undo step, and a batch that changes nothing (or only a ruler) none.
-        if chart.drawings.apply(commands) {
+        let market = chart.drawing_market();
+        if let Some(shared) = chart.drawings.apply(&market, commands) {
             self.layout.drawings_edited();
             // A restyle that follows another of the same drawing moments ago is part of it.
             let step = if merge {
@@ -351,6 +358,7 @@ impl ChartWorkspace {
                 step.map(Snapshot::Drawings),
                 restyled.map(|id| (id, now)),
             );
+            self.publish_shared(shared);
         } else if restyled.is_none() {
             self.history.end_restyle_run();
         }
@@ -423,7 +431,8 @@ impl ChartWorkspace {
             };
             let layout = entry.before.changes_layout();
             let reloads = entry.before.changes_market();
-            let Some(after) = entry.before.swap_into(chart) else {
+            let mut shared = SharedChanges::default();
+            let Some(after) = entry.before.swap_into(chart, &mut shared) else {
                 continue;
             };
             if layout {
@@ -434,6 +443,7 @@ impl ChartWorkspace {
                 before: after,
             };
             self.history.push_inverse(undoing, moved);
+            self.publish_shared(shared);
             if reloads {
                 self.market_changed(entry.chart_id, ctx);
                 if let Some(chart) = self.charts.iter().find(|chart| chart.id == entry.chart_id) {

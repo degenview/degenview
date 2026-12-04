@@ -9,6 +9,7 @@
 pub mod favorites;
 pub mod filing;
 pub mod groups;
+pub mod layers;
 pub mod market;
 pub mod patch;
 pub mod regression;

@@ -41,7 +41,6 @@ pub struct SyncedDrawing {
 
 impl SyncedDrawing {
     /// A fresh id. Random, since every Mac hands them out on its own.
-    #[allow(dead_code)] // The app that shares drawings comes next.
     pub fn new_id() -> u64 {
         let mut bytes = [0; 8];
         // Without a random source the clock still tells two drawings of one Mac apart.
