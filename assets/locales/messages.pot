@@ -3201,6 +3201,10 @@ msgstr ""
 msgid "Charts that already use it keep their look."
 msgstr ""
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr ""
+
 #: src/ui/trade/tables.rs
 msgid "Check"
 msgstr ""
@@ -4971,6 +4975,10 @@ msgstr ""
 #: src/model/chart/kind.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
+msgstr ""
+
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
 msgstr ""
 
 #: src/ui/portfolio/asset_detail.rs
@@ -7023,16 +7031,16 @@ msgstr ""
 msgid "Filter by portfolio"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/search.rs
-msgid "Filter sentiment charts and portfolio views"
-msgstr ""
-
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "Filter objects"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Filter sentiment charts and portfolio views"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs
@@ -9463,14 +9471,6 @@ msgstr ""
 msgid "Loading history"
 msgstr ""
 
-#: src/ui/chart/card/body.rs
-msgid "Loading older candles for the replay…"
-msgstr ""
-
-#: src/ui/chart/card/body.rs
-msgid "No {timeframe} candles this far back"
-msgstr ""
-
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
 msgstr ""
@@ -9493,6 +9493,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Loading models…"
+msgstr ""
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
 msgstr ""
 
 #: src/ui/portfolio/overview/hero.rs
@@ -11075,6 +11079,10 @@ msgstr ""
 msgid "No working orders"
 msgstr ""
 
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr ""
+
 #: src/workspace/drawing/mod.rs
 msgid "No, keep them"
 msgstr ""
@@ -11548,6 +11556,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Off shows them only while the position is selected."
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
 msgstr ""
 
 #: src/platform.rs
@@ -16573,10 +16585,6 @@ msgstr ""
 msgid "Sync horizontal position"
 msgstr ""
 
-#: src/ui/workspace/link_charts.rs
-msgid "Sync timeframe"
-msgstr ""
-
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
@@ -16587,16 +16595,16 @@ msgstr ""
 msgid "Sync this tab’s charts with other tabs."
 msgstr ""
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr ""
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync what"
 msgstr ""
 
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Off, the timeframe you pick applies to the selected chart only."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -17981,14 +17989,6 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 msgid "The whole chart that has the focus"
-msgstr ""
-
-#: src/ui/tradingview/preview/cards.rs
-msgid "Charts whose interval can’t be kept open on:"
-msgstr ""
-
-#: src/ui/tradingview/words.rs
-msgid "{source} has no {interval} candles"
 msgstr ""
 
 #: src/ui/tradingview/words.rs
@@ -20461,10 +20461,6 @@ msgstr ""
 msgid "could not measure it ({error})"
 msgstr ""
 
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr ""
-
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
 msgstr ""
@@ -20748,6 +20744,10 @@ msgstr ""
 #: src/service/net/http.rs
 #: src/service/provider_message.rs
 msgid "response exceeds {limit} bytes"
+msgstr ""
+
+#: src/model/tab/title.rs
+msgid "stale"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -21405,6 +21405,12 @@ msgstr[1] ""
 #: src/ui/tradingview/choose/mod.rs
 msgid "{count} matched"
 msgid_plural "{count} matched"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -22607,6 +22613,10 @@ msgstr ""
 msgid "{source} can't chart {timeframe}"
 msgstr ""
 
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr ""
+
 #: src/ui/chart/card/mod.rs
 msgid "{source} rate limit reached · showing the last result"
 msgstr ""
@@ -23112,6 +23122,11 @@ msgstr ""
 #: src/model/paper/format.rs
 msgctxt "badge"
 msgid "TP"
+msgstr ""
+
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
 msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs
@@ -23656,6 +23671,11 @@ msgstr ""
 #: src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"
 msgid "Columns"
+msgstr ""
+
+#: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
 msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs

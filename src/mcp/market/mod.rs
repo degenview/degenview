@@ -190,6 +190,10 @@ pub struct QuoteInfo {
     /// `live`, `stale`, `market_closed` (the last price is the close), `unavailable` (no answer
     /// yet or the provider refused the symbol) or `unsupported`.
     pub status: String,
+    /// How many minutes behind the market the provider publishes this price. Absent for a market
+    /// published as it trades. `status` stays `live` while such a price arrives.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delay_minutes: Option<u64>,
     /// Why there is no price, when the provider said.
     pub note: Option<String>,
 }
@@ -239,6 +243,10 @@ pub fn quote_info(instrument: &InstrumentId, quote: Option<&WatchlistQuote>) -> 
         volume_unit: quote.volume_kind.map(|kind| volume_unit(kind).to_owned()),
         as_of: quote.timestamp_ms.map(iso),
         status: status(quote.freshness).to_owned(),
+        delay_minutes: instrument
+            .source
+            .data_delay(&instrument.symbol)
+            .map(|delay| delay.as_secs().div_ceil(60)),
         note: quote.note.clone(),
     }
 }
@@ -496,6 +504,14 @@ mod tests {
         assert_eq!(info.change_basis.as_deref(), Some("previous_close"));
         assert_eq!(info.volume_unit.as_deref(), Some("shares"));
         assert_eq!(info.as_of.as_deref(), Some("2025-10-20T00:00:00Z"));
+    }
+
+    #[test]
+    fn a_late_markets_quote_says_how_late() {
+        let late = quote_info(&InstrumentId::new(DataSource::Yahoo, "^VIX"), None);
+        assert_eq!(late.delay_minutes, Some(15));
+        let on_time = quote_info(&InstrumentId::new(DataSource::Yahoo, "^GSPC"), None);
+        assert_eq!(on_time.delay_minutes, None);
     }
 
     fn list() -> Watchlist {

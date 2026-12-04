@@ -76,8 +76,9 @@ pub(crate) use menu::{MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, menu_width_for, menu_w
 pub use page::{empty_state, footer_bar, footer_bar_with, notice_card};
 pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
-    StarredChip, chip_size, paint_chip, paint_count, paint_status_badge, status_badge,
-    status_badge_size, tile_chip_starred, tile_chip_text_width, value_chip,
+    StarredChip, chip_size, delay_badge, delay_badge_size, paint_chip, paint_count,
+    paint_delay_badge, paint_status_badge, status_badge, status_badge_size, tile_chip_starred,
+    tile_chip_text_width, value_chip,
 };
 pub use star::{paint_star, star_button};
 pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};

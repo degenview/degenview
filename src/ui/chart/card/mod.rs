@@ -694,6 +694,12 @@ impl ChartCard {
         contexts
     }
 
+    /// How late the chart's newest price is, to be marked on it; `None` for a market published as
+    /// it trades, and while a replay cuts the series.
+    pub fn shown_delay(&self) -> Option<std::time::Duration> {
+        self.data_delay.filter(|_| self.series_cutoff.is_none())
+    }
+
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
     pub fn shown_extended_quote(&self) -> Option<ExtendedQuote> {
         self.extended.filter(|_| self.series_cutoff.is_none())

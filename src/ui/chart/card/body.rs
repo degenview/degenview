@@ -559,6 +559,7 @@ impl ChartCard {
             indicators,
             countdown: self.countdown,
             extended: self.shown_extended_quote(),
+            delay: self.shown_delay(),
         };
         let layout = self.frame_layout(
             &data,

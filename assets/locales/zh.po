@@ -2689,6 +2689,11 @@ msgid "Change over the last 24 hours"
 msgstr "过去 24 小时的涨跌"
 
 #: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
+msgstr "延迟"
+
+#: src/model/watchlist/quote.rs
 msgid "Change over the market's comparison window"
 msgstr "市场对比区间内的涨跌"
 
@@ -7821,6 +7826,10 @@ msgstr "布局名称"
 msgid "Layout name only"
 msgstr "仅布局名称"
 
+#: src/model/tab/title.rs
+msgid "stale"
+msgstr "已过时"
+
 #: src/ui/workspace/toolbar.rs
 msgid "Layout: {help}"
 msgstr "布局：{help}"
@@ -12028,6 +12037,10 @@ msgstr "从收藏中移除"
 #: src/ui/chart/card/header.rs
 msgid "Remove from watchlist"
 msgstr "从自选列表移除"
+
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
+msgstr "数据有延迟"
 
 #: src/ui/webhook/editor.rs
 msgid "Remove header"
@@ -17964,10 +17977,6 @@ msgstr "color.red、math.pi 及其他固定值。"
 msgid "could not measure it ({error})"
 msgstr "无法测量其大小（{error}）"
 
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr "延迟"
-
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
 msgstr "例如：长期持有"
@@ -21943,3 +21952,13 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
+
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
+msgstr[0] "延迟 {count} 分钟"
+
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
+msgstr "D"

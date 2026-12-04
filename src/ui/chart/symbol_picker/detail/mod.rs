@@ -124,7 +124,7 @@ fn market(
         ui,
         fit.price.min,
         fit.price.width(),
-        result.source,
+        (result.source, &result.symbol),
         detail.quote,
     );
 
@@ -394,12 +394,12 @@ fn tile_panel(ui: &mut Ui, area: Rect, tile: &Tile) {
     }
 }
 
-/// The last price and its change. Returns the height used.
+/// The last price, the "D" of a late market's, and its change. Returns the height used.
 fn price_line(
     ui: &Ui,
     at: Pos2,
     width: f32,
-    source: DataSource,
+    (source, symbol): (DataSource, &str),
     quote: Option<&WatchlistQuote>,
 ) -> f32 {
     // What the watchlist shows: the regular session's figures while it is shut.
@@ -425,9 +425,18 @@ fn price_line(
         theme::text_primary(),
         width,
     );
-    let price_width = price.size().x;
+    let mut price_width = price.size().x;
     let height = price.size().y;
     ui.painter().galley(at, price, theme::text_primary());
+    if source.data_delay(symbol).is_some() {
+        let badge = kit::paint_delay_badge(
+            ui,
+            ui.painter(),
+            at.x + price_width + 6.0,
+            at.y + height / 2.0,
+        );
+        price_width = badge.right() - at.x;
+    }
     if let Some(percent) = shown.change_percent {
         let color = change_color(percent);
         let room = (width - price_width - 12.0).max(40.0);

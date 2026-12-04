@@ -238,9 +238,12 @@ pub fn tooltip(chart: &TabChart, quote: Option<&WatchlistQuote>, timeframe: &str
             line.push_str(&format!("  ({})", basis.label().to_lowercase()));
         }
         if block.stale {
-            line.push_str(&format!("  · {}", crate::i18n::tr!("delayed")));
+            line.push_str(&format!("  · {}", crate::i18n::tr!("stale")));
         }
         lines.push(line);
+    }
+    if let Some(delay) = chart.source.data_delay(&chart.symbol) {
+        lines.push(crate::model::labels::data_delay(delay));
     }
     if let Some(layout) = chart.layout.as_deref() {
         lines.push(crate::i18n::tr!("Layout: {name}", name = layout));

@@ -2,7 +2,7 @@
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
 use crate::format::in_currency;
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
@@ -64,6 +64,14 @@ impl Freshness {
             Self::MarketClosed => tr!("Market closed"),
             Self::Unavailable => tr!("No quote"),
             Self::Unsupported => tr!("No quotes for this market"),
+        }
+    }
+
+    /// [`Self::label`] for a market published `delay` late: its price is never called live.
+    pub fn label_for(self, delay: Option<std::time::Duration>) -> &'static str {
+        match (self, delay) {
+            (Self::Live, Some(_)) => tr_c!("watchlist status", "Delayed"),
+            _ => self.label(),
         }
     }
 

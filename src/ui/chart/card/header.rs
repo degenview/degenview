@@ -142,26 +142,49 @@ impl ChartCard {
                         let gap = ui.spacing().item_spacing.x;
                         // The dot is a label of its own, so each part costs a gap.
                         let dot_width = measure(ui, "·", 12.0) + gap;
-                        let context = self.header_contexts(source).into_iter().find(|context| {
-                            name_width + gap + dot_width + measure(ui, context, 12.0)
-                                <= title_max_width
+                        let mut contexts = self.header_contexts(source);
+                        // A context costs its dot too.
+                        let context_widths: Vec<f32> = contexts
+                            .iter()
+                            .map(|context| gap + dot_width + measure(ui, context, 12.0))
+                            .collect();
+                        let delay = self.shown_delay().map(|delay| {
+                            let words = crate::model::labels::data_delay(delay);
+                            let widths = DelayWidths {
+                                words: gap + measure(ui, &words, 12.0),
+                                badge: gap + crate::ui::kit::delay_badge_size(ui).x,
+                            };
+                            (delay, words, widths)
                         });
+                        let fit = fit_title(
+                            title_max_width - name_width,
+                            &context_widths,
+                            delay.as_ref().map(|(_, _, widths)| *widths),
+                        );
+                        let context = fit.context.map(|index| contexts.swap_remove(index));
+                        let delay_width = match (fit.delay, &delay) {
+                            (Some(DelayMark::Words), Some((_, _, widths))) => widths.words,
+                            (Some(DelayMark::Badge), Some((_, _, widths))) => widths.badge,
+                            _ => 0.0,
+                        };
                         // The bar's change follows the title where the row holds all of it, and
                         // else wraps under it, as TradingView's legend does.
                         let before_change = name_width
-                            + context.as_ref().map_or(0.0, |context| {
-                                gap + dot_width + measure(ui, context, 12.0)
-                            });
+                            + fit.context.map_or(0.0, |index| context_widths[index])
+                            + delay_width;
                         if let Some(change) = change
                             && let Some(text) = texts(change).into_iter().next()
                             && before_change + gap + measure(ui, &text, 12.0) <= title_max_width
                         {
                             inline_change = Some((text, change.color));
                         }
-                        let name_max_width = match context {
-                            Some(_) => name_width + 4.0,
-                            None => title_max_width,
-                        };
+                        // With nothing but the badge after it, the name leaves it its room.
+                        let name_max_width =
+                            if context.is_some() || fit.delay == Some(DelayMark::Words) {
+                                name_width + 4.0
+                            } else {
+                                (title_max_width - delay_width).max(20.0)
+                            };
                         if ui
                             .scope(|ui| {
                                 ui.set_max_width(name_max_width);
@@ -188,6 +211,20 @@ impl ChartCard {
                                     .size(12.0)
                                     .color(theme::text_secondary()),
                             );
+                        }
+                        match (fit.delay, delay) {
+                            (Some(DelayMark::Words), Some((_, words, _))) => {
+                                ui.label(
+                                    egui::RichText::new(words)
+                                        .size(12.0)
+                                        .color(crate::ui::kit::Tone::Warning.text()),
+                                )
+                                .on_hover_text(tr!("Data is delayed"));
+                            }
+                            (Some(DelayMark::Badge), Some((delay, _, _))) => {
+                                crate::ui::kit::delay_badge(ui, delay);
+                            }
+                            _ => {}
                         }
                         if show_replay_badge {
                             // The size and fill of an indicator pill (chart_indicator_strip).
@@ -445,6 +482,57 @@ fn pills_beside_star<R>(
         },
     )
     .inner
+}
+
+/// What says a market is late, after its name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DelayMark {
+    /// `15 min delayed`.
+    Words,
+    /// The "D" alone, where the words have no room.
+    Badge,
+}
+
+/// What each [`DelayMark`] takes of the title row, the gap before it included.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct DelayWidths {
+    pub words: f32,
+    pub badge: f32,
+}
+
+/// What follows the name in the header.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct TitleFit {
+    /// Which of the contexts, if any.
+    pub context: Option<usize>,
+    pub delay: Option<DelayMark>,
+}
+
+/// Fits what follows the name into `room`. `contexts` are widths, longest first. A late market is
+/// always marked: its context gets shorter before the words become the badge, and the badge stays
+/// where nothing else does (the name is then cut to keep it).
+pub(super) fn fit_title(room: f32, contexts: &[f32], delay: Option<DelayWidths>) -> TitleFit {
+    let fits = |extra: f32| contexts.iter().position(|width| width + extra <= room);
+    let Some(delay) = delay else {
+        return TitleFit {
+            context: fits(0.0),
+            delay: None,
+        };
+    };
+    let with_words = fits(delay.words);
+    if with_words.is_some() || (contexts.is_empty() && delay.words <= room) {
+        return TitleFit {
+            context: with_words,
+            delay: Some(DelayMark::Words),
+        };
+    }
+    TitleFit {
+        context: contexts
+            .last()
+            .filter(|width| *width + delay.badge <= room)
+            .map(|_| contexts.len() - 1),
+        delay: Some(DelayMark::Badge),
+    }
 }
 
 /// "Pre-market" or "Post-market" beside a stock's name while its session is shut, with the icon in

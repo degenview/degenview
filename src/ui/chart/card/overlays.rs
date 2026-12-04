@@ -448,6 +448,7 @@ impl ChartCard {
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
         session: Option<SessionTag>,
+        delayed_tag: Option<TagBand>,
     ) {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
@@ -507,7 +508,8 @@ impl ChartCard {
                 on_color(fill),
             );
         }
-        for (y, fill, text) in spread(inside, half, plot, None) {
+        // A late market's "D" stands inside the plot, where these tags are.
+        for (y, fill, text) in spread(inside, half, plot, delayed_tag) {
             let galley =
                 plot_painter.layout_no_wrap(text.clone(), style.price_font(), Color32::WHITE);
             let width = galley.size().x + 10.0;

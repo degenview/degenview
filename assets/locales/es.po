@@ -2712,6 +2712,11 @@ msgid "Change over the last 24 hours"
 msgstr "Variación en las últimas 24 horas"
 
 #: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
+msgstr "Retrasado"
+
+#: src/model/watchlist/quote.rs
 msgid "Change over the market's comparison window"
 msgstr "Cambio en la ventana de comparación del mercado"
 
@@ -7857,6 +7862,10 @@ msgstr "Nombre del diseño"
 msgid "Layout name only"
 msgstr "Solo el nombre del diseño"
 
+#: src/model/tab/title.rs
+msgid "stale"
+msgstr "desactualizado"
+
 #: src/ui/workspace/toolbar.rs
 msgid "Layout: {help}"
 msgstr "Diseño: {help}"
@@ -12072,6 +12081,10 @@ msgstr "Quitar de favoritos"
 #: src/ui/chart/card/header.rs
 msgid "Remove from watchlist"
 msgstr "Quitar de la lista de seguimiento"
+
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
+msgstr "Los datos llevan retraso"
 
 #: src/ui/webhook/editor.rs
 msgid "Remove header"
@@ -18026,10 +18039,6 @@ msgstr "color.red, math.pi y el resto de valores fijos."
 msgid "could not measure it ({error})"
 msgstr "no se ha podido medir ({error})"
 
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr "con retraso"
-
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
 msgstr "p. ej., Inversión a largo plazo"
@@ -22146,3 +22155,14 @@ msgstr "Orden simulada de {symbol} cancelada: cotiza en {quote}, que una cuenta 
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "Posición simulada de {quantity} {symbol} eliminada sin ganancias ni pérdidas: cotiza en {quote}, que una cuenta en {currency} no puede contabilizar"
+
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
+msgstr[0] "{count} min de retraso"
+msgstr[1] "{count} min de retraso"
+
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
+msgstr "D"

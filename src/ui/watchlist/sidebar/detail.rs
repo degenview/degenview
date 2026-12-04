@@ -426,6 +426,19 @@ pub(super) fn detail_panel(
     let mut x = left + price.size().x + 4.0;
     ui.painter()
         .galley(Pos2::new(left, y), price, theme::text_primary());
+    let delay = source
+        .data_delay(&item.instrument.symbol)
+        .filter(|_| item.card.is_none());
+    if let Some(delay) = delay {
+        let badge = kit::paint_delay_badge(ui, ui.painter(), x, baseline - 10.0);
+        ui.interact(
+            badge,
+            Id::new(("watchlist-detail-delay", list.id)),
+            Sense::hover(),
+        )
+        .on_hover_text(crate::model::labels::data_delay(delay));
+        x = badge.right() + 4.0;
+    }
     // Only a stock's currency is known: other venues quote in whatever the pair names.
     if source.is_stock(&item.instrument.symbol)
         && shown.is_some_and(|shown| shown.shown().last.is_some())
@@ -471,16 +484,22 @@ pub(super) fn detail_panel(
 
     // Whether it trades, and how old the price is.
     let freshness = shown.map_or(Freshness::Unavailable, |shown| shown.freshness);
+    // A late market's price is not live: the line says how late instead.
+    let late = delay.filter(|_| freshness == Freshness::Live);
     ui.painter().circle_filled(
         Pos2::new(left + 3.0, y + LINE / 2.0 - 1.0),
         3.0,
-        freshness_color(freshness),
+        late.map_or_else(|| freshness_color(freshness), |_| theme::ORANGE),
+    );
+    let words = late.map_or_else(
+        || freshness.label().to_owned(),
+        crate::model::labels::data_delay,
     );
     line(
         ui,
         Pos2::new(left + 11.0, y),
         width - 11.0,
-        freshness.label(),
+        &words,
         theme::text_secondary(),
     );
     y += LINE;

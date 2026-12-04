@@ -55,6 +55,8 @@ pub(super) struct FrameData<'a> {
     pub countdown: Option<Countdown>,
     /// The pre or post market price (a snapshot's is the one it was taken with).
     pub extended: Option<ExtendedQuote>,
+    /// How late the market is published, for the "D" beside its price.
+    pub delay: Option<std::time::Duration>,
 }
 
 impl FrameData<'_> {
@@ -633,6 +635,11 @@ impl ChartCard {
             colors,
         );
         let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
+        // The band of a late market's price, which its "D" stands beside.
+        let delayed_tag = last_price_tag.filter(|_| data.delay.is_some());
+        if let (Some(_), Some(last)) = (delayed_tag, candles.last()) {
+            Self::paint_delay_chip(&main_painter, plot, scale.y(last.close), style);
+        }
         self.paint_overlay_tags(
             &main_painter,
             &clipped,
@@ -643,6 +650,7 @@ impl ChartCard {
             style,
             last_price_tag,
             session_tag,
+            delayed_tag,
         );
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'

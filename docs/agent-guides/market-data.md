@@ -279,6 +279,20 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `syminfo.type` `index`. `trades_us_session()` is what stocks and
   indices share. Not done: TradingView's names (`SP:SPX`) are not read as these by the watchlist
   or layout import, and a paper account trades an index as it does a stock.
+- **Delayed markets are declared, not detected.** `DataSource::data_delay(symbol)` (beside
+  `market_grid`) is the one source of truth: an index's `StockIndex::delay`, else the provider's
+  `default_delay` (an exhaustive match, so a new provider has to say). Today `^RUT`, `^NYA`,
+  `^OEX`, `^MID` and `^VIX` are 15 minutes late (measured 2026-12-04, quotes 901 to 907 s old; the
+  others 1 to 3 s). Yahoo's `exchangeDataDelayedBy` is not used: it says 15 for `AAPL`, which
+  arrives in 2 s. `live_yahoo_quotes_are_as_late_as_declared` (ignored) shows a change. The delay
+  widens a price alert's allowed age (`maximum_price_age_secs`), the script alert's settle delay
+  and every "has this bar closed" check (`market_time_ms`), but never the runtime's `now_ms`. It
+  is **not** a `Freshness`: such a quote is `Live` while it arrives, and `Freshness::label_for`
+  words it "Delayed". Marked on screen: the chart legend (`fit_title`: the words, else the "D",
+  never nothing; hidden in replay), a "D" beside the chart's last price, watchlist rows and the
+  details card, the search preview, the tab tooltip, and `delay_minutes` on MCP quotes. Alpaca is
+  unmarked by choice (`bars_are_real_time` covers its late daily bars for paper trading). Paper
+  orders on a delayed market fill at the late price (degenview/degenview#1067).
 - **Binance and Bybit have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`
   its linear perpetual (USDⓈ-M on Binance). The suffix is read only by
   `degenview_market_core::market::grammar::perpetual` and `InstrumentId::market()`; a `Listing` (source and market) decides candle lengths, live feeds,

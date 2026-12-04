@@ -859,3 +859,73 @@ fn volume_candles_wait_for_a_market_that_has_volume() {
         ChartType::VolumeCandles
     );
 }
+
+/// The room after a name, with contexts of 90 and 30 and marks of 80 and 20.
+fn fit_late(room: f32) -> super::header::TitleFit {
+    super::header::fit_title(
+        room,
+        &[90.0, 30.0],
+        Some(super::header::DelayWidths {
+            words: 80.0,
+            badge: 20.0,
+        }),
+    )
+}
+
+#[test]
+fn a_late_markets_title_shortens_its_context_before_its_words() {
+    use super::header::{DelayMark, TitleFit};
+    let fit = |context, mark| TitleFit {
+        context,
+        delay: Some(mark),
+    };
+    assert_eq!(fit_late(170.0), fit(Some(0), DelayMark::Words));
+    assert_eq!(fit_late(169.0), fit(Some(1), DelayMark::Words));
+    assert_eq!(fit_late(110.0), fit(Some(1), DelayMark::Words));
+    assert_eq!(fit_late(109.0), fit(Some(1), DelayMark::Badge));
+    assert_eq!(fit_late(50.0), fit(Some(1), DelayMark::Badge));
+    assert_eq!(fit_late(49.0), fit(None, DelayMark::Badge));
+    assert_eq!(fit_late(-30.0), fit(None, DelayMark::Badge));
+}
+
+#[test]
+fn a_late_markets_header_always_says_so() {
+    use crate::ui::render_tests::Screen;
+    let words = |width: f32, delay: Option<std::time::Duration>| {
+        let mut card = ChartCard::default();
+        card.set_timeframe(Timeframe::DAY_1);
+        card.set_data_delay(delay);
+        let candles = [candle(18.0, 19.0)];
+        let mut screen = Screen::new(egui::vec2(width, 60.0));
+        let mut output = None;
+        for _ in 0..3 {
+            output = Some(screen.run(Vec::new(), |ui| {
+                card.header(
+                    ui,
+                    "^VIX",
+                    DataSource::Yahoo,
+                    &IndicatorConfig::default(),
+                    &candles,
+                    false,
+                    false,
+                    &[],
+                    &mut ChartCardAction::default(),
+                    1,
+                );
+            }));
+        }
+        Screen::words(&output.expect("ran"))
+    };
+    let has = |words: &[String], text: &str| words.iter().any(|word| word == text);
+    let late = Some(std::time::Duration::from_secs(900));
+    assert!(has(&words(900.0, late), "15 min delayed"));
+    for width in (200..=900).step_by(10) {
+        let said = words(width as f32, late);
+        assert!(
+            has(&said, "15 min delayed") != has(&said, "D"),
+            "one mark at {width}: {said:?}"
+        );
+    }
+    let on_time = words(900.0, None);
+    assert!(!has(&on_time, "D") && !has(&on_time, "15 min delayed"));
+}
