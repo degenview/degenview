@@ -493,6 +493,33 @@ mod tests {
         assert!(text.contains("previous close"));
     }
 
+    /// A late market's tooltip says how late; a quote that stopped refreshing is "stale", which
+    /// is another thing.
+    #[test]
+    fn the_tooltip_says_how_late_a_market_is_and_calls_an_old_quote_stale() {
+        let mut vix = chart();
+        vix.source = DataSource::Yahoo;
+        vix.symbol = "^VIX".into();
+        let live = quote(20.82, Some(20.5));
+        let text = tooltip(&vix, Some(&live), "1D");
+        assert!(text.contains("15 min delayed"), "{text}");
+        assert!(!text.contains("stale"), "{text}");
+        let old = tooltip(&vix, Some(&live.with_freshness(Freshness::Stale)), "1D");
+        assert!(old.contains("· stale"), "{old}");
+        assert!(!tooltip(&chart(), Some(&live), "1D").contains("delayed"));
+    }
+
+    /// The watchlist's status says "Delayed" only where it would have said "Live".
+    #[test]
+    fn a_late_markets_live_status_reads_delayed() {
+        let late = Some(std::time::Duration::from_secs(900));
+        assert_eq!(Freshness::Live.label_for(late), "Delayed");
+        assert_eq!(Freshness::Live.label_for(None), Freshness::Live.label());
+        for other in [Freshness::MarketClosed, Freshness::Stale] {
+            assert_eq!(other.label_for(late), other.label());
+        }
+    }
+
     #[test]
     fn the_style_is_stored_under_its_key_and_defaults_to_full() {
         assert_eq!(TabTitleStyle::default(), TabTitleStyle::Full);
