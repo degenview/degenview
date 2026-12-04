@@ -4,6 +4,7 @@ use super::frame::{FrameData, FrameLayout};
 use super::scripts::shows_values;
 use super::*;
 use crate::model::BuiltIn;
+use crate::model::chart::canvas::StatusItem;
 use crate::model::chart::legend::{Mark, Row, built_in_row, inputs_text, script_values};
 use crate::model::chart::value_format::ValueFormat;
 use crate::ui::chart::indicator_action::Action;
@@ -117,16 +118,15 @@ impl ChartCard {
                 strip,
             });
         }
-        let shown = self.appearance.canvas.status_line;
+        let canvas = &self.appearance.canvas;
         for row in stacks.iter_mut().flat_map(|stack| &mut stack.rows) {
-            // Inputs go with the names, as on TradingView.
-            if !shown.titles {
+            if !canvas.writes(StatusItem::Titles) {
                 row.title.clear();
             }
-            if !shown.titles || !shown.inputs {
+            if !canvas.writes(StatusItem::Inputs) {
                 row.inputs.clear();
             }
-            if !shown.values {
+            if !canvas.writes(StatusItem::Values) {
                 row.values.clear();
             }
         }

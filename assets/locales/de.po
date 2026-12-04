@@ -22179,6 +22179,10 @@ msgstr "Wie weit sich die Kerze bewegt hat, neben dem Charttitel."
 msgid "Indicator inputs"
 msgstr "Indikatoreinstellungen"
 
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "Zuerst „Indikatornamen“ einschalten, um Einstellungen anzuzeigen."
+
 #: src/ui/chart/settings/status_line.rs
 msgid "Indicator titles"
 msgstr "Indikatornamen"

@@ -828,3 +828,25 @@ fn the_status_line_menu_checks_what_is_on() {
         ]
     );
 }
+
+#[test]
+fn the_status_line_menu_greys_inputs_while_titles_are_off() {
+    use crate::model::chart::canvas::{ChartCanvas, StatusItem};
+    let mut status = ChartCanvas::default();
+    status.toggle(StatusItem::Titles);
+    let facts = Facts {
+        status,
+        ..Facts::default()
+    };
+    let mut asked = context(None);
+    asked.target = Target::StatusLine;
+    let greyed: Vec<(String, bool)> = menu(&asked, &facts)
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Item(item) if !item.is_enabled() => Some((item.label, item.checked)),
+            _ => None,
+        })
+        .collect();
+    // Greyed, and still checked: the choice is kept for when the titles come back.
+    assert_eq!(greyed, [("Indicator inputs".to_owned(), true)]);
+}

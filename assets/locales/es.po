@@ -22118,6 +22118,10 @@ msgstr "Cuánto se movió la vela, junto al título del gráfico."
 msgid "Indicator inputs"
 msgstr "Parámetros de indicadores"
 
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "Active «Nombres de indicadores» para mostrar los parámetros."
+
 #: src/ui/chart/settings/status_line.rs
 msgid "Indicator titles"
 msgstr "Nombres de indicadores"

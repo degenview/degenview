@@ -23847,6 +23847,10 @@ msgstr "Насколько изменился бар — рядом с назв�
 msgid "Indicator inputs"
 msgstr "Параметры индикаторов"
 
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "Включите «Названия индикаторов», чтобы показать параметры."
+
 #: src/ui/chart/settings/status_line.rs
 msgid "Indicator titles"
 msgstr "Названия индикаторов"
