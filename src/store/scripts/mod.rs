@@ -25,7 +25,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub const COMPILER_VERSION: &str = "pine-local-9";
+pub const COMPILER_VERSION: &str = "pine-local-10";
 #[cfg(target_os = "macos")]
 pub const ID_ATTRIBUTE: &str = "es.nico.degenview.script-id";
 const MAX_REVISIONS: usize = 100;

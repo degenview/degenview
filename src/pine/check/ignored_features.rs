@@ -451,13 +451,15 @@ pub fn validate(
             || name == "session.extended")
             && !own.contains(name)
         {
-            diagnostics.push(warning(
-                "PINE7003",
+            let message = if name == "session.extended" {
                 format!(
-                    "`{name}` is not supported. It is not modelled here, so it is always `na`."
-                ),
-                spanning(name, range),
-            ));
+                    "`{name}` is only partly supported. Extended hours are not modelled, so the \
+                     chart's session is always the regular one."
+                )
+            } else {
+                format!("`{name}` is not supported. It is not modelled here, so it is always `na`.")
+            };
+            diagnostics.push(warning("PINE7003", message, spanning(name, range)));
         }
     });
     // A name no zone has stops the script at the time function that takes it.
