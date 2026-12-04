@@ -71,7 +71,12 @@ pub fn chart(
                 >= if settled {
                     SETTLED_POLL
                 } else {
-                    REFRESH_INTERVAL
+                    // The preview has no socket.
+                    preview
+                        .market
+                        .source
+                        .metered_poll(None)
+                        .unwrap_or(REFRESH_INTERVAL)
                 }
         })
     {

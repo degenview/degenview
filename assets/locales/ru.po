@@ -2281,6 +2281,10 @@ msgstr "Цена Bitcoin"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Рынки Bitvavo записываются как БАЗОВАЯ-КОТИРУЕМАЯ, например BTC-EUR"
 
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+msgstr "Рынки Hyperliquid записываются как BTC, xyz:SP500 или PURR/USDC"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "Синий"

@@ -2070,6 +2070,10 @@ msgstr "比特币价格"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitvavo 市场的写法为 基础币-计价币，例如 BTC-EUR"
 
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+msgstr "Hyperliquid 市场的写法如 BTC、xyz:SP500 或 PURR/USDC"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "蓝色"

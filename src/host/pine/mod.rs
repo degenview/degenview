@@ -321,6 +321,7 @@ fn source_for_slug(slug: &str) -> Option<DataSource> {
         "GATEIO" => Some(DataSource::Gate),
         "MEXC" => Some(DataSource::Mexc),
         "BITVAVO" => Some(DataSource::Bitvavo),
+        "HYPERLIQUID" => Some(DataSource::Hyperliquid),
         "COINGECKO" => Some(DataSource::CoinGecko),
         "DEXSCREENER" => Some(DataSource::DexScreener),
         "ALPACA" => Some(DataSource::Alpaca),

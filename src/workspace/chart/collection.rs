@@ -268,14 +268,14 @@ impl ChartWorkspace {
     ) {
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
         let outcome = self.add_chart_for(&instrument, ctx);
-        if result.source == DataSource::DexScreener
+        if result.source.is_opaque(&result.full_symbol)
             && let Some(chart) = self
                 .charts
                 .iter_mut()
                 .find(|chart| chart.id == outcome.chart_id)
         {
-            // DEXScreener fetches by pair address, but that opaque id should never become the
-            // card title. Keep the search result's BASE/QUOTE label alongside it.
+            // The id is an address (DEXScreener) or a number (Hyperliquid's `@107`) and should
+            // never become the card title. Keep the search result's BASE/QUOTE label alongside it.
             chart.chart.set_title(Some(result.symbol.clone()));
         }
         if result.source.is_prediction_market()
@@ -751,6 +751,29 @@ mod tests {
             workspace.persisted().charts[0].title.as_deref(),
             Some("MCADE/USDC")
         );
+    }
+
+    #[test]
+    fn a_numbered_spot_pair_shows_its_pair_and_a_named_market_its_own_name() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(8);
+        let hit = |symbol: &str, id: &str| SearchResult {
+            symbol: symbol.into(),
+            full_symbol: id.into(),
+            source: DataSource::Hyperliquid,
+            price: None,
+            event: None,
+            base: None,
+            quote: None,
+            names: Default::default(),
+        };
+
+        workspace.add_from_search(&hit("HYPE/USDC", "@107"), &ctx);
+        workspace.add_from_search(&hit("BTC", "BTC"), &ctx);
+
+        assert_eq!(workspace.charts[0].symbol, "@107");
+        assert_eq!(workspace.charts[0].display_title(), "HYPE/USDC");
+        assert_eq!(workspace.persisted().charts[1].title, None);
     }
 
     #[test]
