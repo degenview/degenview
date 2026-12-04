@@ -3,6 +3,7 @@
 //! something on screen); the pictures are written by hand:
 //! `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib broker_panel_gallery -- --ignored`.
 
+use crate::service::work_queue::wait_until;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -49,15 +50,9 @@ fn rig() -> Rig {
     }
 }
 
-fn wait(what: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if ready() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for {what}");
+#[track_caller]
+fn wait(what: &str, ready: impl FnMut() -> bool) {
+    wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
 fn limit(side: Side, size: &str, price: &str) -> OrderDraft {
@@ -634,17 +629,12 @@ fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
             ("private_key", key.get("private_key").unwrap()),
         ],
     );
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
+    wait_until("the key never connected", || {
         draw(&mut state);
-        if rig
-            .host
+        rig.host
             .snapshot(ID)
             .is_some_and(|s| s.status == Status::Live)
-        {
-            break;
-        }
-    }
+    });
     for _ in 0..20 {
         draw(&mut state);
     }
@@ -837,21 +827,16 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
     let mut state = brokers::BrokersState::default();
     let mut screen = Screen::new(Vec2::new(600.0, 1200.0));
     state.connect_for_test(&rig.host, sandbox, &[]);
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
+    wait_until("the sandbox never went live", || {
         frames(&mut screen, 1, |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
                 brokers::body(ui, &mut state, &rig.hub);
             });
         });
-        if rig
-            .host
+        rig.host
             .snapshot(SANDBOX_ID)
             .is_some_and(|s| s.status == Status::Live)
-        {
-            break;
-        }
-    }
+    });
     let snapshot = rig.host.snapshot(SANDBOX_ID).expect("connected");
     assert_eq!(snapshot.status, Status::Live);
     assert!(snapshot.session.as_ref().unwrap().permissions.can_trade);

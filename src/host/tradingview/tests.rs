@@ -5,12 +5,12 @@ use crate::model::tradingview::fixtures;
 use crate::model::tradingview::parse::{self, Document};
 use crate::model::tradingview::plan::{LeftOut, Unmatched};
 use crate::service::tradingview::cache::testing::{self, Fake, Scratch};
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use crate::store::scripts::ScriptStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::store::{SharedStore, Store};
 use degenview_market::venue::search::SearchResult;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 /// A data folder holding the fixtures' documents.
 fn data_folder(scratch: &Scratch) -> PathBuf {
@@ -114,12 +114,13 @@ fn open(targets: &Targets, folder: PathBuf, ctx: &egui::Context) -> TradingViewI
 
 /// Polls until `done`, as frames would.
 fn settle(import: &mut TradingViewImport, ctx: &egui::Context, done: impl Fn(&Stage) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !done(&import.stage) {
-        assert!(Instant::now() < deadline, "the import never got there");
-        std::thread::sleep(Duration::from_millis(5));
-        import.poll(ctx);
-    }
+    wait_until("the import never got there", || {
+        let there = done(&import.stage);
+        if !there {
+            import.poll(ctx);
+        }
+        there
+    });
 }
 
 fn matched(stage: &Stage) -> bool {
@@ -668,10 +669,7 @@ fn gated(targets: &mut Targets) -> std::sync::mpsc::Sender<()> {
     let (release, released) = std::sync::mpsc::channel::<()>();
     let (released, library) = (Mutex::new(released), Arc::clone(&targets.scripts));
     targets.scripts = Arc::new(move || {
-        let _ = released
-            .lock()
-            .unwrap()
-            .recv_timeout(Duration::from_secs(5));
+        let _ = released.lock().unwrap().recv_timeout(JOB_DEADLINE);
         library()
     });
     release
@@ -766,10 +764,7 @@ fn only_what_is_still_chosen_is_searched_for_a_few_at_a_time() {
     let (log, released) = (Arc::clone(&asked), Mutex::new(released));
     let mut matching = Matching::new(Arc::new(move |_, query| {
         log.lock().unwrap().push(query.to_owned());
-        let _ = released
-            .lock()
-            .unwrap()
-            .recv_timeout(Duration::from_secs(5));
+        let _ = released.lock().unwrap().recv_timeout(JOB_DEADLINE);
         Ok(Vec::new())
     }));
     let ctx = egui::Context::default();
@@ -788,12 +783,13 @@ fn only_what_is_still_chosen_is_searched_for_a_few_at_a_time() {
     for _ in 0..all.len() {
         release.send(()).unwrap();
     }
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !mappings.has_answer(&all[0]) {
-        assert!(Instant::now() < deadline, "the search never ended");
-        std::thread::sleep(Duration::from_millis(5));
-        matching.poll(&all[..1], &mut mappings, &ctx);
-    }
+    wait_until("the search never ended", || {
+        let answered = mappings.has_answer(&all[0]);
+        if !answered {
+            matching.poll(&all[..1], &mut mappings, &ctx);
+        }
+        answered
+    });
     let asked = asked.lock().unwrap();
     assert!(
         (SEARCHES_AT_ONCE..all.len())
@@ -808,12 +804,13 @@ fn a_search_that_dies_leaves_the_symbol_unmatched_not_waiting() {
     let ctx = egui::Context::default();
     let mut mappings = Mappings::default();
     let wanted = [tv("BINANCE:BTCUSDT")];
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !mappings.has_answer(&wanted[0]) {
-        assert!(Instant::now() < deadline, "left waiting");
-        std::thread::sleep(Duration::from_millis(5));
-        matching.poll(&wanted, &mut mappings, &ctx);
-    }
+    wait_until("left waiting", || {
+        let answered = mappings.has_answer(&wanted[0]);
+        if !answered {
+            matching.poll(&wanted, &mut mappings, &ctx);
+        }
+        answered
+    });
     assert_eq!(
         mappings.status(&wanted[0]),
         &Match::Unmatched(Unmatched::Unreachable)

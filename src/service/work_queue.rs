@@ -246,6 +246,7 @@ pub(crate) const JOB_DEADLINE: std::time::Duration = std::time::Duration::from_s
 /// `what` if it is still not done after [`JOB_DEADLINE`]. For a test that polls as frames do: the
 /// wait is a time, not a number of tries, and running out of it is never silent.
 #[cfg(test)]
+#[track_caller]
 pub(crate) fn wait_until(what: &str, mut step: impl FnMut() -> bool) {
     let started = std::time::Instant::now();
     while !step() {
@@ -398,17 +399,12 @@ mod tests {
     use std::time::{Duration, Instant};
 
     fn poll_until<T>(pending: &mut Pending<T>) -> Option<T> {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            if let Some(answer) = pending.poll() {
-                return Some(answer);
-            }
-            if !pending.is_pending() {
-                return None;
-            }
-            assert!(Instant::now() < deadline, "the job never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        let mut answer = None;
+        wait_until("the job never ended", || {
+            answer = pending.poll();
+            answer.is_some() || !pending.is_pending()
+        });
+        answer
     }
 
     #[test]
@@ -476,14 +472,12 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         release.send(()).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let answers = loop {
-            if let Some(answers) = all.poll() {
-                break answers;
-            }
-            assert!(Instant::now() < deadline, "the jobs never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        };
+        let mut answers = None;
+        wait_until("the jobs never ended", || {
+            answers = all.poll();
+            answers.is_some()
+        });
+        let answers = answers.expect("answered");
         assert_eq!(answers, [Some(1), None, Some(3)]);
         assert_eq!(all.poll(), None, "the answers are taken once");
     }
@@ -503,21 +497,18 @@ mod tests {
         jobs.start_with(&1, || unreachable!("already under way"));
         assert!(jobs.contains(&1) && jobs.contains(&2) && !jobs.contains(&3));
 
-        let deadline = Instant::now() + Duration::from_secs(5);
         let mut ended = Vec::new();
-        while ended.is_empty() {
+        wait_until("the job never ended", || {
             ended = jobs.take_ended();
-            assert!(Instant::now() < deadline, "the job never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        }
+            !ended.is_empty()
+        });
         assert_eq!(ended, [(2, None)]);
         release.send(()).unwrap();
         let mut ended = Vec::new();
-        while ended.is_empty() {
+        wait_until("the job never ended", || {
             ended = jobs.take_ended();
-            assert!(Instant::now() < deadline, "the job never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        }
+            !ended.is_empty()
+        });
         assert_eq!(ended, [(1, Some(1))]);
         assert!(!jobs.contains(&1));
     }
@@ -536,7 +527,7 @@ mod tests {
         assert!(dropped.elapsed() < Duration::from_secs(1));
         release.send(()).unwrap();
         did_run
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(JOB_DEADLINE)
             .expect("the job ran to its end");
     }
 

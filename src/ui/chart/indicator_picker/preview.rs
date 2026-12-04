@@ -404,6 +404,7 @@ fn draw_lines(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::work_queue::wait_until;
 
     #[test]
     fn the_shared_bars_are_valid_candles() {
@@ -473,12 +474,9 @@ mod tests {
             .iter()
             .find(|entry| entry.key == EntryKey::Bundled("macd"))
             .unwrap();
-        let mut waited = 0;
-        while previews.get(&ctx, macd).is_none() && waited < 500 {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            waited += 1;
-        }
-        assert!(previews.get(&ctx, macd).is_some(), "the worker delivered");
+        wait_until("the worker never delivered", || {
+            previews.get(&ctx, macd).is_some()
+        });
         assert!(!previews.is_missing(macd));
     }
 }
