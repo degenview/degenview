@@ -74,9 +74,8 @@ impl<S: PartialEq, R> ConnectionTest<S, R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::work_queue;
+    use crate::service::work_queue::{self, wait_until};
     use std::sync::mpsc;
-    use std::time::{Duration, Instant};
 
     type Test = ConnectionTest<&'static str, bool>;
 
@@ -89,12 +88,10 @@ mod tests {
     }
 
     fn finish(test: &mut Test, current: &'static str) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while test.is_running() {
-            assert!(Instant::now() < deadline, "the test never finished");
+        wait_until("the test never finished", || {
             test.follow(&current, say);
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !test.is_running()
+        });
     }
 
     #[test]

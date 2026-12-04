@@ -176,7 +176,6 @@ mod tests {
     fn asking_whether_a_key_is_saved_does_not_wait_for_another_keys_save() {
         use crate::service::keychain::gated_backend::gated;
         use std::sync::mpsc;
-        use std::time::Duration;
         let (backend, gate) = gated(false, true);
         let store = AiKeyStore::with_backend(Box::new(backend));
         for asked in [ProviderKind::OpenAi, ProviderKind::Anthropic] {
@@ -190,7 +189,9 @@ mod tests {
                 scope.spawn(move || {
                     let _ = sender.send(store.is_configured(asked));
                 });
-                let answered = answer.recv_timeout(Duration::from_secs(1)).is_ok();
+                let answered = answer
+                    .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
+                    .is_ok();
                 gate.release();
                 assert!(answered, "is_configured({asked:?}) waited for a save");
             });

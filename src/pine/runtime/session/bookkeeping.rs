@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::{INTERNAL_PREFIX, IntrabarObject, RunError, STRATEGY_SERIES, Session};
 use crate::pine::runtime::fast_hash::FastMap;
@@ -244,7 +244,7 @@ impl Session {
         } else {
             0.0
         };
-        self.deadline_at = Instant::now().checked_add(Duration::from_secs_f64(seconds));
+        self.deadline_at = (self.clock)().checked_add(Duration::from_secs_f64(seconds));
     }
 
     pub(super) fn check_interruption(&self) -> Result<(), RunError> {
@@ -262,7 +262,7 @@ impl Session {
         }
         if self
             .deadline_at
-            .is_some_and(|deadline| Instant::now() >= deadline)
+            .is_some_and(|deadline| (self.clock)() >= deadline)
         {
             return Err(RunError::Script(Diagnostic::error(
                 "PINE8007",

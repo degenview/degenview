@@ -68,14 +68,8 @@ impl Session {
         self.known_bars = self
             .keeps_known_bars
             .then(|| std::sync::Arc::new(bars.iter().chain(live).cloned().collect()));
-        let seconds = self.bar_seconds;
         self.history_end = bars.last().map(|bar| {
-            let grid = self.symbol.grid;
-            let end = crate::pine::time::bucket::end(
-                grid,
-                crate::pine::time::bucket::start(grid, bar.open_time, seconds),
-                seconds,
-            );
+            let end = self.bucket_end_of(bar.open_time);
             match self.now_ms {
                 Some(now) if precedes_live_bar => end.max(now),
                 _ => end,
@@ -93,6 +87,16 @@ impl Session {
         }
         self.deadline_at = None;
         result
+    }
+
+    /// Where the chart bar opening at `open_time` ends, as the chart's buckets are cut.
+    fn bucket_end_of(&self, open_time: i64) -> i64 {
+        let (grid, seconds) = (self.symbol.grid, self.bar_seconds);
+        crate::pine::time::bucket::end(
+            grid,
+            crate::pine::time::bucket::start(grid, open_time, seconds),
+            seconds,
+        )
     }
 
     /// Runs the first `upto` of `bars` as history. `failed_bar` ends up as the index of the bar that
@@ -292,6 +296,12 @@ impl Session {
         if self.working.bar_index >= self.last_bar_index {
             self.last_bar_index = self.working.bar_index;
             self.last_bar_time = Some(open_time);
+        }
+        // A history bar that arrives after the load (a bar replay step) is history too: the loaded
+        // history now ends where it does. `load_history` has already set where its own bars end.
+        if replaying && !self.bulk_replay {
+            let end = self.bucket_end_of(open_time);
+            self.history_end = self.history_end.map(|loaded| loaded.max(end));
         }
         self.working.instructions = 0;
         self.logs

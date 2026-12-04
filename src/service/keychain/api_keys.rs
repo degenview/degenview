@@ -1143,7 +1143,7 @@ mod tests {
                 let _ = sender.send(stamp(store));
             });
             let answer = receiver
-                .recv_timeout(std::time::Duration::from_secs(5))
+                .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
                 .ok();
             drop(held);
             answer
