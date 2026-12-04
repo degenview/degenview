@@ -381,9 +381,30 @@ A drawing edit does not mark a saved layout as unsaved, but an Autosave layout w
 ### Shared drawings
 
 A drawing is either the chart's own or shared: a row of its own (`model::drawings::synced`) that
-every chart of its market shows, in one layout or everywhere. Nothing in the interface makes one
-yet.
+every chart of its market shows, in one layout or everywhere. As on TradingView, whose three
+modes these are:
 
+| Mode | Shows on | `Reach` |
+| --- | --- | --- |
+| No sync | the chart it was drawn on | `None` |
+| Sync in layout | every chart of the market in the layout | `Layout` |
+| Sync globally | every chart of the market: other layouts and Macs too | `Global` |
+
+The market includes the exchange, so spot and perpetual stay apart.
+
+* **Choosing.** The tool strip's globe sets the mode new drawings take (`DrawingPrefs::sync`,
+  synced between Macs; Sync in layout unless chosen otherwise). A drawing's own mode is changed
+  from its menu on the chart or in the Object tree, which marks shared drawings.
+* **Moving between own and shared** gives the drawing a new id (`DrawingCommand::Share`): the two
+  are numbered apart. Taking a drawing out of sync leaves it on the chart it was changed on.
+* **A group has one mode.** Changing a member changes the group; grouping drawings of different
+  modes shares them all as far as the furthest, so none leaves a chart.
+* **Copies** (duplicate, paste) are shared as the original is.
+* **Remove all drawings** removes shared ones from every chart; its question says how many.
+  Hide all is a view setting and Lock all locks what the tab shows.
+
+* **In memory** a shared drawing says how far in `Filing::reach`, which is not written: its row's
+  scope is. So a copy, a menu or an undo need nothing else.
 * **One list.** `ChartDrawings` derefs to the chart's own and the shared drawings merged, so the
   renderer, Object tree, snapshot and MCP see one list. Edits go through `apply`, which says what
   to write to the shared rows. An id from `FIRST_ID` (2^32) up is a shared drawing.

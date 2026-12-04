@@ -13,6 +13,7 @@ use crate::model::drawings::market::MarketDrawings;
 use crate::model::{Drawing, DrawingCommand};
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::drawing::properties::{self, DrawingProperties};
+use crate::workspace::chart::drawing_sets::is_shared;
 use eframe::egui;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Instant;
@@ -324,22 +325,35 @@ impl ChartWorkspace {
         let Some(chart_id) = self.tools.confirm_remove else {
             return;
         };
-        let count = self
+        let (count, shared) = self
             .charts
             .iter()
             .find(|chart| chart.id == chart_id)
-            .map_or(0, |chart| {
-                chart.drawings.iter().filter(|d| is_lockable(d)).count()
+            .map_or((0, 0), |chart| {
+                let removed = || chart.drawings.iter().filter(|d| is_lockable(d));
+                (
+                    removed().count(),
+                    removed().filter(|d| is_shared(d)).count(),
+                )
             });
         if count == 0 {
             self.tools.confirm_remove = None;
             return;
         }
-        let message = tr_n!(
+        let mut message = tr_n!(
             count,
             "{count} drawing will be removed from this chart. You can undo it.",
             "{count} drawings will be removed from this chart. You can undo it."
         );
+        if shared > 0 {
+            // A paragraph of its own: shared drawings go from every chart that shows them.
+            message.push_str("\n\n");
+            message.push_str(&tr_n!(
+                shared,
+                "{count} of them is synced and goes from other charts too.",
+                "{count} of them are synced and go from other charts too."
+            ));
+        }
         let result = crate::ui::kit::confirm(
             ctx,
             egui::Id::new("remove-drawings"),
@@ -472,6 +486,9 @@ mod tests {
         };
         use crate::model::chart::kind::LineDash;
         let mut workspace = empty_workspace(9);
+        // The chart's own drawings: how far new ones are shared is another test's.
+        workspace.drawing_templates();
+        workspace.tools.prefs.sync = None;
         assert!(workspace.chart_data(404).is_none());
         let chart_id = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
         let minute = 60_000;

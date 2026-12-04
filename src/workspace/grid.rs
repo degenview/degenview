@@ -323,6 +323,7 @@ impl ChartWorkspace {
         let mut drawing_reveal = false;
         let mut drawing_copy = false;
         let mut drawing_removal = None;
+        let mut drawing_share = None;
         let mut drawing_alert: Option<(u64, f64)> = None;
         self.reconcile_setups();
         self.reconcile_selection();
@@ -610,6 +611,7 @@ impl ChartWorkspace {
                                                 None,
                                                 chart.drawings.next_id(),
                                             )
+                                            .with_own_ids(chart.drawings.own_next_id())
                                             .with_pending_content(pending)
                                             .with_picture_work(place_now, replace_with)
                                             .with_selection(selected)
@@ -710,6 +712,10 @@ impl ChartWorkspace {
                                                 navigated = true;
                                             }
                                             let next_drawing_id = frame.next_id;
+                                            let own_next_id = frame.own_next_id;
+                                            if let Some(request) = frame.share_requested.take() {
+                                                drawing_share = Some((chart_id, request));
+                                            }
                                             if let Some(select) = frame.select {
                                                 drawing_select = Some((chart_id, select));
                                             }
@@ -749,6 +755,7 @@ impl ChartWorkspace {
                                             }
                                             // The frame borrowed the drawings until here.
                                             chart.drawings.reserve_ids(next_drawing_id);
+                                            chart.drawings.reserve_ids(own_next_id);
                                             if pointer.clicked {
                                                 action.focus_requested = true;
                                                 // A click that only shut a menu or popover
@@ -997,6 +1004,9 @@ impl ChartWorkspace {
         }
         if drawing_copy {
             self.copy_selection(&ctx);
+        }
+        if let Some((chart_id, (ids, reach))) = drawing_share {
+            self.share_drawings(chart_id, &ids, reach);
         }
         if let Some((chart_id, ids)) = drawing_removal {
             self.remove_drawings(chart_id, ids);

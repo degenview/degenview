@@ -41,6 +41,7 @@ use super::render::{
     self, HANDLE_RADIUS, HIT_TOLERANCE, RulerCorner, RulerPart, RulerReadout, TimeIndex,
 };
 use crate::model::drawings::style::DrawingStyle;
+use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
@@ -82,6 +83,8 @@ pub struct DrawingFrame<'a> {
     pub selected: Vec<u64>,
     /// First unused id; the layer increments it for every drawing it creates.
     pub next_id: u64,
+    /// First unused id of the chart's own drawings: `next_id` unless new drawings are shared.
+    pub own_next_id: u64,
     /// The chart's timeframe: a drawing shows only on the ones it is visible on.
     pub timeframe: Timeframe,
     pub magnet: MagnetMode,
@@ -119,6 +122,8 @@ pub struct DrawingFrame<'a> {
     pub style_copied: Option<(Tool, DrawingStyle)>,
     /// The menu's Copy: the workspace copies the selected drawings.
     pub copy_requested: bool,
+    /// The menu's sync rows: share these drawings this far (`None`, not at all).
+    pub share_requested: Option<(Vec<u64>, Option<Reach>)>,
     /// A removal of several drawings, some locked: the workspace asks about those.
     pub remove_requested: Option<Vec<u64>>,
     /// A right-click on empty chart (no drawing under it, nothing else claiming it): the chart's
@@ -183,6 +188,7 @@ impl<'a> DrawingFrame<'a> {
             tool,
             selected: selected.into_iter().collect(),
             next_id,
+            own_next_id: next_id,
             timeframe: Timeframe::DAY_1,
             magnet: MagnetMode::Off,
             hide_all: false,
@@ -200,6 +206,7 @@ impl<'a> DrawingFrame<'a> {
             open_properties: None,
             style_copied: None,
             copy_requested: false,
+            share_requested: None,
             remove_requested: None,
             background_click: None,
             reveal_all: false,
@@ -212,6 +219,26 @@ impl<'a> DrawingFrame<'a> {
             link_request: None,
             alert_price: None,
         }
+    }
+
+    /// Where the chart's own ids go on, while new drawings take shared ones.
+    pub fn with_own_ids(mut self, own_next_id: u64) -> Self {
+        self.own_next_id = own_next_id;
+        self
+    }
+
+    /// The id for a copy of the drawing `of`, which is shared as far as that one is.
+    fn copy_id(&mut self, of: u64) -> u64 {
+        if of >= FIRST_ID {
+            return SyncedDrawing::new_id();
+        }
+        let next = if self.next_id < FIRST_ID {
+            &mut self.next_id
+        } else {
+            &mut self.own_next_id
+        };
+        *next += 1;
+        *next - 1
     }
 
     pub fn with_selection(mut self, selected: Vec<u64>) -> Self {

@@ -8,6 +8,7 @@
 //! Pure: no egui, no clipboard access. The caller owns where the text comes from and goes.
 
 use crate::model::drawings::filing::new_group_id;
+use crate::model::drawings::synced::{Reach, SyncedDrawing};
 use crate::model::drawings::{self, Anchor, Drawing, MAX_POINTS};
 use serde::{Deserialize, Serialize};
 
@@ -54,6 +55,10 @@ struct Wire {
     /// and height.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     screen: Vec<[f32; 2]>,
+    /// How far each drawing is shared, in their order; empty when none is. Older builds write
+    /// none and ignore it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    reach: Vec<Option<Reach>>,
     #[serde(default, with = "drawings::lenient")]
     drawings: Vec<Drawing>,
 }
@@ -142,6 +147,7 @@ impl DrawingClip {
             symbol: self.symbol.clone(),
             from: self.from.clone(),
             screen: self.screen.clone(),
+            reach: self.reaches(),
             drawings: self.drawings.clone(),
         };
         // A drawing is plain data; serializing it cannot fail.
@@ -174,18 +180,38 @@ impl DrawingClip {
         if !sound {
             return Err(ClipError::Invalid);
         }
+        let mut drawings = wire.drawings;
+        for (drawing, reach) in drawings.iter_mut().zip(wire.reach) {
+            if let Some(filing) = drawing.filing_mut() {
+                filing.reach = reach;
+            }
+        }
         Ok(Self {
             symbol: wire.symbol,
             from: wire.from,
             screen: wire.screen,
-            drawings: wire.drawings,
+            drawings,
         })
     }
 
+    /// How far each drawing is shared; empty when none is.
+    fn reaches(&self) -> Vec<Option<Reach>> {
+        let reaches: Vec<Option<Reach>> = self
+            .drawings
+            .iter()
+            .map(|drawing| drawing.filing().and_then(|filing| filing.reach))
+            .collect();
+        if reaches.iter().all(Option::is_none) {
+            return Vec::new();
+        }
+        reaches
+    }
+
     /// New drawings with this copy's shapes, each anchor where `position` puts it (it is given
-    /// the anchor's number in [`Self::anchors`] and the anchor copied). Ids count up from
-    /// `first_id`. Locked and hidden drawings stay so, as in TradingView. `log` refuses a price a
-    /// logarithmic scale cannot take.
+    /// the anchor's number in [`Self::anchors`] and the anchor copied). A drawing that is not
+    /// shared takes an id counting up from `first_id`, a shared one an id of its own. Locked and
+    /// hidden drawings stay so, and shared ones shared, as in TradingView. `log` refuses a price
+    /// a logarithmic scale cannot take.
     pub fn placed(
         &self,
         log: bool,
@@ -196,8 +222,18 @@ impl DrawingClip {
         let mut groups = std::collections::HashMap::new();
         let mut placed = Vec::with_capacity(self.drawings.len());
         let mut next = 0;
-        for (index, drawing) in self.drawings.iter().enumerate() {
-            let mut copy = drawing.clone().with_id(first_id + index as u64);
+        let mut own_id = first_id;
+        for drawing in &self.drawings {
+            let id = if drawing
+                .filing()
+                .is_some_and(|filing| filing.reach.is_some())
+            {
+                SyncedDrawing::new_id()
+            } else {
+                own_id += 1;
+                own_id - 1
+            };
+            let mut copy = drawing.clone().with_id(id);
             for anchor in copy.anchors_mut() {
                 *anchor = position(next, *anchor);
                 next += 1;
@@ -221,6 +257,7 @@ impl DrawingClip {
 mod tests {
     use super::*;
     use crate::model::drawings::style::Visibility;
+    use crate::model::drawings::synced::FIRST_ID;
 
     fn anchor(time_ms: i64, price: f64) -> Anchor {
         Anchor { time_ms, price }
@@ -283,6 +320,26 @@ mod tests {
         let text = original.encode().unwrap();
         assert!(text.starts_with("degenview-clipboard/v1\n"));
         assert_eq!(DrawingClip::decode(&text), Ok(original));
+    }
+
+    #[test]
+    fn a_pasted_drawing_stays_as_far_shared_as_the_copied_one() {
+        let mut drawings = vec![
+            line(7, anchor(1_000, 100.0), anchor(2_000, 110.0)),
+            line(FIRST_ID, anchor(1_500, 90.0), anchor(2_500, 95.0)),
+        ];
+        drawings[1].filing_mut().unwrap().reach = Some(Reach::Global);
+        let text = DrawingClip::copy("X", &drawings).unwrap().encode().unwrap();
+
+        let pasted = DrawingClip::decode(&text)
+            .unwrap()
+            .placed(false, 20, |_, a| a)
+            .unwrap();
+
+        assert_eq!(pasted[0].id(), 20);
+        assert_eq!(pasted[0].filing().unwrap().reach, None);
+        assert!(pasted[1].id() >= FIRST_ID && pasted[1].id() != FIRST_ID);
+        assert_eq!(pasted[1].filing().unwrap().reach, Some(Reach::Global));
     }
 
     #[test]
@@ -377,6 +434,7 @@ mod tests {
             symbol: String::new(),
             from: None,
             screen: Vec::new(),
+            reach: Vec::new(),
             drawings: many,
         };
         let text = format!("{HEADER}{}", serde_json::to_string(&wire).unwrap());

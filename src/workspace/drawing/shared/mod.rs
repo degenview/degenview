@@ -5,16 +5,16 @@
 //! itself, under [`UNSAVED`], until the first save gives the layout an id.
 
 use crate::model::drawings::synced::{Reach, Scope, SyncedDrawing};
+use crate::model::{Drawing, DrawingCommand};
 use crate::workspace::ChartWorkspace;
-use crate::workspace::chart::drawing_sets::SharedChanges;
+use crate::workspace::chart::drawing_sets::{SharedChanges, is_shared};
+use std::collections::{HashMap, HashSet};
 
 /// The layout of a tab that has none saved.
 pub(in crate::workspace) const UNSAVED: u64 = 0;
 
 #[derive(Default)]
 pub(in crate::workspace) struct SharedDrawings {
-    /// How far a new drawing is shared; `None` keeps it the chart's own.
-    pub(in crate::workspace) new_reach: Option<Reach>,
     /// Every row in the store, and the store's count of changes when they were read.
     stored: Vec<SyncedDrawing>,
     revision: Option<i64>,
@@ -58,11 +58,14 @@ impl ChartWorkspace {
         }
         let layout = self.layout.active_view_id();
         let here = Scope::Layout(layout.unwrap_or(UNSAVED));
+        // Opens the preferences on the first call, which say how far a new drawing is shared.
+        self.drawing_templates();
+        let new_reach = self.tools.prefs.sync;
         let generation = self.shared.generation;
         for chart in self.charts.iter_mut().filter(|chart| chart.is_market()) {
             chart
                 .drawings
-                .share_as(layout.unwrap_or(UNSAVED), self.shared.new_reach);
+                .share_as(layout.unwrap_or(UNSAVED), new_reach);
             let key = Some((generation, chart.drawing_market(), layout));
             if chart.drawings.fed == key {
                 continue;
@@ -81,23 +84,86 @@ impl ChartWorkspace {
         }
     }
 
+    /// Shares the drawings `ids` of a chart as far as `reach`, or makes them the chart's own: one
+    /// undo step. A group is shared as one, so its other members go with them.
+    pub(in crate::workspace) fn share_drawings(
+        &mut self,
+        chart_id: u64,
+        ids: &[u64],
+        reach: Option<Reach>,
+    ) {
+        self.follow_shared_drawings();
+        let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
+            return;
+        };
+        let group_of = |drawing: &Drawing| drawing.filing()?.groups.first().map(|group| group.id);
+        let groups: HashSet<u64> = chart
+            .drawings
+            .iter()
+            .filter(|drawing| ids.contains(&drawing.id()))
+            .filter_map(group_of)
+            .collect();
+        let mut next = chart.drawings.own_next_id();
+        let mut commands = Vec::new();
+        let mut renamed = HashMap::new();
+        for drawing in chart.drawings.iter() {
+            let Some(filing) = drawing.filing() else {
+                continue;
+            };
+            let id = drawing.id();
+            let asked = ids.contains(&id) || group_of(drawing).is_some_and(|g| groups.contains(&g));
+            if !asked || filing.reach == reach {
+                continue;
+            }
+            // The chart's own drawings and the shared ones are numbered apart.
+            let new_id = match (is_shared(drawing), reach) {
+                (false, Some(_)) => SyncedDrawing::new_id(),
+                (true, None) => {
+                    next += 1;
+                    next - 1
+                }
+                _ => id,
+            };
+            renamed.insert(id, new_id);
+            commands.push(DrawingCommand::Share { id, new_id, reach });
+        }
+        chart.drawings.reserve_ids(next);
+        let selected: Vec<u64> = self
+            .tools
+            .selected_on(chart_id)
+            .iter()
+            .map(|id| renamed.get(id).copied().unwrap_or(*id))
+            .collect();
+        self.apply_drawing_commands(chart_id, commands);
+        if !selected.is_empty() {
+            self.tools.select(chart_id, selected);
+        }
+    }
+
     /// Writes what an edit changed of the shared drawings, and shows it on the other charts.
     pub(in crate::workspace) fn publish_shared(&mut self, changes: SharedChanges) {
         if changes.is_empty() {
             return;
         }
-        let SharedChanges { mut put, remove } = changes;
+        let SharedChanges { put, remove } = changes;
         // What belongs to the unsaved layout stays in the tab.
         let (unsaved, stored): (Vec<_>, Vec<_>) = put
-            .drain(..)
+            .into_iter()
             .partition(|row| row.scope == Scope::Layout(UNSAVED));
+        // A drawing that changed how far it is shared can move between the tab and the store.
         let kept = &mut self.shared.unsaved;
-        kept.retain(|row| !remove.contains(&row.id) && unsaved.iter().all(|new| new.id != row.id));
+        kept.retain(|row| {
+            !remove.contains(&row.id) && unsaved.iter().chain(&stored).all(|new| new.id != row.id)
+        });
+        let gone: Vec<u64> = remove
+            .into_iter()
+            .chain(unsaved.iter().map(|row| row.id))
+            .collect();
         kept.extend(unsaved);
         if let Ok(store) = self.store.lock()
             && let Err(error) = store
                 .put_synced_drawings(&stored)
-                .and_then(|()| store.remove_synced_drawings(&remove))
+                .and_then(|()| store.remove_synced_drawings(&gone))
         {
             self.layout.report(crate::i18n::tr!(
                 "Couldn’t save the drawing: {error}",

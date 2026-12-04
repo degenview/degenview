@@ -35,6 +35,7 @@ impl ChartWorkspace {
             fib_tool: self.tools.prefs.fib_tool,
             magnet: self.tools.prefs.magnet,
             keep_drawing: self.tools.prefs.keep_drawing,
+            drawing_sync: self.tools.prefs.sync,
             hide_all: self.tools.hide_all,
             all_locked,
             has_drawings,
@@ -69,6 +70,7 @@ impl ChartWorkspace {
                 ToolSidebarAction::ToggleKeepDrawing => {
                     self.tools.prefs.keep_drawing = !self.tools.prefs.keep_drawing
                 }
+                ToolSidebarAction::SetDrawingSync(reach) => self.tools.prefs.sync = reach,
                 ToolSidebarAction::ToggleHideAll => self.tools.hide_all = !self.tools.hide_all,
                 ToolSidebarAction::ToggleLockAll => {
                     let (_, all_locked) = self.drawing_lock_state();

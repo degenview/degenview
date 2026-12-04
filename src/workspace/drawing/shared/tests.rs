@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::drawings::groups::Item;
 use crate::model::drawings::synced::{FIRST_ID, Reach};
 use crate::model::{Drawing, DrawingCommand};
 use crate::workspace::PersistedWorkspace;
@@ -12,15 +13,24 @@ use eframe::egui;
 fn sharing(mode: Reach, own: &[u64]) -> (ChartWorkspace, u64) {
     let mut workspace = empty_workspace(8);
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", own);
-    workspace.shared.new_reach = Some(mode);
+    share_new_ones(&mut workspace, Some(mode));
     workspace.follow_shared_drawings();
     (workspace, chart)
+}
+
+fn share_new_ones(workspace: &mut ChartWorkspace, reach: Option<Reach>) {
+    workspace.drawing_templates();
+    workspace.tools.prefs.sync = reach;
 }
 
 /// Draws as the pointer does: under the id the chart hands out.
 fn draw(workspace: &mut ChartWorkspace, chart: u64, left: i64) -> u64 {
     let id = workspace.chart_data(chart).unwrap().next_drawing_id;
-    workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(id, left))]);
+    workspace.apply_planned_drawings(
+        chart,
+        vec![DrawingCommand::Add(rectangle(id, left))],
+        id + 1,
+    );
     id
 }
 
@@ -226,6 +236,7 @@ fn deleting_the_open_layout_leaves_the_tab_its_drawings() {
 #[test]
 fn without_a_sharing_mode_a_drawing_is_the_charts_own() {
     let mut workspace = empty_workspace(8);
+    share_new_ones(&mut workspace, None);
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
     workspace.follow_shared_drawings();
 
@@ -253,4 +264,84 @@ fn an_undo_after_the_first_save_restores_into_that_layout() {
 
     assert_eq!(stored(&workspace)[0].scope, Scope::Layout(one));
     assert_eq!(ids(&workspace, chart), [drawn]);
+}
+
+fn reaches(workspace: &ChartWorkspace, chart: u64) -> Vec<Option<Reach>> {
+    workspace
+        .charts
+        .iter()
+        .find(|c| c.id == chart)
+        .expect("chart")
+        .drawings
+        .iter()
+        .map(|d| d.filing().and_then(|filing| filing.reach))
+        .collect()
+}
+
+#[test]
+fn sharing_a_drawing_and_taking_it_back_moves_it_and_undoes() {
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
+    share_new_ones(&mut workspace, None);
+    workspace.follow_shared_drawings();
+    let second = another_chart(&mut workspace);
+    let own = draw(&mut workspace, chart, 300);
+    workspace.tools.select(chart, vec![own]);
+
+    workspace.share_drawings(chart, &[own], Some(Reach::Global));
+
+    let shared = ids(&workspace, chart)[0];
+    assert!(shared >= FIRST_ID, "numbered as a shared one");
+    assert_eq!(ids(&workspace, second), [shared]);
+    assert_eq!(workspace.tools.selected_on(chart), [shared]);
+    assert_eq!(stored(&workspace)[0].scope, Scope::Global);
+
+    // Only how far it is shared changes between the two shared modes.
+    workspace.share_drawings(chart, &[shared], Some(Reach::Layout));
+    assert_eq!(ids(&workspace, chart), [shared]);
+    assert_eq!(stored(&workspace).len(), 0, "an unnamed tab keeps it");
+    workspace.share_drawings(chart, &[shared], Some(Reach::Global));
+
+    workspace.share_drawings(chart, &[shared], None);
+    assert!(
+        ids(&workspace, second).is_empty(),
+        "only where it was changed"
+    );
+    assert!(stored(&workspace).is_empty());
+    assert!(ids(&workspace, chart)[0] < FIRST_ID);
+
+    workspace.undo(&egui::Context::default());
+    assert_eq!(ids(&workspace, chart), [shared]);
+    assert_eq!(ids(&workspace, second), [shared]);
+    assert_eq!(reaches(&workspace, chart), [Some(Reach::Global)]);
+}
+
+#[test]
+fn a_group_is_shared_as_one_as_far_as_its_furthest_member() {
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
+    share_new_ones(&mut workspace, None);
+    workspace.follow_shared_drawings();
+    let own = draw(&mut workspace, chart, 300);
+    let other = draw(&mut workspace, chart, 400);
+    workspace.share_drawings(chart, &[other], Some(Reach::Global));
+    let shared = ids(&workspace, chart)[1];
+
+    workspace.apply_drawing_commands(
+        chart,
+        vec![DrawingCommand::Group {
+            items: vec![Item::Drawing(own), Item::Drawing(shared)],
+            id: 7,
+            name: "A".to_owned(),
+        }],
+    );
+    assert_eq!(
+        reaches(&workspace, chart),
+        [Some(Reach::Global), Some(Reach::Global)]
+    );
+    assert_eq!(stored(&workspace).len(), 2);
+
+    // Taking one back takes the group.
+    let first = ids(&workspace, chart)[0];
+    workspace.share_drawings(chart, &[first], None);
+    assert_eq!(reaches(&workspace, chart), [None, None]);
+    assert!(stored(&workspace).is_empty());
 }

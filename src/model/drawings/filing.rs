@@ -5,6 +5,7 @@
 //! nothing left in it is gone, as on TradingView, and everything that already carries drawings
 //! (undo, the per-market sets, layouts, the clipboard, iCloud) carries their groups with them.
 
+use super::synced::Reach;
 use serde::{Deserialize, Serialize};
 
 /// The most groups one inside another, TradingView's own limit.
@@ -43,6 +44,10 @@ pub struct Filing {
     /// shows none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub z: Option<i64>,
+    /// How far a shared drawing is shared, so a copy of it, a menu or an undo knows; `None` for a
+    /// chart's own. Never written: a shared drawing's row says it ([`super::synced::Scope`]).
+    #[serde(skip)]
+    pub reach: Option<Reach>,
 }
 
 impl Filing {

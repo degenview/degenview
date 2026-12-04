@@ -10,6 +10,7 @@
 use crate::clock::now_ms;
 use crate::model::CursorMode;
 use crate::model::chart::template::{TemplateError, TemplateId, new_user_id};
+use crate::model::drawings::synced::Reach;
 use crate::model::drawings::template::{DrawingTemplate, TemplateBook, style_for};
 use crate::model::{DrawingStyle, Tool};
 use crate::store::{Document, SharedStore, Store};
@@ -71,6 +72,10 @@ pub struct DrawingPrefs {
     /// else the answer given with "Don't show again" (remove them, or keep them).
     #[serde(deserialize_with = "remove_locked_or_default")]
     pub remove_locked: Option<bool>,
+    /// How far a new drawing is shared; `None` keeps it the chart's own. Shared in its layout
+    /// unless said otherwise, as in TradingView.
+    #[serde(deserialize_with = "sync_or_default")]
+    pub sync: Option<Reach>,
 }
 
 /// `T` read from whatever the field holds, or `fallback` when this version cannot read it.
@@ -131,6 +136,10 @@ fn remove_locked_or_default<'de, D: Deserializer<'de>>(
     field_or(deserializer, DrawingPrefs::default().remove_locked)
 }
 
+fn sync_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Reach>, D::Error> {
+    field_or(deserializer, DrawingPrefs::default().sync)
+}
+
 impl Default for DrawingPrefs {
     fn default() -> Self {
         Self {
@@ -145,6 +154,7 @@ impl Default for DrawingPrefs {
             cursor: CursorMode::Cross,
             values_tooltip: true,
             remove_locked: None,
+            sync: Some(Reach::Layout),
         }
     }
 }
@@ -586,6 +596,7 @@ mod tests {
             cursor: CursorMode::Dot,
             values_tooltip: false,
             remove_locked: None,
+            sync: None,
         };
         templates.set_prefs(&chosen);
         assert_eq!(DrawingTemplateStore::new(store).prefs(), chosen);

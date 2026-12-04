@@ -96,6 +96,11 @@ impl ChartDrawings {
         }
     }
 
+    /// The id the next drawing of the chart's own takes, however new ones are shared.
+    pub(in crate::workspace) fn own_next_id(&self) -> u64 {
+        self.next_id
+    }
+
     /// Takes every id below `next` as used. The counter of own drawings never goes back.
     pub(in crate::workspace) fn reserve_ids(&mut self, next: u64) {
         if next <= FIRST_ID {
@@ -111,13 +116,6 @@ impl ChartDrawings {
         self.new_reach = new_reach;
     }
 
-    /// How far the drawing `id` is shared; `None` for an own drawing.
-    // Until the sync menu reads it.
-    #[allow(dead_code)]
-    pub(in crate::workspace) fn reach_of(&self, id: u64) -> Option<Reach> {
-        self.places.get(&id).map(|place| place.reach)
-    }
-
     /// Applies a batch of commands to the drawings on screen. `None` when nothing changed.
     pub(in crate::workspace) fn apply(
         &mut self,
@@ -125,7 +123,10 @@ impl ChartDrawings {
         commands: Vec<DrawingCommand>,
     ) -> Option<SharedChanges> {
         let before = self.shared_rows();
-        apply_commands(&mut self.shown, commands).then(|| self.settle(market, before))
+        apply_commands(&mut self.shown, commands).then(|| {
+            share_groups_alike(&mut self.shown);
+            self.settle(market, before)
+        })
     }
 
     /// Takes an edit of the drawings on screen back, and returns the step that redoes it; `None`
@@ -177,20 +178,26 @@ impl ChartDrawings {
             layers.push(Layer { z, shared });
         }
         let numbers = layers::number(&layers);
-        let reach = self.new_reach;
+        let new_reach = self.new_reach;
         for (drawing, number) in self.shown.iter_mut().filter(|d| !is_ruler(d)).zip(numbers) {
             if is_shared(drawing) {
+                let said = drawing.filing().and_then(|filing| filing.reach);
                 let place = self
                     .places
                     .entry(drawing.stored_id())
                     .or_insert_with(|| Place {
-                        reach: reach.unwrap_or(Reach::Global),
+                        reach: said.or(new_reach).unwrap_or(Reach::Layout),
                         market: market.to_owned(),
                         z: 0,
                     });
+                place.reach = said.unwrap_or(place.reach);
                 place.z = number.unwrap_or(place.z);
+                if let Some(filing) = drawing.filing_mut() {
+                    filing.reach = Some(place.reach);
+                }
             } else if let Some(filing) = drawing.filing_mut() {
                 filing.z = number;
+                filing.reach = None;
             }
         }
         let after = self.shared_rows();
@@ -221,7 +228,11 @@ impl ChartDrawings {
                     z: row.z,
                 };
                 self.places.insert(row.id, place);
-                (row.z, row.drawing.clone())
+                let mut drawing = row.drawing.clone();
+                if let Some(filing) = drawing.filing_mut() {
+                    filing.reach = Some(row.scope.reach());
+                }
+                (row.z, drawing)
             })
             .collect();
         let (rulers, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.shown)
@@ -303,6 +314,34 @@ impl ChartDrawings {
     #[cfg(test)]
     fn parked_count(&self) -> usize {
         self.parked.count()
+    }
+}
+
+/// A group is shared as one, or a chart showing it would show part of it: the members of a group
+/// that differ all become as far shared as its furthest, so none leaves a chart it was on.
+fn share_groups_alike(drawings: &mut [Drawing]) {
+    let group_of = |drawing: &Drawing| drawing.filing()?.groups.first().map(|group| group.id);
+    let reach_of = |drawing: &Drawing| drawing.filing().and_then(|filing| filing.reach);
+    let mut furthest: HashMap<u64, Option<Reach>> = HashMap::new();
+    for drawing in drawings.iter() {
+        if let Some(group) = group_of(drawing) {
+            let reach = furthest.entry(group).or_default();
+            *reach = (*reach).max(reach_of(drawing));
+        }
+    }
+    for drawing in drawings.iter_mut() {
+        let Some(&reach) = group_of(drawing).and_then(|group| furthest.get(&group)) else {
+            continue;
+        };
+        if reach == reach_of(drawing) {
+            continue;
+        }
+        if !is_shared(drawing) {
+            *drawing = drawing.clone().with_id(SyncedDrawing::new_id());
+        }
+        if let Some(filing) = drawing.filing_mut() {
+            filing.reach = reach;
+        }
     }
 }
 

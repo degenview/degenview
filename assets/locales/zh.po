@@ -9226,6 +9226,18 @@ msgstr "新建列"
 msgid "New drawings start with the built-in style again"
 msgstr "新绘图将重新使用内置样式"
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: no sync"
+msgstr "新绘图：不同步"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync globally"
+msgstr "新绘图：全局同步"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync in layout"
+msgstr "新绘图：在布局内同步"
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr "新建订单"
@@ -9694,6 +9706,10 @@ msgstr "此图表上没有脚本"
 msgid "No scripts yet"
 msgstr "还没有脚本"
 
+#: src/ui/drawing/sync.rs
+msgid "No sync"
+msgstr "不同步"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Collapse all"
 msgstr "全部折叠"
@@ -9736,6 +9752,11 @@ msgstr[0] "{count} 项新增"
 msgid "{count} new version"
 msgid_plural "{count} new versions"
 msgstr[0] "{count} 个新版本"
+
+#: src/workspace/drawing/mod.rs
+msgid "{count} of them is synced and goes from other charts too."
+msgid_plural "{count} of them are synced and go from other charts too."
+msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -14523,9 +14544,17 @@ msgstr "通过 iCloud 同步 DegenView 数据"
 msgid "Sync Now"
 msgstr "立即同步"
 
+#: src/ui/drawing/sync.rs
+msgid "Sync globally"
+msgstr "全局同步"
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync horizontal position"
 msgstr "同步水平位置"
+
+#: src/ui/drawing/sync.rs
+msgid "Sync in layout"
+msgstr "在布局内同步"
 
 #: src/ui/workspace/link_charts.rs
 msgid "Sync timeframe"
@@ -14534,6 +14563,10 @@ msgstr "同步周期"
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "同步已关闭。本机上的所有内容仍然保留，你的其他 Mac 会询问如何处理它们的副本。"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync new drawings"
+msgstr "同步新绘图"
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync this tab’s charts with other tabs."
