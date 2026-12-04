@@ -22,6 +22,10 @@ const fn hours(count: u16) -> Timeframe {
     native(count, TimeUnit::Hour)
 }
 
+const fn days(count: u16) -> Timeframe {
+    native(count, TimeUnit::Day)
+}
+
 /// A native length, checked when the list is built.
 const fn native(count: u16, unit: TimeUnit) -> Timeframe {
     match Timeframe::new(count, unit) {
@@ -119,6 +123,23 @@ const MEXC: [Timeframe; 10] = [
     Timeframe::MONTH_1,
 ];
 
+/// Bitget's candle lengths: `1min` to `30min`, `1h`, `4h`, and from six hours up the `utc` bars.
+/// Spot has no two-hour candle, so that folds from hours on both markets.
+const BITGET: [Timeframe; 12] = [
+    minutes(1),
+    minutes(3),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(4),
+    hours(6),
+    hours(12),
+    Timeframe::DAY_1,
+    Timeframe::WEEK_1,
+    Timeframe::MONTH_1,
+];
+
 /// Bybit's kline intervals: 1, 3, 5, 15, 30, 60, 120, 240, 360 and 720 minutes, `D`, `W` and `M`.
 /// All of them are cut where this app cuts: days at UTC midnight, weeks on Monday and months on
 /// the calendar, so the quarter and the year fold from months.
@@ -154,6 +175,26 @@ const BITVAVO: [Timeframe; 13] = [
     Timeframe::DAY_1,
     Timeframe::WEEK_1,
     Timeframe::MONTH_1,
+];
+
+/// Hyperliquid's candle intervals: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 8 and 12 hours, `1d` and
+/// `3d`. All are cut where this app cuts, checked against the API: minutes and hours from UTC
+/// midnight, days at midnight and a `3d` on a multiple of three days since 1970-01-01. Left out:
+/// its `1w` opens on a Thursday (weeks counted from 1970-01-01) and its `1M` is thirty days counted
+/// from 1970-01-01, not the calendar month, so weeks, months and years fold from days.
+const HYPERLIQUID: [Timeframe; 12] = [
+    minutes(1),
+    minutes(3),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(8),
+    hours(12),
+    Timeframe::DAY_1,
+    days(3),
 ];
 
 /// Kraken's OHLC intervals in minutes: 1, 5, 15, 30, 60, 240 and 1440. Left out: its week
@@ -275,9 +316,11 @@ impl DataSource {
             Self::Okx => &OKX,
             Self::Kraken => &KRAKEN,
             Self::Bybit => &BYBIT,
+            Self::Bitget => &BITGET,
             Self::Gate => &GATE,
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
+            Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
             Self::TqSdk => &TQSDK,
             Self::Yahoo => &YAHOO,
@@ -333,9 +376,11 @@ impl DataSource {
             | Self::Okx
             | Self::Kraken
             | Self::Bybit
+            | Self::Bitget
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
+            | Self::Hyperliquid
             | Self::Alpaca
             | Self::TqSdk
             | Self::Yahoo

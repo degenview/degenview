@@ -7,6 +7,7 @@
 use crate::model::chart::canvas::Window;
 use crate::model::chart::viewport::MIN_VISIBLE;
 use crate::pine::compiler::program::VisualOutput;
+pub use crate::pine::outputs::series_index;
 use crate::pine::outputs::{
     DISPLAY_PANE, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput, LineStyle,
     MarkerLocation, MarkerOutput, MarkerShape, PlotStyle, Size, TableCell, TableOutput,
@@ -1131,13 +1132,6 @@ pub fn grid_lines(table: &TableOutput, layout: &TableLayout, frame: Rect) -> Vec
 }
 
 // MARK: Series alignment
-
-/// Per-bar series are right-aligned with the candles: the last value belongs to the last candle.
-/// The index into a series of `series_len` for the visible candle `candle_index`.
-pub fn series_index(series_len: usize, candle_count: usize, candle_index: usize) -> Option<usize> {
-    let index = series_len as isize - candle_count as isize + candle_index as isize;
-    (index >= 0 && (index as usize) < series_len).then_some(index as usize)
-}
 
 /// The visible candle slot of an absolute Pine `bar_index` (drawing-object coordinates); may be
 /// negative or past the last candle.

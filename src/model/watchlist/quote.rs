@@ -26,9 +26,11 @@ impl ChangeBasis {
             | DataSource::Okx
             | DataSource::Kraken
             | DataSource::Bybit
+            | DataSource::Bitget
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
+            | DataSource::Hyperliquid
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
@@ -200,6 +202,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Okx
         | DataSource::Kraken
         | DataSource::Bybit
+        | DataSource::Bitget
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Alpaca
@@ -208,7 +211,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Tiingo
         | DataSource::TqSdk => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
-        DataSource::Bitvavo | DataSource::DexScreener => 10,
+        // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
+        DataSource::Bitvavo | DataSource::DexScreener | DataSource::Hyperliquid => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         DataSource::CoinMarketCap => 0,
     }
@@ -222,6 +226,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Okx
         | DataSource::Kraken
         | DataSource::Bybit
+        | DataSource::Bitget
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -230,7 +235,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::TqSdk => 45,
-        DataSource::DexScreener => 60,
+        DataSource::DexScreener | DataSource::Hyperliquid => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,

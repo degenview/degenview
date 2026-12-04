@@ -7,7 +7,7 @@ use super::venues;
 use crate::service::discovery::rank::settle;
 use crate::service::fetch_klines;
 use degenview_market::error::{ErrorKind, ProviderError};
-use degenview_market::venue::candles::{CandleRequest, CandleSource};
+use degenview_market::venue::candles::{CandleRequest, CandleSource, TAIL_LIMIT};
 use degenview_market::venue::search::{SearchResult, SymbolSearch};
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 
@@ -518,6 +518,60 @@ fn live_bybit_serves_candles_pairs_and_every_native() {
 
 #[test]
 #[ignore = "needs the network"]
+fn live_bitget_serves_candles_pairs_and_every_native_of_both_markets() {
+    let hits = search(&venues().bitget, "btc-usdt").expect("search");
+    assert_eq!(hits[0].symbol, "BTCUSDT");
+    assert!(hits.iter().any(|hit| hit.symbol == "BTCUSDT.P"));
+    for market in ["BTCUSDT", "BTCUSDT.P"] {
+        let fetch = |timeframe, wanted| {
+            venues()
+                .bitget
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol(DataSource::Bitget, market),
+                    timeframe,
+                    wanted,
+                ))
+                .unwrap_or_else(|error| panic!("{market} {timeframe}: {error:?}"))
+        };
+        for native in DataSource::Bitget.natives() {
+            // More than one page, so the history endpoint and its cursor are exercised.
+            let candles = fetch(*native, 500);
+            // Weeks and months reach back only to the market's listing.
+            if *native >= Timeframe::WEEK_1 {
+                assert!(candles.len() > 60, "{market} {native}: {}", candles.len());
+            } else {
+                assert_eq!(candles.len(), 500, "{market} {native}");
+            }
+            assert!(
+                candles.windows(2).all(|pair| {
+                    pair[0].open_time < pair[1].open_time
+                        && (*native >= Timeframe::MONTH_1
+                            || pair[1].open_time - pair[0].open_time == native.nominal_ms())
+                }),
+                "{market} {native} has a gap or a repeat"
+            );
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("after 1970")
+                .as_millis() as i64;
+            let newest = candles.last().expect("candles");
+            assert!(newest.close_time >= now - 5_000, "{market} {native} lags");
+        }
+        assert_eq!(fetch(Timeframe::parse("22m").unwrap(), 500).len(), 500);
+    }
+    let error = venues()
+        .bitget
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Bitget, "NOPEUSDT"),
+            Timeframe::HOUR_1,
+            5,
+        ))
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+}
+
+#[test]
+#[ignore = "needs the network"]
 fn live_mexc_serves_candles_pairs_and_every_native() {
     let mexc = &venues().mexc;
     let hits = search(mexc, "btc-usdt").expect("search");
@@ -717,6 +771,150 @@ fn live_bitvavo_streams_the_forming_candle_of_every_streamed_length() {
     }
 }
 
+/// Perpetuals of the main dex and of a builder's, a numbered spot pair, search, prices and both
+/// sockets. Only the newest few thousand candles of a length are kept, so no length is asked for
+/// more than a page.
+#[test]
+#[ignore = "needs the network"]
+fn live_hyperliquid_serves_perpetuals_spot_pairs_search_and_prices() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let hyperliquid = &venues().hyperliquid;
+    for query in ["btc", "hype", "s&p 500", "nasdaq", "purr"] {
+        let hits = search(hyperliquid, query).expect("search");
+        println!(
+            "{query}: {:?}",
+            hits.iter()
+                .take(6)
+                .map(|hit| format!("{} {}", hit.symbol, hit.full_symbol))
+                .collect::<Vec<_>>()
+        );
+        assert!(!hits.is_empty(), "{query}");
+    }
+    let now = crate::clock::now_ms();
+    let fetch = |name: &str, timeframe: Timeframe, wanted: usize| {
+        hyperliquid.fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Hyperliquid, name),
+            timeframe,
+            wanted,
+        ))
+    };
+    let ordered = |name: &str, candles: &[Kline]| {
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{name}"
+        );
+    };
+    for native in DataSource::Hyperliquid.natives() {
+        let candles = fetch("BTC", *native, 350).expect("candles");
+        println!("BTC {native}: {} bars", candles.len());
+        assert!(candles.len() > 300, "{native}: {}", candles.len());
+        ordered("BTC", &candles);
+        let last = candles.last().expect("a candle");
+        assert!(last.close_time >= now, "{native}: {last:?}");
+    }
+    // Weeks and months are folded from days, from Monday and from the first of the month.
+    for timeframe in [Timeframe::WEEK_1, Timeframe::MONTH_1] {
+        let candles = fetch("BTC", timeframe, 100).expect("folded candles");
+        println!("BTC {timeframe}: {} bars", candles.len());
+        assert!(candles.len() > 20, "{timeframe}");
+        ordered("BTC", &candles);
+    }
+    for name in ["kPEPE", "xyz:SP500", "xyz:XYZ100", "PURR/USDC", "@107"] {
+        let candles = fetch(name, Timeframe::HOUR_1, 200).expect(name);
+        println!("{name}: {} bars, last {:?}", candles.len(), candles.last());
+        assert!(!candles.is_empty(), "{name}");
+        ordered(name, &candles);
+    }
+    // A refresh's window of a few bars holds all it asks for.
+    let tail = fetch("BTC", Timeframe::MINUTE_1, TAIL_LIMIT as usize).expect("a tail");
+    assert_eq!(tail.len(), TAIL_LIMIT as usize);
+    assert!(tail.last().expect("a candle").close_time >= now, "{tail:?}");
+    // A builder's ticker typed with its dex, in any case, is found as listed.
+    let builder = search(hyperliquid, "IO:AAPL").expect("search");
+    assert!(
+        builder.iter().any(|hit| hit.full_symbol == "io:AAPL"),
+        "{builder:?}"
+    );
+    let minutes = fetch("BTC", Timeframe::MINUTE_1, 4_000).expect("minutes");
+    let older = hyperliquid
+        .fetch_candles(&CandleRequest::between(
+            &symbol(DataSource::Hyperliquid, "BTC"),
+            Timeframe::HOUR_1,
+            0,
+            fetch("BTC", Timeframe::HOUR_1, 100).expect("hours")[0].open_time,
+            200,
+        ))
+        .expect("an older page");
+    assert!(minutes.len() > 3_000, "{}", minutes.len());
+    assert_eq!(older.len(), 200);
+    let error = fetch("NOPE", Timeframe::HOUR_1, 5).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+
+    for (market, names) in [
+        (Market::Perpetual, ["BTC", "xyz:SP500"]),
+        (Market::Spot, ["PURR/USDC", "@107"]),
+    ] {
+        let requests = names.map(|name| QuoteRequest::plain(DataSource::Hyperliquid, name));
+        let quotes = hyperliquid
+            .fetch_quotes(market, &requests)
+            .expect("quotes")
+            .outcome
+            .quotes;
+        println!("{quotes:?}");
+        assert_eq!(quotes.len(), 2, "{market:?}");
+    }
+}
+
+/// Both markets' candle sockets take their subscriptions, and the forming candle arrives.
+#[test]
+#[ignore = "needs the network"]
+fn live_hyperliquid_streams_candles_and_prices() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use std::time::{Duration, Instant};
+
+    let hyperliquid = &venues().hyperliquid;
+    let stream = hyperliquid.candle_stream().expect("a candle stream");
+    for (market, names) in [
+        (Market::Perpetual, ["BTC", "xyz:SP500"]),
+        (Market::Spot, ["PURR/USDC", "@107"]),
+    ] {
+        let symbols = names.map(|name| symbol(DataSource::Hyperliquid, name));
+        let feed = LiveFeed::connect(
+            stream,
+            Listing::new(DataSource::Hyperliquid, market),
+            symbols.to_vec(),
+            Timeframe::MINUTE_1,
+            Notify::new(|| {}),
+        )
+        .expect("a feed");
+        // One connection carries both: the busy perpetuals must each arrive over it.
+        let wanted = if market == Market::Perpetual { 2 } else { 1 };
+        let deadline = Instant::now() + Duration::from_secs(120);
+        let mut seen = std::collections::BTreeSet::new();
+        while seen.len() < wanted && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(250));
+            seen.extend(feed.inbox.drain().into_iter().map(|(name, _)| name));
+        }
+        println!("{market:?}: {seen:?}");
+        assert!(seen.len() >= wanted, "{market:?}: {seen:?}");
+    }
+    let weekly = LiveFeed::connect(
+        stream,
+        Listing::new(DataSource::Hyperliquid, Market::Perpetual),
+        vec![symbol(DataSource::Hyperliquid, "BTC")],
+        Timeframe::WEEK_1,
+        Notify::new(|| {}),
+    );
+    assert!(weekly.is_none(), "weeks are folded, not streamed");
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_kraken_serves_candles_pairs_and_every_native() {
@@ -878,13 +1076,13 @@ fn live_gate_serves_candles_pairs_and_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
-/// Fetches ETH from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo and a Uniswap pool and compares their buckets. Run with
+/// Fetches ETH from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo and a Uniswap pool and compares their buckets. Run with
 /// `cargo test --release --lib live_sources_cut -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_sources_cut_the_same_buckets() {
     use degenview_market_core::DataSource::{
-        Binance, Bitvavo, Bybit, Coinbase, DexScreener, Gate, Kraken, Mexc, Okx,
+        Binance, Bitget, Bitvavo, Bybit, Coinbase, DexScreener, Gate, Kraken, Mexc, Okx,
     };
     let pool = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";
     let odd = ["5m", "22m", "3h", "4h", "6h", "12h", "2D", "3D", "2W", "6M"]
@@ -900,6 +1098,7 @@ fn live_sources_cut_the_same_buckets() {
         let kraken = fetch(Kraken, "ETH/USD").unwrap();
         let bybit = fetch(Bybit, "ETHUSDT").unwrap();
         let gate = fetch(Gate, "ETH_USDT").unwrap();
+        let bitget = fetch(Bitget, "ETHUSDT").unwrap();
         let mexc = fetch(Mexc, "ETHUSDT").unwrap();
         let bitvavo = fetch(Bitvavo, "ETH-EUR").unwrap();
         // GeckoTerminal's free quota is small; a refusal skips it rather than failing the rest.
@@ -920,6 +1119,7 @@ fn live_sources_cut_the_same_buckets() {
             opens(&bitvavo),
         );
         let d = dex.as_deref().map(opens);
+        let t = opens(&bitget);
         // Compare inside the range every source covers.
         let from = [
             b.first(),
@@ -930,6 +1130,7 @@ fn live_sources_cut_the_same_buckets() {
             g.first(),
             m.first(),
             v.first(),
+            t.first(),
             d.as_ref().and_then(|d| d.first()),
         ]
         .into_iter()
@@ -960,6 +1161,7 @@ fn live_sources_cut_the_same_buckets() {
         assert_eq!(within(&b), within(&g), "{interval} binance vs gate");
         assert_eq!(within(&b), within(&m), "{interval} binance vs mexc");
         assert_eq!(within(&b), within(&v), "{interval} binance vs bitvavo");
+        assert_eq!(within(&b), within(&t), "{interval} binance vs bitget");
         if let Some(d) = &d {
             assert_eq!(within(&b), within(d), "{interval} binance vs dexscreener");
         }

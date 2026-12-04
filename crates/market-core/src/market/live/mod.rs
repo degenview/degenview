@@ -6,7 +6,7 @@
 use super::bucket::Grid;
 use crate::{Kline, Timeframe};
 use std::collections::BTreeMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Folds a live kline into `candles`: it replaces the newest candle of its open time or follows
 /// it. A kline older than the newest candle (a late final tick of the bar before one REST already
@@ -239,6 +239,11 @@ pub struct LiveMark {
 impl LiveMark {
     pub fn new(open_time: i64, arrived: Instant) -> Self {
         Self { open_time, arrived }
+    }
+
+    /// How long ago the socket delivered it.
+    pub fn age(&self) -> Duration {
+        self.arrived.elapsed()
     }
 
     /// The open time a refresh must keep held bars from, for a request begun at

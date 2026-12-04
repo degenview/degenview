@@ -2,12 +2,13 @@ use crate::clock::now_ms;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
+use crate::model::IndicatorKey;
 use crate::model::alert::PriceAlert;
 use crate::model::chart::sync::SyncHub;
 use crate::model::tab::link::LinkColor;
 use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{BuiltIn, ChartColumn, ChartSyncSettings, Drawing, DrawingCommand};
+use crate::model::{ChartColumn, ChartSyncSettings, Drawing, DrawingCommand};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
@@ -195,7 +196,7 @@ pub struct ChartWorkspace {
     /// Scripts being set up by clicking their chart.
     script_setups: pine::setup::ScriptSetups,
     /// The indicator selected from its chip, and its chart.
-    selected_indicator: Option<(u64, crate::ui::chart::indicator_strip::Kind)>,
+    selected_indicator: Option<(u64, IndicatorKey)>,
     /// What lay over the charts when the last frame ended: what the user saw as they pressed.
     over_charts: grid::OverCharts,
     /// The settings of a compared market, up beside its row on the chart's overlay card.
@@ -1078,6 +1079,7 @@ mod tests {
                     image_url: None,
                     card: None,
                     overlays: Default::default(),
+                    legend_collapsed: false,
                 },
                 PersistedChart {
                     timeframe: None,
@@ -1123,6 +1125,7 @@ mod tests {
                     image_url: None,
                     card: None,
                     overlays: Default::default(),
+                    legend_collapsed: false,
                 },
             ],
             columns: vec![ChartColumn::new(10, vec![1]), ChartColumn::new(11, vec![2])],

@@ -1,4 +1,4 @@
-//! How a venue asks the network: one GET, and what to do when it fails.
+//! How a venue asks the network: a GET, or a query it POSTs, and what to do when it fails.
 
 use crate::error::{ProviderError, Statuses};
 use degenview_market_core::Listing;
@@ -48,7 +48,7 @@ pub enum Pace {
     Tiingo,
 }
 
-/// A GET and the terms it is made on. Its `Debug` names the headers and leaves their values out:
+/// A request's address and the terms it is made on. Its `Debug` names the headers and leaves their values out:
 /// they carry the user's keys.
 #[derive(Clone, Copy)]
 pub struct Request<'a> {
@@ -155,6 +155,12 @@ pub trait Http: Send + Sync {
     /// (Yahoo hands out its cookie on a 404). Only a request that got no answer is an `Err`;
     /// reading the status is the caller's, and `request.retry` and `request.statuses` do not apply.
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error>;
+
+    /// The answer to a POST of the JSON document `body`, whatever its status, for a host whose
+    /// public queries are POSTed (Hyperliquid) and whose refusal says what was wrong in its body.
+    /// As [`Http::get_raw`]: only no answer is an `Err`, and `request.retry` and
+    /// `request.statuses` do not apply. `request.headers` are sent beside the content type.
+    fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error>;
 }
 
 impl dyn Http + '_ {

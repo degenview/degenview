@@ -16,15 +16,24 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, symbol: &str, source: DataSource) {
     }
     let base = source.base_asset(symbol);
     let lookup = match source {
+        // Not looked up under the coin of the same ticker; the cache finds nothing for it.
+        DataSource::Hyperliquid if source.is_builder_market(symbol) => {
+            Some((source, symbol.to_owned()))
+        }
         DataSource::Binance
         | DataSource::Coinbase
         | DataSource::Okx
         | DataSource::Kraken
         | DataSource::Bybit
+        | DataSource::Bitget
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
-        | DataSource::CoinGecko => Some((DataSource::Binance, format!("{base}USDT"))),
+        | DataSource::Hyperliquid
+        | DataSource::CoinGecko => {
+            let coin = source.multiple_of(symbol).unwrap_or_else(|| base.clone());
+            Some((DataSource::Binance, format!("{coin}USDT")))
+        }
         DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
         _ => None,
     };

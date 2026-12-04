@@ -13,10 +13,11 @@ use crate::i18n::{tr, tr_n};
 use crate::model::alert::AlertCondition;
 use crate::model::chart;
 use crate::model::chart::clipboard::DrawingClip;
+use crate::model::chart::context::IndicatorFacts;
 use crate::model::chart::context::{
     ChartContext, Command, Facts, Live, OrderFacts, PaneFacts, PaperAccess, TemplateRow,
 };
-use crate::model::chart::object_tree::{IndicatorKey, Key as TreeKey};
+use crate::model::chart::object_tree::Key as TreeKey;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::template::ApplyScope;
 use crate::model::drawings::filing::{MAX_GROUP_DEPTH, new_group_id};
@@ -25,8 +26,10 @@ use crate::model::overlay::{Move, OverlayCommand};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::ScriptCommand;
 use crate::model::session_stats;
+use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey};
 use crate::ui::ContextRequest;
 use crate::ui::chart::context_menu::{self, MenuState, Outcome};
+use crate::ui::chart::indicator_action::Action;
 use crate::ui::chart::object_tree::{self as tree_view, TreeAction, TreeState};
 use crate::ui::chart::session_stats_view::{self, StatsViewState};
 use crate::ui::chart::settings::templates::{self, TemplateState};
@@ -35,7 +38,7 @@ use crate::workspace::alerts::AlertRequest;
 use crate::workspace::overlay::actions::reverts_to_regular;
 use crate::workspace::undo::Snapshot;
 use crate::workspace::*;
-use eframe::egui::{Context, Id, Pos2};
+use eframe::egui::{Context, Id, Pos2, Rect, Vec2};
 
 /// How long a message stays up.
 const NOTICE_LIFETIME: Duration = Duration::from_secs(4);
@@ -288,6 +291,7 @@ impl ChartWorkspace {
             stats_open: self.context.stats_chart == Some(chart.id),
             scale_mode: chart.scale_mode,
             bar_countdown: appearance.canvas.bar_countdown,
+            status: appearance.canvas,
             bar_countdown_eligible: chart::countdown::eligible(
                 appearance.style.effective_type(chart.source),
                 chart.source,
@@ -307,6 +311,9 @@ impl ChartWorkspace {
                         visible: instance.visible,
                         order: instance.visual_order,
                     });
+            }
+            chart::context::Target::Indicator { key } => {
+                facts.indicator = self.indicator_facts(context.chart_id, *key);
             }
             chart::context::Target::Alert { id } => {
                 facts.alert = self
@@ -342,6 +349,14 @@ impl ChartWorkspace {
             chart: chart.map(|chart| (chart.symbol.clone(), chart.source)),
             instances: chart
                 .map(|chart| chart.chart.pine_instances().iter().map(|i| i.id).collect())
+                .unwrap_or_default(),
+            built_ins: chart
+                .map(|chart| {
+                    BuiltIn::ALL
+                        .into_iter()
+                        .filter(|kind| kind.applied(&chart.indicators))
+                        .collect()
+                })
                 .unwrap_or_default(),
             alerts: self.context.alerts.iter().map(|alert| alert.id).collect(),
             orders: chart
@@ -407,6 +422,50 @@ impl ChartWorkspace {
         self.show_snapshot_sheets(ctx);
         self.show_notice(ctx);
         actions
+    }
+
+    /// What the menu of the legend row `key` on `chart_id` offers.
+    fn indicator_facts(&self, chart_id: u64, key: IndicatorKey) -> Option<IndicatorFacts> {
+        let chart = self.charts.iter().find(|chart| chart.id == chart_id)?;
+        match key {
+            IndicatorKey::BuiltIn(kind) => Some(IndicatorFacts {
+                visible: !kind.hidden(&chart.indicators),
+                pending: false,
+                has_settings: kind == BuiltIn::Ema,
+                ema_period: (kind == BuiltIn::Ema).then_some(chart.indicators.ema_period),
+                order: None,
+                has_points: false,
+                has_source: false,
+            }),
+            IndicatorKey::Script(id) => {
+                let Some(instance) = chart
+                    .chart
+                    .pine_instances()
+                    .iter()
+                    .find(|instance| instance.id == id)
+                else {
+                    return Some(IndicatorFacts {
+                        visible: true,
+                        pending: true,
+                        has_settings: false,
+                        ema_period: None,
+                        order: None,
+                        has_points: false,
+                        has_source: false,
+                    });
+                };
+                let overlay = chart.chart.declaration(&instance.source).overlay;
+                Some(IndicatorFacts {
+                    visible: instance.visible,
+                    pending: false,
+                    has_settings: true,
+                    ema_period: None,
+                    order: overlay.then_some(instance.visual_order),
+                    has_points: chart.chart.has_point_inputs(id),
+                    has_source: instance.saved_script_id().is_some(),
+                })
+            }
+        }
     }
 
     fn show_template_dialogs(&mut self, ctx: &Context) {
@@ -532,7 +591,7 @@ impl ChartWorkspace {
                 let instrument = InstrumentId::new(chart.source, &chart.symbol);
                 return vec![WorkspaceAction::OpenFinancials(instrument, None)];
             }
-            Command::ResetChartView => self.charts[index].chart.reset_view(),
+            Command::ResetChartView => self.charts[index].chart.reset_view_for_user(),
             Command::PaneSettings(_) => {
                 self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;
@@ -545,6 +604,41 @@ impl ChartWorkspace {
             }
             Command::PaneOrder(instance, order) => {
                 self.edit_script(chart_id, &ScriptCommand::order(instance, order));
+            }
+            Command::ToggleStatus(item) => {
+                let mut appearance = self.charts[index].chart.appearance();
+                appearance.canvas.toggle(item);
+                self.charts[index].chart.set_appearance(appearance);
+            }
+            Command::OpenStatusSettings => {
+                self.settings_state = ChartSettingsState::default();
+                self.settings_state.tab = chart_settings::Tab::StatusLine;
+                self.settings_chart = Some(chart_id);
+            }
+            Command::ToggleIndicator(key) => {
+                self.apply_indicator_action(chart_id, &Action::ToggleVisible(key));
+            }
+            Command::RemoveIndicator(key) => {
+                let action = match key {
+                    IndicatorKey::BuiltIn(kind) => Action::Remove(kind),
+                    IndicatorKey::Script(instance) => Action::RemoveScript(instance),
+                };
+                self.apply_indicator_action(chart_id, &action);
+            }
+            Command::IndicatorSettings(IndicatorKey::Script(instance)) => {
+                // The popover stands beside the menu row that asked for it.
+                let at = ctx.pointer_latest_pos().unwrap_or_default();
+                let anchor = Rect::from_min_size(at, Vec2::ZERO);
+                self.apply_indicator_action(chart_id, &Action::ConfigureScript(instance, anchor));
+            }
+            Command::IndicatorSettings(IndicatorKey::BuiltIn(_)) => {
+                self.apply_indicator_action(chart_id, &Action::OpenIndicatorSettings);
+            }
+            Command::IndicatorSource(instance) => {
+                self.apply_indicator_action(chart_id, &Action::OpenSource(instance));
+            }
+            Command::EmaPeriod(period) => {
+                self.apply_indicator_action(chart_id, &Action::EmaPeriod(period));
             }
             Command::OpenPineStudio => actions.push(WorkspaceAction::OpenPineScripts),
             Command::PineLogs(instance) => self.open_pine_logs(chart_id, Some(instance)),
@@ -687,7 +781,7 @@ impl ChartWorkspace {
         let cell_selected = crate::ui::take_table_cell_selected(ctx);
         if self.indicator_picker.is_open()
             || self.sheet_over_charts()
-            || ctx.egui_wants_keyboard_input()
+            || !crate::ui::kit::focus::chords_reach(ui)
             || cell_selected
         {
             return;
@@ -1134,7 +1228,7 @@ impl ChartWorkspace {
             }
             TreeAction::Settings(_) => {}
             TreeAction::ToggleShown(TreeKey::Indicator(IndicatorKey::BuiltIn(indicator))) => {
-                indicator.toggle_visible(&mut self.charts[index].indicators);
+                self.edit_built_ins(chart_id, |config| indicator.toggle_visible(config));
             }
             TreeAction::ToggleShown(TreeKey::Indicator(IndicatorKey::Script(id))) => {
                 self.toggle_script(chart_id, id);
@@ -1206,8 +1300,7 @@ impl ChartWorkspace {
                 self.copy_selection(ctx);
             }
             TreeAction::Delete(TreeKey::Indicator(IndicatorKey::BuiltIn(indicator))) => {
-                self.remember_built_ins(chart_id);
-                indicator.set_applied(&mut self.charts[index].indicators, false);
+                self.edit_built_ins(chart_id, |config| indicator.set_applied(config, false));
             }
             TreeAction::Delete(TreeKey::Indicator(IndicatorKey::Script(id))) => {
                 self.edit_script(chart_id, &ScriptCommand::Remove(id));
@@ -1271,11 +1364,23 @@ impl ChartWorkspace {
     // MARK: Removing indicators
 
     /// Puts the chart's built-in indicators on the undo stack before they change.
-    pub(in crate::workspace) fn remember_built_ins(&mut self, chart_id: u64) {
-        let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
-            return;
+    /// Changes a chart's built-in indicators; a change that makes a difference is one undo step.
+    /// Returns whether there is such a chart.
+    pub(in crate::workspace) fn edit_built_ins(
+        &mut self,
+        chart_id: u64,
+        edit: impl FnOnce(&mut IndicatorConfig),
+    ) -> bool {
+        let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
+            return false;
         };
-        self.history.record(chart_id, Snapshot::built_ins_of(chart));
+        let before = Snapshot::built_ins_of(chart);
+        let was = chart.indicators;
+        edit(&mut chart.indicators);
+        if chart.indicators != was {
+            self.history.record(chart_id, before);
+        }
+        true
     }
 
     /// Removes the chart's built-in indicators, scripts and compared markets as one undo step.

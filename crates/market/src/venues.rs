@@ -2,6 +2,7 @@
 
 use super::alpaca::Alpaca;
 use super::binance::Binance;
+use super::bitget::Bitget;
 use super::bitvavo::Bitvavo;
 use super::bybit::Bybit;
 use super::cmc::CoinMarketCap;
@@ -9,6 +10,7 @@ use super::coinbase::Coinbase;
 use super::coingecko::CoinGecko;
 use super::dexscreener::DexScreener;
 use super::gateio::Gate;
+use super::hyperliquid::Hyperliquid;
 use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::mexc::Mexc;
@@ -27,6 +29,7 @@ use degenview_market_core::exchange::Exchange;
 pub struct Venues {
     pub alpaca: Alpaca,
     pub binance: Binance,
+    pub bitget: Bitget,
     pub bitvavo: Bitvavo,
     pub bybit: Bybit,
     pub cmc: CoinMarketCap,
@@ -34,6 +37,7 @@ pub struct Venues {
     pub coingecko: CoinGecko,
     pub dexscreener: DexScreener,
     pub gate: Gate,
+    pub hyperliquid: Hyperliquid,
     pub kalshi: Kalshi,
     pub kraken: Kraken,
     pub mexc: Mexc,
@@ -52,6 +56,7 @@ impl Venues {
         Self {
             alpaca: Alpaca::new(context),
             binance: Binance::new(context),
+            bitget: Bitget::new(context),
             bitvavo: Bitvavo::new(context),
             bybit: Bybit::new(context),
             cmc: CoinMarketCap::new(context),
@@ -59,6 +64,7 @@ impl Venues {
             coingecko: CoinGecko::new(context),
             dexscreener: DexScreener::new(context),
             gate: Gate::new(context),
+            hyperliquid: Hyperliquid::new(context),
             kalshi: Kalshi::new(context),
             kraken: Kraken::new(context),
             mexc: Mexc::new(context),
@@ -90,6 +96,7 @@ impl Venues {
         match id {
             DataSource::Alpaca => &self.alpaca,
             DataSource::Binance => &self.binance,
+            DataSource::Bitget => &self.bitget,
             DataSource::Bitvavo => &self.bitvavo,
             DataSource::Bybit => &self.bybit,
             DataSource::CoinGecko => &self.coingecko,
@@ -97,6 +104,7 @@ impl Venues {
             DataSource::Coinbase => &self.coinbase,
             DataSource::DexScreener => &self.dexscreener,
             DataSource::Gate => &self.gate,
+            DataSource::Hyperliquid => &self.hyperliquid,
             DataSource::Kalshi => &self.kalshi,
             DataSource::Kraken => &self.kraken,
             DataSource::Mexc => &self.mexc,

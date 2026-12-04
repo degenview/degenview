@@ -11,9 +11,13 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Okx => egui::include_image!("../../../assets/source_logos/okx.svg"),
         DataSource::Kraken => egui::include_image!("../../../assets/source_logos/kraken.svg"),
         DataSource::Bybit => egui::include_image!("../../../assets/source_logos/bybit.svg"),
+        DataSource::Bitget => egui::include_image!("../../../assets/source_logos/bitget.svg"),
         DataSource::Gate => egui::include_image!("../../../assets/source_logos/gateio.svg"),
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
         DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
+        DataSource::Hyperliquid => {
+            egui::include_image!("../../../assets/source_logos/hyperliquid.svg")
+        }
         DataSource::CoinGecko => egui::include_image!("../../../assets/source_logos/coingecko.png"),
         DataSource::DexScreener => {
             egui::include_image!("../../../assets/source_logos/dexscreener.png")

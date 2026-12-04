@@ -53,8 +53,9 @@ impl TvSymbol {
         venue::source_for_prefix(self.exchange())
     }
 
-    /// A perpetual or a dated future. The only ones a provider here lists are Binance's and
-    /// Bybit's perpetuals, which [`native_name`] names.
+    /// A perpetual or a dated future. The only ones a provider here lists are Binance's,
+    /// Bybit's and Bitget's perpetuals (and Hyperliquid's, whose names are not matched), which
+    /// [`native_name`] names.
     pub fn is_derivative(&self) -> bool {
         let ticker = self.ticker();
         if ticker.ends_with(".P") || ticker.ends_with("PERP") || ticker.ends_with('!') {
@@ -98,12 +99,16 @@ impl fmt::Display for TvSymbol {
 
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
-pub fn substitutes(quote: &str) -> [DataSource; 8] {
-    use DataSource::{Binance, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
+pub fn substitutes(quote: &str) -> [DataSource; 9] {
+    use DataSource::{Binance, Bitget, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
     if matches!(quote, "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "JPY") {
-        [Coinbase, Kraken, Bitvavo, Binance, Okx, Bybit, Gate, Mexc]
+        [
+            Coinbase, Kraken, Bitvavo, Binance, Okx, Bybit, Bitget, Gate, Mexc,
+        ]
     } else {
-        [Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc, Bitvavo]
+        [
+            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, Gate, Mexc, Bitvavo,
+        ]
     }
 }
 
@@ -115,7 +120,11 @@ pub fn pair_on(source: DataSource, base: &str, quote: &str) -> Option<String> {
 /// The name `symbol`'s own provider would give the market, when it can be told from the ticker.
 pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     let source = symbol.source()?;
-    // Binance and Bybit write a perpetual here as TradingView does, `BTCUSDT.P`.
+    // Hyperliquid's names are its own (`BTC`, `@107`) and cannot be told from a ticker.
+    if source == DataSource::Hyperliquid {
+        return None;
+    }
+    // Binance, Bybit and Bitget write a perpetual here as TradingView does, `BTCUSDT.P`.
     let ticker = symbol.ticker().to_uppercase();
     if grammar::of(source).market(&ticker) == Market::Perpetual {
         return Some((source, ticker));
@@ -176,10 +185,23 @@ mod tests {
         for (text, source) in [
             ("BINANCE:BTCUSDT.P", DataSource::Binance),
             ("BYBIT:BTCUSDT.P", DataSource::Bybit),
+            ("BITGET:BTCUSDT.P", DataSource::Bitget),
         ] {
             let perp = symbol(text);
             assert!(perp.is_derivative(), "{text}");
             assert_eq!(native_name(&perp), Some((source, "BTCUSDT.P".to_owned())));
+        }
+    }
+
+    #[test]
+    fn hyperliquids_own_names_are_not_made_from_a_ticker() {
+        for text in ["HYPERLIQUID:BTCUSDC.P", "HYPERLIQUID:HYPEUSDC"] {
+            assert_eq!(
+                symbol(text).source(),
+                Some(DataSource::Hyperliquid),
+                "{text}"
+            );
+            assert_eq!(native_name(&symbol(text)), None, "{text}");
         }
     }
 

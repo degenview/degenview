@@ -60,7 +60,7 @@ src/model/chart/persisted.rs
 src/crates/market-core/src/market/instrument.rs
 src/model/indicators/mod.rs
 src/ui/chart/card/mod.rs
-src/ui/chart/indicator_strip.rs
+src/ui/chart/legend/mod.rs
 src/ui/chart/settings/mod.rs
 src/ui/chart/symbol_picker/mod.rs
 ```

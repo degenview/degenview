@@ -887,6 +887,34 @@ fn getting_a_failed_replay_back_is_not_held_to_the_deadline_again() {
     assert_eq!(session.output().plots[0].values.len(), 200);
 }
 
+/// A copy a slice came apart onto can be as long as the array, so a tick keeps only one it wrote.
+#[test]
+fn a_tick_keeps_no_copy_of_a_detached_array_it_did_not_write() {
+    for (write, kept) in [("", 0), ("u.set(0, close)\n", 1)] {
+        let mut session = run_over(
+            &format!(
+                "//@version=6\nindicator(\"T\")\nvar a = array.new_float(3, 1.0)\n\
+                 var s = a.slice(0, 2)\nvar u = a.slice(0, 2)\n{write}plot(u.get(0))"
+            ),
+            &[hourly(0), hourly(3_600_000)],
+        );
+        // The first tick, then one that finds what the first kept.
+        for is_new in [true, false] {
+            session
+                .execute(
+                    BarEvent {
+                        candle: hourly(7_200_000),
+                        phase: BarPhase::RealtimeTick { is_new },
+                    },
+                    true,
+                    None,
+                )
+                .unwrap();
+            assert_eq!(session.intrabar_objects.len(), kept, "{write:?}");
+        }
+    }
+}
+
 #[test]
 fn a_second_run_that_fails_earlier_ends_on_a_whole_bar_too() {
     // The other series is there the second time, so that run stops in the middle of bar two.

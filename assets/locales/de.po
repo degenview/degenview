@@ -2088,6 +2088,10 @@ msgstr "Bitcoin-Preis"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitvavo-Märkte werden BASIS-QUOTE geschrieben, wie BTC-EUR"
 
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+msgstr "Hyperliquid-Märkte werden wie BTC, xyz:SP500 oder PURR/USDC geschrieben"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "Blau"
@@ -10139,8 +10143,8 @@ msgid "OBV"
 msgstr "OBV"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "OHLC-Werte"
+msgid "Chart values"
+msgstr "Chartwerte"
 
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
@@ -10476,8 +10480,8 @@ msgid "Open {layout}"
 msgstr "{layout} öffnen"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "Open, high, low and close under the crosshair, with volume where the market has it."
-msgstr "Eröffnung, Hoch, Tief und Schluss unter dem Fadenkreuz, mit Volumen, sofern der Markt es liefert."
+msgid "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+msgstr "Eröffnung, Hoch, Tief und Schluss über dem Chart, für die Kerze unter dem Fadenkreuz oder sonst die letzte."
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -12133,10 +12137,6 @@ msgstr[1] "{count} Indikatoren entfernen"
 msgid "Remove {name} from this chart"
 msgstr "{name} aus diesem Chart entfernen"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
-msgstr "{title} entfernen"
-
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "Entfernt"
@@ -13570,10 +13570,6 @@ msgstr "Richte dein Oanda-Konto in den Einstellungen ein, bevor du Oanda-Charts 
 #: src/ui/drawing/layer/menu.rs src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr "Einstellungen"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr "Einstellungen für {title}"
 
 #: src/model/chart/context/mod.rs src/native_bridge.rs
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
@@ -15786,10 +15782,6 @@ msgstr "Der Wert jedes Balkens, dem der Chart folgt. Skripte lesen weiterhin die
 #: src/ui/chart/settings/overlay.rs
 msgid "The value of each candle the line follows."
 msgstr "Der Wert jeder Kerze, dem die Linie folgt."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr "Die Wertebox unter dem Fadenkreuz ist ausgeblendet. Das Fadenkreuz selbst bleibt."
 
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."
@@ -18719,12 +18711,6 @@ msgid_plural "{count} hr. ago"
 msgstr[0] "vor {count} Std."
 msgstr[1] "vor {count} Std."
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] "{count} Indikator"
-msgstr[1] "{count} Indikatoren"
-
 #: src/workspace/chart/context/mod.rs
 msgid "{count} indicator will be removed from this chart. Saved scripts are kept, and you can undo it."
 msgid_plural "{count} indicators will be removed from this chart. Saved scripts are kept, and you can undo it."
@@ -18870,12 +18856,6 @@ msgid "{count} more in the orders panel"
 msgid_plural "{count} more in the orders panel"
 msgstr[0] "{count} weitere im Order-Panel"
 msgstr[1] "{count} weitere im Order-Panel"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
-msgstr[0] "{count} weiterer Indikator"
-msgstr[1] "{count} weitere Indikatoren"
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "{count} more point: drag it on the chart."
@@ -19351,10 +19331,6 @@ msgstr "{label} meldet, dass das Bild zu groß ist."
 #: src/model/chart/snapshot/mod.rs
 msgid "{label} took too long to answer."
 msgstr "{label} hat zu lange nicht geantwortet."
-
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
 
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
@@ -22178,3 +22154,51 @@ msgstr "PAPER-Order für {symbol} storniert: Der Markt notiert in {quote}, was e
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Der Markt notiert in {quote}, was ein Konto in {currency} nicht buchen kann"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr "Indikatorlegende ausblenden"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr "Indikatorlegende anzeigen"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr "Balkenänderung"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr "Der Name jedes Indikators in der Legende, mit seinen Einstellungen."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr "Die Messwerte jedes Indikators, in den Farben, in denen er zeichnet."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr "Wie weit sich die Kerze bewegt hat, neben dem Charttitel."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr "Indikatoreinstellungen"
+
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "Zuerst „Indikatornamen“ einschalten, um Einstellungen anzuzeigen."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr "Indikatornamen"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
+msgstr "Indikatorwerte"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Status line"
+msgstr "Statuszeile"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr "Die Einstellungen, mit denen ein Indikator berechnet wird, hinter seinem Namen."

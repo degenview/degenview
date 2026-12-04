@@ -310,11 +310,14 @@ impl Session {
         if let Some(Hooks::Debug(debug)) = self.hooks.as_deref_mut() {
             debug.begin_bar(chart_bar_index);
         }
+        // The last handle of the confirmed bars: what is numbered after it, this bar made.
+        self.slice_claims.enter_bar(self.working.next_reference);
         if !is_new {
             for (key, value) in self.intrabar.clone() {
                 self.working.variables.insert(key, value);
             }
             self.restore_intrabar_objects();
+            self.slice_claims.resumed(self.working.next_reference);
         }
         let flags = BarFlags {
             is_first: self.working.bar_index == 0,
@@ -354,6 +357,7 @@ impl Session {
             self.finish_strategy_bar(candle.clone());
         }
         if !confirmed {
+            self.mark_parted_slices();
             self.capture_intrabar_objects();
         }
         if confirmed {
@@ -374,6 +378,7 @@ impl Session {
             self.reclaim.collect(&mut self.working);
             self.intrabar.clear();
             self.intrabar_objects.clear();
+            self.drop_closed_carried(open_time);
             self.last_committed_open_time = Some(open_time);
         }
         self.last_open_time = Some(open_time);
@@ -494,6 +499,8 @@ impl Session {
             behind_chart: self.program.declaration.overlay
                 && self.program.declaration.behind_chart.unwrap_or(false),
             scale_none: self.program.declaration.scale_none,
+            format: self.program.declaration.format.clone(),
+            precision: self.program.declaration.precision,
         }
     }
 }

@@ -28,6 +28,7 @@ pub struct StateMark {
     local_history_bar: FastMap<String, i64>,
     expression_values: FastMap<String, RuntimeValue>,
     once_finished: Vec<usize>,
+    detached_copies: Vec<usize>,
     plots: Marked<PlotOutput>,
     hlines: FastMap<usize, HorizontalLine>,
     markers: Marked<MarkerOutput>,
@@ -52,6 +53,14 @@ pub struct StateMark {
 
 impl RuntimeState {
     /// Marks the state so `rewind` can put it back as it is now.
+    /// The last handle given out before the oldest checkpoint: a higher one names something made
+    /// since, which taking the checkpoints back would lose.
+    pub fn committed_reference(&self) -> usize {
+        self.marks
+            .first()
+            .map_or(self.next_reference, |mark| mark.next_reference)
+    }
+
     pub fn checkpoint(&mut self) {
         let Self {
             variables,
@@ -78,10 +87,12 @@ impl RuntimeState {
             linefills,
             polylines,
             tables,
+            deleted_tables,
             candles,
             alerts,
             broker,
             next_reference,
+            detached_copies,
             sweep,
             bar_index,
             instructions,
@@ -95,6 +106,7 @@ impl RuntimeState {
         matrices.checkpoint();
         instances.checkpoint();
         tables.checkpoint();
+        deleted_tables.checkpoint();
         marks.push(StateMark {
             variables: variables.clone(),
             local_history_bar: local_history_bar.clone(),
@@ -116,6 +128,7 @@ impl RuntimeState {
             alerts: alerts.clone(),
             broker: broker.checkpoint(),
             next_reference: *next_reference,
+            detached_copies: detached_copies.clone(),
             sweep: *sweep,
             bar_index: *bar_index,
             instructions: *instructions,
@@ -135,6 +148,7 @@ impl RuntimeState {
         self.matrices.release();
         self.instances.release();
         self.tables.release();
+        self.deleted_tables.release();
         self.broker.release();
     }
 
@@ -164,6 +178,7 @@ impl RuntimeState {
             alerts,
             broker,
             next_reference,
+            detached_copies,
             sweep,
             bar_index,
             instructions,
@@ -176,6 +191,7 @@ impl RuntimeState {
         self.matrices.rewind();
         self.instances.rewind();
         self.tables.rewind();
+        self.deleted_tables.rewind();
         self.variables = variables;
         self.local_history_bar = local_history_bar;
         self.expression_values = expression_values;
@@ -196,6 +212,7 @@ impl RuntimeState {
         self.alerts = alerts;
         self.broker.rewind(broker);
         self.next_reference = next_reference;
+        self.detached_copies = detached_copies;
         self.sweep = sweep;
         self.bar_index = bar_index;
         self.instructions = instructions;

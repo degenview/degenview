@@ -137,8 +137,11 @@ pub fn request_with_base(source: DataSource, ticker: &str, base: &str) {
         entry.resolving = true;
     }
 
+    let base = source
+        .multiple_of(ticker)
+        .unwrap_or_else(|| base.to_owned())
+        .to_lowercase();
     let ticker = ticker.to_owned();
-    let base = base.to_lowercase();
     std::thread::spawn(move || {
         let (url, failed) = resolve(source, &ticker, &base);
         if let Ok(mut guard) = cache().lock()
@@ -192,9 +195,11 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Okx
         | DataSource::Kraken
         | DataSource::Bybit
+        | DataSource::Bitget
         | DataSource::Gate
         | DataSource::Mexc
-        | DataSource::Bitvavo => source.base_asset(symbol).to_lowercase(),
+        | DataSource::Bitvavo
+        | DataSource::Hyperliquid => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
     }
 }
@@ -222,6 +227,10 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     }
     if source.is_stock() {
         return stock_icon(ticker);
+    }
+    // A share or a commodity under a coin's ticker would take that coin's artwork.
+    if source.is_builder_market(ticker) {
+        return (None, false);
     }
     let mut symbol = base.to_owned();
     let mut failed = false;
