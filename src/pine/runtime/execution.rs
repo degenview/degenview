@@ -1115,4 +1115,62 @@ mod tests {
             );
         }
     }
+
+    const HOUR: i64 = 3_600_000;
+
+    fn hours(count: i64) -> Vec<Kline> {
+        (0..count)
+            .map(|h| Kline {
+                close_time: h * HOUR + HOUR - 1,
+                ..bar(h * HOUR, h as f64)
+            })
+            .collect()
+    }
+
+    /// Hourly candles closing at their hour number, only as far as the chart reaches, as the app's
+    /// provider answers during a bar replay.
+    struct UpToTheChart;
+    impl crate::pine::runtime::support::SecurityDataProvider for UpToTheChart {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            _key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            Some(hours(chart.end_ms / HOUR))
+        }
+    }
+
+    #[test]
+    fn a_requested_series_grows_as_history_bars_are_added_one_at_a_time() {
+        // A bar replay: each step adds one history bar, applied without a rebuild.
+        let mut controller = ExecutionController::new(
+            "//@version=6\nindicator(\"T\")\n\
+             plot(request.security(\"OTHER\", \"60\", close))\n\
+             plot(array.size(request.security_lower_tf(\"OTHER\", \"60\", close)))\n\
+             plot(array.sum(request.security_lower_tf(\"OTHER\", \"60\", barstate.isconfirmed ? 1.0 : 0.0)))",
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            Some(Box::new(UpToTheChart)),
+            None,
+        )
+        .expect("valid controller")
+        .with_bar_seconds(3600.0);
+        let mut update = controller.update(&hours(11), None, AFTER);
+        for count in 12..=14 {
+            update = controller.update(&hours(count), None, AFTER);
+            assert!(!update.rebuilt);
+        }
+        assert!(update.error.is_none(), "{:?}", update.error);
+        let last = |plot: usize| update.output.plots[plot].values[10..].to_vec();
+        assert_eq!(last(0), [Some(10.0), Some(11.0), Some(12.0), Some(13.0)]);
+        assert_eq!(last(1), [Some(1.0); 4]);
+        assert_eq!(last(2), [Some(1.0); 4], "an added history bar is confirmed");
+    }
 }

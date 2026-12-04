@@ -660,7 +660,9 @@ impl Session {
 
     /// The provider's candles for `key`: asked once while it answers, and again once
     /// [`Session::security_retry_after`] has passed if it did not (a series it could not give is a
-    /// moment, not a fact; see [`SeriesAnswer`]). On a realtime bar a series is asked for again once
+    /// moment, not a fact; see [`SeriesAnswer`]). A series is asked for again when the chart has
+    /// grown past it ([`Session::has_outgrown`]): a bar replay stepping forward, or a history bar
+    /// arriving, reaches candles the answer could not hold. On a realtime bar it is also asked for once
     /// [`Session::security_live_refresh`] has passed, since candles open after it was fetched: the
     /// live bar's intrabars (or another symbol's newest candle) would otherwise stay as they were at
     /// the load, and a new live bar would find none (`realtime`: the request is on a realtime bar).
@@ -672,15 +674,20 @@ impl Session {
     ) -> Option<Arc<Vec<Kline>>> {
         let mut previous = None;
         if let Some(known) = self.security_series.get(&key) {
-            let refresh = realtime
-                && known.candles.is_some()
-                && known.asked.elapsed() >= self.security_live_refresh;
-            if !refresh
-                && (known.candles.is_some() || known.asked.elapsed() < self.security_retry_after)
-            {
+            let ask = match &known.candles {
+                Some(candles) => {
+                    realtime && known.asked.elapsed() >= self.security_live_refresh
+                        || self.has_outgrown(&key, known, candles)
+                }
+                None => known.asked.elapsed() >= self.security_retry_after,
+            };
+            if !ask {
                 return known.candles.clone();
             }
-            previous = known.candles.clone();
+            previous = known
+                .candles
+                .clone()
+                .map(|candles| (candles, known.reaches));
         }
         // The spacing is the nominal length a request's timeframe is compared with.
         let span = match (self.first_bar_time, self.last_bar_time) {
@@ -704,15 +711,42 @@ impl Session {
         if let Some(deadline) = self.deadline_at.as_mut() {
             *deadline += asked.elapsed();
         }
-        let answer = answer.or(previous);
+        let failed = answer.is_none();
+        let (answer, reaches) = match (answer, previous) {
+            (Some(candles), _) => (Some(candles), self.last_bar_time),
+            (None, Some((kept, reaches))) => (Some(kept), reaches),
+            (None, None) => (None, self.last_bar_time),
+        };
         self.security_series.insert(
             key,
             SeriesAnswer {
                 candles: answer.clone(),
+                reaches,
+                failed,
                 asked: std::time::Instant::now(),
             },
         );
         answer
+    }
+
+    /// Whether the chart has reached candles that `known`, the answer for `key`, may not hold: its
+    /// last bar is newer than the one the answer was asked for, and ends after the newest of
+    /// `candles` does (a day's candle serves all its hours). A provider that failed to extend the
+    /// answer is left alone for [`Session::security_retry_after`].
+    fn has_outgrown(&self, key: &SecurityKey, known: &SeriesAnswer, candles: &[Kline]) -> bool {
+        let Some(last) = self
+            .last_bar_time
+            .filter(|last| Some(*last) > known.reaches)
+        else {
+            return false;
+        };
+        if known.failed && known.asked.elapsed() < self.security_retry_after {
+            return false;
+        }
+        candles.last().is_none_or(|newest| {
+            let grid = self.series_grid(&key.symbol);
+            self.chart_end(last) > time::bucket::end(grid, newest.open_time, key.interval)
+        })
     }
 
     /// Where the chart whose last bar opens at `last` ends, exclusive as a provider's range is: the
