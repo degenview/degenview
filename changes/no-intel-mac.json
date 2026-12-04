@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "DegenView for macOS now needs a Mac with Apple Silicon: new releases have no download for Intel Macs.",
+      "de": "DegenView für macOS braucht jetzt einen Mac mit Apple Silicon: Neue Versionen haben keinen Download für Intel-Macs.",
+      "es": "DegenView para macOS ahora requiere un Mac con Apple Silicon: las versiones nuevas no tienen descarga para Mac con Intel.",
+      "ru": "DegenView для macOS теперь требует Mac с Apple Silicon: в новых версиях нет загрузки для Mac на Intel.",
+      "zh": "macOS 版 DegenView 现在需要搭载 Apple Silicon 的 Mac：新版本不再提供适用于 Intel Mac 的下载。"
+    }
+  }
+]
