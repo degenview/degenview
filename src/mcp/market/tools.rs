@@ -562,22 +562,22 @@ impl DegenViewMcp {
 
         let (mut results, mut source_errors, mut truncated) = (Vec::new(), Vec::new(), false);
         for (source, outcome) in outcomes {
-            match outcome {
-                Ok(hits) => {
-                    let wanted = source.data_source();
-                    let mut hits: Vec<_> = hits
-                        .into_iter()
-                        .filter(|hit| hit.source == wanted && !hit.source.is_prediction_market())
-                        .collect();
-                    truncated |= hits.len() > limit;
-                    hits.truncate(limit);
-                    results.extend(hits.iter().map(symbol_hit));
-                }
-                Err(message) => source_errors.push(SearchSourceError {
-                    source: source_id(source.data_source()).to_owned(),
+            let wanted = source.data_source();
+            // A failed search is reported, beside what the source knows without asking.
+            let hits = outcome.unwrap_or_else(|message| {
+                source_errors.push(SearchSourceError {
+                    source: source_id(wanted).to_owned(),
                     message: message.chars().take(300).collect(),
-                }),
-            }
+                });
+                crate::service::known_matches(wanted, &query)
+            });
+            let mut hits: Vec<_> = hits
+                .into_iter()
+                .filter(|hit| hit.source == wanted && !hit.source.is_prediction_market())
+                .collect();
+            truncated |= hits.len() > limit;
+            hits.truncate(limit);
+            results.extend(hits.iter().map(symbol_hit));
         }
         Ok(Json(SymbolSearchResult {
             query,

@@ -3201,6 +3201,10 @@ msgstr ""
 msgid "Charts that already use it keep their look."
 msgstr ""
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr ""
+
 #: src/ui/trade/tables.rs
 msgid "Check"
 msgstr ""
@@ -7023,16 +7027,16 @@ msgstr ""
 msgid "Filter by portfolio"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/search.rs
-msgid "Filter sentiment charts and portfolio views"
-msgstr ""
-
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "Filter objects"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Filter sentiment charts and portfolio views"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs
@@ -9463,14 +9467,6 @@ msgstr ""
 msgid "Loading history"
 msgstr ""
 
-#: src/ui/chart/card/body.rs
-msgid "Loading older candles for the replay…"
-msgstr ""
-
-#: src/ui/chart/card/body.rs
-msgid "No {timeframe} candles this far back"
-msgstr ""
-
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
 msgstr ""
@@ -9493,6 +9489,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Loading models…"
+msgstr ""
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
 msgstr ""
 
 #: src/ui/portfolio/overview/hero.rs
@@ -11075,6 +11075,10 @@ msgstr ""
 msgid "No working orders"
 msgstr ""
 
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr ""
+
 #: src/workspace/drawing/mod.rs
 msgid "No, keep them"
 msgstr ""
@@ -11548,6 +11552,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Off shows them only while the position is selected."
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
 msgstr ""
 
 #: src/platform.rs
@@ -14998,6 +15006,10 @@ msgstr ""
 msgid "Search fonts"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Search logs"
 msgstr ""
@@ -16573,10 +16585,6 @@ msgstr ""
 msgid "Sync horizontal position"
 msgstr ""
 
-#: src/ui/workspace/link_charts.rs
-msgid "Sync timeframe"
-msgstr ""
-
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
@@ -16587,16 +16595,16 @@ msgstr ""
 msgid "Sync this tab’s charts with other tabs."
 msgstr ""
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr ""
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync what"
 msgstr ""
 
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Off, the timeframe you pick applies to the selected chart only."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -17983,14 +17991,6 @@ msgstr ""
 msgid "The whole chart that has the focus"
 msgstr ""
 
-#: src/ui/tradingview/preview/cards.rs
-msgid "Charts whose interval can’t be kept open on:"
-msgstr ""
-
-#: src/ui/tradingview/words.rs
-msgid "{source} has no {interval} candles"
-msgstr ""
-
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr ""
@@ -18988,6 +18988,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type a ticker, a company or a pair: BTC, AAPL, ETHUSDT."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/mod.rs
@@ -22605,6 +22609,10 @@ msgstr ""
 
 #: src/ui/kit/timeframe_picker/warning.rs
 msgid "{source} can't chart {timeframe}"
+msgstr ""
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
 msgstr ""
 
 #: src/ui/chart/card/mod.rs
