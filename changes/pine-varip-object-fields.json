@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "In Pine scripts, an object kept with varip now rolls back its fields not declared varip on every live tick, as on TradingView.",
+      "de": "In Pine-Skripten werden bei einem mit varip gehaltenen Objekt die nicht als varip deklarierten Felder jetzt wie bei TradingView bei jedem Live-Tick zurückgesetzt.",
+      "es": "En los scripts de Pine, un objeto guardado con varip ahora revierte en cada tick en vivo los campos no declarados como varip, como en TradingView.",
+      "ru": "В скриптах Pine у объекта, сохранённого через varip, поля без varip теперь откатываются на каждом тике в реальном времени, как в TradingView.",
+      "zh": "在 Pine 脚本中，用 varip 保存的对象现在会像 TradingView 一样，在每个实时 tick 上回滚未声明为 varip 的字段。"
+    }
+  }
+]

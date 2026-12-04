@@ -4,6 +4,7 @@ use super::{PendingScript, PickView, SetupEvent, SetupView};
 use crate::model::chart::canvas::ChartCanvas;
 use crate::model::chart::kind::LineDash;
 use crate::pine::inputs::points::PointAxes;
+use crate::service::work_queue::wait_until;
 
 fn asking(pane: Option<u64>) -> SetupView {
     SetupView {
@@ -27,6 +28,15 @@ fn picking() -> Harness {
     harness.card.set_setup_view(asking(None));
     harness.draw();
     harness
+}
+
+/// Draws until there are `count` panes and `script` has run. A pane is there before its script has
+/// run, and `pine_busy` answers only for a slow run, so neither says the run is over.
+fn wait_for_panes(harness: &mut Harness, count: usize, script: u64) {
+    wait_until("the script's pane never ran", || {
+        harness.draw();
+        harness.card.pane_ids.len() == count && harness.card.pine_status(script).is_some()
+    });
 }
 
 /// A chart asking `axes` of a separate-pane script still waiting for its inputs.
@@ -399,15 +409,7 @@ fn a_pane_squeezed_beside_a_maximized_one_takes_no_click() {
     let other = harness.card.add_pine_instance(None, "Other", source);
     harness.card.set_setup_view(asking(Some(asked)));
     // Both panes are there once their scripts have run.
-    for _ in 0..200 {
-        harness.draw();
-        if harness.card.pane_ids.len() == 2
-            && !harness.card.pine_busy(other, std::time::Instant::now())
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    wait_for_panes(&mut harness, 2, other);
     harness.pane_button(other, crate::ui::chart::buttons::PaneAction::ToggleMaximize);
     harness.draw();
     assert_eq!(harness.card.maximized_pane, Some(other));
@@ -543,16 +545,10 @@ fn a_pane_with_nothing_drawn_gives_no_price() {
     let source = "//@version=6\nindicator(\"Nothing\")\nplot(na)";
     let asked = harness.card.add_pine_instance(None, "Nothing", source);
     harness.card.set_setup_view(asking(Some(asked)));
-    for _ in 0..200 {
-        harness.draw();
-        if harness.card.pane_ids.len() == 1
-            && !harness.card.pine_busy(asked, std::time::Instant::now())
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    wait_for_panes(&mut harness, 1, asked);
     assert_eq!(harness.card.pane_ids, [asked]);
+    // The pane is there from the start; one more frame lays the run's values in it.
+    harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
     click(
         &mut harness,
@@ -573,16 +569,10 @@ fn asking_a_drawn_pane(axes: PointAxes) -> (Harness, Pos2) {
     let mut view = asking(Some(asked));
     view.pick.as_mut().expect("a pick").axes = axes;
     harness.card.set_setup_view(view);
-    for _ in 0..200 {
-        harness.draw();
-        if harness.card.pane_ids.len() == 1
-            && !harness.card.pine_busy(asked, std::time::Instant::now())
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    wait_for_panes(&mut harness, 1, asked);
     assert_eq!(harness.card.pane_ids, [asked]);
+    // The pane is there from the start; one more frame lays the run's values in it.
+    harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
     (harness, in_the_pane(plot))
 }
@@ -629,16 +619,10 @@ fn a_time_is_picked_on_a_pane_that_has_no_price_scale() {
     let mut view = asking(Some(asked));
     view.pick.as_mut().expect("a pick").axes = PointAxes::Time("t".into());
     harness.card.set_setup_view(view);
-    for _ in 0..200 {
-        harness.draw();
-        if harness.card.pane_ids.len() == 1
-            && !harness.card.pine_busy(asked, std::time::Instant::now())
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    wait_for_panes(&mut harness, 1, asked);
     assert_eq!(harness.card.pane_ids, [asked]);
+    // The pane is there from the start; one more frame lays the run's values in it.
+    harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
     click(
         &mut harness,
@@ -662,15 +646,7 @@ fn a_time_on_a_pane_with_no_price_scale_is_still_there_to_drag() {
         )]),
     );
     harness.card.set_marked_script(Some(id));
-    for _ in 0..200 {
-        harness.draw();
-        if harness.card.pane_ids.len() == 1
-            && !harness.card.pine_busy(id, std::time::Instant::now())
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    wait_for_panes(&mut harness, 1, id);
     let probe = harness.card.probe.expect("a plot");
     let slot = (harness.candles.len() - 20 - probe.start) as f32;
     let x = probe.plot.left() + probe.slot_width * (slot + 0.5 + probe.lead);
@@ -750,13 +726,10 @@ fn a_pane_stretched_by_its_markers_has_one_scale_for_everything() {
         level = input.price(50.0, \"Level\")\nplot(level)\n\
         plotshape(true, location = location.belowbar)";
     let id = harness.card.add_pine_instance(None, "Anchored", source);
-    for _ in 0..200 {
+    wait_until("the script never ran", || {
         harness.frame();
-        if harness.card.pine_status(id).is_some() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+        harness.card.pine_status(id).is_some()
+    });
     let (drawn, _) = harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
     let at = Pos2::new(plot.center().x, plot.bottom() + 60.0);

@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "As on TradingView, Pine now rejects assigning a field of a call's result, such as array.get(a, 0).v := 2 (put the object in a variable first), and accepts parentheses around part of the path.",
+      "de": "Wie TradingView lehnt Pine jetzt die Zuweisung an ein Feld eines Aufrufergebnisses ab, etwa array.get(a, 0).v := 2 (das Objekt zuerst in eine Variable legen), und erlaubt Klammern um einen Teil des Pfads.",
+      "es": "Como en TradingView, Pine ahora rechaza asignar un campo del resultado de una llamada, como array.get(a, 0).v := 2 (guarda antes el objeto en una variable), y admite paréntesis alrededor de parte de la ruta.",
+      "ru": "Как и в TradingView, Pine теперь не принимает присваивание полю результата вызова, например array.get(a, 0).v := 2 (сначала поместите объект в переменную), и допускает скобки вокруг части пути.",
+      "zh": "与 TradingView 一致，Pine 现在拒绝对调用结果的字段赋值，例如 array.get(a, 0).v := 2（请先把对象放入变量），并允许用括号括住路径的一部分。"
+    }
+  }
+]

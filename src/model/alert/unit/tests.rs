@@ -115,3 +115,18 @@ fn units_round_trip_through_storage() {
         assert_eq!(serde_json::from_str::<PriceUnit>(&stored).unwrap(), unit);
     }
 }
+
+/// An index's level is points: no sign before it, and no sum to convert.
+#[test]
+fn an_index_is_stated_in_points() {
+    let index = asset(DataSource::Yahoo, "^GSPC");
+    assert_eq!(PriceUnit::Quote.format_price(&index, 7_405.9), "7,405.90");
+    assert_eq!(PriceUnit::Quote.glyph(&index), "");
+    assert_eq!(PriceUnit::choices(&index), [PriceUnit::Quote]);
+    assert_eq!(PriceUnit::of(AlertCurrency::Eur, &index), None);
+    assert_eq!(PriceUnit::of(AlertCurrency::Usd, &index), None);
+    assert_eq!(PriceUnit::Quote.code(&index), "points");
+    assert_eq!(PriceUnit::Quote.menu_label(&index), "Points");
+    let stock = asset(DataSource::Yahoo, "AAPL");
+    assert_eq!(PriceUnit::Quote.format_price(&stock, 190.5), "$190.50");
+}

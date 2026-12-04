@@ -1075,3 +1075,46 @@ fn a_source_input_is_a_series_and_keeps_its_history() {
         );
     }
 }
+
+/// A slice is shown as the elements it covers, also once a write has gone through to its array.
+#[test]
+fn a_slice_shows_and_expands_the_elements_it_covers() {
+    let body = "var arr = array.from(1.0, 2.0, 3.0, 4.0)
+var part = arr.slice(1, 3)
+part.set(0, close)
+plot(array.size(arr))
+";
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    let probe: Probe = Box::new(move |_, view| {
+        let frame = view.stack()[0].index;
+        let part = view
+            .variables(frame)
+            .into_iter()
+            .flat_map(|group| group.variables)
+            .find(|variable| variable.name == "part")
+            .unwrap();
+        let shown = |value: &str, page: Page| {
+            let items: Vec<String> = page.items.iter().map(|v| v.value.clone()).collect();
+            format!("{value} {items:?}")
+        };
+        let page = view.expand(part.expand.as_ref().unwrap(), 0, 10).unwrap();
+        sink.lock().unwrap().push(shown(&part.value, page));
+        let expression = parse_expression("part").unwrap();
+        let Watched::Value(watched) = view.watch(frame, &expression) else {
+            panic!("part evaluates");
+        };
+        let page = view
+            .expand(watched.expand.as_ref().unwrap(), 1, 10)
+            .unwrap();
+        sink.lock().unwrap().push(shown(&watched.type_name, page));
+    });
+    at_lines(body, 1, &[6], probe);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec![
+            "size 2 [\"101\", \"3\"]".to_owned(),
+            "array<float> [\"3\"]".to_owned(),
+        ]
+    );
+}

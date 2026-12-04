@@ -92,7 +92,7 @@ pub fn call(name: &str, values: &[RuntimeValue], mintick: f64) -> RuntimeValue {
         }),
         "math.round_to_mintick" => match first.number() {
             Some(x) if x.is_finite() && mintick > 0.0 => {
-                RuntimeValue::Float(round_half_away(x / mintick) * mintick)
+                RuntimeValue::Float(round_to_tick(x, mintick))
             }
             _ => RuntimeValue::Na,
         },
@@ -107,9 +107,37 @@ pub fn call(name: &str, values: &[RuntimeValue], mintick: f64) -> RuntimeValue {
     }
 }
 
-/// Swift's `.rounded()`: halves round away from zero (Rust's `round` does the same).
-fn round_half_away(x: f64) -> f64 {
-    x.round()
+/// How far short of half a tick a value may be and still round up, in ticks: the tolerance of
+/// Pine's float comparisons.
+const TICK_TIE: f64 = 1e-10;
+
+/// `math.round_to_mintick` of a finite value on a positive tick, halves away from zero, as
+/// TradingView finds it (2400 random values on six ticks from 1e-8 to 5, 2026-12-03, to the last
+/// bit). Below a tick of 1 the whole part is kept and only the fraction is counted in ticks, going
+/// up from a half that is short by less than [`TICK_TIE`]: with a 0.01 tick `1.005` is `1.01`,
+/// though the float is below it, and `59000.005`, further below, is `59000`. The count is then
+/// divided by `1 / mintick`, so `4.685` is `4 + 69 / 100`, which is `4.6899999999999995`.
+fn round_to_tick(x: f64, mintick: f64) -> f64 {
+    let magnitude = x.abs();
+    let rounded = if mintick < 1.0 {
+        let whole = magnitude.floor();
+        let ticks = (magnitude - whole) / mintick;
+        let below = ticks.floor();
+        let count = if 0.5 - (ticks - below) < TICK_TIE {
+            below + 1.0
+        } else {
+            below
+        };
+        whole + count / mintick.recip()
+    } else {
+        (magnitude / mintick).round() * mintick
+    };
+    // Zero has no sign.
+    if rounded == 0.0 {
+        0.0
+    } else {
+        rounded.copysign(x)
+    }
 }
 
 /// Every value as a number (an infinity included), or None when there are none or any is not
@@ -348,6 +376,90 @@ mod tests {
                 Na,
                 "{name} computes"
             );
+        }
+    }
+
+    /// Results that differ from a tick multiple or the nearest float in the last bit, and halves
+    /// exactly 1e-10 of a tick short, from the random run on 2026-12-03.
+    #[test]
+    fn round_to_mintick_matches_tradingview_to_the_last_bit() {
+        for (tick, value, expected) in [
+            (0.01, 4.685, 4.689_999_999_999_999_5),
+            (0.01, -28_994.675, -28_994.68),
+            (0.00001, 0.903_135, 0.903_140_000_000_000_2),
+            (0.00001, 0.110_215_000_000_000_01, 0.110_220_000_000_000_01),
+            (0.00001, 0.018_604_999_999_999, 0.018_600_000_000_000_002),
+            (1e-8, -1.140_500_000_001e-5, -1.141e-5),
+            (1e-8, 1.860_499_999_999_9e-5, 1.86e-5),
+        ] {
+            assert_eq!(
+                super::call("math.round_to_mintick", &[Float(value)], tick),
+                Float(expected),
+                "{value} on {tick}"
+            );
+        }
+    }
+
+    /// Each value was read off TradingView's `math.round_to_mintick` with series input.
+    #[test]
+    fn round_to_mintick_matches_tradingview() {
+        for (tick, cases) in [
+            (
+                0.01,
+                &[
+                    (1.005, 1.01),
+                    (-1.005, -1.01),
+                    (1.015, 1.02),
+                    (1.075, 1.08),
+                    (-2.675, -2.68),
+                    (1.004_999_999_999_1, 1.01),
+                    (1.004_999_999_998_9, 1.0),
+                    (100.005, 100.01),
+                    (100_000.015, 100_000.02),
+                    (59_000.005, 59_000.0),
+                    (32_768.005, 32_768.0),
+                    (-1_234_567.891, -1_234_567.89),
+                    (-0.005, -0.01),
+                    (0.004_999_999_998, 0.0),
+                    (1e307, 1e307),
+                ][..],
+            ),
+            (
+                0.25,
+                &[
+                    (0.124_999_999_99, 0.25),
+                    (7_408.124_999_999_9, 7408.0),
+                    (-7408.125, -7408.25),
+                    (1.874_999_999_999, 2.0),
+                ][..],
+            ),
+            (
+                5.0,
+                &[
+                    (2.5, 5.0),
+                    (-2.5, -5.0),
+                    (3.0, 5.0),
+                    (7.499_999_999_99, 5.0),
+                    (59_512.5, 59_515.0),
+                    (0.499_999_999_999_9, 0.0),
+                ][..],
+            ),
+            (
+                0.00001,
+                &[
+                    (1.123_455, 1.123_460_000_000_000_1),
+                    (1_000.000_005, 1000.0),
+                    (0.000_004_999_999_999_9, 0.00001),
+                ][..],
+            ),
+        ] {
+            for &(value, expected) in cases {
+                assert_eq!(
+                    super::call("math.round_to_mintick", &[Float(value)], tick),
+                    Float(expected),
+                    "{value} on {tick}"
+                );
+            }
         }
     }
 }

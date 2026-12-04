@@ -30,11 +30,13 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 
 ## The header over the plot
 
-- Plot reaches the card's top edge; header (logo, symbol, compare pills, indicators, price) is drawn
-  over it after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset(HEADER_HEIGHT)`.
+- Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
+  after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset`. It is one row
+  (`ChartCard::header_height`), two where the change wraps under the title or an index writes its
+  value there. It shows no price: the axis tag and the values line do.
   `PriceScale.top`/`height` start below it (`view`'s `top_inset`): bars clear it by default, may be
   panned under. Plot, grid, clip and pointer areas are the whole card.
-- Top-anchored items (OHLC/compare readouts, replay pick tag and badge, logs-range tag,
+- Top-anchored items (values line, indicator legend, compare readouts, replay pick tag and badge, logs-range tag,
   paper-trading pills) use `ChartCard::below_header(plot)` or `top_inset`, never `plot.top()`.
   Vertical pan converts pixels via `scale.height`, not `plot.height()`.
 - Snapshot: no header, zero inset, `snapshot_size()` drops the strip; geometry is the plot below the
@@ -46,6 +48,17 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   worker and held for the session; until it answers the header shows the ticker and timeframe. As the card narrows the
   exchange goes first, then the timeframe, and only then is the name cut (`header_contexts`, longest
   first); a prediction market or index has neither. Other providers list no exchange, so only Alpaca's stocks show one.
+- After the title comes one bar's change (`card/legend_change.rs`), as TradingView's legend reads
+  it (measured 2026-12-03): close against the previous bar's close, `+7.60 (+2.94%)`, for the bar
+  under the crosshair and else the last one; a bar that did not move has no sign. Where the title
+  row cannot hold all of it, it wraps under the title. Prediction markets and
+  indices show the percent alone, and a chart of several outcomes shows the leading one's.
+- Where the plot draws bars, its colour is the one that bar is drawn in, not the change's sign:
+  `SeriesFrame::tint` shares the painters' own rules (`barcolor()`, the type's colours). On a line
+  or area (and a line chart) it is green or red by the close against the previous one:
+  TradingView tints it with the line colour, which is blue here and says nothing of the direction.
+  The live frame (`body`) sets it; the shared painter takes `&self`, so a snapshot cannot change
+  it.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
 

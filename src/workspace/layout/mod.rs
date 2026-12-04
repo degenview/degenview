@@ -19,7 +19,7 @@ impl ChartWorkspace {
     pub fn persisted(&self) -> PersistedWorkspace {
         PersistedWorkspace {
             id: self.id,
-            timeframe: self.timeframe,
+            timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
             charts: self
                 .charts
@@ -28,6 +28,7 @@ impl ChartWorkspace {
                     id: chart.id,
                     symbol: chart.symbol.clone(),
                     source: chart.source,
+                    timeframe: chart.own_timeframe,
                     log_scale: chart.scale_mode.is_logarithmic(),
                     scale_mode: Some(chart.scale_mode),
                     y_zoom: chart.chart.y_zoom(),
@@ -42,6 +43,7 @@ impl ChartWorkspace {
                     image_url: chart.image_url.clone(),
                     card: chart.card,
                     overlays: chart.overlays.clone(),
+                    legend_collapsed: chart.chart.legend_collapsed(),
                 })
                 .collect(),
             columns: self.columns.clone(),
@@ -55,7 +57,7 @@ impl ChartWorkspace {
 
     pub fn layout_snapshot(&self) -> LayoutSnapshot {
         LayoutSnapshot {
-            timeframe: self.timeframe,
+            timeframe: self.shared_timeframe,
             configs: self
                 .charts
                 .iter()
@@ -63,6 +65,7 @@ impl ChartWorkspace {
                     id: chart.id,
                     symbol: chart.symbol.clone(),
                     source: chart.source,
+                    timeframe: chart.own_timeframe,
                     scale_mode: chart.scale_mode,
                     appearance: chart.chart.appearance(),
                     card: chart.card,
@@ -245,7 +248,7 @@ impl ChartWorkspace {
     }
 
     /// First save of an unnamed layout (or a copy): mints a new identity.
-    fn save_named(&mut self, name: String, autosave: Option<bool>) -> bool {
+    pub(super) fn save_named(&mut self, name: String, autosave: Option<bool>) -> bool {
         let view = self.build_view(new_id(), name, now_ms(), Some(now_ms()), autosave);
         let (id, name) = (view.id, view.name.clone());
         match self.upsert_view(view) {
@@ -392,6 +395,20 @@ impl ChartWorkspace {
         }
     }
 
+    /// Drops everything that refers to a chart or its drawings by id. A layout's ids start over,
+    /// so a selection, a pending question or an open dialog would land on another chart's.
+    fn forget_replaced_charts(&mut self) {
+        self.tools.forget_charts();
+        self.context.forget_charts();
+        self.history.clear();
+        self.script_setups.clear();
+        self.selected_indicator = None;
+        self.settings_chart = None;
+        self.script_popover = None;
+        self.overlay_popover = None;
+        self.removing_chart = None;
+    }
+
     /// Rebuilds the workspace from a saved layout; the one place a layout is applied.
     fn apply_saved_view(&mut self, view: &SavedView, ctx: &egui::Context) {
         self.charts.clear();
@@ -399,7 +416,7 @@ impl ChartWorkspace {
             self.charts
                 .push(Chart::restored(saved.clone(), view.timeframe, ctx));
         }
-        self.timeframe = view.timeframe;
+        self.shared_timeframe = view.timeframe;
         self.next_id = self
             .charts
             .iter()
@@ -410,12 +427,12 @@ impl ChartWorkspace {
         self.columns =
             ChartColumn::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
         self.focused = self.charts.first().map(|chart| chart.id);
-        self.set_sync(view.sync);
+        self.replay.forget_source_chart();
+        // The saved charts already carry the timeframes that go with these settings.
+        self.sync = view.sync;
+        self.sync_hub.reset();
         self.drop_rulers();
-        self.history.clear();
-        // Chart ids start over, so a setup would land on another chart.
-        self.script_setups.clear();
-        self.selected_indicator = None;
+        self.forget_replaced_charts();
         self.layout.active_view_id = Some(view.id);
         self.layout.active_view_name = Some(view.name.clone());
         self.set_baseline();
@@ -814,3 +831,6 @@ mod tests {
         assert!(reopened.charts[0].drawings.get(&market)[1].locked());
     }
 }
+
+#[cfg(test)]
+mod timeframe_fuzz;

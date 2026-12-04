@@ -144,7 +144,7 @@ impl ChartWorkspace {
         self.listings
             .resolve_rows(&mut lock(&self.watchlist), Some(ctx.into()));
         for chart in &mut self.charts {
-            let listing = (chart.is_market() && chart.source.is_stock())
+            let listing = (chart.is_market() && chart.source.trades_us_session())
                 .then(|| {
                     self.listings
                         .get(chart.source, &chart.symbol, Some(ctx.into()))
@@ -158,7 +158,7 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
+    use crate::service::work_queue::wait_until;
 
     fn apple(_: DataSource, _: &str) -> Answer {
         Ok(Some(StockListing {
@@ -174,14 +174,22 @@ mod tests {
         ))
     }
 
+    /// Waits until the lookups under way for `keys` have ended and their answers are taken in. A
+    /// failed lookup answers `get` with nothing, as one under way does, so the end is read from the
+    /// jobs.
+    fn finish(book: &mut StockListings, keys: &[&str]) {
+        wait_until("a lookup never ended", || {
+            book.settle();
+            keys.iter()
+                .all(|key| !book.pending.contains(&(*key).to_owned()))
+        });
+    }
+
+    /// Asks Alpaca for `ticker`, waits for that lookup to end, and answers what the book then says.
     fn ask(book: &mut StockListings, ticker: &str) -> Option<StockListing> {
-        for _ in 0..200 {
-            if let Some(listing) = book.get(DataSource::Alpaca, ticker, None) {
-                return Some(listing);
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        None
+        book.get(DataSource::Alpaca, ticker, None);
+        finish(book, &[&format!("ALPACA:{}", ticker.to_uppercase())]);
+        book.get(DataSource::Alpaca, ticker, None)
     }
 
     #[test]
@@ -291,14 +299,9 @@ mod tests {
             ["AAPL", "My Microsoft", "AAPL"],
             "asked, not answered"
         );
-        for _ in 0..200 {
-            book.rows_checked = None;
-            book.resolve_rows(&mut store, None);
-            if shown(&store)[0] != "AAPL" && shown(&store)[2] != "AAPL" {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        finish(&mut book, &["ALPACA:AAPL", "YAHOO:AAPL"]);
+        book.rows_checked = None;
+        book.resolve_rows(&mut store, None);
         assert_eq!(shown(&store), ["Apple Inc.", "My Microsoft", "Apple Inc."]);
         // The row itself is as it was saved.
         assert_eq!(store.lists()[0].instruments().next().unwrap().name, "AAPL");

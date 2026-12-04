@@ -4,6 +4,39 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.43 (2026-12-04)
+
+### New
+
+- Drawings can be organized into groups inside groups in the Object tree, which now has its own toolbar button (Alt+O). Select several drawings to move, copy, hide, lock or delete them together, and give drawings names.
+- DegenView for macOS now needs a Mac with Apple Silicon: new releases have no download for Intel Macs.
+- Bybit perpetual futures can be charted next to spot, written BTCUSDT.P, with live candles, watchlist prices and their own order book.
+- Forex pairs, metals and index CFDs from Tiingo's free plan, with price history kept on your computer and daily candles that start at 5 pm New York.
+- Importing from TradingView now brings over drawing groups and the names you gave drawings.
+- The gain or loss beside a chart's title now works like TradingView's: one bar's change from the previous close, following the crosshair, instead of the change across the bars on screen.
+- On macOS, ⌃⌘F and View ▸ Enter Full Screen switch the window in front to full screen and back.
+
+### Fixed
+
+- OANDA forex prices show all their decimals on the price axis, in watchlists, on tabs, in price alerts and in paper trading, such as 1.08372 instead of 1.08.
+- Pine scripts now write numbers as on TradingView: str.format and the logs group thousands (1,234.568), str.tostring rounds halves up (2.5 with "#" is 3), and a matrix shows its rows instead of NaN. Quotes in str.format templates also work as there, so an apostrophe must be doubled to show. A number format TradingView rejects, such as "0#", now stops the script with an error.
+- Pine tables at the same position no longer pile up on top of each other: as on TradingView, a script shows only the newest one there.
+- Pine indicators that meet missing values, such as highest, lowest, money flow or Hull moving averages, now show the same values as TradingView.
+- An anchored VWAP in a Pine script now stays empty until its first anchor and after a missing price, as on TradingView.
+- In Pine scripts, a var or varip named like a built-in value, such as second or minute, now keeps counting from bar to bar instead of starting over.
+- Pine for loops now check their end before every pass, as on TradingView, so a loop whose end changes while it runs, such as over a growing array, runs the right number of times.
+- Pine scripts now round to the tick as on TradingView: math.round_to_mintick takes a half such as 1.005 up to 1.01, not down.
+- Pine indicators that run a calculation only on some bars, such as inside a condition, now show the same values as TradingView for moving averages, momentum and change, CCI, percent rank, pivots, highest or lowest values, Parabolic SAR, Williams %R and pivot point levels.
+- Pine scripts now detect a crossover that happens across a missing value, as TradingView does.
+- Pine pivot highs and lows are now found around missing values, as TradingView does.
+- Pine ta.cross no longer reports a cross when two equal values separate on the side they came from, as on TradingView.
+- Pine scripts can call methods on the lists of their drawings, such as table.all.size().
+- Pine correlation is now 0, as on TradingView, when one of the two series does not move.
+- Pine scripts that reuse a built-in value's name for their own variable or parameter and then read it, which TradingView accepts, are no longer refused with an error.
+- Pine CCI now shows 0, as on TradingView, where its first values do not move.
+- Pine pivot point levels now appear at the first anchor a script sees, as on TradingView.
+- Pine scripts that declare a name like a built-in value and read that built-in in the same line, such as open = open * 2, are now refused with an error, as on TradingView.
+
 ## 0.6.0-rc.42 (2026-12-03)
 
 ### New

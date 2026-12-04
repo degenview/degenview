@@ -123,6 +123,16 @@ impl DrawingLayer {
     }
 
     /// Duplicates the selection (the keyboard shortcut's way in).
+    /// Duplicates `ids` the next time the chart is drawn.
+    pub(in crate::ui) fn request_clone(&mut self, ids: Vec<u64>) {
+        self.pending_clone = Some(ids);
+    }
+
+    /// Drops a request the chart cannot answer now, rather than copying out of the blue later.
+    pub(in crate::ui) fn forget_clone_request(&mut self) {
+        self.pending_clone = None;
+    }
+
     pub(super) fn duplicate_selection(&mut self, frame: &mut DrawingFrame, proj: &Projection) {
         let ids = frame.selected.clone();
         self.run(Action::Duplicate, &ids, None, frame, proj);
@@ -130,6 +140,11 @@ impl DrawingLayer {
 
     /// Draws what floats over the chart: the toolbar and the open menu.
     pub(in crate::ui) fn overlay(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
+        // Asked for from outside the chart (the Object tree's Duplicate): the copies are set
+        // beside their originals by this chart's scale, whatever the pointer holds.
+        if let Some(ids) = self.pending_clone.take() {
+            self.run(Action::Duplicate, &ids, None, frame, proj);
+        }
         self.start_pending_cell(frame, proj);
         self.show_text_editor(ui, proj, frame);
         self.toolbar(ui, proj, frame);
@@ -873,7 +888,8 @@ impl DrawingLayer {
                 Icon::Trash,
                 tr!("Delete"),
                 Some("⌫".into()),
-                editable,
+                // Several can be removed even when all are locked: that is asked about.
+                editable || !single,
                 true,
                 Action::Delete,
             );
@@ -1008,21 +1024,11 @@ impl DrawingLayer {
                     Action::ToFront => TO_EXTREME,
                     _ => -TO_EXTREME,
                 };
-                // The order a group moves in keeps its members' stacking among themselves: the
-                // top one first when going forward by a step or to the back, the bottom one first
-                // otherwise.
-                let mut ordered: Vec<u64> = frame
-                    .drawings
-                    .iter()
-                    .map(Drawing::id)
-                    .filter(|id| ids.contains(id))
-                    .collect();
-                if matches!(action, Action::Forward | Action::ToBack) {
-                    ordered.reverse();
-                }
-                for id in ordered {
-                    frame.commands.push(DrawingCommand::Reorder { id, step });
-                }
+                // One command, so that what moves together keeps its order.
+                frame.commands.push(DrawingCommand::Reorder {
+                    ids: targets.iter().map(Drawing::id).collect(),
+                    step,
+                });
             }
             Action::AddVertex => {
                 if let ([drawing], Some((_, point))) = (&targets[..], at)
@@ -1050,14 +1056,8 @@ impl DrawingLayer {
                 }
             }
             Action::Delete => {
-                let mut any = false;
-                for drawing in targets.iter().filter(|d| !d.locked()) {
-                    frame.commands.push(DrawingCommand::Remove(drawing.id()));
-                    any = true;
-                }
-                if any {
-                    frame.select = Some(Vec::new());
-                }
+                let ids: Vec<u64> = targets.iter().map(Drawing::id).collect();
+                frame.remove(&ids);
             }
         }
     }

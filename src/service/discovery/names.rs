@@ -8,7 +8,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::{
     AssetNames, company_name, currency_name, sanitize,
 };
-use degenview_market_core::market::well_known;
+use degenview_market_core::market::{index, well_known};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -20,20 +20,22 @@ static STOCK_COMPANIES: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Str
 /// Keeps the company of every stock among `hits`.
 pub fn remember_stock_companies(hits: &[SearchResult]) {
     let mut held = degenview_market_core::lock::lock(&STOCK_COMPANIES);
-    for hit in hits.iter().filter(|hit| hit.source.is_stock()) {
+    for hit in hits.iter().filter(|hit| hit.source.trades_us_session()) {
         if let Some(company) = hit.company() {
             held.insert(hit.ticker().to_uppercase(), company.to_owned());
         }
     }
 }
 
-/// The company trading as `ticker`: one a search named, else a well-known one.
+/// The company trading as `ticker`: one a search named, else a well-known one, else the index of
+/// that id.
 pub fn stock_company(ticker: &str) -> Option<String> {
     let ticker = ticker.trim().to_uppercase();
     degenview_market_core::lock::lock(&STOCK_COMPANIES)
         .get(&ticker)
         .cloned()
         .or_else(|| well_known::company(&ticker).map(str::to_owned))
+        .or_else(|| index::find(&ticker).map(|index| index.name.to_owned()))
 }
 
 /// Asset names by upper-case ticker, as the exchanges that publish them list their markets.
@@ -54,15 +56,28 @@ impl Directory {
         let base = result.base_asset();
         let quote = result.quote_asset();
         match result.source {
+            // A third party's market may carry a coin's ticker without being that coin: only
+            // what its dex calls it names it.
+            DataSource::Hyperliquid if result.source.is_builder_market(&result.full_symbol) => {
+                AssetNames {
+                    base: own.base.or_else(|| result.company().and_then(sanitize)),
+                    quote: own.quote,
+                }
+            }
             DataSource::Binance
             | DataSource::Coinbase
             | DataSource::Okx
             | DataSource::Kraken
             | DataSource::Bybit
+            | DataSource::Bitget
             | DataSource::Gate
             | DataSource::Mexc
-            | DataSource::Bitvavo => AssetNames {
-                base: own.base.or_else(|| self.coin(&base)),
+            | DataSource::Bitvavo
+            | DataSource::Hyperliquid => AssetNames {
+                base: own.base.or_else(|| {
+                    let multiple = result.source.multiple_of(&result.full_symbol);
+                    self.coin(multiple.as_deref().unwrap_or(&base))
+                }),
                 quote: own.quote.or_else(|| {
                     let quote = quote?;
                     currency_name(&quote)
@@ -83,7 +98,11 @@ impl Directory {
                 base: result
                     .company()
                     .map(company_name)
-                    .or_else(|| well_known::company(result.ticker()).map(str::to_owned)),
+                    .or_else(|| well_known::company(result.ticker()).map(str::to_owned))
+                    .or_else(|| {
+                        let index = result.source.index(&result.full_symbol)?;
+                        Some(index.name.to_owned())
+                    }),
                 quote: None,
             },
             // Oanda's and Tiingo's own name describes the whole instrument ("Germany 30", "Gold").
@@ -145,6 +164,7 @@ fn title_case(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market::venue::search::NAME_SEPARATOR;
 
     fn directory() -> Directory {
         Directory {
@@ -167,6 +187,15 @@ mod tests {
 
     fn some(text: &str) -> Option<String> {
         Some(text.to_owned())
+    }
+
+    #[test]
+    fn a_builder_market_is_named_by_its_dex_and_never_by_a_coin() {
+        let market =
+            |label: &str| names(SearchResult::new(DataSource::Hyperliquid, label, "xyz:BTC"));
+        let named = format!("xyz:BTC{NAME_SEPARATOR}Gold (BTC)");
+        assert_eq!(market(&named), (some("Gold (BTC)"), None));
+        assert_eq!(market("xyz:BTC"), (None, None));
     }
 
     #[test]

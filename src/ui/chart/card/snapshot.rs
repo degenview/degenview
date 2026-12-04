@@ -6,10 +6,7 @@
 //! nothing to point at: no crosshair, selection, hover, drag, button or tooltip.
 
 use super::events::Placed as PlacedEvent;
-use super::frame::{
-    Decor, FrameData, FrameLayout, Overlays, PaneSlot, Placed, paint_pane_title,
-    split_forced_overlays,
-};
+use super::frame::{Decor, FrameData, FrameLayout, Overlays, Placed, split_forced_overlays};
 use super::overlays::OverlayFrame;
 use super::*;
 use crate::i18n::tr;
@@ -91,12 +88,16 @@ impl Default for SnapshotFrame<'_> {
 /// What the scripts' last runs drew, kept as it was: a snapshot given these draws them whatever
 /// the scripts do afterwards. Cheap to clone (the outputs are shared).
 #[derive(Clone)]
-pub struct FrozenOutputs(Vec<Placed>);
+pub struct FrozenOutputs {
+    outputs: Vec<Placed>,
+    /// The scripts as they were, so the legend still names them.
+    instances: Vec<PineInstance>,
+}
 
 impl FrozenOutputs {
     /// Whether no script drew anything.
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.outputs.is_empty()
     }
 }
 
@@ -143,10 +144,6 @@ struct SnapshotOverlays<'a> {
 }
 
 impl Overlays for SnapshotOverlays<'_> {
-    fn pane(&mut self, painter: &egui::Painter, layout: &FrameLayout, slot: &PaneSlot) {
-        paint_pane_title(painter, layout, slot, false);
-    }
-
     fn finish(
         &mut self,
         _data: &FrameData,
@@ -154,6 +151,7 @@ impl Overlays for SnapshotOverlays<'_> {
         view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
+        _tables: &[Rect],
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
         lines::paint(
@@ -224,16 +222,23 @@ impl ChartCard {
     /// its `bars`. Unlike [`Self::pine_outputs`] it starts and requests nothing.
     fn last_pine_outputs(&self, input: &SnapshotInput, bars: &[Kline]) -> Vec<Placed> {
         let series = self.pine_series(input.symbol, input.source, self.timeframe, input.candles);
-        self.pine.last_outputs(&self.instances, &series, bars)
+        self.with_empty_panes(self.pine.last_outputs(&self.instances, &series, bars))
     }
 
     /// The scripts' last runs, frozen for a snapshot to draw whatever happens to them next.
     pub fn snapshot_outputs(&self, input: &SnapshotInput) -> FrozenOutputs {
-        let constructed = self.constructed_for(input.candles, self.plotted_type(input.source));
+        let constructed = self.constructed_for(
+            input.candles,
+            self.plotted_type(input.source),
+            (input.symbol, input.source),
+        );
         let bars = constructed
             .as_ref()
             .map_or(input.candles, |built| built.klines.as_slice());
-        FrozenOutputs(self.last_pine_outputs(input, bars))
+        FrozenOutputs {
+            outputs: self.last_pine_outputs(input, bars),
+            instances: self.instances.clone(),
+        }
     }
 
     /// Lays the snapshot out in `rect` of `painter` and hands what it finds to `then`, the one
@@ -259,13 +264,13 @@ impl ChartCard {
         let style = CanvasStyle::resolve(&self.appearance.canvas).restyled(frame.restyle);
         let line = source.is_line_chart();
         let chart_type = self.plotted_type(source);
-        let constructed = self.constructed_for(candles, chart_type);
+        let constructed = self.constructed_for(candles, chart_type, (input.symbol, source));
         let bars: &[Kline] = constructed
             .as_ref()
             .map_or(candles, |built| built.klines.as_slice());
         let outputs = match (frame.include_indicators, frame.outputs) {
             (false, _) => Vec::new(),
-            (true, Some(frozen)) => split_forced_overlays(frozen.0.clone(), line),
+            (true, Some(frozen)) => split_forced_overlays(frozen.outputs.clone(), line),
             (true, None) => split_forced_overlays(self.last_pine_outputs(input, bars), line),
         };
         let indicators = if frame.include_indicators {
@@ -294,8 +299,14 @@ impl ChartCard {
             constructed: constructed.as_deref(),
             outputs: &outputs,
             indicators: &indicators,
+            scripts: Some(match (frame.include_indicators, frame.outputs) {
+                (false, _) => &[],
+                (true, Some(frozen)) => &frozen.instances,
+                (true, None) => &self.instances,
+            }),
             countdown: input.countdown,
             extended: input.extended,
+            delay: self.shown_delay(input.symbol, source),
         };
         let layout = self.frame_layout(&data, framing, rect, 0.0, painter, &style);
         let view = self

@@ -89,6 +89,10 @@ pub enum Icon {
     Briefcase,
     PieChart,
     Layers,
+    /// A folder: a group of drawings in the Object tree.
+    Folder,
+    /// A folder with a plus: group the selected drawings.
+    FolderPlus,
     Exchange,
     Banknote,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
@@ -112,6 +116,8 @@ pub enum Icon {
     PlayCircle,
     /// `</>`: the source of something.
     Code,
+    /// `{}`: open the code.
+    Braces,
     /// An arrow into a vertical bar: bring that bar into view.
     ScrollToBar,
     CheckCircle,
@@ -434,6 +440,22 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                     stroke,
                     StrokeKind::Middle,
                 );
+            }
+        }
+        Icon::Folder | Icon::FolderPlus => {
+            // The back with its tab, as one outline.
+            line(&[
+                p(2.0, 13.0),
+                p(2.0, 3.0),
+                p(6.2, 3.0),
+                p(7.8, 4.8),
+                p(14.0, 4.8),
+                p(14.0, 13.0),
+                p(2.0, 13.0),
+            ]);
+            if icon == Icon::FolderPlus {
+                line(&[p(8.0, 6.8), p(8.0, 11.0)]);
+                line(&[p(5.9, 8.9), p(10.1, 8.9)]);
             }
         }
         Icon::Exchange => {
@@ -1139,6 +1161,26 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(5.6, 3.8), p(1.8, 8.0), p(5.6, 12.2)]);
             line(&[p(10.4, 3.8), p(14.2, 8.0), p(10.4, 12.2)]);
             line(&[p(9.2, 2.8), p(6.8, 13.2)]);
+        }
+        Icon::Braces => {
+            line(&[
+                p(6.4, 2.6),
+                p(4.8, 3.4),
+                p(4.8, 6.6),
+                p(3.0, 8.0),
+                p(4.8, 9.4),
+                p(4.8, 12.6),
+                p(6.4, 13.4),
+            ]);
+            line(&[
+                p(9.6, 2.6),
+                p(11.2, 3.4),
+                p(11.2, 6.6),
+                p(13.0, 8.0),
+                p(11.2, 9.4),
+                p(11.2, 12.6),
+                p(9.6, 13.4),
+            ]);
         }
         Icon::ScrollToBar => {
             line(&[p(13.2, 2.6), p(13.2, 13.4)]);
@@ -2485,6 +2527,8 @@ mod tests {
     fn every_icon_paints_shapes() {
         use Icon::*;
         let all = [
+            Folder,
+            FolderPlus,
             ChartLine,
             ChartLineFlat,
             ChartUptrend,

@@ -4,6 +4,7 @@
 use super::*;
 use crate::model::chart::viewport::{DEFAULT_VISIBLE, MIN_BARS_AHEAD, MIN_VISIBLE};
 use crate::model::{Anchor, Drawing, IndicatorConfig, Tool};
+use crate::service::work_queue::wait_until;
 use crate::ui::replay::overlay::{PickKind, ReplayChartFrame};
 use eframe::egui::Modifiers;
 
@@ -949,14 +950,10 @@ const RANGE_SCRIPT: &str =
     "//@version=6\nindicator(\"Range\", overlay = true)\nplot(chart.left_visible_bar_time)\n";
 
 fn wait_for_script(rig: &mut Rig, id: u64) {
-    for _ in 0..200 {
+    wait_until(&format!("Pine script {id} did not finish"), || {
         rig.frame(Vec::new());
-        if rig.card.pine_status(id).is_some() {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    panic!("Pine script {id} did not finish");
+        rig.card.pine_status(id).is_some()
+    });
 }
 
 fn generation(rig: &Rig, id: u64) -> u64 {

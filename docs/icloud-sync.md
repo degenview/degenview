@@ -42,7 +42,7 @@ against SQLite, and every sync problem leaves the app fully usable.
 Never synced: market and icon caches, portfolio valuation history, which paper account or
 portfolio is selected, live paper quotes, webhook endpoints and their Keychain secrets, API keys, **live trading** (broker credentials, orders sent and not yet confirmed, and how to trade: a Mac must never act on another Mac's live orders, and a trading credential never leaves the Mac it was entered on), MCP clients/tokens/port and the MCP activity log, Pine alert subscriptions
 (they bind device-local chart ids), the open tabs and windows, alert runtime state and history,
-snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), and `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen). Every document table and `setting` key is classified in
+snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), and `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen), and `chart.keptTimeframes` (this Mac's record of unlinked chart timeframes, against older builds). Every document table and `setting` key is classified in
 `src/sync/record/policy.rs`, and a test fails when one is added without a decision; unclassified means
 local.
 
@@ -190,11 +190,18 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new drawing tool (a new `Geometry` variant in the existing drawing record, same schema number) | Accepts the record and stores it. The drawing decodes as `Drawing::Unreadable`: it is not drawn, selected or edited, is listed in the Object tree as "From a newer version" (deletable, nothing else), and is written back and synced byte for byte. |
 | A new field on an existing tool, marked `"since": N` above the older build's `DRAWING_FORMAT` | The same: kept whole as `Unreadable`, never re-saved without the field. |
 | Drawings that name their market (`"market"`, `"since": 2`; every drawing from this version on) | The same: every such drawing is kept whole as `Unreadable`, so the build shows no drawing of this layout until it is updated, and never strips the market. |
+| A drawing with a name or in a group (`"filing"`, `"since": 3`) | Kept whole as `Unreadable`: that drawing is not drawn until the app is updated. Drawings never named or grouped stay `"since": 2` and show as before. |
 | A new field on an existing tool **without** the marker | The older build decodes the drawing, ignores the field and re-saves it without it, and the stripped copy syncs back over the newer one. Not allowed: see the rule below. |
 | A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
+| A market on a venue the older build lacks, in a watchlist, price alert, portfolio or paper account | The record from iCloud is kept in the inbox as `invalid` and applied after an update. A **downgrade on the same Mac** cannot read that whole table (`documents_strict`): for watchlists, none of the lists, and nothing is overwritten. Every venue added has this effect. |
 | A new record kind (as pictures were), or a higher `SCHEMA_VERSION` | Kept in the inbox, applied by the first launch that reads it (see above). |
 | A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (The fallback is then what this build saves.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
 | A default style (`drawing.defaults`) or a template for a new tool | **Not read at all**: both are read whole, so one entry for a tool this build lacks leaves them unreadable. The build then refuses to change defaults or templates ("Default styles could not be read ...") and leaves them as written. Drawings are unaffected. Every new tool has this effect, once a default or a template is saved for it. |
+
+Groups have no record of their own. Every drawing record carries the claims about its groups, and
+records are last-writer-wins one by one, so a merge can leave drawings disagreeing. Which claim
+counts is the one with the highest `rev` ([Object tree](chart-context-menu.md#groups)); every Mac
+holding the same records reads the same groups.
 
 The rule: **a new tool is a new `Geometry` variant. A change to an existing tool's stored form that an
 older build would lose (a new field it ignores) must write `"since": N` in the drawing's body, with
@@ -207,6 +214,11 @@ A chart's compared markets (`overlays` in the layout's chart rows, [chart overla
 are the same: no marker, dropped by an older build that re-saves the layout, which makes a "conflict
 from" copy. The field is left out of a row while it is empty, so a layout that compares nothing is
 unchanged for older builds.
+
+A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
+older build. The newer build that wrote it restores it, in what the app reads, from its local
+`chart.keptTimeframes` record, also when the stripped copy arrived from another Mac. The stored and
+synced row stays as it arrived until the app next saves layouts ([linked charts](chart-sync.md#timeframes)).
 
 A chart's countdown to the bar's close (`canvas.bar_countdown`, [chart canvas](chart-canvas.md)) is
 written only while it is off. A build that predates it drops the key when it re-saves the layout, which

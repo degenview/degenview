@@ -4,6 +4,7 @@
 use super::*;
 use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
+use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
 use crate::pine::outputs::{MarkerLocation, YLocation};
 
@@ -287,7 +288,8 @@ impl ChartCard {
             },
             visible_range: self.visible_open_range(bars),
         };
-        let mut outputs = self.pine.update(ctx, &chart, &self.instances);
+        let outputs = self.pine.update(ctx, &chart, &self.instances);
+        let mut outputs = self.with_empty_panes(outputs);
         // A script waiting for its inputs that draws under the chart has its pane already, empty.
         outputs.extend(
             self.setup
@@ -297,6 +299,29 @@ impl ChartCard {
                 .map(|pending| (Arc::default(), VisualOrder::Script, pending.id)),
         );
         outputs
+    }
+
+    /// `outputs`, in the order of the scripts, with an empty one for every script that draws
+    /// under the chart and has none: a hidden script keeps its pane, and one not yet run has it
+    /// from the start.
+    pub(super) fn with_empty_panes(&self, outputs: Vec<frame::Placed>) -> Vec<frame::Placed> {
+        let mut rest = outputs.into_iter().peekable();
+        let mut placed = Vec::new();
+        for instance in &self.instances {
+            let before = placed.len();
+            while let Some(output) = rest.next_if(|(_, _, id)| *id == instance.id) {
+                placed.push(output);
+            }
+            if placed.len() > before || instance.id == PREVIEW_INSTANCE {
+                continue;
+            }
+            let declared = self.declarations.of_instance(instance.id, &instance.source);
+            if declared.valid && !declared.overlay {
+                placed.push((Arc::default(), VisualOrder::Script, instance.id));
+            }
+        }
+        placed.extend(rest);
+        placed
     }
 
     /// Takes a pane button. Order and removal change the chart's scripts, which the workspace does
@@ -376,6 +401,12 @@ pub(super) fn own_scale(
     PriceScale::linear(minimum, maximum, band.top, band.height)
 }
 
+/// How a script's pane writes its numbers: as its declaration says, else with places chosen for
+/// the value.
+pub(super) fn pane_format(pine: &VisualOutput) -> ValueFormat {
+    ValueFormat::declared(pine.format.as_deref(), pine.precision, PriceFormat::AUTO)
+}
+
 /// The value labels a script pane writes on its axis, with the value each stands at and whether it
 /// is bold. The painter and the axis width both read this, so the axis is as wide as the labels it
 /// draws.
@@ -411,14 +442,16 @@ pub(super) fn pane_labels(
     }
     let ticks: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
     let step = tick_step(&ticks);
+    let format = pane_format(pine);
     marks
         .into_iter()
         .map(|mark| {
-            // A tick that is zero up to rounding reads "0", not eight decimals of nothing.
-            let label = if mark.value.abs() < (high - low).abs() * 1e-9 {
-                "0".to_owned()
-            } else {
-                PriceFormat::AUTO.format_tick(mark.value, step)
+            // A tick that is zero up to rounding is zero: "0", not eight decimals of nothing, or
+            // zero as the declared format writes it, never "-0".
+            let zero = mark.value.abs() < (high - low).abs() * 1e-9;
+            let label = match format {
+                ValueFormat::Price(_) if zero => "0".to_owned(),
+                _ => format.tick(if zero { 0.0 } else { mark.value }, step),
             };
             (mark.value, label, mark.bold)
         })
@@ -495,19 +528,24 @@ pub(super) fn readable_pane_scale(
         .then(|| pane_scale(pine, visible, shown, pane_plot(price_plot, pane), slot))
 }
 
-/// The crosshair's tag for a value in a script pane. A script's values are not prices, so the
-/// chart's price format is not theirs. One pane writes every tag with the same places, taken from
-/// its range: a thousandth of it or finer, which is finer than a pointer can aim. So a value near
-/// zero on a wide range is not given digits nobody can mean, and the longest tag is at one of the
-/// range's ends.
-pub(super) fn pane_tag_label(scale: &PriceScale, value: f64) -> String {
-    let span = (scale.maximum - scale.minimum).abs();
-    let places = (3.0 - span.log10().floor()).clamp(0.0, f64::from(MAX_DECIMALS)) as u8;
-    let format = PriceFormat {
-        decimals: Some(places),
-        small: SmallPrices::Decimals,
-    };
-    scale.tag_label(format, value)
+/// The crosshair's tag for a value in the pane of `pine`: in the script's declared format. A
+/// script's values are not prices, so without one the chart's price format is not theirs either:
+/// one pane writes every tag with the same places, taken from its range: a thousandth of it or
+/// finer, which is finer than a pointer can aim. So a value near zero on a wide range is not given
+/// digits nobody can mean, and the longest tag is at one of the range's ends.
+pub(super) fn pane_tag_label(pine: &VisualOutput, scale: &PriceScale, value: f64) -> String {
+    match pane_format(pine) {
+        ValueFormat::Price(_) => {
+            let span = (scale.maximum - scale.minimum).abs();
+            let places = (3.0 - span.log10().floor()).clamp(0.0, f64::from(MAX_DECIMALS)) as u8;
+            let format = PriceFormat {
+                decimals: Some(places),
+                small: SmallPrices::Decimals,
+            };
+            scale.tag_label(format, value)
+        }
+        declared => declared.text(Some(value)),
+    }
 }
 
 /// The own pane under the candles for `overlay=false` scripts, ported from `PineScriptPaneView`:
@@ -527,10 +565,10 @@ pub(super) fn draw_script_pane(
     style: &CanvasStyle,
     tick_xs: &[f32],
     pointer: Option<Pos2>,
-) -> Option<HoverTarget> {
+) -> DrawnPane {
     let plot = pane_plot(price_plot, pane);
     if plot.height() <= 1.0 {
-        return None;
+        return DrawnPane::default();
     }
     let scale = pane_scale(pine, visible, shown, plot, slot_width);
     let y_for = |value: f64| scale.y(value);
@@ -582,8 +620,21 @@ pub(super) fn draw_script_pane(
     layer.draw_foreground(&clipped);
     // Tables pin to the plot's corners and are never price-anchored, so they sit outside the
     // series clip.
-    layer.draw_tables(painter);
+    let tables = layer.draw_tables(painter);
     // The tooltip of a label or cell under the pointer, measured only while it is over the pane.
-    let pointer = pointer.filter(|pointer| plot.contains(*pointer) && layer.has_tooltips())?;
-    chart_render::target_at(&layer.hover_targets(painter), pointer).cloned()
+    let tooltip = pointer
+        .filter(|pointer| plot.contains(*pointer) && layer.has_tooltips())
+        .and_then(|pointer| {
+            chart_render::target_at(&layer.hover_targets(painter), pointer).cloned()
+        });
+    DrawnPane { tooltip, tables }
+}
+
+/// What a script pane's drawing leaves for the parts painted over it.
+#[derive(Default)]
+pub(super) struct DrawnPane {
+    /// The tooltip of the label or table cell under the pointer.
+    pub tooltip: Option<HoverTarget>,
+    /// Where the script's tables stand, for the pane's buttons to keep clear of.
+    pub tables: Vec<Rect>,
 }

@@ -34,6 +34,8 @@ pub enum Route {
     Alert,
     /// `indicator()`, `strategy()`, `library()` and the `input` functions.
     Input,
+    /// A method of the variable at the call's head (`levels.push(x)`), which no builtin answers.
+    Receiver,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -202,8 +204,9 @@ pub enum Statement {
         value: Expression,
         range: SourceRange,
     },
-    /// `zone.top := value`, `a.get(i).count += 1`: assignment to a field of a user-defined type.
+    /// `zone.top := value`, `box.zone.count += 1`: assignment to a field of a user-defined type.
     FieldAssignment {
+        /// The whole path as one dotted `Identifier`: names and fields only.
         target: Expression,
         op: AssignmentOperator,
         value: Expression,
