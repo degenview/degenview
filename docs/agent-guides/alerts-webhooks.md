@@ -43,9 +43,11 @@
 - A market published late (`DataSource::data_delay`: a few US indices, 15 minutes) closes its
   bars that much later, in every run: `SymbolInfo::data_delay_ms` carries the delay and the
   runtime asks `has this bar closed?` of market time, so a caller passes the clock's `now_ms`
-  and never shifts it (`timenow` and log times stay true). The settle delay comes on top. Not
-  covered: a `request.security` of a late market from a market on time is closed by the chart's
-  history, so a requested candle can read as confirmed before the late values are all in.
+  and never shifts it (`timenow` and log times stay true). The settle delay comes on top. A
+  requested series splits history and realtime at its own market's time
+  (`SecurityDataProvider::data_delay_ms`). Not covered: a chart bar that closes commits the
+  requested candles ending by then, so a market on time can commit a late market's candle before
+  its values are all in.
   Watchlist and paper "Market closed" is judged at market time too.
 
 - A chart id alone names no chart (every tab starts at 1): anything keyed by a chart across tabs
