@@ -761,7 +761,7 @@ impl DrawingLayer {
                 self.begin_press_in_draft();
             }
         }
-        if response.dragged_by(primary)
+        if (response.dragged_by(primary) || response.drag_stopped_by(primary))
             && let Some(point) = pointer
         {
             self.continue_drag(proj.clamp(point), modifiers, frame, proj);
@@ -1468,7 +1468,18 @@ impl DrawingLayer {
         let mut live = HashSet::new();
         self.tags.clear();
         self.textures.begin();
-        for stored in frame.drawings {
+        // Input queues commands before painting; the workspace persists them after the frame.
+        // Paint that same resulting state so completing an edit is visually continuous.
+        let resolved;
+        let drawings = if frame.commands.is_empty() {
+            frame.drawings
+        } else {
+            let mut drawings = frame.drawings.to_vec();
+            crate::model::drawings::apply_commands(&mut drawings, frame.commands.clone());
+            resolved = drawings;
+            &resolved
+        };
+        for stored in drawings {
             live.insert(stored.id());
             if !frame.shows(stored) {
                 self.text_boxes.remove(&stored.id());

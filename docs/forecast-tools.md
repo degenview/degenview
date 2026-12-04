@@ -65,10 +65,24 @@ The formulas are TradingView's published ones ("How to use long and short positi
   side is a loss and is shown as one. Nothing is NaN or infinite.
 - **Ticks** are steps of the last place the chart prints the price to (`PriceFormat::tick_size`: `1` for 67,432,
   `0.01` for 12.34). This build has no market's real tick size, so these are not an exchange's.
-- **How it stood**: the first bar after the entry bar to reach the stop or the target decides (a bar that
+- **How it stood**: a bar is within the drawing's time span when it opened within it, which is where
+  the chart draws it; a time between two bars is not rounded to either. Entry is the first such bar
+  whose low/high contains the entry price. A span that starts before the first loaded bar says
+  nothing (`P&L: —`) until older history is loaded, as the entry could be there. Before entry,
+  no outcome or progress is shown: earlier TP/SL touches do not count.
+  The first bar after that entry bar to reach the stop or the target decides (a bar that
   reaches both counts as the stop, **inferred**: the bars cannot say which came first). Reached, the
-  middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close.
+  middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close
+  within the drawing's time span.
   Only bars the chart has are read, so a replay knows only what it has shown.
+  Waiting for a traded entry and ignoring exits on its own bar are inferred rules: OHLC cannot
+  establish the order of touches inside that bar, and gaps are not treated as traded entry prices.
+- The rectangle from the candle that first touches entry to the current outcome is shaded again
+  in the profit or stop colour, with a dashed line starting on that candle at the entry price.
+  The original target/stop zones keep their drawn bounds. Progress ends at the first TP/SL hit,
+  or the last available close
+  within the drawing's time span. Replay uses only revealed bars. This follows the supplied visual
+  reference; pixel parity with TradingView has not been verified.
 - A new position is sized from what is on screen: the target a tenth of the plot's height from the
   click, the stop half that on the other side, the right edge a fifth of the plot's width on
   (**inferred**: TradingView does not say how it sizes one). The target and the stop share the right edge, which
